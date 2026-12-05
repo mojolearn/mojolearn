@@ -26,6 +26,7 @@ around it are a handful of scalar writes.
 """
 from std.memory import ArcPointer, unsafe_memcpy
 from core.entry_table import EntryRef
+from core.host_helpers_impl import argmax_rows_f32
 from core.state_registry import StateRegistry, StateHandle
 from core.byte_lm_entry_table import ByteLmEntryKey
 from training.byte_lm_entry_table_sessions import byte_lm_resident_run, byte_lm_sessions_published
@@ -652,3 +653,29 @@ def byte_trainer_replace(mut s: ByteLmTrainerState, var data: ByteLmStateData):
     s.data = data^
     s.lost = False
     s.grad_valid = False
+
+
+def byte_trainer_row_lengths(dst_address: Int, lengths: List[Int], batch: Int):
+    """The admitted row lengths as the int32 words the device greedy pick reads (operation 6's seventh descriptor).
+    Moved unchanged from bindings/byte_lm_trainer_native_door.mojo's logits call (lane typed-core-L9 wave 6)."""
+    var lengths_out = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst_address)
+    for row in range(batch):  # small-loop(batch: one admitted length per row)
+        lengths_out[row] = Int32(lengths[row])
+
+
+def byte_trainer_next_indices(output_address: Int, direct_next: Bool, lengths: List[Int], batch: Int, length: Int,
+                              vocab: Int) -> List[Int64]:
+    """`next_bytes`: each row's next byte. With the device greedy pick (`direct_next`) the int32 words it wrote; else
+    the strict first-max argmax of each row's last real step of the float32 logits (batch x length x vocab). Moved
+    unchanged from bindings/byte_lm_trainer_native_door.mojo's logits call (lane typed-core-L9 wave 6)."""
+    var indices = List[Int64](length=batch, fill=0)
+    if direct_next:
+        var source = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=output_address)
+        for row in range(batch):  # cpu-route: consume the native greedy output
+            indices[row] = Int64(source[row])
+    else:
+        var source = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=output_address)
+        for row in range(batch):  # cpu-route: same strict first-max owner on each last real row
+            argmax_rows_f32(source + (row * length + lengths[row] - 1) * vocab, 1, vocab,
+                            MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(indices.unsafe_ptr()) + row * 8))
+    return indices^

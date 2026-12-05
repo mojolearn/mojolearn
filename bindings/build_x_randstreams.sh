@@ -69,6 +69,7 @@ b = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(b)
 assert b.x_randstreams_numeric_mode() == int(sys.argv[2])
 assert callable(b.randstreams_run)
+assert callable(b.randstreams_native_api_v1)  # lane typed-core-L9 wave 6: the typed table the door runs
 print('PASS randstreams native ABI', b.x_randstreams_numeric_mode(), b.x_randstreams_vendor())
 PY
 mkdir -p "$outdir"

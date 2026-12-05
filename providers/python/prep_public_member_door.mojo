@@ -39,7 +39,8 @@ from bindings.classical_arrays_door import classical_address
 from bindings.member_owner_unpack import MemberOwner
 from bindings.member_held_owner_unpack import member_held_type_ready
 from bindings.member_held_view_door import (
-    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
+    MemberHeldView, member_held_object_keep, member_held_view_identify, member_held_object_view, member_held_key,
+    member_held_route_plan,
 )
 from bindings.member_view_array_pack import member_view_native_array
 from bindings.member_scope_door import member_pin_take, member_pin_return
@@ -164,10 +165,10 @@ def _robust_pack_views(model: PythonObject, fields: PythonObject, run: PythonObj
     var center_address = center.data if center.cols > 0 else 0
     var scale_address = scale.data if scale.cols > 0 else 0
     # THE BLOCK LIST of RobustScaler: center_ -> CENTER (a view, compared; None: 0), scale_ -> SCALE (a view,
-    # compared; None: 0); n_features_in_ (a word, compared: the door's transform read it per call).
-    var views: List[Int] = [center_address, scale_address]
+    # compared; None: 0); n_features_in_ (a word, compared: the door's transform read it per call). THE OBJECT FORM
+    # (wave 6): each compared view keyed by (block address, the published view), or (0, None).
     var words: List[Float64] = [Float64(d)]
-    var owner = member_held_view_keep(model, plan_key, run, pins, plan, state, views^, words^)
+    var owner = member_held_object_keep(model, plan_key, run, pins, plan, state, words^)
     var output_context = py_item(run, nk[].k_output_context)
     # (statements, not conditional expressions: a raising call inside one is a compile risk, AGENTS.md part 6)
     var center_view = PythonObject(None)
@@ -176,6 +177,10 @@ def _robust_pack_views(model: PythonObject, fields: PythonObject, run: PythonObj
     var scale_view = PythonObject(None)
     if scale_address != 0:
         scale_view = member_view_native_array(owner, scale_address, d, 0, "<f4", output_context)
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, center_view, center_address)
+    member_held_key(keys, scale_view, scale_address)
+    member_held_view_identify(owner, keys, List[Int]())
     py_setitem(fields, nk[].k_center_, center_view)
     py_setitem(fields, nk[].k_scale_, scale_view)
     if fit:
@@ -247,10 +252,15 @@ def _robust_hold(model: PythonObject, fields: PythonObject, kind: Int, entries: 
     serving admission), kept, and the fields re-pointed to its views. Raises the door's words (another width, a
     malformed fitted attribute), the width first, as the door's transform did."""
     var fitted = read_int_or(py_item(fields, nk[].k_n_features_in_), builtin_types(), -1)
-    var views: List[Int] = [_field_address(py_item(fields, nk[].k_center_)),
-        _field_address(py_item(fields, nk[].k_scale_))]
+    var center_field = py_item(fields, nk[].k_center_)
+    var scale_field = py_item(fields, nk[].k_scale_)
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, center_field, _field_address(center_field))
+    member_held_key(keys, scale_field, _field_address(scale_field))
     var words: List[Float64] = [Float64(fitted)]
-    var held = member_held_view(model, entries, run, views, words)
+    var held = member_held_object_view(model, entries, run, keys, words)
+    _ = center_field
+    _ = scale_field
     if held.published:
         return held^
     # THE FALLBACK (first transform of a loaded / cloned estimator, an assigned field, another image): the door's

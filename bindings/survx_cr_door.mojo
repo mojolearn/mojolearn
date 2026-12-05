@@ -41,7 +41,8 @@ from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_call, py_type, py_setattr, py_get, py_setitem
 from bindings.family_raw_attr_pack import family_raw_get, family_raw_get_or
 from bindings.survival_unpack import _Vec, _vec, _ones, _f64_out, _weights
-from bindings.survival_cox_door import _Mat, _mat, survival_cox_fit
+from bindings.survival_cox_door import _Mat, _mat, survival_cox_fit, CoxFitJob, cox_fit_admit, cox_fit_run, cox_fit_pack
+from survival.cox_door_run import CoxSummary
 from bindings.survx_aj_door import survx_codes, survx_cause
 from survival.common import F64P, I32P
 from survx.common import distinct_causes, indicator_eq
@@ -51,7 +52,7 @@ from survx.reads import CSH_ALL_CAUSES
 from survx.cr_run import (
     survx_check_count, survx_check_cause, survx_cause_code, survx_cause_list, survx_check_subjects,
     survx_check_columns, survx_sorted_times, survx_words_copy, survx_read_result, fg_check_durations, fg_rows_words,
-    fg_rows_take, fg_read_words, cs_check_causes, cs_check_entry, cs_take_cause, csh_which, csh_blocks,
+    fg_rows_take, fg_read_words, cs_check_causes, cs_check_entry, cs_take_cause, cs_check_fitted, csh_which, csh_blocks,
     csh_take_cause, csh_read_words,
 )
 
@@ -69,6 +70,42 @@ def _cox_args(model: PythonObject, x: PythonObject, durations: PythonObject, eve
     var none = PythonObject(None)
     return Python.tuple(model, x, durations, events, none, weights, cluster, PythonObject(robust), none, none, entry,
                         fit_options, PythonObject(False), none)
+
+
+def _cause_model(cause_class: PythonObject, penalizer: PythonObject, l1_ratio: PythonObject, ties: PythonObject,
+                 alpha: PythonObject, cox_device: PythonObject) raises -> PythonObject:
+    """PACK: one cause's fresh fitted-model object with the estimator's Cox fields (as the per-cause loop set them)."""
+    var fitted = py_call(cause_class)
+    py_setattr(fitted, "penalizer", penalizer)
+    py_setattr(fitted, "l1_ratio", l1_ratio)
+    py_setattr(fitted, "ties", ties)
+    py_setattr(fitted, "alpha", alpha)
+    py_setattr(fitted, "device", cox_device)
+    return fitted
+
+
+def _cs_admit(cox_args: PythonObject, context: PythonObject, named: String) raises -> CoxFitJob:
+    """The Cox fit's UNPACK, once for every cause; its refusal named `named` (the first cause's, where the old
+    per-cause loop raised it)."""
+    try:
+        return cox_fit_admit(cox_args, context)
+    except error:
+        raise _renamed(error, named)
+
+
+def _cs_cause_fit(mut job: CoxFitJob, fitted: PythonObject, flags: List[Float64], context: PythonObject,
+                  named: String) raises -> CoxSummary:
+    """One cause: the typed RUN over the admitted inputs with `flags` (n words, 0/1) as the events, then the Cox
+    PACK onto `fitted`; a refusal named `named` (this cause's)."""
+    try:
+        var o = cox_fit_run(job, Int(flags.unsafe_ptr()))
+        _ = len(flags)
+        var s = cox_fit_pack(job, fitted, o.out_mean, o.out_std, o.out_beta, o.out_grad, o.out_hess, o.out_variance,
+                             o.out_times, o.out_hazard, o.out_cumulative, o.out_survival, o.out_scalars, context)
+        _ = o^
+        return s^
+    except error:
+        raise _renamed(error, named)
 
 
 def _subjects(args: PythonObject, at_x: Int, who: String, context: PythonObject) raises -> _Mat:
@@ -267,29 +304,32 @@ def survx_cs_fit(args: PythonObject, context: PythonObject) raises -> PythonObje
     var k_count = len(causes)
     var params = List[Float64](length=k_count * p, fill=0.0)
     var errors = List[Float64](length=k_count * p, fill=0.0)
-    # RUN and PACK, cause by cause (the causes ascending): each one Cox door call over every core
+    # Lane typed-core-L9 (wave 6): the Cox fit is admitted ONCE (bindings/survival_cox_door.mojo `cox_fit_admit`, the
+    # same UNPACK and refusals, read from the first cause's fresh model: every cause's model carries the same fields)
+    # and each cause is one typed RUN (`cox_fit_run`) over the admitted inputs with that cause's indicator as the
+    # events, then the Cox PACK onto its model; the coefficients and standard errors come from the PACK's summary.
+    # Was: per cause a Python Array of the indicator, the whole Cox door (re-admitting X, durations, weights and entry,
+    # and scanning the indicator) and the two fitted arrays read back from Python attributes. Refusals keep their words:
+    # an admission refusal names the first cause (where the old loop raised it), a RUN or PACK refusal its cause.
+    var fitted = _cause_model(cause_class, penalizer, l1_ratio, ties, alpha, cox_device)
+    var job = _cs_admit(_cox_args(fitted, xm.array, args[2], PythonObject(None), args[4], PythonObject(None), robust,
+                                  args[5], fit_options), context,
+                        who + " (cause " + String(survx_cause_code(causes[0])) + ")")
     for c in range(k_count):  # driver-loop: over the causes (a handful), each fit parallel inside
+        if c > 0:
+            fitted = _cause_model(cause_class, penalizer, l1_ratio, ties, alpha, cox_device)
         var flags = indicator_eq(ev.ptr(), n, causes[c])
-        var flags_out = _f64_out(flags, Python.tuple(n), am, context)
-        var fitted = py_call(cause_class)
-        py_setattr(fitted, "penalizer", penalizer)
-        py_setattr(fitted, "l1_ratio", l1_ratio)
-        py_setattr(fitted, "ties", ties)
-        py_setattr(fitted, "alpha", alpha)
-        py_setattr(fitted, "device", cox_device)
-        try:
-            _ = survival_cox_fit(_cox_args(fitted, xm.array, args[2], flags_out, args[4], PythonObject(None), robust,
-                                           args[5], fit_options), context)
-        except error:
-            raise _renamed(error, who + " (cause " + String(survx_cause_code(causes[c])) + ")")
+        var s = _cs_cause_fit(job, fitted, flags, context,
+                              who + " (cause " + String(survx_cause_code(causes[c])) + ")")
         py_setattr(fitted, "event_of_interest_", PythonObject(survx_cause_code(causes[c])))
-        var got = _vec(family_raw_get(fitted, "params_"), who, "params_", context)
-        var se = _vec(family_raw_get(fitted, "standard_errors_"), who, "standard_errors_", context)
-        cs_take_cause(params, errors, c, p, got.ptr(), se.ptr())  # RUN
-        _ = got^  # the copy above read them
-        _ = se^
+        var got = F64P(unsafe_from_address=Int(s.params.unsafe_ptr()))
+        var se = F64P(unsafe_from_address=Int(s.se.unsafe_ptr()))
+        cs_check_fitted(got, se, p, who)  # RUN: the refusals the read-back of params_ / standard_errors_ made
+        cs_take_cause(params, errors, c, p, got, se)  # RUN
+        _ = s^
         py_setitem(fitters, PythonObject(survx_cause_code(causes[c])), fitted)
         _ = py_call(listed.append, fitted)
+    _ = job^
     var cause_list = survx_cause_list(causes)  # RUN
     py_setattr(model, "fitters_", fitters)
     py_setattr(model, "_fitters", listed)

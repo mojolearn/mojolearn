@@ -455,15 +455,11 @@ def _prep_run_impl(prog: PythonObject, mode: PythonObject, context: PythonObject
 # typed `metrics_plan_execute` (bindings/arena_prog_run.mojo); code recoverable at e561a66d6b.
 
 
-def _metrics_run_plan(plan: MetricProgramPlan, inputs: List[PythonObject], mode: PythonObject,
-                      context: PythonObject) raises -> MetricArenaOwner:
-    """UNPACK + RUN of a native metric plan (lane entangled-programs,
-    2026-11-12). UNPACK: the selected mode's x_metrics image, its program
-    dispatch (connected once per factory), the route words and each input's
-    address or resident store slot (`metrics_run_plan_entries`). RUN:
-    `metric_slots_run`, typed, the GIL released, every input owner held
-    across it. The arena is native."""
-    return metrics_run_plan_entries(plan, inputs, metric_route_entries(mode, context), context)
+# TOMBSTONE: `_metrics_run_plan` (the runner over the selected mode's x_metrics image; its last caller, the
+# accuracy door bindings/classical_labels_door.mojo `_accuracy_run`, moved to the typed entry
+# core/metrics_cls_entry.mojo METRICS_CLS_ACCURACY in a3baf8327b) deleted 2026-12-04 by audit ASC (wave 6); its
+# body was `metrics_run_plan_entries(plan, inputs, metric_route_entries(mode, context), context)`; code
+# recoverable at adb68c8299.
 
 
 def metrics_run_plan_entries(plan: MetricProgramPlan, inputs: List[PythonObject], entries: PythonObject,
@@ -493,8 +489,11 @@ def metric_reads_source(src: UInt64, args: PythonObject, i: Int, value: PythonOb
 def metrics_run_plan_slots(plan: MetricProgramPlan, inputs: List[PythonObject], given: List[Int], temps: UInt64,
                            src: UInt64, args: PythonObject, entries: PythonObject,
                            context: PythonObject) raises -> MetricArenaOwner:
-    """`_metrics_run_plan` on the connected entries of one x_metrics image the
-    caller already holds: the selected mode's (above), or the CPU image a
+    """The run of a native metric plan (UNPACK: each input's address or
+    resident store slot; RUN: `metric_slots_run`, typed, the GIL released,
+    every input owner held across it) on the connected entries of one
+    x_metrics image the caller already holds: the selected mode's
+    (`metric_route_entries`), or the CPU image a
     `device="cpu"` estimator's route names beside a device set (lane
     dw-decomp, 2026-11-21: EllipticEnvelope.score). Same UNPACK and RUN.
 
@@ -708,7 +707,8 @@ def metric_route_of(entries: PythonObject) raises -> MetricRoutePin:
 
 
 def metric_route_entries(mode: PythonObject, context: PythonObject) raises -> PythonObject:
-    """The x_metrics image of `mode` `_metrics_run_plan` runs (connected)."""
+    """The x_metrics image of `mode` (connected): the entries a metric plan
+    of the selected mode runs on."""
     classical_connect_numpy(context)
     return _family_entries(mode, "x_metrics", context)
 

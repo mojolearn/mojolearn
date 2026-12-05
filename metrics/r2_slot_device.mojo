@@ -2,8 +2,9 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The device-input R^2 (MS_R2, MS_R2_W): ONE body for two bindings (lane care-2-classical, 2026-12-02).
 
-`metrics/slot_entry_device.mojo` `metric_slot_run` (the metrics binding's `metric_slots`) and the score binding's
-`metric_slots` (bindings/_mojolearn_score.mojo, R^2 only) both run this. Each input is a resident store slot read in
+`metrics/slot_entry_device.mojo` `metric_slot_run` (the metrics binding's `metric_slots`) and the R^2 table's
+MR_R2_SLOTS / MR_R2_WEIGHTED_SLOTS (metrics/r2_entry_device.mojo; lane SC wave 6, was the score binding's by-name
+`metric_slots`, R^2 only) both run this. Each input is a resident store slot read in
 place (slot >= 0) or the host words at its address uploaded once (`metrics/slot_inputs.mojo` `MetricInputs`); the
 kernels are the by-name entries' (metrics/impl/r2_score.mojo `r2_score_py`, metrics/impl/weighted_scores.mojo
 `weighted_r2_score`) on the same words, so the same bits as the host-input entries.
@@ -46,7 +47,8 @@ def r2_slot_value(mut inputs: MetricInputs, op: Int, addrs: List[Int], slots: Li
 
 def r2_slot_run(op: Int, addrs: List[Int], slots: List[Int], ints: List[Int], floats: List[Float64],
                 outs: List[Int]) raises -> Float64:
-    """The score binding's `metric_slots` body: the R^2 operations of `metric_slot_run`'s table only, with its word
+    """The R^2 table's MR_R2_SLOTS / MR_R2_WEIGHTED_SLOTS body (was the score binding's `metric_slots`): the R^2
+    operations of `metric_slot_run`'s table only, with its word
     counts (MS_R2: 2 inputs, MS_R2_W: 3; one integer n; no floats, no outputs). Called with the GIL released."""
     var want = 2 if op == MS_R2 else (3 if op == MS_R2_W else 0)
     if want == 0:

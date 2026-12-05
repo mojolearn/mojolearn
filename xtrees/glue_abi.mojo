@@ -115,7 +115,13 @@ comptime XT_IMPORT_SHAP_INTERACTIONS = 82
 comptime XT_IMPORT_SHAP_RELEASE_MODEL = 83
 comptime XT_IMPORT_LOAD = 84
 comptime XT_IMPORT_RELEASE = 85
-comptime XT_OP_COUNT = 86
+# ImportedTreeModel's own construction and predict (lane typed-core-L9 wave 6; were the by-name exports
+# x_trees_import_objective / _feature_names / _predict, called by bindings/trees_import_door.mojo with boxed Python
+# values). Its load and release are XT_IMPORT_LOAD / XT_IMPORT_RELEASE above (one operation each, shared with
+# TreeExplainer): its stored texts (objective, feature names), its predict.
+comptime XT_IMPORT_TEXTS = 86
+comptime XT_IMPORT_PREDICT = 87
+comptime XT_OP_COUNT = 88
 
 
 struct XtCall(Copyable, Movable):

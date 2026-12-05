@@ -14,10 +14,7 @@ from xtrees.glue_runs import publish_x_trees_glue, x_trees_glue_vendor, x_trees_
 # The DART entry and the DART member entry moved to bindings/_mojolearn_dart.mojo
 # (lane binding-split-e-1, 2026-11-28), with their two publication lines.
 from core.ensemble_member import ensemble_member_publish_image
-from providers.python.xtrees_api_pyapi_door import register, tree_shap_cache_values_args
-from xtrees import tree_import_device as import_dev
-from xtrees import tree_import_shap_device as import_shap_dev
-from bindings.x_trees_import_args_unpack import ImportPredictArgs, import_load_args
+from providers.python.xtrees_api_pyapi_door import register
 
 
 # F13 measurement audit lives in the binding used by public TreeExplainer.
@@ -32,47 +29,12 @@ from bindings.x_trees_import_args_unpack import ImportPredictArgs, import_load_a
 # parent.
 
 
-def tree_import_shap_contribs_binding(handle: PythonObject, x: PythonObject, dst: PythonObject,
-                                      params: PythonObject, inter: PythonObject) raises -> PythonObject:
-    """ImportedTreeModel.predict(pred_contribs / pred_contrib / pred_interactions) (lane api-gaps-tab): dst Float32
-    in the model's own layout, n x k x (d + 1) [x (d + 1)]."""
-    var a = tree_shap_cache_values_args(params)
-    import_shap_dev.import_shap_contribs(Int(py=handle), Int(py=x), Int(py=dst), a[0], a[1], a[2], Bool(py=inter))
-    return PythonObject(a[0])
-
-
-# Lane gbdt-import-1 (2026-11-29): imported XGBoost / LightGBM models
-# (xtrees/tree_import*.mojo), called only by bindings/trees_import_door.mojo.
-def tree_import_load_binding(source: PythonObject, is_path: PythonObject, format: PythonObject,
-                             meta: PythonObject) raises -> PythonObject:
-    var a = import_load_args(source, is_path, format)
-    return PythonObject(import_dev.import_load(a[0], a[1], a[2], Int(py=meta)))
-
-
-def tree_import_objective_binding(handle: PythonObject) raises -> PythonObject:
-    return PythonObject(import_dev.import_objective(Int(py=handle)))
-
-
-# lane gbdt-gaps-1: the feature names the model file stores, as a list of str (empty when none)
-def tree_import_feature_names_binding(handle: PythonObject) raises -> PythonObject:
-    var names = import_dev.import_feature_names(Int(py=handle))
-    var out = Python.list()
-    for i in range(len(names)):  # small-loop(feature names: PACK, once per load)
-        _ = out.append(PythonObject(names[i]))
-    return out
-
-
-def tree_import_predict_binding(handle: PythonObject, x: PythonObject, dst: PythonObject, params: PythonObject,
-                                missing: PythonObject) raises -> PythonObject:
-    var a = ImportPredictArgs(params, missing)
-    import_dev.import_predict(Int(py=handle), Int(py=x), Int(py=dst), a.n, a.d, a.kind, a.t0, a.t1, a.missing,
-                              a.missing_set)
-    return PythonObject(a.n)
-
-
-def tree_import_release_binding(handle: PythonObject) raises -> PythonObject:
-    import_dev.import_release(Int(py=handle))
-    return PythonObject(0)
+# Deleted (lane L9m, wave 6): ImportedTreeModel's by-name exports x_trees_import_load / _objective /
+# _feature_names / _predict / _release (lane gbdt-import-1) and x_trees_import_shap_contribs (lane api-gaps-tab).
+# Their bodies are the x_trees glue runs XT_IMPORT_LOAD / XT_IMPORT_TEXTS / XT_IMPORT_PREDICT / XT_IMPORT_RELEASE /
+# XT_IMPORT_SHAP_CONTRIBS (xtrees/glue_runs.mojo), which
+# bindings/trees_import_door.mojo and bindings/trees_explainer_native_door.mojo call typed; nothing read them by
+# name any more. Code recoverable at this commit's parent.
 
 
 def x_trees_glue_unkeyed_binding() raises -> PythonObject:
@@ -95,13 +57,6 @@ def build__mojolearn_x_trees() -> PythonObject:
         # (python/mojolearn/_expansion_trees.py) and the boundary tests.
         publish_x_trees_glue(COMPILED_VENDOR)
         m.def_function[x_trees_glue_unkeyed_binding]("x_trees_glue_unkeyed")
-        # lane gbdt-import-1: imported tree models
-        m.def_function[tree_import_load_binding]("x_trees_import_load")
-        m.def_function[tree_import_objective_binding]("x_trees_import_objective")
-        m.def_function[tree_import_predict_binding]("x_trees_import_predict")
-        m.def_function[tree_import_release_binding]("x_trees_import_release")
-        m.def_function[tree_import_feature_names_binding]("x_trees_import_feature_names")
-        m.def_function[tree_import_shap_contribs_binding]("x_trees_import_shap_contribs")  # lane api-gaps-tab
         m.def_function[entry_numeric_mode]("x_trees_numeric_mode")
         m.def_function[entry_vendor]("x_trees_vendor")
         # The DART entry and the DART member entry: bindings/_mojolearn_dart.mojo.

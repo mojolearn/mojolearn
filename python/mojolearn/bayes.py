@@ -306,7 +306,6 @@ class MCMC(_CheckMixin):
         ``(num_chains, n_params)``.
     """
 
-    # py-out-owed: bindings/bayes_mcmc_door.mojo:238 admission loops over data values run in the door
     def __init__(self, sampler, *, num_warmup, num_samples, num_chains=1, thinning=1, postprocess_fn=None,
                  chain_method="parallel", progress_bar=True, jit_model_args=False, device=None):
         self.sampler = sampler

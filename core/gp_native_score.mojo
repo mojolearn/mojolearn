@@ -78,10 +78,10 @@ def _gpr_score_snapshot(source: Int, rows: Int, name: String) raises -> List[Flo
 
 struct GPRScoreSnapshots(Movable):
     """The two forced float32 snapshots of `gpr_score_prepare`, in its order
-    (y_true, then y_pred), each refused when not finite (lane SC, wave 6: the
-    score door takes them at UNPACK, before the metrics image is selected,
-    and the typed entry core/metrics_reg_entry.mojo METRICS_REG_GP_R2 builds
-    and runs the program over them)."""
+    (y_true, then y_pred), each refused when not finite (lane SC, wave 6:
+    shared by `gpr_score_prepare`, which the score door calls at UNPACK
+    before the metrics image is selected, and by the typed entry
+    core/metrics_reg_entry.mojo METRICS_REG_GP_R2 for an outside caller)."""
     var truth: List[Float32]
     var prediction: List[Float32]
 

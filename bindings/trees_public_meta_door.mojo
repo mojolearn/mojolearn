@@ -135,9 +135,11 @@ from bindings.member_owner_unpack import MemberOwner, member_labels_hold
 from bindings.member_held_door import member_held_adopt
 from providers.python.member_ensemble_boundary_door import ensemble_member_pack_leaves, MetaPackLeaves
 from providers.python.member_ensemble_boundary_door import META_PUBLIC_UNITS, META_PUBLIC_RIDGE
+from providers.python.member_ensemble_boundary_door import META_PUBLIC_UNITS_WEIGHTED
 from core.ensemble_member import META_BLOCK_NESTED, META_EXPORT_RELEASE, meta_nonfinite_member
 from core.ensemble_member import META_CAL_NO_SCORES, meta_state_fail_notices
 from core.ensemble_member import MetaMultiRidge, META_MULTI_RIDGE_FIT, meta_ridge_store_take
+from core.ensemble_member import MetaMultiHeld, META_MULTI_HELD_FIT
 from bindings.member_fit_notices_pack import member_fit_notices_raise
 from core.member_abi import (
     MemberCall, member_new, member_call, member_free, MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_OP_CAPABILITIES,
@@ -635,12 +637,8 @@ def _unit_given(mut set: MemberSet, given: PythonObject, unit_n: Int, context: P
     _ = source  # the view reads its buffer through member_set_given above
 
 
-def _fit_units(clones: PythonObject, xs: PythonObject, d: Int, targets: PythonObject, float_targets: Bool,
-               weights: PythonObject, counts: PythonObject, jobs: Int, context: PythonObject,
-               givens: PythonObject) raises:
-    """`_fit_units_drawn` with no row draws and no kind masks asked."""
-    _ = _fit_units_drawn(clones, xs, d, targets, float_targets, weights, counts, jobs, context, givens,
-                         PythonObject(None), False)
+# DELETED (lane L7d, wave 6): `_fit_units`, `_fit_members`, `_fit_members_x` (the MultiOutputClassifier member-set
+# route, its last caller: the class is on the META route, `_multioutput_classifier_fit`); recoverable at e302448748.
 
 
 def _fit_units_drawn(clones: PythonObject, xs: PythonObject, d: Int, targets: PythonObject, float_targets: Bool,
@@ -920,60 +918,6 @@ def _meta_compose(mx: _MetaX, rows: PythonObject, context: PythonObject) raises 
     _ = rows  # read through its address above
     _ = mx.draw
     return out
-
-
-def _fit_members_x(clones: PythonObject, mx: _MetaX, targets: PythonObject, float_targets: Bool,
-                   weights: PythonObject, counts: PythonObject, jobs: Int, context: PythonObject,
-                   givens: PythonObject) raises:
-    """`_fit_members` over `mx` (THE FOLD IN PLACE): every member reads
-    `mx.x` with the fold's rows as its draw; `targets` (per member, fold
-    rows), `weights` (fold rows, or None) and THE GIVEN y tuples of every
-    fold row are put at the base rows once per distinct object.
-
-    RESTORED by audit A7b (wave 5) as MultiOutputClassifier.fit's one route (f2ed0dbf1e text): the META
-    multi kind (core/ensemble_member.mojo `_fit_multi`) lacks two things this route does, so the wave-5
-    switch refused fits the door served: THE UNIT CLASSES (a fold whose rows lack one of an output's classes
-    is fitted on the classes it holds, re-coded, its member labelled with them: `_fit_units_drawn`; the META
-    set raised MEMBER_SET_LACKING instead) and a base's class_weight dict read over each output's own codes
-    (`member_set_admit`; the META admission leaves it pending and its FIT refuses)."""
-    var m = len(clones)
-    if mx.draw is None:
-        _fit_members(clones, mx.x, mx.n, mx.d, targets, float_targets, weights, counts, jobs, context, givens)
-        return
-    var base_targets = Python.list()
-    # No PythonObject carried across iterations (an owned object reassigned in
-    # the loop lowered to "operand #1 does not dominate this use", as
-    # bindings/msel_estimator_native_door.mojo did in round 6): the last
-    # distinct target is named by its index, its take read back from the list.
-    var last = -1
-    for i in range(m):  # driver-loop: over members (one take per distinct target object)
-        if last < 0 or not (targets[i] is targets[last]):
-            last = i
-            _ = py_call(base_targets.append, _meta_take(mx, targets[i], context))
-        else:
-            _ = py_call(base_targets.append, base_targets[i - 1])
-    var base_givens = PythonObject(None)
-    if givens is not None:
-        base_givens = Python.list()
-        for i in range(m):  # driver-loop: over members
-            var g = givens[i]
-            if g is None:
-                _ = py_call(base_givens.append, g)
-            else:
-                # THE GIVEN y of every fold row, read at the base rows through `inv`.
-                _ = py_call(base_givens.append, Python.tuple(g[0], mx.inv, g[2]))
-    _ = _fit_units_drawn(clones, _repeat(mx.x, m), mx.d, base_targets, float_targets,
-                         _repeat(_meta_take(mx, weights, context), m), counts, jobs, context, base_givens,
-                         _repeat(mx.draw, m), False)
-
-
-def _fit_members(clones: PythonObject, X: PythonObject, n: Int, d: Int, targets: PythonObject, float_targets: Bool,
-                 weights: PythonObject, counts: PythonObject, jobs: Int, context: PythonObject,
-                 givens: PythonObject) raises:
-    """`_fit_units` for members that all read the one X (`n` x `d`) and the
-    one sample-weight Array (or None)."""
-    var m = len(clones)
-    _fit_units(clones, _repeat(X, m), d, targets, float_targets, _repeat(weights, m), counts, jobs, context, givens)
 
 
 def _x_finite(Xa: PythonObject, d: Int) raises -> Bool:
@@ -1438,10 +1382,42 @@ def _meta_refuse(ests: PythonObject, classes: Int, owner: String, context: Pytho
                 + " be fitted. Use members that Mojolearn fits natively.")
 
 
+struct _MultiUnits(Movable):
+    """THE UNIT CLASSES of a public MultiOutputClassifier fit (lane L7d, wave 6), read by its UNPACK before
+    the admission (`_multioutput_unit_classes`): `given` (False for every other fit: nothing here is read);
+    per output `held` (the codes its rows hold when they lack one, else empty), `counts` (the class count its
+    unit fits on: the held count, else k_j), `table` (its column's address in THE COLUMN TABLE: the re-coded
+    codes in `recoded` for a lacking output, else its column taken to the base rows) and `lacking`."""
+    var given: Bool
+    var held: List[List[Int32]]
+    var recoded: List[List[Int32]]
+    var counts: List[Int]
+    var table: List[Int]
+    var lacking: List[Bool]
+
+    def __init__(out self):
+        self.given = False
+        self.held = List[List[Int32]]()
+        self.recoded = List[List[Int32]]()
+        self.counts = List[Int]()
+        self.table = List[Int]()
+        self.lacking = List[Bool]()
+
+
 def _meta_member_fit(adm: _MetaAdmitted, model: PythonObject, fields: PythonObject, classifier: Bool, mx: _MetaX,
                     codes: PythonObject, y: PythonObject, weights: PythonObject, classes: PythonObject,
                     active: Active, context: PythonObject, columns: PythonObject,
                     fold_codes: Bool = False) raises:
+    """`_meta_member_fit_units` with no unit classes (every caller but the public MultiOutputClassifier fit)."""
+    var units = _MultiUnits()
+    _meta_member_fit_units(adm, model, fields, classifier, mx, codes, y, weights, classes, active, context, columns,
+                           units, fold_codes)
+
+
+def _meta_member_fit_units(adm: _MetaAdmitted, model: PythonObject, fields: PythonObject, classifier: Bool,
+                           mx: _MetaX, codes: PythonObject, y: PythonObject, weights: PythonObject,
+                           classes: PythonObject, active: Active, context: PythonObject, columns: PythonObject,
+                           mut units: _MultiUnits, fold_codes: Bool = False) raises:
     """THE META ROUTE of a vote / stack / unit fit (lane typed-core-L7, wave 4h; wave 4i: the admission
     is the caller's `_meta_fit_admit`, made before X was admitted, published):
     UNPACK (X as `mx`: a fold's whole base with its rows as the row index,
@@ -1452,11 +1428,14 @@ def _meta_member_fit(adm: _MetaAdmitted, model: PythonObject, fields: PythonObje
     the META state, as the door's set adopted them).
 
     THE COLUMN TABLE (lane 7 wave 5; `columns` not None: the public
-    MultiOutputRegressor fit, a regressor only since audit A7b restored the
-    classifier's door route): `columns` the per-output float32 columns, each
+    MultiOutputRegressor fit): `columns` the per-output float32 columns, each
     of the fold's rows, taken to the base rows one by one (`_meta_take`, as the
-    door's `_fit_members_x` took each distinct target) and handed as
-    MEMBER_Y_COLUMNS: nothing is interleaved or copied again. A regressor's
+    door's deleted `_fit_members_x` took each distinct target) and handed as
+    MEMBER_Y_COLUMNS: nothing is interleaved or copied again. The public
+    MultiOutputClassifier fit (lane L7d, wave 6; `units.given`) hands its int32
+    code columns already taken, its table (a lacking output's re-coded codes),
+    each unit's class count and THE UNIT CLASSES (`META_MULTI_HELD_FIT`); a
+    re-coded output's column is offered no pin. A regressor's
     GIVEN y is gathered per output (`_given_rows`, column j) only when the
     META state reads it (its MEMBER_READS_Y_GIVEN), as the door's set
     gathered it only for a member that reads it; the caller checked the
@@ -1481,7 +1460,12 @@ def _meta_member_fit(adm: _MetaAdmitted, model: PythonObject, fields: PythonObje
     # THE COLUMN TABLE: each output's column at the base rows, and their addresses (the table the FIT reads).
     var taken = Python.list()
     var table = List[Int]()
-    if multi:
+    if multi and units.given:
+        # THE UNIT CLASSES (lane L7d, wave 6): the caller took each column to the base rows and re-coded the
+        # lacking ones before its admission; its table is THE COLUMN TABLE.
+        taken = columns
+        table = units.table.copy()
+    elif multi:
         for j in range(len(columns)):  # driver-loop: over the outputs (one take per column, as the door's set)
             var col = _meta_take(mx, columns[j], context)
             _ = py_call(taken.append, col)
@@ -1504,6 +1488,9 @@ def _meta_member_fit(adm: _MetaAdmitted, model: PythonObject, fields: PythonObje
     var y_pin = 0
     var w_pin = 0
     var y_tokens = List[Int]()  # THE COLUMN PINS (THE COLUMN TABLE): one token per output column, or none
+    var held_box = MetaMultiHeld(List[List[Int32]]())  # THE UNIT CLASSES the FIT reads (filled when given)
+    if units.given:
+        held_box.held = units.held.copy()
     var call = member_new(adm.owner.plan)
     try:
         # The META state's capabilities (the GIL decision below, and whether it reads THE GIVEN y), read
@@ -1513,6 +1500,12 @@ def _meta_member_fit(adm: _MetaAdmitted, model: PythonObject, fields: PythonObje
         if multi:
             call.y = MemberMatrix(Int(table.unsafe_ptr()), n, len(table), MEMBER_I32 if classifier else MEMBER_F32)
             call.flags = MEMBER_Y_COLUMNS
+            if units.given:
+                # THE UNIT CLASSES: each unit's class count (held or k_j) and the held codes the FIT keeps for the
+                # PACK (core `META_MULTI_HELD_FIT`: no second cover pass).
+                call.class_counts = Int(units.counts.unsafe_ptr())
+                call.params = Int(UnsafePointer(to=held_box))
+                call.param_count = META_MULTI_HELD_FIT
         else:
             call.y = MemberMatrix(trees_address(yt), n, 1, MEMBER_I32 if classifier else MEMBER_F32)
         if wt is not None:
@@ -1566,7 +1559,12 @@ def _meta_member_fit(adm: _MetaAdmitted, model: PythonObject, fields: PythonObje
             pin = member_pin_take(mx.x, 1)
             if multi:
                 for j in range(len(taken)):  # driver-loop: over the outputs (one reference on each column)
-                    y_tokens.append(member_pin_take(taken[j], 1))
+                    # A re-coded output's unit reads its re-coded codes, not the column: no reference (the door's
+                    # set offered a re-coded unit no target object, `member_set_resident_inputs`).
+                    if units.given and units.lacking[j]:
+                        y_tokens.append(0)
+                    else:
+                        y_tokens.append(member_pin_take(taken[j], 1))
             else:
                 y_pin = member_pin_take(yt, 1)
             w_pin = member_pin_take(wt, 1) if wt is not None else 0
@@ -1635,6 +1633,9 @@ def _meta_member_fit(adm: _MetaAdmitted, model: PythonObject, fields: PythonObje
     _ = len(given_store)
     _ = len(given_columns)
     _ = len(given_table)
+    _ = len(held_box.held)  # THE UNIT CLASSES, read through `call.params` by the FIT
+    _ = len(units.recoded)  # the re-coded columns, read in place by the FIT and the nested states until their pack
+    _ = len(units.counts)
     _ = adm.owner.published  # the owner's pins keep the images loaded through the calls above
 
 
@@ -3162,12 +3163,23 @@ def _label_columns(Y: PythonObject, xt: PythonObject, context: PythonObject) rai
 
 def _multioutput_classifier_fit(model: PythonObject, X: PythonObject, y: PythonObject, sample_weight: PythonObject,
                                 context: PythonObject) raises -> PythonObject:
-    """MultiOutputClassifier.fit: the member set over the output columns (`_fit_members_x`). RESTORED by audit
-    A7b (wave 5) to the f2ed0dbf1e route, the class's one route: the wave-5 META switch (fd702cc818) refused a
-    model-selection fold that lacks one of an output's classes (MEMBER_SET_LACKING) and a base whose
-    class_weight is a dict, both of which this route fits (see `_fit_members_x`)."""
+    """MultiOutputClassifier.fit on THE META ROUTE (lane L7d, wave 6): UNPACK (the door's, in its order: X, the
+    y checks, the base, the device, the weights, each output's label encoding, then THE UNIT CLASSES of each
+    output on the fit's rows, moved from the door's `_fit_units_drawn` unchanged) -> one META admission over
+    each output's labels (a class_weight dict read over them, a META base admitted per output, a kind whose fit
+    reads no target: `_admit_multi_outputs`) -> one META member FIT (THE COLUMN TABLE: each output's codes, a
+    lacking output's re-coded; its class count; no second cover pass) -> PACK (each output's member labelled
+    with the codes its rows hold, the units adopted). A refused admission raises the door's words: the door's
+    own admissions replayed in output order (`_multioutput_classifier_refuse`, failure path only). Deleted:
+    the door's member-set route `_fit_members_x` (recoverable at e302448748).
+
+    Per site: loop = one public fit; old = m clones, per output a take, a class pass (and a re-code for a
+    lacking output), an admission, then the set's scans, fits, packs and adoptions; new = the same takes,
+    class passes and re-codes, one META admission (one leaf admission and m class_weight tables, or m
+    admissions of a META base, as the door), the same scans, fits, packs and adoptions, m clones in the PACK;
+    no added copy, scan or upload."""
     var b = trees_builtins()
-    var jobs = _jobs(model, False)
+    _ = _jobs(model, False)  # its words only, first, as the door read it (the META FIT runs its own workers)
     # THE FOLD IN PLACE (lane vdf-meta3): a DeviceRows fold is read out of its base (`_meta_x_fit`).
     var mx = _meta_x_fit(X, context)
     var n = mx.n
@@ -3189,9 +3201,9 @@ def _multioutput_classifier_fit(model: PythonObject, X: PythonObject, y: PythonO
     var weights = _member_weights(Python.list(PythonObject(None)), Python.list(est), sample_weight, n, context)
     var fitted = Python.list()
     var classes = Python.list()
-    # One clone, one encoded code column and one class count per output
-    # column; the columns are independent members fitted together below.
-    var clones = Python.list()
+    # One encoded code column and one class count per output column; the
+    # columns are independent units fitted together below (their clones are
+    # made by the PACK, one per output, as the door made them here).
     var code_columns = Python.list()
     var counts = Python.list()
     # The label steps run on the estimator's device (labels_scope), read once.
@@ -3207,7 +3219,6 @@ def _multioutput_classifier_fit(model: PythonObject, X: PythonObject, y: PythonO
         _set(model, "classes_", classes)
         for j in range(m):  # driver-loop: over the output columns (one member each)
             var labels = trees_encode_labels(_copy_block(T, j * rows_n, (j + 1) * rows_n, String(T.dtype), context), label_context)
-            _ = py_call(clones.append, _clone(est, device, origin, context))
             _ = py_call(code_columns.append, labels.codes)
             _ = py_call(counts.append, PythonObject(len(labels.classes)))
             _ = py_call(classes.append, labels.classes)
@@ -3228,16 +3239,108 @@ def _multioutput_classifier_fit(model: PythonObject, X: PythonObject, y: PythonO
         for j in range(m):  # driver-loop: over the output columns (one member each)
             var column = py_call(b.list, py_call(b.map, py_call(getter, PythonObject(j)), rows))  # cpu-route: label objects (str/mixed) no Array holds, one output column at a time
             var labels = trees_encode_labels(column, label_context)
-            _ = py_call(clones.append, _clone(est, device, origin, context))
             _ = py_call(code_columns.append, labels.codes)
             _ = py_call(counts.append, PythonObject(len(labels.classes)))
             _ = py_call(classes.append, labels.classes)
-    _fit_members_x(clones, mx, code_columns, False, weights, counts, jobs, context, PythonObject(None))
-    for j in range(len(clones)):  # driver-loop: over the output columns (one member each)
-        _ = py_call(fitted.append, clones[j])
-    _set(model, "n_features_in_", PythonObject(mx.d))
-    _set(model, "_fitted", PythonObject(True))
+    var m = len(code_columns)
+    if m == 0:
+        # No output column: the door's set fitted no unit (nothing admitted, nothing scanned).
+        _set(model, "n_features_in_", PythonObject(mx.d))
+        _set(model, "_fitted", PythonObject(True))
+        return model
+    # THE UNIT CLASSES (the door's `_fit_units_drawn` pass, moved): each output's column at the base rows, its
+    # held classes on the fit's rows, a lacking one re-coded; and the labels each output's unit is admitted and
+    # packed over.
+    var units = _MultiUnits()
+    var read = _multioutput_unit_classes(mx, code_columns, counts, context, units)
+    var taken = read[0]
+    var unit_labels = read[1]
+    var fields = py_fields(model)
+    var adm = _meta_fit_admit(model, fields, unit_labels, context,
+                              META_PUBLIC_UNITS_WEIGHTED if weights is not None else META_PUBLIC_UNITS)
+    if not adm.owner.published:
+        _multioutput_classifier_refuse(adm, est, device, origin, _owner(model), mx, units, unit_labels, weights,
+                                       context)
+    _meta_member_fit_units(adm, model, fields, True, mx, PythonObject(None), y, weights, classes,
+                           Active(Python.list(PythonObject(None)), Python.list(est)), context, taken, units)
+    _ = taken  # the columns at the base rows, read in place by the FIT through THE COLUMN TABLE
+    _ = len(units.recoded)
     return model
+
+
+def _multioutput_unit_classes(mx: _MetaX, code_columns: PythonObject, counts: PythonObject, context: PythonObject,
+                              mut units: _MultiUnits) raises -> PythonObject:
+    """THE UNIT CLASSES of a public MultiOutputClassifier fit (lane L7d, wave 6; the door's `_fit_units_drawn`
+    pass, f2ed0dbf1e :726-763, moved here unchanged): per output its int32 codes taken to the base rows
+    (`_meta_take`, as `_fit_members_x` took each target), the classes its rows hold (core/member_unit_classes.mojo
+    `member_unit_classes` at the fold's row draw: a lacking output's held codes, else empty) and, for a lacking
+    one, its codes re-coded onto them (`member_unit_recode`, the base rows). Fills `units` (the column table,
+    each unit's class count and held codes) and answers (the taken columns, per output the labels its unit is
+    admitted and packed over: the held codes, else 0 .. k_j-1). Each pass splits its rows across the host cores.
+
+    Per site: loop = one public fit, over the outputs; old = one take, one class pass and (lacking) one re-code
+    per output; new = the same."""
+    var b = trees_builtins()
+    var taken = Python.list()
+    var labels = Python.list()
+    units.given = True
+    var draw = trees_address(mx.draw) if mx.draw is not None else 0
+    for j in range(len(code_columns)):  # driver-loop: over the outputs (one take, one class pass each)
+        var col = _meta_take(mx, code_columns[j], context)
+        _ = py_call(taken.append, col)
+        var k = Int(py=counts[j])
+        var col_n = Int(py=col.shape[0])
+        var address = trees_address(col)
+        # A drawn unit's held classes are those of its drawn rows (int32 row numbers).
+        var held = member_unit_classes(address, draw, False, mx.n if draw != 0 else col_n, k)
+        _ = col  # read through its address above
+        if len(held) > 0:
+            units.recoded.append(member_unit_recode(address, col_n, k, held))
+            units.table.append(Int(units.recoded[len(units.recoded) - 1].unsafe_ptr()))
+            units.counts.append(len(held))
+            units.lacking.append(True)
+            var held_labels = Python.list()
+            for c in range(len(held)):  # driver-loop: over the unit's held classes (a few labels)
+                _ = py_call(held_labels.append, PythonObject(Int(held[c])))
+            _ = py_call(labels.append, held_labels)
+        else:
+            units.table.append(address)
+            units.counts.append(k)
+            units.lacking.append(False)
+            _ = py_call(labels.append, py_call(b.list, py_call(b.range, PythonObject(k))))
+        units.held.append(held^)
+    _ = mx.draw  # read through its address above
+    return Python.tuple(taken, labels)
+
+
+def _multioutput_classifier_refuse(adm: _MetaAdmitted, est: PythonObject, device: PythonObject, origin: String,
+                                   owner_name: String, mx: _MetaX, units: _MultiUnits, unit_labels: PythonObject,
+                                   weights: PythonObject, context: PythonObject) raises:
+    """THE REFUSAL of a public MultiOutputClassifier fit (failure path only): the META admission answered
+    False or raised, so the door's own admissions are replayed in output order on one clone each, as its member
+    set admitted them (`member_set_admit_or_raise`: a held output's labels its held codes, else none, so the
+    codes 0 .. k_j-1; its class count), and the first refusal raises in the words of whoever refuses (a foreign
+    class, a family's own refusal, a class_weight dict refused over that output's labels, no native fit,
+    weights it does not read). Nothing is fitted. If every output is admitted there, the META admission's own
+    words (or the set's last words)."""
+    var b = trees_builtins()
+    var set = MemberSet(trees_address(mx.x), mx.base_rows, mx.d, MEMBER_I32, MEMBER_I32)
+    var w_address = trees_address(weights) if weights is not None else 0
+    var draw = trees_address(mx.draw) if mx.draw is not None else 0
+    var draw_n = mx.n if draw != 0 else 0
+    try:
+        for j in range(len(units.table)):  # driver-loop: over the outputs (failure path only, one admission each)
+            set.labels = unit_labels[j] if units.lacking[j] else PythonObject(None)
+            member_set_admit_or_raise(set, _clone(est, device, origin, context), units.table[j], w_address, draw,
+                                      draw_n, 0, 0, units.counts[j], context, b)
+    finally:
+        set.labels = PythonObject(None)
+        member_set_release(set)
+    _ = weights  # its address was handed above
+    _ = mx.draw
+    if adm.failure.byte_length() != 0:
+        raise Error(adm.failure)
+    _meta_refuse(Python.list(est), units.counts[0], owner_name, context, PythonObject(None))
 
 
 def _multioutput_member_codes(model: PythonObject, X: PythonObject, mx: _MetaX,

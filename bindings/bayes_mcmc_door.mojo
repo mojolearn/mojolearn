@@ -42,6 +42,7 @@ from bayes.samplers import (
     EI_DIVERGING, EI_STEPS, EI_DEPTH, EI_COUNT, BAYES_MAX_HMC_STEPS, workspace_stride, word_of,
 )
 from bayes.run import McmcRequest, Words, run_host
+from bayes.door_run import bayes_check_labels, bayes_check_sigma, bayes_init_points
 # lane nf-usermodels (2026-12-01): mojolearn.bayes.UserModel (a log density stated as a program)
 from bayes.usermodel_body import MODEL_USER, user_scratch_words, user_site_size
 from bindings.bayes_usermodel_door import (
@@ -234,10 +235,7 @@ def _model(model: PythonObject, b: PythonObject, context: PythonObject) raises -
         if _count(y) != n or len(y.shape) > 2 or (len(y.shape) == 2 and y.shape[1] != 1):
             raise Error("ValueError: " + who + ": y must hold one value per row of X (" + String(n) + ")")
         if kind == MODEL_LOGREG:
-            var yp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=y.addr)
-            for i in range(n):  # admission: every label 0 or 1
-                if yp[i] != Float32(0.0) and yp[i] != Float32(1.0):
-                    raise Error("ValueError: LogisticRegressionModel: y must hold 0 and 1 (or False and True)")
+            bayes_check_labels(y.addr, n)  # RUN: bayes/door_run.mojo (moved unchanged, lane typed-core-L9 wave 6)
         var intercept = _flag(family_raw_get(model, "fit_intercept"), b)
         var s0 = _positive(family_raw_get(model, "prior_scale"), b, who, "prior_scale")
         var s1 = _positive(family_raw_get(model, "intercept_scale"), b, who, "intercept_scale")
@@ -255,10 +253,7 @@ def _model(model: PythonObject, b: PythonObject, context: PythonObject) raises -
         if len(s.shape) != 1 or s.shape[0] != nj:
             raise Error("ValueError: HierarchicalNormalModel: sigma must hold one value per group (" + String(nj)
                         + ")")
-        var sp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=s.addr)
-        for j in range(nj):  # admission: every standard error positive
-            if not (sp[j] > Float32(0.0)):
-                raise Error("ValueError: HierarchicalNormalModel: sigma must be positive")
+        bayes_check_sigma(s.addr, nj)  # RUN: bayes/door_run.mojo (moved unchanged, lane typed-core-L9 wave 6)
         var s1 = _positive(family_raw_get(model, "mu_scale"), b, who, "mu_scale")
         var s2 = _positive(family_raw_get(model, "tau_scale"), b, who, "tau_scale")
         return _Model(kind, 0, nj, False, 1.0, s1, s2, y^, s^)
@@ -397,19 +392,15 @@ def bayes_mcmc_run(args: PythonObject, context: PythonObject) raises -> PythonOb
     if has_init:
         var ib = _f32(args[2], who, "init_params", context)
         var ic = _count(ib)
-        var ip = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=ib.addr)
+        # the copies: bayes/door_run.mojo `bayes_init_points` (moved unchanged, lane typed-core-L9 wave 6)
         if len(ib.shape) == 1 and ic == d:
-            init_list = List[Float32](length=chains * d, fill=Float32(0.0))
-            for c in range(chains):  # admission: the one point given to every chain
-                for i in range(d):
-                    init_list[c * d + i] = ip[i]
+            init_list = bayes_init_points(ib.addr, d, chains, True)
         elif len(ib.shape) == 2 and ib.shape[0] == chains and ib.shape[1] == d:
-            init_list = List[Float32](length=chains * d, fill=Float32(0.0))
-            for i in range(chains * d):  # admission: one copy into the call's own words
-                init_list[i] = ip[i]
+            init_list = bayes_init_points(ib.addr, d, chains, False)
         else:
             raise Error("ValueError: MCMC.run: init_params must have shape (" + String(d) + ",) or ("
                         + String(chains) + ", " + String(d) + ") (the unconstrained parameters)")
+        _ = ib^  # alive until the copy above read its words
     var fields = args[3]
     var n_fields = Int(py=py_call(b.len, fields))
     for i in range(n_fields):  # admission: every requested extra field is known

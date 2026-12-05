@@ -92,11 +92,19 @@ METHOD_OP = {
     # mcd_public_query, lda_public_query, iso_public_reconstruction_error).
     "get_covariance": ["TRANSFORM"], "get_precision": ["TRANSFORM"], "mahalanobis": ["SCORE_SAMPLES"],
     "perplexity": ["SCORE"], "reconstruction_error": ["TRANSFORM"],
+    # a forecaster's `forecast` (ARIMA's steps ahead of its fitted series; Theta's and ETS's fit of a new series, then
+    # its steps ahead) is THE FORECAST FORM of core/member_abi.mojo: a FORECAST-capable member's FIT and PREDICT
+    # (lane L10, wave 6; read from the member's capability word, `CAN_FORECAST_RE`)
+    "forecast": ["FORECAST", "FIT", "PREDICT"],
 }
 BOILER = {"get_params", "set_params", "get_metadata_routing", "set_output", "get_feature_names_out",
           "fit_predict_proba", "check", "vendor_used", "numeric_mode_used"}
 OP_RE = re.compile(r"operation\s*==\s*MEMBER_OP_(\w+)")
 FAMILY_QUERY_RE = re.compile(r"&\s*MEMBER_FAMILY_QUERY\b")
+#: a member whose capability word carries MEMBER_CAN_FORECAST (`| MEMBER_CAN_FORECAST` in its capabilities)
+CAN_FORECAST_RE = re.compile(r"\|\s*MEMBER_CAN_FORECAST\b")
+#: a member operation called (`member_call(plan.member, MEMBER_OP_PREDICT, call)`), its definition excluded
+MEMBER_CALL_RE = re.compile(r"(?<!def )\bmember_call\(")
 IMPORT_RE = re.compile(r"^from ([\w.]+) import", re.M)
 OPS_LIST_RE = re.compile(r'^comptime \w+_OPERATIONS = "([^"]*)"', re.M)
 
@@ -163,18 +171,22 @@ def scan_file(path):
     """(path, names_python, code_lines, member families it publishes, the
     member modules it imports, the operations it dispatches, its by-name
     crossing lines, (entry registrations, defined functions, imported door
-    modules)) of one Mojo file."""
+    modules, whether it is a member boundary door that runs a member
+    operation)) of one Mojo file."""
     text = read(path)
     code = sum(1 for line in text.splitlines() if line.strip() and not line.lstrip().startswith("#"))
     fams = tuple(sorted(set(SITE_RE.findall(text))))
     mods = tuple(m for m in IMPORT_RE.findall(text) if "member" in m) if fams else ()
     ops = ()
     byname = ()
-    links = ((), (), ())
+    links = ((), (), (), False)
     base = os.path.basename(path)
     if path.startswith(("bindings/", "providers/")):
         regs = tuple((m.group(1) or m.group(3), m.group(2) or m.group(4)) for m in REG_RE.finditer(text))
-        links = (regs, tuple(DEF_RE.findall(text)), tuple(sorted(set(DOOR_IMPORT_RE.findall(text)))))
+        # a member boundary door (`member_<family>_boundary_door.mojo` and its siblings, pyout-w3.md) that calls a
+        # member operation: the operations it dispatches run on the member (lane L10, wave 6)
+        runs_member = base.startswith("member_") and MEMBER_CALL_RE.search(text) is not None
+        links = (regs, tuple(DEF_RE.findall(text)), tuple(sorted(set(DOOR_IMPORT_RE.findall(text)))), runs_member)
     if path.startswith(("bindings/", "providers/")) and not base.startswith(OPN_TABLE_FILES):
         found = set(OP_EQ_RE.findall(text))
         if not base.endswith("_keys_unpack.mojo"):
@@ -196,7 +208,7 @@ def resolve_attr_calls(rows):
     is a compiled entry registered by exactly one function (a read-back registered by many, `numeric_mode` or
     `vendor`, is not a crossing)."""
     fns = collections.defaultdict(set)
-    for _, _, _, _, _, _, _, (regs, _, _) in rows:
+    for _, _, _, _, _, _, _, (regs, _, _, _) in rows:
         for fn, name in regs:
             fns[name].add(fn)
     out = []
@@ -285,6 +297,8 @@ def published_ops(repo, rows):
             # (predict_joint_log_proba, sample_y, log_marginal_likelihood(theta), latent_mean_and_variance)
             if FAMILY_QUERY_RE.search(text):
                 found.add("FAMILY_QUERY")
+            if CAN_FORECAST_RE.search(text):
+                found.add("FORECAST")
         for fam in fams:
             ops[fam] |= found
     return ops
@@ -356,11 +370,12 @@ def _owed(lines, node):
     return tuple(out)
 
 
-def python_classes(repo, functions=None, infos=None):
+def python_classes(repo, functions=None, infos=None, method_ops=None):
     """{(file, class): (methods, mark, predict_only, bases)} of python/mojolearn; with `functions` (a dict) also
     {(file, function): candidate operation names} of its module-level functions, from the same parse; with `infos`
     (a dict) also {(file, name): (candidate names, owed markers, called module functions, parameter count)} of each
-    class and module-level function (lane typed-core-L8 wave 5b: classes are traced as functions are)."""
+    class and module-level function (lane typed-core-L8 wave 5b: classes are traced as functions are); with
+    `method_ops` (a dict) also {(file, class, method): the operation names its body hands the native call}."""
     classes, by_name = {}, collections.defaultdict(list)
     pkg = os.path.join(repo, "python/mojolearn")
     for root, _, fs in os.walk(pkg):
@@ -409,6 +424,9 @@ def python_classes(repo, functions=None, infos=None):
                             methods.add(st.name)
                             # per method (wave 6 lane L3e): its own native-call candidates
                             METHOD_CANDS[(path, node.name, st.name)] = _member_ops(st)
+                            if method_ops is not None:
+                                # the operation names its body hands the native call (lane L10, wave 6)
+                                method_ops[(path, node.name, st.name)] = _function_ops(st)
                     elif isinstance(st, ast.Assign):
                         for t in st.targets:
                             if not isinstance(t, ast.Name):
@@ -484,7 +502,7 @@ def entry_doors(rows_scanned, depth=1):
     defined = {}
     regs = {}
     fns = collections.defaultdict(list)
-    for path, _, _, _, _, _, _, (r, defs, imps) in rows_scanned:
+    for path, _, _, _, _, _, _, (r, defs, imps, _) in rows_scanned:
         imports[path] = [m.replace(".", "/") + ".mojo" for m in imps]
         for d in defs:
             defined.setdefault(d, path)
@@ -823,6 +841,37 @@ def _owed_text(repo, owed):
     return "OWED " + "; ".join(parts)
 
 
+def method_operations(key, method, classes, by_name, method_ops, seen=None):
+    """(operation names, defining file) of `method` as the class `key` resolves it (its own definition, else its
+    bases', same-module first, as `class_view`); None when no class defines it."""
+    seen = seen if seen is not None else set()
+    if key in seen or key not in classes:
+        return None
+    seen.add(key)
+    if (key[0], key[1], method) in method_ops:
+        return method_ops[(key[0], key[1], method)], key[0]
+    for b in classes[key][3]:
+        cands = by_name.get(b, [])
+        if cands:
+            same = [c for c in cands if c[0] == key[0]]
+            found = method_operations((same or cands)[0], method, classes, by_name, method_ops, seen)
+            if found is not None:
+                return found
+    return None
+
+
+def served_by_member(key, method, classes, by_name, method_ops, module_mapped, member_door_ops):
+    """A public method with no ABI operation of its name that the member serves anyway (lane L10, wave 6), read from
+    the source: every operation name its body hands the native call is (a) one a mapped method of a class in the same
+    module issues (`step` issues `predict` / `predict_proba`'s own operation), or (b) dispatched by a member boundary
+    door that runs member operations (`hidden_sequence`: providers/python/member_rnn_boundary_door.mojo)."""
+    found = method_operations(key, method, classes, by_name, method_ops)
+    if found is None or not found[0]:
+        return False
+    names, path = found
+    return all(o in module_mapped.get(path, ()) or o in member_door_ops for o in names)
+
+
 def class_bases(key, classes, by_name, seen=None):
     """Every base name of a class, through the package's own classes (builtin bases kept by name)."""
     seen = seen if seen is not None else set()
@@ -899,8 +948,16 @@ def surface(repo, rows_scanned):
     entries = entry_functions(repo)
     functions = {}
     infos = {}
-    classes, by_name = python_classes(repo, functions, infos)
+    method_ops = {}
+    classes, by_name = python_classes(repo, functions, infos, method_ops)
     doors = door_operations(rows_scanned)
+    # (lane L10, wave 6) the operations of a module's ABI-named methods, and those a member boundary door dispatches
+    module_mapped = collections.defaultdict(set)
+    for (p, _, m), names in method_ops.items():
+        if m in METHOD_OP:
+            module_mapped[p] |= names
+    member_doors = {path for path, *_, links in rows_scanned if links[3]}
+    member_door_ops = {op for op, files in doors.items() if any(f in member_doors for f in files)}
     by_entry = entry_doors(rows_scanned)
     module_cache = {}
     trees = {}
@@ -982,6 +1039,9 @@ def surface(repo, rows_scanned):
                         native = []
                         for m in public:
                             if m in METHOD_OP:
+                                continue
+                            if served_by_member(cands[0], m, classes, by_name, method_ops, module_mapped,
+                                                member_door_ops):
                                 continue
                             owner = _method_owner(cands[0], m, classes, by_name)
                             if owner is None:

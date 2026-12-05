@@ -49,7 +49,10 @@ from bindings.native_array_storage_door import native_array_unfilled
 from core.native_array_layout import NativeArrayLayout, native_matrix_shape
 from bindings.member_owner_unpack import MemberOwner
 from bindings.member_held_owner_unpack import member_held_type_ready
-from bindings.member_held_view_door import member_held_view_keep, member_held_view, member_held_route_plan
+from bindings.member_held_view_door import (
+    member_held_object_keep, member_held_view_identify, member_held_object_view, member_held_object_extra,
+    member_held_key, member_held_route_plan,
+)
 from bindings.member_view_array_pack import member_view_array
 from bindings.scaler_keys_unpack import scaler_keys
 from bindings.scaler_native_run import scaler_mode_code, scaler_host_refuse, scaler_check_features
@@ -155,25 +158,40 @@ def _pack_views(model: PythonObject, fields: PythonObject, run: PythonObject, pl
         raise error^
     var with_mean = plan.params[1] != 0.0
     var with_std = plan.params[2] != 0.0
-    # The held views: mean_ (row 0) and scale_ (row 2), the two rows the transform reads (0 where None).
-    var views: List[Int] = [stats if with_mean or with_std else 0, stats + 8 * d if with_std else 0]
+    # THE OBJECT FORM (wave 6): the held keys are mean_ (row 0) and scale_ (row 2), the two rows the transform reads,
+    # as (row address or 0 where None, the published object or None); the extra var_ (row 1), which partial_fit reads.
     var words: List[Float64] = [Float64(d), plan.params[1], plan.params[2]]
-    var owner = member_held_view_keep(model, entries, run, entries, plan, state, views^, words^)
+    var owner = member_held_object_keep(model, entries, run, entries, plan, state, words^)
     var nk = scaler_keys()
     var output_context = py_item(run, nk[].k_output_context)
+    var published = List[PythonObject](capacity=3)
     if not fit:
         var names = Python.tuple("mean_", "var_", "scale_")
         for k in range(3):  # small-loop(stats: the three fitted rows, once per import)
+            var row = PythonObject(None)
             if py_get(fields, names[k]) is not None:
-                py_setitem(fields, names[k], member_view_array(owner, stats + 4 * k * d, d, 0, "<f4", output_context))
+                row = member_view_array(owner, stats + 4 * k * d, d, 0, "<f4", output_context)
+                py_setitem(fields, names[k], row)
+            published.append(row)
+    else:
+        published.append(member_view_array(owner, stats, d, 0, "<f4", output_context)
+                         if with_mean or with_std else PythonObject(None))
+        published.append(member_view_array(owner, stats + 4 * d, d, 0, "<f4", output_context)
+                         if with_std else PythonObject(None))
+        published.append(member_view_array(owner, stats + 8 * d, d, 0, "<f4", output_context)
+                         if with_std else PythonObject(None))
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, published[0], stats if with_mean or with_std else 0)
+    member_held_key(keys, published[2], stats + 8 * d if with_std else 0)
+    var extras = List[Int](capacity=2)
+    member_held_key(extras, published[1], stats + 4 * d if with_std else 0)
+    member_held_view_identify(owner, keys, extras)
+    if not fit:
         return owner
     var seen = scaler_member_seen(plan, call, kind, scalar, d, run)
-    py_setitem(fields, nk[].k_mean_, member_view_array(owner, stats, d, 0, "<f4", output_context)
-               if with_mean or with_std else PythonObject(None))
-    py_setitem(fields, nk[].k_var_, member_view_array(owner, stats + 4 * d, d, 0, "<f4", output_context)
-               if with_std else PythonObject(None))
-    py_setitem(fields, nk[].k_scale_, member_view_array(owner, stats + 8 * d, d, 0, "<f4", output_context)
-               if with_std else PythonObject(None))
+    py_setitem(fields, nk[].k_mean_, published[0])
+    py_setitem(fields, nk[].k_var_, published[1])
+    py_setitem(fields, nk[].k_scale_, published[2])
     py_setitem(fields, nk[].k_n_features_in_, d)
     py_setitem(fields, nk[].k_n_samples_seen_, seen)
     py_setitem(fields, nk[].k_numeric_mode_, mode)
@@ -283,14 +301,16 @@ def _held(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
     var with_std = _bool(py_item(fields, nk[].k_with_std_), run)
     var mean = py_item(fields, nk[].k_mean_)
     var scale = py_item(fields, nk[].k_scale_)
-    var scale_address = held_field_address(scale)
-    var views: List[Int] = [held_field_address(mean), scale_address]
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, mean, held_field_address(mean))
+    member_held_key(keys, scale, held_field_address(scale))
     var words: List[Float64] = [Float64(d), 1.0 if with_mean else 0.0, 1.0 if with_std else 0.0]
-    var held = member_held_view(model, entries, run, views, words)
+    var held = member_held_object_view(model, entries, run, keys, words)
     if held.published and partial:
+        # partial_fit also reads var_: the owner's extra (the same block's row 1).
         var spread = py_item(fields, nk[].k_var_)
         if with_std:
-            if spread is None or held_field_address(spread) != scale_address - 4 * d:
+            if spread is None or not member_held_object_extra(held, 0, spread, held_field_address(spread)):
                 held.published = False
         elif spread is not None:
             held.published = False

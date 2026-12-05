@@ -35,7 +35,13 @@ same runner, the same result words; no value change):
     door its image's). Host codes only, no weights; head words 8 and 9: the
     binary64 fraction.
 For both, `labels` = k = the label count; a code is in [-1, labels) (-1 or
-any code outside the labels never matches).
+any code outside the labels never matches). For both, address word 5 is
+what the caller ALREADY BUILT (0: the entry builds it): METRICS_CLS_ACCURACY
+the address of a `LabelAccuracyPlan` for (n, labels, weighted), the
+COPY operation the address of a `GPCAccuracyProgram` (its codes are then
+not read: words 0 and 1 may be 0). An in-image door builds them where its
+old code did, so the plan's one refusal (the Int32 arena bound) keeps its
+place before the image and the inputs are opened (audit ASC, wave 6).
 
 THE OPERATION WORD: the program (`CLS_*` of bindings/mcls_classify_run.mojo,
 or the two above; 0 .. METRICS_CLS_OPERATION_COUNT - 1), plus `METRICS_CLS_OP_ADMITTED` when the
@@ -88,16 +94,19 @@ from bindings.arena_prog_run import MetricRoute, metric_slots_run
 from bindings.mcls_classify_run import (
     cls_request_run, CLS_PROGRAMS, CLS_HEAD_WORDS, CLS_CLR, CLS_KAPPA,
 )
-from core.labels_accuracy_plan import label_accuracy_plan
+from core.labels_accuracy_plan import LabelAccuracyPlan, label_accuracy_plan
 from core.gp_native_accuracy import GPCAccuracyProgram
 
 comptime METRICS_CLS_ABI = "mojolearn.metrics.classification.v1"
+# The operation codes are fixed words, never derived from CLS_PROGRAMS: a CLS
+# program appended later takes 11, never 9 or 10 (audit ASC, wave 6; the
+# assert in `metrics_cls_entry_v1` stops a build that would reuse them).
 #: accuracy_score's COUNT program (the classifiers' score; lane SC, wave 6).
-comptime METRICS_CLS_ACCURACY = CLS_PROGRAMS
+comptime METRICS_CLS_ACCURACY = 9
 #: The accuracy over its own arena copy (GaussianProcessClassifier and SVC
 #: score; lane SC, wave 6).
-comptime METRICS_CLS_ACCURACY_COPY = CLS_PROGRAMS + 1
-comptime METRICS_CLS_OPERATION_COUNT = CLS_PROGRAMS + 2
+comptime METRICS_CLS_ACCURACY_COPY = 10
+comptime METRICS_CLS_OPERATION_COUNT = 11
 #: The accuracy head: the COUNT program's 11 result words.
 comptime METRICS_CLS_ACCURACY_WORDS = 11
 #: Bit 20 of the operation word: the caller admitted the label counts.
@@ -119,19 +128,19 @@ comptime METRICS_CLS_FLAG_VALUES_ADMITTED = 64
 comptime METRICS_CLS_OPERATIONS = "0 precision_recall_fscore_support,fbeta_score beta2;1 jaccard_score -;2 balanced_accuracy_score -;3 matthews_corrcoef -;4 multilabel_confusion_matrix -;5 hamming_loss,zero_one_loss -;6 cohen_kappa_score -;7 class_likelihood_ratios -;8 classification_report -;9 accuracy_score -;10 accuracy_score_copy -"
 
 
-def _accuracy_request_run(route: MetricRoute, n: Int, labels: Int, t: Int, p: Int, w: Int, slots: List[Int],
-                          head: Int) raises:
+def _accuracy_request_run(route: MetricRoute, plan: LabelAccuracyPlan, n: Int, t: Int, p: Int, w: Int,
+                          slots: List[Int], head: Int) raises:
     """accuracy_score's COUNT program over two int32 code vectors (`n` words
-    each, `labels` labels; a code outside [0, labels) never matches) and the
-    optional float32 weights `w` (0: none; 1 stands in for a resident slot),
-    moved whole from bindings/classical_labels_door.mojo `_accuracy_codes`:
-    the same plan (`label_accuracy_plan`), the same inputs in the same order
-    (true, predicted, weights) run by `metric_slots_run` on `route` with the
-    same resident slots (`slots`, empty: host inputs), then the 11 result
-    words to `head` and the door's zero-total refusal (weighted only), read
-    from the same word."""
+    each; a code outside [0, labels) never matches) and the optional float32
+    weights `w` (0: none; 1 stands in for a resident slot), moved whole from
+    bindings/classical_labels_door.mojo `_accuracy_codes`: the plan
+    `label_accuracy_plan(n, labels, w != 0)` (`plan`: the caller's or the
+    entry's, built once), the same inputs in the same order (true,
+    predicted, weights) run by `metric_slots_run` on `route` with the same
+    resident slots (`slots`, empty: host inputs), then the 11 result words to
+    `head` and the door's zero-total refusal (weighted only), read from the
+    same word."""
     var weighted = w != 0
-    var plan = label_accuracy_plan(n, labels, weighted)
     var inputs = 3 if weighted else 2
     var addresses = List[Int](capacity=inputs)
     var sizes = List[Int](capacity=inputs)
@@ -147,13 +156,14 @@ def _accuracy_request_run(route: MetricRoute, n: Int, labels: Int, t: Int, p: In
                   count=METRICS_CLS_ACCURACY_WORDS)
     var zero_total = weighted and arena.i32(plan.result_offset) != 0
     _ = arena^
-    _ = plan^
+    _ = plan
     if zero_total:
         raise Error("ZeroDivisionError: float division by zero")
 
 
 def metrics_cls_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    comptime assert CLS_PROGRAMS == METRICS_CLS_ACCURACY, "a new CLS program takes operation code 11 or later"
     try:
         if (na != METRICS_CLS_ADDRESSES or np != METRICS_CLS_INTS or nf != METRICS_CLS_FLOATS
                 or not aa or not pp or not ff or not result):
@@ -205,12 +215,19 @@ def metrics_cls_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             # their doors: its own arena copy of both code vectors and its
             # runner (`ranges` / `output_ranges` the caller's words; the
             # image's capabilities decide as before), unweighted, host codes.
-            if a[2] != 0 or q[8] >= 0 or q[9] >= 0 or q[10] >= 0 or (n > 0 and (not a[0] or not a[1])):
+            if a[2] != 0 or q[8] >= 0 or q[9] >= 0 or q[10] >= 0 or (
+                    a[5] == 0 and n > 0 and (not a[0] or not a[1])):
                 raise Error("RuntimeError: metrics classification entry: the copied accuracy takes host codes and no weights")
-            var copied = GPCAccuracyProgram(n, labels, a[0], a[1])
-            var fraction = copied.run(call, (flags & METRICS_CLS_FLAG_RANGES) != 0,
+            var fraction = Float64(0.0)
+            if a[5] != 0:
+                # the caller's program, built where its door built it (word 5)
+                fraction = MutPointer[GPCAccuracyProgram, MutUntrackedOrigin](unsafe_from_address=a[5])[].run(
+                    call, (flags & METRICS_CLS_FLAG_RANGES) != 0, (flags & METRICS_CLS_FLAG_OUTPUT_RANGES) != 0)
+            else:
+                var copied = GPCAccuracyProgram(n, labels, a[0], a[1])
+                fraction = copied.run(call, (flags & METRICS_CLS_FLAG_RANGES) != 0,
                                       (flags & METRICS_CLS_FLAG_OUTPUT_RANGES) != 0)
-            _ = copied^
+                _ = copied^
             # the binary64 as two 4-byte words, low first (the head is UInt32 words)
             var bits = bitcast[DType.uint64](fraction)
             var head = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=a[3])
@@ -234,7 +251,14 @@ def metrics_cls_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             for i in range(inputs):  # driver-loop: over the program's buffer inputs
                 slots.append(q[8 + i])
         if program == METRICS_CLS_ACCURACY:
-            _accuracy_request_run(route, n, labels, a[0], a[1], w, slots, a[3])
+            if a[5] != 0:
+                # the caller's plan for (n, labels, weighted), built where its door built it (word 5)
+                _accuracy_request_run(route, MutPointer[LabelAccuracyPlan, MutUntrackedOrigin](unsafe_from_address=a[5])[],
+                                      n, a[0], a[1], w, slots, a[3])
+            else:
+                var plan = label_accuracy_plan(n, labels, has_w)
+                _accuracy_request_run(route, plan, n, a[0], a[1], w, slots, a[3])
+                _ = plan^
         else:
             cls_request_run(route, program, a[0], a[1], w, n, labels, k, q[3], q[4], q[5], f[0], q[6], slots,
                             a[3], a[5], a[6], a[7], a[8])
@@ -247,13 +271,15 @@ def metrics_cls_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
 
 
 def metrics_cls_accuracy_copy(call: NativeDescriptorCall, n: Int, classes: Int, truth: Int, prediction: Int,
-                              ranges: Bool, output_ranges: Bool) raises -> Float64:
+                              ranges: Bool, output_ranges: Bool, built: Int) raises -> Float64:
     """One METRICS_CLS_ACCURACY_COPY request through this entry (the typed
     call of the GaussianProcessClassifier and SVC score doors, made with the
     GIL released): `n` int32 true and predicted codes at the host addresses
     (the caller keeps them alive), `classes` labels, the image's program
-    entry `call`. The codes are the caller's encoder's (admitted). Answers
-    the fraction (head words 8 and 9)."""
+    entry `call`. The codes are the caller's encoder's (admitted). `built`:
+    the address of the `GPCAccuracyProgram` the caller already built over
+    its codes (address word 5; `truth` / `prediction` are then not read), or
+    0 (the entry builds it). Answers the fraction (head words 8 and 9)."""
     var words = METRICS_CLS_FLAG_CODES_ADMITTED | METRICS_CLS_FLAG_VALUES_ADMITTED
     if ranges:
         words |= METRICS_CLS_FLAG_RANGES
@@ -262,7 +288,7 @@ def metrics_cls_accuracy_copy(call: NativeDescriptorCall, n: Int, classes: Int, 
     var head = Array[UInt32, METRICS_CLS_HEAD_WORDS](fill=UInt32(0))
     var program = call
     var a: Array[Int, METRICS_CLS_ADDRESSES] = [
-        truth, prediction, 0, Int(head.unsafe_ptr()), Int(MutPointer(to=program)), 0, 0, 0, 0,
+        truth, prediction, 0, Int(head.unsafe_ptr()), Int(MutPointer(to=program)), built, 0, 0, 0,
     ]
     var q: Array[Int, METRICS_CLS_INTS] = [n, classes, classes, 0, 0, 0, 0, words, -1, -1, -1]
     var f: Array[Float64, METRICS_CLS_FLOATS] = [0.0]
