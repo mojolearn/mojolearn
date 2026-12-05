@@ -175,8 +175,8 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from std.atomic import Atomic, Ordering
 
 # V4 (wave 5 audit A3b): the slot gained `parse_ready` / `resident_ready` / `build_lock` (core/shared_slot.mojo
-# THE RULE).
-comptime _STORE_NAME: StaticString = "MojolearnGbdtMemberStoreV4"
+# THE RULE). V5 (wave 7b TREE-D D1): the slot gained `text_addr` / `text_len` (THE LENT TEXT).
+comptime _STORE_NAME: StaticString = "MojolearnGbdtMemberStoreV5"
 comptime _ESTIMATOR = "GradientBoosting"
 #: the member kinds (the classes' `_mojolearn_member` words)
 comptime _KIND_CLASSIFIER = 0
@@ -249,6 +249,18 @@ comptime GB_FLAG_FIT_REQUEST = 2251799813685248   # 2^51
 #: fitted state is the one the door's PACK published (one model dimension, bias 0, no curves), readable by the
 #: booster's predicts. Family-local flag; off (every older caller), nothing changes.
 comptime GB_FLAG_TEXT_FIT_REQUEST = 17592186044416
+#: THE LENT TEXT (wave 7b TREE-D D1; IMPORT). Before, a state handed to a public owner kept its model text as a
+#: String in the slot while the model's `model_` str held the same bytes: the whole text twice on the host for
+#: the model's life (the old door kept the str only). GB_FLAG_TEXT_LEND, on a FITTED state, block
+#: MEMBER_BLOCK_FAMILY, `call.x` MEMBER_U8 1 x bytes: the UTF-8 bytes of the `model_` str whose text this state
+#: holds (the same byte count, refused otherwise); the slot frees its String and reads the text at that address
+#: from then on (`text_addr`, `text_len`; `_text_address` / `_text_bytes`). The caller lends it only to a state
+#: whose owner pins that str for the state's whole life (bindings/trees_public_gbdt_door.mojo
+#: `gbdt_public_keep`: the held owner pins `model_` and frees the state when it dies), before the state is
+#: published (no other thread can read the text while it moves). A fit, an import or a free drops the lent
+#: address (`_clear`). States without such an owner (meta-estimators' members, CV folds, the leaf door's) are
+#: never lent and keep their String. Family-local flag; off (every older caller), nothing changes.
+comptime GB_FLAG_TEXT_LEND = 4503599627370496   # 2^52
 comptime _TEXT_FIT_REQUEST_WORDS = 15
 comptime _FIT_REQUEST_WORDS = 14
 comptime _PREDICT_RAW = 0
@@ -281,6 +293,10 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
     var config: GbdtConfig
     var fitted: Bool
     var text: String
+    # THE LENT TEXT (GB_FLAG_TEXT_LEND, wave 7b D1): non-zero, the address of the model text's UTF-8 bytes in
+    # the `model_` str the state's owner pins (`text` is empty then); 0, the text is `text`.
+    var text_addr: Int
+    var text_len: Int
     var learn: List[Float64]
     var features: Int
     var dim: Int
@@ -338,6 +354,8 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
         self.config = GbdtConfig()
         self.fitted = False
         self.text = String("")
+        self.text_addr = 0
+        self.text_len = 0
         self.learn = List[Float64]()
         self.features = 0
         self.dim = 0
@@ -389,7 +407,7 @@ comptime _SlotPtr = MutPointer[GbdtMemberSlot, MutUntrackedOrigin]
 
 def _slot_address(index: Int) raises -> Int:
     # Under the store's lock; a chunk's buffer never grows.
-    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 4].get_or_create_ptr()
+    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 5].get_or_create_ptr()
     return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[GbdtMemberSlot]()
 
 
@@ -406,6 +424,8 @@ def _clear[I: GbdtMemberImage](slot: _SlotPtr):
     slot[].resident_ready = 0
     slot[].fitted = False
     slot[].text = String("")
+    slot[].text_addr = 0
+    slot[].text_len = 0
     slot[].host_parsed = None
     slot[].parse_ready = 0
     slot[].learn = List[Float64]()
@@ -418,6 +438,39 @@ def _clear[I: GbdtMemberImage](slot: _SlotPtr):
     slot[].features = 0
     slot[].dim = 0
     slot[].classes = 0
+
+
+@always_inline
+def _text_address(slot: _SlotPtr) -> Int:
+    """The address of the state's model text bytes: the lent str's (THE LENT TEXT), else the slot's String's."""
+    if slot[].text_addr != 0:
+        return slot[].text_addr
+    return Int(slot[].text.unsafe_ptr())
+
+
+@always_inline
+def _text_bytes(slot: _SlotPtr) -> Int:
+    """The byte count of the state's model text (`_text_address`)."""
+    if slot[].text_addr != 0:
+        return slot[].text_len
+    return slot[].text.byte_length()
+
+
+def _lend_text(slot: _SlotPtr, view: MemberMatrix) raises:
+    """GB_FLAG_TEXT_LEND (module flag note): the fitted state reads its model text from the owner's `model_` str
+    at `view` from now on and frees its own String (and the int32 export words, rebuilt on demand). Nothing is
+    parsed or prepared again: the resident model and the CPU CTR parse were built from the same bytes."""
+    _require_fitted(slot, "lend the model text")
+    var n = view.rows * view.cols
+    if not view.dense_host(MEMBER_U8) or view.data == 0 or n < 1:
+        raise Error("TypeError: a Gbdt member reads the lent model text as a dense host uint8 view")
+    if n != _text_bytes(slot):
+        raise Error("member ABI: the lent Gbdt model text holds " + String(n) + " bytes, the state's "
+                    + String(_text_bytes(slot)))
+    slot[].text_addr = view.data
+    slot[].text_len = n
+    slot[].text = String("")
+    slot[].x_text = List[Int32]()
 
 
 def _name(kind: Int) -> String:
@@ -503,7 +556,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         raise Error("member ABI: a GradientBoostingClassifier member fits loss='Logloss'")
     if (kind == _KIND_REGRESSOR or kind == _KIND_FEATURE_FREQ or kind == _KIND_ORDERED) and config.loss != "RMSE":
         raise Error("member ABI: a " + _name(kind) + " member fits loss='RMSE'")
-    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 4].get_or_create_ptr()
+    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 5].get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -547,7 +600,7 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
     """The slot address of a live handle; a released, foreign or made-up
     handle is refused. A released slot's fitted state is dropped by the
     caller (`_clear`) before the release."""
-    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 4].get_or_create_ptr()
+    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 5].get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -1837,7 +1890,7 @@ def _resident(slot: _SlotPtr, entry: EntryRef) raises -> Int:
     shared_slot_lock(lock)
     try:
         if Atomic.load[ordering=Ordering.ACQUIRE](flag) == 0:
-            slot[].resident = xg_resident_prepare(entry, Int(slot[].text.unsafe_ptr()), slot[].text.byte_length())
+            slot[].resident = xg_resident_prepare(entry, _text_address(slot), _text_bytes(slot))
             Atomic.store[ordering=Ordering.RELEASE](flag, Int64(1))
     finally:
         shared_slot_unlock(lock)
@@ -1894,7 +1947,12 @@ def _ensure_parsed(slot: _SlotPtr) raises:
     shared_slot_lock(lock)
     try:
         if Atomic.load[ordering=Ordering.ACQUIRE](flag) == 0:
-            slot[].host_parsed = host_archive_gbdt_text(slot[].text)
+            if slot[].text_addr != 0:
+                # THE LENT TEXT: the parser reads a String; one transient copy, freed when the parse returns
+                # (once per state; GradientBoosting's door copied and parsed the str at every CPU CTR predict).
+                slot[].host_parsed = host_archive_gbdt_text(gbdt_string_at(slot[].text_addr, slot[].text_len))
+            else:
+                slot[].host_parsed = host_archive_gbdt_text(slot[].text)
             Atomic.store[ordering=Ordering.RELEASE](flag, Int64(1))
     finally:
         shared_slot_unlock(lock)
@@ -1996,8 +2054,8 @@ def _apply_host_ctr(slot: _SlotPtr, call: _CallPtr, coded: Bool, given_cm: Bool,
 
 def _apply_text(slot: _SlotPtr, entry: EntryRef, mode: Int, cm: Int, rows: Int, dst: Int) raises -> Int:
     """The per-call parse of the model text over the column-major X at `cm`; the width per row written."""
-    var text = Int(slot[].text.unsafe_ptr())
-    var nbytes = slot[].text.byte_length()
+    var text = _text_address(slot)
+    var nbytes = _text_bytes(slot)
     if mode == _PREDICT_RAW and slot[].dim == 1:
         var wrote = xg_predict(entry, text, nbytes, cm, rows, dst)
         if wrote != rows:
@@ -2448,14 +2506,14 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         # (MEMBER_U8, 1 x byte count), for a PACK that copies them once into the public str. Before, the public
         # fit PACKs read the int32 block below: a second copy of the whole text, kept in the slot (`x_text`) for
         # the state's life.
-        var nbytes = slot[].text.byte_length()
-        call[].dst = MemberMatrix(Int(slot[].text.unsafe_ptr()), 1 if nbytes > 0 else 0, nbytes, MEMBER_U8)
+        var nbytes = _text_bytes(slot)
+        call[].dst = MemberMatrix(_text_address(slot), 1 if nbytes > 0 else 0, nbytes, MEMBER_U8)
     elif block == MEMBER_BLOCK_FAMILY:
-        var nbytes = slot[].text.byte_length()
+        var nbytes = _text_bytes(slot)
         if len(slot[].x_text) * 4 < nbytes or len(slot[].x_text) == 0:
             slot[].x_text = List[Int32](length=max((nbytes + 3) // 4, 1), fill=0)
             var into = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(slot[].x_text.unsafe_ptr()))
-            var from_text = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(slot[].text.unsafe_ptr()))
+            var from_text = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=_text_address(slot))
             unsafe_memcpy(dest=into, src=from_text, count=nbytes)
         call[].dst = MemberMatrix(Int(slot[].x_text.unsafe_ptr()), 1, len(slot[].x_text), MEMBER_I32)
     elif block == MEMBER_BLOCK_FAMILY + 1:
@@ -2477,7 +2535,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == MEMBER_BLOCK_SCALARS:
         slot[].x_scalars = [Float64(slot[].features), Float64(slot[].dim), Float64(slot[].classes), slot[].bias,
                             Float64(slot[].best_iteration), 1.0 if slot[].stopped_early else 0.0, slot[].rate,
-                            Float64(slot[].text.byte_length()), 1.0 if slot[].ordered else 0.0]
+                            Float64(_text_bytes(slot)), 1.0 if slot[].ordered else 0.0]
         call[].dst = MemberMatrix(Int(slot[].x_scalars.unsafe_ptr()), 1, _SCALARS, MEMBER_F64)
     else:
         raise Error("member ABI: a Gbdt member has no fitted block " + String(block))
@@ -2487,8 +2545,13 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
 
 def _import[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     """Copy one fitted block in; MEMBER_IMPORT_DONE builds the model text
-    and marks the state fitted."""
+    and marks the state fitted. GB_FLAG_TEXT_LEND: THE LENT TEXT (module flag note), on the fitted state."""
     var block = call[].block
+    if (call[].flags & GB_FLAG_TEXT_LEND) != 0:
+        if block != MEMBER_BLOCK_FAMILY:
+            raise Error("member ABI: a Gbdt member lends only its model text block")
+        _lend_text(slot, call[].x)
+        return
     if slot[].fitted:
         _clear[I](slot)
     var view = call[].x
@@ -2783,5 +2846,5 @@ def gbdt_member_publish_image[I: GbdtMemberImage](vendor: StaticString) raises:
     var word = gbdt_vendor_word(vendor)
     if word < 0:
         return
-    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 4].get_or_create_ptr()
+    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 5].get_or_create_ptr()
     member_publish[MEMBER_FAMILY_GBDT](Int(GLOBAL_NUMERIC_MODE), word, Int(store), gbdt_member_v2[I])
