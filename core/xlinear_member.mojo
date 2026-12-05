@@ -1344,6 +1344,15 @@ def _predict_std(slot: _SlotP, call: _CallP) raises:
         raise Error("NotFittedError: this " + estimator + " member state holds no posterior (X_offset_ and "
             + ("sigma_" if _kind(slot) == XL_MEMBER_ARD else "the posterior factor") + ")")
     var ard = _kind(slot) == XL_MEMBER_ARD
+    # BOUNDS (lane R3-LIN, wave 7 round 3): the kept columns index X's d
+    # columns, so lambda_ holds exactly one word per feature (the old door's
+    # "lambda_ does not match n_features_in_", f2ed0dbf1e
+    # bindings/x_linear_native_door.mojo `xl_bayes_predict_std`; the public
+    # door restores those words, `_xl_posterior_refuse`). An imported lambda_
+    # of another length (an assigned field, an edited pickle) let a kept index
+    # reach past X's row.
+    if ard and len(slot[].record) != d:
+        raise Error("ValueError: this " + estimator + " member state's lambda_ does not match its features")
     # ARD's kept columns (lambda_ < threshold_lambda, `xl_ard_kept_run`).
     # XL_MEMBER_VIEWS_READ (the public door, whose lambda_ is the view of
     # `record`): from the lambda_ words on THIS call, as the old door found
