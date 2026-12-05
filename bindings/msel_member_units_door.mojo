@@ -96,6 +96,8 @@ from bindings.member_held_door import member_held_adopt
 from bindings.member_fit_notices_pack import member_fit_notices_raise
 from core.member_notices import member_notices_take
 from bindings.member_scope_door import member_scope_word, member_pin_take, member_pin_return
+from bindings.arena_cache_run import arena_scope_release
+from bindings.arena_owner_door import arena_unpin
 from bindings.classifier_public_lifecycle_door import _public_labels
 from bindings.msel_common_door import (
     msel_is_array, msel_addr, msel_encode, msel_new, msel_is_integral, msel_try_materialize, msel_missed,
@@ -528,7 +530,7 @@ def msel_member_refit(base: PythonObject, parameters: PythonObject, y: PythonObj
     member, data or fit the route does not take is refused natively, before
     any fit, in the words of whoever refuses it (THE REFUSAL RULE, module
     note). y None: a fit without a target (an unsupervised search)."""
-    return _member_fit(base, parameters, True, False, y, x, PythonObject(None), 0, 0, False, context, b)
+    return _member_fit(base, parameters, True, False, y, x, PythonObject(None), 0, 0, False, False, context, b)
 
 
 def msel_member_fit_in_place(model: PythonObject, y: PythonObject, x: PythonObject, context: PythonObject,
@@ -539,18 +541,21 @@ def msel_member_fit_in_place(model: PythonObject, y: PythonObject, x: PythonObje
     with the GIL released and packed into it in place. Every refusal
     raises (lane mf-r9a, THE REFUSAL RULE; lane mf-r9b: no Bool, the
     callers' fallback branches are deleted)."""
-    _ = _member_fit(model, PythonObject(None), False, False, y, x, PythonObject(None), 0, 0, False, context, b)
+    _ = _member_fit(model, PythonObject(None), False, False, y, x, PythonObject(None), 0, 0, False, False, context,
+                    b)
 
 
 def msel_member_fit_tool(model: PythonObject, y: PythonObject, x: PythonObject, targets: Int, failures: Int,
-    context: PythonObject, b: PythonObject) raises:
+    drop_y: Bool, context: PythonObject, b: PythonObject) raises:
     """`msel_member_fit_in_place` of the cv tools' carrier search (lane typed-core-L8 wave 5) with the address of
     a permuted-targets descriptor (`targets`: permutation_test_score, core/msel_search_run.mojo THE TARGETS: the
     search kind's fit searches each permuted target after its own, in the same RUN) and / or of a
-    `MselFoldFailures` tap (`failures`: the parallel cross_val_score worker), each 0 when not asked. Every refusal
-    raises, as `msel_member_fit_in_place`."""
+    `MselFoldFailures` tap (`failures`: the parallel cross_val_score worker), each 0 when not asked. `drop_y`
+    (audit AM, second run; the parallel cross_val_score worker's typed route, whose scope outlives the fold):
+    the resident copy of the target this fit's UNPACK made for it is dropped when the fit has joined (THE FOLD'S
+    y, `_member_fit`). Every refusal raises, as `msel_member_fit_in_place`."""
     _ = _member_fit(model, PythonObject(None), False, False, y, x, PythonObject(None), targets, failures, False,
-                    context, b)
+                    drop_y, context, b)
 
 
 def msel_member_admits(model: PythonObject, y: PythonObject, x: PythonObject, context: PythonObject,
@@ -559,7 +564,8 @@ def msel_member_admits(model: PythonObject, y: PythonObject, x: PythonObject, co
     (every refusal it would raise before any fit: the class, X, y, the labels, the family's admission, a nested
     base's, the class_weight table, X's finite test), with nothing fitted and no pin taken. Returns when the fit
     would run; raises the words it would raise. The parallel cross_val_score worker asks it once per run."""
-    _ = _member_fit(model, PythonObject(None), False, False, y, x, PythonObject(None), 0, 0, True, context, b)
+    _ = _member_fit(model, PythonObject(None), False, False, y, x, PythonObject(None), 0, 0, True, False, context,
+                    b)
 
 
 def msel_member_fit_weighted(model: PythonObject, y: PythonObject, x: PythonObject, sample_weight: PythonObject,
@@ -568,7 +574,7 @@ def msel_member_fit_weighted(model: PythonObject, y: PythonObject, x: PythonObje
     w3f3-b: an owner's fit call of a member-only class). A kind that reads
     no weights (no MEMBER_CAN_SAMPLE_WEIGHT) refuses in words before any
     fit; the weights are admitted as the estimator's own fit admits them."""
-    _ = _member_fit(model, PythonObject(None), False, False, y, x, sample_weight, 0, 0, False, context, b)
+    _ = _member_fit(model, PythonObject(None), False, False, y, x, sample_weight, 0, 0, False, False, context, b)
 
 
 def msel_member_fit_cloned(model: PythonObject, y: PythonObject, x: PythonObject, context: PythonObject,
@@ -577,7 +583,8 @@ def msel_member_fit_cloned(model: PythonObject, y: PythonObject, x: PythonObject
     `msel_native_clone` (lane mf-msel5c: the search door's carrier), whose
     parameters that clone already admitted: no second admission clone.
     Every refusal raises, as `msel_member_fit_in_place`."""
-    _ = _member_fit(model, PythonObject(None), False, True, y, x, PythonObject(None), 0, 0, False, context, b)
+    _ = _member_fit(model, PythonObject(None), False, True, y, x, PythonObject(None), 0, 0, False, False, context,
+                    b)
 
 
 def _admission_refusal(est: PythonObject, fields: PythonObject, plan: PythonObject, member_context: PythonObject,
@@ -695,8 +702,34 @@ def _encode_target(y: PythonObject, rows: Int, text_y: Bool, label_list: Bool, e
     return Python.tuple(PythonObject(None), outputs)
 
 
+def _fold_y_key_drop(scope: Int, address: Int, words: Int, mut failure: String):
+    """One key of `_fold_y_drop`: the entries dropped (`arena_scope_release`: unlinked first, never linked
+    again), their pins unpinned after every free, the first failure kept. Never raises."""
+    try:
+        var released = arena_scope_release(scope, address, words)
+        for i in range(len(released.pins)):  # small-loop(the dropped entries' pins: one cache takes the token)
+            arena_unpin(released.pins[i])
+        if failure.byte_length() == 0:
+            failure = released.failure
+    except error:
+        if failure.byte_length() == 0:
+            failure = String(error)
+
+
+def _fold_y_drop(scope: Int, address: Int, rows: Int, cols: Int) -> String:
+    """THE FOLD'S y (`_member_fit`, `drop_y`): drop the resident copies of the fit's target (`address`, rows x
+    cols 4-byte words: int32 codes or float32 targets) from every cache of `scope`. The keys the y caches use:
+    core/member_fold_x.mojo `member_fold_column_open` (rows x cols words) and core/forest_member_run.mojo
+    `_scope_y_word` (y.rows words; the same key for one column). The failure's words (empty: none)."""
+    var failure = String("")
+    _fold_y_key_drop(scope, address, rows * cols, failure)
+    if cols > 1:
+        _fold_y_key_drop(scope, address, rows, failure)
+    return failure
+
+
 def _member_fit(base: PythonObject, parameters: PythonObject, clone: Bool, vetted: Bool, y: PythonObject,
-    x: PythonObject, sample_weight: PythonObject, targets: Int, failures: Int, admit_only: Bool,
+    x: PythonObject, sample_weight: PythonObject, targets: Int, failures: Int, admit_only: Bool, drop_y: Bool,
     context: PythonObject, b: PythonObject) raises -> PythonObject:
     """UNPACK, RUN and PACK of the one fit (module note): the fitted
     estimator (`base` itself, or its clone with `parameters` set). Every
@@ -1024,13 +1057,29 @@ def _member_fit(base: PythonObject, parameters: PythonObject, clone: Bool, vette
         if run.weights_pin != 0:
             member_pin_return(run.weights_pin, 1 - run.weights_taken)
             run.weights_pin = 0
-        _ = y_owner
         _ = weights_owner
         _ = pins
         _ = xv
         _ = yv
+    # THE FOLD'S y (audit AM, second run; `drop_y`: the parallel cross_val_score worker's typed route only): the
+    # fit has joined (`_fit_one` returns after the search RUN's every unit and score), so the resident copy a
+    # member's cache made of the target THIS UNPACK made for this fit (fresh label codes or a converted target,
+    # never the caller's own `y`, which every fold shares and which stays resident once per run) has no reader
+    # left: dropped from every cache of the scope, its reference unpinned, as the old worker's own fit let go
+    # of its y when it returned. Only when the cache took the reference (`y_taken`): X and every other entry
+    # stay.
+    var dropped = String("")
+    if drop_y and run.y_taken != 0 and y_owner is not y:
+        dropped = _fold_y_drop(run.scope, run.y, rows, run.y_cols)
+    _ = y_owner  # keep-alive: the dropped entry was keyed by its words' address
     if run.failed:
         raise Error(run.error.copy())  # the member fit's own words (its state was released)
+    if dropped.byte_length() > 0:
+        if run.state != 0:
+            var call = MemberCall(run.plan.route, run.state)
+            member_free(run.plan, call)
+            run.state = 0
+        raise Error(dropped)  # a failed device free, in the store's words (as a scope close raises it)
     if failures != 0:
         # THE FOLD FAILURES TAP (`MselFoldFailures`): the search state's failure words go to the caller, its
         # notices are dropped, before the PACK reads them (it then raises none of them here).

@@ -6040,12 +6040,19 @@ def _search_pack(model: PythonObject, fields: PythonObject, context: PythonObjec
         var t_fit_failed = List[List[String]]()
         var t_score_failed = List[List[String]]()
         var t_notices = List[List[List[Float64]]]()
-        meta_state_search_targets(state, t_fits, t_fit_failed, t_score_failed, t_notices)
+        var t_error = String("")
+        meta_state_search_targets(state, t_fits, t_fit_failed, t_score_failed, t_notices, t_error)
         for t in range(len(t_fits)):  # driver-loop: over the permuted targets (permutation_test_score), in order
             for i in range(len(t_notices[t])):  # driver-loop: over this target's notices (a few warnings each)
                 _search_notices_raise(t_notices[t][i], t_score_failed[t], many, error_score, notice_context, context,
                                       b)
             _search_failure_warnings(t_fit_failed[t], t_fits[t], error_score, context, b)
+        if t_error.byte_length() > 0:
+            # THE DEFERRED TARGET ERROR (audit AM, second run; core/msel_search_run.mojo `msel_search_run_targets`):
+            # a permuted target raised (every fit failed, ...): its words now, after the base search's warnings,
+            # every earlier target's and its own splitter notice, as the old door raised them (its carrier's
+            # RUN raised before that carrier's PACK). The caller frees the state (`_member_fit`'s PACK guard).
+            raise Error(t_error)
     if tool is None:
         _nonfinite_warnings(shown_means, shown_train, context, b)
 

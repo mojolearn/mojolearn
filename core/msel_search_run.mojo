@@ -2518,7 +2518,7 @@ def _target_search(plan: MselSearchPlan, y_at: Int, n: Int) raises -> MselSearch
 
 def msel_search_run_targets(mut plan: MselSearchPlan, targets: Int, mut fits: List[Int],
                             mut fit_failed: List[List[String]], mut score_failed: List[List[String]],
-                            mut notices: List[List[List[Float64]]]) raises:
+                            mut notices: List[List[List[Float64]]], mut failure: String) raises:
     """THE TARGETS (module note above): after the plan's own search, each permuted target searched by the same
     candidates in the same order, one after another: its rows drawn natively on demand (`_target_rows`), its
     target the base target's rows gathered (`_gather_rows`: the classifier's codes or the regressor's float32
@@ -2529,7 +2529,13 @@ def msel_search_run_targets(mut plan: MselSearchPlan, targets: Int, mut fits: Li
     x folds, the "out of a total of" count), its failed fits' and failed scores' words, and its notices (the
     splitter's least-populated-class notice first, as the door warned when it split, then the units' notices,
     whose MEMBER_NOTICE_SCORE_FAILED index that target's own `score_failed` list). The plan's target and fold
-    fields are restored before it returns, on every path."""
+    fields are restored before it returns, on every path.
+    THE DEFERRED TARGET ERROR (audit AM, second run): a target whose draw, split or search raises (every fit
+    failed, an empty fold, ...) ends the loop; its words go to `failure` (empty: every target searched), its
+    entry keeps the notices it had made (its splitter's, as the door warned when it split before the failing
+    carrier ran) with no fits, and the caller's PACK raises every earlier warning, then these words, as the old
+    door raised each permutation's warnings before the next one's error. Nothing is added on the succeeding path
+    (the entry is the one list per target it always was, made before the target instead of after it)."""
     var w = _IntP(unsafe_from_address=targets)
     var count = w[MSEL_TARGETS_COUNT]
     var n = w[MSEL_TARGETS_N]
@@ -2585,58 +2591,71 @@ def msel_search_run_targets(mut plan: MselSearchPlan, targets: Int, mut fits: Li
     if given_width > 0:
         plan.given = given_at
     try:
-        for t in range(count):  # driver-loop: over the targets (each one whole search over its folds)
-            _target_rows(route, seed, t, n, groups_m, w[MSEL_TARGETS_GROUP_KEY], w[MSEL_TARGETS_GROUP_ORDER],
-                         w[MSEL_TARGETS_GROUP_OFFSETS], w[MSEL_TARGETS_GROUP_INVERSE], rows_at)
-            _gather_rows(base_y, rows_at, n, 1, y_at)
-            if given_width > 0:
-                _gather_rows(base_given, rows_at, n, given_width, given_at)
-            var own = List[List[Float64]]()
-            # the target's own folds (kept alive through its search: the plan reads them through their addresses)
-            var tr32 = List[List[Int32]]()
-            var te32 = List[List[Int32]]()
-            if spec_at != 0:
-                if seeds_at != 0:
-                    spec.seed = MselSeed(UInt64(_IntP(unsafe_from_address=seeds_at)[t]), False)
-                var sides: MselSides
-                if plan.classes > 0:
-                    sides = msel_spec_sides(spec, n, y_at, plan.classes, split_groups)
-                else:
-                    sides = msel_spec_sides_targets(spec, n, y_at, given_at if given_width > 0 else 0,
-                                                    plan.given_dtype, split_groups)
-                for q in range(len(sides.least)):  # small-loop(one notice per splitter warning)
-                    var words = List[Float64]()
-                    member_notice_add(words, MEMBER_NOTICE_SPLIT_LEAST, Float64(sides.least[q]), Float64(spec.k))
-                    own.append(words^)
-                msel_sides_i32(sides, tr32, te32)
-                _ = sides.splits()  # the narrowing read the int64 sides through their addresses
-                var k = len(te32)
-                if k == 0:
-                    raise Error("cv must produce at least one fold")  # bindings/msel_cv_door.mojo msel_checked_folds
-                plan.fold_train_at = List[Int](capacity=k)
-                plan.fold_train_n = List[Int](capacity=k)
-                plan.fold_test_at = List[Int](capacity=k)
-                plan.fold_test_n = List[Int](capacity=k)
-                for f in range(k):  # small-loop(one target's folds: their views and the door's empty-side words)
-                    if len(tr32[f]) == 0:
-                        raise Error("train must be a nonempty 1-D integer index array")
-                    if len(te32[f]) == 0:
-                        raise Error("test must be a nonempty 1-D integer index array")
-                    plan.fold_train_at.append(Int(tr32[f].unsafe_ptr()))
-                    plan.fold_train_n.append(len(tr32[f]))
-                    plan.fold_test_at.append(Int(te32[f].unsafe_ptr()))
-                    plan.fold_test_n.append(len(te32[f]))
-                plan.n_splits = k
-            var res = _target_search(plan, y_at, n)
-            _ = len(tr32)  # keep-alive: the search read this target's folds through their addresses
-            _ = len(te32)
-            means[t] = res.means[0]
-            fits.append(len(res.means) * res.n_splits)
-            fit_failed.append(res.fit_failed.copy())
-            score_failed.append(res.score_failed.copy())
-            for i in range(len(res.notices)):  # driver-loop: over this target's units' notices, in unit order
-                own.append(res.notices[i].copy())
-            notices.append(own^)
+        try:
+            for t in range(count):  # driver-loop: over the targets (each one whole search over its folds)
+                _target_rows(route, seed, t, n, groups_m, w[MSEL_TARGETS_GROUP_KEY], w[MSEL_TARGETS_GROUP_ORDER],
+                             w[MSEL_TARGETS_GROUP_OFFSETS], w[MSEL_TARGETS_GROUP_INVERSE], rows_at)
+                _gather_rows(base_y, rows_at, n, 1, y_at)
+                if given_width > 0:
+                    _gather_rows(base_given, rows_at, n, given_width, given_at)
+                # this target's notices entry, made first (the same one list per target): a target that raises
+                # keeps the splitter notices it made (THE DEFERRED TARGET ERROR)
+                notices.append(List[List[Float64]]())
+                ref own = notices[len(notices) - 1]  # nothing else appends to `notices` until the next target
+                # the target's own folds (kept alive through its search: the plan reads them by their addresses)
+                var tr32 = List[List[Int32]]()
+                var te32 = List[List[Int32]]()
+                if spec_at != 0:
+                    if seeds_at != 0:
+                        spec.seed = MselSeed(UInt64(_IntP(unsafe_from_address=seeds_at)[t]), False)
+                    var sides: MselSides
+                    if plan.classes > 0:
+                        sides = msel_spec_sides(spec, n, y_at, plan.classes, split_groups)
+                    else:
+                        sides = msel_spec_sides_targets(spec, n, y_at, given_at if given_width > 0 else 0,
+                                                        plan.given_dtype, split_groups)
+                    for q in range(len(sides.least)):  # small-loop(one notice per splitter warning)
+                        var words = List[Float64]()
+                        member_notice_add(words, MEMBER_NOTICE_SPLIT_LEAST, Float64(sides.least[q]),
+                                          Float64(spec.k))
+                        own.append(words^)
+                    msel_sides_i32(sides, tr32, te32)
+                    _ = sides.splits()  # the narrowing read the int64 sides through their addresses
+                    var k = len(te32)
+                    if k == 0:
+                        # bindings/msel_cv_door.mojo msel_checked_folds
+                        raise Error("cv must produce at least one fold")
+                    plan.fold_train_at = List[Int](capacity=k)
+                    plan.fold_train_n = List[Int](capacity=k)
+                    plan.fold_test_at = List[Int](capacity=k)
+                    plan.fold_test_n = List[Int](capacity=k)
+                    for f in range(k):  # small-loop(one target's folds: their views, the door's empty-side words)
+                        if len(tr32[f]) == 0:
+                            raise Error("train must be a nonempty 1-D integer index array")
+                        if len(te32[f]) == 0:
+                            raise Error("test must be a nonempty 1-D integer index array")
+                        plan.fold_train_at.append(Int(tr32[f].unsafe_ptr()))
+                        plan.fold_train_n.append(len(tr32[f]))
+                        plan.fold_test_at.append(Int(te32[f].unsafe_ptr()))
+                        plan.fold_test_n.append(len(te32[f]))
+                    plan.n_splits = k
+                var res = _target_search(plan, y_at, n)
+                _ = len(tr32)  # keep-alive: the search read this target's folds through their addresses
+                _ = len(te32)
+                means[t] = res.means[0]
+                fits.append(len(res.means) * res.n_splits)
+                fit_failed.append(res.fit_failed.copy())
+                score_failed.append(res.score_failed.copy())
+                for i in range(len(res.notices)):  # driver-loop: over this target's units' notices, in unit order
+                    own.append(res.notices[i].copy())
+        except error:
+            # THE DEFERRED TARGET ERROR (docstring): the failing target's entry keeps its notices and gets no
+            # fits; its words are the caller's PACK's to raise after every earlier warning.
+            failure = String(error)
+            if len(notices) > len(fits):
+                fits.append(0)
+                fit_failed.append(List[String]())
+                score_failed.append(List[String]())
     finally:
         plan.y = base_y
         plan.given = base_given
