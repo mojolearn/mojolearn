@@ -11,12 +11,15 @@ no member boundary.
   * the fitted category record (`_category_record`: built once per fitted `categories_`, kept in the
     prepared-owner registry keyed weakly by the model; `_category_build`, `_category_same`, `_category_freeze`,
     `_cat_values`) and the small converters it and its callers use (`_floats`, `_to_floats`, `_index_list`,
-    `_str_text`).
+    `_str_text`);
+  * (lane pyout-w5-L6, wave 5b) THE CATEGORY RECORD HOLD of the public encoder adapter (`encode_record_owner`,
+    `encode_record_kept`, `encode_record_hold`), and the door's per-call readers it shares with the adapter
+    (`encode_group_lists`, `_record_sizes`, `_check_width`, `_list_text`).
 
 SERIAL BY NATURE: one public operation's UNPACK (Python objects into typed words); no loop over data.
 """
 from std.python import Python, PythonObject
-from bindings.py_balanced import py_call, py_get, py_type, py_setattr
+from bindings.py_balanced import py_call, py_get, py_type, py_setattr, py_fields
 from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
 from bindings.native_prepared_owner_unpack import prepared_get, prepared_put
@@ -51,6 +54,23 @@ def _index_list(value: PythonObject) raises -> List[Int]:
     for i in range(len(items)):  # driver-loop: over fitted column indices (feature metadata)
         out.append(Int(py=py_call(b[].t_int, items[i])))
     return out^
+
+
+def _list_text(values: List[Int]) -> String:
+    # A Python list's str of ints. Lane pyout-w5-L6: moved unchanged from the encode door.
+    var text = String("[")
+    for i in range(len(values)):  # driver-loop: over reported row or column indices
+        text += (", " if i > 0 else "") + String(values[i])
+    return text + "]"
+
+
+def _check_width(model: PythonObject, d: Int) raises:
+    # `_check_width`. Lane pyout-w5-L6: moved from the encode door (imported back), its `_name(model)` written out
+    # (the stateless door's `String(py_type(model).__name__)`).
+    var fitted = py_fields(model)["n_features_in_"]
+    if py_type(fitted) is not builtin_types()[].t_int or Int(py=fitted) != d:
+        raise Error("mojolearn: X has " + String(d) + " features, " + String(py_type(model).__name__)
+                    + " was fitted with " + _str_text(fitted))
 
 
 def _to_floats(values: List[Int]) -> List[Float64]:
@@ -194,6 +214,59 @@ def _category_record(owner: PythonObject, categories: PythonObject, context: Pyt
     else:
         prepared_put(mods, _CAT_SLOT, owner, PythonObject(None))
     return record
+
+
+# ---------------------------------------------------------------- THE CATEGORY RECORD HOLD (lane pyout-w5-L6)
+# The public OrdinalEncoder / OneHotEncoder adapter (providers/python/prep_encoder_public_door.mojo) holds its fitted
+# member state in the category record above (orchestrator decision, wave 5b, form (b)): the record stays the
+# validity test the encode door's transform made on every call (`_category_record`: `categories_` and each column
+# the same objects, every column a frozen mojolearn Array; the record pins them, so its identity compares cannot
+# match a freed object, and a `categories_` or column the user assigns misses as the door's did), and its eighth
+# word is the held member owner (bindings/member_held_owner_unpack.mojo `MemberHeldOwner`: the state's handle, whose
+# generation the member checks on every call, and the plan it was made with). A record without an eighth word (a
+# meta caller's PACK, a rebuilt record) holds nothing. A record that is not kept (a column that cannot be frozen)
+# holds nothing either: the door rebuilt it per call, and the adapter imports per call then (its rule).
+def _record_sizes(record: PythonObject) raises -> List[Int]:
+    # `_sizes` from a category record (exact ints, no attribute reads). Lane pyout-w5-L6: moved unchanged from the
+    # encode door (imported back).
+    var held = record[4]
+    var out = List[Int]()
+    for j in range(len(held)):  # driver-loop: over the per-column category counts
+        out.append(Int(py=held[j]))
+    return out^
+
+
+def encode_record_owner(record: PythonObject) raises -> PythonObject:
+    """The held member owner `record` keeps (its eighth word), None without one."""
+    if len(record) < 8:
+        return PythonObject(None)
+    return record[7]
+
+
+def encode_record_kept(owner: PythonObject, record: PythonObject) raises -> Bool:
+    """True when `record` is the category record kept for the model `owner` (one registry read)."""
+    var mods = NativeModules()
+    return prepared_get(mods, _CAT_SLOT, owner) is record
+
+
+def encode_record_hold(owner: PythonObject, record: PythonObject, held: PythonObject) raises:
+    """Keep the member owner `held` in the model `owner`'s kept category record `record` (its words unchanged, the
+    eighth word `held`; one registry write, replacing, and so releasing, the record's earlier owner)."""
+    var mods = NativeModules()
+    prepared_put(mods, _CAT_SLOT, owner, Python.tuple(record[0], record[1], record[2], record[3], record[4], record[5],
+                                                      record[6], held))
+
+
+def encode_group_lists(grouping: PythonObject) raises -> List[List[Int]]:
+    # The fitted `_grouping` as native lists: column j's grouped code of each category, empty for a column that is
+    # not grouped (None). Lane pyout-w5-L6: the encode door's `_group_lists`, moved unchanged.
+    var groups = List[List[Int]]()
+    for j in range(len(grouping)):  # driver-loop: over the per-column grouping lists (feature metadata)
+        if grouping[j] is None:
+            groups.append(List[Int]())
+        else:
+            groups.append(_index_list(grouping[j]))
+    return groups^
 
 
 # ---------------------------------------------------------------- the given lists and drops

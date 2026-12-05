@@ -1,0 +1,393 @@
+# SPDX-License-Identifier: Apache-2.0
+"""TargetEncoder's PUBLIC adapter (lane pyout-w5-L6, wave 5b; docs/plans/PYTHON_OUT_OF_CORE.md): fit, fit_transform
+and transform as UNPACK -> `member_call` -> PACK over the Prep member kind 12 (core/prep_member.mojo), the one
+implementation. The encode door (bindings/prep_encode_native_door.mojo `_encode_dispatch`) keeps the public lifecycle,
+the parameter check (`_target_check`), X's admission (`xprep_values`) and a user cv splitter's folds
+(`_target_splitter_folds`: the user's index arrays read at the boundary), and decides and computes nothing else.
+
+  UNPACK  fit / fit_transform: the door's `_target_fit` / `_target_fit_transform` / `_target_run` reads in its
+          order: cv, the n < cv refusal, the seed and shuffle (fit_transform with an integer cv), the target
+          (bindings/prep_target_unpack.mojo `target_y_admit`: the door's `_target_info` up to its integral test;
+          label encoding at the boundary: classes_ are Python objects), the rows check, then the member's words
+          (`prep_target_admit_on`: the category route, the C08 word, given categories as DATA, the device-codes
+          switch, smooth, the host column word). transform: the door's `_target_transform` reads: the width,
+          `numeric_mode_`'s image, `_T`, `_cmax`, the category record, `_enc`, `_meta`.
+  RUN     the door's two programs, two member FIT calls, the GIL released (kind 12 is MEMBER_GIL_DOOR):
+          PREP_TARGET_CATEGORIES (the category fit; on the C08 route in the door's fit arena,
+          `prep_cat_codes_fit_words`, its codes left there; and the door's `_all_integral` over a float target), the
+          rest of `_target_info` at the boundary, then PREP_TARGET_RUN (the target program in the door's arena,
+          `prep_target_fit_dst_words`: no copy of the fit_transform output). TRANSFORM in the door's arena
+          (`prep_target_dst_words`).
+  PACK    the door's fit attributes in its order: categories_ (frozen float32 Arrays) with the category record,
+          target_type_, numeric_mode_, n_features_in_, classes_, `_T`, `_cmax`, `_enc` and `_meta` (VIEWS of the
+          state's EXTRA / ANCHOR blocks), encodings_ (per-column copies, as the door's `_take1`), target_mean_; the
+          output as the door took it (`_take2`: a view of a large mapped arena, else one copy).
+
+THE HOLD (the encoders' form (b), bindings/prep_encode_cats_unpack.mojo "THE CATEGORY RECORD HOLD", with the view
+hold's words): the door's category record is the validity test of `categories_` (the door's own per-call check),
+its eighth word the held owner, whose views are `_enc` / `_meta` (data addresses, the owner's own blocks) and words
+`_T`, `_cmax` (the door read all four per call): a HIT is the record check, two identity compares, two address and
+two word compares. A MISS (no owner, a reassigned field, another image or route) imports once
+(`prep_target_serving_state`), keeps the owner in the record and the held slot and re-points `_enc` / `_meta` at the
+new state's views; a record the door did not keep (an unfreezable column) imports per call and frees.
+
+SERIAL BY NATURE: one public operation's UNPACK and PACK; the member's programs run X's words on the image.
+"""
+from std.memory import unsafe_memcpy
+from std.python import Python, PythonObject
+from bindings.py_balanced import py_call, py_setitem, py_fields
+from bindings.py_typed_call import py_call_typed
+from bindings.py_scalars import builtin_types
+from bindings.classical_arrays_door import classical_address, classical_typed, classical_wrap_array
+from bindings.classical_labels_door import classical_encode_labels
+from bindings.admitted_input_unpack import admitted_dtype
+from bindings.member_owner_unpack import MemberOwner
+from bindings.member_held_owner_unpack import MemberHeldOwner, member_held_type_ready
+from bindings.member_held_view_door import member_held_view_keep, member_held_route_plan
+from bindings.member_view_array_pack import member_view_array
+from bindings.scaler_lifecycle_native_door import scaler_entries
+from bindings.x_prep_native_owner_door import xprep_storage, xprep_take
+from bindings.x_prep_native_owner_run import xprep_r3
+from bindings.prep_encode_words_unpack import enc_caps, _seed64, _truth
+from bindings.prep_encode_cats_unpack import (
+    _category_record, _check_width, encode_record_owner, encode_record_kept, encode_record_hold,
+)
+from bindings.prep_encode_cats_pack import encode_state_of, encode_categories_record, prep_block_export, _f32_array
+from bindings.prep_encode_target_run import TE_FOLDS_NONE, TE_FOLDS_STAGED, TE_FOLDS_GIVEN
+from bindings.prep_target_unpack import TargetInfo, TargetY, TARGET_Y_READY, target_y_admit, target_y_finish
+from providers.python.member_held_field_unpack import held_field_address
+from core.hostptr import f32_ptr
+from core.member_abi import (
+    MemberPlan, MemberCall, MemberMatrix, member_call_of, member_new, member_free, member_resolve_family,
+    MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_BLOCK_SCALARS, MEMBER_DST_ARENA, MEMBER_F32, MEMBER_F64, MEMBER_I32,
+)
+from core.member_families import MEMBER_FAMILY_PREP
+from core.prep_member import (
+    PREP_KIND_TARGET, PREP_ENC_TAIL_TARGET, PREP_TARGET_CATEGORIES, PREP_TARGET_RUN, PREP_EXPORT_REFUSED,
+    PREP_BLOCK_SCALE, PREP_BLOCK_EXTRA, PREP_BLOCK_ANCHOR, prep_cat_codes_fit_words, prep_target_fit_request,
+    prep_target_fit_dst_words, prep_target_dst_words,
+)
+from providers.python.member_prep_route_unpack import (
+    prep_route_admit, prep_target_admit_on, prep_target_serving_words, prep_target_serving_state,
+)
+from providers.python.prep_binarizer_public_door import _BinarizerX, prep_record_x, prep_stateless_member_call
+
+comptime _ROWS = "mojolearn: X and y have different numbers of rows"
+
+
+@fieldwise_init
+struct _TargetHeld(Movable):
+    # One transform's state: `keeper` the held owner (or None), named until the RUN joins; `loose`: freed after.
+    var plan: MemberPlan
+    var state: Int
+    var keeper: PythonObject
+    var loose: Bool
+
+
+def _plan(model: PythonObject, fields: PythonObject, mode: PythonObject, entries: PythonObject, run: PythonObject,
+    staged: Bool, cv: Int, seed_lo: Int, seed_hi: Int, shuffle: Bool) raises -> MemberPlan:
+    """The fit's plan: the door's `_target_run` reads (`prep_target_admit_on`), and the estimator's held state's
+    resolved member and route when it was made on this selection and context (a refit resolves nothing)."""
+    var owner = MemberOwner()
+    owner.plan.family = MEMBER_FAMILY_PREP
+    owner.plan.kind = PREP_KIND_TARGET
+    prep_target_admit_on(model, fields, mode, entries, run, owner, staged, cv, seed_lo, seed_hi, shuffle)
+    var prior = member_held_route_plan(model, entries, run)
+    if prior.published:
+        var plan = prior.plan.copy()
+        plan.params = owner.plan.params.copy()
+        return plan^
+    owner.plan.member = member_resolve_family(MEMBER_FAMILY_PREP, owner.plan.route)
+    owner.published = True
+    return owner.plan.copy()
+
+
+def _serving_plan(model: PythonObject, fields: PythonObject, entries: PythonObject,
+    run: PythonObject) raises -> MemberPlan:
+    """A transform's plan after a MISS: no fit word (the door's transform read none), the fitted mode's
+    device-codes switch; the held route when there is one, else admitted and resolved once."""
+    var words = prep_target_serving_words(fields["numeric_mode_"], entries)
+    var prior = member_held_route_plan(model, entries, run)
+    if prior.published:
+        var plan = prior.plan.copy()
+        plan.params = words^
+        return plan^
+    var owner = MemberOwner()
+    owner.serving = True
+    owner.plan.family = MEMBER_FAMILY_PREP
+    owner.plan.kind = PREP_KIND_TARGET
+    prep_route_admit(model, entries, run, owner, enc_caps(model, entries), False)
+    owner.plan.params = words^
+    owner.plan.member = member_resolve_family(MEMBER_FAMILY_PREP, owner.plan.route)
+    owner.published = True
+    return owner.plan.copy()
+
+
+def _copy_words(address: Int, count: Int, run: PythonObject) raises -> PythonObject:
+    # The door's `_take1` of fitted words (an encodings_ column, the loose rule's `_enc` / `_meta`): one copy.
+    var out = classical_typed(Python.tuple(count), "<f4", run["output_context"])
+    if count > 0:
+        unsafe_memcpy(dest=f32_ptr(Int(py=classical_address(out))), src=f32_ptr(address), count=count)
+    _ = out  # keep the Python object alive through the copy above
+    return out
+
+
+def _block(plan: MemberPlan, state: Int, block: Int) raises -> MemberMatrix:
+    var call = MemberCall(plan.route, state)
+    return prep_block_export(plan, call, block)
+
+
+def _keep_views(model: PythonObject, fields: PythonObject, entries: PythonObject, run: PythonObject,
+    plan: MemberPlan, state: Int, T: Int, cmax: Int, mut owner: PythonObject) raises:
+    """Hand `state` to a new held owner (views `_enc` / `_meta`, words `_T` / `_cmax`) and point `_enc` / `_meta` at
+    views of its blocks; without the owner type `owner` stays None and they are copies (the caller frees `state`)."""
+    var enc = _block(plan, state, PREP_BLOCK_EXTRA)
+    var meta = _block(plan, state, PREP_BLOCK_ANCHOR)
+    var out = run["output_context"]
+    if member_held_type_ready():
+        var views: List[Int] = [enc.data, meta.data]
+        var words: List[Float64] = [Float64(T), Float64(cmax)]
+        owner = member_held_view_keep(model, entries, run, entries, plan, state, views^, words^)
+        py_setitem(fields, "_enc", member_view_array(owner, enc.data, enc.rows * enc.cols, 0, "<f4", out))
+        py_setitem(fields, "_meta", member_view_array(owner, meta.data, meta.rows * meta.cols, 0, "<f4", out))
+    else:
+        py_setitem(fields, "_enc", _copy_words(enc.data, enc.rows * enc.cols, run))
+        py_setitem(fields, "_meta", _copy_words(meta.data, meta.rows * meta.cols, run))
+
+
+def _pack(model: PythonObject, fields: PythonObject, entries: PythonObject, run: PythonObject, plan: MemberPlan,
+    state: Int, info: TargetInfo, mode: PythonObject, mut owner: PythonObject) raises:
+    """PACK, in the door's `_target_run` order: categories_ (with the category record, which keeps the owner),
+    target_type_, numeric_mode_, n_features_in_, classes_, `_T`, `_cmax`, `_enc`, `_meta` (views), encodings_ (one
+    copy per column), target_mean_."""
+    var call = MemberCall(plan.route, state)
+    var scalars = prep_block_export(plan, call, MEMBER_BLOCK_SCALARS)
+    var sw = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars.data)
+    var d = Int(sw[0])
+    var kmax = Int(sw[1])
+    var T = Int(sw[2])
+    var cmax = Int(sw[3])
+    var cats = encode_state_of(plan, call, d, kmax)
+    var enc = _block(plan, state, PREP_BLOCK_EXTRA)
+    var meta = _block(plan, state, PREP_BLOCK_ANCHOR)
+    if member_held_type_ready():
+        var views: List[Int] = [enc.data, meta.data]
+        var words: List[Float64] = [Float64(T), Float64(cmax)]
+        owner = member_held_view_keep(model, entries, run, entries, plan, state, views^, words^)
+    encode_categories_record(model, fields, cats, run, owner)
+    py_setitem(fields, "target_type_", PythonObject(info.kind))
+    py_setitem(fields, "numeric_mode_", mode)
+    py_setitem(fields, "n_features_in_", d)
+    py_setitem(fields, "classes_", info.classes)
+    py_setitem(fields, "_T", T)
+    py_setitem(fields, "_cmax", cmax)
+    var out = run["output_context"]
+    if owner is not None:
+        py_setitem(fields, "_enc", member_view_array(owner, enc.data, d * cmax * T, 0, "<f4", out))
+        py_setitem(fields, "_meta", member_view_array(owner, meta.data, 2 * T, 0, "<f4", out))
+    else:
+        py_setitem(fields, "_enc", _copy_words(enc.data, d * cmax * T, run))
+        py_setitem(fields, "_meta", _copy_words(meta.data, 2 * T, run))
+    var encodings = Python.list()
+    for j in range(d):  # driver-loop: slices the per-column encodings outputs (feature count)
+        _ = py_call(encodings.append, _copy_words(enc.data + 4 * (j * cmax) * T, cats.sizes[j] * T, run))
+    py_setitem(fields, "encodings_", encodings)
+    var mw = f32_ptr(meta.data)
+    if T == 1:
+        py_setitem(fields, "target_mean_", _copy_words(meta.data, 1, run))
+    else:
+        var means = List[Float32]()
+        for t in range(T):  # driver-loop: over the target's classes
+            means.append(mw[2 * t])
+        py_setitem(fields, "target_mean_", _f32_array(means, run))
+
+
+def _target_y(y: PythonObject, tt: String, staged: Bool, n: Int, run: PythonObject) raises -> TargetY:
+    """The door's target read up to its integral test, then its rows check: fit_transform with an explicit binary
+    target on the te_arrays route reads the codes as they are (`_target_binary_codes`)."""
+    if staged and tt == "binary" and xprep_r3("te_arrays"):
+        var labels = classical_encode_labels(y, run)
+        if labels.n != n:
+            raise Error(_ROWS)
+        return TargetY(TargetInfo("binary", labels.classes, labels.codes, 1, labels.n))
+    var target = target_y_admit(y, tt, run)
+    var size = target.info.value().size if target.pending == TARGET_Y_READY else target.size
+    if size != n:
+        raise Error(_ROWS)
+    return target^
+
+
+def target_public_fit(model: PythonObject, values: PythonObject, y: PythonObject, splits: PythonObject,
+    entries: PythonObject, run: PythonObject, project: Bool) raises -> PythonObject:
+    """fit (`project` False: returns `model`) or fit_transform (returns the cross-fitted encodings) of the public
+    TargetEncoder `model` over the door's admitted X record `values`, the target `y` and, from a user cv splitter,
+    `splits` = (the int32 fold of each row, n_splits) or None; on the door's image selection `entries` (the
+    process's default mode) and route context `run`."""
+    var fields = py_fields(model)
+    var bt = builtin_types()
+    var mode = run["backend_fields"]["_DEFAULT_MODE"]
+    var x = prep_record_x(values)
+    var n = x.rows
+    var d = x.cols
+    var tt = String(fields["target_type"])
+    # UNPACK, in the door's order: fit_transform's folds words, the target, the rows check, the member's words.
+    var staged = project and splits is None
+    var cv = 0
+    var seed_lo = 0
+    var seed_hi = 0
+    var shuffle = False
+    if staged:
+        cv = 5 if fields["cv"] is None else Int(py=py_call_typed(bt[].t_int, fields["cv"]))
+        if n < cv:
+            raise Error("mojolearn: cv=" + String(cv) + " folds need at least " + String(cv) + " rows")
+        var seed = _seed64(fields["random_state"])
+        seed_lo = seed[0]
+        seed_hi = seed[1]
+        shuffle = _truth(fields["shuffle"])
+    var target = _target_y(y, tt, staged, n, run)
+    var plan = _plan(model, fields, mode, entries, run, staged, cv, seed_lo, seed_hi, shuffle)
+    var capture = plan.params[2] != 0.0 and plan.params[PREP_ENC_TAIL_TARGET + 4] < 0.0
+    var call = member_new(plan)
+    var owner = PythonObject(None)
+    var output = PythonObject(model)
+    var fit_arena = PythonObject(None)
+    var storage = PythonObject(None)
+    try:
+        # RUN 1: the category fit (the C08 program in the door's fit arena), the target's integral test first.
+        if capture:
+            var fit_words = max(prep_cat_codes_fit_words(n, d, plan.params[3] != 0.0, plan.route.flags), 1)
+            fit_arena = xprep_storage(fit_words, run)
+            call.dst = MemberMatrix(Int(py=fit_arena[1]), 1, fit_words)
+            call.flags |= MEMBER_DST_ARENA
+        call.flags |= PREP_TARGET_CATEGORIES
+        if target.pending != TARGET_Y_READY:
+            var f64 = admitted_dtype(target.view, run) == "<f8"
+            call.y = MemberMatrix(Int(py=classical_address(target.view)), target.size, 1,
+                                  MEMBER_F64 if f64 else MEMBER_F32)
+        prep_stateless_member_call(plan, call, MEMBER_OP_FIT, x.x, x.row_index, x.record[1], run)
+        var codes = Int(py=fit_arena[1]) + 4 * Int(call.value) if capture else 0
+        # The rest of the door's `_target_info` (its label encoding at the boundary).
+        var info = target_y_finish(y, target, call.out_cols == 1, tt, run)
+        var continuous = info.kind == "continuous"
+        var T = info.T
+        var K = len(info.classes) if info.classes is not None else 0
+        var folds_kind = TE_FOLDS_GIVEN if splits is not None else (TE_FOLDS_STAGED if staged else TE_FOLDS_NONE)
+        var F = Int(py=splits[1]) if splits is not None else (cv if staged else 0)
+        var call_words: List[Float64] = [0.0 if continuous else 1.0, Float64(T), Float64(K), Float64(folds_kind),
+                                         Float64(F), 1.0 if project else 0.0, 1.0 if capture else 0.0]
+        # The categories the first call kept (an unfitted state: PREP_EXPORT_REFUSED), for the target arena.
+        var probe = MemberCall(plan.route, call.state)
+        var scalars = prep_block_export(plan, probe, MEMBER_BLOCK_SCALARS, PREP_EXPORT_REFUSED)
+        var kmax = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars.data)[1])
+        var size_view = prep_block_export(plan, probe, PREP_BLOCK_SCALE, PREP_EXPORT_REFUSED)
+        var sizes = List[Int](capacity=d)
+        var sp = f32_ptr(size_view.data)
+        for j in range(size_view.rows * size_view.cols):  # driver-loop: over the per-column category counts
+            sizes.append(Int(sp[j]))
+        var target_words = n if continuous else Int(py=info.target.size)
+        var folds = splits[0] if splits is not None else PythonObject(None)
+        var folds_words = Int(py=folds.size) if splits is not None else 0
+        var request = prep_target_fit_request(n, d, plan.params, call_words, sizes, max(d * kmax, 1), target_words,
+                                              folds_words)
+        var arena_words = max(prep_target_fit_dst_words(request, plan.params[3] != 0.0, plan.route.flags), 1)
+        storage = xprep_storage(arena_words, run)
+        # RUN 2: the target program in the door's arena.
+        var run_plan = plan.copy()
+        for i in range(len(call_words)):  # small-loop(params: the per-call words)
+            run_plan.params.append(call_words[i])
+        var run_call = member_call_of(run_plan, call.state)
+        run_call.dst = MemberMatrix(Int(py=storage[1]), 1, arena_words)
+        run_call.flags |= MEMBER_DST_ARENA | PREP_TARGET_RUN
+        run_call.y = MemberMatrix(Int(py=classical_address(info.target)), target_words, 1,
+                                  MEMBER_F32 if continuous else MEMBER_I32)
+        if splits is not None:
+            run_call.weights = MemberMatrix(Int(py=classical_address(folds)), folds_words, 1, MEMBER_I32)
+        if capture:
+            prep_stateless_member_call(run_plan, run_call, MEMBER_OP_FIT, MemberMatrix(codes, n, d), MemberMatrix(),
+                                       fit_arena[0], run)
+        else:
+            prep_stateless_member_call(run_plan, run_call, MEMBER_OP_FIT, x.x, x.row_index, x.record[1], run)
+        var applied = Int(run_call.value)
+        # PACK, in the door's order; then the fit_transform output as the door took it.
+        _pack(model, fields, entries, run, plan, call.state, info, mode, owner)
+        if project:
+            if n * d * T == 0:
+                output = classical_wrap_array(py_call(run["array_type"], "f"), Python.tuple(n, d * T), "<f4", "C",
+                                              run["output_context"])
+            else:
+                output = xprep_take(storage[0], applied, n, d * T, run["output_context"])
+        _ = folds
+    except error:
+        if owner is None:
+            member_free(plan, call)
+        raise error^
+    if owner is None:
+        member_free(plan, call)
+    _ = fit_arena  # the C08 codes the target program read live past it
+    _ = storage
+    _ = x^
+    return output
+
+
+def target_public_transform(model: PythonObject, values: PythonObject, run: PythonObject) raises -> PythonObject:
+    """transform of the public TargetEncoder `model` over the door's admitted X record `values` (the door checked
+    the model is fitted), with the door's `_target_transform` reads in its order."""
+    var fields = py_fields(model)
+    var x = prep_record_x(values)
+    var n = x.rows
+    var d = x.cols
+    _check_width(model, d)
+    var entries = scaler_entries(model, fields["numeric_mode_"], run)
+    var T = Int(py=fields["_T"])
+    var cmax = Int(py=fields["_cmax"])
+    var record = _category_record(model, fields["categories_"], run)
+    var enc_at = held_field_address(fields["_enc"])
+    var meta_at = held_field_address(fields["_meta"])
+    var held = _hold(model, fields, record, entries, run, T, cmax, enc_at, meta_at)
+    var output = PythonObject(None)
+    try:
+        if n * d * T == 0:
+            output = classical_wrap_array(py_call(run["array_type"], "f"), Python.tuple(n, d * T), "<f4", "C",
+                                          run["output_context"])
+        else:
+            var fitted_d = len(record[4])
+            var arena_words = max(prep_target_dst_words(n, d, T, Int(py=record[6]), fitted_d, fitted_d * cmax * T,
+                                                        2 * T, held.plan.params[4] != 0.0, held.plan.route.flags), 1)
+            var storage = xprep_storage(arena_words, run)
+            var call = member_call_of(held.plan, held.state)
+            call.dst = MemberMatrix(Int(py=storage[1]), 1, arena_words)
+            call.flags |= MEMBER_DST_ARENA
+            prep_stateless_member_call(held.plan, call, MEMBER_OP_TRANSFORM, x.x, x.row_index, x.record[1], run)
+            output = xprep_take(storage[0], Int(call.value), n, d * T, run["output_context"])
+            _ = storage
+    finally:
+        if held.loose:
+            var free_call = MemberCall(held.plan.route, held.state)
+            member_free(held.plan, free_call)
+    _ = held.keeper
+    _ = record
+    _ = x^
+    _ = entries
+    return output
+
+
+def _hold(model: PythonObject, fields: PythonObject, record: PythonObject, entries: PythonObject, run: PythonObject,
+    T: Int, cmax: Int, enc_at: Int, meta_at: Int) raises -> _TargetHeld:
+    """THE HOLD (module docstring): the record's owner when it was made for `entries` and `run` and its views and
+    words are still `_enc` / `_meta`'s addresses and `_T` / `_cmax`; else imported once (kept in the record and the
+    held slot, `_enc` / `_meta` re-pointed), or for this call only (`loose`)."""
+    var keeper = encode_record_owner(record)
+    if keeper is not None:
+        var native = keeper.downcast_value_ptr[MemberHeldOwner]()
+        if (native[].plan_key is entries and native[].context is run and len(native[].views) == 2
+                and native[].views[0] == enc_at and native[].views[1] == meta_at and len(native[].words) == 2
+                and native[].words[0] == Float64(T) and native[].words[1] == Float64(cmax)):
+            return _TargetHeld(native[].plan.copy(), native[].state, keeper, False)
+    var plan = _serving_plan(model, fields, entries, run)
+    var state = prep_target_serving_state(record, fields, run, plan)
+    if member_held_type_ready() and encode_record_kept(model, record):
+        var owner = PythonObject(None)
+        _keep_views(model, fields, entries, run, plan, state, T, cmax, owner)
+        encode_record_hold(model, record, owner)
+        return _TargetHeld(plan^, state, owner, False)
+    return _TargetHeld(plan^, state, PythonObject(None), True)
