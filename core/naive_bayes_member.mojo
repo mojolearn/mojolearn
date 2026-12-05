@@ -125,6 +125,7 @@ widen of a row index and of int64 output codes run in row tasks across the
 host's cores; the programs are the family's and run on the route's device.
 """
 from std.sys.info import size_of
+from std.sys.compile import is_defined
 from std.memory import unsafe_memcpy
 from bindings.prep_classify_prog_run import (
     ClsProgram, ClsRunPlan, ClsBorrowed, ClsLabels, CLS_NONE, CLS_W_PREDICT, CLS_W_PROBA, CLS_W_LOG,
@@ -150,6 +151,19 @@ from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.host_parallel import host_widen_index_i64, host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+
+# THE CSR ENTRIES IN THIS COLUMN (CFIX-3): x_prep/fastnb_csr.mojo's kernels run on
+# the image's DeviceContext (x_prep/store_slot.mojo `x_prep_ctx`), which a host
+# image (-D MOJOLEARN_COLUMN_CPU, bindings/merged_build.sh) has no target for:
+# instantiating them there fails the optimized Linux host build ("target
+# 'unknown' is not supported"). The host x_prep image exports no
+# x_prep_nb_csr_fit / x_prep_nb_csr_jll (bindings/_mojolearn_x_prep_host.mojo),
+# so its route never carries NB_ROUTE_CSR and `_csr_kind_check` refuses before
+# these arms in that column, with the same words the arms' fall-through gives.
+# The same test core/classical_fast_nvamd.mojo puts on CF_IDN_NB_CSR.
+comptime _NB_HOST_COLUMN = is_defined["MOJOLEARN_COLUMN_CPU"]()
+comptime _NB_CSR_IDN = IDN_NB_CSR and not _NB_HOST_COLUMN
+comptime _NB_CSR_FAST = NB_TEXT_CSR and not _NB_HOST_COLUMN
 
 comptime NB_KIND_GAUSSIAN = 0
 comptime NB_KIND_MULTINOMIAL = 1  # the scoring program's CLS_KIND_MNB
@@ -1488,14 +1502,14 @@ def _score_csr(slot: _Slot, call: _Call, operation: Int) raises:
     var bias = Int(slot[].log_prior.unsafe_ptr()) if (kind == NB_KIND_MULTINOMIAL or K == 1) else 0
     var identical = call[].route.mode == 1
     var ran = False
-    comptime if IDN_NB_CSR:
+    comptime if _NB_CSR_IDN:
         if identical:
             # the dense chain without its zero terms; a row whose columns do not
             # ascend strictly takes the dense program, its block built on the device
             nb_csr_jll_chk(n, d, K, csr.nnz, csr.indptr, csr.indices, csr.data, flp, bias,
                            Int(jll_h.unsafe_ptr()), Int(flag.unsafe_ptr()))
             ran = True
-    comptime if NB_TEXT_CSR:
+    comptime if _NB_CSR_FAST:
         if not identical:
             nb_csr_jll(n, d, K, csr.nnz, csr.indptr, csr.indices, csr.data, flp, bias, Int(jll_h.unsafe_ptr()))
             ran = True
@@ -1554,12 +1568,12 @@ def _fit_discrete_csr(slot: _Slot, call: _Call) raises:
     var flag = List[Int32](length=1, fill=Int32(0))
     var identical = call[].route.mode == 1
     var ran = False
-    comptime if IDN_NB_CSR:
+    comptime if _NB_CSR_IDN:
         if identical:
             nb_csr_fit_int(n, d, K, csr.nnz, csr.indptr, csr.indices, csr.data, call[].y.data,
                            Int(fc.unsafe_ptr()), Int(cnt.unsafe_ptr()), Int(flag.unsafe_ptr()))
             ran = True
-    comptime if NB_TEXT_CSR:
+    comptime if _NB_CSR_FAST:
         if not identical:
             nb_csr_fit(n, d, K, csr.nnz, csr.indptr, csr.indices, csr.data, call[].y.data,
                        Int(fc.unsafe_ptr()), Int(cnt.unsafe_ptr()), Int(flag.unsafe_ptr()))
