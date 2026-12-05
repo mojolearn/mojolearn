@@ -196,6 +196,7 @@ from core.native_archive_writer import native_archive_kmeans_members, native_arc
 from core.native_archive_writer import native_archive_knn_members, native_archive_arima_members, native_archive_umap_members
 from core.native_archive_writer import native_archive_svc_members, native_archive_iforest_members
 from core.native_archive_writer import native_archive_gpr_members, native_archive_gpc_members
+from core.native_archive_writer import native_archive_kernel_members
 
 
 # ---- from bindings/cholesky_archive_native_unpack.mojo (inlined: its one importer is this file) ----
@@ -1594,6 +1595,13 @@ def _typed_write(word: String, path: PythonObject, names: List[String], values: 
             members = native_archive_gpr_members(admitted^, name, fast, ints, reals)
         elif word == "gpc":
             members = native_archive_gpc_members(admitted^, fast, ints)
+        elif word == "kernel_ridge" or word == "nystroem" or word == "rbf_sampler":
+            var kind = 0
+            if word == "nystroem":
+                kind = 1
+            elif word == "rbf_sampler":
+                kind = 2
+            members = native_archive_kernel_members(admitted^, name, fast, kind, reals, ints)
         elif word == "empty":
             # An ARIMA instance holding no n_exog_: neither of its schema's branches wrote a member.
             members = admitted^
@@ -2511,9 +2519,80 @@ def _typed_save_gpc(admitted: PythonObject, steps: PythonObject, path: PythonObj
     return _typed_write("gpc", path, names, values, name, fast, ints, List[Float64](), context)
 
 
+def _typed_at_int(fields: PythonObject, field: String, index: Int, name: String, context: PythonObject) raises -> Int:
+    """An `("int", (field, index))` item (`_schema_whole`; its label is `field`)."""
+    return _schema_int(_schema_value(fields, Python.tuple(field, index), name), field, context)
+
+
+def _typed_at_float(fields: PythonObject, field: String, index: Int, name: String,
+                    context: PythonObject) raises -> Float64:
+    """A `("float", (field, index))` item (`_schema_real`)."""
+    return _schema_float(_schema_value(fields, Python.tuple(field, index), name), context)
+
+
+def _typed_save_kernel(fields: PythonObject, path: PythonObject, name: String, context: PythonObject,
+                       word: String) raises -> PythonObject:
+    """KernelRidge, Nystroem, RBFSampler (python/mojolearn/kernel_methods.py):
+    fitted, the arrays (KernelRidge's dual by its `flat` step), hyper, meta,
+    then head LAST (these schemas end with it: the mode refusal comes after
+    every array and meta read, as before)."""
+    var names = List[String]()
+    var values = List[PythonObject]()
+    var reals = List[Float64]()
+    var ints = List[Int]()
+    if word == "kernel_ridge":
+        _typed_fitted(fields, "dual_coef_", name)
+        var x_fit = _typed_field(fields, "X_fit_", name)
+        var dual = _typed_flat(fields, "dual_coef_", name, context)
+        for i in range(2, 5):  # driver-loop: over the fixed kernel parameter words
+            reals.append(_typed_at_float(fields, "_kernel_params", i, name, context))
+        ints.append(_typed_dim(fields, "X_fit_", 0, name, context))
+        ints.append(_typed_int(fields, "n_features_in_", name, context))
+        ints.append(_typed_int(fields, "n_targets_", name, context))
+        ints.append(_typed_at_int(fields, "_kernel_params", 0, name, context))
+        ints.append(_typed_at_int(fields, "_kernel_params", 1, name, context))
+        ints.append(_typed_int(fields, "info_", name, context))
+        ints.append(1 if _typed_bool(fields, "_squeeze", name, context) else 0)
+        names = ["dual", "x_fit"]
+        values = [dual, x_fit]
+    elif word == "nystroem":
+        _typed_fitted(fields, "components_", name)
+        var components = _typed_field(fields, "components_", name)
+        var indices = _typed_field(fields, "component_indices_", name)
+        var normalization = _typed_field(fields, "normalization_", name)
+        var eigenvalues = _typed_field(fields, "eigenvalues_", name)
+        var eigenvectors = _typed_field(fields, "eigenvectors_", name)
+        reals.append(_typed_at_float(fields, "_kernel_params", 2, name, context))
+        reals.append(_typed_at_float(fields, "_kernel_params", 3, name, context))
+        ints.append(_typed_dim(fields, "components_", 0, name, context))
+        ints.append(_typed_dim(fields, "components_", 1, name, context))
+        ints.append(_typed_at_int(fields, "_kernel_params", 0, name, context))
+        ints.append(_typed_at_int(fields, "_kernel_params", 1, name, context))
+        ints.append(_typed_at_int(fields, "_kernel_params", 4, name, context))
+        ints.append(_typed_int(fields, "sweeps_", name, context))
+        names = ["component_indices", "components", "eigenvalues", "eigenvectors", "normalization"]
+        values = [indices, components, eigenvalues, eigenvectors, normalization]
+    else:
+        _typed_fitted(fields, "random_weights_", name)
+        var weights = _typed_field(fields, "random_weights_", name)
+        var offset = _typed_field(fields, "random_offset_", name)
+        reals.append(_typed_at_float(fields, "_params", 0, name, context))
+        reals.append(_typed_float(fields, "sigma_", name, context))
+        reals.append(_typed_float(fields, "scale_", name, context))
+        ints.append(_typed_dim(fields, "random_weights_", 0, name, context))
+        ints.append(_typed_dim(fields, "random_weights_", 1, name, context))
+        ints.append(_typed_at_int(fields, "_params", 1, name, context))
+        names = ["random_offset", "random_weights"]
+        values = [offset, weights]
+    var fast = _typed_mode(fields, context)
+    return _typed_write(word, path, names, values, name, fast, ints, reals, context)
+
+
 def _typed_save(word: String, model: PythonObject, fields: PythonObject, steps: PythonObject, path: PythonObject,
                 name: String, context: PythonObject) raises -> PythonObject:
     """The core writer the class registered (`native=` word)."""
+    if word == "kernel_ridge" or word == "nystroem" or word == "rbf_sampler":
+        return _typed_save_kernel(fields, path, name, context, word)
     if word == "iforest":
         return _typed_save_iforest(model, fields, path, name, context)
     if word == "gpr":

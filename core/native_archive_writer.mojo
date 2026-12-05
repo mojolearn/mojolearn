@@ -473,6 +473,29 @@ def native_archive_gpc_members(var admitted: List[NativeArchiveMember], fast: Bo
     return admitted^
 
 
+def native_archive_kernel_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
+                                  kind: Int, hyper: List[Float64], meta: List[Int]) -> List[NativeArchiveMember]:
+    """KernelRidge (`kind` 0, `mojolearn-kernel-ridge-1`), Nystroem (1,
+    `mojolearn-nystroem-1`), RBFSampler (2, `mojolearn-rbf-sampler-1`) save;
+    read by native_archive_kernel_plan. `admitted` in name order: KernelRidge
+    dual (flat), x_fit; Nystroem component_indices, components, eigenvalues,
+    eigenvectors, normalization; RBFSampler random_offset, random_weights.
+    Typed: head, hyper <f8 (KernelRidge three kernel parameters, Nystroem
+    two, RBFSampler gamma, sigma_, scale_), meta <i8 (KernelRidge [n_fit,
+    n_features_in_, n_targets_, kernel code, degree, info_, squeeze],
+    Nystroem [n_components, n_features, kernel code, degree, word 4,
+    sweeps_], RBFSampler [n_features, n_components, word 1])."""
+    var tag = String("mojolearn-kernel-ridge-1")
+    if kind == 1:
+        tag = "mojolearn-nystroem-1"
+    elif kind == 2:
+        tag = "mojolearn-rbf-sampler-1"
+    archive_head_named(admitted, tag, estimator, fast)
+    archive_add_named(admitted, archive_f64_words("hyper", hyper))
+    archive_add_named(admitted, archive_i64_words("meta", meta))
+    return admitted^
+
+
 comptime ARCHIVE_KDE_FORMAT = "mojolearn-kde-1"
 comptime ARCHIVE_DBSCAN_FORMAT = "mojolearn-dbscan-1"
 comptime ARCHIVE_GMM_FORMAT = "mojolearn-gmm-1"

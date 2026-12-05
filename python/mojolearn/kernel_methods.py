@@ -679,7 +679,7 @@ _bridge.register(KernelRidge, _KERNEL_RIDGE_FORMAT, (
                     ("int", ("_kernel_params", 0)), ("int", ("_kernel_params", 1)),
                     ("int", "info_"), ("bool", "_squeeze"))),
     *_bridge.head(_KERNEL_RIDGE_FORMAT),
-))
+), native="kernel_ridge")  # the three: core/native_archive_writer.mojo `native_archive_kernel_members`
 _bridge.register(Nystroem, _NYSTROEM_FORMAT, (
     _bridge.fitted("components_"),
     ("array", "components", "components_"),
@@ -692,7 +692,7 @@ _bridge.register(Nystroem, _NYSTROEM_FORMAT, (
                     ("int", ("_kernel_params", 0)), ("int", ("_kernel_params", 1)),
                     ("int", ("_kernel_params", 4)), ("int", "sweeps_"))),
     *_bridge.head(_NYSTROEM_FORMAT),
-))
+), native="nystroem")
 _bridge.register(RBFSampler, _RBF_SAMPLER_FORMAT, (
     _bridge.fitted("random_weights_"),
     ("array", "random_weights", "random_weights_"),
@@ -701,7 +701,7 @@ _bridge.register(RBFSampler, _RBF_SAMPLER_FORMAT, (
     ("i8", "meta", (("dim", "random_weights_", 0), ("dim", "random_weights_", 1),
                     ("int", ("_params", 1)))),
     *_bridge.head(_RBF_SAMPLER_FORMAT),
-))
+), native="rbf_sampler")
 del _bridge
 
 
