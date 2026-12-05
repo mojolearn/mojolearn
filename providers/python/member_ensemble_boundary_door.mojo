@@ -6753,11 +6753,14 @@ def _multi_pack(model: PythonObject, fields: PythonObject, context: PythonObject
     # THE UNIT CLASSES (lane L7d, wave 6; core `_unit_views`, META_BLOCK_DRAWS): per unit its held count and
     # codes (0: every class of its output).
     var held_at = List[Int](length=len(nested), fill=-1)
-    var held_words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=0)
+    # The words' ADDRESS, 0 until the classifier's view is exported (a pointer cannot be built from a literal 0:
+    # the first compile, 2026-12-05); every read below is under `held_at[j] >= 0`, set only with the address.
+    var held_address = 0
     var held_view = MemberCall(plan.route, state)
     if classifier:
         held_view = _export_view(plan, state, META_BLOCK_DRAWS)
-        held_words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=held_view.dst.data)
+        held_address = held_view.dst.data
+        var held_words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=held_address)
         var count = held_view.dst.rows * held_view.dst.cols
         var at = 1
         for j in range(len(nested)):  # driver-loop: over the outputs (where each unit's held codes start)
@@ -6783,6 +6786,7 @@ def _multi_pack(model: PythonObject, fields: PythonObject, context: PythonObject
         if classifier:
             var held = List[Int]()
             if held_at[j] >= 0:
+                var held_words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=held_address)
                 for c in range(Int(held_words[held_at[j]])):  # small-loop(a unit's held classes)
                     held.append(Int(held_words[held_at[j] + 1 + c]))
             unit_labels = _codes_list(held, len(labels[j]), b)
