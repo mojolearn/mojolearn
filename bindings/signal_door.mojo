@@ -38,9 +38,9 @@ from providers.python.estimator_binding_pyapi_door import estimator_binding_devi
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from signal.native_abi import SIGNAL_NATIVE_ABI, SIGNAL_NATIVE_COUNT, SIGNAL_OP_RUN_WORDS
 from std.memory import bitcast
-from signal.sig_math import C64, m64, sqrt64
+from signal.sig_math import C64
 from bindings.x_fft_door import _complex_array, _admit_input, _WANT_COMPLEX_ONLY
-from signal.wavelets import WaveletFilters, wavelet_order, dwt_max_level, CwtTables, cwt_kind, cwt_taps
+from signal.wavelets import WaveletFilters, wavelet_order, dwt_max_level, CwtTables, cwt_kind
 from signal.sig_body import (
     SIG_EXT_ZERO, SIG_EXT_CONSTANT, SIG_EXT_SYMMETRIC, SIG_EXT_REFLECT, SIG_EXT_PERIODIC, SIG_EXT_ANTISYMMETRIC,
     PAD_NONE, PAD_ODD, PAD_EVEN, PAD_CONSTANT, PAD_ZEROS, SIG_DETREND_NONE, SIG_DETREND_CONSTANT, SIG_DETREND_LINEAR,
@@ -63,6 +63,7 @@ from signal.design_words import IIR_ZPK, IIR_BA, IIR_SOS, iir_out_words
 from signal.sig_decide import (
     sig_output_len, sig_pad_edge, sig_sos_ntaps, sig_resample_identity, sig_resample_plan, sig_seg_nperseg,
     sig_seg_finish, sig_density_scale, sig_stft_scale, sig_stft_geometry, sig_istft_lengths, sig_istft_tables,
+    sig_freq_values, sig_segment_times, sig_sample_times, sig_firwin_cut, sig_cwt_plan,
 )
 from core.d64_words import dv
 from bindings.py_error_raise import native_error_raise, ERR_IMPORT, ERR_INDEX, ERR_NOT_IMPLEMENTED, ERR_RUNTIME, ERR_TYPE
@@ -830,9 +831,7 @@ def _firwin(args: PythonObject, context: PythonObject) raises -> SigJob:
     if not (fs > Float64(0)):
         raise Error("ValueError: mojolearn.signal.firwin: fs must be positive")
     var nyq = Float64(0.5) * fs
-    var cut = List[Float64]()
-    for i in range(len(cutoff)):  # driver-loop: over the cutoffs
-        cut.append(cutoff[i] / nyq)
+    var cut = sig_firwin_cut(cutoff, fs)  # lane FW-FN1: the loop moved to signal/sig_decide.mojo, unchanged
     var spec: WinSpec
     if args[2] is not None:
         var atten = kaiser_atten(numtaps, _float(args[2], "width", fname) / nyq)
@@ -1017,24 +1016,18 @@ def _detrend(value: PythonObject, fname: String) raises -> Int:
 
 
 def _freq_array(nfft: Int, keep: Int, onesided: Bool, fs: Float64, context: PythonObject) raises -> PythonObject:
-    """numpy's rfftfreq (one-sided) or fftfreq (two-sided) of nfft points at spacing 1 / fs: k val with
-    val = 1 / (nfft (1 / fs)), float64."""
-    var freqs = List[Float64]()
-    var val = Float64(1) / (Float64(nfft) * (Float64(1) / fs))
-    var positive = (nfft - 1) // 2 + 1
-    for k in range(keep):  # driver-loop: over the kept frequencies
-        var j = k if (onesided or k < positive) else k - nfft
-        freqs.append(m64(Float64(j), val))
+    """PACK of the frequencies signal/sig_decide.mojo `sig_freq_values` makes (numpy's rfftfreq / fftfreq; lane
+    FW-FN1: the loop moved there, unchanged)."""
+    var freqs = sig_freq_values(nfft, keep, onesided, fs)
     var fshape = List[Int]()
     fshape.append(keep)
     return _array64(freqs, fshape, context)
 
 
 def _times(count: Int, first: Float64, step: Int, shift: Float64, fs: Float64, context: PythonObject) raises -> PythonObject:
-    """scipy's segment times: (first + s step) / fs - shift, s = 0 .. count - 1, float64."""
-    var t = List[Float64]()
-    for s in range(count):  # driver-loop: over the segments
-        t.append((first + Float64(s * step)) / fs - shift)
+    """PACK of scipy's segment times, made by signal/sig_decide.mojo `sig_segment_times` (lane FW-FN1: the loop
+    moved there, unchanged)."""
+    var t = sig_segment_times(count, first, step, shift, fs)
     var shape = List[Int]()
     shape.append(count)
     return _array64(t, shape, context)
@@ -1436,9 +1429,7 @@ def _istft(args: PythonObject, context: PythonObject) raises -> SigJob:
     job.words[20] = Int64(crop)
     _set_tables(job, _f32(tables.fac), List[Float32](), _f32(tables.norm))
     var tlen = shape[0]
-    var tv = List[Float64]()
-    for i in range(tlen):  # driver-loop: scipy's time axis, arange(x.shape[0]) / fs
-        tv.append(Float64(i) / fs)
+    var tv = sig_sample_times(tlen, fs)  # lane FW-FN1: the loop moved to signal/sig_decide.mojo, unchanged
     var tshape = List[Int]()
     tshape.append(tlen)
     job.result = Python.tuple(_array64(tv, tshape, context), y.keep)
@@ -1932,13 +1923,12 @@ def _cwt(args: PythonObject, context: PythonObject) raises -> SigJob:
         shape.append(sig.dims[i])
     var out = admitted_unfilled(shape, "<f4", context)
     var per = sig.outer * sig.n * sig.inner
-    for si in range(len(scales)):  # driver-loop: over the scales
-        var taps = cwt_taps(tables, scales[si])
-        if len(taps) < 2:
-            raise Error("ValueError: Selected scale of " + String(scales[si]) + " too small.")
-        job.tabs.append(_f32(taps))
-    var freqs = List[Float64]()
-    for si in range(len(scales)):  # driver-loop: over the scales
+    # the taps, gains and frequencies: signal/sig_decide.mojo `sig_cwt_plan` (lane FW-FN1: the two loops' arithmetic
+    # moved there, unchanged; the taps refused there in scale order with the same words)
+    var plan = sig_cwt_plan(tables, scales, period)
+    for si in range(len(scales)):  # driver-loop: over the scales (the float32 tables)
+        job.tabs.append(_f32(plan.taps[si]))
+    for si in range(len(scales)):  # driver-loop: over the scales (the program words)
         var m = len(job.tabs[si])
         var at = len(job.words)
         for _ in range(SIG_WORDS):  # driver-loop: the program's words
@@ -1953,11 +1943,10 @@ def _cwt(args: PythonObject, context: PythonObject) raises -> SigJob:
         job.words[at + 10] = Int64(sig.n)
         job.words[at + 11] = Int64(m)
         job.words[at + 12] = Int64((m - 2) // 2)
-        job.words[at + 18] = Int64(Int(bitcast[DType.uint32](Float32(-sqrt64(scales[si])))))
-        freqs.append(tables.central / scales[si] / period)
+        job.words[at + 18] = Int64(Int(bitcast[DType.uint32](plan.gain[si])))
     var fshape = List[Int]()
     fshape.append(len(scales))
-    job.result = Python.tuple(out.keep, _array64(freqs, fshape, context))
+    job.result = Python.tuple(out.keep, _array64(plan.freqs, fshape, context))
     job.y = Optional[AdmittedBuf](out^)
     var held = AdmittedBuf(PythonObject(None), 0, List[Int]())
     swap(held, sig.buf)
