@@ -62,6 +62,23 @@ struct OptimizerOwnerControl(Movable):
     def resident(self) -> Bool:
         return self.handle >= 0 and not self.on_host()
 
+    def refresh_host_mirrors(mut self, first: Int, second: Int, count: Int) raises:
+        """The slot's moments (`count` floats each) copied into the host mirrors at `first` / `second` (exp_avg,
+        exp_avg_sq), which are then fresh. Only for a live slot (`handle >= 0`) whose mirrors are stale
+        (training/optimizer_state_plan.mojo `optimizer_state_download_needed`). Moved out of
+        bindings/optimizer_public_door.mojo `_sync_host` (lane typed-core-L11 wave 6, FW-OPT): the same one
+        driver request; the door releases the GIL around it unless the slot is the host's."""
+        _ = self.driver.value().download(self.handle, first, second, count)
+        self.host_fresh = True
+
+    def store_moments(self, first: Int, second: Int, count: Int) raises:
+        """The host moments at `first` / `second` (addresses as the door passes them) copied into the live slot;
+        nothing without a slot (`handle < 0`). Moved out of bindings/optimizer_public_door.mojo
+        `_upload` (lane typed-core-L11 wave 6, FW-OPT): the same one driver request."""
+        if self.handle < 0:
+            return
+        _ = self.driver.value().upload(self.handle, first, second, count)
+
     def serialized_pristine(self, first_present: Bool, second_present: Bool) -> Bool:
         return optimizer_restored_pristine(self.pristine, first_present, second_present)
 
