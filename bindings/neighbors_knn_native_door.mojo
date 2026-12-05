@@ -639,6 +639,10 @@ def _knn_held(model: PythonObject, binding: PythonObject, fields: PythonObject, 
         raise error^
     _ = len(option)  # the member read the option words by address
     _ = before.keeper  # the previous owner (and its state) stays alive past the FIT that read its stamp
+    # The member read the NEW words (kind, metric, the name) at NEW only, and every query on this state sets its
+    # own words: the kept plan holds none, so a query's hold hit (`member_held_object_view` copies the plan per
+    # hit) copies no parameter list (wave 7 round 1, lane R1-NEI; the form of lane R1-CLU's 277f19137b).
+    plan.params = List[Float64]()
     var owner = member_held_object_keep(model, scope, scope, pins, plan, call.state, List[Float64]())
     member_held_view_identify(owner, keys, List[Int]())
     held = MemberHeldView()
