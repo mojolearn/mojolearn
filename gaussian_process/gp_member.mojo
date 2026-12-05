@@ -61,7 +61,9 @@ PREDICT_PROBA -> dst float64 (rows x classes). One binary Laplace fit
 LIFETIME (both kinds): the fitted state borrows the caller's fit X view as X_train_ (no
 copy at fit; the provider's resident lease reads it on the GPU route), and,
 when normalize_y is 0, its y view as y_train_. The caller keeps both alive
-and unchanged until this state's next FIT, IMPORT or FREE. IMPORT copies.
+and unchanged until this state's next FIT, IMPORT or FREE. IMPORT copies,
+except X_train_ (and the regressor's y_train_) imported with MEMBER_REFS_LENT:
+borrowed as a fit borrows them, pinned by the caller's held owner (lane SAVE-F).
 A FIT with a row index (FOLDS, `_fold_op`) borrows nothing: X_train_ is the
 fold's device slot the state keeps, y_train_ the state's own taken words.
 
@@ -117,6 +119,7 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
+from core.member_abi import MEMBER_REFS_LENT
 from core.member_abi import (
     MEMBER_X_TESTED, MEMBER_ENTRY_TESTS, MEMBER_FAMILY_QUERY, MEMBER_HOME_DEVICE, MEMBER_I64, MEMBER_NO_RESIDENT,
 )
@@ -992,6 +995,25 @@ def _copy_f32(view: MemberMatrix, what: String) raises -> List[Float32]:
     return words^
 
 
+def _lent(call: _Call) -> Bool:
+    """MEMBER_REFS_LENT on an IMPORT of X_train_ (both kinds) or the regressor's y_train_ (lane SAVE-F, w7b
+    F4): the caller's words are BORROWED, as a fit borrows its X and y (THE LIFETIME RULE above: `x_fit` /
+    `y_fit` point at them, the caller's held owner pins them for this state's life, MEMBER_EXPORT_OWN copies
+    them). No copy. 0 (every other caller): IMPORT copies."""
+    return (call[].flags & MEMBER_REFS_LENT) != 0 and call[].x.rows * call[].x.cols > 0
+
+
+def _take_x(slot: _Slot, call: _Call) raises:
+    """X_train_ in: borrowed (`_lent`) or copied into `x_owned`."""
+    if _lent(call):
+        _dense(call[].x, MEMBER_F32, "X_train_")
+        slot[].x_owned = List[Float32]()
+        slot[].x_fit = call[].x.data
+        return
+    slot[].x_owned = _copy_f32(call[].x, "X_train_")
+    slot[].x_fit = Int(slot[].x_owned.unsafe_ptr())
+
+
 def _import(slot: _Slot, call: _Call) raises:
     """Copy one fitted block in; MEMBER_IMPORT_DONE completes the state.
     The scalars come first; blocks 1 (X_train_), 3 (L_), 4 (alpha_), 5 and
@@ -1022,13 +1044,17 @@ def _import(slot: _Slot, call: _Call) raises:
     elif block == _B_X:
         if call[].x.rows != slot[].rows or call[].x.cols != slot[].cols:
             raise Error("member ABI: the Gp X_train_ block does not match the scalars block")
-        slot[].x_owned = _copy_f32(call[].x, "X_train_")
-        slot[].x_fit = Int(slot[].x_owned.unsafe_ptr())
+        _take_x(slot, call)
     elif block == _B_Y:
         if call[].x.rows * call[].x.cols != slot[].rows:
             raise Error("member ABI: the Gp y_train_ block does not match the scalars block")
-        slot[].y_owned = _copy_f32(call[].x, "y_train_")
-        slot[].y_fit = Int(slot[].y_owned.unsafe_ptr())
+        if _lent(call):
+            _dense(call[].x, MEMBER_F32, "y_train_")
+            slot[].y_owned = List[Float32]()
+            slot[].y_fit = call[].x.data
+        else:
+            slot[].y_owned = _copy_f32(call[].x, "y_train_")
+            slot[].y_fit = Int(slot[].y_owned.unsafe_ptr())
     elif block == _B_L:
         if call[].x.rows * call[].x.cols != slot[].rows * slot[].rows:
             raise Error("member ABI: the Gp L_ block does not match the scalars block")
@@ -1406,8 +1432,7 @@ def _gpc_import(slot: _Slot, call: _Call) raises:
     elif block == _B_X:
         if call[].x.rows != n or call[].x.cols != slot[].cols:
             raise Error("member ABI: the Gp X_train_ block does not match the scalars block")
-        slot[].x_owned = _copy_f32(call[].x, "X_train_")
-        slot[].x_fit = Int(slot[].x_owned.unsafe_ptr())
+        _take_x(slot, call)
     elif block == _B_Y:
         if count != m * n:
             raise Error("member ABI: the Gp classifier y_train_ block does not match the scalars block")

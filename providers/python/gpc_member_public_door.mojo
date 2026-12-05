@@ -73,8 +73,9 @@ from core.member_abi import (
 from core.member_families import MEMBER_FAMILY_GP
 from core.native_label_codes import NativeLabelCodes
 from providers.python.gpr_member_public_door import (
-    gp_member_route_of, gp_query_freeze, _field_address, gp_kernel_key, gp_hold_key_keep,
+    gp_member_route_of, gp_query_freeze, _field_address, gp_kernel_key, gp_hold_key_keep, gp_lendable,
 )
+from core.member_abi import MEMBER_REFS_LENT
 
 comptime _NAME = "mojolearn GaussianProcessClassifier"
 comptime _GPC = "mojolearn GaussianProcessClassifier"
@@ -152,6 +153,16 @@ def gpc_member_state(fields: PythonObject, context: PythonObject, plan: MemberPl
     `_gpc_latent` :458-486 read y_train_, pi_, W_sr_ and L_ per fit), are
     export words only (0 when absent or not a number); before, an absent or
     non-number one refused every query. The META import keeps them strict."""
+    var x_lent = PythonObject(None)
+    return _gpc_state(fields, context, plan, query, False, x_lent)
+
+
+def _gpc_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, query: Bool, lend: Bool,
+    mut x_lent: PythonObject) raises -> Int:
+    """`gpc_member_state`. `lend` (the queries' hold miss, lane SAVE-F, w7b F4): the admitted X_train_
+    (`gp_lendable`) is LENT to the state (IMPORT with MEMBER_REFS_LENT: no copy, as the fit lends its X) and
+    returned in `x_lent` for the caller's held owner to pin for the state's life; the old queries read it by
+    address on every call. Each fit's y_train_, L_, pi_ and W_sr_ are gathered and copied, as before."""
     classical_connect_numpy(context)
     var nk = gp_keys()
     var xt = gp_f32(fields, nk[].k_X_train_, "X_train_", 2, context)
@@ -196,6 +207,7 @@ def gpc_member_state(fields: PythonObject, context: PythonObject, plan: MemberPl
     scalars[4] = Float64(m)
     scalars[5] = plan.params[1] if len(plan.params) > 1 else 0.0
     scalars[15] = Float64(len(storage.kinds))
+    var lend_x = lend and n * d > 0 and gp_lendable(xt, context)
     var call = member_new(plan)
     try:
         call.flags = 0
@@ -204,7 +216,11 @@ def gpc_member_state(fields: PythonObject, context: PythonObject, plan: MemberPl
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
         call.block = _B_X
         call.x = MemberMatrix(Int(py=classical_address(xt)), n, d)
+        call.flags = MEMBER_REFS_LENT if lend_x else 0
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        call.flags = 0
+        if lend_x:
+            x_lent = xt
         call.block = _B_Y
         call.x = MemberMatrix(Int(targets.unsafe_ptr()), m, n)
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
@@ -454,8 +470,12 @@ def _gpc_hold(model: PythonObject, fields: PythonObject, binding: PythonObject,
     var words = gpc_member_words(gp_model_kernel(fields), cap_value, context)
     var route_pins = PythonObject(None)
     var plan = _gpc_plan(model, binding, context, words^, route_pins)
-    var state = gpc_member_state(fields, context, plan, query=True)
-    var owner = _gpc_pack_views(model, fields, context, binding, plan, state, route_pins, PythonObject(None),
+    # X_train_ is LENT to the state (lane SAVE-F, w7b F4: no copy of the array the old queries read by address
+    # on every call), as the fit lends its X: `_gpc_pack_views` keeps it as that Array (`x_keep`), keyed on it,
+    # and its owner pins it. Not lendable: copied and re-pointed to a view, as before.
+    var x_lent = PythonObject(None)
+    var state = _gpc_state(fields, context, plan, True, True, x_lent)
+    var owner = _gpc_pack_views(model, fields, context, binding, plan, state, route_pins, x_lent,
         PythonObject(None), False)
     held.plan = plan^
     held.state = state

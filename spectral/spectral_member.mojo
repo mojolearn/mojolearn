@@ -88,8 +88,9 @@ capability (the preparation entry's float64 count and fill, `_coo_triples`'
 words). The dense and fused fit entries' refusal codes are named as the
 class's `_sc_refusal` names them. EXPORT of the training rows under
 MEMBER_REFS_LENT answers the caller's own cast X (pinned by its held owner)
-as the view. PREDICT with `call.block` = MEMBER_BLOCK_FAMILY + 1 and a
-`call.y` (queries x components, dense host float32) also writes the extended
+as the view; an IMPORT of the training rows with MEMBER_REFS_LENT borrows the
+caller's words the same way (lane SAVE-F). PREDICT with `call.block` =
+MEMBER_BLOCK_FAMILY + 1 and a `call.y` (queries x components, dense host float32) also writes the extended
 embedding there (`_predict_embedding`).
 
 Views: X dense row-major host float32, BORROWED (never copied at fit): the
@@ -1406,8 +1407,18 @@ def _import(slot: _Slot, call: _Call) raises:
     elif block == _BLOCK_CENTROIDS:
         slot[].centroids = _take_f32(call, "centroids", slot[].clusters, k)
     elif block == _BLOCK_TRAINING:
-        slot[].borrowed = 0
-        slot[].refs = _take_f32(call, "training rows", -1, 0)
+        var count = call[].x.rows * call[].x.cols
+        if (call[].flags & MEMBER_REFS_LENT) != 0 and count > 0:
+            # MEMBER_REFS_LENT on IMPORT (lane SAVE-F, w7b F4): the caller's admitted `_fit_X` is BORROWED, as a
+            # fit borrows its X (`borrowed`): the caller's held owner pins it for this state's life and an export
+            # under MEMBER_REFS_LENT answers it as the view. No copy.
+            if not call[].x.dense_host(MEMBER_F32):
+                raise Error("member ABI: the SpectralClustering training rows block is dense host float32")
+            slot[].refs = List[Float32]()
+            slot[].borrowed = call[].x.data
+        else:
+            slot[].borrowed = 0
+            slot[].refs = _take_f32(call, "training rows", -1, 0)
         slot[].rows = call[].x.rows
         slot[].features = call[].x.cols
     elif block == MEMBER_BLOCK_SCALARS:
@@ -1426,7 +1437,7 @@ def _import(slot: _Slot, call: _Call) raises:
     # n x 0 (it carries n only).
     var precomputed = slot[].affinity == _AFF_PRECOMPUTED
     var rows_ok = (len(slot[].refs) == 0) if precomputed else (
-        slot[].features > 0 and len(slot[].refs) == n * slot[].features)
+        slot[].features > 0 and (slot[].borrowed != 0 or len(slot[].refs) == n * slot[].features))
     if (not rows_ok or n <= 0
             or len(slot[].eigenvalues) != k or len(slot[].eigenvectors) != n * k
             or len(slot[].diagonal) != n or len(slot[].centroids) != slot[].clusters * k
