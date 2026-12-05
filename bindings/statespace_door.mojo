@@ -15,7 +15,8 @@ the model arrays (shared, or per filter with a leading axis of the batch; the de
 words), the `device` word (core/function_device.mojo) and from it the image that runs the work. The request is
 written as Int64 words (statespace/request.mojo).
 RUN is typed Mojo only, the GIL released: in the image this entry belongs to when the call's device and numeric
-mode select it, else through the selected image's `x_statespace_run(words, count)`.
+mode select it, else through the selected image's typed table `statespace_native_api_v1` (operation 0 over the
+words; statespace/native_entry.mojo, statespace/host_native_entry.mojo).
 PACK returns the new Arrays (or the float / Array of log-likelihoods).
 
 The batch: observations of shape (n_timesteps, n_dim_obs) are one filter, (n_filters, n_timesteps, n_dim_obs) are
@@ -39,6 +40,8 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.host_finite_scan import host_all_finite_f32, host_any_inf_f32
 from providers.python.function_device_boundary_door import function_device_admit
 from providers.python.estimator_binding_pyapi_door import estimator_binding_device, _selected_mode
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
+from statespace.native_abi import STATESPACE_NATIVE_ABI, STATESPACE_NATIVE_COUNT, STATESPACE_OP_RUN_WORDS
 from statespace.request import (
     KalmanRequest, SS_OP_FILTER, SS_OP_SMOOTH, SS_OP_LOGLIK, SS_OP_INFO, SS_OP_UC_FIT, SS_KIND_LINEAR, SS_KIND_EKF,
     SS_KIND_UKF, SS_KIND_UC, SS_TM_CV, SS_TM_CT, SS_OM_POS, SS_OM_RB, SS_MAX_DIM, ss_bucket, ss_request_words,
@@ -941,12 +944,16 @@ def ss_prepare(call: PythonObject) raises -> SsJob:
 
 
 def ss_run_elsewhere(job: SsJob) raises:
-    """RUN in another image: its typed entry over the request words (it releases the GIL; None or the error's
-    text)."""
-    var got = py_call(py_attr(job.image, "x_statespace_run"), PythonObject(job.words_addr()),
-                      PythonObject(len(job.words)))
-    if got is not None:
-        raise Error(String(py=got))
+    """RUN in another image: operation 0 of its typed table `statespace_native_api_v1` (statespace/native_entry.mojo,
+    statespace/host_native_entry.mojo: the body `x_statespace_run` runs) over the request words, with the GIL
+    released, connected once per process (a hit is one entry read and one identity compare); its refusal propagates
+    in its own words. Lane typed-core-L9 (wave 6): was a by-name `x_statespace_run` attribute read and a Python call
+    with two boxed integers whose returned error text was raised here (the same text). The words are read in place:
+    `job` (the caller's) keeps them alive."""
+    var provider = neural_descriptor_connect_once(job.image, "statespace_native_api_v1",
+                                                  String(STATESPACE_NATIVE_ABI), STATESPACE_NATIVE_COUNT)
+    _ = neural_descriptor_execute(provider, STATESPACE_OP_RUN_WORDS, [job.words_addr()], [len(job.words)],
+                                  List[Float64]())
 
 
 def ss_finish(var job: SsJob) raises -> PythonObject:

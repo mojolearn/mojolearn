@@ -69,6 +69,7 @@ b = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(b)
 assert b.x_statespace_numeric_mode() == int(sys.argv[2])
 assert callable(b.x_statespace_run)
+assert callable(b.statespace_native_api_v1)  # lane typed-core-L9 wave 6: the typed table another image's door runs
 print('PASS x_statespace native ABI', b.x_statespace_numeric_mode(), b.x_statespace_vendor())
 PY
 mkdir -p "$outdir"

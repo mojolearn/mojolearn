@@ -32,8 +32,8 @@ FAMILIES = (
         ),
         exports=(
             "x_statespace_host_numeric_mode", "x_statespace_host_vendor", "x_statespace_host_column",
-            "x_statespace_host_sabotage", "x_statespace_call", "x_statespace_run", "x_statespace_numeric_mode",
-            "x_statespace_vendor",
+            "x_statespace_host_sabotage", "x_statespace_call", "x_statespace_run", "statespace_native_api_v1",
+            "x_statespace_numeric_mode", "x_statespace_vendor",
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
         wheel_note="Ships: the CPU route of mojolearn.statespace (every filter on an installed CPU).",

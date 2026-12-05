@@ -4,9 +4,11 @@
 statespace).
 
 `x_statespace_call` is the public methods' door (bindings/statespace_door.mojo: UNPACK, the image of the call,
-PACK); `x_statespace_run` is RUN on this image's column: statespace/device.mojo over the request words the door
-made (one upload, one launch over every filter, one download), the GIL released; it returns None or the error's
-text. The host binding `_mojolearn_x_statespace_host` exports the same names with the host column behind them.
+PACK); `statespace_native_api_v1` is RUN on this image's column for another image's door (statespace/native_entry.mojo,
+operation 0: statespace/device.mojo over the request words the door made: one upload, one launch over every filter,
+one download), called with the GIL released. `x_statespace_run` runs the same body by name for the build gate
+(bindings/build_x_statespace.sh) only: no door calls it; it returns None or the error's text. The host binding
+`_mojolearn_x_statespace_host` exports the same names with the host column behind them.
 Module state: the DeviceContext slot of statespace/device.mojo.
 """
 from core.experiment_guards_base import BASE_GUARDS_OK
@@ -21,10 +23,14 @@ from bindings.admitted_buffer_pin_owner_unpack import admitted_buffer_pin_pins
 from bindings.native_owner_registry_unpack import register_native_owner_type
 from statespace.request import ss_request_read
 from statespace.device import ss_run_device
+from statespace.native_entry import STATESPACE_NATIVE_API
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 
 def x_statespace_run_binding(words: PythonObject, count: PythonObject) raises -> PythonObject:
-    """RUN: the request of `count` Int64 words at address `words` (the door's, alive for the call)."""
+    """RUN: the request of `count` Int64 words at address `words`; None, or the error's text. The build gate's probe
+    (bindings/build_x_statespace.sh); a door reaches another image through its `statespace_native_api_v1` table
+    instead."""
     var address = Int(py=words)
     var n = Int(py=count)
     var failure = String("")
@@ -38,9 +44,15 @@ def x_statespace_run_binding(words: PythonObject, count: PythonObject) raises ->
     return PythonObject(None)
 
 
+def statespace_native_api_v1_binding() raises -> PythonObject:
+    """The image's typed table (statespace/native_entry.mojo) as a descriptor capsule."""
+    var api = STATESPACE_NATIVE_API.get_or_create_ptr()
+    return neural_descriptor_capsule(api[].name, api[].entries)
+
+
 def x_statespace_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
-    """`x_statespace_call(op, args, context)`: UNPACK, RUN in this image with the GIL released (no second Python
-    call unless the call's device or mode is another image's), PACK."""
+    """`x_statespace_call(op, args, context)`: UNPACK, RUN in this image with the GIL released (another image's
+    typed table when the call's device or mode is that image's), PACK."""
     try:
         var job = ss_prepare(PythonObject(from_borrowed=args_ptr))
         if job.run_here:
@@ -72,6 +84,7 @@ def build__mojolearn_x_statespace() -> PythonObject:
         register_admitted_buffer_pin(m)
         m.def_py_c_function(x_statespace_c, "x_statespace_call")
         m.def_function[x_statespace_run_binding]("x_statespace_run")
+        m.def_function[statespace_native_api_v1_binding]("statespace_native_api_v1")
         m.def_function[entry_numeric_mode]("x_statespace_numeric_mode")
         m.def_function[entry_vendor]("x_statespace_vendor")
         var published = m.finalize()
