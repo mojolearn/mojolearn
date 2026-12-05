@@ -136,6 +136,8 @@ from bindings.label_weights_boundary_unpack import label_weights_provider, label
 from core.forest_fit_request import XF_CAP_DEVICE_SCAN
 from xtrees.trees_forest_run import forest_export_selection
 from bindings.trees_keys_unpack import trees_keys
+from bindings.base_helpers_key_unpack import base_helpers_key
+from core.base_helpers_calls import base_gather_i32
 from core.forest_calls import (
     xf_caps, xf_session_open, xf_session_close,
 )
@@ -388,8 +390,18 @@ def _member_codes(member: PythonObject, X: PythonObject, context: PythonObject) 
     if identity:
         return narrow
     var out = admitted_vector(n, "<i4", context)
-    _ = py_call_typed(trees_helper(context, "gather_i32"), PythonObject(trees_address(table)), PythonObject(k),
-                      PythonObject(trees_address(narrow)), PythonObject(n), PythonObject(trees_address(out)))
+    # THE BASE BINDING'S `gather_i32`, typed (audit lane ATB, wave 6): the base helper table's BH_GATHER_I32
+    # (core/base_entry_table.mojo) runs the function the export `trees_helper(context, "gather_i32")` ran on the
+    # same base binding (the device gather on the GPU one, the host gather with its sabotage arm on the host one),
+    # with the GIL released as the export released it; the key is the one the bridge recorded at import, the entry
+    # held per process (`base_helpers_key`). Was one boxed call by name with five Python ints.
+    var nk = trees_keys()
+    var bkey = base_helpers_key(py_item(context, nk[].k_trees_helpers))
+    var table_at = trees_address(table)
+    var narrow_at = trees_address(narrow)
+    var out_at = trees_address(out)
+    with GILReleased(Python()):
+        _ = base_gather_i32(bkey, table_at, k, narrow_at, n, out_at)
     _ = table  # keep the Python object alive through the native call above
     _ = narrow  # keep the Python object alive through the native call above
     _ = out  # keep the Python object alive through the native call above
