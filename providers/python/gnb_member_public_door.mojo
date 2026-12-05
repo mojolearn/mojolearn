@@ -57,7 +57,7 @@ from bindings.prep_classify_common_door import (
 )
 from bindings.prep_classify_prog_door import f32_array, i32_array
 from bindings.prep_keys_unpack import prep_keys
-from bindings.py_balanced import py_get, py_item, py_setitem, py_type, py_fields
+from bindings.py_balanced import py_call, py_get, py_item, py_setitem, py_type, py_fields
 from bindings.x_prep_native_inputs_door import _values, _rows_fields, _dense_values
 from bindings.x_prep_native_owner_door import _scope_word
 from bindings.x_prep_native_owner_run import xprep_r3
@@ -102,6 +102,21 @@ def nb_weights(sample_weight: PythonObject, n: Int, context: PythonObject) raise
     _ = w  # keep the Python object alive through the native call above
     _ = m^
     return w
+
+
+def _nb_pin_unheld(owner: PythonObject, fields: PythonObject, held: List[Bool], names: List[PythonObject],
+    route_pins: PythonObject, mode: PythonObject) raises:
+    """THE SAFETY RULES obligation 5 (w7 round 3 safety, R3-SVM): a block a query import's scoring state does not
+    hold is keyed by its field object as the model has it (`nb_field_key`: its own address and identity, no view
+    of the state), so the owner pins those objects beside the route's pins and the mode (`names[i]` the field
+    of block i, read when `held[i]` is False). Nothing pinned beyond the keep's own when every block is held (a
+    fit's state)."""
+    var unheld = Python.list()
+    for i in range(min(len(held), len(names))):  # small-loop(the family's fixed fitted blocks)
+        if not held[i]:
+            _ = py_call(unheld.append, py_get(fields, names[i]))
+    if len(unheld) > 0:
+        owner.downcast_value_ptr[MemberHeldOwner]()[].pins = Python.tuple(route_pins, mode, unheld)
 
 
 def _gnb_address(value: PythonObject) -> Int:
@@ -412,6 +427,9 @@ def _gnb_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
     else:
         nb_field_key(keys, fields, nk[].k_gnb__raw_var)
     member_held_view_identify(owner, keys, List[Int]())
+    _nb_pin_unheld(owner, fields, held, [PythonObject(None), PythonObject(None), PythonObject(None),
+                                         nk[].k_gnb_class_count_, nk[].k_gnb_class_prior_, nk[].k_gnb__raw_var],
+                   route_pins, mode)
     if publish:
         py_setitem(fields, nk[].k_numeric_mode_, mode)
         py_setitem(fields, nk[].k_n_features_in_, PythonObject(d))

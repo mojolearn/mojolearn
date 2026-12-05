@@ -193,6 +193,12 @@ def _cat_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
         _mode_words(mode))
     _cat_set(fields, owner, out, mode, True, True, publish, context)
     member_held_view_identify(owner, _cat_field_keys(fields), List[Int]())
+    # THE SAFETY RULES obligation 5 (w7 round 3 safety, R3-SVM): n_categories_ is keyed by its own (address,
+    # identity), not a view of the state (the published int64 copy, or on a query miss the user's array as it
+    # is): the owner pins it, so a later object can never be given both again while the key is held.
+    var nk = prep_keys()
+    owner.downcast_value_ptr[MemberHeldOwner]()[].pins = Python.tuple(route_pins, mode,
+        py_get(fields, nk[].k_n_categories_))
     return owner
 
 

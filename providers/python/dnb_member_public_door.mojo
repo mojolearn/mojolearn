@@ -61,7 +61,7 @@ from core.naive_bayes_member import (
 )
 from providers.python.gnb_member_public_door import (
     GNB_PREDICT, GNB_PROBA, GNB_LOG_PROBA, GNB_JOINT, GNB_SCORE, nb_weights, _gnb_address, _mode_words,
-    _gnb_plan, _gnb_x, _gnb_run, _gnb_export, _gnb_same_words, nb_field_key, nb_partial_merge,
+    _gnb_plan, _gnb_x, _gnb_run, _gnb_export, _gnb_same_words, nb_field_key, nb_partial_merge, _nb_pin_unheld,
 )
 from providers.python.member_naive_bayes_boundary_door import (
     naive_bayes_discrete_words, naive_bayes_member_state, naive_bayes_query_state,
@@ -202,6 +202,8 @@ def _dnb_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
         member_held_key(keys, w, views[4])
         member_held_key(keys, bias, views[5])
     member_held_view_identify(owner, keys, List[Int]())
+    _nb_pin_unheld(owner, fields, held, [nk[].k_feature_log_prob_, nk[].k_class_log_prior_, nk[].k_nb_feature_count_,
+                                         nk[].k_gnb_class_count_], route_pins, mode)
     if publish:
         py_setitem(fields, nk[].k_numeric_mode_, mode)
         py_setitem(fields, nk[].k_n_features_in_, PythonObject(d))
