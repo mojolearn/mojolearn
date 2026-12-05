@@ -65,7 +65,13 @@ An import needs every block of its kind.
 
 The derived transform rows (7 * features + 5 words, `scaler_transform_rows`)
 are built once per fitted state, at its first transform, and kept in the
-slot. The fitted state is OWNED here, in a process-wide store of fixed chunks
+slot. THE FIRST-TRANSFORM RACE (wave 7 round 3, lane R3-PREP; obligation 3 of
+bindings/member_held_view_door.mojo THE SAFETY RULES): two first transforms
+on one held state (two threads, the GIL released) both build the rows; the
+store's lock decides which List the slot keeps (`_rows_keep`), the loser's
+is freed outside the lock, and `rows_ready` is published with release order
+after the rows, so a transform that finds the rows reads them with one
+acquire load and takes no lock. The fitted state is OWNED here, in a process-wide store of fixed chunks
 (the linear member's store): a slot never moves once minted, the lock covers
 only mint, free and the handle lookup. Serial by nature here: the store's
 bookkeeping; the kernels are the family's.
@@ -95,6 +101,7 @@ from core.member_families import MEMBER_FAMILY_SCALER
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from std.atomic import Atomic, Ordering
 from core.entry_table import entry_ref_call
 from core.scaler_core import scaler_transform_rows_valid
 from core.scaler_fit_impl import scaler_check_stats, scaler_counts
@@ -138,6 +145,9 @@ struct ScalerMemberSlot(Copyable, Movable, Defaultable):
     var counts: List[Int64]
     var scalars: List[Float64]
     var rows: List[Float32]
+    # 1 once `rows` holds the derived rows of this fitted state (release store under the store's lock,
+    # `_rows_keep`; acquire load in `_transform_held`); 0 whenever `rows` is emptied.
+    var rows_ready: Int64
 
     def __init__(out self):
         self.generation = 0
@@ -150,6 +160,7 @@ struct ScalerMemberSlot(Copyable, Movable, Defaultable):
         self.counts = List[Int64]()
         self.scalars = List[Float64]()
         self.rows = List[Float32]()
+        self.rows_ready = 0
 
     def kind(self) -> Int:
         return Int(self.words[0])
@@ -162,6 +173,7 @@ struct ScalerMemberSlot(Copyable, Movable, Defaultable):
         self.counts = List[Int64]()
         self.scalars = List[Float64]()
         self.rows = List[Float32]()
+        self.rows_ready = 0
 
 
 struct ScalerMemberStore(Defaultable, Movable):
@@ -179,7 +191,8 @@ struct ScalerMemberStore(Defaultable, Movable):
 
 
 # V3 (audit XC, wave 6): ScalerMemberSlot gained `counts` this wave (THE RULE, core/shared_slot.mojo).
-comptime _STORE = SharedSlot[ScalerMemberStore, "MojolearnScalerMemberStoreV3", 3]
+# V4 (wave 7 round 3, lane R3-PREP): ScalerMemberSlot gained `rows_ready` (THE FIRST-TRANSFORM RACE).
+comptime _STORE = SharedSlot[ScalerMemberStore, "MojolearnScalerMemberStoreV4", 4]
 comptime _Slot = MutPointer[ScalerMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -487,6 +500,7 @@ def _partial_fit(slot: _Slot, call: _Call) raises:
         _ = rows^
         slot[].scalars[1] = slot[].scalars[1] + Float64(n)
         slot[].rows = List[Float32]()  # the derived transform rows of the old extrema
+        slot[].rows_ready = 0
         return
     _standard_partial_fit(slot, call, calls, d, n)
 
@@ -553,6 +567,7 @@ def _standard_partial_fit(slot: _Slot, call: _Call, calls: ScalerTableCalls, d: 
     slot[].seen = merged.seen_f32.copy() if merged.seen_kind == SCALER_SEEN_FLOAT_ROW else List[Float32]()
     slot[].counts = merged.seen_i64.copy() if merged.seen_kind == SCALER_SEEN_INT_ROW else List[Int64]()
     slot[].rows = List[Float32]()  # the derived transform rows of the old statistics
+    slot[].rows_ready = 0
     _ = merged^
 
 
@@ -566,6 +581,19 @@ def _transform(slot: _Slot, call: _Call, inverse: Bool) raises:
     finally:
         seq_rows_close(call, held)
     _ = held^  # the gathered words live past the run
+
+
+def _rows_keep(slot: _Slot, ready: MutPointer[Int64, MutUntrackedOrigin], var built: List[Float32]) raises:
+    """THE FIRST-TRANSFORM RACE (module header): the slot keeps the first built rows; a later builder's rows are
+    freed after the unlock. Only the build path takes the lock (once per fitted state per racing thread)."""
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    if slot[].rows_ready == 0:
+        swap(slot[].rows, built)
+        Atomic.store[ordering=Ordering.RELEASE](ready, Int64(1))
+    shared_slot_unlock(lock)
+    _ = built^  # the loser's rows (or the empty List swapped out), freed outside the lock
 
 
 def _transform_held(slot: _Slot, call: _Call, mut held: SeqRows, inverse: Bool) raises:
@@ -584,8 +612,9 @@ def _transform_held(slot: _Slot, call: _Call, mut held: SeqRows, inverse: Bool) 
     var standard = slot[].kind() == SCALER_KIND_STANDARD
     var with_mean = slot[].words[1] != 0.0 if standard else True
     var with_std = slot[].words[2] != 0.0 if standard else True
-    if len(slot[].rows) == 0:
-        # The derived rows of the fitted pair, once per fitted state.
+    var ready = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].rows_ready)))
+    if Atomic.load[ordering=Ordering.ACQUIRE](ready) == 0:
+        # The derived rows of the fitted pair, once per fitted state (built outside the lock, kept by the first).
         var stats = Int(slot[].stats.unsafe_ptr())
         var center = 0
         var spread = 0
@@ -595,7 +624,7 @@ def _transform_held(slot: _Slot, call: _Call, mut held: SeqRows, inverse: Bool) 
         else:
             center = stats + 16 * d
             spread = stats + 12 * d
-        slot[].rows = scaler_transform_rows(calls, center, spread, d, with_mean, with_std)
+        _rows_keep(slot, ready, scaler_transform_rows(calls, center, spread, d, with_mean, with_std))
     var spec = ScalerTransformSpec(False, inverse, with_mean, with_std, False, 0, 0)
     if not standard:
         # MinMaxScaler's clip and range words: the caller's fitted `clip_` / `feature_range_` when it passes the
@@ -690,6 +719,7 @@ def _import(slot: _Slot, call: _Call) raises:
     var block = call[].block
     slot[].fitted = False
     slot[].rows = List[Float32]()
+    slot[].rows_ready = 0
     if block == MEMBER_BLOCK_SCALARS:
         var size = 3 if standard else 2
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != size:
