@@ -61,9 +61,13 @@ def _sgd_words(model: PythonObject, kind: Int, loss_code: Int, penalty: PythonOb
     alpha: PythonObject, l1_ratio: PythonObject, eta0: PythonObject, power_t: PythonObject, epsilon: PythonObject,
     fit_intercept: PythonObject, max_iter: PythonObject, tol: PythonObject, n_iter_no_change: PythonObject,
     shuffle: PythonObject, random_state: PythonObject, batch_size: PythonObject, batch_sum: Bool, auto_cap: Int,
-    balanced: Bool, probability: Bool, context: PythonObject) raises -> List[Float64]:
+    balanced: Bool, probability: Bool, context: PythonObject, batch_refuse: Bool = True) raises -> List[Float64]:
     """`_xl_sgd_build`'s refusals (penalty, learning rate, eta0, alpha, the
-    seed, batch_size) in its order and words, then the 20 words."""
+    seed, batch_size) in its order and words, then the 20 words.
+    `batch_refuse` False (the public fit, lane R2-LIN): batch_size is not
+    refused here (an invalid one gives the word -1, never read: the caller
+    refuses it with `sgd_batch_refuse` after the weights and the class-weight
+    table, where `_xl_sgd_build` refused it)."""
     var nk = x_linear_keys()
     var name = _name(model)
     var penalties = py_item(context, nk[].k_xl_sgd_penalty)
@@ -82,7 +86,8 @@ def _sgd_words(model: PythonObject, kind: Int, loss_code: Int, penalty: PythonOb
     if auto:
         batch = -auto_cap
     elif _truth(batch_size) and (not _is_int(batch_size) or _lt(batch_size, PythonObject(1))):
-        raise Error("mojolearn " + name + ": batch_size must be 'auto', 0 or a positive int")
+        if batch_refuse:
+            sgd_batch_refuse(model, batch_size)
     elif batch_size is not None:
         batch = _int(batch_size)
     return [Float64(kind), Float64(loss_code), Float64(_int(penalties[penalty])), Float64(_int(rates[lr])),
@@ -92,18 +97,24 @@ def _sgd_words(model: PythonObject, kind: Int, loss_code: Int, penalty: PythonOb
         -3.0e38 if tol is None else _float(tol), 1.0 if balanced else 0.0, 1.0 if probability else 0.0]
 
 
-def sgd_member_words(model: PythonObject, fields: PythonObject, kind: Int, balanced: Bool,
-    context: PythonObject) raises -> List[Float64]:
-    """The kind's own refusals (`_xl_sgd_refuse`, the loss and C / nu checks,
-    then `_xl_sgd_build`'s penalty, learning-rate, eta0, alpha, seed and
-    batch_size words), then the 20 NEW words (`balanced`: word 18 = 1). Shared
-    by the member admission and the public fit (lane typed-core-L1 wave 4g)."""
+def sgd_batch_refuse(model: PythonObject, batch_size: PythonObject) raises:
+    """`_xl_sgd_build`'s batch_size refusal (its last), in its words: a
+    true batch_size that is not 'auto' nor a positive int."""
+    var auto = _isinstance(batch_size, _b().str) and _eq(batch_size, PythonObject("auto"))
+    if not auto and _truth(batch_size) and (not _is_int(batch_size) or _lt(batch_size, PythonObject(1))):
+        raise Error("mojolearn " + _name(model) + ": batch_size must be 'auto', 0 or a positive int")
+
+
+def sgd_member_kind_refuse(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject) raises:
+    """The kind's own refusals, in the old `xl_fit_sgd_*_unpack` /
+    `xl_fit_one_class_unpack` order and words (`_xl_sgd_refuse`, then the
+    loss and C / nu / learning-rate checks): the ones those doors made
+    BEFORE the route and X (lane R2-LIN: the public fit makes them there and
+    `_xl_sgd_build`'s after X, y and the codes, as the old door did)."""
     var nk = x_linear_keys()
-    var words: List[Float64]
     if kind == SGD_MEMBER_REGRESSOR or kind == SGD_MEMBER_PA_REGRESSOR:
         _xl_sgd_refuse(model, py_item(fields, nk[].k_early_stopping), py_item(fields, nk[].k_average),
             py_item(fields, nk[].k_warm_start))
-        var losses = py_item(context, nk[].k_xl_sgd_reg_loss)
         var loss = py_item(fields, nk[].k_loss)
         if kind == SGD_MEMBER_PA_REGRESSOR:
             if not py_contains(Python.tuple("epsilon_insensitive", "squared_epsilon_insensitive"), loss):
@@ -111,25 +122,10 @@ def sgd_member_words(model: PythonObject, fields: PythonObject, kind: Int, balan
                             + "or 'squared_epsilon_insensitive'")
             if not _gt(py_item(fields, nk[].k_C), PythonObject(0)):
                 raise Error("mojolearn PassiveAggressiveRegressor: C must be > 0")
-            var lr = PythonObject("pa1") if _eq(loss, PythonObject("epsilon_insensitive")) else PythonObject("pa2")
-            words = _sgd_words(model, kind, _int(py_item(losses, nk[].k_epsilon_insensitive)), PythonObject(None), lr,
-                PythonObject(1.0), PythonObject(0.0), py_item(fields, nk[].k_C), PythonObject(0.5),
-                py_item(fields, nk[].k_epsilon), py_item(fields, nk[].k_fit_intercept), py_item(fields, nk[].k_max_iter),
-                py_item(fields, nk[].k_tol), py_item(fields, nk[].k_n_iter_no_change), py_item(fields, nk[].k_shuffle),
-                py_item(fields, nk[].k_random_state), py_item(fields, nk[].k_batch_size), False, 256, False, False,
-                context)
-        else:
-            if not py_contains(losses, loss):
-                raise Error("mojolearn SGDRegressor: loss must be one of " + _sorted_repr(losses))
-            words = _sgd_words(model, kind, _int(losses[loss]), py_item(fields, nk[].k_penalty),
-                py_item(fields, nk[].k_learning_rate), py_item(fields, nk[].k_alpha), py_item(fields, nk[].k_l1_ratio),
-                py_item(fields, nk[].k_eta0), py_item(fields, nk[].k_power_t), py_item(fields, nk[].k_epsilon),
-                py_item(fields, nk[].k_fit_intercept), py_item(fields, nk[].k_max_iter), py_item(fields, nk[].k_tol),
-                py_item(fields, nk[].k_n_iter_no_change), py_item(fields, nk[].k_shuffle),
-                py_item(fields, nk[].k_random_state), py_item(fields, nk[].k_batch_size), False, 4096, False, False,
-                context)
+        elif not py_contains(py_item(context, nk[].k_xl_sgd_reg_loss), loss):
+            raise Error("mojolearn SGDRegressor: loss must be one of "
+                + _sorted_repr(py_item(context, nk[].k_xl_sgd_reg_loss)))
     elif kind == SGD_MEMBER_CLASSIFIER or kind == SGD_MEMBER_PERCEPTRON or kind == SGD_MEMBER_PA_CLASSIFIER:
-        # `xl_fit_sgd_classifier_unpack`'s refusals, then its three requests.
         var losses = py_item(context, nk[].k_xl_sgd_clf_loss)
         var loss = py_item(fields, nk[].k_loss) if kind != SGD_MEMBER_PERCEPTRON else PythonObject(None)
         if kind == SGD_MEMBER_PERCEPTRON:
@@ -145,6 +141,52 @@ def sgd_member_words(model: PythonObject, fields: PythonObject, kind: Int, balan
                 raise Error("mojolearn PassiveAggressiveClassifier: loss must be 'hinge' or 'squared_hinge'")
             if not _gt(py_item(fields, nk[].k_C), PythonObject(0)):
                 raise Error("mojolearn PassiveAggressiveClassifier: C must be > 0")
+    elif kind == SGD_MEMBER_ONE_CLASS:
+        _xl_sgd_refuse(model, PythonObject(False), py_item(fields, nk[].k_average), py_item(fields, nk[].k_warm_start))
+        var nu = py_item(fields, nk[].k_nu)
+        if not (_lt(PythonObject(0), nu) and _le(nu, PythonObject(1))):
+            raise Error("mojolearn SGDOneClassSVM: nu must be in (0, 1]")
+        if py_contains(Python.tuple("pa1", "pa2"), py_item(fields, nk[].k_learning_rate)):
+            raise Error("mojolearn SGDOneClassSVM: learning_rate must be constant, optimal, invscaling or adaptive")
+    else:
+        raise Error("RuntimeError: mojolearn: unknown Sgd member kind " + String(kind))
+
+
+def sgd_member_words(model: PythonObject, fields: PythonObject, kind: Int, balanced: Bool,
+    context: PythonObject, kind_refused: Bool = False, batch_refuse: Bool = True) raises -> List[Float64]:
+    """The kind's own refusals (`sgd_member_kind_refuse`; `kind_refused`: the
+    caller made them), then `_xl_sgd_build`'s penalty, learning-rate, eta0,
+    alpha, seed and (`batch_refuse`) batch_size refusals and the 20 NEW words
+    (`balanced`: word 18 = 1). Shared by the member admission and the public
+    fit (lane typed-core-L1 wave 4g); the public fit splits the refusals at
+    the old door's places (lane R2-LIN)."""
+    var nk = x_linear_keys()
+    if not kind_refused:
+        sgd_member_kind_refuse(model, fields, kind, context)
+    var words: List[Float64]
+    if kind == SGD_MEMBER_REGRESSOR or kind == SGD_MEMBER_PA_REGRESSOR:
+        var losses = py_item(context, nk[].k_xl_sgd_reg_loss)
+        var loss = py_item(fields, nk[].k_loss)
+        if kind == SGD_MEMBER_PA_REGRESSOR:
+            var lr = PythonObject("pa1") if _eq(loss, PythonObject("epsilon_insensitive")) else PythonObject("pa2")
+            words = _sgd_words(model, kind, _int(py_item(losses, nk[].k_epsilon_insensitive)), PythonObject(None), lr,
+                PythonObject(1.0), PythonObject(0.0), py_item(fields, nk[].k_C), PythonObject(0.5),
+                py_item(fields, nk[].k_epsilon), py_item(fields, nk[].k_fit_intercept), py_item(fields, nk[].k_max_iter),
+                py_item(fields, nk[].k_tol), py_item(fields, nk[].k_n_iter_no_change), py_item(fields, nk[].k_shuffle),
+                py_item(fields, nk[].k_random_state), py_item(fields, nk[].k_batch_size), False, 256, False, False,
+                context, batch_refuse)
+        else:
+            words = _sgd_words(model, kind, _int(losses[loss]), py_item(fields, nk[].k_penalty),
+                py_item(fields, nk[].k_learning_rate), py_item(fields, nk[].k_alpha), py_item(fields, nk[].k_l1_ratio),
+                py_item(fields, nk[].k_eta0), py_item(fields, nk[].k_power_t), py_item(fields, nk[].k_epsilon),
+                py_item(fields, nk[].k_fit_intercept), py_item(fields, nk[].k_max_iter), py_item(fields, nk[].k_tol),
+                py_item(fields, nk[].k_n_iter_no_change), py_item(fields, nk[].k_shuffle),
+                py_item(fields, nk[].k_random_state), py_item(fields, nk[].k_batch_size), False, 4096, False, False,
+                context, batch_refuse)
+    elif kind == SGD_MEMBER_CLASSIFIER or kind == SGD_MEMBER_PERCEPTRON or kind == SGD_MEMBER_PA_CLASSIFIER:
+        # `xl_fit_sgd_classifier_unpack`'s three requests
+        var losses = py_item(context, nk[].k_xl_sgd_clf_loss)
+        var loss = py_item(fields, nk[].k_loss) if kind != SGD_MEMBER_PERCEPTRON else PythonObject(None)
         if kind == SGD_MEMBER_CLASSIFIER:
             var batch_sum = _xl_sgd_auto_sum(py_item(fields, nk[].k_batch_size), loss,
                 py_item(fields, nk[].k_learning_rate), context)
@@ -154,14 +196,14 @@ def sgd_member_words(model: PythonObject, fields: PythonObject, kind: Int, balan
                 py_item(fields, nk[].k_fit_intercept), py_item(fields, nk[].k_max_iter), py_item(fields, nk[].k_tol),
                 py_item(fields, nk[].k_n_iter_no_change), py_item(fields, nk[].k_shuffle),
                 py_item(fields, nk[].k_random_state), py_item(fields, nk[].k_batch_size), batch_sum, 4096, balanced,
-                _eq(loss, PythonObject("log_loss")), context)
+                _eq(loss, PythonObject("log_loss")), context, batch_refuse)
         elif kind == SGD_MEMBER_PERCEPTRON:
             words = _sgd_words(model, kind, _int(py_item(losses, nk[].k_perceptron)), py_item(fields, nk[].k_penalty),
                 PythonObject("constant"), py_item(fields, nk[].k_alpha), py_item(fields, nk[].k_l1_ratio),
                 py_item(fields, nk[].k_eta0), PythonObject(0.5), PythonObject(0.1), py_item(fields, nk[].k_fit_intercept),
                 py_item(fields, nk[].k_max_iter), py_item(fields, nk[].k_tol), py_item(fields, nk[].k_n_iter_no_change),
                 py_item(fields, nk[].k_shuffle), py_item(fields, nk[].k_random_state), py_item(fields, nk[].k_batch_size),
-                True, 256, balanced, False, context)
+                True, 256, balanced, False, context, batch_refuse)
         else:
             var lr = PythonObject("pa1") if _eq(loss, PythonObject("hinge")) else PythonObject("pa2")
             words = _sgd_words(model, kind, _int(py_item(losses, nk[].k_hinge)), PythonObject(None), lr,
@@ -169,21 +211,16 @@ def sgd_member_words(model: PythonObject, fields: PythonObject, kind: Int, balan
                 py_item(fields, nk[].k_fit_intercept), py_item(fields, nk[].k_max_iter), py_item(fields, nk[].k_tol),
                 py_item(fields, nk[].k_n_iter_no_change), py_item(fields, nk[].k_shuffle),
                 py_item(fields, nk[].k_random_state), py_item(fields, nk[].k_batch_size), False, 256, balanced, False,
-                context)
+                context, batch_refuse)
     elif kind == SGD_MEMBER_ONE_CLASS:
-        # `xl_fit_one_class_unpack`'s refusals, then its request.
-        _xl_sgd_refuse(model, PythonObject(False), py_item(fields, nk[].k_average), py_item(fields, nk[].k_warm_start))
+        # `xl_fit_one_class_unpack`'s request
         var nu = py_item(fields, nk[].k_nu)
-        if not (_lt(PythonObject(0), nu) and _le(nu, PythonObject(1))):
-            raise Error("mojolearn SGDOneClassSVM: nu must be in (0, 1]")
-        if py_contains(Python.tuple("pa1", "pa2"), py_item(fields, nk[].k_learning_rate)):
-            raise Error("mojolearn SGDOneClassSVM: learning_rate must be constant, optimal, invscaling or adaptive")
         words = _sgd_words(model, kind, _int(py_item(py_item(context, nk[].k_xl_sgd_clf_loss), nk[].k_hinge)),
             PythonObject("l2"), py_item(fields, nk[].k_learning_rate), nu, PythonObject(0.0),
             py_item(fields, nk[].k_eta0), py_item(fields, nk[].k_power_t), PythonObject(0.1),
             py_item(fields, nk[].k_fit_intercept), py_item(fields, nk[].k_max_iter), py_item(fields, nk[].k_tol),
             PythonObject(5), py_item(fields, nk[].k_shuffle), py_item(fields, nk[].k_random_state),
-            py_item(fields, nk[].k_batch_size), False, 4096, False, False, context)
+            py_item(fields, nk[].k_batch_size), False, 4096, False, False, context, batch_refuse)
     else:
         raise Error("RuntimeError: mojolearn: unknown Sgd member kind " + String(kind))
     return words^

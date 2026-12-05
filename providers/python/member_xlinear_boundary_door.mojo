@@ -107,7 +107,9 @@ from core.sgd_member import (
     SGD_MEMBER_PA_REGRESSOR, SGD_MEMBER_CLASSIFIER, SGD_MEMBER_PA_CLASSIFIER, SGD_MEMBER_ONE_CLASS,
     SGD_MEMBER_PARAMS, SGD_MEMBER_BLOCK_FIT_LOOP, SGD_MEMBER_PROBA_ASKED,
 )
-from providers.python.member_sgd_boundary_door import sgd_member_words, sgd_member_state
+from providers.python.member_sgd_boundary_door import (
+    sgd_member_words, sgd_member_state, sgd_member_kind_refuse, sgd_batch_refuse,
+)
 from bindings.x_linear_sgd_unpack import _xl_class_codes
 from bindings.classical_labels_door import labels_cast
 
@@ -2690,18 +2692,23 @@ def _xl_sgd_pack_views(model: PythonObject, fields: PythonObject, context: Pytho
 
 def xl_sgd_public_fit(model: PythonObject, args: PythonObject, kind: Int, entries: XLinearOps,
     context: PythonObject) raises -> PythonObject:
-    """fit of the six Sgd classes (`kind`, core/sgd_member.mojo): the
-    kind's refusals and words (`sgd_member_words`: the old
-    `xl_fit_sgd_*_unpack` and `_xl_sgd_build` checks), the route, X, y (a
-    classifier's codes: `_xl_class_codes`, the old encode, length and
-    one-class refusals), the weights (`admit_weight_words`, as
+    """fit of the six Sgd classes (`kind`, core/sgd_member.mojo), in the old
+    door's order: the kind's own refusals (`sgd_member_kind_refuse`), the
+    route, X, y (a classifier's codes: `_xl_class_codes`, the old encode,
+    length and one-class refusals), `_xl_sgd_build`'s checks and the words
+    (`sgd_member_words`), the weights (`admit_weight_words`, as
     `_xl_with_weights`), a classifier's class-weight table (the door's own,
-    MEMBER_CW_GIVEN), then the member's FIT with the GIL released (the same
+    MEMBER_CW_GIVEN), batch_size (`sgd_batch_refuse`), then the member's FIT
+    with the GIL released (the same
     request; the member makes the one targets|weights join the door made)
     and PACK as views. Nothing is published before the fit returned."""
     var nk = x_linear_keys()
     var fields = py_fields(model)
-    var words = sgd_member_words(model, fields, kind, False, context)
+    # THE OLD ORDER (lane R2-LIN; f2ed0dbf1e bindings/x_linear_sgd_unpack.mojo
+    # `xl_fit_sgd_*_unpack` -> `_xl_sgd_build`): the kind's own refusals, the
+    # route, X, y or the codes, then penalty / learning rate / eta0 / alpha /
+    # the seed, the weights, the class-weight table, and batch_size last.
+    sgd_member_kind_refuse(model, fields, kind, context)
     xl_ops_require(entries)
     var x = _xl_matrix(args[0], _name(model), context)
     var n = x.rows
@@ -2723,6 +2730,7 @@ def xl_sgd_public_fit(model: PythonObject, args: PythonObject, kind: Int, entrie
         y_keep = y.array
         y_addr = y.address
         _ = y^
+    var words = sgd_member_words(model, fields, kind, False, context, True, False)
     # scikit-learn's PassiveAggressive*.fit takes no sample_weight (its
     # arguments are (X, y))
     var w_keep = PythonObject(None)
@@ -2739,6 +2747,7 @@ def xl_sgd_public_fit(model: PythonObject, args: PythonObject, kind: Int, entrie
             var weights = xl_class_weights_unpack(class_weight, classes, context)
             table = weights[0]
             flags |= MEMBER_CW_GIVEN | (MEMBER_CW_GIVEN_BALANCED if weights[1] else 0)
+    sgd_batch_refuse(model, py_item(fields, nk[].k_batch_size))
     var plan = _xl_public_plan(model, entries, context)
     plan.params = words^
     var call = member_new(plan)
