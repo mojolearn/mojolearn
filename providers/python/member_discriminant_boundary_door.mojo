@@ -266,9 +266,11 @@ def _native_int(fields: PythonObject, name: String, who: String) raises -> Int:
 
 
 def discriminant_member_state(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
-    plan: MemberPlan) raises -> Int:
+    plan: MemberPlan, query: Bool = False) raises -> Int:
     """UNPACK: a new member state holding the fitted attributes of `model`.
-    The caller frees it (`member_free`)."""
+    The caller frees it (`member_free`). `query` True (the public queries'
+    hold miss, da_member_public_door.mojo `_da_hold`): LDA's `_max_components`
+    and `_rank` are read as the old door read them (below)."""
     if not discriminant_kind_published(plan.kind):
         raise Error("ValueError: mojolearn: Discriminant member kind " + String(plan.kind) + " is not published")
     var who = _kind_name(plan.kind)
@@ -285,7 +287,26 @@ def discriminant_member_state(model: PythonObject, fields: PythonObject, context
     var solver = Int(plan.params[1])
     var rank = d
     var components = 0
-    if lda:
+    if lda and query:
+        # wave 6 lane ANB: the old predict / decision_function (f2ed0dbf1e bindings/prep_classify_native_door.mojo
+        # `_score_attrs` :155-199, `_decision_function` :418-450) never read `_max_components` / `_rank`; the old
+        # transform read them per call with Int() (`_lda_transform` :1171), which the public transform still does
+        # before the hold (da_member_public_door.mojo `da_public_transform`). Before, the import refused any value
+        # that is not a native int (a NumPy integer, after a load) for every query. Now: Int() as the old
+        # transform, 0 when absent or not convertible (the transform's own read refuses that first).
+        if py_contains(fields, "_max_components"):
+            try:
+                components = Int(py=fields[PythonObject("_max_components")])
+            except:
+                components = 0
+        if py_contains(fields, "_rank"):
+            try:
+                rank = Int(py=fields[PythonObject("_rank")])
+            except:
+                rank = 0
+        else:
+            rank = 0
+    elif lda:
         components = _native_int(fields, "_max_components", who) if py_contains(fields, "_max_components") else 0
         rank = _native_int(fields, "_rank", who) if py_contains(fields, "_rank") else 0
     var scalars: List[Float64] = [Float64(d), Float64(K), Float64(rank), Float64(components)]
