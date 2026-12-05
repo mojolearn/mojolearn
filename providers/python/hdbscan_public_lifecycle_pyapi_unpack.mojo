@@ -19,11 +19,10 @@ from bindings.classical_validate_unpack import classical_view
 from bindings.host_inference_scalars_door import host_inference_scalar
 from bindings.native_owner_lifetime_door import native_release_admit
 from bindings.family_raw_attr_pack import family_raw_get, family_raw_get_or
-from bindings.hdbscan_fit_boundary_unpack import hdbscan_buffer_span, _hdbscan_mode
-from bindings.hdbscan_query_boundary_unpack import (
-    HdbscanQueryConnection, HdbscanQueryRecord, hdbscan_query_connection,
-)
-from core.hdbscan_query_api import HdbscanQueryDimensions, HdbscanQueryBuffers
+from bindings.hdbscan_fit_boundary_unpack import hdbscan_buffer_span, hdbscan_member_plan, _hdbscan_mode
+from bindings.hdbscan_query_boundary_unpack import HdbscanQueryRecord, hdbscan_query_connection
+from core.hdbscan_query_api import HdbscanQueryDimensions, HdbscanQueryBuffers, HDBSCAN_QUERY_COUNT
+from core.member_abi import MemberPlan
 from core.kmeans_variants_api import VariantsSpan
 from bindings.metrics_native_support_door import metric_warn
 from providers.python.device_route_boundary_door import device_route_clear
@@ -169,7 +168,8 @@ struct HdbscanQueryCall(Movable):
     var queries: PythonObject
     # Optional, not a PythonObject(None) sentinel (modular/modular#7546).
     var pd: Optional[PythonObject]
-    var connection: Optional[HdbscanQueryConnection]
+    #: The query provider's pin (its typed entry is in `plan.route.entry`).
+    var provider: PythonObject
     var rows: Int
     var columns: Int
     var edges: Int
@@ -179,8 +179,10 @@ struct HdbscanQueryCall(Movable):
     var neighbors: Int
     var nq: Int
     var batch: Int
-    #: The held record's fitted snapshot (lane vdf-misc4); 0 for none.
-    var handle: Int
+    #: The HDBSCAN member plan and query state (lane L4d): the held record's, or (not held) the plan stage 2
+    #: resolved; the state 0 until the caller makes one.
+    var plan: MemberPlan
+    var state: Int
 
     def __init__(out self):
         self.held = False
@@ -196,7 +198,7 @@ struct HdbscanQueryCall(Movable):
         self.offsets = PythonObject(None)
         self.queries = PythonObject(None)
         self.pd = Optional[PythonObject]()
-        self.connection = Optional[HdbscanQueryConnection]()
+        self.provider = PythonObject(None)
         self.rows = 0
         self.columns = 0
         self.edges = 0
@@ -206,7 +208,8 @@ struct HdbscanQueryCall(Movable):
         self.neighbors = 0
         self.nq = 0
         self.batch = 1
-        self.handle = 0
+        self.plan = MemberPlan()
+        self.state = 0
 
     def dimensions(self) -> HdbscanQueryDimensions:
         return HdbscanQueryDimensions(self.rows, self.columns, self.edges, self.condensed, self.exemplars,
@@ -243,7 +246,10 @@ def hdbscan_query_unpack(mut call: HdbscanQueryCall, model: PythonObject, operat
     if held is not None:
         var cached = held.downcast_value_ptr[HdbscanQueryRecord]()
         call.held = True
-        call.connection = Optional(HdbscanQueryConnection(cached[].provider, cached[].driver.copy(), cached[].host))
+        # The record's provider pin and its member plan and query state (the record keeps owning the state).
+        call.provider = cached[].provider
+        call.plan = cached[].plan.copy()
+        call.state = cached[].state
         call.raw = cached[].raw
         call.core = cached[].core_distances
         call.labels = cached[].labels
@@ -254,7 +260,6 @@ def hdbscan_query_unpack(mut call: HdbscanQueryCall, model: PythonObject, operat
         call.children = cached[].children
         call.indices = cached[].indices
         call.offsets = cached[].offsets
-        call.handle = cached[].handle
         var counts = cached[].dimensions.copy()
         call.rows = counts.rows
         call.columns = counts.features
@@ -332,7 +337,12 @@ def hdbscan_query_unpack_storage(mut call: HdbscanQueryCall, model: PythonObject
     if not approximate:
         call.indices = _buffer(py_item(call.pd.value(), nk[].k_exemplar_idx), "exemplar_idx", "<i4", call.exemplars, context)
         call.offsets = _buffer(py_item(call.pd.value(), nk[].k_exemplar_label_offsets), "exemplar_label_offsets", "<i4", call.selected + 1, context)
-    call.connection = Optional(hdbscan_query_connection(binding))
+    var connection = hdbscan_query_connection(binding)
+    # The member plan of this record (lane L4d): the query provider's entry and host bit on the estimator's
+    # resolved member route (bindings/hdbscan_fit_boundary_unpack.mojo `hdbscan_member_plan`, once per record).
+    call.plan = hdbscan_member_plan(model, binding, context, connection.driver.entry, HDBSCAN_QUERY_COUNT,
+        connection.host)
+    call.provider = connection.provider
 
 
 def hdbscan_query_buffers(call: HdbscanQueryCall, operation: Int, output: PythonObject,

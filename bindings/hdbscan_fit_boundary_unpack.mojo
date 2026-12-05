@@ -26,6 +26,14 @@ from providers.python.neural_descriptor_pyapi_door import (
     NeuralDescriptorProvider, neural_descriptor_entry, neural_descriptor_connect_factory_once,
 )
 from bindings.classical_arrays_door import classical_address
+from bindings.py_balanced import py_call
+from bindings.member_held_view_door import member_route_plan, member_route_keep
+from core.native_descriptor_abi import NativeDescriptorCall
+from core.member_abi import MemberPlan, member_resolve_family
+from core.member_families import MEMBER_FAMILY_HDBSCAN
+from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU, device_vendor_code
+from core.entry_table import EntryRef, entry_ref_word
+from hdbscan.hdbscan_member import HDBSCAN_MEMBER_KIND, HDB_ROUTE_HOST
 
 
 @fieldwise_init
@@ -181,6 +189,40 @@ def hdbscan_fit_stage(mut settings: HdbscanFitSettings, model: PythonObject) rai
     settings.alpha = _float(settings.alpha)
     settings.allow_single = _truthy(family_raw_get(model, "allow_single_cluster"))
     settings.epsilon = _float(settings.epsilon)
+
+
+def hdbscan_member_plan(model: PythonObject, binding: PythonObject, context: PythonObject,
+    entry: NativeDescriptorCall, count: Int, host: Bool) raises -> MemberPlan:
+    """The HDBSCAN member plan of one fit, or of one query record (lane L4d, wave 6): the member entry and the
+    binding image's (mode, vendor) words resolved ONCE per estimator and binding (THE ROUTE RECORD,
+    bindings/member_held_view_door.mojo `member_route_plan` / `member_route_keep`, dropped by set_params; a
+    device change gives another binding: a miss), then this call's provider: `route.entry` = `entry` (the fit or
+    the query provider's typed entry, `count` its operation count) and its host snapshot bit. A vendor word that
+    names no accelerator is refused in the loader's words."""
+    var plan = MemberPlan()
+    var held = member_route_plan(model, binding, context)
+    if held.published:
+        plan = held.plan.copy()
+    else:
+        var mode = _estimator_mode_word(binding, neural_descriptor_entry(binding, "hdbscan_numeric_mode"))
+        var word = String(py_call(neural_descriptor_entry(binding, "hdbscan_vendor")))
+        var vendor = device_vendor_code(word)
+        if vendor < 0:
+            raise Error("ImportError: mojolearn: _mojolearn_hdbscan was compiled with NO accelerator target (its "
+                + "vendor read-back says '" + word + "'); it cannot run a kernel anywhere. Rebuild it on a box with "
+                + "the GPU present.")
+        plan.family = MEMBER_FAMILY_HDBSCAN
+        plan.kind = HDBSCAN_MEMBER_KIND
+        var route = DeviceRoute(DEVICE_CPU if vendor == 0 else DEVICE_GPU)
+        route.mode = mode
+        route.vendor = vendor
+        plan.route = route^
+        plan.member = member_resolve_family(MEMBER_FAMILY_HDBSCAN, plan.route)
+        member_route_keep(model, binding, context, binding, plan)
+    _ = held^
+    plan.route.entry = EntryRef(entry, entry_ref_word(plan.route.mode, plan.route.vendor, count))
+    plan.route.flags = HDB_ROUTE_HOST if host else 0
+    return plan^
 
 
 def hdbscan_fit_options(settings: HdbscanFitSettings, rows: Int, features: Int) raises -> HdbscanFitOptions:
