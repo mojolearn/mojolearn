@@ -2277,6 +2277,13 @@ def _enc_run_gathered(call: _Call, mut prog: EncProgram, seconds: List[Int], out
     var resident_route = ((flags & PREP_ROUTE_DEV_PUT) != 0 and (flags & PREP_ROUTE_RANGES) != 0
                           and (flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0)
     var block = call[].x.data if csr_pins else 0
+    # `x_free`: no record is X (owner 0) and X is no CSR block: a second record that is the whole `call.x` (kind 18's
+    # label buffer, read as owner 1) may take X's pin (`_second_pinned`), which then names one entry only.
+    var x_free = (call[].flags & MEMBER_X_CSR) == 0 and call[].pin != 0
+    if x_free:
+        for i in range(len(prog.inputs)):  # driver-loop: over the program's input records (a few)
+            if prog.inputs[i].owner == 0:
+                x_free = False
     var inputs = List[XprepRunInput](capacity=len(prog.inputs))
     for i in range(len(prog.inputs)):  # driver-loop: over the program's input records
         var record = prog.inputs[i]
@@ -2299,9 +2306,9 @@ def _enc_run_gathered(call: _Call, mut prog: EncProgram, seconds: List[Int], out
                         inputs.append(XprepRunInput(record.offset, record.words, 0, source, False, 0, False, 0, 0, 0))
                         continue
             if (scoped and direct and record.owner >= 1 and address != 0
-                    and (call[].y_pin != 0 or call[].weights_pin != 0)
+                    and (call[].y_pin != 0 or call[].weights_pin != 0 or (x_free and call[].pin != 0))
                     and not _in_out(prog, record.offset, record.words)):
-                var kept = _second_pinned(call, address, record.words)
+                var kept = _second_pinned(call, address, record.words, x_free)
                 if kept >= 0:
                     inputs.append(XprepRunInput(record.offset, record.words, 0, kept, False, 0, False, 0, 0, 0))
                     continue
@@ -2323,7 +2330,7 @@ def _enc_run_gathered(call: _Call, mut prog: EncProgram, seconds: List[Int], out
     return arena^
 
 
-def _second_pinned(call: _Call, address: Int, words: Int) raises -> Int:
+def _second_pinned(call: _Call, address: Int, words: Int, x_free: Bool) raises -> Int:
     """THE PER-INPUT PINS of a fit's second buffers (orchestrator item 2a, audit lane L6f): the store id of the
     resident copy of `call.y` (`call.y_pin`) or `call.weights` (`call.weights_pin`) when the record at `address` is
     that whole buffer, in the caller's scope at or above its floor (found, or put once and published with that pin,
@@ -2332,7 +2339,11 @@ def _second_pinned(call: _Call, address: Int, words: Int) raises -> Int:
     :366-372: a TargetEncoder's target and folds, a KBins / Spline sample_weight, a TotalCountNormalizer's columns,
     HighlyVariableGenes' batch codes). Only a record of the WHOLE buffer (its words as the matrix gives them, 8-byte
     items counted twice) takes the pin, so a token is published in at most one entry (THE PIN RULE). The caller has
-    checked the scope, the route (the door's `ranges and dev_put_on`) and that the record is not in-out."""
+    checked the scope, the route (the door's `ranges and dev_put_on`) and that the record is not in-out. With
+    `x_free` (the program has no X record) the whole `call.x` read as a second record takes X's pin `call.pin`
+    (`pin_kept`): kind 18's label buffer, which the door's `_own_labels` owned (audit lane L6f)."""
+    if x_free and call[].pin != 0 and address == call[].x.data and words == _matrix_words(call[].x):
+        return _resident_pinned(call, address, words, False, call[].pin, False, 0)
     if call[].y_pin != 0 and address == call[].y.data and words == _matrix_words(call[].y):
         return _resident_pinned(call, address, words, False, call[].y_pin, True, 0)
     if call[].weights_pin != 0 and address == call[].weights.data and words == _matrix_words(call[].weights):

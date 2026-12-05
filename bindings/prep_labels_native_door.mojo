@@ -73,7 +73,9 @@ from bindings.member_held_view_door import (
     member_held_route_plan,
 )
 from bindings.member_view_array_pack import member_view_array
-from bindings.x_prep_native_owner_door import xprep_storage
+from bindings.x_prep_native_owner_door import xprep_storage, _scope_word
+from bindings.member_scope_door import member_pin_take, member_pin_return
+from core.prep_x_record import PREP_ROUTE_RANGES
 from bindings.x_prep_native_owner_run import xprep_r3
 from bindings.prep_encode_cats_unpack import _fast_unique, _cls2_cat
 from bindings.prep_encode_cats_run import CAT_FIT_UNIQUE, CAT_FIT_SCAN, CAT_FIT_PACK_SORT, CAT_FIT_PACK_PRESENT
@@ -83,6 +85,7 @@ from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_new, member_free, member_resolve_family,
     MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_DST_ARENA, MEMBER_BLOCK_SCALARS, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_IMPORT_DONE,
+    MEMBER_SCOPE_NONE, member_pin_settle,
 )
 from core.member_families import MEMBER_FAMILY_PREP
 from core.prep_member import (
@@ -1003,10 +1006,30 @@ def _le_plan(model: PythonObject, entries: PythonObject, context: PythonObject, 
     return owner.plan.copy()
 
 
-def _le_run(plan: MemberPlan, mut call: MemberCall, operation: Int) raises:
-    # RUN: one member operation with the GIL released (kind 18 is MEMBER_GIL_DOOR).
-    with GILReleased(Python()):
-        _ = member_call(plan.member, operation, call)
+def _le_run(plan: MemberPlan, mut call: MemberCall, operation: Int, pin_object: PythonObject,
+    context: PythonObject) raises:
+    """RUN: one member operation with the GIL released (kind 18 is MEMBER_GIL_DOOR), inside the thread's resident
+    scope as the door's EncProg run read it (`xprep_run_records` :361 at f2ed0dbf1e: on a range-runner image, once
+    per run): the state's class words then stay on the device for the scope (core/prep_member.mojo THE STATE'S
+    DEVICE COPY) and the caller's label buffer `pin_object` (None: none) is offered as `call.pin`, kept resident at
+    or above the scope's floor as the door kept `_own_labels`' record pinning its object (`_second_pinned`). Audit
+    lane L6f, class A: the runs never read the scope, so inside `resident()` both were re-sent on every call."""
+    call.scope = MEMBER_SCOPE_NONE
+    call.pin = 0
+    var token = 0
+    if (plan.route.flags & PREP_ROUTE_RANGES) != 0:
+        var scope = _scope_word(context)
+        if scope >= 0:
+            call.scope = scope
+            if pin_object is not None:
+                token = member_pin_take(pin_object, 1)
+                call.pin = token
+    try:
+        with GILReleased(Python()):
+            _ = member_call(plan.member, operation, call)
+    finally:
+        if token != 0:
+            member_pin_return(token, 1 - member_pin_settle(call))
 
 
 def _le_ran(arena: PythonObject, store: PythonObject) raises -> PythonObject:
@@ -1032,7 +1055,7 @@ def _le_buffer_run(plan: MemberPlan, mut call: MemberCall, operation: Int, lb: L
         arena = xprep_storage(host, context)
         call.dst = MemberMatrix(Int(py=arena[1]), 1, host)
         call.flags = MEMBER_DST_ARENA
-    _le_run(plan, call, operation)
+    _le_run(plan, call, operation, lb.words, context)
     _ = lb.words  # the label buffer lives past the RUN
     return _le_ran(arena, store)
 
@@ -1109,7 +1132,7 @@ def _le_fit_state(model: PythonObject, fields: PythonObject, mode: PythonObject,
                 call.x = MemberMatrix(Int(UnsafePointer(to=text)), n, _LE_TABLE_LAYOUT)
                 call.dst = MemberMatrix(Int(py=classical_address(written)), n, 1, MEMBER_I32)
                 call.value = Float64(PREP_LABEL_TEXT)
-                _le_run(plan, call, MEMBER_OP_FIT)
+                _le_run(plan, call, MEMBER_OP_FIT, PythonObject(None), context)
                 _ = text.points  # the labels' table is read in place by the member
                 _ = written
                 codes = written
@@ -1121,7 +1144,7 @@ def _le_fit_state(model: PythonObject, fields: PythonObject, mode: PythonObject,
                 call.x = MemberMatrix(Int(words.unsafe_ptr()), len(words), 1, MEMBER_F64)
                 call.value = Float64(PREP_LABEL_WORDS + (PREP_LABEL_INTS if all_ints else 0))
                 call.dst = MemberMatrix()
-                _le_run(plan, call, MEMBER_OP_FIT)
+                _le_run(plan, call, MEMBER_OP_FIT, PythonObject(None), context)
                 _ = words^  # read in place by the member
                 route = 3
             else:
@@ -1133,7 +1156,7 @@ def _le_fit_state(model: PythonObject, fields: PythonObject, mode: PythonObject,
                 call.out_cols = k
                 call.value = Float64(PREP_LABEL_OBJECT + (PREP_LABEL_TEXT if text_ok else 0))
                 call.x = MemberMatrix(Int(UnsafePointer(to=table)), k, _LE_TABLE_LAYOUT) if text_ok else MemberMatrix()
-                _le_run(plan, call, MEMBER_OP_FIT)
+                _le_run(plan, call, MEMBER_OP_FIT, PythonObject(None), context)
                 _ = table.points  # read in place by the member
                 route = 4
     except error:
@@ -1411,7 +1434,7 @@ def _le_transform(model: PythonObject, y: PythonObject, context: PythonObject) r
         call.dst = MemberMatrix(Int(py=arena[1]), 1, host)
         call.flags = MEMBER_DST_ARENA
         call.value = Float64(PREP_LABEL_WORDS)
-        _le_run(held.plan, call, MEMBER_OP_TRANSFORM)
+        _le_run(held.plan, call, MEMBER_OP_TRANSFORM, PythonObject(None), context)
         codes = _take_i32(_le_ran(arena, PythonObject(None)), Int(call.value), n, -1, context)
     finally:
         _le_free(held)
@@ -1443,7 +1466,7 @@ def _le_text_codes(text: StrTable, held: LeHeld, context: PythonObject) raises -
     call.dst = MemberMatrix(Int(py=classical_address(written)), n, 1, MEMBER_I32)
     call.y = MemberMatrix(Int(rows.unsafe_ptr()), 5, 1, MEMBER_I64)
     call.value = Float64(PREP_LABEL_TEXT)
-    _le_run(held.plan, call, MEMBER_OP_TRANSFORM)
+    _le_run(held.plan, call, MEMBER_OP_TRANSFORM, PythonObject(None), context)
     _ = len(rows)  # written by the member's RUN above
     if call.value < 0.0:
         return PythonObject(None)
