@@ -143,6 +143,8 @@ from core.ensemble_member import META_CAL_NO_SCORES, meta_state_fail_notices
 from core.ensemble_member import MetaMultiRidge, META_MULTI_RIDGE_FIT, meta_ridge_store_take
 from core.ensemble_member import MetaMultiHeld, META_MULTI_HELD_FIT
 from core.ensemble_member import MetaStackFit, META_STACK_FOLDS_FIT, META_VOTE_REFS_FIT
+from core.member_set_run import MemberGilHooks
+from bindings.py_cpython_table import cpython_table
 from bindings.member_fit_notices_pack import member_fit_notices_raise
 from core.member_abi import (
     MemberCall, member_new, member_call, member_free, MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_OP_CAPABILITIES,
@@ -1546,6 +1548,13 @@ def _meta_member_fit_units(adm: _MetaAdmitted, model: PythonObject, fields: Pyth
     # The box whose counts settle the pin references (THE PIN REFERENCES): the Stacking fit's, else a public
     # Voting fit's (audit R1-MSE, wave 7), else none (one reference, `call.pin_kept`).
     var refs_at = stack_box if stack_box != 0 else refs_box
+    # THE GIL HOOKS (wave 7b lane MSE-D): a public Voting or Stacking fit's box (read by the FIT through
+    # `call.params`, never with THE COLUMN TABLE) carries CPython's two thread calls; the FIT is then called with
+    # the GIL held (below) and releases it only in the old door's windows.
+    var hooked = refs_at != 0 and not multi
+    if hooked:
+        var gil_box = MutPointer[MetaStackFit, MutUntrackedOrigin](unsafe_from_address=refs_at)
+        gil_box[].gil = _meta_gil_hooks()
     if stack_box != 0:
         # THE DOOR'S ROUTE ON A MEMBER'S REFUSAL (audit L7f; a public Stacking fit): True from here until the
         # FIT returned, so a META NEW / FIT that raises sends the public fit to the door's route whole.
@@ -1664,7 +1673,14 @@ def _meta_member_fit_units(adm: _MetaAdmitted, model: PythonObject, fields: Pyth
         if not classifier:
             call.flags = call.flags | MEMBER_Y_UNTESTED
         try:
-            if (mask & (MEMBER_GIL_FREE | MEMBER_GIL_DOOR)) != 0:
+            if hooked:
+                # THE GIL HOOKS (wave 7b lane MSE-D): a public Voting / Stacking FIT runs with the GIL held and
+                # releases it itself in the windows the door's member sets released it at f2ed0dbf1e
+                # (bindings/member_set_door.mojo `member_set_run` :572-612: each set's worker phase and
+                # GIL_DOOR turns) and around each stacked placement of GIL-free members (the door's
+                # `_stack_place`), holding it for the held turns, the X gathers, scans and class passes.
+                _ = member_call(adm.owner.plan.member, MEMBER_OP_FIT, call)
+            elif (mask & (MEMBER_GIL_FREE | MEMBER_GIL_DOOR)) != 0:
                 with GILReleased(Python()):
                     _ = member_call(adm.owner.plan.member, MEMBER_OP_FIT, call)
             else:
@@ -1728,6 +1744,15 @@ def _meta_member_fit_units(adm: _MetaAdmitted, model: PythonObject, fields: Pyth
     _ = len(units.recoded)  # the re-coded columns, read in place by the FIT and the nested states until their pack
     _ = len(units.counts)
     _ = adm.owner.published  # the owner's pins keep the images loaded through the calls above
+
+
+def _meta_gil_hooks() raises -> MemberGilHooks:
+    """THE GIL HOOKS (wave 7b lane MSE-D; core/member_set_run.mojo `MemberGilHooks`): CPython's
+    PyEval_SaveThread / PyEval_RestoreThread from the process's one table (resolved once per process), for a
+    META FIT this door calls with the GIL held so that the FIT releases it only where the door at f2ed0dbf1e
+    released it. Per site: once per public fit; one table read, no lookup by name."""
+    var table = cpython_table()
+    return MemberGilHooks(table[].PyEval_SaveThread, table[].PyEval_RestoreThread)
 
 
 def _meta_pins_settle(mut call: MemberCall, pin: Int, y_pin: Int, w_pin: Int, stack_box: Int = 0):
