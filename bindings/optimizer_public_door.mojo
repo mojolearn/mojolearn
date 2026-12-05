@@ -60,6 +60,7 @@ from bindings.optimizer_container_boundary_unpack import OptimizerInputOwners, O
 from bindings.optimizer_container_boundary_pack import optimizer_sequence_items, optimizer_pack_list
 from training.optimizer_input_plan import (
     check_views, _check_view, _addrs_of, optimizer_gradient_count, optimizer_gradient_shape, optimizer_accumulation_shapes, optimizer_contiguous_address,
+    optimizer_microbatch_addresses,
 )
 from bindings.optimizer_keys_unpack import optimizer_keys
 from bindings.py_balanced import py_item
@@ -683,16 +684,11 @@ def door_step(
             var gs = as_seq_views(parts[i], label, owhere, views, buffer_pins)
             check_views(views, label, owhere, req.a_count == 1)
             _check_grads(params, gs, views, owhere, where, pviews, have_pviews, buffer_pins)
+            # lane typed-core-L11 wave 6 (FW-OPT): the per-buffer gather / read-only refusal loop is RUN
+            # (training/optimizer_input_plan.mojo `optimizer_microbatch_addresses`), unchanged, GIL released as before.
+            var accumulated = req.a_count > 1
             with GILReleased(Python()):
-                for k in range(len(views)):  # driver-loop: over parameter buffers
-                    if req.a_count > 1:
-                        # read-only inputs: strided buffers are made contiguous
-                        req.g_addr.append(optimizer_contiguous_address(views[k], keep))
-                    else:
-                        if views[k].readonly:
-                            raise Error("ValueError: mojolearn: tensor is read-only, refusing to write to it")
-                        req.g_addr.append(views[k].addr)
-                    req.g_bytes.append(views[k].nbytes)
+                optimizer_microbatch_addresses(views, accumulated, keep, req.g_addr, req.g_bytes)
     elif p_dev and not (grads is None) and (
         (py_type(grads) is d[].dev_cls) or (
             (py_type(grads) is py_item(d[].context, nk[].k_container_types)[0] or py_type(grads) is py_item(d[].context, nk[].k_container_types)[1]) and len(grads) > 0
