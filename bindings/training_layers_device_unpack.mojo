@@ -8,13 +8,19 @@ uploaded once by view inside the entry. A TrainDeviceArray with device="cpu" is 
 (bindings/training_function_device_unpack.mojo).
 """
 from std.python import Python, PythonObject
+from std.python._cpython import GILReleased
 from bindings.py_balanced import py_type, py_fields, py_get, py_item
-from bindings.optimizer_device_native_door import device_entries, device_shape, device_allocate, shape_count
+from bindings.optimizer_device_native_door import (
+    device_entries, device_shape, shape_count, DeviceHandleLease, device_publish,
+)
 from bindings.optimizer_keys_unpack import optimizer_keys
-from bindings.optimizer_descriptor_boundary_door import training_optimizer_call
+from bindings.optimizer_descriptor_boundary_door import optimizer_provider_entries, optimizer_driver
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_provider_id
+from core.neural_descriptor_run import neural_descriptor_record_admit
+from training.optimizer_device_run import optimizer_device_layer_run
 from training.optimizer_native_api import (
-    OPT_NATIVE_RMS_NORM_FORWARD_DEV, OPT_NATIVE_RMS_NORM_BACKWARD_DEV, OPT_NATIVE_EMBEDDING_FORWARD_DEV,
-    OPT_NATIVE_EMBEDDING_BACKWARD_DEV, OPT_NATIVE_CHUNKED_LM_HEAD_DEV,
+    OptimizerNativeDriver, OPT_NATIVE_RMS_NORM_FORWARD_DEV, OPT_NATIVE_RMS_NORM_BACKWARD_DEV,
+    OPT_NATIVE_EMBEDDING_FORWARD_DEV, OPT_NATIVE_EMBEDDING_BACKWARD_DEV, OPT_NATIVE_CHUNKED_LM_HEAD_DEV,
 )
 
 
@@ -59,6 +65,40 @@ def _dev_fields(value: PythonObject, name: String, where: PythonObject, entries:
 # typed-core-L8 wave 4g; code recoverable at 3dba47ffce.
 
 
+struct _LayerCall(Movable):
+    """UNPACK of one device layer call's provider: the optimizer table connected once (as `training_optimizer_call`
+    and `device_allocate` each did), its typed driver and record id, and the binding the outputs are published under.
+    `provider` pins the record `provider_id` names for the RUN; the caller keeps this value until RUN returns."""
+    var provider: PythonObject
+    var driver: OptimizerNativeDriver
+    var provider_id: Int
+    var operation: Int
+    var binding: PythonObject
+
+    def __init__(out self, entries: PythonObject, operation: Int) raises:
+        var nk = optimizer_keys()
+        var provider = optimizer_provider_entries(entries)
+        var driver = optimizer_driver(provider)
+        var provider_id = neural_descriptor_provider_id(provider)
+        var binding = py_item(entries, nk[].k_module)
+        self.provider = provider
+        self.driver = driver^
+        self.provider_id = provider_id
+        self.operation = operation
+        self.binding = binding
+
+    def run(self, counts: List[Int], slots: List[Int], addresses: List[Int], mut words: List[Int],
+            floats: List[Float64]) raises -> List[Int]:
+        """The operation's admission (counted under the GIL, as `neural_descriptor_execute` did), then the outputs'
+        allocations and the operation in one RUN with the GIL released. Returns the output handles, unpublished."""
+        neural_descriptor_record_admit(self.provider_id, self.operation)
+        var handles = List[Int]()
+        with GILReleased(Python()):
+            handles = optimizer_device_layer_run(self.driver, self.provider_id, self.operation, counts, slots,
+                                                 addresses, words, floats)
+        return handles^
+
+
 def rms_norm_device(backward: Bool, where: PythonObject, x: PythonObject, weight: PythonObject,
                     gradient: PythonObject, epsilon: PythonObject, entries: PythonObject,
                     context: PythonObject) raises -> PythonObject:
@@ -87,21 +127,36 @@ def rms_norm_device(backward: Bool, where: PythonObject, x: PythonObject, weight
         raise Error("ValueError: mojolearn.rms_norm_forward: weight must be (D,)")
     # lane typed-core-L8 wave 4g: OPT_NATIVE_RMS_NORM_*_DEV of the optimizer table, GIL released (was the by-name
     # `rms_norm_*_dev` entry with two Python lists of boxed words, read back by the entry).
+    # lane typed-core-L11 wave 6 (FW-OPT): the outputs' allocations and the operation are one RUN
+    # (training/optimizer_device_run.mojo `optimizer_device_layer_run`) under one GIL release; was one provider
+    # resolution, GIL release and owner publication per output (`device_allocate`), then the operation's own. The
+    # outputs are published after it, under native leases (`device_publish`).
     var floats: List[Float64] = [Float64(py=epsilon)]
     var x_h = Int(py=py_item(xf, nk[].k_h))
     var w_h = Int(py=py_item(wf, nk[].k_h))
+    var layer = _LayerCall(native, OPT_NATIVE_RMS_NORM_BACKWARD_DEV if backward else OPT_NATIVE_RMS_NORM_FORWARD_DEV)
     if not backward:
-        var y = device_allocate(native, xs, context)
-        var fwd_words: List[Int] = [Int(py=py_item(py_fields(y), nk[].k_h)), x_h, w_h, rows, width]
-        _ = training_optimizer_call(entries, OPT_NATIVE_RMS_NORM_FORWARD_DEV, List[Int](), fwd_words, floats)
+        # words [y handle (written by RUN), x handle, w handle, rows, width]
+        var fwd_words: List[Int] = [-1, x_h, w_h, rows, width]
+        var fwd_counts: List[Int] = [shape_count(xs)]
+        var fwd_slots: List[Int] = [0]
+        var y_handles = layer.run(fwd_counts, fwd_slots, List[Int](), fwd_words, floats)
+        var y_lease = DeviceHandleLease(layer.driver, y_handles[0])
+        var y = device_publish(layer.binding, y_lease, xs, context)
+        _ = layer^
         _ = x
         _ = weight
         return y
-    var dx = device_allocate(native, xs, context)
-    var dw = device_allocate(native, [width], context)
-    var bwd_words: List[Int] = [Int(py=py_item(py_fields(dx), nk[].k_h)), Int(py=py_item(py_fields(dw), nk[].k_h)),
-                                Int(py=py_item(gf, nk[].k_h)), x_h, w_h, rows, width]
-    _ = training_optimizer_call(entries, OPT_NATIVE_RMS_NORM_BACKWARD_DEV, List[Int](), bwd_words, floats)
+    # words [dx handle, dw handle (both written by RUN), dy handle, x handle, w handle, rows, width]
+    var bwd_words: List[Int] = [-1, -1, Int(py=py_item(gf, nk[].k_h)), x_h, w_h, rows, width]
+    var bwd_counts: List[Int] = [shape_count(xs), width]
+    var bwd_slots: List[Int] = [0, 1]
+    var handles = layer.run(bwd_counts, bwd_slots, List[Int](), bwd_words, floats)
+    var dx_lease = DeviceHandleLease(layer.driver, handles[0])
+    var dw_lease = DeviceHandleLease(layer.driver, handles[1])
+    var dx = device_publish(layer.binding, dx_lease, xs, context)
+    var dw = device_publish(layer.binding, dw_lease, [width], context)
+    _ = layer^
     _ = x
     _ = weight
     _ = gradient
@@ -124,13 +179,21 @@ def embedding_device(backward: Bool, where: PythonObject, input: PythonObject, i
         raise Error("ValueError: mojolearn.embedding_backward: ids and dy row counts differ")
     var width = shape[1]
     var vocab = vocab_backward if backward else shape[0]
-    var result = device_allocate(native, [vocab if backward else count, width], context)
+    var result_shape: List[Int] = [vocab if backward else count, width]
     # lane typed-core-L8 wave 4g: OPT_NATIVE_EMBEDDING_*_DEV of the optimizer table, GIL released (was the by-name
     # `embedding_*_dev` entry with two Python lists of boxed words).
-    var words: List[Int] = [Int(py=py_item(py_fields(result), nk[].k_h)), Int(py=py_item(fields, nk[].k_h)), count,
-                            vocab, width]
-    _ = training_optimizer_call(entries, OPT_NATIVE_EMBEDDING_BACKWARD_DEV if backward else OPT_NATIVE_EMBEDDING_FORWARD_DEV,
-                                [ids_address], words, List[Float64]())
+    # lane typed-core-L11 wave 6 (FW-OPT): the result's allocation and the operation are one RUN
+    # (`optimizer_device_layer_run`), the result published after it (was `device_allocate` before the operation).
+    # words [result handle (written by RUN), input handle, count, vocab, width]
+    var words: List[Int] = [-1, Int(py=py_item(fields, nk[].k_h)), count, vocab, width]
+    var counts: List[Int] = [shape_count(result_shape)]
+    var slots: List[Int] = [0]
+    var addresses: List[Int] = [ids_address]
+    var layer = _LayerCall(native, OPT_NATIVE_EMBEDDING_BACKWARD_DEV if backward else OPT_NATIVE_EMBEDDING_FORWARD_DEV)
+    var handles = layer.run(counts, slots, addresses, words, List[Float64]())
+    var lease = DeviceHandleLease(layer.driver, handles[0])
+    var result = device_publish(layer.binding, lease, result_shape, context)
+    _ = layer^
     _ = input
     return result
 
@@ -170,20 +233,29 @@ def chunked_lm_head_device(hidden: PythonObject, weight: PythonObject, targets_a
     var addresses: List[Int] = [Int(loss.unsafe_ptr()), targets_address]
     var h_h = Int(py=py_item(hf, nk[].k_h))
     var w_h = Int(py=py_item(wf, nk[].k_h))
+    # lane typed-core-L11 wave 6 (FW-OPT): the gradients' allocations (with_grad) and the operation are one RUN
+    # (`optimizer_device_layer_run`), the gradients published after it (was `device_allocate` per gradient first).
+    var layer = _LayerCall(native, OPT_NATIVE_CHUNKED_LM_HEAD_DEV)
     if not with_grad:
         var loss_words: List[Int] = [-1, -1, h_h, w_h, rows, vocab, width, 0]
-        _ = training_optimizer_call(entries, OPT_NATIVE_CHUNKED_LM_HEAD_DEV, addresses, loss_words, List[Float64]())
+        _ = layer.run(List[Int](), List[Int](), addresses, loss_words, List[Float64]())
+        _ = layer^
         _ = hidden
         _ = weight
         var value = Float64(loss[0])
         _ = addresses
         _ = loss^
         return PythonObject(value)
-    var dh = device_allocate(native, hs, context)
-    var dw = device_allocate(native, ws, context)
-    var train_words: List[Int] = [Int(py=py_item(py_fields(dh), nk[].k_h)), Int(py=py_item(py_fields(dw), nk[].k_h)),
-                                  h_h, w_h, rows, vocab, width, 1]
-    _ = training_optimizer_call(entries, OPT_NATIVE_CHUNKED_LM_HEAD_DEV, addresses, train_words, List[Float64]())
+    # words [dh handle, dw handle (both written by RUN), hidden handle, weight handle, rows, vocab, width, 1]
+    var train_words: List[Int] = [-1, -1, h_h, w_h, rows, vocab, width, 1]
+    var counts: List[Int] = [shape_count(hs), shape_count(ws)]
+    var slots: List[Int] = [0, 1]
+    var handles = layer.run(counts, slots, addresses, train_words, List[Float64]())
+    var dh_lease = DeviceHandleLease(layer.driver, handles[0])
+    var dw_lease = DeviceHandleLease(layer.driver, handles[1])
+    var dh = device_publish(layer.binding, dh_lease, hs, context)
+    var dw = device_publish(layer.binding, dw_lease, ws, context)
+    _ = layer^
     _ = hidden
     _ = weight
     var value = Float64(loss[0])
