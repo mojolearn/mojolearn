@@ -10,6 +10,13 @@ object is read, built or called here.
 """
 
 
+@always_inline
+def msel_scorer_signed(sign: Int, value: Float64) -> Float64:
+    """`sign * score` of a scorer whose metric answered one real value (lane MSL, wave 6; moved unchanged out of
+    bindings/msel_scorer_native_door.mojo `_scorer_metric`, which checked `sign` is 1 or -1 and read `value`)."""
+    return Float64(sign) * value
+
+
 def msel_scorer_negated(src: Int, dst: Int, n: Int, wide: Bool):
     """`dst[i] = -src[i]` for the n float64 (`wide`) or float32 values at
     `src`; the caller keeps both buffers alive and `dst` holds n words."""
