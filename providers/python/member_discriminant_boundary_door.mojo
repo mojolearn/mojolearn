@@ -77,18 +77,19 @@ def discriminant_member_admit(model: PythonObject, fields: PythonObject, kind: I
 
 
 def discriminant_member_words(model: PythonObject, fields: PythonObject, kind: Int, mode: PythonObject,
-    context: PythonObject) raises -> List[Float64]:
+    context: PythonObject, typed: Bool = False) raises -> List[Float64]:
     """The estimator's own parameter checks in its fit door's words and the
     parameter words of core/discriminant_member.mojo for the image of
     `mode` (its mode words `cls_da_mode` and the C04 bit). Read per fit, as
     the door read them (the public door, providers/python/da_member_public_door.mojo,
-    and `discriminant_member_admit`)."""
+    and `discriminant_member_admit`). `typed`: `context` is already the
+    kind's checking context (the public door's `_dispatch` made LDA's)."""
     var nk = prep_keys()
     var who = _kind_name(kind)
     var lda = kind == DA_KIND_LDA
     # LDA's door checks its parameters against the concrete type tuples of
     # its typed context (built once per class context).
-    var checks = lda_native_context(context) if lda else context
+    var checks = lda_native_context(context) if (lda and not typed) else context
     var est = py_item(fields, nk[].k_covariance_estimator)
     if not lda and est is not None:
         raise Error(_ESTIMATOR_REFUSAL)

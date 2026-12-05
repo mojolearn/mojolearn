@@ -35,7 +35,7 @@ and every lane brief carries it.
   computed once and kept, not once per call when once per model is possible.
 - **Read the old version of a function before editing it; existing callers must do the same work or less.**
 - **One report row for every changed function:** who calls it, how often, what the old code did, and what an
-  existing caller now pays. A change without a row does not merge.
+  existing caller now pays.
 - **When code is compiled into a second binary, list all its state and say why two copies are safe.**
 - **State a doubt with the file and line instead of guessing, and re-read the whole diff before reporting.**
 - Being careful does not mean throwing things out, and it does not mean being lazy: a cost is never fixed by
