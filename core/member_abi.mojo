@@ -560,7 +560,11 @@ comptime MEMBER_Y_UNTESTED = 68719476736
 #: default): y is one dense rows x outputs block, as before. With it, a
 #: given `y_given` (a regressor's, lane 7 wave 5) is a column table too:
 #: `y_given.cols` int64 addresses of float64 columns of `y_given.rows` words
-#: (MEMBER_F64), output j's at entry j.
+#: (MEMBER_F64), output j's at entry j. And a nonzero `y_pin` is a table
+#: too (audit A7b, wave 5): the address of `y.cols` int64 pin tokens, one
+#: reference on each column's owner (0: none for that column); the FIT offers
+#: token j to output j's nested members as THE PIN RULE offers `y_pin`, and
+#: zeroes entry j when a nested cache took it; the caller returns the rest.
 comptime MEMBER_Y_COLUMNS = 137438953472
 #: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_PREDICT of a MEMBER_CAN_FORECAST
 #: kind (lane typed-core-L7, wave 4): SERIES-MAJOR views. FIT: `y` is
