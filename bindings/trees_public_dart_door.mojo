@@ -161,7 +161,8 @@ def _copy_block(dst: Int, src: Int, count: Int):
 
 def dart_pack_blocks(fields: PythonObject, arenas: List[Int], members: Int, count: Int, coefs: Int, n_coefs: Int,
                      weights: Int, n_weights: Int, starts: List[Float64], K: Int, d: Int, first: PythonObject,
-                     first_fields: PythonObject, seed: Int, context: PythonObject) raises:
+                     first_fields: PythonObject, seed: Int, context: PythonObject, mut lent: List[Int64],
+                     lent_pins: PythonObject) raises:
     """PACK of a DART fit from a fitted member state's EXPORT views
     (gbdt/dart_member.mojo blocks 0..8; lane typed-core-L3, wave 4):
     `init_score_`, `n_classes_`, the `trees_` members in tree order (member 0
@@ -172,7 +173,13 @@ def dart_pack_blocks(fields: PythonObject, arenas: List[Int], members: Int, coun
     DART_M_WORDS float64 member words. Each word is copied ONCE into its
     public Array, as the door's fit copied its rounds (`dart_member_into`,
     which this replaces); the per-tree arrays are exported read-only as
-    before. The public fit and the Dart member's PACK both call this."""
+    before. The public fit and the Dart member's PACK both call this.
+
+    `lent_pins` a Python list (the public fit, wave 7b TREE-D D2: THE LENT TREES, gbdt/dart_member.mojo
+    DART_FLAG_LEND): per tree, the address and word count of its `_offsets`, `_colid`, `_quesval`,
+    `_left_child` and leaf values are appended to `lent` (DART_LEND_WORDS per tree) and the per-tree list of its
+    arrays and its leaf values to `lent_pins`, for the owner to pin; None (a meta caller's PACK): nothing is
+    collected. Per tree: ten word appends and two list appends, in the loop PACK already runs."""
     var inits = Python.list()
     for c in range(len(starts)):  # driver-loop: over the K class starts (PACK)
         _ = py_call(inits.append, _F(starts[c]))
@@ -191,13 +198,25 @@ def dart_pack_blocks(fields: PythonObject, arenas: List[Int], members: Int, coun
         var firsts: List[Int] = [Int(words[base + DART_M_OFF_START]), node, node, node,
                                  Int(words[base + DART_M_LEAF_START])]
         var arrays = Python.list()
+        var lending = lent_pins is not None
         for f in range(5):  # driver-loop: over the five model arrays
             var array = admitted_vector(counts[f], forest_export_dtype(f), context)
-            _copy_block(trees_address(array), arenas[f] + 4 * firsts[f], counts[f])
+            var address = trees_address(array)
+            _copy_block(address, arenas[f] + 4 * firsts[f], counts[f])
             _ = py_call(arrays.append, array)
+            if lending and f < 4:
+                lent.append(Int64(address))
+                lent.append(Int64(counts[f]))
         var value_count = Int(words[base + DART_M_VAL_N])
         var values = admitted_vector(value_count, "<f4", context)
-        _copy_block(trees_address(values), arenas[5] + 4 * Int(words[base + DART_M_VAL_START]), value_count)
+        var values_address = trees_address(values)
+        _copy_block(values_address, arenas[5] + 4 * Int(words[base + DART_M_VAL_START]), value_count)
+        if lending:
+            lent.append(Int64(values_address))
+            lent.append(Int64(value_count))
+            # The arrays themselves (this per-tree list is referenced by nothing else; `_member_store` reads it).
+            _ = py_call(lent_pins.append, arrays)
+            _ = py_call(lent_pins.append, values)
         # Exported read-only, as `_store_model` exports the four node arrays:
         # the member state's kept device forest mirrors these leaf values.
         trees_freeze(values)
