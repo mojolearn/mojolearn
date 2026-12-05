@@ -25,7 +25,7 @@ Coverage of a public name:
                  Python-free call, or PACK of published attributes, and no
                  record of the model's fitted state outside the member;
                  detail "adapter <method>(how)" for a method with no member
-                 operation, "no member op <method>(why)" when it fails); a
+                 operation, "door owes <method>(why)" when it fails); a
                  method whose door the source does not show makes the row
                  UNTRACED (never counted); a `score` with no member SCORE
                  counts when every door site that runs it is member PREDICT
@@ -947,32 +947,70 @@ def _branches(repo, path, pats):
     return out
 
 
-def _model_record(text):
-    """Whether `text` keeps a record of ONE MODEL outside the member: a SIDE_RECORD_RE line that is not keyed by the
-    class or the compiled image (`prepared_put(mods, slot, cls, ...)`, `trees_side_get(_KM_MODE_SLOT, binding)`:
-    an admission or route check hoisted per class or per image, UNPACK work AGENTS.md asks to hoist)."""
-    if not FITTED_STATE_RE.search(text):
+#: An ADMISSION stamp: a record that only says "this model's objects already passed admission" so the next call
+#: skips re-admitting them (a generation-stamped record, `records_stamped_get`; a slot, key or function naming the
+#: admission: `_ADMIT_STAMP`, `"admitted_lists"`, `_GMM_ADMIT_SLOT`, `_admit_local_state`). UNPACK hoisting
+#: (AGENTS.md "hoist invariant admission"); the orchestrator counts CNNClassifier.weights converted with its door's
+#: `_ADMIT_STAMP`. Not one: a fact about the fitted data (an index scanned finite, a class set checked), derived
+#: or decoded fitted state, a device handle.
+#: (providers/python/xseq_public_lifecycle_pyapi_door.mojo `_owner_record_put` / `_OWNER_SLOT`: "every field is the
+#: object admitted before", the recurrent models' constructor-parameter admission record, is one too.)
+ADMISSION_RE = re.compile(r"admit|_stamped_|\b_?owner_record\w*|_OWNER_SLOT\b", re.I)
+
+
+def _model_record(text, name=""):
+    """Whether `text` (the body of function `name`) keeps a record of ONE MODEL'S FITTED STATE outside the member: a
+    SIDE_RECORD_RE line that is not keyed by the class or the compiled image (`prepared_put(mods, slot, cls, ...)`,
+    `trees_side_get(_KM_MODE_SLOT, binding)`: an admission or route check hoisted per class or per image) and is
+    no admission stamp (ADMISSION_RE, on the line or the function's name), in a function that names fitted state
+    (FITTED_STATE_RE) or writes a scan-done stamp."""
+    if ADMISSION_RE.search(name) and "_scan_done" not in text:
+        return False
+    if not FITTED_STATE_RE.search(text) and "_scan_done" not in text:
         return False
     for line in text.splitlines():
-        if SIDE_RECORD_RE.search(line) and not CLASS_KEY_RE.search(line):
+        if SIDE_RECORD_RE.search(line) and not CLASS_KEY_RE.search(line) and not ADMISSION_RE.search(line):
             return True
     return False
 
 
 def _side_record(repo, path, pre, body):
-    """'<file>:<function>' of the first record of the model outside the member that the dispatching function's
-    path to the branch (`pre`) or the branch keeps, itself or through a function reached within two calls (the
-    shared hold and the shared route owner not entered: SANCTIONED_FILES); None when there is none. Part of THE
-    DOOR TEST (lane TOOL; A3e's RECORD_CALL_RE widened to SIDE_RECORD_RE)."""
+    """'<file>:<function>' of the first record of the model's fitted state outside the member that the dispatching
+    function's path to the branch (`pre`) or the branch keeps, itself or through a function reached within
+    MEMBER_DEPTH calls (the shared hold and the shared route owner not entered: SANCTIONED_FILES); None when there
+    is none. Part of THE DOOR TEST (lane TOOL; A3e's RECORD_CALL_RE widened to SIDE_RECORD_RE)."""
     for where, text in ((path + ":preamble", pre), (path + ":branch", body)):
         if _model_record(text):
             return where
     for start in (pre, body):
-        reached, _ = _follow(repo, path, start, 2, SANCTIONED_FILES)
+        reached, _ = _follow(repo, path, start, MEMBER_DEPTH, SANCTIONED_FILES)
         for f, name, b in reached:
-            if _model_record(b):
+            if _model_record(b, name):
                 return "%s:%s" % (f, name)
     return None
+
+
+CALLER_ARM_RE = re.compile(r"^\s*(?:if|elif)\b.*\bcontext\b.*:$")
+
+
+def _strip_caller_arms(body):
+    """The branch without the arms another caller takes (lane TOOL): an `if` / `elif` arm whose condition reads the
+    connection `context` (`if Bool(py=py_get(context, nk[].k_scaler_explicit_host, False)):`, the explicit host
+    class's own transform; `cv_fixed_owner`, the model-selection fold caller) serves the caller that context names,
+    not the public class this row is; its `else` arm stays."""
+    out = []
+    skip = None
+    for line in body.splitlines():
+        ind = _indent(line)
+        if skip is not None:
+            if ind > skip:
+                continue
+            skip = None
+        if CALLER_ARM_RE.match(line):
+            skip = ind
+            continue
+        out.append(line)
+    return "\n".join(out)
 
 
 def _branch_verdict(repo, path, pre, body, refusal):
@@ -981,6 +1019,7 @@ def _branch_verdict(repo, path, pre, body, refusal):
     member / stateless arms are audit lane A3e's)."""
     if refusal:
         return True, "refusal"
+    body = _strip_caller_arms(body)
     record = _side_record(repo, path, pre, body)
     reached, _ = _follow(repo, path, body, MEMBER_DEPTH)
     if "member_call(" in body or any("member_call(" in b for _, _, b in reached):
@@ -1531,7 +1570,7 @@ def surface(repo, rows_scanned):
                         # does not show -> UNTRACED; else MEMBER-FULL
                         if missing or uncovered:
                             cov = "MEMBER-PARTIAL"
-                            detail = "%s; missing %s; no member op %s" % (
+                            detail = "%s; missing %s; door owes %s" % (
                                 fam, ",".join(sorted(missing)) or "-", ",".join(sorted(uncovered)) or "-")
                         elif untraced:
                             cov, detail = "UNTRACED", fam
@@ -1558,7 +1597,7 @@ def _owed_methods(cov, detail):
     UNTRACED's untraced ones (names only, sorted); '-' when none."""
     out = set()
     for part in detail.split("; "):
-        for head in ("missing ", "no member op ", "untraced "):
+        for head in ("missing ", "door owes ", "untraced "):
             if part.startswith(head) and cov in ("MEMBER-PARTIAL", "UNTRACED"):
                 for item in re.split(r",(?![^(]*\))", part[len(head):]):
                     item = item.split("(")[0].strip()
