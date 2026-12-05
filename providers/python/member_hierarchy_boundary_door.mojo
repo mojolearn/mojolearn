@@ -630,8 +630,16 @@ def _agglo_pack_views(model: PythonObject, fields: PythonObject, context: Python
     # by the resident predict that made it (`agglo_public_predict`).
     var frozen = fit and ref_rows > 0 and (plan.route.flags & DBSCAN_CAP_RESIDENT) != 0
     var labels = _agglo_view(owner, labels_address, n, 0, "<i4", context, frozen)
-    var fit_x = _agglo_view(owner, refs_address, ref_rows, d, "<f4", context,
-        frozen) if ref_rows > 0 else PythonObject(None)
+    var fit_x = PythonObject(None)
+    if ref_rows > 0 and (fit or x_lent is None):
+        fit_x = _agglo_view(owner, refs_address, ref_rows, d, "<f4", context, frozen)
+    elif ref_rows > 0:
+        # The hold's import LENT the admitted `_fit_X` (lane R2-SAVE, round 2): it stays the field itself (or the
+        # admission's cast copy: the spectral / Gp form), not a new view over its words, so the resident predict freezes THAT object as the
+        # old door froze the loaded `_fit_X` (f2ed0dbf1e agglo_native_boundary_door.mojo `agglo_reference_owner`
+        # :331-336), and a reference the user kept to it is the field, as before. Same words, same address key;
+        # the owner pins it (`kept` above) and it holds no view of this owner (`_pin` None): no cycle.
+        fit_x = x_lent
     var keys = List[Int](capacity=4)
     member_held_key(keys, labels, labels_address)
     member_held_key(keys, fit_x, refs_address if ref_rows > 0 else MEMBER_HELD_NO_ARRAY)
