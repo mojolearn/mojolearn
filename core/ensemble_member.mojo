@@ -2687,10 +2687,12 @@ def _fit_cal(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("y has fewer than 2 classes")
     # THE FOLD IN PLACE (lane typed-core-L7, wave 4j; the public door's `_cal_native` two indexes, moved):
     # with an int32 row index (`_cal_reads_index`) X and y are the caller's whole base (`x_rows` rows) and
-    # this fit's `n` rows are the index's. The folds are computed over the fold's own codes (gathered once
-    # from the base-addressed y: the n words the door's labels held), each fold's train and test rows are
-    # composed into base rows (the door's `_meta_compose`), the units draw them out of the base, and the
-    # caller's y is the units' target words at the base rows (the door's `_meta_take`).
+    # this fit's `n` rows are the index's. The folds are computed over the fold's own codes, each fold's
+    # train and test rows are composed into base rows (the door's `_meta_compose`), the units draw them out
+    # of the base, and the caller's y is the units' target words at the base rows (the door's `_meta_take`).
+    # THE FOLD'S OWN CODES (audit A7, wave 5): the public fit hands them (`_cal_fold_codes`: the n codes the
+    # old door's RUN read, nothing gathered); a caller that does not (a nested set) has them gathered once
+    # from the base-addressed y (it gathered X and y whole before wave 4j).
     var indexed = _index_given(call)
     var x_rows = call[].x.rows
     var n = call[].row_index.rows if indexed else x_rows
@@ -2701,9 +2703,11 @@ def _fit_cal(slot: _SlotPtr, call: _CallPtr) raises:
     var local = List[Int32]()
     var y = draw_codes
     if indexed:
-        local = List[Int32](length=max(n, 1), fill=Int32(0))
-        _gather_bytes(draw_codes, index, False, n, 4, Int(local.unsafe_ptr()))
-        y = Int(local.unsafe_ptr())
+        y = _cal_fold_codes(call, n)
+        if y == 0:
+            local = List[Int32](length=max(n, 1), fill=Int32(0))
+            _gather_bytes(draw_codes, index, False, n, 4, Int(local.unsafe_ptr()))
+            y = Int(local.unsafe_ptr())
     var glue = slot[].glue
     var sigmoid = slot[].words[META_CAL_SIGMOID] != 0.0
     var ensemble = slot[].words[META_CAL_ENSEMBLE] != 0.0
@@ -4657,6 +4661,19 @@ def _gather_wanted(slot: _SlotPtr, call: _CallPtr) -> Bool:
     if not call[].x.dense_host(MEMBER_F32):
         return False
     return not _indexed_kind(slot[].kind)
+
+
+def _cal_fold_codes(call: _CallPtr, n: Int) -> Int:
+    """THE FOLD'S OWN CODES of a CalibratedClassifierCV FIT reading its row index in place (audit A7,
+    wave 5; family-local meaning of `call.y_given`, which a classifier kind's fit reads for nothing else,
+    `_fit_run`): the caller's int32 class codes of the fit's `n` indexed rows, in index order (the
+    public door's labels: the codes its old RUN read), host, one column. Their address, else 0 (gather
+    them from y)."""
+    var g = call[].y_given
+    if (g.given() and g.home == MEMBER_HOME_HOST and g.dtype == MEMBER_I32 and g.rows == n and g.cols == 1
+            and g.stride == g.cols and g.offset == 0):
+        return g.data
+    return 0
 
 
 def _cal_reads_index(slot: _SlotPtr, call: _CallPtr) -> Bool:

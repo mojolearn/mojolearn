@@ -62,7 +62,9 @@ class NativeMetadataSnapshotSourceTests(unittest.TestCase):
     def test_known_array_lengths_do_not_reappear_in_glue(self):
         for path, names in (
             ('bindings/trees_public_boost_door.mojo', ('_gather', '_gather_codes', '_gather_vec', '_acc_cols')),
-            ('bindings/trees_public_meta_door.mojo', ('_place', '_acc_cols_w', '_splits', '_indicator')),
+            # `_acc_cols_w` deleted (audit A7, wave 5: dead code, no caller); `_indicator` deleted by wave 4i
+            # (OneVsRest's indicators are core/ensemble_member.mojo `_fit_ovr`'s `xt_indicator_codes`).
+            ('bindings/trees_public_meta_door.mojo', ('_place', '_splits')),
         ):
             for name in names:
                 with self.subTest(name=name):

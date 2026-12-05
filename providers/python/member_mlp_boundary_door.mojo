@@ -30,6 +30,7 @@ from bindings.py_balanced import py_fields, py_type, py_contains
 from bindings.py_scalars import builtin_types
 from bindings.classical_arrays_door import classical_address
 from bindings.member_view_array_pack import member_view_array
+from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.member_held_view_door import (
     MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
 )
@@ -70,20 +71,28 @@ def mlp_member_admit(model: PythonObject, fields: PythonObject, kind: Int, conte
     b: PythonObject, mut owner: MemberOwner) raises -> Bool:
     """UNPACK: fill `owner.plan.route`, `owner.plan.params` and `owner.pins`
     from the unfitted estimator (a meta member: admitted once per member)."""
-    _ = _mlp_admit(model, fields, kind, context, owner, False)
+    _ = _mlp_admit(model, fields, kind, context, owner, False, False, False)
     return True
 
 
 def _mlp_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
-    mut owner: MemberOwner, refit: Bool) raises -> MemberHeldView:
+    mut owner: MemberOwner, refit: Bool, checked: Bool, predict_only: Bool) raises -> MemberHeldView:
     """The admission of `mlp_member_admit`. `refit`: the public fit; the
     state `model` holds for the same route owner and context is read once
     (`member_held_route_plan`, one record read) and returned, and its
     route's R^2 slot is reused, so only the estimator's first fit on a
-    route resolves that entry."""
+    route resolves that entry. `checked` (audit A7, wave 5): the caller ran
+    `_mlp_check` already (the public fit runs it before X, the old door's
+    order). `predict_only` (audit A7, wave 5): the public predict's import of
+    a fitted model (a miss), which reads only what the old predict read
+    (the activation and the route): the fit-only settings are not checked or
+    read, and the NEW words carry neutral valid fit words (no hidden widths:
+    an IMPORT takes the fitted widths), so a setting the old predict ignored
+    is not refused there."""
     var nk = xseq_keys()
-    _mlp_check(fields, context)
-    var hidden = _mlp_hidden(fields, context)
+    if not checked and not predict_only:
+        _mlp_check(fields, context)
+    var hidden = List[Int]() if predict_only else _mlp_hidden(fields, context)
     var held = xseq_route(model, fields, context)
     var model_provider = xseq_neural_provider(held.entries)
     var output_provider = xseq_neural_provider(held.output)
@@ -118,6 +127,17 @@ def _mlp_admit(model: PythonObject, fields: PythonObject, kind: Int, context: Py
     seq_rows_admit(route)
     owner.plan.route = route
     var activation = xseq_int(py_item(context, nk[].k_xseq_mlp_activations)[py_item(fields, nk[].k_activation)])
+    if predict_only:
+        # kind, activation, adam, constant rate, learning_rate_init 0.001, the five optimizer reals 0,
+        # alpha 0, tol 0, no Nesterov, no shuffle, batch "auto", max_iter 1, n_iter_no_change 1, seed 0,
+        # no hidden widths, the fresh-seed word: valid for `_checked_words`, read by no import or predict.
+        var neutral: List[Float64] = [
+            Float64(kind), Float64(activation), 0.0, 0.0, 0.001, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+            0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0,
+        ]
+        owner.plan.params = neutral^
+        owner.pins = Python.tuple(held.owner, model_provider, output_provider, held.metrics)
+        return prior^
     var solver = xseq_int(py_item(context, nk[].k_xseq_mlp_solvers)[py_item(fields, nk[].k_solver)])
     var rate = xseq_int(py_item(context, nk[].k_xseq_mlp_rates)[py_item(fields, nk[].k_learning_rate)])
     var requested = py_item(fields, nk[].k_batch_size)
@@ -290,13 +310,15 @@ def _mlp_views(fields: PythonObject) raises -> List[Int]:
     return views^
 
 
-def _mlp_owner(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject) raises -> MemberOwner:
+def _mlp_owner(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
+    predict_only: Bool) raises -> MemberOwner:
     """UNPACK of a fit or an import: the estimator's admission (its settings
     checks, route, providers and NEW words, as the old fit read them per
-    call) and the member entry: the held state's when made for this route,
-    else resolved once (the estimator's first fit)."""
+    call; the caller ran `_mlp_check`) and the member entry: the held
+    state's when made for this route, else resolved once (the estimator's
+    first fit). `predict_only`: the predict's import (`_mlp_admit`)."""
     var owner = MemberOwner()
-    var prior = _mlp_admit(model, fields, kind, context, owner, True)
+    var prior = _mlp_admit(model, fields, kind, context, owner, True, True, predict_only)
     owner.plan.family = MEMBER_FAMILY_MLP
     owner.plan.kind = kind
     if prior.published:
@@ -408,6 +430,10 @@ def _mlp_publish_views(model: PythonObject, fields: PythonObject, owner: MemberO
     var sizes = _mlp_state_views(owner.plan, state, views)
     var keeper = _mlp_keep(model, owner, context, state, views.copy(), words^)
     var lifecycle = py_item(context, nk[].k_xseq_lifecycle_context)
+    # The old door's fitted arrays were always ndarrays (`sequential_array`); `member_view_array` makes one
+    # only when NumPy is connected to `lifecycle`, a NumPy-free shared context until someone connects it
+    # (audit A7, wave 5). Connect it here: one native dict probe once connected.
+    classical_connect_numpy(lifecycle)
     var coefs = Python.list()
     var intercepts = Python.list()
     for l in range(len(sizes) - 1):  # driver-loop: over network layers
@@ -477,10 +503,10 @@ def _mlp_resume(model: PythonObject, fields: PythonObject, owner: MemberOwner, x
     var mode = owner.plan.route.mode
     if Int(py=kept[3]) != solver or Int(py=kept[4]) != activation or Int(py=kept[5]) != mode:
         raise Error("ValueError: partial_fit requires the same solver, activation and numerical mode")
-    # The loss history's length is the checkpoint's epoch count (the member
-    # checks the epochs and samples against n_iter_ and t_).
-    if len(py_item(fields, nk[].k_loss_curve_)) != xseq_int(py_item(fields, nk[].k_n_iter_)):
-        raise Error("ValueError: invalid MLP optimizer checkpoint counters")
+    # The loss history's length is checked by the member's counters check
+    # (`call.block` at PARTIAL_FIT, `_mlp_public_fit`), after the layout and
+    # vector checks, the old door's order (audit A7, wave 5: it was checked here,
+    # before them).
     var held = member_held_view(model, owner.pins[0], context, _mlp_views(fields), _mlp_words(fields, context))
     if held.published and _mlp_same_checkpoint(held, kept, fields):
         var src = MemberCall(held.plan.route, held.state)
@@ -557,8 +583,11 @@ def _mlp_public_fit(model: PythonObject, fields: PythonObject, x_source: PythonO
     codes; `classes` the classifier's class count."""
     var bt = builtin_types()
     var nk = xseq_keys()
-    var owner = _mlp_owner(model, fields, kind, context)
+    # The old door's order (audit A7, wave 5): the settings, X, then the hidden sizes and the route
+    # (`_mlp_owner`), then the shapes. Wave 4c admitted (hidden sizes included) before X.
+    _mlp_check(fields, context)
     var x = xseq_as_f32_c(x_source, 2, "X", context)
+    var owner = _mlp_owner(model, fields, kind, context, False)
     var rows = Int(py=x.shape[0])
     var d = Int(py=x.shape[1])
     var o = Int(py=target.shape[1]) if kind == 0 else (1 if classes == 2 else classes)
@@ -577,6 +606,9 @@ def _mlp_public_fit(model: PythonObject, fields: PythonObject, x_source: PythonO
             call.y = MemberMatrix(Int(py=xseq_addr(target)), rows, 1, MEMBER_I32)
         call.classes = classes
         call.flags = MEMBER_FIT_CHECKPOINT
+        # A continued partial_fit: the loss history's length for the member's
+        # counters check (training/mlp_member.mojo, `call.block` at PARTIAL_FIT).
+        call.block = len(py_item(fields, nk[].k_loss_curve_)) if continuing else 0
         # The state is NEW with this call's settings: no words to renew.
         call.params = 0
         call.param_count = 0
@@ -663,7 +695,8 @@ def _mlp_public_forward(model: PythonObject, fields: PythonObject, source: Pytho
         if not Bool(py=PythonObject(columns) == py_item(fields, nk[].k_n_features_in_)):
             raise Error("X has " + String(columns) + " features, the model was fitted on "
                         + String(py=py_call(bt[].t_str, py_item(fields, nk[].k_n_features_in_))))
-        var owner = _mlp_owner(model, fields, kind, context)
+        # The import reads what the old predict read (audit A7, wave 5: no fit-time settings check).
+        var owner = _mlp_owner(model, fields, kind, context, True)
         var fit = member_new(owner.plan)
         try:
             _mlp_fields_import(fields, context, owner.plan, columns, True, fit)
