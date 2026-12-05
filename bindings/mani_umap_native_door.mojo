@@ -11,7 +11,6 @@
 # `umap_fit_transform_ex` / `umap_transform` with the argument lists they
 # always took and stores the fitted attributes the saved-model schema reads.
 # The same entries on the same operands: the bits do not move.
-from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from bindings.admitted_family_door import admit_family_meta
@@ -115,21 +114,31 @@ def _umap_check_mode(binding: PythonObject, mode: String, message: String) raise
 def _umap_config_words(config: PythonObject, extras: PythonObject) raises -> UmapConfigWords:
     """UNPACK of the validated `config` (11 values) and `extras` (4 values)
     of `umap_parameters_fields`, read once as plain words."""
+    return _umap_config_words_at(config, extras, 0)
+
+
+def _umap_config_words_at(config: PythonObject, extras: PythonObject, at: Int) raises -> UmapConfigWords:
+    """`_umap_config_words` with the four extras read from index `at` of `extras` (lane LEFT, wave 6: 11 reads
+    them out of the fit's joined `_transform_config`, `tuple(config) + tuple(extras)`, for `graph_`)."""
     return UmapConfigWords(
         Int(py=config[0]), Int(py=config[1]), Int(py=config[2]), Float64(py=config[3]), Float64(py=config[4]),
         Float64(py=config[5]), Float64(py=config[6]), Int(py=config[7]), Float64(py=config[8]),
-        Float64(py=config[9]), Int(py=config[10]), Int(py=extras[0]), Float64(py=extras[1]),
-        Float64(py=extras[2]), Float64(py=extras[3]),
+        Float64(py=config[9]), Int(py=config[10]), Int(py=extras[at]), Float64(py=extras[at + 1]),
+        Float64(py=extras[at + 2]), Float64(py=extras[at + 3]),
     )
 
 
-def _umap_copy(shape: PythonObject, address: Int, count: Int, context: PythonObject) raises -> PythonObject:
-    """An owned float32 copy using already-captured shape/address/count."""
-    var output = family_array(shape, "<f4", context)
-    if count > 0:
-        unsafe_memcpy(dest=FAMILY_F32P(unsafe_from_address=Int(py=classical_address(output))),
-               src=FAMILY_F32P(unsafe_from_address=address), count=count)
-    return output
+def _umap_graph_words(value: PythonObject, context: PythonObject, mut pin: ArrayPin) raises -> ArrayMetadata:
+    """THE GRAPH RECORD's words field `_umap_graph_words` (lane LEFT, wave 6; core/manifold_member.mojo
+    MANIFOLD_FIT_GRAPH_KEEP): five C-order float64 words [neighbor search, target kind, dims, n_neighbors,
+    weight], a view of the fitted state (an unpickled model's copy)."""
+    var view = classical_view(value, context, "graph words")
+    var shape = array_shape_once(view, context)
+    var snapshot = array_metadata_once(view, shape^, "graph words", context, pin)
+    if (len(snapshot.shape) != 1 or snapshot.source.count() != 5 or not snapshot.castable
+            or snapshot.source.kind != CAST_KIND_FLOAT or snapshot.source.itemsize != 8 or not snapshot.c_order):
+        raise Error("UMAP fitted graph words must be five float64 words")
+    return snapshot^
 
 
 def _umap_state(value: PythonObject, name: String, context: PythonObject, mut pin: ArrayPin) raises -> ArrayMetadata:
@@ -313,7 +322,7 @@ def _umap_target(settings: ManifoldSettings, y: PythonObject, n: Int, context: P
     if Bool(py=py_call(op.contains, Python.tuple(PythonObject("l2"), PythonObject("euclidean")), tm)):
         var target_pin = ArrayPin()
         var target = admit_family_meta(y, -1, "y", context, target_pin)
-        # The shape test here (before the graph record copies n x dims words); the finite scan is the member's
+        # The shape test here (before the member's graph record keeps n x dims words); the finite scan is the member's
         # (core/manifold_member.mojo `_target`, at the old door's place, after the start), made once.
         var ndim = len(target.shape)
         if (ndim != 1 and ndim != 2) or target.source.rows != n:
@@ -333,23 +342,12 @@ comptime _UMAP_SUPPLIED_NO_X = "_umap_supplied_graph_no_x"
 
 
 
-def _umap_graph_record(config: PythonObject, extras: PythonObject, neighbors: Int, target: PythonObject, n: Int,
-                       mode: String, context: PythonObject) raises -> PythonObject:
-    """What `graph_` needs of a fit beyond its retained training copy:
-    `(config, extras, neighbors, target, mode)`, the target `None` or
-    `(kind, dims, target_n_neighbors, weight, values)`. References to the
-    fit's own objects; the categorical codes are already the door's own
-    array. A continuous target is the caller's buffer, so its n x dims
-    words are copied (later edits of y must not change `graph_`): the one
-    copy this adds, against the 2 n (k - 1) edges every fit used to copy."""
-    if target is None:
-        return Python.tuple(config, extras, PythonObject(neighbors), PythonObject(None), PythonObject(mode))
-    var values = target[2]
-    if Int(py=target[0]) == 2:
-        var dims = Int(py=target[1])
-        values = _umap_copy(Python.tuple(n * dims), Int(py=target[6]), n * dims, context)
-    var words = Python.tuple(target[0], target[1], target[3], target[4], values)
-    return Python.tuple(config, extras, PythonObject(neighbors), words, PythonObject(mode))
+# TOMBSTONE (lane LEFT, wave 6): `_umap_graph_record` (the Python tuple `(config, extras, neighbors, target words,
+# mode)` UMAP's fit kept on the model for `graph_`, with a copy of an l2 y) and its `_umap_copy` deleted: the record
+# is the member state's THE GRAPH RECORD (core/manifold_member.mojo MANIFOLD_FIT_GRAPH_KEEP: its five words and the
+# l2 target's one copy, made by the state's export with the GIL held; published as `_umap_graph_words` /
+# `_umap_graph_target` views; the settings and mode from `_transform_config` / `_transform_mode`). Recoverable at
+# 7b534421fe.
 
 
 # TOMBSTONE-NOTE (audit lane A5, wave 5 second run): `umap_graph_attribute` (`UMAP.graph_`) is gone: the attribute is

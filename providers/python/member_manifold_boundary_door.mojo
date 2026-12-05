@@ -40,8 +40,8 @@ from bindings.classical_arrays_door import classical_address
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.member_owner_unpack import MemberOwner, member_host_only
 from bindings.mani_umap_native_door import (
-    _umap_check_mode, _umap_mode, _umap_target, _umap_graph_record, _umap_concat_tuple, _umap_config_words,
-    _umap_state, _UMAP_SUPPLIED_NO_X,
+    _umap_check_mode, _umap_mode, _umap_target, _umap_concat_tuple, _umap_config_words,
+    _umap_state, _UMAP_SUPPLIED_NO_X, _umap_config_words_at, _umap_graph_words,
 )
 from bindings.manifold_settings_native_door import ManifoldSettings, mani_field, mani_route_context
 from bindings.mani_keys_unpack import mani_keys
@@ -78,6 +78,8 @@ from core.manifold_member import (
     MANIFOLD_FIT_IVF, MANIFOLD_FIT_CURVE, MANIFOLD_Y_CODES, MANIFOLD_FIT_GRAPH, MANIFOLD_GRAPH_WORDS,
     MANIFOLD_DST_ZEROED, MF_BLOCK_CURVE, MANIFOLD_GRAPH_OUT, MANIFOLD_GRAPH_OUT_WORDS,
 )
+# THE GRAPH RECORD (lane LEFT, wave 6): the fit's record for `graph_`, kept by the member state.
+from core.manifold_member import MANIFOLD_FIT_GRAPH_KEEP, MF_BLOCK_GRAPH, MF_BLOCK_GRAPH_TARGET, MF_GRAPH_WORDS
 from core.member_abi import MEMBER_I64
 from core.neighbors_entry_table_umap import UmapTargetWords
 from std.memory import bitcast
@@ -388,8 +390,9 @@ def umap_public_graph(model: PythonObject, settings: ManifoldSettings, b: Python
     `umap_graph_attribute`, recoverable at the parent of the switch commit) as UNPACK -> the UMAP member
     (MANIFOLD_GRAPH_OUT: its one `umap_fit_graph_call`, moved) -> PACK. The fit's fuzzy simplicial set as the CSR
     tuple, built on first read and kept until the next fit; AttributeError before a fit (and on a loaded model:
-    `graph_` is not saved). UNPACK is the old door's reads in its order (the cache, the fit's record, the fitted
-    mode's route and key, the training rows, the record's words, the capacity), then the member plan (the held
+    `graph_` is not saved). UNPACK is the old door's reads in its order (the cache, the fit's record (lane LEFT:
+    THE GRAPH RECORD's fields), the fitted mode's route and key, the training rows, the record's words, the
+    capacity), then the member plan (the held
     one's entry when its mode and vendor match, else resolved once per build). The three final stores are the old
     door's (`umap_graph_stores`, at its capacity), handed to the member as THE DESTINATION AS A TABLE OF STORE
     ADDRESSES and written in place by the same entry; PACK trims and wraps them exactly as before
@@ -399,10 +402,15 @@ def umap_public_graph(model: PythonObject, settings: ManifoldSettings, b: Python
     var cached = py_get(settings.fields, nk[].k__umap_graph_cache, PythonObject(None))
     if cached is not None:
         return cached
-    var record = py_get(settings.fields, nk[].k__umap_graph_record, PythonObject(None))
-    if record is None:
+    # THE GRAPH RECORD (lane LEFT, wave 6): the fit's record is the member state's now (core/manifold_member.mojo
+    # MANIFOLD_FIT_GRAPH_KEEP), published at fit beside `_transform_*` as two views of the state: its five words
+    # and an l2 target's copy (a categorical target's codes, the door's array); the settings and the fitted mode
+    # the record repeated are `_transform_config` / `_transform_mode`, written by the same fit with the same
+    # values. An unpickled or copied model carries the same fields (plain arrays), as it carried the record.
+    var words_field = py_get(settings.fields, nk[].k__umap_graph_words, PythonObject(None))
+    if words_field is None:
         raise Error("AttributeError: 'UMAP' object has no attribute 'graph_'")
-    var fitted_mode = record[4]
+    var fitted_mode = mani_field(settings.fields, nk[].k__transform_mode, "_transform_mode")
     var mode = String(py=fitted_mode)
     var binding = estimator_binding_routed(model, fitted_mode, "_mojolearn_umap", mani_route_context(context), False)
     var key = _umap_check_mode(binding, mode, "UMAP binary numeric mode disagrees with fitted mode")
@@ -411,17 +419,22 @@ def umap_public_graph(model: PythonObject, settings: ManifoldSettings, b: Python
                                "training", context, training_pin)
     var n = training.source.rows
     var d = training.source.cols
-    var cfg = _umap_config_words(record[0], record[1])
-    var neighbors = Int(py=record[2])
-    var target = record[3]
+    var fitted_config = mani_field(settings.fields, nk[].k__transform_config, "_transform_config")
+    var cfg = _umap_config_words_at(fitted_config, fitted_config, 11)
+    var words_pin = ArrayPin()
+    var record = _umap_graph_words(words_field, context, words_pin)
+    var gw = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=record.source.addr)
+    var neighbors = Int(gw[0])
     var target_words = UmapTargetWords.none()
     var target_k = cfg.n_neighbors
     var target_values = PythonObject(None)
-    if not (target is None):
-        target_values = target[4]
-        target_k = Int(py=target[2])
-        target_words = UmapTargetWords(Int(py=target[0]), Int(py=target[1]), target_k, Float64(py=target[3]),
+    if Int(gw[1]) != 0:
+        target_values = mani_field(settings.fields, nk[].k__umap_graph_target, "_umap_graph_target")
+        target_k = Int(gw[3])
+        target_words = UmapTargetWords(Int(gw[1]), Int(gw[2]), target_k, gw[4],
                                        Int(py=classical_address(target_values)))
+    _ = record^
+    _ = words_pin^  # the pin held the words field through the reads above
     var cap = umap_graph_capacity(n, cfg.n_neighbors, target_words.kind, target_k)
     var g_stores = umap_graph_stores(n, cap)
     var table: List[Int] = [umap_store_address(g_stores[0]), umap_store_address(g_stores[1]),
@@ -573,10 +586,15 @@ def _umap_curve(plan: MemberPlan, mut call: MemberCall) raises -> Tuple[Float64,
 
 
 def _umap_keep(model: PythonObject, settings: ManifoldSettings, binding: PythonObject, context: PythonObject,
-    plan: MemberPlan, mut call: MemberCall, pins: PythonObject, n: Int, nc: Int) raises -> Tuple[PythonObject, PythonObject]:
+    plan: MemberPlan, mut call: MemberCall, pins: PythonObject, n: Int, nc: Int,
+    graph: Bool) raises -> Tuple[PythonObject, PythonObject, PythonObject, PythonObject]:
     """PACK AS VIEWS: the rows export copies the training rows ONCE into the state (the old door's copy of X), then
     `_transform_training` and `_transform_embedding` are views of the state's two blocks, pinned by the held owner
-    (keyed on their addresses). Returns (training, embedding); the caller writes them in the old PACK order."""
+    (keyed on their addresses). `graph` (lane LEFT, wave 6: a fit that asked MANIFOLD_FIT_GRAPH_KEEP): THE GRAPH
+    RECORD's words and, for an l2 target, its words (the one copy of y, made by this export with the GIL held, as
+    the old door's `_umap_graph_record` copied it) as two more views of the state, pinned by the same owner.
+    Returns (training, embedding, graph words or None, l2 target or None); the caller writes them in the old PACK
+    order."""
     call.flags = 0
     call.block = MF_BLOCK_ROWS
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
@@ -584,6 +602,17 @@ def _umap_keep(model: PythonObject, settings: ManifoldSettings, binding: PythonO
     call.block = MF_BLOCK_EMBEDDING
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
     var em = call.dst
+    var graph_words = MemberMatrix()
+    var graph_target = MemberMatrix()
+    if graph:
+        call.block = MF_BLOCK_GRAPH
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        graph_words = call.dst
+        var kind = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=graph_words.data)[1]
+        if kind == 2.0:
+            call.block = MF_BLOCK_GRAPH_TARGET
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+            graph_target = call.dst
     var owner = member_held_object_keep(model, binding, _umap_hold(context), pins, plan, call.state,
         List[Float64]())
     # mojolearn Arrays, as the old `_umap_copy` made them (`family_array` over THIS context's Array class, never a
@@ -596,7 +625,15 @@ def _umap_keep(model: PythonObject, settings: ManifoldSettings, binding: PythonO
     member_held_key(keys, training, rows.data)
     member_held_key(keys, embedding, em.data)
     member_held_view_identify(owner, keys, List[Int]())
-    return (training, embedding)
+    var words_view = PythonObject(None)
+    var target_view = PythonObject(None)
+    if graph:
+        # the record's two views (not hold keys: `graph_` reads them as the old door read its record, per build)
+        words_view = member_view_native_array(owner, graph_words.data, MF_GRAPH_WORDS, 0, "<f8", context)
+        if graph_target.data != 0:
+            target_view = member_view_native_array(owner, graph_target.data, graph_target.rows, graph_target.cols,
+                "<f4", context)
+    return (training, embedding, words_view, target_view)
 
 
 def _umap_public_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObject,
@@ -629,7 +666,9 @@ def _umap_public_fit(model: PythonObject, settings: ManifoldSettings, args: Pyth
     var embedding = family_array(Python.tuple(n, nc), "<f4", context)
     var mode = _umap_mode(settings, context)
     var key = _umap_check_mode(binding, mode, "UMAP binary numeric mode disagrees with requested mode")
-    var graph_record = _umap_graph_record(config, extras, neighbors, target, n, mode, context)
+    # (lane LEFT, wave 6: `_umap_graph_record` was built here, a Python tuple of the settings, the neighbor search,
+    # the target words and a copy of an l2 y, kept on the model for `graph_`; THE GRAPH RECORD is the state's now,
+    # asked by MANIFOLD_FIT_GRAPH_KEEP below and published as two views by `_umap_keep`)
     var init_pin = ArrayPin()
     var init_meta = Optional[ArrayMetadata]()
     var pins = PythonObject(None)
@@ -637,7 +676,7 @@ def _umap_public_fit(model: PythonObject, settings: ManifoldSettings, args: Pyth
         True, context, b, init_pin, init_meta, pins)
     var call = member_new(plan)
     call.x = MemberMatrix(x.source.addr, n, d)
-    var flags = MANIFOLD_FIT_CURVE
+    var flags = MANIFOLD_FIT_CURVE | MANIFOLD_FIT_GRAPH_KEEP
     if neighbors != 0:
         flags |= MANIFOLD_FIT_IVF
     if not (target is None):
@@ -658,10 +697,15 @@ def _umap_public_fit(model: PythonObject, settings: ManifoldSettings, args: Pyth
     except error:
         member_free(plan, call)
         raise error^
-    _ = target
     _ = init_meta^
     _ = init_pin^  # the pin held the start array through RUN
-    var kept = _umap_keep(model, settings, binding, context, plan, call, pins, n, nc)
+    var kept = _umap_keep(model, settings, binding, context, plan, call, pins, n, nc, True)
+    # THE GRAPH RECORD's target field: an l2 target's view of the state's copy (`kept[3]`), a categorical target's
+    # codes array the door made (`target[2]`: the array the old record held, no copy), else None.
+    var graph_target = kept[3]
+    if not (target is None) and Int(py=target[0]) == 1:
+        graph_target = target[2]
+    _ = target  # the target (and an l2 y's pin) held through the FIT and the target export
     _ = x^
     _ = x_pin^  # the pin held X through the FIT and the rows export (the state's own copy)
     py_setitem(settings.fields, nk[].k_embedding_, embedding)
@@ -671,7 +715,8 @@ def _umap_public_fit(model: PythonObject, settings: ManifoldSettings, args: Pyth
     py_setitem(settings.fields, nk[].k__transform_embedding, kept[1])
     py_setitem(settings.fields, nk[].k__transform_config, _umap_concat_tuple(config, extras))
     py_setitem(settings.fields, nk[].k__transform_mode, PythonObject(mode))
-    py_setitem(settings.fields, nk[].k__umap_graph_record, graph_record)
+    py_setitem(settings.fields, nk[].k__umap_graph_words, kept[2])
+    py_setitem(settings.fields, nk[].k__umap_graph_target, graph_target)
     py_setitem(settings.fields, nk[].k__umap_graph_cache, PythonObject(None))
     py_setitem(settings.fields, nk[].k_a_, PythonObject(curve[0]))
     py_setitem(settings.fields, nk[].k_b_, PythonObject(curve[1]))
@@ -765,9 +810,9 @@ def _umap_public_fit_graph(model: PythonObject, settings: ManifoldSettings, sour
     _ = init_meta^
     _ = init_pin^
     var graph = umap_graph_pack(g_stores, n, cap, b, context)
-    var kept = (PythonObject(None), PythonObject(None))
+    var kept = (PythonObject(None), PythonObject(None), PythonObject(None), PythonObject(None))
     if has_x:
-        kept = _umap_keep(model, settings, binding, context, plan, call, pins, n, nc)
+        kept = _umap_keep(model, settings, binding, context, plan, call, pins, n, nc, False)
     py_setitem(settings.fields, nk[].k_embedding_, embedding)
     py_setitem(settings.fields, nk[].k_n_features_in_, PythonObject(d))
     py_setitem(settings.fields, nk[].k_input_copied_, PythonObject(copied))
@@ -786,7 +831,10 @@ def _umap_public_fit_graph(model: PythonObject, settings: ManifoldSettings, sour
         py_setitem(settings.fields, PythonObject(_UMAP_SUPPLIED_NO_X), PythonObject(True))
     _ = x_meta^
     _ = x_pin^  # the pin held X through the FIT and the rows export
-    py_setitem(settings.fields, nk[].k__umap_graph_record, PythonObject(None))
+    # no graph record (lane LEFT: THE GRAPH RECORD's two fields, where the old door stored a None record): `graph_`
+    # is this fit's own graph, packed above
+    py_setitem(settings.fields, nk[].k__umap_graph_words, PythonObject(None))
+    py_setitem(settings.fields, nk[].k__umap_graph_target, PythonObject(None))
     py_setitem(settings.fields, nk[].k__umap_graph_cache, graph)
     py_setitem(settings.fields, nk[].k_a_, PythonObject(curve[0]))
     py_setitem(settings.fields, nk[].k_b_, PythonObject(curve[1]))

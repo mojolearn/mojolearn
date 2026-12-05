@@ -200,6 +200,23 @@ comptime MANIFOLD_GRAPH_OUT_WORDS = 21
 #: The curve's two words in the state (past the thirty-three NEW words) and its block.
 comptime MF_CURVE_WORD = 33
 comptime MF_BLOCK_CURVE = MEMBER_BLOCK_FAMILY + 2
+#: THE GRAPH RECORD (lane LEFT, wave 6; moved from the public door's `_umap_graph_record`,
+#: bindings/mani_umap_native_door.mojo at 7b534421fe :336-352, a Python tuple the fit kept on the model for
+#: `UMAP.graph_`). A FIT with MANIFOLD_FIT_GRAPH_KEEP (the public door's whole-X fit; family-local, default off:
+#: every other caller asks nothing and pays nothing) keeps, beside the config words the state already holds
+#: (`_config`, the record's `config` and `extras`), the five words `graph_` reads of the fit: [the neighbor
+#: search (1 'ivf', 0 'exact'), the target's kind (0 none, 1 categorical codes, 2 l2 rows), its dims, its
+#: n_neighbors as the fit used it (NEW word 17, itself a Float64), its weight] as Float64 words (`UmapTargetWords`
+#: of `_target`, the record's target words); and for an l2 target its words: borrowed from the caller's y at FIT and copied ONCE
+#: into the state by the first export of MF_BLOCK_GRAPH_TARGET (the one copy the door made of y; the caller
+#: exports it with the GIL held, as the door copied it). A categorical target's codes are the door's own array
+#: (it publishes it, as the record held it: no copy). Blocks by name only (never in a block-by-index walk):
+#: MF_BLOCK_GRAPH float64 1 x 5, MF_BLOCK_GRAPH_TARGET float32 rows x dims (an l2 target only). A fit without the
+#: flag, a fold fit, a graph fit and an import keep none, and the two exports are refused there.
+comptime MANIFOLD_FIT_GRAPH_KEEP = 140737488355328  # 2^47
+comptime MF_BLOCK_GRAPH = MEMBER_BLOCK_FAMILY + 3
+comptime MF_BLOCK_GRAPH_TARGET = MEMBER_BLOCK_FAMILY + 4
+comptime MF_GRAPH_WORDS = 5
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -227,6 +244,12 @@ struct ManifoldMemberSlot(Copyable, Movable, Defaultable):
     var embedding_rows: Int     # rows of the embedding block an import gave (checked at DONE)
     var rows_slot: Int          # THE FITTED-ROWS SLOT of a fold fit on the metrics store (-1: none)
     var rows_store: EntryRef    # the store that slot is in
+    # THE GRAPH RECORD (lane LEFT, wave 6): its five words (empty: none kept), an l2 target's words once owned,
+    # the borrowed l2 target until then (0: none), and its rows.
+    var graph: List[Float64]
+    var target: List[Float32]
+    var target_addr: Int
+    var target_rows: Int
 
     def __init__(out self):
         self.generation = 0
@@ -241,6 +264,10 @@ struct ManifoldMemberSlot(Copyable, Movable, Defaultable):
         self.embedding_rows = 0
         self.rows_slot = -1
         self.rows_store = entry_ref_unresolved()
+        self.graph = List[Float64]()
+        self.target = List[Float32]()
+        self.target_addr = 0
+        self.target_rows = 0
 
 
 struct ManifoldMemberStore(Defaultable, Movable):
@@ -260,7 +287,8 @@ struct ManifoldMemberStore(Defaultable, Movable):
 # V4 (lane umap-optin-1, 2026-11-28): the slot no longer holds a notices list (V3's layout, lane sc-hotpath-fix-1);
 # a 'multi_component' state keeps its one notice in its own parameter words. The layout is V2's again, under a
 # new name so that no image built from another layout shares the slot.
-comptime _STORE = SharedSlot[ManifoldMemberStore, "MojolearnManifoldMemberStoreV4", 2]
+# V5 (lane LEFT, wave 6): the slot gained THE GRAPH RECORD (`graph`, `target`, `target_addr`, `target_rows`).
+comptime _STORE = SharedSlot[ManifoldMemberStore, "MojolearnManifoldMemberStoreV5", 3]
 comptime _SlotPtr = MutPointer[ManifoldMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -300,6 +328,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         slot[].features = 0
         slot[].embedding_rows = 0
         slot[].rows_slot = -1
+        _drop_graph(slot)
         return slot[].generation * _INDEX_SPAN + index + 1
     finally:
         shared_slot_unlock(lock)
@@ -327,10 +356,19 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
             slot[].rows = List[Float32]()
             slot[].embedding = List[Float32]()
             slot[].params = List[Float64]()
+            _drop_graph(slot)
             store[].free.append(index)
         return address
     finally:
         shared_slot_unlock(lock)
+
+
+def _drop_graph(slot: _SlotPtr):
+    """THE GRAPH RECORD forgotten (a new or freed slot, a refit, a graph fit, an import of the rows)."""
+    slot[].graph = List[Float64]()
+    slot[].target = List[Float32]()
+    slot[].target_addr = 0
+    slot[].target_rows = 0
 
 
 def _no_columns(call: _CallPtr) raises:
@@ -519,6 +557,7 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
     var has_target = y.rows > 0
     var target = _target(slot, call, y, n)
     slot[].fitted = False
+    _drop_graph(slot)
     # Zero-filled, as the door's `family_array` output.
     var embedding = List[Float32](length=n * nc, fill=Float32(0.0))
     var embedding_address = Int(embedding.unsafe_ptr())
@@ -576,6 +615,15 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
     slot[].n = n
     slot[].features = d
     slot[].fitted = True
+    if (call[].flags & MANIFOLD_FIT_GRAPH_KEEP) != 0 and call[].row_index.rows == 0:
+        # THE GRAPH RECORD (lane LEFT): the record's neighbor search and target words, as this fit used them;
+        # an l2 target borrowed until its first export (the door's one copy of y).
+        var graph: List[Float64] = [Float64(1 if options != 0 else 0), Float64(target.kind), Float64(target.dims),
+                                    Float64(target.n_neighbors), target.weight]
+        slot[].graph = graph^
+        if target.kind == 2:
+            slot[].target_addr = target.address
+            slot[].target_rows = y.rows
     if call[].fit_output == MEMBER_OP_TRANSFORM and n * nc > 0:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=slot[].embedding.unsafe_ptr(),
             count=n * nc)
@@ -671,6 +719,7 @@ def _fit_graph(slot: _SlotPtr, call: _CallPtr) raises:
     var send = cfg.copy()
     send.metric = -1
     slot[].fitted = False
+    _drop_graph(slot)  # THE GRAPH RECORD: a graph fit's `graph_` is its own output (the door packs it)
     if components:
         slot[].params[MF_NOTICE_WORD + 1] = 0.0   # no notice unless this fit sets one
         slot[].params[MF_NOTICE_PENDING_WORD] = 0.0
@@ -786,8 +835,10 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             return
         raise Error("NotFittedError: this UMAP member is not fitted yet")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
-        # THE LIFETIME RULE: the training rows, once; no view is answered.
+        # THE LIFETIME RULE: the training rows, once; no view is answered. (Lane LEFT: and THE GRAPH RECORD's
+        # borrowed l2 target, when one is kept: one compare otherwise.)
         _own_rows(slot, call)
+        _own_target(slot)
         return
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
@@ -801,6 +852,12 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].dst = MemberMatrix(Int(slot[].embedding.unsafe_ptr()), slot[].n, Int(slot[].params[2]))
     elif block == MF_BLOCK_CURVE and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         _export_curve(slot, call)
+        return
+    elif block == MF_BLOCK_GRAPH and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        _export_graph(slot, call)
+        return
+    elif block == MF_BLOCK_GRAPH_TARGET and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        _export_graph_target(slot, call)
         return
     elif _notices_asked(call):
         # behind the two fitted blocks: an export of the rows or the embedding makes no test for it
@@ -816,6 +873,36 @@ def _export_curve(slot: _SlotPtr, call: _CallPtr):
     """`MF_BLOCK_CURVE`: the curve's (a, b) a MANIFOLD_FIT_CURVE fit kept, float64 1 x 2 (zeros otherwise). Never
     part of a block-by-index walk (an import needs the rows and the embedding only)."""
     call[].dst = MemberMatrix(Int(slot[].params.unsafe_ptr()) + MF_CURVE_WORD * size_of[Float64](), 1, 2, MEMBER_F64)
+
+
+def _export_graph(slot: _SlotPtr, call: _CallPtr) raises:
+    """MF_BLOCK_GRAPH: THE GRAPH RECORD's five float64 words (see MANIFOLD_FIT_GRAPH_KEEP), a view the slot owns
+    until its next fit, import or free."""
+    if len(slot[].graph) != MF_GRAPH_WORDS:
+        raise Error("member ABI: this UMAP state keeps no graph record (its fit did not ask it)")
+    call[].dst = MemberMatrix(Int(slot[].graph.unsafe_ptr()), 1, MF_GRAPH_WORDS, MEMBER_F64)
+
+
+def _export_graph_target(slot: _SlotPtr, call: _CallPtr) raises:
+    """MF_BLOCK_GRAPH_TARGET: an l2 target's words, rows x dims float32; the borrowed y is copied into the slot
+    ONCE here (the door's one copy of y for `graph_`), then the slot's words are answered."""
+    if len(slot[].graph) != MF_GRAPH_WORDS or slot[].graph[1] != 2.0:
+        raise Error("member ABI: this UMAP state keeps no l2 graph target")
+    _own_target(slot)
+    call[].dst = MemberMatrix(slot[].target_addr, slot[].target_rows, Int(slot[].graph[2]))
+
+
+def _own_target(slot: _SlotPtr):
+    """THE GRAPH RECORD's borrowed l2 target copied into the slot once (its first export, or MEMBER_EXPORT_OWN);
+    nothing for a state without one or once owned."""
+    if slot[].target_addr == 0 or slot[].target_addr == Int(slot[].target.unsafe_ptr()):
+        return
+    var count = slot[].target_rows * Int(slot[].graph[2])
+    var owned = List[Float32](length=max(count, 1), fill=Float32(0.0))
+    if count > 0:
+        unsafe_memcpy(dest=owned.unsafe_ptr(), src=_F32P(unsafe_from_address=slot[].target_addr), count=count)
+    slot[].target = owned^
+    slot[].target_addr = Int(slot[].target.unsafe_ptr())
 
 
 def _notices_asked(call: _CallPtr) -> Bool:
@@ -853,6 +940,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].fitted = False
         if call[].block == MF_BLOCK_ROWS:
             _drop_rows_slot(slot)
+            _drop_graph(slot)  # an imported state keeps no graph record
             slot[].rows = words^
             slot[].rows_addr = Int(slot[].rows.unsafe_ptr())
             slot[].n = call[].x.rows
@@ -907,7 +995,9 @@ def _manifold_member(operation: Int, address: Int) raises -> Int:
         var borrows = MEMBER_BORROWS_FIT
         if call[].state != 0:
             var held = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
-            if held[].fitted and (held[].rows_slot >= 0 or len(held[].rows) > 0):
+            if (held[].fitted and (held[].rows_slot >= 0 or len(held[].rows) > 0)
+                    and (held[].target_addr == 0 or held[].target_addr == Int(held[].target.unsafe_ptr()))):
+                # (lane LEFT: an l2 target THE GRAPH RECORD has not copied yet is still borrowed)
                 borrows = 0
         # MEMBER_BORROWS_FIT: a fitted UMAP state reads the caller's X (its
         # training rows) until an export of the rows block, or
