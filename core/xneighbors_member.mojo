@@ -393,6 +393,13 @@ comptime OC_BLOCK_DUAL = MEMBER_BLOCK_FAMILY + 1
 comptime OC_BLOCK_SUPPORT = MEMBER_BLOCK_FAMILY + 2
 comptime OC_BLOCK_SCALARS = MEMBER_BLOCK_FAMILY + 3
 comptime _OC_BLOCKS = 4
+#: MEMBER_OP_IMPORT, family-local `call.flags` bit read with MEMBER_IMPORT_DONE (wave 6 lane ANB; set only by the
+#: public queries' hold misses, providers/python/member_xneighbors_boundary_door.mojo `_nc_state` / `_lof_state` /
+#: `_ocsvm_state` with `finite` False): A QUERY STATE. A block no query reads may be absent (not imported):
+#: NearestCentroid deviations_, LocalOutlierFactor negative_outlier_factor_, a non-precomputed OneClassSVM's
+#: support_. Its export then answers zero rows, so the re-point publishes nothing for it. Off (fit, every META
+#: import): every block must be whole, as before.
+comptime XN_IMPORT_QUERY = 1125899906842624
 comptime KP_BLOCK_ROWS = MEMBER_BLOCK_FAMILY
 comptime KP_BLOCK_VALUES = MEMBER_BLOCK_FAMILY + 1
 comptime KP_BLOCK_VECTORS = MEMBER_BLOCK_FAMILY + 2
@@ -1368,6 +1375,9 @@ def _nc_block(slot: _SlotPtr, block: Int) raises -> MemberMatrix:
     if block == NC_BLOCK_STD:
         return MemberMatrix(Int(slot[].std.unsafe_ptr()), 1, slot[].features)
     if block == NC_BLOCK_DEVIATIONS:
+        # Not held (an import that had no deviations_, `_nc_import`): zero rows, so nothing is published.
+        if len(slot[].deviations) == 0:
+            return MemberMatrix(Int(slot[].deviations.unsafe_ptr()), 0, slot[].features)
         return MemberMatrix(Int(slot[].deviations.unsafe_ptr()), slot[].classes, slot[].features)
     if block == NC_BLOCK_PRIOR:
         return MemberMatrix(Int(slot[].prior.unsafe_ptr()), 1, slot[].classes, MEMBER_F64)
@@ -1419,8 +1429,13 @@ def _nc_import(slot: _SlotPtr, call: _CallPtr) raises:
     var classes = call[].classes
     var features = slot[].features
     nc_check_classes(classes)
+    # deviations_ is export only (no query reads it; wave 6 lane ANB): a query state (XN_IMPORT_QUERY) may not hold
+    # it, and then its export answers zero rows. A fit and every META import hold it whole, as before.
+    var deviations = len(slot[].deviations)
+    var query = (call[].flags & XN_IMPORT_QUERY) != 0
     if (len(slot[].prior) != classes or len(slot[].centroids) != classes * features
-            or len(slot[].deviations) != classes * features or len(slot[].std) != features or features == 0):
+            or (deviations != classes * features and not (query and deviations == 0)) or len(slot[].std) != features
+            or features == 0):
         raise Error("member ABI: a fitted NearestCentroid state needs its centroids, deviations, "
             + "standard deviations and one prior per class")
     slot[].classes = classes
@@ -1738,7 +1753,8 @@ def _lof_export(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == LOF_BLOCK_DENSITIES:
         call[].dst = MemberMatrix(Int(slot[].densities.unsafe_ptr()), 1, slot[].rows)
     elif block == LOF_BLOCK_SCORES:
-        call[].dst = MemberMatrix(Int(slot[].scores.unsafe_ptr()), 1, slot[].rows)
+        # Not held (a query state without negative_outlier_factor_, XN_IMPORT_QUERY): zero rows, nothing published.
+        call[].dst = MemberMatrix(Int(slot[].scores.unsafe_ptr()), 1 if len(slot[].scores) > 0 else 0, slot[].rows)
     elif block == LOF_BLOCK_OFFSET:
         slot[].offset_word[0] = slot[].offset
         call[].dst = MemberMatrix(Int(slot[].offset_word.unsafe_ptr()), 1, 1, MEMBER_F64)
@@ -1782,9 +1798,12 @@ def _lof_import(slot: _SlotPtr, call: _CallPtr) raises:
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var rows = slot[].rows
+    # negative_outlier_factor_ is export only (the fit's labels read the fit's own scores; no query reads the
+    # block; wave 6 lane ANB): a query state (XN_IMPORT_QUERY) may not hold it. Off: whole, as before.
+    var query = (call[].flags & XN_IMPORT_QUERY) != 0
     if (rows == 0 or len(slot[].fit_rows) != rows * slot[].features or slot[].neighbors < 1
             or len(slot[].distances) != rows * slot[].neighbors or len(slot[].densities) != rows
-            or len(slot[].scores) != rows):
+            or (len(slot[].scores) != rows and not (query and len(slot[].scores) == 0))):
         raise Error("member ABI: a fitted LocalOutlierFactor state needs its rows, k-distances, densities, "
             + "scores and offset")
     slot[].fitted = True
@@ -1965,7 +1984,9 @@ def _oc_export(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == OC_BLOCK_DUAL:
         call[].dst = MemberMatrix(Int(slot[].oc_dual.unsafe_ptr()), 1, supports)
     elif block == OC_BLOCK_SUPPORT:
-        call[].dst = MemberMatrix(Int(slot[].oc_support.unsafe_ptr()), 1, supports, MEMBER_I32)
+        # Not held (a non-precomputed query state without support_, XN_IMPORT_QUERY): zero rows, nothing published.
+        call[].dst = MemberMatrix(Int(slot[].oc_support.unsafe_ptr()),
+            1 if len(slot[].oc_support) == supports else 0, supports, MEMBER_I32)
     elif block == OC_BLOCK_SCALARS:
         slot[].oc_scalars[0] = slot[].oc_gamma
         slot[].oc_scalars[1] = slot[].oc_rho
@@ -2016,7 +2037,10 @@ def _oc_import(slot: _SlotPtr, call: _CallPtr) raises:
         return
     var supports = len(slot[].oc_dual)
     var width = 0 if slot[].oc_precomputed else slot[].features
-    if (slot[].features < 1 or len(slot[].oc_support) != supports
+    # support_ is read by a precomputed kernel's queries only (`_oc_query`); a non-precomputed query state
+    # (XN_IMPORT_QUERY; wave 6 lane ANB) may not hold it. Off, or precomputed: whole, as before.
+    var optional = (call[].flags & XN_IMPORT_QUERY) != 0 and not slot[].oc_precomputed
+    if (slot[].features < 1 or (len(slot[].oc_support) != supports and not (optional and len(slot[].oc_support) == 0))
             or len(slot[].oc_vectors) != supports * width):
         raise Error("member ABI: a fitted OneClassSVM state needs its support vectors, dual coefficients, "
             + "support indices and scalars")
