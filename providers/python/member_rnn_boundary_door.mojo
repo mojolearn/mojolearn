@@ -33,7 +33,8 @@ from bindings.native_loaded_module_door import native_loaded_module
 from bindings.classical_arrays_door import classical_address
 from bindings.member_view_array_pack import member_view_array
 from bindings.member_held_view_door import (
-    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
+    MemberHeldView, member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
+    member_held_object_view,
 )
 from bindings.member_held_owner_unpack import member_held_type_ready
 from bindings.member_owner_unpack import MemberOwner
@@ -166,24 +167,30 @@ def _rnn_fit_words(fields: PythonObject) raises -> List[Float64]:
     return words^
 
 
-def _rnn_views(fields: PythonObject) raises -> List[Int]:
-    """`params_`'s data address; empty (a miss: the import admits, or
-    refuses, it) when it is not an array."""
-    var views = List[Int]()
+def _rnn_keys(fields: PythonObject) raises -> List[Int]:
+    """THE OBJECT KEY (audit A7b, wave 5; bindings/member_held_view_door.mojo):
+    `params_`'s data address AND identity; empty (a miss: the import admits,
+    or refuses, it) when it is not an array. Before, the address alone: a
+    same-start-address array assigned to params_ (`params_[:k]`, a dtype view)
+    hit the held state where the old door admitted params_ per call."""
+    var keys = List[Int](capacity=2)
     try:
-        views.append(Int(py=classical_address(py_item(fields, xseq_keys()[].k_params_))))
+        var params = py_item(fields, xseq_keys()[].k_params_)
+        member_held_key(keys, params, Int(py=classical_address(params)))
     except:
         return List[Int]()
-    return views^
+    return keys^
 
 
 def _rnn_keep(model: PythonObject, pins: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
-    var views: List[Int], var words: List[Float64]) raises -> PythonObject:
-    """`member_held_view_keep` of `state`. The hold's only raise before it
-    allocates the owner is its type refusal: then the state is still the
-    caller's and is freed here; any later raise is the owner's to free."""
+    var words: List[Float64]) raises -> PythonObject:
+    """`member_held_object_keep` of `state` (THE OBJECT FORM, step 1: no key
+    yet; `_rnn_publish` identifies the published params_). The hold's only
+    raise before it allocates the owner is its type refusal: then the state
+    is still the caller's and is freed here; any later raise is the owner's
+    to free."""
     try:
-        return member_held_view_keep(model, pins[0], context, pins, plan, state, views^, words^)
+        return member_held_object_keep(model, pins[0], context, pins, plan, state, words^)
     except error:
         if not member_held_type_ready():
             var call = MemberCall(plan.route, state)
@@ -208,14 +215,19 @@ def _rnn_publish(model: PythonObject, fields: PythonObject, plan: MemberPlan, pi
     except error:
         member_free(plan, call)
         raise error^
-    var keeper = _rnn_keep(model, pins, context, plan, state, views.copy(), words^)
+    var keeper = _rnn_keep(model, pins, context, plan, state, words^)
     var lifecycle = py_item(context, nk[].k_xseq_lifecycle_context)
     # The old door's arrays were always ndarrays; `member_view_array` makes one only when NumPy is connected
     # to the NumPy-free shared lifecycle context (audit A7, wave 5): connect it (one dict probe once done).
     # Every later view of this fit (`_rnn_block_view`, `_source_state_`) comes after this.
     classical_connect_numpy(lifecycle)
-    py_setitem(fields, nk[].k_params_, xseq_readonly_view(member_view_array(keeper, views[0], count, 0, "<f4",
-        lifecycle)))
+    var params = xseq_readonly_view(member_view_array(keeper, views[0], count, 0, "<f4", lifecycle))
+    py_setitem(fields, nk[].k_params_, params)
+    # THE OBJECT FORM (audit A7b, wave 5): the published params_ (an ndarray over a memoryview, the root of
+    # its base chain) keyed by address and identity, once it is the field.
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, params, views[0])
+    member_held_view_identify(keeper, keys, List[Int]())
     return keeper
 
 
@@ -831,7 +843,7 @@ def _rnn_public_run(model: PythonObject, fields: PythonObject, source: PythonObj
             if cell == 2:
                 cn = xseq_zeros(Python.tuple(slots, n, hidden), context)
     var words = _rnn_words(fields)
-    var held = member_held_view(model, route.owner, context, _rnn_views(fields), words)
+    var held = member_held_object_view(model, route.owner, context, _rnn_keys(fields), words)
     var plan: MemberPlan
     var state: Int
     var keeper: PythonObject
