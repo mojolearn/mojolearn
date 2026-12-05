@@ -4,8 +4,9 @@
 # compiles as its own merged group: the same compiled functions, registered under the same names.
 # bindings/_mojolearn_tokenizer_host.mojo keeps a native refusal under each name, and import setup replaces it
 # with this module's entry (python/mojolearn/host_surface.py HOST_IMPORT_ALIASES). The Python types these
-# entries allocate stay registered by their existing owner, which import setup loads first; the one
-# exception is SAGEConv's saved-state owner, registered here (the only image whose door allocates it).
+# entries allocate stay registered by their existing owner, which import setup loads first; the two
+# exceptions are SAGEConv's saved-state owner and the graph layers' cached-graph owner, registered here (the only
+# image whose door allocates them).
 from core.experiment_guards_neural import NEURAL_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
@@ -15,6 +16,7 @@ from std.sys.compile import is_defined
 from bindings.xseq_native_pack import xseq_c
 from bindings.xcnn_native_pack import xcnn_c
 from bindings.xcnn_sage_saved_owner_pack import register_sage_saved_owner
+from bindings.xcnn_graph_store_owner_pack import register_graph_store_owner
 from providers.python.batch_source_pyapi_door import BatchSourceOwner, BS_DOOR_RECURRENT
 from autograd.session_lifetime import SESSION_MODE
 
@@ -30,6 +32,9 @@ def build__mojolearn_runtime_xseq_host() -> PythonObject:
         # SAGEConv's saved host-form forward state (bindings/xcnn_sage_saved_owner_pack.mojo): this image
         # publishes the only door that allocates it, so it registers the type (once per process).
         register_sage_saved_owner(module)
+        # GCNConv / SAGEConv's cached graph buffers (bindings/xcnn_graph_store_owner_pack.mojo): the same door, so
+        # the same image registers the owner its views pin (once per process).
+        register_graph_store_owner(module)
         # the recurrent estimators' fit(source=) keeps its opened source on the handle (lane w3i11-source-keep;
         # bindings/xseq_neural_native_door.mojo _rnn_fit_source): this image's own owner type
         _ = module.add_type[BatchSourceOwner[False, SESSION_MODE, BS_DOOR_RECURRENT]]("_BatchSourceOwner")

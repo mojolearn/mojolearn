@@ -24,7 +24,11 @@ host word moves and every native entry call are the RUN half in
 where `xcnn_call` released it before the split. The graph build (edges, CSR
 views, GCN loops, gather, normalization) and both host-form backwards are
 the typed entries of `x_cnn/graph_layer_run.mojo` (lane py-msel-prep-cnn,
-2026-11-14), called through `GraphDoorCalls`.
+2026-11-14), run over native storage (`GraphTableCalls`) with the GIL
+released once; a new graph's buffers are published as views pinned by one
+native owner (bindings/xcnn_graph_store_owner_pack.mojo; audit lane ACNN,
+wave 6: the build had allocated them as host arrays by calling back into
+Python from inside its run).
 """
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
@@ -49,13 +53,14 @@ from bindings.xcnn_common_door import (
     xcnn_dev_fields, xcnn_reshape_t, xcnn_dev_get_f, xcnn_out_new, xcnn_plain_scalar,
     xcnn_device_init, xcnn_device_inherit, xcnn_reshape, xcnn_slice_f32, xcnn_state_mapping,
 )
-from core.entry_table import EntryRef
+from bindings.xcnn_common_door import xcnn_numpy
 from x_cnn.graph_layer_run import (
-    GraphCalls, GraphEdgeWords, GraphViews, SageShape, SageEntries, SageWeights, SageGrads, SageSaved,
-    gcn_graph_edges_run, sage_graph_edges_run, gcn_backward_host_run, gcn_forward_host_run, sage_forward_host_run,
+    GraphEdgeWords, GraphStore, GraphTableCalls, SageShape, SageEntries, SageWeights, SageGrads, SageSaved,
+    gcn_graph_store_run, sage_graph_store_run, gcn_backward_host_run, gcn_forward_host_run, sage_forward_host_run,
     sage_backward_saved_run,
 )
 from bindings.xcnn_sage_saved_owner_pack import SageSavedOwner, sage_saved_owner_new
+from bindings.xcnn_graph_store_owner_pack import graph_store_publish
 from x_cnn.graph_run import (
     graph_run_bytes_equal, graph_run_csr_words, graph_run_check_edge_layout, graph_run_check_cache_dims, graph_run_check_index_layout,
     graph_run_check_gemm, graph_run_check_graph_x, graph_run_check_x,
@@ -273,87 +278,22 @@ def _edge_view(source: PythonObject, context: PythonObject) raises -> PythonObje
                         String(dtype.str), String(dtype.byteorder) != ">")
 
 
-struct GraphDoorCalls(GraphCalls, Movable):
-    """The door's `GraphCalls` (x_cnn/graph_layer_run.mojo): published
-    buffers are exact host arrays (the graph cache keeps them), each x_cnn
-    entry called through the operation's resolved table entry with the GIL
-    released, as the door called it."""
-
-    var entry: EntryRef
-    var context: PythonObject
-    var items: List[PythonObject]
-    var addrs: List[Int]
-
-    def __init__(out self, entries: PythonObject, context: PythonObject) raises:
-        self.entry = xcnn_ref(entries)
-        self.context = context
-        self.items = List[PythonObject]()
-        self.addrs = List[Int]()
-
-    def _keep(mut self, array: PythonObject) raises -> Int:
-        self.addrs.append(xcnn_ptr(array))
-        self.items.append(array)
-        return len(self.items) - 1
-
-    def alloc_i32(mut self, count: Int) raises -> Int:
-        return self._keep(xcnn_host_i32([count], self.context))
-
-    def alloc_f32(mut self, count: Int) raises -> Int:
-        return self._keep(xcnn_host_f32([count], self.context))
-
-    def address(self, handle: Int) raises -> Int:
-        return self.addrs[handle]
-
-    def item(self, handle: Int) -> PythonObject:
-        return self.items[handle]
-
-    def csr_build(self, rows: Int, cols: Int, csr: Int, order: Int, n: Int, nnz: Int) raises:
-        with GILReleased(Python()):
-            graph_run_csr_build(self.entry, rows, cols, csr, order, n, nnz)
-
-    def gather(self, values: Int, order: Int, dst: Int, size: Int, n: Int) raises:
-        with GILReleased(Python()):
-            graph_run_gather(self.entry, values, order, dst, size, n)
-
-    def vals_t(self, vals_f: Int, order_f: Int, order_t: Int, dst: Int, nnz: Int) raises:
-        with GILReleased(Python()):
-            graph_run_vals_t(self.entry, vals_f, order_f, order_t, dst, nnz)
-
-    def gcn_loops(self, src: Int, dst: Int, w: Int, src_out: Int, dst_out: Int, w_out: Int, n: Int, edges: Int,
-                  improved: Bool) raises -> Int:
-        var k = 0
-        with GILReleased(Python()):
-            k = graph_run_gcn_loops(self.entry, src, dst, w, src_out, dst_out, w_out, n, edges, improved)
-        return k
-
-    def gcn_norm(self, wf: Int, vals: Int, csr: Int, n: Int, nnz: Int, graph_route: Bool) raises:
-        with GILReleased(Python()):
-            graph_run_gcn_norm(self.entry, wf, vals, csr, n, nnz, graph_route)
-
-    def gcn_backward(self, addrs: List[Int], n: Int, d: Int, f: Int, nnz: Int, bias: Bool) raises:
-        with GILReleased(Python()):
-            graph_run_gcn_backward(self.entry, addrs, n, d, f, nnz, bias, False, 0, True)
-
-    def sage_backward(self, addrs: List[Int], n: Int, d: Int, f: Int, nnz: Int, kind: Int, norm: Bool,
-                      root: Bool, project: Bool) raises:
-        with GILReleased(Python()):
-            graph_run_sage_backward(self.entry, addrs, n, d, f, nnz, kind, norm, root, False, True, project)
+# Audit lane ACNN (wave 6): `GraphDoorCalls` (the door's `GraphCalls`: it allocated every buffer of the graph
+# build as a Python host array from inside the typed run, and released the GIL around each entry) is deleted. The
+# build runs over native storage (x_cnn/graph_layer_run.mojo `gcn_graph_store_run` / `sage_graph_store_run`,
+# `GraphTableCalls`) with the GIL released once, and its published buffers are views pinned by one owner
+# (bindings/xcnn_graph_store_owner_pack.mojo `graph_store_publish`); the host backwards call the same
+# `GraphTableCalls` inside one GIL release. `_graph_pack` went with it. rg: no other user of either.
 
 
 def _edge_words(ei: PythonObject) raises -> GraphEdgeWords:
     """UNPACK the admitted edge view's words (the words `_edges_run` read;
     lane FW-CNN wave 6: the int32 conversion is the first step of the graph
-    build's one call, x_cnn/graph_layer_run.mojo `gcn_graph_edges_run` /
-    `sage_graph_edges_run`). The caller keeps `ei` (its buffer pin) alive
+    build's one call, x_cnn/graph_layer_run.mojo `gcn_graph_store_run` /
+    `sage_graph_store_run`). The caller keeps `ei` (its buffer pin) alive
     through that call."""
     return GraphEdgeWords(Int(py=ei[3]), Int(py=ei[2][0]), Int(py=ei[2][1]), Int(py=ei[1][1]), Int(py=ei[4]),
                           Int(py=ei[5]), Bool(py=ei[7]))
-
-
-def _graph_pack(calls: GraphDoorCalls, v: GraphViews) raises -> PythonObject:
-    """PACK: the cached graph record (the arrays `_graph_admit` checks)."""
-    return Python.dict(n=v.n, nnz=v.nnz, src=calls.item(v.src), dst=calls.item(v.dst), csr_f=calls.item(v.csr_f),
-                       order_f=calls.item(v.order_f), csr_t=calls.item(v.csr_t), order_t=calls.item(v.order_t))
 
 
 def _graph_admit(g: PythonObject, context: PythonObject) raises:
@@ -460,6 +400,11 @@ def _graph_dev(layer: PythonObject, fields: PythonObject, entries: PythonObject,
     var old_t = py_call(table.pop, "csr_t", PythonObject(None))
     attach.old_f = 0 if old_f is None else xcnn_word(old_f[0])
     attach.old_t = 0 if old_t is None else xcnn_word(old_t[0])
+    # audit lane ACNN (wave 6): the tag stops naming the previous graph as its views leave the table (the run frees
+    # them first). A run that raises then leaves no tag, so the next forward attaches again whatever its graph; with
+    # the tag kept, a forward back on the previous graph matched it and read a table with no views (KeyError). Once
+    # per new graph; a success writes the new tag below.
+    py_setitem(fields, nk[].k__gdev_for, PythonObject(None))
     var key = xcnn_ref(entries)
     var hf = 0
     var ht = 0
@@ -508,7 +453,6 @@ def _gcn_graph(fields: PythonObject, entries: PythonObject, n: Int, edge_index: 
     `gcn_graph_edges_run` (the edge conversion and `gcn_graph_run`, one
     call; lane FW-CNN wave 6: two RUN steps here before); PACK the cached
     record."""
-    var calls = GraphDoorCalls(entries, context)
     var words = _edge_words(edge_index)
     var weight = 0
     var weight_count = 0
@@ -516,12 +460,22 @@ def _gcn_graph(fields: PythonObject, entries: PythonObject, n: Int, edge_index: 
         weight_count = xcnn_size(xcnn_shape(edge_weight))
         weight = xcnn_ptr(edge_weight)
     var nk = xcnn_keys()
-    var gv = gcn_graph_edges_run(calls, words, n, weight, weight_count, Bool(py=py_item(fields, nk[].k_normalize)),
-                                 Bool(py=py_item(fields, nk[].k_add_self_loops)),
-                                 Bool(py=py_item(fields, nk[].k_improved)), xcnn_idn(entries, XCNN_F_GRAPH))
+    var normalize = Bool(py=py_item(fields, nk[].k_normalize))
+    var loops = Bool(py=py_item(fields, nk[].k_add_self_loops))
+    var improved = Bool(py=py_item(fields, nk[].k_improved))
+    var route = xcnn_idn(entries, XCNN_F_GRAPH)
+    xcnn_numpy(context)   # the published views are ndarrays, as the host arrays were (it ran at the first one)
+    var key = xcnn_ref(entries)
+    # audit lane ACNN (wave 6): the build allocates its buffers natively and runs with the GIL released once
+    # (x_cnn/graph_layer_run.mojo `gcn_graph_store_run`); it called back into Python for each buffer
+    # (`GraphDoorCalls.alloc_*`) and released the GIL per entry. PACK: views pinned by one owner, no copy.
+    var store = GraphStore()
+    var py = Python()
+    with GILReleased(py):
+        store = gcn_graph_store_run(key, words, n, weight, weight_count, normalize, loops, improved, route)
     _ = edge_index  # the edge view's buffer pin stays alive through the conversion
     _ = edge_weight  # keep the Python object alive through the copy above
-    return Python.tuple(_graph_pack(calls, gv.views), calls.item(gv.vals))
+    return graph_store_publish(store^, context)
 
 
 def _gcn_forward_dev(layer: PythonObject, fields: PythonObject, entries: PythonObject, x: PythonObject, g: PythonObject,
@@ -815,12 +769,19 @@ def xcnn_sage_forward(layer: PythonObject, args: PythonObject, context: PythonOb
     if hit is not None and _key_matches(hit[0], n, arrays, views, context):
         g = hit[1]
     else:
-        var calls = GraphDoorCalls(entries, context)
-        # RUN: the edge conversion and both CSR views, one call (x_cnn/graph_layer_run.mojo `sage_graph_edges_run`;
-        # lane FW-CNN wave 6: two RUN steps here before)
-        var gviews = sage_graph_edges_run(calls, _edge_words(edge_index), n)
+        var edge_words = _edge_words(edge_index)
+        xcnn_numpy(context)   # the published views are ndarrays, as the host arrays were
+        var build_key = xcnn_ref(entries)
+        # RUN: the edge conversion and both CSR views, one call over native storage with the GIL released once
+        # (x_cnn/graph_layer_run.mojo `sage_graph_store_run`; audit lane ACNN wave 6: it called back into Python
+        # for each buffer); PACK: views pinned by one owner, no copy
+        var store = GraphStore()
+        var build_gil = Python()
+        with GILReleased(build_gil):
+            store = sage_graph_store_run(build_key, edge_words, n)
         _ = edge_index  # the edge view's buffer pin stays alive through the conversion
-        g = _graph_pack(calls, gviews)
+        var published = graph_store_publish(store^, context)
+        g = published[0]
         # the key (and its owned snapshot) is built at the miss only
         py_setitem(fields, nk[].k__gcache, Python.tuple(_graph_key(n, arrays, views, _graph_cached(fields), context), g))
     _graph_admit(g, context)
@@ -1221,10 +1182,24 @@ def _gcn_backward_host(fields: PythonObject, entries: PythonObject, g: PythonObj
         bv = _snapshot(py_item(fields, nk[].k_bias_), "bias_", context)
         graph_run_check_bias(Int(py=bv.size), f)
         b_addr = xcnn_ptr(bv)
-    var calls = GraphDoorCalls(entries, context)
-    gcn_backward_host_run(calls, xcnn_ptr(py_item(graph, nk[].k_csr_t)), xcnn_ptr(py_item(graph, nk[].k_order_f)), xcnn_ptr(py_item(graph, nk[].k_order_t)),
-                          xcnn_ptr(vals), Int(py=py_item(graph, nk[].k_nnz)), n, d, f, xcnn_ptr(g), xcnn_ptr(x), xcnn_ptr(w),
-                          bias, b_addr, xcnn_ptr(gw), xcnn_ptr(gb), xcnn_ptr(dx))
+    # audit lane ACNN (wave 6): the run's entries through `GraphTableCalls` with the GIL released once around the
+    # whole run (it was released around each of its two entries by `GraphDoorCalls`, a Python-holding struct)
+    var a_csr_t = xcnn_ptr(py_item(graph, nk[].k_csr_t))
+    var a_order_f = xcnn_ptr(py_item(graph, nk[].k_order_f))
+    var a_order_t = xcnn_ptr(py_item(graph, nk[].k_order_t))
+    var a_vals = xcnn_ptr(vals)
+    var g_nnz = Int(py=py_item(graph, nk[].k_nnz))
+    var a_g = xcnn_ptr(g)
+    var a_x = xcnn_ptr(x)
+    var a_w = xcnn_ptr(w)
+    var a_gw = xcnn_ptr(gw)
+    var a_gb = xcnn_ptr(gb)
+    var a_dx = xcnn_ptr(dx)
+    var calls = GraphTableCalls(xcnn_ref(entries))
+    var py = Python()
+    with GILReleased(py):
+        gcn_backward_host_run(calls, a_csr_t, a_order_f, a_order_t, a_vals, g_nnz, n, d, f, a_g, a_x, a_w, bias, b_addr,
+                              a_gw, a_gb, a_dx)
     _ = graph
     _ = vals
     _ = x
@@ -1420,9 +1395,16 @@ def _sage_backward_host(fields: PythonObject, entries: PythonObject, g: PythonOb
     graph_run_check_linear_weights(xcnn_shape(values[0]), xcnn_shape(values[1]), f, d)
     var weights = SageWeights(xcnn_ptr(values[0]), xcnn_ptr(values[1]), wr_addr, wp, bp)
     var grads = SageGrads(xcnn_ptr(dw), xcnn_ptr(db), xcnn_ptr(dx), gwr_addr, dwp_addr, dbp_addr)
-    var calls = GraphDoorCalls(entries, context)
-    sage_backward_saved_run(calls, xcnn_ptr(py_item(graph, nk[].k_csr_f)), xcnn_ptr(py_item(graph, nk[].k_csr_t)),
-                            saved, xcnn_ptr(x), xcnn_ptr(g), weights, grads)
+    # audit lane ACNN (wave 6): the tape through `GraphTableCalls` with the GIL released once around the run (it
+    # was released around the tape entry by `GraphDoorCalls`, a Python-holding struct)
+    var a_csr_f = xcnn_ptr(py_item(graph, nk[].k_csr_f))
+    var a_csr_t = xcnn_ptr(py_item(graph, nk[].k_csr_t))
+    var a_x = xcnn_ptr(x)
+    var a_g = xcnn_ptr(g)
+    var calls = GraphTableCalls(xcnn_ref(entries))
+    var py = Python()
+    with GILReleased(py):
+        sage_backward_saved_run(calls, a_csr_f, a_csr_t, saved, a_x, a_g, weights, grads)
     _ = graph
     _ = owner  # the saved state the RUN read stays alive through the call above
     _ = dwp

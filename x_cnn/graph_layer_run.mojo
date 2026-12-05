@@ -16,9 +16,13 @@ the forward's recorded h and output, ones, the tape's temporaries) is owned
 here as native storage instead of Python arrays.
 
 `GraphCalls` is what a caller supplies: storage for the published buffers
-(handles, so the door can publish Python arrays and a native check native
-lists) and the x_cnn entry operations (the door releases the GIL around each,
-as it did; `GraphTableCalls` calls the table entry directly). No Python
+(handles) and the x_cnn entry operations. `GraphTableCalls` (native lists,
+the table entry called directly) is the one implementation: the door runs
+the graph build (`gcn_graph_store_run` / `sage_graph_store_run`, which hand
+the published lists over as one `GraphStore`) and the host backwards with
+the GIL released once, and publishes the store as array views pinned by one
+native owner (audit lane ACNN, wave 6: the door's own `GraphDoorCalls`
+allocated each buffer as a Python array from inside the run). No Python
 object is read, built or called here.
 """
 from std.memory import unsafe_memcpy
@@ -211,6 +215,76 @@ def sage_graph_edges_run[C: GraphCalls](mut calls: C, e: GraphEdgeWords, n: Int)
     steps): `graph_edges_run`, then `graph_views_run` over its rows, unchanged."""
     var edges = graph_edges_run(calls, e.base, e.row_step, e.edge_step, e.count, e.item, e.kind, e.little, n)
     return graph_views_run(calls, edges.src, edges.dst, n, edges.count)
+
+
+struct GraphStore(Movable):
+    """The published buffers of one cached graph, owned natively (audit lane ACNN, wave 6): the edge rows `src`,
+    `dst` (nnz int32 each), the forward and transposed CSR views (graph_run_csr_words(n, nnz) each) with their
+    entry orders (nnz each), and GCN's nnz float32 values (`has_vals`; SAGE has none). Each list holds max(count,
+    1) words, zero filled where the build does not write, as the door's zero-filled host arrays were. The door
+    publishes each as an array view pinned by one owner (bindings/xcnn_graph_store_owner_pack.mojo); the build's
+    intermediates (the input weights, the self-loop scratch, the gathered values of a normalized GCN) are not
+    kept."""
+
+    var n: Int
+    var nnz: Int
+    var has_vals: Bool
+    var src: List[Int32]
+    var dst: List[Int32]
+    var csr_f: List[Int32]
+    var order_f: List[Int32]
+    var csr_t: List[Int32]
+    var order_t: List[Int32]
+    var vals: List[Float32]
+
+    def __init__(out self):
+        self.n = 0
+        self.nnz = 0
+        self.has_vals = False
+        self.src = List[Int32]()
+        self.dst = List[Int32]()
+        self.csr_f = List[Int32]()
+        self.order_f = List[Int32]()
+        self.csr_t = List[Int32]()
+        self.order_t = List[Int32]()
+        self.vals = List[Float32]()
+
+
+def _store_take(mut calls: GraphTableCalls, views: GraphViews, vals: Int) -> GraphStore:
+    """Move the published buffers out of `calls` (no copy: each list's storage changes hands); `vals` is the
+    float32 handle of GCN's values, or -1."""
+    var store = GraphStore()
+    store.n = views.n
+    store.nnz = views.nnz
+    swap(store.src, calls.i32[views.src // 2])
+    swap(store.dst, calls.i32[views.dst // 2])
+    swap(store.csr_f, calls.i32[views.csr_f // 2])
+    swap(store.order_f, calls.i32[views.order_f // 2])
+    swap(store.csr_t, calls.i32[views.csr_t // 2])
+    swap(store.order_t, calls.i32[views.order_t // 2])
+    if vals >= 0:
+        store.has_vals = True
+        swap(store.vals, calls.f32[vals // 2])
+    return store^
+
+
+def gcn_graph_store_run(entry: EntryRef, e: GraphEdgeWords, n: Int, weight: Int, weight_count: Int, normalize: Bool,
+                        add_self_loops: Bool, improved: Bool, graph_route: Bool) raises -> GraphStore:
+    """GCNConv's graph build on a cache miss (`gcn_graph_edges_run`, the same entries, words and order) over native
+    storage (`GraphTableCalls`), the published buffers returned as one `GraphStore` (audit lane ACNN, wave 6: the
+    door's `GraphDoorCalls` allocated each buffer as a Python array from inside this run). No Python: the door runs
+    it with the GIL released once."""
+    var calls = GraphTableCalls(entry)
+    var gv = gcn_graph_edges_run(calls, e, n, weight, weight_count, normalize, add_self_loops, improved, graph_route)
+    return _store_take(calls, gv.views, gv.vals)
+
+
+def sage_graph_store_run(entry: EntryRef, e: GraphEdgeWords, n: Int) raises -> GraphStore:
+    """SAGEConv's graph build on a cache miss (`sage_graph_edges_run`) over native storage, as
+    `gcn_graph_store_run`."""
+    var calls = GraphTableCalls(entry)
+    var views = sage_graph_edges_run(calls, e, n)
+    return _store_take(calls, views, -1)
 
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]

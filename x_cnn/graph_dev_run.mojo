@@ -51,17 +51,30 @@ def graph_dev_attach_run(entry: EntryRef, a: GraphDevAttach) raises -> Tuple[Int
     """`_graph_dev`'s device program: the old resident CSR views freed, the two CSR views made resident (their
     handles returned, forward then transposed), the transposed values computed (`x_cnn_vals_t`) when asked, then
     the forward and transposed values uploaded into their arrays. The door freed each old view right after its
-    replacement was made; here both go first (lower peak, the same final table)."""
+    replacement was made; here both go first (lower peak, the same final table).
+
+    A step that raises after a new view was made frees the views made so far before re-raising (audit lane ACNN,
+    wave 6): the door records the views only after this returns, so an unrecorded handle would leak (the door's old
+    `_adopt` recorded each view as soon as it was made)."""
     if a.old_f != 0:
         graph_run_res_free(entry, a.old_f)
     if a.old_t != 0:
         graph_run_res_free(entry, a.old_t)
-    var hf = graph_run_csr_upload(entry, a.csr_f, a.n, a.nnz)
-    var ht = graph_run_csr_upload(entry, a.csr_t, a.n, a.nnz)
-    if a.compute_t:
-        graph_run_vals_t(entry, a.vals_f, a.order_f, a.order_t, a.vals_t, a.nnz)
-    xcnn_run_upload(entry, a.vf_h, a.vf_src, a.vf_count)
-    xcnn_run_upload(entry, a.vt_h, a.vt_src, a.vt_count)
+    var hf = 0
+    var ht = 0
+    try:
+        hf = graph_run_csr_upload(entry, a.csr_f, a.n, a.nnz)
+        ht = graph_run_csr_upload(entry, a.csr_t, a.n, a.nnz)
+        if a.compute_t:
+            graph_run_vals_t(entry, a.vals_f, a.order_f, a.order_t, a.vals_t, a.nnz)
+        xcnn_run_upload(entry, a.vf_h, a.vf_src, a.vf_count)
+        xcnn_run_upload(entry, a.vt_h, a.vt_src, a.vt_count)
+    except error:
+        if ht != 0:
+            graph_run_res_free(entry, ht)
+        if hf != 0:
+            graph_run_res_free(entry, hf)
+        raise error
     return (hf, ht)
 
 
