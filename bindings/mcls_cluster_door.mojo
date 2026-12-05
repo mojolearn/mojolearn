@@ -42,6 +42,7 @@ from bindings.py_balanced import py_type as _unkeyed_type, py_get as _unkeyed_ge
 from bindings.py_scalars import builtin_types as _unkeyed_builtins
 from core.metrics_entry_table import (
     MR_R2, MR_R2_WEIGHTED, MR_MSE, MR_MAE, MR_RMSE, MR_R2_SLOTS, MR_R2_WEIGHTED_SLOTS,
+    metrics_regression_load_run, metrics_regression_loaded_run, metrics_regression_free_run,
 )
 from bindings.metrics_r2_key_unpack import metrics_r2_key_entry, metrics_r2_default_run as _reg_default_run
 from core.metrics_cluster_table import (
@@ -584,8 +585,19 @@ def _regression_error(args: PythonObject, context: PythonObject) raises -> Pytho
         var pa = Int(py=classical_address(yp))
         var count = Int(py=yt.size)
         var value = 0.0
-        with GILReleased(Python()):
-            value = _reg_default_run(entry, table_op, ya, pa, 0, count)
+        # lane XG-A, wave 7b: in two phases (core/metrics_entry_table.mojo "Two-phase regression errors"): the
+        # device image copies y_true and y_pred with the GIL held (MR_LOAD), as its by-name export did, and reduces
+        # released on the copies; the host image copies nothing (handle 0) and reads in place released, as before.
+        var handle = metrics_regression_load_run(entry, table_op, ya, pa, count)
+        try:
+            with GILReleased(Python()):
+                value = metrics_regression_loaded_run(entry, handle, table_op, ya, pa, count)
+        except error:
+            if handle != 0:
+                metrics_regression_free_run(entry, handle)
+            raise error^
+        if handle != 0:
+            metrics_regression_free_run(entry, handle)
         result = PythonObject(value)
     _ = yp  # keep the Python object alive through the native call above
     _ = yt  # keep the Python object alive through the native call above
