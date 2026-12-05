@@ -587,14 +587,15 @@ def _umap_curve(plan: MemberPlan, mut call: MemberCall) raises -> Tuple[Float64,
 
 def _umap_keep(model: PythonObject, settings: ManifoldSettings, binding: PythonObject, context: PythonObject,
     plan: MemberPlan, mut call: MemberCall, pins: PythonObject, n: Int, nc: Int,
-    graph: Bool) raises -> Tuple[PythonObject, PythonObject, PythonObject, PythonObject]:
+    graph: Bool) raises -> Tuple[PythonObject, PythonObject, PythonObject, PythonObject, PythonObject]:
     """PACK AS VIEWS: the rows export copies the training rows ONCE into the state (the old door's copy of X), then
     `_transform_training` and `_transform_embedding` are views of the state's two blocks, pinned by the held owner
     (keyed on their addresses). `graph` (lane LEFT, wave 6: a fit that asked MANIFOLD_FIT_GRAPH_KEEP): THE GRAPH
     RECORD's words and, for an l2 target, its words (the one copy of y, made by this export with the GIL held, as
     the old door's `_umap_graph_record` copied it) as two more views of the state, pinned by the same owner.
-    Returns (training, embedding, graph words or None, l2 target or None); the caller writes them in the old PACK
-    order."""
+    Returns (training, embedding, graph words or None, l2 target or None, the held owner); the caller writes the
+    first four in the old PACK order. Also the transform's import fallback (`graph` False, lane SAVE-F): the
+    imported state published as the fit publishes it."""
     call.flags = 0
     call.block = MF_BLOCK_ROWS
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
@@ -633,7 +634,7 @@ def _umap_keep(model: PythonObject, settings: ManifoldSettings, binding: PythonO
         if graph_target.data != 0:
             target_view = member_view_native_array(owner, graph_target.data, graph_target.rows, graph_target.cols,
                 "<f4", context)
-    return (training, embedding, words_view, target_view)
+    return (training, embedding, words_view, target_view, owner)
 
 
 def _umap_public_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObject,
@@ -816,7 +817,7 @@ def _umap_public_fit_graph(model: PythonObject, settings: ManifoldSettings, sour
     _ = init_meta^
     _ = init_pin^
     var graph = umap_graph_pack(g_stores, n, cap, b, context)
-    var kept = (PythonObject(None), PythonObject(None), PythonObject(None), PythonObject(None))
+    var kept = (PythonObject(None), PythonObject(None), PythonObject(None), PythonObject(None), PythonObject(None))
     plan.params = List[Float64]()  # read at NEW only (the call's own words were cleared above); see `_umap_public_fit`
     if has_x:
         kept = _umap_keep(model, settings, binding, context, plan, call, pins, n, nc, False)
@@ -909,16 +910,24 @@ def _umap_public_transform(model: PythonObject, settings: ManifoldSettings, args
         except error:
             member_free(plan, call)
             raise error^
+        var n_training = training.source.rows
         _ = training^
         _ = fitted^
         _ = training_pin^
         _ = fitted_pin^
         plan.params = List[Float64]()  # read at NEW only: the kept plan holds none (see `_umap_public_fit`)
-        # THE OBJECT KEY, case (b): the two fields the import read, kept as they are and pinned with the route's
-        # images (they are not this owner's views: no cycle), so their identities and addresses stay theirs
-        held.keeper = member_held_object_keep(model, binding, hold, Python.tuple(pins, training_field, fitted_field),
-            plan, call.state, List[Float64]())
-        member_held_view_identify(held.keeper, keys, List[Int]())
+        # THE OBJECT KEY, case (a) (lane SAVE-F, finding F1 of w7 round 1): the import copied both fields into the
+        # state, so the two fields are RE-POINTED to the state's views exactly as the fit publishes them
+        # (`_umap_keep`: writable "<f4" C-order mojolearn Arrays of the same shapes; the admission above refused
+        # anything else, so dtype, shape and writability are the loaded fields'), keyed on the views. The loaded
+        # arrays are then released once nothing else holds them: the training rows and the embedding are held
+        # once, as the old door (which kept no state) held them. Replacing two existing keys keeps the dict order.
+        # The import's `call.flags` (MEMBER_IMPORT_DONE) is cleared by `_umap_keep` before its exports.
+        var kept = _umap_keep(model, settings, binding, context, plan, call, pins, n_training, Int(py=config[1]),
+            False)
+        py_setitem(settings.fields, nk[].k__transform_training, kept[0])
+        py_setitem(settings.fields, nk[].k__transform_embedding, kept[1])
+        held.keeper = kept[4]
         held.state = call.state
         held.plan = plan^
         held.published = True

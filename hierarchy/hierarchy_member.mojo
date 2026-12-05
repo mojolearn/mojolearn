@@ -71,7 +71,8 @@ Fitted-state blocks (MEMBER_OP_EXPORT / MEMBER_OP_IMPORT), in index order:
 (`children_`; empty after an import that did not give it);
 2 `MEMBER_BLOCK_FAMILY + 2` float32 rows x features, the reference rows
 (0 x features when the fit keeps none; under MEMBER_REFS_LENT the caller's
-pinned cast X itself, no copy);
+pinned cast X itself, no copy; an IMPORT of this block with MEMBER_REFS_LENT
+borrows the caller's words the same way, pinned by its held owner);
 3 `MEMBER_BLOCK_SCALARS` float64 [n_clusters_, n_boruvka_rounds_,
 n_connected_components_];
 4 `MEMBER_BLOCK_FAMILY + 3` float32 1 x merges, the per-merge distances
@@ -718,10 +719,17 @@ def _import(slot: _Slot, call: _Call) raises:
         var count = call[].x.rows * call[].x.cols
         if count > 0 and not call[].x.dense_host(MEMBER_F32):
             raise Error("member ABI: the AgglomerativeClustering reference block is a dense host float32 matrix")
-        slot[].borrowed = 0
-        slot[].refs = List[Float32](length=count, fill=0.0)
-        if count > 0:
-            unsafe_memcpy(dest=slot[].refs.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
+        if (call[].flags & MEMBER_REFS_LENT) != 0 and count > 0:
+            # MEMBER_REFS_LENT on IMPORT (lane SAVE-F, w7b F4): the caller's admitted `_fit_X` is BORROWED, as a
+            # fit borrows its X (`borrowed`, THE LIFETIME RULE): the caller's held owner pins it for this state's
+            # life and an export under MEMBER_REFS_LENT answers it as the view. No copy.
+            slot[].refs = List[Float32]()
+            slot[].borrowed = call[].x.data
+        else:
+            slot[].borrowed = 0
+            slot[].refs = List[Float32](length=count, fill=0.0)
+            if count > 0:
+                unsafe_memcpy(dest=slot[].refs.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
         slot[].rows = call[].x.rows
         slot[].features = call[].x.cols
     elif block == MEMBER_BLOCK_SCALARS:
@@ -735,8 +743,9 @@ def _import(slot: _Slot, call: _Call) raises:
         raise Error("member ABI: an AgglomerativeClustering member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
+    var refs_ok = slot[].borrowed != 0 or len(slot[].refs) == slot[].rows * slot[].features
     if (slot[].features <= 0 or slot[].rows <= 0 or len(slot[].labels) != slot[].rows
-            or len(slot[].refs) != slot[].rows * slot[].features or len(slot[].scalars) != _SCALARS):
+            or not refs_ok or len(slot[].scalars) != _SCALARS):
         raise Error("member ABI: a fitted AgglomerativeClustering state needs its labels, reference rows and"
             + " scalars blocks")
     slot[].predicting = True

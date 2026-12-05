@@ -30,7 +30,7 @@ from std.python._cpython import GILReleased
 from bindings.py_scalars import builtin_types
 from bindings.admitted_family_door import admit_family, admit_family_owned
 from bindings.boundary_read_door import read_bool, read_int_like
-from bindings.classical_arrays_door import classical_address
+from bindings.classical_arrays_door import classical_address, classical_is_array
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_validate_unpack import classical_view
 from bindings.family_common_pack import family_array, family_call
@@ -73,6 +73,7 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_IMPORT_DONE, MEMBER_F64, MEMBER_I32, MEMBER_I64,
     MEMBER_HOME_DEVICE, MEMBER_X_TESTED, MEMBER_ENTRY_TESTS, MEMBER_FAMILY_QUERY, MEMBER_NO_RESIDENT,
 )
+from core.member_abi import MEMBER_REFS_LENT
 from core.member_families import MEMBER_FAMILY_GP
 from core.member_notices import member_notices_take
 from providers.python.device_route_boundary_door import DeviceRouteOwner
@@ -214,6 +215,25 @@ def gpr_member_state(fields: PythonObject, context: PythonObject, plan: MemberPl
     `_gpr_hold`; wave 6 lane ANB): `nb_`, which no old query read, is an export
     word only (0 when not an integer), and `_alpha` is read as
     `_gpr_ridge_word(strict_ridge)`. The META import keeps both strict."""
+    var x_lent = PythonObject(None)
+    var y_lent = PythonObject(None)
+    return _gpr_state(fields, context, plan, with_y, query, strict_ridge, False, x_lent, y_lent)
+
+
+def gp_lendable(value: PythonObject, context: PythonObject) raises -> Bool:
+    """A fitted field the hold's import may LEND to the state (lane SAVE-F, w7b F4): an exact mojolearn Array
+    that is no held owner's view (`_pin` None: a loaded, unpickled or cast Array; a previous state's view stays
+    copied, so its owner is not kept alive under the new one)."""
+    return classical_is_array(value, context) and value._pin is None
+
+
+def _gpr_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, with_y: Bool, query: Bool,
+    strict_ridge: Bool, lend: Bool, mut x_lent: PythonObject, mut y_lent: PythonObject) raises -> Int:
+    """`gpr_member_state`. `lend` (the queries' hold miss, lane SAVE-F, w7b F4): the admitted X_train_ and
+    y_train_ (`gp_lendable`) are LENT to the state (IMPORT with MEMBER_REFS_LENT: no copy, as the fit lends
+    its X and targets) and returned in `x_lent` / `y_lent` for the caller's held owner to pin for the
+    state's life; the old queries read them by address on every call. L_ and alpha_ are copied (the state
+    owns them, as after a fit)."""
     classical_connect_numpy(context)
     var nk = gp_keys()
     var xt = gp_f32(fields, nk[].k_X_train_, "X_train_", 2, context)
@@ -254,6 +274,8 @@ def gpr_member_state(fields: PythonObject, context: PythonObject, plan: MemberPl
         var ridge = py_get(fields, nk[].k__alpha, PythonObject(None))
         scalars[11] = Float64(py=ridge) if ridge is not None else 0.0
     scalars[15] = Float64(len(storage.kinds))
+    var lend_x = lend and n * d > 0 and gp_lendable(xt, context)
+    var lend_y = lend and yt is not None and n > 0 and gp_lendable(yt, context)
     var call = member_new(plan)
     try:
         call.flags = 0
@@ -262,11 +284,18 @@ def gpr_member_state(fields: PythonObject, context: PythonObject, plan: MemberPl
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
         call.block = _B_X
         call.x = MemberMatrix(Int(py=classical_address(xt)), n, d)
+        call.flags = MEMBER_REFS_LENT if lend_x else 0
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
         if yt is not None:
             call.block = _B_Y
             call.x = MemberMatrix(Int(py=classical_address(yt)), 1, n)
+            call.flags = MEMBER_REFS_LENT if lend_y else 0
             _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        call.flags = 0
+        if lend_x:
+            x_lent = xt
+        if lend_y:
+            y_lent = yt
         call.block = _B_L
         call.x = MemberMatrix(Int(py=classical_address(lf)), n, n)
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
@@ -644,9 +673,14 @@ def _gpr_hold(model: PythonObject, fields: PythonObject, binding: PythonObject,
         normalize, PythonObject(None), 0, PythonObject(None), context)
     var route_pins = PythonObject(None)
     var plan = _gpr_plan(model, binding, context, words^, False, route_pins)
-    var state = gpr_member_state(fields, context, plan, True, query=True, strict_ridge=strict_ridge)
-    var owner = _gpr_pack_views(model, fields, context, binding, plan, state, route_pins, PythonObject(None),
-        PythonObject(None), False)
+    # X_train_ and y_train_ are LENT to the state (lane SAVE-F, w7b F4: no copy of the arrays the old queries
+    # read by address on every call), as the fit lends its X and targets: `_gpr_pack_views` keeps them as
+    # those Arrays (`x_keep` / `y_keep`), keyed on them, and its owner pins them. Not lendable: copied and
+    # re-pointed to views, as before.
+    var x_lent = PythonObject(None)
+    var y_lent = PythonObject(None)
+    var state = _gpr_state(fields, context, plan, True, True, strict_ridge, True, x_lent, y_lent)
+    var owner = _gpr_pack_views(model, fields, context, binding, plan, state, route_pins, x_lent, y_lent, False)
     held.plan = plan^
     held.state = state
     held.keeper = owner
