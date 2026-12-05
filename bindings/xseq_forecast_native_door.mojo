@@ -254,7 +254,10 @@ def _theta_predict(model: PythonObject, fields: PythonObject, args: PythonObject
     var state: Int
     var keeper: PythonObject
     if held.published:
-        plan = held.plan.copy()
+        # The hold's own copy of the plan, moved out (audit round 1 R1-NN, as lane L10 did for the RNN door): the
+        # second copy per predict (`held.plan.copy()`: about 34 words and a heap list) is gone.
+        plan = MemberPlan()
+        swap(plan, held.plan)
         state = held.state
         keeper = held.keeper
     else:
@@ -506,7 +509,9 @@ def _ets_predict(model: PythonObject, fields: PythonObject, args: PythonObject, 
     var state: Int
     var keeper: PythonObject
     if held.published:
-        plan = held.plan.copy()
+        # The hold's own copy of the plan, moved out (audit round 1 R1-NN): no second copy per predict.
+        plan = MemberPlan()
+        swap(plan, held.plan)
         state = held.state
         keeper = held.keeper
     else:
