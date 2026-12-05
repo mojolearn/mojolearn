@@ -845,7 +845,10 @@ def msel_lpgo_split(x: PythonObject, groups: PythonObject, sp: MselSplitter,
     if msel_cmp("ge", n_groups, PythonObject(labels.view.m)):
         raise Error("The groups parameter contains fewer than (or equal to) n_groups (" + family_str(n_groups)
                     + ") numbers of unique groups (" + family_str(labels.classes) + ").")
-    var r = msel_int(n_groups)
+    # `itertools.combinations(range(m), n_groups)` read r through `__index__` (a float or other non-integer raised
+    # its TypeError here): `operator.index`, its exception restored unchanged, not `msel_int` (`int()` would take
+    # 2.0, which combinations refused).
+    var r = Int(py=family_call(msel_op("index"), n_groups))
     if r < 0:
         raise Error("r must be non-negative")  # `itertools.combinations`' words, as before
     var pin = msel_split_route(context, False)
