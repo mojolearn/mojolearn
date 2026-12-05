@@ -31,10 +31,7 @@ from bindings.prep_encode_native_door import EncProg, _take2, _default_mode
 from bindings.family_common_array_pack import _xc_array
 from providers.python.x_cluster_out_pyapi_pack import _py_array
 from bindings.prep_markers_run import MarkerRun, marker_stage, marker_rows_out, MARKER_WILCOXON, MARKER_T_TEST
-from bindings.prep_markers_run import MARKER_T_TEST_OV
-from core.host_parallel import host_parallelize
-from core.tails64 import normal_p, student_p, TAIL_TWO_SIDED
-from core.padjust64 import padjust_set, ADJ_BH, ADJ_BONFERRONI
+from bindings.prep_markers_run import MARKER_T_TEST_OV, marker_pvalues, marker_compact_rows
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -203,15 +200,15 @@ def prep_rank_genes_call(args: PythonObject, context: PythonObject, base: Python
     # adjustment runs over all d genes of a row, as Scanpy's
     var pv64 = List[Float64](length=total, fill=0.0)
     var adj64 = List[Float64](length=total, fill=0.0)
-    _marker_pvalues(arena, names_at + total, names_at + 2 * total, ko, d, method == MARKER_WILCOXON,
-                    corr == "bonferroni", _F64P(unsafe_from_address=Int(pv64.unsafe_ptr())),
-                    _F64P(unsafe_from_address=Int(adj64.unsafe_ptr())))
+    marker_pvalues(arena, names_at + total, names_at + 2 * total, ko, d, method == MARKER_WILCOXON,
+                   corr == "bonferroni", _F64P(unsafe_from_address=Int(pv64.unsafe_ptr())),
+                   _F64P(unsafe_from_address=Int(adj64.unsafe_ptr())))
     # PACK
     var block = total
     if kept != ko or n_genes != d or not in_order:
         # the kept rows' first n_genes words of the five blocks (names, then the four value blocks), moved forward
         # into one contiguous kept x n_genes block each (every word lands at or before where it was read)
-        _compact_rows(arena + 4 * names_at, 5, ko, d, keep, n_genes, in_order)
+        marker_compact_rows(arena + 4 * names_at, 5, ko, d, keep, n_genes, in_order)
         block = kept * n_genes
     var names = Python.list()
     for i in range(kept):  # small-loop(rows: the group labels of the result rows)
@@ -238,7 +235,7 @@ def prep_rank_genes_call(args: PythonObject, context: PythonObject, base: Python
             if i > 0 and pts_rows[i] < pts_rows[i - 1]:
                 pts_sorted = False
             _ = pts_names.append(classes[pts_rows[i]])
-        _compact_rows(arena + 4 * final_plan.pts, 2, k, d, pts_rows, d, pts_sorted)
+        marker_compact_rows(arena + 4 * final_plan.pts, 2, k, d, pts_rows, d, pts_sorted)
         py_setitem(result, "pts", _take2(ran_final, final_plan.pts, np_, d, context))
         py_setitem(result, "pts_groups", pts_names)
         if reference < 0:
@@ -250,79 +247,8 @@ def prep_rank_genes_call(args: PythonObject, context: PythonObject, base: Python
     return result
 
 
-def _compact_rows(base: Int, blocks: Int, rows: Int, cols: Int, keep: List[Int], width: Int, ascending: Bool):
-    """PACK of a row selection (lane sc-cyto-2): `blocks` consecutive blocks of `rows` x `cols` 32-bit words at
-    `base`; block b's rows keep[0], keep[1], ..., their first `width` words, written to
-    base + (b * len(keep) + i) * width. With `keep` ascending every destination word is at or before its source
-    and the copies run forward, so no word is read after it is overwritten. Otherwise (api-gaps-sc: Scanpy's
-    subset order, only callers who list their groups out of label order) the rows go through one scratch copy
-    of the selection first. Words of the finished result only (rows are groups)."""
-    # perf-audit-12: each kept row is one contiguous run of `width` words, moved with one memcpy (a word-by-word
-    # loop before); the forward word loop stays only for a row whose source overlaps its destination.
-    var w = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=base)
-    var kept = len(keep)
-    if width < 1 or kept < 1:
-        return
-    if not ascending:
-        var scratch = List[UInt32](length=max(1, blocks * kept * width), fill=0)
-        for b in range(blocks):  # small-loop(the result's blocks)
-            for i in range(kept):  # small-loop(rows: the kept result rows)
-                var src = (b * rows + keep[i]) * cols
-                var dst = (b * kept + i) * width
-                unsafe_memcpy(dest=scratch.unsafe_ptr() + dst, src=w + src, count=width)
-        unsafe_memcpy(dest=w, src=scratch.unsafe_ptr(), count=blocks * kept * width)
-        _ = len(scratch)
-        return
-    for b in range(blocks):  # small-loop(the result's blocks)
-        for i in range(kept):  # small-loop(rows: the kept result rows)
-            var src = (b * rows + keep[i]) * cols
-            var dst = (b * kept + i) * width
-            if src == dst:
-                continue
-            if src - dst >= width:
-                unsafe_memcpy(dest=w + dst, src=w + src, count=width)
-            else:
-                for c in range(width):  # small-loop(an overlapping row's words, a forward move)
-                    w.unsafe_store(dst + c, w.unsafe_load(src + c))
-
-
-
-#: (row, gene) values per host task of the float64 tails (a few microseconds of series each)
-comptime _TAIL_CHUNK = 1024
-
-
-def _marker_pvalues(arena: Int, scores_at: Int, dof_at: Int, ko: Int, d: Int, wilcoxon: Bool, bonferroni: Bool,
-                    pv: _F64P, adj: _F64P):
-    """RUN, the documented final small step (lane stats-kit-2): Scanpy's float64 p-values and adjusted p-values of
-    the sorted result, from its float32 score words and the t-test's degrees-of-freedom words (x_prep/markers.mojo
-    `_rg_score`): the normal two-sided tail of the score (Wilcoxon) or Student's of (score, dof), 1 where the dof
-    word is 0 (core/tails64.mojo), chunks of _TAIL_CHUNK (row, gene) values across the host cores; then each row's
-    Benjamini-Hochberg (statsmodels' fdr_bh, which Scanpy calls) or Bonferroni over its d genes, one row per task
-    (core/padjust64.mojo). O(rows x genes) after the program, never over cells."""
-    var total = ko * d
-
-    def tail(i: Int) {imm arena, imm scores_at, imm dof_at, imm total, imm wilcoxon, imm pv}:
-        var words = _F32P(unsafe_from_address=arena)
-        var lo = i * _TAIL_CHUNK
-        var hi = min(total, lo + _TAIL_CHUNK)
-        for t in range(lo, hi):  # driver-loop: over one chunk of (row, gene) results (the tested units)
-            var s = Float64(words[scores_at + t])
-            var pt: Float64
-            if wilcoxon:
-                pt = normal_p(s, TAIL_TWO_SIDED)
-            else:
-                var df = Float64(words[dof_at + t])
-                pt = student_p(s, df, TAIL_TWO_SIDED) if df > 0.0 else 1.0
-            # Scanpy sets a NaN p-value (a NaN score) to 1 before the correction
-            pv[t] = pt if pt == pt else 1.0
-
-    host_parallelize(tail, (total + _TAIL_CHUNK - 1) // _TAIL_CHUNK)
-    var method = ADJ_BONFERRONI if bonferroni else ADJ_BH
-
-    def row(j: Int) {imm d, imm method, imm pv, imm adj}:
-        padjust_set(pv + j * d, 1, d, method, 1.0, adj + j * d, 1, False, False, adj, 0)
-
-    host_parallelize(row, ko)
+# Lane L6g (pyout-w6-FW): `_compact_rows` and `_marker_pvalues` (with `_TAIL_CHUNK`) moved unchanged, parallel form
+# intact, to bindings/prep_markers_run.mojo (`marker_compact_rows`, `marker_pvalues`): RUN over the run's host words.
 
 
 def _f64_rows(values: List[Float64], d: Int, keep: List[Int], width: Int, context: PythonObject,

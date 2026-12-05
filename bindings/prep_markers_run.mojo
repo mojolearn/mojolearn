@@ -14,7 +14,11 @@ every n and d take the same formula, and the blocks change no bit (each gene's u
 blocks are stages of the one program over one reused device block: X goes to the device once per call and the
 block results stay there until the sorted result is read.
 """
+from std.memory import unsafe_memcpy
 from core.preprocessing_program import prep_program_stage
+from core.host_parallel import host_parallelize
+from core.tails64 import normal_p, student_p, TAIL_TWO_SIDED
+from core.padjust64 import padjust_set, ADJ_BH, ADJ_BONFERRONI
 from bindings.prep_encode_prog_run import EncProgram, enc_input
 from bindings.prep_scprep_run import (
     SpInput, GeneBlocks, sp_input, gene_gather_stage, sp_chunk_width, row_order_stage_at, row_order_scratch_words,
@@ -295,7 +299,7 @@ def marker_stage(mut prog: EncProgram, r: MarkerRun) -> MarkerPlan:
     prep_program_stage(prog.program, OP_TRANSPOSE, total, pg, d, ko, pv)
     prep_program_stage(prog.program, OP_TRANSPOSE, total, lg, d, ko, lf)
     # lane stats-kit-2: no adjustment stages. The p-values and the adjusted p-values are the host's float64 (the
-    # door's `_marker_pvalues`, core/tails64.mojo and core/padjust64.mojo, over the sorted result's score and
+    # `marker_pvalues` below, core/tails64.mojo and core/padjust64.mojo, over the sorted result's score and
     # degrees-of-freedom words); `pv` holds the degrees of freedom, gathered into the p-value block and, unread,
     # the adjusted block (the gather's four blocks unchanged).
     # the last stage writes H whole (the gene-major blocks and the cursors that lay there are read no more)
@@ -306,3 +310,81 @@ def marker_stage(mut prog: EncProgram, r: MarkerRun) -> MarkerPlan:
     prep_program_stage(prog.program, SC_RANK_SORT, ko * sp_rank_chunks(d), keys, d)
     prep_program_stage(prog.program, SC_RANK_GATHER, total, keys, d, sc, pv, pv, lf, names, values, total)
     return MarkerPlan(names, values, pts)
+
+
+# Lane L6g (pyout-w6-FW): the door's two host steps after the program, moved here UNCHANGED (their parallel form
+# intact) out of bindings/prep_markers_native_door.mojo (`_marker_pvalues`, `_compact_rows`): RUN over the run's
+# host words, no Python object. The door calls each once per call.
+
+#: (row, gene) values per host task of the float64 tails (a few microseconds of series each)
+comptime _TAIL_CHUNK = 1024
+
+
+def marker_pvalues(arena: Int, scores_at: Int, dof_at: Int, ko: Int, d: Int, wilcoxon: Bool, bonferroni: Bool,
+                   pv: MutPointer[Float64, MutUntrackedOrigin], adj: MutPointer[Float64, MutUntrackedOrigin]):
+    """RUN, the documented final small step (lane stats-kit-2): Scanpy's float64 p-values and adjusted p-values of
+    the sorted result, from its float32 score words and the t-test's degrees-of-freedom words (x_prep/markers.mojo
+    `_rg_score`): the normal two-sided tail of the score (Wilcoxon) or Student's of (score, dof), 1 where the dof
+    word is 0 (core/tails64.mojo), chunks of _TAIL_CHUNK (row, gene) values across the host cores; then each row's
+    Benjamini-Hochberg (statsmodels' fdr_bh, which Scanpy calls) or Bonferroni over its d genes, one row per task
+    (core/padjust64.mojo). O(rows x genes) after the program, never over cells."""
+    var total = ko * d
+
+    def tail(i: Int) {imm arena, imm scores_at, imm dof_at, imm total, imm wilcoxon, imm pv}:
+        var words = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=arena)
+        var lo = i * _TAIL_CHUNK
+        var hi = min(total, lo + _TAIL_CHUNK)
+        for t in range(lo, hi):  # driver-loop: over one chunk of (row, gene) results (the tested units)
+            var s = Float64(words[scores_at + t])
+            var pt: Float64
+            if wilcoxon:
+                pt = normal_p(s, TAIL_TWO_SIDED)
+            else:
+                var df = Float64(words[dof_at + t])
+                pt = student_p(s, df, TAIL_TWO_SIDED) if df > 0.0 else 1.0
+            # Scanpy sets a NaN p-value (a NaN score) to 1 before the correction
+            pv[t] = pt if pt == pt else 1.0
+
+    host_parallelize(tail, (total + _TAIL_CHUNK - 1) // _TAIL_CHUNK)
+    var method = ADJ_BONFERRONI if bonferroni else ADJ_BH
+
+    def row(j: Int) {imm d, imm method, imm pv, imm adj}:
+        padjust_set(pv + j * d, 1, d, method, 1.0, adj + j * d, 1, False, False, adj, 0)
+
+    host_parallelize(row, ko)
+
+
+def marker_compact_rows(base: Int, blocks: Int, rows: Int, cols: Int, keep: List[Int], width: Int, ascending: Bool):
+    """PACK of a row selection (lane sc-cyto-2): `blocks` consecutive blocks of `rows` x `cols` 32-bit words at
+    `base`; block b's rows keep[0], keep[1], ..., their first `width` words, written to
+    base + (b * len(keep) + i) * width. With `keep` ascending every destination word is at or before its source
+    and the copies run forward, so no word is read after it is overwritten. Otherwise (api-gaps-sc: Scanpy's
+    subset order, only callers who list their groups out of label order) the rows go through one scratch copy
+    of the selection first. Words of the finished result only (rows are groups)."""
+    # perf-audit-12: each kept row is one contiguous run of `width` words, moved with one memcpy (a word-by-word
+    # loop before); the forward word loop stays only for a row whose source overlaps its destination.
+    var w = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=base)
+    var kept = len(keep)
+    if width < 1 or kept < 1:
+        return
+    if not ascending:
+        var scratch = List[UInt32](length=max(1, blocks * kept * width), fill=0)
+        for b in range(blocks):  # small-loop(the result's blocks)
+            for i in range(kept):  # small-loop(rows: the kept result rows)
+                var src = (b * rows + keep[i]) * cols
+                var dst = (b * kept + i) * width
+                unsafe_memcpy(dest=scratch.unsafe_ptr() + dst, src=w + src, count=width)
+        unsafe_memcpy(dest=w, src=scratch.unsafe_ptr(), count=blocks * kept * width)
+        _ = len(scratch)
+        return
+    for b in range(blocks):  # small-loop(the result's blocks)
+        for i in range(kept):  # small-loop(rows: the kept result rows)
+            var src = (b * rows + keep[i]) * cols
+            var dst = (b * kept + i) * width
+            if src == dst:
+                continue
+            if src - dst >= width:
+                unsafe_memcpy(dest=w + dst, src=w + src, count=width)
+            else:
+                for c in range(width):  # small-loop(an overlapping row's words, a forward move)
+                    w.unsafe_store(dst + c, w.unsafe_load(src + c))
