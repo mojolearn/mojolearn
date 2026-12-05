@@ -6,6 +6,7 @@
 from std.memory import unsafe_memcpy
 from std.os import getenv
 from std.python import Python, PythonObject
+from bindings.image_identity_pack import image_identity_words_of, image_identity_mode_of
 from bindings.py_scalars import builtin_types
 from bindings.admitted_family_door import admit_family_meta
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
@@ -109,6 +110,11 @@ def cfb_agglo_vendor_used(model: PythonObject, context: PythonObject) raises -> 
     if estimators is None:
         estimators = estimator_binding_routed(model, mode, "_mojolearn_density", context)
     # lane binding-split-2: the labeled-reference image is the density binding (its probe `density_vendor`).
+    # Lane IDR (wave 6): from the image's identity record (core/image_identity.mojo) when it published one.
+    var vendor_text = String()
+    var image_mode = 0
+    if image_identity_words_of(estimators, "density", vendor_text, image_mode):
+        return PythonObject(vendor_text)
     return py_call(estimators.density_vendor)
 
 
@@ -121,6 +127,10 @@ def cfb_agglo_numeric_mode_used(model: PythonObject, context: PythonObject) rais
     var estimators = host_estimator_binding(model, "_mojolearn_density", mode, context)
     if estimators is None:
         estimators = estimator_binding_routed(model, mode, "_mojolearn_density", context)
+    # Lane IDR (wave 6): from the image's identity record when it published one; else by name.
+    var image_mode = image_identity_mode_of(estimators, "density")
+    if image_mode >= 0:
+        return PythonObject(device_mode_word(image_mode))
     return PythonObject(device_mode_word(Int(py=py_call(estimators.density_numeric_mode))))
 
 

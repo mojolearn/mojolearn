@@ -171,6 +171,10 @@ def build__mojolearn_x_decomp_host() -> PythonObject:
         _publish_linear_entry_table()
         # The member entries (core/member_abi.mojo): these estimators run as members of a meta-estimator.
         pls_member_publish(Int(GLOBAL_NUMERIC_MODE), 0, Int(X_DECOMP_HOST_API.get_or_create_ptr()))
-        return published_module
+        return image_identity_register(published_module, image_identity_host("x_decomp"))
     except e:
         abort(String("failed to create _mojolearn_x_decomp_host: ", e))
+
+
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_host
