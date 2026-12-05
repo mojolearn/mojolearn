@@ -17,24 +17,10 @@ from bindings.kde_native_boundary_unpack import (
 )
 
 
-def kde_owner_prepare(model: PythonObject, connection: KDEConnection, key: KDEFitKey,
-                      request: KDEPrepareRequest, train: PythonObject, weights: PythonObject) raises -> PythonObject:
-    var handle = -1
-    try:
-        with GILReleased(Python()):
-            handle = connection.driver.prepare(request)
-        var state = KDEResidentState(Int(model._obj_ptr), Int(connection.provider._obj_ptr), key.copy(), handle,
-                                     connection.driver.copy())
-        var owner = KDEResidentOwner(state^, connection.provider, train, weights)
-        handle = -1  # The local native owner also cleans up a failed Python allocation.
-        return PythonObject(alloc=owner^)
-    finally:
-        if handle >= 0:
-            with GILReleased(Python()):
-                connection.driver.release(handle)
-        _ = connection
-        _ = train
-        _ = weights
+# TOMBSTONE: `kde_owner_prepare` (the public door's resident fit owner `_resident`, minted at a query) deleted by
+# lane typed-core-L4 wave 5: KernelDensity's resident fit is its held member state's (dbscan/density_member.mojo
+# `_kde_scores_rows`, the same prepare request). Whole-repo rg: no caller left. Recoverable at the parent of the
+# commit that removed it.
 
 
 def kde_array(shape: List[Int], context: PythonObject) raises -> PythonObject:

@@ -25,10 +25,6 @@ from core.ipca_native_state import IPCAOutputRoom, ipca_output_shape
 from bindings.ipca_descriptor_boundary_door import (
     ipca_connection,
     ipca_route_vendor, ipca_route_numeric_mode,
-    ipca_run_fit,
-    ipca_run_partial,
-    ipca_run_query,
-    ipca_run_free,
 )
 from x_decomp.ipca_descriptor_boundary_run import ipca_resident
 from bindings.decomp_device_route_door import decomp_device_admit, decomp_route_clear

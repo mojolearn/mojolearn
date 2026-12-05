@@ -21,6 +21,7 @@ from bindings.native_numpy_metadata_pack import native_numpy_type
 from bindings.sequence_dtype_native_door import sequence_dtype_classes, sequence_dtype_instance, sequence_dtype_create
 from gemm.f16_widen import f16_bits_to_f32
 from core.training_embedding_inputs import embedding_pack, embedding_cast_refusal
+from core.hotpath_impl import cast_elements
 from bindings.py_cpython_table import cpython_table
 from bindings.optimizer_keys_unpack import optimizer_keys
 from bindings.optimizer_keys_unpack import OPTIMIZER_OPN_EMBEDDING_BACKWARD
@@ -394,10 +395,14 @@ def embedding_indices(value: PythonObject, context: PythonObject, mut buffer_pin
         source_addr = Int(py=py_call(storage.buffer_info)[0])
         _ = leaves^
     var result = new_array([count], "<i4")
-    var entry = py_item(context, nk[].k_embedding_index_cast)
-    if py_type(entry) is not py_item(context, nk[].k_device_finalizer_types)[2]:
-        raise Error("TypeError: embedding requires its connected compiled index cast")
-    if Int(py=py_call(entry, source_addr, source_code, result._addr, 2, count)) != 0:
+    # The index cast is the typed kernel itself (core/hotpath_impl.mojo `cast_elements`, the body the base
+    # binding's by-name `cast_elements` ran), called directly with the GIL released (lane typed-core-L8 wave 5;
+    # was a py_call of the context's `embedding_index_cast` entry with five boxed words, after a type check).
+    var result_addr = Int(py=result._addr)
+    var status = 0
+    with GILReleased(Python()):
+        status = cast_elements(source_addr, source_code, result_addr, 2, count)
+    if status != 0:
         embedding_cast_refusal(source_addr, source_code, count)
     _ = bytes^
     _ = storage^

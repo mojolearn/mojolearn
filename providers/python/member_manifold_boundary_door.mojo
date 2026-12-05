@@ -43,14 +43,14 @@ from bindings.mani_umap_native_door import (
     _umap_check_mode, _umap_mode, _umap_target, _umap_graph_record, _umap_concat_tuple, _umap_config_words,
     _umap_state, _UMAP_SUPPLIED_NO_X,
 )
-from bindings.manifold_settings_native_door import ManifoldSettings, mani_field
+from bindings.manifold_settings_native_door import ManifoldSettings, mani_field, mani_route_context
 from bindings.mani_keys_unpack import mani_keys
 from bindings.admitted_family_door import admit_family_meta
 from bindings.pca_exact_unpack import pca_copied
 from bindings.family_common_pack import family_array
 from bindings.metrics_native_support_door import metric_warn
 from bindings.member_held_view_door import member_held_view, member_held_view_keep, member_held_route_plan
-from bindings.member_view_array_pack import member_view_array
+from bindings.member_view_array_pack import member_view_native_array
 from bindings.umap_graph_input_unpack import umap_graph_input
 from bindings.umap_graph_pack import umap_graph_stores, umap_store_address, umap_graph_pack
 from bindings.operation_names_mani import (
@@ -161,8 +161,9 @@ def _umap_init_images(model: PythonObject, default_mode: PythonObject, context: 
     """'random' / 'pca' (codes 1 and 2): `_umap_initial`'s two images, the 'identical' x_decomp binding and the
     default mode's, into `route.second` / `route.third` and init words 4 .. 9. Returns the two bindings (the
     pins that keep the entries loaded)."""
-    var identical = estimator_binding_routed(model, PythonObject("identical"), "_mojolearn_x_decomp", context)
-    var helper = estimator_binding_routed(model, default_mode, "_mojolearn_x_decomp", context)
+    var identical = estimator_binding_routed(model, PythonObject("identical"), "_mojolearn_x_decomp",
+        mani_route_context(context))
+    var helper = estimator_binding_routed(model, default_mode, "_mojolearn_x_decomp", mani_route_context(context))
     var run = MRun()
     try:
         var k = mk_image(run, "identical", identical, context)
@@ -218,8 +219,10 @@ def manifold_member_admit(model: PythonObject, fields: PythonObject, kind: Int, 
     var validated = umap_parameters_fields(fields, local)
     var config = validated[0]
     var extras = validated[1]
-    # the neighbor search refusal, as umap_parameters_fields made it before lane perf-fix-12a moved it out
-    _ = umap_neighbors_code(fields, Int(py=extras[0]))
+    # the neighbor search refusal, as umap_parameters_fields made it before lane perf-fix-12a moved it out; its
+    # code is the fit's (lane typed-core-L5 wave 5: it was discarded, so a meta caller's fit of neighbors='ivf'
+    # ran the exact search; the public door passes MANIFOLD_FIT_IVF per fit, a meta caller knows no family flag)
+    var neighbors = umap_neighbors_code(fields, Int(py=extras[0]))
     var init = py_get(fields, "init")
     var settings = _mode_word(fields, context, b)
     var mode_object = settings[0]
@@ -236,6 +239,8 @@ def manifold_member_admit(model: PythonObject, fields: PythonObject, kind: Int, 
     route.entry = EntryRef(umap_ops_entry(key), entry_ref_word(key.mode, key.vendor, UMAP_OPERATION_COUNT))
     var init_words = List[Float64](length=10, fill=0.0)
     init_words[0] = Float64(_umap_init_code(init, route))
+    if neighbors != 0:
+        route.flags |= MANIFOLD_FIT_IVF  # the plan's own word: every FIT of this plan, whatever the caller's flags
     var start = PythonObject(None)
     var images = PythonObject(None)
     if init_words[0] == Float64(MANIFOLD_INIT_ARRAY):
@@ -465,7 +470,6 @@ def _umap_keep(model: PythonObject, settings: ManifoldSettings, binding: PythonO
     """PACK AS VIEWS: the rows export copies the training rows ONCE into the state (the old door's copy of X), then
     `_transform_training` and `_transform_embedding` are views of the state's two blocks, pinned by the held owner
     (keyed on their addresses). Returns (training, embedding); the caller writes them in the old PACK order."""
-    var nk = mani_keys()
     call.flags = 0
     call.block = MF_BLOCK_ROWS
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
@@ -476,9 +480,11 @@ def _umap_keep(model: PythonObject, settings: ManifoldSettings, binding: PythonO
     var views: List[Int] = [rows.data, em.data]
     var owner = member_held_view_keep(model, binding, _umap_hold(context), pins, plan, call.state, views^,
         List[Float64]())
-    var output = py_item(context, nk[].k_output_context)
-    return (member_view_array(owner, rows.data, rows.rows, rows.cols, "<f4", output),
-            member_view_array(owner, em.data, n, nc, "<f4", output))
+    # mojolearn Arrays, as the old `_umap_copy` made them (`family_array` over THIS context's Array class, never a
+    # NumPy array). Lane typed-core-L5 wave 5 fix: this read the context's `output_context`, a key the manifold
+    # context does not hold (manifold_input adds it only around a sparse densify), so every UMAP fit raised KeyError
+    return (member_view_native_array(owner, rows.data, rows.rows, rows.cols, "<f4", context),
+            member_view_native_array(owner, em.data, n, nc, "<f4", context))
 
 
 def _umap_public_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObject,
@@ -486,7 +492,7 @@ def _umap_public_fit(model: PythonObject, settings: ManifoldSettings, args: Pyth
     """`UMAP.fit(X, y, graph=None)` / fit_transform; returns the embedding (the caller returns the model for fit)."""
     classical_connect_numpy(context)
     var b = native_loaded_module("builtins")
-    var binding = estimator_binding_routed(model, settings.mode, "_mojolearn_umap", context, False)
+    var binding = estimator_binding_routed(model, settings.mode, "_mojolearn_umap", mani_route_context(context), False)
     var source = args[0]
     var y = args[1]
     var validated = umap_parameters_fields(settings.values, context)
@@ -699,7 +705,7 @@ def _umap_public_transform(model: PythonObject, settings: ManifoldSettings, args
         raise Error("UMAP parameters or numeric mode changed after fit; refit before transform")
     # The fitted route is selected only after the live-mode/refit refusal,
     # so changing a fitted identical model to unavailable fast still says refit.
-    var binding = estimator_binding_routed(model, fitted_mode, "_mojolearn_umap", context, False)
+    var binding = estimator_binding_routed(model, fitted_mode, "_mojolearn_umap", mani_route_context(context), False)
     var x_pin = ArrayPin()
     var x = admit_family_meta(args[0], 2, "X", context, x_pin)
     var training_field = mani_field(settings.values, nk[].k__transform_training, "_transform_training")
@@ -737,8 +743,10 @@ def _umap_public_transform(model: PythonObject, settings: ManifoldSettings, args
         _ = fitted^
         _ = training_pin^
         _ = fitted_pin^
-        held.keeper = member_held_view_keep(model, binding, hold, pins, plan, call.state, views^,
-            List[Float64]())
+        # the two fields the import read are pinned with the route's images: while held, no other array can take
+        # their addresses (the keys), so an equal address is the same field array
+        held.keeper = member_held_view_keep(model, binding, hold, Python.tuple(pins, training_field, fitted_field),
+            plan, call.state, views^, List[Float64]())
         held.state = call.state
         held.plan = plan^
         held.published = True

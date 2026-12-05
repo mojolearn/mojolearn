@@ -166,6 +166,8 @@ comptime MF_BLOCK_EMBEDDING = MEMBER_BLOCK_FAMILY + 1
 #: (bindings/mani_umap_native_door.mojo `_umap_fit` / `_umap_fit_supplied` / `_umap_transform`, recoverable at
 #: the parent of the switch commit) did that the member did not:
 #: FIT: the neighbor search 'ivf' (the door's option bit `UMAP_FIT_WORD_IVF`; the extended layout, as the door).
+#: In `call.flags` (the public door, per fit) or in the plan's `route.flags` (a meta plan, `manifold_member_admit`;
+#: route.flags is this family's word: MEMBER_CAN_NOTICES, 2^27, is its only other bit).
 comptime MANIFOLD_FIT_IVF = 2251799813685248        # 2^51
 #: FIT: hand the entry the curve's words (the door's `out_ab` form, indptr 0) and keep a_, b_ in the state's
 #: words 33, 34: `MF_BLOCK_CURVE`, float64 1 x 2. Without it the curve is not asked, as before.
@@ -509,8 +511,9 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
     var embedding_address = Int(embedding.unsafe_ptr())
     var entry = call[].route.entry.call
     var columns = 0
-    # THE PUBLIC DOOR's words (default off): the 'ivf' option bit, and the curve's words asked.
-    var options = UMAP_FIT_WORD_IVF if (call[].flags & MANIFOLD_FIT_IVF) != 0 else 0
+    # THE PUBLIC DOOR's words (default off): the 'ivf' option bit, and the curve's words asked. A meta plan carries
+    # the 'ivf' bit in its route's family word instead (`manifold_member_admit`, lane typed-core-L5 wave 5): one OR.
+    var options = UMAP_FIT_WORD_IVF if ((call[].flags | call[].route.flags) & MANIFOLD_FIT_IVF) != 0 else 0
     var curve = (call[].flags & MANIFOLD_FIT_CURVE) != 0
     var curve_words = List[Int32](length=4 if curve else 0, fill=Int32(0))
     var curve_address = Int(curve_words.unsafe_ptr()) if curve else 0

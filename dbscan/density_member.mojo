@@ -113,6 +113,8 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_X_ROWS_TESTED
+from core.member_abi import MEMBER_X_UNTESTED, MEMBER_WEIGHTS_TESTED
+from neighbors.neighbors_kde_run import kde_query_finite_status
 from core.member_families import MEMBER_FAMILY_DENSITY
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -517,7 +519,10 @@ def _kde_fit(slot: _Slot, call: _Call) raises:
         if call[].weights.rows * call[].weights.cols != rows:
             raise Error("sample_weight.shape == (" + String(call[].weights.rows * call[].weights.cols)
                 + ",), expected (" + String(rows) + ",)!")
-        _kde_weights_check(_F32P(unsafe_from_address=call[].weights.data), rows)
+        if (call[].flags & MEMBER_WEIGHTS_TESTED) == 0:
+            # MEMBER_WEIGHTS_TESTED (lane typed-core-L4 wave 5: the class's public adapter, whose weight admission
+            # scanned them, or whose hold re-borrows the fitted `_w` the old door read unchecked): no second scan.
+            _kde_weights_check(_F32P(unsafe_from_address=call[].weights.data), rows)
         weights = call[].weights.data
     _release_resident(slot, call)
     slot[].clear()
@@ -675,6 +680,11 @@ def _kde_scores_rows(slot: _Slot, call: _Call, x: MemberScopeRows, want_total: B
         admitted_finite_refuse(Int(status[0]), "KernelDensity")
         _ = status^
     else:
+        if (call[].flags & MEMBER_X_UNTESTED) != 0 and not x.resident:
+            # The class's host route tested its queries with one parallel scan before the entry's own checks
+            # (bindings/kde_public_native_pack.mojo `_kde_scores`, lane typed-core-L4 wave 5: its public adapter
+            # hands them untested); the resident route's entry tests them behind its upload (the status above).
+            admitted_finite_refuse(kde_query_finite_status(x.source, queries * d), "KernelDensity")
         total = driver.query(kde_query_request(slot[].train, x.source, slot[].weights, dst, slot[].rows,
             queries, d, slot[].bandwidth, has_weights, want_total, slot[].kernel, slot[].kde_metric))
     _ = scratch^

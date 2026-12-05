@@ -43,6 +43,10 @@ optional trailing words (the export's `len(params) > i` tests become
   ANN_OP_IVF_RABITQ_BUILD     a 7 [x, centers, offsets, list_indices, codes, norms, ips]
                               p n, dim, n_lists, kmeans_n_iters, seed                               -> n
   ANN_OP_CAGRA_BUILD          a 2 [x, graph_out]  p n, d, intermediate_graph_degree, graph_degree   -> n
+  ANN_OP_REFINE               a 5 [dataset, queries, candidates (int32 m x k0, < 0 padding), out_d, out_i]
+                              p n, d, m, k0, k[, root[, status[, scope block]]]                     -> m
+  ANN_OP_KNN_GRAPH            a 3 [x, out_d, out_i]  p n, d, k, method, n_lists, n_probes, random_state, root
+                              -> the method run
 The t-SNE float words are rounded to Float32 by the body, the same
 `Float32(Float64(py=...))` rounding the Python export applies, so the bits
 are unchanged. The resident operations exist on the device column only (the
@@ -62,6 +66,15 @@ ANN_OP_IVF_PQ_REGISTER_BUILT, called with the GIL HELD, takes the ticket and
 registers the index in the resident registry: its handle. So no registry
 access happens without the GIL and no build holds it. The CPU column keeps
 no resident index and refuses both.
+
+The two public functions (lane typed-core-L8 wave 5: operations 16 and 17,
+appended; the bodies of the `x_ann_refine` / `x_ann_knn_graph` exports, which
+now call the same `*_run` bodies): `refine` and `knn_graph`
+(bindings/neighbors_ann_native_door.mojo), called with the GIL released. Refine's status word: the dataset's and queries' finite
+status (the device column tests them behind their uploads, the CPU column
+with one parallel scan before the cells); its scope block: the door's
+`resident()` block (bindings/function_scope_door.mojo `ScopeBlock`), read by
+the device column only, as the exports read it.
 """
 from core.entry_table import entry_table_publish, entry_table_read
 from core.native_descriptor_abi import NativeDescriptorCall
@@ -85,7 +98,9 @@ comptime ANN_OP_IVF_PQ_REGISTER_BUILT = 12
 comptime ANN_OP_IVF_SQ_BUILD = 13
 comptime ANN_OP_IVF_RABITQ_BUILD = 14
 comptime ANN_OP_CAGRA_BUILD = 15
-comptime ANN_OPERATION_COUNT = 16
+comptime ANN_OP_REFINE = 16
+comptime ANN_OP_KNN_GRAPH = 17
+comptime ANN_OPERATION_COUNT = 18
 
 
 def ann_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
@@ -182,6 +197,16 @@ def ann_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         a_hi = 2
         p_lo = 4
         p_hi = 4
+    elif operation == ANN_OP_REFINE:
+        a_lo = 5
+        a_hi = 5
+        p_lo = 5
+        p_hi = 8
+    elif operation == ANN_OP_KNN_GRAPH:
+        a_lo = 3
+        a_hi = 3
+        p_lo = 8
+        p_hi = 8
     else:
         raise Error("ann ops: unknown operation " + String(operation))
     if na < a_lo or na > a_hi or np < p_lo or np > p_hi or nf != want_f:
@@ -332,3 +357,14 @@ def ann_pq_register_built_call(entry: NativeDescriptorCall, ticket: Int) raises 
     var ints: List[Int] = [ticket]
     var floats = List[Float64]()
     return native_descriptor_call(entry, ANN_OP_IVF_PQ_REGISTER_BUILT, addresses, ints, floats)
+
+
+def ann_function_call(entry: NativeDescriptorCall, operation: Int, addresses: List[Int],
+                      words: List[Int]) raises -> Int:
+    """One of the public functions' operations (ANN_OP_REFINE, ANN_OP_KNN_GRAPH) with the export's address and
+    parameter lists, called with the GIL released by the caller (lane typed-core-L8 wave 5). Returns what the
+    export returned: m (refine) or the method run (knn_graph)."""
+    if operation != ANN_OP_REFINE and operation != ANN_OP_KNN_GRAPH:
+        raise Error("ann ops: " + String(operation) + " is not a public function operation")
+    var floats = List[Float64]()
+    return native_descriptor_call(entry, operation, addresses, words, floats)

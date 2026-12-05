@@ -5,16 +5,14 @@
 # MDS (`fit`, `fit_transform`) and LocallyLinearEmbedding (`fit`,
 # `fit_transform`, `transform`).
 #
-# Door shape (lane entangled-mkit, 2026-11-12): UNPACK reads the settings into
-# typed plans (the Python methods' refusals, same wording), admits the decomp
-# binding (and the process-default helper binding) into the typed kit
-# (bindings/mani_kit.mojo `mk_image`) and the fitted `_ManifoldMatrix` owners
-# (`mk_fitted`); RUN (bindings/mani_decomp_run.mojo on bindings/mani_kit_run.mojo)
-# does the fit or transform with the GIL released, holding no Python object;
-# PACK builds the public Arrays and publishes every fitted field once at the
-# end, then returns the operation's pool ids. X is admitted as the first RUN
-# step, so the refusals keep their order: the settings checks the Python
-# methods made before reading X, X's own refusals, then the rest.
+# What is left here (lane typed-core-L5, wave 5): every fit and transform of
+# the four is a member door over the decomposition member
+# (providers/python/member_xdecomp_boundary_door.mojo, core/xdecomp_member.mojo
+# kinds 16-19, the same RUN functions of bindings/mani_decomp_run.mojo). This
+# file keeps the UNPACK pieces those doors and the member admits share (the
+# settings reads and refusals in the Python methods' words, `mani_iso_plan`,
+# `mani_lle_plan`, the metric spec) and the two metadata reads
+# (`vendor_used`, `numeric_mode_used`).
 # Runtime/vendor evidence is pending.
 # Kept inline tombstones of the steps that moved to bindings/mani_decomp_run.mojo (permanent record):
         # TOMBSTONE: the host assembly of T (a j x j host matrix of the batch's
@@ -25,38 +23,16 @@
     # Restore: git apply experiments/removed/MOJOLEARN_LLE_FAST_DEV_LU.patch
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
-from std.python._cpython import GILReleased
 from bindings.native_loaded_module_door import native_loaded_module
-from bindings.py_balanced import py_call, py_get, py_setitem, py_contains, py_type
-from bindings.classical_attributes_door import classical_connect_numpy
+from bindings.py_balanced import py_call, py_contains, py_type
 from core.device_route import device_mode_word
-from bindings.admitted_family_door import admit_family_meta
 from providers.python.estimator_binding_pyapi_door import estimator_binding_routed
-from bindings.manifold_settings_native_door import ManifoldSettings, mani_field
-from bindings.operation_names_mani import (
-    MANI_OPN_FAMILY_MANI_CMDS_FIT,
-    MANI_OPN_FAMILY_MANI_CMDS_FIT_TRANSFORM,
-    MANI_OPN_FAMILY_MANI_ISO_FIT,
-    MANI_OPN_FAMILY_MANI_ISO_FIT_TRANSFORM,
-    MANI_OPN_FAMILY_MANI_ISO_RECONSTRUCTION_ERROR,
-    MANI_OPN_FAMILY_MANI_ISO_TRANSFORM,
-    MANI_OPN_FAMILY_MANI_LLE_FIT,
-    MANI_OPN_FAMILY_MANI_LLE_FIT_TRANSFORM,
-    MANI_OPN_FAMILY_MANI_LLE_TRANSFORM,
-    MANI_OPN_FAMILY_MANI_MDS_FIT,
-    MANI_OPN_FAMILY_MANI_MDS_FIT_TRANSFORM,
-)
+from bindings.manifold_settings_native_door import ManifoldSettings, mani_field, mani_route_context
 from bindings.manifold_scalar_native_door import manifold_number
-from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin
-from bindings.metrics_native_support_door import metric_warn
 from bindings.family_common_unpack import family_repr, family_str, family_is_str, family_is_int, family_type_name
-from bindings.mani_kit_door import mk_image, mk_fitted, mk_keep, mk_owner, mk_out, mk_out2, mk_finish, mk_seed_word
-from bindings.mani_kit_run import MRun
+from bindings.mani_kit_door import mk_seed_word
 from bindings.mani_decomp_run import (
-    MANI_METRIC_PRECOMPUTED, MANI_METRIC_EUCLIDEAN, LLE_STANDARD, LLE_LTSA, LLE_HESSIAN, LLE_MODIFIED,
-    MDS_INIT_ARRAY, MDS_INIT_CLASSICAL, MDS_INIT_RANDOM, MdsPlan, IsoPlan, IsoFit, IsoState, LlePlan, LleFit,
-    cmds_core, mds_dissimilarity_run, mds_fit_run, iso_fit_run, iso_transform_run, iso_reconstruction_error_run,
-    lle_fit_run, lle_transform_run,
+    MANI_METRIC_PRECOMPUTED, MANI_METRIC_EUCLIDEAN, LLE_STANDARD, LLE_LTSA, LLE_HESSIAN, LLE_MODIFIED, IsoPlan, LlePlan,
 )
 from bindings.mani_keys_unpack import mani_keys
 from bindings.py_balanced import py_item
@@ -120,25 +96,6 @@ def _mani_float(value: PythonObject, context: PythonObject) raises -> Float64:
 def _mani_f32(v: Float64) -> Float64:
     """`_f32(v)`: rounded once to float32."""
     return Float64(Float32(v))
-
-
-def _mani_kit(mut run: MRun, mode: PythonObject, binding: PythonObject, context: PythonObject) raises -> Int:
-    """UNPACK `_Kit(mode)`: `binding` is the decomp binding the shell resolved
-    for `mode`."""
-    return mk_image(run, String(py=py_call(builtin_types()[].t_str, mode)), binding, context)
-
-
-def _mani_x(mut run: MRun, k: Int, x: ArrayMetadata) raises -> Int:
-    """RUN step 1: X admitted into the kit (`k.from_snapshot(x, "X")`), the
-    GIL released; the caller keeps `x` alive."""
-    var m = -1
-    var address = x.source.addr
-    var rows = x.source.rows
-    var cols = x.source.cols
-    var ndim = len(x.shape)
-    with GILReleased(Python()):
-        m = run.from_snapshot(k, address, rows, cols, ndim, "X")
-    return m
 
 
 def _mani_check(model: PythonObject, fields: PythonObject, attr: String) raises:
@@ -211,37 +168,11 @@ def _mani_metric(metric: PythonObject, metric_params: PythonObject, who: String,
 
 
 # ---------------------------------------------------------------- ClassicalMDS
-def _cmds_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObject, x: ArrayMetadata, context: PythonObject) raises -> PythonObject:
-    """`ClassicalMDS.fit(X)`; returns embedding_."""
-    classical_connect_numpy(context)
-    var fields = settings.values
-    var mode = settings.mode
-    var run = MRun()
-    var nk = mani_keys()
-    try:
-        var k = _mani_kit(run, mode, args[0], context)
-        var m = _mani_x(run, k, x)
-        var spec = _mani_metric(mani_field(fields, nk[].k_metric, "metric"), mani_field(fields, nk[].k_metric_params, "metric_params"), "ClassicalMDS",
-                                context)
-        var nc = _mani_int(mani_field(fields, nk[].k_n_components, "n_components"), context)
-        var got = Tuple[Int, Int, Int](-1, -1, -1)
-        with GILReleased(Python()):
-            got = cmds_core(run, k, m, spec[0], spec[1], nc)
-        _ = x  # the admitted X stays alive through the RUN above
-        # PACK
-        var dissimilarity = mk_out2(run, got[0], context)
-        var values = mk_out(run, got[1], Python.tuple(run.c(got[1])), context)
-        var embedding = mk_out2(run, got[2], context)
-        var owner = mk_owner(run, got[2])
-        py_setitem(settings.fields, nk[].k_numeric_mode_, mode)
-        py_setitem(settings.fields, nk[].k_dissimilarity_matrix_, dissimilarity)
-        py_setitem(settings.fields, nk[].k_eigenvalues_, values)
-        py_setitem(settings.fields, nk[].k_embedding_m_, owner)
-        py_setitem(settings.fields, nk[].k_embedding_, embedding)
-        py_setitem(settings.fields, nk[].k_n_features_in_, PythonObject(run.c(m)))
-        return embedding
-    finally:
-        mk_finish(run, context)
+# TOMBSTONE-NOTE (lane typed-core-L5, wave 5): `_cmds_fit` (and the `_mani_kit` / `_mani_x` helpers only it still
+# used, `_mani_arguments`, `mani_decomp_operation`) are gone: ClassicalMDS fit / fit_transform are `cmds_public_fit`
+# over the decomposition member (providers/python/member_xdecomp_boundary_door.mojo; core/xdecomp_member.mojo kind
+# 19, the same `cmds_core`), dispatched by bindings/manifold_native_pack.mojo; recoverable at the parent of the
+# switch commit.
 
 
 # ---------------------------------------------------------------- MDS
@@ -341,38 +272,16 @@ def mani_lle_plan(fields: PythonObject, context: PythonObject) raises -> LlePlan
 # recoverable at 302806a6dd.
 
 
-def _mani_arguments(model: PythonObject, settings: ManifoldSettings, args: PythonObject,
-                    context: PythonObject) raises -> PythonObject:
-    # Public shells hand over settings and buffers only. Resolve both legacy
-    # binding slots after crossing the native boundary. Explicit modules remain
-    # supported for internal/legacy callers and are admitted by mk_image.
-    # The images are the ESTIMATOR'S: its binding route (the shared estimator
-    # door) holds the x_decomp module of its device per mode object, so a
-    # `device="cpu"` estimator beside a GPU set runs the CPU image.
-    if len(args) < 2:
-        raise Error("TypeError: manifold operation requires two binding slots")
-    var requested = settings.mode
-    var binding = args[0]
-    if binding is None:
-        binding = estimator_binding_routed(model, requested, "_mojolearn_x_decomp", context)
-    var default_binding = args[1]
-    if default_binding is None:
-        default_binding = estimator_binding_routed(model, settings.default_mode, "_mojolearn_x_decomp", context)
-    var resolved = Python.list(binding, default_binding)
-    for i in range(2, len(args)):  # driver-loop: over (args: fixed public operation argument envelope): bounded by the public signature
-        _ = py_call(resolved.append, args[i])
-    return py_call(builtin_types()[].t_tuple, resolved)
-
-
 def mani_decomp_vendor_used(model: PythonObject, settings: ManifoldSettings,
                             context: PythonObject) raises -> PythonObject:
     """`vendor_used` of Isomap, LocallyLinearEmbedding, MDS and ClassicalMDS:
     the vendor word of the x_decomp image the estimator's binding route
     names (`cpu` for a `device="cpu"` estimator beside a GPU set), the
-    route every fit and transform of these four takes (`_mani_arguments`).
+    route every fit and transform of these four takes (the member doors'
+    `_mani_binding`, providers/python/member_xdecomp_boundary_door.mojo).
     Selected by the fitted mode when there is one, else the request."""
     var mode = settings.fitted if settings.fitted is not None else settings.mode
-    var binding = estimator_binding_routed(model, mode, "_mojolearn_x_decomp", context)
+    var binding = estimator_binding_routed(model, mode, "_mojolearn_x_decomp", mani_route_context(context))
     return py_call(binding.x_decomp_vendor)
 
 
@@ -383,18 +292,5 @@ def mani_decomp_numeric_mode_used(model: PythonObject, settings: ManifoldSetting
     the binding route `mani_decomp_vendor_used` reads names (its compiled
     `x_decomp_numeric_mode`: 1 identical, 0 fast). Metadata, in no loop."""
     var mode = settings.fitted if settings.fitted is not None else settings.mode
-    var binding = estimator_binding_routed(model, mode, "_mojolearn_x_decomp", context)
+    var binding = estimator_binding_routed(model, mode, "_mojolearn_x_decomp", mani_route_context(context))
     return PythonObject(device_mode_word(Int(py=py_call(binding.x_decomp_numeric_mode))))
-
-
-def mani_decomp_operation(model: PythonObject, settings: ManifoldSettings, operation: Int, var args: PythonObject,
-                          x: Optional[ArrayMetadata], context: PythonObject) raises -> PythonObject:
-    """args = (optional decomp binding, optional default binding, X[, init])."""
-    args = _mani_arguments(model, settings, args, context)
-    if operation == MANI_OPN_FAMILY_MANI_CMDS_FIT:
-        _ = _cmds_fit(model, settings, args, x.value(), context)
-        return model
-    if operation == MANI_OPN_FAMILY_MANI_CMDS_FIT_TRANSFORM:
-        return _cmds_fit(model, settings, args, x.value(), context)
-    # Unreachable from the entry (an unknown name is refused there by name).
-    raise Error("RuntimeError: unknown manifold operation code " + String(operation))

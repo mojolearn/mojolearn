@@ -119,12 +119,14 @@ A state fitted without word 11 refuses both in words.
 FIT NOTICES (Forest: MEMBER_CAN_NOTICES; Tree has none since 2026-11-24): `MEMBER_BLOCK_NOTICES` by name,
 one `MEMBER_NOTICE_FOREST` with the fit's notice mask (core/member_notices.mojo);
 never in the index walk, empty after an import.
+THE PREDICT SNAPSHOT, by name only: `FM_BLOCK_SNAPSHOT` (`MEMBER_BLOCK_FAMILY + 8`) int64 1 x 1, the slot's
+snapshot handle after the route is built (`_ensure_prepared`); the explainers' device-model gate asks it.
 
 The state (the five arrays, the snapshot handle) is OWNED by its slot in a
 process-wide store of fixed chunks: a slot never moves, the lock covers
 mint, free and the handle lookup only. Members are independent: a caller
 runs them on its own workers, one handle each. The snapshot is prepared once,
-at the first predict / predict_proba / score after a fit or import, as the
+at the first predict / predict_proba / score (or `FM_BLOCK_SNAPSHOT` export) after a fit or import, as the
 estimator's own predict door does (a state only fitted and published or
 freed uploads nothing); concurrent first predicts of one state build it
 once under the slot's own lock word (`_ensure_prepared`). It is released at
@@ -175,6 +177,7 @@ from core.host_entry_table_calls import fh_vote, fh_groves_prepare, fh_groves_pr
 from core.member_notices import member_notice_add, MEMBER_NOTICE_FOREST, MEMBER_NOTICE_WORDS
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from std.atomic import Atomic, Ordering
+from xtrees.trees_resident_counts import trees_resident_built, trees_resident_released
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -210,6 +213,14 @@ comptime FM_FLAG_FIT_DST = 137438953472
 #: as the shard door's ForestFit `tree_start` (the trees' seeds and ids start there). Family-local flag; off (every
 #: older caller), a fit starts at tree 0 as before.
 comptime FM_FLAG_TREE_START = 274877906944
+#: THE PREDICT SNAPSHOT (wave 5 audit A3b): an EXPORT of `FM_BLOCK_SNAPSHOT`, by name only (never in the index
+#: walk), builds the state's predict route and snapshot if no predict has yet (`_ensure_prepared`: the same one
+#: build a first predict makes, kept in the slot) and returns a view of the slot's snapshot handle word, int64
+#: 1 x 1 (0: the route keeps none, the sequential walk or a saved model's host route). The forest explainers'
+#: device-model gate asks it, so a model both explained and predicted uploads its forest once (the door's
+#: explainers shared the predict snapshot of the tree resident table). Valid until the state's next fit,
+#: import or free. Family-local block; nothing else asks it.
+comptime FM_BLOCK_SNAPSHOT = MEMBER_BLOCK_FAMILY + 8
 comptime _HEAD = FM_HEAD
 comptime _BLOCKS = 6
 comptime _SLOTS_WORD = FM_WORD_SLOTS
@@ -272,6 +283,9 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
     var labels: Bool
     var snapshot: Int
     var release_op: Int
+    #: the kept snapshot's bytes as the tree resident counts record them (xtrees/trees_resident_counts.mojo;
+    #: wave 5 lane L3c), 0 with no snapshot
+    var snapshot_bytes: Int
     #: 1 once the predict route words and snapshot above are built for the
     #: current fit or import (lazily, at the first predict / score; lane
     #: fx-audit, audit-trees F2), read with acquire; `prepare_lock` is the
@@ -332,6 +346,7 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
         self.labels = False
         self.snapshot = 0
         self.release_op = 0
+        self.snapshot_bytes = 0
         self.prepared = 0
         self.prepare_lock = 0
         self.caps = -1
@@ -340,6 +355,8 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
         self.host_groves = 0
 
 
+# The store's SharedSlot version is 4 (names ...MemberStoreV4 in the three member files; wave 5 lane L3c: the slot
+# gained `snapshot_bytes`).
 struct ForestMemberStore(Defaultable, Movable):
     var synchronization: List[Int64]
     var chunks: List[List[ForestMemberSlot]]
@@ -360,13 +377,13 @@ comptime _SlotPtr = MutPointer[ForestMemberSlot, MutUntrackedOrigin]
 def _slot_address[name: StaticString](index: Int) raises -> Int:
     # Under the store's lock. A chunk's buffer is allocated once and never
     # grows, so the address stays valid after the lock is released.
-    var store = SharedSlot[ForestMemberStore, name, 3].get_or_create_ptr()
+    var store = SharedSlot[ForestMemberStore, name, 4].get_or_create_ptr()
     return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[ForestMemberSlot]()
 
 
 def fm_store_address[name: StaticString]() raises -> Int:
     """A stable nonzero address of the store (the publisher word)."""
-    return Int(SharedSlot[ForestMemberStore, name, 3].get_or_create_ptr())
+    return Int(SharedSlot[ForestMemberStore, name, 4].get_or_create_ptr())
 
 
 def _mint[name: StaticString](words: _F64P, count: Int) raises -> Int:
@@ -381,7 +398,7 @@ def _mint[name: StaticString](words: _F64P, count: Int) raises -> Int:
         raise Error("member ABI: the forest member's out-of-bag word is 0 or 1")
     if words[FM_WORD_OOB] != 0.0 and words[1] != 0.0:
         raise Error("NotImplementedError: mojolearn: the ExtraTrees fit computes no out-of-bag outputs")
-    var store = SharedSlot[ForestMemberStore, name, 3].get_or_create_ptr()
+    var store = SharedSlot[ForestMemberStore, name, 4].get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -423,6 +440,7 @@ def _mint[name: StaticString](words: _F64P, count: Int) raises -> Int:
         _clear_oob(slot)
         slot[].fit_loop = [-1.0, -1.0]
         slot[].snapshot = 0
+        slot[].snapshot_bytes = 0
         slot[].prepared = 0
         slot[].caps = -1
         slot[].has_host = False
@@ -435,7 +453,7 @@ def _mint[name: StaticString](words: _F64P, count: Int) raises -> Int:
 def _lookup[name: StaticString](handle: Int, release: Bool) raises -> Int:
     """The slot address of a live handle. A released handle, a handle of
     another store or a made-up integer is refused: never a stale read."""
-    var store = SharedSlot[ForestMemberStore, name, 3].get_or_create_ptr()
+    var store = SharedSlot[ForestMemberStore, name, 4].get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -489,6 +507,8 @@ def _release_snapshot(slot: _SlotPtr):
         return
     var handle = slot[].snapshot
     slot[].snapshot = 0
+    trees_resident_released(slot[].snapshot_bytes)
+    slot[].snapshot_bytes = 0
     try:
         xf_snapshot_release(slot[].key, slot[].release_op, handle)
     except:
@@ -643,6 +663,11 @@ def _prepare(slot: _SlotPtr, key: EntryRef) raises:
         slot[].snapshot = xf_resident_prepare(key, model, slot[].features, slot[].trees, slot[].outputs,
             state.ordered)
         slot[].release_op = XF_RESIDENT_RELEASE
+    if slot[].snapshot != 0:
+        # The tree resident counts (wave 5 lane L3c): the table's bytes of a forest snapshot, the five flat
+        # arrays at 4 bytes an item (bindings/forest_predict_run.mojo `forest_snapshot_prepare` at f2ed0dbf1e).
+        slot[].snapshot_bytes = 4 * ((slot[].trees + 1) + 3 * slot[].nodes + slot[].nodes * slot[].outputs)
+        trees_resident_built(slot[].snapshot_bytes)
 
 
 def _unprepared(slot: _SlotPtr, key: EntryRef):
@@ -1426,6 +1451,9 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         call[].dst = MemberMatrix(Int(slot[].oob_score.unsafe_ptr()), 1, 1, MEMBER_F64)
     elif block == FM_BLOCK_FIT_LOOP:
         call[].dst = MemberMatrix(Int(slot[].fit_loop.unsafe_ptr()), 1, 2, MEMBER_F64)
+    elif block == FM_BLOCK_SNAPSHOT:
+        _ensure_prepared(slot)
+        call[].dst = MemberMatrix(Int(UnsafePointer(to=slot[].snapshot)), 1, 1, MEMBER_I64)
     else:
         raise Error("member ABI: a forest member has no fitted block " + String(block))
     call[].block = block

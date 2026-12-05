@@ -87,6 +87,7 @@ from bindings.native_owner_registry_run import native_owner_no_pins
 from gaussian_process.gp_native_provider import GPProviderAPI
 from core.gp_entry_table import GPEntryKey, GP_COLUMN_DEVICE, gp_entry_vendor, gp_table_publish
 from gaussian_process.gp_member import gp_member_publish
+from cholesky.cholesky_member import cholesky_member_publish
 from bindings.py_balanced import py_setattr
 from gaussian_process.gp_native_device import GPDeviceKernels
 from core.shared_slot import SharedSlot
@@ -1374,6 +1375,10 @@ def build__mojolearn_gp() -> PythonObject:
         var member_vendor = gp_entry_vendor(COMPILED_VENDOR)
         if member_vendor > 0:
             gp_member_publish(Int(GLOBAL_NUMERIC_MODE), member_vendor, Int(GP_DEVICE_NATIVE_API.get_or_create_ptr()))
+            # Cholesky's member entry (cholesky/cholesky_member.mojo, family 38; lane typed-core-L5, wave 5): its
+            # device route runs on this image's GP table.
+            cholesky_member_publish(Int(GLOBAL_NUMERIC_MODE), member_vendor,
+                                    Int(GP_DEVICE_NATIVE_API.get_or_create_ptr()))
         return published
     except e:
         abort(String("failed to create _mojolearn_gp: ", e))

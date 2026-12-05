@@ -249,7 +249,7 @@ from x_prep.prep_stateless_native_run import (
     _quantile_program, _power_program,
 )
 from core.preprocessing_program import prep_program_stage as _stage
-from bindings.prep_encode_prog_run import EncProgram, enc_sel_chunks, SCRATCH_SPAN, ENC_ROW_BLOCK
+from bindings.prep_encode_prog_run import EncProgram, enc_sel_chunks, SCRATCH_SPAN, ENC_ROW_BLOCK, OUT_MARK
 from bindings.prep_encode_kbins_run import (
     KBinsFit, KBinsApply, KBinsInverse, kbins_fit_stage, kbins_transform_stage, kbins_inverse_stage,
     enc_weights_stage, KB_DRAW_NONE, KB_DRAW_PLAIN, KB_DRAW_WEIGHTED, KB_RNG_WORDS,
@@ -1702,6 +1702,14 @@ def _apply_power(slot: _Slot, call: _Call, inverse: Bool) raises:
     _ = arena^
 
 
+def _enc_arena_words(prog: EncProgram, route_flags: Int) -> Int:
+    # The host arena `_enc_run` runs a program in (the door's `EncProg.run_caps` storage): the host words, and the
+    # scratch words unless the route keeps scratch on the device (lane pyout-w5-L6: split out of `_enc_run`, the
+    # same arithmetic, so the spline fit's caller-arena layout is sized by the one rule).
+    var device_scratch = prog.scratch_size > 0 and (route_flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0
+    return prog.host + (0 if device_scratch else prog.scratch_size)
+
+
 def _enc_run(call: _Call, mut prog: EncProgram, second: Int, output: Int, scoped: Bool = True) raises -> HostZeroArena:
     """`_enc_run` with one second buffer (owner 1)."""
     var seconds: List[Int] = [second]
@@ -1736,9 +1744,8 @@ def _enc_run(call: _Call, mut prog: EncProgram, seconds: List[Int], output: Int,
             inputs.append(XprepRunInput(record.offset, record.words, address, -1, False, 0, False, 0, 0, 0))
     var host = prog.host
     var scratch = prog.scratch_size
-    var device_scratch = scratch > 0 and (call[].route.flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0
     # `at` nonzero: the caller's zeroed arena of the program's host words (MEMBER_DST_ARENA; lane pyout-w4g-L6).
-    var arena = HostZeroArena(unallocated=True) if at != 0 else HostZeroArena(max(host + (0 if device_scratch else scratch), 1))
+    var arena = HostZeroArena(unallocated=True) if at != 0 else HostZeroArena(max(_enc_arena_words(prog, call[].route.flags), 1))
     _execute_at(call, at if at != 0 else Int(arena.unsafe_ptr()), host, scratch,
         output if prog.out_words > 0 else 0, prog.out_words, prog.stage_words(), inputs, prog.inout_ranges)
     _ = held^  # the fold words X's record addresses live past the run
@@ -2113,30 +2120,25 @@ def _spline_width(words: MutPointer[Float64, MutUntrackedOrigin], d: Int) -> Int
     return spline_features(d, nk, Int(words[1]), Int(words[4]) == SPL_PERIODIC, words[7] != 0.0)
 
 
-def _fit_spline(slot: _Slot, call: _Call) raises:
-    """The encode door's `_spline_fit`: the weights check, the knots program
-    (col_stats, the given / quantile / uniform base knots, spline_knots) and,
-    on the image's fused route, the spline_apply of X in the same program
-    (the door's fused fit_transform); the missing-value refusal, in the
-    door's words and order."""
-    var estimator = _name(slot)
-    _whole(call, estimator)
-    _dense(call[].x, "X", estimator)
-    if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM:
-        member_unsupported(estimator, call[].fit_output)
-    var n = _rows(call)
-    var d = call[].x.cols
-    if n < 2:
-        raise Error("Found array with " + String(n) + " sample(s) (shape=(" + String(n) + ", " + String(d)
-                    + ")) while a minimum of 2 is required by SplineTransformer.")
-    var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
+def prep_spline_features(words: List[Float64], d: Int) -> Int:
+    """`_spline_width` over a fit plan's kind words (lane pyout-w5-L6: the public adapter sizes the fused
+    fit_transform's output from the same words the member fits with). Pure arithmetic."""
+    var width = _spline_width(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())), d)
+    _ = len(words)  # the words live past the read above
+    return width
+
+
+def _spline_fit_request(w: MutPointer[Float64, MutUntrackedOrigin], n: Int, d: Int, weighted: Bool, positive: Int,
+    apply: Bool) raises -> SplineFit:
+    """The fit's typed request from the kind's words `w` (lane pyout-w5-L6: split out of `_fit_spline`, unchanged):
+    the user's knots checked and packed column-major, the n_knots and periodic refusals, in the door's words and
+    order. `positive`: the weights' positive count (read only with `weighted`)."""
     var k = Int(w[1])
     var kind = Int(w[2])
     var extrap = Int(w[4])
     var bias = w[7] != 0.0
     var fused = w[8] != 0.0
     var blocked = w[9] != 0.0
-    var weights = _weights_check(call, n, estimator, blocked, w[10] != 0.0)
     var nk = Int(w[3])
     var cols = List[Float64]()
     if kind == SPL_KNOTS_GIVEN:
@@ -2163,33 +2165,108 @@ def _fit_spline(slot: _Slot, call: _Call) raises:
     if periodic and nk <= k:
         raise Error("mojolearn: Periodic splines require degree < n_knots. Got n_knots=" + String(nk) + " and "
                     + "degree=" + String(k) + ".")
-    var features = spline_features(d, nk, k, periodic, bias)
-    var wd = nk + 2 * k
+    return SplineFit(n, d, 0, k, nk, kind, cols^, extrap, bias, weighted, 1 if weighted else -1, positive, fused,
+                     blocked, apply)
+
+
+def prep_spline_fit_dst_arena(words: List[Float64], n: Int, d: Int, weighted: Bool, positive: Int,
+    route_flags: Int) -> PrepDstArena:
+    """The door's arena of SplineTransformer's FUSED fit_transform (its `_spline_fit(fuse=True)`, before lane
+    pyout-w5-L6): the words `spline_fit_stage` lays out with the apply stage, built here from the kind's words exactly
+    as the member builds them (`_spline_fit_request`), with `positive` of the n weights positive (n: the caller has
+    not seen the weights; the member checks the arena's size against its own program and, when zero weights moved
+    the layout, refuses and answers the real count in `call.value`, so the caller sizes again, as the door sized its
+    arena after its weights check). An output in the image's output region: `words` 0, `out` 0 (the caller hands
+    the door's output store). A refusal (the knots checks, the Int32 bound): `words` 0, `out` -1, and the member
+    raises it in the door's words before it touches dst. Pure arithmetic over a program build, no run."""
+    try:
+        var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()))
+        var prog = EncProgram(w[10] != 0.0)
+        var plan = spline_fit_stage(prog, _spline_fit_request(w, n, d, weighted, positive, True),
+                                    (route_flags & PREP_ROUTE_OUT) != 0)
+        prog.check_bound()
+        _ = len(words)  # the words live past the reads above
+        if plan.applied == OUT_MARK:
+            return PrepDstArena(0, 0)
+        return PrepDstArena(_enc_arena_words(prog, route_flags), plan.applied)
+    except:
+        return PrepDstArena(0, -1)
+
+
+def _fit_spline(slot: _Slot, call: _Call) raises:
+    """The encode door's `_spline_fit`: the weights check, the knots program
+    (col_stats, the given / quantile / uniform base knots, spline_knots) and,
+    on the image's fused route, the spline_apply of X in the same program
+    (the door's fused fit_transform); the missing-value refusal, in the
+    door's words and order. Lane pyout-w5-L6: the fused fit_transform runs in
+    the caller's arena under MEMBER_DST_ARENA (`prep_spline_fit_dst_arena`,
+    the door's storage, taken with the door's `xprep_take`): no copy. An arena
+    of another size is refused before the run; with weights, `call.value`
+    then answers their positive count (zero weights move the layout)."""
+    var estimator = _name(slot)
+    _whole(call, estimator)
+    _dense(call[].x, "X", estimator)
+    if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM:
+        member_unsupported(estimator, call[].fit_output)
+    var n = _rows(call)
+    var d = call[].x.cols
+    if n < 2:
+        raise Error("Found array with " + String(n) + " sample(s) (shape=(" + String(n) + ", " + String(d)
+                    + ")) while a minimum of 2 is required by SplineTransformer.")
+    var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
+    var k = Int(w[1])
+    var fused = w[8] != 0.0
+    var blocked = w[9] != 0.0
+    var weights = _weights_check(call, n, estimator, blocked, w[10] != 0.0)
     # The door fuses fit_transform only on the image's fused route and
     # without extrapolation='error' (whose limits the transform checks).
     var apply = call[].fit_output == MEMBER_OP_TRANSFORM and fused and w[5] == 0.0
+    var request = _spline_fit_request(w, n, d, weights.given, weights.positive, apply)
+    var nk = request.knots
+    var features = spline_features(d, nk, k, request.extrapolation == SPL_PERIODIC, request.bias)
+    var wd = nk + 2 * k
+    var in_arena = False
     if apply:
+        # MEMBER_DST_ARENA: the caller's arena of the door's layout (`prep_spline_fit_dst_arena`; the output stays
+        # there at the program's `applied` words), else the n x features output (or, in the image's output region,
+        # the door's output store).
         _dense(call[].dst, "the output buffer", estimator)
-        if call[].dst.rows != n or call[].dst.cols != features:
+        in_arena = (call[].flags & MEMBER_DST_ARENA) != 0
+        if not in_arena and (call[].dst.rows != n or call[].dst.cols != features):
             raise Error("ValueError: the output buffer holds " + String(features) + " values per row of X")
     var prog = EncProgram(w[10] != 0.0)
-    var request = SplineFit(n, d, 0, k, nk, kind, cols^, extrap, bias, weights.given, 1 if weights.given else -1,
-                            weights.positive, fused, blocked, apply)
     var plan = spline_fit_stage(prog, request, (call[].route.flags & PREP_ROUTE_OUT) != 0)
-    var arena = _enc_run(call, prog, weights.address, call[].dst.data if apply else 0)
+    var at = 0
+    if in_arena:
+        prog.check_bound()
+        var words = _enc_arena_words(prog, call[].route.flags)
+        if plan.applied == OUT_MARK or call[].dst.rows != 1 or call[].dst.cols != words:
+            # A weight vector with zeros moves the layout (uniform knots gather the positive-weight rows first):
+            # the caller sized the arena before the weights were checked; the real count goes back so the caller
+            # sizes it again (the door sized its arena after its weights check). Nothing was written to dst.
+            if weights.given:
+                call[].value = Float64(weights.positive)
+            raise Error("ValueError: the caller's arena holds the program's " + String(words) + " host words")
+        at = call[].dst.data
+    var seconds: List[Int] = [weights.address]
+    var arena = _enc_run(call, prog, seconds, call[].dst.data if apply and not in_arena else 0, True, at)
     _ = weights^  # the fold's weights live past the run
     _ = len(prog.consts_f)  # the program's own input words live past the run
+    var ap = Int(arena.unsafe_ptr()) if at == 0 else at
     if w[6] != 0.0:
-        _spline_no_nan(arena, plan.stats, d, n)
+        _spline_no_nan_at(ap, plan.stats, d, n)
     slot[].clear()
-    slot[].center = _take(arena, plan.knots, d * wd)
+    slot[].center = List[Float32](length=d * wd, fill=Float32(0))
+    if d * wd > 0:
+        unsafe_memcpy(dest=slot[].center.unsafe_ptr(), src=_F32P(unsafe_from_address=ap) + plan.knots, count=d * wd)
     slot[].features = d
     slot[].scalars = [Float64(d), Float64(nk), Float64(k), Float64(features)]
     slot[].fitted = True
     if apply:
-        if prog.out_words == 0 and n * features > 0:
+        # In the caller's arena the applied block is already where the caller takes it.
+        if not in_arena and prog.out_words == 0 and n * features > 0:
             unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-                src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + plan.applied, count=n * features)
+                src=_F32P(unsafe_from_address=ap) + plan.applied, count=n * features)
         _ = arena^
         return
     _ = arena^
@@ -2197,9 +2274,10 @@ def _fit_spline(slot: _Slot, call: _Call) raises:
         _transform_spline(slot, call)
 
 
-def _spline_no_nan(arena: HostZeroArena, stats: Int, d: Int, n: Int) raises:
-    # The door's `_no_nan`: handle_missing='error' refuses a column with a NaN.
-    var ap = _F32P(unsafe_from_address=Int(arena.unsafe_ptr()))
+def _spline_no_nan_at(address: Int, stats: Int, d: Int, n: Int) raises:
+    # The door's `_no_nan`: handle_missing='error' refuses a column with a NaN; over the arena at `address` (the
+    # member's own, or the caller's under MEMBER_DST_ARENA; lane pyout-w5-L6: was `_spline_no_nan(arena, ...)`).
+    var ap = _F32P(unsafe_from_address=address)
     for j in range(d):  # driver-loop: over the per-column non-NaN counts (feature metadata)
         if Int(ap[stats + j]) != n:
             raise Error("mojolearn: Input X contains NaN values and `SplineTransformer` is configured to "

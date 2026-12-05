@@ -136,7 +136,7 @@ def _down_i(ctx: DeviceContext, buf: DeviceBuffer[DType.int64], offset: Int, n: 
 
 
 def run_device(address: Int, count: Int) raises:
-    """RUN of a request on the device column (the GPU binding's `x_bayes_run`)."""
+    """RUN of a request on the device column (the GPU binding's typed table, bayes/native_entry.mojo operation 0)."""
     var reader = WordReader(address, count)
     var op = reader.op()
     if op != RUN_MCMC:

@@ -61,7 +61,8 @@ from core.member_abi import (
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT,
 )
 from bindings.member_held_view_door import (
-    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
+    MemberHeldView, member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
+    member_held_object_view,
 )
 from bindings.member_view_array_pack import member_view_native_array
 from providers.python.device_route_boundary_door import device_route_value
@@ -291,11 +292,15 @@ def logistic_pack_views(model: PythonObject, fields: PythonObject, context: Pyth
     except error:
         member_free(plan, call)
         raise error^
-    var views: List[Int] = [weights_address]
     var words: List[Float64] = [1.0 if intercept else 0.0]
-    var owner = member_held_view_keep(model, route_owner, context, route_owner, plan, state, views^, words^)
+    var owner = member_held_object_keep(model, route_owner, context, route_owner, plan, state, words^)
     var weights = member_view_native_array(owner, weights_address, count, 0, "<f4", context)
     py_setitem(fields, nk[].k__w, weights)
+    # THE OBJECT KEY (lane HK, wave 5): `_w` by its data address AND its
+    # identity, given once the view exists.
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, weights, weights_address)
+    member_held_view_identify(owner, keys, List[Int]())
     if not fit:
         return owner
     var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_address)
@@ -327,9 +332,10 @@ def logistic_public_hold(model: PythonObject, fields: PythonObject, weights: Pyt
         address = Int(py=classical_address(weights))
     except:
         address = -1
-    var views: List[Int] = [address]
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, weights, address)
     var words: List[Float64] = [1.0 if intercept else 0.0]
-    var held = member_held_view(model, route_owner, context, views, words)
+    var held = member_held_object_view(model, route_owner, context, keys, words)
     if held.published:
         return held^
     # THE FALLBACK: the old door read `_w` on every call; the imported state

@@ -25,8 +25,6 @@ from bindings.classical_arrays_door import classical_address
 from bindings.classical_validate_unpack import classical_estimator_name
 from bindings.labels_descriptor_boundary_door import labels_scope
 from bindings.trees_side_records_unpack import trees_finite_known
-from bindings.py_trees_resident import trees_resident_forget
-from bindings.py_model_records import model_identity_key
 from bindings.forest_fit_loop_pack import forest_fit_loop_store
 from bindings.member_fit_notices_pack import member_fit_notices_raise
 from bindings.member_held_view_door import (
@@ -41,7 +39,7 @@ from bindings.py_balanced import py_setattr
 from bindings.trees_public_forest_door import (
     forest_kind, forest_refresh, forest_capture_mode, forest_config, forest_prediction_engine,
     forest_effective_mode, forest_dt_random_inner, forest_dt_random_adopt, _target_check, _report_engine, _engine,
-    _is_bool, _truthy, _widen,
+    _is_bool, _truthy, _widen, forest_key,
 )
 from bindings.trees_public_score_door import trees_shape_of, _score_codes, _score_values
 from bindings.forest_config_run import FOREST_FEATURES_REFUSED, _bootstrap_rows
@@ -50,9 +48,10 @@ from bindings.forest_predict_run import (
     ForestState, FOREST_ROUTE_RESIDENT, FOREST_ROUTE_SEQUENTIAL, forest_labels_route, forest_route,
 )
 from core.forest_calls import xf_caps
-from core.forest_fit_request import XF_CAP_DEVICE_SCAN
+from core.forest_fit_request import XF_CAP_DEVICE_SCAN, XF_CAP_ORDERED_RESIDENT
 from core.forest_member_run import (
     FM_FLAG_FIT_LOOP, FM_FLAG_ONE_CLASS, FM_FLAG_FIT_DST, FM_FLAG_TREE_START, FM_BLOCK_FIT_LOOP, FM_BLOCK_OOB_SCORE, FM_WORD_IMPORTANCES,
+    FM_BLOCK_SNAPSHOT,
 )
 from core.member_families import MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES
 from core.member_notices import member_notices_take
@@ -297,9 +296,9 @@ def tree_public_fit(model: PythonObject, args: PythonObject, context: PythonObje
     class's forest member."""
     var kind = forest_kind(model, context)
     var random = _random_splitter(model, kind)
-    # A refit releases the door's kept snapshots of the previous fit now (the explainers' resident route
-    # keeps them there), as `forest_fit`.
-    trees_resident_forget(model_identity_key(model))
+    # No tree-resident-table release here any more (wave 5 audit A3b): nothing keeps a forest snapshot there
+    # (predict and the explainers' gate use the member slot's, released with the old state when its owner goes:
+    # the refit's `member_held_drop`, then the last view of it).
     if random:
         # `dt_random_fit`: the inner one-tree ExtraTrees estimator, fitted (no importance request, no shard,
         # as the door's inner args), adopted.
@@ -548,6 +547,34 @@ def _tree_hold(model: PythonObject, fields: PythonObject, kind: String, context:
     held.state = state
     held.published = True
     return held^
+
+
+def tree_public_snapshot(model: PythonObject, kind: String, context: PythonObject, native: PythonObject,
+    mode: String, groves: Bool) raises -> Int:
+    """The forest explainers' device-model gate (bindings/trees_agnostic_native_door.mojo `_device_forest`; wave
+    5 audit A3b). It was the forest door's `_resident`, which prepared a device snapshot of the five model arrays
+    in the tree resident table: the door's predict read that same snapshot, so a model both explained and
+    predicted uploaded its forest once. Since predict runs on the member (its snapshot in the member slot), that
+    table entry was a second upload no predict read. Now: the model's held state (`_tree_hold`: a hit, or one
+    IMPORT with the five fields re-pointed to its read-only views, as a predict's first call) and its predict
+    snapshot, built once in the slot and the same one every predict reads (FM_BLOCK_SNAPSHOT; the build
+    validates the forest as `_resident`'s did). Returns the snapshot handle (0: none kept). Raises where
+    `_resident` raised: the engine has no resident route on this image, the model is not fitted, or its arrays
+    are refused (the hold's miss refusals, the snapshot routes' exact-Array rule included)."""
+    var caps = xf_caps(forest_key(native))
+    if not groves and (caps & XF_CAP_ORDERED_RESIDENT) == 0:
+        raise Error("resident forest preparation requires parallel_groves")
+    var fields = py_fields(model)
+    if not py_contains(fields, trees_keys()[].k__offsets):
+        raise Error("RuntimeError: this estimator is not fitted yet")
+    var held = _tree_hold(model, fields, kind, context, native, mode, groves)
+    var call = MemberCall(held.plan.route, held.state)
+    call.block = FM_BLOCK_SNAPSHOT
+    call.flags = 0
+    _ = member_call(held.plan.member, MEMBER_OP_EXPORT, call)
+    var handle = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)[0])
+    _ = held.keeper  # the owner (and the state) stay alive through the call above
+    return handle
 
 
 def tree_public_predict(model: PythonObject, kind: String, x: AdmittedX, proba: Bool, codes: Bool,

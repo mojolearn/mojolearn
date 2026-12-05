@@ -85,7 +85,9 @@ from providers.python.hierarchy_settings_pyapi_unpack import AggloSettings
 from std.python._cpython import GILReleased
 from bindings.member_family_view_pack import member_family_view
 from bindings.member_held_owner_unpack import MemberHeldOwner
-from bindings.member_held_view_door import MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan
+from bindings.member_held_view_door import (
+    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan, MEMBER_HELD_NO_ARRAY,
+)
 from bindings.classical_validate_unpack import classical_view
 from bindings.py_scalars import builtin_types
 from cluster.cfb_agglo_run import (
@@ -567,7 +569,10 @@ def _agglo_pack_views(model: PythonObject, fields: PythonObject, context: Python
     except error:
         member_free(plan, call)
         raise error^
-    var views: List[Int] = [labels_address, refs_address if ref_rows > 0 else -1]
+    # No reference rows kept (prediction_data False): the view word MEMBER_HELD_NO_ARRAY, never a data address
+    # and never the -1 `_agglo_field_address` answers for an absent or unreadable `_fit_X`, so no field hits a
+    # state without rows (an assigned `_fit_X` is admitted and imported, with the old door's refusals).
+    var views: List[Int] = [labels_address, refs_address if ref_rows > 0 else MEMBER_HELD_NO_ARRAY]
     # A lent cast X is pinned by the owner for the state's life (it reads those rows); none kept: no pin.
     var kept = pins + Python.tuple(x_lent) if (x_lent is not None and ref_rows > 0) else pins
     var owner = member_held_view_keep(model, estimators, context, kept, plan, state, views^, List[Float64]())

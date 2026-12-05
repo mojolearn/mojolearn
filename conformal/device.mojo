@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The device column of a conformal request (lane cov-nf-c-gpu-conformal, 2026-12-01, the GPU-gap round): the GPU
-binding `_mojolearn_x_conformal`'s `x_conformal_run` runs conformal/request.mojo's ops here. The arithmetic and every
+binding `_mojolearn_x_conformal`'s typed table (conformal/native_entry.mojo) runs conformal/request.mojo's ops here. The arithmetic and every
 decision is conformal/words.mojo (the host column, conformal/run.mojo, calls the same bodies), over float64 words held
 as UInt64 (no float64 type in any kernel: Metal has none), so the two columns write the same words.
 
@@ -794,8 +794,8 @@ def _dev_aci(ctx: DeviceContext, q: ConfReq) raises:
 
 
 def run_device(address: Int, count: Int) raises:
-    """RUN of the request of `count` words at `address` on this image's device (the GPU binding's
-    `x_conformal_run`)."""
+    """RUN of the request of `count` words at `address` on this image's device (the GPU binding's typed table,
+    conformal/native_entry.mojo operation 0)."""
     var q = ConfReq.read(address, count)
     var ctx = process_ctx[_CONF_DEVCTX_SLOT]()
     var op = q.op

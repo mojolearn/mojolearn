@@ -133,7 +133,9 @@ DEBT = {
     # lane typed-core-L4 wave 4d: `_fast_mst` moved to cfb_agglo_validate_unpack (1); `_agglo_x`'s builtins read
     # moved with its warning to member_hierarchy_boundary_door.
     'bindings/cfb_agglo_validate_unpack.mojo': {'native_loaded_module': 1},
-    'bindings/cfb_spectral_door.mojo': {'native_loaded_module': 7},
+    # lane typed-core-L4 wave 5: the UNPACK helpers moved unchanged to cfb_spectral_admit_unpack (5 of 7).
+    'bindings/cfb_spectral_admit_unpack.mojo': {'native_loaded_module': 5},
+    'bindings/cfb_spectral_door.mojo': {'native_loaded_module': 1},
     'bindings/chem_door.mojo': {'native_loaded_module': 1},
     'bindings/class_weight_boundary_unpack.mojo': {'cpython': 1, 'native_loaded_module': 1},
     'bindings/classical_archive_door.mojo': {'cpython': 5},
@@ -238,7 +240,7 @@ DEBT = {
     'bindings/labels_admission_unpack.mojo': {'cpython': 3, 'native_loaded_module': 3},
     'bindings/labels_descriptor_boundary_door.mojo': {'cpython': 1},
     'bindings/labels_score_boundary_door.mojo': {'cpython': 4, 'native_loaded_module': 1},
-    'bindings/lda_native_door.mojo': {'native_loaded_module': 2},
+    'bindings/lda_native_door.mojo': {'native_loaded_module': 1},  # -1: lda_fit's learning_method test moved to the public door (wave 5)
     'bindings/linalg_decomp_dev_door.mojo': {'native_loaded_module': 4},
     'bindings/linalg_decomp_native_pack.mojo': {'native_loaded_module': 2},
     'bindings/linalg_decomp_native_unpack.mojo': {'import_module': 2, 'native_loaded_module': 5},
@@ -334,6 +336,7 @@ DEBT = {
     'bindings/neighbors_local_native_door.mojo': {'native_loaded_module': 3},
     'bindings/neighbors_lp_query_unpack.mojo': {'native_loaded_module': 2},
     'bindings/neighbors_semi_native_door.mojo': {'native_loaded_module': 6},
+    'providers/python/select_public_door.mojo': {'native_loaded_module': 1},
     'providers/python/xneighbors_public_door.mojo': {'native_loaded_module': 2},
     'bindings/neighbors_spatial_native_door.mojo': {'native_loaded_module': 5},
     'bindings/neural_labels_native_unpack.mojo': {'cpython': 4},
@@ -382,7 +385,9 @@ DEBT = {
     'bindings/prep_classify_common_door.mojo': {'native_loaded_module': 1},
     'bindings/prep_composition_lifecycle_door.mojo': {'cpython': 1, 'native_loaded_module': 2},
     'bindings/prep_context_native_door.mojo': {'native_loaded_module': 2},
-    'bindings/prep_encode_native_door.mojo': {'cpython': 3, 'native_loaded_module': 9},
+    'bindings/prep_encode_native_door.mojo': {'cpython': 3, 'native_loaded_module': 5},
+    # lane pyout-w5-L6: the door's `_is_bool` / `_cmp` moved here unchanged (the door's 7 -> 5)
+    'bindings/prep_encode_cats_unpack.mojo': {'native_loaded_module': 2},
     # lane pyout-w4g-L6: the door's `_is_str` / `_is_float` / `_real_like` moved here unchanged (the door's 13 -> 10);
     # lane pyout-w4i-L6: its `_user_values` too (the door's 10 -> 9)
     'bindings/prep_encode_words_unpack.mojo': {'native_loaded_module': 4},
@@ -397,7 +402,7 @@ DEBT = {
     'bindings/prep_owner_native_door.mojo': {'native_loaded_module': 1},
     'bindings/prep_scorecard_native_door.mojo': {'cpython': 1},
     'bindings/prep_select_native_door.mojo': {'native_loaded_module': 2},
-    'bindings/prep_stateless_native_door.mojo': {'native_loaded_module': 2},
+    'bindings/prep_stateless_native_door.mojo': {'native_loaded_module': 1},
     # lane pyout-w4f-L6: the door's `_repr` / `_int_like` moved here unchanged (the door's 4 -> 2)
     'bindings/prep_stateless_words_unpack.mojo': {'native_loaded_module': 2},
     'bindings/public_lifecycle_owner_door.mojo': {'cpython': 1, 'native_loaded_module': 1},
@@ -444,7 +449,6 @@ DEBT = {
     'bindings/str_labels_native_door.mojo': {'cpython': 2, 'native_loaded_module': 1},
     'bindings/survx_rsf_door.mojo': {'native_loaded_module': 5},
     'bindings/svc_common_unpack.mojo': {'native_loaded_module': 2},
-    'bindings/svc_kernel_fit_unpack.mojo': {'native_loaded_module': 1},
     'bindings/svc_kernel_params_unpack.mojo': {'native_loaded_module': 1},
     'bindings/svc_linear_boundary_unpack.mojo': {'native_loaded_module': 3},
     'bindings/svc_score_boundary_door.mojo': {'cpython': 1},
@@ -542,14 +546,15 @@ DEBT = {
     'providers/python/member_manifold_boundary_door.mojo': {'native_loaded_module': 4},  # +3: UMAP's public door (wave 4i)
     'providers/python/member_naive_bayes_boundary_door.mojo': {'native_loaded_module': 1},
     'providers/python/member_rnn_boundary_door.mojo': {'native_loaded_module': 1},
-    'providers/python/member_spectral_boundary_door.mojo': {'native_loaded_module': 2},
+    # lane typed-core-L4 wave 5: `_sc_predict`'s operator read moved with the predict to the member door's adapter.
+    'providers/python/member_spectral_boundary_door.mojo': {'native_loaded_module': 3},
     'providers/python/member_xcluster_boundary_door.mojo': {'cpython': 1, 'native_loaded_module': 5},
     # The MeanShift bandwidth refusal's builtins.format read, moved from cluster_fit_public_native_unpack (wave 4e);
     # MiniBatchKMeans partial_fit's hasattr, ne, getattr and add reads, moved with its UNPACK and PACK (wave 4f);
     # the GaussianMixture option-parity and default queries' operator.ne feature-count reads, moved with
     # `_gmm_ext_score` and `_gmm_score_call` (wave 4h).
     'providers/python/member_xcluster_public_door.mojo': {'native_loaded_module': 7},
-    'providers/python/member_xdecomp_boundary_door.mojo': {'native_loaded_module': 8},  # +1: FastICA's whiten test moved here from the deleted bindings/ica_native_unpack.mojo (wave 4b); +1: LocallyLinearEmbedding's refusal words ('.3g') moved here from the deleted `_lle_fit` (wave 4h); +1: Isomap's disconnected-graph warning from the deleted `_iso_fit` (wave 4i)
+    'providers/python/member_xdecomp_boundary_door.mojo': {'native_loaded_module': 9},  # +1: FastICA's whiten test moved here from the deleted bindings/ica_native_unpack.mojo (wave 4b); +1: LocallyLinearEmbedding's refusal words ('.3g') moved here from the deleted `_lle_fit` (wave 4h); +1: Isomap's disconnected-graph warning from the deleted `_iso_fit` (wave 4i); +1: LatentDirichletAllocation's learning_method test from the deleted `lda_fit` (wave 5)
     'providers/python/member_xlinear_boundary_door.mojo': {'cpython': 1},
     'providers/python/member_xneighbors_boundary_door.mojo': {'native_loaded_module': 2},
     'providers/python/neighbors_public_lifecycle_pyapi_door.mojo': {'native_loaded_module': 1},

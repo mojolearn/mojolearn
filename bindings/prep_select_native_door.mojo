@@ -63,12 +63,14 @@ from bindings.admitted_input_unpack import admit_f32, admitted_vector, classical
 from bindings.scaler_door_unpack import _ptr
 from bindings.scaler_lifecycle_native_door import _entries
 from bindings.x_prep_native_owner_door import xprep_values
-from bindings.prep_stateless_native_door import _select_transform, _select_gather, _support_columns
+from bindings.prep_stateless_words_unpack import _support_columns
+from providers.python.select_public_door import rfe_public_transform
 from bindings.prep_stateless_words_unpack import _fam
 from bindings.prep_encode_words_unpack import _seed64
 from bindings.prep_encode_native_door import (
-    EncProg, _fit_categories, _take1, _take2, _default_mode, _category_build, _cat_block,
-    _record_sizes)
+    EncProg, _fit_categories, _take1, _take2, _default_mode, _cat_block, _record_sizes)
+# Lane pyout-w5-L6: `_category_build` moved unchanged to this leaf.
+from bindings.prep_encode_cats_unpack import _category_build
 from bindings.prep_encode_words_unpack import IDN_STATS_BLOCKED
 from bindings.prep_encode_cats_run import CatBlock
 from bindings.prep_select_run import (
@@ -650,34 +652,23 @@ def _rfe_rounds(model: PythonObject, fields: PythonObject, estimator: PythonObje
 
 def _rfe_transform(model: PythonObject, x: PythonObject, context: PythonObject) raises -> PythonObject:
     var nk = prep_keys()
-    # `_SelectorMixin.transform`, as the stateless owner runs it.
+    # `_SelectorMixin.transform`, as the stateless owner runs it. Lane pyout-w5-L6: the gather runs on the Select
+    # member (providers/python/select_public_door.mojo `rfe_public_transform`: the cached support words in place,
+    # else the current `_mask`, the door's refusals); this door's x_prep gather program is gone.
     var fields = py_fields(model)
     if not py_contains(fields, nk[].k_n_features_in_):
         raise Error("RuntimeError: mojolearn: this " + _class_name(model) + " instance is not fitted yet")
-    var values = xprep_values(x, _entries(py_item(fields, nk[].k_numeric_mode_), context), context)
-    var out: PythonObject
-    if rfe_support_cached(fields):
-        var d = Int(py=values[4])
-        var fitted = py_item(fields, nk[].k_n_features_in_)
-        if Int(py=fitted) != d:
-            raise Error("mojolearn: X has " + String(d) + " features, " + _class_name(model) + " was fitted with " + String(Int(py=fitted)))
-        out = _select_gather(fields, values, py_item(fields, nk[].k__support_words_), Int(py=py_item(fields, nk[].k__support_k_)), context)
-    else:
-        out = _select_transform(model, values, context)
+    var mode = py_item(fields, nk[].k_numeric_mode_)
+    var entries = _entries(mode, context)
+    var values = xprep_values(x, entries, context)
+    var out = rfe_public_transform(model, values, mode, entries, context)
     _ = values^
+    _ = entries
     return out
 
 
-def rfe_support_cached(fields: PythonObject) raises -> Bool:
-    """Whether fit's stored support words still describe `_mask` (the mask
-    object fit stored, not one put there since) and select any column."""
-    var nk = prep_keys()
-    var words = py_get(fields, nk[].k__support_words_)
-    if words is None:
-        return False
-    var mask = py_get(fields, nk[].k__mask)
-    var k = py_get(fields, nk[].k__support_k_)
-    return mask is not None and mask is py_get(fields, nk[].k__support_mask_) and k is not None and Int(py=k) > 0
+# Lane pyout-w5-L6: `rfe_support_cached` moved (the same reads, through `_rfe_cached_mask`) to
+# providers/python/select_public_door.mojo; bindings/prep_composition_lifecycle_door.mojo imports it from there.
 
 
 def prep_rfe_call(model: PythonObject, op: Int, operation: String, args: PythonObject,

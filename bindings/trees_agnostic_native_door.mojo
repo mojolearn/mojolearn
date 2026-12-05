@@ -43,7 +43,8 @@ from bindings.classifier_public_lifecycle_door import classifier_label_list
 from bindings.admitted_input_unpack import admitted_vector, classical_view
 # TOMBSTONE: trees_view / trees_vector uses (the trees admission aliases) deleted 2026-11-09 by lane a1b-doors-opt-in-trees-linear; code recoverable at f59d913b0b.
 # Restore: experiments/removed/A1B_LABELS_ADMISSION_COPY.patch.
-from bindings.trees_public_forest_door import forest_effective_mode, _engine, _ordered_export, _resident
+from bindings.trees_public_forest_door import forest_effective_mode, _engine, _ordered_export
+from providers.python.member_tree_boundary_door import tree_public_snapshot
 from xtrees.trees_forest_run import _family
 from bindings.trees_public_boost_common_door import _xk, _xt, _xr
 from bindings.trees_meta_validate_unpack import meta_seed as _seed
@@ -337,7 +338,12 @@ def _device_forest(model: PythonObject, mode: String, permutation: Bool, table: 
                 return PythonObject(None)
         elif forest_mode != "fast":
             return PythonObject(None)
-        _ = _resident(m, fields, native, forest_mode, context)
+        # The predict snapshot of the model's held member state (built once, the one every predict reads; wave 5
+        # audit A3b: the door's `_resident` kept a second one in the tree resident table that no predict reads
+        # since predict runs on the member). The explainer's kernels load their own copy per `shap_values` call
+        # (`model_load`, as before): the snapshot is the gate, as `_resident`'s was.
+        _ = tree_public_snapshot(m, kind, context, native, forest_mode,
+                                 _engine(fields, forest_mode) == "parallel_groves")
     except:
         # The forest has no resident route here: its native predict serves.
         return PythonObject(None)

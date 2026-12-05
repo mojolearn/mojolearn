@@ -17,52 +17,28 @@
 # Scalars derived on the host (the contamination percentile, the prior
 # checks) are the same binary64 operations in the same order; products that
 # feed a sum are pinned (`pinned_mul_f64`), since Python never fuses.
-from providers.python.x_neighbors_descriptor_pyapi_door import xn_admit_arguments, xn_module
-from providers.python.neighbors_public_lifecycle_pyapi_door import neighbors_public_begin, neighbors_public_end, neighbors_public_finish, neighbors_public_refusal
+from providers.python.x_neighbors_descriptor_pyapi_door import xn_admit_arguments
 from std.python import Python, PythonObject
-from std.python._cpython import GILReleased
 from bindings.admitted_family_door import admit_family
-from bindings.labels_descriptor_boundary_door import labels_scope
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
-from bindings.native_prepared_owner_unpack import prepared_get, prepared_put, prepared_drop, prepared_key_add, prepared_key_same
-from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_fields, py_setitem
-from bindings.classical_arrays_door import classical_address
+from bindings.native_prepared_owner_unpack import (
+    prepared_get, prepared_put, prepared_drop, prepared_key_add, prepared_key_same,
+)
+from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_fields
 from bindings.classical_attributes_door import classical_connect_numpy, classical_check_layout
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.classifier_public_lifecycle_door import classifier_label_list
 from bindings.label_admission_native_unpack import labels_primitive_kind
 from bindings.host_sparse_native_door import host_sparse_format
 from bindings.host_inference_scalars_door import host_inference_scalar
-from bindings.family_common_unpack import (
-    family_repr,
-    family_isinstance,
-)
-from bindings.family_common_pack import (
-    family_call,
-    family_field,
-)
-from bindings.classical_labels_door import (
-    labels_cast, classical_encode_labels,
-    labels_decode_i32_codes, classical_accuracy,
-)
-from bindings.labels_descriptor_boundary_door import labels_class_ratio_f64
-from bindings.nearest_centroid_provider_unpack import NcConnection
+from bindings.family_common_unpack import family_repr, family_isinstance
+from bindings.family_common_pack import family_call, family_field
+from bindings.classical_labels_door import labels_decode_i32_codes
 from neighbors.neighbors_local_run import (
-    local_check_n_neighbors,
-    lof_refuse_metric, lof_refuse_metric_params, lof_check_contamination,
-    nc_refuse_metric, nc_check_label_rows, nc_check_classes, nc_check_priors_ndim, nc_check_priors_size,
-    nc_check_variance, nc_refuse_decision_metric,
-    imp_refuse_missing_values, imp_refuse_metric, imp_refuse_weights, imp_round_f32, imp_check_features,
-    imp_keep_plan,
+    local_check_n_neighbors, lof_refuse_metric, lof_refuse_metric_params, lof_check_contamination,
+    imp_refuse_missing_values, imp_refuse_metric, imp_refuse_weights, imp_round_f32,
 )
-from core.nearest_centroid_plan import NcLabelCodes, NcFitPlan
-from neighbors.nearest_centroid_run import (
-    NC_PRIORS_EMPIRICAL, NC_PRIORS_UNIFORM, NC_PRIORS_GIVEN,
-    NcFitRequest, NcFitOutcome, NcQueryRequest,
-    nc_fit_count_run, nc_fit_priors_run, nc_fit_run, nc_labels_run, nc_decision_run, nc_proba_wide, nc_proba_run,
-)
-from bindings.admitted_input_unpack import admitted_array, admitted_storage_native, admit_c_view, admitted_dtype
-from bindings.admitted_input_unpack import admitted_finite_refuse
+from bindings.admitted_input_unpack import admitted_array
 
 
 
@@ -290,243 +266,12 @@ def _class_array(classes: PythonObject, codes: List[Int32], context: PythonObjec
     return labels_decode_i32_codes(classes, codes, context)
 
 
-# NearestCentroid is UNPACK / RUN / PACK. UNPACK (`_nc_fit_unpack`,
-# `_nc_query_unpack`) reads every public value once into a typed request of
-# neighbors/nearest_centroid_run.mojo and keeps the Python owners as pins.
-# RUN is that module (no Python import), entered with the GIL released. PACK
-# publishes the arrays UNPACK allocated and turns a status word into the
-# public refusal.
-
-
-struct _NcFitOperands(Movable):
-    # Boundary owners only: lifetime pins of the storage the request addresses.
-    var x: PythonObject
-    var codes: PythonObject
-    var classes: PythonObject
-    var prior: PythonObject
-    var stats: PythonObject
-    var centroids: PythonObject
-    var deviations: PythonObject
-    var request: NcFitRequest
-
-    def __init__(out self, x: PythonObject, codes: PythonObject, classes: PythonObject, prior: PythonObject,
-                 stats: PythonObject, centroids: PythonObject, deviations: PythonObject, request: NcFitRequest):
-        self.x = x
-        self.codes = codes
-        self.classes = classes
-        self.prior = prior
-        self.stats = stats
-        self.centroids = centroids
-        self.deviations = deviations
-        self.request = request.copy()
-
-
-def _nc_fit_unpack(fields: PythonObject, args: PythonObject, context: PythonObject,
-                   label_context: PythonObject) raises -> _NcFitOperands:
-    """UNPACK of NearestCentroid.fit: parameters, rows, label codes, the
-    priors' kind (given priors cast to float64) and the four result arrays."""
-    var b = _b()
-    var metric = family_field(fields, "metric")
-    if not py_contains(Python.tuple(PythonObject("euclidean"), PythonObject("manhattan")), metric):
-        nc_refuse_metric()
-    var x = _f32(args[1], context)
-    var n = _rows(x)
-    var d = _cols(x)
-    var encoded = classical_encode_labels(args[2], label_context)
-    var classes = encoded.classes
-    var lab = encoded.codes
-    nc_check_label_rows(_size(lab), n)
-    var C = len(classes)
-    nc_check_classes(C)
-    var priors = family_field(fields, "priors")
-    var kind = NC_PRIORS_GIVEN
-    if py_type(priors) is b.str:
-        var word = String(priors)
-        if word == "empirical":
-            kind = NC_PRIORS_EMPIRICAL
-        elif word == "uniform":
-            kind = NC_PRIORS_UNIFORM
-    var prior = admitted_storage_native([C], "<f8", context, as_array=True)
-    var prior_address = Int(py=classical_address(prior))
-    if kind == NC_PRIORS_GIVEN:
-        var given = admit_c_view(priors, "priors", context)
-        nc_check_priors_ndim(Int(py=given.ndim))
-        nc_check_priors_size(Int(py=given.size), C)
-        labels_cast(Int(py=classical_address(given)), admitted_dtype(given, context), prior_address, "<f8", C, context)
-        _ = given
-    var threshold = family_field(fields, "shrink_threshold")
-    var shrink = Float64(py=family_call(b.float, threshold)) if _truth(threshold) else 0.0
-    var stats = admitted_storage_native([d], "<f4", context, as_array=True)
-    var new_cent = admitted_storage_native([C, d], "<f4", context, as_array=True)
-    var devs = admitted_storage_native([C, d], "<f4", context, as_array=True)
-    var request = NcFitRequest(Int(py=classical_address(x)), Int(py=classical_address(lab)), n, d, C,
-                               _eq(metric, PythonObject("euclidean")), kind, shrink)
-    request.prior = prior_address
-    request.stats = Int(py=classical_address(stats))
-    request.centroids = Int(py=classical_address(new_cent))
-    request.deviations = Int(py=classical_address(devs))
-    return _NcFitOperands(x, lab, classes, prior, stats, new_cent, devs, request)
-
-
-def _nc_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises:
-    """NearestCentroid.fit: UNPACK, the typed RUN with the GIL released, PACK."""
-    var fields = py_fields(model)
-    # The label steps run on the estimator's device (labels_scope), read once.
-    var label_context = labels_scope(model, context)
-    var call = _nc_fit_unpack(fields, args, context, label_context)
-    var connection = NcConnection(args[0])
-    var plan = NcFitPlan(call.request.rows, call.request.features, call.request.classes)
-    var empirical = call.request.priors == NC_PRIORS_EMPIRICAL
-    with GILReleased(Python()):
-        nc_fit_count_run(connection.driver, call.request, plan)
-        if not empirical:
-            nc_fit_priors_run(call.request)
-    if empirical:
-        # Empirical priors are the label family's ratio step (mode 1:
-        # Float64(count) / Float64(n)), entered through its own boundary.
-        _ = labels_class_ratio_f64(label_context, Int(plan.wide_counts.unsafe_ptr()), call.request.classes,
-                                   call.request.rows, 1, call.request.prior)
-    # The priors are published before the finite and variance refusals: a
-    # refused fit leaves `class_prior_` set, as it always did.
-    py_setitem(fields, "class_prior_", call.prior)
-    var outcome = NcFitOutcome()
-    with GILReleased(Python()):
-        outcome = nc_fit_run(connection.driver, call.request, plan)
-    if outcome.status != 0:
-        admitted_finite_refuse(outcome.status, String(py_type(model).__name__))
-    nc_check_variance(outcome.constant)
-    _ = plan^
-    _ = connection^
-    py_setitem(fields, "centroids_", call.centroids)
-    py_setitem(fields, "deviations_", call.deviations)
-    py_setitem(fields, "within_class_std_dev_", call.stats)
-    py_setitem(fields, "classes_", call.classes)
-    py_setitem(fields, "_codes_classes", call.classes)
-    py_setitem(fields, "n_features_in_", _i(call.request.features))
-    _ = call^  # the rows and label codes outlive every kernel above
-
-
-struct _NcQueryOperands(Movable):
-    # Boundary owners only: lifetime pins of the storage the request addresses.
-    var query: PythonObject
-    var centroids: PythonObject
-    var std: PythonObject
-    var prior: PythonObject
-    var request: NcQueryRequest
-
-    def __init__(out self, query: PythonObject, centroids: PythonObject, std: PythonObject,
-                 prior: PythonObject, request: NcQueryRequest):
-        self.query = query
-        self.centroids = centroids
-        self.std = std
-        self.prior = prior
-        self.request = request.copy()
-
-
-def _nc_query_unpack(fields: PythonObject, q: PythonObject, euclidean: Bool,
-                     fused: Bool, wide: Bool) raises -> _NcQueryOperands:
-    """UNPACK of a NearestCentroid query: the admitted float32 rows `q` and
-    the fitted arrays as one typed request. The image's capabilities
-    (`fused`, `wide`) come from its connection."""
-    var cent = family_field(fields, "centroids_")
-    var std = family_field(fields, "within_class_std_dev_")
-    var prior = family_field(fields, "class_prior_")
-    var request = NcQueryRequest(Int(py=classical_address(q)), Int(py=classical_address(cent)),
-        Int(py=classical_address(std)), Int(py=classical_address(prior)), _rows(q), _cols(q), _size(prior),
-        euclidean, fused, wide)
-    return _NcQueryOperands(q, cent, std, prior, request)
-
-
-def _nc_predict_values(model: PythonObject, binding: PythonObject, source: PythonObject,
-                       context: PythonObject, labels: PythonObject,
-                       label_context: PythonObject) raises -> PythonObject:
-    # `label_context`: the estimator's label scope (labels_scope), read once
-    # by the public operation and shared by predict's decode and score.
-    var fields = py_fields(model)
-    var q = _f32(source, context)
-    var classes = labels if labels is not None else classifier_label_list(family_field(fields, "classes_"), context)
-    var connection = NcConnection(binding)
-    var call = _nc_query_unpack(fields, q, _eq(family_field(fields, "metric"), PythonObject("euclidean")),
-                                connection.fused, connection.wide)
-    var codes = NcLabelCodes(call.request.rows)
-    var status = 0
-    with GILReleased(Python()):
-        status = nc_labels_run(connection.driver, call.request, codes)
-    if status != 0:
-        admitted_finite_refuse(status, String(py_type(model).__name__))
-    _ = call^
-    _ = connection^
-    var result = _class_array(classes, codes.values, label_context)
-    _ = codes^  # code storage survives kernels, widening/gather and final label packing
-    return result
-
-
-def _nc_predict(model: PythonObject, args: PythonObject, context: PythonObject,
-                labels: PythonObject) raises -> PythonObject:
-    return _nc_predict_values(model, args[0], args[1], context, labels, labels_scope(model, context))
-
-
-def _nc_scored_unpack(model: PythonObject, args: PythonObject, context: PythonObject,
-                      connection: NcConnection) raises -> _NcQueryOperands:
-    """UNPACK of decision_function / predict_proba: euclidean only, refused
-    before the rows are admitted."""
-    var fields = py_fields(model)
-    if _ne(family_field(fields, "metric"), PythonObject("euclidean")):
-        nc_refuse_decision_metric()
-    return _nc_query_unpack(fields, _f32(args[1], context), True, connection.fused, connection.wide)
-
-
-def _nc_decision(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    var connection = NcConnection(args[0])
-    var call = _nc_scored_unpack(model, args, context, connection)
-    var n = call.request.rows
-    var C = call.request.classes
-    var output: PythonObject
-    if C == 2:
-        output = admitted_storage_native([n], "<f4", context, as_array=True)
-    else:
-        output = admitted_storage_native([n, C], "<f4", context, as_array=True)
-    var dst = Int(py=classical_address(output))
-    var status = 0
-    with GILReleased(Python()):
-        status = nc_decision_run(connection.driver, call.request, dst)
-    if status != 0:
-        admitted_finite_refuse(status, String(py_type(model).__name__))
-    _ = call^
-    _ = connection^
-    return output
-
-
-def _nc_probabilities(model: PythonObject, args: PythonObject, context: PythonObject,
-                      logarithmic: Bool) raises -> PythonObject:
-    var connection = NcConnection(args[0])
-    var call = _nc_scored_unpack(model, args, context, connection)
-    var output = admitted_storage_native([call.request.rows, call.request.classes],
-        "<f8" if nc_proba_wide(call.request, logarithmic) else "<f4", context, as_array=True)
-    var dst = Int(py=classical_address(output))
-    var status = 0
-    with GILReleased(Python()):
-        status = nc_proba_run(connection.driver, call.request, dst, logarithmic)
-    if status != 0:
-        admitted_finite_refuse(status, String(py_type(model).__name__))
-    _ = call^
-    _ = connection^
-    return output
-
-
-def _nc_predict_proba(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    return _nc_probabilities(model, args, context, False)
-
-
-def _nc_predict_log_proba(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    return _nc_probabilities(model, args, context, True)
-
-
-def _nc_score(model: PythonObject, args: PythonObject, context: PythonObject,
-              labels: PythonObject) raises -> PythonObject:
-    var label_context = labels_scope(model, context)
-    var prediction = _nc_predict_values(model, args[0], args[1], context, labels, label_context)
-    return PythonObject(classical_accuracy(args[2], prediction, args[3], PythonObject(None), label_context))
+# TOMBSTONE: NearestCentroid's own door (`_NcFitOperands`, `_nc_fit_unpack`, `_nc_fit`, `_NcQueryOperands`,
+# `_nc_query_unpack`, `_nc_predict_values`, `_nc_predict`, `_nc_scored_unpack`, `_nc_decision`,
+# `_nc_probabilities`, `_nc_predict_proba`, `_nc_predict_log_proba`, `_nc_score`) deleted by lane typed-core-L4
+# wave 5: the class is an adapter over the XNEIGHBORS member, kind 0 (providers/python/xneighbors_public_door.mojo
+# section "NearestCentroid": the same neighbors/nearest_centroid_run.mojo kernels, same requests). `_class_array`
+# stays (the adapter's label decode). Recoverable at d8227f9461.
 
 
 # ------------------------------------------------------------- KNNImputer
@@ -593,34 +338,7 @@ def neighbors_local_admit(model: PythonObject, operation: String, mut args: Pyth
     return labels
 
 
-def _neighbors_local_operation(model: PythonObject, operation: String, var args: PythonObject,
-                              context: PythonObject) raises -> PythonObject:
-    var labels = neighbors_local_admit(model, operation, args, context)
-    if operation == "family_xn_loc_nc_fit":
-        _nc_fit(model, args, context)
-        return model
-    if operation == "family_xn_loc_nc_predict":
-        return _nc_predict(model, args, context, labels)
-    if operation == "family_xn_loc_nc_decision_function":
-        return _nc_decision(model, args, context)
-    if operation == "family_xn_loc_nc_predict_proba":
-        return _nc_predict_proba(model, args, context)
-    if operation == "family_xn_loc_nc_predict_log_proba":
-        return _nc_predict_log_proba(model, args, context)
-    if operation == "family_xn_loc_nc_score":
-        return _nc_score(model, args, context, labels)
-    raise Error("RuntimeError: unknown neighbors operation " + operation)
-
-
-def neighbors_local_operation(model: PythonObject, operation: String, args: PythonObject,
-                                context: PythonObject) raises -> PythonObject:
-    var call = neighbors_public_begin(model, operation, args, context)
-    var result = PythonObject(None)
-    try:
-        result = _neighbors_local_operation(model, operation, call.args, context)
-    except error:
-        var failure = neighbors_public_refusal(error, call, model)
-        raise failure^
-    finally:
-        neighbors_public_end(model, call)
-    return neighbors_public_finish(model, operation, result, call, context)
+# TOMBSTONE: `_neighbors_local_operation`, `neighbors_local_operation` (the local family's dispatch) deleted by
+# lane typed-core-L4 wave 5: every `family_xn_loc_*` operation (LocalOutlierFactor, KNNImputer, NearestCentroid)
+# is routed to providers/python/xneighbors_public_door.mojo `xn_local_public_operation` (the same lifecycle).
+# Recoverable at d8227f9461.

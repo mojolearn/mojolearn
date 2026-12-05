@@ -43,29 +43,50 @@ def test_computation_transport_reuses_common_provider_and_resource():
     assert 'struct ' not in source
     assert 'neural_descriptor_reuse(previous, factory' in source
     assert 'neural_descriptor_execute(native, operation' in source
-    # The door split: the resident ownership record and the pickle state are PACK.
+    # The pickle state is PACK.
     source = read('bindings/kernel_methods_boundary_pack.mojo')
-    assert 'neural_descriptor_adopt(route.native, handle, 5, [])' in source
-    assert 'neural_descriptor_resource_close(held[3], [])' in source
-    assert 'held[4] is route.native' in source
     assert 'state.pop, "_native_kernel_method_provider"' in source
-    # RUN is typed and holds no Python; the door runs it with the GIL released.
+    # The KernelRidge resident fit has ONE owner, released on the entry that made it (lane typed-core-L2,
+    # wave 5b: the same property on the code that carries it since wave 4c). Was: the door's resident
+    # record adopted by its provider with release operation 5 (`neural_descriptor_adopt(route.native, handle,
+    # 5, [])`), closed on drop (`neural_descriptor_resource_close(held[3], [])`) and matched to the same
+    # provider (`held[4] is route.native`). Now: the member state makes it once per fitted state on its
+    # route's entry, keeps that entry, and releases it there by operation 5 before a refit or an import and
+    # at the state's free.
+    member = read('kernel_methods/kernel_ridge_member.mojo')
+    assert '_KM_OP_KRR_RESIDENT_RELEASE = 5' in member
+    assert 'km_call(_KM_OP_KRR_RESIDENT_RELEASE)' in body(member, '_release_handle')
+    assert 'slot[].handle_entry = call[].route.entry' in body(member, '_resident')
+    assert '_release_handle(slot[].handle_entry, handle)' in body(member, '_drop_handle')
+    assert '_release_handle(entry, resident)' in body(member, '_lookup')
+    # RUN is typed and holds no Python; every provider run is made with the GIL released. Was: the door's
+    # `with GILReleased(Python()):` around `km_call_run(route.provider_id, call)` (`_km_run`, deleted in wave
+    # 4c); now the member doors' `member_call` (the members run the same requests through the route's entry)
+    # and the parallel RBFSampler leaf's `km_call_run`.
     run = read('kernel_methods/native_call_run.mojo')
     assert 'PythonObject' not in run and 'py=' not in run and 'std.python' not in run
     assert 'neural_descriptor_record_call(provider_id, call.operation, call.a, call.p, call.f)' in run
+    for path in ('providers/python/member_kernel_ridge_boundary_door.mojo',
+                 'providers/python/member_kernel_approx_boundary_door.mojo'):
+        assert re.search(r'with GILReleased\(Python\(\)\):\n\s+_ = member_call\(', read(path)), path
+    assert 'with GILReleased(Python()):\n        _ = km_call_run(provider_id, call)' in read('bindings/rbf_shard_transform_door.mojo')
     door = read('bindings/kernel_methods_native_door.mojo')
-    assert 'with GILReleased(Python()):\n            result = km_call_run(route.provider_id, call)' in door
     assert 'Python.list(' not in door
 
 def test_compound_transform_reuses_admitted_x_and_provider():
     source = read('bindings/kernel_methods_native_door.mojo')
     # X is admitted once per public operation by the dispatcher and handed to
     # the bodies as x_meta (312223206b, c251819d8a); no body re-admits it.
-    for name, operation in [('_nys_fit', 'nys_transform'), ('_rbf_fit', 'rbf_transform')]:
-        part = body(source, name)
-        assert 'x_meta: ArrayMetadata' in part
-        assert part.count('admit_family_meta(args[1]') == 0
-        assert f'km_{operation}_call(' in part
+    # Lane typed-core-L2, wave 5b: the same property on the code that carries it since wave 4b (the door's
+    # `_nys_fit` / `_rbf_fit` were deleted then): the public fit (and fit_transform) takes the admitted X, and
+    # the member's fit_transform runs the same transform request on the same provider entry as its transform.
+    part = body(read('providers/python/member_kernel_approx_boundary_door.mojo'), 'kernel_approx_public_fit')
+    assert 'x_meta: ArrayMetadata' in part
+    assert part.count('admit_family_meta(args[1]') == 0
+    member = read('kernel_methods/kernel_approx_member.mojo')
+    for operation in ('nys_transform', 'rbf_transform'):
+        assert f'km_{operation}_call(' in body(member, '_transform_run')
+    assert '_transform_run(slot, call)' in body(member, '_fit')
     _assert_x_admitted_once_per_operation(source)
 
 

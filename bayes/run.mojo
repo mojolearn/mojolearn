@@ -6,8 +6,8 @@ both columns share.
 ONE REQUEST, TWO COLUMNS. The door (bindings/bayes_mcmc_door.mojo) admits the inputs and writes one request of
 Int64 words: the plan (bayes/samplers.mojo PL_*), the addresses of the admitted data, of the caller's initial
 points and of the output arrays the door owns for the call. The host column runs it here (`run_host`: one host
-task per chain); the device column is the GPU binding's `x_bayes_run(words, count)` (bindings/_mojolearn_x_bayes.mojo,
-bayes/device.mojo: one device thread per chain). Both run the same bodies of bayes/samplers.mojo and
+task per chain); the device column is the GPU binding's typed table (`x_bayes_native_api_v1` operation 0,
+bayes/native_entry.mojo, bayes/device.mojo: one device thread per chain). Both run the same bodies of bayes/samplers.mojo and
 bayes/models.mojo over the same segments (bayes/schedule.mojo), so they write the same words.
 
 THE HOST STEPS of either column, each once per call: the multivariate normal's precision matrix (k x k, float64

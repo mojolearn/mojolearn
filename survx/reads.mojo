@@ -21,21 +21,15 @@ functions).
   READ_AJ         AalenJohansenFitter.cumulative_density_at_times (was survx/aj.mojo `aj_read`)
 
 THE REQUEST. The door (bindings/survx_*_door.mojo, host binding) writes R_LEN Int words (`ReadWords`), keeps every
-buffer they name alive for the call and runs them here or in the GPU image's `x_survx_run`
-(bindings/_mojolearn_x_survx.mojo). Word buffers are the door's float64 lists read as binary64 words (same bytes).
+buffer they name alive for the call and runs them here or in the GPU image's typed table `x_survx_native_api_v1`
+(bindings/_mojolearn_x_survx.mojo, survx/native_entry.mojo). Word buffers are the door's float64 lists read as binary64 words (same bytes).
 No module state.
 """
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.d64_words import D64, D64_ZERO, D64_ONE, dadd, dsub, dmul, dexp, dlog, dlt, dgt, dneg
-from survival.common import F64P, tasks_for
-from survx.finegray import RUN_FG_ROWS, FGW_LEN, fg_expand_run_host
-from survx.aj import RUN_AJ_FIT, AJW_LEN, aj_fit_run_host
-from survx.aft import (
-    aft_fit, aft_publish, aft_param_count, aft_who, RUN_AFT_FIT, FW_LEN, FW_KIND, FW_N, FW_P, FW_X, FW_T, FW_D, FW_WT,
-    FW_PEN, FW_PREC, FW_RPREC, FW_MAXSTEPS,
-)
+from survival.common import tasks_for
 from survival.w64 import WP64, IP32, wp, ip, w_last_at_or_before
 from survival.cox import COX_SURVIVAL_FUNCTION, cox_predict_body, cox_predict_at_body
 from survx.dmath import d_log_q, d_softplus, d_aft_expectation
@@ -308,30 +302,6 @@ def survx_reads_host(address: Int, count: Int) raises:
     raise Error("RuntimeError: unknown survx read " + String(op))
 
 
-def survx_run_host(address: Int, count: Int) raises:
-    """RUN of one request of `x_survx_run` on the host column (the host binding exports it beside the GPU image's,
-    as the survival family does): a read, an Aalen-Johansen fit (survx/aj.mojo AJW_*), a Fine-Gray row expansion (survx/finegray.mojo FGW_*) or an AFT fit
-    (survx/aft.mojo FW_*: `aft_fit`, then `aft_publish`)."""
-    var r = request_ptr(address)
-    if r[0] == RUN_AJ_FIT:
-        if count != AJW_LEN:
-            raise Error("RuntimeError: survx AJ request of " + String(count) + " words")
-        aj_fit_run_host(r)
-        return
-    if r[0] == RUN_FG_ROWS:
-        if count != FGW_LEN:
-            raise Error("RuntimeError: survx row request of " + String(count) + " words")
-        fg_expand_run_host(r)
-        return
-    if r[0] == RUN_AFT_FIT:
-        if count != FW_LEN:
-            raise Error("RuntimeError: survx fit request of " + String(count) + " words")
-        var kind = r[FW_KIND]
-        var p = r[FW_P]
-        var fit = aft_fit(kind, F64P(unsafe_from_address=r[FW_X]), r[FW_N], p, F64P(unsafe_from_address=r[FW_T]),
-                          F64P(unsafe_from_address=r[FW_D]), F64P(unsafe_from_address=r[FW_WT]),
-                          bitcast[DType.float64](Int64(r[FW_PEN])), bitcast[DType.float64](Int64(r[FW_PREC])),
-                          bitcast[DType.float64](Int64(r[FW_RPREC])), r[FW_MAXSTEPS], aft_who(kind))
-        aft_publish(fit, r, aft_param_count(kind, p), p)
-        return
-    survx_reads_host(address, count)
+# TOMBSTONE: `survx_run_host` (the host column behind the host image's by-name `x_survx_run` mirror, its one reader;
+# no door read that mirror: the doors run the host column in-image, `survx_reads_host` and the fits' own bodies)
+# deleted 2026-12-04 by lane typed-core-L8 wave 5 with the mirror; code recoverable at b3f99d47dd.

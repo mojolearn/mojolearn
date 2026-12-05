@@ -12,10 +12,8 @@ from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_host_column, entry_numeric_mode, entry_host_vendor, entry_flag
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from providers.python.x_ann_abi_pyapi_unpack import a_int, p_int, ptr_f32, ptr_i32, py_int_list
-from x_ann.host.ivf_pq_host import X_ANN_HOST_SABOTAGE, refine_host
-from x_ann.host.knn_graph_host import knn_graph_host
-from x_ann.knn_graph_plan import knn_graph_plan
+from providers.python.x_ann_abi_pyapi_unpack import py_int_list
+from x_ann.host.ivf_pq_host import X_ANN_HOST_SABOTAGE
 from x_ann.ops_entry_host_fit import (
     ann_ivf_pq_build_host_run, ann_ivf_sq_build_host_run, ann_ivf_rabitq_build_host_run,
     ann_cagra_build_host_run,
@@ -23,35 +21,15 @@ from x_ann.ops_entry_host_fit import (
 from x_ann.ops_entry_host import (
     ANN_OPS_HOST_API, ann_ops_host_v1, ann_ivf_pq_search_host_run, ann_ivf_sq_search_host_run,
     ann_ivf_rabitq_search_host_run, ann_cagra_search_host_run, ann_filter_topk_host_run, ann_tsne_fit_host_run,
+    ann_refine_host_run, ann_knn_graph_host_run,
 )
 from core.neighbors_entry_table import NeighborsEntryKey
 from core.neighbors_entry_table_ann import ann_ops_publish
+from x_ann.tsne_member import tsne_member_publish
 from bindings.py_balanced import py_setattr
-from core.host_finite_scan import host_finite_status
-
-
-def _query_status(params: PythonObject, at: Int, queries: Int, n: Int,
-                  other: Int = 0, n_other: Int = 0) raises -> Bool:
-    """The CPU column's answer to a search's optional status word `params[at]`
-    (lane a8b-device-x-neighbors-rest; the GPU binding tests the queries
-    behind their upload): one parallel SIMD scan of the `n` query words,
-    written to the word (0 finite, 1 not); `other` / `n_other`, when given,
-    a second span in the same word (refine's dataset). True when the search
-    may run: no word was asked, or the words are finite (a flagged search is
-    skipped and the door refuses)."""
-    if len(params) <= at:
-        return True
-    var address = p_int(params, at)
-    if address == 0:
-        return True
-    if address < 0 or address % 4 != 0:
-        raise Error("x_ann: the status address must be a positive int32-aligned address")
-    # parallel: host_finite_status splits the words across the host's cores
-    var word = host_finite_status(queries, n)
-    if word == 0 and n_other > 0:
-        word = host_finite_status(other, n_other)
-    MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address).unsafe_store(0, word)
-    return word == 0
+# TOMBSTONE: `_query_status` (the host refine export's two-span finite status scan; its one caller) deleted
+# 2026-12-04 by lane typed-core-L8 wave 5; code recoverable at 58cce46b3a. The same scan runs in
+# x_ann/ops_entry_host.mojo `ann_refine_host_run`.
 
 
 def ivf_pq_build_binding(addrs: PythonObject, params: PythonObject) raises -> PythonObject:
@@ -150,23 +128,15 @@ def refine_binding(addrs: PythonObject, params: PythonObject) raises -> PythonOb
     params: n, d, m, k0, k[, root[, status]] (root 1: the euclidean metric's square
     roots of the kept distances, lane apple-fast-py2mojo-cluster; status: the
     dataset's and queries' finite status word)."""
-    var n = p_int(params, 0)
-    var d = p_int(params, 1)
-    var m = p_int(params, 2)
-    var k0 = p_int(params, 3)
-    var k = p_int(params, 4)
-    var root = len(params) > 5 and p_int(params, 5) != 0
-    if n <= 0 or d <= 0 or m <= 0 or k0 <= 0 or k <= 0 or k > k0:
-        raise Error("refine: need positive shapes and 1 <= k <= n_candidates")
-    var x = ptr_f32(addrs, 0)
-    var q = ptr_f32(addrs, 1)
-    var cand = ptr_i32(addrs, 2)
-    var od = ptr_f32(addrs, 3)
-    var oi = ptr_i32(addrs, 4)
-    if not _query_status(params, 6, a_int(addrs, 1), m * d, a_int(addrs, 0), n * d):
-        return PythonObject(m)
+    # UNPACK and PACK only (lane typed-core-L8 wave 5): the body, its finite
+    # status scan included, is x_ann/ops_entry_host.mojo `ann_refine_host_run`,
+    # which the ANN operations table (ANN_OP_REFINE, the public `refine` door)
+    # also calls. The export remains for python/mojolearn/_surface_ann.py.
+    var a = py_int_list(addrs)
+    var p = py_int_list(params)
+    var m = 0
     with GILReleased(Python()):
-        refine_host(x, n, d, q, m, cand, k0, k, od, oi, root)
+        m = ann_refine_host_run(a, p)
     return PythonObject(m)
 
 
@@ -174,18 +144,14 @@ def knn_graph_binding(addrs: PythonObject, params: PythonObject) raises -> Pytho
     """`mojolearn.knn_graph` on the CPU (lane sc-ann-1): the GPU binding's
     contract (addrs x, out_d, out_i; params n, d, k, method, n_lists,
     n_probes, random_state, root), x_ann/host/knn_graph_host.mojo's body.
-    Returns the method run."""
-    var n = p_int(params, 0)
-    var d = p_int(params, 1)
-    var k = p_int(params, 2)
-    var plan = knn_graph_plan(n, d, k, p_int(params, 3), p_int(params, 4), p_int(params, 5), p_int(params, 6))
-    var root = p_int(params, 7) != 0
-    var x = ptr_f32(addrs, 0)
-    var od = ptr_f32(addrs, 1)
-    var oi = ptr_i32(addrs, 2)
+    Returns the method run. UNPACK and PACK only (lane typed-core-L8 wave 5):
+    the body is x_ann/ops_entry_host.mojo `ann_knn_graph_host_run`, which the
+    ANN operations table (ANN_OP_KNN_GRAPH) also calls."""
+    var a = py_int_list(addrs)
+    var p = py_int_list(params)
     var used = 0
     with GILReleased(Python()):
-        used = knn_graph_host(x, n, d, k, plan, od, oi, root)
+        used = ann_knn_graph_host_run(a, p)
     return PythonObject(used)
 
 
@@ -232,6 +198,8 @@ def _publish_ann_ops(module: PythonObject) raises:
     ann_ops_publish(NeighborsEntryKey(Int(GLOBAL_NUMERIC_MODE), 0), Int(api[].entries.unsafe_ptr()),
                     ann_ops_host_v1)
     py_setattr(module, "x_ann_native_key", Python.tuple(PythonObject(Int(GLOBAL_NUMERIC_MODE)), PythonObject(0)))
+    # TSNE's member entry (x_ann/tsne_member.mojo, family 42; lane typed-core-L5, wave 5): its fit runs on this table.
+    tsne_member_publish(Int(GLOBAL_NUMERIC_MODE), 0, Int(api[].entries.unsafe_ptr()))
 
 
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_x_ann_host.mojo

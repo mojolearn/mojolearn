@@ -19,22 +19,26 @@ Care forbids; this form adds nothing inside any loop of the existing
 kernels. Its cost is the n x n float32 Gram matrix, paid by these kernels
 only.
 
-THE ROUTE COSTS THE OLDER KERNELS NOTHING INSIDE A LOOP:
-  * fit (`svm_fp_fit_x`): asked only when the settings say precomputed (one
+WHERE IT RUNS (lane typed-core-L2, wave 5b): the Gram matrix and each
+query's cross-kernel are made by the SVM MEMBER (svm/kernel_svm_member.mojo
+KSVM_FIT_FP_*, `fp_pairs_run` / `fp_pairs_fitted_run` through the x_neighbors
+table in its route's fourth slot, the same kernel and words as this door ran),
+so no Python adapter is needed to fit these kernels. This file keeps the
+UNPACK and PACK of the public SVC / SVR door
+(providers/python/kernel_svm_member_public_door.mojo):
+  * fit (`svm_fp_fit_rows`): asked only when the settings say precomputed (one
     Bool per fit for every other kernel); a 'precomputed' fit pays one
-    string compare and gets its X back unchanged.
+    string compare.
   * publish (`svm_fp_publish`): one compare per fit; a fit on any other
     kernel releases a previous fingerprint fit's rows (one dictionary read).
-  * query (`svm_fp_query_x`): asked only by a precomputed model; a
-    'precomputed' model pays one dictionary read per call.
-  * the fitted feature count (`svm_fp_cross_width`): read only inside the
-    refusal branch of the query's feature check.
+  * query (`svm_fp_fitted`, `svm_fp_query_rows`): asked only by a
+    precomputed model; a 'precomputed' model pays one dictionary read per call.
+  * the x_neighbors table (`svm_fp_xn_connection`): once per estimator route.
 
 UNPACK / RUN / PACK: the rows are admitted by
 bindings/fingerprint_input_unpack.mojo (packed integer words or boolean
-rows kept as given; MinMax counts as float32); RUN is `fp_pairs_run` with
-the GIL released; PACK is the float32 kernel Array the solver's existing
-admission takes, and the fitted fields below.
+rows kept as given; MinMax counts as float32); RUN is the member's, with
+the GIL released; PACK is the fitted fields below.
 """
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
@@ -44,10 +48,11 @@ from bindings.classical_arrays_door import classical_address, classical_is_array
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.host_inference_scalars_door import host_inference_scalar
 from bindings.lof_provider_unpack import LofConnection
-from bindings.fingerprint_input_unpack import fp_input
+from bindings.fingerprint_input_unpack import FpInput, fp_input
+from bindings.admitted_input_unpack import AdmittedBuf
 from providers.python.estimator_binding_pyapi_door import estimator_arguments
 from providers.python.x_neighbors_descriptor_pyapi_door import xn_admit_arguments
-from neighbors.fp_run import FpRows, fp_pairs_run, fp_pairs_fitted_run, fp_fitted_width_check
+from neighbors.fp_run import fp_fitted_width_check
 from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count
@@ -70,6 +75,8 @@ struct SvmFpFit(Movable):
     metric word (-1: not a fingerprint kernel), the packed byte or feature
     width, the public column count and the row count."""
     var keep: PythonObject
+    # lane typed-core-L2 wave 5b: the admitted rows' first byte (the address the member reads and borrows)
+    var address: Int
     var metric: Int
     var width: Int
     var columns: Int
@@ -79,6 +86,7 @@ struct SvmFpFit(Movable):
 
     def __init__(out self):
         self.keep = PythonObject(None)
+        self.address = 0
         self.metric = -1
         self.width = 0
         self.columns = 0
@@ -97,34 +105,39 @@ def _svm_xn_binding(model: PythonObject, context: PythonObject) raises -> Python
     return selected
 
 
-def svm_fp_fit_x(model: PythonObject, fields: PythonObject, source: PythonObject, caller: String,
-                 context: PythonObject, mut fp: SvmFpFit) raises -> PythonObject:
-    """The X a precomputed-coded fit solves on: the caller's X for
-    kernel='precomputed'; for kernel='tanimoto' / 'minmax' the n x n float32
-    Gram matrix of the admitted fingerprint rows, with `fp` filled for
-    `svm_fp_publish`. Called after validation set `_hp_kernel`."""
+def svm_fp_xn_connection(model: PythonObject, context: PythonObject) raises -> LofConnection:
+    """The x_neighbors table of the estimator's device and numeric mode (the
+    fingerprint kernels' own entries), connected once per estimator route by
+    the public SVM door (the old door connected it per fit and per query)."""
+    return LofConnection(_svm_xn_binding(model, context))
+
+
+def svm_fp_fit_rows(fields: PythonObject, source: PythonObject, caller: String, context: PythonObject,
+                    mut fp: SvmFpFit) raises -> FpInput:
+    """UNPACK of a precomputed-coded fit (lane typed-core-L2 wave 5b: the
+    Gram matrix is no longer made here): for kernel='precomputed' an empty
+    record and `fp.metric` -1 (the caller's X is the kernel matrix); for
+    kernel='tanimoto' / 'minmax' the admitted fingerprint rows (the caller
+    keeps the record, and so their admission pin, alive through the fit, as
+    this door kept it through its Gram launch), with `fp` filled (their
+    owner, first byte, metric, width, public column count, row count and
+    dtype). The SVM member makes the n x n Gram matrix from them by the
+    x_neighbors family's kernel (svm/kernel_svm_member.mojo KSVM_FIT_FP_*,
+    `fp_pairs_run`, as this door did) and borrows them for every query.
+    Called after validation set `_hp_kernel`."""
     var name = String(py_get(fields, "_hp_kernel"))
     var metric = svm_fp_kernel_metric(name)
     if metric < 0:
-        return source
+        return FpInput(AdmittedBuf(PythonObject(None), 0, List[Int]()), 0, 0)
     var x = fp_input(source, metric, caller, "X", context)
-    var n = x.rows
-    var gram = family_array(Python.tuple(PythonObject(n), PythonObject(n)), "<f4", context)
-    var gram_address = Int(py=classical_address(gram))
-    var connection = LofConnection(_svm_xn_binding(model, context))
-    var rows = FpRows(x.buf.addr, x.buf.addr, n, n, x.width, metric)
-    with GILReleased(Python()):
-        # similarity (dist False); the MinMax counts are checked once here
-        fp_pairs_run(connection.driver, rows, gram_address, False, caller)
-    _ = connection^
     fp.keep = x.buf.keep
+    fp.address = x.buf.addr
     fp.metric = metric
     fp.width = x.width
     fp.columns = x.buf.shape[1]
-    fp.rows = n
+    fp.rows = x.rows
     fp.typestr = x.typestr.copy()
-    _ = x^
-    return gram
+    return x^
 
 
 def _svm_fp_sv_typestr(typestr: String) -> String:
@@ -196,37 +209,58 @@ def svm_fp_publish(fields: PythonObject, fp: SvmFpFit, context: PythonObject) ra
     py_setitem(fields, "n_features_in_", PythonObject(fp.columns))
 
 
-def svm_fp_query_x(model: PythonObject, fields: PythonObject, source: PythonObject, caller: String,
-                   context: PythonObject) raises -> PythonObject:
-    """The query X of a precomputed-coded model: the caller's cross-kernel
-    for kernel='precomputed'; for a fingerprint fit the float32 cross-kernel
-    K(Q, X_fit) (n_queries x n_train) of the admitted query rows, which the
-    precomputed predict reads at the support columns."""
+struct SvmFpFitted(Movable):
+    """A fitted model's fingerprint state as its query reads it (`owner` None
+    and `metric` -1: not a fingerprint fit): the fitted rows' owner and first
+    byte, the metric word, the width and the fitted row count."""
+    var owner: PythonObject
+    var address: Int
+    var metric: Int
+    var width: Int
+    var n: Int
+
+    def __init__(out self):
+        self.owner = PythonObject(None)
+        self.address = 0
+        self.metric = -1
+        self.width = 0
+        self.n = 0
+
+
+def svm_fp_fitted(fields: PythonObject, context: PythonObject) raises -> SvmFpFitted:
+    """UNPACK of a precomputed-coded model's fingerprint state, the reads
+    and refusals the old query door made per call (`svm_fp_query_x`, lane
+    typed-core-L2 wave 5b: the cross-kernel is now the SVM member's,
+    `fp_pairs_fitted_run`): `_fp_kernel_rows` (None: a 'precomputed' model,
+    nothing more read), its three native scalars, the rows admitted as this
+    fit's own Array before their address is read."""
+    var fitted = SvmFpFitted()
     var rows_owner = py_get(fields, "_fp_kernel_rows")
     if rows_owner is None:
-        return source
+        return fitted^
     host_inference_scalar(py_get(fields, "_fp_kernel_metric"), context)
     host_inference_scalar(py_get(fields, "_fp_kernel_width"), context)
     host_inference_scalar(py_get(fields, "_fp_kernel_n"), context)
-    var metric = Int(py=py_get(fields, "_fp_kernel_metric"))
-    var width = Int(py=py_get(fields, "_fp_kernel_width"))
-    var n_fit = Int(py=py_get(fields, "_fp_kernel_n"))
+    fitted.metric = Int(py=py_get(fields, "_fp_kernel_metric"))
+    fitted.width = Int(py=py_get(fields, "_fp_kernel_width"))
+    fitted.n = Int(py=py_get(fields, "_fp_kernel_n"))
     # the fitted rows are this fit's own Array; a replaced attribute is refused before its address is read
     classical_admit_value(rows_owner, context)
     if not classical_is_array(rows_owner, context):
         raise Error("TypeError: fitted fingerprint rows require native array storage; call fit again")
-    var q = fp_input(source, metric, caller, "X", context)
-    fp_fitted_width_check(caller, q.width, width, metric)
-    var cross = family_array(Python.tuple(PythonObject(q.rows), PythonObject(n_fit)), "<f4", context)
-    var cross_address = Int(py=classical_address(cross))
-    var rows = FpRows(q.buf.addr, Int(py=classical_address(rows_owner)), q.rows, n_fit, width, metric)
-    var connection = LofConnection(_svm_xn_binding(model, context))
-    with GILReleased(Python()):
-        fp_pairs_fitted_run(connection.driver, rows, cross_address, False, caller)
-    _ = connection^
-    _ = q^  # keep the admitted query rows alive through the native calls above
-    _ = rows_owner
-    return cross
+    fitted.owner = rows_owner
+    fitted.address = Int(py=classical_address(rows_owner))
+    return fitted^
+
+
+def svm_fp_query_rows(fitted: SvmFpFitted, source: PythonObject, caller: String,
+                      context: PythonObject) raises -> FpInput:
+    """UNPACK of a fingerprint model's query rows (the old query door's
+    admission and width check, same words): the SVM member makes their
+    cross-kernel against the fitted rows."""
+    var q = fp_input(source, fitted.metric, caller, "X", context)
+    fp_fitted_width_check(caller, q.width, fitted.width, fitted.metric)
+    return q^
 
 
 def svm_fp_cross_width(fields: PythonObject, cols: Int) raises -> Bool:

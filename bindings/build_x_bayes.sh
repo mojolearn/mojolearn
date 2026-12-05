@@ -68,7 +68,7 @@ spec = importlib.util.spec_from_file_location('_mojolearn_x_bayes', sys.argv[1])
 b = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(b)
 assert b.x_bayes_numeric_mode() == int(sys.argv[2])
-assert callable(b.x_bayes_run)
+assert callable(b.x_bayes_native_api_v1)  # lane typed-core-L8 wave 5: the typed table (was x_bayes_run)
 print('PASS x_bayes native ABI', b.x_bayes_numeric_mode(), b.x_bayes_vendor())
 PY
 mkdir -p "$outdir"

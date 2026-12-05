@@ -5,7 +5,7 @@
 `AalenJohansenFitter` has one file under checks/oracle_fixtures/survx/ (written once, offline, by
 tools/oracle/gen_survx.py from lifelines 0.30; the file names the reference, its documented differences and the
 family's words). Each case runs the host column's fit (survx/aj.mojo `aj_fit`, which the door's host RUN
-`aj_fit_run_host` calls with the admitted words) and reads the published columns the door packs: the timeline, the
+calls with the admitted words) and reads the published columns the door packs: the timeline, the
 cumulative incidence, the variance, the band rows (`aj_band_rows`) and the event table (`aj_table_rows`). The files
 are independent units across the host cores.
 

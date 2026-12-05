@@ -3,9 +3,8 @@
 from core.host_finite_scan import host_all_finite_f32
 
 
-def svc_round_f32(value: Float64) -> Float64:
-    """`linear_model._round_f32`: one round-to-nearest-even to binary32."""
-    return Float64(Float32(value))
+# Lane typed-core-L2 wave 5b: `svc_round_f32` deleted with its only callers (the kernel SVM door's fit PACK
+# and refusals; the member rounds with its own `_round_f32`).
 
 
 def svc_isfinite(value: Float64) -> Bool:

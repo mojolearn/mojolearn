@@ -5,15 +5,15 @@ bindings/release_families.json, survx/REGISTRATION.md), expansion lane `survx` (
 
 `x_survx_call` is the family's one entry (bindings/survx_family_door.mojo): every public operation of
 python/mojolearn/survx.py is one call of it. The doors run here; their RUN is the host column (the CPU column) or,
-for a call whose admitted device is the GPU, the family's GPU image `_mojolearn_x_survx` (`x_survx_run`, the same
-bodies; lane cov-nf-b, GPU-gap round, 2026-12-01). The Fine-Gray and cause-specific fits call the survival family's
+for a call whose admitted device is the GPU, the family's GPU image `_mojolearn_x_survx` (its typed table
+`x_survx_native_api_v1` since lane typed-core-L8 wave 5, the same bodies; lane cov-nf-b, GPU-gap round, 2026-12-01).
+The host `x_survx_run` mirror is deleted (no door read it). The Fine-Gray and cause-specific fits call the survival family's
 Cox door (bindings/survival_cox_door.mojo), compiled into this image a second time: those files hold no module state
 (no global, table, cache or once-flag; the door reads its context's `survival_gpu_image` and runs the host column or
 that image), so the two copies are independent and give the same words.
 
-It also exports `x_survx_run` (survx/reads.mojo `survx_run_host`), `x_survx_numeric_mode` and `x_survx_vendor`, the
-GPU image's entry and read-backs with the host column behind them, so this image routes the GPU name on a CPU-only
-installation (the survival family's pattern). THE READ-BACKS `_backend.load_host_module` checks: `x_survx_host_vendor` ("cpu"), `x_survx_host_numeric_mode`
+It also exports `x_survx_numeric_mode` and `x_survx_vendor`, the GPU image's read-backs with the host column behind
+them (the survival family's pattern). THE READ-BACKS `_backend.load_host_module` checks: `x_survx_host_vendor` ("cpu"), `x_survx_host_numeric_mode`
 (1, identical), `x_survx_host_column` ("cpu", the comptime assert's witness) and `x_survx_host_sabotage`.
 No native exposed type is registered here. Module state: none.
 """
@@ -23,28 +23,17 @@ from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_host_numeric_mode, entry_host_vendor, entry_host_column, entry_flag, entry_numeric_mode
 from std.sys.compile import is_defined
-from std.python import Python
-from std.python._cpython import GILReleased
 from bindings.survx_family_door import x_survx_c
-from survx.reads import survx_run_host
 
 comptime X_SURVX_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 
-def x_survx_run_binding(words: PythonObject, count: PythonObject) raises -> PythonObject:
-    """RUN on the host column: the request of `count` Int words at address `words` (survx/reads.mojo
-    `survx_run_host`, the GPU image's `x_survx_run` on the host cores); None, or the error's text."""
-    var address = Int(py=words)
-    var n = Int(py=count)
-    var failure = String("")
-    with GILReleased(Python()):
-        try:
-            survx_run_host(address, n)
-        except error:
-            failure = String(error)
-    if failure != "":
-        return PythonObject(failure)
-    return PythonObject(None)
+# TOMBSTONE: the host image's by-name `x_survx_run` export (no reader: the doors run the host column in-image with
+# the GIL released, bindings/survx_run_door.mojo; the GPU image's name it mirrored is its typed table
+# `x_survx_native_api_v1` now) and the host request runners behind it (survx/reads.mojo `survx_run_host`, survx/aj.mojo
+# `aj_fit_run_host` / `aj_publish`, survx/finegray.mojo `fg_expand_run_host`) deleted 2026-12-04 by lane typed-core-L8
+# wave 5; code recoverable at b3f99d47dd.
+# Restore: git show b3f99d47dd:bindings/_mojolearn_x_survx_host.mojo
 
 
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_x_survx_host.mojo (the per-binding
@@ -59,8 +48,8 @@ def build__mojolearn_x_survx_host() -> PythonObject:
         module.def_function[entry_host_vendor]("x_survx_host_vendor")
         module.def_function[entry_host_column]("x_survx_host_column")
         module.def_function[entry_flag[X_SURVX_HOST_SABOTAGE]]("x_survx_host_sabotage")
-        # the GPU image's RUN entry and read-backs, the host column behind them (as the survival host binding)
-        module.def_function[x_survx_run_binding]("x_survx_run")
+        # the GPU image's read-backs, the host column behind them (as the survival host binding; its RUN is its
+        # typed table now)
         module.def_function[entry_numeric_mode]("x_survx_numeric_mode")
         module.def_function[entry_host_vendor]("x_survx_vendor")
         return module.finalize()

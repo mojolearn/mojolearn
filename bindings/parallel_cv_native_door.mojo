@@ -14,8 +14,9 @@
 # codes and their order rule, the wave plan and the reply order are typed in
 # bindings/parallel_cv_native_run.mojo. The frames stay the codec's (a packed
 # model carries `bytes`, which the typed frame of core/parallel_worker_frame.mojo
-# refuses); the member is fitted and scored through msel_fit / msel_score
-# (boundary calls) until member families publish entry tables.
+# refuses); each fold is fitted and scored by the search kind's typed RUN
+# (the carrier `msel_cv_by_search` over that fold: lane typed-core-L8 wave 5;
+# it was msel_fit / msel_score, the estimator's own Python fit and score).
 from std.ffi import external_call
 from bindings.native_loaded_module_door import native_loaded_module
 from std.python import Python, PythonObject
@@ -33,8 +34,12 @@ from core.parallel_worker_frame import WIRE_TUPLE
 from bindings.native_transport_door import transport_close
 from bindings.native_worker_inventory_door import native_worker_inventory, native_require_worker_inventory
 from bindings.classical_attributes_door import classical_connect_numpy
-from bindings.msel_cv_door import msel_prepare_folds, MselFoldRows, msel_fit, msel_unit_jobs
-from bindings.msel_common_door import msel_score, msel_f64_list, msel_warn, msel_fit_failed_warn
+from bindings.msel_cv_door import (
+    msel_prepare_folds, MselFoldRows, msel_unit_jobs, msel_cv_by_search, msel_device_rows_ok, msel_rows_scope_open,
+)
+from bindings.msel_common_door import msel_f64_list, msel_warn, msel_fit_failed_warn
+from bindings.msel_member_units_door import MselFoldFailures
+from core.msel_scorer_run import SCORER_NUMBER_WORDS
 from core.msel_search_run import msel_all_fits_failed_words, msel_some_fits_failed_words, msel_score_failed_words
 from bindings.msel_parallel_wire_unpack import (
     msel_wire_needs_numpy,
@@ -128,8 +133,14 @@ def _worker_error(error: Error, context: PythonObject) raises -> String:
 def _fold_rows(typed: WorkerRequest, request: PythonObject, mut rows: MselFoldRows, inventory: PythonObject,
                context: PythonObject) raises -> WireOutgoing:
     # The typed request holds the fold index (handle) and the capture flag
-    # (its word); the payload is (model, scorer, train, test). The fold's
-    # rows are gathered here out of the run's X and y the data request left.
+    # (its word); the payload is (model, scorer, train, test[, error_score]).
+    # THE ONE TYPED SEARCH RUN (lane typed-core-L8 wave 5): the fold is fitted
+    # and scored by the search kind's RUN, the carrier `msel_cv_by_search`
+    # over this one fold of the run's X and y the data request left, as the
+    # serial cross_val_score runs each of its folds: the RUN takes the fold's
+    # rows natively (indexed out of the resident X on a device member) and no
+    # Python fit or score method is called (was msel_fit / msel_score over
+    # four gathered row Arrays per fold).
     var b = native_loaded_module("builtins")
     cv_fold_admit(typed)
     if py_type(request) is not b.tuple or (len(request) != 4 and len(request) != 5):
@@ -142,41 +153,64 @@ def _fold_rows(typed: WorkerRequest, request: PythonObject, mut rows: MselFoldRo
         raise Error("RuntimeError: CV worker fold rows require the run's X and y first")
     var train = request[2]
     var test = request[3]
-    var x = rows.x
-    var y = rows.y
-    var x_train = rows.rows(x, train, context)
-    var x_test = rows.rows(x, test, context)
-    var y_train = rows.rows(y, train, context)
-    var y_test = rows.rows(y, test, context)
-    # The fold's index arrays are this request's objects: drop their device
-    # copies now (X and y stay resident for the next fold).
-    rows.resident_release(train, context)
-    rows.resident_release(test, context)
     var estimator = msel_parallel_model_unpack(request[0], context)
     var scorer = msel_parallel_scorer_unpack(request[1], context)
+    var capture = typed.words[0] != 0
+    # THE RESIDENT SCOPE, once per worker run: opened at the first fold whose
+    # member reads its rows on its device (the condition the carrier opens its
+    # own scope on), kept for every later fold of the run, so X goes up once
+    # per worker; closed with the run's rows (`MselFoldRows.close`: the next
+    # data request or the worker's end).
+    if rows.scope is None and msel_device_rows_ok(estimator, scorer, context):
+        rows.scope = msel_rows_scope_open(context)
+    var folds = Python.list(Python.tuple(train, test))
     var failed = 0  # 1 the fit failed, 2 the score failed (a numeric error_score only)
     var failure = String("")
     var score = PythonObject(None)
+    var by = PythonObject(None)
     if tolerated is None:
-        msel_fit(estimator, x_train, y_train, context)
-        score = msel_score(estimator, x_test, y_test, scorer, context)
+        by = msel_cv_by_search(estimator, rows.x, rows.y, folds, scorer, PythonObject(None), PythonObject("raise"),
+                               False, capture, PythonObject(None), False, 0, 0, context)
+        score = PythonObject(Float64(py=by["test"][0][0]))
     else:
+        # THE FOLD FAILURES TAP (bindings/msel_member_units_door.mojo
+        # `MselFoldFailures`): the RUN's failure words come back here, not as
+        # warnings in this worker. One fold: its failed fit is every fit, which
+        # the RUN raises in `msel_all_fits_failed_words`' words over that one
+        # failure (its prefix is cut: the parent summarizes every fold's words);
+        # a scorer that returns no number raises whatever the error_score (a
+        # score failure, as msel_score raised it here before).
+        var taps = MselFoldFailures()
         try:
-            msel_fit(estimator, x_train, y_train, context)
+            by = msel_cv_by_search(estimator, rows.x, rows.y, folds, scorer, PythonObject(None), tolerated, False,
+                                   capture, PythonObject(None), False, 0, Int(UnsafePointer(to=taps)), context)
         except error:
             failed = 1
             failure = _worker_error(error, context)
-        if failed == 0:
-            try:
-                score = msel_score(estimator, x_test, y_test, scorer, context)
-            except error:
+            var prefix = msel_all_fits_failed_words(1, [String("")])
+            if failure.startswith(SCORER_NUMBER_WORDS):
                 failed = 2
-                failure = _worker_error(error, context)
+            elif failure.startswith(prefix):
+                failure = String(failure[byte=prefix.byte_length():])
+        if failed == 0:
+            if len(taps.fit_failed) > 0:
+                failed = 1
+                failure = taps.fit_failed[0].copy()
+            elif len(taps.score_failed) > 0:
+                failed = 2
+                failure = taps.score_failed[0].copy()
+            else:
+                score = PythonObject(Float64(py=by["test"][0][0]))
         if failed != 0:
             score = tolerated
     var captured = PythonObject(None)
-    if typed.words[0] != 0 and failed == 0:
-        captured = msel_parallel_capture(estimator, x_test, y_test, score, inventory, context)
+    if capture and failed == 0:
+        # The testing entry's witness: the fold's fitted estimator (the RUN's
+        # kept unit, `return_estimator`) over the fold's test rows.
+        var x_test = rows.rows(rows.x, test, context)
+        var y_test = rows.rows(rows.y, test, context)
+        rows.resident_release(test, context)
+        captured = msel_parallel_capture(by["estimator"][0], x_test, y_test, score, inventory, context)
     # The reply record (fold index, score, capture), written as typed nodes:
     # the fold index is the request's own word. REMOVED 2026-11-21 (lane
     # pools-frame): the Python int and 3-tuple built per fold only to be
@@ -234,7 +268,7 @@ def _worker_request(socket: PythonObject, turn: WorkerTurn, mut inventory: Pytho
         else:
             # The request's PACK stays: the model and scorer records, the
             # fold's index Arrays and the estimator they build are Python
-            # values of the model-selection doors (msel_fit, msel_score).
+            # values of the model-selection doors (the carrier's UNPACK).
             var reply = _fold_rows(typed, process_worker_value(turn), rows, inventory, context)
             process_worker_reply_typed(socket, sequence, reply)
     except error:

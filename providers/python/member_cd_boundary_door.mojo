@@ -28,7 +28,8 @@ from bindings.classical_arrays_door import classical_c_order, classical_is_f32
 from bindings.classical_attributes_door import classical_getattribute
 from bindings.classical_labels_door import labels_address, labels_shape_of
 from bindings.member_held_view_door import (
-    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
+    MemberHeldView, member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
+    member_held_object_view,
 )
 from bindings.member_view_array_pack import member_view_native_array
 from bindings.py_balanced import py_call, py_type, py_contains, py_fields
@@ -230,17 +231,22 @@ def _cd_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
     var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_address)
     # THE BLOCK LIST of the Cd family: coef_ -> COEF (a view, compared);
     # intercept_ -> SCALARS[0] (a word, compared: predict reads it); n_iter_
-    # -> SCALARS[1] (a word nothing after fit reads).
-    var views: List[Int] = [coef_address]
+    # -> SCALARS[1] (a word nothing after fit reads). THE OBJECT KEY (lane
+    # HK, wave 5): coef_ by its data address AND its identity, given once the
+    # view is published.
     var words: List[Float64] = [scalars[0]]
-    var owner = member_held_view_keep(model, plan_key, context, plan_key, plan, state, views^, words^)
+    var owner = member_held_object_keep(model, plan_key, context, plan_key, plan, state, words^)
     var coef = member_view_native_array(owner, coef_address, cols, 0, "<f4", context)
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, coef, coef_address)
     if not fit:
         py_setitem(fields, nk[].k_coef_, coef)
+        member_held_view_identify(owner, keys, List[Int]())
         return owner
     py_setitem(fields, nk[].k_input_copied_, PythonObject(copied))
     py_setitem(fields, nk[].k_fortran_copied_, PythonObject(copied))
     py_setitem(fields, nk[].k_coef_, coef)
+    member_held_view_identify(owner, keys, List[Int]())
     py_setitem(fields, nk[].k_intercept_, PythonObject(scalars[0]))
     py_setitem(fields, nk[].k_n_iter_, PythonObject(Int(scalars[1])))
     py_setitem(fields, nk[].k_n_features_in_, PythonObject(cols))
@@ -320,14 +326,18 @@ def _cd_hold(model: PythonObject, fields: PythonObject, entries: XLinearOps,
     field) the fields imported ONCE into a new state, kept, and `coef_`
     re-pointed to its view (`_cd_pack_views`, the fit's own PACK)."""
     var nk = x_linear_keys()
+    var coef = PythonObject(None)
     var address = -1
     try:
-        address = Int(py=classical_address(py_item(fields, nk[].k_coef_)))
+        coef = py_item(fields, nk[].k_coef_)
+        address = Int(py=classical_address(coef))
     except:
         address = -1
-    var views: List[Int] = [address]
+    # THE OBJECT KEY: the field's data address and its identity
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, coef, address)
     var words: List[Float64] = [_float(py_item(fields, nk[].k_intercept_))]
-    var held = member_held_view(model, entries.owner, context, views, words)
+    var held = member_held_object_view(model, entries.owner, context, keys, words)
     if held.published:
         return held^
     # THE FALLBACK: the old door read coef_ and intercept_ on every call; the

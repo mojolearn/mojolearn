@@ -78,6 +78,49 @@ words are the door's on every column. Any other kernel refuses it in that
 operation's words. RFE reads it (bindings/prep_select_run.mojo
 `rfe_member_source`).
 
+THE PUBLIC ADAPTER'S WORDS (lane typed-core-L2, wave 5b; family-local, default
+off: no earlier caller sets them). The estimator's own public door
+(providers/python/kernel_svm_member_public_door.mojo) runs SVC and SVR on
+this member with the routes its old door ran (bindings/svc_kernel_*_unpack.mojo,
+recoverable at the conversion commit's parent):
+  * `call.flags` MEMBER_ENTRY_TESTS (every adapter call): the status words of
+    an entry that tested X are refused in the door's words
+    (core/admitted_refusals.mojo `admitted_finite_refuse`, a fold's
+    `door_rows_refuse`); and X may be a DeviceRows fold of model selection's
+    store (`x` device-home: the base store id, its rows and the features;
+    `row_index` device-home: the int64 index store id and the fold's rows),
+    which the device-X fit (binary SVC without probability, SVR; a computed
+    kernel) and the resident query gather on the device: the door's
+    `DoorRowsStore` route (base_id / base_rows / index_id of the requests),
+    X uploaded once per search by model selection, as before.
+  * FIT, with MEMBER_ENTRY_TESTS only, `call.block` bits:
+    KSVM_FIT_LABEL_PAIR (SVC, two classes): `call.dst` is host float64 1 x 2,
+    the label pair (p0, p1) of numeric classes: the binary solver reads
+    Float32(p0) / Float32(p1) by code (the door's float32 y) and its label
+    pair is checked against them in the door's words;
+    KSVM_FIT_FP_TANIMOTO / KSVM_FIT_FP_MINMAX (kernel word 'precomputed'):
+    `x` is the fingerprint rows (MEMBER_U8 packed bytes, or float32 MinMax
+    counts; `cols` the width), the n x n Gram matrix is made here by the
+    x_neighbors family's own compiled kernel (neighbors/fp_run.mojo
+    `fp_pairs_run` through the x_neighbors table in `route.fourth`), tested
+    finite in the door's words and solved as the precomputed rows. The
+    state BORROWS the fingerprint rows for every query (the caller keeps
+    them alive for the state's life; the public adapter's held owner pins
+    them) and makes each query's cross-kernel K(Q, X_fit) the same way
+    (`fp_pairs_fitted_run`). An import names them by KSVM_BLOCK_FP_ROWS
+    (borrowed, not copied).
+  * PREDICT / DECISION / PREDICT_PROBA: `call.block` <= KSVM_QUERY_WORDS
+    carries the caller's per-call words (the door read them from the
+    estimator per call), w = KSVM_QUERY_WORDS - block: KSVM_Q_OVO
+    (decision_function_shape 'ovo'), KSVM_Q_TIES (break_ties), KSVM_Q_LOG
+    (predict_log_proba: the epilogue's log mode). A block >= 0 (every
+    earlier caller) reads the NEW words 13 / 14 as before. PREDICT also
+    writes int64 codes into an int64 `dst` (the door's result array; the
+    break_ties argmax is then the door's `argmax_rows_f64`).
+  * PREDICT with MEMBER_FAMILY_QUERY, `call.block` KSVM_QUERY_COEF: coef_
+    (kernel='linear') into the caller's host float32 machines x features
+    `dst`, the GEMVs MEMBER_BLOCK_COEF runs (`_coef_into`).
+
 The fitted state is OWNED here, in a process-wide store of fixed chunks
 (the linear member's store): the lock covers only mint, free and lookup.
 Serial by nature here: the store's bookkeeping; the SVM RUN's pair and fold
@@ -102,8 +145,15 @@ from core.member_abi import (
     MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_COEF,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_BLOCK_COEF, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
+    MEMBER_U8, MEMBER_ENTRY_TESTS, MEMBER_FAMILY_QUERY, MEMBER_HOME_HOST, MEMBER_HOME_DEVICE,
     member_publish, member_call_from_spans, member_unsupported,
 )
+from core.admitted_refusals import admitted_finite_refuse, door_rows_refuse
+from core.host_finite_scan import host_all_finite_f32_strided
+from core.host_helpers_impl import argmax_rows_f64
+from core.neighbors_native_driver import XnDriver
+from neighbors.fp_run import FpRows, fp_pairs_run, fp_pairs_fitted_run
+from x_neighbors.fp_cells import FP_TANIMOTO, FP_MINMAX
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_close,
@@ -153,6 +203,18 @@ comptime _B_MACHINES = MEMBER_BLOCK_FAMILY + 5
 comptime _B_PROB = MEMBER_BLOCK_FAMILY + 6
 comptime _B_MACHINE0 = MEMBER_BLOCK_FAMILY + 16
 comptime _SCALARS = 9
+# `svc_pair_epilogue`'s log-probability mode (bindings/svc_kernel_rows_unpack.mojo _EPI_LOG_PROBA).
+comptime _EPI_LOG_PROBA = 4
+# THE PUBLIC ADAPTER'S WORDS (module docstring; family-local, lane typed-core-L2 wave 5b).
+comptime KSVM_FIT_LABEL_PAIR = 1
+comptime KSVM_FIT_FP_TANIMOTO = 2
+comptime KSVM_FIT_FP_MINMAX = 4
+comptime KSVM_QUERY_WORDS = -1
+comptime KSVM_Q_OVO = 1
+comptime KSVM_Q_TIES = 2
+comptime KSVM_Q_LOG = 4
+comptime KSVM_QUERY_COEF = 1
+comptime KSVM_BLOCK_FP_ROWS = MEMBER_BLOCK_FAMILY + 7
 
 
 def _f32(values: List[Float32]) -> Int:
@@ -203,6 +265,13 @@ struct KernelSvmMemberSlot(Copyable, Movable, Defaultable):
     # import or a free. 0: none held.
     var lease: Int
     var lease_entry: EntryRef
+    # A fingerprint-kernel state (KSVM_FIT_FP_*): the BORROWED fitted rows
+    # (address; the caller keeps them alive), their width, count and metric
+    # word (-1: not a fingerprint state).
+    var fp_rows: Int
+    var fp_width: Int
+    var fp_n: Int
+    var fp_metric: Int
 
     def __init__(out self):
         self.generation = 0
@@ -228,6 +297,10 @@ struct KernelSvmMemberSlot(Copyable, Movable, Defaultable):
         self.coef = List[Float32]()
         self.lease = 0
         self.lease_entry = entry_ref_unresolved()
+        self.fp_rows = 0
+        self.fp_width = 0
+        self.fp_n = 0
+        self.fp_metric = -1
 
     def clear(mut self):
         self.fitted = False
@@ -244,6 +317,10 @@ struct KernelSvmMemberSlot(Copyable, Movable, Defaultable):
         self.scalars = List[Float64]()
         self.table = List[Float64]()
         self.coef = List[Float32]()
+        self.fp_rows = 0
+        self.fp_width = 0
+        self.fp_n = 0
+        self.fp_metric = -1
 
 
 struct KernelSvmMemberStore(Defaultable, Movable):
@@ -260,7 +337,9 @@ struct KernelSvmMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[KernelSvmMemberStore, "MojolearnKernelSvmMemberStoreV2", 2]
+# V3 (lane typed-core-L2 wave 5b): KernelSvmMemberSlot gained the fp_* words. The slots live in a List, so
+# size_of[Store] does not move: the name and version are bumped together (core/shared_slot.mojo THE RULE).
+comptime _STORE = SharedSlot[KernelSvmMemberStore, "MojolearnKernelSvmMemberStoreV3", 3]
 
 
 def _slot_address(index: Int) raises -> Int:
@@ -414,9 +493,134 @@ def _flagged(first: Float64, second: Float64, estimator: String) raises:
         raise Error("ValueError: Input X contains NaN or infinity (" + estimator + ").")
 
 
-def _fit_svc(slot: _Slot, call: _Call) raises:
-    var rows = call[].x.rows
-    var cols = call[].x.cols
+@fieldwise_init
+struct _Rows(ImplicitlyCopyable, Movable):
+    """Where an operation's X is: the host float32 words at `x` (`rows` x
+    `cols`), or a DeviceRows fold (`index_id` >= 0; `x` 0): model
+    selection's base store `base_id` (`base_rows` rows) and the fold's int64
+    row-number store `index_id` (`rows` of them), gathered by the device
+    entry. `door`: the caller set MEMBER_ENTRY_TESTS (its door's words)."""
+    var x: Int
+    var rows: Int
+    var cols: Int
+    var base_id: Int
+    var base_rows: Int
+    var index_id: Int
+    var door: Bool
+
+    def fold(self) -> Bool:
+        return self.index_id >= 0
+
+
+def _rows_of(call: _Call, estimator: String) raises -> _Rows:
+    """The X of `call`: a given DeviceRows fold (MEMBER_ENTRY_TESTS with a
+    device-home `x` and `row_index`), else the whole host view (no row or
+    column index). Element types are the caller's to check."""
+    var door = (call[].flags & MEMBER_ENTRY_TESTS) != 0
+    if door and call[].x.home == MEMBER_HOME_DEVICE:
+        var index = call[].row_index
+        if index.home != MEMBER_HOME_DEVICE or index.rows <= 0 or call[].column_index.rows > 0:
+            raise Error("TypeError: a " + estimator + " member reads a DeviceRows fold as a device-home base store "
+                        + "and a device-home row index")
+        return _Rows(0, index.rows, call[].x.cols, call[].x.data, call[].x.rows, index.data, True)
+    _whole(call, estimator)
+    return _Rows(call[].x.data, call[].x.rows, call[].x.cols, -1, 0, -1, door)
+
+
+def _refuse_status(first: Int, second: Int, src: _Rows, estimator: String) raises:
+    """The finite and range words of an entry that tested X. The public
+    adapter (`src.door`): its door's words (bindings/svc_kernel_rows_unpack.mojo
+    `_svm_fit_refuse` / `_svm_query_refuse`: a fold's `door_rows_refuse`,
+    host words' `admitted_finite_refuse`, which reads the finite word only);
+    every other caller: `_flagged`'s, as before."""
+    if not src.door:
+        _flagged(Float64(first), Float64(second), estimator)
+        return
+    if src.fold():
+        door_rows_refuse(first, second, estimator, src.base_rows)
+    else:
+        admitted_finite_refuse(first, estimator)
+
+
+def _finite_or_refuse(address: Int, rows: Int, cols: Int, estimator: String) raises:
+    """The door's admission test of a computed fingerprint kernel matrix
+    (the Gram matrix: bindings/svc_kernel_rows_unpack.mojo `_svm_x_scan`; a
+    query's cross-kernel: `_svm_query`'s admission), one parallel host pass,
+    in its words."""
+    if rows > 0 and cols > 0 and not host_all_finite_f32_strided(address, 4 * cols, 4, rows, cols):
+        admitted_finite_refuse(1, estimator)
+
+
+def _fp_metric_of(words: Int) -> Int:
+    """The fingerprint metric word of a FIT's KSVM_FIT_FP_* bits, -1 for none."""
+    if (words & KSVM_FIT_FP_TANIMOTO) != 0:
+        return FP_TANIMOTO
+    if (words & KSVM_FIT_FP_MINMAX) != 0:
+        return FP_MINMAX
+    return -1
+
+
+def _fp_view(view: MemberMatrix, metric: Int, estimator: String) raises:
+    """Fingerprint rows: dense host bytes (Tanimoto) or float32 counts (MinMax)."""
+    if not view.dense_host(MEMBER_F32 if metric == FP_MINMAX else MEMBER_U8):
+        raise Error("TypeError: a fingerprint-kernel " + estimator + " member reads its rows as a dense host "
+                    + (String("float32 count") if metric == FP_MINMAX else String("byte")) + " view")
+
+
+def _xn(call: _Call, estimator: String) raises -> XnDriver:
+    """The x_neighbors family's table (the fingerprint kernels' own entry), in the route's fourth slot."""
+    if not call[].route.has_fourth:
+        raise Error("ImportError: mojolearn: a fingerprint-kernel " + estimator + " member needs the x_neighbors "
+                    + "table in its route's fourth slot")
+    return XnDriver(call[].route.fourth.call)
+
+
+def _argmax_rows_wide(scores: Int, rows: Int, cols: Int, dst: Int):
+    """break_ties into an int64 `dst`: the door's own argmax (its PACK's base
+    helper, core/host_helpers_impl.mojo `argmax_rows_f64`: the first maximum,
+    a NaN never taken), called on row chunks across the cores (each row is
+    independent: the same words as one serial call)."""
+    var tasks = max(host_predict_task_count_work(rows, rows * cols), 1)
+    var chunk = host_predict_chunk(rows, tasks)
+
+    def _rows(t: Int) {imm scores, imm dst, imm rows, imm cols, imm chunk}:
+        var lo = t * chunk
+        var hi = min(rows, lo + chunk)
+        if hi > lo:
+            argmax_rows_f64(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scores + 8 * lo * cols),
+                            hi - lo, cols, MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst + 8 * lo))
+
+    if rows > 0:
+        host_parallelize(_rows, tasks)
+
+
+def _label_pair_rows(codes: Int, rows: Int, p0: Float64, p1: Float64, dst: Int) raises:
+    """KSVM_FIT_LABEL_PAIR: the binary solver's float32 label of every row,
+    Float32(p0) for code 0 and Float32(p1) for code 1 (the door's float32 y
+    of numeric classes: each row's value IS its class's value), in row tasks
+    across the cores: one pass, as the codes' cast it replaces."""
+    var tasks = max(host_predict_task_count_work(rows, rows), 1)
+    var chunk = host_predict_chunk(rows, tasks)
+    var low = Float32(p0)
+    var high = Float32(p1)
+    var source = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes)
+    var target = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)
+
+    def _rows(t: Int) {imm source, imm target, imm rows, imm chunk, imm low, imm high}:
+        var lo = t * chunk
+        var hi = min(rows, lo + chunk)
+        for r in range(lo, hi):
+            target.unsafe_store(r, high if source[r] != 0 else low)
+
+    if rows > 0:
+        host_parallelize(_rows, tasks)
+
+
+def _fit_svc(slot: _Slot, call: _Call, src: _Rows, words: Int, fp: Bool) raises:
+    """`src` the X the solves read (the Gram matrix of a fingerprint fit,
+    `fp`); `words` the caller's FIT bits (module docstring)."""
+    var rows = src.rows
+    var cols = src.cols
     var classes = call[].classes
     _dense(call[].y, MEMBER_I32, "y (the class codes)", "SVC")
     if call[].y.rows != rows or call[].y.cols != 1:
@@ -443,13 +647,30 @@ def _fit_svc(slot: _Slot, call: _Call) raises:
         class_weights = Int(class_table.unsafe_ptr())
     # The solver's float32 labels of a binary machine: the codes 0.0 / 1.0
     # (the estimator's own non-numeric label route; codes keep the sorted
-    # class order, so the solver's +1 is class 1 either way).
+    # class order, so the solver's +1 is class 1 either way); with the
+    # caller's KSVM_FIT_LABEL_PAIR, its numeric classes' values (p0, p1) by
+    # code, the door's float32 y (bindings/svc_kernel_fit_unpack.mojo
+    # `svc_labels_unpack`).
+    var paired = classes == 2 and (words & KSVM_FIT_LABEL_PAIR) != 0
+    var p0 = 0.0
+    var p1 = 1.0
     var labels = List[Float32](length=rows if classes == 2 else 0, fill=Float32(0))
-    if classes == 2:
+    if paired:
+        _dense(call[].dst, MEMBER_F64, "the label pair", "SVC")
+        if call[].dst.rows * call[].dst.cols != 2:
+            raise Error("ValueError: a binary SVC member's label pair is two float64 words")
+        var pair = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
+        p0 = pair[0]
+        p1 = pair[1]
+        _label_pair_rows(call[].y.data, rows, p0, p1, _f32(labels))
+    elif classes == 2:
         _cast(call[].y.data, HP_I32, _f32(labels), HP_F32, rows)
     # The device-X route: one binary machine on a computed kernel (a
     # precomputed X is gathered by rows and columns on the host: the door's rule).
     var device_x = drivers.has_device and classes == 2 and not probability and not precomputed
+    if src.fold() and not device_x:
+        raise Error("TypeError: an SVC member reads a DeviceRows fold only on its device-X fit (two classes, "
+                    + "probability=False, a computed kernel, a GPU route); the caller gathers host rows for any other")
     var plan = SvcFitPlan(_settings(slot, cols, 1.0))
     if device_x:
         if gamma_kind == 1:
@@ -464,12 +685,18 @@ def _fit_svc(slot: _Slot, call: _Call) raises:
             raise Error("ValueError: gamma='scale' needs at least one cell of X")
         plan.gamma_kind = gamma_kind
         plan.gamma = p[5]
-    plan.x = call[].x.data
+    plan.x = src.x
     if plan.x < 0:
         # THE FOLD X WORD (lane vdf-scope-linear3): the pairs, the Platt folds
         # and support_vectors_ take their rows of the fold slot on the device
         # (svm/svc_kernel_fit_run.mojo `_take_word`, `_support_from_pairs`).
         plan.fold_store = member_fold_store(call)
+    if src.fold():
+        # The caller's DeviceRows fold (MEMBER_ENTRY_TESTS): the device-X entry
+        # gathers it out of model selection's store (the door's DoorRowsStore).
+        plan.base_id = src.base_id
+        plan.base_rows = src.base_rows
+        plan.index_id = src.index_id
     plan.rows = rows
     plan.cols = cols
     plan.cells = rows * cols
@@ -490,14 +717,26 @@ def _fit_svc(slot: _Slot, call: _Call) raises:
                 + ", " + String(result.bad_j) + ") is not (0.0, 1.0); the class mapping cannot be trusted")
     else:
         if device_x:
-            _flagged(result.solved.info[5], result.solved.info[6], "SVC")
-        if _round_f32(result.solved.info[3]) != 0.0 or _round_f32(result.solved.info[4]) != 1.0:
+            _refuse_status(Int(result.solved.info[5]), Int(result.solved.info[6]), src, "SVC")
+        var label0 = _round_f32(result.solved.info[3])
+        var label1 = _round_f32(result.solved.info[4])
+        if paired:
+            # THE LABEL PAIR IS CHECKED, NOT ASSUMED: the door's words
+            # (bindings/svc_kernel_fit_unpack.mojo `svc_fit_refused`).
+            if label0 != _round_f32(p0) or label1 != _round_f32(p1):
+                raise Error("RuntimeError: mojolearn SVC: the solver's label pair (" + String(label0) + ", "
+                    + String(label1) + ") does not match the host's sorted unique (" + String(p0) + ", " + String(p1)
+                    + "); the class mapping cannot be trusted")
+        elif label0 != 0.0 or label1 != 1.0:
             raise Error("RuntimeError: mojolearn SVC: the solver's label pair is not the codes (0, 1); "
                 + "the class mapping cannot be trusted")
     slot[].clear()
     var total = result.total if classes > 2 else result.supports
-    slot[].vectors = List[Float32](length=total * cols, fill=Float32(0))
-    svc_fit_finish_run(drivers, plan, _f32(slot[].vectors), result)
+    # A fingerprint fit keeps no Gram rows as support_vectors_ (its public
+    # support_vectors_ are the fingerprint rows, the door's `svm_fp_publish`):
+    # no gather and no copy, as the door's PACK (`svc_fit_vectors`).
+    slot[].vectors = List[Float32](length=0 if fp else total * cols, fill=Float32(0))
+    svc_fit_finish_run(drivers, plan, 0 if fp else _f32(slot[].vectors), result)
     slot[].classes = classes
     slot[].features = cols
     slot[].gamma = result.gamma
@@ -538,7 +777,9 @@ def _fit_svc(slot: _Slot, call: _Call) raises:
         if n_sv > 0:
             unsafe_memcpy(dest=dual.unsafe_ptr(), src=result.solved.dual.unsafe_ptr(), count=n_sv)
             unsafe_memcpy(dest=support.unsafe_ptr(), src=result.solved.support.unsafe_ptr(), count=n_sv)
-            unsafe_memcpy(dest=slot[].vectors.unsafe_ptr(), src=result.solved.vectors.unsafe_ptr(), count=n_sv * cols)
+            if not fp:
+                unsafe_memcpy(dest=slot[].vectors.unsafe_ptr(), src=result.solved.vectors.unsafe_ptr(),
+                              count=n_sv * cols)
         var bias = _round_f32(result.solved.info[0])
         # ONE copy of the support rows (lane fx-audit 31): the machine owns
         # them; the public blocks of a one-machine state are its views.
@@ -566,9 +807,10 @@ def _binary_layout(slot: _Slot):
     slot[].n_iter = List[Int32](length=1, fill=Int32(slot[].machines[0].n_iter))
 
 
-def _fit_svr(slot: _Slot, call: _Call) raises:
-    var rows = call[].x.rows
-    var cols = call[].x.cols
+def _fit_svr(slot: _Slot, call: _Call, src: _Rows, fp: Bool) raises:
+    """`src` the X the solve reads (the Gram matrix of a fingerprint fit, `fp`)."""
+    var rows = src.rows
+    var cols = src.cols
     _dense(call[].y, MEMBER_F32, "y", "SVR")
     if call[].y.rows != rows or call[].y.cols != 1:
         raise Error("ValueError: X and y have different numbers of rows")
@@ -585,6 +827,9 @@ def _fit_svr(slot: _Slot, call: _Call) raises:
         raise Error("mojolearn SVR: kernel='precomputed' needs the square n x n "
                     + "kernel matrix as X, got " + String(rows) + " x " + String(cols))
     var device_x = drivers.has_device and not precomputed
+    if src.fold() and not device_x:
+        raise Error("TypeError: an SVR member reads a DeviceRows fold only on its device-X fit (a computed kernel, "
+                    + "a GPU route); the caller gathers host rows for any other")
     var gamma = p[5]
     var scale_gamma = False
     if device_x:
@@ -599,27 +844,30 @@ def _fit_svr(slot: _Slot, call: _Call) raises:
     var plan = SvrFitPlan(rows, cols)
     # TOMBSTONE: MOJOLEARN_CLASSICAL_NATIVE_DISPATCH (plumbing) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
     var device_form = device_x
-    var request = SvrFitRequest(call[].x.data, call[].y.data, Int(plan.dual.unsafe_ptr()),
+    # The caller's DeviceRows fold (MEMBER_ENTRY_TESTS): the device-X entry gathers it (the door's DoorRowsStore).
+    var request = SvrFitRequest(src.x, call[].y.data, Int(plan.dual.unsafe_ptr()),
         Int(plan.support.unsafe_ptr()), Int(plan.vectors.unsafe_ptr()), Int(plan.info.unsafe_ptr()), _f32(bounds),
-        rows, cols, Int(p[1]), Int(p[9]), Int(p[10]), Int(p[2]), -1, 0, -1, device_form, scale_gamma,
-        gamma, p[6], p[8], p[7], p[3])
+        rows, cols, Int(p[1]), Int(p[9]), Int(p[10]), Int(p[2]), src.base_id, src.base_rows, src.index_id,
+        device_form, scale_gamma, gamma, p[6], p[8], p[7], p[3])
     if not device_x:
-        request.gamma = svc_gamma_run(drivers, gamma_kind, p[5], call[].x.data, rows * cols, cols)
+        request.gamma = svc_gamma_run(drivers, gamma_kind, p[5], src.x, rows * cols, cols)
     if sample_weights != 0:
         svc_bounds_run(drivers, rows, sample_weights, 0, 0, 0, p[6], _f32(bounds))
     var count = SvrNativeDriver(route.third.call).fit(request)
     gamma = request.gamma
     if device_form:
-        _flagged(plan.info[3], plan.info[4], "SVR")
+        _refuse_status(Int(plan.info[3]), Int(plan.info[4]), src, "SVR")
         gamma = plan.info[5]
     slot[].clear()
     var dual = List[Float32](length=count, fill=Float32(0))
     var support = List[Int32](length=count, fill=Int32(0))
-    var vectors = List[Float32](length=count * cols, fill=Float32(0))
+    # A fingerprint fit keeps no Gram rows (the door's PACK made no copy of them: `svr_fit_pack`).
+    var vectors = List[Float32](length=0 if fp else count * cols, fill=Float32(0))
     if count > 0:
         unsafe_memcpy(dest=dual.unsafe_ptr(), src=plan.dual.unsafe_ptr(), count=count)
         unsafe_memcpy(dest=support.unsafe_ptr(), src=plan.support.unsafe_ptr(), count=count)
-        unsafe_memcpy(dest=vectors.unsafe_ptr(), src=plan.vectors.unsafe_ptr(), count=count * cols)
+        if not fp:
+            unsafe_memcpy(dest=vectors.unsafe_ptr(), src=plan.vectors.unsafe_ptr(), count=count * cols)
     slot[].machines.append(SvcPairFit(0, 0, count, cols, dual^, vectors^, support^, _round_f32(plan.info[0]),
         Int(plan.info[2])))
     slot[].features = cols
@@ -632,15 +880,42 @@ def _fit_svr(slot: _Slot, call: _Call) raises:
 
 def _fit(slot: _Slot, call: _Call) raises:
     var estimator = _name(slot)
-    _whole(call, estimator)
+    var src = _rows_of(call, estimator)
     if call[].fit_output != 0:
         member_unsupported(estimator, call[].fit_output)
-    _dense(call[].x, MEMBER_F32, "X", estimator)
+    # The caller's FIT bits (module docstring), read only from the public
+    # adapter (MEMBER_ENTRY_TESTS): an earlier caller's call.block is never one.
+    var words = call[].block if src.door else 0
+    var metric = _fp_metric_of(words)
+    var gram = List[Float32]()
+    if metric >= 0:
+        # A fingerprint kernel (the door's bindings/svm_fp_kernel_door.mojo
+        # `svm_fp_fit_x`): the n x n Gram matrix of the fitted rows by the
+        # x_neighbors family's kernel, tested finite as the door's admission
+        # tested it (`_svm_x_scan`), then solved as the precomputed rows.
+        if src.fold() or Int(slot[].params[1]) != SVC_KERNEL_PRECOMPUTED:
+            raise Error("TypeError: a fingerprint-kernel " + estimator + " member fits host rows under the "
+                        + "precomputed kernel word")
+        _fp_view(call[].x, metric, estimator)
+        var n = src.rows
+        gram = List[Float32](length=max(n * n, 1), fill=Float32(0))
+        fp_pairs_run(_xn(call, estimator), FpRows(src.x, src.x, n, n, src.cols, metric), _f32(gram), False, estimator)
+        _finite_or_refuse(_f32(gram), n, n, estimator)
+        src = _Rows(_f32(gram), n, n, -1, 0, -1, src.door)
+    elif not src.fold():
+        _dense(call[].x, MEMBER_F32, "X", estimator)
     _drop_lease(slot)
     if _svc(slot):
-        _fit_svc(slot, call)
+        _fit_svc(slot, call, src, words, metric >= 0)
     else:
-        _fit_svr(slot, call)
+        _fit_svr(slot, call, src, metric >= 0)
+    if metric >= 0:
+        # The fitted fingerprint rows, BORROWED for every query (module docstring).
+        slot[].fp_rows = call[].x.data
+        slot[].fp_width = call[].x.cols
+        slot[].fp_n = call[].x.rows
+        slot[].fp_metric = metric
+    _ = gram^  # the Gram matrix the solves read
 
 
 def _fitted(slot: _Slot, call: _Call) raises:
@@ -651,6 +926,52 @@ def _fitted(slot: _Slot, call: _Call) raises:
     _dense(call[].x, MEMBER_F32, "X", estimator)
     if call[].x.cols != slot[].features:
         raise Error("ValueError: X has " + String(call[].x.cols) + " features, fit saw " + String(slot[].features))
+
+
+def _query_src(slot: _Slot, call: _Call, estimator: String) raises -> _Rows:
+    """The fitted test and the query X of a PREDICT / DECISION /
+    PREDICT_PROBA: `_fitted`'s checks for host words; a given DeviceRows fold
+    (computed kernels only: the door's `svm_device_ok`); the fingerprint
+    query rows of a fingerprint state (their width checked here, the
+    cross-kernel made by the caller of this)."""
+    if not slot[].fitted:
+        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+    var src = _rows_of(call, estimator)
+    if src.fold():
+        # The door's `svm_device_ok`: the resident entry runs every machine (an
+        # empty machine takes the host-list route, which reads host words).
+        if Int(slot[].params[1]) == SVC_KERNEL_PRECOMPUTED or not call[].route.has_second:
+            raise Error("TypeError: " + estimator + ": a DeviceRows fold is read only by the resident entry of a "
+                        + "computed kernel")
+        for m in range(len(slot[].machines)):  # driver-loop: over the fitted machines (one word each)
+            if slot[].machines[m].supports <= 0:
+                raise Error("TypeError: " + estimator + ": a machine with no support row reads no DeviceRows fold")
+    elif slot[].fp_metric >= 0:
+        _fp_view(call[].x, slot[].fp_metric, estimator)
+        if src.cols != slot[].fp_width:
+            raise Error("ValueError: X has rows " + String(src.cols) + " wide, the fitted fingerprint rows are "
+                        + String(slot[].fp_width))
+        return src
+    else:
+        _dense(call[].x, MEMBER_F32, "X", estimator)
+    if src.cols != slot[].features:
+        raise Error("ValueError: X has " + String(src.cols) + " features, fit saw " + String(slot[].features))
+    return src
+
+
+def _fp_cross(slot: _Slot, call: _Call, src: _Rows, estimator: String, mut cross: List[Float32]) raises -> _Rows:
+    """A fingerprint state's query (the door's `svm_fp_query_x`): the cross-
+    kernel K(Q, X_fit) (rows x fitted rows) of the query rows `src` against
+    the borrowed fitted rows, by the x_neighbors family's kernel (the query
+    rows' own MinMax counts checked there; the fitted ones were at fit),
+    tested finite as the door's admission of it, as the precomputed X."""
+    var rows = src.rows
+    var n_fit = slot[].fp_n
+    cross = List[Float32](length=max(rows * n_fit, 1), fill=Float32(0))
+    fp_pairs_fitted_run(_xn(call, estimator), FpRows(src.x, slot[].fp_rows, rows, n_fit, slot[].fp_width,
+                        slot[].fp_metric), _f32(cross), False, estimator)
+    _finite_or_refuse(_f32(cross), rows, n_fit, estimator)
+    return _Rows(_f32(cross), rows, n_fit, -1, 0, -1, src.door)
 
 
 def _outputs(slot: _Slot, operation: Int) -> Int:
@@ -692,12 +1013,17 @@ def _served(svc: Bool, probability: Bool, operation: Int) -> Bool:
     return operation == MEMBER_OP_PREDICT_PROBA and probability
 
 
-def _svc_plan(slot: _Slot, call: _Call, settings: SvcOperationSettings, mut status: List[Int32],
+def _svc_plan(slot: _Slot, src: _Rows, settings: SvcOperationSettings, mut status: List[Int32],
               mut codes: List[Int32], mut gathered: List[List[Float32]]) -> SvcQueryPlan:
     var plan = SvcQueryPlan(settings)
-    plan.x = call[].x.data
-    plan.rows = call[].x.rows
-    plan.cols = call[].x.cols
+    plan.x = src.x
+    plan.rows = src.rows
+    plan.cols = src.cols
+    if src.fold():
+        # The caller's DeviceRows fold: the resident entry gathers it (the door's DoorRowsStore query).
+        plan.base_id = src.base_id
+        plan.base_rows = src.base_rows
+        plan.index_id = src.index_id
     plan.status = Int(status.unsafe_ptr())
     plan.label0 = slot[].label0
     plan.label1 = slot[].label1
@@ -710,7 +1036,7 @@ def _svc_plan(slot: _Slot, call: _Call, settings: SvcOperationSettings, mut stat
         var columns = 0
         var into = 0
         if precomputed and n > 0:
-            gathered.append(List[Float32](length=max(1, call[].x.rows * n), fill=Float32(0)))
+            gathered.append(List[Float32](length=max(1, src.rows * n), fill=Float32(0)))
             columns = _i32(slot[].machines[m].support)
             into = _f32(gathered[len(gathered) - 1])
         plan.machines.append(SvcMachine(_f32(slot[].machines[m].dual) if n > 0 else 0,
@@ -758,10 +1084,13 @@ def _argmax_rows(scores: Int, rows: Int, cols: Int, dst: Int) raises:
         host_parallelize(_rows, max(tasks, 1))
 
 
-def _query_svc(slot: _Slot, call: _Call, operation: Int, dst: Int) raises:
-    """One SVC inference into `dst` (predict: int32 codes; decision and
-    proba: the documented float type)."""
-    var rows = call[].x.rows
+def _query_svc(slot: _Slot, call: _Call, operation: Int, dst: Int, src: _Rows, ovo: Bool, ties: Bool, log: Bool,
+               wide_dst: Bool) raises:
+    """One SVC inference over `src` into `dst` (predict: int32 codes, or
+    int64 with `wide_dst`; decision and proba: the documented float type).
+    `ovo` / `ties` / `log`: decision_function_shape 'ovo', break_ties and
+    predict_log_proba (the caller's per-call words, else the NEW words)."""
+    var rows = src.rows
     var k = slot[].classes
     var binary = k <= 2
     if operation == MEMBER_OP_PREDICT_PROBA and not slot[].probability:
@@ -770,7 +1099,7 @@ def _query_svc(slot: _Slot, call: _Call, operation: Int, dst: Int) raises:
     var status = List[Int32](length=2, fill=Int32(0))
     var codes = List[Int32]()
     var gathered = List[List[Float32]]()
-    var plan = _svc_plan(slot, call, _settings(slot, slot[].features, slot[].gamma), status, codes, gathered)
+    var plan = _svc_plan(slot, src, _settings(slot, slot[].features, slot[].gamma), status, codes, gathered)
     var pairs = len(slot[].machines)
     # The estimator's own route (bindings/svc_kernel_query_unpack.mojo): on a
     # GPU binding the device entry runs every machine from the state's lease
@@ -793,7 +1122,7 @@ def _query_svc(slot: _Slot, call: _Call, operation: Int, dst: Int) raises:
                 plan.predict_class = True
                 plan.epilogue = _EPI_BINARY
                 plan.epilogue_label1 = slot[].label1
-            elif slot[].params[14] != 0.0:
+            elif ties:
                 plan.epilogue = _EPI_OVR
                 argmax = True
             else:
@@ -801,24 +1130,34 @@ def _query_svc(slot: _Slot, call: _Call, operation: Int, dst: Int) raises:
             if argmax:
                 scores = List[Float64](length=max(1, rows * k), fill=0.0)
                 plan.dst = _f64(scores)
+            elif wide_dst:
+                # The epilogue's int64 codes straight into the caller's array (the door's result array).
+                plan.dst = dst
             else:
                 wide = List[Int64](length=max(1, rows), fill=Int64(0))
                 plan.dst = Int(wide.unsafe_ptr())
         elif operation == MEMBER_OP_PREDICT_PROBA:
-            plan.epilogue = _EPI_PROBA
+            plan.epilogue = _EPI_LOG_PROBA if log else _EPI_PROBA
             # The sigmoid parameters (A, B per pair), read by the slot in place.
             if rows > 0 and len(slot[].prob) > 0:
                 plan.ab = _f64(slot[].prob)
             plan.dst = dst
         else:
-            plan.epilogue = _EPI_OVO if slot[].params[13] != 0.0 else _EPI_OVR
+            plan.epilogue = _EPI_OVO if ovo else _EPI_OVR
             plan.dst = dst
     if not svc_query_run(_drivers(call), plan):
+        if src.door:
+            # The door's order: its refusal of the flagged words, else its RuntimeError
+            # (bindings/svc_kernel_native_door.mojo `_svc_query`).
+            _refuse_status(Int(status[0]), Int(status[1]), src, "SVC")
+            raise Error("RuntimeError: mojolearn SVC: the device entry flagged the query")
         raise Error("ValueError: Input X contains NaN or infinity (SVC).")
     if operation == MEMBER_OP_PREDICT:
-        if argmax:
+        if argmax and wide_dst:
+            _argmax_rows_wide(_f64(scores), rows, k, dst)
+        elif argmax:
             _argmax_rows(_f64(scores), rows, k, dst)
-        else:
+        elif not wide_dst:
             _cast(Int(wide.unsafe_ptr()), HP_I64, dst, HP_I32, rows)
     _ = status^
     _ = codes^
@@ -828,17 +1167,60 @@ def _query_svc(slot: _Slot, call: _Call, operation: Int, dst: Int) raises:
     _ = gathered^  # the precomputed columns the machines read
 
 
+def _coef_into(slot: _Slot, call: _Call, dst: Int) raises:
+    """coef_ of kernel='linear' (machines x features float32 at `dst`): one
+    dual GEMV per machine on the route's SVC table, the same rows, sign word
+    and op as the estimator's own coef_ operation (`svc_coef_run`: sign 1
+    for a multiclass SVC's pair machines, else 0)."""
+    if Int(slot[].params[1]) != _KERNEL_LINEAR:
+        raise Error("AttributeError: mojolearn " + _name(slot) + ": coef_ is only available for kernel='linear'")
+    var machines = len(slot[].machines)
+    var sign = 1 if (_svc(slot) and slot[].classes > 2) else 0
+    var rows = List[SvcCoefRow](capacity=machines)
+    for q in range(machines):  # driver-loop: over the fitted machines (one GEMV row each)
+        rows.append(SvcCoefRow(_f32(slot[].machines[q].dual), _f32(slot[].machines[q].vectors),
+                               slot[].machines[q].supports))
+    svc_coef_run(_drivers(call), rows, slot[].features, sign, dst)
+
+
+def _family_query(slot: _Slot, call: _Call) raises:
+    """PREDICT with MEMBER_FAMILY_QUERY (module docstring): KSVM_QUERY_COEF,
+    coef_ into the caller's host float32 machines x features `dst`."""
+    if call[].block != KSVM_QUERY_COEF:
+        raise Error("member ABI: a kernel SVM member has no family query " + String(call[].block))
+    if not slot[].fitted:
+        raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
+    _dense(call[].dst, MEMBER_F32, "the coef_ buffer", _name(slot))
+    if call[].dst.rows != len(slot[].machines) or call[].dst.cols != slot[].features:
+        raise Error("ValueError: the coef_ buffer holds one row per fitted machine and one column per feature")
+    _coef_into(slot, call, call[].dst.data)
+
+
 def _predict(slot: _Slot, call: _Call, operation: Int) raises:
-    _fitted(slot, call)
-    var rows = call[].x.rows
+    if (call[].flags & MEMBER_FAMILY_QUERY) != 0:
+        _family_query(slot, call)
+        return
     var estimator = _name(slot)
-    var cols = _outputs(slot, operation)
-    var dtype = _dtype_of(_svc(slot), slot[].classes, slot[].params[13] != 0.0, operation)
-    _dense(call[].dst, dtype, "the output buffer", estimator)
+    var src = _query_src(slot, call, estimator)
+    var rows = src.rows
+    # The caller's per-call words (module docstring), else the NEW words.
+    var caller = call[].block <= KSVM_QUERY_WORDS
+    var w = KSVM_QUERY_WORDS - call[].block if caller else 0
+    var ovo = ((w & KSVM_Q_OVO) != 0) if caller else (slot[].params[13] != 0.0)
+    var ties = ((w & KSVM_Q_TIES) != 0) if caller else (slot[].params[14] != 0.0)
+    var log = caller and (w & KSVM_Q_LOG) != 0
+    var cols = _outputs_of(_svc(slot), slot[].classes, ovo, operation)
+    var dtype = _dtype_of(_svc(slot), slot[].classes, ovo, operation)
+    var wide_dst = _svc(slot) and operation == MEMBER_OP_PREDICT and call[].dst.dtype == MEMBER_I64
+    _dense(call[].dst, MEMBER_I64 if wide_dst else dtype, "the output buffer", estimator)
     if call[].dst.rows != rows or call[].dst.cols != cols:
         raise Error("ValueError: the output buffer holds " + String(cols) + " value(s) per row of X")
+    var cross = List[Float32]()
+    if slot[].fp_metric >= 0:
+        src = _fp_cross(slot, call, src, estimator, cross)
     if _svc(slot):
-        _query_svc(slot, call, operation, call[].dst.data)
+        _query_svc(slot, call, operation, call[].dst.data, src, ovo, ties, log, wide_dst)
+        _ = cross^  # the cross-kernel the machines read
         return
     var route = call[].route
     if not route.has_third:
@@ -855,24 +1237,31 @@ def _predict(slot: _Slot, call: _Call, operation: Int) raises:
     # duals and takes no lease (bindings/svc_kernel_svr_unpack.mojo's rule).
     var precomputed = Int(p[1]) == SVC_KERNEL_PRECOMPUTED
     var lease = _lease(slot, call) if resident and not precomputed else 0
-    var query = call[].x.data
+    var query = src.x
     var features = slot[].features
     var vectors = _f32(slot[].machines[0].vectors) if n > 0 else 0
     var gathered = List[Float32]()
     if precomputed and n > 0:
         gathered = List[Float32](length=max(1, rows * n), fill=Float32(0))
-        svc_gather_columns_run(_drivers(call), call[].x.data, rows, call[].x.cols, _i32(slot[].machines[0].support), n,
+        svc_gather_columns_run(_drivers(call), src.x, rows, src.cols, _i32(slot[].machines[0].support), n,
             _f32(gathered))
         query = _f32(gathered)
         features = n
         vectors = _f32(slot[].machines[0].dual)
+    # The caller's DeviceRows fold (MEMBER_ENTRY_TESTS): the resident entry gathers it (the door's DoorRowsStore).
     var request = SvrQueryRequest(query, _f32(slot[].machines[0].dual) if n > 0 else 0,
         vectors, call[].dst.data, Int(status.unsafe_ptr()), rows,
-        features, n, Int(p[1]), Int(p[2]), lease, 0, -1, 0, -1, slot[].machines[0].bias, slot[].gamma,
-        p[11], p[3])
+        features, n, Int(p[1]), Int(p[2]), lease, 0, src.base_id, src.base_rows, src.index_id,
+        slot[].machines[0].bias, slot[].gamma, p[11], p[3])
     _ = SvrNativeDriver(route.third.call).query(request, resident)
     _ = gathered^  # the gathered columns the query read
-    _flagged(Float64(status[0]), Float64(status[1]), "SVR")
+    _ = cross^  # the cross-kernel the query read
+    if src.door:
+        # The door refused only what its resident entry flagged (`svr_query_refused`).
+        if resident:
+            _refuse_status(Int(status[0]), Int(status[1]), src, "SVR")
+    else:
+        _flagged(Float64(status[0]), Float64(status[1]), "SVR")
 
 
 def _score(slot: _Slot, call: _Call) raises:
@@ -889,7 +1278,9 @@ def _score(slot: _Slot, call: _Call) raises:
         raise Error("NotImplementedError: mojolearn: a weighted score of an SVC member is not published; "
             + "the caller predicts and runs its own weighted metric")
     var predicted = List[Int32](length=max(1, rows), fill=Int32(0))
-    _query_svc(slot, call, MEMBER_OP_PREDICT, _i32(predicted))
+    _query_svc(slot, call, MEMBER_OP_PREDICT, _i32(predicted),
+               _Rows(call[].x.data, rows, call[].x.cols, -1, 0, -1, False),
+               slot[].params[13] != 0.0, slot[].params[14] != 0.0, False, False)
     var tasks = max(host_predict_task_count_work(rows, rows), 1)
     var chunk = host_predict_chunk(rows, tasks)
     var counts = List[Int](length=tasks, fill=0)
@@ -983,14 +1374,9 @@ def _coef_view(slot: _Slot, call: _Call) raises -> MemberMatrix:
         raise Error("AttributeError: mojolearn " + _name(slot) + ": coef_ is only available for kernel='linear'")
     var machines = len(slot[].machines)
     var d = slot[].features
-    # The estimator's operation: sign 1 over a multiclass SVC's pair machines (its `_pairs` state), else 0.
-    var sign = 1 if (_svc(slot) and slot[].classes > 2) else 0
-    var rows = List[SvcCoefRow](capacity=machines)
-    for q in range(machines):  # driver-loop: over the fitted machines (one GEMV row each)
-        rows.append(SvcCoefRow(_f32(slot[].machines[q].dual), _f32(slot[].machines[q].vectors),
-                               slot[].machines[q].supports))
     slot[].coef = List[Float32](length=machines * d, fill=Float32(0))
-    svc_coef_run(_drivers(call), rows, d, sign, _f32(slot[].coef))
+    # The one body (`_coef_into`): sign 1 over a multiclass SVC's pair machines (its `_pairs` state), else 0.
+    _coef_into(slot, call, _f32(slot[].coef))
     return MemberMatrix(_f32(slot[].coef), machines, d)
 
 
@@ -1103,15 +1489,31 @@ def _import(slot: _Slot, call: _Call) raises:
             slot[].machines[q].vectors = _copy_f32(call[].x, "a machine's support rows")
         else:
             slot[].machines[q].support = _copy_i32(call[].x, "a machine's support")
+    elif block == KSVM_BLOCK_FP_ROWS:
+        # A fingerprint state's fitted rows (module docstring): BORROWED, not
+        # copied; the caller keeps them alive for the state's life. Float32
+        # counts are MinMax rows, bytes Tanimoto rows.
+        var rows = call[].x
+        var metric = FP_MINMAX if rows.dtype == MEMBER_F32 else FP_TANIMOTO
+        _fp_view(rows, metric, "kernel SVM")
+        slot[].fp_rows = rows.data
+        slot[].fp_width = rows.cols
+        slot[].fp_n = rows.rows
+        slot[].fp_metric = metric
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a kernel SVM member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != _SCALARS or len(slot[].machines) == 0:
         raise Error("member ABI: a fitted kernel SVM state needs its scalars and machine table blocks")
+    # A fingerprint state keeps no Gram support rows (its queries read the cross-kernel's columns at the
+    # supports, as every precomputed state's); its fitted rows are the Gram matrix's width.
+    var fp = slot[].fp_metric >= 0
+    if fp and slot[].fp_n != slot[].features:
+        raise Error("member ABI: a fingerprint kernel SVM state's fitted rows are as many as its kernel's columns")
     for m in range(len(slot[].machines)):  # driver-loop: over the fitted machines (completeness)
         var n = slot[].machines[m].supports
-        if len(slot[].machines[m].dual) != n or len(slot[].machines[m].vectors) != n * slot[].features:
+        if len(slot[].machines[m].dual) != n or (not fp and len(slot[].machines[m].vectors) != n * slot[].features):
             raise Error("member ABI: kernel SVM machine " + String(m) + " lacks its duals or support rows")
     var k = slot[].classes
     if _svc(slot) and slot[].probability and len(slot[].prob) != k * (k - 1):
@@ -1142,7 +1544,9 @@ def _kernel_svm_member(operation: Int, address: Int) raises -> Int:
         if _route_fold(call) and not (call[].state != 0 and _precomputed_state(call[].state)):
             bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
         return bits
+    # A device-home X is the caller's DeviceRows fold (MEMBER_ENTRY_TESTS, `_rows_of`), never this host-X route.
     if (call[].row_index.rows > 0 and call[].column_index.rows == 0 and call[].route.device == DEVICE_GPU
+            and call[].x.home == MEMBER_HOME_HOST
             and call[].state != 0 and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT
             or operation == MEMBER_OP_DECISION or operation == MEMBER_OP_PREDICT_PROBA
             or operation == MEMBER_OP_SCORE)):

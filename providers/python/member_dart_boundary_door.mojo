@@ -53,7 +53,7 @@ from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from bindings.member_owner_unpack import MemberOwner
 from bindings.py_balanced import py_call, py_get, py_item, py_setitem, py_fields, py_contains
-from bindings.admitted_input_unpack import classical_view, admitted_dtype, admit_f32, admitted_vector
+from bindings.admitted_input_unpack import admit_c_view, admitted_dtype, admit_f32, admitted_vector
 from bindings.classical_arrays_door import classical_address
 from bindings.labels_descriptor_boundary_door import labels_scope
 from bindings.member_held_view_door import (
@@ -67,12 +67,12 @@ from bindings.trees_public_inputs_door import trees_encode_labels, trees_decode_
 from bindings.trees_public_dart_door import (
     dart_words, dart_first_request, dart_pack_blocks, dart_member_shape, _dart_freeze,
 )
-from bindings.trees_public_boost_common_door import _xt, _xk, _x_f32, _P
+from bindings.trees_public_boost_common_door import _xt, _xk, _xr, _x_f32, _P
 from bindings.trees_public_forest_door import forest_key, _int, _float
 from bindings.trees_dart_rounds_run import (
     DartWords, DART_M_WORDS, DART_M_OFF_START, DART_M_OFF_N, DART_M_NODE_START, DART_M_NODES,
     DART_M_LEAF_START, DART_M_LEAF_N, DART_M_VAL_START, DART_M_VAL_N, DART_M_COLS, DART_M_TREES, DART_M_OUTPUTS,
-    dart_member_config,
+    dart_member_config, dart_starts, dart_round_admit,
 )
 from xtrees.trees_forest_run import trees_check_features, _y_rows_check
 from xtrees.dart_calls import xd_ref
@@ -272,7 +272,11 @@ def dart_member_pack(model: PythonObject, fields: PythonObject, context: PythonO
 
 
 def _view_of(source: PythonObject, typestr: String, context: PythonObject) raises -> PythonObject:
-    var view = classical_view(source, context, "DART model")
+    # C order (wave 5 audit A3b): `dart_member_state` copies `size` contiguous words from the view's address, so a
+    # strided per-tree array (a slice, a reversed view) was read as the wrong words, and a negative stride read
+    # past its buffer. `admit_c_view` returns a C-contiguous view as it is and one C-order copy of anything else
+    # (once per array, on an import only).
+    var view = admit_c_view(source, "DART model", context)
     if admitted_dtype(view, context) != typestr:
         raise Error("TypeError: mojolearn: a DART model array of dtype " + admitted_dtype(view, context)
             + " where " + typestr + " was expected")
@@ -498,6 +502,35 @@ def _dart_public_plan(model: PythonObject, xt: PythonObject, context: PythonObje
     return plan^
 
 
+def _dart_restore(fields: PythonObject, names: PythonObject, previous: PythonObject, missing: PythonObject) raises:
+    """The five fitted fields a refit cleared, put back (a target refusal: the door raised it before its clear)."""
+    for i in range(5):  # driver-loop: over the five cleared fields
+        if previous[i] is missing:
+            _ = py_call(fields.pop, names[i], PythonObject(None))
+        else:
+            py_setitem(fields, names[i], previous[i])
+
+
+def _dart_earlier_refusals(fields: PythonObject, names: PythonObject, previous: PythonObject,
+    missing: PythonObject, xt: PythonObject, words: DartWords, y: Int, n: Int, classes: Int,
+    classifier: Bool) raises:
+    """FAILURE PATH ONLY (the first member was refused): the two refusals the door's `_dart_boost` raised
+    BEFORE it built the first member, in its order, which the member runs inside FIT after it: the target's
+    (`dart_starts`; then the five cleared fields are put back, as the door refused before clearing them), then
+    the round's admission (`dart_round_admit`; the door had cleared the fields by then). Returns when neither
+    refuses (the caller raises the first member's error). A classifier's target cannot be refused there: its
+    codes come from the encoded labels with at least two classes (both present for a binary), so only a
+    regressor's y is tested (one pass over y, on this path only)."""
+    if not classifier:
+        try:
+            _ = dart_starts(_xr(xt), y, n, 1, 0)
+        except error:
+            _dart_restore(fields, names, previous, missing)
+            raise error^
+    var k = 1 if (not classifier or classes == 2) else classes
+    dart_round_admit(xd_ref(_xk(xt)), words.n_iters, k, words.node_cap)
+
+
 def _dart_public_fit_run(model: PythonObject, fields: PythonObject, x: Int, n: Int, d: Int, y: Int, classes: Int,
     classifier: Bool, context: PythonObject) raises:
     """UNPACK (the door's `_dart_boost` order: the table, the settings, the
@@ -525,7 +558,13 @@ def _dart_public_fit_run(model: PythonObject, fields: PythonObject, x: Int, n: I
     var pins = Python.list(xt, context)
     if words.n_iters > 0:
         # The first member, validated once (the door: `n_iters * K > 0`, K >= 1).
-        built = dart_first_request(fields, words.seed, context)
+        try:
+            built = dart_first_request(fields, words.seed, context)
+        except error:
+            # A fit refused for its first member AND for something the door tested before it (wave 5 audit A3b):
+            # the door's order, on this failure path only (no cost to a fit that passes).
+            _dart_earlier_refusals(fields, names, previous, missing, xt, words, y, n, classes, classifier)
+            raise error^
         first = built[0]
         first_fields = built[1]
         _ = py_call(pins.append, built[2])
@@ -548,11 +587,7 @@ def _dart_public_fit_run(model: PythonObject, fields: PythonObject, x: Int, n: I
         var text = String(error)
         if text == "Input y contains NaN or infinity." or text == "y must hold both classes":
             # `dart_starts`' refusals: the door raised them before the clear.
-            for i in range(5):  # driver-loop: over the five cleared fields
-                if previous[i] is missing:
-                    _ = py_call(fields.pop, names[i], PythonObject(None))
-                else:
-                    py_setitem(fields, names[i], previous[i])
+            _dart_restore(fields, names, previous, missing)
         raise error^
     var state = call.state
     try:

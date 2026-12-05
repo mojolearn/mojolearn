@@ -4,7 +4,7 @@
 host column (lane nf-particle-hmm, 2026-12-01).
 
 ONE REQUEST, TWO COLUMNS (seqmc/words.mojo). The door (bindings/seqmc_hmm_door.mojo) admits the observations and the
-model and writes one request; `run_host` runs it here, the GPU binding's `x_seqmc_run` runs the same request through
+model and writes one request; `run_host` runs it here, the GPU binding's typed table runs the same request through
 seqmc/hmm_device.mojo. Both columns run the bodies of seqmc/hmm.mojo and seqmc/reduce.mojo, so they write the same
 words. What runs on the host in either column is K-sized and stated where it is: the parameter tables (logs, the
 Gaussian constants), the M-step, the convergence test, the initial parameters and the integer sequence plan.

@@ -158,7 +158,11 @@ def _pack(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
     if member_held_type_ready():
         var views: List[Int] = [fill_address, Int(keep._obj_ptr), Int(indicator._obj_ptr)]
         var words: List[Float64] = [Float64(d)]
-        var owner = member_held_view_keep(model, entries, run, entries, plan, state, views^, words^)
+        # `_keep` / `_indicator` are held by IDENTITY (their object addresses), so the owner pins both lists: while
+        # the owner lives no other object can take either address, so a hit can never be a different list placed
+        # at a freed list's address. The lists hold plain ints, never a view of this owner (no reference cycle).
+        var owner = member_held_view_keep(model, entries, run, Python.tuple(entries, keep, indicator), plan, state,
+                                          views^, words^)
         if not stats_kept:
             statistics = member_view_array(owner, stats_address, d, 0, "<f4", output_context)
         fill = statistics if shared else member_view_array(owner, fill_address, d, 0, "<f4", output_context)

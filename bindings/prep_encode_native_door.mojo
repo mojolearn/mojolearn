@@ -15,24 +15,31 @@ from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.native_error_class import error_without_class
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
 from bindings.native_prepared_owner_unpack import prepared_get, prepared_put
-from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem, py_contains, py_setattr
+from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem, py_contains
 from bindings.py_typed_call import py_call_typed
 from bindings.classical_warnings_unpack import classical_warning
 from bindings.native_caller_frame_pack import native_frame_globals
 from bindings.py_cpython_table import cpython_table
-from bindings.prep_native_estimator_door import prep_native_split, prep_entry_call
+from bindings.prep_native_estimator_door import prep_native_split
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_arrays_door import classical_address, classical_typed, classical_wrap_array
 from bindings.scaler_door_unpack import _ptr, _input
 from bindings.scaler_lifecycle_native_door import _entries, scaler_entries
 from bindings.prep_owner_route_unpack import (
     prep_route_context, prep_route_caps, prep_route_vendor_used, prep_context_numeric_mode_used)
-from bindings.prep_entry_cache_unpack import prep_entry_word, prep_entry_text
+from bindings.prep_entry_cache_unpack import prep_entry_word
 # Lane pyout-w4g-L6: the shared checks, `_missing_mark`, `_qselect`, `enc_caps` and IDN_STATS_BLOCKED moved unchanged
 # to a leaf (the Prep member admission leaf and the public adapters this door calls import them without a cycle).
 from bindings.prep_encode_words_unpack import (
-    _seed64, _kbins_strategy, _user_values, _f32, _spline_fused, _extrapolation, _spline_checks, _knot_rows,
-    IDN_STATS_BLOCKED, enc_caps, _truth, _is_str, _is_float, _is_nan_value, _real_like, _float, _missing_mark, _qselect,
+    _seed64, _kbins_strategy, _spline_fused, _spline_checks, IDN_STATS_BLOCKED, enc_caps, _truth, _is_str,
+    _real_like, _float,
+)
+# Lane pyout-w5-L6: the category encoders' UNPACK helpers moved unchanged to a leaf (the Prep member's encoder
+# admission leaf imports them without a cycle).
+from bindings.prep_encode_cats_unpack import (
+    _floats, _str_text, _index_list, _to_floats, _fast_unique, _cls2_cat, _c08_route, _category_freeze,
+    _category_record, encode_given_words, encode_min_frequency, EncodeDropGiven, encode_drop_given, encode_drop_word,
+    _cmp, _check_infrequent_params,
 )
 from providers.python.prep_imputer_public_door import imputer_public_fit, imputer_public_transform
 from providers.python.prep_spline_public_door import spline_public_fit, spline_public_transform
@@ -40,33 +47,30 @@ from providers.python.prep_kbins_public_door import kbins_public_fit, kbins_publ
 from bindings.x_prep_native_owner_door import xprep_storage, xprep_take, xprep_values, xprep_run_records, xprep_caps
 from bindings.prep_encode_prog_run import (
     EncProgram, OUT_MIN_WORDS, OUT_MARK,
-    enc_col_stats, enc_mark_missing)
-from bindings.prep_encode_kbins_run import enc_weights_stage, enc_seed_words
+    enc_col_stats)
+from bindings.prep_encode_kbins_run import enc_seed_words
 from bindings.prep_encode_cats_run import (
     CatFit, CatFitPlan, CatBlock, InfrequentFit, CAT_FIT_UNIQUE, CAT_FIT_SCAN, CAT_FIT_PACK_SORT,
-    CAT_FIT_PACK_PRESENT, CAT_FIT_INVERSE, cat_fit_stage, cat_codes_stage, cat_i2f_stage, cat_grouped_sizes,
+    CAT_FIT_PACK_PRESENT, CAT_FIT_INVERSE, cat_fit_stage, cat_codes_stage, cat_grouped_sizes,
     cat_infrequent_stage, CatAuto, cat_auto_held, cat_auto_state, CatInfrequent, cat_infrequent_lists,
-    cat_infrequent_ks, cat_infrequent_threshold, cat_given_column, CAT_MF_NONE, CAT_MF_COUNT, CAT_MF_FRACTION)
+    cat_infrequent_ks, cat_infrequent_threshold, cat_given_column)
 from bindings.prep_encode_onehot_run import (
     OneHotApply, OneHotInverse, onehot_transform_stage, onehot_inverse_stage, onehot_auto_drops, OH_DROP_NONE,
-    OH_DROP_FIRST, OH_DROP_IF_BINARY, OH_DROP_GIVEN, onehot_drop_index)
+    OH_DROP_GIVEN, onehot_drop_index)
 from bindings.prep_encode_ordinal_run import (
     OrdinalApply, OrdinalInverse, ordinal_transform_stage, ordinal_inverse_stage, ordinal_auto_clash,
     ordinal_auto_refusal, ordinal_cards_clash)
 from bindings.prep_encode_target_run import (
     TargetFit, TargetApply, TE_FOLDS_NONE, TE_FOLDS_STAGED, TE_FOLDS_GIVEN, target_fit_stage,
     target_transform_stage)
-from bindings.prep_encode_spline_run import (
-    SplineFit, SPL_KNOTS_GIVEN, SPL_KNOTS_QUANTILE, SPL_KNOTS_UNIFORM, spline_features,
-    spline_fit_stage)
 from bindings.prep_encode_select_run import (
-    ScoreClassif, ScorePearson, ScorePlan, score_classif_stage, score_pearson_stage, score_topk_stage,
-    score_topk_words_stage, score_integral_stage)
+    ScoreClassif, ScorePearson, ScorePlan, score_classif_stage, score_pearson_stage, score_integral_stage)
 from bindings.x_prep_native_owner_run import xprep_r3, XprepCaps
 from bindings.public_lifecycle_owner_door import lifecycle_begin, lifecycle_end, lifecycle_complete, lifecycle_result
 from bindings.classical_validate_unpack import classical_estimator_name
 from core.host_finite_scan import host_all_finite_f32
-from bindings.prep_stateless_native_door import _name, _select_transform
+from bindings.prep_stateless_native_door import _name
+from providers.python.select_public_door import kbest_public_fit
 from bindings.prep_stateless_words_unpack import _int_like, _repr, _fam
 from bindings.classical_labels_door import ClassicalLabels, labels_address, labels_cast, classical_encode_labels
 from bindings.admitted_input_unpack import admit_c_view, admitted_dtype, admit_f32, admit_ids, admitted_vector
@@ -214,16 +218,6 @@ def _fitted_flat(owner: PythonObject, name: String, value: PythonObject, context
     return record
 
 
-def _floats(values: List[Float64], context: PythonObject) raises -> PythonObject:
-    var out = classical_typed(Python.tuple(max(len(values), 1)), "<f4", context["output_context"])
-    var dest = _ptr(out)
-    _ = out  # keep the Python object alive through the native call above
-    for i in range(len(values)):  # driver-loop: over a program's parameter words
-        dest[i] = Float32(values[i])
-        _ = out  # keep the Python object alive through the native call above
-    return out
-
-
 def _word(ran: PythonObject, offset: Int) raises -> Float32:
     return F32P(unsafe_from_address=Int(py=ran[0][1]))[offset]
 
@@ -285,10 +279,6 @@ def _seed_words(lo: Int, hi: Int) -> List[Int]:
 
 
 # ---------------------------------------------------------------- shared checks
-def _str_text(value: PythonObject) raises -> String:
-    return String(py_call(builtin_types()[].t_str, value))
-
-
 def _fitted(model: PythonObject) raises:
     # `_check_fitted`.
     if not py_contains(py_fields(model), "n_features_in_"):
@@ -307,68 +297,17 @@ def _default_mode(context: PythonObject) raises -> PythonObject:
     return context["backend_fields"]["_DEFAULT_MODE"]
 
 
-# ---------------------------------------------------------------- SimpleImputer
-def _index_list(value: PythonObject) raises -> List[Int]:
-    # A fitted list of Python ints (`_keep`, `_indicator`).
-    var b = builtin_types()
-    var items = py_call(b[].t_list, value)
-    var out = List[Int]()
-    for i in range(len(items)):  # driver-loop: over fitted column indices (feature metadata)
-        out.append(Int(py=py_call(b[].t_int, items[i])))
-    return out^
-
-
-def _to_floats(values: List[Int]) -> List[Float64]:
-    var out = List[Float64]()
-    for i in range(len(values)):  # driver-loop: over parameter words
-        out.append(Float64(values[i]))
-    return out^
-
-
-# ---------------------------------------------------------------- KBinsDiscretizer
-@fieldwise_init
-def _check_weights(source: PythonObject, n: Int, who: String, mode: PythonObject, entries: PythonObject,
-                   caps: XprepCaps, context: PythonObject) raises -> Tuple[PythonObject, Int]:
-    """`_check_weights`: sample_weight as float32 words (nonnegative, length
-    n) and its count of positive entries, from one device program
-    (bindings/prep_encode_kbins_run.mojo `enc_weights_stage`) on the image
-    and capabilities of the estimator's operation (`entries`, `caps`: read
-    once by the caller)."""
-    # UNPACK
-    var w = _input(source, 1, False, context)
-    if Int(py=w.size) != n:
-        raise Error("mojolearn: sample_weight has " + String(Int(py=w.size)) + " entries; X has " + String(n) + " rows")
-    var p = EncProg()
-    var owner = p.own(w, n)
-    # RUN
-    var plan = enc_weights_stage(p.prog, owner, n, (_fam(mode, entries) & IDN_STATS_BLOCKED) != 0)
-    var ran = p.run_caps(entries, context, caps)
-    # PACK
-    var count = _word(ran, plan.stats)
-    var low = _word(ran, plan.stats + 3)
-    var m = _iword(ran, plan.positives)
-    # a NaN is not counted by col_stats
-    if Int(count) != n or low < 0:
-        raise Error("mojolearn: " + who + " sample_weight must be nonnegative")
-    if m == 0:
-        raise Error("mojolearn: " + who + " sample_weight is all zero")
-    _ = ran^
-    return (w, m)
+# Lane pyout-w5-L6: `_index_list` and `_to_floats` (SimpleImputer's and the encoders' converters), `_floats`,
+# `_str_text`, `_fast_unique`, `_cls2_cat`, `_c08_route`, `_cat_values`, the fitted category record
+# (`_category_record` and its helpers), `encode_given_words`, `encode_min_frequency`, `encode_drop_given`,
+# `encode_drop_word` and `_check_infrequent_params` (with `_integral`, `_is_bool`, `_cmp`) moved unchanged to the leaf
+# bindings/prep_encode_cats_unpack.mojo (imported back above): the Prep member's encoder admission leaf imports them
+# without a module cycle.
+# Lane pyout-w5-L6: `_check_weights` (KBinsDiscretizer's and SplineTransformer's weights program) is the Prep
+# member's `_weights_check` (core/prep_member.mojo); its last caller, the fused spline fit, moved there.
 
 
 # ---------------------------------------------------------------- categories
-def _fast_unique(mode: PythonObject, entries: PythonObject) raises -> Bool:
-    # `_fast_on("UNIQUE", mode)`: the FAST binding exports x_prep_fast_unique.
-    return String(mode) == "fast" and py_get(entries, "x_prep_fast_unique") is not None
-
-
-def _cls2_cat(mode: PythonObject, entries: PythonObject) raises -> Int:
-    # `_cls2_cat`: bit 1 PACK, bit 2 PRESENT on the FAST binding built with them.
-    if String(mode) != "fast":
-        return 0
-    return prep_entry_word(entries, "x_prep_cls2_cat")  # read once per binding
-
-
 def _cat_fit_pack(ran: PythonObject, plan: CatFitPlan, n: Int, d: Int, context: PythonObject) raises -> PythonObject:
     """PACK of a category fit: the list of the d float32 category Arrays;
     None when a packed plan did not hold the values (a column that does not
@@ -464,28 +403,6 @@ def _fit_categories_with_codes(values: PythonObject, entries: PythonObject, caps
     return (_cat_fit_pack(ran, plan, n, d, context), _take2(ran, plan.inverse, n, d, context))
 
 
-def _c08_route(mode: PythonObject, entries: PythonObject, bit: Int) raises -> Bool:
-    # `_c08_route`: the IDENTICAL binding's x_prep_c08_routes bit.
-    if String(mode) != "identical":
-        return False
-    return (prep_entry_word(entries, "x_prep_c08_routes") & bit) != 0  # read once per binding
-
-
-def _cat_values(cats: PythonObject, context: PythonObject) raises -> List[Float32]:
-    # A fitted category Array's float32 words.
-    var out = List[Float32]()
-    var count = Int(py=cats.size)
-    if count == 0:
-        return out^
-    var flat = _input(cats, 1, False, context)
-    var source = _ptr(flat)
-    _ = flat  # keep the Python object alive through the native call above
-    for i in range(count):  # driver-loop: over one column's fitted categories
-        out.append(source[i])
-        _ = flat  # keep the Python object alive through the native call above
-    return out^
-
-
 def _f32_array(values: List[Float32], context: PythonObject) raises -> PythonObject:
     # Array.from_list(values, "<f4"); an empty list is an empty Array.
     if len(values) == 0:
@@ -500,104 +417,8 @@ def _f32_array(values: List[Float32], context: PythonObject) raises -> PythonObj
 
 
 # ---------------------------------------------------------------- fitted category record
-# The fitted category state a transform, inverse_transform or infrequent
-# step reads (the (d, kmax) float32 category block, kmax, the per-column
-# sizes and their float32 words) used to be rebuilt and re-admitted on every
-# call: per column a full `_input` admission of the category Array (about
-# 40-60 CPython calls each, ~700-900 per 16-column transform). It is built
-# once per fitted `categories_` and kept in the prepared-owner registry
-# (bindings/native_prepared_owner.mojo) keyed weakly by the model, outside
-# its `__dict__` (perf2-prep). The record is valid while `categories_` is the
-# same object holding the same column objects (identity compares, no Python
-# protocol runs); a refit, set_params + fit, a reassignment or an item
-# replacement misses and rebuilds. In-place writes (hazard class A, p3-prep):
-# the record is only kept when every column is an exact mojolearn Array, and
-# those Arrays are made read-only at fit and when the record is taken
-# (`_category_freeze`), so `enc.categories_[0][1] = 9.0` through the public
-# NumPy view raises NumPy's read-only error instead of silently diverging
-# from the record. A column that cannot be frozen (a NumPy array or a list
-# assigned by the user) keeps no record: the block is rebuilt per call. A
-# copied or unpickled model has no record and builds one on first use
-# (pickle keeps the read-only flag). Same float32 words as before.
-comptime _CAT_SLOT = "prep_encode_category_block_v1"
-
-
-def _category_freeze(categories: PythonObject, context: PythonObject) raises -> Bool:
-    """Marks every fitted category column read-only; False (nothing kept)
-    when a column is not an exact mojolearn Array (its writes cannot be
-    refused, so no copy of it may be served later)."""
-    var b = builtin_types()
-    var kind = py_type(categories)
-    if kind is not b[].t_list and kind is not b[].t_tuple:
-        return False
-    var d = len(categories)
-    for j in range(d):  # driver-loop: type check of the per-column category arrays
-        if py_type(categories[j]) is not context["array_class"]:
-            return False
-    for j in range(d):  # driver-loop: freezes the per-column category arrays
-        py_setattr(categories[j], "_readonly", PythonObject(True))
-    return True
-
-
-def _category_build(categories: PythonObject, context: PythonObject) raises -> PythonObject:
-    """(categories, column objects, block, kmax, sizes, size words, block
-    words): `_category_block`'s block and `_sizes` built once."""
-    var b = builtin_types()
-    var d = len(categories)
-    var items = Python.list()
-    var sizes = List[Int]()
-    var kmax = 0
-    for j in range(d):  # driver-loop: over the per-column category arrays
-        var cats = categories[j]
-        _ = py_call(items.append, cats)
-        var k = Int(py=cats.size)
-        sizes.append(k)
-        kmax = max(kmax, k)
-    var words = max(d * kmax, 1)
-    var block = classical_typed(Python.tuple(words), "<f4", context["output_context"])
-    var dest = _ptr(block)
-    _ = block  # keep the Python object alive through the native call above
-    for j in range(d):  # driver-loop: over the per-column category arrays
-        var cats = _cat_values(items[j], context)
-        for i in range(len(cats)):  # driver-loop: over one column's categories
-            dest[j * kmax + i] = cats[i]
-            _ = block  # keep the Python object alive through the native call above
-    var size_list = Python.list()
-    for j in range(d):  # driver-loop: over the per-column category counts
-        _ = py_call(size_list.append, PythonObject(sizes[j]))
-    return Python.tuple(categories, py_call(b[].t_tuple, items), block, kmax, py_call(b[].t_tuple, size_list),
-                        _floats(_to_floats(sizes), context), words)
-
-
-def _category_same(record: PythonObject, categories: PythonObject) raises -> Bool:
-    if record is None or record[0] is not categories:
-        return False
-    var held = record[1]
-    var d = len(held)
-    if len(categories) != d:
-        return False
-    for j in range(d):  # driver-loop: identity compare of the per-column category arrays
-        if categories[j] is not held[j]:
-            return False
-    return True
-
-
-def _category_record(owner: PythonObject, categories: PythonObject, context: PythonObject) raises -> PythonObject:
-    """The category record of `categories` (the fitted `categories_` of
-    `owner`); without an owner (a fit's fresh lists) it is built for this
-    call only."""
-    if owner is None:
-        return _category_build(categories, context)
-    var mods = NativeModules()
-    var record = prepared_get(mods, _CAT_SLOT, owner)
-    if _category_same(record, categories):
-        return record
-    record = _category_build(categories, context)
-    if _category_freeze(categories, context):
-        prepared_put(mods, _CAT_SLOT, owner, record)
-    else:
-        prepared_put(mods, _CAT_SLOT, owner, PythonObject(None))
-    return record
+# Lane pyout-w5-L6: the record (`_category_record`, `_category_build`, `_category_same`, `_category_freeze`,
+# `_CAT_SLOT`) moved unchanged, with its rationale, to bindings/prep_encode_cats_unpack.mojo.
 
 
 def _cat_block(mut p: EncProg, record: PythonObject, sizes: Bool) raises -> CatBlock:
@@ -681,51 +502,8 @@ def _unknown_columns(ran: PythonObject, neg: Int, d: Int) raises -> List[Int]:
     return bad^
 
 
-def encode_given_words(values: PythonObject, context: PythonObject) raises -> List[Float32]:
-    """UNPACK of one user category (or drop) list: its values as float32
-    words (`_user_values`, then float(v) rounded to float32). The door per
-    fit and the Prep member's admission once (lane mf-enc6)."""
-    var raw = _user_values(values, context)
-    var words = List[Float32](capacity=len(raw))
-    for i in range(len(raw)):  # driver-loop: over one user category list
-        words.append(_f32(raw[i]))
-    return words^
-
-
-def encode_min_frequency(min_frequency: PythonObject, context: PythonObject) raises -> Tuple[Int, Float64]:
-    """UNPACK of a checked `min_frequency` (`_check_infrequent_params`) as
-    its (CAT_MF_*, value) words for `cat_infrequent_threshold`."""
-    if min_frequency is None:
-        return (Int(CAT_MF_NONE), Float64(0.0))
-    if _integral(min_frequency, context):
-        return (Int(CAT_MF_COUNT), Float64(Int(py=py_call(builtin_types()[].t_int, min_frequency))))
-    return (Int(CAT_MF_FRACTION), _float(min_frequency))
-
-
-struct EncodeDropGiven(Movable):
-    """UNPACK of a `drop` given per column (`_set_drop_idx` reads it): per
-    value a Python float NaN flag (`_is_nan_value`), else its float32 word
-    (`_f32`), and its str() text for the refusal."""
-    var nan: List[Bool]
-    var values: List[Float32]
-    var texts: List[String]
-
-    def __init__(out self):
-        self.nan = List[Bool]()
-        self.values = List[Float32]()
-        self.texts = List[String]()
-
-
-def encode_drop_given(drop: PythonObject, context: PythonObject) raises -> EncodeDropGiven:
-    var given = EncodeDropGiven()
-    var vals = _user_values(drop, context)
-    for j in range(len(vals)):  # driver-loop: over the per-column drop arguments
-        var v = vals[j]
-        var is_nan = _is_nan_value(v)
-        given.nan.append(is_nan)
-        given.values.append(Float32(0.0) if is_nan else _f32(v))
-        given.texts.append(_str_text(v))
-    return given^
+# Lane pyout-w5-L6: `encode_given_words`, `encode_min_frequency`, `EncodeDropGiven` and `encode_drop_given` moved
+# unchanged to bindings/prep_encode_cats_unpack.mojo (imported back).
 
 
 def _given_categories(categories: PythonObject, values: PythonObject, entries: PythonObject, caps: XprepCaps,
@@ -754,35 +532,8 @@ def _given_categories(categories: PythonObject, values: PythonObject, entries: P
 
 
 # ---------------------------------------------------------------- infrequent categories
-def _integral(value: PythonObject, context: PythonObject) raises -> Bool:
-    # numbers.Integral: Python ints (bool included), NumPy integers.
-    return _int_like(value, context)
-
-
-def _is_bool(value: PythonObject) raises -> Bool:
-    var b = native_loaded_module("builtins")
-    return Bool(py=py_call(b.isinstance, value, b.bool))
-
-
-def _cmp(name: String, a: PythonObject, b: PythonObject) raises -> Bool:
-    # A Python comparison (operator.<name>) of two numbers.
-    var operator = native_loaded_module("operator")
-    return _truth(py_call(py_get(operator.__dict__, PythonObject(name)), a, b))
-
-
-def _check_infrequent_params(fields: PythonObject, context: PythonObject) raises -> Bool:
-    """`_check_infrequent_params`: the reference's constraints; True when
-    grouping is on."""
-    var mf = fields["min_frequency"]
-    var mc = fields["max_categories"]
-    if mf is not None:
-        var ok = (_integral(mf, context) and not _is_bool(mf) and _cmp("ge", mf, PythonObject(1))) or (
-            _real_like(mf, context) and not _integral(mf, context) and _cmp("lt", PythonObject(0), mf) and _cmp("lt", mf, PythonObject(1)))
-        if not ok:
-            raise Error("mojolearn: min_frequency must be an int >= 1 or a float in (0, 1), got " + _repr(mf))
-    if mc is not None and not (_integral(mc, context) and not _is_bool(mc) and _cmp("ge", mc, PythonObject(1))):
-        raise Error("mojolearn: max_categories must be an int >= 1, got " + _repr(mc))
-    return mc is not None or mf is not None
+# Lane pyout-w5-L6: `_check_infrequent_params` (with `_integral`, `_is_bool`, `_cmp`) moved unchanged to
+# bindings/prep_encode_cats_unpack.mojo (imported back).
 
 
 def _fit_infrequent(model: PythonObject, values: PythonObject, entries: PythonObject, caps: XprepCaps,
@@ -942,18 +693,7 @@ def encode_auto_categories(model: PythonObject, fields: PythonObject, state: Cat
     py_setitem(fields, "_grouping", PythonObject(None))
 
 
-def encode_drop_word(drop: PythonObject) raises -> Int:
-    """OneHotEncoder `drop` as its word (OH_DROP_*); -1 for one category per
-    column (served by `_set_drop_idx`)."""
-    if drop is None:
-        return OH_DROP_NONE
-    if _is_str(drop):
-        var text = String(drop)
-        if text == "first":
-            return OH_DROP_FIRST
-        if text == "if_binary":
-            return OH_DROP_IF_BINARY
-    return -1
+# Lane pyout-w5-L6: `encode_drop_word` moved unchanged to bindings/prep_encode_cats_unpack.mojo (imported back).
 
 
 def encode_auto_drops(fields: PythonObject, drops: List[Int], none: Bool) raises:
@@ -1450,118 +1190,9 @@ def _target_transform(model: PythonObject, values: PythonObject, context: Python
 
 
 # ---------------------------------------------------------------- SplineTransformer
-def _no_nan(fields: PythonObject, ran: PythonObject, st: Int, d: Int, n: Int) raises:
-    # `_no_nan`: handle_missing='error' refuses a column with a NaN.
-    var missing = fields["handle_missing"]
-    if not (_is_str(missing) and String(missing) == "error"):
-        return
-    for j in range(d):  # driver-loop: over the per-column non-NaN counts (feature metadata)
-        if Int(_word(ran, st + j)) != n:
-            raise Error("mojolearn: Input X contains NaN values and `SplineTransformer` is configured to "
-                        + "error in this case (handle_missing='error'). To avoid this error, set "
-                        + "handle_missing='zeros' to encode missing values as splines with value 0 or ensure "
-                        + "no missing values in X.")
-
-
-def _spline_fit(model: PythonObject, values: PythonObject, weight_source: PythonObject, fuse: Bool,
-                context: PythonObject) raises -> PythonObject:
-    """SplineTransformer `_fit`: the knots program (col_stats, the given,
-    quantile or uniform base knots, spline_knots) and, with `fuse`, the
-    spline_apply of X in the same program; returns the output or None."""
-    # UNPACK: the parameters, read once into the typed request; the route's
-    # image and capabilities; X and the weights as owners of the program.
-    var b = builtin_types()
-    var fields = py_fields(model)
-    _spline_checks(fields)
-    var extrap = _extrapolation(fields["extrapolation"])
-    var k = Int(py=py_call_typed(b[].t_int, fields["degree"]))
-    var n = Int(py=values[3])
-    var d = Int(py=values[4])
-    if n < 2:
-        raise Error("Found array with " + String(n) + " sample(s) (shape=(" + String(n) + ", " + String(d)
-                    + ")) while a minimum of 2 is required by SplineTransformer.")
-    var mode = _default_mode(context)
-    var entries = scaler_entries(model, mode, context)
-    var caps = enc_caps(model, entries)
-    var w = PythonObject(None)
-    var wl = 0
-    var weighted = weight_source is not None
-    if weighted:
-        var checked = _check_weights(weight_source, n, "SplineTransformer", mode, entries, caps, context)
-        w = checked[0]
-        wl = checked[1]
-    var knots_arg = fields["knots"]
-    var given = not _is_str(knots_arg)
-    var knot_kind = String(knots_arg) if not given else String("")
-    if not given and knot_kind != "uniform" and knot_kind != "quantile":
-        raise Error("mojolearn: invalid knots " + _repr(knots_arg))
-    var nk = 0
-    var cols = List[Float64]()
-    if given:
-        var rows = _knot_rows(knots_arg, context)
-        nk = len(rows)
-        if nk < 2:
-            raise Error("mojolearn: Number of knots, knots.shape[0], must be >= 2.")
-        var table = List[List[Float32]]()
-        for i in range(nk):  # driver-loop: over the user knots rows
-            if len(rows[i]) != d:
-                raise Error("mojolearn: knots.shape[1] == n_features is violated.")
-            var row = List[Float32]()
-            for c in range(d):  # driver-loop: over one user knots row
-                row.append(_f32(rows[i][c]))
-            table.append(row^)
-        for c in range(d):  # driver-loop: transposes the user knots argument (feature count)
-            for i in range(nk):  # driver-loop: over one knots column
-                if i > 0 and not (table[i][c] > table[i - 1][c]):
-                    raise Error("mojolearn: knots must be sorted without duplicates.")
-        for c in range(d):  # driver-loop: packs the user knots argument column-major
-            for i in range(nk):  # driver-loop: over one knots column
-                cols.append(Float64(table[i][c]))
-    else:
-        nk = Int(py=py_call_typed(b[].t_int, fields["n_knots"]))
-        if nk < 2:
-            raise Error("mojolearn: SplineTransformer needs n_knots >= 2")
-    var periodic = extrap == 3
-    if periodic and nk <= k:
-        raise Error("mojolearn: Periodic splines require degree < n_knots. Got n_knots=" + String(nk) + " and "
-                    + "degree=" + String(k) + ".")
-    var bias = _truth(fields["include_bias"])
-    var W = spline_features(d, nk, k, periodic, bias)
-    var wd = nk + 2 * k
-    var kind = SPL_KNOTS_GIVEN if given else (SPL_KNOTS_QUANTILE if knot_kind == "quantile" else SPL_KNOTS_UNIFORM)
-    var p = EncProg()
-    var x = p.own_x(values)
-    var request = SplineFit(n, d, x, k, nk, kind, cols^, extrap, bias, weighted, p.own(w, n) if weighted else NONE, wl,
-                            _spline_fused(mode, entries), (_fam(mode, entries) & IDN_STATS_BLOCKED) != 0, fuse)
-    # RUN: the typed stages (bindings/prep_encode_spline_run.mojo), then the typed run.
-    var plan = spline_fit_stage(p.prog, request, caps.has_out)
-    var st = plan.stats
-    var knots = plan.knots
-    var out = plan.applied
-    var ran = p.run_caps(entries, context, caps)
-    # PACK: the missing-value refusal, then the fitted knots.
-    _no_nan(fields, ran, st, d, n)
-    var output = context["output_context"]
-    py_setitem(fields, "_knots", _take1(ran, knots, d * wd, context))
-    var bsplines = Python.list()
-    var lows = Python.list()
-    var highs = Python.list()
-    for c in range(d):  # driver-loop: per-column fitted spline knots (feature count)
-        _ = py_call(bsplines.append, _take1(ran, knots + c * wd, wd, context))
-        _ = py_call(lows.append, PythonObject(Float64(_word(ran, knots + c * wd + k))))
-        _ = py_call(highs.append, PythonObject(Float64(_word(ran, knots + c * wd + k + nk - 1))))
-    py_setitem(fields, "bsplines_", bsplines)
-    py_setitem(fields, "_lo", lows)
-    py_setitem(fields, "_hi", highs)
-    py_setitem(fields, "_nk", nk)
-    py_setitem(fields, "_k", k)
-    py_setitem(fields, "n_features_out_", W)
-    py_setitem(fields, "numeric_mode_", mode)
-    py_setitem(fields, "n_features_in_", d)
-    _ = w^
-    if fuse:
-        return _take2(ran, out, n, W, context)
-    return PythonObject(None)
+# Lane pyout-w5-L6: `_spline_fit` (the knots program, fused with the apply for fit_transform) and `_no_nan` moved
+# into the Prep member (core/prep_member.mojo `_fit_spline`, `_spline_no_nan_at`); SplineTransformer's public door
+# is providers/python/prep_spline_public_door.mojo `spline_public_fit` (fit and the fused fit_transform).
 
 
 # ---------------------------------------------------------------- targets
@@ -1755,12 +1386,8 @@ def _target_check(fields: PythonObject, context: PythonObject) raises:
         raise Error("mojolearn: TargetEncoder cv must be an integer >= 2, a splitter or an iterable")
 
 
-def _put_codes(mut p: EncProg, codes: PythonObject) raises -> Int:
-    # `_Prog.put_codes`: int32 codes as words, then their floats (i2f):
-    # UNPACK of the codes as an owner, then the typed stage.
-    var count = Int(py=codes.size)
-    var held = p.own(codes, count)
-    return cat_i2f_stage(p.prog, count, held)
+# Lane pyout-w5-L6 (dead-door sweep): `_put_codes` had no caller in the repository (whole-repo rg: its definition
+# only, since the TargetEncoder door split 0f6c194a60); deleted with its `cat_i2f_stage` import.
 
 
 def _target_run(model: PythonObject, values: PythonObject, info: TargetInfo, folds: PythonObject, n_folds: Int,
@@ -2032,154 +1659,10 @@ def _pearson(mut p: EncProg, values: PythonObject, y: PythonObject, mode: Python
     return plan^
 
 
-def _score_words(scores: PythonObject, d: Int, context: PythonObject) raises -> Tuple[PythonObject, Int]:
-    """`_key_words`: a float32 / int32 / int64 / float64 score vector's own
-    words and its c2_key64 kind; a user score function's other answer
-    converted once to float64."""
-    var b = native_loaded_module("builtins")
-    var cls = py_type(scores)
-    if not (cls is b.list or cls is b.tuple or cls is b.str or cls is b.bytes):
-        var found = _view_or_none(scores, context)
-        if found:
-            var view = found.value()
-            var t = _v_type(view, context)
-            var kind = -1
-            if t == "<f4":
-                kind = 0
-            elif t == "<i4":
-                kind = 1
-            elif t == "<i8":
-                kind = 3
-            elif t == "<f8":
-                kind = 4
-            if kind >= 0 and _v_size(view) == d and _is_vector(view):
-                var per = 1 if kind <= 1 else 2
-                var words = classical_typed(Python.tuple(d * per), "<f4", context["output_context"])
-                unsafe_memcpy(dest=_ptr(words), src=F32P(unsafe_from_address=_v_addr(view)), count=d * per)
-                _ = words  # keep the Python object alive through the native call above
-                _ = view  # keep the Python object alive through the native call above
-                return (words, kind)
-    var vals = py_call(b.list, py_call(scores.tolist)) if Bool(py=py_call(b.hasattr, scores, "tolist")) else py_call(b.list, scores)
-    if len(vals) != d:
-        raise Error("mojolearn: expected " + String(d) + " scores, got " + String(len(vals)))
-    var words = classical_typed(Python.tuple(2 * d), "<f4", context["output_context"])
-    var dest = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(words)))
-    _ = words  # keep the Python object alive through the native call above
-    for i in range(d):  # cpu-route: a user score function's answer, converted once (feature count)
-        dest[i] = _float(vals[i])
-        _ = words  # keep the Python object alive through the native call above
-    return (words, 4)
-
-
-def _topk_from(p_ran: PythonObject, mask: Int, d: Int) raises -> PythonObject:
-    var out = Python.list()
-    for j in range(d):  # driver-loop: the device's mask as the fitted list (feature count)
-        _ = py_call(out.append, PythonObject(_word(p_ran, mask + j) != 0))
-    return out
-
-
-def _select_fit(model: PythonObject, x: PythonObject, values: PythonObject, y: PythonObject, context: PythonObject) raises:
-    """SelectKBest.fit: f_classif, chi2, f_regression and r_regression run
-    their programs here with the top-k stages in the same program (the
-    scores stay in the arena); mutual_info_classif and mutual_info_regression
-    (their defaults) run as the encode owner's own operation, re-entered
-    through its compiled entry. Any other score_func would be user Python code
-    in fit and is refused."""
-    var b = native_loaded_module("builtins")
-    var fields = py_fields(model)
-    var d = Int(py=values[4])
-    var mode = _default_mode(context)
-    var entries = scaler_entries(model, mode, context)
-    # the run capabilities of the estimator's route, once for the fit's programs
-    var caps = enc_caps(model, entries)
-    var score_func = fields["score_func"]
-    var builtin = py_get(context["prep_encode_scores"], score_func)
-    if builtin is None:
-        raise Error("TypeError: mojolearn: SelectKBest score_func must be f_classif, chi2, f_regression, "
-                    + "r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported")
-    var mutual = String(builtin).startswith("mutual_info_")
-    var k_arg = fields["k"]
-    var keep_all = _is_str(k_arg) and String(k_arg) == "all"
-    var k = 0
-    var k_ok = True
-    if not keep_all:
-        k = Int(py=py_call_typed(b.int, k_arg))
-        k_ok = 0 <= k and k <= d
-    var output = context["output_context"]
-    var mask = PythonObject(None)
-    if not mutual:
-        var name = String(builtin)
-        var p = EncProg()
-        var plan = ScorePlan(0, 0, NONE)
-        if name == "f_classif" or name == "chi2":
-            plan = _scores_classif(p, values, y, name == "chi2", mode, entries, context)
-        else:
-            plan = _pearson(p, values, y, mode, entries, context)
-        var score_at = plan.extra if name == "r_regression" else plan.scores
-        # the scores' float32 words, read by c2_key64 where the device wrote them
-        var mo = -1
-        if not keep_all and k_ok:
-            mo = score_topk_stage(p.prog, score_at, 0, d, k)
-        # RUN: the typed run on the estimator's image, then PACK
-        var ran = p.run_caps(entries, context, caps)
-        if name == "chi2" and _word(ran, plan.extra) != 0:
-            # the device's count of negative column minima (one word)
-            raise Error("mojolearn: Input X must be non-negative.")
-        if name == "r_regression":
-            py_setitem(fields, "scores_", _take1(ran, plan.extra, d, context))
-            py_setitem(fields, "pvalues_", PythonObject(None))
-        else:
-            py_setitem(fields, "scores_", _take1(ran, plan.scores, d, context))
-            py_setitem(fields, "pvalues_", _take1(ran, plan.pvalues, d, context))
-        if mo >= 0:
-            mask = _topk_from(ran, mo, d)
-    else:
-        # `score_func(X, y)`: mutual_info_*(X, y) with its defaults
-        # (discrete_features='auto', n_neighbors=3, random_state=None,
-        # device=None: the estimator's own route context is handed in), the
-        # operation the public function passes to the same entry.
-        # `context` is the connected context of this estimator's device
-        # route (the door top), and the mutual-information programs run on
-        # the encode transport of the context they are handed (their entry
-        # selection, label step and storage all come from it), so the
-        # scores are computed on the estimator's device. Nothing here reads
-        # `device`.
-        var entry = context["prep_encode_entry"]
-        if py_type(entry) is not py_type(b.len):
-            raise Error("ImportError: mojolearn: the encode owner's entry is unavailable")
-        var out = prep_entry_call(entry, Python.tuple(PythonObject(None), builtin,
-                                                     Python.tuple(x, y, "auto", 3, PythonObject(None), PythonObject(None)),
-                                                     context))
-        var scores = out
-        var pvals = PythonObject(None)
-        if Bool(py=py_call(b.isinstance, out, Python.tuple(b.tuple, b.list))):
-            # `scores, pvals = out`
-            if len(out) > 2:
-                raise Error("too many values to unpack (expected 2)")
-            if len(out) < 2:
-                raise Error("not enough values to unpack (expected 2, got " + String(len(out)) + ")")
-            scores = out[0]
-            pvals = out[1]
-        py_setitem(fields, "scores_", scores)
-        py_setitem(fields, "pvalues_", pvals)
-        if not keep_all and k_ok:
-            var p = EncProg()
-            var got = _score_words(scores, d, context)
-            _ = scores  # keep the Python object alive through the native call above
-            var count = Int(py=got[0].size)
-            var held = p.own(got[0], count)
-            var mo = score_topk_words_stage(p.prog, held, count, got[1], d, k)
-            var ran = p.run_caps(entries, context, caps)
-            mask = _topk_from(ran, mo, d)
-    if keep_all:
-        mask = Python.list()
-        for _ in range(d):  # driver-loop: the fitted support (feature count)
-            _ = py_call(mask.append, PythonObject(True))
-    elif not k_ok:
-        raise Error("mojolearn: k should be 0 <= k <= n_features = " + String(d) + "; got " + String(k))
-    py_setitem(fields, "_mask", mask)
-    py_setitem(fields, "numeric_mode_", mode)
-    py_setitem(fields, "n_features_in_", d)
+# Lane pyout-w5-L6: SelectKBest's fit (`_select_fit`, with its `_score_words` and `_topk_from`) moved into the Select
+# member (core/select_member.mojo kind 1: `_fit_kbest`, `_fit_kbest_mi`); its public door is
+# providers/python/select_public_door.mojo `kbest_public_fit`. `_scores_classif` / `_pearson` stay for the public
+# score functions (`prep_encode_scores_call`).
 
 
 def prep_encode_scores_call(operation: String, args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -2340,8 +1823,8 @@ def _fit(model: PythonObject, kind: String, values: PythonObject, weights: Pytho
         return _onehot_fit(model, values, capture, context)
     elif kind == "spline":
         # Lane pyout-w4i-L6: the public adapter over the Prep member (kind 9) on the view hold
-        # (providers/python/prep_spline_public_door.mojo); the fused fit_transform stays `_spline_fit(fuse=True)`.
-        spline_public_fit(model, values, weights, context)
+        # (providers/python/prep_spline_public_door.mojo); lane pyout-w5-L6: the fused fit_transform too.
+        _ = spline_public_fit(model, values, weights, context, False)
     else:
         raise Error("TypeError: the native encode owner does not fit this class")
     return PythonObject(None)
@@ -2387,14 +1870,14 @@ def _encode_dispatch(model: PythonObject, kind: String, operation: String, args:
             result = _target_fit_transform(model, values, args[1], splits, context)
         _ = values^
     elif (operation == "fit" or operation == "fit_transform") and kind == "select_kbest":
-        # SelectKBest: fit(X, y); fit_transform(X, y) keeps the support's columns
-        var values = xprep_values(args[0], scaler_entries(model, _default_mode(context), context), context)
-        var x = args[0] if Int(py=values[0]) == 1 else values[1]
-        _select_fit(model, x, values, args[1], context)
-        result = model
-        if operation == "fit_transform":
-            result = _select_transform(model, values, context)
+        # SelectKBest: fit(X, y); fit_transform(X, y) keeps the support's columns. Lane pyout-w5-L6: the public
+        # adapter over the Select member kind 1 (providers/python/select_public_door.mojo); the door's `_select_fit`
+        # and its fit_transform gather moved into the member. The selection X was admitted on is handed in.
+        var entries = scaler_entries(model, _default_mode(context), context)
+        var values = xprep_values(args[0], entries, context)
+        result = kbest_public_fit(model, values, args[1], entries, context, operation == "fit_transform")
         _ = values^
+        _ = entries
     elif operation == "fit" or operation == "fit_transform":
         var weights = PythonObject(None)
         if kind == "kbins":
@@ -2423,7 +1906,8 @@ def _encode_dispatch(model: PythonObject, kind: String, operation: String, args:
             fused = not (_is_str(extrap) and String(extrap) == "error") and _is_str(order) and String(order) == "C" and _spline_fused(mode, entries)
         var inverse = PythonObject(None)
         if fused:
-            result = _spline_fit(model, values, weights, True, context)
+            # Lane pyout-w5-L6: the fused program on the Prep member (kind 9) in the door's arena.
+            result = spline_public_fit(model, values, weights, context, True)
         else:
             inverse = _fit(model, kind, values, weights, capture, context)
             result = model

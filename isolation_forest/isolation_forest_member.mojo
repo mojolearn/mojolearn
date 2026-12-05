@@ -99,6 +99,7 @@ from core.member_families import MEMBER_FAMILY_ISOLATION_FOREST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from std.atomic import Atomic, Ordering
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -182,6 +183,14 @@ struct IsolationForestMemberSlot(Copyable, Defaultable, Movable):
     nanoseconds; -1 until the image writes them)."""
     var fit_words: List[Float64]
     """The FIT WORDS block's storage (`_B_FIT_WORDS`), written at its EXPORT."""
+    var token_ready: Int64
+    """1 once an IMPORTED state's first resident score has uploaded its forest and kept the token (read with
+    acquire); `run_lock` the slot's own lock word for that one first run (wave 5 audit A3b: concurrent first
+    scores, the GIL released, each uploaded the forest under a new token and one token was never released;
+    the door's side record released a replaced token). Reset wherever the token is reset. `run_lock` also
+    serializes `_token_adopt` (wave 5 lane L3c): a resident run of a fitted or imported state that came back
+    under a new token installs it, or releases its duplicate, under this lock word."""
+    var run_lock: Int64
     var fold_store: EntryRef
     var fold_slot: Int
     """The fold slot of a device FIT over a row index (lane vdf-scope-trees4;
@@ -213,6 +222,8 @@ struct IsolationForestMemberSlot(Copyable, Defaultable, Movable):
         self.fold_train = List[Float32]()
         self.loop = List[Int](length=2, fill=-1)
         self.fit_words = List[Float64]()
+        self.token_ready = 0
+        self.run_lock = 0
         self.fold_store = entry_ref_unresolved()
         self.fold_slot = -1
 
@@ -231,7 +242,8 @@ struct IsolationForestMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[IsolationForestMemberStore, "MojolearnIsolationForestMemberStoreV3", 3]
+# V4 (wave 5 audit A3b): the slot gained `token_ready` / `run_lock` (core/shared_slot.mojo THE RULE).
+comptime _STORE = SharedSlot[IsolationForestMemberStore, "MojolearnIsolationForestMemberStoreV4", 4]
 
 
 def _slot_address(index: Int) raises -> Int:
@@ -264,6 +276,7 @@ def _mint(words: IFRunRequest) raises -> Int:
         slot[].fitted = False
         slot[].imported = False
         slot[].token = 0
+        slot[].token_ready = 0
         slot[].train = 0
         slot[].fold_train = List[Float32]()  # a previous state's fold rows
         slot[].fold_slot = -1  # FREE handed a previous state's fold slot back
@@ -296,6 +309,7 @@ def _lookup(handle: Int, release: Bool, mut token: Int, mut entry: EntryRef,
             slot[].live = False
             slot[].fitted = False
             slot[].token = 0
+            slot[].token_ready = 0
             slot[].train = 0
             slot[].imported = False
             swap(slot[].forest, dropped)
@@ -455,6 +469,51 @@ def _plan_words(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
     r.device_count = count if count > 1 else 0
 
 
+# THE TOKEN OF A RESIDENT STATE UNDER CONCURRENT SCORES (wave 5 lane L3c; open since before lane 3, A3b's open
+# doubt). Scores run with the GIL released, several on one state at once. The image decides INSIDE the run whether
+# the forest the slot's token names is still there (isolation_forest/estimator.mojo `if_resident_take`, called by
+# the entry's run): when it was evicted (IF_RESIDENT_CAP) or another score of this state has it taken out, the run
+# refits (a fitted state, from its training view) or re-uploads (an imported one) and answers under a NEW token.
+# Until now every score wrote the slot's `info` words and its token with no synchronization, so concurrent
+# rebuilders overwrote each other's token (one forest kept in the image's store under a token nobody names: the
+# door's side record released a replaced token) and could read each other's info words. Now a score reads the
+# token with ONE acquire load and writes its info words on its own frame; a run that comes back under the token it
+# passed (the forest was there) writes nothing more. A run that comes back under another token is the rebuild path:
+# `_token_adopt` takes the slot's own lock word (`run_lock`) and installs that token only if the slot still holds
+# the one the run passed, else releases its duplicate. NOT prevented (it would need the forest's presence known
+# before the run, i.e. a lock or an image probe on every score): concurrent scores that each find the forest gone
+# each rebuild it once, as before.
+def _token_word(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin]) -> MutPointer[Int64, MutUntrackedOrigin]:
+    """The slot's token word (an Int, 64 bits) for its acquire loads and release stores; the plain writes elsewhere
+    happen while the state's owner calls nothing else on it (fit, import, own, free)."""
+    return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].token)))
+
+
+def _token_adopt(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin], passed: Int, made: Int,
+                 offset: Float64, max_samples: Int, scalars: Bool):
+    """The rebuild path of a resident score (above): the run passed `passed` and the image answered under `made`.
+    Under the slot's `run_lock`: the slot still holds `passed`, so `made` (and, with `scalars`, the refit's
+    `offset_` / `max_samples_`, as `_run` always kept them) becomes the state's; or another run already installed
+    its own, so `made` is a second copy nobody will name and is released. Non-raising: the score itself succeeded."""
+    var word = _token_word(slot)
+    var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].run_lock)))
+    var duplicate = 0
+    shared_slot_lock(lock)
+    if Int(Atomic.load[ordering=Ordering.ACQUIRE](word)) == passed:
+        if scalars:
+            slot[].offset = offset
+            slot[].max_samples = max_samples
+        Atomic.store[ordering=Ordering.RELEASE](word, Int64(made))
+    else:
+        duplicate = made
+    shared_slot_unlock(lock)
+    if duplicate != 0:
+        try:
+            if_entry_release(slot[].entry, duplicate)
+        except:
+            pass
+
+
 def _run(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin], entry: EntryRef, query: Int,
          n_query: Int, want: Int, out_f32: Int, out_i32: Int, fresh: Bool) raises:
     var r = slot[].words.copy()
@@ -466,33 +525,90 @@ def _run(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin], entry:
     r.want = want
     r.out_f32 = out_f32
     r.out_i32 = out_i32
-    r.info = Int(slot[].info.unsafe_ptr())
     r.resident = slot[].resident
-    r.token = 0 if fresh else slot[].token
     if fresh:
+        # A fit (`_fit`, the state's owner alone on it): the slot's info words and token, as before.
+        r.info = Int(slot[].info.unsafe_ptr())
+        r.token = 0
         # `fit_loop_` (as the estimator's fit door asks it): a fresh run is a
         # fit; the image writes its tree loop's two words here (IF_A_LOOP).
         slot[].loop[0] = -1
         slot[].loop[1] = -1
         r.loop = Int(slot[].loop.unsafe_ptr())
+        _plan_words(slot, r)  # the admit's plan (call.devices at FIT); no thread plan, no environment
+        _ = if_entry_run(entry, r)
+        slot[].offset = slot[].info[0]
+        slot[].max_samples = Int(slot[].info[1])
+        if slot[].resident:
+            slot[].token = Int(slot[].info[3])
+        return
+    # A score (`_query`; concurrent scores of one state run at once: THE TOKEN ... above). The info words on this
+    # frame; the token by one acquire load (0 on a refit-per-call image, as before).
+    var info: Array[Float64, IF_EXPORT_INFO] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    var word = _token_word(slot)
+    var token = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
+    r.info = Int(info.unsafe_ptr())
+    r.token = token
     _plan_words(slot, r)  # the admit's plan (call.devices at FIT); no thread plan, no environment
     _ = if_entry_run(entry, r)
-    slot[].offset = slot[].info[0]
-    slot[].max_samples = Int(slot[].info[1])
-    if slot[].resident:
-        slot[].token = Int(slot[].info[3])
+    if not slot[].resident:
+        # A refit-per-call image: the run's own fit words, kept as before (no token).
+        slot[].offset = info[0]
+        slot[].max_samples = Int(info[1])
+    elif Int(info[3]) != token:
+        _token_adopt(slot, token, Int(info[3]), info[0], Int(info[1]), True)
+    _ = info
 
 
 def _forest_run(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin], query: Int, n_query: Int,
                 want: Int, out_f32: Int, out_i32: Int) raises:
     """One score of an IMPORTED state (IF_OP_FOREST_RUN): the forest the
-    slot owns, uploaded on the first call and resident under its token."""
-    var r = IFForestRunRequest(slot[].forest.spans(), query, out_f32, out_i32, Int(slot[].info.unsafe_ptr()),
-                               slot[].n_features, n_query, slot[].max_samples, slot[].offset, want,
-                               slot[].token if slot[].resident else 0)
+    slot owns, uploaded on the first call and resident under its token.
+    On a resident image the first score runs under the slot's own lock word
+    (`token_ready` / `run_lock`), so concurrent first scores upload once;
+    after it, one acquire load per score (the flag), plus the token's acquire
+    load; a later run that comes back under a new token (the forest evicted
+    or taken by a concurrent score) installs it through `_token_adopt`
+    (THE TOKEN ... above `_run`)."""
+    if slot[].resident:
+        var flag = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].token_ready)))
+        if Atomic.load[ordering=Ordering.ACQUIRE](flag) == 0:
+            var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].run_lock)))
+            var ran = False
+            shared_slot_lock(lock)
+            try:
+                if Atomic.load[ordering=Ordering.ACQUIRE](flag) == 0:
+                    _forest_run_once(slot, query, n_query, want, out_f32, out_i32, True)
+                    Atomic.store[ordering=Ordering.RELEASE](flag, Int64(1))
+                    ran = True
+            finally:
+                shared_slot_unlock(lock)
+            if ran:
+                return
+    _forest_run_once(slot, query, n_query, want, out_f32, out_i32, False)
+
+
+def _forest_run_once(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin], query: Int, n_query: Int,
+                     want: Int, out_f32: Int, out_i32: Int, first: Bool) raises:
+    """`_forest_run`'s one IF_OP_FOREST_RUN (the request and the run unchanged). The info words on this frame;
+    `first`: the run under `run_lock` that mints the state's first token (stored directly: the lock is held);
+    else a run that comes back under another token than it passed goes through `_token_adopt` (no scalars: this
+    path never kept the run's `offset_` / `max_samples_`)."""
+    var info: Array[Float64, IF_EXPORT_INFO] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    var word = _token_word(slot)
+    var token = 0
+    if slot[].resident:
+        token = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
+    var r = IFForestRunRequest(slot[].forest.spans(), query, out_f32, out_i32, Int(info.unsafe_ptr()),
+                               slot[].n_features, n_query, slot[].max_samples, slot[].offset, want, token)
     _ = if_entry_forest_run(slot[].entry, r)
     if slot[].resident:
-        slot[].token = Int(slot[].info[3])
+        var made = Int(info[3])
+        if first:
+            Atomic.store[ordering=Ordering.RELEASE](word, Int64(made))
+        elif made != token:
+            _token_adopt(slot, token, made, 0.0, 0, False)
+    _ = info
 
 
 def _fit(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
@@ -518,6 +634,7 @@ def _fit(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
     slot[].resident = (caps & IF_CAP_RESIDENT) != 0
     slot[].wide = slot[].resident and (caps & IF_CAP_SCORES_F64) != 0
     slot[].token = 0
+    slot[].token_ready = 0
     slot[].train = call[].x.data
     slot[].n_train = call[].x.rows
     slot[].n_features = call[].x.cols
@@ -582,7 +699,10 @@ def _read_out(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin]) r
     r.n_train = slot[].n_train
     r.n_features = slot[].n_features
     r.info = Int(slot[].info.unsafe_ptr())
-    r.token = slot[].token
+    # The token by one acquire load: scores of this state may run beside an export (THE TOKEN ... above `_run`).
+    var word = _token_word(slot)
+    var passed = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
+    r.token = passed
     _plan_words(slot, r)
     _ = if_entry_export(slot[].entry, r, IFForestSpans(0, 0, 0, 0, 0, 0, 0))
     var trees = Int(slot[].info[4])
@@ -595,8 +715,9 @@ def _read_out(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin]) r
     forest.left = List[Int32](length=total, fill=Int32(0))
     forest.right = List[Int32](length=total, fill=Int32(0))
     _ = if_entry_export(slot[].entry, r, forest.spans())
-    if slot[].resident:
-        slot[].token = Int(slot[].info[3])
+    if slot[].resident and Int(slot[].info[3]) != passed:
+        # The export refit (the forest evicted or taken by a score): installed only if no score replaced it.
+        _token_adopt(slot, passed, Int(slot[].info[3]), 0.0, 0, False)
     slot[].offset = slot[].info[0]
     slot[].max_samples = Int(slot[].info[1])
     forest.scalars = [slot[].offset, Float64(slot[].max_samples), Float64(slot[].n_features)]
@@ -633,6 +754,7 @@ def _own(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin]) raises
     if slot[].resident and slot[].token != 0:
         if_entry_release(slot[].entry, slot[].token)
     slot[].token = 0
+    slot[].token_ready = 0
     slot[].imported = True
     slot[].train = 0
     slot[].n_train = 0
@@ -696,6 +818,7 @@ def _import(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
         slot[].fitted = False
         slot[].imported = True
         slot[].token = 0
+        slot[].token_ready = 0
         slot[].train = 0
         slot[].n_train = 0
         slot[].forest = IsolationForestMemberForest()

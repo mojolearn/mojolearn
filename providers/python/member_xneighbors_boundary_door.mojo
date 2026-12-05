@@ -715,11 +715,14 @@ def _nc_pack(fields: PythonObject, context: PythonObject, b: PythonObject, plan:
     py_setitem(fields, "n_features_in_", PythonObject(features))
 
 
-def _f32_block(fields: PythonObject, name: String, ndim: Int, context: PythonObject) raises -> PythonObject:
+def _f32_block(fields: PythonObject, name: String, ndim: Int, context: PythonObject,
+    finite: Bool = True) raises -> PythonObject:
+    # `finite` False (lane typed-core-L4 wave 5: a public adapter's import on a hold miss): the field is cast or
+    # borrowed without the finite test, as the estimator's own query read it by address (no scan, no refusal).
     var source = py_get(fields, PythonObject(name))
     if source is None:
         raise Error("NotFittedError: this member is not fitted yet")
-    return admit_x(source, ndim, name, context)
+    return admit_x(source, ndim, name, context, finite=finite)
 
 
 def _nc_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
@@ -1334,11 +1337,13 @@ def _lp_pack(model: PythonObject, fields: PythonObject, b: PythonObject, plan: M
     py_setitem(fields, "n_features_in_", PythonObject(features))
 
 
-def _lp_state(fields: PythonObject, context: PythonObject, b: PythonObject, plan: MemberPlan) raises -> Int:
+def _lp_state(fields: PythonObject, context: PythonObject, b: PythonObject, plan: MemberPlan,
+    finite: Bool = True) raises -> Int:
     """A member state from a fitted estimator's `X_`, `label_distributions_` and `n_iter_` (the queries read
-    the rows and the distributions; the transduction is not imported)."""
-    var fit_x = _f32_block(fields, "X_", 2, context)
-    var distributions = _f32_block(fields, "label_distributions_", 2, context)
+    the rows and the distributions; the transduction is not imported). `finite` False (the public adapter's
+    hold miss, lane typed-core-L4 wave 5): the two fields are not scanned, as the estimator's query read them."""
+    var fit_x = _f32_block(fields, "X_", 2, context, finite)
+    var distributions = _f32_block(fields, "label_distributions_", 2, context, finite)
     var iterations_source = py_get(fields, PythonObject("n_iter_"))
     if iterations_source is None:
         raise Error("NotFittedError: this member is not fitted yet")

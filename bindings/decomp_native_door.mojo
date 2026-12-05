@@ -21,9 +21,9 @@ from providers.python.member_xdecomp_boundary_door import (
     rp_public_fit, rp_public_query, rp_public_components, rp_public_set_components, rp_public_getstate,
     ica_public_fit, ica_public_query, fa_public_fit, fa_public_query,
     nmf_public_fit, nmf_public_fit_transform, nmf_public_transform, nmf_public_inverse,
+    lda_public_fit, lda_public_partial_fit, lda_public_query,
 )
 from core.xdecomp_member import XDECOMP_KIND_GRP, XDECOMP_KIND_SRP
-from bindings.lda_native_door import lda_fit, lda_partial_fit, lda_project, lda_query
 from bindings.decomp_public_lifecycle_unpack import decomp_public_begin
 from bindings.decomp_public_lifecycle_pack import decomp_public_finish
 from x_decomp.decomp_public_lifecycle_run import decomp_public_method
@@ -173,21 +173,21 @@ def _decomp_dispatch(model: PythonObject, family: String, operation: String, arg
         else:
             raise Error("unknown private FactorAnalysis operation")
     elif family == "LatentDirichletAllocation":
+        # UNPACK -> member_call -> PACK over the XDecomp member with the view hold (wave 5,
+        # providers/python/member_xdecomp_boundary_door.mojo `lda_public_*`).
         if operation == "fit":
-            _ = lda_fit(model, args[0], context)
-            result = model
+            result = lda_public_fit(model, args[0], False, False, context)
         elif operation == "fit_transform":
             # the transform projects the X the fit converted: one conversion
-            var x = lda_fit(model, args[0], context)
-            result = lda_project(model, py_fields(model), x, 2, Bool(py=args[1]), context)
+            result = lda_public_fit(model, args[0], True, Bool(py=args[1]), context)
         elif operation == "partial_fit":
-            result = lda_partial_fit(model, args[0], context)
+            result = lda_public_partial_fit(model, args[0], context)
         elif operation == "transform":
-            result = lda_query(model, args[0], 2, Bool(py=args[1]), context)
+            result = lda_public_query(model, args[0], 2, Bool(py=args[1]), context)
         elif operation == "score":
-            result = lda_query(model, args[0], 3, False, context)
+            result = lda_public_query(model, args[0], 3, False, context)
         elif operation == "perplexity":
-            result = lda_query(model, args[0], 4, Bool(py=args[1]), context)
+            result = lda_public_query(model, args[0], 4, Bool(py=args[1]), context)
         elif operation == "numeric_mode_used":
             # lane mode-readback-2: the tier of the x_decomp image the route
             # names (the image vendor_used reads); after every older operation

@@ -501,7 +501,7 @@ def aft_who(kind: Int) -> String:
     return "LogLogisticAFTFitter"
 
 
-#: The request words of an AFT fit run by the survx GPU image (`x_survx_run`; survx/survx_device.mojo
+#: The request words of an AFT fit run by the survx GPU image (`x_survx_native_api_v1`; survx/survx_device.mojo
 #: `aft_fit_device_run`): the door (bindings/survx_aft_door.mojo) writes them and owns every buffer they name for the
 #: call; the image fits on its device and publishes into the output buffers (`aft_publish`), which the door reads
 #: back (`aft_read_back`) and PACKs as it does a host fit.

@@ -32,14 +32,45 @@ affinity: affinity_matrix_ (the precomputed X's copy, or the built affinity)
 and n_features_in_ ('rbf'), or input_copied_ False, _fit_X (with prediction
 data) and n_features_in_ (the dataset route); then embedding_,
 n_components_, n_iter_assign_ ('discretize' only), labels_ and, with
-prediction data, the four prediction-data arrays; it forgets the last fit's
-resident prediction state.
+prediction data, the four prediction-data arrays.
+
+SpectralClustering's PUBLIC methods (lane typed-core-L4, wave 5) are adapters
+over the same member, at the end of this file (`spectral_public_fit`,
+`spectral_public_predict`), called by the lifecycle shell of
+bindings/cfb_spectral_door.mojo: UNPACK, one member call, PACK as views of the
+held state (THE VIEW HOLD); see the notes of that section.
 """
 from std.memory import bitcast, unsafe_memcpy
 from std.python import Python, PythonObject
 from bindings.admitted_family_door import admit_family
-from bindings.cfb_spectral_door import _routed, _sc_validate, SpectralPreparationConnection
-from bindings.cfb_spectral_door import _se_validate
+from bindings.cfb_spectral_admit_unpack import _routed, _sc_validate, SpectralPreparationConnection
+from bindings.cfb_spectral_admit_unpack import _se_validate
+from bindings.cfb_spectral_admit_unpack import (
+    _builtins, _int, _densified, _shape_of, _square, _is_sparse, _sparse_triples, _coo_of_triples,
+    _x_decomp_input, _knn_admit, _scalar_repr,
+)
+from bindings.admitted_family_door import admit_family_input, admit_family_f64
+from providers.python.array_metadata_pyapi_door import ArrayPin
+from bindings.cluster_native_door import _reference_queries
+from bindings.cluster_keys_unpack import cluster_keys
+from bindings.classical_arrays_door import classical_is_array
+from bindings.family_common_pack import family_call, family_field
+from bindings.family_common_unpack import family_repr
+from bindings.family_raw_attr_pack import family_raw_get_or
+from bindings.family_raw_attr_unpack import family_raw_has
+from bindings.member_family_view_pack import member_family_view
+from bindings.member_held_owner_unpack import MemberHeldOwner
+from bindings.member_held_view_door import (
+    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan, MEMBER_HELD_NO_ARRAY,
+)
+from bindings.p3nc_fitted_freeze_unpack import fitted_freeze
+from bindings.py_balanced import py_item, py_contains
+from core.member_abi import (
+    MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_X_COO, MEMBER_REFS_LENT, MEMBER_F32, MEMBER_I32, member_resolve_family,
+)
+from core.member_families import MEMBER_FAMILY_SPECTRAL
+from core.spectral_native_api import SPECTRAL_CAP_RESIDENT
+from std.python._cpython import GILReleased
 from bindings.family_raw_attr_pack import family_raw_get
 from core.spectral_native_api import SPECTRAL_CAP_DENSE
 from core.spectral_preparation_api import SPECTRAL_PREPARATION_COUNT
@@ -50,7 +81,6 @@ from bindings.family_common_pack import family_array
 from bindings.member_owner_unpack import MemberOwner, member_host_only
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_get, py_fields, py_setitem, py_type
-from bindings.py_cluster_resident import CRES_SPECTRAL, cres_forget
 from bindings.public_lifecycle_owner_door import lifecycle_admit_fields
 from bindings.spectral_native_boundary_unpack import SpectralConnection
 from bindings.spectral_umap_routes_unpack import spectral_umap_entry
@@ -109,6 +139,27 @@ def spectral_member_admit(model: PythonObject, fields: PythonObject, kind: Int, 
                     + "got " + String(py_type(prediction_data).__name__))
     var affinity_code = _affinity_code(config.affinity)
     var mode_word = py_get(fields, PythonObject("numeric_mode"), PythonObject(None))
+    var fit_dense = _sc_route(model, affinity_code, mode_word, PythonObject(None), False, context, owner)
+    var options = config.fit
+    var words: List[Float64] = [Float64(_KIND_SPECTRAL), Float64(options.clusters), Float64(options.components),
+        Float64(options.initializations), Float64(options.neighbors), options.tolerance,
+        bitcast[DType.float64](Int64(options.seed)), Float64(config.assignment), Float64(affinity_code),
+        1.0 if options.keep_state else 0.0, config.gamma, 1.0 if fit_dense else 0.0]
+    owner.plan.params = words^
+    return True
+
+
+def _sc_route(model: PythonObject, affinity_code: Int, mode_word: PythonObject, given_predict: PythonObject,
+    wide: Bool, context: PythonObject, mut owner: MemberOwner) raises -> Bool:
+    """The SpectralClustering member's route and pins (moved unchanged out of
+    `spectral_member_admit`, lane typed-core-L4 wave 5, so the public
+    adapter resolves the same route once per estimator): the fit, predict,
+    assignment, preparation and x_decomp entries `_sc_fit` and `_sc_predict`
+    ran. `given_predict`: the predict binding the caller already resolved
+    (None: resolved here, as the class's predict door asks it). `wide`: the
+    fit reads a dense 'precomputed' X as float64 COO words (`_coo_triples`),
+    which needs the preparation entry on any fit entry. Returns whether the
+    fit entry serves a dense affinity (SPECTRAL_CAP_DENSE)."""
     # The fit binding: the process default mode, as `_routes` asks it. An explicit HostSpectralClustering (its
     # own host-only word, lane mf-iterimp3b): its import-connected host image for every binding of the route
     # (`estimator_member_binding`, `estimator_binding_host`), never a device one beside it.
@@ -119,7 +170,9 @@ def spectral_member_admit(model: PythonObject, fields: PythonObject, kind: Int, 
     var fit_mode = fit.driver.metadata(SPECTRAL_MODE)
     var fit_vendor = _vendor(fit_binding)
     # The predict binding, as the class's predict door asks it.
-    var predict_binding = host_estimator_binding(model, "_mojolearn_spectral", mode_word, context)
+    var predict_binding = given_predict
+    if predict_binding is None:
+        predict_binding = host_estimator_binding(model, "_mojolearn_spectral", mode_word, context)
     if predict_binding is None:
         predict_binding = _routed(model, "spectral", "_mojolearn_spectral", mode_word, context)
     var query = SpectralConnection(predict_binding, context)
@@ -145,7 +198,7 @@ def spectral_member_admit(model: PythonObject, fields: PythonObject, kind: Int, 
     var fit_dense = (fit.capabilities & SPECTRAL_CAP_DENSE) != 0
     var base_binding = PythonObject(None)
     var preparation = PythonObject(None)
-    if affinity_code == _AFF_PNN or (affinity_code != _AFF_NN and not fit_dense):
+    if _sc_needs_preparation(affinity_code, fit_dense, wide):
         # The base image's preparation entry (COO count/fill, the k-NN
         # affinity), identical only, as `_routes` asks it.
         base_binding = (estimator_binding_host(model, "_mojolearn", context) if host_class
@@ -166,15 +219,16 @@ def spectral_member_admit(model: PythonObject, fields: PythonObject, kind: Int, 
             entry_ref_word(mode, vendor, XD_OPERATION_COUNT))
         route.has_fifth = True
     owner.plan.route = route
-    var options = config.fit
-    var words: List[Float64] = [Float64(_KIND_SPECTRAL), Float64(options.clusters), Float64(options.components),
-        Float64(options.initializations), Float64(options.neighbors), options.tolerance,
-        bitcast[DType.float64](Int64(options.seed)), Float64(config.assignment), Float64(affinity_code),
-        1.0 if options.keep_state else 0.0, config.gamma, 1.0 if fit_dense else 0.0]
-    owner.plan.params = words^
     owner.pins = Python.tuple(fit_binding, fit.provider, predict_binding, query.provider, cluster_binding, assign,
         base_binding, preparation, decomp_binding, decomp)
-    return True
+    return fit_dense
+
+
+def _sc_needs_preparation(affinity_code: Int, fit_dense: Bool, wide: Bool) -> Bool:
+    """Whether a fit reads the base image's preparation entry: the k-NN
+    affinity, a graph affinity's COO count / fill on a fit entry without the
+    dense capability, or a float64 'precomputed' X's COO words."""
+    return affinity_code == _AFF_PNN or (affinity_code != _AFF_NN and not fit_dense) or wide
 
 
 def _se_admit(model: PythonObject, fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises -> Bool:
@@ -407,8 +461,9 @@ def spectral_member_pack(model: PythonObject, fields: PythonObject, context: Pyt
     _ = py_call(model_fields.pop, PythonObject("n_iter_assign_"), PythonObject(None))
     if assignment == 0:
         py_setitem(model_fields, "n_iter_assign_", PythonObject(iterations))
-    # A fit releases the last fit's resident prediction state at once (N326).
-    cres_forget(model, CRES_SPECTRAL)
+    # TOMBSTONE: `cres_forget(model, CRES_SPECTRAL)` (the old door's resident lease table) deleted by lane
+    # typed-core-L4 wave 5: the table has no spectral entry any more (the held member state keeps its own
+    # resident prediction state). Recoverable at d8227f9461.
     py_setitem(model_fields, "labels_", labels)
     if keep:
         py_setitem(model_fields, "_pd_eigenvalues", eigenvalues)
@@ -484,3 +539,487 @@ def spectral_member_state(model: PythonObject, fields: PythonObject, context: Py
     _ = values_source
     _ = len(scalars)
     return call.state
+
+
+# ---------------------------------------------------------------- SpectralClustering public adapter
+# Lane typed-core-L4 wave 5: SpectralClustering's public fit, fit_predict, predict and _predict_embedding are
+# ADAPTERS over the Spectral member (kind 0, spectral/spectral_member.mojo): UNPACK in the old door's order and
+# words (bindings/cfb_spectral_door.mojo `_sc_fit` / `_sc_predict`, deleted), one member call with the GIL
+# released, PACK as views. The member runs the same entries with the same requests (the fit entry's dataset,
+# dense, graph, RBF and k-NN routes, the assignment entry, the predict entry's resident or plain query).
+#
+# THE PLAN: the member route (`_sc_route`: fit, predict, assignment, preparation and x_decomp entries) is
+# resolved ONCE per estimator and kept in the held owner (`member_held_route_plan`); a refit resolves again only
+# when the held route lacks an entry this fit's affinity reads. A predict whose state is not held (load,
+# unpickle, clone, an assigned field) connects the predict binding's entry only (`_sc_query_plan`), as the old
+# predict door did.
+#
+# THE VIEW HOLD: key = the class's predict binding (resolved per call as the old predict door resolved it:
+# the host binding of the estimator's route, else `_mojolearn_spectral` in the estimator's mode). Views
+# (compared): _pd_eigenvalues, _pd_eigenvectors, _pd_diag, _pd_centroids (state blocks), and _fit_X ('nearest_
+# neighbors': the state's copy, or the admission's cast X pinned by the owner) or MEMBER_HELD_NO_ARRAY
+# ('precomputed': its queries are affinities; no training rows are read). Words (compared): the affinity the
+# predict reads (the CURRENT parameter, as the old door read it), n_components_, _n_clusters, _n_neighbors and
+# n_features_in_ ('nearest_neighbors'; 0 else). labels_, embedding_ and the built affinity_matrix_ are views no
+# query reads (not compared). On an image whose predict entry keeps the prediction state resident
+# (SPECTRAL_CAP_RESIDENT) the prediction views and _fit_X are frozen from fit (the old door froze them at its
+# first resident query): the member uploads them once per fitted state.
+comptime SC_PUBLIC_FIT = 0
+comptime SC_PUBLIC_FIT_PREDICT = 1
+comptime _SC_FIT_WORDS = 12
+comptime _SC_LABELS = MEMBER_BLOCK_FAMILY
+comptime _SC_EMBEDDING = MEMBER_BLOCK_FAMILY + 1
+comptime _SC_TRAINING = MEMBER_BLOCK_FAMILY + 6
+comptime _SC_AFFINITY = MEMBER_BLOCK_FAMILY + 7
+
+
+def spectral_public_binding(model: PythonObject, mode: PythonObject, context: PythonObject) raises -> PythonObject:
+    """The class's predict binding, as its predict door asks it (the host
+    binding of the estimator's route, else `_mojolearn_spectral` in the
+    estimator's `mode`): THE KEY of the held member state (fit keeps it under
+    this binding, predict finds it under the same one)."""
+    var binding = host_estimator_binding(model, "_mojolearn_spectral", mode, context)
+    if binding is None:
+        binding = _routed(model, "spectral", "_mojolearn_spectral", mode, context)
+    return binding
+
+
+def _sc_route_pins(prior: MemberHeldView) raises -> PythonObject:
+    """The route pins of a held owner (its pins are (route pins, the lent X
+    or None): a refit never carries the last fit's X along)."""
+    var kept = prior.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins
+    var route_pins = kept[0]  # a local, not a return-position subscript (part 6, the tail-call rule)
+    return route_pins
+
+
+def _sc_fit_plan(model: PythonObject, binding: PythonObject, affinity_code: Int, wide: Bool, mode: PythonObject,
+    context: PythonObject, mut pins: PythonObject, mut fit_dense: Bool) raises -> MemberPlan:
+    """The member plan of a fit: the held one when its route serves this
+    fit (the assignment entry, and the preparation / x_decomp entries the
+    affinity reads; `fit_dense` from its NEW word [11]), else resolved ONCE
+    here (`_sc_route`, then the member entry)."""
+    var prior = member_held_route_plan(model, binding, context)
+    if prior.published and prior.plan.route.has_third and len(prior.plan.params) >= _SC_FIT_WORDS:
+        var dense = prior.plan.params[11] != 0.0
+        if ((not _sc_needs_preparation(affinity_code, dense, wide) or prior.plan.route.has_fourth)
+                and (affinity_code != _AFF_RBF or prior.plan.route.has_fifth)):
+            pins = _sc_route_pins(prior)
+            fit_dense = dense
+            return prior.plan.copy()
+    var owner = MemberOwner()
+    fit_dense = _sc_route(model, affinity_code, mode, binding, wide, context, owner)
+    owner.plan.family = MEMBER_FAMILY_SPECTRAL
+    owner.plan.kind = _KIND_SPECTRAL
+    owner.plan.member = member_resolve_family(MEMBER_FAMILY_SPECTRAL, owner.plan.route)
+    pins = owner.pins
+    return owner.plan.copy()
+
+
+def _sc_query_plan(model: PythonObject, binding: PythonObject, context: PythonObject,
+    mut pins: PythonObject) raises -> MemberPlan:
+    """The member plan of a predict whose state is not held: the held route
+    when one exists, else the predict binding's spectral entry only (the
+    one connection the old predict door made), as `route.entry` and
+    `route.second` (a predict reads `route.second` and its capability word)."""
+    var prior = member_held_route_plan(model, binding, context)
+    if prior.published:
+        pins = _sc_route_pins(prior)
+        return prior.plan.copy()
+    var query = SpectralConnection(binding, context)
+    var mode = query.driver.metadata(SPECTRAL_MODE)
+    var vendor = _vendor(binding)
+    var route = DeviceRoute(DEVICE_CPU if vendor == 0 else DEVICE_GPU)
+    route.mode = mode
+    route.vendor = vendor
+    route.entry = EntryRef(query.driver.entry, entry_ref_word(mode, vendor, SPECTRAL_NATIVE_COUNT))
+    route.second = EntryRef(query.driver.entry, entry_ref_word(mode, vendor, SPECTRAL_NATIVE_COUNT))
+    route.has_second = True
+    route.flags = query.capabilities
+    var plan = MemberPlan()
+    plan.family = MEMBER_FAMILY_SPECTRAL
+    plan.kind = _KIND_SPECTRAL
+    plan.route = route
+    plan.member = member_resolve_family(MEMBER_FAMILY_SPECTRAL, plan.route)
+    pins = Python.tuple(binding, query.provider)
+    return plan^
+
+
+def _sc_export(plan: MemberPlan, mut call: MemberCall, block: Int, flags: Int = 0) raises:
+    call.block = block
+    call.flags = flags
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+
+
+def _sc_field_address(value: PythonObject) -> Int:
+    """The data address of a fitted array field, -1 for anything without
+    one: a miss, never a refusal here."""
+    if value is None:
+        return -1
+    try:
+        return Int(py=classical_address(value))
+    except:
+        return -1
+
+
+def _sc_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
+    binding: PythonObject, kept: PythonObject, fit: Bool, features: Int, lent: PythonObject) raises -> PythonObject:
+    """PACK AS VIEWS: hand `state` to the estimator's held owner (one record
+    write; `kept` = (route pins, the lent X or None)) and publish its blocks
+    as views. `fit`: what `_sc_fit` published after its fit, in its order
+    (the affinity's attributes, embedding_, n_components_, n_iter_assign_,
+    labels_, the four prediction arrays); else (the hold's import) the
+    prediction arrays and _fit_X re-pointed to the new state's views.
+    `features`: X's columns (a fit's n_features_in_). `lent`: the fit's cast
+    X kept as _fit_X (MEMBER_REFS_LENT: the state answers it as the view, no
+    copy), or None. Returns the owner."""
+    var nk = cluster_keys()
+    var affinity = Int(plan.params[8])
+    var keep = plan.params[9] != 0.0
+    var clusters = Int(plan.params[1])
+    var call = MemberCall(plan.route, state)
+    var k = 0
+    var iterations = -1
+    var labels_address = 0
+    var n = 0
+    var embedding_address = 0
+    var values_address = 0
+    var vectors_address = 0
+    var diagonal_address = 0
+    var centroids_address = 0
+    var training_address = 0
+    var d = 0
+    var affinity_address = 0
+    try:
+        _sc_export(plan, call, MEMBER_BLOCK_SCALARS)
+        var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
+        k = Int(scalars[0])
+        iterations = Int(scalars[1])
+        if fit:
+            _sc_export(plan, call, _SC_LABELS)
+            labels_address = call.dst.data
+            n = call.dst.cols
+            _sc_export(plan, call, _SC_EMBEDDING)
+            embedding_address = call.dst.data
+            if affinity == _AFF_RBF or affinity == _AFF_PNN:
+                _sc_export(plan, call, _SC_AFFINITY)
+                affinity_address = call.dst.data
+        if keep:
+            _sc_export(plan, call, MEMBER_BLOCK_FAMILY + 2)
+            values_address = call.dst.data
+            _sc_export(plan, call, MEMBER_BLOCK_FAMILY + 3)
+            vectors_address = call.dst.data
+            n = call.dst.rows
+            _sc_export(plan, call, MEMBER_BLOCK_FAMILY + 4)
+            diagonal_address = call.dst.data
+            _sc_export(plan, call, MEMBER_BLOCK_FAMILY + 5)
+            centroids_address = call.dst.data
+            if affinity == _AFF_NN:
+                # The training rows: the cast X the fit lent (no copy), else the state's one copy of the
+                # caller's X (the old `cfb_borrow_copy`), or the imported rows.
+                _sc_export(plan, call, _SC_TRAINING, MEMBER_REFS_LENT if lent is not None else 0)
+                training_address = call.dst.data
+                d = call.dst.cols
+    except error:
+        member_free(plan, call)
+        raise error^
+    var rows_kept = keep and affinity == _AFF_NN
+    var views: List[Int] = [values_address, vectors_address, diagonal_address, centroids_address,
+        training_address if rows_kept else MEMBER_HELD_NO_ARRAY]
+    var words: List[Float64] = [Float64(affinity), Float64(k), Float64(clusters), plan.params[4],
+        Float64(d if rows_kept else 0)]
+    var owner = member_held_view_keep(model, binding, context, kept, plan, state, views^, words^)
+    # The predict entry keeps the prediction state resident: its views are frozen (the old door froze them at
+    # its first resident query; an in-place write would leave the device copy stale).
+    var frozen = keep and (plan.route.flags & SPECTRAL_CAP_RESIDENT) != 0
+    var fit_x = PythonObject(None)
+    if rows_kept:
+        if lent is not None:
+            fit_x = lent
+            if frozen:
+                _ = fitted_freeze(lent, context)
+        else:
+            fit_x = member_family_view(owner, training_address, n, d, "<f4", frozen, context)
+    if fit:
+        if affinity == _AFF_RBF:
+            py_setitem(fields, nk[].k_affinity_matrix_, member_family_view(owner, affinity_address, n, n, "<f4",
+                False, context))
+            py_setitem(fields, nk[].k_n_features_in_, PythonObject(features))
+        elif affinity == _AFF_PNN:
+            py_setitem(fields, nk[].k_affinity_matrix_, member_family_view(owner, affinity_address, n, n, "<f4",
+                False, context))
+        elif affinity == _AFF_NN:
+            if rows_kept:
+                py_setitem(fields, nk[].k__fit_X, fit_x)
+            py_setitem(fields, nk[].k_n_features_in_, PythonObject(features))
+        py_setitem(fields, nk[].k_embedding_, member_family_view(owner, embedding_address, n, k, "<f4", False,
+            context))
+        py_setitem(fields, nk[].k_n_components_, PythonObject(k))
+        _ = py_call(fields.pop, PythonObject("n_iter_assign_"), PythonObject(None))
+        if Int(plan.params[7]) == 0:
+            py_setitem(fields, nk[].k_n_iter_assign_, PythonObject(iterations))
+        py_setitem(fields, nk[].k_labels_, member_family_view(owner, labels_address, n, 0, "<i4", False, context))
+    elif rows_kept:
+        py_setitem(fields, nk[].k__fit_X, fit_x)
+    if keep:
+        py_setitem(fields, nk[].k__pd_eigenvalues, member_family_view(owner, values_address, k, 0, "<f4", frozen,
+            context))
+        py_setitem(fields, nk[].k__pd_eigenvectors, member_family_view(owner, vectors_address, n, k, "<f4", frozen,
+            context))
+        py_setitem(fields, nk[].k__pd_diag, member_family_view(owner, diagonal_address, n, 0, "<f4", frozen,
+            context))
+        py_setitem(fields, nk[].k__pd_centroids, member_family_view(owner, centroids_address, clusters, k, "<f4",
+            frozen, context))
+    return owner
+
+
+def spectral_public_fit(model: PythonObject, source: PythonObject, context: PythonObject) raises:
+    """`SpectralClustering.fit(X)` (fit_predict returns the labels_ view it
+    publishes): `_sc_fit`'s UNPACK in its order and words (the class's
+    checks and derived fields, the prediction_data type, the dropped cached
+    attributes, the affinity's admission of X), a NEW member state fitted
+    with the GIL released (the member's route checks and refusals in
+    `_sc_fit`'s order), PACK as views. X reaches the member as `_sc_fit`
+    handed it to its entries: the dataset route's float32 rows; 'rbf' the
+    densified float32 X; 'precomputed' the float32 square matrix (dense fit
+    entry), an exact sparse container's stored triples (MEMBER_X_COO), or the
+    float64 words of `_coo_triples`; 'precomputed_nearest_neighbors' the
+    float32 distances or a sparse graph's stored triples."""
+    var b = _builtins()
+    var fields = py_fields(model)
+    var config = _sc_validate(fields, context)
+    var prediction_data = family_field(fields, "prediction_data")
+    if py_type(prediction_data) is not b.bool:
+        raise Error("TypeError: mojolearn SpectralClustering: prediction_data must be a bool, "
+                    + "got " + String(py_type(prediction_data).__name__))
+    var predicting = config.fit.keep_state
+    var dropped: List[String] = ["_pd_eigenvalues", "_pd_eigenvectors", "_pd_diag", "_pd_centroids", "_fit_X"]
+    for i in range(5):  # small-loop(prediction data: the five cached attribute names): 5
+        _ = py_call(fields.pop, PythonObject(dropped[i]), PythonObject(None))
+    _ = py_call(fields.pop, PythonObject("affinity_matrix_"), PythonObject(None))
+    var affinity_code = _affinity_code(config.affinity)
+    var nk = cluster_keys()
+    var mode = py_get(fields, nk[].k_numeric_mode)
+    var binding = spectral_public_binding(model, mode, context)
+    var pins = PythonObject(None)
+    var fit_dense = False
+    var plan = _sc_fit_plan(model, binding, affinity_code, False, mode, context, pins, fit_dense)
+    # The admitted X (or the admitted triples' arrays), alive through the fit.
+    var held_x = PythonObject(None)
+    var coo_words = List[Int]()
+    var x_address = 0
+    var rows = 0
+    var cols = 0
+    var wide = False
+    var lent = PythonObject(None)
+    if affinity_code == _AFF_RBF:
+        var x = _x_decomp_input(source, context)
+        rows = Int(py=x.shape[0])
+        cols = Int(py=x.shape[1])
+        x_address = Int(py=classical_address(x))
+        held_x = x
+    elif affinity_code == _AFF_PNN:
+        var admitted = _knn_admit(fields, source, True, context, True, config.fit.neighbors, False)
+        rows = admitted.n
+        cols = admitted.n
+        if admitted.sparse():
+            coo_words = [admitted.row_address(), admitted.column_address(), admitted.value_address(), admitted.nnz]
+            x_address = Int(coo_words.unsafe_ptr())
+        else:
+            x_address = admitted.dense_address()
+        held_x = Python.tuple(admitted.rows, admitted.cols, admitted.vals,
+            admitted.dense.value() if admitted.dense else PythonObject(None))
+    elif affinity_code == _AFF_PRECOMPUTED:
+        py_setitem(fields, nk[].k_affinity_matrix_, source)
+        if fit_dense and not _is_sparse(source):
+            var shape = _shape_of(source)
+            if not _square(shape):
+                raise Error("mojolearn SpectralClustering: with affinity='precomputed', X "
+                            + "must be a square affinity matrix or a SciPy sparse matrix, "
+                            + "got shape " + family_repr(shape))
+            var dense = admit_family(source, 2, "X", context).array
+            rows = Int(py=dense.shape[0])
+            cols = Int(py=dense.shape[1])
+            x_address = Int(py=classical_address(dense))
+            held_x = dense
+        else:
+            # `_coo_triples`: an exact SciPy COO / CSR / CSC container's stored triples, else the (densified)
+            # square matrix widened to float64 for the preparation entry's float64 count and fill.
+            var triples = _sparse_triples(source, context)
+            if triples is not None:
+                var given = _coo_of_triples(triples[0], triples[1], triples[2], triples[3], "SpectralClustering",
+                    context)
+                rows = given.n
+                cols = given.n
+                coo_words = [given.row_address(), given.column_address(), given.value_address(), given.count()]
+                x_address = Int(coo_words.unsafe_ptr())
+                held_x = Python.tuple(given.rows, given.cols, given.vals)
+            else:
+                var dense_source = _densified(source, context)
+                var shape = _shape_of(dense_source)
+                if not _square(shape):
+                    raise Error("mojolearn SpectralClustering: with affinity='precomputed', X "
+                                + "must be a square affinity matrix or a SciPy sparse matrix, "
+                                + "got shape " + family_repr(shape))
+                var pin = ArrayPin()
+                _ = admit_family_input(dense_source, 2, "X", context, pin)
+                var dense = admit_family_f64(pin.keep, "X", context)
+                rows = _int(shape[0])
+                cols = rows
+                x_address = Int(py=classical_address(dense))
+                held_x = dense
+                wide = True
+                if not plan.route.has_fourth:
+                    # A dense-capable fit entry reads this X's float64 COO words on the preparation entry
+                    # (`_coo_triples` on any fit entry): the held route gains it, resolved once.
+                    plan = _sc_fit_plan(model, binding, affinity_code, True, mode, context, pins, fit_dense)
+    else:
+        var x = admit_family(source, 2, "X", context, finite=True,
+                             refusal="mojolearn SpectralClustering: X contains NaN or "
+                             + "infinity (the implemented path refuses it by name before any "
+                             + "recorded stage)").array
+        py_setitem(fields, nk[].k_input_copied_, PythonObject(not (x is source)))
+        rows = Int(py=x.shape[0])
+        cols = Int(py=x.shape[1])
+        x_address = Int(py=classical_address(x))
+        held_x = x
+        # `cfb_borrow_copy`'s rule: the cast Array the admission made is kept as _fit_X (lent to the state,
+        # pinned by its owner); the caller's own buffer is copied once by the state.
+        if predicting and classical_is_array(x, context) and not (x is source):
+            lent = x
+    var options = config.fit
+    # Word [12] = 1: a 'precomputed' state keeps no training rows (affinity_matrix_ is the caller's X).
+    var words: List[Float64] = [Float64(_KIND_SPECTRAL), Float64(options.clusters), Float64(options.components),
+        Float64(options.initializations), Float64(options.neighbors), options.tolerance,
+        bitcast[DType.float64](Int64(options.seed)), Float64(config.assignment), Float64(affinity_code),
+        1.0 if options.keep_state else 0.0, config.gamma, 1.0 if fit_dense else 0.0, 1.0]
+    plan.params = words^
+    var call = member_new(plan)
+    try:
+        call.x = MemberMatrix(x_address, rows, cols, MEMBER_F64 if wide else MEMBER_F32)
+        if len(coo_words) > 0:
+            call.flags = MEMBER_X_COO
+        with GILReleased(Python()):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    # The admitted X, the k-NN admission's arrays and the COO triples stay alive through the fit above.
+    _ = held_x
+    _ = len(coo_words)
+    var kept = Python.tuple(pins, lent)
+    _ = _sc_pack_views(model, fields, context, plan, call.state, binding, kept, True, cols, lent)
+
+
+def _sc_hold(model: PythonObject, fields: PythonObject, binding: PythonObject, views: List[Int],
+    words: List[Float64], context: PythonObject) raises -> MemberHeldView:
+    """UNPACK of THE VIEW HOLD: the held state while the prediction arrays
+    (and _fit_X) are its views and `words` (affinity, n_components_,
+    _n_clusters, _n_neighbors, n_features_in_) the ones it was kept with;
+    else (load, unpickle, clone, an assigned field, a changed parameter) the
+    fields imported ONCE (`spectral_member_state`: its refusals) for the
+    affinity the predict reads, kept, and re-pointed to the new views."""
+    var held = member_held_view(model, binding, context, views, words)
+    if held.published:
+        return held^
+    var pins = PythonObject(None)
+    var plan = _sc_query_plan(model, binding, context, pins)
+    var fit_dense = (plan.params[11] != 0.0) if len(plan.params) >= _SC_FIT_WORDS else False
+    # A predict reads n_clusters, n_components, n_neighbors, the affinity and prediction_data; the fit-only
+    # words are NEW's admissible defaults; word [12]: no 'precomputed' training rows.
+    var params: List[Float64] = [Float64(_KIND_SPECTRAL), words[2], words[1], 1.0, words[3], 1.0, 0.0, -1.0,
+        words[0], 1.0, 0.0, 1.0 if fit_dense else 0.0, 1.0]
+    plan.params = params^
+    var state = spectral_member_state(model, fields, context, PythonObject(None), plan)
+    held.keeper = _sc_pack_views(model, fields, context, plan, state, binding, Python.tuple(pins, PythonObject(None)),
+        False, 0, PythonObject(None))
+    held.plan = plan^
+    held.state = state
+    held.published = True
+    return held^
+
+
+def spectral_public_predict(model: PythonObject, binding: PythonObject, source: PythonObject, embedding: Bool,
+    context: PythonObject) raises -> PythonObject:
+    """`SpectralClustering.predict(X)` (int32 labels) and `_predict_embedding(X)`
+    (`embedding`: the tuple (labels, the n_new x n_components float32
+    extended embedding)): `_sc_predict`'s reads and refusals in its order
+    (fitted, prediction data, the affinity's out-of-sample rule,
+    n_components_, the training rows' count; the precomputed affinity's
+    shape and finite admission, or the queries' admission against
+    n_features_in_; _n_clusters, _n_neighbors), then the hold and one member
+    predict with the GIL released (the precomputed rows and negative-entry
+    refusals are the member's, in that door's order and words). `binding`:
+    the predict binding the lifecycle resolved (the archive's CPU owner, the
+    host binding, else `_mojolearn_spectral` in the estimator's mode)."""
+    var b = _builtins()
+    if not family_raw_has(model, "labels_"):
+        raise Error("mojolearn SpectralClustering.predict: this instance is not "
+                    + "fitted yet; call fit first")
+    var eigenvalues = family_raw_get_or(model, "_pd_eigenvalues", PythonObject(None))
+    if eigenvalues is None:
+        raise Error("mojolearn SpectralClustering.predict: prediction data was not "
+                    + "stored. Fit with SpectralClustering(prediction_data=True), which "
+                    + "keeps the eigenpairs, degrees and centroids the Nystrom extension "
+                    + "needs (DEVIATION 2860)")
+    var affinity = family_raw_get(model, "affinity")
+    var nk = cluster_keys()
+    var affinities = py_item(context, nk[].k_family_cfb_predict_affinities)
+    if not py_contains(affinities, affinity):
+        raise Error("mojolearn SpectralClustering.predict: affinity=" + _scalar_repr(affinity, context) + " "
+                    + "has no out-of-sample rule; it must be one of "
+                    + family_repr(py_call(b.list, affinities)))
+    var k = _int(family_raw_get(model, "n_components_"))
+    var diag = family_raw_get(model, "_pd_diag")
+    var n_train = Int(py=diag.shape[0])
+    var q = PythonObject(None)
+    var training_view = MEMBER_HELD_NO_ARRAY
+    var n_features = 0
+    var code = _AFF_NN
+    if String(py=affinity) == "precomputed":
+        # An exact SciPy container is densified natively; the caller's `toarray()` is never called.
+        var a = _densified(source, context)
+        var shape = _shape_of(a)
+        if len(shape) != 2 or not Bool(py=family_call(b.bool, family_call(native_loaded_module("operator").eq,
+                                                                           shape[1], PythonObject(n_train)))):
+            raise Error("mojolearn SpectralClustering.predict: with affinity="
+                        + "'precomputed', X must be the affinity between the new rows "
+                        + "and the " + String(n_train) + " training rows, shape (n_new, " + String(n_train) + "); "
+                        + "got shape " + family_repr(shape))
+        q = admit_family(a, 2, "X", context, finite=True,
+                         refusal="mojolearn SpectralClustering.predict: the affinity has a "
+                         + "non-finite entry; refused by name").array
+        code = _AFF_PRECOMPUTED
+    else:
+        var fitted = Int(py=family_raw_get(model, "n_features_in_"))
+        q = _reference_queries(source, fitted, "SpectralClustering.predict", context)
+        training_view = Int(py=classical_address(family_raw_get(model, "_fit_X")))
+        n_features = fitted
+    var nq = Int(py=q.shape[0])
+    var labels = family_array(Python.tuple(nq), "<i4", context)
+    var extended = PythonObject(None)
+    if embedding:
+        extended = family_array(Python.tuple(nq, k), "<f4", context)
+    var n_clusters = _int(family_raw_get(model, "_n_clusters"))
+    var n_neighbors = _int(family_raw_get(model, "_n_neighbors"))
+    var views: List[Int] = [_sc_field_address(eigenvalues),
+        _sc_field_address(family_raw_get(model, "_pd_eigenvectors")), _sc_field_address(diag),
+        _sc_field_address(family_raw_get(model, "_pd_centroids")), training_view]
+    var words: List[Float64] = [Float64(code), Float64(k), Float64(n_clusters), Float64(n_neighbors),
+        Float64(n_features)]
+    var fields = py_fields(model)
+    var held = _sc_hold(model, fields, binding, views, words, context)
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(Int(py=classical_address(q)), nq, Int(py=q.shape[1]))
+    call.dst = MemberMatrix(Int(py=classical_address(labels)), nq, 1, MEMBER_I32)
+    if embedding and nq > 0:
+        # The member writes the extended embedding into the public array (no scratch, no copy).
+        call.block = _SC_EMBEDDING
+        call.y = MemberMatrix(Int(py=classical_address(extended)), nq, k)
+    with GILReleased(Python()):
+        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    # In-flight queries pin the held owner (its state and resident prediction state) and the admitted X.
+    _ = held.keeper
+    _ = q
+    if embedding:
+        return Python.tuple(labels, extended)
+    return labels

@@ -50,7 +50,10 @@ from core.member_abi import (
 )
 from core.member_families import MEMBER_FAMILY_LOGISTIC
 from core.device_route import DeviceRoute
-from bindings.member_held_view_door import member_held_view, member_held_view_keep, member_held_route_plan
+from bindings.member_held_view_door import (
+    member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
+    member_held_object_view,
+)
 from bindings.member_view_array_pack import member_view_native_array
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -225,14 +228,18 @@ def _qn_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
         member_free(plan, call)
         raise error^
     var cols = width - (1 if intercept else 0)
-    var views: List[Int] = [w_address]
     var words: List[Float64] = [plan.params[1]]
-    var owner = member_held_view_keep(model, plan_key, context, plan_key, plan, state, views^, words^)
+    var owner = member_held_object_keep(model, plan_key, context, plan_key, plan, state, words^)
     var w = member_view_native_array(owner, w_address, width, 0, "<f4", output)
     var coef = member_view_native_array(owner, coef_address, cols, 0, "<f4", output)
+    # THE OBJECT KEY (lane HK, wave 5): `_w` by its data address AND its
+    # identity, given once the view is published.
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, w, w_address)
     if not fit:
         py_setitem(fields, nk[].k__w, w)
         py_setitem(fields, nk[].k_coef_, coef)
+        member_held_view_identify(owner, keys, List[Int]())
         return owner
     var bias = Float64(_F32P(unsafe_from_address=w_address)[cols]) if intercept else 0.0
     var scalars = _F64P(unsafe_from_address=scalars_address)
@@ -241,6 +248,7 @@ def _qn_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
     py_setitem(fields, nk[].k_input_copied_, PythonObject(copied))
     py_setitem(fields, nk[].k__w, w)
     py_setitem(fields, nk[].k_coef_, coef)
+    member_held_view_identify(owner, keys, List[Int]())
     py_setitem(fields, nk[].k_intercept_, PythonObject(bias))
     py_setitem(fields, nk[].k_n_iter_, iterations)
     py_setitem(fields, nk[].k_objective_, PythonObject(scalars[1]))
@@ -339,14 +347,18 @@ def qn_public_predict(model: PythonObject, source: PythonObject, context: Python
     var cols = Int(py=x.shape[1])
     qn_check_features(cols, Int(py=py_item(fields, nk[].k_n_features_in_)))
     var intercept = Bool(py=py_item(fields, nk[].k_fit_intercept))
+    var w_source = PythonObject(None)
     var address = -1
     try:
-        address = Int(py=classical_address(py_item(fields, nk[].k__w)))
+        w_source = py_item(fields, nk[].k__w)
+        address = Int(py=classical_address(w_source))
     except:
         address = -1
-    var views: List[Int] = [address]
+    # THE OBJECT KEY: the field's data address and its identity
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, w_source, address)
     var words: List[Float64] = [1.0 if intercept else 0.0]
-    var held = member_held_view(model, routed.owner, context, views, words)
+    var held = member_held_object_view(model, routed.owner, context, keys, words)
     if not held.published:
         # the old predict's check of a `_w` this state did not publish
         var weights = classical_view(py_item(fields, nk[].k__w), context, "fitted coefficients")

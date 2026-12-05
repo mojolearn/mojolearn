@@ -1,26 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
-# One native call per public method (lane native-neighbors-20261024): LabelPropagation / LabelSpreading and the AdditiveChi2Sampler /
-# SkewedChi2Sampler public methods (python/mojolearn/_expansion_neighbors.py).
-# Each `family_xn_semi_*` operation validates, prepares, runs the family's compiled
-# kernels and returns, with the former Python method's refusals, operations
-# and order, so the bits do not move.
-#
-# The shell hands over the binding `_bind()` resolved (the x_neighbors
-# binding of the model's numeric mode) and the method's arguments. Each
-# operation is UNPACK (this file: Python reads, admission, the published
-# arrays), RUN (neighbors/chi2_run.mojo, neighbors/label_propagation_run.mojo:
-# typed requests on the image's native descriptor entry, no Python object,
-# the GIL released once) and PACK (this file: refusals of deferred status
-# words, publication). Import-time switches the Python module read once
-# (MOJOLEARN_XN_UNFUSED_KNN) are read from the
-# context, where the module put them at its import.
-from providers.python.x_neighbors_descriptor_pyapi_door import xn_admit_arguments, xn_module, xn_is_module
+# The shared UNPACK / PACK steps of the `family_xn_semi_*` public operations (the chi2 samplers, LabelPropagation /
+# LabelSpreading): their public methods are adapters over the XNEIGHBORS member
+# (providers/python/xneighbors_public_door.mojo; lane typed-core-L4, waves 4b and 5), which read the helpers here:
+# the scalar reads (`_semi_*`), the chi2 interval, the CSR pack of a sparse chi2 map, the seed word, the
+# SkewedChi2Sampler weights property, the class decode (`_semi_class_array`) and alpha's float32 word. The
+# operations themselves (once UNPACK / RUN / PACK here, lane native-neighbors-20261024) are deleted (TOMBSTONEs
+# below). Import-time switches the Python module read once (MOJOLEARN_XN_UNFUSED_KNN) are read from the context.
+from providers.python.x_neighbors_descriptor_pyapi_door import xn_module, xn_is_module
 from providers.python.pcs_rng_pyapi_pack import pcs_seed, _pcs_connect
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from bindings.admitted_family_door import admit_family
-from bindings.labels_descriptor_boundary_door import labels_scope
-from bindings.admitted_input_unpack import admitted_finite_refuse
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_fields, py_setitem
 from bindings.py_cpython_table import cpython_table
@@ -30,7 +20,6 @@ from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.family_common_unpack import (
     family_repr,
     family_is_int,
-    family_is_str,
     family_isinstance,
 )
 from bindings.family_common_pack import (
@@ -39,21 +28,11 @@ from bindings.family_common_pack import (
     family_array,
     family_field,
 )
-from bindings.classical_labels_door import classical_encode_labels, classical_decode_labels, classical_accuracy
-from providers.python.family_public_lifecycle_pyapi_door import family_lifecycle_begin, family_lifecycle_finish
-from providers.python.family_public_lifecycle_run import family_lifecycle_spec
-from providers.python.neighbors_public_lifecycle_pyapi_door import neighbors_public_end, neighbors_public_refusal
+from bindings.classical_labels_door import classical_decode_labels
 from core.shared_slot import SharedSlot
-from core.fit_loop_clock import FitLoop
-from neighbors.neighbors_graph_run import xn_f32_word, xn_rows_match_check
+from neighbors.neighbors_graph_run import xn_f32_word
 from std.python._cpython import GILReleased
-from bindings.lof_provider_unpack import LofConnection
 from neighbors.chi2_run import achi2_csr_run
-from neighbors.neighbors_semi_run import (
-    xn_semi_knn_k, xn_lp_alpha_check, xn_lp_static_weight,
-)
-from neighbors.label_propagation_run import LpFitRequest, LpFitOutcome, lp_fit_run, lp_query_run
-from bindings.neighbors_lp_query_unpack import lp_query_unpack
 
 
 # ---------------------------------------------------------------- shared steps
@@ -391,187 +370,15 @@ def _lp_alpha_f32(fields: PythonObject, spreading: Bool) raises -> Float64:
     return xn_f32_word(_semi_float(family_field(fields, "alpha")))
 
 
-def _lp_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises:
-    """`_LabelPropagationBase.fit(X, y)` (and `LabelSpreading.fit`'s alpha
-    refusal first)."""
-    # UNPACK, with the refusals and the field reads in the public method's order
-    var b = _semi_b()
-    var binding = args[0]
-    var fields = py_fields(model)
-    var variant = py_call(b.getattr, py_type(model), PythonObject("_variant"))
-    var spreading = not _semi_eq(variant, PythonObject("propagation"))
-    if spreading:
-        xn_lp_alpha_check(_semi_float(family_field(fields, "alpha")))
-    var x = _semi_x(args[1], context)
-    var n = Int(py=x.shape[0])
-    var d = Int(py=x.shape[1])
-    # The label steps run on the estimator's device (labels_scope), read once.
-    var label_context = labels_scope(model, context)
-    var encoded = classical_encode_labels(args[2], label_context)
-    var allc = encoded.classes
-    var codes = encoded.codes
-    xn_rows_match_check(Int(py=codes.size), n)
-    var skip = -1
-    for i in range(len(allc)):  # driver-loop: over the k class labels (the unlabeled marker)
-        var c = allc[i]
-        if _semi_eq(c, PythonObject(-1)) and not family_is_str(c):
-            skip = i
-            break
-    var classes = Python.list()
-    for i in range(len(allc)):  # driver-loop: over the k class labels without the marker
-        if i != skip:
-            _ = py_call(classes.append, allc[i])
-    var nc = len(classes)
-    var marker = skip if skip >= 0 else len(allc)
-    var weight = Float64(1.0)
-    if spreading:
-        weight = xn_lp_static_weight(_semi_float(family_field(fields, "alpha")))
-    var kernel = family_field(fields, "kernel")
-    var knn = _semi_eq(kernel, PythonObject("knn"))
-    var k = 0
-    var kind = 0
-    var gamma = Float64(0.0)
-    var raw = False
-    var unfused = False
-    if knn:
-        k = xn_semi_knn_k(_semi_int(family_field(fields, "n_neighbors")), n)
-        unfused = _semi_truth(context["family_xn_semi_unfused_knn"])
-    else:
-        if not _semi_eq(kernel, PythonObject("rbf")):
-            raise Error("NotImplementedError: " + String(py_type(model).__name__) + ": kernel=" + family_repr(kernel)
-                        + " is not implemented ('rbf' or 'knn')")
-        var kind_word = context["family_svc_xn_kernels"]["rbf"]
-        gamma = _semi_float(family_field(fields, "gamma"))
-        kind = _semi_int(kind_word)
-        # LabelPropagation's row normalization or LabelSpreading's normalized
-        # Laplacian; the raw affinity under the image's classical-normalization switch.
-        var flag = family_call(b.getattr, xn_module(binding), PythonObject("x_neighbors_classical_graph_normalization"), PythonObject(None))
-        raw = flag is not None and _semi_truth(family_call(flag))
-    var tol = _semi_float(family_field(fields, "tol"))
-    var max_iter = _semi_int(family_field(fields, "max_iter"))
-    var alpha = _lp_alpha_f32(fields, spreading)
-    var final = _semi_out(Python.tuple(n, nc), "<f4", context)
-    var labels = _semi_out(Python.tuple(n), "<i4", context)
-    var request = LpFitRequest(_semi_at(x), _semi_at(codes), _semi_at(final), _semi_at(labels), n, d, nc, marker,
-                               spreading, knn, k, kind, gamma, raw, weight, alpha, tol, max_iter, unfused)
-    var connection = LofConnection(binding)
-    var outcome = LpFitOutcome()
-    # RUN: the label step, the graph and the loop as one resident operation
-    # (`lp_iterate_knn` / `lp_iterate`), on every binding (lane
-    # n4-mds-labelprop-nmf-loops, 2026-11-09).
-    # TOMBSTONE: label-propagation compact-graph binding loop (REFACTORED: lp_iterate_knn on every vendor and tier) deleted 2026-11-09 by lane/n4-mds-labelprop-nmf-loops; code recoverable at f59d913b0b.
-    # Restore: git apply -3 experiments/removed/N4_MDS_LABELPROP_NMF_HOST_LOOPS.patch; record in docs/TOMBSTONES.md.
-    with GILReleased(Python()):
-        outcome = lp_fit_run(connection.driver, request)
-    _ = x  # keep the Python object alive through the native call above
-    _ = codes  # keep the Python object alive through the native call above
-    _ = final  # keep the Python object alive through the native call above
-    _ = labels  # keep the Python object alive through the native call above
-    # PACK: X's finite status (read behind the upload of the graph's first
-    # operation) is refused before anything is published; then the fitted
-    # state in the Python method's order.
-    if outcome.status != 0:
-        admitted_finite_refuse(outcome.status, String(py_type(model).__name__))
-    if not knn:
-        py_setitem(fields, "_classical_raw_graph", PythonObject(raw))
-    py_setitem(fields, "X_", x)
-    py_setitem(fields, "classes_", classes)
-    py_setitem(fields, "label_distributions_", final)
-    py_setitem(fields, "n_iter_", PythonObject(outcome.iterations))
-    # `fit_loop_`: (n_iter_, the propagation loop's milliseconds), Mojo values packed once per fit
-    var loop = FitLoop(outcome.iterations, outcome.loop_ns, True)
-    py_setitem(fields, "fit_loop_", Python.tuple(PythonObject(loop.iterations), PythonObject(loop.milliseconds())))
-    py_setitem(fields, "transduction_", _semi_class_array(classes, labels, label_context))
-    py_setitem(fields, "n_features_in_", PythonObject(d))
-
-
-def _lp_query(model: PythonObject, binding: PythonObject, source: PythonObject, want_labels: Bool,
-              context: PythonObject) raises -> PythonObject:
-    """predict_proba's float32 (nq, C) Array, or predict's int32 (nq,) class
-    codes: kernel='rbf' through `lp_dense_proba` when the image carries it
-    (lane ne3-g-svc-gp-neighbors, N324), else the operation chain."""
-    # UNPACK: the queries, then the fitted words (bindings/neighbors_lp_query_unpack.mojo `lp_query_unpack`, the
-    # one body Kernel / Permutation SHAP also reads them through; lane mf-shap3b, 2026-11-23).
-    var q = _semi_x(source, context)
-    var unpacked = lp_query_unpack(model, binding, want_labels, context)
-    var nq = Int(py=q.shape[0])
-    var c = unpacked.request.classes
-    var result: PythonObject
-    if want_labels:
-        result = _semi_out(Python.tuple(nq), "<i4", context)
-        unpacked.request.labels = _semi_at(result)
-    else:
-        result = _semi_out(Python.tuple(nq, c), "<f4", context)
-        unpacked.request.dst = _semi_at(result)
-    unpacked.request.q = _semi_at(q)
-    unpacked.request.rows = nq
-    unpacked.request.features = Int(py=q.shape[1])
-    var connection = LofConnection(binding)
-    var status = 0
-    # RUN
-    with GILReleased(Python()):
-        status = lp_query_run(connection.driver, unpacked.request)
-    _ = q  # keep the Python object alive through the native call above
-    _ = unpacked^  # X_ and label_distributions_, read through the native call above
-    _ = result  # keep the Python object alive through the native call above
-    # PACK: the queries' finite status, read behind the first operation's upload
-    if status != 0:
-        admitted_finite_refuse(status, String(py_type(model).__name__))
-    return result
-
-
-def _lp_proba(model: PythonObject, binding: PythonObject, source: PythonObject,
-              context: PythonObject) raises -> PythonObject:
-    """`_LabelPropagationBase.predict_proba(X)`."""
-    return _lp_query(model, binding, source, False, context)
-
-
-def _lp_predict(model: PythonObject, binding: PythonObject, source: PythonObject,
-                context: PythonObject) raises -> PythonObject:
-    """`_LabelPropagationBase.predict(X)`: only the class codes come back;
-    the decode is `_argmax_labels`'."""
-    var codes = _lp_query(model, binding, source, True, context)
-    return _semi_class_array(family_field(py_fields(model), "classes_"), codes, labels_scope(model, context))
-
-
-# ---------------------------------------------------------------- dispatch
-
-
-def _neighbors_semi_operation_route(model: PythonObject, operation: String, var args: PythonObject,
-                                    context: PythonObject) raises -> PythonObject:
-    args = xn_admit_arguments(args, context)
-    classical_connect_numpy(context)
-    # family_xn_semi_achi2_* / _schi2_*: providers/python/xneighbors_public_door.mojo
-    # (bindings/neighbors_native_pack.mojo routes them there first).
-    if operation == "family_xn_semi_lp_fit":
-        _lp_fit(model, args, context)
-        return model
-    if operation == "family_xn_semi_lp_predict_proba":
-        return _lp_proba(model, args[0], args[1], context)
-    if operation == "family_xn_semi_lp_predict":
-        return _lp_predict(model, args[0], args[1], context)
-    if operation == "family_xn_semi_lp_score":
-        var prediction = _lp_predict(model, args[0], args[1], context)
-        return PythonObject(classical_accuracy(args[2], prediction, args[3], PythonObject(None), labels_scope(model, context)))
-    raise Error("RuntimeError: unknown neighbors operation " + operation)
-
-
-def neighbors_semi_operation(model: PythonObject, operation: String, args: PythonObject,
-                             context: PythonObject) raises -> PythonObject:
-    """The public operation: the estimators that formerly took the `_mode`
-    class-creation wrappers run their whole lifecycle around the owner
-    (providers/python/family_public_lifecycle_pyapi.mojo); every other
-    operation goes straight to the owner."""
-    var lifecycle = family_lifecycle_spec(operation)
-    if lifecycle.method.byte_length() == 0:
-        return _neighbors_semi_operation_route(model, operation, args, context)
-    var call = family_lifecycle_begin(model, operation, lifecycle, args, 1, context)
-    var result = PythonObject(None)
-    try:
-        result = _neighbors_semi_operation_route(model, operation, call.args, context)
-    except error:
-        var failure = neighbors_public_refusal(error, call, model)
-        raise failure^
-    finally:
-        neighbors_public_end(model, call)
-    return family_lifecycle_finish(model, lifecycle, result, call, context)
+# TOMBSTONE: `_lp_fit`, `_lp_query`, `_lp_proba`, `_lp_predict` (LabelPropagation / LabelSpreading's public fit,
+# predict_proba, predict and score) and this door's dispatch `_neighbors_semi_operation_route` /
+# `neighbors_semi_operation` deleted by lane typed-core-L4 wave 5: the public methods are adapters over the
+# XNEIGHBORS member, kinds 7 / 8 (providers/python/xneighbors_public_door.mojo, section "LabelPropagation /
+# LabelSpreading"; RUN core/xneighbors_member.mojo `_lp_fit`, `_lp_predict`, `_lp_proba`: the same
+# `lp_fit_run` / `lp_query_run` requests), routed by bindings/neighbors_native_pack.mojo with the chi2 samplers
+# (`xn_sampler_public_operation`, the same lifecycle). Kept here: `_semi_class_array`, `_lp_alpha_f32` (the
+# adapter and the META pack read them) and `lp_query_unpack` (bindings/neighbors_lp_query_unpack.mojo: SHAP).
+# Plain deletion, no define; recoverable at the parent of the commit that removed them.
+# The deleted `_lp_fit` carried this inline marker (kept verbatim; its RUN, `lp_fit_run`, is the member's now):
+# TOMBSTONE: label-propagation compact-graph binding loop (REFACTORED: lp_iterate_knn on every vendor and tier) deleted 2026-11-09 by lane/n4-mds-labelprop-nmf-loops; code recoverable at f59d913b0b.
+# Restore: git apply -3 experiments/removed/N4_MDS_LABELPROP_NMF_HOST_LOOPS.patch; record in docs/TOMBSTONES.md.

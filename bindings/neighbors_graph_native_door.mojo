@@ -31,7 +31,7 @@ from bindings.family_common_pack import family_call, family_call_kw, family_arra
 from bindings.admitted_input_unpack import admit_typed, classical_view
 from bindings.classical_arrays_door import classical_kind
 from std.memory import unsafe_memcpy
-from bindings.cfb_spectral_door import _as_i32
+from bindings.cfb_spectral_admit_unpack import _as_i32
 from bindings.host_sparse_native_door import host_sparse_format, _sparse_fields, host_sparse_dense
 from bindings.cfb_sparse_read_unpack import cfb_sparse_triples
 from bindings.neighbors_ann_native_door import ann_keep_array

@@ -9,7 +9,7 @@ retains the entry and the admission context once, at the first import of the sur
 An installation without the binary keeps the package importable: the entry then raises the reason when called.
 
 The GPU images are connected here too, once (lane cov-nf-b, GPU-gap round, 2026-12-01): `survx_gpu_image`, the
-family's own GPU binding `_mojolearn_x_survx` (its `x_survx_run` runs the reads and the accelerated failure time
+family's own GPU binding `_mojolearn_x_survx` (its typed table `x_survx_native_api_v1` runs the reads and the fit
 fits on the device), and `survival_gpu_image`, the survival family's GPU binding `_mojolearn_x_survival` (the Cox
 steps of the Fine-Gray and cause-specific fits, through the survival Cox door compiled into the survx host
 binding). Each is None on a CPU-only installation, or the reason as text when a GPU installation cannot load it

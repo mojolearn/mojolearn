@@ -55,8 +55,26 @@ rule), [7] assign_labels code (-1 'kmeans', 0 'discretize', 1 'cluster_qr'),
 [8] affinity (0 'nearest_neighbors', 1 'precomputed', 2 'rbf',
 3 'precomputed_nearest_neighbors'), [9] prediction_data (keep_state),
 [10] gamma (the resolved `_gamma`; 'rbf' only), [11] 1 when the fit entry
-serves a dense affinity (`SPECTRAL_CAP_DENSE`).
-A clusterer, not a classifier: `y` is not read, `classes` is 0.
+serves a dense affinity (`SPECTRAL_CAP_DENSE`), and optionally (lane
+typed-core-L4 wave 5) [12]: 1 = a 'precomputed' fit keeps no training rows
+(the class's public door publishes the caller's own X as affinity_matrix_;
+predict never reads them).
+A clusterer, not a classifier: `y` is not read at fit, `classes` is 0.
+
+THE PUBLIC DOOR'S INPUT FORMS (lane typed-core-L4 wave 5; SpectralClustering's
+public fit is an adapter over this member: providers/python/member_spectral_boundary_door.mojo
+`spectral_public_fit`). A whole X may also be (`_given_x`): MEMBER_X_COO, the
+stored COO triples of an exact sparse container ('precomputed': the COO route
+over them, whatever the fit entry serves; 'precomputed_nearest_neighbors':
+the k-NN affinity's sparse form, fused or on the preparation entry), or a
+dense 'precomputed' X in float64 words on a fit entry without the dense
+capability (the preparation entry's float64 count and fill, `_coo_triples`'
+words). The dense and fused fit entries' refusal codes are named as the
+class's `_sc_refusal` names them. EXPORT of the training rows under
+MEMBER_REFS_LENT answers the caller's own cast X (pinned by its held owner)
+as the view. PREDICT with `call.block` = MEMBER_BLOCK_FAMILY + 1 and a
+`call.y` (queries x components, dense host float32) also writes the extended
+embedding there (`_predict_embedding`).
 
 Views: X dense row-major host float32, BORROWED (never copied at fit): the
 fit entry reads the caller's words, and predict's Nystrom extension reads the
@@ -111,6 +129,7 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_IGNORES_Y
+from core.member_abi import MEMBER_X_COO, MEMBER_REFS_LENT
 from core.member_families import MEMBER_FAMILY_SPECTRAL
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -123,7 +142,7 @@ from core.spectral_native_api import (
     SpectralQueryShape, SpectralQueryRequest, SpectralPrepareRequest, SpectralResidentQueryRequest,
     SPECTRAL_DATASET, SPECTRAL_CAP_RESIDENT,
 )
-from spectral.cfb_spectral_run import _sc_check_shape, _se_check_shape, spectral_eigenpairs_fit
+from spectral.cfb_spectral_run import _sc_check_shape, _se_check_shape, spectral_eigenpairs_fit, _sc_refusal
 from core.spectral_native_api import SpectralEmbeddingRequest, SpectralEmbeddingOptions
 from core.spectral_native_api import SPECTRAL_DENSE, SPECTRAL_GRAPH
 from core.spectral_native_api import (
@@ -192,6 +211,9 @@ struct SpectralMemberSlot(Copyable, Movable, Defaultable):
     var keep_state: Bool
     var gamma: Float64
     var fit_dense: Bool
+    # Lane typed-core-L4 wave 5: NEW word [12] bit 1 (kind 0, optional): a 'precomputed' fit keeps no training
+    # rows (the public door publishes the caller's own X as affinity_matrix_; predict never reads them).
+    var no_affinity_rows: Bool
     # The affinity an 'rbf' / 'precomputed_nearest_neighbors' fit built.
     var affinity_values: List[Float32]
     var fitted: Bool
@@ -233,6 +255,7 @@ struct SpectralMemberSlot(Copyable, Movable, Defaultable):
         self.keep_state = True
         self.gamma = 0.0
         self.fit_dense = False
+        self.no_affinity_rows = False
         self.affinity_values = List[Float32]()
         self.fitted = False
         self.rows = 0
@@ -302,7 +325,7 @@ def _slot_address(index: Int) raises -> Int:
     return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[SpectralMemberSlot]()
 
 
-def _mint(words: _Words) raises -> Int:
+def _mint(words: _Words, count: Int) raises -> Int:
     var store = _STORE.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
@@ -332,10 +355,13 @@ def _mint(words: _Words) raises -> Int:
         slot[].gamma = words[10]
         slot[].fit_dense = words[11] != 0.0
         slot[].kind = Int(words[0])
+        slot[].no_affinity_rows = False
         if slot[].kind == _KIND_EMBEDDING:
             slot[].drop_first = words[12] != 0.0
             slot[].norm_laplacian = words[13] != 0.0
             slot[].automatic = Int(words[14])
+        elif count > _WORDS:
+            slot[].no_affinity_rows = (Int(words[12]) & 1) != 0
         slot[].clear()
         slot[].handle = -1
         slot[].rows_slot = -1
@@ -427,6 +453,26 @@ def _preparation(call: _Call) raises -> SpectralPreparationDriver:
     return SpectralPreparationDriver(call[].route.fourth.call)
 
 
+@fieldwise_init
+struct _GivenCoo(ImplicitlyCopyable, Movable):
+    """THE COO TRIPLES A CALLER GIVES (MEMBER_X_COO, lane typed-core-L4 wave 5):
+    the addresses of its int32 rows, int32 columns and float32 values and
+    their count, read once from the four words at `call.x.data`. `given`
+    False: X is a dense view (every other caller)."""
+    var given: Bool
+    var rows: Int
+    var columns: Int
+    var values: Int
+    var count: Int
+
+
+def _given_coo(call: _Call) -> _GivenCoo:
+    if (call[].flags & MEMBER_X_COO) == 0 or call[].row_index.rows > 0:
+        return _GivenCoo(False, 0, 0, 0, 0)
+    var words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
+    return _GivenCoo(True, words[0], words[1], words[2], words[3])
+
+
 def _rbf_affinity(slot: _Slot, call: _Call, n: Int, d: Int, x_addr: Int) raises:
     """`_rbf_affinity`: the x_decomp image's sqdist -> scale -> exp cells into
     the state's n x n affinity (`spectral_rbf_run`'s request, its resident
@@ -443,18 +489,25 @@ def _rbf_affinity(slot: _Slot, call: _Call, n: Int, d: Int, x_addr: Int) raises:
         slot[].gamma, (capabilities & XD_CAP_RESIDENT) != 0))
 
 
-def _knn_affinity(slot: _Slot, call: _Call, n: Int, d: Int, x_addr: Int) raises:
+def _knn_affinity(slot: _Slot, call: _Call, n: Int, d: Int, x_addr: Int, coo: _GivenCoo) raises:
     """`_knn_affinity` of a dense precomputed distance matrix: the base
-    image's `knn_affinity_f32` (connectivity, symmetrized), its refusals."""
-    if d != n:
+    image's `knn_affinity_f32` (connectivity, symmetrized), its refusals.
+    `coo.given` (MEMBER_X_COO, lane typed-core-L4 wave 5): the distances are
+    the caller's COO triples instead, read by the same entry's sparse form,
+    as the class's `_knn_affinity` reads an exact sparse container."""
+    if not coo.given and d != n:
         raise Error("mojolearn SpectralEmbedding: the precomputed distance matrix must be square")
     slot[].affinity_values = List[Float32](length=n * n, fill=0.0)
     if n == 0:
         return
     var k = slot[].neighbors
     var status = SpectralAffinityStatus()
-    _preparation(call).knn(SpectralKNNRequest(x_addr, 0, 0, 0, Int(slot[].affinity_values.unsafe_ptr()),
-        status.address(), n, k, 0, False))
+    if coo.given:
+        _preparation(call).knn(SpectralKNNRequest(0, coo.rows, coo.columns, coo.values,
+            Int(slot[].affinity_values.unsafe_ptr()), status.address(), n, k, coo.count, True))
+    else:
+        _preparation(call).knn(SpectralKNNRequest(x_addr, 0, 0, 0, Int(slot[].affinity_values.unsafe_ptr()),
+            status.address(), n, k, 0, False))
     _knn_status_refuse(status, k)
 
 
@@ -482,36 +535,49 @@ def _fused_affinity(call: _Call, fit_dense: Bool) raises -> Bool:
     return (SpectralDriver(call[].route.entry.call).metadata(SPECTRAL_CAPABILITIES) & SPECTRAL_CAP_AFFINITY) != 0
 
 
-def _coo(call: _Call, address: Int, n: Int, built: Bool) raises -> SpectralCOOStorage:
+def _coo(call: _Call, address: Int, n: Int, built: Bool, wide: Bool = False) raises -> SpectralCOOStorage:
     """The COO triples of the dense n x n affinity at `address` (the
     preparation entry's float32 nonzero count and fill; exact zeros dropped),
-    then the class's refusals of the COO route in its order."""
+    then the class's refusals of the COO route in its order. `wide` (lane
+    typed-core-L4 wave 5): `address` holds float64 words, counted and filled by
+    the entry's float64 forms, as the class's `_coo_triples` reads a dense
+    precomputed X on a fit entry without the dense capability."""
     var nnz = 0
     if n * n > 0:
-        nnz = _preparation(call).count(SpectralCOOCountRequest(address, n * n, False))
+        nnz = _preparation(call).count(SpectralCOOCountRequest(address, n * n, wide))
     var room = SpectralCOOStorage(nnz)
     if nnz > 0:
         var wrote = _preparation(call).fill(SpectralCOOFillRequest(address, Int(room.rows.unsafe_ptr()),
-            Int(room.columns.unsafe_ptr()), Int(room.values.unsafe_ptr()), n, n, nnz, False))
+            Int(room.columns.unsafe_ptr()), Int(room.values.unsafe_ptr()), n, n, nnz, wide))
         if wrote != nnz:
+            if wide:
+                raise Error("RuntimeError: mojolearn SpectralClustering: nonzero_f64_fill wrote " + String(wrote)
+                            + " of " + String(nnz) + " entries")
             raise Error("RuntimeError: mojolearn: nonzero_f32_fill wrote " + String(wrote) + " of "
                         + String(nnz) + " entries")
+    _coo_refuse(Int(room.values.unsafe_ptr()), nnz, built)
+    return room^
+
+
+def _coo_refuse(values: Int, nnz: Int, built: Bool) raises:
+    """The class's refusals of the COO route, in its order, over `nnz`
+    float32 values at `values` (moved out of `_coo`, lane typed-core-L4 wave
+    5, so the triples a caller gives (MEMBER_X_COO) meet the same ones)."""
     if nnz == 0:
         if built:
             # `_dense_coo_span`'s refusal of an affinity it built with no entry.
             raise Error("mojolearn: rows is empty, shape (0,): Found array with 0 sample(s) (shape=(0,)) while"
                         + " a minimum of 1 is required.")
         raise Error("mojolearn SpectralClustering: the precomputed affinity matrix has no nonzero entries")
-    if not host_all_finite_f32(_F32P(unsafe_from_address=Int(room.values.unsafe_ptr())), nnz):
+    if not host_all_finite_f32(_F32P(unsafe_from_address=values), nnz):
         raise Error("mojolearn SpectralClustering: the precomputed affinity "
                     + "matrix has a non-finite entry (the implemented path refuses "
                     + "it by name, because sqrt of a non-finite degree is a "
                     + "NaN and no NaN may reach a recorded value)")
-    if family_min_f32(_F32P(unsafe_from_address=Int(room.values.unsafe_ptr())), nnz) < 0:
+    if family_min_f32(_F32P(unsafe_from_address=values), nnz) < 0:
         raise Error("mojolearn SpectralClustering: the precomputed affinity "
                     + "matrix has a negative entry (refused by name: sqrt of a "
                     + "negative degree is a NaN in cuVS too)")
-    return room^
 
 
 def _fit(slot: _Slot, call: _Call) raises:
@@ -521,10 +587,13 @@ def _fit(slot: _Slot, call: _Call) raises:
     (keeping the prediction state when asked), then the assignment entry for
     'discretize' / 'cluster_qr' (the class's 30 restarts, 20 iterations)."""
     if call[].row_index.rows == 0:
-        _whole_x(call)
+        if not _given_x(slot, call):
+            _whole_x(call)
         _fit_rows(slot, call, call[].x.data, call[].x.rows, call[].x.cols, -1, List[Float32](), False,
             entry_ref_unresolved())
         return
+    if (call[].flags & MEMBER_X_COO) != 0:
+        raise Error("TypeError: a SpectralClustering member reads COO triples (MEMBER_X_COO) whole, no row index")
     if call[].column_index.rows > 0 or call[].x.home == MEMBER_HOME_DEVICE:
         raise Error("TypeError: a SpectralClustering member reads X as a dense host float32 view, no column index")
     # MEMBER_CAN_ROW_INDEX (lane vdf-scope-cluster4): the fold's rows. THE RESIDENT-STORE ROUTE: the dataset
@@ -557,6 +626,24 @@ def _fit(slot: _Slot, call: _Call) raises:
     finally:
         if not kept:
             member_scope_rows_done_in(store.value(), taken)
+
+
+def _given_x(slot: _Slot, call: _Call) raises -> Bool:
+    """Lane typed-core-L4 wave 5: whether a whole X is one of the forms only the class's public door hands
+    over, as that door read it: COO triples (MEMBER_X_COO) of a 'precomputed' affinity or a
+    'precomputed_nearest_neighbors' distance graph (an exact sparse container's stored buffers), or the float64
+    words of a dense 'precomputed' affinity on a fit entry without the dense capability (`_coo_triples`'
+    float64 count and fill). False: X is the dense host float32 view every other caller gives."""
+    if call[].column_index.rows > 0 or call[].x.home == MEMBER_HOME_DEVICE:
+        return False
+    if (call[].flags & MEMBER_X_COO) != 0:
+        if slot[].affinity != _AFF_PRECOMPUTED and slot[].affinity != _AFF_PNN:
+            raise Error("TypeError: a SpectralClustering member reads COO triples (MEMBER_X_COO) for affinity"
+                + " 'precomputed' and 'precomputed_nearest_neighbors' only")
+        if call[].x.rows != call[].x.cols or call[].x.data == 0:
+            raise Error("TypeError: a SpectralClustering member reads COO triples of a square matrix")
+        return True
+    return slot[].affinity == _AFF_PRECOMPUTED and not slot[].fit_dense and call[].x.dense_host(MEMBER_F64)
 
 
 def _store_affinity(slot: _Slot, caps: Int) -> Bool:
@@ -613,6 +700,11 @@ def _fit_rows(slot: _Slot, call: _Call, x_addr: Int, rows: Int, d: Int, store_sl
     var coo = SpectralCOOStorage(0)
     var source_input: SpectralInput
     var status = SpectralAffinityStatus()
+    # Lane typed-core-L4 wave 5 (`_given_x`): the caller's COO triples (MEMBER_X_COO), or a dense 'precomputed'
+    # X in float64 words; every other caller: neither.
+    var given = _given_coo(call)
+    var wide = affinity == _AFF_PRECOMPUTED and not given.given and call[].row_index.rows == 0 and (
+        call[].x.dense_host(MEMBER_F64))
     var fused = ((affinity == _AFF_RBF or affinity == _AFF_PNN) and clusters <= n and spectral_eigenpairs_fit(k, n)
         and (affinity == _AFF_RBF or (d == n and n > 0)) and _fused_affinity(call, slot[].fit_dense))
     if store_slot >= 0 and not (affinity == _AFF_NN or (fused and affinity == _AFF_RBF)):
@@ -626,6 +718,11 @@ def _fit_rows(slot: _Slot, call: _Call, x_addr: Int, rows: Int, d: Int, store_sl
         if affinity == _AFF_RBF:
             source_input = SpectralInput(fold_x_word(store_slot) if store_slot >= 0 else x_addr, 0, 0, 0,
                 SPECTRAL_RBF, n, d, 0, Int(slot[].affinity_values.unsafe_ptr()), 0, slot[].gamma)
+        elif given.given:
+            # The class's fused route over the stored triples of a sparse distance graph (`_knn_admit`'s sparse
+            # arm: no dense words).
+            source_input = SpectralInput(0, given.rows, given.columns, given.values, SPECTRAL_KNN, n,
+                slot[].neighbors, given.count, Int(slot[].affinity_values.unsafe_ptr()), status.address(), 0.0)
         else:
             source_input = SpectralInput(x_addr, 0, 0, 0, SPECTRAL_KNN, n, slot[].neighbors, 0,
                 Int(slot[].affinity_values.unsafe_ptr()), status.address(), 0.0)
@@ -649,13 +746,21 @@ def _fit_rows(slot: _Slot, call: _Call, x_addr: Int, rows: Int, d: Int, store_sl
             _rbf_affinity(slot, call, rows, d, x_addr)
             dense_address = Int(slot[].affinity_values.unsafe_ptr())
         else:
-            _knn_affinity(slot, call, rows, d, x_addr)
+            _knn_affinity(slot, call, rows, d, x_addr, given)
             dense_address = Int(slot[].affinity_values.unsafe_ptr())
-        if slot[].fit_dense:
+        if affinity == _AFF_PRECOMPUTED and given.given:
+            # The class's COO route over a sparse precomputed affinity's stored triples, whatever the fit
+            # entry serves (`_sc_fit`: a sparse X never takes the dense entry): its refusals in its order, then
+            # the shape check; the fit reads the caller's triples in place.
+            _coo_refuse(given.values, given.count, False)
+            _sc_check_shape(clusters, n, k)
+            source_input = SpectralInput(0, given.rows, given.columns, given.values, SPECTRAL_GRAPH, n, 0,
+                given.count)
+        elif slot[].fit_dense:
             _sc_check_shape(clusters, n, k)
             source_input = SpectralInput(dense_address, 0, 0, 0, SPECTRAL_DENSE, n, 0, 0)
         else:
-            coo = _coo(call, dense_address, n, affinity != _AFF_PRECOMPUTED)
+            coo = _coo(call, dense_address, n, affinity != _AFF_PRECOMPUTED, wide)
             _sc_check_shape(clusters, n, k)
             source_input = SpectralInput(0, Int(coo.rows.unsafe_ptr()), Int(coo.columns.unsafe_ptr()),
                 Int(coo.values.unsafe_ptr()), SPECTRAL_GRAPH, n, 0, len(coo.values))
@@ -677,6 +782,10 @@ def _fit_rows(slot: _Slot, call: _Call, x_addr: Int, rows: Int, d: Int, store_sl
     if fused and n_out == SPECTRAL_KNN_REFUSED:
         _knn_status_refuse(status, slot[].neighbors)
     _ = status^
+    if fused or source_input.route == SPECTRAL_DENSE:
+        # The dense and fused entries' refusal codes, named as the class's `_sc_fit` names them
+        # (`_sc_refusal`, after the k-NN refusal; lane typed-core-L4 wave 5: was the RuntimeError below).
+        _sc_refusal(n_out, _EST)
     if n_out != k:
         raise Error("RuntimeError: mojolearn SpectralClustering: the kernel returned " + String(n_out) + " "
                     + "embedding columns where " + String(k) + " were expected")
@@ -698,8 +807,11 @@ def _fit_rows(slot: _Slot, call: _Call, x_addr: Int, rows: Int, d: Int, store_sl
     slot[].rows = n
     slot[].features = d
     # The training rows the state keeps: the dataset route's X with prediction
-    # data (`_fit_X`), a precomputed X always (its `affinity_matrix_`).
-    var keeps_rows = (affinity == _AFF_NN and keep) or affinity == _AFF_PRECOMPUTED
+    # data (`_fit_X`), a precomputed X (its `affinity_matrix_`) unless the caller
+    # publishes its own (NEW word [12]) or gave it as COO triples or float64
+    # words (lane typed-core-L4 wave 5: no address of those is kept).
+    var keeps_rows = (affinity == _AFF_NN and keep) or (
+        affinity == _AFF_PRECOMPUTED and not slot[].no_affinity_rows and not given.given and not wide)
     if keeps_rows and keep_slot and store_slot >= 0:
         # THE FITTED-ROWS SLOT: the fold's rows stay on the device; nothing is borrowed or copied.
         slot[].rows_slot = store_slot
@@ -871,7 +983,7 @@ def _fit_se_rows(slot: _Slot, call: _Call, store_slot: Int) raises:
         if affinity == _AFF_PNN:
             var saved = slot[].neighbors
             slot[].neighbors = max(n // 10, 1) if auto_neighbors else saved
-            _knn_affinity(slot, call, rows, d, call[].x.data)
+            _knn_affinity(slot, call, rows, d, call[].x.data, _GivenCoo(False, 0, 0, 0, 0))
             slot[].neighbors = saved
             dense_address = Int(slot[].affinity_values.unsafe_ptr())
         elif affinity == _AFF_PRECOMPUTED:
@@ -1021,18 +1133,30 @@ def _predict_rows(slot: _Slot, call: _Call, qx: MemberScopeRows) raises:
     if code == 0 and slot[].rows_slot >= 0:
         training = fold_x_word(slot[].rows_slot)
     var source = fold_x_word(qx.source) if qx.resident else qx.source
-    var embedding = List[Float32](length=queries * k, fill=0.0)
+    # The extended embedding: per-call scratch, or (lane typed-core-L4 wave 5: `call.block` =
+    # MEMBER_BLOCK_FAMILY + 1 with a `call.y`, the class's `_predict_embedding`) the caller's queries x
+    # components float32 buffer, which the query writes in place of the scratch.
+    var embedding = List[Float32]()
+    var embedding_address: Int
+    if call[].block == _BLOCK_EMBEDDING and call[].y.rows > 0:
+        if not call[].y.dense_host(MEMBER_F32) or call[].y.rows != queries or call[].y.cols != k:
+            raise Error("ValueError: the embedding buffer holds " + String(queries) + " x " + String(k)
+                + " float32 values")
+        embedding_address = call[].y.data
+    else:
+        embedding = List[Float32](length=queries * k, fill=0.0)
+        embedding_address = Int(embedding.unsafe_ptr())
     if slot[].handle < 0 and (call[].route.flags & SPECTRAL_CAP_RESIDENT) != 0:
         slot[].handle = driver.prepare(SpectralPrepareRequest(training, slot[].state_view(), shape))
     if slot[].handle >= 0:
         _ = driver.query_resident(SpectralResidentQueryRequest(slot[].handle, source, call[].dst.data,
-            Int(embedding.unsafe_ptr()), shape))
+            embedding_address, shape))
     else:
         if training < 0 or source < 0:
             raise Error("member ABI: a SpectralClustering state's device-resident rows need a resident predict"
                 + " entry (SPECTRAL_CAP_RESIDENT)")
         _ = driver.query(SpectralQueryRequest(source, training, slot[].state_view(), call[].dst.data,
-            Int(embedding.unsafe_ptr()), shape))
+            embedding_address, shape))
     _ = embedding^
 
 
@@ -1096,8 +1220,13 @@ def _export(slot: _Slot, call: _Call) raises:
     elif block == _BLOCK_CENTROIDS:
         call[].dst = _f32_view(slot[].centroids, slot[].clusters, k)
     elif block == _BLOCK_TRAINING:
-        _own_refs(slot)
-        call[].dst = _f32_view(slot[].refs, n, slot[].features)
+        if (call[].flags & MEMBER_REFS_LENT) != 0 and slot[].borrowed != 0:
+            # The caller's own cast X, which it pins for the state's life (lane typed-core-L4 wave 5: the
+            # class's `cfb_borrow_copy` kept the cast buffer as `_fit_X`): answered as the view, no copy.
+            call[].dst = MemberMatrix(slot[].borrowed, n, slot[].features)
+        else:
+            _own_refs(slot)
+            call[].dst = _f32_view(slot[].refs, n, slot[].features)
     elif block == _BLOCK_AFFINITY:
         call[].dst = _f32_view(slot[].affinity_values, n, n)
     elif block == MEMBER_BLOCK_SCALARS:
@@ -1220,17 +1349,18 @@ def _spectral_member(operation: Int, address: Int) raises -> Int:
         var se_words = _Words(unsafe_from_address=call[].params)
         if Int(se_words[0]) != _KIND_EMBEDDING:
             raise Error("member ABI: a SpectralEmbedding member's first word is kind 1")
-        call[].state = _mint(se_words)
+        call[].state = _mint(se_words, _SE_WORDS)
         return 0
     if operation == MEMBER_OP_NEW:
-        if not call[].params or call[].param_count != _WORDS:
+        if not call[].params or (call[].param_count != _WORDS and call[].param_count != _WORDS + 1):
             raise Error("member ABI: a SpectralClustering member takes twelve parameter words (kind, n_clusters,"
                 + " n_components, n_init, n_neighbors, eigen_tol, seed bits, assign_labels code, affinity code,"
-                + " prediction_data, gamma, dense fit entry)")
+                + " prediction_data, gamma, dense fit entry), and an optional thirteenth (1: a 'precomputed' fit"
+                + " keeps no training rows)")
         var words = _Words(unsafe_from_address=call[].params)
         if Int(words[0]) != _KIND_SPECTRAL:
             raise Error("member ABI: spectral member kind " + String(Int(words[0])) + " is not published")
-        call[].state = _mint(words)
+        call[].state = _mint(words, call[].param_count)
         return 0
     if operation == MEMBER_OP_FREE:
         var held = _Slot(unsafe_from_address=_lookup(call[].state, False))

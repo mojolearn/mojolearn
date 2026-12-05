@@ -64,21 +64,10 @@ def kde_owner_admit(value: PythonObject) raises:
             raise Error("TypeError: KDE resident state requires its native owner")
 
 
-def kde_run_query(connection: KDEConnection, request: KDEQueryRequest) raises -> Float64:
-    try:
-        with GILReleased(Python()):
-            return connection.driver.query(request)
-    finally:
-        _ = connection
-
-
-def kde_run_resident(owner: PythonObject, request: KDEResidentQuery) raises -> Float64:
-    var driver = owner.downcast_value_ptr[KDEResidentOwner]()[].state.driver.copy()
-    try:
-        with GILReleased(Python()):
-            return driver.resident(request)
-    finally:
-        _ = owner
+# TOMBSTONE: `kde_run_query`, `kde_run_resident` (the public door's host and resident score runs) deleted by lane
+# typed-core-L4 wave 5: KernelDensity's queries run in the density member (dbscan/density_member.mojo
+# `_kde_scores_rows`, the same query and resident-query requests). Whole-repo rg: no caller left. Recoverable at
+# the parent of the commit that removed them.
 
 
 def kde_resident_owner_pins(value: Int, index: Int) abi("C") -> Int:

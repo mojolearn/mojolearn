@@ -172,8 +172,11 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call
 from core.metrics_entry_table import MR_R2
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from std.atomic import Atomic, Ordering
 
-comptime _STORE_NAME: StaticString = "MojolearnGbdtMemberStoreV3"
+# V4 (wave 5 audit A3b): the slot gained `parse_ready` / `resident_ready` / `build_lock` (core/shared_slot.mojo
+# THE RULE).
+comptime _STORE_NAME: StaticString = "MojolearnGbdtMemberStoreV4"
 comptime _ESTIMATOR = "GradientBoosting"
 #: the member kinds (the classes' `_mojolearn_member` words)
 comptime _KIND_CLASSIFIER = 0
@@ -313,6 +316,14 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
     # THE CPU CTR APPLY's parse of `text` (wave 4g), made at its first apply and kept with the text (HostGBDT
     # held its parsed `_arrays` from construction); None after any change of `text`.
     var host_parsed: Optional[HostArchiveGBDT]
+    # 1 once `host_parsed` is built for the current text, and 1 once `resident` is prepared (read with acquire);
+    # `build_lock` the slot's own lock word for those two one-time builds (wave 5 audit A3b: concurrent first
+    # predicts of one state, the GIL released, both assigned the Optional while the other read through it, or
+    # both prepared a resident model and one leaked; `_ensure_parsed` / `_resident`, the forest member's
+    # `_ensure_prepared` pattern).
+    var parse_ready: Int64
+    var resident_ready: Int64
+    var build_lock: Int64
 
     def __init__(out self):
         self.generation = 0
@@ -349,6 +360,9 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
         self.x_text = List[Int32]()
         self.x_scalars = List[Float64]()
         self.host_parsed = None
+        self.parse_ready = 0
+        self.resident_ready = 0
+        self.build_lock = 0
 
 
 struct GbdtMemberStore(Defaultable, Movable):
@@ -369,7 +383,7 @@ comptime _SlotPtr = MutPointer[GbdtMemberSlot, MutUntrackedOrigin]
 
 def _slot_address(index: Int) raises -> Int:
     # Under the store's lock; a chunk's buffer never grows.
-    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 3].get_or_create_ptr()
+    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 4].get_or_create_ptr()
     return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[GbdtMemberSlot]()
 
 
@@ -383,9 +397,11 @@ def _clear[I: GbdtMemberImage](slot: _SlotPtr):
             I.release(handle)
         except:
             pass
+    slot[].resident_ready = 0
     slot[].fitted = False
     slot[].text = String("")
     slot[].host_parsed = None
+    slot[].parse_ready = 0
     slot[].learn = List[Float64]()
     slot[].x_text = List[Int32]()
     slot[].x_scalars = List[Float64]()
@@ -481,7 +497,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         raise Error("member ABI: a GradientBoostingClassifier member fits loss='Logloss'")
     if (kind == _KIND_REGRESSOR or kind == _KIND_FEATURE_FREQ or kind == _KIND_ORDERED) and config.loss != "RMSE":
         raise Error("member ABI: a " + _name(kind) + " member fits loss='RMSE'")
-    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 3].get_or_create_ptr()
+    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 4].get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -513,6 +529,9 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         slot[].od_l2 = od_l2
         slot[].fitted = False
         slot[].resident = -1
+        slot[].resident_ready = 0
+        slot[].parse_ready = 0
+        slot[].host_parsed = None
         return slot[].generation * _INDEX_SPAN + index + 1
     finally:
         shared_slot_unlock(lock)
@@ -522,7 +541,7 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
     """The slot address of a live handle; a released, foreign or made-up
     handle is refused. A released slot's fitted state is dropped by the
     caller (`_clear`) before the release."""
-    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 3].get_or_create_ptr()
+    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 4].get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -1800,12 +1819,22 @@ def _x(slot: _SlotPtr, call: _CallPtr) raises:
 def _resident(slot: _SlotPtr, entry: EntryRef) raises -> Int:
     """The image's resident model of this state (prepared on the first
     predict, as `GradientBoosting._resident_handle`), or -1 on an image
-    without one."""
-    if slot[].resident >= 0:
+    without one. After the first prepare: one acquire load (was one Int compare); an image without one asks
+    its capability per call, as before. Concurrent first predicts of one state (the GIL released) prepare it
+    once under the slot's own lock word (wave 5 audit A3b: each prepared one before, and one leaked)."""
+    var flag = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].resident_ready)))
+    if Atomic.load[ordering=Ordering.ACQUIRE](flag) != 0:
         return slot[].resident
     if not xg_resident(entry):
         return -1
-    slot[].resident = xg_resident_prepare(entry, Int(slot[].text.unsafe_ptr()), slot[].text.byte_length())
+    var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].build_lock)))
+    shared_slot_lock(lock)
+    try:
+        if Atomic.load[ordering=Ordering.ACQUIRE](flag) == 0:
+            slot[].resident = xg_resident_prepare(entry, Int(slot[].text.unsafe_ptr()), slot[].text.byte_length())
+            Atomic.store[ordering=Ordering.RELEASE](flag, Int64(1))
+    finally:
+        shared_slot_unlock(lock)
     return slot[].resident
 
 
@@ -1847,6 +1876,24 @@ def _apply(slot: _SlotPtr, call: _CallPtr, mode: Int, dst: Int) raises -> Int:
     return width
 
 
+def _ensure_parsed(slot: _SlotPtr) raises:
+    """THE CPU CTR APPLY's parse of the state's text, built at its first apply and kept (`host_parsed`). After
+    the first call: one acquire load. Concurrent first applies of one state (the predicts run with the GIL
+    released) build it once under the slot's own lock word, as core/forest_member_run.mojo `_ensure_prepared`;
+    a fit or import resets it with no apply running (the state is its caller's then)."""
+    var flag = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].parse_ready)))
+    if Atomic.load[ordering=Ordering.ACQUIRE](flag) != 0:
+        return
+    var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].build_lock)))
+    shared_slot_lock(lock)
+    try:
+        if Atomic.load[ordering=Ordering.ACQUIRE](flag) == 0:
+            slot[].host_parsed = host_archive_gbdt_text(slot[].text)
+            Atomic.store[ordering=Ordering.RELEASE](flag, Int64(1))
+    finally:
+        shared_slot_unlock(lock)
+
+
 def _apply_host_ctr(slot: _SlotPtr, call: _CallPtr, coded: Bool, given_cm: Bool, dst: Int) raises -> Int:
     """THE CPU CTR APPLY: GradientBoosting's raw predict of a model with CTR records on the host image, the
     door's `host_tree_ctr_predict` moved unchanged (bindings/host_tree_native_door.mojo
@@ -1859,9 +1906,8 @@ def _apply_host_ctr(slot: _SlotPtr, call: _CallPtr, coded: Bool, given_cm: Bool,
     NATURE here: the parse is one pass over the text; the two kernels are the forest host image's."""
     var rows = call[].x.rows
     var cols = call[].x.cols
-    if not slot[].host_parsed:
-        # Once per state (wave 4g): GradientBoosting's door parsed per call, HostGBDT's at construction.
-        slot[].host_parsed = host_archive_gbdt_text(slot[].text)
+    # Once per state (wave 4g): GradientBoosting's door parsed per call, HostGBDT's at construction.
+    _ensure_parsed(slot)
     ref parsed = slot[].host_parsed.value()
     # `host_tree_initialize_gbdt`'s agreement checks, in its words.
     if slot[].features != parsed.metadata["n_input_features"]:
@@ -2501,6 +2547,7 @@ def _import[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("member ABI: the Gbdt model text block is shorter than its byte count")
     slot[].text = gbdt_string_at(Int(slot[].x_text.unsafe_ptr()), nbytes)
     slot[].host_parsed = None
+    slot[].parse_ready = 0
     slot[].features = Int(slot[].x_scalars[0])
     slot[].dim = Int(slot[].x_scalars[1])
     slot[].classes = Int(slot[].x_scalars[2])
@@ -2726,5 +2773,5 @@ def gbdt_member_publish_image[I: GbdtMemberImage](vendor: StaticString) raises:
     var word = gbdt_vendor_word(vendor)
     if word < 0:
         return
-    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 3].get_or_create_ptr()
+    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 4].get_or_create_ptr()
     member_publish[MEMBER_FAMILY_GBDT](Int(GLOBAL_NUMERIC_MODE), word, Int(store), gbdt_member_v2[I])
