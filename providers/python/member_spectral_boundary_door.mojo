@@ -812,6 +812,13 @@ def _sc_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
     # Published writable: the first predict that takes the resident prediction state freezes them
     # (`_sc_query_freeze`, the old door's point; lane FZ), so a write before it reaches that copy.
     var frozen = False
+    if not fit:
+        # The hold's import (lane R2-SAVE, round 2): the re-pointed prediction arrays keep the read-only flag of
+        # the fields they replace (an unpickled model whose resident predict froze them holds read-only Arrays,
+        # which the old predict read as they were on every route). One flag for the four, `_pd_centroids`',
+        # the one `_sc_query_freeze` reads, so a resident predict never finds a half-frozen set.
+        var prior = py_get(fields, nk[].k__pd_centroids, PythonObject(None))
+        frozen = classical_is_array(prior, context) and Bool(py=prior._readonly)
     var fit_x = PythonObject(None)
     if rows_kept:
         if lent is not None:
