@@ -3710,6 +3710,22 @@ def _read_typed_pack(mut mods: NativeModules, mut s: GenerationHandle, mut plan:
         py_setattr(s.state, "_usable", PythonObject(False))
 
 
+def _causal_layer_session(mut mods: NativeModules, blk: PythonObject, entries: PythonObject) raises -> PythonObject:
+    # A device Transformer layer's block session, as `_causal_layer_run_owned`
+    # takes it: the captured block's cached session, else one opened in the
+    # block image and cached on the block (once per read here, not per token).
+    # A function of its own, so no PythonObject is reassigned in the caller's
+    # loop and try (modular/modular#7546 family).
+    var found = blk["_native_session"]
+    if found is not None:
+        return found
+    var opened = transformer_block_session_open(neural_ref[NEURAL_TABLE_BLOCK_FORWARD](
+        NeuralEntryKey(Int(py=entries["entry_mode"]), Int(py=entries["entry_vendor"]))))
+    causal_block_cache_set(mods, blk, "_native_session", opened)
+    mods.released()
+    return opened
+
+
 def _read_typed(mut mods: NativeModules, mut s: GenerationHandle, capacity: Int, mut tokens: List[Int32],
                 mut sampling: GenerationSamplingScratch, mut call_layers: Optional[GenerationCallLayers],
                 mut admission: Optional[NativeArrayAdmission]) raises -> Int:
@@ -3797,13 +3813,7 @@ def _read_typed(mut mods: NativeModules, mut s: GenerationHandle, capacity: Int,
                     entry.entry = route.entry
                     entry.operation = CAUSAL_BLOCK_HOST_FORWARD_INT15 if op15 else CAUSAL_BLOCK_HOST_FORWARD
                 elif op15 or route.block_session:
-                    var blk = call.blocks[i]
-                    var session = blk["_native_session"]
-                    if session is None:
-                        session = transformer_block_session_open(neural_ref[NEURAL_TABLE_BLOCK_FORWARD](
-                            NeuralEntryKey(Int(py=snapshot.entries["entry_mode"]), Int(py=snapshot.entries["entry_vendor"]))))
-                        causal_block_cache_set(mods, blk, "_native_session", session)
-                        mods.released()
+                    var session = _causal_layer_session(mods, call.blocks[i], snapshot.entries)
                     entry.session = True
                     entry.entry = transformer_block_session_entry(session)
                     entry.handle = transformer_block_session_handle(session)
@@ -4015,7 +4025,7 @@ def _read(mut mods: NativeModules, mut s: GenerationHandle, count: Int, mut admi
         if model_held is None:
             model_held = causal_model_owner(mods, s.model)
         ref model_owner = model_held.downcast_value_ptr[CausalModelOwner]()[]
-        while typed_wrote < 0 and wrote < capacity and not s.done():  # driver-loop: over decode steps, one model forward each
+        while wrote < capacity and typed_wrote < 0 and not s.done():  # driver-loop: over decode steps, one model forward each
             if not admission:
                 admission = NativeArrayAdmission(generation_array_context())
             var l = Int(py=s.current.shape[1])
