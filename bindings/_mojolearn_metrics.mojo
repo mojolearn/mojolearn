@@ -558,10 +558,10 @@ def _publish_cluster_ops(module: PythonObject) raises:
     if word < 0:
         # A build with no GPU vendor publishes no cluster table and records no `metrics_cluster_key` (the keyed table
         # has no slot for it). It records instead the address of its image-lifetime entry list as
-        # `metrics_cluster_unkeyed_entry`, read only by the classification doors' label-table resolver
-        # (bindings/mcls_classify_door.mojo `_label_table_entry`: confusion_matrix, precision / recall / f1,
-        # roc_auc_score, precision_recall_curve), whose by-name exports such an image served before they moved onto
-        # the table (audit AMS, wave 6; as c14e40e8e1 and bf93c61d65 did for the r2 and ANN tables). The keyed users
+        # `metrics_cluster_unkeyed_entry`, read only by bindings/mcls_cluster_door.mojo `mcls_function_table_entry`
+        # for the operations whose by-name exports such an image served at f2ed0dbf1e before they moved onto the
+        # table (confusion_matrix, precision / recall / f1, roc_auc_score, precision_recall_curve, entropy,
+        # silhouette, trustworthiness, kl_divergence) (audit AMS, wave 6; as c14e40e8e1 and bf93c61d65 did for the r2 and ANN tables). The keyed users
         # (the cluster scores, the resident label paths, the search scorers) still find no key, as before.
         py_setattr(module, "metrics_cluster_unkeyed_entry", PythonObject(Int(cluster_api[].entries.unsafe_ptr())))
         return

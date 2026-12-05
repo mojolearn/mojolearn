@@ -38,6 +38,8 @@ from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from core.entry_table import EntryRef, entry_ref_call
 from core.native_descriptor_abi import NativeDescriptorCall
+from bindings.py_balanced import py_type as _unkeyed_type, py_get as _unkeyed_get, py_fields as _unkeyed_fields
+from bindings.py_scalars import builtin_types as _unkeyed_builtins
 from core.metrics_entry_table import (
     MetricsEntryKey, metrics_r2_entry, MR_R2, MR_R2_WEIGHTED, MR_MSE, MR_MAE, MR_RMSE, MR_R2_SLOTS, MR_R2_WEIGHTED_SLOTS,
 )
@@ -103,6 +105,25 @@ def _cluster_entry(binding: PythonObject) raises -> EntryRef:
     published (`metrics_cluster_key = (mode, vendor)`), once per call."""
     var key = binding.metrics_cluster_key
     return cluster_ops_entry(Int(py=key[0]), Int(py=key[1]))
+
+
+def mcls_function_table_entry(binding: PythonObject) raises -> EntryRef:
+    """UNPACK: the label table entry for the operations that ran through by-name exports at f2ed0dbf1e (entropy,
+    silhouette, trustworthiness, kl_divergence here; confusion_matrix, precision / recall / f1, roc_auc_score and
+    precision_recall_curve through bindings/mcls_classify_door.mojo `_label_table_entry`): `_cluster_entry`'s key
+    read and resolve; only when that read refuses and the image records `metrics_cluster_unkeyed_entry` (a GPU image
+    built with no vendor, bindings/_mojolearn_metrics.mojo `_publish_cluster_ops`: the address of its image-lifetime
+    entry list, the bodies those exports ran) is that entry called, so such an image serves them as it did (audit
+    AMS, wave 6). The pair scores and HCV keep `_cluster_entry` alone: they read the key at f2ed0dbf1e too and stay
+    refused there in the same words. Vendor builds and host images: the same read as before, nothing extra."""
+    try:
+        return _cluster_entry(binding)
+    except error:
+        var unkeyed = _unkeyed_get(_unkeyed_fields(binding), "metrics_cluster_unkeyed_entry")
+        if unkeyed is None or _unkeyed_type(unkeyed) is not _unkeyed_builtins()[].t_int:
+            raise error^
+        var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=Int(py=unkeyed))[0]
+        return EntryRef(call, 0)
 
 
 def _cluster_ms(operation: Int) -> Int:
@@ -212,8 +233,8 @@ def _entropy(args: PythonObject, context: PythonObject) raises -> PythonObject:
         value = Float64(py=_as_float(device.value()))
     else:
         # UNPACK -> CLUSTER_OP_ENTROPY of the cluster table, GIL released (lane typed-core-L8 wave 4f; was the
-        # binding's by-name `entropy` export with a params list)
-        var entry = _cluster_entry(args[0])
+        # binding's by-name `entropy` export with a params list; a vendorless image's own entry, audit AMS)
+        var entry = mcls_function_table_entry(args[0])
         var la = Int(py=classical_address(lab))
         var lo = Int(lower)
         var hi = Int(upper)
@@ -318,8 +339,9 @@ def _silhouette(args: PythonObject, caller: String, context: PythonObject) raise
     else:
         # UNPACK -> the cluster table's CLUSTER_OP_SILHOUETTE (core/metrics_cluster_table.mojo
         # `cluster_silhouette_run`, the image's one body) with the GIL released -> PACK (lane
-        # typed-core-L8 wave 4d; was the binding's by-name `silhouette` export with a params list)
-        var entry = _cluster_entry(args[0])
+        # typed-core-L8 wave 4d; was the binding's by-name `silhouette` export with a params list; a vendorless
+        # image's own entry, audit AMS)
+        var entry = mcls_function_table_entry(args[0])
         var xa = Int(py=classical_address(x))
         var ma = Int(py=classical_address(mapped))
         var sa = Int(py=classical_address(scores))
@@ -390,8 +412,8 @@ def _trustworthiness(args: PythonObject, context: PythonObject) raises -> Python
         result = _as_float(mc_slots_call(args[0], MS_TRUST, addrs, slots, ints, List[Float64](), List[Int](), state))
     else:
         # UNPACK -> CLUSTER_OP_TRUSTWORTHINESS, GIL released (lane typed-core-L8 wave 4f; was the by-name
-        # `trustworthiness` export with a params list)
-        var entry = _cluster_entry(args[0])
+        # `trustworthiness` export with a params list; a vendorless image's own entry, audit AMS)
+        var entry = mcls_function_table_entry(args[0])
         var xa = Int(py=classical_address(x))
         var ea = Int(py=classical_address(emb))
         var d = Int(py=emb.shape[1])
@@ -427,8 +449,8 @@ def _kl_divergence(args: PythonObject, context: PythonObject) raises -> PythonOb
         result = _as_float(device.value())
     else:
         # UNPACK -> CLUSTER_OP_KL_DIVERGENCE, GIL released (lane typed-core-L8 wave 4f; was the by-name
-        # `kl_divergence` export with a params list)
-        var entry = _cluster_entry(args[0])
+        # `kl_divergence` export with a params list; a vendorless image's own entry, audit AMS)
+        var entry = mcls_function_table_entry(args[0])
         var pa = Int(py=classical_address(p))
         var qa = Int(py=classical_address(q))
         var n = Int(py=p.size)
