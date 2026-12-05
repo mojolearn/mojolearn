@@ -412,9 +412,13 @@ def build__mojolearn_estimators() -> PythonObject:
         # the DBSCAN table to bindings/_mojolearn_density.mojo.
         # The ridge multi table (core/linear_entry_table_multi.mojo).
         publish_ridge_multi()
-        return published_module
+        return image_identity_register(published_module, image_identity_gpu("estimators"))
     except e:
         abort(String("failed to create _mojolearn_estimators: ", e))
+
+
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_gpu
 
 
 # TOMBSTONE: the *_parallel_available multi-GPU capability probes (dead native entries: constant 1, no driver or package code looks them up) deleted 2026-10-26 by b3cad1ef6; code recoverable at a88745022.
