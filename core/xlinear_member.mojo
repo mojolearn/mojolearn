@@ -582,7 +582,9 @@ def _targets(call: _CallP, kind: Int, n: Int, estimator: String, mut joined: Lis
     _dense(call[].weights, "sample_weight", estimator)
     if call[].weights.rows != n or call[].weights.cols != 1:
         raise Error("ValueError: sample_weight and X have different numbers of rows")
-    joined = List[Float32](length=2 * n, fill=0.0)
+    # Unfilled: the two copies write every word (the door's `_xl_join` over
+    # `admitted_storage_native`, fx-rows 2026-11-18, made no zero pass).
+    joined = List[Float32](unsafe_uninit_length=max(2 * n, 1))
     unsafe_memcpy(dest=joined.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].y.data), count=n)
     unsafe_memcpy(dest=joined.unsafe_ptr() + n, src=_F32P(unsafe_from_address=call[].weights.data), count=n)
     has_sw = 1
@@ -1649,7 +1651,9 @@ def _cls_fit(slot: _SlotP, call: _CallP) raises:
             if call[].weights.rows != n or call[].weights.cols != 1:
                 raise Error("ValueError: sample_weight and X have different numbers of rows")
             given_sw = call[].weights.data
-        joined = List[Float32](length=2 * n, fill=0.0)
+        # Unfilled, as the door's `admitted_storage_native` targets: the codes
+        # are copied in and the class step writes the n row weights in RUN.
+        joined = List[Float32](unsafe_uninit_length=max(2 * n, 1))
         unsafe_memcpy(dest=joined.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].y.data), count=n)
         prep = XlClassPrepRequest(True, call[].y.data, given_sw, call[].y_given.data, Int(joined.unsafe_ptr()) + 4 * n,
             n, k, (call[].flags & MEMBER_CW_GIVEN_BALANCED) != 0, False)
@@ -1670,7 +1674,8 @@ def _cls_fit(slot: _SlotP, call: _CallP) raises:
             if call[].weights.rows != n or call[].weights.cols != 1:
                 raise Error("ValueError: sample_weight and X have different numbers of rows")
             sw = call[].weights.data
-        joined = List[Float32](length=2 * n, fill=0.0)
+        # Unfilled (as above): the codes copied in, the row weights written by the class step.
+        joined = List[Float32](unsafe_uninit_length=max(2 * n, 1))
         unsafe_memcpy(dest=joined.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].y.data), count=n)
         var balanced = mode == MEMBER_CW_BALANCED
         class_weight = List[Float32](length=k, fill=1.0)

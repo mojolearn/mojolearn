@@ -360,7 +360,9 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     # The QN solver reads float32 codes; int codes are cast once per fit.
     var codes = List[Float32]()
     if call[].y.dtype != MEMBER_F32:
-        codes = List[Float32](length=rows, fill=0.0)
+        # Unfilled: the cast writes every word (the old door's `y_enc` was
+        # `admitted_storage_native`, unfilled; wave 7 round 1).
+        codes = List[Float32](unsafe_uninit_length=max(rows, 1))
         _code_cast(call[].y, Int(codes.unsafe_ptr()), rows)
         y = Int(codes.unsafe_ptr())
     var intercept = p[1] != 0.0

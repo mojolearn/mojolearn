@@ -402,7 +402,13 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var parts = List[Float32]()
     var y = call[].y.data
     if _classifier(kind) or kind == SGD_MEMBER_ONE_CLASS or has_sw == 1:
-        parts = List[Float32](length=n * (1 + has_sw), fill=0.0)
+        # SGDOneClassSVM's targets are zeros; every other kind writes each
+        # word below, so its join is unfilled (the door's `_xl_join` over
+        # `admitted_storage_native`, fx-rows 2026-11-18: no zero pass).
+        if kind == SGD_MEMBER_ONE_CLASS:
+            parts = List[Float32](length=n * (1 + has_sw), fill=0.0)
+        else:
+            parts = List[Float32](unsafe_uninit_length=max(n * (1 + has_sw), 1))
         y = Int(parts.unsafe_ptr())
         if _classifier(kind):
             _codes_f32(call[].y.data, y, n)
