@@ -488,8 +488,9 @@ def neural_descriptor_image_provider(previous: PythonObject, module: PythonObjec
     the module published no record or its record names no such factory: the caller then takes its by-name path.
     Refusals are the old connection's: a non-positive count, and an ABI name other than the table's ("invalid
     capsule or version"). The lookup reads the registry in place (no allocation); a hit allocates nothing more.
-    The provider's `factory` pin is the module itself (no factory object was read); a by-name door handed this
-    provider reconnects once, as for a replaced factory."""
+    The provider's `factory` pin is the module's own compiled factory entry, read from its namespace once per
+    BUILD (never on a reuse hit; `_neural_descriptor_image_factory`), so a by-name door handed this provider
+    keeps it exactly as it keeps a provider the factory connected (lane AIDR)."""
     if operation_count < 1:
         raise Error("native provider: operation_count must be positive")
     var words = image_identity_provider_words(Int(module._obj_ptr), factory, name)
@@ -504,7 +505,35 @@ def neural_descriptor_image_provider(previous: PythonObject, module: PythonObjec
     if words.status != IMAGE_PROVIDER_FOUND:
         raise Error("neural native ABI: invalid capsule or version")
     var capsule = _neural_descriptor_capsule_at(words.table, words.name)
-    return PythonObject(alloc=NeuralDescriptorProvider(module, capsule, module, name^, entry, operation_count))
+    var pin = _neural_descriptor_image_factory(module, factory)
+    return PythonObject(alloc=NeuralDescriptorProvider(module, capsule, pin, name^, entry, operation_count))
+
+
+def _neural_descriptor_image_factory(module: PythonObject, factory: String) raises -> PythonObject:
+    # The factory pin of a provider built from an image's record (lane AIDR, wave 6 audit). Before, the pin was
+    # the module itself, which no factory object is: a by-name door (`neural_descriptor_reuse` keeps a provider
+    # only when it holds the very factory it is handed) then called the factory and allocated a new provider on
+    # every use where it does not store the result back (transformer_decode_pyapi_door.mojo, the host decode
+    # session open reads `_native_block_provider_cache`, which neural_training_selection fills from the record).
+    # Now the pin is the module's own compiled entry of that name, read from its namespace here, once per
+    # provider BUILD (never on a reuse hit), so both paths keep each other's providers. An entry that is absent
+    # or not this module's compiled function (a replaced namespace entry) pins the module, as before: a by-name
+    # door then connects by name, as it did.
+    # `module` is the registered module object (the caller found its record), so PyModule_GetDict cannot fail.
+    var raw = cpython_table()[].PyModule_GetDict(module._obj_ptr)
+    if not raw:
+        return module
+    var fields = PythonObject(from_borrowed=raw)
+    var entry = py_get(fields, factory)
+    # PyCFunction_GetSelf refuses anything that is not a compiled function (a SystemError, fetched and cleared
+    # by `_neural_descriptor_function_owner`'s raise): such an entry, or one owned by another object, pins the
+    # module.
+    try:
+        if module._obj_ptr == _neural_descriptor_function_owner(entry):
+            return entry
+    except:
+        pass
+    return module
 
 
 def neural_descriptor_cached(
