@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """RUN of a sequential-models request on the device column (lane nf-particle-hmm, 2026-12-01): the GPU binding's
-`x_seqmc_run`. The same words as seqmc/run.mojo `run_host`, read by the same readers; the models' device files run
+typed table (seqmc/native_entry.mojo). The same words as seqmc/run.mojo `run_host`, read by the same readers; the models' device files run
 them. Module state: the DeviceContext slot of seqmc/hmm_device.mojo (the particle filter uses the same slot)."""
 from seqmc.words import WordReader
 from seqmc.hmm_run import HmmRequest, RUN_HMM_FIT, RUN_HMM_VITERBI

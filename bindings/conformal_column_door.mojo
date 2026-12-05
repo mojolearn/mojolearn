@@ -7,16 +7,17 @@ computes admits its `device` word with `conf_image` (UNPACK) and hands its reque
   whose context holds no GPU image), else the GPU image `_mojolearn_x_conformal` connected at import
   (python/mojolearn/_conformal_door.py, context key `conformal_gpu_image`). A GPU installation whose image did not
   load refuses in words; the call never runs the host column in its place (the selector refuses, never widens).
-- `conf_run`: the host column (conformal/run.mojo `run_host`, GIL released) or the image's `x_conformal_run` (it
-  releases the GIL itself and returns None or the error's text).
+- `conf_run`: the host column (conformal/run.mojo `run_host`, GIL released) or operation 0 of the image's typed
+  table `x_conformal_native_api_v1` (GIL released; lane typed-core-L8 wave 5, was the by-name `x_conformal_run`).
 
 One decision per public call, from words the door already holds; nothing per row. No module state.
 """
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
-from bindings.py_balanced import py_call, py_type, py_get
-from bindings.py_attr import py_attr
+from bindings.py_balanced import py_type, py_get
 from bindings.conformal_unpack import conf_device_admit
+from conformal.native_abi import CONFORMAL_NATIVE_ABI, CONFORMAL_NATIVE_COUNT, CONFORMAL_OP_DEVICE_RUN
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from conformal.request import ConfReq
 from conformal.run import run_host
 from bindings.py_scalars import builtin_types
@@ -52,7 +53,11 @@ def conf_run(image: PythonObject, req: ConfReq) raises:
         if failure != "":
             raise Error(failure)
         return
-    var got = py_call(py_attr(image, "x_conformal_run"), PythonObject(address), PythonObject(count))
+    # Lane typed-core-L8 wave 5: operation 0 of the image's typed table (`x_conformal_native_api_v1`,
+    # conformal/native_entry.mojo), GIL released, connected once per process (a hit is one entry read and one
+    # identity compare); its refusal propagates in its own words (was the by-name `x_conformal_run` export called
+    # with two boxed integers, which returned its error text).
+    var provider = neural_descriptor_connect_once(image, "x_conformal_native_api_v1", String(CONFORMAL_NATIVE_ABI),
+                                                  CONFORMAL_NATIVE_COUNT)
+    _ = neural_descriptor_execute(provider, CONFORMAL_OP_DEVICE_RUN, [address], [count], List[Float64]())
     _ = len(words)  # the words were read in place by the entry above
-    if got is not None:
-        raise Error(String(got))

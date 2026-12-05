@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE BAYESIAN SAMPLING GPU IMAGE'S TYPED TABLE (lane typed-core-L8 wave 5): two operations, the bodies of the former
+by-name `x_bayes_run` and `x_bayes_diag` exports (bayes/native_abi.mojo names the words). BAYES_OP_DEVICE_RUN is RUN
+of one sampling request (bayes/run.mojo words, bayes/device.mojo `run_device`); BAYES_OP_DEVICE_DIAG is RUN of one
+convergence-diagnostics request (8 Int64 words, bayes/diag_device.mojo `diag_run_device`). The entry answers 0. A
+refusal propagates as the native error (the doors raised the exports' returned text before: the same words). RUN
+only: no Python object, no Python import. Not split across cores here: one request is one device run; the kernels
+own their parallel form."""
+from checks.numerics import GLOBAL_NUMERIC_MODE
+from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
+from core.shared_slot import SharedSlot
+from bayes.device import run_device
+from bayes.diag_device import diag_run_device
+from bayes.native_abi import BAYES_NATIVE_ABI, BAYES_OP_DEVICE_RUN, BAYES_OP_DEVICE_DIAG
+
+
+def _bayes_diag_words(address: Int, count: Int) raises:
+    """The diagnostics request: the 8 Int64 words the door wrote (the export's body, word for word)."""
+    if count != 8:
+        raise Error("RuntimeError: x_bayes_diag takes 8 request words, got " + String(count))
+    var r = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)
+    var which = Int(r[0])
+    var method = Int(r[1])
+    var relative = r[2] != Int64(0)
+    var addr = Int(r[3])
+    var m = Int(r[4])
+    var draws = Int(r[5])
+    var k = Int(r[6])
+    var dst = Int(r[7])
+    diag_run_device(which, method, relative, addr, m, draws, k, dst)
+
+
+def bayes_native_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+                    result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    try:
+        if ((operation != BAYES_OP_DEVICE_RUN and operation != BAYES_OP_DEVICE_DIAG) or na != 1 or np != 1
+                or nf != 0 or aa == 0 or pp == 0 or result == 0):
+            raise Error("bayes native ABI: invalid request")
+        var a = native_descriptor_words(aa, na)
+        var p = native_descriptor_words(pp, np)
+        if operation == BAYES_OP_DEVICE_RUN:
+            run_device(a[0], p[0])
+        else:
+            _bayes_diag_words(a[0], p[0])
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
+        return 0
+    except problem:
+        native_descriptor_report(problem, context, sink)
+        return 1
+
+
+struct BayesNativeAPI(Defaultable, Movable):
+    var name: String
+    var entries: List[NativeDescriptorCall]
+
+    def __init__(out self):
+        self.name = String(BAYES_NATIVE_ABI)
+        self.entries = List[NativeDescriptorCall]()
+        self.entries.append(bayes_native_v1)
+
+
+comptime BAYES_NATIVE_API = SharedSlot[BayesNativeAPI, ("MojolearnBayesDeviceNativeAPIIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnBayesDeviceNativeAPIFastV1")]

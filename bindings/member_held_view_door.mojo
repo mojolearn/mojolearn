@@ -106,6 +106,27 @@ def member_held_view_keep(model: PythonObject, plan_key: PythonObject, context: 
     return record
 
 
+# THE IDENTITY KEYS (lane typed-core-L8 wave 5, the ask of the wave-5 audit of lane 7,
+# w5-audit-L7-RESULT.md "same-start-address views"): a block key that is the data address alone hits for ANY array
+# whose data starts at that byte (`params_[:, :j]`, `params_.reshape(...)`, `params_.view(...)` of the public view),
+# where the old doors re-admitted such an array per call (and refused a wrong count or shape). The old resident
+# records compared the published OBJECT (identity) instead. A family that wants that key publishes its views first
+# and then, with ONE call, replaces the owner's keys by the published objects' identities (`member_held_views_set`,
+# the two-step keep: the owner must exist before the views, which pin it); at predict it passes the fields'
+# identities to `member_held_view` (the same compares, one pointer read per field). To be exact also when the
+# published object died and a new object took its address, a family keys each block by BOTH its identity and its
+# data address (two words per block in `views`): a stale hit would then need a new view of the held block, starting
+# at the same byte, allocated at the dead view's address. Existing callers are unchanged (address keys).
+def member_held_views_set(owner: PythonObject, var views: List[Int]) raises:
+    """THE TWO-STEP KEEP: replace the held keys of `owner` (the object `member_held_view_keep` returned) by
+    `views`, once, after the caller published the views that pin it (e.g. the published objects' identities, see
+    THE IDENTITY KEYS). The list must be non-empty (an empty list is the generation owner's mark). One write."""
+    if len(views) == 0:
+        raise Error("RuntimeError: member_held_views_set: an empty key list is the generation owner's mark")
+    var native = owner.downcast_value_ptr[MemberHeldOwner]()
+    native[].views = views^
+
+
 def _held_word_same(held: Float64, current: Float64) -> Bool:
     # The same word, a NaN equal to a NaN (a NaN fitted scalar never misses
     # on every call).

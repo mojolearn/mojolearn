@@ -68,7 +68,7 @@ spec = importlib.util.spec_from_file_location('_mojolearn_x_conformal', sys.argv
 b = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(b)
 assert b.x_conformal_numeric_mode() == int(sys.argv[2])
-assert callable(b.x_conformal_run)
+assert callable(b.x_conformal_native_api_v1)  # lane typed-core-L8 wave 5: the typed table (was x_conformal_run)
 print('PASS x_conformal native ABI', b.x_conformal_numeric_mode(), b.x_conformal_vendor())
 PY
 mkdir -p "$outdir"

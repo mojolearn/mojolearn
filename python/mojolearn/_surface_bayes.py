@@ -47,7 +47,9 @@ FAMILIES = (
             "x_bayes_call",
             "x_bayes_host_numeric_mode", "x_bayes_host_vendor", "x_bayes_host_column", "x_bayes_host_sabotage",
             # the RUN entry and read-backs of the GPU binding, the host column behind them
-            "x_bayes_run", "x_bayes_diag", "x_bayes_numeric_mode", "x_bayes_vendor",
+            # x_bayes_run, x_bayes_diag: deleted (lane typed-core-L8 wave 5; the GPU image's typed table
+            # x_bayes_native_api_v1, which this host binding does not export)
+            "x_bayes_numeric_mode", "x_bayes_vendor",
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
         wheel_note="Ships: the Bayesian sampling family (host cores, every installation; the CPU route of the "

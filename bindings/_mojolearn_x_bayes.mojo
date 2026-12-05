@@ -2,14 +2,13 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE BAYESIAN SAMPLING FAMILY'S GPU BINDING (lane nf-mcmc, 2026-12-01; release family bayes).
 
-`x_bayes_run(words, count)` is RUN of one sampling request on this image's device: the Int64 words at address
-`words` that the family's door (bindings/bayes_mcmc_door.mojo, in the host binding `_mojolearn_x_bayes_host`) wrote
-and keeps alive for the call (bayes/run.mojo). It runs bayes/device.mojo with the GIL released and returns None, or
-the error's text (the door raises it in the family's words). Typed Mojo only: no Python object is read here but the
-two integers.
-
-`x_bayes_diag(words, count)` is RUN of one diagnostics request on the device (bayes/diag_device.mojo; lane
-cov-nf-c-gpu-bayesbe, 2026-12-01): 8 Int64 words, the same contract.
+`x_bayes_native_api_v1` (bayes/native_entry.mojo; lane typed-core-L8 wave 5, was the by-name `x_bayes_run` and
+`x_bayes_diag` exports) is this image's typed table. Operation 0 is RUN of one sampling request on this image's
+device: the Int64 words at an address that the family's door (bindings/bayes_mcmc_door.mojo, in the host binding
+`_mojolearn_x_bayes_host`) wrote and keeps alive for the call (bayes/run.mojo), run by bayes/device.mojo. Operation 1
+is RUN of one diagnostics request on the device (bayes/diag_device.mojo; lane cov-nf-c-gpu-bayesbe, 2026-12-01): 8
+Int64 words. The doors call it with the GIL released; a refusal propagates as the native error in the family's
+words. Typed Mojo only: no Python object is read here.
 
 The doors stay in the host binding: python/mojolearn/_bayes_door.py connects this image once, at
 import, into the family's context (`bayes_gpu_image`), and the door calls it for a run whose admitted device is the
@@ -18,55 +17,22 @@ GPU. Module state: the DeviceContext slot of bayes/device.mojo.
 from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import Python, PythonObject
-from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
-from bayes.device import run_device
-from bayes.diag_device import diag_run_device
+from bayes.native_entry import BAYES_NATIVE_API
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 
-def x_bayes_run_binding(words: PythonObject, count: PythonObject) raises -> PythonObject:
-    """RUN: the request of `count` Int64 words at address `words`."""
-    var address = Int(py=words)
-    var n = Int(py=count)
-    var failure = String("")
-    with GILReleased(Python()):
-        try:
-            run_device(address, n)
-        except error:
-            failure = String(error)
-    if failure != "":
-        return PythonObject(failure)
-    return PythonObject(None)
+# TOMBSTONE: the by-name `x_bayes_run` and `x_bayes_diag` exports (made unnecessary: the doors call operations 0 and 1
+# of this image's typed table `x_bayes_native_api_v1`, bayes/native_entry.mojo, the same bodies) deleted 2026-12-04 by
+# lane typed-core-L8 wave 5; code recoverable at 7c3a48b88f.
+# Restore: git show 7c3a48b88f:bindings/_mojolearn_x_bayes.mojo
 
 
-def x_bayes_diag_binding(words: PythonObject, count: PythonObject) raises -> PythonObject:
-    """RUN of the convergence diagnostics on this image's device (bayes/diag_device.mojo; lane cov-nf-c-gpu-bayesbe,
-    2026-12-01): the 8 Int64 words at address `words` the diagnostics door wrote (bindings/bayes_diag_door.mojo
-    `_DIAG_WORDS`: which, method, relative, draws address, chains, draws, parameters, answers address). None, or
-    the error's text."""
-    var address = Int(py=words)
-    var n = Int(py=count)
-    if n != 8:
-        return PythonObject("RuntimeError: x_bayes_diag takes 8 request words, got " + String(n))
-    var failure = String("")
-    with GILReleased(Python()):
-        try:
-            var r = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)
-            var which = Int(r[0])
-            var method = Int(r[1])
-            var relative = r[2] != Int64(0)
-            var addr = Int(r[3])
-            var m = Int(r[4])
-            var draws = Int(r[5])
-            var k = Int(r[6])
-            var dst = Int(r[7])
-            diag_run_device(which, method, relative, addr, m, draws, k, dst)
-        except error:
-            failure = String(error)
-    if failure != "":
-        return PythonObject(failure)
-    return PythonObject(None)
+def x_bayes_native_api_v1_binding() raises -> PythonObject:
+    """The image's typed table (bayes/native_entry.mojo) as a descriptor capsule."""
+    var api = BAYES_NATIVE_API.get_or_create_ptr()
+    return neural_descriptor_capsule(api[].name, api[].entries)
 
 
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_x_bayes.mojo (the per-binding build,
@@ -76,8 +42,7 @@ def build__mojolearn_x_bayes() -> PythonObject:
     comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         var m = PythonModuleBuilder("_mojolearn_x_bayes")
-        m.def_function[x_bayes_run_binding]("x_bayes_run")
-        m.def_function[x_bayes_diag_binding]("x_bayes_diag")
+        m.def_function[x_bayes_native_api_v1_binding]("x_bayes_native_api_v1")
         m.def_function[entry_numeric_mode]("x_bayes_numeric_mode")
         m.def_function[entry_vendor]("x_bayes_vendor")
         return m.finalize()
