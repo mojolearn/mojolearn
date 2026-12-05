@@ -89,7 +89,8 @@ from core.decomp_csr_impl import csr_rows_ascending
 from core.device_route import DEVICE_CPU
 from core.native_array_layout import NativeArrayLayout
 from bindings.member_held_view_door import (
-    MemberHeldView, member_held_view_keep, member_held_view, member_held_route_plan,
+    MemberHeldView, member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
+    member_held_object_view,
 )
 from bindings.member_view_array_pack import member_view_array
 from bindings.native_loaded_module_door import NativeModules
@@ -565,17 +566,37 @@ def _pca_csr_route(mut call: MemberCall, csr_connection: Int):
     call.route.has_second = True
 
 
-def _pca_view_addresses(fields: PythonObject, count: Int) -> List[Int]:
-    """The compared blocks' public addresses, in the block-list order (-1: no such array, a miss).
+def _pca_key(mut keys: List[Int], value: PythonObject) raises:
+    """THE OBJECT KEY of one compared field (bindings/member_held_view_door.mojo; lane HK's recipe, applied by audit
+    lane A5, wave 5): its data address (-1: no such array, a miss) and the identity of that same field object."""
+    member_held_key(keys, value, _pca_field_address(value))
+
+
+def _pca_empty_key(mut keys: List[Int]):
+    """The key of an empty component-sized block (no components: see `_pca_view_keys`): (0, 0) on both sides, so
+    the hold does not rest on it, as the address form keyed it 0."""
+    keys.append(0)
+    keys.append(0)
+
+
+def _pca_view_keys(fields: PythonObject, count: Int) raises -> List[Int]:
+    """The compared blocks' keys (THE OBJECT KEY: address and identity), in the block-list order.
     With no components (`count` = n_components_ = 0, 'mle' empty) the three component-sized blocks have no words
-    and NumPy gives an empty array an address of its own, so they are keyed as 0 here and in `_pca_pack_views`:
+    and NumPy gives an empty array an address of its own, so they are keyed (0, 0) here and in `_pca_pack_views`:
     the hold rests on mean_ (n_features_in_ words, always present) and the words, and a call reads no word of an
     empty block (the old door read count = 0 rows of them), so the value cannot differ. Imports once, not per call."""
+    var keys = List[Int](capacity=8)
     if count == 0:
-        return [0, _pca_field_address(py_get(fields, "mean_")), 0, 0]
-    return [_pca_field_address(py_get(fields, "components_")), _pca_field_address(py_get(fields, "mean_")),
-            _pca_field_address(py_get(fields, "explained_variance_")),
-            _pca_field_address(py_get(fields, "singular_values_"))]
+        _pca_empty_key(keys)
+        _pca_key(keys, py_get(fields, "mean_"))
+        _pca_empty_key(keys)
+        _pca_empty_key(keys)
+        return keys^
+    _pca_key(keys, py_get(fields, "components_"))
+    _pca_key(keys, py_get(fields, "mean_"))
+    _pca_key(keys, py_get(fields, "explained_variance_"))
+    _pca_key(keys, py_get(fields, "singular_values_"))
+    return keys^
 
 
 def _pca_field_address(value: PythonObject) -> Int:
@@ -615,19 +636,36 @@ def _pca_pack_views(model: PythonObject, state: PythonObject, context: PythonObj
     except error:
         member_free(plan, call)
         raise error^
-    # keep = 0: the empty blocks keyed as 0 (see `_pca_view_addresses`), so the next call hits the hold
     var has_components = keep > 0
-    var views: List[Int] = [blocks[0] if has_components else 0, blocks[1], blocks[2] if has_components else 0,
-                            blocks[4] if has_components else 0]
     var words: List[Float64] = [1.0 if whiten else 0.0, Float64(rows), Float64(cols), Float64(keep)]
-    var owner = member_held_view_keep(model, provider, context, provider, plan, member_state, views^, words^)
+    var owner = member_held_object_keep(model, provider, context, provider, plan, member_state, words^)
+    var components = member_view_array(owner, blocks[0], keep, cols, "<f4", context)
+    var mean = member_view_array(owner, blocks[1], cols, 0, "<f4", context)
+    var variance = member_view_array(owner, blocks[2], keep, 0, "<f4", context)
+    var ratio = member_view_array(owner, blocks[3], keep, 0, "<f4", context)
+    var singular = member_view_array(owner, blocks[4], keep, 0, "<f4", context)
+    # THE OBJECT KEY of the four compared views; keep = 0: the empty blocks keyed (0, 0) (see `_pca_view_keys`), so
+    # the next call hits the hold
+    var keys = List[Int](capacity=8)
+    if has_components:
+        member_held_key(keys, components, blocks[0])
+    else:
+        _pca_empty_key(keys)
+    member_held_key(keys, mean, blocks[1])
+    if has_components:
+        member_held_key(keys, variance, blocks[2])
+        member_held_key(keys, singular, blocks[4])
+    else:
+        _pca_empty_key(keys)
+        _pca_empty_key(keys)
+    member_held_view_identify(owner, keys, List[Int]())
     if fit:
         py_setitem(state, nk[].k_input_copied_, copied)
-    py_setitem(state, nk[].k_components_, member_view_array(owner, blocks[0], keep, cols, "<f4", context))
-    py_setitem(state, nk[].k_mean_, member_view_array(owner, blocks[1], cols, 0, "<f4", context))
-    py_setitem(state, nk[].k_explained_variance_, member_view_array(owner, blocks[2], keep, 0, "<f4", context))
-    py_setitem(state, nk[].k_explained_variance_ratio_, member_view_array(owner, blocks[3], keep, 0, "<f4", context))
-    py_setitem(state, nk[].k_singular_values_, member_view_array(owner, blocks[4], keep, 0, "<f4", context))
+    py_setitem(state, nk[].k_components_, components)
+    py_setitem(state, nk[].k_mean_, mean)
+    py_setitem(state, nk[].k_explained_variance_, variance)
+    py_setitem(state, nk[].k_explained_variance_ratio_, ratio)
+    py_setitem(state, nk[].k_singular_values_, singular)
     if fit:
         py_setitem(state, nk[].k_noise_variance_, PythonObject(noise))
         py_setitem(state, nk[].k_n_components_, keep)
@@ -907,7 +945,7 @@ def _pca_hold(model: PythonObject, fields: PythonObject, connection: Int, whiten
     var nk = pca_keys()
     var provider = PCA_PROVIDER_PINS.get_or_create_ptr()[].providers[connection]
     var words: List[Float64] = [1.0 if whiten else 0.0, Float64(fit_rows), Float64(features), Float64(count)]
-    var held = member_held_view(model, provider, context, _pca_view_addresses(fields, count), words)
+    var held = member_held_object_view(model, provider, context, _pca_view_keys(fields, count), words)
     if held.published:
         return held^
     var plan: MemberPlan
@@ -1102,10 +1140,13 @@ def _tsvd_pack_views(model: PythonObject, fields: PythonObject, context: PythonO
     except error:
         member_free(plan, call)
         raise error^
-    var views: List[Int] = [blocks[0]]
     var words: List[Float64] = [Float64(cols), Float64(keep)]
-    var owner = member_held_view_keep(model, provider, context, pins, plan, member_state, views^, words^)
-    py_setitem(fields, nk[].k_components_, member_view_array(owner, blocks[0], keep, cols, "<f4", context))
+    var owner = member_held_object_keep(model, provider, context, pins, plan, member_state, words^)
+    var components = member_view_array(owner, blocks[0], keep, cols, "<f4", context)
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, components, blocks[0])  # THE OBJECT KEY of the one compared view
+    member_held_view_identify(owner, keys, List[Int]())
+    py_setitem(fields, nk[].k_components_, components)
     py_setitem(fields, nk[].k_singular_values_, member_view_array(owner, blocks[1], keep, 0, "<f4", context))
     py_setitem(fields, nk[].k_explained_variance_, member_view_array(owner, blocks[2], keep, 0, "<f4", context))
     py_setitem(fields, nk[].k_explained_variance_ratio_, member_view_array(owner, blocks[3], keep, 0, "<f4", context))
@@ -1253,8 +1294,9 @@ def _tsvd_hold(model: PythonObject, fields: PythonObject, held: DecompRoute, fea
     var nk = tsvd_keys()
     var provider = tsvd_provider(held.connection)
     var words: List[Float64] = [Float64(features), Float64(count)]
-    var views: List[Int] = [_pca_field_address(py_get(fields, nk[].k_components_))]
-    var hold = member_held_view(model, provider, context, views, words)
+    var keys = List[Int](capacity=2)
+    _pca_key(keys, py_get(fields, nk[].k_components_))
+    var hold = member_held_object_view(model, provider, context, keys, words)
     if hold.published:
         return hold^
     var plan: MemberPlan
