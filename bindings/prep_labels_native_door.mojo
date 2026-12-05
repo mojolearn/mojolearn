@@ -70,7 +70,7 @@ from bindings.member_owner_unpack import MemberOwner
 from bindings.member_held_owner_unpack import member_held_type_ready
 from bindings.member_held_view_door import (
     member_held_object_keep, member_held_view_identify, member_held_object_view, member_held_key,
-    member_held_route_plan,
+    member_held_route_plan, member_route_keep, member_route_plan,
 )
 from bindings.member_view_array_pack import member_view_array
 from bindings.x_prep_native_owner_door import xprep_storage, _scope_word
@@ -1182,8 +1182,22 @@ def _le_hold_on(model: PythonObject, fields: PythonObject, mode: PythonObject, c
     else:
         entries = scaler_entries(model, mode, context)
     if cats is None and _le_unkeyed(classes):
-        var loose_plan = _le_plan(model, entries, context, _le_words(mode, entries, False), True)
+        # Audit lane A6g (class A): the route is resolved once per estimator and selection, not per call. A model
+        # with no held state (one restored from an archive, whose `_classes` is an Array) missed `_le_plan`'s held
+        # plan on every call and re-ran the route admission (the scaler table read and its direct-answer call) and
+        # the member resolution (a table read and a capability call) per transform, which the door never paid (it
+        # re-read the classes only). Now the plan is kept on the model's route record (`member_route_keep`, dropped by
+        # set_params with the rest) and read back with one record read and two identity compares.
+        var routed = member_route_plan(model, entries, context)
+        var loose_plan: MemberPlan
+        if routed.published:
+            loose_plan = routed.plan.copy()
+            loose_plan.params = _le_words(mode, entries, False)
+        else:
+            loose_plan = _le_plan(model, entries, context, _le_words(mode, entries, False), True)
+            member_route_keep(model, entries, context, entries, loose_plan)
         var loose_state = _le_state(loose_plan, cats, classes, context)
+        _ = routed^
         return LeHeld(loose_plan^, loose_state, PythonObject(None), True)
     var keys = List[Int](capacity=4)
     member_held_key(keys, cats, held_field_address(cats))
