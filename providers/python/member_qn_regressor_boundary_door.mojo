@@ -214,7 +214,9 @@ def _qn_public_plan(model: PythonObject, plan_key: PythonObject, route: DeviceRo
     context: PythonObject) raises -> MemberPlan:
     var prior = member_held_route_plan(model, plan_key, context)
     if prior.published:
-        return prior.plan.copy()
+        var moved = MemberPlan()
+        swap(moved, prior.plan)  # moved out of the view: no second copy (SHR-B)
+        return moved^
     var plan = MemberPlan()
     plan.family = MEMBER_FAMILY_LOGISTIC
     plan.kind = QN_REGRESSOR_MEMBER_KIND

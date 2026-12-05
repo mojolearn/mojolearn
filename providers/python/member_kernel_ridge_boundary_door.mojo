@@ -275,7 +275,7 @@ def _krr_route_plan(model: PythonObject, fields: PythonObject, binding: PythonOb
     var plan = MemberPlan()
     var prior = member_held_route_plan(model, binding, context)
     if prior.published:
-        plan = prior.plan.copy()
+        swap(plan, prior.plan)  # moved out of the view: no second copy (SHR-B)
         route_pins = prior.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins[0]
     else:
         var resolved = kernel_approx_device_route(fields, binding, route^)

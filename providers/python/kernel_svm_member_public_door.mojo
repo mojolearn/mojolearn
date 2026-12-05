@@ -162,7 +162,7 @@ def _ksvm_plan(model: PythonObject, binding: PythonObject, kind: Int, fp: Bool, 
     var plan = MemberPlan()
     var prior = member_held_route_plan(model, binding, context)
     if prior.published:
-        plan = prior.plan.copy()
+        swap(plan, prior.plan)  # moved out of the view: no second copy (SHR-B)
         route_pins = prior.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins[0]
     else:
         var pins = PythonObject(None)
