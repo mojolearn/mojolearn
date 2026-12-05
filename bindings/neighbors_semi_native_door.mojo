@@ -379,3 +379,6 @@ def _lp_alpha_f32(fields: PythonObject, spreading: Bool) raises -> Float64:
 # (`xn_sampler_public_operation`, the same lifecycle). Kept here: `_semi_class_array`, `_lp_alpha_f32` (the
 # adapter and the META pack read them) and `lp_query_unpack` (bindings/neighbors_lp_query_unpack.mojo: SHAP).
 # Plain deletion, no define; recoverable at the parent of the commit that removed them.
+# The deleted `_lp_fit` carried this inline marker (kept verbatim; its RUN, `lp_fit_run`, is the member's now):
+# TOMBSTONE: label-propagation compact-graph binding loop (REFACTORED: lp_iterate_knn on every vendor and tier) deleted 2026-11-09 by lane/n4-mds-labelprop-nmf-loops; code recoverable at f59d913b0b.
+# Restore: git apply -3 experiments/removed/N4_MDS_LABELPROP_NMF_HOST_LOOPS.patch; record in docs/TOMBSTONES.md.
