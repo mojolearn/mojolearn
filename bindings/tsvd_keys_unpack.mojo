@@ -75,7 +75,7 @@ struct TsvdKeys(Defaultable, Movable):
         self.k_vendor = PythonObject(None)
 
 
-comptime _TSVD_KEYS = SharedSlot[TsvdKeys, "MojolearnTsvdKeysV1"]
+comptime _TSVD_KEYS = SharedSlot[TsvdKeys, "MojolearnTsvdKeysV2", 2]
 
 
 def _tsvd_keys_fill(nk: UnsafePointer[TsvdKeys, MutUntrackedOrigin]) raises:
