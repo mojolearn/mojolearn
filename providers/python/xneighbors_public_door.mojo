@@ -44,8 +44,8 @@ from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.family_common_pack import family_field
 from bindings.member_held_owner_unpack import MemberHeldOwner
 from bindings.member_held_view_door import (
-    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan, member_held_scalars,
-    member_held_scalars_keep,
+    MemberHeldView, member_held_route_plan, member_held_scalars, member_held_scalars_keep, member_held_key,
+    member_held_object_keep, member_held_view_identify, member_held_object_view,
 )
 from bindings.member_owner_unpack import MemberOwner
 from bindings.neighbors_semi_native_door import (
@@ -407,12 +407,18 @@ def _schi2_pack_views(model: PythonObject, fields: PythonObject, binding: Python
     except error:
         member_free(plan, call)
         raise error^
-    var views: List[Int] = [weights_address, offset_address]
     var words: List[Float64] = [skew, Float64(components)]
-    var owner = member_held_view_keep(model, binding, context, pins, plan, state, views^, words^)
-    py_setitem(fields, "_random_weights", member_view_array(owner, weights_address, features, components, "<f4",
-        context))
-    py_setitem(fields, "random_offset_", member_view_array(owner, offset_address, components, 0, "<f4", context))
+    # THE OBJECT KEY (wave 6, audit lane A4; bindings/member_held_view_door.mojo): both arrays keyed on their data
+    # address AND the identity of the published object (`member_view_array`'s array: premise 1).
+    var owner = member_held_object_keep(model, binding, context, pins, plan, state, words^)
+    var weights = member_view_array(owner, weights_address, features, components, "<f4", context)
+    py_setitem(fields, "_random_weights", weights)
+    var offset = member_view_array(owner, offset_address, components, 0, "<f4", context)
+    py_setitem(fields, "random_offset_", offset)
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, weights, weights_address)
+    member_held_key(keys, offset, offset_address)
+    member_held_view_identify(owner, keys, List[Int]())
     if fit:
         py_setitem(fields, "n_features_in_", PythonObject(features))
     return owner
@@ -429,9 +435,11 @@ def _schi2_hold(model: PythonObject, fields: PythonObject, binding: PythonObject
     if weights is None:
         weights = py_get(fields, PythonObject("random_weights_"), PythonObject(None))
     var offset = py_get(fields, PythonObject("random_offset_"), PythonObject(None))
-    var views: List[Int] = [_field_address(weights), _field_address(offset)]
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, weights, _field_address(weights))
+    member_held_key(keys, offset, _field_address(offset))
     var words: List[Float64] = [skew, Float64(components)]
-    var held = member_held_view(model, binding, context, views, words)
+    var held = member_held_object_view(model, binding, context, keys, words)
     if held.published:
         return held^
     # The old getter's AttributeError when no weights were fitted or set.
@@ -643,15 +651,22 @@ def _lof_pack_views(model: PythonObject, fields: PythonObject, binding: PythonOb
     if fit:
         var novelty = words[3]
         words = [Float64(k), Float64(rows), offset, novelty]
-    var views: List[Int] = [rows_address, dist_address, lrd_address]
     var kept = Python.tuple(pins, fit_x if fit else PythonObject(None))
-    var owner = member_held_view_keep(model, binding, context, kept, plan, state, views^, words^)
-    if fit:
-        py_setitem(fields, "_fit_X", fit_x)
-    else:
-        py_setitem(fields, "_fit_X", member_view_native_array(owner, rows_address, rows, features, "<f4", context))
-    py_setitem(fields, "_fit_dist", member_view_native_array(owner, dist_address, rows, k, "<f4", context))
-    py_setitem(fields, "_lrd", member_view_native_array(owner, lrd_address, rows, 0, "<f4", context))
+    # THE OBJECT KEY (wave 6, audit lane A4; bindings/member_held_view_door.mojo): `_fit_X` (the borrowed X the
+    # owner pins, or a view of the imported rows), `_fit_dist` and `_lrd` keyed on their data address AND the
+    # identity of the published object.
+    var owner = member_held_object_keep(model, binding, context, kept, plan, state, words^)
+    var rows_field = fit_x if fit else member_view_native_array(owner, rows_address, rows, features, "<f4", context)
+    py_setitem(fields, "_fit_X", rows_field)
+    var dist_field = member_view_native_array(owner, dist_address, rows, k, "<f4", context)
+    py_setitem(fields, "_fit_dist", dist_field)
+    var lrd_field = member_view_native_array(owner, lrd_address, rows, 0, "<f4", context)
+    py_setitem(fields, "_lrd", lrd_field)
+    var keys = List[Int](capacity=6)
+    member_held_key(keys, rows_field, rows_address)
+    member_held_key(keys, dist_field, dist_address)
+    member_held_key(keys, lrd_field, lrd_address)
+    member_held_view_identify(owner, keys, List[Int]())
     if fit:
         py_setitem(fields, "n_neighbors_", PythonObject(k))
         py_setitem(fields, "n_features_in_", PythonObject(features))
@@ -729,8 +744,11 @@ def _lof_hold(model: PythonObject, fields: PythonObject, binding: PythonObject, 
     offset_, novelty) the ones it was kept with; else the fields imported
     ONCE (the member's float32 import), kept with these words, and the four
     arrays re-pointed."""
-    var views: List[Int] = [_field_address(fit_x), _field_address(fit_dist), _field_address(fit_lrd)]
-    var held = member_held_view(model, binding, context, views, words)
+    var keys = List[Int](capacity=6)
+    member_held_key(keys, fit_x, _field_address(fit_x))
+    member_held_key(keys, fit_dist, _field_address(fit_dist))
+    member_held_key(keys, fit_lrd, _field_address(fit_lrd))
+    var held = member_held_object_view(model, binding, context, keys, words)
     if held.published:
         return held^
     var b = _loc_b()
@@ -945,15 +963,23 @@ def _oc_pack_views(model: PythonObject, fields: PythonObject, binding: PythonObj
         words[4] = gamma
     if fit:
         words[5] = rho
-    var views: List[Int] = [vectors_address, dual_address, support_address]
-    var owner = member_held_view_keep(model, binding, context, pins, plan, state, views^, words^)
+    # THE OBJECT KEY (wave 6, audit lane A4; bindings/member_held_view_door.mojo): support_vectors_, dual_coef_
+    # and support_ keyed on their data address AND the identity of the published view.
+    var owner = member_held_object_keep(model, binding, context, pins, plan, state, words^)
     var nk = svm_keys()
     if fit:
         py_setitem(fields, nk[].k__gamma, PythonObject(gamma))
-    py_setitem(fields, nk[].k_support_, member_view_native_array(owner, support_address, supports, 0, "<i4", context))
-    py_setitem(fields, nk[].k_support_vectors_, member_view_native_array(owner, vectors_address, supports, width,
-        "<f4", context))
-    py_setitem(fields, nk[].k_dual_coef_, member_view_native_array(owner, dual_address, 1, supports, "<f4", context))
+    var support = member_view_native_array(owner, support_address, supports, 0, "<i4", context)
+    py_setitem(fields, nk[].k_support_, support)
+    var vectors = member_view_native_array(owner, vectors_address, supports, width, "<f4", context)
+    py_setitem(fields, nk[].k_support_vectors_, vectors)
+    var dual = member_view_native_array(owner, dual_address, 1, supports, "<f4", context)
+    py_setitem(fields, nk[].k_dual_coef_, dual)
+    var keys = List[Int](capacity=6)
+    member_held_key(keys, vectors, vectors_address)
+    member_held_key(keys, dual, dual_address)
+    member_held_key(keys, support, support_address)
+    member_held_view_identify(owner, keys, List[Int]())
     if fit:
         py_setitem(fields, nk[].k_intercept_, svc_scalar_array(-rho, "<f4", context))
         py_setitem(fields, nk[].k_offset_, PythonObject(rho))
@@ -1029,9 +1055,12 @@ def _oc_public_query(model: PythonObject, binding: PythonObject, source: PythonO
     var nq = Int(py=q.shape[0])
     var sv = svc_field(fields, nk[].k_support_vectors_, "support_vectors_")
     var support = py_get(fields, PythonObject("support_"), PythonObject(None))
-    var views: List[Int] = [_field_address(sv), _field_address(dual), _field_address(support)]
+    var keys = List[Int](capacity=6)
+    member_held_key(keys, sv, _field_address(sv))
+    member_held_key(keys, dual, _field_address(dual))
+    member_held_key(keys, support, _field_address(support))
     var words = _oc_query_words(fields, kernel, precomputed, context, False)
-    var held = member_held_view(model, binding, context, views, words)
+    var held = member_held_object_view(model, binding, context, keys, words)
     if not held.published:
         words = _oc_query_words(fields, kernel, precomputed, context, True)
         var b = _loc_b()
@@ -1243,16 +1272,23 @@ def _imp_pack_views(model: PythonObject, fields: PythonObject, binding: PythonOb
     except error:
         member_free(plan, call)
         raise error^
-    var views: List[Int] = [rows_address, _imp_object_word(valid, b), _imp_object_word(miss, b)]
     var borrowed = fit and not masked
     # The owner pins the two lists whose `id` it holds (and the borrowed X): an id is an address the
     # allocator reuses once its list is freed, so a list the user put in place of these could otherwise take
     # the same id and hit this state. Pinned, the held ids cannot be reused while the owner lives. No
     # cycle: the lists hold bools and ints, never a view of the owner.
     var kept = Python.tuple(pins, fit_x if borrowed else PythonObject(None), valid, miss)
-    var owner = member_held_view_keep(model, binding, context, kept, plan, state, views^, words^)
+    # THE OBJECT KEY (wave 6, audit lane A4; bindings/member_held_view_door.mojo): `_fit_X` (the borrowed X the
+    # owner pins, or a view of the state's rows) keyed on its data address AND identity; the two pinned lists on
+    # their `_imp_object_word` AND identity.
+    var owner = member_held_object_keep(model, binding, context, kept, plan, state, words^)
     var rows_field = fit_x if borrowed else member_view_native_array(owner, rows_address, rows, features, "<f4",
         context)
+    var keys = List[Int](capacity=6)
+    member_held_key(keys, rows_field, rows_address)
+    member_held_key(keys, valid, _imp_object_word(valid, b))
+    member_held_key(keys, miss, _imp_object_word(miss, b))
+    member_held_view_identify(owner, keys, List[Int]())
     if fit:
         py_setitem(fields, "_valid", valid)
         py_setitem(fields, "_miss_cols", miss)
@@ -1279,8 +1315,11 @@ def _imp_public_transform(model: PythonObject, args: PythonObject, context: Pyth
     var fit_x = family_field(fields, "_fit_X")
     var valid = family_field(fields, "_valid")
     var miss = family_field(fields, "_miss_cols")
-    var views: List[Int] = [_field_address(fit_x), _imp_object_word(valid, b), _imp_object_word(miss, b)]
-    var held = member_held_view(model, binding, context, views, words)
+    var keys = List[Int](capacity=6)
+    member_held_key(keys, fit_x, _field_address(fit_x))
+    member_held_key(keys, valid, _imp_object_word(valid, b))
+    member_held_key(keys, miss, _imp_object_word(miss, b))
+    var held = member_held_object_view(model, binding, context, keys, words)
     if not held.published:
         var pins = PythonObject(None)
         var plan = _lof_plan_kind(model, binding, context, b, XNEIGHBORS_KIND_IMPUTER, pins)
@@ -1350,11 +1389,17 @@ def _pcs_pack_views(model: PythonObject, fields: PythonObject, binding: PythonOb
     except error:
         member_free(plan, call)
         raise error^
-    var views: List[Int] = [index_address, bit_address]
-    var owner = member_held_view_keep(model, binding, context, pins, plan, state, views^, words^)
-    py_setitem(fields, "indexHash_", member_view_native_array(owner, index_address, degree, augmented, "<i4",
-        context))
-    py_setitem(fields, "bitHash_", member_view_native_array(owner, bit_address, degree, augmented, "<i4", context))
+    # THE OBJECT KEY (wave 6, audit lane A4; bindings/member_held_view_door.mojo): both tables keyed on their data
+    # address AND the identity of the published view.
+    var owner = member_held_object_keep(model, binding, context, pins, plan, state, words^)
+    var index_hash = member_view_native_array(owner, index_address, degree, augmented, "<i4", context)
+    py_setitem(fields, "indexHash_", index_hash)
+    var bit_hash = member_view_native_array(owner, bit_address, degree, augmented, "<i4", context)
+    py_setitem(fields, "bitHash_", bit_hash)
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, index_hash, index_address)
+    member_held_key(keys, bit_hash, bit_address)
+    member_held_view_identify(owner, keys, List[Int]())
     return owner
 
 
@@ -1403,10 +1448,14 @@ def xn_pcs_public_transform(model: PythonObject, fields: PythonObject, settings:
     miss), the output, one member call with the GIL released."""
     var features = _pcs_int(settings["n_features_in_"], "n_features_in_")
     pcs_feature_width(cols, features)
-    var views: List[Int] = [_field_address(settings["indexHash_"]), _field_address(settings["bitHash_"])]
+    var index_source = settings["indexHash_"]
+    var bit_source = settings["bitHash_"]
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, index_source, _field_address(index_source))
+    member_held_key(keys, bit_source, _field_address(bit_source))
     var words: List[Float64] = [Float64(plan.options.degree), Float64(plan.options.components), gamma, coef0,
         Float64(features)]
-    var held = member_held_view(model, binding, context, views, words)
+    var held = member_held_object_view(model, binding, context, keys, words)
     if not held.published:
         var pins = PythonObject(None)
         var member = _pcs_route_plan(model, binding, context, pins)
@@ -1564,16 +1613,23 @@ def _nc_pack_views(model: PythonObject, fields: PythonObject, binding: PythonObj
     except error:
         member_free(plan, call)
         raise error^
-    var views: List[Int] = [centroids_address, std_address, prior_address]
     var words: List[Float64] = [1.0 if euclidean else 0.0]
-    var owner = member_held_view_keep(model, binding, context, pins, plan, state, views^, words^)
-    py_setitem(fields, "class_prior_", member_view_native_array(owner, prior_address, classes, 0, "<f8", context))
-    py_setitem(fields, "centroids_", member_view_native_array(owner, centroids_address, classes, features, "<f4",
-        context))
+    # THE OBJECT KEY (wave 6, audit lane A4; bindings/member_held_view_door.mojo): centroids_,
+    # within_class_std_dev_ and class_prior_ keyed on their data address AND the identity of the published view.
+    var owner = member_held_object_keep(model, binding, context, pins, plan, state, words^)
+    var prior = member_view_native_array(owner, prior_address, classes, 0, "<f8", context)
+    py_setitem(fields, "class_prior_", prior)
+    var centroids = member_view_native_array(owner, centroids_address, classes, features, "<f4", context)
+    py_setitem(fields, "centroids_", centroids)
     py_setitem(fields, "deviations_", member_view_native_array(owner, deviations_address, classes, features, "<f4",
         context))
-    py_setitem(fields, "within_class_std_dev_", member_view_native_array(owner, std_address, features, 0, "<f4",
-        context))
+    var std = member_view_native_array(owner, std_address, features, 0, "<f4", context)
+    py_setitem(fields, "within_class_std_dev_", std)
+    var keys = List[Int](capacity=6)
+    member_held_key(keys, centroids, centroids_address)
+    member_held_key(keys, std, std_address)
+    member_held_key(keys, prior, prior_address)
+    member_held_view_identify(owner, keys, List[Int]())
     return owner
 
 
@@ -1655,11 +1711,15 @@ def _nc_hold(model: PythonObject, fields: PythonObject, binding: PythonObject, c
     within_class_std_dev_ and class_prior_ are its blocks and the metric its
     word; else the four fitted fields imported ONCE (`_nc_state`), kept, and
     re-pointed."""
-    var views: List[Int] = [_field_address(family_field(fields, "centroids_")),
-        _field_address(family_field(fields, "within_class_std_dev_")),
-        _field_address(family_field(fields, "class_prior_"))]
+    var centroids = family_field(fields, "centroids_")
+    var std = family_field(fields, "within_class_std_dev_")
+    var prior = family_field(fields, "class_prior_")
+    var keys = List[Int](capacity=6)
+    member_held_key(keys, centroids, _field_address(centroids))
+    member_held_key(keys, std, _field_address(std))
+    member_held_key(keys, prior, _field_address(prior))
     var words: List[Float64] = [1.0 if euclidean else 0.0]
-    var held = member_held_view(model, binding, context, views, words)
+    var held = member_held_object_view(model, binding, context, keys, words)
     if held.published:
         return held^
     var b = _loc_b()
@@ -1837,17 +1897,23 @@ def _lp_pack_views(model: PythonObject, fields: PythonObject, binding: PythonObj
     except error:
         member_free(plan, call)
         raise error^
-    var views: List[Int] = [rows_address, dist_address]
     var kept = Python.tuple(pins, fit_x if fit else PythonObject(None))
-    var owner = member_held_view_keep(model, binding, context, kept, plan, state, views^, words^)
+    # THE OBJECT KEY (wave 6, audit lane A4; bindings/member_held_view_door.mojo): X_ (the borrowed X the owner
+    # pins, or a view of the imported rows) and label_distributions_ keyed on their data address AND identity.
+    var owner = member_held_object_keep(model, binding, context, kept, plan, state, words^)
     var distributions: PythonObject
     if classes_count == 0:
         # An all-unlabeled y (zero classes): the door's (n, 0) array, published before its transduction_ refusal.
         distributions = member_family_view_shape(owner, dist_address, [rows, 0], "<f4", False, context)
     else:
         distributions = member_family_view(owner, dist_address, rows, classes_count, "<f4", False, context)
+    var rows_field = fit_x if fit else member_family_view(owner, rows_address, rows, features, "<f4", False, context)
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, rows_field, rows_address)
+    member_held_key(keys, distributions, dist_address)
+    member_held_view_identify(owner, keys, List[Int]())
     if not fit:
-        py_setitem(fields, "X_", member_family_view(owner, rows_address, rows, features, "<f4", False, context))
+        py_setitem(fields, "X_", rows_field)
         py_setitem(fields, "label_distributions_", distributions)
         return owner
     if plan.params[1] == 0.0:
@@ -1961,8 +2027,10 @@ def _lp_hold(model: PythonObject, fields: PythonObject, binding: PythonObject, c
     with the query's words (`lp_query_unpack`'s: the kNN arm and the 'rbf'
     kernel code from the family context, the image's dense-proba operation),
     kept, and re-pointed."""
-    var views: List[Int] = [_field_address(fit_x), _field_address(distributions)]
-    var held = member_held_view(model, binding, context, views, words)
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, fit_x, _field_address(fit_x))
+    member_held_key(keys, distributions, _field_address(distributions))
+    var held = member_held_object_view(model, binding, context, keys, words)
     if held.published:
         return held^
     var b = _semi_b()
@@ -2103,13 +2171,19 @@ def _svgp_pack_views(model: PythonObject, fields: PythonObject, binding: PythonO
         member_free(plan, call)
         raise error^
     # A lent Z_ answers its own address (the state reads it in place).
-    var views: List[Int] = [z_address, alpha_address, c_address]
     var kept = Python.tuple(pins, z_kept)
-    var owner = member_held_view_keep(model, binding, context, kept, plan, state, views^, words^)
+    # THE OBJECT KEY (wave 6, audit lane A4; bindings/member_held_view_door.mojo): Z_ (the lent array the owner
+    # pins, or a state view), _alpha and _C keyed on their data address AND the identity of the published object.
+    var owner = member_held_object_keep(model, binding, context, kept, plan, state, words^)
     var z = z_kept if z_kept is not None else member_family_view(owner, z_address, m, features, "<f4", False,
         context)
     var alpha = member_family_view(owner, alpha_address, m, 0, "<f4", False, context)
     var c = member_family_view(owner, c_address, m, m, "<f4", False, context)
+    var keys = List[Int](capacity=6)
+    member_held_key(keys, z, z_address)
+    member_held_key(keys, alpha, alpha_address)
+    member_held_key(keys, c, c_address)
+    member_held_view_identify(owner, keys, List[Int]())
     if not fit:
         if z_kept is None:
             py_setitem(fields, "Z_", z)
@@ -2222,8 +2296,11 @@ def _svgp_public_query(model: PythonObject, args: PythonObject, which: Int, cont
         variance = _semi_out(Python.tuple(nq), "<f4", context)
     var fields = py_fields(model)
     var words: List[Float64] = [gamma, kernel_variance]
-    var views: List[Int] = [_field_address(z), _field_address(alpha), _field_address(c)]
-    var held = member_held_view(model, binding, context, views, words)
+    var keys = List[Int](capacity=6)
+    member_held_key(keys, z, _field_address(z))
+    member_held_key(keys, alpha, _field_address(alpha))
+    member_held_key(keys, c, _field_address(c))
+    var held = member_held_object_view(model, binding, context, keys, words)
     if not held.published:
         var b = _semi_b()
         var pins = PythonObject(None)
@@ -2411,9 +2488,14 @@ def _pagerank_public_fit(model: PythonObject, args: PythonObject, context: Pytho
     except error:
         member_free(plan, call)
         raise error^
-    var views: List[Int] = [rank_address if n > 0 else MEMBER_HELD_NO_ARRAY]
-    var owner = member_held_view_keep(model, binding, context, pins, plan, call.state, views^, List[Float64]())
-    py_setitem(fields, "pagerank_", member_family_view(owner, rank_address, n, 0, "<f4", False, context))
+    # THE OBJECT KEY (wave 6, audit lane A4): no query reads this state; the owner pins it and serves the held
+    # plan, keyed on pagerank_'s address (MEMBER_HELD_NO_ARRAY for n = 0) and identity.
+    var owner = member_held_object_keep(model, binding, context, pins, plan, call.state, List[Float64]())
+    var ranks = member_family_view(owner, rank_address, n, 0, "<f4", False, context)
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, ranks, rank_address if n > 0 else MEMBER_HELD_NO_ARRAY)
+    member_held_view_identify(owner, keys, List[Int]())
+    py_setitem(fields, "pagerank_", ranks)
     py_setitem(fields, "n_iter_", PythonObject(iterations))
 
 
@@ -2509,10 +2591,14 @@ def _louvain_public_fit(model: PythonObject, args: PythonObject, context: Python
     except error:
         member_free(plan, call)
         raise error^
-    var views: List[Int] = [labels_address]
-    var owner = member_held_view_keep(model, binding, context, pins, plan, call.state, views^, List[Float64]())
+    # THE OBJECT KEY (wave 6, audit lane A4): no query reads this state; keyed on labels_'s address and identity.
+    var owner = member_held_object_keep(model, binding, context, pins, plan, call.state, List[Float64]())
+    var labels = member_family_view(owner, labels_address, count, 0, "<i4", False, context)
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, labels, labels_address)
+    member_held_view_identify(owner, keys, List[Int]())
     py_setitem(fields, "n_communities_", PythonObject(communities))
-    py_setitem(fields, "labels_", member_family_view(owner, labels_address, count, 0, "<i4", False, context))
+    py_setitem(fields, "labels_", labels)
     py_setitem(fields, "modularity_", PythonObject(modularity))
     py_setitem(fields, "n_levels_", _graph_int(PythonObject(levels)))
 
@@ -2620,10 +2706,14 @@ def _leiden_public_fit(model: PythonObject, args: PythonObject, context: PythonO
     except error:
         member_free(plan, call)
         raise error^
-    var views: List[Int] = [labels_address]
-    var owner = member_held_view_keep(model, binding, context, pins, plan, call.state, views^, List[Float64]())
+    # THE OBJECT KEY (wave 6, audit lane A4): no query reads this state; keyed on labels_'s address and identity.
+    var owner = member_held_object_keep(model, binding, context, pins, plan, call.state, List[Float64]())
+    var labels = member_family_view(owner, labels_address, count, 0, "<i4", False, context)
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, labels, labels_address)
+    member_held_view_identify(owner, keys, List[Int]())
     py_setitem(fields, "n_communities_", PythonObject(communities))
-    py_setitem(fields, "labels_", member_family_view(owner, labels_address, count, 0, "<i4", False, context))
+    py_setitem(fields, "labels_", labels)
     py_setitem(fields, "quality_", PythonObject(quality_value))
     py_setitem(fields, "n_iterations_", _graph_int(PythonObject(iterations)))
 
@@ -2720,9 +2810,13 @@ def _paga_public_fit(model: PythonObject, args: PythonObject, context: PythonObj
     except error:
         member_free(plan, call)
         raise error^
-    var views: List[Int] = [sizes_address if c > 0 else MEMBER_HELD_NO_ARRAY]
-    var owner = member_held_view_keep(model, binding, context, pins, plan, call.state, views^, List[Float64]())
+    # THE OBJECT KEY (wave 6, audit lane A4): no query reads this state; keyed on group_sizes_'s address
+    # (MEMBER_HELD_NO_ARRAY for no group) and identity.
+    var owner = member_held_object_keep(model, binding, context, pins, plan, call.state, List[Float64]())
     var sizes = member_family_view(owner, sizes_address, c, 0, "<i4", False, context)
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, sizes, sizes_address if c > 0 else MEMBER_HELD_NO_ARRAY)
+    member_held_view_identify(owner, keys, List[Int]())
     var conn = _graph_record(_pa_view(owner, plan, call, PA_BLOCK_CONN_VAL, "<f4", context),
         _pa_view(owner, plan, call, PA_BLOCK_CONN_IDX, "<i4", context),
         _pa_view(owner, plan, call, PA_BLOCK_CONN_PTR, "<i4", context), c, c)
@@ -2876,12 +2970,16 @@ def _phenograph_public_fit(model: PythonObject, args: PythonObject, context: Pyt
     except error:
         member_free(plan, call)
         raise error^
-    var views: List[Int] = [labels_address]
-    var owner = member_held_view_keep(model, binding, context, pins, plan, call.state, views^, List[Float64]())
+    # THE OBJECT KEY (wave 6, audit lane A4): no query reads this state; keyed on labels_'s address and identity.
+    var owner = member_held_object_keep(model, binding, context, pins, plan, call.state, List[Float64]())
     var data = member_family_view(owner, data_address, m, 0, "<f4", False, context)
     var indices = member_family_view(owner, indices_address, m, 0, "<i4", False, context)
     var indptr = member_family_view(owner, indptr_address, n + 1, 0, "<i4", False, context)
-    py_setitem(fields, "labels_", member_family_view(owner, labels_address, labels_count, 0, "<i4", False, context))
+    var labels = member_family_view(owner, labels_address, labels_count, 0, "<i4", False, context)
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, labels, labels_address)
+    member_held_view_identify(owner, keys, List[Int]())
+    py_setitem(fields, "labels_", labels)
     py_setitem(fields, "n_communities_", PythonObject(communities))
     py_setitem(fields, "Q_", PythonObject(quality_value))
     py_setitem(fields, "n_iterations_", _graph_int(PythonObject(iterations)))
