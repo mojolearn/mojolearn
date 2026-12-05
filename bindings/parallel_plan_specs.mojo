@@ -50,14 +50,12 @@ comptime PARALLEL_OWNER_OPN_CD_FIT = 8
 comptime PARALLEL_OWNER_OPN_OLS_FIT = 9
 comptime PARALLEL_OWNER_OPN_RIDGE_FIT = 10
 comptime PARALLEL_OWNER_OPN_FAMILY_KMEANS_FIT = 11
-# Codes 12-17: the classes' own public operations (lane MG2, 2026-12-04; they were the plain second doors
-# family_cfb_dbscan_fit, family_mix_gmm_fit / _score_samples / _predict_proba / _predict and family_cfa_hdbscan_fit).
-comptime PARALLEL_OWNER_OPN_FAMILY_DENSITY_DBSCAN_FIT = 12
-comptime PARALLEL_OWNER_OPN_FAMILY_MIX_GMM_PUBLIC_FIT = 13
-comptime PARALLEL_OWNER_OPN_FAMILY_MIX_GMM_PUBLIC_SCORE_SAMPLES = 14
-comptime PARALLEL_OWNER_OPN_FAMILY_MIX_GMM_PUBLIC_PREDICT_PROBA = 15
-comptime PARALLEL_OWNER_OPN_FAMILY_MIX_GMM_PUBLIC_PREDICT = 16
-comptime PARALLEL_OWNER_OPN_FAMILY_HDBSCAN_PUBLIC_FIT = 17
+comptime PARALLEL_OWNER_OPN_FAMILY_CFB_DBSCAN_FIT = 12
+comptime PARALLEL_OWNER_OPN_FAMILY_MIX_GMM_FIT = 13
+comptime PARALLEL_OWNER_OPN_FAMILY_MIX_GMM_SCORE_SAMPLES = 14
+comptime PARALLEL_OWNER_OPN_FAMILY_MIX_GMM_PREDICT_PROBA = 15
+comptime PARALLEL_OWNER_OPN_FAMILY_MIX_GMM_PREDICT = 16
+comptime PARALLEL_OWNER_OPN_FAMILY_CFA_HDBSCAN_FIT = 17
 comptime PARALLEL_OWNER_OPN_FAMILY_RS_BOOTSTRAP = 18
 comptime PARALLEL_OWNER_OPN_FAMILY_RS_PERMUTATION_TEST = 19
 comptime PARALLEL_OWNER_OPN_FAMILY_RS_MONTE_CARLO_INTEGRATE = 20
@@ -150,18 +148,18 @@ def par_spec_owner_name(owner: Int) -> StaticString:
         return "ridge_fit"
     if owner == PARALLEL_OWNER_OPN_FAMILY_KMEANS_FIT:
         return "family_kmeans_fit"
-    if owner == PARALLEL_OWNER_OPN_FAMILY_DENSITY_DBSCAN_FIT:
-        return "family_density_dbscan_fit"
-    if owner == PARALLEL_OWNER_OPN_FAMILY_MIX_GMM_PUBLIC_FIT:
-        return "family_mix_gmm_public_fit"
-    if owner == PARALLEL_OWNER_OPN_FAMILY_MIX_GMM_PUBLIC_SCORE_SAMPLES:
-        return "family_mix_gmm_public_score_samples"
-    if owner == PARALLEL_OWNER_OPN_FAMILY_MIX_GMM_PUBLIC_PREDICT_PROBA:
-        return "family_mix_gmm_public_predict_proba"
-    if owner == PARALLEL_OWNER_OPN_FAMILY_MIX_GMM_PUBLIC_PREDICT:
-        return "family_mix_gmm_public_predict"
-    if owner == PARALLEL_OWNER_OPN_FAMILY_HDBSCAN_PUBLIC_FIT:
-        return "family_hdbscan_public_fit"
+    if owner == PARALLEL_OWNER_OPN_FAMILY_CFB_DBSCAN_FIT:
+        return "family_cfb_dbscan_fit"
+    if owner == PARALLEL_OWNER_OPN_FAMILY_MIX_GMM_FIT:
+        return "family_mix_gmm_fit"
+    if owner == PARALLEL_OWNER_OPN_FAMILY_MIX_GMM_SCORE_SAMPLES:
+        return "family_mix_gmm_score_samples"
+    if owner == PARALLEL_OWNER_OPN_FAMILY_MIX_GMM_PREDICT_PROBA:
+        return "family_mix_gmm_predict_proba"
+    if owner == PARALLEL_OWNER_OPN_FAMILY_MIX_GMM_PREDICT:
+        return "family_mix_gmm_predict"
+    if owner == PARALLEL_OWNER_OPN_FAMILY_CFA_HDBSCAN_FIT:
+        return "family_cfa_hdbscan_fit"
     if owner == PARALLEL_OWNER_OPN_FAMILY_RS_BOOTSTRAP:
         return "family_rs_bootstrap"
     if owner == PARALLEL_OWNER_OPN_FAMILY_RS_PERMUTATION_TEST:
@@ -224,15 +222,15 @@ def par_spec_admits(driver: Int, owner: Int) -> Bool:
     if driver == PARALLEL_DRIVER_OPN_KMEANS_FIT:
         return owner == PARALLEL_OWNER_OPN_FAMILY_KMEANS_FIT
     if driver == PARALLEL_DRIVER_OPN_DBSCAN_FIT:
-        return owner == PARALLEL_OWNER_OPN_FAMILY_DENSITY_DBSCAN_FIT
+        return owner == PARALLEL_OWNER_OPN_FAMILY_CFB_DBSCAN_FIT
     if driver == PARALLEL_DRIVER_OPN_GMM_FIT:
-        return owner == PARALLEL_OWNER_OPN_FAMILY_MIX_GMM_PUBLIC_FIT
+        return owner == PARALLEL_OWNER_OPN_FAMILY_MIX_GMM_FIT
     if driver == PARALLEL_DRIVER_OPN_GMM_PREDICT:
-        return (owner == PARALLEL_OWNER_OPN_FAMILY_MIX_GMM_PUBLIC_SCORE_SAMPLES
-                or owner == PARALLEL_OWNER_OPN_FAMILY_MIX_GMM_PUBLIC_PREDICT_PROBA
-                or owner == PARALLEL_OWNER_OPN_FAMILY_MIX_GMM_PUBLIC_PREDICT)
+        return (owner == PARALLEL_OWNER_OPN_FAMILY_MIX_GMM_SCORE_SAMPLES
+                or owner == PARALLEL_OWNER_OPN_FAMILY_MIX_GMM_PREDICT_PROBA
+                or owner == PARALLEL_OWNER_OPN_FAMILY_MIX_GMM_PREDICT)
     if driver == PARALLEL_DRIVER_OPN_HDBSCAN_FIT:
-        return owner == PARALLEL_OWNER_OPN_FAMILY_HDBSCAN_PUBLIC_FIT
+        return owner == PARALLEL_OWNER_OPN_FAMILY_CFA_HDBSCAN_FIT
     if driver == PARALLEL_DRIVER_OPN_RESAMPLE:
         return (owner == PARALLEL_OWNER_OPN_FAMILY_RS_BOOTSTRAP
                 or owner == PARALLEL_OWNER_OPN_FAMILY_RS_PERMUTATION_TEST
