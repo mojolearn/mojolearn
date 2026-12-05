@@ -26,14 +26,16 @@ table kernel the member runs), and call these for every other data operation.
 
 THE BLOCK LIST of StandardScaler: mean_, var_, scale_ -> SCALER_BLOCK_STATS rows 0..2 (views); compared: `mean_`
 and `scale_` (the door's transform read them per call; 0 for None) and the words n_features_in_, with_mean_,
-with_std_ (the door read the two flags per transform); partial_fit also checks var_ is the held block's row 1 (or
-None without with_std). `n_samples_seen_` -> SCALARS [1], [2] and the SEEN / COUNTS block, written at fit and
-partial_fit and handed to the member on every partial_fit (MEMBER_SEEN_GIVEN), never compared. A MISS (no owner:
-unpickle, clone, load; a reassigned row; a changed word) runs the door's refusals of the rows it read, imports the
-fields once (`scaler_member_state`, a per-feature n_samples_seen_ included) and re-points the non-None rows. Without
-the owner type loaded (`member_held_type_ready` False) fit and partial_fit copy the attributes
-(`scaler_member_pack`) and each transform imports once and frees. As the door: mean_ / scale_ are read-only from
-the transform that built their derived rows (`_rows_read_only`), writable again after a partial_fit.
+with_std_ (the door read the two flags per transform). `n_samples_seen_` -> SCALARS [1], [2] and the SEEN / COUNTS
+block, written at fit and partial_fit and handed to the member on every partial_fit (MEMBER_SEEN_GIVEN), never
+compared. A transform's MISS (no owner: unpickle, clone, load; a reassigned row; a changed word) runs the door's
+refusals of the rows it read, imports them once (`scaler_member_serving_state`) and re-points the rows it took.
+partial_fit never reads the hold (round 2, R2-PREP): as the door, it reads n_samples_seen_, mean_ and var_ from the
+fields, merges into a NEW state (`scaler_member_partial_state`) and publishes NEW arrays, so arrays published before
+keep their words and their read-only flag. Without the owner type loaded (`member_held_type_ready` False) fit and
+partial_fit copy the attributes (`scaler_member_pack`) and each transform imports once and frees. As the door:
+mean_ / scale_ are read-only from the transform that built their derived rows (`_rows_read_only`); a partial_fit's
+new arrays are writable until the next transform.
 
 SERIAL BY NATURE: one public operation's UNPACK and PACK; the member's kernels split the rows.
 """
@@ -45,12 +47,13 @@ from bindings.classical_arrays_door import classical_address, classical_typed, c
 from providers.python.member_held_field_unpack import held_field_address
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_exceptions_door import classical_not_fitted_class
+from bindings.classical_pandas_door import classical_admit_value
 from bindings.native_array_storage_door import native_array_unfilled
 from core.native_array_layout import NativeArrayLayout, native_matrix_shape
 from bindings.member_owner_unpack import MemberOwner
 from bindings.member_held_owner_unpack import member_held_type_ready
 from bindings.member_held_view_door import (
-    member_held_object_keep, member_held_view_identify, member_held_object_view, member_held_object_extra,
+    member_held_object_keep, member_held_view_identify, member_held_object_view,
     member_held_key, member_held_route_plan,
 )
 from bindings.member_view_array_pack import member_view_array
@@ -63,7 +66,8 @@ from bindings.scaler_lifecycle_unpack import _mode, _features, _fitted, _write_b
 from bindings.scaler_lifecycle_run import SCALER_SEEN_SOURCE_SCALAR, SCALER_SEEN_SOURCE_I64
 from providers.python.preprocessing_input_pyapi_door import ScalerInputSnapshot, scaler_operation_input
 from providers.python.member_scaler_boundary_door import (
-    scaler_member_route, scaler_member_pack, scaler_member_state, scaler_member_serving_state, scaler_member_seen,
+    scaler_member_route, scaler_member_pack, scaler_member_partial_state, scaler_member_serving_state,
+    scaler_member_seen,
     scaler_seen_view,
 )
 from core.member_abi import (
@@ -126,8 +130,8 @@ def _rows_read_only(mean: PythonObject, scale: PythonObject, readonly: Bool) rai
     """THE OLD DOOR'S HAZARD-CLASS-A PROTECTION (bindings/scaler_lifecycle_native_door.mojo `scaler_transform`): once
     the derived transform rows of mean_ / scale_ are built (the member keeps them per fitted state, from the first
     transform), each published Array that is not None is read-only, so an in-place write raises instead of being
-    silently ignored; `readonly` False: partial_fit, whose new rows the door published writable until the next
-    transform. The views are Arrays (`output_context` is NumPy-free). Only a changed flag word is written."""
+    silently ignored (partial_fit publishes new writable arrays, as the door's, so no caller clears the flag now).
+    The views are Arrays (`output_context` is NumPy-free). Only a changed flag word is written."""
     # INTEGRATION: use member_view_native_array(read_only=True)
     if mean is not None and Bool(py=mean._readonly) != readonly:
         py_setattr(mean, "_readonly", PythonObject(readonly))
@@ -139,10 +143,10 @@ def _pack_views(model: PythonObject, fields: PythonObject, run: PythonObject, pl
     entries: PythonObject, fit: Bool, mode: PythonObject, kept: List[Bool]) raises -> PythonObject:
     """PACK AS VIEWS: hand `state` to the estimator's held owner (one record write, keyed by the image selection
     `entries` and the route context `run`) and point mean_ / var_ / scale_ at views of its stats block; `fit`: the
-    door's `scaler_standard_publish` order and None rows, and the scalars. The import fallback (`fit` False)
-    re-points only the rows that are not None and that the import took from the field (`kept`, lane pyout-w6-L6c:
-    a transform's miss leaves an unread var_ it could not take as it was). Returns the owner, which frees the state
-    from here, kept or not."""
+    door's `scaler_standard_publish` order and None rows, and the scalars. `fit` False points exactly the rows
+    `kept` names at the new state: a transform's miss, the rows the import took from the field (lane pyout-w6-L6c:
+    it leaves an unread var_ it could not take as it was; a None field is never taken); partial_fit, the rows the
+    door's merge published (round 2). Returns the owner, which frees the state from here, kept or not."""
     var call = MemberCall(plan.route, state)
     var stats = 0
     var d = 0
@@ -175,7 +179,7 @@ def _pack_views(model: PythonObject, fields: PythonObject, run: PythonObject, pl
         var names = Python.tuple("mean_", "var_", "scale_")
         for k in range(3):  # small-loop(stats: the three fitted rows, once per import)
             var row = PythonObject(None)
-            if kept[k] and py_get(fields, names[k]) is not None:
+            if kept[k]:
                 row = member_view_array(owner, stats + 4 * k * d, d, 0, "<f4", output_context)
                 py_setitem(fields, names[k], row)
             published.append(row)
@@ -295,13 +299,12 @@ struct _Held(Movable):
         self.scale = scale
 
 
-def _held(model: PythonObject, fields: PythonObject, entries: PythonObject, run: PythonObject, d: Int,
-    partial: Bool) raises -> _Held:
-    """The held state of a fitted `model`: a hit when mean_ and scale_ are the held views (or None as held) and
-    n_features_in_, with_mean_, with_std_ the held words (`partial`: var_ is the same block's row 1, or None
-    without with_std); a MISS runs the door's refusals of the rows it read, imports the fields ONCE
-    (`scaler_member_state`) and keeps the state, re-pointing the non-None rows (loose: no owner type; the caller
-    frees)."""
+def _held(model: PythonObject, fields: PythonObject, entries: PythonObject, run: PythonObject, d: Int) raises -> _Held:
+    """The held state a TRANSFORM of a fitted `model` runs on: a hit when mean_ and scale_ are the held views (or
+    None as held) and n_features_in_, with_mean_, with_std_ the held words; a MISS runs the door's refusals of the
+    rows it read, imports them ONCE (`scaler_member_serving_state`) and keeps the state, re-pointing the rows it
+    took (loose: no owner type; the caller frees). partial_fit never reads the hold (round 2: it merges into a new
+    state, `standard_public_partial_fit`)."""
     var nk = scaler_keys()
     var with_mean = _bool(py_item(fields, nk[].k_with_mean_), run)
     var with_std = _bool(py_item(fields, nk[].k_with_std_), run)
@@ -312,14 +315,6 @@ def _held(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
     member_held_key(keys, scale, held_field_address(scale))
     var words: List[Float64] = [Float64(d), 1.0 if with_mean else 0.0, 1.0 if with_std else 0.0]
     var held = member_held_object_view(model, entries, run, keys, words)
-    if held.published and partial:
-        # partial_fit also reads var_: the owner's extra (the same block's row 1).
-        var spread = py_item(fields, nk[].k_var_)
-        if with_std:
-            if spread is None or not member_held_object_extra(held, 0, spread, held_field_address(spread)):
-                held.published = False
-        elif spread is not None:
-            held.published = False
     if held.published:
         # The hold's copy of the plan, moved out of the local view (round 1 COST F1 option (b), lane SHR-B): no
         # second copy per transform.
@@ -327,33 +322,19 @@ def _held(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
         swap(plan, held.plan)
         return _Held(plan^, held.state, held.keeper, False, mean, scale)
     # A MISS: the door's refusals of the rows it read, then a serving plan on the fitted mode's image and words.
-    if partial:
-        if mean is not None:
-            _ = _statistic(mean, d, "mean_", run)
-            if not with_mean and not with_std:
-                # the batch publishes no mean_ to merge with (the door's words)
-                raise Error("StandardScaler mean_ must remain a finite contiguous Float32 feature vector")
-            var spread = py_item(fields, nk[].k_var_)
-            if spread is not None:
-                _ = _statistic(spread, d, "var_", run)
-    else:
-        if with_mean and mean is None:
-            raise Error("StandardScaler mean_ is missing for a centered transform")
-        if with_std and scale is None:
-            raise Error("StandardScaler scale_ is missing for a scaled transform")
-        if mean is not None:
-            _ = _statistic(mean, d, "mean_", run)
-        if scale is not None:
-            _ = _statistic(scale, d, "scale_", run)
+    if with_mean and mean is None:
+        raise Error("StandardScaler mean_ is missing for a centered transform")
+    if with_std and scale is None:
+        raise Error("StandardScaler scale_ is missing for a scaled transform")
+    if mean is not None:
+        _ = _statistic(mean, d, "mean_", run)
+    if scale is not None:
+        _ = _statistic(scale, d, "scale_", run)
     var plan = _standard_plan(model, entries, run, _words(with_mean, with_std, py_item(fields, nk[].k_numeric_mode_)))
-    # partial_fit read var_ and n_samples_seen_ (the strict import); a transform read mean_ / scale_ alone (the
-    # serving import: no finite scan, var_ / n_samples_seen_ neither required nor tested; lane pyout-w6-L6c).
+    # A transform read mean_ / scale_ alone (the serving import: no finite scan, var_ / n_samples_seen_ neither
+    # required nor tested; lane pyout-w6-L6c).
     var kept: List[Bool] = [True, True, True]
-    var state = 0
-    if partial:
-        state = scaler_member_state(model, fields, run, PythonObject(None), plan)
-    else:
-        state = scaler_member_serving_state(fields, plan, d, run, kept)
+    var state = scaler_member_serving_state(fields, plan, d, run, kept)
     if member_held_type_ready():
         var keeper = _pack_views(model, fields, run, plan, state, entries, False, PythonObject(None), kept)
         # The re-pointed rows (None stays None).
@@ -364,8 +345,11 @@ def _held(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
 def standard_public_partial_fit(model: PythonObject, source: PythonObject, weight_source: PythonObject,
     run: PythonObject) raises -> PythonObject:
     """partial_fit of the public StandardScaler `model` on its route context `run`: on an unfitted scaler this is
-    fit; else the door's checks in its order and words, then the member's PARTIAL_FIT on the held state with the
-    fitted n_samples_seen_ as the door read it."""
+    fit; else the door's checks in its order and words (`scaler_partial_fit` at f2ed0dbf1e: the batch admission,
+    then the fitted counts and rows it read), then the member's PARTIAL_FIT on a NEW state holding the rows the
+    door read (`scaler_member_partial_state`), whose merged rows are published as NEW arrays, as the door's
+    `_copy_row`s were: an array published before keeps its words and its read-only flag (round 2, R2-PREP; the held
+    state had been merged in place since 2010e41f4c)."""
     var fields = py_fields(model)
     if not _fitted(fields):
         return standard_public_fit(model, source, weight_source, run, PythonObject(None), False)
@@ -374,24 +358,40 @@ def standard_public_partial_fit(model: PythonObject, source: PythonObject, weigh
     if (_bool(py_item(fields, nk[].k_with_mean), run) != _bool(py_item(fields, nk[].k_with_mean_), run)
             or _bool(py_item(fields, nk[].k_with_std), run) != _bool(py_item(fields, nk[].k_with_std_), run)):
         raise Error("StandardScaler partial_fit: with_mean / with_std changed since the first batch")
+    var with_mean = _bool(py_item(fields, nk[].k_with_mean_), run)
+    var with_std = _bool(py_item(fields, nk[].k_with_std_), run)
     var mode = scaler_answered_mode(py_item(fields, nk[].k_numeric_mode_), builtin_types())
     scaler_host_refuse(Bool(py=py_get(run, nk[].k_scaler_explicit_host, False)), scaler_mode_code(String(mode)),
                        "HostStandardScaler runs identical only on the host")  # RUN
     var entries = scaler_fit_entries(model, mode, run)
-    var d = _features(fields)
-    var held = _held(model, fields, entries, run, d, True)
-    var plan = MemberPlan()
-    swap(plan, held.plan)  # moved out of `_held`'s result (lane SHR-B): no third copy; `held.plan` is not read after
-    var state = held.state
-    var keeper = held.keeper
-    var loose = held.loose
-    # The fitted counts as the door read them (`_seen_view`): handed to the member, which merges with them.
-    var seen_value = py_item(fields, nk[].k_n_samples_seen_)
-    var seen = scaler_seen_view(seen_value, d, run)
-    var scalar: List[Float64] = [seen.scalar, 1.0 if seen.integral else 0.0]
+    # The batch's admission (the door's `scaler_fit_input`, before it read any fitted field).
     var batch = scaler_fit_input(source, weight_source, run, PythonObject(None))
     var x = batch.x
     var weight = batch.weight
+    # UNPACK the fitted state as the door read it: n_features_in_, the counts (`_seen_view`), mean_ and var_
+    # (`_statistic`, borrowed, alive to the end of the import), in its order and words.
+    var d = _features(fields)
+    var seen_value = py_item(fields, nk[].k_n_samples_seen_)
+    var seen = scaler_seen_view(seen_value, d, run)
+    var scalar: List[Float64] = [seen.scalar, 1.0 if seen.integral else 0.0]
+    var old_mean = PythonObject(None)
+    var old_var = PythonObject(None)
+    var rows: List[Int] = [0, 0, 0]
+    if py_item(fields, nk[].k_mean_) is not None:
+        old_mean = _statistic(py_item(fields, nk[].k_mean_), d, "mean_", run)
+        rows[0] = Int(py=classical_address(old_mean))
+        if not with_mean and not with_std:
+            # the batch publishes no mean_ to merge with (the door's admission of None, then its words)
+            classical_admit_value(PythonObject(None), run)
+            raise Error("StandardScaler mean_ must remain a finite contiguous Float32 feature vector")
+        if py_item(fields, nk[].k_var_) is not None:
+            old_var = _statistic(py_item(fields, nk[].k_var_), d, "var_", run)
+            rows[1] = Int(py=classical_address(old_var))
+    var kept = rows[0] != 0
+    var plan = _standard_plan(model, entries, run, _words(with_mean, with_std, mode))
+    var state = scaler_member_partial_state(plan, d, rows, 0)
+    _ = old_mean
+    _ = old_var
     var call = member_call_of(plan, state)
     try:
         call.x = MemberMatrix(Int(py=classical_address(x)), batch.n, batch.d)
@@ -404,32 +404,33 @@ def standard_public_partial_fit(model: PythonObject, source: PythonObject, weigh
         else:
             call.y = MemberMatrix(seen.row, 1, d)
         call.flags = MEMBER_SEEN_GIVEN
-        # RUN: the batch fit, the width refusal and the merge; the stats block is updated in place, so every
-        # view stays valid.
+        # RUN: the batch fit, the width refusal and the merge into the new state.
         _run(plan, call, MEMBER_OP_PARTIAL_FIT)
-        _ = x
-        _ = weight
-        _ = seen_value
-        # PACK: the door wrote the merged rows and n_samples_seen_.
-        if loose:
-            scaler_member_pack(model, fields, run, PythonObject(None), plan, state)
-        else:
-            var export = MemberCall(plan.route, state)
-            export.block = MEMBER_BLOCK_SCALARS
-            export.flags = 0
-            _ = member_call(plan.member, MEMBER_OP_EXPORT, export)
-            var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=export.dst.data)
-            var kind = Int(scalars[1])
-            var count = scalars[2]
-            py_setitem(fields, nk[].k_n_samples_seen_, scaler_member_seen(plan, export, kind, count, d, run))
-            # The rows changed in place and the member dropped its derived rows: writable until the next
-            # transform, as the door's new arrays were.
-            _rows_read_only(held.mean, held.scale, False)
-    finally:
-        if loose:
-            member_free(plan, call)
-    _ = keeper
+    except error:
+        member_free(plan, call)
+        raise error^
+    _ = x
+    _ = weight
+    _ = seen_value
     _ = scalar^
+    # PACK, the door's order: mean_ (a merge that kept it), var_ and scale_ (with with_std), n_samples_seen_.
+    if not member_held_type_ready():
+        try:
+            scaler_member_pack(model, fields, run, PythonObject(None), plan, state)
+        finally:
+            member_free(plan, call)
+        return model
+    var published: List[Bool] = [kept, kept and with_std, kept and with_std]
+    var keeper = _pack_views(model, fields, run, plan, state, entries, False, PythonObject(None), published)
+    var export = MemberCall(plan.route, state)
+    export.block = MEMBER_BLOCK_SCALARS
+    export.flags = 0
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, export)
+    var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=export.dst.data)
+    var kind = Int(scalars[1])
+    var count = scalars[2]
+    py_setitem(fields, nk[].k_n_samples_seen_, scaler_member_seen(plan, export, kind, count, d, run))
+    _ = keeper
     return model
 
 
@@ -451,7 +452,7 @@ def standard_public_transform(model: PythonObject, source: PythonObject, inverse
     var d = captured[].metadata.source.cols
     var fitted_d = _features(fields)
     scaler_check_features(fitted_d, d, "StandardScaler input feature count differs from fit")  # RUN
-    var held = _held(model, fields, entries, run, fitted_d, False)
+    var held = _held(model, fields, entries, run, fitted_d)
     var plan = MemberPlan()
     swap(plan, held.plan)  # moved out of `_held`'s result (lane SHR-B): no third copy; `held.plan` is not read after
     var state = held.state
