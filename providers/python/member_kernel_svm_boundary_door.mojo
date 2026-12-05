@@ -345,8 +345,8 @@ def _import(plan: MemberPlan, mut call: MemberCall, block: Int, view: MemberMatr
 
 
 def _f32_view(value: PythonObject, ndim: Int, name: String, rows: Int, cols: Int, context: PythonObject,
-              pins: PythonObject) raises -> MemberMatrix:
-    var held = admit_x(value, ndim, name, context)
+              pins: PythonObject, finite: Bool = True) raises -> MemberMatrix:
+    var held = admit_x(value, ndim, name, context, finite=finite)
     if Int(py=held.size) != rows * cols:
         raise Error("ValueError: mojolearn: the fitted " + name + " has the wrong size")
     _ = py_call(pins.append, held)
@@ -363,10 +363,18 @@ def _i32_view(value: PythonObject, name: String, count: Int, context: PythonObje
 
 
 def kernel_svm_member_state(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
-    plan: MemberPlan) raises -> Int:
+    plan: MemberPlan, query: Bool = False) raises -> Int:
     """UNPACK: a new member state holding the fitted attributes of `model`.
-    The caller frees it (`member_free`)."""
+    The caller frees it (`member_free`). `query` True (the public queries'
+    hold miss, kernel_svm_member_public_door.mojo `_ksvm_import`): the float32
+    blocks are admitted without the finite scan (below)."""
     var nk = svm_keys()
+    # wave 6 lane ANB (`query`): the old queries (f2ed0dbf1e bindings/svc_kernel_query_unpack.mojo
+    # `svc_query_unpack` :152-180 `_keep`, bindings/svc_kernel_svr_unpack.mojo `svr_query_unpack` :228-229) read
+    # dual_coef_, support_vectors_ and each pair's dual / sv by raw address, with no NaN / inf scan. Before, the
+    # import's `admit_x` (finite by default) refused a NaN or inf in any of them. Now the public miss admits them
+    # with `finite` False (the dtype cast and size checks unchanged); the META import keeps its scan.
+    var finite = not query
     if not svc_has(fields, nk[].k_dual_coef_):
         raise Error("NotFittedError: this member is not fitted yet")
     var classifier = plan.kind == 0
@@ -387,19 +395,63 @@ def kernel_svm_member_state(model: PythonObject, fields: PythonObject, context: 
     var machines = 1 if pairs is None else len(pairs)
     var table = List[Float64](length=4 * machines, fill=0.0)
     var total = 0
+    # wave 6 lane ANB (`query`, more than two classes): the old query read only `_pairs` (each pair's i, j, b,
+    # dual, sv and, precomputed, support) and classes_; never the top-level support_, support_vectors_,
+    # dual_coef_, intercept_, n_support_, n_iter_ (no member query reads their blocks either: they are export
+    # only), nor _label0 / _label1. Before, an absent, wrong-size or unconvertible one refused the query. Now
+    # the six top-level blocks are admitted first, all or none (`top`): when one cannot be, none is imported
+    # and the re-point leaves those six fields as they are (`_ksvm_pack`: nothing is published for a block the
+    # state does not hold); the two label words fall back to the multiclass fit's 0.0 / 1.0 (never published).
+    var top = True
+    var top_blocks = List[Int]()
+    var top_views = List[MemberMatrix]()
     if pairs is None:
         total = svc_int(svc_field(fields, nk[].k_n_support_, "n_support_"))
         table[1] = 1.0 if classifier else 0.0
         table[2] = svc_read_f32(svc_field(fields, nk[].k_intercept_, "intercept_"), 0)
         table[3] = Float64(total)
     else:
-        total = Int(py=svc_field(fields, nk[].k_support_, "support_").size)
+        if query:
+            try:
+                total = Int(py=svc_field(fields, nk[].k_support_, "support_").size)
+            except:
+                top = False
+        else:
+            total = Int(py=svc_field(fields, nk[].k_support_, "support_").size)
         for q in range(machines):  # driver-loop: over the class pairs (their table rows)
             var p = pairs[q]
             table[4 * q] = Float64(Int(py=py_item(p, nk[].k_i)))
             table[4 * q + 1] = Float64(Int(py=py_item(p, nk[].k_j)))
             table[4 * q + 2] = svc_float(py_item(p, nk[].k_b))
             table[4 * q + 3] = Float64(Int(py=py_item(p, nk[].k_dual).shape[1]))
+        if query and top:
+            try:
+                if total > 0:
+                    top_blocks.append(_B_SUPPORT)
+                    top_views.append(_i32_view(svc_field(fields, nk[].k_support_, "support_"), "support_", total,
+                        context, pins))
+                    if not fp:
+                        top_blocks.append(_B_VECTORS)
+                        top_views.append(_f32_view(svc_field(fields, nk[].k_support_vectors_, "support_vectors_"),
+                            2, "support_vectors_", total, cols, context, pins, finite))
+                    top_blocks.append(_B_DUAL)
+                    top_views.append(_f32_view(svc_field(fields, nk[].k_dual_coef_, "dual_coef_"), 2,
+                        "dual_coef_", k - 1, total, context, pins, finite))
+                top_blocks.append(MEMBER_BLOCK_INTERCEPT)
+                top_views.append(_f32_view(svc_field(fields, nk[].k_intercept_, "intercept_"), 1, "intercept_", 1,
+                    machines, context, pins, finite))
+                top_blocks.append(_B_N_SUPPORT)
+                top_views.append(_i32_view(svc_field(fields, nk[].k_n_support_, "n_support_"), "n_support_", k,
+                    context, pins))
+                top_blocks.append(_B_N_ITER)
+                top_views.append(_i32_view(svc_field(fields, nk[].k_n_iter_, "n_iter_"), "n_iter_", machines,
+                    context, pins))
+            except:
+                top = False
+        if not top:
+            total = 0
+            top_blocks = List[Int]()
+            top_views = List[MemberMatrix]()
     var scalars = List[Float64](length=9, fill=0.0)
     scalars[0] = Float64(plan.kind)
     scalars[1] = Float64(k)
@@ -407,7 +459,16 @@ def kernel_svm_member_state(model: PythonObject, fields: PythonObject, context: 
     scalars[3] = Float64(machines)
     scalars[4] = Float64(total)
     scalars[5] = Float64(cols)
-    if classifier:
+    if classifier and query and pairs is not None:
+        scalars[6] = 0.0
+        scalars[7] = 1.0
+        try:
+            scalars[6] = svc_float(svc_field(fields, nk[].k__label0, "_label0"))
+            scalars[7] = svc_float(svc_field(fields, nk[].k__label1, "_label1"))
+        except:
+            scalars[6] = 0.0
+            scalars[7] = 1.0
+    elif classifier:
         scalars[6] = svc_float(svc_field(fields, nk[].k__label0, "_label0"))
         scalars[7] = svc_float(svc_field(fields, nk[].k__label1, "_label1"))
     scalars[8] = 1.0 if probability else 0.0
@@ -428,10 +489,10 @@ def kernel_svm_member_state(model: PythonObject, fields: PythonObject, context: 
         if pairs is None:
             if total > 0:
                 _import(plan, call, _B_MACHINE0, _f32_view(svc_field(fields, nk[].k_dual_coef_, "dual_coef_"), 2,
-                    "dual_coef_", 1, total, context, pins))
+                    "dual_coef_", 1, total, context, pins, finite))
                 if not fp:
                     _import(plan, call, _B_MACHINE0 + 1, _f32_view(svc_field(fields, nk[].k_support_vectors_,
-                        "support_vectors_"), 2, "support_vectors_", total, cols, context, pins))
+                        "support_vectors_"), 2, "support_vectors_", total, cols, context, pins, finite))
                 _import(plan, call, _B_MACHINE0 + 2, _i32_view(svc_field(fields, nk[].k_support_, "support_"),
                     "support_", total, context, pins))
         else:
@@ -441,25 +502,30 @@ def kernel_svm_member_state(model: PythonObject, fields: PythonObject, context: 
                 if n == 0:
                     continue
                 _import(plan, call, _B_MACHINE0 + 3 * q, _f32_view(py_item(p, nk[].k_dual), 2, "a pair's duals", 1, n,
-                    context, pins))
+                    context, pins, finite))
                 _import(plan, call, _B_MACHINE0 + 3 * q + 1, _f32_view(py_item(p, nk[].k_sv), 2,
-                    "a pair's support rows", n, cols, context, pins))
+                    "a pair's support rows", n, cols, context, pins, finite))
                 _import(plan, call, _B_MACHINE0 + 3 * q + 2, _i32_view(py_item(p, nk[].k_support), "a pair's support",
                     n, context, pins))
-            if total > 0:
-                _import(plan, call, _B_SUPPORT, _i32_view(svc_field(fields, nk[].k_support_, "support_"), "support_",
-                    total, context, pins))
-                if not fp:
-                    _import(plan, call, _B_VECTORS, _f32_view(svc_field(fields, nk[].k_support_vectors_,
-                        "support_vectors_"), 2, "support_vectors_", total, cols, context, pins))
-                _import(plan, call, _B_DUAL, _f32_view(svc_field(fields, nk[].k_dual_coef_, "dual_coef_"), 2,
-                    "dual_coef_", k - 1, total, context, pins))
-            _import(plan, call, MEMBER_BLOCK_INTERCEPT, _f32_view(svc_field(fields, nk[].k_intercept_, "intercept_"),
-                1, "intercept_", 1, machines, context, pins))
-            _import(plan, call, _B_N_SUPPORT, _i32_view(svc_field(fields, nk[].k_n_support_, "n_support_"),
-                "n_support_", k, context, pins))
-            _import(plan, call, _B_N_ITER, _i32_view(svc_field(fields, nk[].k_n_iter_, "n_iter_"), "n_iter_",
-                machines, context, pins))
+            if query:
+                # The six top-level blocks admitted above (all, or none: `top`).
+                for t in range(len(top_views)):  # driver-loop: over the (at most six) top-level blocks
+                    _import(plan, call, top_blocks[t], top_views[t])
+            else:
+                if total > 0:
+                    _import(plan, call, _B_SUPPORT, _i32_view(svc_field(fields, nk[].k_support_, "support_"),
+                        "support_", total, context, pins))
+                    if not fp:
+                        _import(plan, call, _B_VECTORS, _f32_view(svc_field(fields, nk[].k_support_vectors_,
+                            "support_vectors_"), 2, "support_vectors_", total, cols, context, pins, finite))
+                    _import(plan, call, _B_DUAL, _f32_view(svc_field(fields, nk[].k_dual_coef_, "dual_coef_"), 2,
+                        "dual_coef_", k - 1, total, context, pins, finite))
+                _import(plan, call, MEMBER_BLOCK_INTERCEPT, _f32_view(svc_field(fields, nk[].k_intercept_,
+                    "intercept_"), 1, "intercept_", 1, machines, context, pins, finite))
+                _import(plan, call, _B_N_SUPPORT, _i32_view(svc_field(fields, nk[].k_n_support_, "n_support_"),
+                    "n_support_", k, context, pins))
+                _import(plan, call, _B_N_ITER, _i32_view(svc_field(fields, nk[].k_n_iter_, "n_iter_"), "n_iter_",
+                    machines, context, pins))
         call.block = 0
         call.x = MemberMatrix()
         call.flags = MEMBER_IMPORT_DONE
