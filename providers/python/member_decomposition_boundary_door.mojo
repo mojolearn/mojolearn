@@ -694,7 +694,7 @@ def _pca_new_plan(held: DecompRoute, connection: Int, context: PythonObject) rai
     return plan^
 
 
-def _pca_csr_route(mut call: MemberCall, csr_connection: Int):
+def _pca_csr_route(mut call: MemberCall, csr_connection: Int) raises:
     """The CSR call's `route.second`: the decomposition image's TruncatedSVD connection the old door connected
     for this call (`pca_csr_connection` / `pca_csr_query_connection`)."""
     call.route.second = EntryRef(tsvd_driver(csr_connection).entry,

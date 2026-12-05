@@ -222,7 +222,7 @@ def native_array_unfilled(code: String, count: Int) raises -> PythonObject:
     return result
 
 
-def native_array_keep_prefix(store: PythonObject, count: Int) -> Bool:
+def native_array_keep_prefix(store: PythonObject, count: Int) raises -> Bool:
     """Cut `store` (an array.array `native_array_unfilled` made, never
     exported) to its first `count` items WITHOUT touching its block: ob_size
     only, `allocated` and the block unchanged (the state CPython's own

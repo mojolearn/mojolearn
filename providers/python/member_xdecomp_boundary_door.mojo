@@ -2557,7 +2557,8 @@ def rp_public_fit(model: PythonObject, source: PythonObject, kind: Int, transfor
         _ = entries
         member_free(plan, call)
         _rp_refuse(error, est, kind)
-        raise _rp_fit_words(error, fields)
+        var refused = _rp_fit_words(error, fields)
+        raise refused^
     var state = call.state
     var owner = _rp_pack_views(model, fields, context, plan, state, entries, True, 0, List[Float64]())
     if not transform:
@@ -2695,7 +2696,7 @@ def rp_public_set_components(model: PythonObject, value: PythonObject) raises:
 def rp_public_getstate(model: PythonObject) raises -> PythonObject:
     """`__getstate__`: a shallow copy of the instance fields."""
     var fields = py_fields(model)
-    return py_call(fields.copy)
+    return py_call(py_attr(fields, "copy"))
 
 
 # ================================================================ THE PUBLIC DOOR: FastICA
@@ -5043,7 +5044,7 @@ def _lle_refusal(error: Error) raises -> Error:
     var change = String("(last subspace change ")
     var at = text.find(change)
     if text.find("did not settle in") >= 0 and at >= 0:
-        var start = at + len(change)
+        var start = at + change.byte_length()
         var end = text.find(")", start)
         if end > start:
             var number = py_call(bt[].t_float, PythonObject(String(text[byte=start:end])))
@@ -5052,7 +5053,7 @@ def _lle_refusal(error: Error) raises -> Error:
     var norms = String("squared norm [")
     at = text.find(norms)
     if text.find("(not unit)") >= 0 and at >= 0:
-        var start = at + len(norms)
+        var start = at + norms.byte_length()
         var end = text.find("]", start)
         if end > start:
             var items = Python.list()
@@ -5179,7 +5180,8 @@ def lle_public_fit(model: PythonObject, settings: ManifoldSettings, args: Python
         _ = binding
         _ = pins
         member_free(plan, call)
-        raise _lle_refusal(error)
+        var refused = _lle_refusal(error)
+        raise refused^
     _ = x
     var embedding = PythonObject(None)
     _ = _lle_pack_views(model, settings, binding, context, plan, call.state, pins, lle.nn, True, embedding)

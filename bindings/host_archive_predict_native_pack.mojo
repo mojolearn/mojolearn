@@ -13,7 +13,7 @@ from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_field
 from bindings.family_common_unpack import family_repr
 from bindings.family_common_pack import family_call
 from bindings.host_archive_native_door import host_archive_build
-from bindings.host_svc_native_door import host_svc_probability
+from bindings.host_svc_native_door import host_svc_require_probability
 from bindings.native_loaded_module_door import NativeModules
 from bindings.native_class_admission_door import class_record, class_admit
 
@@ -89,7 +89,7 @@ def _archive_prediction_record(model: PythonObject, method: Int, context: Python
                 raise unavailable
         elif cls_name == "HostSVC" and method == 1:
             var svc = py_item(context, nk[].k_host_archive_predict_svc_context)
-            host_svc_probability(model, fields, key, svc)
+            host_svc_require_probability(model, fields, key, svc)
         return record
     raise Error("TypeError: saved host class has no connected native prediction schema")
 

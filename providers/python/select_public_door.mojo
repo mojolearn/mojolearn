@@ -106,7 +106,7 @@ def _mask(support: MemberMatrix, d: Int) raises -> PythonObject:
     return mask
 
 
-def _kept(support: MemberMatrix, d: Int) -> Int:
+def _kept(support: MemberMatrix, d: Int) raises -> Int:
     var words = f32_ptr(support.data)
     var k = 0
     for j in range(d):  # driver-loop: over the fitted support mask (feature metadata)

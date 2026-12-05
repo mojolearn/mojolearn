@@ -625,7 +625,7 @@ def encoder_public_fit(model: PythonObject, kind: Int, values: PythonObject, ent
     if member_held_type_ready():
         var hold_words: List[Float64] = [Float64(x.cols)]
         owner = member_held_scalars_keep(model, entries, run, entries, plan, state, hold_words^)
-    var output = PythonObject(model)
+    var output = model
     try:
         if capture:
             # (inside the try, wave 7 round 3, R3-PREP: a raise here frees an unkept state; THE SAFETY RULES 4)

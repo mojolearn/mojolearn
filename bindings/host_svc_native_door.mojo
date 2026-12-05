@@ -77,7 +77,7 @@ def host_svc_admit_state(fields: PythonObject, context: PythonObject) raises:
         host_inference_scalar(py_item(pair, nk[].k_b), context)
 
 
-def host_svc_probability(model: PythonObject, fields: PythonObject, name: PythonObject, context: PythonObject) raises:
+def host_svc_require_probability(model: PythonObject, fields: PythonObject, name: PythonObject, context: PythonObject) raises:
     var nk = host_rest_keys()
     var probability = py_get(fields, nk[].k_probability, False)
     host_inference_scalar(probability, context, True)
@@ -382,7 +382,7 @@ def host_svc_attribute_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -
                         var coefficients = _svc_coefficients(model, context)
                         return coefficients.steal_data()
                     if attr != "coef_" and fields[name] is py_item(context, nk[].k_host_svc_probability_methods)[name]:
-                        host_svc_probability(model, host_tree_constructor_fields(model, context), name, context)
+                        host_svc_require_probability(model, host_tree_constructor_fields(model, context), name, context)
                     break
         var value = classical_getattribute(model, name, context)
         if not _outside(context, 0):
