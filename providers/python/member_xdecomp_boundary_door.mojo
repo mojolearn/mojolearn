@@ -628,6 +628,65 @@ def _import(plan: MemberPlan, mut call: MemberCall, fields: PythonObject, name: 
     _ = words
 
 
+# A public hold miss (after unpickle, load, clone or an assigned field) imports each field as the caller's OLD door
+# read it, and a field that door never read with `_xd_import_unread`, whose verdict says what came in:
+comptime _UNREAD_SCANNED = 0  # the field's own words, finite (what a caller that reads it would have admitted)
+comptime _UNREAD_OWN = 1  # the field's own words, not all finite (NaN / inf): imported as they are, unscanned
+comptime _UNREAD_STAND_IN = 2  # not admitted as `size` float32 words: zero words stand in; the field is left as it was
+
+
+def _xd_import_words(plan: MemberPlan, mut call: MemberCall, block: Int, address: Int, size: Int) raises:
+    call.block = block
+    call.x = MemberMatrix(address, 1, size)
+    call.flags = 0
+    _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+
+
+def _xd_import_unread(plan: MemberPlan, mut call: MemberCall, fields: PythonObject, name: String, block: Int,
+    size: Int, context: PythonObject) raises -> Int:
+    """A fitted vector the caller's old door never read: never refused (no value of it could change that call).
+    Its own `size` float32 words when they admit (first with the finite test, then without: a NaN
+    explained_variance_ratio_ of a zero-variance fit imports as it is), else `size` zero words stand in. Returns
+    the verdict (`_UNREAD_*`). Once per miss; a failed admission is caught here only."""
+    var source = py_get(fields, name)
+    var verdict = _UNREAD_STAND_IN
+    var words = PythonObject(None)
+    if source is not None and size > 0:
+        try:
+            var scanned = admit_f32(source, 1, name, context)
+            if scanned.rows == size:
+                words = scanned.array
+                verdict = _UNREAD_SCANNED
+        except:
+            verdict = _UNREAD_STAND_IN
+        if verdict == _UNREAD_STAND_IN:
+            try:
+                var own = admit_f32(source, 1, name, context, finite=False)
+                if own.rows == size:
+                    words = own.array
+                    verdict = _UNREAD_OWN
+            except:
+                verdict = _UNREAD_STAND_IN
+    if verdict == _UNREAD_STAND_IN:
+        var zeros = List[Float32](length=size + 1, fill=0.0)
+        _xd_import_words(plan, call, block, Int(zeros.unsafe_ptr()), size)
+        _ = len(zeros)
+        return verdict
+    _xd_import_words(plan, call, block, Int(py=classical_address(words)), size)
+    _ = words
+    return verdict
+
+
+def _xd_lenient_float(value: PythonObject) raises -> Float64:
+    """A fitted scalar no query reads: its float, 0.0 when absent or not a number (public misses only)."""
+    if value is None:
+        return 0.0
+    try:
+        return Float64(py=value)
+    except:
+        return 0.0
+
+
 def xdecomp_member_state(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
     plan: MemberPlan) raises -> Int:
     """UNPACK: a new member state holding the fitted attributes of `model`.
@@ -678,6 +737,79 @@ def _ipca_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) r
         _import(plan, call, fields, "var_", 1, XDECOMP_BLOCK_VAR, context)
         _import(plan, call, fields, "explained_variance_", 1, XDECOMP_BLOCK_VARIANCE, context)
         _import(plan, call, fields, "explained_variance_ratio_", 1, XDECOMP_BLOCK_RATIO, context)
+        call.block = MEMBER_BLOCK_SCALARS
+        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
+        call.flags = MEMBER_IMPORT_DONE
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    except error:
+        member_free(plan, call)
+        raise error
+    _ = len(scalars)
+    return call.state
+
+
+# The two callers of the IncrementalPCA public hold (`_ipca_hold`'s `reads`): what each one's old door read.
+comptime _IPCA_READS_QUERY = 1  # transform / inverse_transform: components_, n_features_in_, mean_, explained_variance_
+comptime _IPCA_READS_PARTIAL = 2  # partial_fit's previous state: components_, singular_values_, mean_, var_
+
+
+def _ipca_read(plan: MemberPlan, mut call: MemberCall, model: PythonObject, fields: PythonObject, key: PythonObject,
+    name: String, ndim: Int, block: Int, context: PythonObject) raises -> AdmittedX:
+    """One field the caller's old door read, as it read it (f2ed0dbf1e bindings/ipca_native_door.mojo `_attr`
+    then admit_f32 with its finite test: `_project` :280-288, `ipca_partial_fit` :242-248)."""
+    var words = admit_f32(_ipca_attr(model, fields, key), ndim, name, context)
+    _xd_import_words(plan, call, block, words.address, words.rows * words.cols)
+    return words^
+
+
+def _ipca_state_read(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan, reads: Int,
+    mut verdicts: List[Int]) raises -> Int:
+    """IMPORT on a public hold miss: what the `reads` caller's old door read, read as it read it, in its order;
+    the other fields by `_xd_import_unread` (verdicts per block in `verdicts`, index = block - components) and the
+    scalars no caller reads leniently. The count and width are components_'s shape (the old doors' `rows` /
+    `cols`), the query's width n_features_in_ (its old feature check's word). META (`_ipca_state`) unchanged."""
+    var nk = ipca_keys()
+    verdicts = List[Int](length=6, fill=_UNREAD_SCANNED)
+    var scalars = List[Float64]()
+    var call = member_new(plan)
+    try:
+        var components = _ipca_read(plan, call, model, fields, nk[].k_components_, "components_", 2,
+                                    XDECOMP_BLOCK_COMPONENTS, context)
+        var count = components.rows
+        var features = components.cols
+        _ = components^
+        if reads == _IPCA_READS_QUERY:
+            features = ipca_int(_ipca_attr(model, fields, nk[].k_n_features_in_), context)
+            verdicts[1] = _xd_import_unread(plan, call, fields, "singular_values_", XDECOMP_BLOCK_SINGULAR, count,
+                                            context)
+            _ = _ipca_read(plan, call, model, fields, nk[].k_mean_, "mean_", 1, XDECOMP_BLOCK_MEAN, context)
+            verdicts[3] = _xd_import_unread(plan, call, fields, "var_", XDECOMP_BLOCK_VAR, features, context)
+            _ = _ipca_read(plan, call, model, fields, nk[].k_explained_variance_, "explained_variance_", 1,
+                           XDECOMP_BLOCK_VARIANCE, context)
+        else:
+            _ = _ipca_read(plan, call, model, fields, nk[].k_singular_values_, "singular_values_", 1,
+                           XDECOMP_BLOCK_SINGULAR, context)
+            _ = _ipca_read(plan, call, model, fields, nk[].k_mean_, "mean_", 1, XDECOMP_BLOCK_MEAN, context)
+            _ = _ipca_read(plan, call, model, fields, nk[].k_var_, "var_", 1, XDECOMP_BLOCK_VAR, context)
+            verdicts[4] = _xd_import_unread(plan, call, fields, "explained_variance_", XDECOMP_BLOCK_VARIANCE, count,
+                                            context)
+        verdicts[5] = _xd_import_unread(plan, call, fields, "explained_variance_ratio_", XDECOMP_BLOCK_RATIO, count,
+                                        context)
+        # n_samples_seen_ (partial_fit converted it before), noise_variance_, batch_size_: read by no query
+        var seen = Float64(0.0)
+        var batch = Float64(0.0)
+        var seen_value = py_get(fields, "n_samples_seen_")
+        var batch_value = py_get(fields, "batch_size_")
+        try:
+            seen = Float64(ipca_int(seen_value, context)) if seen_value is not None else 0.0
+        except:
+            seen = 0.0
+        try:
+            batch = Float64(ipca_int(batch_value, context)) if batch_value is not None else 0.0
+        except:
+            batch = 0.0
+        scalars = [Float64(count), Float64(features), seen, _xd_lenient_float(py_get(fields, "noise_variance_")),
+            batch]
         call.block = MEMBER_BLOCK_SCALARS
         call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
         call.flags = MEMBER_IMPORT_DONE
@@ -3262,11 +3394,13 @@ def _ipca_keys(fields: PythonObject, nk: _IpcaKeysPtr) raises -> List[Int]:
 
 
 def _ipca_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
-    provider: PythonObject, fit: Bool) raises -> PythonObject:
+    provider: PythonObject, fit: Bool, verdicts: List[Int], var held_words: List[Float64]) raises -> PythonObject:
     """PACK AS VIEWS: `state` to the estimator's held owner; `fit`: n_samples_seen_, n_components_,
     n_features_in_ first (the old `_finish_fit`), then the six arrays as views of the state's rooms and
     noise_variance_ (the old `_publish` order); not `fit` (the import fallback): the six arrays re-pointed. On a
-    resident route the five arrays the old door froze are frozen. Returns the owner."""
+    resident route the five arrays the old door froze are frozen. Returns the owner. `verdicts` (the import's,
+    per block): a stand-in block is not re-pointed; a compared one is keyed from the field the user left, which
+    the owner pins (the hold's rule for a user's array held as it is). `held_words`: the hold's words."""
     var nk = ipca_keys()
     var call = MemberCall(plan.route, state)
     var scalars_view = MemberMatrix()
@@ -3283,7 +3417,17 @@ def _ipca_pack_views(model: PythonObject, fields: PythonObject, context: PythonO
     var features = Int(scalars[1])
     var seen = Int(scalars[2])
     var noise = scalars[3]
-    var owner = member_held_object_keep(model, provider, context, provider, plan, state, List[Float64]())
+    # the import's stand-ins (none after a fit): those fields stay the user's, keyed as they are and pinned
+    var stood = List[Bool](length=6, fill=False)
+    for k in range(len(verdicts)):  # driver-loop: the six fitted rooms
+        stood[k] = verdicts[k] == _UNREAD_STAND_IN
+    var left_singular = py_get(fields, nk[].k_singular_values_) if stood[1] else PythonObject(None)
+    var left_variance = py_get(fields, nk[].k_var_) if stood[3] else PythonObject(None)
+    var left_explained = py_get(fields, nk[].k_explained_variance_) if stood[4] else PythonObject(None)
+    var pins = provider
+    if stood[1] or stood[3] or stood[4]:
+        pins = Python.tuple(provider, left_singular, left_variance, left_explained)
+    var owner = member_held_object_keep(model, provider, context, pins, plan, state, held_words^)
     var output = py_item(context, nk[].k_output_context)
     var components = member_view_array(owner, blocks[0].data, count, features, "<f4", output)
     var singular = member_view_array(owner, blocks[1].data, count, 0, "<f4", output)
@@ -3293,10 +3437,19 @@ def _ipca_pack_views(model: PythonObject, fields: PythonObject, context: PythonO
     var ratio = member_view_array(owner, blocks[5].data, count, 0, "<f4", output)
     var keys = List[Int](capacity=10)
     member_held_key(keys, components, blocks[0].data)
-    member_held_key(keys, singular, blocks[1].data)
+    if stood[1]:
+        _held_field_key(keys, left_singular)
+    else:
+        member_held_key(keys, singular, blocks[1].data)
     member_held_key(keys, mean, blocks[2].data)
-    member_held_key(keys, variance, blocks[3].data)
-    member_held_key(keys, explained, blocks[4].data)
+    if stood[3]:
+        _held_field_key(keys, left_variance)
+    else:
+        member_held_key(keys, variance, blocks[3].data)
+    if stood[4]:
+        _held_field_key(keys, left_explained)
+    else:
+        member_held_key(keys, explained, blocks[4].data)
     member_held_view_identify(owner, keys, List[Int]())
     lifecycle_admit_fields(fields)
     if fit:
@@ -3304,11 +3457,15 @@ def _ipca_pack_views(model: PythonObject, fields: PythonObject, context: PythonO
         py_setitem(fields, nk[].k_n_components_, PythonObject(count))
         py_setitem(fields, nk[].k_n_features_in_, PythonObject(features))
     py_setitem(fields, nk[].k_components_, components)
-    py_setitem(fields, nk[].k_singular_values_, singular)
+    if not stood[1]:
+        py_setitem(fields, nk[].k_singular_values_, singular)
     py_setitem(fields, nk[].k_mean_, mean)
-    py_setitem(fields, nk[].k_var_, variance)
-    py_setitem(fields, nk[].k_explained_variance_, explained)
-    py_setitem(fields, nk[].k_explained_variance_ratio_, ratio)
+    if not stood[3]:
+        py_setitem(fields, nk[].k_var_, variance)
+    if not stood[4]:
+        py_setitem(fields, nk[].k_explained_variance_, explained)
+    if not stood[5]:
+        py_setitem(fields, nk[].k_explained_variance_ratio_, ratio)
     if fit:
         py_setitem(fields, nk[].k_noise_variance_, PythonObject(noise))
     if (plan.route.flags & XDECOMP_ROUTE_RESIDENT) != 0:
@@ -3321,13 +3478,21 @@ def _ipca_pack_views(model: PythonObject, fields: PythonObject, context: PythonO
     return owner
 
 
-def _ipca_hold(model: PythonObject, fields: PythonObject, connection: Int, context: PythonObject) raises -> MemberHeldView:
+def _ipca_hold(model: PythonObject, fields: PythonObject, connection: Int, context: PythonObject,
+    reads: Int) raises -> MemberHeldView:
     """THE VIEW HOLD: the held state when the five arrays are still its views and the connection's provider is the
-    one it was made for; else the six arrays imported ONCE (`_ipca_state`), kept and re-pointed to its views."""
+    one it was made for; else the six arrays imported ONCE (`_ipca_state_read`, as the `reads` caller's old door
+    read them), kept and re-pointed to its views. A state whose import admitted a block the OTHER caller reads
+    without that caller's finite test (its words [reads]; a complete one has none, as a fit's) serves only the
+    caller kind that imported it: the second lookup runs on a miss only, so a hit costs what it cost."""
     var nk = ipca_keys()
     var provider = ipca_provider(connection)
     var keys = _ipca_keys(fields, nk)
     var held = member_held_object_view(model, provider, context, keys, List[Float64]())
+    if held.published:
+        return held^
+    var partial_words: List[Float64] = [Float64(reads)]
+    held = member_held_object_view(model, provider, context, keys, partial_words)
     if held.published:
         return held^
     var plan = _ipca_public_plan(model, fields, connection, provider, context)
@@ -3335,8 +3500,16 @@ def _ipca_hold(model: PythonObject, fields: PythonObject, connection: Int, conte
     words[0] = Float64(XDECOMP_KIND_IPCA)
     words[2] = 0.0
     plan.params = words^
-    var state = _ipca_state(fields, context, plan)
-    held.keeper = _ipca_pack_views(model, fields, context, plan, state, provider, False)
+    var verdicts = List[Int]()
+    var state = _ipca_state_read(model, fields, context, plan, reads, verdicts)
+    # complete: every block the other caller reads came in with that caller's finite test
+    var complete = verdicts[1] == _UNREAD_SCANNED and verdicts[3] == _UNREAD_SCANNED
+    if reads == _IPCA_READS_PARTIAL:
+        complete = verdicts[4] == _UNREAD_SCANNED
+    var held_words = List[Float64]()
+    if not complete:
+        held_words.append(Float64(reads))
+    held.keeper = _ipca_pack_views(model, fields, context, plan, state, provider, False, verdicts, held_words^)
     held.plan = plan^
     held.state = state
     held.published = True
@@ -3399,7 +3572,7 @@ def ipca_public_fit(model: PythonObject, source: PythonObject, context: PythonOb
     except error:
         member_free(plan, call)
         raise error^
-    _ = _ipca_pack_views(model, fields, context, plan, call.state, provider, True)
+    _ = _ipca_pack_views(model, fields, context, plan, call.state, provider, True, List[Int](), List[Float64]())
     return x^
 
 
@@ -3424,7 +3597,7 @@ def ipca_public_partial_fit(model: PythonObject, source: PythonObject, context: 
         _ = _ipca_attr(model, fields, nk[].k_singular_values_)
         _ = _ipca_attr(model, fields, nk[].k_mean_)
         _ = _ipca_attr(model, fields, nk[].k_var_)
-        var held = _ipca_hold(model, fields, connection, context)
+        var held = _ipca_hold(model, fields, connection, context, _IPCA_READS_PARTIAL)
         previous = held.state
         prior = held.keeper  # the previous state stays alive through the partial fit
     var provider = ipca_provider(connection)
@@ -3448,7 +3621,7 @@ def ipca_public_partial_fit(model: PythonObject, source: PythonObject, context: 
         raise error^
     _ = words[0]
     _ = x^
-    _ = _ipca_pack_views(model, fields, context, plan, call.state, provider, True)
+    _ = _ipca_pack_views(model, fields, context, plan, call.state, provider, True, List[Int](), List[Float64]())
     _ = prior
     return model
 
@@ -3460,7 +3633,7 @@ def ipca_public_query(model: PythonObject, x: AdmittedX, inverse: Bool, context:
     var fields = py_fields(model)
     lifecycle_admit_fields(fields)
     var connection = ipca_connection(model, fields, context)
-    var held = _ipca_hold(model, fields, connection, context)
+    var held = _ipca_hold(model, fields, connection, context, _IPCA_READS_QUERY)
     var shape = py_item(fields, nk[].k_components_).shape
     var count = Int(py=shape[0])
     var features = Int(py=shape[1])

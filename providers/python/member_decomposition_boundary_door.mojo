@@ -776,7 +776,11 @@ def _pca_pack_views(model: PythonObject, state: PythonObject, context: PythonObj
         raise error^
     var has_components = keep > 0
     var words: List[Float64] = [1.0 if whiten else 0.0, Float64(rows), Float64(cols), Float64(keep)]
-    var owner = member_held_object_keep(model, provider, context, provider, plan, member_state, words^)
+    # a compared field left as the user's (a stand-in) is keyed as it is, so the owner pins it (the hold's rule)
+    var pins = provider
+    if (stand_in & (_STAND_VARIANCE | _STAND_SINGULAR)) != 0:
+        pins = Python.tuple(provider, py_get(state, nk[].k_explained_variance_), py_get(state, nk[].k_singular_values_))
+    var owner = member_held_object_keep(model, provider, context, pins, plan, member_state, words^)
     var components = member_view_array(owner, blocks[0], keep, cols, "<f4", context)
     var mean = member_view_array(owner, blocks[1], cols, 0, "<f4", context)
     var variance = member_view_array(owner, blocks[2], keep, 0, "<f4", context)
