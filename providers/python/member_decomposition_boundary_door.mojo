@@ -1177,8 +1177,15 @@ def pca_public_query(model: PythonObject, source: PythonObject, inverse: Bool, c
                 call.x = MemberMatrix(csr.request_block(False, 0, 0, 0), csr.rows, csr.cols)
                 call.dst = MemberMatrix(Int(py=sequential_address(output)), csr.rows, count)
                 call.flags = MEMBER_X_CSR
-                with GILReleased(py):
-                    _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
+                try:
+                    with GILReleased(py):
+                        _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
+                except released_error:
+                    # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                    _ = csr
+                    _ = held.keeper
+                    _ = output
+                    raise released_error^
                 csr.keep_alive()
                 _ = held.keeper
                 return output
@@ -1208,8 +1215,15 @@ def pca_public_query(model: PythonObject, source: PythonObject, inverse: Bool, c
         # explained_variance_): the member tests the plan route's PCA_CAP_* word (wave 4f; the old order costs
         # the same on the success path: one capability word test either way)
         call.flags = MEMBER_STATE_UNTESTED
-    with GILReleased(py):
-        _ = member_call(held.plan.member, MEMBER_OP_INVERSE_TRANSFORM if inverse else MEMBER_OP_TRANSFORM, call)
+    try:
+        with GILReleased(py):
+            _ = member_call(held.plan.member, MEMBER_OP_INVERSE_TRANSFORM if inverse else MEMBER_OP_TRANSFORM, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = x
+        _ = held.keeper
+        _ = output
+        raise released_error^
     _ = x^
     _ = held.keeper
     return output
@@ -1568,8 +1582,16 @@ def tsvd_public_query(model: PythonObject, source: PythonObject, inverse: Bool,
         back.x = MemberMatrix(z.address, z_rows, nc_in)
         back.dst = MemberMatrix(tsvd_address(restored, context), z_rows, nf)
         back.flags = _tsvd_query_freeze(fields, hold.plan.route.flags)
-        with GILReleased(py):
-            _ = member_call(hold.plan.member, MEMBER_OP_INVERSE_TRANSFORM, back)
+        try:
+            with GILReleased(py):
+                _ = member_call(hold.plan.member, MEMBER_OP_INVERSE_TRANSFORM, back)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = fields
+            _ = z
+            _ = restored
+            _ = hold.keeper
+            raise released_error^
         _ = z^
         _ = hold.keeper
         return restored
@@ -1594,8 +1616,16 @@ def tsvd_public_query(model: PythonObject, source: PythonObject, inverse: Bool,
                 sparse.x = MemberMatrix(csr.request_block(False, 0, 0, 0), csr.rows, csr.cols)
                 sparse.dst = MemberMatrix(tsvd_address(projected, context), csr.rows, csr_nc)
                 sparse.flags = MEMBER_X_CSR
-                with GILReleased(py):
-                    _ = member_call(csr_hold.plan.member, MEMBER_OP_TRANSFORM, sparse)
+                try:
+                    with GILReleased(py):
+                        _ = member_call(csr_hold.plan.member, MEMBER_OP_TRANSFORM, sparse)
+                except released_error:
+                    # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                    _ = fields
+                    _ = projected
+                    _ = csr
+                    _ = csr_hold.keeper
+                    raise released_error^
                 csr.keep_alive()
                 _ = csr_hold.keeper
                 return projected
@@ -1613,8 +1643,15 @@ def tsvd_public_query(model: PythonObject, source: PythonObject, inverse: Bool,
     call.x = MemberMatrix(admitted.address, rows, cols)
     call.dst = MemberMatrix(tsvd_address(out, context), rows, nc)
     call.flags = (MEMBER_X_FINITE if admitted.finite else 0) | _tsvd_query_freeze(fields, hold.plan.route.flags)
-    with GILReleased(py):
-        _ = member_call(hold.plan.member, MEMBER_OP_TRANSFORM, call)
+    try:
+        with GILReleased(py):
+            _ = member_call(hold.plan.member, MEMBER_OP_TRANSFORM, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = admitted
+        _ = out
+        _ = hold.keeper
+        raise released_error^
     _ = admitted^
     _ = hold.keeper
     return out

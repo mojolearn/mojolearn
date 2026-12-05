@@ -706,6 +706,10 @@ def pls_member_fit(model: PythonObject, context: PythonObject, fields: PythonObj
             if Int(notices[k]) == MEMBER_NOTICE_PLS_RESIDUAL:
                 pls_fit_warn(Int(notices[k + 1]), context)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = tx
+        _ = ty
+        _ = entries
         member_free(plan, call)
         raise error^
     _ = _pls_pack_views(model, fields, state, context, entries, plan, call.state, True, one_d)
@@ -836,8 +840,17 @@ def pls_member_query(model: PythonObject, operation: Int, args: PythonObject, co
             call.flags |= MEMBER_PAIRED
     else:
         raise Error("unknown native PLS operation")
-    with GILReleased(Python()):
-        _ = member_call(held.plan.member, member_op, call)
+    try:
+        with GILReleased(Python()):
+            _ = member_call(held.plan.member, member_op, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = second_source
+        _ = held.keeper
+        _ = second
+        _ = first
+        _ = y_pin
+        raise released_error^
     # The held state, X and Y outlive RUN.
     _ = held.keeper
     _ = x

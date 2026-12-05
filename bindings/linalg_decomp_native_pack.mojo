@@ -104,8 +104,16 @@ def randomized_svd_call(args: PythonObject, device: FunctionDevice, context: Pyt
     var addresses: List[Int] = [Int(py=classical_address(array)), Int(py=classical_address(u)),
                                 Int(py=classical_address(s)), Int(py=classical_address(vt))]
     var py = Python()
-    with GILReleased(py):
-        ld_rsvd_run(kit, addresses, params)
+    try:
+        with GILReleased(py):
+            ld_rsvd_run(kit, addresses, params)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = s
+        _ = u
+        _ = vt
+        _ = array
+        raise released_error^
     _ = array  # keep the Python object alive through the native call above
     _ = u
     _ = s
@@ -171,8 +179,14 @@ def _resident_solve(mut kit: DKit, da: Int, dlu: Int, dp: Int, n: Int, b: Python
     var b_address = Int(py=classical_address(array))
     var out_address = Int(py=out._addr)
     var py = Python()
-    with GILReleased(py):
-        ld_resident_solve_run(kit, b_address, out_address, da, dlu, dp, n, nrhs, refine)
+    try:
+        with GILReleased(py):
+            ld_resident_solve_run(kit, b_address, out_address, da, dlu, dp, n, nrhs, refine)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = out
+        _ = array
+        raise released_error^
     _ = array  # keep the Python object alive through the native call above
     _ = out  # keep the Python object alive through the native call above
     return out
@@ -200,10 +214,17 @@ def solve_call(args: PythonObject, device: FunctionDevice, context: PythonObject
                 raise Error("b has " + String(kit.nrows(bm)) + " rows, the factorization has " + String(n))
             var x = -1
             var singular = 0
-            with GILReleased(py):
-                var solved = ld_gesv_run(kit, a, bm)
-                x = solved[0]
-                singular = solved[1]
+            try:
+                with GILReleased(py):
+                    var solved = ld_gesv_run(kit, a, bm)
+                    x = solved[0]
+                    singular = solved[1]
+            except released_error:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = door
+                _ = a_source
+                _ = b
+                raise released_error^
             if singular != 0:
                 _singular_warning(singular, 2)
             return decomp_kit_out_shape(door, kit, x, Python.tuple(n)) if vec else decomp_kit_publish(door, kit, x)
@@ -231,12 +252,23 @@ def solve_call(args: PythonObject, device: FunctionDevice, context: PythonObject
             var piv_address = Int(py=piv_array._addr)
             var info_address = Int(py=info._addr)
             var rc = 0
-            with GILReleased(py):
-                var buffers = ld_device_buffers(kit, n)
-                da = buffers[0]
-                dlu = buffers[1]
-                dp = buffers[2]
-                rc = ld_dev_lu_factor_run(kit, a_address, lu_address, piv_address, info_address, da, dlu, dp, n)
+            try:
+                with GILReleased(py):
+                    var buffers = ld_device_buffers(kit, n)
+                    da = buffers[0]
+                    dlu = buffers[1]
+                    dp = buffers[2]
+                    rc = ld_dev_lu_factor_run(kit, a_address, lu_address, piv_address, info_address, da, dlu, dp, n)
+            except released_error:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = door
+                _ = info
+                _ = array
+                _ = lu_array
+                _ = piv_array
+                _ = a_source
+                _ = b
+                raise released_error^
             _ = array  # keep the Python object alive through the native call above
             if rc < 0:
                 raise Error("a: input must be finite; NaN/inf are unsupported")
@@ -254,11 +286,17 @@ def solve_call(args: PythonObject, device: FunctionDevice, context: PythonObject
             var lu = -1
             var piv = -1
             var info = 0
-            with GILReleased(py):
-                var factor = kit.lu(a)
-                lu = factor[0]
-                piv = factor[1]
-                info = factor[2]
+            try:
+                with GILReleased(py):
+                    var factor = kit.lu(a)
+                    lu = factor[0]
+                    piv = factor[1]
+                    info = factor[2]
+            except released_error:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = door
+                _ = b
+                raise released_error^
             if info != 0:
                 _singular_warning(info, 2)
             lu_array = decomp_kit_publish(door, kit, lu)
@@ -287,8 +325,13 @@ def solve_call(args: PythonObject, device: FunctionDevice, context: PythonObject
             raise Error("b has " + String(kit.nrows(bm)) + " rows, the factorization has " + String(n))
         var refine = qfix_a >= 0 and kit.nrows(qfix_a) == n and kit.ncols(qfix_a) == n and (qf & 4) != 0
         var x = -1
-        with GILReleased(py):
-            x = ld_lu_solve_run(kit, l, piv_address, bm, 0, qfix_a if refine else -1)
+        try:
+            with GILReleased(py):
+                x = ld_lu_solve_run(kit, l, piv_address, bm, 0, qfix_a if refine else -1)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = door
+            raise released_error^
         return decomp_kit_out_shape(door, kit, x, Python.tuple(n)) if vec else decomp_kit_publish(door, kit, x)
     finally:
         kit.close()
@@ -319,8 +362,13 @@ def lstsq_call(args: PythonObject, device: FunctionDevice, context: PythonObject
         var bm = decomp_door_borrow(door, kit, b_array, m, nrhs)
         var out = LstsqOut(-1, -1, 0, -1)
         var py = Python()
-        with GILReleased(py):
-            out = ld_lstsq_run(kit, a, bm, rcond)
+        try:
+            with GILReleased(py):
+                out = ld_lstsq_run(kit, a, bm, rcond)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = door
+            raise released_error^
         var resid = _typed(Python.tuple(0), "<f4", "f", 4, context)
         if out.resid >= 0:
             resid = decomp_kit_out_shape(door, kit, out.resid, Python.tuple(nrhs))
@@ -379,9 +427,22 @@ def lu_factor_call(args: PythonObject, device: FunctionDevice, context: PythonOb
             var info_address = Int(py=info._addr)
             var ids: List[Int] = [Int(py=da.id), Int(py=dlu.id), Int(py=dp.id)]
             var rc = 0
-            with GILReleased(py):
-                rc = ld_dev_lu_factor_run(kit, a_address, lu_address, piv_address, info_address, ids[0], ids[1],
-                                          ids[2], n)
+            try:
+                with GILReleased(py):
+                    rc = ld_dev_lu_factor_run(kit, a_address, lu_address, piv_address, info_address, ids[0], ids[1],
+                                              ids[2], n)
+            except released_error:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = dp
+                _ = dlu
+                _ = lu_array
+                _ = door
+                _ = info
+                _ = array
+                _ = a_source
+                _ = piv_array
+                _ = da
+                raise released_error^
             _ = array  # keep the Python object alive through the native call above
             if rc < 0:
                 raise Error("a: input must be finite; NaN/inf are unsupported")
@@ -406,11 +467,16 @@ def lu_factor_call(args: PythonObject, device: FunctionDevice, context: PythonOb
         var lu = -1
         var piv = -1
         var info = 0
-        with GILReleased(py):
-            var factor = kit.lu(a)
-            lu = factor[0]
-            piv = factor[1]
-            info = factor[2]
+        try:
+            with GILReleased(py):
+                var factor = kit.lu(a)
+                lu = factor[0]
+                piv = factor[1]
+                info = factor[2]
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = door
+            raise released_error^
         if info != 0:
             _singular_warning(info, 2)
         var lu_array = decomp_kit_publish(door, kit, lu)
@@ -480,8 +546,13 @@ def lu_solve_call(args: PythonObject, device: FunctionDevice, context: PythonObj
             am = decomp_door_borrow(door, kit, a0, n, n)
         var x = -1
         var py = Python()
-        with GILReleased(py):
-            x = ld_lu_solve_run(kit, l, piv_address, bm, 1 if transposed else 0, am)
+        try:
+            with GILReleased(py):
+                x = ld_lu_solve_run(kit, l, piv_address, bm, 1 if transposed else 0, am)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = door
+            raise released_error^
         return decomp_kit_out_shape(door, kit, x, Python.tuple(n)) if vec else decomp_kit_publish(door, kit, x)
     finally:
         kit.close()

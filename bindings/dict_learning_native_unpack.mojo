@@ -222,9 +222,14 @@ def sparse_encode_call(args: PythonObject, context: PythonObject) raises -> Pyth
         var words = _encode_words(kit.ncols(x), kit.nrows(d), args[2], args[4], args[3], args[6], args[7], False)
         var out = -1
         var py = Python()
-        with GILReleased(py):
-            var gram = Gram(-1)
-            out = dl_sparse_encode(kit, x, d, words, init, gram)
+        try:
+            with GILReleased(py):
+                var gram = Gram(-1)
+                out = dl_sparse_encode(kit, x, d, words, init, gram)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = door
+            raise released_error^
         return decomp_kit_publish(door, kit, out)
     finally:
         kit.close()
@@ -251,14 +256,19 @@ def _sparse_encode_dev(args: PythonObject, device: FunctionDevice, held: PythonO
         var words = _encode_words(x.dim(1), d.dim(0), args[2], args[4], args[3], args[6], args[7], False)
         var out = -1
         var py = Python()
-        with GILReleased(py):
-            var init = -1
-            if has_init:
-                init = kit.adopt(w0.handle, w0.dim(0), w0.dim(1), "init")
-            var xm = kit.adopt(x.handle, x.dim(0), x.dim(1), "X")
-            var dm = kit.adopt(d.handle, d.dim(0), d.dim(1), "dictionary")
-            var gram = Gram(-1)
-            out = dl_sparse_encode(kit, xm, dm, words, init, gram)
+        try:
+            with GILReleased(py):
+                var init = -1
+                if has_init:
+                    init = kit.adopt(w0.handle, w0.dim(0), w0.dim(1), "init")
+                var xm = kit.adopt(x.handle, x.dim(0), x.dim(1), "X")
+                var dm = kit.adopt(d.handle, d.dim(0), d.dim(1), "dictionary")
+                var gram = Gram(-1)
+                out = dl_sparse_encode(kit, xm, dm, words, init, gram)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = tentries
+            raise released_error^
         return decomp_dev_out(kit, out, [kit.nrows(out), kit.ncols(out)], tentries, held)
     finally:
         kit.close()
