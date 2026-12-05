@@ -68,7 +68,7 @@ from bindings.byte_lm_trainer_native_run import (
     byte_trainer_logits, byte_trainer_logits_stateless, byte_trainer_gradients_check,
     byte_trainer_export_gradients, byte_trainer_stage_info, byte_trainer_stateless_begin,
     byte_trainer_stateless_call, byte_trainer_stateless_commit, byte_trainer_stateless_discard,
-    byte_trainer_replace,
+    byte_trainer_replace, byte_trainer_row_lengths, byte_trainer_next_indices,
 )
 from bindings.byte_lm_trainer_owner_pack import byte_lm_trainer_owner_new
 from core.entry_table import EntryRef
@@ -1405,9 +1405,7 @@ def byte_lm_logits(mut mods: NativeModules, trainer: PythonObject, args: PythonO
             var lengths = _i32(batch, context)
             row_lengths = lengths
             lengths_address = Int(py=classical_address(lengths))
-            var lengths_out = _I32P(unsafe_from_address=lengths_address)
-            for row in range(batch):  # small-loop(batch: one admitted length per row)
-                lengths_out[row] = Int32(admitted[3][row])
+            byte_trainer_row_lengths(lengths_address, admitted[3], batch)  # RUN (lane typed-core-L9 wave 6)
         var expected = batch if direct_next else batch * length * shape.vocab()
         var out = _i32(batch, context) if direct_next else (_pooled_logits(mods, fields, batch, length, shape.vocab(), context) if resident else tsa_array("f", "<f4", Python.tuple(batch, length, shape.vocab()), expected, 4, context))
         var output_address = _logits_output_address(mods, out, context)
@@ -1432,15 +1430,10 @@ def byte_lm_logits(mut mods: NativeModules, trainer: PythonObject, args: PythonO
         if written != expected:
             raise Error("RuntimeError: byte LM returned an unexpected number of logits")
         if next_bytes:
-            var indices = List[Int64](length=batch, fill=0)
-            if direct_next:
-                var source = _I32P(unsafe_from_address=output_address)
-                for row in range(batch):  # cpu-route: consume the native greedy output
-                    indices[row] = Int64(source[row])
-            else:
-                var source = _F32P(unsafe_from_address=output_address)
-                for row in range(batch):  # cpu-route: same strict first-max owner on each last real row
-                    argmax_rows_f32(source + (row * length + admitted[3][row] - 1) * shape.vocab(), 1, shape.vocab(), MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(indices.unsafe_ptr()) + row * 8))
+            # RUN: bindings/byte_lm_trainer_native_run.mojo `byte_trainer_next_indices` (the row loop and its argmax,
+            # moved there unchanged, lane typed-core-L9 wave 6); PACK: the list of ints
+            var indices = byte_trainer_next_indices(output_address, direct_next, admitted[3], batch, length,
+                                                    shape.vocab())
             result = byte_int_list_from_i64(Int(indices.unsafe_ptr()), batch)
             _ = indices^
         elif args[1] is not None:
