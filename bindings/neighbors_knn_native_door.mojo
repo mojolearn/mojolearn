@@ -115,6 +115,7 @@ from core.member_families import MEMBER_FAMILY_NEIGHBORS
 from core.neighbors_entry_table import NB_OPERATION_COUNT
 from core.neighbors_member import (
     NB_ROUTE_DOOR, NB_SCAN_INDEX, NB_QUERY_FOLD, NB_ROUTE_FP, NB_KN_RBC, NB_QUERY_KNEIGHBORS,
+    NB_KIND_RADIUS_CLASSIFIER, NB_KIND_RADIUS_REGRESSOR,
 )
 from core.member_abi import MEMBER_FAMILY_QUERY, MEMBER_I64
 # RUN (typed, no Python): the checks, refusal wording, host scans and copies.
@@ -582,18 +583,23 @@ def _knn_held(model: PythonObject, binding: PythonObject, fields: PythonObject, 
     var fp = index is None
     if fp:
         index = py_get(fields, "_fp_index")
-    # The point kinds (NearestNeighbors 2, RadiusNeighbors 3; audit lane L4e) hold the points only.
-    var supervised = kind < 2
+    # The point kinds (NearestNeighbors 2, RadiusNeighbors 3; audit lane L4e) hold the points only. The radius
+    # classifier (kind 4, lane L4f) holds the fit's class INDEX codes its vote reads (`_y_codes`), where the k-NN
+    # classifier holds its raw labels; the regressors hold `_y_cols`.
+    var supervised = kind != 2 and kind != 3
     var y_cols = PythonObject(None)
     if supervised:
-        y_cols = family_field(fields, "_y_cols")
-    var keys = List[Int](capacity=6)
+        y_cols = family_field(fields, "_y_codes" if kind == NB_KIND_RADIUS_CLASSIFIER else "_y_cols")
+    var keys = List[Int](capacity=7)
     member_held_key(keys, index, Int(py=classical_address(index)))
     if supervised:
         member_held_key(keys, y_cols, Int(py=classical_address(y_cols)))
-    # The table's words as two plain key words beside the pairs (no second list per query).
+    # The table's words as two plain key words beside the pairs (no second list per query), and whether the
+    # state is a radius estimator's (kinds 4 / 5 vote on codes; a kind 1 state over the same `_y_cols`, made by
+    # another radius path, must never answer for kind 5; lane L4f). Kinds 2 and 3 share their state.
     keys.append(key.mode)
     keys.append(key.vendor)
+    keys.append(1 if kind >= NB_KIND_RADIUS_CLASSIFIER else 0)
     var held = member_held_object_view(model, scope, scope, keys, List[Float64]())
     if held.published:
         return held^
@@ -627,7 +633,8 @@ def _knn_held(model: PythonObject, binding: PythonObject, fields: PythonObject, 
         call.x = MemberMatrix(Int(py=classical_address(index)), rows, cols)
         if supervised:
             call.y = MemberMatrix(Int(py=classical_address(y_cols)), Int(py=y_cols.shape[0]),
-                                  Int(py=y_cols.shape[1]), MEMBER_I32 if kind == 0 else MEMBER_F32)
+                                  Int(py=y_cols.shape[1]),
+                                  MEMBER_I32 if kind == 0 or kind == NB_KIND_RADIUS_CLASSIFIER else MEMBER_F32)
         call.params = Int(option.unsafe_ptr())
         call.param_count = 1
         call.flags = NB_ROUTE_DOOR
@@ -649,10 +656,24 @@ def _knn_held(model: PythonObject, binding: PythonObject, fields: PythonObject, 
 def knn_member_kind(fields: PythonObject, radius_family: Bool) raises -> Int:
     """The member kind of a neighbor estimator's door-route state (audit lane L4e): a k-NN or radius
     classifier 0 / regressor 1 (they hold `_y_cols`; the classifier's fit keeps `_classes_list`), else the
-    point kinds: RadiusNeighbors 3 for the radius family, NearestNeighbors 2. One or two dictionary reads."""
+    point kinds: RadiusNeighbors 3 for the radius family, NearestNeighbors 2. One or two dictionary reads.
+    The radius estimators' own queries ask for their kinds 4 / 5 instead (`knn_radius_estimator_kind`)."""
     if py_get(fields, "_y_cols") is not None:
         return _knn_member_kind(fields)
     return 3 if radius_family else 2
+
+
+def knn_radius_estimator_kind(fields: PythonObject) raises -> Int:
+    """The member kind of a fitted RadiusNeighborsClassifier (4: its fit keeps `_classes_list`) or
+    RadiusNeighborsRegressor (5) whose public query runs its vote on the state (lane L4f, wave 6); -1 for a
+    RadiusNeighbors (no `_y_cols`: its point kind, as before) and for a classifier whose fit stopped before its
+    class tables (no `_y_codes`: its radius search keeps the labels' kind 0, as before). Two or three
+    dictionary reads."""
+    if py_get(fields, "_y_cols") is None:
+        return -1
+    if _knn_member_kind(fields) != 0:
+        return NB_KIND_RADIUS_REGRESSOR
+    return NB_KIND_RADIUS_CLASSIFIER if py_get(fields, "_y_codes") is not None else -1
 
 
 # TOMBSTONE (audit lane L4e, wave 6): `_knn_member_handle` (the k-NN classes' kneighbors read their state's

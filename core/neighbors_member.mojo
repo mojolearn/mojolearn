@@ -29,7 +29,9 @@ as a final estimator (RFE with no elimination round, scikit-learn's
 
 MEMBER_OP_NEW parameters (Float64 words, count 6): [0] kind (0
 KNeighborsClassifier, 1 KNeighborsRegressor, 2 NearestNeighbors, 3
-RadiusNeighbors; kinds 2 and 3 read only [2], -1 for no metric input check),
+RadiusNeighbors; kinds 2 and 3 read only [2], -1 for no metric input check;
+4 RadiusNeighborsClassifier and 5 RadiusNeighborsRegressor, THE DOOR ROUTE
+only, lane L4f: NB_KIND_RADIUS_* below the imports),
 [1] n_neighbors, [2] metric
 code (the brute-force distance codes of neighbors/neighbors_knn_run.mojo:
 0 sqeuclidean, 1 euclidean, 2 cosine, 3 manhattan, 6 inner_product,
@@ -154,6 +156,8 @@ from neighbors.neighbors_knn_run import knn_search_run, knn_rbc_search_run
 from neighbors.radius_run import RadiusRequest, radius_count_run, radius_fill_run, radius_sort_run
 from neighbors.radius_run import radius_widen_run
 from neighbors.fp_run import fp_query_admit_run, fp_radius_count_into, fp_radius_emit_from
+# The radius estimators' vote (lane L4f, wave 6): NB_QUERY_RADIUS_VOTE.
+from neighbors.radius_vote import RnVoteRequest, nb_radius_classify_call, nb_radius_regress_call
 
 comptime _CHUNK = 256
 # ---------------------------------------------------------------- THE DOOR ROUTE
@@ -244,10 +248,35 @@ comptime NB_QUERY_KNEIGHBORS = 1
 #: reads: the plan the door kept between its two passes), its x_neighbors entry `route.second`.
 comptime NB_QUERY_RADIUS_COUNT = 2
 comptime NB_QUERY_RADIUS_FILL = 3
+#: NB_QUERY_RADIUS_VOTE (lane L4f, wave 6; moved from bindings/radius_estimators_door.mojo `_rn_classify` /
+#: `_rn_regress`' RUN: the request and the one NB_OP_RADIUS_CLASSIFY / NB_OP_RADIUS_REGRESS entry call): the
+#: radius estimators' vote over the CSR their COUNT / FILL just wrote, on a door-route state of kind 4
+#: (RadiusNeighborsClassifier: its targets are the fit's class INDEX codes `_y_codes`, outputs x rows int32) or
+#: 5 (RadiusNeighborsRegressor: `_y_cols`, outputs x rows float32). Words [1] the edge count; THE FAMILY WORD:
+#: NB_RADIUS_SELF (X=None: each query row leaves itself out), NB_VOTE_PROBA (predict_proba), NB_VOTE_WEIGHTED
+#: (weights='distance'), NB_VOTE_OUTLIER (an outlier label is set). Operands: `x` the int32 row starts (1 x
+#: n_queries + 1), `y` the int64 ids and `weights` the float32 distances (1 x max(edges, 1) each), `dst` the
+#: per-row results (the classifier's int32 labels max(n_queries, 1) x outputs; the regressor's float32
+#: n_queries x outputs), `column_index` the int32 per-row neighbour counts (1 x max(n_queries, 1)); the
+#: classifier only: `row_index` its float32 probability blocks (1 x max(n_queries * the counts' sum, 1), the
+#: door's buffer, passed on predict too as the door passed it), `call.classes` the outputs it votes on (at
+#: most the fitted outputs, as the door counted `_classes_list`) and `call.class_counts` the address of
+#: 2 * outputs + 2 Int words: each output's class count, each output's outlier class column (-1: none), then
+#: the addresses of the int32 class values (`_class_values`) and outlier values (`_outlier_values`). The
+#: entry's host or device column runs the vote; the GIL is the caller's to release.
+comptime NB_QUERY_RADIUS_VOTE = 4
 #: THE FAMILY WORD's bits of the family queries.
 comptime NB_KN_RBC = 8
 comptime NB_RADIUS_SELF = 16
 comptime NB_RADIUS_SORT = 32
+comptime NB_VOTE_PROBA = 64
+comptime NB_VOTE_WEIGHTED = 128
+comptime NB_VOTE_OUTLIER = 256
+#: The radius estimators' kinds (lane L4f, wave 6): door-route states only (their public fit keeps its label
+#: steps; the state is made at the first query, borrowing `_index` and the targets above). A META fit of either
+#: kind is refused: no meta caller reaches them (their classes carry no `_mojolearn_member` mark).
+comptime NB_KIND_RADIUS_CLASSIFIER = 4
+comptime NB_KIND_RADIUS_REGRESSOR = 5
 #: The scope cache's family prefix of the k-NN folds (on model selection's fold store, the KMeans fold store's
 #: transport entry: core/kmeans_fold_transport.mojo).
 comptime NB_FOLD_PREFIX = "neighbors_fold"
@@ -415,7 +444,7 @@ def _mint(words: MutPointer[Float64, MutUntrackedOrigin]) raises -> Int:
         var slot = _SlotPtr(unsafe_from_address=_slot_address(index))
         slot[].generation += 1
         slot[].live = True
-        slot[].regressor = words[0] == 1.0
+        slot[].regressor = words[0] == 1.0 or words[0] == Float64(NB_KIND_RADIUS_REGRESSOR)
         slot[].kind = Int(words[0])
         slot[].unsupervised = words[0] == 2.0 or words[0] == 3.0
         slot[].k = Int(words[1])
@@ -481,6 +510,10 @@ def _name(slot: _SlotPtr) -> String:
         return String("NearestNeighbors")
     if slot[].kind == 3:
         return String("RadiusNeighbors")
+    if slot[].kind == NB_KIND_RADIUS_CLASSIFIER:
+        return String("RadiusNeighborsClassifier")
+    if slot[].kind == NB_KIND_RADIUS_REGRESSOR:
+        return String("RadiusNeighborsRegressor")
     return String("KNeighborsRegressor") if slot[].regressor else String("KNeighborsClassifier")
 
 
@@ -743,6 +776,8 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     if (call[].flags & NB_ROUTE_DOOR) != 0:
         _fit_door(slot, call)
         return
+    if slot[].kind >= NB_KIND_RADIUS_CLASSIFIER:
+        raise Error("member ABI: a " + _name(slot) + " member fits on its door's form only")
     slot[].door_route = False
     slot[].fp = False
     if slot[].unsupervised:
@@ -1281,6 +1316,9 @@ def _door_query(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         raise Error("NotFittedError: mojolearn: call fit before predict")
     if not slot[].door_route:
         raise Error("member ABI: a " + estimator + " member queries on the door's form only after a door-form fit")
+    if slot[].kind >= NB_KIND_RADIUS_CLASSIFIER:
+        raise Error("member ABI: a " + estimator + " member votes on its radius rows (NB_QUERY_RADIUS_VOTE), "
+            + "never on k nearest neighbours")
     if operation == MEMBER_OP_PREDICT_PROBA and slot[].regressor:
         member_unsupported(estimator, MEMBER_OP_PREDICT_PROBA)
     # Seven words: the six (kind, n_neighbors, metric, metric argument, weights, query_tile), THE FAMILY WORD.
@@ -1509,6 +1547,67 @@ def _door_radius(slot: _SlotPtr, call: _CallPtr, which: Int) raises:
         _ = len(ids)
 
 
+def _door_radius_vote(slot: _SlotPtr, call: _CallPtr) raises:
+    """NB_QUERY_RADIUS_VOTE (see its constant). Moved unchanged (file:line at 2ca8738664):
+    bindings/radius_estimators_door.mojo `_rn_classify` :463-471 (the RnVoteRequest over the search's CSR, the
+    fit's codes, class values and outlier values, and NB_OP_RADIUS_CLASSIFY) and `_rn_regress` :536-543
+    (`_y_cols` and NB_OP_RADIUS_REGRESS). The training rows are the state's (`slot.rows`: the borrowed targets
+    were checked to hold that many columns at the fit, where the door read `n_samples_fit_`, the same count).
+    Per query row and neighbour nothing is added: the entry's vote runs as the door called it."""
+    var estimator = _name(slot)
+    var family = _door_family_state(slot, call, estimator)
+    if slot[].kind < NB_KIND_RADIUS_CLASSIFIER:
+        raise Error("member ABI: a " + estimator + " member's state votes on no radius rows")
+    var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+    var nnz = Int(words[1])
+    var starts = call[].x
+    if not starts.dense_host(MEMBER_I32) or starts.rows * starts.cols < 1:
+        raise Error("ValueError: the radius vote reads the int32 row starts (n_queries + 1 words)")
+    var nq = starts.rows * starts.cols - 1
+    if nnz < 0 or (nnz > 0 and (not call[].y.dense_host(MEMBER_I64) or call[].y.rows * call[].y.cols < nnz
+            or not call[].weights.dense_host(MEMBER_F32) or call[].weights.rows * call[].weights.cols < nnz)):
+        raise Error("ValueError: the radius vote reads the edges' int64 ids and float32 distances")
+    var counts = call[].column_index
+    if not counts.dense_host(MEMBER_I32) or counts.rows * counts.cols < max(nq, 1):
+        raise Error("ValueError: the radius vote writes one int32 neighbour count per query row")
+    var weighted = (family & NB_VOTE_WEIGHTED) != 0
+    var skip = (family & NB_RADIUS_SELF) != 0
+    var entry = call[].route.entry.call
+    if slot[].regressor:
+        var outputs = slot[].outputs
+        if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != nq or call[].dst.cols != outputs:
+            raise Error("ValueError: the prediction buffer holds one value per row of X and output")
+        var request = RnVoteRequest(starts.data, call[].y.data, call[].weights.data, slot[].targets_addr,
+            call[].dst.data, 0, counts.data, 0, 0, slot[].rows, nq, nnz, outputs, False, weighted, skip, False,
+            List[Int](), List[Int]())
+        nb_radius_regress_call(entry, request)
+        return
+    # The classifier: the outputs the caller counted (`_classes_list`), at most the fitted ones (the door's
+    # entry read the codes past their end otherwise), and their class counts and outlier columns.
+    var n_out = call[].classes
+    if n_out < 0 or n_out > slot[].outputs or call[].class_counts == 0:
+        raise Error("TypeError: neighbor classes must be the native list fit stored")
+    var table = _IntP(unsafe_from_address=call[].class_counts)
+    var n_classes = List[Int](capacity=n_out)
+    var outlier_cols = List[Int](capacity=n_out)
+    var total = 0
+    for j in range(n_out):  # small-loop(the outputs' class counts and outlier columns)
+        n_classes.append(table.unsafe_load(j))
+        outlier_cols.append(table.unsafe_load(n_out + j))
+        total += table.unsafe_load(j)
+    var values = table.unsafe_load(2 * n_out)
+    var outliers = table.unsafe_load(2 * n_out + 1)
+    if not call[].dst.dense_host(MEMBER_I32) or call[].dst.rows * call[].dst.cols < max(nq, 1) * n_out:
+        raise Error("ValueError: the label buffer holds one int32 label per row of X and output")
+    var proba = call[].row_index
+    if not proba.dense_host(MEMBER_F32) or proba.rows * proba.cols < max(nq * total, 1):
+        raise Error("ValueError: the probability buffer holds every output's class probabilities per row of X")
+    var request = RnVoteRequest(starts.data, call[].y.data, call[].weights.data, slot[].targets_addr,
+        call[].dst.data, proba.data, counts.data, values, outliers, slot[].rows, nq, nnz, n_out,
+        (family & NB_VOTE_PROBA) != 0, weighted, skip, (family & NB_VOTE_OUTLIER) != 0, n_classes^, outlier_cols^)
+    nb_radius_classify_call(entry, request)
+
+
 def _door_family(slot: _SlotPtr, call: _CallPtr) raises:
     """THE DOOR ROUTE's family queries (MEMBER_FAMILY_QUERY on MEMBER_OP_PREDICT, `call.block`)."""
     var which = call[].block
@@ -1516,6 +1615,8 @@ def _door_family(slot: _SlotPtr, call: _CallPtr) raises:
         _door_kneighbors(slot, call)
     elif which == NB_QUERY_RADIUS_COUNT or which == NB_QUERY_RADIUS_FILL:
         _door_radius(slot, call, which)
+    elif which == NB_QUERY_RADIUS_VOTE:
+        _door_radius_vote(slot, call)
     else:
         raise Error("member ABI: a k-NN member has no family query " + String(which))
 
@@ -1724,7 +1825,9 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
             raise Error("member ABI: a k-NN member takes six parameters (kind, n_neighbors, metric, "
                 + "metric argument, weights, query_tile)")
         var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-        if words[0] != 0.0 and words[0] != 1.0 and words[0] != 2.0 and words[0] != 3.0:
+        # Kinds 4 / 5 (lane L4f): the radius estimators' door-route states.
+        if words[0] != 0.0 and words[0] != 1.0 and words[0] != 2.0 and words[0] != 3.0 and words[0] != Float64(
+                NB_KIND_RADIUS_CLASSIFIER) and words[0] != Float64(NB_KIND_RADIUS_REGRESSOR):
             raise Error("member ABI: unknown k-NN member kind")
         if words[4] != 0.0 and words[4] != 1.0:
             raise Error("member ABI: unknown k-NN weights code")
@@ -1755,6 +1858,8 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
             raise Error("member ABI: NearestNeighbors has no predict")
         if words[0] == 3.0:
             raise Error("member ABI: RadiusNeighbors has no predict")
+        if words[0] >= Float64(NB_KIND_RADIUS_CLASSIFIER):
+            raise Error("member ABI: the radius estimators' door-route kinds answer no output width without a state")
         if words[0] == 1.0:
             if call[].flags == MEMBER_OP_PREDICT_PROBA:
                 raise Error("member ABI: KNeighborsRegressor has no predict_proba")

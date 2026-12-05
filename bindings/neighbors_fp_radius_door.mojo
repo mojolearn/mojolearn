@@ -48,6 +48,7 @@ from neighbors.fp_run import (
 from x_neighbors.fp_items import FP_MINMAX
 # Audit lane L4e (wave 6): the query's two passes on the estimator's member state.
 from bindings.neighbors_knn_native_door import _knn_held, knn_member_kind
+from bindings.member_held_view_door import MemberHeldView
 from core.member_abi import (
     MemberMatrix, member_call, member_call_of, MEMBER_OP_PREDICT, MEMBER_I32, MEMBER_I64, MEMBER_FAMILY_QUERY,
 )
@@ -128,8 +129,8 @@ def _flag(value: PythonObject, context: PythonObject) raises -> Bool:
 
 
 def _fp_radius_triple(model: PythonObject, binding: PythonObject, rows: FpRows, r: Float64, sort: Bool,
-                      distances: Bool, self_query: Bool, radius_family: Bool, cls_name: String,
-                      context: PythonObject) raises -> PythonObject:
+                      distances: Bool, self_query: Bool, radius_family: Bool, member_kind: Int,
+                      mut held: MemberHeldView, cls_name: String, context: PythonObject) raises -> PythonObject:
     """UNPACK and PACK of one radius query over admitted rows: the CSR triple `(row offsets int32 [nq + 1],
     ids int64 [nnz], distances float32 [nnz], return_distance)` of the older query. RUN (audit lane L4e,
     wave 6): the two passes on the estimator's member state (core/neighbors_member.mojo
@@ -143,7 +144,8 @@ def _fp_radius_triple(model: PythonObject, binding: PythonObject, rows: FpRows, 
     var ptr = family_array(Python.tuple(nq + 1), "<i4", context)
     var off = List[Int32](length=max(fp_radius_cells(rows), 1), fill=Int32(0))
     var fields = py_fields(model)
-    var held = _knn_held(model, binding, fields, knn_member_kind(fields, radius_family), 0, context)
+    held = _knn_held(model, binding, fields,
+                     member_kind if member_kind >= 0 else knn_member_kind(fields, radius_family), 0, context)
     var family = 0
     if self_query:
         family |= NB_RADIUS_SELF
@@ -176,12 +178,14 @@ def _fp_radius_triple(model: PythonObject, binding: PythonObject, rows: FpRows, 
 
 
 def radius_fp_query(model: PythonObject, source: PythonObject, kwargs: PythonObject, binding: PythonObject,
-                    radius_family: Bool, context: PythonObject) raises -> PythonObject:
+                    radius_family: Bool, member_kind: Int, mut held: MemberHeldView,
+                    context: PythonObject) raises -> PythonObject:
     """`radius_neighbors(X, radius, return_distance, sort_results)` on a
     fingerprint fit, as the CSR triple of `_radius`. `X=None` queries the
     fitted rows (each row in its own list, as the older metrics). `binding`
     is the query's neighbors image, `radius_family` True for RadiusNeighbors
-    and its estimators (the member state's kind; audit lane L4e)."""
+    and its estimators (the member state's kind; audit lane L4e);
+    `member_kind` / `held` as `radius_query_csr`'s (lane L4f)."""
     # UNPACK: the older query's refusals, in its order
     var fields = py_fields(model)
     var cls_name = String(py_type(model).__name__)
@@ -208,15 +212,15 @@ def radius_fp_query(model: PythonObject, source: PythonObject, kwargs: PythonObj
     var index_address = Int(py=classical_address(index))
     if source is None:
         var own = FpRows(index_address, index_address, n_fit, n_fit, width, metric)
-        var triple = _fp_radius_triple(model, binding, own, r, sort, distances, True, radius_family, cls_name,
-                                       context)
+        var triple = _fp_radius_triple(model, binding, own, r, sort, distances, True, radius_family, member_kind,
+                                       held, cls_name, context)
         _ = index
         return triple
     var q = fp_input(source, metric, cls_name, "X", context)
     fp_fitted_width_check(cls_name, q.width, width, metric)
     var rows = FpRows(q.buf.addr, index_address, q.rows, n_fit, width, metric)
-    var result = _fp_radius_triple(model, binding, rows, r, sort, distances, False, radius_family, cls_name,
-                                   context)
+    var result = _fp_radius_triple(model, binding, rows, r, sort, distances, False, radius_family, member_kind,
+                                   held, cls_name, context)
     _ = q^  # keep the admitted query rows and the fitted array alive through the native calls
     _ = index
     return result
