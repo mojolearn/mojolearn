@@ -187,6 +187,41 @@ DEF_RE = re.compile(r"^def (\w+)[\[(]", re.M)
 DOOR_IMPORT_RE = re.compile(r"^from ((?:bindings|providers\.python)\.\w+) import", re.M)
 
 
+#: (lane TOOL3) a function called with the operation alone (`gmm_public_query(operation)`): a predicate or a
+#: translation, read in its own (Python-free) module (THE CORE PREDICATE)
+OP_ARG_CALL_RE = re.compile(r"\b([A-Za-z_]\w*)\(\s*(?:operation|op)\s*\)")
+#: (lane TOOL3) a line bounding the operation by codes (THE CODE RANGE in a file that names none of the codes
+#: between) or decoding it by arithmetic (`(operation - XSEQ_OPN_THETA_INITIALIZE) % 4`, THE CODE ARITHMETIC)
+CODE_LINE_RE = re.compile(r"(?:>=|<=|>|<)\s*[A-Z]\w*?_OPN_\w+.*(?:>=|<=|>|<)\s*[A-Z]\w*?_OPN_\w+"
+                          r"|\(\s*(?:operation|op)\s*-\s*[A-Z]\w*?_OPN_\w+\s*\)\s*(?:%|//)\s*\d+")
+#: (lane TOOL3) an operation word in a string literal (THE RENAMED OPERATION: `String("family_xn_kde_score_samples")`)
+OP_LITERAL_RE = re.compile(r'"((?:family|trees|host)_[a-z0-9_]+)"')
+
+
+def _dispatch_facts(text):
+    """(lane TOOL3) Per door file, from the parallel scan: ((imported module, name) of each function called with the
+    operation alone, the code-range / code-arithmetic lines, the operation words in string literals)."""
+    called = set(OP_ARG_CALL_RE.findall(text))
+    imported = []
+    if called:
+        for m in re.finditer(r"^from ([\w.]+) import (\([^)]*\)|[^\n]*)", text, re.M):
+            body = "\n".join(l.split("#")[0] for l in m.group(2).strip("()").splitlines())
+            for part in body.split(","):
+                words = part.split()
+                if words and words[-1] in called:
+                    imported.append((m.group(1), words[0]))
+    lines = tuple(l.split("#")[0].strip() for l in text.splitlines() if CODE_LINE_RE.search(l.split("#")[0]))
+    # THE SLICED RENAME: `var method = String(operation[byte=String("trees_public_iforest_").byte_length():])` then
+    # `"trees_iforest_" + method` (bindings/iforest_public_lifecycle_pack.mojo:122, :162)
+    sliced = re.findall(r'\boperation\[byte=String\(\s*"(\w+)"\s*\)\.byte_length\(\):\]', text)
+    joined = re.findall(r'"(\w+_)"\s*\+\s*method\b', text)
+    renames = tuple((p, q) for p in sorted(set(sliced)) for q in sorted(set(joined)))
+    # THE PREFIX ROUTE: `if operation.startswith("trees_public_gbdt_adapter_"):` (bindings/trees_public_native_door.mojo)
+    routes = tuple(sorted(set(re.findall(r'^\s*(?:if|elif)\s+operation\.startswith\(\s*"(\w+)"\s*\)\s*:', text,
+                                         re.M))))
+    return (tuple(imported), lines, tuple(sorted(set(OP_LITERAL_RE.findall(text)))), renames, routes)
+
+
 def scan_file(path):
     """(path, names_python, code_lines, member families it publishes, the
     member modules it imports, the operations it dispatches, its by-name
@@ -199,14 +234,15 @@ def scan_file(path):
     mods = tuple(m for m in IMPORT_RE.findall(text) if "member" in m) if fams else ()
     ops = ()
     byname = ()
-    links = ((), (), (), False)
+    links = ((), (), (), False, ((), (), ()))
     base = os.path.basename(path)
     if path.startswith(("bindings/", "providers/")):
         regs = tuple((m.group(1) or m.group(3), m.group(2) or m.group(4)) for m in REG_RE.finditer(text))
         # a member boundary door (`member_<family>_boundary_door.mojo` and its siblings, pyout-w3.md) that calls a
         # member operation: the operations it dispatches run on the member (lane L10, wave 6)
         runs_member = base.startswith("member_") and MEMBER_CALL_RE.search(text) is not None
-        links = (regs, tuple(DEF_RE.findall(text)), tuple(sorted(set(DOOR_IMPORT_RE.findall(text)))), runs_member)
+        links = (regs, tuple(DEF_RE.findall(text)), tuple(sorted(set(DOOR_IMPORT_RE.findall(text)))), runs_member,
+                 _dispatch_facts(text))
     if path.startswith(("bindings/", "providers/")) and not base.startswith(OPN_TABLE_FILES):
         found = {a or b for a, b in OP_EQ_RE.findall(text)}
         if not base.endswith("_keys_unpack.mojo"):
@@ -228,7 +264,7 @@ def resolve_attr_calls(rows):
     is a compiled entry registered by exactly one function (a read-back registered by many, `numeric_mode` or
     `vendor`, is not a crossing)."""
     fns = collections.defaultdict(set)
-    for _, _, _, _, _, _, _, (regs, _, _, _) in rows:
+    for _, _, _, _, _, _, _, (regs, *_) in rows:
         for fn, name in regs:
             fns[name].add(fn)
     out = []
@@ -481,6 +517,12 @@ def python_classes(repo, functions=None, infos=None, method_ops=None):
                     for k, v in zip(d.keys, d.values):
                         if isinstance(k, ast.Name) and isinstance(v, ast.Constant) and isinstance(v.value, str):
                             CLASS_KIND.setdefault((path, k.id), v.value)
+                # (lane TOOL3) a registration naming the class's kind: `_native_trees_bridge.register_boost(
+                # BaggingClassifier, "bagging_classifier", ...)` (python/mojolearn/_trees_bagging.py:332)
+                elif (isinstance(d, ast.Call) and isinstance(d.func, ast.Attribute) and d.func.attr.startswith(
+                        "register_") and len(d.args) >= 2 and isinstance(d.args[0], ast.Name)
+                      and isinstance(d.args[1], ast.Constant) and isinstance(d.args[1].value, str)):
+                    CLASS_KIND.setdefault((path, d.args[0].id), d.args[1].value)
             connected = _connected_names(repo, path, tree)
             aliases = {a.asname: a.name for n in tree.body if isinstance(n, ast.ImportFrom)
                        for a in n.names if a.asname and a.asname != a.name}
@@ -747,6 +789,150 @@ def door_operations(rows_scanned):
     return doors
 
 
+#: (lane TOOL3) {(door file, function name): operations a Python-free predicate it calls with the operation tests}
+PREDICATES = {}
+#: (lane TOOL3) {operation: operations a Python-free translation maps it to} (`gmm_public_plain`: PUBLIC_AIC -> AIC)
+TRANSLATIONS = collections.defaultdict(set)
+#: (lane TOOL3) [(door file, code-range or code-arithmetic line)] and {operation word: files naming it in a literal}
+CODE_LINES = []
+LITERALS = collections.defaultdict(set)
+FILE_OPS = {}
+BYNAME = {}
+#: (lane TOOL3) THE SLICED RENAME: {(prefix sliced off the operation, prefix the rest is joined to)}
+RENAME_PREFIXES = set()
+#: (lane TOOL3) THE PREFIX ROUTE: [(door file, prefix it routes with `operation.startswith`)]
+ROUTES = []
+#: {operation: the prefix it is routed by} (`_late_doors`; `_dispatch_sites` reads the route's `startswith` arm)
+ROUTED = {}
+_DOOR_SITES = {}
+
+
+def _opn_names():
+    """{`<OWNER>_OPN_<NAME>`: code} of every door file, filled once (THE CODE RANGE's table, shared)."""
+    if len(OPN_CODES) <= 1:
+        _RangePattern("x").search("")
+    return OPN_CODES
+
+
+def extend_doors(repo, rows_scanned, doors):
+    """(lane TOOL3) The door files the source shows for operations no door NAMES (item 2's dispatch forms), added
+    to `doors` ({operation: {door file: its by-name lines}}):
+      THE CORE PREDICATE: a door calls a function of a Python-free module with the operation alone
+        (`if gmm_public_query(operation):`, `var query = gmm_public_query(operation)`, bindings/
+        mixture_public_native_pack.mojo; `if cluster_query_variants(operation):`, bindings/cluster_public_native_pack.mojo)
+        whose body tests codes (`operation == MIX_OPN_..._PREDICT_PROBA or ...`, a range `operation >= A and operation
+        <= B`): the door dispatches those operations (PREDICATES, read by `_dispatch_sites`);
+      THE CORE TRANSLATION: such a function maps a code to another (`if operation == ..._PUBLIC_AIC: return
+        ..._GMM_AIC`, mixture/mixture_door_run.mojo `gmm_public_plain`): the second operation's branches are the
+        first's (TRANSLATIONS, read by `method_door`).
+    The code ranges, code arithmetic and renamed literals are kept for `_late_doors` (per operation, on demand)."""
+    byname = {path: sites for path, _, _, _, _, _, sites, _ in rows_scanned}
+    BYNAME.update(byname)
+    codes = _opn_names()
+    for path, _, _, _, _, ops, _, _ in rows_scanned:
+        FILE_OPS[path] = set(ops)
+    for path, *_, links in rows_scanned:
+        facts = links[4] if len(links) > 4 else ((), (), ())
+        for line in facts[1]:
+            CODE_LINES.append((path, line))
+        for w in facts[2]:
+            LITERALS[w].add(path)
+        for p, q in (facts[3] if len(facts) > 3 else ()):
+            RENAME_PREFIXES.add((p, q))
+        for p in (facts[4] if len(facts) > 4 else ()):
+            ROUTES.append((path, p))
+        for module, name in facts[0]:
+            target = module.replace(".", "/") + ".mojo"
+            if not os.path.exists(os.path.join(repo, target)):
+                continue
+            lines, python, defs, _ = _mojo(repo, target)
+            if python or name not in defs:
+                continue
+            body = _body(repo, target, name)
+            tested = {a or b for a, b in OP_EQ_RE.findall(body)} | {n.lower() for n in OPN_RE.findall(body)}
+            for line in body.splitlines():
+                bounds = RANGE_BOUND_RE.findall(line)
+                if len(bounds) >= 2:
+                    lo = [codes.get(n) for s, n in bounds if s in (">=", ">") and n in codes]
+                    hi = [codes.get(n) for s, n in bounds if s in ("<=", "<") and n in codes]
+                    prefix = bounds[0][1][:bounds[0][1].index("_OPN_") + 5]
+                    if lo and hi:
+                        tested |= {n[len(prefix):].lower() for n, c in codes.items()
+                                   if n.startswith(prefix) and lo[0] <= c <= hi[0]}
+            body_lines = body.splitlines()
+            for i, line in enumerate(body_lines[:-1]):
+                a = re.match(r"\s*if\s+(?:operation|op)\s*==\s*[A-Z]\w*?_OPN_(\w+)\s*:\s*$", line)
+                b = re.match(r"\s*return\s+[A-Z]\w*?_OPN_(\w+)\s*$", body_lines[i + 1])
+                if a and b:
+                    TRANSLATIONS[a.group(1).lower()].add(b.group(1).lower())
+            if tested:
+                PREDICATES[(path, name)] = tested
+                for op in tested:
+                    doors.setdefault(op, {})[path] = byname.get(path, ())
+
+
+def _late_doors(op, doors, byname_of):
+    """(lane TOOL3) The door files of an operation no door names, read on demand and kept in `doors`:
+      THE CODE RANGE in another file: a line bounding the operation between two codes of its owner that encloses
+        the operation's own declared code (`operation >= XSEQ_OPN_RNN_FIT and operation <= ..._RNN_CLASSIFIER_SCORE`,
+        bindings/xseq_native_pack.mojo, for `rnn_predict_proba`);
+      THE CODE ARITHMETIC: `(operation - XSEQ_OPN_THETA_INITIALIZE) % 4` (bindings/xseq_forecast_native_door.mojo),
+        for an operation of that owner whose code lies at or above the base (its branch is the arm testing the
+        decoded step, `_dispatch_sites`);
+      THE RENAMED OPERATION: a door that dispatches the operation's family (an operation sharing its first three
+        words) names, in a literal, another family's word with the same tail (`family_density_kde_score_samples`
+        -> `"family_xn_kde_score_samples"`, providers/python/density_public_lifecycle_pyapi_pack.mojo:208-210):
+        the renaming door and the doors dispatching the renamed word are its doors; returns the renamed words."""
+    renamed = set()
+    if op in _DOOR_SITES:
+        return _DOOR_SITES[op]
+    named = bool(doors.get(op))  # a named operation gets only THE CODE RANGE of other files
+    codes = _opn_names()
+    own = [(n, c) for n, c in codes.items() if n.endswith("_OPN_" + op.upper())]
+    if not own:
+        _DOOR_SITES[op] = renamed
+        if named:
+            return renamed
+    for path, line in CODE_LINES if own else ():
+        if "%" in line or "//" in line:
+            if named:
+                continue
+            m = re.search(r"\(\s*(?:operation|op)\s*-\s*([A-Z]\w*?_OPN_)(\w+)\s*\)", line)
+            if m and m.group(1) + m.group(2) in codes:
+                base = codes[m.group(1) + m.group(2)]
+                if any(n.startswith(m.group(1)) and c >= base for n, c in own):
+                    doors.setdefault(op, {})[path] = byname_of(path)
+        elif _RangePattern(op).search(line):
+            doors.setdefault(op, {})[path] = byname_of(path)
+    # THE SLICED RENAME: `trees_public_boost_fit` arrives as `"trees_boost_" + method` = `trees_boost_fit`
+    if not named:
+        for p, q in sorted(RENAME_PREFIXES):
+            if op.startswith(p) and doors.get(q + op[len(p):]):
+                renamed.add(q + op[len(p):])
+    parts = op.split("_")
+    if len(parts) > 3 and op not in doors:
+        tail = "_".join(parts[2:])
+        family = "_".join(parts[:3]) + "_"
+        for w, files in LITERALS.items():
+            if w == op or "_".join(w.split("_")[2:]) != tail:
+                continue
+            for f in files:
+                if any(o.startswith(family) and o != op for o in FILE_OPS.get(f, ())):
+                    doors.setdefault(op, {})[f] = byname_of(f)
+                    renamed.add(w)
+    # THE PREFIX ROUTE (when nothing else shows the operation): the longest prefix a door routes it by
+    if not named and not renamed and op not in doors:
+        fitting = [(len(p), f, p) for f, p in ROUTES if op.startswith(p)]
+        if fitting:
+            best = max(fitting)[0]
+            for n, f, p in fitting:
+                if n == best:
+                    doors.setdefault(op, {})[f] = byname_of(f)
+                    ROUTED[op] = p
+    _DOOR_SITES[op] = renamed
+    return renamed
+
+
 #: Filled by `entry_doors` (lane TOOL2): {compiled entry name: (file, the function registered under it)}.
 ENTRY_FN = {}
 
@@ -760,7 +946,7 @@ def entry_doors(rows_scanned, depth=1):
     defined = {}
     regs = {}
     fns = collections.defaultdict(list)
-    for path, _, _, _, _, _, _, (r, defs, imps, _) in rows_scanned:
+    for path, _, _, _, _, _, _, (r, defs, imps, *_) in rows_scanned:
         imports[path] = [m.replace(".", "/") + ".mojo" for m in imps]
         for d in defs:
             defined.setdefault(d, path)
@@ -1132,6 +1318,7 @@ NESTED_UPPER_RE = re.compile(r"^\s*if\s+\w+\s*<=?\s*[A-Z]\w*_OPN_\w+\s*:$")
 TRANSLATE_RE = re.compile(r'^\w+\s*=\s*"\w*"$')
 #: An enclosing block that serves one kind of a shared family door (`if kind == "label_encoder":`).
 KIND_HEADER_RE = re.compile(r'\bkind\s*==\s*"(\w+)"')
+KIND_PREFIX_RE = re.compile(r'\bkind\.startswith\(\s*"(\w+)"\s*\)')
 
 
 def _owner_sites(repo, path, word):
@@ -1151,17 +1338,42 @@ def _dispatch_sites(repo, path, ops, kind=None):
     pats = [_site_pattern(op) for op in ops] + [_RangePattern(op) for op in ops]
     # (lane TOOL2) THE OPERATION FLAG: `var loading = operation == CLASSICAL_OPN_LOAD` then `if loading:`
     # (bindings/classical_native_pack.mojo `classical_c`): a branch testing that flag alone tests the operation
+    # (lane TOOL3) THE CORE PREDICATE: `if gmm_public_query(operation):` or `var query = gmm_public_query(operation)`
+    # then `if query:`, where the Python-free predicate tests one of `ops` (PREDICATES, `extend_doors`)
+    # (lane TOOL3) THE PREFIX ROUTE: `if operation.startswith("<prefix>"):` for an operation routed by it
+    for op in ops:
+        if op in ROUTED:
+            pats.append(re.compile(r'\boperation\.startswith\(\s*"%s"\s*\)' % re.escape(ROUTED[op])))
+    preds = {name for (p, name), tested in PREDICATES.items() if p == path and tested & set(ops)}
+    for name in preds:
+        pats.append(re.compile(r"^\s*(?:if|elif)\s+%s\(\s*(?:operation|op)\s*\)\s*:$" % re.escape(name)))
+    codes = _opn_names() if ops else {}
     for line in _mojo(repo, path)[0]:
         m = FLAG_RE.match(_code(line))
         if m and any(p.search(m.group(2)) for p in pats):
             pats.append(re.compile(r"^\s*(?:if|elif)\s+%s\s*:$" % re.escape(m.group(1))))
+        m = re.match(r"^\s*var\s+(\w+)\s*=\s*(\w+)\(\s*(?:operation|op)\s*\)\s*$", _code(line))
+        if m and m.group(2) in preds:
+            pats.append(re.compile(r"^\s*(?:if|elif)\s+%s\s*:$" % re.escape(m.group(1))))
+        # (lane TOOL3) THE CODE ARITHMETIC: `var step = (operation - XSEQ_OPN_THETA_INITIALIZE) % 4` then `if step ==
+        # 1:` dispatches the operations whose code lies at base + 1 (mod 4) at or above the base
+        m = re.match(r"^\s*var\s+(\w+)\s*=\s*\(\s*(?:operation|op)\s*-\s*([A-Z]\w*?_OPN_)(\w+)\s*\)\s*%\s*(\d+)\s*$",
+                     _code(line))
+        if m and m.group(2) + m.group(3) in codes:
+            base, every = codes[m.group(2) + m.group(3)], int(m.group(4))
+            for op in ops:
+                own = codes.get(m.group(2) + op.upper())
+                if own is not None and own >= base:
+                    pats.append(re.compile(r"^\s*(?:if|elif)\s+%s\s*==\s*%d\s*:$" % (re.escape(m.group(1)),
+                                                                                    (own - base) % every)))
     for site in _branches(repo, path, pats):
         body = site[1]
         m = OWNER_RETURN_RE.match(body.strip()) if body.strip().count("\n") == 0 else None
         for pre, body, refusal, ends, kinds in (_owner_sites(repo, path, m.group(1)) if m else [site]):
             # THE KIND FILTER (lane TOOL): a branch inside `if kind == "label_encoder":` serves that kind only; a
             # class whose module names its kind (`{OrdinalEncoder: "ordinal", ...}`) reads its own kind's branches
-            if kind is not None and kinds and kind not in kinds:
+            if kind is not None and kinds and not any(kind == k or (k.endswith("*") and kind.startswith(k[:-1]))
+                                                      for k in kinds):
                 continue
             # ... and a branch of a function every caller reaches under another kind's arm (`prep_rfe_call`, called
             # inside `kind == "rfe"` of bindings/prep_composition_native_door.mojo) serves that kind only
@@ -1297,6 +1509,9 @@ def _branches(repo, path, pats):
             if ind < level:
                 level = ind
                 kinds |= set(KIND_HEADER_RE.findall(_code(l)))
+                # (lane TOOL3) a kind prefix block (`elif kind.startswith("ada_"):`, bindings/trees_public_boost_door.mojo
+                # `boost_operation_of`) serves the kinds it starts
+                kinds |= {k + "*" for k in KIND_PREFIX_RE.findall(_code(l))}
             pre.append(_code(l))
         pre.reverse()
         if body and re.search(r">=\s*[A-Z]\w*_OPN_\w+", code) and NESTED_UPPER_RE.match(body[0]):
@@ -1423,6 +1638,12 @@ def _model_record(text, name=""):
     stamped = {s for s, _ in puts}
     stamp_keys = {k for _, k in puts}
     for line in text.splitlines():
+        # (lane TOOL3) THE MEMBER'S CONVERSION: a record keyed by the member estimator a composition drives
+        # (`trees_side_put(_SUB_COLS_SLOT, member, (identity key of member.classes_, its int32 Array))`,
+        # bindings/trees_public_boost_door.mojo `_sub_cols`) holds UNPACK of ANOTHER estimator's published
+        # attribute, not this model's fitted state (orchestrator: Bagging / AdaBoost are ADAPTER COMPOSITION)
+        if re.search(r"\b\w*_(?:put|get|stamped_get|stamped_put)\(\s*\w+\s*,\s*member\s*[,)]", line):
+            continue
         if SIDE_RECORD_RE.search(line) and not CLASS_KEY_RE.search(line) and not ADMISSION_RE.search(line):
             if stamped and any(re.search(r"\b%s\b" % re.escape(s), line) for s in stamped):
                 continue
@@ -1476,6 +1697,20 @@ def _sibling_operation(op, ours):
     return False
 
 
+def _suffix_word(expr, op):
+    """(lane TOOL3) The word `expr` gives for operation `op`: a literal (`String("fit")`, `"fit"`), or a chain of
+    suffix tests (`"score" if operation.endswith("_score") else ("decision_function" if ... else "predict")`);
+    None when the expression is of another form."""
+    expr = expr.strip()
+    m = re.match(r'^(?:String\()?\s*"(\w*)"\s*\)?$', expr)
+    if m:
+        return m.group(1)
+    m = re.match(r'^"(\w*)"\s+if\s+operation\.(endswith|startswith)\(\s*"(\w+)"\s*\)\s+else\s+\(?(.*?)\)?$', expr)
+    if m:
+        return m.group(1) if getattr(op, m.group(2))(m.group(3)) else _suffix_word(m.group(4), op)
+    return None
+
+
 def _strip_caller_arms(body):
     """The text without the arms another caller takes (lane TOOL): an `if` / `elif` arm whose condition reads the
     connection `context` (`if Bool(py=py_get(context, nk[].k_scaler_explicit_host, False)):`, the explicit host
@@ -1484,6 +1719,7 @@ def _strip_caller_arms(body):
     is known); neither is the public class this row is. An `else` arm stays."""
     out = []
     skip = None
+    truth = {}
     for line in body.splitlines():
         if not line.strip():
             # (lane TOOL3) a comment line arrives blank (`_code`); its indent 0 ended the skipped arm early, so an
@@ -1494,11 +1730,47 @@ def _strip_caller_arms(body):
             if ind > skip:
                 continue
             skip = None
+        # (lane TOOL3) THE OPERATION'S SUFFIX FLAG: `var fitting = operation.endswith("_fit")` (bindings/
+        # trees_gbdt_adapter_lifecycle_door.mojo, reached by THE PREFIX ROUTE) is known for the operations being
+        # read; an arm `if fitting:` / `if not fitting:` that cannot run for them is not their path
+        f = re.match(r'^\s*var\s+(\w+)\s*=\s*operation\.(endswith|startswith)\(\s*"(\w+)"\s*\)\s*$', line)
+        if f and _OPS[0]:
+            values = {getattr(o, f.group(2))(f.group(3)) for o in _OPS[0]}
+            if len(values) == 1:
+                truth[f.group(1)] = values.pop()
+        a = re.match(r"^\s*(?:if|elif)\s+(not\s+)?(\w+)\s*:$", line)
+        if a and a.group(2) in truth and truth[a.group(2)] == bool(a.group(1)):
+            skip = ind
+            continue
+        # ... a word chosen from the suffix (`method = "score" if operation.endswith("_score") else (...)`), then
+        # `if method == "score":`; and an arm testing the suffix itself (`elif operation.endswith("_proba"):`)
+        # (only the operation's own word variables, `method` / `name` / `which`, as `_site_pattern` reads them)
+        w = re.match(r"^\s*(?:var\s+)?(method|name|which)\s*=\s*(.+?)\s*$", line)
+        if w and _OPS[0]:
+            values = {_suffix_word(w.group(2), o) for o in _OPS[0]} if _OPS[0] else set()
+            if len(values) == 1 and None not in values:
+                truth[w.group(1)] = values.pop()
+        e = re.match(r'^\s*(?:if|elif)\s+(\w+)\s*==\s*"(\w*)"\s*:$', line)
+        if e and isinstance(truth.get(e.group(1)), str) and truth[e.group(1)] != e.group(2):
+            skip = ind
+            continue
+        s = re.match(r'^\s*(?:if|elif)\s+((?:operation\.(?:endswith|startswith)\(\s*"\w+"\s*\)\s*(?:or\s+)?)+):$', line)
+        if s and _OPS[0]:
+            tests = re.findall(r'operation\.(endswith|startswith)\(\s*"(\w+)"\s*\)', s.group(1))
+            if not any(getattr(o, fn)(x) for o in _OPS[0] for fn, x in tests):
+                skip = ind
+                continue
         m = KIND_ARM_RE.match(line)
         # (lane TOOL3) only a class's kind is another kind: `kind == "float"` in the save schema's interpreter
         # (bindings/archive_schema_native_door.mojo, a schema step's kind) is no class's
         if CALLER_ARM_RE.match(line) or (m and _KIND[0] is not None and m.group(1) != _KIND[0]
                                          and m.group(1) in KIND_VALUES):
+            skip = ind
+            continue
+        # (lane TOOL3) a kind prefix arm of other classes' kinds (`elif kind.startswith("ada_"):` read for Bagging)
+        p = re.match(r'^\s*(?:if|elif)\s+\w*kind\.startswith\(\s*"(\w+)"\s*\)\s*:$', line)
+        if p and _KIND[0] is not None and not _KIND[0].startswith(p.group(1)) and any(
+                v.startswith(p.group(1)) for v in KIND_VALUES):
             skip = ind
             continue
         # (lane TOOL2) ANOTHER OPERATION'S ARM: a callee that dispatches on the operation again
@@ -1861,7 +2133,13 @@ def method_door(repo, key, method, classes, by_name, doors, by_entry, module_cac
     owner = _method_owner(key, method, classes, by_name)
     if owner is None:
         return "untraced", "no parsed definition"
-    mc = METHOD_CANDS.get(owner, set())
+    mc = set(METHOD_CANDS.get(owner, set()))
+    # (lane TOOL3) an operation no door names: its code range, code arithmetic or renamed word (`_late_doors`);
+    # an operation a Python-free translation maps to another: that one's branches too (TRANSLATIONS)
+    for c in sorted(mc):
+        if c not in by_entry:
+            mc |= _late_doors(c, doors, lambda p: BYNAME.get(p, ()))
+        mc |= TRANSLATIONS.get(c, set())
     traced = _trace(repo, owner[0], mc, doors, by_entry, module_cache, False)
     # (lane TOOL2) what the door test read, for `--trace NAME`: the defining method, its candidates, the door files
     METHOD_TRACE[(key[1], method)] = ("%s:%s.%s" % owner, sorted(mc), sorted(traced))
@@ -2214,6 +2492,7 @@ def surface(repo, rows_scanned):
     score_sets = None  # THE SCORE RULE's function index, built at the first class that needs it
     DOOR_FILES[:] = [r[0] for r in rows_scanned if r[0].startswith(("bindings/", "providers/"))]
     _REPO[0] = repo
+    extend_doors(repo, rows_scanned, doors)  # (lane TOOL3) the core predicates and translations
     module_cache = {}
     trees = {}
     out = []
