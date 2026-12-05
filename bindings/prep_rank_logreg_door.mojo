@@ -282,6 +282,14 @@ def prep_rank_logreg_call(args: PythonObject, context: PythonObject) raises -> P
                         + String(view.rows) + " x " + String(view.cols) + " coefficients, expected "
                         + String(targets) + " x " + String(d))
         unsafe_memcpy(dest=coef.unsafe_ptr(), src=_F32P(unsafe_from_address=view.data), count=targets * d)
+    except error:
+        # THE SAFETY RULES 1 except-arm form (wave 7 round 3, R3-PREP): X's admitted arrays are named on this edge
+        # too, so a refusal raised inside the window never releases one without the GIL.
+        _ = dense
+        _ = data
+        _ = indptr
+        _ = indices
+        raise error^
     finally:
         member_free(owner.plan, call)
     _ = len(block)  # the fit's X lives until the fit returned
