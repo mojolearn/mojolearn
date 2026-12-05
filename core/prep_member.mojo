@@ -895,14 +895,23 @@ def prep_target_in_region(n: Int, d: Int, T: Int, route_flags: Int) -> Bool:
     return n * d * T >= OUT_MIN_WORDS and (route_flags & PREP_ROUTE_OUT) != 0
 
 
-def _enc_arena_at(call: _Call, prog: EncProgram, given: Bool, estimator: String) raises -> Int:
+def prep_onehot_in_region(n: Int, total: Int, route_flags: Int) -> Bool:
+    """True when OneHotEncoder's transform output takes the image's output region (`onehot_transform_stage`'s
+    `prog.output(n * total, region)`): the public adapter then hands the door's separate output store in
+    `call.weights` (PREP_ENC_WORDS_GIVEN only; audit A6), and its arena holds the host words alone."""
+    return n * total >= OUT_MIN_WORDS and (route_flags & PREP_ROUTE_OUT) != 0
+
+
+def _enc_arena_at(call: _Call, prog: EncProgram, given: Bool, estimator: String,
+    region_apart: Bool = False) raises -> Int:
     """The caller's arena under MEMBER_DST_ARENA (`given`) for `prog`: the door's refusal past the Int32 bound
-    first, then the caller's word count checked against the program's (its host words, then its output region);
-    0 when not given (the member's own arena)."""
+    first, then the caller's word count checked against the program's (its host words, then its output region,
+    unless `region_apart`: the caller hands the region's store separately); 0 when not given (the member's own
+    arena)."""
     if not given:
         return 0
     prog.check_bound()
-    var words = _enc_arena_words(prog, call[].route.flags) + prog.out_words
+    var words = _enc_arena_words(prog, call[].route.flags) + (0 if region_apart else prog.out_words)
     _dense(call[].dst, "the caller's arena", estimator)
     if call[].dst.rows != 1 or call[].dst.cols != words:
         raise Error("ValueError: the caller's arena holds the program's " + String(words) + " host words")
@@ -3478,11 +3487,19 @@ def _transform_onehot(slot: _Slot, call: _Call, inverse: Int) raises:
     var seconds: List[Int] = [Int(slot[].center.unsafe_ptr()), Int(slot[].scale.unsafe_ptr())]
     if held:
         seconds = [codes]
-    var at = _enc_arena_at(call, prog, e.given, estimator)
-    # The output region's buffer: the caller's output (as before), or under the flag the words right after the
-    # program's host arena in the caller's storage.
+    # Under the flag, an output in the image's output region goes to the caller's separate store in `call.weights`
+    # (n x total float32 words; a transform reads no weights), the door's own store beside its arena (audit A6).
+    var apart = e.given and call[].weights.rows * call[].weights.cols > 0
+    if apart:
+        _dense(call[].weights, "the output region's store", estimator)
+        if prog.out_words == 0 or call[].weights.rows * call[].weights.cols != prog.out_words:
+            raise Error("member ABI: a OneHotEncoder transform takes a separate output store (`call.weights`) only "
+                        + "for an output in the image's output region, of its n x total words")
+    var at = _enc_arena_at(call, prog, e.given, estimator, apart)
+    # The output region's buffer: the caller's output (as before), under the flag the caller's separate store, or
+    # the words right after the program's host arena in the caller's storage.
     var host_words = _enc_arena_words(prog, call[].route.flags)
-    var output = call[].dst.data if at == 0 else at + 4 * host_words
+    var output = call[].dst.data if at == 0 else (call[].weights.data if apart else at + 4 * host_words)
     var arena = _enc_run(call, prog, seconds, output, True, at)
     _ = len(prog.consts_f)  # the program's own input words live past the run
     var base = at if at != 0 else Int(arena.unsafe_ptr())

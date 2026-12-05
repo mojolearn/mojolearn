@@ -73,7 +73,7 @@ from core.prep_member import (
     PREP_ENC_TAIL_ONEHOT, PREP_ONEHOT_ERROR, PREP_ONEHOT_IGNORE, PREP_ONEHOT_INFREQUENT, PREP_ONEHOT_WARN,
     PREP_ONEHOT_OTHER, PREP_ORDINAL_OTHER, PREP_ENC_WORDS_GIVEN, PREP_ENC_CODES_GIVEN, PREP_EXPORT_REFUSED,
     prep_enc_table_words, prep_ordinal_dst_words, prep_onehot_dst_words, prep_ordinal_inverse_dst_words,
-    prep_onehot_inverse_dst_words, prep_cat_codes_fit_words,
+    prep_onehot_inverse_dst_words, prep_cat_codes_fit_words, prep_onehot_in_region,
 )
 from providers.python.member_prep_route_unpack import (
     prep_route_admit, prep_ordinal_admit_on, prep_onehot_admit_on, prep_encoder_serving_state,
@@ -210,10 +210,12 @@ def _empty(rows: Int, cols: Int, run: PythonObject) raises -> PythonObject:
 
 
 def _run(held: _EncHeld, var words: List[Float64], operation: Int, x: _BinarizerX, arena_words: Int, codes: Int,
-    run: PythonObject) raises -> Tuple[PythonObject, Int, Int]:
+    run: PythonObject, region_store: PythonObject, region_cols: Int) raises -> Tuple[PythonObject, Int, Int]:
     """RUN one transform or inverse_transform with the per-call `words` in the door's storage of `arena_words` words
     (one word past the Int32 bound: the member refuses in the door's words first). Returns (the storage, the output's
-    word, the unknown counts' word). Frees a loose state."""
+    word, the unknown counts' word). Frees a loose state. `region_store`: OneHotEncoder's separate store of an output
+    in the image's output region (`xprep_storage` of n x `region_cols` words, handed in `call.weights`; audit A6),
+    else None."""
     var plan = held.plan.copy()
     plan.params = words^
     var storage = xprep_storage(max(arena_words, 1), run)
@@ -223,6 +225,8 @@ def _run(held: _EncHeld, var words: List[Float64], operation: Int, x: _Binarizer
         var call = member_call_of(plan, held.state)
         call.dst = MemberMatrix(Int(py=storage[1]), 1, max(arena_words, 1))
         call.flags |= MEMBER_DST_ARENA | PREP_ENC_WORDS_GIVEN
+        if region_store is not None:
+            call.weights = MemberMatrix(Int(py=region_store[1]), x.rows, region_cols)
         if codes != 0:
             call.y = MemberMatrix(codes, x.rows, x.cols)
             call.flags |= PREP_ENC_CODES_GIVEN
@@ -275,7 +279,7 @@ def _ordinal_transform(model: PythonObject, fields: PythonObject, x: _BinarizerX
     var block_words = 0 if codes != 0 else Int(py=record[6])
     var arena_words = prep_ordinal_dst_words(n, d, block_words, d, codes != 0, missing, grouped,
                                              prep_enc_table_words(groups, False), use)
-    var ran = _run(held, words^, MEMBER_OP_TRANSFORM, x, arena_words, codes, run)
+    var ran = _run(held, words^, MEMBER_OP_TRANSFORM, x, arena_words, codes, run, PythonObject(None), 0)
     _ = record  # the record (and the owner it keeps) lives past the RUN
     return xprep_take(ran[0][0], ran[1], n, d, run["output_context"])
 
@@ -311,7 +315,7 @@ def _ordinal_inverse(model: PythonObject, fields: PythonObject, x: _BinarizerX, 
     _put_groups(words, grouped, groups)
     var arena_words = prep_ordinal_inverse_dst_words(n, d, Int(py=record[6]), len(missing), grouped,
                                                      prep_enc_table_words(groups, True))
-    var ran = _run(held, words^, MEMBER_OP_INVERSE_TRANSFORM, x, arena_words, 0, run)
+    var ran = _run(held, words^, MEMBER_OP_INVERSE_TRANSFORM, x, arena_words, 0, run, PythonObject(None), 0)
     _ = record
     _ = entries
     return xprep_take(ran[0][0], ran[1], n, d, run["output_context"])
@@ -393,7 +397,14 @@ def _onehot_transform(model: PythonObject, fields: PythonObject, x: _BinarizerX,
     var unknown_slots = code == PREP_ONEHOT_INFREQUENT or code == PREP_ONEHOT_WARN
     var arena_words = prep_onehot_dst_words(n, d, Int(py=record[6]), d, codes != 0, grouped,
                                             prep_enc_table_words(groups, False), unknown_slots, len(groups), total)
-    var ran = _run(held, words^, MEMBER_OP_TRANSFORM, x, arena_words, codes, run)
+    # An output in the image's output region goes to the door's separate store (audit A6: in one storage with the
+    # host words the returned view kept them alive, and was a slice copy with R3 'mapped' off); the arena then holds
+    # the host words alone (one word past the Int32 bound stays one word: the member refuses first).
+    var region_store = PythonObject(None)
+    if arena_words > 0 and prep_onehot_in_region(n, total, held.plan.route.flags):
+        arena_words -= n * total
+        region_store = xprep_storage(n * total, run)
+    var ran = _run(held, words^, MEMBER_OP_TRANSFORM, x, arena_words, codes, run, region_store, total)
     if handle_text == "warn" or (dropping and (handle_text == "ignore" or handle_text == "infrequent_if_exist")):
         # The door's PACK of the unknown counts the program wrote (its `_unknown_columns`), from the same arena.
         var counts = _F32P(unsafe_from_address=Int(py=ran[0][1])) + ran[2]
@@ -417,6 +428,8 @@ def _onehot_transform(model: PythonObject, fields: PythonObject, x: _BinarizerX,
     _ = record
     if n * total == 0:
         return _empty(n, total, run)
+    if region_store is not None:
+        return xprep_take(region_store[0], 0, n, total, run["output_context"])
     return xprep_take(ran[0][0], ran[1], n, total, run["output_context"])
 
 
@@ -462,7 +475,7 @@ def _onehot_inverse(model: PythonObject, fields: PythonObject, x: _BinarizerX, r
         words.append(flags[j])
     var arena_words = prep_onehot_inverse_dst_words(n, d, total, Int(py=record[6]), grouped,
                                                     prep_enc_table_words(groups, True))
-    var ran = _run(held, words^, MEMBER_OP_INVERSE_TRANSFORM, x, arena_words, 0, run)
+    var ran = _run(held, words^, MEMBER_OP_INVERSE_TRANSFORM, x, arena_words, 0, run, PythonObject(None), 0)
     _ = record
     _ = entries
     return xprep_take(ran[0][0], ran[1], n, d, run["output_context"])
