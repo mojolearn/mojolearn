@@ -30,7 +30,7 @@ from bindings.forest_fit_loop_pack import forest_fit_loop_store
 from bindings.member_fit_notices_pack import member_fit_notices_raise
 from bindings.member_held_view_door import (
     MemberHeldView, member_held_key, member_held_object_keep, member_held_view_identify, member_held_object_view,
-    member_held_route_plan, member_held_drop,
+    member_held_route_plan, member_held_drop, member_held_refit_view,
 )
 from bindings.member_held_owner_unpack import member_held_type_ready
 from bindings.admitted_input_unpack import admitted_raw_view
@@ -67,7 +67,7 @@ from providers.python.forest_member_common_boundary_door import forest_member_ro
 from bindings.member_owner_unpack import MemberOwner
 from core.member_abi import MemberPlan
 from providers.python.forest_member_common_boundary_door import (
-    forest_member_admit_common, forest_member_pack_common, forest_member_state_common,
+    forest_member_admit_common, forest_member_pack_common, forest_member_state_common, forest_member_state_lent,
 )
 
 
@@ -208,12 +208,14 @@ def _tree_address(value: PythonObject) -> Int:
 
 
 def _tree_keep(model: PythonObject, native: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
-    groves: Bool) raises -> PythonObject:
-    """STEP 1 of THE OBJECT FORM, `member_held_object_keep` (pins: the image and the context; no key until the
-    caller publishes the views and identifies them); frees `state` only when no owner was made."""
+    groves: Bool, lent_pins: PythonObject) raises -> PythonObject:
+    """STEP 1 of THE OBJECT FORM, `member_held_object_keep` (pins: the image, the context and `lent_pins`, the
+    arrays a borrowing state reads (None: nothing borrowed); no key until the caller publishes the views and
+    identifies them); frees `state` only when no owner was made."""
     var words: List[Float64] = [1.0 if groves else 0.0]
     try:
-        return member_held_object_keep(model, native, context, Python.tuple(native, context), plan, state, words^)
+        return member_held_object_keep(model, native, context, Python.tuple(native, context, lent_pins), plan, state,
+                                       words^)
     except error:
         if not member_held_type_ready():
             var call = MemberCall(plan.route, state)
@@ -223,15 +225,16 @@ def _tree_keep(model: PythonObject, native: PythonObject, context: PythonObject,
 
 def _tree_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, native: PythonObject,
     plan: MemberPlan, state: Int, groves: Bool, importance: PythonObject, et_fields: Bool, oob: Int,
-    oob_array: PythonObject) raises -> PythonObject:
+    oob_array: PythonObject, lent_pins: PythonObject) raises -> PythonObject:
     """PACK AS VIEWS (fit and the hold's re-point): hand `state` to the model's held owner (one record write)
     and point the five model arrays at views of its blocks; the dimensions and the empty resident holder as
     the door's `_store_model`. A fit also writes, as the door: `et_fields`, ExtraTrees' four fields from the
     export metadata words (`forest_et_store_fit`); `oob` 1 (a classifier: `oob_decision_function_`) or 2 (a
     regressor: `oob_prediction_`), the fresh Array `oob_array` the fit wrote, with `oob_score_`; and
     `importance` (None: not asked), the fresh `feature_importances_` Array the fit wrote. The hold's re-point
-    passes neither: those fields are the model's own Arrays, never views of the state. Frees `state` when no
-    owner could be made. Returns the owner."""
+    passes neither: those fields are the model's own Arrays, never views of the state. `lent_pins`: the arrays a
+    borrowing state reads (the hold's miss, THE BORROWED BLOCKS), pinned by the owner; None at a fit. Frees `state`
+    when no owner could be made. Returns the owner."""
     var call = MemberCall(plan.route, state)
     var addresses = List[Int](capacity=_TREE_NAMES)
     var counts = List[Int](capacity=_TREE_NAMES)
@@ -265,7 +268,7 @@ def _tree_pack_views(model: PythonObject, fields: PythonObject, context: PythonO
     except error:
         member_free(plan, call)
         raise error^
-    var owner = _tree_keep(model, native, context, plan, state, groves)
+    var owner = _tree_keep(model, native, context, plan, state, groves, lent_pins)
     var nk = trees_keys()
     var names = Python.tuple("_offsets", "_colid", "_quesval", "_left_child", "_leaves")
     # THE OBJECT KEY (STEP 2): each published Array (the root of its view chain: `_tree_view` makes the Array
@@ -508,7 +511,7 @@ def _forest_member_fit(model: PythonObject, kind: String, X: PythonObject, y: Py
     _ = weights^  # the row weights the fit read
     _ = len(destinations)  # the fit read the destination words through their address
     _ = _tree_pack_views(model, fields, context, native, plan, call.state, engine == "parallel_groves", importance,
-                         et, oob, oob_array)
+                         et, oob, oob_array, PythonObject(None))
 
 
 def _tree_hold(model: PythonObject, fields: PythonObject, kind: String, context: PythonObject,
@@ -561,11 +564,24 @@ def _tree_hold(model: PythonObject, fields: PythonObject, kind: String, context:
     plan.params = owner.plan.params.copy()
     plan.params[8] = 1.0 if mode == "fast" else 0.0
     plan.params[9] = 1.0 if groves else 0.0
-    var state = forest_member_state_common(model, context, plan, query=True)
+    # THE BORROWED BLOCKS (wave 7b TREE-D D4; core/forest_member_run.mojo FM_FLAG_BORROW): a model that holds no
+    # state (a load, an unpickle, a ParallelForestPredictor snapshot whose fields are the user's model's views)
+    # is not copied: the state reads the five arrays where they are and the new owner pins them, so the forest
+    # lives once on the host, as with the old door (it read the fields by address per call). A model that holds
+    # a state already (an assigned field, a device or engine change) imports a copy, as before: borrowing there
+    # from its own previous owner's views would keep that owner (and its device snapshot) alive, one more per
+    # such miss.
+    var lent_pins = PythonObject(None)
+    var state: Int
+    if member_held_refit_view(model).published:
+        state = forest_member_state_common(model, context, plan, query=True)
+    else:
+        lent_pins = Python.list()
+        state = forest_member_state_lent(model, context, plan, lent_pins)
     # `feature_importances_` and the out-of-bag outputs are the model's own Arrays: never re-pointed (nor
     # imported: `query`, wave 6 lane ANB).
     held.keeper = _tree_pack_views(model, fields, context, native, plan, state, groves, PythonObject(None), False,
-                                   0, PythonObject(None))
+                                   0, PythonObject(None), lent_pins)
     held.plan = plan^
     held.state = state
     held.published = True

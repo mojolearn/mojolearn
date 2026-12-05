@@ -235,6 +235,17 @@ comptime FM_BLOCK_SNAPSHOT = MEMBER_BLOCK_FAMILY + 8
 #: `call.dst` host int32 1 x 2 <- [depth, leaf count] of the first tree (`xtrees/ops.mojo` `tree_shape`, the
 #: kernel the export ran). Family-local block id; nothing else asks it.
 comptime FM_QUERY_TREE_SHAPE = MEMBER_BLOCK_FAMILY + 9
+#: THE BORROWED BLOCKS (wave 7b TREE-D D4; IMPORT of blocks 0 .. 4). Before, a hold miss imported a COPY of the
+#: five model arrays and kept it beside the arrays the importer read (HostForest's pinned saved arrays; a
+#: ParallelForestPredictor snapshot's fields; a loaded or unpickled forest's arrays): the forest twice on the host
+#: for the state's life (the old doors read the arrays by address per call). An IMPORT of a model block whose
+#: `call.flags` has FM_FLAG_BORROW records the view's address and word count instead of copying (the same dtype
+#: and density checks); every block 0 .. 4 of one import carries it or none does (block 0 decides; a mixed import
+#: is refused). Every reader of the five arrays goes through `_model_addresses` / `_model_count`; an EXPORT of a
+#: borrowed block is a view of the borrowed words. The caller borrows only arrays its owner pins for the state's
+#: whole life (providers/python/forest_member_common_boundary_door.mojo `forest_member_state_lent`). A fit, a
+#: copying import or a free ends the borrow. Family-local flag; off (every older caller), nothing changes.
+comptime FM_FLAG_BORROW = 562949953421312   # 2^49
 comptime _HEAD = FM_HEAD
 comptime _BLOCKS = 6
 comptime _SLOTS_WORD = FM_WORD_SLOTS
@@ -316,6 +327,11 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
     var host: EntryRef
     var has_host: Bool
     var host_groves: Int
+    # THE BORROWED BLOCKS (FM_FLAG_BORROW, wave 7b D4): True when the five model arrays are the words at
+    # `lent_addrs` (`lent_counts` words each), owned by the importer's pinned arrays; the five Lists are empty.
+    var lent: Bool
+    var lent_addrs: List[Int]
+    var lent_counts: List[Int]
 
     def __init__(out self):
         self.generation = 0
@@ -367,10 +383,13 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
         self.host = entry_ref_unresolved()
         self.has_host = False
         self.host_groves = 0
+        self.lent = False
+        self.lent_addrs = List[Int]()
+        self.lent_counts = List[Int]()
 
 
-# The store's SharedSlot version is 4 (names ...MemberStoreV4 in the three member files; wave 5 lane L3c: the slot
-# gained `snapshot_bytes`).
+# The store's SharedSlot version is 5 (names ...MemberStoreV5 in the three member files; wave 5 lane L3c: the slot
+# gained `snapshot_bytes` (V4); wave 7b TREE-D D4: `lent` / `lent_addrs` / `lent_counts` (V5)).
 struct ForestMemberStore(Defaultable, Movable):
     var synchronization: List[Int64]
     var chunks: List[List[ForestMemberSlot]]
@@ -391,13 +410,13 @@ comptime _SlotPtr = MutPointer[ForestMemberSlot, MutUntrackedOrigin]
 def _slot_address[name: StaticString](index: Int) raises -> Int:
     # Under the store's lock. A chunk's buffer is allocated once and never
     # grows, so the address stays valid after the lock is released.
-    var store = SharedSlot[ForestMemberStore, name, 4].get_or_create_ptr()
+    var store = SharedSlot[ForestMemberStore, name, 5].get_or_create_ptr()
     return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[ForestMemberSlot]()
 
 
 def fm_store_address[name: StaticString]() raises -> Int:
     """A stable nonzero address of the store (the publisher word)."""
-    return Int(SharedSlot[ForestMemberStore, name, 4].get_or_create_ptr())
+    return Int(SharedSlot[ForestMemberStore, name, 5].get_or_create_ptr())
 
 
 def _mint[name: StaticString](words: _F64P, count: Int) raises -> Int:
@@ -412,7 +431,7 @@ def _mint[name: StaticString](words: _F64P, count: Int) raises -> Int:
         raise Error("member ABI: the forest member's out-of-bag word is 0 or 1")
     if words[FM_WORD_OOB] != 0.0 and words[1] != 0.0:
         raise Error("NotImplementedError: mojolearn: the ExtraTrees fit computes no out-of-bag outputs")
-    var store = SharedSlot[ForestMemberStore, name, 4].get_or_create_ptr()
+    var store = SharedSlot[ForestMemberStore, name, 5].get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -467,7 +486,7 @@ def _mint[name: StaticString](words: _F64P, count: Int) raises -> Int:
 def _lookup[name: StaticString](handle: Int, release: Bool) raises -> Int:
     """The slot address of a live handle. A released handle, a handle of
     another store or a made-up integer is refused: never a stale read."""
-    var store = SharedSlot[ForestMemberStore, name, 4].get_or_create_ptr()
+    var store = SharedSlot[ForestMemberStore, name, 5].get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -489,6 +508,7 @@ def _lookup[name: StaticString](handle: Int, release: Bool) raises -> Int:
             slot[].quesval = List[Float32]()
             slot[].left = List[Int32]()
             slot[].leaves = List[Float32]()
+            _end_borrow(slot)
             slot[].scalars = List[Float64]()
             slot[].imp = List[Float32]()
             _clear_oob(slot)
@@ -498,6 +518,37 @@ def _lookup[name: StaticString](handle: Int, release: Bool) raises -> Int:
         return address
     finally:
         shared_slot_unlock(lock)
+
+
+def _end_borrow(slot: _SlotPtr):
+    slot[].lent = False
+    slot[].lent_addrs = List[Int]()
+    slot[].lent_counts = List[Int]()
+
+
+def _model_addresses(slot: _SlotPtr) -> List[Int]:
+    """The five model arrays' addresses [offsets, colid, quesval, left_child, leaves]: the borrowed words (THE
+    BORROWED BLOCKS) or the slot's own Lists. The same one small List every caller built before."""
+    if slot[].lent:
+        return slot[].lent_addrs.copy()
+    var model: List[Int] = [Int(slot[].offsets.unsafe_ptr()), Int(slot[].colid.unsafe_ptr()),
+        Int(slot[].quesval.unsafe_ptr()), Int(slot[].left.unsafe_ptr()), Int(slot[].leaves.unsafe_ptr())]
+    return model^
+
+
+def _model_count(slot: _SlotPtr, index: Int) -> Int:
+    """The word count of model array `index` (0 .. 4)."""
+    if slot[].lent:
+        return slot[].lent_counts[index]
+    if index == 0:
+        return len(slot[].offsets)
+    if index == 1:
+        return len(slot[].colid)
+    if index == 2:
+        return len(slot[].quesval)
+    if index == 3:
+        return len(slot[].left)
+    return len(slot[].leaves)
 
 
 def _clear_oob(slot: _SlotPtr):
@@ -656,8 +707,7 @@ def _prepare(slot: _SlotPtr, key: EntryRef) raises:
         slot[].route = FOREST_ROUTE_SEQUENTIAL
         slot[].labels = False
         if slot[].groves:
-            var arrays: List[Int] = [Int(slot[].offsets.unsafe_ptr()), Int(slot[].colid.unsafe_ptr()),
-                Int(slot[].quesval.unsafe_ptr()), Int(slot[].left.unsafe_ptr()), Int(slot[].leaves.unsafe_ptr())]
+            var arrays = _model_addresses(slot)
             slot[].host_groves = fh_groves_prepare(slot[].host, arrays, slot[].trees, slot[].features,
                 slot[].outputs, slot[].nodes, 1 if slot[].et else 0)
         return
@@ -668,8 +718,7 @@ def _prepare(slot: _SlotPtr, key: EntryRef) raises:
     slot[].labels = slot[].classifier and forest_labels_route(state)
     if state.route == FOREST_ROUTE_SEQUENTIAL:
         return
-    var model: List[Int] = [Int(slot[].offsets.unsafe_ptr()), Int(slot[].colid.unsafe_ptr()),
-        Int(slot[].quesval.unsafe_ptr()), Int(slot[].left.unsafe_ptr()), Int(slot[].leaves.unsafe_ptr())]
+    var model = _model_addresses(slot)
     if state.route == FOREST_ROUTE_STRICT:
         slot[].snapshot = xf_strict_prepare(key, model, slot[].features, slot[].trees, slot[].outputs)
         slot[].release_op = XF_STRICT_RELEASE
@@ -1220,6 +1269,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     try:
         var sizes = xf_export_sizes(key, handle)
         var counts = forest_export_counts(sizes)
+        _end_borrow(slot)
         slot[].offsets = List[Int32](length=counts[0], fill=0)
         slot[].colid = List[Int32](length=counts[1], fill=0)
         slot[].quesval = List[Float32](length=counts[2], fill=0.0)
@@ -1278,8 +1328,7 @@ def _vote(slot: _SlotPtr, q: _Query, dst: Int) raises:
         wrote = xf_resident_rows(slot[].key, 0, slot[].snapshot, q.store_id, q.index, dst, x.rows, x.cols,
                                  slot[].outputs)
     elif slot[].route == FOREST_ROUTE_SEQUENTIAL:
-        var model: List[Int] = [Int(slot[].offsets.unsafe_ptr()), Int(slot[].colid.unsafe_ptr()),
-            Int(slot[].quesval.unsafe_ptr()), Int(slot[].left.unsafe_ptr()), Int(slot[].leaves.unsafe_ptr())]
+        var model = _model_addresses(slot)
         # The RF regressor's sequential walk averages (`rf_predict_reg`); the
         # other kinds vote (`rf_predict_proba` / `et_predict`).
         wrote = xf_predict(slot[].key, model, x.data, dst, x.rows, x.cols, slot[].trees, slot[].outputs,
@@ -1306,9 +1355,9 @@ def _host_vote(slot: _SlotPtr, x: MemberMatrix, dst: Int) raises:
         var op = FH_ET_PREDICT
         if family == 0:
             op = FH_RF_PREDICT_PROBA if slot[].classifier else FH_RF_PREDICT_REG
-        var addresses: List[Int] = [Int(slot[].offsets.unsafe_ptr()), Int(slot[].colid.unsafe_ptr()),
-            Int(slot[].quesval.unsafe_ptr()), Int(slot[].left.unsafe_ptr()), Int(slot[].leaves.unsafe_ptr()),
-            x.data, dst]
+        var addresses = _model_addresses(slot)
+        addresses.append(x.data)
+        addresses.append(dst)
         wrote = fh_vote(slot[].host, op, addresses, x.rows, x.cols, slot[].trees, slot[].outputs, slot[].nodes)
     if wrote != x.rows:
         raise Error("RuntimeError: forest prediction did not write every input row")
@@ -1444,16 +1493,15 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         block = _block_of(slot, block)
-    if block == MEMBER_BLOCK_FAMILY:
-        call[].dst = MemberMatrix(Int(slot[].offsets.unsafe_ptr()), 1, len(slot[].offsets), MEMBER_I32)
-    elif block == MEMBER_BLOCK_FAMILY + 1:
-        call[].dst = MemberMatrix(Int(slot[].colid.unsafe_ptr()), 1, len(slot[].colid), MEMBER_I32)
-    elif block == MEMBER_BLOCK_FAMILY + 2:
-        call[].dst = MemberMatrix(Int(slot[].quesval.unsafe_ptr()), 1, len(slot[].quesval), MEMBER_F32)
-    elif block == MEMBER_BLOCK_FAMILY + 3:
-        call[].dst = MemberMatrix(Int(slot[].left.unsafe_ptr()), 1, len(slot[].left), MEMBER_I32)
-    elif block == MEMBER_BLOCK_FAMILY + 4:
-        call[].dst = MemberMatrix(Int(slot[].leaves.unsafe_ptr()), slot[].nodes, slot[].outputs, MEMBER_F32)
+    if block >= MEMBER_BLOCK_FAMILY and block <= MEMBER_BLOCK_FAMILY + 4:
+        # The five model arrays: the slot's own, or the borrowed words (THE BORROWED BLOCKS).
+        var index = block - MEMBER_BLOCK_FAMILY
+        var model = _model_addresses(slot)
+        var address = model[index]
+        if index == 4:
+            call[].dst = MemberMatrix(address, slot[].nodes, slot[].outputs, MEMBER_F32)
+        else:
+            call[].dst = MemberMatrix(address, 1, _model_count(slot, index), _dtype_of(index))
     elif block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block == MEMBER_BLOCK_FEATURE_IMPORTANCES and len(slot[].imp) > 0:
@@ -1495,15 +1543,49 @@ def _copy_f32(view: MemberMatrix, estimator: String) raises -> List[Float32]:
     return words^
 
 
+def _dtype_of(index: Int) -> Int:
+    return MEMBER_F32 if index == 2 or index == 4 else MEMBER_I32
+
+
+def _borrow(slot: _SlotPtr, view: MemberMatrix, index: Int, estimator: String) raises:
+    """FM_FLAG_BORROW (module flag note): model array `index` is the words at `view` (checked as a copy would be)."""
+    _dense(view, _dtype_of(index), "a fitted block", estimator)
+    slot[].lent_addrs[index] = view.data
+    slot[].lent_counts[index] = view.rows * view.cols
+
+
 def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises:
     """Copy one fitted block in; MEMBER_IMPORT_DONE checks the six blocks
     against each other (the estimator's `forest_shape_check`), prepares the
-    predict route and marks the state fitted."""
+    predict route and marks the state fitted. FM_FLAG_BORROW on the model
+    blocks: THE BORROWED BLOCKS (module flag note)."""
     var block = call[].block
     if block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         _release_snapshot(slot)
         slot[].fitted = False
-    if block == MEMBER_BLOCK_FAMILY:
+    var borrow = (call[].flags & FM_FLAG_BORROW) != 0
+    if block >= MEMBER_BLOCK_FAMILY and block <= MEMBER_BLOCK_FAMILY + 4:
+        if block == MEMBER_BLOCK_FAMILY:
+            # Block 0 decides the import's form: borrowed words or the slot's own copies.
+            _end_borrow(slot)
+            if borrow:
+                slot[].lent = True
+                slot[].lent_addrs = List[Int](length=5, fill=0)
+                slot[].lent_counts = List[Int](length=5, fill=0)
+                slot[].offsets = List[Int32]()
+                slot[].colid = List[Int32]()
+                slot[].quesval = List[Float32]()
+                slot[].left = List[Int32]()
+                slot[].leaves = List[Float32]()
+        elif borrow != slot[].lent:
+            raise Error("member ABI: a forest import borrows all five model blocks or none")
+    if borrow and block >= MEMBER_BLOCK_FAMILY and block <= MEMBER_BLOCK_FAMILY + 4:
+        if block == MEMBER_BLOCK_FAMILY:
+            slot[].imp = List[Float32]()
+            _clear_oob(slot)
+            slot[].fit_loop = [-1.0, -1.0]
+        _borrow(slot, call[].x, block - MEMBER_BLOCK_FAMILY, estimator)
+    elif block == MEMBER_BLOCK_FAMILY:
         # The first block of an import: importances only when imported again;
         # an imported state has no out-of-bag outputs.
         slot[].imp = List[Float32]()
@@ -1546,11 +1628,13 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
     slot[].classes = Int(slot[].scalars[4])
     var nodes = slot[].nodes
     var last = -1
-    if len(slot[].offsets) > 0:
-        last = Int(slot[].offsets[len(slot[].offsets) - 1])
-    if (slot[].features < 1 or slot[].trees < 1 or slot[].outputs < 1 or len(slot[].offsets) != slot[].trees + 1
-            or nodes < 1 or len(slot[].colid) != nodes or len(slot[].quesval) != nodes or len(slot[].left) != nodes
-            or len(slot[].leaves) != nodes * slot[].outputs or last != nodes):
+    var n_offsets = _model_count(slot, 0)
+    if n_offsets > 0:
+        var model = _model_addresses(slot)
+        last = Int(_I32P(unsafe_from_address=model[0])[n_offsets - 1])
+    if (slot[].features < 1 or slot[].trees < 1 or slot[].outputs < 1 or n_offsets != slot[].trees + 1
+            or nodes < 1 or _model_count(slot, 1) != nodes or _model_count(slot, 2) != nodes
+            or _model_count(slot, 3) != nodes or _model_count(slot, 4) != nodes * slot[].outputs or last != nodes):
         raise Error("forest model array shapes do not match metadata")
     if slot[].classifier and slot[].classes != slot[].outputs:
         raise Error("member ABI: a forest classifier's class count differs from its outputs")

@@ -18,7 +18,7 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.shared_slot import SharedSlot
 from core.native_descriptor_call import native_descriptor_report
 
-comptime _STORE_NAME: StaticString = "MojolearnTreeMemberStoreV4"
+comptime _STORE_NAME: StaticString = "MojolearnTreeMemberStoreV5"
 
 
 def tree_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,

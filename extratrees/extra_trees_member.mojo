@@ -17,7 +17,7 @@ from core.member_families import MEMBER_FAMILY_EXTRA_TREES
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 
-comptime _STORE_NAME: StaticString = "MojolearnExtraTreesMemberStoreV4"
+comptime _STORE_NAME: StaticString = "MojolearnExtraTreesMemberStoreV5"
 
 
 def extra_trees_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,

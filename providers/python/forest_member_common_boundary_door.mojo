@@ -64,7 +64,7 @@ from bindings.trees_public_forest_door import (
 )
 from bindings.forest_config_run import ForestConfig, forest_target_need, FOREST_TARGET_ANY, FOREST_FEATURES_REFUSED
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
-from core.forest_member_run import FM_WORD_OOB, FM_HEAD, FM_BLOCK_OOB, FM_BLOCK_OOB_SCORE
+from core.forest_member_run import FM_WORD_OOB, FM_HEAD, FM_BLOCK_OOB, FM_BLOCK_OOB_SCORE, FM_FLAG_BORROW
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free,
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_IMPORT_DONE,
@@ -304,11 +304,28 @@ def forest_member_pack_common(model: PythonObject, context: PythonObject, b: Pyt
 
 def forest_member_state_common(model: PythonObject, context: PythonObject, plan: MemberPlan,
     query: Bool = False) raises -> Int:
+    """UNPACK: `_forest_state` with the five model arrays copied into the state (meta callers, the leaf door, a
+    hold miss of a model that already holds a state)."""
+    return _forest_state(model, context, plan, query, PythonObject(None))
+
+
+def forest_member_state_lent(model: PythonObject, context: PythonObject, plan: MemberPlan,
+    lent_pins: PythonObject) raises -> Int:
+    """UNPACK of a public hold miss (`query`) whose owner pins `lent_pins` for the state's whole life: THE BORROWED
+    BLOCKS (wave 7b TREE-D D4; core/forest_member_run.mojo FM_FLAG_BORROW): the state reads the five model arrays
+    where they are (no copy) and every admitted array object is appended to `lent_pins` for the owner to pin."""
+    return _forest_state(model, context, plan, True, lent_pins)
+
+
+def _forest_state(model: PythonObject, context: PythonObject, plan: MemberPlan, query: Bool,
+    lent_pins: PythonObject) raises -> Int:
     """UNPACK: a new member state holding the five model arrays of the
     fitted `model`. The caller frees it (`member_free`). `query` True (the
     public predicts' hold misses: HostForest's `_forest_hold`, the forest
     classes' `_tree_hold`): only what the old predict doors read is
-    imported (see the note at `importance_source`)."""
+    imported (see the note at `importance_source`). `lent_pins` a Python
+    list: the arrays are borrowed (FM_FLAG_BORROW) and pinned there; None:
+    copied."""
     var fields = py_fields(model)
     var names = _model_names()
     var views = List[PythonObject]()
@@ -357,10 +374,19 @@ def forest_member_state_common(model: PythonObject, context: PythonObject, plan:
             raise Error("TypeError: mojolearn: a forest's feature_importances_ is float32")
     var call = member_new(plan)
     try:
+        var borrow = lent_pins is not None
+        if borrow:
+            call.flags = FM_FLAG_BORROW
+            for i in range(_NAMES):  # driver-loop: over the five model arrays (the owner pins each)
+                # The admitted view the state reads, and its source (a view keeps its base, but a foreign
+                # storage's view may not say so: both are pinned, two references each).
+                _ = py_call(lent_pins.append, views[i])
+                _ = py_call(lent_pins.append, py_get(fields, names[i]))
         for i in range(_NAMES):  # driver-loop: over the five model arrays
             call.block = MEMBER_BLOCK_FAMILY + i
             call.x = MemberMatrix(addresses[i], 1, counts[i], _dtype(i))
             _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        call.flags = 0
         if importance is not None:
             call.block = MEMBER_BLOCK_FEATURE_IMPORTANCES
             call.x = MemberMatrix(Int(py=classical_address(importance)), 1, Int(py=importance.size), MEMBER_F32)
