@@ -59,8 +59,10 @@ _DERIVED = []
 _BASE_HELPERS = ("cast_f64_to_f32", "all_finite_f32",
                  "all_finite_f64", "prepare_targets", "bincount_i64", "class_ratio_f64",
                  "gather_rows_bytes", "argmax_rows_f32", "argmax_rows_f64", "gather_i64", "gather_f64",
-                 "unique_inverse", "reduce_stat", "cast_elements", "gather_i32",
+                 "unique_inverse", "reduce_stat", "cast_elements",
                  "check_indices_i64", "equal_elements")
+# "gather_i32" left this list 2026-12-05 (audit lane ATB second run): its two tree readers call the base helper
+# table's BH_GATHER_I32 typed (bindings/trees_public_boost_door.mojo, trees_public_gbdt_fit_door.mojo).
 
 
 def _unavailable(error):

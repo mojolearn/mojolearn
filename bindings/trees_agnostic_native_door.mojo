@@ -49,8 +49,8 @@ from xtrees.trees_forest_run import _family
 from bindings.trees_public_boost_common_door import _xk, _xt, _xr
 from bindings.trees_meta_validate_unpack import meta_seed as _seed
 from bindings.trees_explainer_native_door import _get, _int, _entry, _snapshot, _replace, _tree_mode
-from xtrees.trees_agnostic_native_run import _name, _SWITCH_FACTS
-from xtrees.glue_calls import xt_ref
+from xtrees.trees_agnostic_native_run import _name
+from xtrees.glue_calls import xt_ref, xt_fast_switches
 from xtrees.agnostic_values_run import (
     AgnModel, AgnMember, AgnMeta, AgnMetaPlan, AgnRequest, AGN_META_SOFT, AGN_META_REGRESS, AGN_META_HARD,
     AGN_META_BAG, AGN_META_STACK, AGN_META_OVR, AGN_META_CALIBRATED, AGN_META_ADA, AGN_META_COLUMNS,
@@ -95,20 +95,13 @@ def _b() raises -> PythonObject:
 
 
 
-def _switches(table: PythonObject) raises -> Int:
-    var query = _entry(table, "x_trees_fast_switches", False)
-    if query is None:
-        return 0
-    var key = Int(query._obj_ptr)
-    var facts = _SWITCH_FACTS.get_or_create_ptr()
-    if key in facts[].answers:
-        return facts[].answers[key]
-    var bits = py_call(query)
-    if py_type(bits) is not _b().int:
-        raise Error("TypeError: x_trees_fast_switches must return an exact integer")
-    var answer = Int(py=bits)
-    facts[].answers[key] = answer
-    return answer
+def _switches(glue: EntryRef) raises -> Int:
+    """The glue image's compile-time fast switch word, typed (audit lane ATB second run): XT_FAST_SWITCHES of the
+    glue entry the caller already resolved for this call (the same x_trees image the by-name export
+    `x_trees_fast_switches` belonged to; every x_trees build registers it, so its "None: 0" and non-int arms never
+    ran). One indirect call returning a constant: no dict read, no per-binary cache (the `_SWITCH_FACTS` slot that
+    cached the boxed answer is deleted with it)."""
+    return xt_fast_switches(glue)
 
 
 def _class_value(model: PythonObject, name: String) raises -> PythonObject:
@@ -295,14 +288,14 @@ def _shape(phi: PythonObject, n: Int, d: Int, k: Int, context: PythonObject) rai
     return trees_reshape(phi, Python.tuple(n, d) if k == 1 else Python.tuple(n, d, k), context)
 
 
-def _device_forest(model: PythonObject, mode: String, permutation: Bool, table: PythonObject,
+def _device_forest(model: PythonObject, mode: String, permutation: Bool, table: PythonObject, glue: EntryRef,
                    context: PythonObject) raises -> PythonObject:
     """MOJOLEARN_IDN_SHAP_DEVICE_MODEL: (arrays, k,
     n_trees, rf_input) when the model is a built-in flat forest whose
     predict is the strict increasing-tree device kernel; else None (the
     model runs through its native predict per chunk). rf_input: the random
     forest's predict flushes the compared feature, ExtraTrees' does not."""
-    var bits = _switches(table)
+    var bits = _switches(glue)
     # lane care-2-trees (2026-12-02): the fast NVIDIA/AMD glue image carries the route too (bit 64,
     # xtrees/agnostic_device.mojo AGN_IDN_DEVICE_MODEL); an image without it (Apple fast, the host column) answers 0.
     if (bits & _AGN_IDN_DEVICE_MODEL) == 0:
@@ -435,7 +428,7 @@ def _construct(fields: PythonObject, args: PythonObject, permutation: Bool,
         _member_release(em)
     _ = bg  # the background is read through the RUN above
     var expected = PythonObject(Float64(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=trees_address(ev))[0])) if k == 1 else ev
-    var dev = _device_forest(explained, mode, permutation, table, context)
+    var dev = _device_forest(explained, mode, permutation, table, glue, context)
     if dev is not None:
         var fitted = _get(model_fields, "n_features_in_")
         if Int(py=dev[1]) != k or fitted is None or py_type(fitted) is not _b().int or Int(py=fitted) != d:
@@ -1305,10 +1298,11 @@ def _expected_with[M: AgnModel](mut model: M, gil_free: Bool, glue: EntryRef, nb
         agn_expected_run(glue, model.explained(), nb, k, logit, ev)
 
 
-def _request(s: _State, x: PythonObject, phi: PythonObject, n: Int, glue_key: TreesEntryKey) raises -> AgnRequest:
+def _request(s: _State, x: PythonObject, phi: PythonObject, n: Int, glue_key: TreesEntryKey,
+             glue: EntryRef) raises -> AgnRequest:
     """UNPACK: the typed request of one values call (the buffers stay alive with the door's locals)."""
     return AgnRequest(trees_address(x), trees_address(s.bg), trees_address(phi), n, s.nb, s.d, s.k, s.seed,
-                      _switches(s.table), s.mode == "fast", glue_key.vendor == 0)
+                      _switches(glue), s.mode == "fast", glue_key.vendor == 0)
 
 
 def _kernel_values(fields: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -1366,7 +1360,7 @@ def _kernel_values_over(fields: PythonObject, args: PythonObject, var context: P
         return _shape(phi, 0, d, k, context)
     var glue_key = _xk(s.table)
     var glue = xt_ref(glue_key)
-    var req = _request(s, x, phi, n, glue_key)
+    var req = _request(s, x, phi, n, glue_key, glue)
     var fnull = _get(fields, "_fnull")
     var nl = trees_address(fnull)
     # The device forest route needs the model once (fx), through the same handle as every other route.
@@ -1538,7 +1532,7 @@ def _permutation_values_over(fields: PythonObject, args: PythonObject, var conte
         return _shape(phi, 0, d, k, context)
     var glue_key = _xk(s.table)
     var glue = xt_ref(glue_key)
-    var req = _request(s, x, phi, n, glue_key)
+    var req = _request(s, x, phi, n, glue_key, glue)
     _forest_words(s.dev, s.bg, req)
     var wb = 0
     var wb_link = 0
