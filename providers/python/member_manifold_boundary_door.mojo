@@ -606,23 +606,31 @@ def _umap_keep(model: PythonObject, settings: ManifoldSettings, binding: PythonO
     first four in the old PACK order. Also the transform's import fallback (`graph` False, lane SAVE-F): the
     imported state published as the fit publishes it."""
     call.flags = 0
-    call.block = MF_BLOCK_ROWS
-    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
-    var rows = call.dst
-    call.block = MF_BLOCK_EMBEDDING
-    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
-    var em = call.dst
+    var rows = MemberMatrix()
+    var em = MemberMatrix()
     var graph_words = MemberMatrix()
     var graph_target = MemberMatrix()
-    if graph:
-        call.block = MF_BLOCK_GRAPH
+    # NEW-TO-KEEP (obligation 4; wave 7 round 3, lane R3-NEI): an export that raises (a device rows read, a
+    # refused block) frees the state, which nothing holds yet; before, it was left unowned (a leak per failure).
+    try:
+        call.block = MF_BLOCK_ROWS
         _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
-        graph_words = call.dst
-        var kind = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=graph_words.data)[1]
-        if kind == 2.0:
-            call.block = MF_BLOCK_GRAPH_TARGET
+        rows = call.dst
+        call.block = MF_BLOCK_EMBEDDING
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        em = call.dst
+        if graph:
+            call.block = MF_BLOCK_GRAPH
             _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
-            graph_target = call.dst
+            graph_words = call.dst
+            var kind = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=graph_words.data)[1]
+            if kind == 2.0:
+                call.block = MF_BLOCK_GRAPH_TARGET
+                _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+                graph_target = call.dst
+    except error:
+        member_free(plan, call)
+        raise error^
     var owner = member_held_object_keep(model, binding, _umap_hold(context), pins, plan, call.state,
         List[Float64]())
     # mojolearn Arrays, as the old `_umap_copy` made them (`family_array` over THIS context's Array class, never a
@@ -770,6 +778,20 @@ def _umap_public_fit(model: PythonObject, settings: ManifoldSettings, args: Pyth
     return embedding
 
 
+def _umap_fit_graph_pack(plan: MemberPlan, mut call: MemberCall, stores: PythonObject, n: Int, cap: Int,
+    b: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`umap_graph_pack` of the graph fit's stores, between its FIT and the keep (or the no-X free): the pack's
+    refusal (a count past the capacity) frees the new state, which nothing holds yet, and re-raises (obligation 4;
+    wave 7 round 3, lane R3-NEI: before, that state was left unowned)."""
+    var graph = PythonObject(None)
+    try:
+        graph = umap_graph_pack(stores, n, cap, b, context)
+    except error:
+        member_free(plan, call)
+        raise error^
+    return graph
+
+
 def _umap_public_fit_graph(model: PythonObject, settings: ManifoldSettings, source: PythonObject, y: PythonObject,
     supplied: PythonObject, config: PythonObject, extras: PythonObject, binding: PythonObject,
     context: PythonObject, b: PythonObject) raises -> PythonObject:
@@ -868,7 +890,7 @@ def _umap_public_fit_graph(model: PythonObject, settings: ManifoldSettings, sour
     _ = target
     _ = init_meta^
     _ = init_pin^
-    var graph = umap_graph_pack(g_stores, n, cap, b, context)
+    var graph = _umap_fit_graph_pack(plan, call, g_stores, n, cap, b, context)
     var kept = (PythonObject(None), PythonObject(None), PythonObject(None), PythonObject(None), PythonObject(None))
     plan.params = List[Float64]()  # read at NEW only (the call's own words were cleared above); see `_umap_public_fit`
     if has_x:
