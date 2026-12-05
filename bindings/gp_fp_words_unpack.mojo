@@ -36,8 +36,7 @@ from bindings.gp_kernel_public_native_door import gp_kernel_native_nodes
 from bindings.gp_keys_unpack import gp_keys
 from bindings.py_balanced import py_item, py_get, py_type, py_contains
 from std.python import Python
-from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from gaussian_process.gp_fp_words_run import gp_fp_unpack_bits
 
 # the GP_K_* node codes (gaussian_process/gp_binding_entries.mojo:194, mirrored in _gp_impl.py)
 comptime _GP_K_CONST = 0
@@ -78,26 +77,8 @@ def _gp_tanimoto_only(fields: PythonObject, context: PythonObject) raises -> Boo
     return tanimoto
 
 
-def _gp_unpack_bits(src: Int, n: Int, nbytes: Int, dst: Int):
-    """Row r's `nbytes` bytes at `src` as 8 * nbytes float32 0 / 1 values at
-    `dst` (most significant bit first), rows split across the host's cores."""
-    var width = 8 * nbytes
-    var tasks = host_predict_task_count_work(n, n * width)
-    var chunk = host_predict_chunk(n, tasks)
-
-    def _rows(t: Int) {imm src, imm dst, imm n, imm nbytes, imm width, imm chunk}:
-        var lo = t * chunk
-        var hi = min(lo + chunk, n)
-        var bytes = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src)
-        var out = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)
-        for r in range(lo, hi):
-            for b in range(nbytes):
-                var v = Int(bytes[r * nbytes + b])
-                var base = r * width + 8 * b
-                for j in range(8):
-                    out[base + j] = Float32((v >> (7 - j)) & 1)
-
-    host_parallelize(_rows, tasks)
+# TOMBSTONE-NOTE (lane typed-core-L1, wave 6 FW-MISC): `_gp_unpack_bits` (the parallel bit unpack) moved unchanged to
+# gaussian_process/gp_fp_words_run.mojo `gp_fp_unpack_bits` (Python-free RUN); this file keeps UNPACK and PACK.
 
 
 def gp_fp_words_source(fields: PythonObject, source: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -120,6 +101,6 @@ def gp_fp_words_source(fields: PythonObject, source: PythonObject, context: Pyth
     var nbytes = words.shape[1] if item == 8 else words.shape[1] * item
     var out = family_array(Python.tuple(n, 8 * nbytes), "<f4", context)
     if n > 0 and nbytes > 0:
-        _gp_unpack_bits(words.addr, n, nbytes, Int(py=classical_address(out)))
+        gp_fp_unpack_bits(words.addr, n, nbytes, Int(py=classical_address(out)))
     _ = words^  # the admitted words stay alive through the pass above
     return out
