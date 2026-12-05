@@ -293,7 +293,7 @@ from bindings.prep_encode_prog_run import EncProgram, enc_sel_chunks, enc_input,
 from bindings.prep_labels_prog_run import (
     LabelWords, LabelCats, lab_fit_stage, lab_transform_stage, lab_inverse_stage, lab_list_transform_stage_at,
     lab_lookup_codes_of, LabelUnbinarize, lab_binarize, lab_buffer_codes, lab_indicator_stage, lab_unbinarize_stage,
-    LAB_NONE, LAB_Y_MULTILABEL,
+    LAB_NONE, LAB_Y_MULTILABEL, lab_row_ones_stage, lab_scatter_ones_of,
 )
 from bindings.str_labels_native_run import StrTable, str_classes, _str_unique_native, _str_codes_native
 from bindings.prep_encode_kbins_run import (
@@ -4937,6 +4937,11 @@ comptime PREP_LABEL_CODES = 1024
 comptime PREP_LABEL_UNBINARIZE = 2048
 comptime PREP_LABEL_GATHER = 4096
 comptime PREP_LABEL_BIN_WORDS = 4
+# MultiLabelBinarizer on kind 18 (lane L6f; its fit is LabelEncoder's forms over its flat labels): TRANSFORM with
+# PREP_LABEL_ROWS (+ the label kind: the door's `_mlb_transform_flat`) or PREP_LABEL_SCATTER (+ CODES / WORDS: its
+# ragged route), words [K, rows] after the NEW words (`_mlb_label`).
+comptime PREP_LABEL_ROWS = 8192
+comptime PREP_LABEL_SCATTER = 16384
 comptime _LabelTablePtr = MutPointer[StrTable, MutUntrackedOrigin]
 #: THE TABLE'S LAYOUT WORD (audit L6f): a caller hands its `StrTable` by address with `call.x.cols` = ITS image's
 #: `size_of[StrTable]()` (this constant, evaluated where the caller is compiled); the member compares it with its
@@ -5225,6 +5230,9 @@ def _transform_label(slot: _Slot, call: _Call) raises:
     if (Int(call[].value) & (PREP_LABEL_BINARIZE | PREP_LABEL_INDICATOR)) != 0:
         _binarize_label(slot, call)  # LabelBinarizer (lane L6f)
         return
+    if (Int(call[].value) & (PREP_LABEL_ROWS | PREP_LABEL_SCATTER)) != 0:
+        _mlb_label(slot, call)  # MultiLabelBinarizer (lane L6f)
+        return
     if (Int(call[].value) & PREP_LABEL_TEXT) != 0:
         _transform_label_text(slot, call)
         return
@@ -5287,17 +5295,91 @@ def _lab_bin_program(mut prog: EncProgram, form: Int, n: Int, per: Int, address:
     if (form & PREP_LABEL_INDICATOR) != 0:
         return lab_indicator_stage(prog, 1, n * per, neg, pos, region)
     var codes = 0
-    if (form & PREP_LABEL_TEXT) != 0 or ((form & PREP_LABEL_CODES) != 0 and (form & PREP_LABEL_WORDS) == 0):
-        codes = enc_input(prog, n, 1)  # LAB_CODES_BUFFER (`lab_codes`)
-    elif (form & PREP_LABEL_WORDS) != 0:
-        var xo = prog.input(max(n, 1), -1, 0) if layout else prog.put_floats_at(address, n)
-        if (form & PREP_LABEL_CODES) != 0:
-            codes = xo  # LAB_CODES_WORDS (`prog.put_floats(values)`)
-        else:
-            codes = lab_lookup_codes_of(prog, xo, n, LabelCats(1, kc, kc))[0]  # LAB_CODES_LOOKUP
+    if (form & (PREP_LABEL_TEXT | PREP_LABEL_CODES | PREP_LABEL_WORDS)) != 0:
+        codes = _lab_codes_program(prog, form, n, address, kc, layout)
     else:
         codes = lab_buffer_codes(prog, LabelWords(form % PREP_LABEL_PRESENT, n, n * per, 1), LabelCats(2, kc, kc))
     return lab_binarize(prog, codes, n, K, W, neg, pos, region)
+
+
+def _lab_codes_program(mut prog: EncProgram, form: Int, n: Int, address: Int, kc: Int, layout: Bool) -> Int:
+    """The door's `lab_codes` of n labels' float codes (its `_list_codes` / `_text_codes` sources): a code buffer
+    of owner 1 (TEXT, or CODES), the caller's n Float64 words read in place (CODES + WORDS: LAB_CODES_WORDS), or
+    the n label values looked up among the class words of owner 1 (WORDS: LAB_CODES_LOOKUP). Returns the codes'
+    offset. `layout`: no word is read (an input record of the same size)."""
+    if (form & PREP_LABEL_TEXT) != 0 or ((form & PREP_LABEL_CODES) != 0 and (form & PREP_LABEL_WORDS) == 0):
+        return enc_input(prog, n, 1)  # LAB_CODES_BUFFER (`lab_codes`)
+    var xo = prog.input(max(n, 1), -1, 0) if layout else prog.put_floats_at(address, n)
+    if (form & PREP_LABEL_CODES) != 0:
+        return xo  # LAB_CODES_WORDS (`prog.put_floats(values)`)
+    return lab_lookup_codes_of(prog, xo, n, LabelCats(1, kc, kc))[0]  # LAB_CODES_LOOKUP
+
+
+def _mlb_program(mut prog: EncProgram, form: Int, m: Int, per: Int, address: Int, rows_at: Int, kc: Int, K: Int,
+    rows: Int, region: Bool, layout: Bool) raises -> Int:
+    """THE ONE BODY of a MultiLabelBinarizer transform program (kind 18 note): ROWS = the door's
+    `_mlb_transform_flat` (`lab_row_ones_stage`: the flat int64 label buffer, owner 1, among the class words,
+    owner 2, with the rows + 1 int32 offsets, owner 3); SCATTER = its ragged route (`lab_scatter_ones_stage`: the
+    m labels' codes as `_lab_codes_program` makes them, then their rows' m Float64 words read in place at
+    `rows_at`; no label: the zero indicator, no stage). Returns the (rows, K) indicator's offset."""
+    if (form & PREP_LABEL_ROWS) != 0:
+        return lab_row_ones_stage(prog, LabelWords(form % PREP_LABEL_PRESENT, m, m * per, 1), LabelCats(2, kc, kc),
+                                  rows, 3, K, region)
+    if m == 0:
+        return prog.alloc(rows * max(K, 1))
+    var codes = _lab_codes_program(prog, form, m, address, kc, layout)
+    var ro = prog.input(max(m, 1), -1, 0) if layout else prog.put_floats_at(rows_at, m)
+    return lab_scatter_ones_of(prog, codes, ro, m, rows, K, region)
+
+
+def prep_label_mlb_layout(form: Int, m: Int, per: Int, kc: Int, K: Int, rows: Int, work_on: Bool,
+    route_flags: Int) raises -> Tuple[Int, Int]:
+    """(the caller's arena words, the output-region words) of a MultiLabelBinarizer transform (`_mlb_program`)."""
+    var prog = EncProgram(work_on)
+    _ = _mlb_program(prog, form, m, per, 0, 0, kc, K, rows, (route_flags & PREP_ROUTE_OUT) != 0, True)
+    return (_enc_arena_words(prog, route_flags), prog.out_words)
+
+
+def _mlb_label(slot: _Slot, call: _Call) raises:
+    """MultiLabelBinarizer.transform (kind 18 note): words [K, rows]; ROWS: `call.x` the flat label buffer and
+    `call.y` the rows + 1 int32 offsets; SCATTER: `call.x` the codes source (CODES / WORDS / CODES + WORDS, as
+    LabelBinarizer's list forms; 0 rows: no label) and `call.y` the labels' rows as m Float64 words."""
+    var form = Int(call[].value)
+    var w = _label_call_words(call, 2)
+    var K = Int(w[0])
+    var rows = Int(w[1])
+    var kc = len(slot[].center)
+    var m = call[].x.rows
+    var per = call[].x.cols
+    var seconds = List[Int]()
+    var state = 0
+    if (form & PREP_LABEL_ROWS) != 0:
+        _ = _label_words(call)
+        if not call[].y.dense_host(MEMBER_I32) or call[].y.rows * call[].y.cols != rows + 1:
+            raise Error("member ABI: a MultiLabelBinarizer member reads the rows + 1 int32 offsets (`call.y`)")
+        seconds = [call[].x.data, Int(slot[].center.unsafe_ptr()), call[].y.data]
+        state = Int(slot)
+    elif m > 0:
+        if not call[].y.dense_host(MEMBER_F64) or call[].y.rows * call[].y.cols != m:
+            raise Error("member ABI: a MultiLabelBinarizer member reads each label's row as m Float64 words")
+        if (form & PREP_LABEL_CODES) != 0 and (form & PREP_LABEL_WORDS) == 0:
+            if not call[].x.dense_host(MEMBER_F32) or per != 1:
+                raise Error("member ABI: a MultiLabelBinarizer code buffer is m float32 words")
+            seconds.append(call[].x.data)
+        elif (form & PREP_LABEL_WORDS) != 0:
+            if per != 1 or call[].x.dtype != MEMBER_F64:
+                raise Error("member ABI: a MultiLabelBinarizer member reads its list values as m Float64 words")
+            if (form & PREP_LABEL_CODES) == 0:
+                seconds.append(Int(slot[].center.unsafe_ptr()))
+                state = Int(slot)
+        else:
+            raise Error("member ABI: a MultiLabelBinarizer scatter takes CODES, WORDS or CODES + WORDS")
+    var prog = EncProgram(slot[].words[1] != 0.0)
+    var out = _mlb_program(prog, form, m, per, call[].x.data, call[].y.data, kc, K, rows,
+                           (call[].route.flags & PREP_ROUTE_OUT) != 0, False)
+    var arena = _label_run(slot, call, prog, seconds, state)
+    call[].value = Float64(out)
+    _ = arena^
 
 
 def prep_label_binarize_layout(form: Int, n: Int, per: Int, kc: Int, K: Int, W: Int, work_on: Bool,

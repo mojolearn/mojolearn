@@ -389,6 +389,14 @@ def lab_scatter_ones_stage(mut prog: EncProgram, source: LabelCodes, row_of: Lis
         return prog.alloc(rows * max(K, 1))
     var codes = lab_codes(prog, source)
     var ro = prog.put_floats(row_of)
+    return lab_scatter_ones_of(prog, codes, ro, source.n, rows, K, region)
+
+
+def lab_scatter_ones_of(mut prog: EncProgram, codes: Int, ro: Int, n: Int, rows: Int, K: Int,
+                        region: Bool) raises -> Int:
+    """`lab_scatter_ones_stage`'s output and stage over n float codes at `codes` and their rows at `ro` already
+    put (the Prep member's MultiLabelBinarizer puts its caller's words in place; lane L6f: the body split out
+    unchanged)."""
     var out = prog.output(rows * max(K, 1), region)
-    prep_program_stage(prog.program, LAB_OP_SCATTER_ONES, source.n, codes, ro, K, out)
+    prep_program_stage(prog.program, LAB_OP_SCATTER_ONES, n, codes, ro, K, out)
     return out
