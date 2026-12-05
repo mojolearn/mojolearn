@@ -66,7 +66,7 @@ from bindings.member_held_view_door import (
     member_held_view_identify, member_held_object_view, member_route_plan, member_route_keep,
 )
 from spectral.spectral_member_kinds import SPECTRAL_KIND_DIFFMAP
-from bindings.p3nc_fitted_freeze_unpack import fitted_freeze
+from bindings.p3nc_fitted_freeze_unpack import fitted_freeze, fitted_is_freezable
 from bindings.py_balanced import py_item, py_contains
 from core.member_abi import (
     MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_X_COO, MEMBER_REFS_LENT, MEMBER_F32, MEMBER_I32, member_resolve_family,
@@ -620,8 +620,8 @@ def spectral_member_state(model: PythonObject, fields: PythonObject, context: Py
 # predict reads (the CURRENT parameter, as the old door read it), n_components_, _n_clusters, _n_neighbors and
 # n_features_in_ ('nearest_neighbors'; 0 else). labels_, embedding_ and the built affinity_matrix_ are views no
 # query reads (not compared). On an image whose predict entry keeps the prediction state resident
-# (SPECTRAL_CAP_RESIDENT) the prediction views and _fit_X are frozen from fit (the old door froze them at its
-# first resident query): the member uploads them once per fitted state.
+# (SPECTRAL_CAP_RESIDENT) the prediction views and _fit_X are frozen at the first predict, before the member
+# uploads them once per fitted state (`_sc_query_freeze`, the old door's point; lane FZ: they were frozen at fit).
 comptime SC_PUBLIC_FIT = 0
 comptime SC_PUBLIC_FIT_PREDICT = 1
 comptime _SC_FIT_WORDS = 12
@@ -787,15 +787,13 @@ def _sc_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
     # _fit_X are keyed on their data address AND the identity of the published object (a view of the state, or
     # the lent cast X the owner pins), after they are published below; absent ones as None.
     var owner = member_held_object_keep(model, binding, context, kept, plan, state, words^)
-    # The predict entry keeps the prediction state resident: its views are frozen (the old door froze them at
-    # its first resident query; an in-place write would leave the device copy stale).
-    var frozen = keep and (plan.route.flags & SPECTRAL_CAP_RESIDENT) != 0
+    # Published writable: the first predict that takes the resident prediction state freezes them
+    # (`_sc_query_freeze`, the old door's point; lane FZ), so a write before it reaches that copy.
+    var frozen = False
     var fit_x = PythonObject(None)
     if rows_kept:
         if lent is not None:
             fit_x = lent
-            if frozen:
-                _ = fitted_freeze(lent, context)
         else:
             fit_x = member_family_view(owner, training_address, n, d, "<f4", frozen, context)
     if fit:
@@ -1008,6 +1006,36 @@ def _sc_hold(model: PythonObject, fields: PythonObject, binding: PythonObject, k
     return held^
 
 
+def _sc_query_freeze(fields: PythonObject, route_flags: Int, rows: Bool, context: PythonObject) raises:
+    """THE FIRST RESIDENT PREDICT (lane FZ, wave 6): on an image whose predict entry keeps the prediction state
+    resident (SPECTRAL_CAP_RESIDENT: the member uploads it at its first predict), the four prediction arrays
+    and, for 'nearest_neighbors' (`rows`), _fit_X are made read-only before that predict, so no in-place write
+    can leave the copy stale. The old door's point and rule (f2ed0dbf1e bindings/cfb_spectral_door.mojo
+    `_sc_resident` :983-1012: every one an exact mojolearn Array, else none frozen and the per-call route;
+    `fitted_freeze` of each), never at fit. After the hold they are the state's views (or the fit's cast X it
+    pins). A later predict: one flag read."""
+    if (route_flags & SPECTRAL_CAP_RESIDENT) == 0:
+        return
+    var nk = cluster_keys()
+    var centroids = py_item(fields, nk[].k__pd_centroids)
+    if not fitted_is_freezable(centroids, context) or Bool(py=centroids._readonly):
+        return  # not an Array (no resident copy is safe: the old per-call route), or frozen at an earlier predict
+    var values = py_item(fields, nk[].k__pd_eigenvalues)
+    var vectors = py_item(fields, nk[].k__pd_eigenvectors)
+    var diagonal = py_item(fields, nk[].k__pd_diag)
+    var training = py_item(fields, nk[].k__fit_X) if rows else PythonObject(None)
+    if (not fitted_is_freezable(values, context) or not fitted_is_freezable(vectors, context)
+            or not fitted_is_freezable(diagonal, context) or not fitted_is_freezable(centroids, context)
+            or (rows and not fitted_is_freezable(training, context))):
+        return
+    _ = fitted_freeze(values, context)
+    _ = fitted_freeze(vectors, context)
+    _ = fitted_freeze(diagonal, context)
+    _ = fitted_freeze(centroids, context)
+    if rows:
+        _ = fitted_freeze(training, context)
+
+
 def spectral_public_predict(model: PythonObject, binding: PythonObject, source: PythonObject, embedding: Bool,
     context: PythonObject) raises -> PythonObject:
     """`SpectralClustering.predict(X)` (int32 labels) and `_predict_embedding(X)`
@@ -1092,6 +1120,7 @@ def spectral_public_predict(model: PythonObject, binding: PythonObject, source: 
         # The member writes the extended embedding into the public array (no scratch, no copy).
         call.block = _SC_EMBEDDING
         call.y = MemberMatrix(Int(py=classical_address(extended)), nq, k)
+    _sc_query_freeze(fields, held.plan.route.flags, code == _AFF_NN, context)
     with GILReleased(Python()):
         _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
     # In-flight queries pin the held owner (its state and resident prediction state) and the admitted X.
