@@ -38,44 +38,13 @@ from bindings.parallel_plan_specs import par_spec_families, par_spec_rebuild, pa
 from bindings.parallel_keys_unpack import parallel_keys
 from bindings.py_keys import py_op_code
 from bindings.native_operation_names_unpack import operation_lookup, operation_code
-from bindings.family_native_door import family_operation_routed
-from bindings.classical_cluster_door import family_cluster_operation_routed
-from bindings.classical_metrics_door import family_metrics_operation_routed
-from bindings.classical_linalg_door import family_linalg_operation_routed
+from bindings.parallel_owner_door import family_par_named_owner
 from bindings.native_operation_codes import (
-    operation_table, OP_ROUTE_FAMILY, OP_LEAF_NONE, family_route, family_route_owner, family_route_door,
-    OP_DOOR_FAMILY, OP_DOOR_CLUSTER, OP_DOOR_METRICS, OP_DOOR_LINALG, OP_DOOR_PARALLEL,
-    FR_PAR_PUBLIC, FR_PAR_RUN)
+    operation_table, OP_ROUTE_FAMILY, family_route, family_route_owner, FR_PAR_PUBLIC, FR_PAR_RUN)
 
 
-def _family_par_owner(model: PythonObject, door: Int, route: Int, leaf: Int, operation: String,
-                      owner_args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """A driver's family owner by a static call of its family's dispatcher,
-    picked by the owner's door word (`OP_DOOR_*`): at most four integer
-    compares, then the steps `_family_owner_call` ran (the estimator-argument
-    step, the cluster refusal, the owner). Non-recursive: no dispatcher here
-    reaches a driver."""
-    # The kernel family first (lane perf-fix-12a, perf-audit-11 A9): the owner of the drivers at 0f0842675b,
-    # which called `_family_owner_call` directly, now pays one compare. Safe to test before the others: the
-    # door words are distinct (bindings/native_operation_codes.mojo: OP_DOOR_FAMILY = 1, OP_DOOR_CLUSTER = 3,
-    # OP_DOOR_METRICS = 4, OP_DOOR_LINALG = 5, OP_DOOR_PARALLEL = 6), and the fall-through below already sent
-    # OP_DOOR_FAMILY to the same call.
-    if door == OP_DOOR_FAMILY:
-        return family_operation_routed(model, route, leaf, operation, owner_args, context)
-    if door == OP_DOOR_CLUSTER:
-        return family_cluster_operation_routed(model, route, leaf, operation, owner_args, context)
-    if door == OP_DOOR_METRICS:
-        return family_metrics_operation_routed(model, route, leaf, operation, owner_args, context)
-    if door == OP_DOOR_LINALG:
-        return family_linalg_operation_routed(model, route, leaf, operation, owner_args, context)
-    if door == OP_DOOR_PARALLEL:
-        # No driver spec admits a driver as its owner
-        # (bindings/parallel_plan_specs.mojo); refused as the dispatcher
-        # refused an owner it did not hold.
-        raise Error("RuntimeError: unknown family operation " + operation)
-    # The kernel owners, the model-selection and manifold forwards, and an
-    # unknown owner (refused there with the same text).
-    return family_operation_routed(model, route, leaf, operation, owner_args, context)
+# `_family_par_owner` and the owner lookup of `_family_par_run` moved unchanged to
+# bindings/parallel_owner_door.mojo (`family_par_owner`, `family_par_named_owner`; lane MG, 2026-12-04).
 
 
 def _family_par_run(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -113,24 +82,15 @@ def _family_par_run(model: PythonObject, args: PythonObject, context: PythonObje
     try:
         if owner_entry is None:
             # No recursion back into a driver (lane ne-fix-hang3): the owner
-            # runs through `_family_par_owner`, which never reaches this
+            # runs through `family_par_owner`, which never reaches this
             # function. Same steps: no driver spec in
             # bindings/parallel_plan_specs.mojo admits `family_par_run` as its
             # owner, so the owner is never the driver itself.
             # bw2-core: the owner's route word and leaf code are one lookup
-            # of the driver's own str in the operation table. A name the
-            # table does not hold keeps the prefix chain.
-            var table = operation_lookup()
-            var code = operation_code(table, args[2])
-            if code >= 0:
-                result = _family_par_owner(model, table[].table.doors[code], table[].table.family_routes[code],
-                                           table[].table.leaves[code], table[].table.names[code], owner_args,
-                                           context)
-            else:
-                var owner = String(args[2])
-                var word = family_route(owner)
-                result = _family_par_owner(model, family_route_door(word), word, OP_LEAF_NONE, owner, owner_args,
-                                           context)
+            # of the driver's own str in the operation table
+            # (bindings/parallel_owner_door.mojo, the one body the public
+            # parallel door calls too).
+            result = family_par_named_owner(model, args[2], owner_args, context)
         else:
             # The owner name is the caller's own str (it was a str built
             # from the String copy of it).

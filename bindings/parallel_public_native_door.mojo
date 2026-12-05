@@ -44,6 +44,10 @@ from bindings.parallel_keys_unpack import (
 )
 from bindings.py_keys import py_op_code
 from bindings.py_balanced import py_item
+from bindings.parallel_plan_door import plan_devices, plan_enter_all, plan_exit_all
+from bindings.parallel_plan_specs import par_spec_admits, par_spec_driver_name, par_spec_families, par_spec_rebuild
+from bindings.parallel_owner_door import family_par_named_owner
+from providers.python.classical_family_admission_pyapi_unpack import classical_family_admit
 
 
 def _fields(model: PythonObject, plan: PythonObject) raises -> PythonObject:
@@ -214,6 +218,38 @@ def _run(model: PythonObject, driver: PythonObject, operation: PythonObject, arg
     var meta = py_item(context, nk[].k_parallel_public)
     return family_call(_entry(py_item(meta, nk[].k_family)), model, "family_par_run",
                         Python.tuple(driver, devices, operation, args, entry, owner, _modules(meta, names)), context)
+
+
+def _cooperative_run(model: PythonObject, driver: Int, driver_name: PythonObject, owner_op: PythonObject,
+                     owner_args: PythonObject, names: PythonObject, devices: PythonObject, meta: PythonObject,
+                     context: PythonObject) raises -> PythonObject:
+    """A cooperative driver whose owner is a family operation (owner entry None; lane MG, 2026-12-04): the steps
+    `_run` -> `family_par_run` (bindings/classical_parallel_door.mojo `_family_par_run`) made, in their order,
+    without the crossing into the parallel entry (a 7-tuple envelope and a PyObject_Call): the bindings
+    (`_modules`, evaluated first as `_run` did), the spec's owner admit, `plan_devices`, the empty-bindings
+    refusal, the plan bound in every binding (`plan_enter_all`: one typed call of each binding's plan table,
+    core/device_plan_native.mojo), the owner by the same static call of its family's dispatcher
+    (bindings/parallel_owner_door.mojo `family_par_named_owner`, the plain public door of the estimator or
+    function) and the plan released in every binding in a `finally`. Once per public call: the split over the
+    devices happens inside the owner's kernels, which read the plan at their family entry (core/device_plan.mojo
+    `device_plan_current`); nothing here runs per device, shard or row."""
+    var nk = parallel_keys()
+    var bindings = _modules(meta, names)
+    # The family admission the parallel entry ran on the model before the driver (classical_parallel_door.mojo
+    # `classical_parallel_c`); None (the resampling functions) returns at once.
+    _ = classical_family_admit(model)
+    if not par_spec_admits(driver, py_op_code(nk[].ops_par_owner, owner_op)):
+        raise Error("RuntimeError: parallel driver " + String(driver_name) + " does not run " + String(owner_op))
+    var selected = plan_devices(devices, String(par_spec_driver_name(driver)), True, context)
+    if len(bindings) == 0:
+        raise Error("ImportError: " + String(par_spec_rebuild(driver)))
+    var result = PythonObject(None)
+    plan_enter_all(bindings, selected, String(par_spec_rebuild(driver)), par_spec_families(driver))
+    try:
+        result = family_par_named_owner(model, owner_op, owner_args, context)
+    finally:
+        plan_exit_all(bindings)
+    return result
 
 
 def _predictor(model: PythonObject, operation: Int, args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -442,7 +478,16 @@ def parallel_public_operation(model: PythonObject, packed: PythonObject, context
     else:
         # All cooperative wrappers put their device tuple in the connected
         # argument position; no Python loop or method constructs this envelope.
-        result = _run(model, py_item(spec, nk[].k_driver), owner_op, owner_args, py_item(spec, nk[].k_entry), py_item(spec, nk[].k_owner), py_item(spec, nk[].k_modules), args[device_at], context)
+        # A family-operation owner (no owner entry) runs here by a static call (`_cooperative_run`); an owner
+        # reached through its own compiled entry (LogisticRegression, Lasso / ElasticNet, the Gram owners, the
+        # tree owners: their doors are compiled into their own images, not this one) still goes through
+        # `family_par_run` (`_run`). The driver code is looked up once on either path, as before.
+        var driver_name = py_item(spec, nk[].k_driver)
+        if py_item(spec, nk[].k_entry) is None:
+            result = _cooperative_run(model, py_op_code(nk[].ops_par_driver, driver_name), driver_name, owner_op,
+                                      owner_args, py_item(spec, nk[].k_modules), args[device_at], meta, context)
+        else:
+            result = _run(model, driver_name, owner_op, owner_args, py_item(spec, nk[].k_entry), py_item(spec, nk[].k_owner), py_item(spec, nk[].k_modules), args[device_at], context)
     if method is not None:
         result = parallel_public_result(result, String(method), py_item(py_item(meta, nk[].k_classes)[cls], nk[].k_kind), context)
     return result
