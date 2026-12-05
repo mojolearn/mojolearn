@@ -91,6 +91,8 @@ from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_host
 
 from core.hostptr import f32_ptr, f64_ptr, u32_ptr
 from bindings.gbdt_fit_boundary_unpack import gbdt_fit_args_py
@@ -462,6 +464,6 @@ def build__mojolearn_gbdt_host() -> PythonObject:
         module.def_function[gbdt_model_dim_binding]("gbdt_model_dim")
         # TOMBSTONE: gbdt_sigmoid (dead native entry: no live caller) deleted 2026-10-26 by 7c1201602; code recoverable at 485ba9cc1.
         # Restore: git apply experiments/removed/gbdt_sigmoid.patch
-        return module.finalize()
+        return image_identity_register(module.finalize(), image_identity_host("gbdt_host,gbdt"))
     except error:
         abort(String("failed to create _mojolearn_gbdt_host: ", error))

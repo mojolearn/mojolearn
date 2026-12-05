@@ -4,6 +4,7 @@
 from bindings.native_loaded_module_door import native_loaded_module
 from std.python import Python, PythonObject
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_fields
+from bindings.image_identity_entry_unpack import image_identity_entry_mode, image_identity_entry_words
 from bindings.family_common_pack import family_call
 from bindings.msel_estimator_native_door import msel_estimator_call, msel_estimator_plan
 from bindings.classical_attributes_door import classical_check_layout
@@ -53,7 +54,19 @@ def msel_parallel_capture(model: PythonObject, x: PythonObject, y: PythonObject,
     if py_type(metadata["binding_vendor"]) is not py_type(b.len) or py_type(metadata["binding_mode"]) is not py_type(b.len):
         raise Error("TypeError: CV capture requires native vendor and numeric-mode witnesses")
     # call-table: member gbdt binding probes (vendor, mode) have no native entry yet
-    if String(py_call(metadata["binding_vendor"])) != String(metadata["vendor"]) or Int(py=py_call(metadata["binding_mode"])) != 1:
+    # Lane AIDR (wave 6): each witness word from the identity record of the module owning the compiled witness
+    # (core/image_identity.mojo); a witness with no registered owner is called, as before (same order: the mode
+    # is read only when the vendor matches).
+    var witness_vendor = String()
+    var witness_word = 0
+    if not image_identity_entry_words(metadata["binding_vendor"], "gbdt", witness_vendor, witness_word):
+        witness_vendor = String(py_call(metadata["binding_vendor"]))
+    if witness_vendor != String(metadata["vendor"]):
+        raise Error("RuntimeError: CV capture requires a matching identical GBDT binding")
+    var witness_mode = image_identity_entry_mode(metadata["binding_mode"], "gbdt")
+    if witness_mode < 0:
+        witness_mode = Int(py=py_call(metadata["binding_mode"]))
+    if witness_mode != 1:
         raise Error("RuntimeError: CV capture requires a matching identical GBDT binding")
     var plan = msel_estimator_plan(model, context)
     var fields = py_call(plan["fields_get"], model, py_type(model))
