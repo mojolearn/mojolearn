@@ -33,12 +33,15 @@ struct XcnnResidentOwner(Movable, Writable):
     def __del__(deinit self):
         # tp_dealloc holds the GIL. Never raises: a failed free ends the walk, as the `_Dev` finalizer's one `try`
         # did; during interpreter teardown nothing is released (the process is ending).
+        # The record is taken WHOLE out of `self` first (the owner's only field): a field read out of the middle of a
+        # value being destroyed does not compile (first compile, 2026-12-05).
+        var table = self.table^
         try:
             if native_interpreter_finalizing():
                 return
-            var entry = self.table.entry
-            for i in range(len(self.table.handles)):  # driver-loop: release the owner's native allocation handles
-                var word = self.table.handles[i]
+            var entry = table.entry
+            for i in range(len(table.handles)):  # driver-loop: release the owner's native allocation handles
+                var word = table.handles[i]
                 var py = Python()
                 with GILReleased(py):
                     xcnn_tensor_run_free(entry, word)
