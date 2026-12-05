@@ -27,8 +27,9 @@ WORK signals
   pyval_loops  a data-bound loop whose body is mostly Python calls (a per-element Python crossing). Glue, per element.
   device_strong  kernel launches and device buffers: enqueue_*, `DeviceContext(`, create_buffer, synchronize(),
                compile_function, thread / block indices.
-  device_weak  uploads, downloads, device allocation, adopt, arenas, leases, scopes, plan builders, stages, runners,
-               launches (`*_kernel(`): device or resident handling started here.
+  device_weak  uploads, downloads, device allocation (`device_allocate(`, `.dev_alloc(`), `.adopt(`, a kit's `.dev_*(`
+               calls, plan builders, stages, runners, launches: device handling started here.
+  resident     arena / lease / scope words (information only: the arena doors are a slot read, one typed run, unpins).
   host_parallel  host_parallelize / parallelize / vectorize called here: a data pass split over the host's cores.
   program      a program assembled here from typed stage builders (`*_stages(`, `.stage(`, `MetricDoorProg(`).
   state_strong a module-level slot (`comptime X = SharedSlot[T, ...]`) whose type T keeps typed buffers or owners (T's
@@ -50,7 +51,8 @@ setitem / setattr). typed_calls: distinct names imported from a Python-free modu
 THE RULE (the class of a file; calibrated by reading, pyout-w6-sweep-files-RESULT.md):
   WORK    data_loops >= 2, or device_strong >= 1, or byname >= 1, or boxed_entry >= 1, or state_strong >= 1, or
           numerics >= 8, or (data_loops == 1 and numerics >= 2), or compose >= 2, or (multi_run >= 1 and
-          device_weak >= 2), or host_parallel >= 1, or program >= 3: it computes, drives the device or holds state.
+          device_weak >= 2), or device_weak >= 4, or host_parallel >= 1, or program >= 3: it computes, drives the
+          device or holds state.
   ADAPTER no work signal at all: data_loops, device_weak, numerics, program, owed, compose and multi_run are 0
           (copy and Python-value loops, weak slots and request structs are adapter glue).
   THIN    what is left with small glue: data_loops <= 1, numerics <= 3, device_weak <= 3, host_parallel 0, compose
@@ -181,10 +183,13 @@ COMPARE_KEEP = re.compile(r"^\s*if\s+.*[<>]=?\s*.*:\s*$")
 
 DEVICE_STRONG = re.compile(r"\benqueue_\w+\b|\bDeviceContext\(|\bcreate_buffer\w*\(|\bsynchronize\(\)|"
                            r"\bcompile_function\w*\b|\bblock_dim\b|\bgrid_dim\b|\bthread_idx\b|\bblock_idx\b")
-DEVICE_WEAK = re.compile(r"\b\w*(?:upload|download)\w*\(|\b(?:dev_alloc|_?device_allocate|\w+_alloc_op)\w*\(|\.adopt\(|\barena\w*\b|\b\w*_arena\b|\blease\w*\b|\b\w+_lease\b|"
-                         r"\b(?:open|close|enter|exit)_scope\w*\(|\bscope_\w+\(|\b\w*_plan_(?:build|new|make)\w*\(|"
-                         r"\b(?:build|make|new)_\w*plan\w*\(|\bProgram(?:Builder|Words)?\(|\b\w*stage\w*\(|"
-                         r"\b\w*runner\w*\(|\brun_program\w*\(|\bprogram_run\w*\(|\blaunch\w*\(|\b\w+_kernel\(")
+DEVICE_WEAK = re.compile(r"\b\w*(?:upload|download)\w*\(|\b(?:dev_alloc|_?device_allocate|\w+_alloc_op)\w*\(|\.adopt\(|"
+                         r"\b\w*_plan_(?:build|new|make)\w*\(|\b(?:build|make|new)_\w*plan\w*\(|\bProgram(?:Builder|Words)?\(|"
+                         r"\bstage_\w+\(|\b\w+_stage\(|\b\w*runner\w*\(|\brun_program\w*\(|\bprogram_run\w*\(|"
+                         r"\b\w*launch\w*\(|\.dev_\w+\(")
+#: resident-state handling (arena, lease, scope words): information, not work by itself (the arena doors are UNPACK
+#: of a slot, one typed run, PACK of the unpins; calibration round 1)
+RESIDENT = re.compile(r"\b\w*arena\w*\b|\b\w*lease\w*\b|\b(?:open|close|enter|exit)_scope\w*\(|\bscope_\w+\(")
 SLOT_RE = re.compile(r"^comptime\s+(\w+)\s*=\s*(SharedSlot|\w*Global\w*|StateRegistry|\w*Registry)\[\s*(\w+)")
 SLOT_WEAK_TYPE = re.compile(r"(?:Names?|API|Api|Pins?|Types?|TypeWords|Words|Connections?|Bindings?|Entries|"
                             r"Capabilities|Keys|Route|Sabotage|Verdicts|Codes?|Table|Tier)$")
@@ -359,7 +364,7 @@ def scan_file(args):
     lines = clean.split("\n")
     rawl = raw.split("\n")
     sig = collections.OrderedDict((k, [0, 0]) for k in (
-        "data_loops", "data_loops_tagged", "copy_loops", "pyval_loops", "device_strong", "device_weak",
+        "data_loops", "data_loops_tagged", "copy_loops", "pyval_loops", "device_strong", "device_weak", "resident",
         "state_strong", "state_weak", "locks", "owner_structs", "host_parallel", "program", "numerics", "compose",
         "multi_run",
         "byname", "boxed_entry", "owed",
@@ -479,6 +484,8 @@ def scan_file(args):
         if n:
             hit("device_weak", i + 1, n)
             points[owner_of(i)] += n
+        if RESIDENT.search(line):
+            hit("resident", i + 1)
         n = len(MATH_CALL.findall(line)) - len(CHECK_CALL.findall(line)) + len(NUMERICS.findall(line))
         if n and not line.lstrip().startswith("def "):
             hit("numerics", i + 1, n)
@@ -532,7 +539,7 @@ def classify(sig):
     work = (g["data_loops"] >= 2 or g["device_strong"] >= 1 or g["byname"] >= 1 or g["boxed_entry"] >= 1
             or g["state_strong"] >= 1
             or g["numerics"] >= 8 or (g["data_loops"] == 1 and g["numerics"] >= 2) or g["compose"] >= 2
-            or (g["multi_run"] >= 1 and g["device_weak"] >= 2)
+            or (g["multi_run"] >= 1 and g["device_weak"] >= 2) or g["device_weak"] >= 4
             or g["host_parallel"] >= 1 or g["program"] >= 3)
     if work:
         return "WORK"
