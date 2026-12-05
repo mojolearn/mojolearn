@@ -406,6 +406,9 @@ def _conv_backward_tensor(layer: PythonObject, fields: PythonObject, entries: Py
         with GILReleased(py):
             conv_groups_backward_dev(key, xw, xgw, gw, ggw, dxgw, dxw, hosts[0], hosts[1], hosts[2], ps, shape, inc,
                                      outc, groups, og, per, prm)
+        # the weight snapshot (a converted copy when weight_ was not float32 C order) is read by address inside the
+        # call above: named again here (the old per-group loop named it in every iteration)
+        _ = w
         _save_gradients(fields, dw, db, context)
     var dx = dxp
     if _explicit(fields):
