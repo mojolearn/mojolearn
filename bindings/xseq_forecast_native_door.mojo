@@ -179,16 +179,21 @@ def theta_member_words(fields: PythonObject, context: PythonObject) raises -> Li
     meta-estimators' admission (providers/python/member_forecast_seq_boundary_door.mojo)."""
     var nk = xseq_keys()
     var chosen = py_get(fields, nk[].k_model)
-    var code = -1 if chosen is None else Int(py=py_item(context, nk[].k_xseq_theta_codes)[chosen])
-    var additive = not Bool(py=py_item(fields, nk[].k_decomposition_type) == PythonObject("multiplicative"))
+    # the old door's order (f2ed0dbf1e `_theta_predict` full branch): the three optional settings read and
+    # converted, then the model code, then the decomposition, then the season length; two bad settings at once
+    # raise the one the old door raised first (round 2 R2-NN)
     var initial = py_item(fields, nk[].k_initial_smoothed)
     var alpha = py_item(fields, nk[].k_alpha)
     var theta = py_item(fields, nk[].k_theta)
     var mask = forecast_run_theta_mask(_set(initial), _set(alpha), _set(theta))
+    var initial_word = _float_or_zero(initial)
+    var alpha_word = _float_or_zero(alpha)
+    var theta_word = _float_or_zero(theta)
+    var code = -1 if chosen is None else Int(py=py_item(context, nk[].k_xseq_theta_codes)[chosen])
+    var additive = not Bool(py=py_item(fields, nk[].k_decomposition_type) == PythonObject("multiplicative"))
     var words: List[Float64] = [
         Float64(_MEMBER_THETA), Float64(Int(py=py_item(fields, nk[].k_season_length))), Float64(code),
-        1.0 if additive else 0.0, Float64(mask), _float_or_zero(initial), _float_or_zero(alpha),
-        _float_or_zero(theta),
+        1.0 if additive else 0.0, Float64(mask), initial_word, alpha_word, theta_word,
     ]
     return words^
 
@@ -449,12 +454,18 @@ def ets_member_words(fields: PythonObject, spec: String, m: Int, context: Python
     var phi = py_item(fields, nk[].k_phi)
     var gamma = py_item(fields, nk[].k_gamma)
     var mask = forecast_run_ets_mask(_set(alpha), _set(beta), _set(phi), _set(gamma))
+    # the old door's order (f2ed0dbf1e `_ets_predict`): the four settings converted, then `damped` read, then the
+    # FAST stop's pair; two bad settings at once raise the one the old door raised first (round 2 R2-NN)
+    var alpha_word = _float_or_zero(alpha)
+    var beta_word = _float_or_zero(beta)
+    var phi_word = _float_or_zero(phi)
+    var gamma_word = _float_or_zero(gamma)
     var words: List[Float64] = [
         Float64(_MEMBER_ETS), Float64(m), Float64(String("AM").find(forecast_run_letter(spec, 0))),
         Float64(String("NA").find(forecast_run_letter(spec, 1))),
         Float64(String("NAM").find(forecast_run_letter(spec, 2))),
         1.0 if xseq_truth(py_item(fields, nk[].k_damped)) else 0.0, Float64(mask),
-        _float_or_zero(alpha), _float_or_zero(beta), _float_or_zero(phi), _float_or_zero(gamma),
+        alpha_word, beta_word, phi_word, gamma_word,
         0.0, 0.0, 0.0,
     ]
     var stall = py_get(fields, nk[].k__fast_stall)  # (iterations, relative drop): the FAST stop's quality sweep
