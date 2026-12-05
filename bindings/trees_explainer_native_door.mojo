@@ -820,7 +820,19 @@ def _construct_gbdt(fields: PythonObject, args: PythonObject, context: PythonObj
         raise Error("TypeError: TreeExplainer requires compiled entry x_trees_import_load")
     var glue = trees_glue_ref(glue_key)
     var lmeta = admitted_vector(IMP_META_WORDS, "<i4", context)
-    var handle = xt_import_load(glue, String(py=text), False, Int(IMP_FORMAT_GBDT), trees_address(lmeta))
+    # The model text's UTF-8 bytes as CPython holds them (no copy; `text` stays alive in the learner's fields and
+    # is named after the call); the run copies them once, as the former export's String(py=...) did (audit lane
+    # A3e: a String built here first was a second copy of the whole model text).
+    var cpy = cpython_table()
+    var text_bytes = 0
+    var text_address = cpython_utf8(cpy, text._obj_ptr, text_bytes)
+    if text_address == 0:
+        # a str with no UTF-8 form: the old conversion's own error, raised by the same conversion
+        cpy[].PyErr_Clear()
+        _ = String(py=text)
+        raise Error("TypeError: TreeExplainer: the GradientBoosting model text (model_) must be a str")
+    var handle = xt_import_load(glue, text_address, text_bytes, False, Int(IMP_FORMAT_GBDT), trees_address(lmeta))
+    _ = text  # its UTF-8 bytes were read by address inside the call above
     if handle < 1:
         raise Error("ValueError: TreeExplainer model handle must be positive")
     # Until the explainer's handle owns the forest, this guard releases it on
