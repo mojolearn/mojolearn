@@ -3015,6 +3015,10 @@ def fa_public_query(model: PythonObject, source: PythonObject, op: Int, context:
     var mode = decomp_attr(model, fields, "numeric_mode_")
     var entries = decomp_entries_routed(model, fields, mode, context)
     var derived = not fa_reads_x(op)
+    # The hold BEFORE X (round 2, behaviour): the old `fa_query` (f2ed0dbf1e bindings/fa_native_unpack.mojo
+    # :156-166) admitted components_, noise_variance_ and mean_ before X, so a bad fitted field beside a bad X
+    # raised the field's refusal; since the hold (wave 4b) X was admitted first. A hit refuses nothing.
+    var held = _fa_hold(model, fields, entries, mode, context)
     var x = PythonObject(None)
     var n = 0
     var width = 0
@@ -3022,7 +3026,6 @@ def fa_public_query(model: PythonObject, source: PythonObject, op: Int, context:
         x = decomp_input(source, "FactorAnalysis", context)
         n = Int(py=x.shape[0])
         width = Int(py=x.shape[1])
-    var held = _fa_hold(model, fields, entries, mode, context)
     var shape = fields["components_"].shape
     # RUN's output plan (x_decomp/fa_native_run.mojo, the old door's): none (score), a matrix or a vector
     var plan = fa_query_plan(op, n, Int(py=shape[1]), Int(py=shape[0]))
