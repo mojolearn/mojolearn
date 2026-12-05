@@ -31,7 +31,7 @@ from bindings.prep_entry_cache_unpack import prep_entry_word, prep_entry_text
 # Lane pyout-w4g-L6: the shared checks, `_missing_mark`, `_qselect`, `enc_caps` and IDN_STATS_BLOCKED moved unchanged
 # to a leaf (the Prep member admission leaf and the public adapters this door calls import them without a cycle).
 from bindings.prep_encode_words_unpack import (
-    _seed64, _kbins_strategy, _user_values, _f32, _spline_fused, _extrapolation, _spline_checks, _knot_rows,
+    _seed64, _kbins_strategy, _user_values, _f32, _spline_fused, _spline_checks,
     IDN_STATS_BLOCKED, enc_caps, _truth, _is_str, _is_float, _is_nan_value, _real_like, _float, _missing_mark, _qselect,
 )
 from providers.python.prep_imputer_public_door import imputer_public_fit, imputer_public_transform
@@ -41,7 +41,7 @@ from bindings.x_prep_native_owner_door import xprep_storage, xprep_take, xprep_v
 from bindings.prep_encode_prog_run import (
     EncProgram, OUT_MIN_WORDS, OUT_MARK,
     enc_col_stats, enc_mark_missing)
-from bindings.prep_encode_kbins_run import enc_weights_stage, enc_seed_words
+from bindings.prep_encode_kbins_run import enc_seed_words
 from bindings.prep_encode_cats_run import (
     CatFit, CatFitPlan, CatBlock, InfrequentFit, CAT_FIT_UNIQUE, CAT_FIT_SCAN, CAT_FIT_PACK_SORT,
     CAT_FIT_PACK_PRESENT, CAT_FIT_INVERSE, cat_fit_stage, cat_codes_stage, cat_i2f_stage, cat_grouped_sizes,
@@ -56,9 +56,6 @@ from bindings.prep_encode_ordinal_run import (
 from bindings.prep_encode_target_run import (
     TargetFit, TargetApply, TE_FOLDS_NONE, TE_FOLDS_STAGED, TE_FOLDS_GIVEN, target_fit_stage,
     target_transform_stage)
-from bindings.prep_encode_spline_run import (
-    SplineFit, SPL_KNOTS_GIVEN, SPL_KNOTS_QUANTILE, SPL_KNOTS_UNIFORM, spline_features,
-    spline_fit_stage)
 from bindings.prep_encode_select_run import (
     ScoreClassif, ScorePearson, ScorePlan, score_classif_stage, score_pearson_stage, score_integral_stage)
 from bindings.x_prep_native_owner_run import xprep_r3, XprepCaps
@@ -325,35 +322,8 @@ def _to_floats(values: List[Int]) -> List[Float64]:
     return out^
 
 
-# ---------------------------------------------------------------- KBinsDiscretizer
-@fieldwise_init
-def _check_weights(source: PythonObject, n: Int, who: String, mode: PythonObject, entries: PythonObject,
-                   caps: XprepCaps, context: PythonObject) raises -> Tuple[PythonObject, Int]:
-    """`_check_weights`: sample_weight as float32 words (nonnegative, length
-    n) and its count of positive entries, from one device program
-    (bindings/prep_encode_kbins_run.mojo `enc_weights_stage`) on the image
-    and capabilities of the estimator's operation (`entries`, `caps`: read
-    once by the caller)."""
-    # UNPACK
-    var w = _input(source, 1, False, context)
-    if Int(py=w.size) != n:
-        raise Error("mojolearn: sample_weight has " + String(Int(py=w.size)) + " entries; X has " + String(n) + " rows")
-    var p = EncProg()
-    var owner = p.own(w, n)
-    # RUN
-    var plan = enc_weights_stage(p.prog, owner, n, (_fam(mode, entries) & IDN_STATS_BLOCKED) != 0)
-    var ran = p.run_caps(entries, context, caps)
-    # PACK
-    var count = _word(ran, plan.stats)
-    var low = _word(ran, plan.stats + 3)
-    var m = _iword(ran, plan.positives)
-    # a NaN is not counted by col_stats
-    if Int(count) != n or low < 0:
-        raise Error("mojolearn: " + who + " sample_weight must be nonnegative")
-    if m == 0:
-        raise Error("mojolearn: " + who + " sample_weight is all zero")
-    _ = ran^
-    return (w, m)
+# Lane pyout-w5-L6: `_check_weights` (KBinsDiscretizer's and SplineTransformer's weights program) is the Prep
+# member's `_weights_check` (core/prep_member.mojo); its last caller, the fused spline fit, moved there.
 
 
 # ---------------------------------------------------------------- categories
@@ -1450,118 +1420,9 @@ def _target_transform(model: PythonObject, values: PythonObject, context: Python
 
 
 # ---------------------------------------------------------------- SplineTransformer
-def _no_nan(fields: PythonObject, ran: PythonObject, st: Int, d: Int, n: Int) raises:
-    # `_no_nan`: handle_missing='error' refuses a column with a NaN.
-    var missing = fields["handle_missing"]
-    if not (_is_str(missing) and String(missing) == "error"):
-        return
-    for j in range(d):  # driver-loop: over the per-column non-NaN counts (feature metadata)
-        if Int(_word(ran, st + j)) != n:
-            raise Error("mojolearn: Input X contains NaN values and `SplineTransformer` is configured to "
-                        + "error in this case (handle_missing='error'). To avoid this error, set "
-                        + "handle_missing='zeros' to encode missing values as splines with value 0 or ensure "
-                        + "no missing values in X.")
-
-
-def _spline_fit(model: PythonObject, values: PythonObject, weight_source: PythonObject, fuse: Bool,
-                context: PythonObject) raises -> PythonObject:
-    """SplineTransformer `_fit`: the knots program (col_stats, the given,
-    quantile or uniform base knots, spline_knots) and, with `fuse`, the
-    spline_apply of X in the same program; returns the output or None."""
-    # UNPACK: the parameters, read once into the typed request; the route's
-    # image and capabilities; X and the weights as owners of the program.
-    var b = builtin_types()
-    var fields = py_fields(model)
-    _spline_checks(fields)
-    var extrap = _extrapolation(fields["extrapolation"])
-    var k = Int(py=py_call_typed(b[].t_int, fields["degree"]))
-    var n = Int(py=values[3])
-    var d = Int(py=values[4])
-    if n < 2:
-        raise Error("Found array with " + String(n) + " sample(s) (shape=(" + String(n) + ", " + String(d)
-                    + ")) while a minimum of 2 is required by SplineTransformer.")
-    var mode = _default_mode(context)
-    var entries = scaler_entries(model, mode, context)
-    var caps = enc_caps(model, entries)
-    var w = PythonObject(None)
-    var wl = 0
-    var weighted = weight_source is not None
-    if weighted:
-        var checked = _check_weights(weight_source, n, "SplineTransformer", mode, entries, caps, context)
-        w = checked[0]
-        wl = checked[1]
-    var knots_arg = fields["knots"]
-    var given = not _is_str(knots_arg)
-    var knot_kind = String(knots_arg) if not given else String("")
-    if not given and knot_kind != "uniform" and knot_kind != "quantile":
-        raise Error("mojolearn: invalid knots " + _repr(knots_arg))
-    var nk = 0
-    var cols = List[Float64]()
-    if given:
-        var rows = _knot_rows(knots_arg, context)
-        nk = len(rows)
-        if nk < 2:
-            raise Error("mojolearn: Number of knots, knots.shape[0], must be >= 2.")
-        var table = List[List[Float32]]()
-        for i in range(nk):  # driver-loop: over the user knots rows
-            if len(rows[i]) != d:
-                raise Error("mojolearn: knots.shape[1] == n_features is violated.")
-            var row = List[Float32]()
-            for c in range(d):  # driver-loop: over one user knots row
-                row.append(_f32(rows[i][c]))
-            table.append(row^)
-        for c in range(d):  # driver-loop: transposes the user knots argument (feature count)
-            for i in range(nk):  # driver-loop: over one knots column
-                if i > 0 and not (table[i][c] > table[i - 1][c]):
-                    raise Error("mojolearn: knots must be sorted without duplicates.")
-        for c in range(d):  # driver-loop: packs the user knots argument column-major
-            for i in range(nk):  # driver-loop: over one knots column
-                cols.append(Float64(table[i][c]))
-    else:
-        nk = Int(py=py_call_typed(b[].t_int, fields["n_knots"]))
-        if nk < 2:
-            raise Error("mojolearn: SplineTransformer needs n_knots >= 2")
-    var periodic = extrap == 3
-    if periodic and nk <= k:
-        raise Error("mojolearn: Periodic splines require degree < n_knots. Got n_knots=" + String(nk) + " and "
-                    + "degree=" + String(k) + ".")
-    var bias = _truth(fields["include_bias"])
-    var W = spline_features(d, nk, k, periodic, bias)
-    var wd = nk + 2 * k
-    var kind = SPL_KNOTS_GIVEN if given else (SPL_KNOTS_QUANTILE if knot_kind == "quantile" else SPL_KNOTS_UNIFORM)
-    var p = EncProg()
-    var x = p.own_x(values)
-    var request = SplineFit(n, d, x, k, nk, kind, cols^, extrap, bias, weighted, p.own(w, n) if weighted else NONE, wl,
-                            _spline_fused(mode, entries), (_fam(mode, entries) & IDN_STATS_BLOCKED) != 0, fuse)
-    # RUN: the typed stages (bindings/prep_encode_spline_run.mojo), then the typed run.
-    var plan = spline_fit_stage(p.prog, request, caps.has_out)
-    var st = plan.stats
-    var knots = plan.knots
-    var out = plan.applied
-    var ran = p.run_caps(entries, context, caps)
-    # PACK: the missing-value refusal, then the fitted knots.
-    _no_nan(fields, ran, st, d, n)
-    var output = context["output_context"]
-    py_setitem(fields, "_knots", _take1(ran, knots, d * wd, context))
-    var bsplines = Python.list()
-    var lows = Python.list()
-    var highs = Python.list()
-    for c in range(d):  # driver-loop: per-column fitted spline knots (feature count)
-        _ = py_call(bsplines.append, _take1(ran, knots + c * wd, wd, context))
-        _ = py_call(lows.append, PythonObject(Float64(_word(ran, knots + c * wd + k))))
-        _ = py_call(highs.append, PythonObject(Float64(_word(ran, knots + c * wd + k + nk - 1))))
-    py_setitem(fields, "bsplines_", bsplines)
-    py_setitem(fields, "_lo", lows)
-    py_setitem(fields, "_hi", highs)
-    py_setitem(fields, "_nk", nk)
-    py_setitem(fields, "_k", k)
-    py_setitem(fields, "n_features_out_", W)
-    py_setitem(fields, "numeric_mode_", mode)
-    py_setitem(fields, "n_features_in_", d)
-    _ = w^
-    if fuse:
-        return _take2(ran, out, n, W, context)
-    return PythonObject(None)
+# Lane pyout-w5-L6: `_spline_fit` (the knots program, fused with the apply for fit_transform) and `_no_nan` moved
+# into the Prep member (core/prep_member.mojo `_fit_spline`, `_spline_no_nan_at`); SplineTransformer's public door
+# is providers/python/prep_spline_public_door.mojo `spline_public_fit` (fit and the fused fit_transform).
 
 
 # ---------------------------------------------------------------- targets
@@ -2196,8 +2057,8 @@ def _fit(model: PythonObject, kind: String, values: PythonObject, weights: Pytho
         return _onehot_fit(model, values, capture, context)
     elif kind == "spline":
         # Lane pyout-w4i-L6: the public adapter over the Prep member (kind 9) on the view hold
-        # (providers/python/prep_spline_public_door.mojo); the fused fit_transform stays `_spline_fit(fuse=True)`.
-        spline_public_fit(model, values, weights, context)
+        # (providers/python/prep_spline_public_door.mojo); lane pyout-w5-L6: the fused fit_transform too.
+        _ = spline_public_fit(model, values, weights, context, False)
     else:
         raise Error("TypeError: the native encode owner does not fit this class")
     return PythonObject(None)
@@ -2279,7 +2140,8 @@ def _encode_dispatch(model: PythonObject, kind: String, operation: String, args:
             fused = not (_is_str(extrap) and String(extrap) == "error") and _is_str(order) and String(order) == "C" and _spline_fused(mode, entries)
         var inverse = PythonObject(None)
         if fused:
-            result = _spline_fit(model, values, weights, True, context)
+            # Lane pyout-w5-L6: the fused program on the Prep member (kind 9) in the door's arena.
+            result = spline_public_fit(model, values, weights, context, True)
         else:
             inverse = _fit(model, kind, values, weights, capture, context)
             result = model
