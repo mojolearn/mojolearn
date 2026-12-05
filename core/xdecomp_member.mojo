@@ -1184,11 +1184,12 @@ def _query_nmf_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) rais
     if inverse:
         driver.inverse(NMFInverseRequest(held.x, _address(slot, 0), call[].dst.data, rows, d, nc))
         return
-    # The H output of a transform is the door's scratch (NMFScratch): kept
-    # in the slot, sized once per fitted state.
-    if len(slot[].blocks) < 2:
-        slot[].blocks.append(List[Float32](length=max(nc * d, 1), fill=Float32(0)))
-    var scratch = _address(slot, 1)
+    # The H output of a transform is this call's own scratch, as the old door's per-call NMFScratch(nc, d)
+    # (bindings/nmf_native_door.mojo `_run` at f2ed0dbf1e; core/nmf_native_state.mojo: unfilled, every word
+    # written by nmf_run). It was kept in the state and shared by concurrent transforms of one model (GIL
+    # released): never write state from a query.
+    var h_scratch = List[Float32](unsafe_uninit_length=max(nc * d, 1))
+    var scratch = Int(h_scratch.unsafe_ptr())
     # The settings of this transform (wave 4c): the caller's current words in `call.params` when given (the
     # door read them per call), else the state's NEW words.
     var words_at = Int(slot[].words.unsafe_ptr())
@@ -1201,6 +1202,7 @@ def _query_nmf_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) rais
     var request = NMFFitRequest(held.x, scratch, _address(slot, 0), call[].dst.data, scratch, rows, d, nc,
         NMF_TRANSFORM, Int(words[3]), _nmf_args(words, rows, d, False), test)
     var result = driver.fit(request)
+    _ = len(h_scratch)  # this call's scratch lives past the run that writes it
     if test:
         admitted_finite_refuse(result.finite, estimator)
 
@@ -2880,9 +2882,19 @@ def _mani_take(slot: _Slot, call: _Call, mut run: MRun, a: Int, i: Int) raises:
 
 
 def _mani_fitted(slot: _Slot, call: _Call, mut run: MRun, i: Int) raises -> Int:
-    """`mk_fitted`: fitted matrix i as the RUN reads a fitted owner (never moved)."""
-    var device = slot[].handles[i]
-    var host = Int(slot[].blocks[i].unsafe_ptr()) if len(slot[].blocks[i]) > 0 else 0
+    """`mk_fitted`: fitted matrix i as the RUN reads a fitted owner (never moved). Read under the store's lock: a
+    concurrent query of the same state may be keeping a copy of this matrix (`_mani_keep`); a block once non-empty
+    is never replaced, so the address read here stays valid while the state is held."""
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var device = -1
+    var host = 0
+    shared_slot_lock(lock)
+    try:
+        device = slot[].handles[i]
+        host = Int(slot[].blocks[i].unsafe_ptr()) if len(slot[].blocks[i]) > 0 else 0
+    finally:
+        shared_slot_unlock(lock)
     if device < 0 and host == 0:
         raise Error("NotImplementedError: member ABI: this " + _name(slot) + " member state does not hold fitted "
                     + "matrix " + String(i))
@@ -2892,25 +2904,43 @@ def _mani_fitted(slot: _Slot, call: _Call, mut run: MRun, i: Int) raises -> Int:
 
 def _mani_keep(slot: _Slot, call: _Call, mut run: MRun, a: Int, i: Int) raises:
     """`mk_keep`: the copies the RUN made of fitted matrix i for the side it
-    is not on, kept for every later call."""
+    is not on, kept for every later call. Under the store's lock (audit round 1): the old `mk_keep` wrote the
+    owner with the GIL held, so two transforms of one model never kept at once ("a copy another thread kept first
+    wins; ours goes back to the pool"); here the queries run with the GIL released. A copy not kept stays the RUN's
+    and is freed at its close, as before."""
     var fi = run.mats[a].fitted
     if fi < 0:
         return
-    if len(slot[].blocks[i]) == 0:
-        var words = run.kept_host(fi)
-        if len(words) > 0:
-            slot[].blocks[i] = words^
-    if slot[].handles[i] < 0:
-        var handle = run.kept_device(fi)
-        if handle >= 0:
-            _mani_hold(slot, call, i, handle)
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        if len(slot[].blocks[i]) == 0:
+            var words = run.kept_host(fi)
+            if len(words) > 0:
+                slot[].blocks[i] = words^
+        if slot[].handles[i] < 0:
+            var handle = run.kept_device(fi)
+            if handle >= 0:
+                _mani_hold(slot, call, i, handle)
+    finally:
+        shared_slot_unlock(lock)
 
 
-def _mani_keep_one(slot: _Slot, call: _Call, mut run: MRun):
-    """`mk_finish`: a device zero this RUN made is kept for the next call."""
+def _mani_keep_one(slot: _Slot, call: _Call, mut run: MRun) raises:
+    """`mk_finish`: a device zero this RUN made is kept for the next call, under the store's lock (one per state:
+    a zero another call kept first wins, ours is freed at the RUN's close, as the old `mk_finish` kept one per
+    binding)."""
     if len(run.images) > 0 and run.images[0].dev_one_made and run.images[0].dev_one >= 0:
-        _mani_hold(slot, call, _MANI_ONE, run.images[0].dev_one)
-        run.images[0].dev_one_made = False
+        var store = _STORE.get_or_create_ptr()
+        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+        shared_slot_lock(lock)
+        try:
+            if slot[].handles[_MANI_ONE] < 0:
+                _mani_hold(slot, call, _MANI_ONE, run.images[0].dev_one)
+                run.images[0].dev_one_made = False
+        finally:
+            shared_slot_unlock(lock)
 
 
 def _mani_out(call: _Call, mut run: MRun, a: Int, estimator: String) raises:
