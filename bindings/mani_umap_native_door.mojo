@@ -74,10 +74,6 @@ from bindings.py_balanced import py_item
 
 comptime _F32_MAX = 3.4028234663852886e+38
 comptime _I64_MAX = 9223372036854775807
-#: The fit's `ab` words (umap/graph_out.mojo `UmapFitOut`): the curve's two float32, and for init='multi_component'
-#: the spectral start's two Int32 notice words after them.
-comptime _UMAP_CURVE_WORDS = 2
-comptime _UMAP_NOTICE_WORDS = 2
 
 
 def _umap_mode(settings: ManifoldSettings, context: PythonObject) raises -> String:
@@ -338,9 +334,6 @@ def _umap_target(settings: ManifoldSettings, y: PythonObject, n: Int, context: P
 comptime _UMAP_SUPPLIED_NO_X = "_umap_supplied_graph_no_x"
 
 
-#: The private fields of `graph_` (lane sc-leftovers-1): the fit's record and the graph once it is built.
-comptime _UMAP_GRAPH_RECORD = "_umap_graph_record"
-comptime _UMAP_GRAPH_CACHE = "_umap_graph_cache"
 
 
 def _umap_graph_record(config: PythonObject, extras: PythonObject, neighbors: Int, target: PythonObject, n: Int,

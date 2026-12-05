@@ -6,16 +6,15 @@ the provider, keeps its pin and releases the GIL around each typed driver call."
 from core.mode_answer import MODE_FAMILY_IPCA, answer_mode_word
 from core.device_route import device_mode_word
 from std.python import Python, PythonObject
-from std.python._cpython import GILReleased
 from core.shared_slot import SharedSlot
 from core.pca_native_api import pca_vendor_name
 from core.ipca_native_api import (
     IPCA_NATIVE_ABI, IPCA_NATIVE_COUNT,
-    IPCANativeDriver, IPCAFitRequest, IPCAFitResult, IPCAPartialRequest, IPCAQueryRequest,
+    IPCANativeDriver,
     IPCA_CAP_FIT, IPCA_CAP_PARTIAL, IPCA_CAP_QUERY,
 )
 from x_decomp.ipca_descriptor_boundary_run import (
-    ipca_connection_index, ipca_connection_add, ipca_mode, ipca_vendor, ipca_capabilities, ipca_driver,
+    ipca_connection_index, ipca_connection_add, ipca_mode, ipca_vendor, ipca_capabilities,
 )
 from bindings.py_provider_pins import ProviderPins, provider_word
 from bindings.py_balanced import py_call, py_get, py_type, py_item
@@ -113,46 +112,10 @@ def _ipca_route(model: PythonObject, mode: PythonObject, fields: PythonObject, c
     return index
 
 
-def ipca_run_fit(connection: Int, request: IPCAFitRequest) raises -> IPCAFitResult:
-    var pin = ipca_provider(connection)
-    var driver = ipca_driver(connection)
-    try:
-        with GILReleased(Python()):
-            return driver.fit(request)
-    finally:
-        _ = pin
-
-
-
-def ipca_run_partial(connection: Int, request: IPCAPartialRequest) raises -> IPCAFitResult:
-    var pin = ipca_provider(connection)
-    var driver = ipca_driver(connection)
-    try:
-        with GILReleased(Python()):
-            return driver.partial(request)
-    finally:
-        _ = pin
-
-
-def ipca_run_query(connection: Int, request: IPCAQueryRequest) raises:
-    var pin = ipca_provider(connection)
-    var driver = ipca_driver(connection)
-    try:
-        with GILReleased(Python()):
-            driver.query(request)
-    finally:
-        _ = pin
+# TOMBSTONE-NOTE (lane typed-core-L5, wave 5, the dead-door sweep): `ipca_run_fit`, `ipca_run_partial`,
+# `ipca_run_query` and `ipca_run_free` (the old IncrementalPCA door's driver calls) have no caller since the member
+# runs them (b895f976f9); recoverable at the parent of the sweep commit.
 
 
 def ipca_provider(connection: Int) raises -> PythonObject:
     return IPCA_PROVIDER_PINS.get_or_create_ptr()[].providers[connection]
-
-
-def ipca_run_free(connection: Int, handle: Int) raises:
-    var pin = ipca_provider(connection)
-    var driver = ipca_driver(connection)
-    try:
-        with GILReleased(Python()):
-            driver.free(handle)
-    finally:
-        _ = pin

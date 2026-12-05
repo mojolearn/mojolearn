@@ -43,7 +43,7 @@ from bindings.decomp_device_route_door import decomp_route_hit
 from bindings.decomp_truth_boundary_unpack import decomp_truth
 from bindings.ipca_descriptor_boundary_door import _ipca_route as ipca_route, ipca_provider
 from bindings.ipca_keys_unpack import ipca_keys
-from bindings.ipca_owner_boundary_door import ipca_owner_drop, _freeze as ipca_freeze
+from bindings.ipca_owner_boundary_door import _freeze as ipca_freeze
 from bindings.ipca_descriptor_boundary_door import ipca_connection
 from bindings.admitted_input_unpack import AdmittedX
 from bindings.classical_arrays_door import classical_numpy
@@ -548,8 +548,6 @@ def xdecomp_member_pack(model: PythonObject, fields: PythonObject, context: Pyth
         return
     if plan.kind != XDECOMP_KIND_IPCA:
         raise Error("ValueError: mojolearn: XDecomp member kind " + String(plan.kind) + " is not published")
-    # New components replace the old: the model's resident owners go now.
-    ipca_owner_drop(model)
     var call = MemberCall(plan.route, state)
     var scalars_view = _export(plan, call, MEMBER_BLOCK_SCALARS)
     var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_view.data)
