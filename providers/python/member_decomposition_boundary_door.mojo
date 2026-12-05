@@ -760,7 +760,13 @@ def _pca_pack_views(model: PythonObject, state: PythonObject, context: PythonObj
     var cols = 0
     var rows = 0
     var blocks = List[Int](length=5, fill=0)
+    var pins = provider
     try:
+        # a compared field left as the user's (a stand-in) is keyed as it is, so the owner pins it (the hold's
+        # rule); built inside the try (round 3 safety, NEW-TO-KEEP: a raise here frees the state)
+        if (stand_in & (_STAND_VARIANCE | _STAND_SINGULAR)) != 0:
+            pins = Python.tuple(provider, py_get(state, nk[].k_explained_variance_),
+                py_get(state, nk[].k_singular_values_))
         var scalars_view = _export(plan, call, MEMBER_BLOCK_SCALARS)
         var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_view.data)
         noise = scalars[0]
@@ -777,10 +783,6 @@ def _pca_pack_views(model: PythonObject, state: PythonObject, context: PythonObj
         raise error^
     var has_components = keep > 0
     var words: List[Float64] = [1.0 if whiten else 0.0, Float64(rows), Float64(cols), Float64(keep)]
-    # a compared field left as the user's (a stand-in) is keyed as it is, so the owner pins it (the hold's rule)
-    var pins = provider
-    if (stand_in & (_STAND_VARIANCE | _STAND_SINGULAR)) != 0:
-        pins = Python.tuple(provider, py_get(state, nk[].k_explained_variance_), py_get(state, nk[].k_singular_values_))
     var owner = member_held_object_keep(model, provider, context, pins, plan, member_state, words^)
     var components = member_view_array(owner, blocks[0], keep, cols, "<f4", context)
     var mean = member_view_array(owner, blocks[1], cols, 0, "<f4", context)

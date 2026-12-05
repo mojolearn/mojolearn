@@ -2451,6 +2451,9 @@ def _rp_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
     var inverse = False
     var components_address = 0
     var inverse_address = 0
+    var left_components = PythonObject(None)
+    var left_inverse = PythonObject(None)
+    var pins = entries
     try:
         var scalars_view = _export(plan, call, MEMBER_BLOCK_SCALARS)
         var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_view.data)
@@ -2461,14 +2464,16 @@ def _rp_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
         components_address = _export(plan, call, XDECOMP_BLOCK_COMPONENTS).data
         if inverse:
             inverse_address = _export(plan, call, XDECOMP_BLOCK_RP_INVERSE).data
+        # the owner's pins, inside the try (round 3 safety, NEW-TO-KEEP: a raise here frees the state)
+        if (stood & _RP_STOOD_COMPONENTS) != 0:
+            left_components = py_get(fields, "_rp_components")
+        if (stood & _RP_STOOD_INVERSE) != 0:
+            left_inverse = py_get(fields, "inverse_components_")
+        if stood != 0:
+            pins = Python.tuple(entries, left_components, left_inverse)
     except error:
         member_free(plan, call)
         raise error^
-    var left_components = py_get(fields, "_rp_components") if (stood & _RP_STOOD_COMPONENTS) != 0 else PythonObject(None)
-    var left_inverse = py_get(fields, "inverse_components_") if (stood & _RP_STOOD_INVERSE) != 0 else PythonObject(None)
-    var pins = entries
-    if stood != 0:
-        pins = Python.tuple(entries, left_components, left_inverse)
     var owner = member_held_object_keep(model, entries, context, pins, plan, state, held_words^)
     var output = context["output_context"]
     var components = member_view_array(owner, components_address, count, features, "<f4", output)
@@ -2715,8 +2720,20 @@ def _ica_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
     var mixing_address = 0
     var whitening_address = 0
     var mean_address = 0
-    var whitening = fit or py_get(fields, "whitening_") is not None
+    var whitening = fit
+    var left_components = PythonObject(None)
+    var left_mixing = PythonObject(None)
+    var pins = entries
     try:
+        # every Python read before the keep is inside this try (round 3 safety, NEW-TO-KEEP: a raise frees the state)
+        if not fit:
+            whitening = py_get(fields, "whitening_") is not None
+        if (stood & _ICA_STOOD_COMPONENTS) != 0:
+            left_components = py_get(fields, "components_")
+        if (stood & _ICA_STOOD_MIXING) != 0:
+            left_mixing = py_get(fields, "mixing_")
+        if (stood & (_ICA_STOOD_COMPONENTS | _ICA_STOOD_MIXING)) != 0:
+            pins = Python.tuple(entries, left_components, left_mixing)
         var scalars_view = _export(plan, call, MEMBER_BLOCK_SCALARS)
         var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_view.data)
         count = Int(scalars[0])
@@ -2737,11 +2754,6 @@ def _ica_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
     var words: List[Float64] = [1.0 if whiten else 0.0]
     if partial != 0:
         words.append(Float64(partial))
-    var left_components = py_get(fields, "components_") if (stood & _ICA_STOOD_COMPONENTS) != 0 else PythonObject(None)
-    var left_mixing = py_get(fields, "mixing_") if (stood & _ICA_STOOD_MIXING) != 0 else PythonObject(None)
-    var pins = entries
-    if (stood & (_ICA_STOOD_COMPONENTS | _ICA_STOOD_MIXING)) != 0:
-        pins = Python.tuple(entries, left_components, left_mixing)
     var owner = member_held_object_keep(model, entries, context, pins, plan, state, words^)
     var output = context["output_context"]
     var components = member_view_array(owner, components_address, count, cols, "<f4", output)
@@ -3407,23 +3419,24 @@ def _mcd_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
     var call = MemberCall(plan.route, state)
     var scalars_view = MemberMatrix()
     var blocks = List[MemberMatrix]()
+    var held_words = List[Float64]()
+    var left_location = PythonObject(None)
+    var pins = entries
     try:
         scalars_view = _export(plan, call, MEMBER_BLOCK_SCALARS)
         var last = 8 if fit else 2
         for k in range(last):  # driver-loop: the fitted blocks (eight at a fit, the two queried at an import)
             blocks.append(_export(plan, call, XDECOMP_BLOCK_COMPONENTS + k))
+        if location_stood:
+            # the owner's pins, inside the try (round 3 safety, NEW-TO-KEEP: a raise here frees the state)
+            held_words.append(Float64(_MCD_READS_PRECISION))
+            left_location = py_get(fields, nk[].k_location_)
+            pins = Python.tuple(entries, left_location)
     except error:
         member_free(plan, call)
         raise error^
     var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_view.data)
     var p = Int(scalars[0])
-    var held_words = List[Float64]()
-    var left_location = PythonObject(None)
-    var pins = entries
-    if location_stood:
-        held_words.append(Float64(_MCD_READS_PRECISION))
-        left_location = py_get(fields, nk[].k_location_)
-        pins = Python.tuple(entries, left_location)
     var owner = member_held_object_keep(model, entries, context, pins, plan, state, held_words^)
     var output = py_item(context, nk[].k_output_context)
     var location = member_view_array(owner, blocks[0].data, p, 0, "<f4", output)
@@ -3955,10 +3968,27 @@ def _ipca_pack_views(model: PythonObject, fields: PythonObject, context: PythonO
     var call = MemberCall(plan.route, state)
     var scalars_view = MemberMatrix()
     var blocks = List[MemberMatrix]()
+    # the import's stand-ins (none after a fit): those fields stay the user's, keyed as they are and pinned
+    var stood = List[Bool](length=6, fill=False)
+    for k in range(len(verdicts)):  # driver-loop: the six fitted rooms
+        stood[k] = verdicts[k] == _UNREAD_STAND_IN
+    var left_singular = PythonObject(None)
+    var left_variance = PythonObject(None)
+    var left_explained = PythonObject(None)
+    var pins = provider
     try:
         scalars_view = _export(plan, call, MEMBER_BLOCK_SCALARS)
         for k in range(6):  # driver-loop: the six fitted rooms
             blocks.append(_export(plan, call, XDECOMP_BLOCK_COMPONENTS + k))
+        # the owner's pins, inside the try (round 3 safety, NEW-TO-KEEP: a raise here frees the state)
+        if stood[1]:
+            left_singular = py_get(fields, nk[].k_singular_values_)
+        if stood[3]:
+            left_variance = py_get(fields, nk[].k_var_)
+        if stood[4]:
+            left_explained = py_get(fields, nk[].k_explained_variance_)
+        if stood[1] or stood[3] or stood[4]:
+            pins = Python.tuple(provider, left_singular, left_variance, left_explained)
     except error:
         member_free(plan, call)
         raise error^
@@ -3967,16 +3997,6 @@ def _ipca_pack_views(model: PythonObject, fields: PythonObject, context: PythonO
     var features = Int(scalars[1])
     var seen = Int(scalars[2])
     var noise = scalars[3]
-    # the import's stand-ins (none after a fit): those fields stay the user's, keyed as they are and pinned
-    var stood = List[Bool](length=6, fill=False)
-    for k in range(len(verdicts)):  # driver-loop: the six fitted rooms
-        stood[k] = verdicts[k] == _UNREAD_STAND_IN
-    var left_singular = py_get(fields, nk[].k_singular_values_) if stood[1] else PythonObject(None)
-    var left_variance = py_get(fields, nk[].k_var_) if stood[3] else PythonObject(None)
-    var left_explained = py_get(fields, nk[].k_explained_variance_) if stood[4] else PythonObject(None)
-    var pins = provider
-    if stood[1] or stood[3] or stood[4]:
-        pins = Python.tuple(provider, left_singular, left_variance, left_explained)
     var owner = member_held_object_keep(model, provider, context, pins, plan, state, held_words^)
     var output = py_item(context, nk[].k_output_context)
     var components = member_view_array(owner, blocks[0].data, count, features, "<f4", output)
@@ -4618,6 +4638,7 @@ def _coder_keep(model: PythonObject, fields: PythonObject, source: PythonObject,
     plan.params = words^
     if frozen != 0.0 and (plan.route.flags & XDECOMP_ROUTE_KIT_RESIDENT) != 0:
         _ = decomp_resident_freeze(source)
+    var pins = Python.tuple(entries, source, dictionary)  # before NEW (round 3 safety, NEW-TO-KEEP)
     var call = member_new(plan)
     call.flags = XDECOMP_CODER_LENT
     call.x = MemberMatrix(address, rows, cols)  # not read under the lent flag
@@ -4627,8 +4648,7 @@ def _coder_keep(model: PythonObject, fields: PythonObject, source: PythonObject,
         member_free(plan, call)
         raise error^
     var held_words: List[Float64] = [frozen]
-    var owner = member_held_object_keep(model, entries, context, Python.tuple(entries, source, dictionary), plan,
-        call.state, held_words^)
+    var owner = member_held_object_keep(model, entries, context, pins, plan, call.state, held_words^)
     # THE OBJECT KEY, case (b): the parameter object itself, pinned by the owner (its identity cannot be reused
     # while held); address 0 on both sides (a hit reads no address, as before)
     var keys = List[Int](capacity=2)
@@ -4884,6 +4904,13 @@ def _lle_pack_views(model: PythonObject, settings: ManifoldSettings, binding: Py
     var features = 0
     var error = 0.0
     var em = MemberMatrix()
+    # every Python read and allocation before the keep is inside a try that frees the state (round 3 safety,
+    # NEW-TO-KEEP): the hold context, the import's two owners and keys, the owner's pins
+    var hold = PythonObject(None)
+    var fit_held = PythonObject(None)
+    var em_held = PythonObject(None)
+    var kept = List[Int](capacity=4)
+    var held_pins = PythonObject(None)
     try:
         var scalars_view = _export(plan, call, MEMBER_BLOCK_SCALARS)
         var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_view.data)
@@ -4892,29 +4919,27 @@ def _lle_pack_views(model: PythonObject, settings: ManifoldSettings, binding: Py
         # embedding_m_ is on the host (the fit moved it, as the old `mk_out2`); _fit_X is viewed below on the side
         # the fit left it (no export here: a device-only one would come down)
         em = _export(plan, call, XDECOMP_BLOCK_COMPONENTS)
+        hold = _mani_hold(context)
+        if not fit:
+            # the import fallback: keyed on the two owners the import read, pinned (see `_mani_owner_key`)
+            fit_held = py_get(fields, "_fit_X")
+            em_held = py_get(fields, "embedding_m_")
+            _mani_owner_key(kept, fit_held)
+            _mani_owner_key(kept, em_held)
+            held_pins = Python.tuple(pins, fit_held, em_held)
+        else:
+            held_pins = Python.tuple(pins)
+            embedding = _mani_public(em, context)  # the old `mk_out2`: one copy, as before
     except e:
         member_free(plan, call)
         raise e^
     if not fit:
-        # the import fallback: keyed on the two owners the import read, pinned (see `_mani_owner_key`)
-        var fit_held = py_get(fields, "_fit_X")
-        var em_held = py_get(fields, "embedding_m_")
-        var kept = List[Int](capacity=4)
-        _mani_owner_key(kept, fit_held)
-        _mani_owner_key(kept, em_held)
-        var imported = member_held_object_keep(model, binding, _mani_hold(context),
-            Python.tuple(pins, fit_held, em_held), plan, state, List[Float64]())
+        var imported = member_held_object_keep(model, binding, hold, held_pins, plan, state, List[Float64]())
         member_held_view_identify(imported, kept, List[Int]())
         return imported
-    try:
-        embedding = _mani_public(em, context)  # the old `mk_out2`: one copy, as before
-    except e:
-        member_free(plan, call)
-        raise e^
     # The old PACK's two `mk_owner`s MOVED the matrices into the owners; here they are VIEWS of the state's two
     # blocks pinned by the held owner (audit round 1, D1; THE VIEW FORM), which pins only the route's images.
-    var owner = member_held_object_keep(model, binding, _mani_hold(context), Python.tuple(pins), plan, state,
-        List[Float64]())
+    var owner = member_held_object_keep(model, binding, hold, held_pins, plan, state, List[Float64]())
     var em_owner = _mani_view(owner, plan, call, XDECOMP_BLOCK_COMPONENTS)
     var fit_owner = _mani_view(owner, plan, call, XDECOMP_BLOCK_COMPONENTS + 1)
     var keys = List[Int](capacity=4)
@@ -5176,6 +5201,8 @@ def iso_public_fit(model: PythonObject, settings: ManifoldSettings, args: Python
     var embedding = PythonObject(None)
     var dist = PythonObject(None)
     var scalars_view = MemberMatrix()
+    var hold = PythonObject(None)
+    var held_pins = PythonObject(None)
     try:
         scalars_view = _export(plan, call, MEMBER_BLOCK_SCALARS)
         var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_view.data)
@@ -5188,6 +5215,9 @@ def iso_public_fit(model: PythonObject, settings: ManifoldSettings, args: Python
         # the old PACK's two public copies (`mk_out2`), from the state's blocks
         dist = _mani_public(_export(plan, call, XDECOMP_BLOCK_COMPONENTS), context)
         embedding = _mani_public(_export(plan, call, XDECOMP_BLOCK_COMPONENTS + 5), context)
+        # the keep's hold context and pins, inside the try (round 3 safety, NEW-TO-KEEP: a raise frees the state)
+        hold = _mani_hold(context)
+        held_pins = Python.tuple(pins)
     except e:
         member_free(plan, call)
         raise e^
@@ -5199,8 +5229,7 @@ def iso_public_fit(model: PythonObject, settings: ManifoldSettings, args: Python
     # the owner first (it pins only the route's images: never its own views), then the views, then the keys of
     # the seven the queries read (`_mani_owner_key`). Matrix blocks 0 d, 1 col, 2 allm, 3 w, 4 v, 5 em, 6 kc, 7 iv,
     # 8 fit_x.
-    var owner = member_held_object_keep(model, binding, _mani_hold(context), Python.tuple(pins), plan, call.state,
-        List[Float64]())
+    var owner = member_held_object_keep(model, binding, hold, held_pins, plan, call.state, List[Float64]())
     var owners = List[PythonObject]()
     for block in range(9):  # driver-loop: the nine fitted matrices, once per fit
         owners.append(_mani_view(owner, plan, call, XDECOMP_BLOCK_COMPONENTS + block))
@@ -5285,11 +5314,12 @@ def _iso_public_held(model: PythonObject, settings: ManifoldSettings, args: Pyth
         if vectors is not None:
             width = vectors.downcast_value_ptr[ManifoldMatrix]()[].cols
     plan.params = _iso_public_words(plan.params, 0, 0, 0.0, False, 0.0, String(""), width)
-    var state = _iso_public_state(fields, context, plan, scope)
-    # the seven owners the import read, pinned so their identities (the keys) stay theirs while held
+    # the seven owners the import reads, pinned so their identities (the keys) stay theirs while held; built
+    # before the import (round 3 safety, NEW-TO-KEEP: nothing raises between the import's NEW and the keep)
     var kept = Python.tuple(pins, py_get(fields, nk[].k__fit_X), py_get(fields, nk[].k_dist_matrix_m_),
         py_get(fields, nk[].k__k_col), py_get(fields, nk[].k__k_all), py_get(fields, nk[].k__iso_v_m_),
         py_get(fields, nk[].k__Kc), py_get(fields, nk[].k_eigenvalues_m_))
+    var state = _iso_public_state(fields, context, plan, scope)
     var held_words = List[Float64]()
     if scope != 0:
         held_words.append(Float64(scope))
@@ -5402,6 +5432,8 @@ def cmds_public_fit(model: PythonObject, settings: ManifoldSettings, args: Pytho
     var em = MemberMatrix()
     var embedding_m = PythonObject(None)
     var out = MemberCall(plan.route, state)
+    var hold = PythonObject(None)
+    var held_pins = PythonObject(None)
     try:
         var scalars_view = _export(plan, out, MEMBER_BLOCK_SCALARS)
         var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_view.data)
@@ -5410,12 +5442,14 @@ def cmds_public_fit(model: PythonObject, settings: ManifoldSettings, args: Pytho
         values = _export(plan, out, XDECOMP_BLOCK_COMPONENTS + 1)
         em = _export(plan, out, XDECOMP_BLOCK_COMPONENTS + 2)
         embedding_m = _mani_owner(em)  # the old `mk_owner`
+        # the route's pins as item 0, as every manifold owner keeps them (`_mani_public_plan` reads item 0); the
+        # keep's arguments inside the try (round 3 safety, NEW-TO-KEEP: a raise frees the state)
+        hold = _mani_hold(context)
+        held_pins = Python.tuple(pins)
     except error:
         member_free(plan, out)
         raise error^
-    # the route's pins as item 0, as every manifold owner keeps them (`_mani_public_plan` reads item 0)
-    var owner = member_held_object_keep(model, binding, _mani_hold(context), Python.tuple(pins), plan, state,
-        List[Float64]())
+    var owner = member_held_object_keep(model, binding, hold, held_pins, plan, state, List[Float64]())
     # mojolearn Arrays, as the old `mk_out` made them (`family_array` over THIS context's Array class, never a NumPy
     # array): the manifold context has no `output_context` (manifold_input adds one only around a sparse densify)
     var dissimilarity = member_view_native_array(owner, dis.data, dis.rows, dis.cols, "<f4", context)
@@ -5514,6 +5548,8 @@ def mds_public_fit(model: PythonObject, settings: ManifoldSettings, args: Python
     var dis = MemberMatrix()
     var em = MemberMatrix()
     var out = MemberCall(plan.route, state)
+    var hold = PythonObject(None)
+    var held_pins = PythonObject(None)
     try:
         var scalars_view = _export(plan, out, MEMBER_BLOCK_SCALARS)
         var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_view.data)
@@ -5522,12 +5558,14 @@ def mds_public_fit(model: PythonObject, settings: ManifoldSettings, args: Python
         iterations = Int(scalars[scalars_view.cols - 1])
         dis = _export(plan, out, XDECOMP_BLOCK_COMPONENTS)
         em = _export(plan, out, XDECOMP_BLOCK_COMPONENTS + 1)
+        # the route's pins as item 0, as every manifold owner keeps them (`_mani_public_plan` reads item 0); the
+        # keep's arguments inside the try (round 3 safety, NEW-TO-KEEP: a raise frees the state)
+        hold = _mani_hold(context)
+        held_pins = Python.tuple(pins)
     except error:
         member_free(plan, out)
         raise error^
-    # the route's pins as item 0, as every manifold owner keeps them (`_mani_public_plan` reads item 0)
-    var owner = member_held_object_keep(model, binding, _mani_hold(context), Python.tuple(pins), plan, state,
-        List[Float64]())
+    var owner = member_held_object_keep(model, binding, hold, held_pins, plan, state, List[Float64]())
     # mojolearn Arrays, as the old `mk_out2` made them (`family_array` over THIS context's Array class, never a
     # NumPy array). Wave 5 fix: this read `context["output_context"]`, a key the manifold context does not hold
     # (manifold_input adds it only around a sparse densify), so every MDS fit raised KeyError
