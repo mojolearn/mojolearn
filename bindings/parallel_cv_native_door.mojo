@@ -253,7 +253,9 @@ def _fold_rows(typed: WorkerRequest, request: PythonObject, mut rows: MselFoldRo
         else:
             # THE FOLD FAILURES TAP (bindings/msel_member_units_door.mojo
             # `MselFoldFailures`): the RUN's failure words come back here, not as
-            # warnings in this worker. One fold: its failed fit is every fit, which
+            # warnings in this worker (the fold's other warnings, a fit's or a
+            # scorer's, are raised in this worker at the tap, as the old worker's
+            # own fit and scorer raised them: audit R3-MSE). One fold: its failed fit is every fit, which
             # the RUN raises in `msel_all_fits_failed_words`' words over that one
             # failure (its prefix is cut: the parent summarizes every fold's words);
             # a scorer that returns no number raises whatever the error_score (a
