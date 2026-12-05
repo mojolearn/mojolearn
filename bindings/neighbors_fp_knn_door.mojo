@@ -157,38 +157,9 @@ def _fp_k(model: PythonObject, fields: PythonObject, k_arg: PythonObject, cls_na
     return k
 
 
-def knn_fp_kneighbors(model: PythonObject, source: PythonObject, k_arg: PythonObject, distance_arg: PythonObject,
-                      context: PythonObject) raises -> PythonObject:
-    """`kneighbors(X, n_neighbors, return_distance)` on a fingerprint fit:
-    distances ascending, the lower index on a tie, int64 indices (as the
-    older metrics return them)."""
-    # UNPACK
-    var fields = py_fields(model)
-    var cls_name = String(py_type(model).__name__)
-    var k = _fp_k(model, fields, k_arg, cls_name)
-    host_inference_scalar(distance_arg, context, True)
-    var return_distance = Bool(py=distance_arg)
-    var query = _fp_query(model, fields, source, cls_name, context)
-    var nq = query.rows.n
-    var dist = family_array(Python.tuple(nq, k), "<f4", context)
-    var idx = family_array(Python.tuple(nq, k), "<i4", context)
-    var wide = family_array(Python.tuple(nq, k), "<i8", context)
-    var dist_address = Int(py=classical_address(dist))
-    var idx_address = Int(py=classical_address(idx))
-    var wide_address = Int(py=classical_address(wide))
-    var connection = LofConnection(_fp_xn_binding(model, context))
-    # RUN
-    with GILReleased(Python()):
-        fp_knn_fitted_run(connection.driver, query.rows, dist_address, idx_address, k, cls_name)
-        radius_widen_run(idx_address, wide_address, nq * k)
-    _ = connection^
-    _ = query^  # keep the admitted rows and the fitted array alive through the native calls above
-    _ = idx
-    # PACK
-    _fp_report(fields)
-    if return_distance:
-        return Python.tuple(dist, wide)
-    return wide
+# `knn_fp_kneighbors` moved (audit lane L4e, wave 6) to bindings/neighbors_knn_native_door.mojo (its UNPACK
+# and PACK) and core/neighbors_member.mojo `_door_kneighbors` (its RUN, on the estimator's member state).
+# Recoverable at 2ca8738664.
 
 
 # `_fp_neighbors`, `knn_fp_classify` and `knn_fp_regress` moved (lane L4c, wave 6): their UNPACK and PACK to
