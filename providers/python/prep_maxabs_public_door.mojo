@@ -47,6 +47,7 @@ from bindings.scaler_lifecycle_native_door import scaler_entries, scaler_request
 from bindings.scaler_route_unpack import scaler_route_held, scaler_held_flags, SCALER_CAP_MAXABS_DIRECT
 from bindings.x_prep_native_inputs_door import _target, _values
 from bindings.x_prep_native_owner_door import xprep_storage, xprep_take, _scope_word
+from providers.python.member_prep_route_unpack import prep_member_resolve
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_new, member_free, member_pin_settle,
     member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_BLOCK_SCALARS,
@@ -177,7 +178,7 @@ def _maxabs_plan(model: PythonObject, entries: PythonObject, flags: Int, run: Py
     owner.plan.family = MEMBER_FAMILY_PREP
     owner.plan.kind = PREP_KIND_MAXABS
     prep_maxabs_fill(model, entries, scaler_route_held(model, entries), flags, run, owner)
-    owner.plan.member = member_resolve_family(MEMBER_FAMILY_PREP, owner.plan.route)
+    owner.plan.member = prep_member_resolve(MEMBER_FAMILY_PREP, owner.plan.route)
     owner.published = True
     return owner.plan.copy()
 
