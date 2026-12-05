@@ -613,7 +613,11 @@ def host_archive_agglomerative(cls: PythonObject, members: List[NativeArchiveDec
 
 
 def host_archive_logistic(cls: PythonObject, members: List[NativeArchiveDecoded], path: PythonObject,
-                          context: PythonObject, print_mode: Int) raises -> PythonObject:
+                          context: PythonObject, print_mode: Int, mut packed: HostArchivePacked) raises -> PythonObject:
+    """LogisticRegression.load, the part that reads the file: every check, the fields up to `_w` (the one
+    copy of the saved member). `coef_` / `intercept_` (copies out of `_w`) and `n_features_in_` are made by
+    `host_archive_logistic_finish` after the file is released (R1-SAVE: as the old builder made them after
+    the published members were released), so the file and the derived arrays are never alive together."""
     var nk = host_tree_archive_keys()
     # The refusals keep LogisticRegression.load's wording and order (the reader's); the
     # fields follow the constructor's, then the loader's, assignments.
@@ -643,6 +647,21 @@ def host_archive_logistic(cls: PythonObject, members: List[NativeArchiveDecoded]
     var classes = host_archive_class_values(archive_member_pack(members[plan.blocks[0]], context), context)
     var targets = plan.ints[3]
     var w = archive_numeric_pack(members[plan.blocks[1]], context)
+    py_setitem(fields, nk[].k_classes_, classes)
+    py_setitem(fields, nk[].k__w, w)
+    packed.finish = HOST_ARCHIVE_FINISH_LOGISTIC
+    packed.carry = Python.tuple(w, targets, nf, intercept)
+    return model
+
+
+def host_archive_logistic_finish(fields: PythonObject, carry: PythonObject, context: PythonObject) raises:
+    """The derived fields of a loaded LogisticRegression, after the file is released (the order the
+    loader wrote them: coef_, intercept_, n_features_in_ after `_w`)."""
+    var nk = host_tree_archive_keys()
+    var w = carry[0]
+    var targets = Int(py=carry[1])
+    var nf = Int(py=carry[2])
+    var intercept = Bool(py=carry[3])
     var coef = host_archive_typed(Python.tuple(targets, nf), "<f4", context)
     var bias = classical_array(targets, 0, context)
     host_archive_copy_f32(Int(py=classical_address(w)), 4, targets * 4, targets, nf, Int(py=classical_address(coef)))
@@ -653,12 +672,9 @@ def host_archive_logistic(cls: PythonObject, members: List[NativeArchiveDecoded]
                               targets, 1, Int(py=classical_address(bias)))
         _ = w  # keep the Python object alive through the native call above
         _ = bias  # keep the Python object alive through the native call above
-    py_setitem(fields, nk[].k_classes_, classes)
-    py_setitem(fields, nk[].k__w, w)
     py_setitem(fields, nk[].k_coef_, coef)
     py_setitem(fields, nk[].k_intercept_, bias)
     py_setitem(fields, nk[].k_n_features_in_, nf)
-    return model
 
 
 # _arima_order: moved to core/native_archive_reader.mojo (lane ARCH, wave 6) with its one caller.
@@ -719,9 +735,11 @@ def host_archive_arima(cls: PythonObject, members: List[NativeArchiveDecoded], e
 
 
 def host_archive_holtwinters(cls: PythonObject, members: List[NativeArchiveDecoded], path: PythonObject,
-                             context: PythonObject, print_mode: Int) raises -> PythonObject:
+                             context: PythonObject, print_mode: Int, mut packed: HostArchivePacked) raises -> PythonObject:
     """ExponentialSmoothing.load on the typed reader (lane IVF, wave 6; `native_archive_holtwinters_plan`:
-    every refusal in the old order and words). PACK: the same fields in the same order."""
+    every refusal in the old order and words). PACK: the same fields in the same order; the three time-major
+    copies of the components and the fields after them are made by `host_archive_holtwinters_finish` after
+    the file is released (R1-SAVE: as the old builder made them after the published members were released)."""
     var nk = host_tree_archive_keys()
     var ancestry = host_archive_ancestry(cls, context)
     var plan = NativeArchivePlan()
@@ -761,6 +779,20 @@ def host_archive_holtwinters(cls: PythonObject, members: List[NativeArchiveDecod
     py_setitem(fields, nk[].k__components_len, cl)
     py_setitem(fields, nk[].k__comps, comps)
     py_setitem(fields, nk[].k__comp_layout, Python.tuple(cl, batch, rows))
+    packed.finish = HOST_ARCHIVE_FINISH_HOLTWINTERS
+    packed.carry = Python.tuple(comps, loaded, rows, batch, cl)
+    return model
+
+
+def host_archive_holtwinters_finish(fields: PythonObject, carry: PythonObject, context: PythonObject) raises:
+    """The derived fields of a loaded ExponentialSmoothing, after the file is released, in the loader's
+    order: `_time_major` (three copies out of `_comps`), the six fit statistics, `fit_executed_flag`."""
+    var nk = host_tree_archive_keys()
+    var comps = carry[0]
+    var loaded = carry[1]
+    var rows = Int(py=carry[2])
+    var batch = Int(py=carry[3])
+    var cl = Int(py=carry[4])
     var time_major = Python.dict()
     var names = Python.tuple("level", "trend", "season")
     for i in range(len(names)):  # driver-loop: three named saved component blocks
@@ -775,7 +807,6 @@ def host_archive_holtwinters(cls: PythonObject, members: List[NativeArchiveDecod
     for i in range(len(keys)):  # driver-loop: six saved per-series fit statistics
         py_setitem(fields, keys[i], loaded[keys[i]])
     py_setitem(fields, nk[].k_fit_executed_flag, True)
-    return model
 
 
 def host_archive_ivf(cls: PythonObject, members: List[NativeArchiveDecoded], path: PythonObject,
@@ -1189,10 +1220,12 @@ def host_archive_spectral(cls: PythonObject, members: List[NativeArchiveDecoded]
     return model
 
 def host_archive_umap(cls: PythonObject, members: List[NativeArchiveDecoded], path: PythonObject,
-                      context: PythonObject, print_mode: Int) raises -> PythonObject:
+                      context: PythonObject, print_mode: Int, mut packed: HostArchivePacked) raises -> PythonObject:
     """UMAP.load (lane ARCH2, wave 6): UNPACK of the connected metric table
     and the class, ONE reader call (`native_archive_umap_plan`: every check
-    of the old loader, in its order and words), PACK of the same fields."""
+    of the old loader, in its order and words), PACK of the same fields; the
+    `embedding_` copy and the two fields after it by `host_archive_umap_finish`
+    after the file is released (R1-SAVE: the old builder's place)."""
     var nk = host_tree_archive_keys()
     var metrics = py_item(context, nk[].k_host_archive_umap_metrics)
     var metric_names = List[String]()
@@ -1257,12 +1290,23 @@ def host_archive_umap(cls: PythonObject, members: List[NativeArchiveDecoded], pa
     py_setitem(fields, nk[].k__transform_embedding, embedding)
     py_setitem(fields, nk[].k__transform_config, config)
     py_setitem(fields, nk[].k__transform_mode, py_item(fields, nk[].k_numeric_mode))
+    packed.finish = HOST_ARCHIVE_FINISH_UMAP
+    packed.carry = Python.tuple(embedding, members[plan.blocks[ARCHIVE_UMAP_TRAINING]].layout.shape[1],
+                                plan.ints[6] != 0)
+    return model
+
+
+def host_archive_umap_finish(fields: PythonObject, carry: PythonObject, context: PythonObject) raises:
+    """The fields of a loaded UMAP after `_transform_mode`, made after the file is released (the old
+    builder's order): `embedding_` (its own copy of the saved embedding), `n_features_in_`,
+    `input_copied_`."""
+    var nk = host_tree_archive_keys()
+    var embedding = carry[0]
     var store = py_call(py_item(context, nk[].k_array_type), "f")
     _ = py_call(store.frombytes, py_call(embedding._mv.cast, "B"))
     py_setitem(fields, nk[].k_embedding_, classical_wrap_array(store, embedding.shape, "<f4", String(embedding.order), context))
-    py_setitem(fields, nk[].k_n_features_in_, members[plan.blocks[ARCHIVE_UMAP_TRAINING]].layout.shape[1])
-    py_setitem(fields, nk[].k_input_copied_, plan.ints[6] != 0)
-    return model
+    py_setitem(fields, nk[].k_n_features_in_, carry[1])
+    py_setitem(fields, nk[].k_input_copied_, carry[2])
 
 
 def host_archive_reshape_f32(array: PythonObject, shape: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -1628,24 +1672,43 @@ def host_archive_svm_check(fields: PythonObject, classifier: Bool, context: Pyth
         py_setitem(fields, nk[].k__hp_break_ties, False)
 
 
-def host_archive_svm_ovo(fields: PythonObject, members: List[NativeArchiveDecoded], plan: NativeArchivePlan,
-                         features: Int, context: PythonObject) raises:
-    """PACK of `SVC._load_ovo` from the reader's plan (`_archive_svm_ovo`
-    made every check and `_set_ovo`'s layout): the per-pair machines, then
-    the public attributes `_set_ovo` builds. The pair members are published
-    once each in C order (the old loader published, then reshaped them) and
-    the per-pair blocks are copied from those Arrays, as before."""
-    var nk = host_tree_archive_keys()
+def host_archive_svm_ovo_members(members: List[NativeArchiveDecoded], plan: NativeArchivePlan,
+                                 features: Int, context: PythonObject) raises -> PythonObject:
+    """The part of `SVC._load_ovo` that reads the file: the classes and the
+    three pair members, published once each in C order (the old loader
+    published, then reshaped them). Returns (classes, support, dual,
+    vectors); `host_archive_svm_ovo` builds the rest from them after the file
+    is released (R1-SAVE: as the old builder did after the published
+    members were released)."""
     var classes = host_archive_class_values(archive_member_pack(members[plan.blocks[ARCHIVE_SVM_CLASSES]], context), context)
-    var k = plan.blocks[ARCHIVE_SVM_K]
     var total = plan.blocks[ARCHIVE_SVM_TOTAL]
-    var pair_count = k * (k - 1) // 2
     var support = host_archive_reshape_words(host_archive_exact_pack(members[plan.blocks[ARCHIVE_SVM_PAIR_SUPPORT]], "<i4", context),
                                              Python.tuple(total), "<i4", context)
     var dual = host_archive_reshape_f32(host_archive_exact_pack(members[plan.blocks[ARCHIVE_SVM_PAIR_DUAL]], "<f4", context),
                                         Python.tuple(total), context)
     var vectors = host_archive_reshape_f32(host_archive_exact_pack(members[plan.blocks[ARCHIVE_SVM_PAIR_SV]], "<f4", context),
                                            Python.tuple(total, features), context)
+    return Python.tuple(classes, support, dual, vectors)
+
+
+def host_archive_svm_ovo(fields: PythonObject, carry: PythonObject, plan: NativeArchivePlan,
+                         context: PythonObject) raises:
+    """PACK of `SVC._load_ovo` from the reader's plan (`_archive_svm_ovo`
+    made every check and `_set_ovo`'s layout) and the members
+    `host_archive_svm_ovo_members` published (`carry`: classes, support,
+    dual, vectors, the feature count): the per-pair machines, then the
+    public attributes `_set_ovo` builds, then `_gamma` / `_label0` /
+    `_label1` as the loader ended. The per-pair blocks are copied from those
+    Arrays, as before. Runs after the file is released."""
+    var nk = host_tree_archive_keys()
+    var classes = carry[0]
+    var support = carry[1]
+    var dual = carry[2]
+    var vectors = carry[3]
+    var features = Int(py=carry[4])
+    var k = plan.blocks[ARCHIVE_SVM_K]
+    var total = plan.blocks[ARCHIVE_SVM_TOTAL]
+    var pair_count = k * (k - 1) // 2
     var pairs = Python.list()
     var out_bias = host_archive_typed(Python.tuple(pair_count), "<f4", context)
     var out_iterations = host_archive_typed(Python.tuple(pair_count), "<i4", context)
@@ -1724,10 +1787,13 @@ def host_archive_svm_ovo(fields: PythonObject, members: List[NativeArchiveDecode
     py_setitem(fields, nk[].k_intercept_, out_bias)
     py_setitem(fields, nk[].k_n_support_, public_counts)
     py_setitem(fields, nk[].k_n_iter_, out_iterations)
+    py_setitem(fields, nk[].k__gamma, plan.reals[3])
+    py_setitem(fields, nk[].k__label0, 0.0)
+    py_setitem(fields, nk[].k__label1, 1.0)
 
 
 def host_archive_svm(cls: PythonObject, members: List[NativeArchiveDecoded], classifier: Bool, path: PythonObject,
-                     context: PythonObject, print_mode: Int) raises -> PythonObject:
+                     context: PythonObject, print_mode: Int, mut packed: HostArchivePacked) raises -> PythonObject:
     """SVC.load / SVR.load (lane ARCH2, wave 6): the reader's first part
     (meta, hyper, the gamma / kernel texts, the saved coef0 / degree), the
     constructor values' Python conversions (`float(gamma)`, SVR's
@@ -1825,10 +1891,12 @@ def host_archive_svm(cls: PythonObject, members: List[NativeArchiveDecoded], cla
             py_setitem(fields, nk[].k_probA_, a)
             py_setitem(fields, nk[].k_probB_, bb)
         if (plan.flags & ARCHIVE_SVM_OVO) != 0:
-            host_archive_svm_ovo(fields, members, plan, nf, context)
-            py_setitem(fields, nk[].k__gamma, plan.reals[3])
-            py_setitem(fields, nk[].k__label0, 0.0)
-            py_setitem(fields, nk[].k__label1, 1.0)
+            # The pair machines and `_set_ovo`'s layout are built after the file is released
+            # (`host_archive_svm_ovo`, run by `host_archive_finish`; R1-SAVE).
+            var published = host_archive_svm_ovo_members(members, plan, nf, context)
+            packed.finish = HOST_ARCHIVE_FINISH_SVC_OVO
+            packed.carry = Python.tuple(published[0], published[1], published[2], published[3], nf)
+            packed.plan = plan^
             return model
     var dual = host_archive_exact_pack(members[plan.blocks[ARCHIVE_SVM_DUAL]], "<f4", context)
     var vectors = host_archive_exact_pack(members[plan.blocks[ARCHIVE_SVM_VECTORS]], "<f4", context)
@@ -2312,6 +2380,14 @@ struct HostArchivePacked(Movable):
     var estimator: String
     # `value` is the model: every format is read by the typed reader while the decoded members are alive
     # (lane IVF, wave 6: the `built` word that told it from a published member dict is gone).
+    # THE FINISH (R1-SAVE): a format whose old builder made derived arrays (copies out of the published
+    # members) after the file and the decoded members were released names its last step here
+    # (HOST_ARCHIVE_FINISH_*), with the Python objects it reads (`carry`) and, for SVC one-vs-one, the
+    # reader's plan; `host_archive_build` runs it after `host_archive_unpack` returned (file closed,
+    # members freed), so the file and those derived arrays are never alive together, as before.
+    var finish: Int
+    var carry: PythonObject
+    var plan: NativeArchivePlan
 
     def __init__(out self):
         self.cls = PythonObject(None)
@@ -2319,6 +2395,32 @@ struct HostArchivePacked(Movable):
         self.value = PythonObject(None)
         self.fmt = ""
         self.estimator = ""
+        self.finish = HOST_ARCHIVE_FINISH_NONE
+        self.carry = PythonObject(None)
+        self.plan = NativeArchivePlan()
+
+
+comptime HOST_ARCHIVE_FINISH_NONE = 0
+comptime HOST_ARCHIVE_FINISH_LOGISTIC = 1
+comptime HOST_ARCHIVE_FINISH_HOLTWINTERS = 2
+comptime HOST_ARCHIVE_FINISH_UMAP = 3
+comptime HOST_ARCHIVE_FINISH_SVC_OVO = 4
+
+
+def host_archive_finish(packed: HostArchivePacked, context: PythonObject) raises:
+    """THE FINISH of `packed`'s format (see HostArchivePacked): its derived fields, written into the model
+    in the old builder's order, after the file is released. Nothing for the other formats."""
+    if packed.finish == HOST_ARCHIVE_FINISH_NONE:
+        return
+    var fields = sequential_fields(packed.value)
+    if packed.finish == HOST_ARCHIVE_FINISH_LOGISTIC:
+        host_archive_logistic_finish(fields, packed.carry, context)
+    elif packed.finish == HOST_ARCHIVE_FINISH_HOLTWINTERS:
+        host_archive_holtwinters_finish(fields, packed.carry, context)
+    elif packed.finish == HOST_ARCHIVE_FINISH_UMAP:
+        host_archive_umap_finish(fields, packed.carry, context)
+    elif packed.finish == HOST_ARCHIVE_FINISH_SVC_OVO:
+        host_archive_svm_ovo(fields, packed.carry, packed.plan, context)
 
 
 def host_archive_unpack(path: PythonObject, context: PythonObject,
@@ -2426,7 +2528,8 @@ def host_archive_select_pack(path: PythonObject, context: PythonObject, requeste
         result.value = host_archive_agglomerative(cls, members, path, context, print_mode)
     elif fmt == "mojolearn-logistic-1":
         _host_archive_admit(members, context)
-        result.value = host_archive_logistic(cls, members, path, context, print_mode)
+        var logistic_model = host_archive_logistic(cls, members, path, context, print_mode, result)
+        result.value = logistic_model
     elif fmt == "mojolearn-spectral-1":
         _host_archive_admit(members, context)
         result.value = host_archive_spectral(cls, members, path, context, print_mode)
@@ -2438,10 +2541,12 @@ def host_archive_select_pack(path: PythonObject, context: PythonObject, requeste
         result.value = host_archive_gpc(cls, members, path, context, print_mode)
     elif fmt == "mojolearn-umap-1":
         _host_archive_admit(members, context)
-        result.value = host_archive_umap(cls, members, path, context, print_mode)
+        var umap_model = host_archive_umap(cls, members, path, context, print_mode, result)
+        result.value = umap_model
     elif fmt == "mojolearn-svc-1" or fmt == "mojolearn-svr-1":
         _host_archive_admit(members, context)
-        result.value = host_archive_svm(cls, members, fmt == "mojolearn-svc-1", path, context, print_mode)
+        var svm_model = host_archive_svm(cls, members, fmt == "mojolearn-svc-1", path, context, print_mode, result)
+        result.value = svm_model
     elif (fmt == "mojolearn-iforest-1" and public) or fmt == "mojolearn-iforest-2":
         _host_archive_admit(members, context)
         result.value = host_archive_public_iforest(cls, members, path, context, print_mode, fmt == "mojolearn-iforest-2")
@@ -2478,7 +2583,8 @@ def host_archive_select_pack(path: PythonObject, context: PythonObject, requeste
         result.value = host_archive_embedding(cls, members, path, context, print_mode)
     elif fmt == "mojolearn-holtwinters-1":
         _host_archive_admit(members, context)
-        result.value = host_archive_holtwinters(cls, members, path, context, print_mode)
+        var hw_model = host_archive_holtwinters(cls, members, path, context, print_mode, result)
+        result.value = hw_model
     elif fmt == "mojolearn-ivf-flat-1":
         _host_archive_admit(members, context)
         result.value = host_archive_ivf(cls, members, path, context, print_mode)
@@ -2516,6 +2622,8 @@ def host_archive_build(path: PythonObject, context: PythonObject,
                        requested_class: PythonObject, classical_only: Bool = False) raises -> PythonObject:
     var nk = host_tree_archive_keys()
     var decoded = host_archive_unpack(path, context, requested_class, classical_only)
+    # The file is closed and its decoded members freed here; the formats with derived arrays make them now.
+    host_archive_finish(decoded, context)
     var cls = decoded.cls
     var public_owner = decoded.public_owner.copy()
     var fmt = decoded.fmt
