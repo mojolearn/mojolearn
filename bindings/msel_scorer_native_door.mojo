@@ -23,7 +23,7 @@ from bindings.native_buffer_owner_pack import native_storage_allocate
 from bindings.msel_estimator_native_door import msel_estimator_call, msel_estimator_plan, msel_planned_call
 from bindings.msel_member_device_unpack import msel_member_host_folds
 from core.device_route import device_cpu_fast
-from core.msel_scorer_sign_run import msel_scorer_negated
+from core.msel_scorer_sign_run import msel_scorer_negated, msel_scorer_signed
 
 
 def msel_metric_plan(function: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -568,7 +568,8 @@ def _scorer_metric(fields: PythonObject, estimator: PythonObject, model: PythonO
         raise Error("TypeError: native scorer sign must be 1 or -1")
     if not real:
         return _signed_array(result, typestr, Int(py=sign), context)
-    return PythonObject(Float64(Int(py=sign)) * metric_float(result, context))
+    # the sign over the one value: the typed RUN (core/msel_scorer_sign_run.mojo `msel_scorer_signed`, lane MSL)
+    return PythonObject(msel_scorer_signed(Int(py=sign), metric_float(result, context)))
 
 
 def _per_label_typestr(result: PythonObject, context: PythonObject) raises -> String:

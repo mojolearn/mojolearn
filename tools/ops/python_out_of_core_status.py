@@ -136,7 +136,11 @@ def read(path):
 SITE_RE = re.compile(r"member_publish\[MEMBER_FAMILY_(\w+)\]")
 #: A door dispatching an operation: by its name (`operation == "kpss_test"`) or by the code of the operation-name
 #: tables, whose constant is `<OWNER>_OPN_<NAME IN UPPER CASE>` (bindings/operation_names_*.mojo, *_keys_unpack.mojo).
-OP_EQ_RE = re.compile(r'\b(?:operation|op|operation_name)\s*==\s*"([a-z][a-z0-9_]*)"')
+OP_EQ_RE = re.compile(r'\b(?:operation|op|operation_name)\s*==\s*"([a-z][a-z0-9_]*)"'
+                      # (lane TOOL2) an entry that names its operation `name` (bindings/classical_trees_door.mojo
+                      # `if name == "host_tree_predict" or ...`), read only for the operations a family's own
+                      # entries name (`host_`, `trees_`, `family_` words): `name == "classes_"` is no operation
+                      r'|\bname\s*==\s*"((?:host|trees|family)_[a-z0-9_]*)"')
 OPN_RE = re.compile(r"\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*?_OPN_([A-Z0-9_]+)\b")
 #: The files that only DEFINE or register the codes (not doors).
 OPN_TABLE_FILES = ("operation_names_", "native_operation_codes.mojo")
@@ -204,7 +208,7 @@ def scan_file(path):
         runs_member = base.startswith("member_") and MEMBER_CALL_RE.search(text) is not None
         links = (regs, tuple(DEF_RE.findall(text)), tuple(sorted(set(DOOR_IMPORT_RE.findall(text)))), runs_member)
     if path.startswith(("bindings/", "providers/")) and not base.startswith(OPN_TABLE_FILES):
-        found = set(OP_EQ_RE.findall(text))
+        found = {a or b for a, b in OP_EQ_RE.findall(text)}
         if not base.endswith("_keys_unpack.mojo"):
             found |= {name.lower() for name in OPN_RE.findall(text)}
         ops = tuple(sorted(found))
@@ -376,6 +380,27 @@ def _member_ops(node):
     return found
 
 
+def _named_ops(node):
+    """(lane TOOL2) THE NAMED OPERATION: a local bound to operation words (`name = "rnn_predict_proba" if self._TASK
+    == 1 else "rnn_predict"`, python/mojolearn/_x_sequence_rnn.py `step`) and passed as one of a call's first two
+    arguments names those words."""
+    words = {}
+    for sub in ast.walk(node):
+        if isinstance(sub, ast.Assign) and len(sub.targets) == 1 and isinstance(sub.targets[0], ast.Name):
+            values = [sub.value.body, sub.value.orelse] if isinstance(sub.value, ast.IfExp) else [sub.value]
+            found = {v.value for v in values if isinstance(v, ast.Constant) and isinstance(v.value, str)
+                     and OP_NAME_RE.match(v.value)}
+            if found and len(found) == len(values):
+                words[sub.targets[0].id] = found
+    out = set()
+    for sub in ast.walk(node):
+        if isinstance(sub, ast.Call):
+            for a in sub.args[:2]:
+                if isinstance(a, ast.Name) and a.id in words:
+                    out |= words[a.id]
+    return out
+
+
 def _owed(lines, node):
     """The `# py-out-owed:` markers inside a definition's source lines: ((door file, line, reason), ...)."""
     out = []
@@ -384,6 +409,48 @@ def _owed(lines, node):
         if m:
             out.append((m.group(1), int(m.group(2)), m.group(3).strip()))
     return tuple(out)
+
+
+def _connected_names(repo, path, tree):
+    """THE CONNECTED NAME (lane TOOL2): {module-level name: compiled entry attribute} of a module that unpacks a
+    private sibling's connector at import (python/mojolearn/preprocessing.py `_STANDARD_FIT, _STANDARD_CALL,
+    _STANDARD_CONTEXT = _connect_standard_scaler(StandardScaler)`, the connector imported as `from
+    ._native_scaler_bridge import connect as _connect_standard_scaler`): the connector's final `return a, b, c` names
+    its locals in order, and a local assigned an attribute (`entry = _binding()._module.standard_scaler_fit_native`)
+    is that compiled entry. A method that calls `_STANDARD_FIT(...)` then names `standard_scaler_fit_native`."""
+    imported = {}
+    for node in tree.body:
+        if isinstance(node, ast.ImportFrom) and node.level == 1 and node.module:
+            for alias in node.names:
+                imported[alias.asname or alias.name] = (node.module, alias.name)
+    out = {}
+    for node in tree.body:
+        if not (isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Tuple)
+                and isinstance(node.value, ast.Call) and isinstance(node.value.func, ast.Name)
+                and node.value.func.id in imported):
+            continue
+        module, orig = imported[node.value.func.id]
+        sibling = os.path.join(os.path.dirname(path), module.replace(".", "/") + ".py")
+        try:
+            stree = ast.parse(read(os.path.join(repo, sibling)))
+        except SyntaxError:
+            continue
+        for d in stree.body:
+            if not (isinstance(d, ast.FunctionDef) and d.name == orig):
+                continue
+            attrs = {}
+            for sub in ast.walk(d):
+                if (isinstance(sub, ast.Assign) and len(sub.targets) == 1 and isinstance(sub.targets[0], ast.Name)
+                        and isinstance(sub.value, ast.Attribute) and OP_NAME_RE.match(sub.value.attr)):
+                    attrs[sub.targets[0].id] = sub.value.attr
+            returns = [s for s in d.body if isinstance(s, ast.Return) and isinstance(s.value, ast.Tuple)]
+            if not returns:
+                continue
+            values = returns[-1].value.elts
+            for target, value in zip(node.targets[0].elts, values):
+                if isinstance(target, ast.Name) and isinstance(value, ast.Name) and value.id in attrs:
+                    out[target.id] = attrs[value.id]
+    return out
 
 
 def python_classes(repo, functions=None, infos=None, method_ops=None):
@@ -412,6 +479,9 @@ def python_classes(repo, functions=None, infos=None, method_ops=None):
                     for k, v in zip(d.keys, d.values):
                         if isinstance(k, ast.Name) and isinstance(v, ast.Constant) and isinstance(v.value, str):
                             CLASS_KIND.setdefault((path, k.id), v.value)
+            connected = _connected_names(repo, path, tree)
+            aliases = {a.asname: a.name for n in tree.body if isinstance(n, ast.ImportFrom)
+                       for a in n.names if a.asname and a.asname != a.name}
             if functions is not None:
                 for node in tree.body:
                     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -433,7 +503,10 @@ def python_classes(repo, functions=None, infos=None, method_ops=None):
                 if not isinstance(node, ast.ClassDef):
                     continue
                 methods, mark, predict_only = set(), None, False
-                bases = [getattr(b, "id", getattr(b, "attr", "")) for b in node.bases]
+                # (lane TOOL2) a base imported under another name (`from ._forest_protocol import ForestProtocol as
+                # _ForestProtocol`, python/mojolearn/randomforest.py) is that class: its methods (predict, score)
+                # are this class's too and are read
+                bases = [aliases.get(n, n) for n in (getattr(b, "id", getattr(b, "attr", "")) for b in node.bases)]
                 for st in node.body:
                     if isinstance(st, (ast.FunctionDef, ast.AsyncFunctionDef)):
                         decos = {getattr(d, "id", getattr(d, "attr", "")) for d in st.decorator_list}
@@ -446,7 +519,11 @@ def python_classes(repo, functions=None, infos=None, method_ops=None):
                         if not decos & {"property", "cached_property", "setter"} and not absent:
                             methods.add(st.name)
                             # per method (wave 6 lane L3e): its own native-call candidates
-                            METHOD_CANDS[(path, node.name, st.name)] = _member_ops(st)
+                            if len(body) == 1 and isinstance(body[0], ast.Raise):
+                                REFUSAL_METHODS.add((path, node.name, st.name))
+                            METHOD_CANDS[(path, node.name, st.name)] = _member_ops(st) | {
+                                connected[c.func.id] for c in ast.walk(st) if isinstance(c, ast.Call)
+                                and isinstance(c.func, ast.Name) and c.func.id in connected} | _named_ops(st)
                             if method_ops is not None:
                                 # the operation names its body hands the native call (lane L10, wave 6)
                                 method_ops[(path, node.name, st.name)] = _function_ops(st)
@@ -466,6 +543,15 @@ def python_classes(repo, functions=None, infos=None, method_ops=None):
                 classes[(path, node.name)] = (methods, mark, predict_only, bases)
                 by_name[node.name].append((path, node.name))
     return classes, by_name
+
+
+#: (lane TOOL2) {(file, class, method)} whose Python body (docstring aside) is one `raise`.
+REFUSAL_METHODS = set()
+
+
+def _refusal_method(key, method, classes, by_name):
+    owner = _method_owner(key, method, classes, by_name)
+    return owner is not None and owner in REFUSAL_METHODS
 
 
 def _method_owner(key, method, classes, by_name, seen=None):
@@ -516,6 +602,10 @@ def door_operations(rows_scanned):
     return doors
 
 
+#: Filled by `entry_doors` (lane TOOL2): {compiled entry name: (file, the function registered under it)}.
+ENTRY_FN = {}
+
+
 def entry_doors(rows_scanned, depth=1):
     """{compiled entry name: {door file: its by-name lines}}: the file defining the function a binding registers
     under that name, and the door modules it imports, `depth` levels (a family's dispatcher and its operation
@@ -539,11 +629,19 @@ def entry_doors(rows_scanned, depth=1):
         # all of them
         if name.endswith("_call") or len(fns[name]) == 1:
             regs.setdefault(name, fns[name][0])
+            continue
+        # (lane TOOL2) an entry one function registers and another binding registers only as its "unavailable"
+        # stub (bindings/_mojolearn_tokenizer_host.mojo `runtime_classical_unavailable_c` under
+        # "standard_scaler_fit_native") is that one function's
+        real = [fn for fn in fns[name] if "unavailable" not in fn]
+        if len(real) == 1:
+            regs.setdefault(name, real[0])
     out = {}
     for name, fn in regs.items():
         root = defined.get(fn)
         if root is None:
             continue
+        ENTRY_FN[name] = (root, fn)
         seen = {root}
         frontier = [root]
         for _ in range(depth):
@@ -669,7 +767,13 @@ RECORD_CALL_RE = re.compile(
 #: A drop only forgets a record (a fit clearing its queries' record), it keeps nothing: not one.
 SIDE_RECORD_RE = re.compile(
     r"(?<![\w.])(?:\w+_)?(?:prepared|records?|side)_(?:get|put|key_add|stamped_get|stamped_put)\s*\("
-    r"|\bpy_setitem\(\s*\w*holder\b|(?<![\w.])\w+_scan_done\s*\(")
+    r"|\bpy_setitem\(\s*\w*holder\b|(?<![\w.])\w+_scan_done\s*\("
+    # (lane TOOL2) a record the door keeps ON THE MODEL under a private key that names a record, a cache or a
+    # resident object, given a value (`py_setitem(settings.fields, nk[].k__umap_graph_record, graph_record)`:
+    # UMAP's fit keeps its config and a copy of the target outside the member for `graph_`; a resident device
+    # object or session); storing None only forgets one
+    r"|\bpy_setitem\([^,\n]+,\s*\w+\[\]\.k__(?:\w*(?:record|cache)|resident|resident_sessions?)\s*,"
+    r"\s*(?!PythonObject\(None\))")
 #: What makes a model's record FITTED STATE (the standard's "fitted-state stamps, a device handle, a cache"), not a
 #: hoisted admission of constructor parameters or a re-entrancy flag (AGENTS.md "hoist invariant admission"): the
 #: recording function names a fitted attribute (a string or key ending in `_`: "classes_", `nk[].k_classes_`),
@@ -699,6 +803,15 @@ NATIVE_WORK_RE = re.compile(r"\bGILReleased\b|\bentry_ref_call\(|\bFloat(?:64|32
                             # a Python object's method called by name (a nested estimator's public method: a
                             # composition of public doors through Python objects, inventory class C)
                             r"|\bpy_call\(\s*py_attr\(|(?<![\w.])\w*estimator_call\(")
+#: (lane TOOL2) THE BY-NAME METRIC CALL on a branch's path: a compiled metric export read out of a score image's
+#: entry table and called through CPython with boxed values (`py_call_typed(py_item(metrics, nk[].k_r2_score),
+#: PythonObject(y.address), ..., Python.list(PythonObject(n)))`, bindings/trees_public_score_door.mojo `trees_r2`),
+#: the form the typed metric entries (core/metrics_*_entry.mojo) replace. Read per branch path, not per file: the
+#: shared files holding it serve many other operations.
+PATH_BYNAME_RE = re.compile(r"\bpy_call(?:_typed)?\(\s*py_item\(\s*metrics\s*,")
+#: How deep the by-name metric call is looked for: the score's own helpers (branch -> `tree_public_score` ->
+#: `_score_values` -> `trees_r2`); deeper, a shared dispatcher's other operations are reached.
+BYNAME_DEPTH = 3
 MOJO_KEYWORDS = {"if", "elif", "else", "for", "while", "return", "and", "or", "not", "in", "def", "var", "raise",
                  "with", "try", "except", "is", "del", "pass", "comptime", "ref", "mut", "owned", "out"}
 _MOJO = {}
@@ -805,6 +918,56 @@ def _follow(repo, path, text, depth, skip=()):
     return out, core
 
 
+#: {`<OWNER>_OPN_<NAME>`: its integer code} from every `comptime X_OPN_Y = N` of the door files (filled once).
+OPN_CODES = {}
+OPN_DEF_RE = re.compile(r"^comptime\s+([A-Z]\w*?_OPN_[A-Z0-9_]+)\s*(?::\s*Int\s*)?=\s*(\d+)\s*$", re.M)
+RANGE_BOUND_RE = re.compile(r"(>=|<=|>|<)\s*([A-Z]\w*?_OPN_[A-Z0-9_]+)\b")
+
+
+class _RangePattern:
+    """THE CODE RANGE (lane TOOL2): a test `operation >= XSEQ_OPN_RNN_FIT and operation <= XSEQ_OPN_RNN_CLASSIFIER_SCORE`
+    (bindings/xseq_native_pack.mojo `_xseq_owner`) dispatches every operation whose code (`comptime XSEQ_OPN_RNN_PREDICT
+    = 3`, bindings/xseq_keys_unpack.mojo) lies between its bounds, not only the two it names. Read from the
+    codes the source declares; a line with no lower and upper bound of the same owner is no range."""
+
+    def __init__(self, op):
+        self.op = op.upper()
+
+    def search(self, line):
+        if not OPN_CODES:
+            for f in DOOR_FILES:
+                if f.endswith(("_keys_unpack.mojo", ".mojo")) and ("_OPN_" in read_cached(f)):
+                    for m in OPN_DEF_RE.finditer(read_cached(f)):
+                        OPN_CODES.setdefault(m.group(1), int(m.group(2)))
+            OPN_CODES.setdefault("", -1)
+        lo = hi = None
+        for sign, name in RANGE_BOUND_RE.findall(line):
+            if name not in OPN_CODES:
+                continue
+            prefix = name[:name.index("_OPN_") + 5]
+            own = OPN_CODES.get(prefix + self.op)
+            if own is None:
+                continue
+            code = OPN_CODES[name]
+            if sign in (">=", ">"):
+                lo = (own >= code) if sign == ">=" else (own > code)
+            else:
+                hi = (own <= code) if sign == "<=" else (own < code)
+        return bool(lo and hi)
+
+
+_READ_CACHE = {}
+
+
+def read_cached(rel):
+    if rel not in _READ_CACHE:
+        _READ_CACHE[rel] = read(os.path.join(_REPO[0], rel))
+    return _READ_CACHE[rel]
+
+
+_REPO = [""]
+
+
 def _site_pattern(op):
     """An operation test of `op`: `operation == "<op>"`, `== <X>_OPN_<OP>`, or a range bound at the operation's own
     code (`operation >= XSEQ_OPN_RNN_STATE_DICT and operation <= XSEQ_OPN_RNN_LOAD_STATE_DICT`: lane TOOL)."""
@@ -815,6 +978,9 @@ def _site_pattern(op):
 
 
 OWNER_RETURN_RE = re.compile(r"^return\s+(_?[A-Z][A-Z0-9_]*)$")
+FLAG_RE = re.compile(r"^\s*var\s+(\w+)\s*=\s*\(?((?:operation|op|operation_name|method|name|which)\s*==\s*[\w\"]+"
+                     r"(?:\s+or\s+(?:operation|op|operation_name|method|name|which)\s*==\s*[\w\"]+)*)\)?\s*$")
+NESTED_UPPER_RE = re.compile(r"^\s*if\s+\w+\s*<=?\s*[A-Z]\w*_OPN_\w+\s*:$")
 #: A branch that only names the operation's method or route (`method = "fit"`): THE TRANSLATION (`_branches`).
 TRANSLATE_RE = re.compile(r'^\w+\s*=\s*"\w*"$')
 #: An enclosing block that serves one kind of a shared family door (`if kind == "label_encoder":`).
@@ -835,7 +1001,14 @@ def _dispatch_sites(repo, path, ops, kind=None):
     tests the operation against one of `ops` (`_site_pattern`); a branch that only answers an owner word is
     replaced by the branches testing that word (`_owner_sites`)."""
     out = []
-    for site in _branches(repo, path, [_site_pattern(op) for op in ops]):
+    pats = [_site_pattern(op) for op in ops] + [_RangePattern(op) for op in ops]
+    # (lane TOOL2) THE OPERATION FLAG: `var loading = operation == CLASSICAL_OPN_LOAD` then `if loading:`
+    # (bindings/classical_native_pack.mojo `classical_c`): a branch testing that flag alone tests the operation
+    for line in _mojo(repo, path)[0]:
+        m = FLAG_RE.match(_code(line))
+        if m and any(p.search(m.group(2)) for p in pats):
+            pats.append(re.compile(r"^\s*(?:if|elif)\s+%s\s*:$" % re.escape(m.group(1))))
+    for site in _branches(repo, path, pats):
         body = site[1]
         m = OWNER_RETURN_RE.match(body.strip()) if body.strip().count("\n") == 0 else None
         for pre, body, refusal, ends, kinds in (_owner_sites(repo, path, m.group(1)) if m else [site]):
@@ -902,17 +1075,26 @@ def _caller_kinds(repo, path, pre):
     return _CALLER_KINDS[key]
 
 
-def _testing_functions(repo, path, ops):
+def _testing_functions(repo, path, ops, most=2):
     """The functions of `path` whose body tests the operation against one of `ops` anywhere (not only in an `if`)
-    and tests at most two operations in all (a function serving this operation, `recurrent_state`'s state_dict /
-    load_state_dict pair; never a whole dispatcher of many operations): [(name, body)]."""
+    and tests at most `most` operations in all (a function serving this operation, `recurrent_state`'s state_dict /
+    load_state_dict pair; never a whole dispatcher of many operations; `most` None: any number, THE SELECTOR):
+    [(name, body)]."""
     pats = [_site_pattern(op) for op in ops]
+    if most is None:
+        # (lane TOOL2) THE RANGE GUARD: `if operation < CFB_OPN_..._AGGLO_FIT or operation > ..._AGGLO_PREDICT: raise`
+        # (bindings/cfb_agglo_door.mojo `cfb_agglo_operation`) names the range's end operations; the rest of the
+        # function serves them
+        pats += [re.compile(r"[<>]\s*[A-Z]\w*?_OPN_%s\b" % re.escape(op.upper())) for op in ops]
     out = []
     for name in sorted(_mojo(repo, path)[2]):
         body = _body(repo, path, name)
+        if most is None and "PythonObject" not in body:
+            # a typed table over operation codes (bindings/parallel_plan_specs.mojo `par_spec_admits`) is no door
+            continue
         if any(p.search(body) for p in pats):
-            tested = set(OP_EQ_RE.findall(body)) | set(OPN_RE.findall(body))
-            if len(tested) <= 2:
+            tested = {a or b for a, b in OP_EQ_RE.findall(body)} | set(OPN_RE.findall(body))
+            if most is None or len(tested) <= most:
                 out.append((name, body))
     return out
 
@@ -970,8 +1152,27 @@ def _branches(repo, path, pats):
                 kinds |= set(KIND_HEADER_RE.findall(_code(l)))
             pre.append(_code(l))
         pre.reverse()
+        if body and re.search(r">=\s*[A-Z]\w*_OPN_\w+", code) and NESTED_UPPER_RE.match(body[0]):
+            # (lane TOOL2) THE NESTED RANGE: a lower bound whose block opens with the upper bound of the same range
+            # (`if operation >= MANI_OPN_FAMILY_MANI_UMAP_FIT:` then `if operation <= ..._UMAP_TRANSFORM:`,
+            # bindings/manifold_native_pack.mojo `manifold_operation`): the range's operations are dispatched by
+            # the inner block; the outer block's later arms are other operations'
+            inner = []
+            for b in body[1:]:  # glue: the inner block's own lines
+                if _indent(b) <= _indent(body[0]):
+                    break
+                inner.append(b)
+            pre.append(code)
+            pre.append(body[0])
+            body = inner
         statements = [b.lstrip() for b in body if _indent(b) == (_indent(body[0]) if body else 0)]
         refusal = len(statements) == 1 and statements[0].startswith("raise ")
+        if refusal:
+            # (lane TOOL2) "single": the header tests this operation alone (`if operation == "..._save": raise`), so
+            # the refusal IS the method; "range": a compound test (`if operation < A or operation > B: raise`)
+            # refuses what is outside and shows nothing of where the operation runs
+            header = " ".join(_code(lines[x]) for x in range(j, k + 1))
+            refusal = "range" if re.search(r"\s(?:or|and)\s|[<>]|!=|\bnot\b", header) else "single"
         # a branch that ends the operation (returns its result or refuses) dispatches it; one that only admits an
         # argument and falls through to a shared dispatch further on does not (gp_public_lifecycle_pyapi_door.mojo)
         ends = any(s.startswith(("return", "raise ")) for s in statements)
@@ -980,13 +1181,42 @@ def _branches(repo, path, pats):
             # after the chain (bindings/classical_native_pack.mojo `result = linear_public_fit(...)` ...
             # `return result.steal_data()`); an argument admitted for a shared dispatch (`args = ...`) is no such name
             m = re.match(r"(\w+)\s*=[^=]", statements[-1])
+            if m is not None and m.group(1) == "_":
+                m = None  # `_ = x`: a keep-alive, no result (bindings/ipca_native_door.mojo `_ipca_dispatch`)
+            if m is None:
+                # (lane TOOL2) the chain's name assigned before a closing block (`result = py_present(...)` then
+                # `if project: result = ...`, bindings/maxabs_native_door.mojo): the last assignment at branch level
+                for s in reversed(statements):
+                    m = re.match(r"(\w+)\s*=[^=]", s)
+                    if m and m.group(1) != "_":
+                        break
+                    m = None
+                if m is None and "else:" in statements:
+                    # (lane TOOL2) `result` assigned in every arm of an inner if / else (`if operation == FIT:
+                    # result = coder_public_fit(...) else: result = coder_public_query(...)`,
+                    # bindings/dict_learning_native_pack.mojo `_dict_learning_dispatch`)
+                    for b in body:
+                        m = re.match(r"\s*(result)\s*=[^=]", b)
+                        if m:
+                            break
             if m:
                 after = []
                 for l in lines[k + 1:]:  # glue: to the end of the dispatching function
                     if l.startswith("def "):
                         break
                     after.append(_code(l))
-                ends = re.search(r"^\s*return\s+%s\b" % re.escape(m.group(1)), "\n".join(after), re.M) is not None
+                # (lane TOOL2) the return may wrap the name (`return py_or_none(result).steal_data()`,
+                # bindings/minmax_native_door.mojo `minmax_lifecycle_c`): a return naming it ends the chain too
+                # (the return that ends the chain is the dispatching level's own, at or left of the chain's header:
+                # `return manifold_finish(settings, result, ...)` after the try, never a return inside a later
+                # branch that passes the name along, `return gnb_public_fit(model, fields, args, context)`)
+                # The name is what the return gives (`return result`, `return py_or_none(result).steal_data()`: the
+                # first argument of the calls that wrap it), or it is the dispatch's `result` handed to a finishing
+                # PACK; one field among many (`return PlsPublicUnpacked(..., y_pin^, ...)`) is not.
+                name = re.escape(m.group(1))
+                pat = re.compile(r"^\s*return\s+(?:[\w.]+\()*%s\b" % name if m.group(1) != "result"
+                                 else r"^\s*return\b[^\n]*(?<![\w.])%s\b" % name)
+                ends = any(pat.match(l) and _indent(l) <= base for l in after)
         if len(statements) == 1 and TRANSLATE_RE.match(statements[0]):
             # (lane TOOL) THE TRANSLATION: a chain that only names the operation's method (`method = "fit"`,
             # bindings/trees_public_meta_lifecycle_pack.mojo) runs it in the function's lines after the chain; those
@@ -1017,6 +1247,17 @@ def _branches(repo, path, pats):
 #: (providers/python/xseq_public_lifecycle_pyapi_door.mojo `_owner_record_put` / `_OWNER_SLOT`: "every field is the
 #: object admitted before", the recurrent models' constructor-parameter admission record, is one too.)
 ADMISSION_RE = re.compile(r"admit|_stamped_|\b_?owner_record\w*|_OWNER_SLOT\b", re.I)
+#: THE IDENTITY-KEY STAMP (lane TOOL2): a record whose stored value is itself an identity key, the list built by
+#: `prepared_key_add(mods, key, value)` (bindings/native_prepared_owner.mojo: each field's name and the identity of
+#: its object) and put as the record's value (`prepared_put(mods, _LDA_FIELDS_SLOT, model, key)`,
+#: bindings/prep_lda_admission_door.mojo `lda_native_fields_plain`), says only "these objects passed admission
+#: last time": an admission stamp however its slot is named. A record that keeps a value beside the key (a tuple
+#: of the key and fitted or derived data) is no such stamp.
+#: (also the trees form: `var key = _state_key(fields)`, a function building the key with `trees_key_fields(mods,
+#: key, fields)`, put as `trees_side_put(_STATE_SLOT, model, key)`, bindings/trees_gbdt_adapter_lifecycle_door.mojo
+#: `_adapter_state`)
+IDENTITY_KEY_RE = re.compile(r"\b\w*_key_(?:add|fields|value)\(\s*\w+\s*,\s*(\w+)\s*,|\bvar\s+(\w+)\s*=\s*\w*_key\(")
+KEY_PUT_RE = re.compile(r"\b(?:\w+_)?(?:prepared|side|records?)_put\(\s*(?:\w+\s*,\s*)?(\w+)\s*,\s*\w+\s*,\s*(\w+)\s*\)")
 
 
 def _model_record(text, name=""):
@@ -1029,8 +1270,18 @@ def _model_record(text, name=""):
         return False
     if not FITTED_STATE_RE.search(text) and "_scan_done" not in text:
         return False
+    keys = {a or b for a, b in IDENTITY_KEY_RE.findall(text)}
+    # the slots whose stored value is an identity key: their put and get are THE IDENTITY-KEY STAMP
+    puts = [(m.group(1), m.group(2)) for m in KEY_PUT_RE.finditer(text) if m.group(2) in keys]
+    stamped = {s for s, _ in puts}
+    stamp_keys = {k for _, k in puts}
     for line in text.splitlines():
         if SIDE_RECORD_RE.search(line) and not CLASS_KEY_RE.search(line) and not ADMISSION_RE.search(line):
+            if stamped and any(re.search(r"\b%s\b" % re.escape(s), line) for s in stamped):
+                continue
+            m = IDENTITY_KEY_RE.search(line)
+            if m and (m.group(1) or m.group(2)) in stamp_keys:
+                continue  # building that stamp's key
             return True
     return False
 
@@ -1055,6 +1306,24 @@ CALLER_ARM_RE = re.compile(r"^\s*(?:if|elif)\b.*\bcontext\b.*:$")
 KIND_ARM_RE = re.compile(r'^\s*(?:if|elif)\s+\(?\s*\w*kind\s*==\s*"(\w+)"\s*\)?\s*:$')
 #: The kind of the class whose method is being read (THE KIND FILTER; set by `method_door`, None otherwise).
 _KIND = [None]
+#: The operation names of the method being read (lane TOOL2; set by `method_door`, empty otherwise).
+_OPS = [set()]
+OP_ARM_RE = re.compile(r'^\s*(?:if|elif)\s+(?:operation|op|operation_name|method|name|which)\s*==\s*'
+                       r'(?:"([a-z][a-z0-9_]*)"|[A-Z]\w*?_OPN_([A-Z0-9_]+))\s*:$')
+
+
+def _sibling_operation(op, ours):
+    """Whether `op` is ANOTHER operation of the same family as one of `ours` (lane TOOL2): it shares that
+    operation's family prefix (`family_mani_umap_transform` beside `family_mani_umap_fit`). An operation of another
+    namespace is not one: a callee may rename the operation (`family_density_kde_fit` arrives as
+    `family_xn_kde_fit`, bindings/kde_public_native_pack.mojo), and stripping its arm would hide the work. A bare
+    name (`fit`) has no family prefix: nothing is stripped for it."""
+    if op in ours:
+        return False
+    for o in ours:
+        if "_" in o and op.startswith(o.rsplit("_", 1)[0] + "_"):
+            return True
+    return False
 
 
 def _strip_caller_arms(body):
@@ -1075,8 +1344,44 @@ def _strip_caller_arms(body):
         if CALLER_ARM_RE.match(line) or (m and _KIND[0] is not None and m.group(1) != _KIND[0]):
             skip = ind
             continue
+        # (lane TOOL2) ANOTHER OPERATION'S ARM: a callee that dispatches on the operation again
+        # (providers/python/member_manifold_boundary_door.mojo `umap_public_operation`, reached from the range
+        # branch of fit, fit_transform and transform alike): an arm testing one other operation is not this one's
+        o = OP_ARM_RE.match(line)
+        if o and _OPS[0] and _sibling_operation(o.group(1) or o.group(2).lower(), _OPS[0]):
+            skip = ind
+            continue
         out.append(line)
     return "\n".join(out)
+
+
+def _byname_path(repo, path, body):
+    """("owed", '<file>:<function>') when the branch, or a function it reaches within BYNAME_DEPTH calls, makes THE
+    BY-NAME METRIC CALL; ("untraced", why) when the function that calls the one making it returns along two paths at
+    different depths (`tree_public_score`: `if <classifier>: return _score_codes(...)` then `return
+    _score_values(...)`, providers/python/member_tree_boundary_door.mojo: a classifier takes the typed count, a
+    regressor the by-name R^2, and the source does not say which class this row is); None otherwise (lane TOOL2)."""
+    if PATH_BYNAME_RE.search(body):
+        return "owed", "%s:branch" % path
+    frontier = [(path, body)]
+    seen = set()
+    for _ in range(BYNAME_DEPTH):  # glue: a fixed call depth from one door branch
+        nxt = []
+        for p, t in frontier:
+            for c in _calls(t):
+                r = _resolve(repo, p, c)
+                if r is None or r[0] == "core" or r[1:] in seen:
+                    continue
+                seen.add(r[1:])
+                b = _strip_caller_arms(_body(repo, r[1], r[2]))
+                if PATH_BYNAME_RE.search(b):
+                    depths = {_indent(l) for l in t.splitlines() if l.lstrip().startswith("return ")}
+                    if len(depths) > 1:
+                        return "untraced", "a by-name metric call at %s:%s on one of two return paths" % (r[1], r[2])
+                    return "owed", "%s:%s" % (r[1], r[2])
+                nxt.append((r[1], b))
+        frontier = nxt
+    return None
 
 
 def _branch_verdict(repo, path, pre, body, refusal):
@@ -1088,6 +1393,12 @@ def _branch_verdict(repo, path, pre, body, refusal):
     body = _strip_caller_arms(body)
     record = _side_record(repo, path, pre, body)
     reached, _ = _follow(repo, path, body, MEMBER_DEPTH)
+    byname = _byname_path(repo, path, body)
+    if byname is not None:
+        if byname[0] == "owed":
+            # (lane TOOL2) a metric export fetched from the score image's table and called with boxed values
+            return False, "a by-name metric call (boxed values) at %s" % byname[1]
+        return None, byname[1]
     if "member_call(" in body or any("member_call(" in b for _, _, b in reached):
         how = "member"
     else:
@@ -1112,23 +1423,41 @@ def _adapter_verdict(repo, files, ops, kind=None):
     the door, so the tool does not guess)."""
     working = 0
     how = set()
+    unsettled = None
     for path in sorted(files):
         for pre, body, refusal, ends in _dispatch_sites(repo, path, ops, kind):
             if not ends or not _calls(body):
                 continue
-            working += 1
             ok, why = _branch_verdict(repo, path, pre, body, refusal)
+            if ok is None:
+                unsettled = why  # (lane TOOL2) the source does not settle this branch
+                continue
             if not ok:
                 return "owed", why
             how.add(why)
+            # (lane TOOL2) a refusal alone does not show where the operation runs: it passes, but it is not the
+            # operation's door (a range refusal `if operation < A or operation > B: raise` names its ends)
+            if refusal != "range":
+                working += 1
     if not working:
         # no `if` dispatches it: exactly one function of the traced doors that tests it is read whole
         testing = [(path, name, body) for path in sorted(files) for name, body in _testing_functions(repo, path, ops)]
+        if not testing:
+            # (lane TOOL2) THE SELECTOR: one function of the traced doors tests the operation only to choose words
+            # for a shared call further on (providers/python/member_xdecomp_boundary_door.mojo `mcd_public_query`:
+            # `elif operation == MCD_OPN_DECISION_FUNCTION: op = MEMBER_OP_DECISION`, then one member call): no
+            # branch of it ends, so it is read whole, without the arms that test one other operation
+            testing = [(path, name, body) for path in sorted(files)
+                       for name, body in _testing_functions(repo, path, ops, None)]
         if len(testing) == 1:
             path, name, body = testing[0]
             ok, why = _branch_verdict(repo, path, "", body, False)
+            if ok is None:
+                return "untraced", why
             return ("ok", why + " (whole %s:%s)" % (path, name)) if ok else ("owed", why)
-        return "untraced", "no dispatching branch (%d testing functions)" % len(testing)
+        return "untraced", unsettled or "no dispatching branch (%d testing functions)" % len(testing)
+    if unsettled:
+        return "untraced", unsettled
     return "ok", "+".join(sorted(how))
 
 
@@ -1175,6 +1504,8 @@ def served_by_member(key, method, classes, by_name, method_ops, module_mapped, m
 
 #: Filled by `surface`: one row per public method of a member class (name, method, rule, state, how, L10 served).
 METHOD_ROWS = []
+#: Filled by `method_door` (lane TOOL2): {(class, method): (defining file:class.method, candidates, door files)}.
+METHOD_TRACE = {}
 
 
 def method_door(repo, key, method, classes, by_name, doors, by_entry, module_cache):
@@ -1187,6 +1518,8 @@ def method_door(repo, key, method, classes, by_name, doors, by_entry, module_cac
         return "untraced", "no parsed definition"
     mc = METHOD_CANDS.get(owner, set())
     traced = _trace(repo, owner[0], mc, doors, by_entry, module_cache, False)
+    # (lane TOOL2) what the door test read, for `--trace NAME`: the defining method, its candidates, the door files
+    METHOD_TRACE[(key[1], method)] = ("%s:%s.%s" % owner, sorted(mc), sorted(traced))
     if not traced:
         return "untraced", "no door traced from %s" % owner[0]
     # a generic operation name ("fit", "score") is dispatched by many families' doors: the class's are those behind
@@ -1197,14 +1530,27 @@ def method_door(repo, key, method, classes, by_name, doors, by_entry, module_cac
         module_doors |= set(by_entry[entry])
     if set(traced) & module_doors:
         traced = {f: s for f, s in traced.items() if f in module_doors}
+    METHOD_TRACE[(key[1], method)] = ("%s:%s.%s" % owner, sorted(mc), sorted(traced))
     verdict, files = _verdict(traced)
     if verdict != "NATIVE-DOOR":
         return "owed", files
     _KIND[0] = CLASS_KIND.get(key)
+    ops = {c for c in mc if c in doors}
+    _OPS[0] = ops
     try:
-        return _adapter_verdict(repo, traced, {c for c in mc if c in doors}, _KIND[0])
+        whole = [ENTRY_FN[c] for c in sorted(mc) if c in ENTRY_FN and c not in doors]
+        if not ops and len(whole) == 1:
+            # (lane TOOL2) THE ONE-OPERATION ENTRY: the method calls a compiled entry that serves it alone (no
+            # operation word: `standard_scaler_fit_native` -> bindings/scaler_native_door.mojo `scaler_fit_c`); that
+            # entry's body is the branch
+            path, fn = whole[0]
+            if fn in _mojo(repo, path)[2]:
+                ok, why = _branch_verdict(repo, path, "", _body(repo, path, fn), False)
+                return ("untraced" if ok is None else "ok" if ok else "owed"), why + " (entry %s:%s)" % (path, fn)
+        return _adapter_verdict(repo, traced, ops, _KIND[0])
     finally:
         _KIND[0] = None
+        _OPS[0] = set()
 
 
 # ---------------------------------------------------------------- a `score` run by the door over the member
@@ -1515,6 +1861,7 @@ def surface(repo, rows_scanned):
     by_entry = entry_doors(rows_scanned)
     score_sets = None  # THE SCORE RULE's function index, built at the first class that needs it
     DOOR_FILES[:] = [r[0] for r in rows_scanned if r[0].startswith(("bindings/", "providers/"))]
+    _REPO[0] = repo
     module_cache = {}
     trees = {}
     out = []
@@ -1585,7 +1932,16 @@ def surface(repo, rows_scanned):
                                   and not m.startswith("set_") and not m.endswith("_")]
                         # A member operation the member does not publish is missing (`score` then gets THE SCORE
                         # RULE below).
-                        missing = [m for m in public if m in METHOD_OP and any(o not in have for o in METHOD_OP[m])]
+                        # (lane TOOL2) a fit_transform / fit_predict needs the member's FIT only: the rest may be
+                        # PACK of the published result (SpectralEmbedding.fit_transform returns `embedding_`,
+                        # bindings/cfb_spectral_door.mojo:315-322); its door test decides
+                        missing = [m for m in public if m in METHOD_OP and any(
+                            o not in have for o in (["FIT"] if m in ("fit_transform", "fit_predict") else METHOD_OP[m]))]
+                        # (lane TOOL2) a method whose Python body only raises (KernelPCA.inverse_transform:
+                        # NotImplementedError, python/mojolearn/_decomp_kernel_pca.py:193-196) is a refusal: nothing
+                        # runs, no door is owed
+                        refused = [m for m in public if _refusal_method(cands[0], m, classes, by_name)]
+                        missing = [m for m in missing if m not in refused]
                         # EVERY other public method (a published member operation, a method with no member
                         # operation, a classmethod constructor such as `from_file`) counts only when its own door
                         # passes THE DOOR TEST (`method_door`; lane TOOL, wave 6, on audit lane A3e's adapter test).
@@ -1597,6 +1953,9 @@ def surface(repo, rows_scanned):
                         native = []
                         for m in public:
                             if m in missing:
+                                continue
+                            if m in refused:
+                                METHOD_ROWS.append((name, m, "refusal", "ok", "the Python method only raises", "-"))
                                 continue
                             state, how = method_door(repo, cands[0], m, classes, by_name, doors, by_entry,
                                                      module_cache)
@@ -1733,6 +2092,9 @@ def main(argv):
     guard.add_argument("--check", action="store_true",
                        help="compare with tools/ops/python_out_of_core_status_expected.tsv: rc 1 and the changed rows "
                             "on a difference")
+    ap.add_argument("--trace", action="append", default=[], metavar="CLASS",
+                    help="print, for each public method of the member class CLASS (repeatable), the method's "
+                         "defining definition, its native-call candidates and the door files the door test read")
     args = ap.parse_args(argv)
     repo = os.path.abspath(args.repo)
     files = mojo_files(repo)
@@ -1741,6 +2103,14 @@ def main(argv):
     names = surface(repo, rows)
     if args.write_expected or args.check:
         return expected_guard(repo, names, args.write_expected)
+    if args.trace:
+        states = {(r[0].split(".")[-1], r[1]): (r[3], r[4]) for r in METHOD_ROWS}
+        for (cls, method), (owner, mc, traced) in sorted(METHOD_TRACE.items()):
+            if cls in args.trace:
+                state = states.get((cls, method), ("-", "-"))
+                print("%s.%s\t%s\t%s\n  defined %s\n  candidates %s\n  doors %s" % (
+                    cls, method, state[0], state[1], owner, ",".join(mc) or "-", ",".join(traced) or "-"))
+        return 0
 
     total = [sum(v[i] for _, v in dirs) for i in range(4)]
     print("# Python out of the core: %d Mojo files, %d name Python (%d of %d code lines)"

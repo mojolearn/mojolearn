@@ -344,6 +344,10 @@ def build__mojolearn_kernel_methods_host() -> PythonObject:
         # The family's member entries (core/member_abi.mojo), vendor 0 (CPU).
         kernel_ridge_member_publish(GLOBAL_NUMERIC_MODE, 0, Int(KERNEL_METHOD_HOST_API.get_or_create_ptr()))
         kernel_approx_member_publish(GLOBAL_NUMERIC_MODE, 0, Int(KERNEL_METHOD_HOST_API.get_or_create_ptr()))
-        return module.finalize()
+        return image_identity_register(module.finalize(), image_identity_host("kernel_methods"))
     except e:
         abort(String("failed to create _mojolearn_kernel_methods_host: ", e))
+
+
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_host

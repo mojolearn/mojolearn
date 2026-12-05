@@ -8,6 +8,7 @@ first, or one refusal string). Shared by the corpus door
 connect_vocab): one mechanism, read once per connection, never per call.
 Import-time metadata only: no numerical work to split."""
 from std.python import PythonObject
+from bindings.image_identity_pack import image_identity_words_of
 from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_setitem
 from core.entry_table import EntryRef
@@ -50,8 +51,14 @@ def tokenizer_gpu_entry_connect(gpu: PythonObject, mut entry: EntryRef) raises -
         return String(py=gpu[0])
     try:
         var module = gpu[0]
-        var mode = Int(py=py_call(module.x_tokenizer_numeric_mode))
-        var vendor = tokenizer_gpu_vendor_word(String(py=py_call(module.x_tokenizer_vendor)))
+        # Lane IDR (wave 6): both words from the image's identity record (core/image_identity.mojo) when the
+        # module published one; else the two exports by name, as before.
+        var vendor_text = String()
+        var mode = 0
+        if not image_identity_words_of(module, "x_tokenizer", vendor_text, mode):
+            mode = Int(py=py_call(module.x_tokenizer_numeric_mode))
+            vendor_text = String(py=py_call(module.x_tokenizer_vendor))
+        var vendor = tokenizer_gpu_vendor_word(vendor_text)
         entry = tokenizer_gpu_resolve(mode, vendor)
         return String("")
     except error:

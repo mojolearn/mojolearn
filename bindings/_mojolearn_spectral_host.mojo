@@ -72,8 +72,12 @@ def build__mojolearn_spectral_host() -> PythonObject:
         # SpectralClustering's member entry (spectral/spectral_member.mojo): its predict runs on this
         # image's spectral queries.
         spectral_member_publish(Int(GLOBAL_NUMERIC_MODE), 0, Int(SPECTRAL_API.get_or_create_ptr()[].entries.unsafe_ptr()))
-        return published_module
+        return image_identity_register(published_module, image_identity_host("spectral"))
     except error:
         abort(String("failed to create _mojolearn_spectral_host: ", error))
+
+
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_host
 
 

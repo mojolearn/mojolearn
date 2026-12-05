@@ -73,6 +73,10 @@ def build__mojolearn_mixture_host() -> PythonObject:
         var published_module = module.finalize()
         # The GaussianMixture member entry (mixture/mixture_member.mojo) beside its host kernel table.
         mixture_member_publish(Int(GLOBAL_NUMERIC_MODE), 0, Int(GMM_NATIVE_HOST_API.get_or_create_ptr()[].entries.unsafe_ptr()))
-        return published_module
+        return image_identity_register(published_module, image_identity_host("mixture"))
     except e:
         abort(String("failed to create _mojolearn_mixture_host: ", e))
+
+
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_host

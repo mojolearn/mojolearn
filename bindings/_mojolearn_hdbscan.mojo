@@ -455,6 +455,10 @@ def build__mojolearn_hdbscan() -> PythonObject:
         # HDBSCAN's member entry (hdbscan/hdbscan_member.mojo) beside its fit kernel table (lane L4d).
         hdbscan_member_publish(Int(GLOBAL_NUMERIC_MODE), device_vendor_code(String(COMPILED_VENDOR)),
             Int(HDBSCAN_FIT_DEVICE_API.get_or_create_ptr()[].entries.unsafe_ptr()))
-        return published_module
+        return image_identity_register(published_module, image_identity_gpu("hdbscan"))
     except e:
         abort(String("failed to create _mojolearn_hdbscan: ", e))
+
+
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_gpu

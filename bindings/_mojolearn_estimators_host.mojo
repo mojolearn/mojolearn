@@ -504,6 +504,10 @@ def build__mojolearn_estimators_host() -> PythonObject:
         var published_module = module.finalize()
         _publish_linear_entry_table()
         _publish_estimators_qn_table()
-        return published_module
+        return image_identity_register(published_module, image_identity_host("estimators"))
     except error:
         abort(String("failed to create _mojolearn_estimators_host: ", error))
+
+
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_host

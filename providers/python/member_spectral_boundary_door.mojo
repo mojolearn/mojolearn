@@ -42,6 +42,7 @@ held state (THE VIEW HOLD); see the notes of that section.
 """
 from std.memory import bitcast, unsafe_memcpy
 from std.python import Python, PythonObject
+from bindings.image_identity_pack import image_identity_words_of
 from bindings.admitted_family_door import admit_family
 from bindings.cfb_spectral_admit_unpack import _routed, _sc_validate, SpectralPreparationConnection
 from bindings.cfb_spectral_admit_unpack import _se_validate
@@ -121,7 +122,12 @@ comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 
 
 def _vendor(binding: PythonObject) raises -> Int:
-    var vendor = device_vendor_code(String(py_call(binding.spectral_vendor)))
+    # Lane IDR (wave 6): from the binding's identity record (core/image_identity.mojo) when it published one.
+    var vendor_text = String()
+    var image_mode = 0
+    if not image_identity_words_of(binding, "spectral", vendor_text, image_mode):
+        vendor_text = String(py_call(binding.spectral_vendor))
+    var vendor = device_vendor_code(vendor_text)
     if vendor < 0:
         raise Error("ImportError: mojolearn: the spectral binding names no vendor")
     return vendor

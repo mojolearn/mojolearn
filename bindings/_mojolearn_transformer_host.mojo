@@ -367,6 +367,27 @@ def build__mojolearn_transformer_host() -> PythonObject:
         module.def_function[transformer_decode_step_binding]("transformer_decode_step")
         module.def_function[transformer_decode_steps_binding]("transformer_decode_steps")
         module.def_function[transformer_backward_binding]("transformer_backward")
-        return module.finalize()
+        return image_identity_register(module.finalize(), _image_identity_record())
     except e:
         abort(String("failed to create _mojolearn_transformer_host: ", e))
+
+
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import (
+    ImageIdentity, image_identity_host, image_identity_provider,
+    IMAGE_FACT_TRANSFORMER_PROFILE, IMAGE_FACT_TRANSFORMER_PROFILE_CHANGED,
+)
+
+
+def _image_identity_record() raises -> ImageIdentity:
+    """This image's identity record (core/image_identity.mojo; lane IDR): what `transformer_host_vendor` /
+    `transformer_vendor` ("cpu"), `transformer_host_numeric_mode` / `transformer_numeric_mode`,
+    `transformer_arithmetic_profile`, `transformer_arithmetic_profile_changed` and `transformer_block_api_v1`
+    answer, from the same expressions."""
+    var record = image_identity_host("transformer_host,transformer")
+    record.facts = IMAGE_FACT_TRANSFORMER_PROFILE | IMAGE_FACT_TRANSFORMER_PROFILE_CHANGED
+    record.transformer_profile = transformer_arithmetic_profile()
+    record.transformer_profile_changed = transformer_arithmetic_profile_changed()
+    var api = NATIVE_TRANSFORMER_HOST_BLOCK_API.get_or_create_ptr()
+    image_identity_provider(record, "transformer_block_api_v1", api[].name, api[].entries)
+    return record^
