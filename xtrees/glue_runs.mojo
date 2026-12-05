@@ -37,15 +37,9 @@ from xtrees.glue_abi import (
     XT_PSHAP_SYNTH, XT_PSHAP_VALUES, XT_PSHAP_DSYNTH, XT_PSHAP_DVALUES, XT_PSHAP_VALUES_LINEAR, XT_AGN_MODEL_LOAD,
     XT_AGN_MODEL_RELEASE, XT_KSHAP_SOLVE_MODEL, XT_PSHAP_VALUES_MODEL, XT_AGN_POOL_RELEASE, XT_BLOCK_MEAN, XT_LOGIT,
     XT_KSHAP_SOLVE_LINEAR, XT_IMPORT_SHAP_PREPARE, XT_IMPORT_SHAP_CONTRIBS, XT_IMPORT_SHAP_RELEASE,
-    XT_IMPORT_LOAD, XT_IMPORT_TEXTS, XT_IMPORT_PREDICT,
-)
-from xtrees.tree_import_device import (
-    import_load as imp_dev_load, import_objective as imp_dev_objective,
-    import_feature_names as imp_dev_feature_names, import_predict as imp_dev_predict,
-)
-from xtrees.tree_import_host import (
-    import_load as imp_host_load, import_objective as imp_host_objective,
-    import_feature_names as imp_host_feature_names, import_predict as imp_host_predict,
+    XT_SPREAD_LEAVES, XT_TREE_SHAP_PREPARE, XT_TREE_SHAP_VALUES, XT_TREE_SHAP_INTERACTIONS, XT_TREE_SHAP_CACHE_VALUES,
+    XT_TREE_SHAP_CACHE_INTERACTIONS, XT_TREE_SHAP_CACHE_RELEASE, XT_IMPORT_SHAP_VALUES, XT_IMPORT_SHAP_INTERACTIONS,
+    XT_IMPORT_SHAP_RELEASE_MODEL, XT_IMPORT_LOAD, XT_IMPORT_RELEASE, XT_IMPORT_TEXTS, XT_IMPORT_PREDICT,
 )
 from xtrees import agnostic_device as agn_dev
 from xtrees import agnostic_host as agn_host
@@ -58,6 +52,37 @@ from xtrees.tree_import_shap_host import (
     import_shap_release as imp_shap_host_release,
 )
 from xtrees.xtrees_api_run import _count as _api_count
+# TreeExplainer's runs (wave 6 lane L3e): the modules the two x_trees bindings' explainer exports called, each
+# column's by XTREES_DEVICE_OPS (as tree_import_shap_device / _host above, both compile into both images).
+from xtrees.shap_device import (
+    shap_prepare_retain as shap_dev_prepare_retain, tree_shap_values as shap_dev_values,
+    tree_shap_interactions as shap_dev_interactions, shap_cache_values as shap_dev_cache_values,
+    shap_cache_interactions as shap_dev_cache_interactions, shap_cache_release as shap_dev_cache_release,
+)
+from xtrees.shap_host import (
+    shap_prepare as shap_cpu_prepare, tree_shap_values as shap_cpu_values,
+    tree_shap_interactions as shap_cpu_interactions, shap_cache_values as shap_cpu_cache_values,
+    shap_cache_interactions as shap_cpu_cache_interactions, shap_cache_release as shap_cpu_cache_release,
+)
+from xtrees.tree_import_shap_device import (
+    import_shap_values as imp_shap_dev_values, import_shap_interactions as imp_shap_dev_interactions,
+    import_shap_release_model as imp_shap_dev_release_model,
+)
+from xtrees.tree_import_shap_host import (
+    import_shap_values as imp_shap_host_values, import_shap_interactions as imp_shap_host_interactions,
+    import_shap_release_model as imp_shap_host_release_model,
+)
+from xtrees.tree_import_device import (
+    import_load as imp_dev_load, import_release as imp_dev_release, import_objective as imp_dev_objective,
+    import_feature_names as imp_dev_feature_names, import_predict as imp_dev_predict,
+)
+from xtrees.tree_import_host import (
+    import_load as imp_host_load, import_release as imp_host_release, import_objective as imp_host_objective,
+    import_feature_names as imp_host_feature_names, import_predict as imp_host_predict,
+)
+from xtrees.glue_device import spread_leaves_device
+from xtrees.ops import spread_leaves
+from gbdt.fit_request import gbdt_string_at
 from xtrees.api_kernels import kshap_schedule
 from xtrees.xtrees_api_run import _kshap_check
 from xtrees.folds_device import device_folds, leaf_numbering
@@ -1439,24 +1464,8 @@ def import_shap_release_run(c: XtCall) raises -> Int:
     return 0
 
 
-def import_load_run(c: XtCall) raises -> Int:
-    """ImportedTreeModel's load (lane typed-core-L9 wave 6: the body of the former by-name export x_trees_import_load,
-    the parse and, on a GPU image, the one upload): addresses = [the model text or path as UTF-8 bytes, meta Int32
-    IMP_META_WORDS (out)]; params = [byte count, is_path 0 or 1, format code]. Returns the model's handle."""
-    _addrs(c, 2, "x_trees_import_load")
-    var p = _agn_ints(c, 3, "x_trees_import_load")
-    if p[0] < 0:
-        raise Error("x_trees_import_load: negative text length")
-    var source = String("")
-    if p[0] > 0:
-        var bytes = Span(unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=_a(c, 0)), length=p[0])
-        source = String(from_utf8=bytes)
-    var handle = 0
-    comptime if XTREES_DEVICE_OPS:
-        handle = imp_dev_load(source, p[1] != 0, p[2], _a(c, 1))
-    else:
-        handle = imp_host_load(source, p[1] != 0, p[2], _a(c, 1))
-    return handle
+# ImportedTreeModel's own stored texts and predict (lane typed-core-L9 wave 6). Its load and release are
+# `import_load_run` / `import_release_run` below (XT_IMPORT_LOAD / XT_IMPORT_RELEASE, shared with TreeExplainer).
 
 
 def import_texts_run(c: XtCall) raises -> Int:
@@ -1516,6 +1525,220 @@ def import_predict_run(c: XtCall) raises -> Int:
     else:
         imp_host_predict(_i(c, 0), _a(c, 0), _a(c, 1), n, d, _i(c, 3), _i(c, 4), _i(c, 5), missing, _i(c, 6) != 0)
     return n
+
+
+# ---- TreeExplainer (wave 6 lane L3e): the bodies of the former by-name exports of both x_trees bindings
+# (bindings/_mojolearn_x_trees.mojo for the GPU column, bindings/_mojolearn_x_trees_host.mojo for the CPU column,
+# providers/python/xtrees_api_pyapi_door.mojo `spread_leaves_binding`), moved with their checks and words; the
+# column choice is the build-time XTREES_DEVICE_OPS each binding's own body had. Addresses are the explainer
+# door's buffers (alive across the call); every parameter is an integer.
+
+
+def _shap_words(c: XtCall, n: Int, who: String) raises -> List[Int]:
+    """The former bindings' `_shap_ints`: exactly n integer words, none negative, in their words."""
+    if c.n_params != n:
+        raise Error(who + ": params must hold " + String(n) + " values")
+    var out = List[Int](capacity=n)
+    for i in range(n):  # small-loop(params words)
+        var v = _i(c, i)
+        if v < 0:
+            raise Error(who + ": negative count")
+        out.append(v)
+    return out^
+
+
+def _shap_width_check(w: Int, who: String) raises:
+    if w != 8 and w != 16 and w != 32 and w != 64 and w != 128 and w != 256:
+        raise Error(who + ": path width must be 8, 16, ..., 256")
+
+
+def _cache_words(c: XtCall, who: String) raises -> List[Int]:
+    """The former `tree_shap_cache_values_args` over params [handle, n, slots, width] (the handle word first):
+    n and slots non-negative, the path width a power of two in 8..256, in its words. Returns [n, slots, width]."""
+    _need(c, 4, who)
+    var n = _api_count(_i(c, 1), who)
+    var slots = _api_count(_i(c, 2), who)
+    var width = _i(c, 3)
+    if width < 8 or width > 256 or (width & (width - 1)) != 0:
+        raise Error("TreeSHAP cache path width must be 8, 16, ..., 256")
+    var out: List[Int] = [n, slots, width]
+    return out^
+
+
+def _forest_of(c: XtCall) -> List[Int]:
+    var forest: List[Int] = [_a(c, 0), _a(c, 1), _a(c, 2), _a(c, 3), _a(c, 4)]
+    return forest^
+
+
+def spread_leaves_run(c: XtCall) raises -> Int:
+    """`x_trees_spread_leaves`: addresses = [vals float32 n_nodes, offs int32 n_trees + 1, dst float32 n_nodes x k];
+    params = [n_nodes, n_trees, k]: dst row g = vals[g] in column (tree of g) mod k, zeros elsewhere."""
+    _addrs(c, 3, "x_trees_spread_leaves")
+    _need(c, 3, "x_trees_spread_leaves")
+    var nn = _api_count(_i(c, 0), "x_trees_spread_leaves")
+    var t = _api_count(_i(c, 1), "x_trees_spread_leaves")
+    var k = _i(c, 2)
+    if k < 1 or t < 1:
+        raise Error("x_trees_spread_leaves: needs trees and k >= 1")
+    if nn > 0:
+        comptime if XTREES_DEVICE_OPS:
+            spread_leaves_device(f32_ptr(_a(c, 0)), i32_ptr(_a(c, 1)), t, nn, k, f32_ptr(_a(c, 2)))
+        else:
+            spread_leaves(f32_ptr(_a(c, 0)), i32_ptr(_a(c, 1)), t, nn, k, f32_ptr(_a(c, 2)))
+    return nn
+
+
+def tree_shap_prepare_run(c: XtCall) raises -> Int:
+    """`x_trees_tree_shap_prepare_retain` (GPU column) / `x_trees_tree_shap_prepare` (CPU column): addresses =
+    [offsets, colid, quesval, left, leaves, tscale float32 per tree, bg float32 nb x d, cover int32 per node (out),
+    ev float32 k (init in, expected value out), meta int32 3 (out)]; params = [nb, d, n_trees, k, n_nodes].
+    Returns the retained cache handle (GPU column: the forest, cover and leaf table kept for
+    XT_TREE_SHAP_CACHE_VALUES) or 0 (CPU column: XT_TREE_SHAP_VALUES reads the explainer's buffers), as the door
+    found `x_trees_tree_shap_prepare_retain` registered on the GPU binding only."""
+    _addrs(c, 10, "x_trees_tree_shap_prepare")
+    var handle = 0
+    comptime if XTREES_DEVICE_OPS:
+        var p = _shap_words(c, 5, "x_trees_tree_shap_prepare_retain")
+        if p[0] < 1 or p[0] >= (1 << 24) or p[1] < 1 or p[2] < 1 or p[3] < 1 or p[4] < 1:
+            raise Error("x_trees_tree_shap_prepare_retain: needs 1 <= background rows < 2^24, features, trees, outputs, nodes")
+        handle = shap_dev_prepare_retain(_forest_of(c), _a(c, 5), _a(c, 6), _a(c, 7), _a(c, 8), _a(c, 9), p[0],
+                                              p[1], p[2], p[3], p[4])
+    else:
+        var p = _shap_words(c, 5, "x_trees_tree_shap_prepare")
+        if p[0] < 1 or p[0] >= (1 << 24) or p[1] < 1 or p[2] < 1 or p[3] < 1 or p[4] < 1:
+            raise Error("x_trees_tree_shap_prepare: needs 1 <= background rows < 2^24, features, trees, outputs, nodes")
+        shap_cpu_prepare(_forest_of(c), _a(c, 5), _a(c, 6), _a(c, 7), _a(c, 8), _a(c, 9), p[0], p[1], p[2],
+                              p[3], p[4])
+    return handle
+
+
+def tree_shap_values_run(c: XtCall) raises -> Int:
+    """`x_trees_tree_shap`: addresses = [offsets, colid, quesval, left, leaves, tscale, cover, x float32 n x d,
+    phi float32 n x d x k (out)]; params = [n, d, n_trees, k, n_nodes, slots, width]. Returns n."""
+    _addrs(c, 9, "x_trees_tree_shap")
+    var p = _shap_words(c, 7, "x_trees_tree_shap")
+    _shap_width_check(p[6], "x_trees_tree_shap")
+    if p[1] < 1 or p[2] < 1 or p[3] < 1 or p[4] < 1:
+        raise Error("x_trees_tree_shap: needs features, trees, outputs, nodes")
+    if p[0] > 0:
+        comptime if XTREES_DEVICE_OPS:
+            shap_dev_values(_forest_of(c), _a(c, 5), _a(c, 6), _a(c, 7), _a(c, 8), p[0], p[1], p[2], p[3],
+                                      p[4], p[5], p[6])
+        else:
+            shap_cpu_values(_forest_of(c), _a(c, 5), _a(c, 6), _a(c, 7), _a(c, 8), p[0], p[1], p[2], p[3],
+                                      p[4], p[5], p[6])
+    return p[0]
+
+
+def tree_shap_interactions_run(c: XtCall) raises -> Int:
+    """`x_trees_tree_shap_interactions`: XT_TREE_SHAP_VALUES' operands, dst float32 n x d x d x k (out)."""
+    _addrs(c, 9, "x_trees_tree_shap_interactions")
+    var p = _shap_words(c, 7, "x_trees_tree_shap_interactions")
+    _shap_width_check(p[6], "x_trees_tree_shap_interactions")
+    if p[1] < 1 or p[2] < 1 or p[3] < 1 or p[4] < 1:
+        raise Error("x_trees_tree_shap_interactions: needs features, trees, outputs, nodes")
+    if p[0] > 0:
+        comptime if XTREES_DEVICE_OPS:
+            shap_dev_interactions(_forest_of(c), _a(c, 5), _a(c, 6), _a(c, 7), _a(c, 8), p[0], p[1], p[2],
+                                            p[3], p[4], p[5], p[6])
+        else:
+            shap_cpu_interactions(_forest_of(c), _a(c, 5), _a(c, 6), _a(c, 7), _a(c, 8), p[0], p[1], p[2],
+                                            p[3], p[4], p[5], p[6])
+    return p[0]
+
+
+def tree_shap_cache_values_run(c: XtCall) raises -> Int:
+    """`x_trees_tree_shap_cache_values`: addresses = [x, phi (out)]; params = [handle, n, slots, width]."""
+    _addrs(c, 2, "x_trees_tree_shap_cache_values")
+    var a = _cache_words(c, "x_trees_tree_shap_cache_values")
+    if a[0] > 0:
+        comptime if XTREES_DEVICE_OPS:
+            shap_dev_cache_values(_i(c, 0), _a(c, 0), _a(c, 1), a[0], a[1], a[2])
+        else:
+            shap_cpu_cache_values(_i(c, 0), _a(c, 0), _a(c, 1), a[0], a[1], a[2])
+    return a[0]
+
+
+def tree_shap_cache_interactions_run(c: XtCall) raises -> Int:
+    """`x_trees_tree_shap_cache_interactions`: addresses = [x, dst (out)]; params = [handle, n, slots, width]."""
+    _addrs(c, 2, "x_trees_tree_shap_cache_values")
+    var a = _cache_words(c, "x_trees_tree_shap_cache_values")
+    if a[0] > 0:
+        comptime if XTREES_DEVICE_OPS:
+            shap_dev_cache_interactions(_i(c, 0), _a(c, 0), _a(c, 1), a[0], a[1], a[2])
+        else:
+            shap_cpu_cache_interactions(_i(c, 0), _a(c, 0), _a(c, 1), a[0], a[1], a[2])
+    return a[0]
+
+
+def tree_shap_cache_release_run(c: XtCall) raises -> Int:
+    """`x_trees_tree_shap_cache_release`: params = [handle]."""
+    _addrs(c, 0, "x_trees_tree_shap_cache_release")
+    _need(c, 1, "x_trees_tree_shap_cache_release")
+    comptime if XTREES_DEVICE_OPS:
+        shap_dev_cache_release(_i(c, 0))
+    else:
+        shap_cpu_cache_release(_i(c, 0))
+    return 0
+
+
+def import_shap_values_run(c: XtCall) raises -> Int:
+    """`x_trees_import_shap_values`: addresses = [x, phi (out)]; params = [handle, n, slots, width]."""
+    _addrs(c, 2, "x_trees_tree_shap_cache_values")
+    var a = _cache_words(c, "x_trees_tree_shap_cache_values")
+    comptime if XTREES_DEVICE_OPS:
+        imp_shap_dev_values(_i(c, 0), _a(c, 0), _a(c, 1), a[0], a[1], a[2])
+    else:
+        imp_shap_host_values(_i(c, 0), _a(c, 0), _a(c, 1), a[0], a[1], a[2])
+    return a[0]
+
+
+def import_shap_interactions_run(c: XtCall) raises -> Int:
+    """`x_trees_import_shap_interactions`: addresses = [x, dst (out)]; params = [handle, n, slots, width]."""
+    _addrs(c, 2, "x_trees_tree_shap_cache_values")
+    var a = _cache_words(c, "x_trees_tree_shap_cache_values")
+    comptime if XTREES_DEVICE_OPS:
+        imp_shap_dev_interactions(_i(c, 0), _a(c, 0), _a(c, 1), a[0], a[1], a[2])
+    else:
+        imp_shap_host_interactions(_i(c, 0), _a(c, 0), _a(c, 1), a[0], a[1], a[2])
+    return a[0]
+
+
+def import_shap_release_model_run(c: XtCall) raises -> Int:
+    """`x_trees_import_shap_release_model`: params = [handle] (a GradientBoosting explainer, which owns its
+    converted forest)."""
+    _addrs(c, 0, "x_trees_import_shap_release_model")
+    _need(c, 1, "x_trees_import_shap_release_model")
+    comptime if XTREES_DEVICE_OPS:
+        imp_shap_dev_release_model(_i(c, 0))
+    else:
+        imp_shap_host_release_model(_i(c, 0))
+    return 0
+
+
+def import_load_run(c: XtCall) raises -> Int:
+    """`x_trees_import_load`: addresses = [source UTF-8 bytes, meta int32 IMP_META_WORDS (out)]; params =
+    [source byte count, is_path 0 / 1, format code]. Returns the model handle."""
+    _addrs(c, 2, "x_trees_import_load")
+    _need(c, 3, "x_trees_import_load")
+    var source = gbdt_string_at(_a(c, 0), _i(c, 0))
+    var handle = 0
+    comptime if XTREES_DEVICE_OPS:
+        handle = imp_dev_load(source, _i(c, 1) != 0, _i(c, 2), _a(c, 1))
+    else:
+        handle = imp_host_load(source, _i(c, 1) != 0, _i(c, 2), _a(c, 1))
+    return handle
+
+
+def import_release_run(c: XtCall) raises -> Int:
+    """`x_trees_import_release`: params = [handle]."""
+    _addrs(c, 0, "x_trees_import_release")
+    _need(c, 1, "x_trees_import_release")
+    comptime if XTREES_DEVICE_OPS:
+        imp_dev_release(_i(c, 0))
+    else:
+        imp_host_release(_i(c, 0))
+    return 0
 
 
 #: MOJOLEARN_IDN_SHAP_DEVICE_MODEL on an IDENTICAL GPU build (the provider's `_XT_AGN_DEVICE_MODEL`).
@@ -1764,8 +1987,30 @@ def x_trees_glue_dispatch(op: Int, c: XtCall) raises -> Int:
         return import_shap_contribs_run(c)
     if op == XT_IMPORT_SHAP_RELEASE:
         return import_shap_release_run(c)
+    if op == XT_SPREAD_LEAVES:
+        return spread_leaves_run(c)
+    if op == XT_TREE_SHAP_PREPARE:
+        return tree_shap_prepare_run(c)
+    if op == XT_TREE_SHAP_VALUES:
+        return tree_shap_values_run(c)
+    if op == XT_TREE_SHAP_INTERACTIONS:
+        return tree_shap_interactions_run(c)
+    if op == XT_TREE_SHAP_CACHE_VALUES:
+        return tree_shap_cache_values_run(c)
+    if op == XT_TREE_SHAP_CACHE_INTERACTIONS:
+        return tree_shap_cache_interactions_run(c)
+    if op == XT_TREE_SHAP_CACHE_RELEASE:
+        return tree_shap_cache_release_run(c)
+    if op == XT_IMPORT_SHAP_VALUES:
+        return import_shap_values_run(c)
+    if op == XT_IMPORT_SHAP_INTERACTIONS:
+        return import_shap_interactions_run(c)
+    if op == XT_IMPORT_SHAP_RELEASE_MODEL:
+        return import_shap_release_model_run(c)
     if op == XT_IMPORT_LOAD:
         return import_load_run(c)
+    if op == XT_IMPORT_RELEASE:
+        return import_release_run(c)
     if op == XT_IMPORT_TEXTS:
         return import_texts_run(c)
     if op == XT_IMPORT_PREDICT:
@@ -1804,6 +2049,31 @@ struct XTreesGlueOwner(Defaultable, Movable):
 
 comptime _GLUE_OWNER_NAME = "MojolearnXTreesGlueOwnerV1"
 comptime XTREES_GLUE_OWNER = SharedSlot[XTreesGlueOwner, _GLUE_OWNER_NAME]
+
+
+struct XTreesGlueUnkeyed(Defaultable, Movable):
+    """The glue entry of an x_trees image with no vendor word (a build for vendor "none"), held for the image
+    lifetime (wave 6 lane L3e; the form of metrics/r2_entry_device.mojo `MetricsR2Unkeyed`): the trees table has
+    no slot for it, so the image hands its address to the bridge (`x_trees_glue_unkeyed`) and TreeExplainer calls
+    it directly (before wave 6 such a build served the explainer through its by-name exports)."""
+
+    var entries: List[NativeDescriptorCall]
+
+    def __init__(out self):
+        self.entries = List[NativeDescriptorCall]()
+        self.entries.append(x_trees_glue_v1)
+
+
+comptime _GLUE_UNKEYED = SharedSlot[XTreesGlueUnkeyed, ("MojolearnXTreesGlueUnkeyedIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnXTreesGlueUnkeyedFastV1")]
+
+
+def x_trees_glue_unkeyed_address(vendor: StaticString) raises -> Int:
+    """0 when the trees table keys this image's vendor word (`publish_x_trees_glue` publishes it there); else the
+    address of the image-lifetime entry list above (one NativeDescriptorCall)."""
+    if x_trees_glue_vendor(vendor) >= 0:
+        return 0
+    var unkeyed = _GLUE_UNKEYED.get_or_create_ptr()
+    return Int(unkeyed[].entries.unsafe_ptr())
 
 
 def x_trees_glue_vendor(vendor: StaticString) -> Int:

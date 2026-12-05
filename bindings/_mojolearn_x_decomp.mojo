@@ -8,7 +8,7 @@ from x_decomp.publish_device_run import _publish_linear_entry_table
 from x_decomp.pls_member import pls_member_publish
 from checks.vendor import COMPILED_VENDOR
 from core.experiment_guards_decomposition import DECOMPOSITION_GUARDS_OK
-from bindings.device_plan_binding_pack import device_plan_enter_binding, device_plan_exit_binding, device_plan_log_binding
+from bindings.device_plan_binding_pack import device_plan_log_binding, device_plan_native_api_v1_binding
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
@@ -149,8 +149,7 @@ def build__mojolearn_x_decomp() -> PythonObject:
         m.def_function[ipca_native_api_v1_binding]("ipca_native_api_v1")
         m.def_function[kpca_decomp_native_api_v1_binding]("kpca_decomp_native_api_v1")
         # F02 audit belongs to the independent LU route as well as MCD.
-        m.def_function[device_plan_enter_binding]("device_plan_enter")
-        m.def_function[device_plan_exit_binding]("device_plan_exit")
+        m.def_function[device_plan_native_api_v1_binding]("device_plan_native_api_v1")
         m.def_function[device_plan_log_binding]("device_plan_log")
         # TOMBSTONE: MOJOLEARN_MCD_FAST_G1_GRAM (mcd_g1_gram_on, mcd_g1_gram_count, mcd_g1_gram_last) deleted 2026-11-08 by a2159de2cb; code recoverable at 41ffcec665.
         # Restore: git apply experiments/removed/MOJOLEARN_MCD_FAST_G1_GRAM.patch

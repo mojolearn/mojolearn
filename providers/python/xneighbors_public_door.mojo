@@ -148,7 +148,55 @@ from core.xneighbors_member import (
 )
 from bindings.neighbors_semi_native_door import _semi_eq, _semi_truth, _lp_alpha_f32, _semi_class_array
 from bindings.neighbors_lp_query_unpack import lp_dense_available
-from bindings.member_family_view_pack import member_family_view
+from bindings.member_family_view_pack import member_family_view, member_family_view_shape
+# Lane typed-core-L4 wave 5b: SVGP's adapter (section "SVGP" at the end).
+from bindings.neighbors_graph_native_door import (
+    _svgp_gamma, _attr as _graph_attr, _int as _graph_int, _truth as _graph_truth, _float_of as _graph_float_of,
+)
+from bindings.neighbors_ann_native_door import ann_keep_array
+from bindings.mcls_cluster_door import mcls_score_r2
+from providers.python.estimator_binding_pyapi_door import estimator_binding
+from providers.python.member_xneighbors_boundary_door import _svgp_state
+from core.xneighbors_member import (
+    XNEIGHBORS_KIND_SVGP, SV_BLOCK_Z, SV_BLOCK_ALPHA, SV_BLOCK_C, SV_BLOCK_QMU, SV_BLOCK_QSQRT, SV_BLOCK_SCALARS,
+    SV_Z_LENT, SV_QUERY_LATENT, SV_QUERY_NOISY, SV_DEFINITE_CALLER,
+)
+from neighbors.neighbors_graph_run import xn_svgp_definite_check
+# Lane typed-core-L4 wave 5b: PageRank's adapter and the graph dispatch (section "PageRank" at the end).
+from bindings.neighbors_graph_native_door import (
+    neighbors_graph_operation, _csr_lists as _graph_csr_lists, _adjacency as _graph_adjacency,
+)
+from neighbors.neighbors_graph_run import xn_unit_missing, xn_unit_length_check, xn_pagerank_converged_check
+from neighbors.graph_fit_run import XN_CAPABILITY_UNIT, xn_capabilities_run
+from core.neighbors_native_driver import XnDriver
+from core.xneighbors_member import XNEIGHBORS_KIND_PAGERANK, PR_BLOCK_RANK, PR_BLOCK_SCALARS
+from core.xneighbors_member import XNEIGHBORS_KIND_LOUVAIN, LV_BLOCK_LABELS, LV_BLOCK_SCALARS
+from bindings.neighbors_graph_native_door import _label_order as _graph_label_order
+from bindings.neighbors_graph_native_door import (
+    _held as _graph_held, _float as _graph_float, _csr_of_dense as _graph_csr_of_dense, _Csr as _GraphCsr,
+)
+from core.xneighbors_member import XNEIGHBORS_KIND_LEIDEN
+from std.memory import bitcast
+from core.xneighbors_member import (
+    XNEIGHBORS_KIND_PAGA, PA_BLOCK_CONN_PTR, PA_BLOCK_CONN_IDX, PA_BLOCK_CONN_VAL, PA_BLOCK_TREE_PTR, PA_BLOCK_TREE_IDX,
+    PA_BLOCK_TREE_VAL, PA_BLOCK_SIZES,
+)
+from bindings.neighbors_graph_native_door import csr_graph_record as _graph_record
+from neighbors.neighbors_graph_run import xn_paga_size_check
+from bindings.admitted_input_unpack import admit_typed
+from core.xneighbors_member import (
+    XNEIGHBORS_KIND_PHENOGRAPH, PH_BLOCK_LABELS, PH_BLOCK_INDPTR, PH_BLOCK_INDICES, PH_BLOCK_DATA, PH_BLOCK_SCALARS,
+)
+from bindings.neighbors_graph_native_door import _ph_partition_name as _graph_ph_partition_name
+from neighbors.neighbors_graph_run import (
+    XN_PH_LOUVAIN, xn_ph_algo, xn_ph_metric_check, xn_ph_nn_method_check, xn_ph_k_check, xn_ph_min_size_check,
+)
+from providers.python.family_public_lifecycle_run import FamilyLifecycle
+from core.admitted_refusals import admitted_finite_refuse
+from neighbors.neighbors_graph_run import xn_leiden_iterations_check, xn_leiden_quality, xn_leiden_kl_check
+from bindings.member_held_view_door import MEMBER_HELD_NO_ARRAY
+from bindings.family_common_unpack import family_str
+from neighbors.svgp_run import SVGP_VARIANCE_NONE, SVGP_VARIANCE_LATENT, SVGP_VARIANCE_NOISY
 from bindings.family_common_unpack import family_repr, family_is_str
 from neighbors.neighbors_semi_run import xn_lp_alpha_check, xn_lp_static_weight
 from neighbors.neighbors_graph_run import xn_rows_match_check
@@ -1792,7 +1840,12 @@ def _lp_pack_views(model: PythonObject, fields: PythonObject, binding: PythonObj
     var views: List[Int] = [rows_address, dist_address]
     var kept = Python.tuple(pins, fit_x if fit else PythonObject(None))
     var owner = member_held_view_keep(model, binding, context, kept, plan, state, views^, words^)
-    var distributions = member_family_view(owner, dist_address, rows, classes_count, "<f4", False, context)
+    var distributions: PythonObject
+    if classes_count == 0:
+        # An all-unlabeled y (zero classes): the door's (n, 0) array, published before its transduction_ refusal.
+        distributions = member_family_view_shape(owner, dist_address, [rows, 0], "<f4", False, context)
+    else:
+        distributions = member_family_view(owner, dist_address, rows, classes_count, "<f4", False, context)
     if not fit:
         py_setitem(fields, "X_", member_family_view(owner, rows_address, rows, features, "<f4", False, context))
         py_setitem(fields, "label_distributions_", distributions)
@@ -1987,3 +2040,906 @@ def _lp_public_predict(model: PythonObject, binding: PythonObject, source: Pytho
     through classes_ (`_semi_class_array`, as before)."""
     var codes = _lp_public_query(model, binding, source, True, context)
     return _semi_class_array(family_field(py_fields(model), "classes_"), codes, labels_scope(model, context))
+
+
+# ---------------------------------------------------------------- SVGP
+#
+# SVGP (wave 5b, lane typed-core-L4) is an adapter over the XNEIGHBORS member, kind 10 (core/xneighbors_member.mojo
+# `_sv_fit`, `_sv_predict`: neighbors/svgp_run.mojo `svgp_fit_run`, `svgp_query_run`, the RUN the deleted door ran,
+# same requests). UNPACK is the old `_svgp_fit` / `_svgp_query` (bindings/neighbors_graph_native_door.mojo) read for
+# read, in its order; predict_f / predict_y are PREDICT with the family-local block words SV_QUERY_LATENT /
+# SV_QUERY_NOISY (the variance into call.y; predict_y's noise_variance, read per call as before, the word at
+# call.params); score is predict then the same R^2 on the score binding. Caller-given inducing points are LENT
+# (SV_Z_LENT): Z_ is the door's own `ann_keep_array` result, the member reads it in place (no copy) and the owner
+# pins it. The plan (route, entry) is resolved once per estimator (`_lof_plan_kind`).
+# THE VIEW HOLD: key = the x_neighbors binding the lifecycle hands in (pinned by the owner). Views (compared: every
+# query read them by address): Z_ (the lent array, pinned in kept[1], or block 64), _alpha (65), _C (66). Words: the
+# query's own reads, gamma (`_svgp_gamma` of lengthscale) and kernel_variance (a set_params of either misses and
+# imports once with the current words, as the old query read them per call). q_mu_ (67) and q_sqrt_ (68) are views
+# no query reads. A miss (load, unpickle, clone, an assigned field) imports Z_, _alpha, _C (and q_mu_ / q_sqrt_),
+# elbo_ and n_features_in_ ONCE (`_svgp_state`, no finite scan: the old query read them by address) and re-points
+# them.
+
+
+def _svgp_pack_views(model: PythonObject, fields: PythonObject, binding: PythonObject, context: PythonObject,
+    pins: PythonObject, plan: MemberPlan, state: Int, z_kept: PythonObject, fit: Bool,
+    var words: List[Float64]) raises -> PythonObject:
+    """PACK AS VIEWS: hand `state` to the held owner (one record write; kept = (route pins, the lent Z_ or
+    None)). `fit`: the old `_svgp_fit`'s fields in its order (precision_, Z_, _alpha, _C, q_mu_, q_sqrt_, elbo_,
+    n_features_in_); else (the hold's import) Z_ (unless lent), _alpha, _C, q_mu_, q_sqrt_ re-pointed. Returns the
+    owner."""
+    var call = MemberCall(plan.route, state)
+    var elbo = Float64(0.0)
+    var features = 0
+    var m = 0
+    var z_address = 0
+    var alpha_address = 0
+    var c_address = 0
+    var qmu_address = 0
+    var qsqrt_address = 0
+    try:
+        call.block = SV_BLOCK_SCALARS
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        var scalars = _LOF_F64P(unsafe_from_address=call.dst.data)
+        elbo = scalars[0]
+        features = Int(scalars[1])
+        call.block = SV_BLOCK_Z
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        z_address = call.dst.data
+        m = call.dst.rows
+        call.block = SV_BLOCK_ALPHA
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        alpha_address = call.dst.data
+        call.block = SV_BLOCK_C
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        c_address = call.dst.data
+        call.block = SV_BLOCK_QMU
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        qmu_address = call.dst.data
+        call.block = SV_BLOCK_QSQRT
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        qsqrt_address = call.dst.data
+    except error:
+        member_free(plan, call)
+        raise error^
+    # A lent Z_ answers its own address (the state reads it in place).
+    var views: List[Int] = [z_address, alpha_address, c_address]
+    var kept = Python.tuple(pins, z_kept)
+    var owner = member_held_view_keep(model, binding, context, kept, plan, state, views^, words^)
+    var z = z_kept if z_kept is not None else member_family_view(owner, z_address, m, features, "<f4", False,
+        context)
+    var alpha = member_family_view(owner, alpha_address, m, 0, "<f4", False, context)
+    var c = member_family_view(owner, c_address, m, m, "<f4", False, context)
+    if not fit:
+        if z_kept is None:
+            py_setitem(fields, "Z_", z)
+        py_setitem(fields, "_alpha", alpha)
+        py_setitem(fields, "_C", c)
+        # q_mu_ / q_sqrt_ round-trip only when the import read them (`_svgp_state`'s own condition).
+        if (py_get(fields, PythonObject("q_mu_")) is not None
+                and py_get(fields, PythonObject("q_sqrt_")) is not None):
+            py_setitem(fields, "q_mu_", member_family_view(owner, qmu_address, m, 0, "<f4", False, context))
+            py_setitem(fields, "q_sqrt_", member_family_view(owner, qsqrt_address, m, m, "<f4", False, context))
+        return owner
+    var qmu = member_family_view(owner, qmu_address, m, 0, "<f4", False, context)
+    var qsqrt = member_family_view(owner, qsqrt_address, m, m, "<f4", False, context)
+    py_setitem(fields, "precision_", PythonObject("float-float"))
+    py_setitem(fields, "Z_", z)
+    py_setitem(fields, "_alpha", alpha)
+    py_setitem(fields, "_C", c)
+    py_setitem(fields, "q_mu_", qmu)
+    py_setitem(fields, "q_sqrt_", qsqrt)
+    py_setitem(fields, "elbo_", PythonObject(elbo))
+    py_setitem(fields, "n_features_in_", PythonObject(features))
+    return owner
+
+
+def _svgp_public_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises:
+    """`SVGP.fit(X, y)`: the old `_svgp_fit`'s reads and refusals in its order (X, y and the rows check, the
+    inducing points admitted and kept as `ann_keep_array` kept them, or min(n_inducing, n) checked, gamma,
+    kernel_variance, noise_variance, jitter), then a NEW member state fitted with the GIL released (the
+    definite check after the RUN, as before), PACK as views. args: (binding, X, y)."""
+    classical_connect_numpy(context)
+    var b = _semi_b()
+    var binding = args[0]
+    var fields = py_fields(model)
+    var x = admit_family(args[1], 2, "X", context, dense=True).array
+    var n = Int(py=x.shape[0])
+    var d = Int(py=x.shape[1])
+    var yv = admit_family(args[2], 1, "y", context).array
+    xn_rows_match_check(Int(py=yv.shape[0]), n)
+    var inducing = _graph_attr(model, "inducing_points")
+    var z_kept = PythonObject(None)
+    var given_address = 0
+    var given_rows = 0
+    var given_cols = 0
+    var n_inducing = 0
+    if inducing is not None:
+        z_kept = ann_keep_array(inducing, admit_family(inducing, 2, "inducing_points", context, dense=True).array,
+            context)
+        given_address = Int(py=classical_address(z_kept))
+        given_rows = Int(py=z_kept.shape[0])
+        given_cols = Int(py=z_kept.shape[1])
+    else:
+        var m_obj = family_call(b.min, _graph_int(_graph_attr(model, "n_inducing")), PythonObject(n))
+        if _graph_truth(family_call(native_loaded_module("operator").le, m_obj, PythonObject(0))):
+            # `as_i32_c` of the empty row list.
+            raise Error("mojolearn: rows is empty, shape (0,): Found array with 0 sample(s) (shape=(0,)) "
+                        + "while a minimum of 1 is required.")
+        n_inducing = Int(py=m_obj)
+    var gamma = _svgp_gamma(model)
+    var kernel_variance = _graph_float_of(model, "kernel_variance")
+    var noise_variance = _graph_float_of(model, "noise_variance")
+    var jitter = _graph_float_of(model, "jitter")
+    var pins = PythonObject(None)
+    var plan = _lof_plan_kind(model, binding, context, b, XNEIGHBORS_KIND_SVGP, pins)
+    var bits = SV_DEFINITE_CALLER | (SV_Z_LENT if inducing is not None else 0)
+    var params: List[Float64] = [Float64(XNEIGHBORS_KIND_SVGP), Float64(n_inducing), gamma, kernel_variance,
+        noise_variance, jitter, Float64(bits), Float64(given_address), Float64(given_rows), Float64(given_cols)]
+    plan.params = params^
+    var call = member_new(plan)
+    try:
+        call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
+        call.y = MemberMatrix(Int(py=classical_address(yv)), n, 1)
+        with GILReleased(Python()):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    _ = x  # X and y stay alive through the fit above (the state keeps neither)
+    _ = yv
+    if call.value == 0.0:
+        # The old PACK's order: precision_ published, then the definite check's refusal (nothing else published).
+        py_setitem(fields, "precision_", PythonObject("float-float"))
+        member_free(plan, call)
+        xn_svgp_definite_check(False)
+    var held_words: List[Float64] = [gamma, kernel_variance]
+    _ = _svgp_pack_views(model, fields, binding, context, pins, plan, call.state, z_kept, True, held_words^)
+
+
+def _svgp_public_query(model: PythonObject, args: PythonObject, which: Int, context: PythonObject) raises -> PythonObject:
+    """The mean (SVGP_VARIANCE_NONE), or `(mean, variance)` of the latent function or with noise_variance added:
+    the old `_svgp_query`'s reads in its order (the queries, Z_ and its rows, _alpha, _C, gamma,
+    kernel_variance, noise_variance for predict_y), the outputs, the hold, one member query with the GIL
+    released. args: (binding, X, ...)."""
+    classical_connect_numpy(context)
+    var binding = args[0]
+    var q = admit_family(args[1], 2, "X", context, dense=True).array
+    var z = _graph_attr(model, "Z_")
+    _ = Int(py=z.shape[0])  # the old query read m here (its refusal of a Z_ without a shape)
+    var nq = Int(py=q.shape[0])
+    var d = Int(py=q.shape[1])
+    var alpha = _graph_attr(model, "_alpha")
+    var c = _graph_attr(model, "_C")
+    var gamma = _svgp_gamma(model)
+    var kernel_variance = _graph_float_of(model, "kernel_variance")
+    var noise: List[Float64] = [0.0]
+    if which == SVGP_VARIANCE_NOISY:
+        noise[0] = _graph_float_of(model, "noise_variance")
+    var mean = _semi_out(Python.tuple(nq), "<f4", context)
+    var variance = PythonObject(None)
+    if which != SVGP_VARIANCE_NONE:
+        variance = _semi_out(Python.tuple(nq), "<f4", context)
+    var fields = py_fields(model)
+    var words: List[Float64] = [gamma, kernel_variance]
+    var views: List[Int] = [_field_address(z), _field_address(alpha), _field_address(c)]
+    var held = member_held_view(model, binding, context, views, words)
+    if not held.published:
+        var b = _semi_b()
+        var pins = PythonObject(None)
+        var plan = _lof_plan_kind(model, binding, context, b, XNEIGHBORS_KIND_SVGP, pins)
+        # A query reads gamma and kernel_variance; the fit-only words are NEW's admissible defaults.
+        var params: List[Float64] = [Float64(XNEIGHBORS_KIND_SVGP), 1.0, gamma, kernel_variance, 0.0, 0.0, 0.0,
+            0.0, 0.0, 0.0]
+        plan.params = params^
+        var state = _svgp_state(fields, context, b, plan, False)
+        held.keeper = _svgp_pack_views(model, fields, binding, context, pins, plan, state, PythonObject(None),
+            False, words.copy())
+        held.plan = plan^
+        held.state = state
+        held.published = True
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(Int(py=classical_address(q)), nq, d)
+    call.dst = MemberMatrix(Int(py=classical_address(mean)), nq, 1)
+    if which != SVGP_VARIANCE_NONE:
+        call.block = SV_QUERY_LATENT if which == SVGP_VARIANCE_LATENT else SV_QUERY_NOISY
+        call.y = MemberMatrix(Int(py=classical_address(variance)), nq, 1)
+        if which == SVGP_VARIANCE_NOISY:
+            call.params = Int(noise.unsafe_ptr())
+            call.param_count = 1
+    with GILReleased(Python()):
+        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    _ = held.keeper  # the held owner (its state and the lent Z_) through the member call above
+    _ = q
+    _ = len(noise)
+    if which == SVGP_VARIANCE_NONE:
+        return mean
+    return Python.tuple(mean, variance)
+
+
+def _svgp_public_score(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`RegressorScoreMixin.score(X, y, sample_weight)` as SVGP inherited it (the old `_svgp_score`): y as
+    float32, the prediction, then the R^2 on the score binding; args = (binding, X, y, sample_weight[, a score
+    binding])."""
+    classical_connect_numpy(context)
+    var truth = admit_family(args[2], -1, "y", context).array
+    var prediction = _svgp_public_query(model, args, SVGP_VARIANCE_NONE, context)
+    var mode = py_get(py_fields(model), PythonObject("numeric_mode"), PythonObject(None))
+    var score = args[4] if len(args) > 4 and args[4] is not None else estimator_binding(
+        model, "_mojolearn_score", context)
+    return mcls_score_r2(Python.tuple(score, truth, prediction, args[3],
+                         PythonObject("uniform_average"), PythonObject(True), mode), context)
+
+
+def _svgp_public_route(model: PythonObject, operation: String, var args: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    """The old graph route's SVGP branches: the arguments admitted once (`xn_admit_arguments`), then the
+    operation."""
+    args = xn_admit_arguments(args, context)
+    if operation == "family_xn_graph_svgp_fit":
+        _svgp_public_fit(model, args, context)
+        return model
+    if operation == "family_xn_graph_svgp_predict":
+        return _svgp_public_query(model, args, SVGP_VARIANCE_NONE, context)
+    if operation == "family_xn_graph_svgp_predict_f":
+        return _svgp_public_query(model, args, SVGP_VARIANCE_LATENT, context)
+    if operation == "family_xn_graph_svgp_predict_y":
+        return _svgp_public_query(model, args, SVGP_VARIANCE_NOISY, context)
+    if operation == "family_xn_graph_svgp_score":
+        return _svgp_public_score(model, args, context)
+    raise Error("RuntimeError: unknown neighbors operation " + operation)
+
+
+def xn_svgp_public_operation(model: PythonObject, operation: String, args: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    """A `family_xn_graph_svgp_*` public operation inside the lifecycle the old door's
+    `neighbors_graph_operation` ran for it (its spec: begin, refusal translation, end, finish; none: straight
+    to the route)."""
+    var lifecycle = family_lifecycle_spec(operation)
+    if lifecycle.method.byte_length() == 0:
+        return _svgp_public_route(model, operation, args, context)
+    var call = family_lifecycle_begin(model, operation, lifecycle, args, 1, context)
+    var result = PythonObject(None)
+    try:
+        result = _svgp_public_route(model, operation, call.args, context)
+    except error:
+        var failure = neighbors_public_refusal(error, call, model)
+        raise failure^
+    finally:
+        neighbors_public_end(model, call)
+    return family_lifecycle_finish(model, lifecycle, result, call, context)
+
+
+# ---------------------------------------------------------------- PageRank
+#
+# PageRank (wave 5b, lane typed-core-L4) is an adapter over the XNEIGHBORS member, kind 11 (core/xneighbors_member.mojo
+# `_pr_fit`: neighbors/graph_fit_run.mojo `pagerank_fit_run`, the RUN the deleted door ran, the same request). UNPACK
+# is the old `_pagerank_fit` (bindings/neighbors_graph_native_door.mojo) read for read, in its order: weight, the
+# graph's CSR lists or its dense adjacency, tol, the three optional vectors (admitted after the image's `unit_ff`
+# capability, as before), max_iter, alpha. The graph and the vectors are borrowed for the fit (their addresses are
+# NEW words; the state keeps only the ranks). The plan (route, entry) is resolved once per estimator. pagerank_ is a
+# view of the state's block, held (no query reads it: the hold pins the state).
+
+
+def _pr_unit_admit(driver: XnDriver, v: PythonObject, n: Int, what: String,
+    context: PythonObject) raises -> PythonObject:
+    """UNPACK of `PageRank._unit(v, n, what)` (the old door's `_unit_admit`, on the plan's driver instead of a
+    per-fit connection): the image must carry the `unit_ff` operation; the caller's vector as float32, of
+    length n."""
+    if (xn_capabilities_run(driver) & XN_CAPABILITY_UNIT) == 0:
+        xn_unit_missing(what)
+    var wv = admit_family(v, 1, what, context).array
+    xn_unit_length_check(Int(py=wv.shape[0]), n, what)
+    return wv
+
+
+def _pagerank_public_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises:
+    """`PageRank.fit(A)`: the old `_pagerank_fit`'s reads and refusals in its order, a NEW member state fitted with
+    the GIL released, then (converged) pagerank_ as a view and n_iter_, else the old refusal with max_iter's text.
+    args: (binding, A)."""
+    classical_connect_numpy(context)
+    var b = _semi_b()
+    var binding = args[0]
+    var fields = py_fields(model)
+    var weight = _graph_attr(model, "weight")
+    var binary = weight is None or (py_type(weight) is b.bool and not Bool(py=weight))
+    var csr = _graph_csr_lists(args[1], True, context)
+    var a = PythonObject(None)
+    var n: Int
+    if csr.present:
+        n = csr.n
+    else:
+        a = _graph_adjacency(args[1], context)
+        n = Int(py=a.shape[0])
+    var tol = _graph_float_of(model, "tol")
+    var personalization = _graph_attr(model, "personalization")
+    var dangling = _graph_attr(model, "dangling")
+    var nstart = _graph_attr(model, "nstart")
+    var pins = PythonObject(None)
+    var plan = _lof_plan_kind(model, binding, context, b, XNEIGHBORS_KIND_PAGERANK, pins)
+    var driver = XnDriver(plan.route.entry.call)
+    var p = PythonObject(None)
+    var dw = PythonObject(None)
+    var start = PythonObject(None)
+    if personalization is not None:
+        p = _pr_unit_admit(driver, personalization, n, "personalization", context)
+    if dangling is not None:
+        dw = _pr_unit_admit(driver, dangling, n, "dangling", context)
+    if nstart is not None:
+        start = _pr_unit_admit(driver, nstart, n, "nstart", context)
+    var max_iter = Int(py=_graph_int(_graph_attr(model, "max_iter")))
+    var alpha = _graph_float_of(model, "alpha")
+    var has_vals = csr.present and csr.vals is not None
+    var params: List[Float64] = [Float64(XNEIGHBORS_KIND_PAGERANK), Float64(max_iter), tol, 1.0 if binary else 0.0,
+        alpha, 1.0 if csr.present else 0.0, Float64(Int(py=classical_address(csr.indptr))) if csr.present else 0.0,
+        Float64(Int(py=classical_address(csr.indices))) if csr.present else 0.0,
+        Float64(Int(py=classical_address(csr.vals))) if has_vals else 0.0,
+        Float64(Int(py=csr.indices.shape[0])) if csr.present else 0.0, Float64(n),
+        0.0 if p is None else Float64(Int(py=classical_address(p))),
+        0.0 if dw is None else Float64(Int(py=classical_address(dw))),
+        0.0 if start is None else Float64(Int(py=classical_address(start)))]
+    plan.params = params^
+    var call = member_new(plan)
+    try:
+        if not csr.present:
+            call.x = MemberMatrix(Int(py=classical_address(a)), n, n)
+        with GILReleased(Python()):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    _ = csr^  # the admitted lists, the adjacency and the vectors stay alive through the fit above
+    _ = a
+    _ = p
+    _ = dw
+    _ = start
+    if call.value == 0.0:
+        # Not converged: the old PACK published nothing and refused with max_iter's text.
+        member_free(plan, call)
+        xn_pagerank_converged_check(False, family_str(_graph_attr(model, "max_iter")))
+    var rank_address = 0
+    var iterations = 0
+    try:
+        call.block = PR_BLOCK_RANK
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        rank_address = call.dst.data
+        call.block = PR_BLOCK_SCALARS
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        iterations = Int(_LOF_F64P(unsafe_from_address=call.dst.data)[0])
+    except error:
+        member_free(plan, call)
+        raise error^
+    var views: List[Int] = [rank_address if n > 0 else MEMBER_HELD_NO_ARRAY]
+    var owner = member_held_view_keep(model, binding, context, pins, plan, call.state, views^, List[Float64]())
+    py_setitem(fields, "pagerank_", member_family_view(owner, rank_address, n, 0, "<f4", False, context))
+    py_setitem(fields, "n_iter_", PythonObject(iterations))
+
+
+def _pagerank_public_operation(model: PythonObject, operation: String, args: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    """`family_xn_graph_pagerank_fit` inside the lifecycle the old door's `neighbors_graph_operation` ran for it,
+    the arguments admitted once (`xn_admit_arguments`), as its route branch did."""
+    var lifecycle = family_lifecycle_spec(operation)
+    if lifecycle.method.byte_length() == 0:
+        _pagerank_public_fit(model, xn_admit_arguments(args, context), context)
+        return model
+    var call = family_lifecycle_begin(model, operation, lifecycle, args, 1, context)
+    var result = PythonObject(None)
+    try:
+        _pagerank_public_fit(model, xn_admit_arguments(call.args, context), context)
+        result = model
+    except error:
+        var failure = neighbors_public_refusal(error, call, model)
+        raise failure^
+    finally:
+        neighbors_public_end(model, call)
+    return family_lifecycle_finish(model, lifecycle, result, call, context)
+
+
+# ---------------------------------------------------------------- Louvain
+#
+# Louvain (wave 5b, lane typed-core-L4) is an adapter over the XNEIGHBORS member, kind 12 (core/xneighbors_member.mojo
+# `_lv_fit`: neighbors/graph_fit_run.mojo `louvain_fit_run`, then `size_relabel_run` for labels by size, the RUN the
+# deleted door ran, the same request). UNPACK is the old `_louvain_fit` read for read, in its order (max_level and its
+# refusal, the graph, resolution, threshold, the label order); the graph is borrowed for the fit; labels_ is a view of
+# the held state (fit_predict returns it, as before).
+
+
+def _louvain_public_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises:
+    """`Louvain.fit(A)`: the old `_louvain_fit`'s reads and refusals in its order, a NEW member state fitted with the
+    GIL released, PACK (n_communities_, labels_ as a view, modularity_, n_levels_). args: (binding, A)."""
+    classical_connect_numpy(context)
+    var b = _semi_b()
+    var binding = args[0]
+    var fields = py_fields(model)
+    var max_level = _graph_attr(model, "max_level")
+    var ml = PythonObject(0) if max_level is None else _graph_int(max_level)
+    if max_level is not None and _graph_truth(family_call(native_loaded_module("operator").lt, ml, PythonObject(1))):
+        raise Error("max_level must be a positive integer or None")
+    var csr = _graph_csr_lists(args[1], True, context)
+    var a = PythonObject(None)
+    var n: Int
+    if csr.present:
+        n = csr.n
+    else:
+        a = _graph_adjacency(args[1], context)
+        n = Int(py=a.shape[0])
+    var resolution = _graph_float_of(model, "resolution")
+    var threshold = _graph_float_of(model, "threshold")
+    var by_size = _graph_label_order(model, fields)
+    var has_vals = csr.present and csr.vals is not None
+    var pins = PythonObject(None)
+    var plan = _lof_plan_kind(model, binding, context, b, XNEIGHBORS_KIND_LOUVAIN, pins)
+    var params: List[Float64] = [Float64(XNEIGHBORS_KIND_LOUVAIN), Float64(Int(py=ml)), resolution, threshold,
+        1.0 if by_size else 0.0, 1.0 if csr.present else 0.0,
+        Float64(Int(py=classical_address(csr.indptr))) if csr.present else 0.0,
+        Float64(Int(py=classical_address(csr.indices))) if csr.present else 0.0,
+        Float64(Int(py=classical_address(csr.vals))) if has_vals else 0.0,
+        Float64(Int(py=csr.indices.shape[0])) if csr.present else 0.0, Float64(n)]
+    plan.params = params^
+    var call = member_new(plan)
+    try:
+        if not csr.present:
+            call.x = MemberMatrix(Int(py=classical_address(a)), n, n)
+        with GILReleased(Python()):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    _ = csr^  # the admitted lists and the adjacency stay alive through the fit above
+    _ = a
+    var labels_address = 0
+    var count = 0
+    var communities = 0
+    var modularity = Float64(0.0)
+    var levels = Float64(0.0)
+    try:
+        call.block = LV_BLOCK_LABELS
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        labels_address = call.dst.data
+        count = call.dst.cols
+        call.block = LV_BLOCK_SCALARS
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        var scalars = _LOF_F64P(unsafe_from_address=call.dst.data)
+        communities = Int(scalars[0])
+        modularity = scalars[1]
+        levels = scalars[2]
+    except error:
+        member_free(plan, call)
+        raise error^
+    var views: List[Int] = [labels_address]
+    var owner = member_held_view_keep(model, binding, context, pins, plan, call.state, views^, List[Float64]())
+    py_setitem(fields, "n_communities_", PythonObject(communities))
+    py_setitem(fields, "labels_", member_family_view(owner, labels_address, count, 0, "<i4", False, context))
+    py_setitem(fields, "modularity_", PythonObject(modularity))
+    py_setitem(fields, "n_levels_", _graph_int(PythonObject(levels)))
+
+
+def _louvain_public_operation(model: PythonObject, operation: String, args: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    """`family_xn_graph_louvain_fit` / `_fit_predict` inside the lifecycle the old door's `neighbors_graph_operation`
+    ran for them, the arguments admitted once, as its route branches did."""
+    var predict = operation == "family_xn_graph_louvain_fit_predict"
+    var lifecycle = family_lifecycle_spec(operation)
+    if lifecycle.method.byte_length() == 0:
+        _louvain_public_fit(model, xn_admit_arguments(args, context), context)
+        return _graph_attr(model, "labels_") if predict else model
+    var call = family_lifecycle_begin(model, operation, lifecycle, args, 1, context)
+    var result = PythonObject(None)
+    try:
+        _louvain_public_fit(model, xn_admit_arguments(call.args, context), context)
+        result = _graph_attr(model, "labels_") if predict else model
+    except error:
+        var failure = neighbors_public_refusal(error, call, model)
+        raise failure^
+    finally:
+        neighbors_public_end(model, call)
+    return family_lifecycle_finish(model, lifecycle, result, call, context)
+
+
+# ---------------------------------------------------------------- Leiden
+#
+# Leiden (wave 5b, lane typed-core-L4) is an adapter over the XNEIGHBORS member, kind 13 (core/xneighbors_member.mojo
+# `_lv_fit`'s Leiden arm: neighbors/graph_fit_run.mojo `leiden_fit_run`, then `size_relabel_run` for labels by size,
+# the RUN the deleted door ran, the same request). UNPACK is the old `_leiden_fit` read for read, in its order
+# (n_iterations, the quality, random_state, the graph, resolution, the label order, directed, use_weights and the
+# quality / resolution check, an unweighted dense graph's CSR); labels_ is a view of the held state.
+
+
+def _leiden_public_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises:
+    """`Leiden.fit(A)`: the old `_leiden_fit`'s reads and refusals in its order, a NEW member state fitted with the
+    GIL released, PACK (n_communities_, labels_ as a view, quality_, n_iterations_). args: (binding, A)."""
+    classical_connect_numpy(context)
+    var b = _semi_b()
+    var binding = args[0]
+    var fields = py_fields(model)
+    var n_iterations = xn_leiden_iterations_check(Int(py=_graph_int(_graph_attr(model, "n_iterations"))))
+    var quality = xn_leiden_quality(family_str(_graph_attr(model, "objective_function")))
+    var random_state = _graph_attr(model, "random_state")
+    var seed = 0 if random_state is None else Int(py=_graph_int(random_state))
+    var csr = _graph_csr_lists(args[1], True, context)
+    var a = PythonObject(None)
+    var n: Int
+    if csr.present:
+        n = csr.n
+    else:
+        a = _graph_adjacency(args[1], context)
+        n = Int(py=a.shape[0])
+    var resolution_obj = _graph_held(model, fields, "resolution")
+    var resolution = 1.0 if resolution_obj is None else _graph_float(resolution_obj)
+    var by_size = _graph_label_order(model, fields)
+    var directed = _graph_held(model, fields, "directed")
+    if directed is not None and py_type(directed) is not b.bool:
+        raise Error("ValueError: Leiden: directed must be None, True or False")
+    var use_weights = _graph_truth(_graph_held(model, fields, "use_weights"))
+    xn_leiden_kl_check(quality, resolution_obj is not None, resolution,
+                       use_weights and (not csr.present or csr.vals is not None), "resolution", "Leiden")
+    if not use_weights and not csr.present:
+        var lists = _graph_csr_of_dense(a, n, False, context)
+        csr = _GraphCsr(True, lists[0], lists[1], PythonObject(None), n)
+        a = PythonObject(None)
+    var has_vals = csr.present and csr.vals is not None and use_weights
+    var pins = PythonObject(None)
+    var plan = _lof_plan_kind(model, binding, context, b, XNEIGHBORS_KIND_LEIDEN, pins)
+    var params: List[Float64] = [Float64(XNEIGHBORS_KIND_LEIDEN), Float64(n_iterations), Float64(quality),
+        bitcast[DType.float64](Int64(seed)), resolution, 1.0 if by_size else 0.0, 1.0 if csr.present else 0.0,
+        Float64(Int(py=classical_address(csr.indptr))) if csr.present else 0.0,
+        Float64(Int(py=classical_address(csr.indices))) if csr.present else 0.0,
+        Float64(Int(py=classical_address(csr.vals))) if has_vals else 0.0,
+        Float64(Int(py=csr.indices.shape[0])) if csr.present else 0.0, Float64(n)]
+    plan.params = params^
+    var call = member_new(plan)
+    try:
+        if not csr.present:
+            call.x = MemberMatrix(Int(py=classical_address(a)), n, n)
+        with GILReleased(Python()):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    _ = csr^  # the admitted lists and the adjacency stay alive through the fit above
+    _ = a
+    var labels_address = 0
+    var count = 0
+    var communities = 0
+    var quality_value = Float64(0.0)
+    var iterations = Float64(0.0)
+    try:
+        call.block = LV_BLOCK_LABELS
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        labels_address = call.dst.data
+        count = call.dst.cols
+        call.block = LV_BLOCK_SCALARS
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        var scalars = _LOF_F64P(unsafe_from_address=call.dst.data)
+        communities = Int(scalars[0])
+        quality_value = scalars[1]
+        iterations = scalars[2]
+    except error:
+        member_free(plan, call)
+        raise error^
+    var views: List[Int] = [labels_address]
+    var owner = member_held_view_keep(model, binding, context, pins, plan, call.state, views^, List[Float64]())
+    py_setitem(fields, "n_communities_", PythonObject(communities))
+    py_setitem(fields, "labels_", member_family_view(owner, labels_address, count, 0, "<i4", False, context))
+    py_setitem(fields, "quality_", PythonObject(quality_value))
+    py_setitem(fields, "n_iterations_", _graph_int(PythonObject(iterations)))
+
+
+def _leiden_public_operation(model: PythonObject, operation: String, args: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    """`family_xn_graph_leiden_fit` / `_fit_predict` inside the lifecycle the old door's `neighbors_graph_operation`
+    ran for them, the arguments admitted once, as its route branches did."""
+    var predict = operation == "family_xn_graph_leiden_fit_predict"
+    var lifecycle = family_lifecycle_spec(operation)
+    if lifecycle.method.byte_length() == 0:
+        _leiden_public_fit(model, xn_admit_arguments(args, context), context)
+        return _graph_attr(model, "labels_") if predict else model
+    var call = family_lifecycle_begin(model, operation, lifecycle, args, 1, context)
+    var result = PythonObject(None)
+    try:
+        _leiden_public_fit(model, xn_admit_arguments(call.args, context), context)
+        result = _graph_attr(model, "labels_") if predict else model
+    except error:
+        var failure = neighbors_public_refusal(error, call, model)
+        raise failure^
+    finally:
+        neighbors_public_end(model, call)
+    return family_lifecycle_finish(model, lifecycle, result, call, context)
+
+
+# ---------------------------------------------------------------- PAGA
+#
+# PAGA (wave 5b, lane typed-core-L4) is an adapter over the XNEIGHBORS member, kind 14 (core/xneighbors_member.mojo
+# `_pa_fit`: neighbors/graph_fit_run.mojo `paga_run`, the RUN the deleted door ran, the same request). UNPACK is the old
+# `_paga_fit` read for read, in its order (model's version, the labels' presence, the graph, the int32 labels and the
+# size check); connectivities_ / connectivities_tree_ are the same CSR records over VIEWS of the state's lists (the old
+# PACK copied those lists into new arrays), group_sizes_ a view.
+
+
+def _pa_view(owner: PythonObject, plan: MemberPlan, mut call: MemberCall, block: Int, typestr: String,
+    context: PythonObject) raises -> PythonObject:
+    """A 1-D view of one PAGA block, pinned by the held owner."""
+    call.block = block
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    return member_family_view(owner, call.dst.data, call.dst.cols, 0, typestr, False, context)
+
+
+def _paga_public_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises:
+    """`PAGA.fit(A, labels)`: the old `_paga_fit`'s reads and refusals in its order, a NEW member state fitted with
+    the GIL released, PACK (connectivities_, connectivities_tree_, group_sizes_, n_groups_). args: (binding, A,
+    labels)."""
+    classical_connect_numpy(context)
+    var b = _semi_b()
+    var binding = args[0]
+    var fields = py_fields(model)
+    var version = family_str(_graph_attr(model, "model"))
+    if version != "v1.2":
+        raise Error("ValueError: PAGA: model must be 'v1.2', got '" + version + "'")
+    if len(args) < 3 or args[2] is None:
+        raise Error("ValueError: PAGA.fit requires the group labels (fit(A, labels))")
+    var csr = _graph_csr_lists(args[1], False, context)
+    var a = PythonObject(None)
+    var n: Int
+    if csr.present:
+        n = csr.n
+    else:
+        a = _graph_adjacency(args[1], context)
+        n = Int(py=a.shape[0])
+    var labels = admit_typed(args[2], "<i4", 1, "labels", context).keep
+    xn_paga_size_check(n, Int(py=labels.shape[0]))
+    var pins = PythonObject(None)
+    var plan = _lof_plan_kind(model, binding, context, b, XNEIGHBORS_KIND_PAGA, pins)
+    var params: List[Float64] = [Float64(XNEIGHBORS_KIND_PAGA), 1.0 if csr.present else 0.0,
+        Float64(Int(py=classical_address(csr.indptr))) if csr.present else 0.0,
+        Float64(Int(py=classical_address(csr.indices))) if csr.present else 0.0,
+        Float64(Int(py=csr.indices.shape[0])) if csr.present else 0.0, Float64(n),
+        Float64(Int(py=classical_address(labels)))]
+    plan.params = params^
+    var call = member_new(plan)
+    try:
+        if not csr.present:
+            call.x = MemberMatrix(Int(py=classical_address(a)), n, n)
+        with GILReleased(Python()):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    _ = csr^  # the admitted lists, the adjacency and the labels stay alive through the fit above
+    _ = a
+    _ = labels
+    var sizes_address = 0
+    var c = 0
+    try:
+        call.block = PA_BLOCK_SIZES
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        sizes_address = call.dst.data
+        c = call.dst.cols
+    except error:
+        member_free(plan, call)
+        raise error^
+    var views: List[Int] = [sizes_address if c > 0 else MEMBER_HELD_NO_ARRAY]
+    var owner = member_held_view_keep(model, binding, context, pins, plan, call.state, views^, List[Float64]())
+    var sizes = member_family_view(owner, sizes_address, c, 0, "<i4", False, context)
+    var conn = _graph_record(_pa_view(owner, plan, call, PA_BLOCK_CONN_VAL, "<f4", context),
+        _pa_view(owner, plan, call, PA_BLOCK_CONN_IDX, "<i4", context),
+        _pa_view(owner, plan, call, PA_BLOCK_CONN_PTR, "<i4", context), c, c)
+    py_setitem(fields, "connectivities_", conn)
+    var tree = _graph_record(_pa_view(owner, plan, call, PA_BLOCK_TREE_VAL, "<f4", context),
+        _pa_view(owner, plan, call, PA_BLOCK_TREE_IDX, "<i4", context),
+        _pa_view(owner, plan, call, PA_BLOCK_TREE_PTR, "<i4", context), c, c)
+    py_setitem(fields, "connectivities_tree_", tree)
+    py_setitem(fields, "group_sizes_", sizes)
+    py_setitem(fields, "n_groups_", PythonObject(c))
+
+
+def _paga_public_operation(model: PythonObject, operation: String, args: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    """`family_xn_graph_paga_fit` inside the lifecycle the old door's `neighbors_graph_operation` ran for it, the
+    arguments admitted once, as its route branch did."""
+    var lifecycle = family_lifecycle_spec(operation)
+    if lifecycle.method.byte_length() == 0:
+        _paga_public_fit(model, xn_admit_arguments(args, context), context)
+        return model
+    var call = family_lifecycle_begin(model, operation, lifecycle, args, 1, context)
+    var result = PythonObject(None)
+    try:
+        _paga_public_fit(model, xn_admit_arguments(call.args, context), context)
+        result = model
+    except error:
+        var failure = neighbors_public_refusal(error, call, model)
+        raise failure^
+    finally:
+        neighbors_public_end(model, call)
+    return family_lifecycle_finish(model, lifecycle, result, call, context)
+
+
+# ---------------------------------------------------------------- PhenoGraph
+#
+# PhenoGraph (wave 5b, lane typed-core-L4) is an adapter over the XNEIGHBORS member, kind 15 (core/xneighbors_member.mojo
+# `_ph_fit`: neighbors/graph_fit_run.mojo `phenograph_run`, the RUN the deleted door ran, the same request). UNPACK is
+# the old `_phenograph_fit` read for read, in its order (the algorithm, the directed / jaccard refusals, the metric and
+# nn_method checks, prune, min_cluster_size, q_tol, Leiden's words, the data or kNN graph and k); X's finite refusal in
+# the model's own class name (the member answers the status word); labels_ and graph_'s arrays are views of the held
+# state (the old PACK copied the graph's indices and data into new arrays).
+
+
+def _phenograph_public_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises:
+    """`PhenoGraph.fit(X)`: the old `_phenograph_fit`'s reads and refusals in its order, a NEW member state fitted
+    with the GIL released, PACK (labels_, n_communities_, Q_, n_iterations_, graph_). args: (binding, X)."""
+    classical_connect_numpy(context)
+    var b = _semi_b()
+    var binding = args[0]
+    var fields = py_fields(model)
+    var algo = xn_ph_algo(family_str(_graph_attr(model, "clustering_algo")))
+    if _graph_truth(_graph_attr(model, "directed")):
+        raise Error("ValueError: PhenoGraph: directed=True is not supported; Louvain and Leiden cluster the "
+                    "symmetrized graph (directed=False)")
+    if not _graph_truth(_graph_attr(model, "jaccard")):
+        raise Error("ValueError: PhenoGraph: jaccard=False (phenograph's Gaussian kernel weights) is not "
+                    "supported; the edge weights are the Jaccard indices of the neighbor lists")
+    xn_ph_metric_check(family_str(_graph_attr(model, "primary_metric")))
+    xn_ph_nn_method_check(family_str(_graph_attr(model, "nn_method")))
+    var prune = _graph_truth(_graph_attr(model, "prune"))
+    var min_size = Int(py=_graph_int(_graph_attr(model, "min_cluster_size")))
+    xn_ph_min_size_check(min_size)
+    var q_tol = _graph_float_of(model, "q_tol")
+    if not (q_tol >= 0.0):
+        raise Error("ValueError: PhenoGraph: q_tol must be a non-negative number, got " + String(q_tol))
+    var resolution = 1.0
+    var n_iterations = -1
+    var quality = 0
+    var seed = 0
+    var weighted = True
+    if algo != XN_PH_LOUVAIN:
+        # lane ref-gaps-3: None is phenograph's "not passed" (cluster.py:123), leidenalg's default 1.0
+        var resolution_obj = _graph_attr(model, "resolution_parameter")
+        resolution = 1.0 if resolution_obj is None else _graph_float(resolution_obj)
+        n_iterations = xn_leiden_iterations_check(Int(py=_graph_int(_graph_attr(model, "n_iterations"))))
+        quality = xn_leiden_quality(_graph_ph_partition_name(_graph_attr(model, "partition_type")))
+        var random_state = _graph_attr(model, "seed")
+        seed = 0 if random_state is None else Int(py=_graph_int(random_state))
+        weighted = _graph_truth(_graph_attr(model, "use_weights"))
+        xn_leiden_kl_check(quality, resolution_obj is not None, resolution, weighted, "resolution_parameter",
+                           "PhenoGraph")
+    var csr = _graph_csr_lists(args[1], False, context)
+    var x = PythonObject(None)
+    var n: Int
+    var d = 0
+    var k = 0
+    var nnz = 0
+    if csr.present:
+        n = csr.n
+        nnz = Int(py=csr.indices.shape[0])
+    else:
+        x = admit_family(args[1], 2, "X", context, dense=True).array
+        n = Int(py=x.shape[0])
+        d = Int(py=x.shape[1])
+        k = Int(py=_graph_int(_graph_attr(model, "k")))
+        xn_ph_k_check(k, n)
+    var pins = PythonObject(None)
+    var plan = _lof_plan_kind(model, binding, context, b, XNEIGHBORS_KIND_PHENOGRAPH, pins)
+    var params: List[Float64] = [Float64(XNEIGHBORS_KIND_PHENOGRAPH), Float64(k), 1.0 if csr.present else 0.0,
+        Float64(Int(py=classical_address(csr.indptr))) if csr.present else 0.0,
+        Float64(Int(py=classical_address(csr.indices))) if csr.present else 0.0, Float64(nnz), Float64(n),
+        1.0 if prune else 0.0, Float64(algo), 1.0 if weighted else 0.0, resolution, q_tol, Float64(n_iterations),
+        Float64(quality), bitcast[DType.float64](Int64(seed)), Float64(min_size)]
+    plan.params = params^
+    var call = member_new(plan)
+    try:
+        if not csr.present:
+            call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
+        with GILReleased(Python()):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    _ = csr^  # the admitted lists and X stay alive through the fit above
+    _ = x
+    var status = Int(call.value)
+    if status != 0:
+        # The old PACK's refusal of a non-finite X, in the model's own class name; nothing is published.
+        member_free(plan, call)
+        admitted_finite_refuse(status, String(py_type(model).__name__))
+    var labels_address = 0
+    var labels_count = 0
+    var indptr_address = 0
+    var indices_address = 0
+    var data_address = 0
+    var m = 0
+    var communities = 0
+    var quality_value = Float64(0.0)
+    var iterations = Float64(0.0)
+    try:
+        call.block = PH_BLOCK_LABELS
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        labels_address = call.dst.data
+        labels_count = call.dst.cols
+        call.block = PH_BLOCK_INDPTR
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        indptr_address = call.dst.data
+        call.block = PH_BLOCK_INDICES
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        indices_address = call.dst.data
+        m = call.dst.cols
+        call.block = PH_BLOCK_DATA
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        data_address = call.dst.data
+        call.block = PH_BLOCK_SCALARS
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        var scalars = _LOF_F64P(unsafe_from_address=call.dst.data)
+        communities = Int(scalars[0])
+        quality_value = scalars[1]
+        iterations = scalars[2]
+    except error:
+        member_free(plan, call)
+        raise error^
+    var views: List[Int] = [labels_address]
+    var owner = member_held_view_keep(model, binding, context, pins, plan, call.state, views^, List[Float64]())
+    var data = member_family_view(owner, data_address, m, 0, "<f4", False, context)
+    var indices = member_family_view(owner, indices_address, m, 0, "<i4", False, context)
+    var indptr = member_family_view(owner, indptr_address, n + 1, 0, "<i4", False, context)
+    py_setitem(fields, "labels_", member_family_view(owner, labels_address, labels_count, 0, "<i4", False, context))
+    py_setitem(fields, "n_communities_", PythonObject(communities))
+    py_setitem(fields, "Q_", PythonObject(quality_value))
+    py_setitem(fields, "n_iterations_", _graph_int(PythonObject(iterations)))
+    py_setitem(fields, "graph_", _graph_record(data, indices, indptr, n, n))
+
+
+def _phenograph_public_operation(model: PythonObject, operation: String, args: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    """`family_xn_graph_phenograph_fit` / `_fit_predict` as the old graph door ran them: its route admitted the
+    arguments once, then `_phenograph_public`'s own lifecycle (Louvain's spec: fit or fit_predict, graph input)."""
+    var spec = family_lifecycle_spec(operation)
+    if spec.method.byte_length() != 0:
+        # The old `neighbors_graph_operation` wrapped a spec'd operation; PhenoGraph has none today. Kept exact.
+        var outer = family_lifecycle_begin(model, operation, spec, args, 1, context)
+        var outer_result = PythonObject(None)
+        try:
+            outer_result = _phenograph_inner(model, operation, xn_admit_arguments(outer.args, context), context)
+        except error:
+            var failure = neighbors_public_refusal(error, outer, model)
+            raise failure^
+        finally:
+            neighbors_public_end(model, outer)
+        return family_lifecycle_finish(model, spec, outer_result, outer, context)
+    return _phenograph_inner(model, operation, xn_admit_arguments(args, context), context)
+
+
+def _phenograph_inner(model: PythonObject, operation: String, args: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    """The old `_phenograph_public` on admitted arguments: fit or fit_predict inside the graph estimators' lifecycle
+    (begin, refusal, end, finish)."""
+    var predict = operation == "family_xn_graph_phenograph_fit_predict"
+    var lifecycle = FamilyLifecycle("fit_predict" if predict else "fit", replace=False, graph=True)
+    var call = family_lifecycle_begin(model, operation, lifecycle, args, 1, context)
+    var result = PythonObject(None)
+    try:
+        _phenograph_public_fit(model, call.args, context)
+        result = _graph_attr(model, "labels_") if predict else model
+    except error:
+        var failure = neighbors_public_refusal(error, call, model)
+        raise failure^
+    finally:
+        neighbors_public_end(model, call)
+    return family_lifecycle_finish(model, lifecycle, result, call, context)
+
+
+def xn_graph_public_operation(model: PythonObject, operation: String, args: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    """Every `family_xn_graph_*` public operation (bindings/neighbors_native_pack.mojo): the estimators whose public
+    methods are XNEIGHBORS member adapters (SVGP, PageRank, Louvain, Leiden, PAGA, PhenoGraph; lane typed-core-L4
+    wave 5b), else the graph door's own operation, unchanged."""
+    if operation.startswith("family_xn_graph_svgp_"):
+        return xn_svgp_public_operation(model, operation, args, context)
+    if operation == "family_xn_graph_pagerank_fit":
+        return _pagerank_public_operation(model, operation, args, context)
+    if operation == "family_xn_graph_louvain_fit" or operation == "family_xn_graph_louvain_fit_predict":
+        return _louvain_public_operation(model, operation, args, context)
+    if operation == "family_xn_graph_leiden_fit" or operation == "family_xn_graph_leiden_fit_predict":
+        return _leiden_public_operation(model, operation, args, context)
+    if operation == "family_xn_graph_paga_fit":
+        return _paga_public_operation(model, operation, args, context)
+    if operation == "family_xn_graph_phenograph_fit" or operation == "family_xn_graph_phenograph_fit_predict":
+        return _phenograph_public_operation(model, operation, args, context)
+    return neighbors_graph_operation(model, operation, args, context)

@@ -21,10 +21,9 @@ registry under a handle; the owner (`TreeShapOwner`, the explainer's cache
 owner type, reused: a handle and its release entry) releases it on close,
 on reinitialization and when the model is collected."""
 from std.python import Python, PythonObject
-from bindings.py_balanced import py_call, py_type, py_get, py_setitem
+from bindings.py_balanced import py_call, py_type, py_setitem
 from bindings.mode_metadata_native_door import _fields
 from bindings.py_scalars import builtin_types
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.classical_attributes_door import classical_check_layout
 from bindings.trees_public_inputs_door import trees_table, trees_address, trees_reshape
 from bindings.py_cpython_table import cpython_table
@@ -32,13 +31,12 @@ from bindings.cpython_utf8_unpack import cpython_utf8
 from bindings.py_typed_call import typed_python_error
 from bindings.admitted_input_unpack import admitted_vector
 from bindings.trees_explainer_native_door import (
-    TreeShapOwner, _get, _snapshot, _replace, _tree_mode, _admit_owner,
+    TreeShapOwner, _get, _snapshot, _replace, _tree_mode, _admit_owner, trees_glue_key, trees_glue_ref,
 )
 from bindings.trees_route_boundary_door import trees_explainer_device, trees_cpu_context
 from core.device_route import device_cpu_fast
 from bindings.trees_keys_unpack import trees_keys
 from bindings.py_balanced import py_item
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_entry
 from bindings.operation_names_trees import (
     TREES_OPN_TREES_IMPORT_INIT, TREES_OPN_TREES_IMPORT_PREDICT, TREES_OPN_TREES_IMPORT_CLOSE,
 )
@@ -49,25 +47,13 @@ from xtrees.tree_import import (
 )
 from xtrees.tree_import_kinds import IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF
 from xtrees.glue_calls import (
-    xt_ref, xt_import_shap_prepare, xt_import_shap_contribs, xt_import_shap_release, xt_import_load, xt_import_texts,
+    xt_import_shap_prepare, xt_import_shap_contribs, xt_import_shap_release, xt_import_load_utf8, xt_import_texts,
     xt_import_predict,
 )
-from core.trees_entry_table import TreesEntryKey
+from xtrees.glue_abi import XT_IMPORT_RELEASE
 
 comptime _I32 = MutPointer[Int32, MutUntrackedOrigin]
 comptime _NAME = "ImportedTreeModel"
-
-
-def _imp_entry(table: PythonObject, name: String) raises -> PythonObject:
-    """A compiled entry of the x_trees table (the TreeExplainer admission:
-    a builtin function the connection installed)."""
-    var entry = py_get(table, name)
-    if entry is None or py_type(entry) is not py_type(native_loaded_module("builtins").len):
-        raise Error("RuntimeError: " + _NAME + " requires the compiled entry " + name
-                    + " (rebuild the x_trees bindings)")
-    if neural_descriptor_entry(entry.__self__, name) is not entry:
-        raise Error("TypeError: " + _NAME + " compiled entry changed after connection")
-    return entry
 
 
 def _bool(value: PythonObject, name: String) raises -> Bool:
@@ -112,19 +98,17 @@ def _construct(fields: PythonObject, args: PythonObject, context: PythonObject) 
     var nk = trees_keys()
     var mode = _tree_mode(requested if requested is not None else py_item(py_item(context, nk[].k_backend_fields), nk[].k__DEFAULT_MODE))
     var table = trees_table(context, mode, "_mojolearn_x_trees")
-    # state[0] stays the predict entry: TreeExplainer reads its siblings from it (trees_explainer_native_door.mojo
-    # `_sibling(predict, ...)`); the release entry is the owner's (TreeShapOwner releases through it)
-    var predict = _imp_entry(table, "x_trees_import_predict")
-    var release = _imp_entry(table, "x_trees_import_release")
-    # The image's trees-table key (`x_trees_native_key`: the glue entry the load, texts, predict and contributions
-    # run through), read once here from the table the model's device names (lane typed-core-L9 wave 6: the load,
-    # objective, feature names and predict were by-name exports called with boxed Python values). Every x_trees image
-    # of this tree records it at import (python/mojolearn/_native_trees_bridge.py `_native_key`); refused, in the
-    # boosting doors' words, on an image without one.
-    var glue_key = py_get(table, PythonObject("x_trees_native_key"))
+    # The image's glue key, read once here from the table the model's device names (`trees_glue_key`: the trees-table
+    # key `x_trees_native_key`, or on a build with no vendor word its unkeyed glue entry, wave 6 lane L3e), and its
+    # entry resolved once (lane typed-core-L9 wave 6, merged with L3e: the load, objective, feature names, predict and
+    # release were by-name exports called with boxed Python values). The load, texts, predict, contributions and the
+    # owner's release run through it; TreeExplainer over this model reads the key (state[10]). Refused, in the
+    # boosting doors' words, on an image without one (every x_trees image of this tree records one at import,
+    # python/mojolearn/_native_trees_bridge.py).
+    var glue_key = trees_glue_key(table)
     if glue_key is None:
         raise Error("ImportError: mojolearn: the x_trees binding publishes no native entry table")
-    var glue = xt_ref(TreesEntryKey(Int(py=glue_key[0]), Int(py=glue_key[1])))
+    var glue = trees_glue_ref(glue_key)
     # UNPACK of the text: the str's own UTF-8 bytes (no copy here; RUN copies them once, as the export's
     # String(py=source) did), alive while `source` is
     var nbytes = 0
@@ -132,10 +116,12 @@ def _construct(fields: PythonObject, args: PythonObject, context: PythonObject) 
     if text == 0:
         raise typed_python_error()
     var meta = admitted_vector(IMP_META_WORDS, "<i4", context)
-    var handle = xt_import_load(glue, text, nbytes, model_file is not None, code, trees_address(meta))
+    # XT_IMPORT_LOAD: the one load operation (TreeExplainer's GradientBoosting load is the same operation)
+    var handle = xt_import_load_utf8(glue, text, nbytes, model_file is not None, code, trees_address(meta))
     _ = source
-    # owned at once: a later refusal releases the loaded model with the owner
-    var owner = PythonObject(alloc=TreeShapOwner(PythonObject(None), release, handle))
+    # owned at once: a later refusal releases the loaded model with the owner, through XT_IMPORT_RELEASE (the one
+    # release path: close, reinitialization and collection)
+    var owner = PythonObject(alloc=TreeShapOwner(PythonObject(None), glue, XT_IMPORT_RELEASE, handle))
     var held = owner.downcast_value_ptr[TreeShapOwner]()
     var mp = _I32(unsafe_from_address=trees_address(meta))
     var d = Int(mp[IMP_META_FEATURES])
@@ -162,9 +148,10 @@ def _construct(fields: PythonObject, args: PythonObject, context: PythonObject) 
     var obj_name = PythonObject(String(from_utf8=Span(obj_bytes)[0:sizes[0]]))
     # state[5] is the owner-admission list `_replace` reads for a displaced
     # owner (TreeShapOwner's layout): nothing is retained here
-    # state[10] (wave 5b): the trees-table key read above
-    held[].state = Python.tuple(predict, d, k, nt, per_iter, Python.list(), obj_code, average, resolved, mode,
-                                glue_key)
+    # state[10] (wave 5b): the glue key read above. state[0] (the by-name predict entry before wave 6) is read by
+    # nothing: None
+    held[].state = Python.tuple(PythonObject(None), d, k, nt, per_iter, Python.list(), obj_code, average, resolved,
+                                mode, glue_key)
     var changes = Python.dict()
     var names = Python.tuple("model_file", "model_str", "format", "numeric_mode", "format_", "objective_",
                              "n_features_in_", "n_outputs_", "n_trees_", "n_iterations_", "_import_native",
@@ -283,7 +270,7 @@ def _contributions(held: PythonObject, args: PythonObject, interactions: Bool, l
     if glue_key is None:
         raise Error("RuntimeError: " + _NAME + ".predict(pred_contribs) requires the compiled entries"
                     " x_trees_import_shap_prepare / _contribs / _release (rebuild the x_trees bindings)")
-    var glue = xt_ref(TreesEntryKey(Int(py=glue_key[0]), Int(py=glue_key[1])))
+    var glue = trees_glue_ref(glue_key)
     var ev = admitted_vector(max(k, 1), "<f4", context)
     var meta = admitted_vector(3, "<i4", context)
     var handle = xt_import_shap_prepare(glue, trees_address(ev), trees_address(meta), owner[].handle, 0, 0, d)
@@ -380,10 +367,9 @@ def _predict(held: PythonObject, args: PythonObject, context: PythonObject) rais
     var width = (t1 - t0) if leaf else (1 if argmax else k)
     var dst = admitted_vector(max(n * width, 1), "<i4" if leaf else "<f4", context)
     # RUN through the image's typed glue entry (lane typed-core-L9 wave 6: XT_IMPORT_PREDICT, the body of the export
-    # this called with two boxed Python lists): the key the constructor read from the model's table (state[10])
-    var glue_key = state[10]
-    var glue = xt_ref(TreesEntryKey(Int(py=glue_key[0]), Int(py=glue_key[1])))
-    _ = xt_import_predict(glue, owner[].handle, trees_address(x), trees_address(dst), n, d, kind, t0, t1,
+    # this called with two boxed Python lists): the owner's entry, resolved once by the constructor from the model's
+    # table (no table read per predict)
+    _ = xt_import_predict(owner[].glue, owner[].handle, trees_address(x), trees_address(dst), n, d, kind, t0, t1,
                           missing_set, mv)
     _ = x
     _ = held

@@ -462,8 +462,8 @@ class KernelDensity(_NumericModeMixin):
         already released (a copied instance)."""
         return _NATIVE(self, "family_density_kde_release", (), _NATIVE_CONTEXT)
 
-    # No Python `__del__`: the typed resident owner's native destructor
-    # releases its device fit after the last in-flight query drops its pin.
+    # No Python `__del__`: the held member state's native owner releases its
+    # device fit after the last in-flight query drops its pin.
 
     def __getstate__(self):
         """A pickle or a deepcopy carries no device handle (the integer is
@@ -592,7 +592,7 @@ _native_archive_bridge.register(KernelDensity, _KDE_FORMAT, (
     ("i8", "meta", (("int", "n_features_in_"), ("int", "n_samples_fit_"), ("setflag", "_w"))),
     ("when_set", "_w", (("array", "weights", "_w"),)),
 ))
-# Resident teardown belongs to the typed native owner stored in `_resident`.
+# Resident teardown belongs to the held density member state (`_release_resident_fit` drops it).
 
 # KernelDensity resolves the import-connected entry inside native execution.
 _native_family_bridge.connect_bindings("_mojolearn_density")

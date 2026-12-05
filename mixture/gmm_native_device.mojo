@@ -20,6 +20,8 @@ from mixture.estimator import GaussianMixtureModel, GmmParams, covariance_type_f
 from mixture.gmm_entries import (
     _gmm_fit_run, _gmm_score_samples_run, _gmm_predict_proba_run, _gmm_predict_run, _gmm_score_bic_aic_run,
 )
+from mixture.gmm_entries import _gmm_sample_run
+from mixture.mixture_binding_run import rebuild_model_run
 
 
 struct GmmNativeDeviceBackend(GmmNativeBackend):
@@ -74,6 +76,17 @@ struct GmmNativeDeviceBackend(GmmNativeBackend):
         else:
             _gmm_score_bic_aic_run(model, x, rows, f64_ptr(destination))
         _ = x^
+        _ = model^
+
+    @staticmethod
+    def sample(weights: Int, means: Int, covariances: Int, precisions: Int, log_det: Int, x: Int, labels: Int,
+               components: Int, features: Int, n_iter: Int, converged: Bool, lower_bound: Float64, rows: Int,
+               seed: UInt64) raises:
+        # The deleted Python `gmm_sample` entry's body (bindings/_mojolearn_mixture.mojo `gmm_sample_binding`, lane
+        # typed-core-L4 wave 5b): `_rebuild_model`'s model, then `_gmm_sample_run`. Same words, same bits.
+        var model = rebuild_model_run(components, features, n_iter, converged, Float32(lower_bound), weights, means,
+                                      precisions, log_det)
+        _gmm_sample_run(model, rows, seed, f32_ptr(x), i32_ptr(labels))
         _ = model^
 
 

@@ -80,7 +80,7 @@ device through the estimators binding (glm/impl/center_device.mojo).
 """
 
 from core.experiment_guards_base import BASE_GUARDS_OK
-from bindings.device_plan_binding_pack import device_plan_enter_binding, device_plan_exit_binding, device_plan_log_binding
+from bindings.device_plan_binding_pack import device_plan_log_binding, device_plan_native_api_v1_binding
 from core.hostptr import f32_ptr, i32_ptr
 from core.mojolearn_shell_impl import (
     cast_f64_to_f32_host,
@@ -1704,8 +1704,7 @@ def build__mojolearn() -> PythonObject:
         m.def_function[entry_vendor]("mojolearn_vendor")
         # TOMBSTONE: LABELS_NATIVE_API_V1_V2 registrations deleted 2026-11-12 by round2-fixes-2; code recoverable at 8c8e62f56b. Restore: git apply experiments/removed/LABELS_NATIVE_API_V1_V2.patch
         m.def_function[labels_native_api_v3_binding]("labels_native_api_v3")
-        m.def_function[device_plan_enter_binding]("device_plan_enter")
-        m.def_function[device_plan_exit_binding]("device_plan_exit")
+        m.def_function[device_plan_native_api_v1_binding]("device_plan_native_api_v1")
         m.def_function[device_plan_log_binding]("device_plan_log")
         m.def_function[entry_numeric_mode]("mojolearn_numeric_mode")
         m.def_function[mojolearn_mode_policy_mask_binding]("mojolearn_mode_policy_mask")

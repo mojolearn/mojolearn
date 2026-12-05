@@ -23,12 +23,14 @@ from core.base_entry_table import (
     BASE_HELPERS_ABI, BH_OP_COUNT,
     BH_CHECK_INDICES_I64, BH_BINCOUNT_I64, BH_REDUCE_STAT, BH_EQUAL_ELEMENTS,
     BH_ROW_MEANS_F64, BH_ASSIGN_FOLD_I64, BH_COUNT_FOLD_HITS_I64, BH_MARK_SPLIT_ROLES_F32, BH_GATHER_ROWS_BYTES,
+    BH_ALL_FINITE_F32,
 )
 from core.hotpath_impl import HpStat, check_indices_i64, equal_elements, reduce_stat
 from core.hotpath_impl_rows import (
     assign_fold_i64, bincount_i64, count_fold_hits_i64, mark_split_roles_f32,
 )
-from core.host_helpers_impl import gather_rows_bytes
+from core.host_helpers_impl import gather_rows_bytes, all_finite_f32
+from core.hostptr import f32_ptr
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
@@ -86,7 +88,20 @@ def base_helpers_host_dispatch(op: Int, aa: Int, pp: Int) raises -> Int:
     if op == BH_GATHER_ROWS_BYTES:
         return gather_rows_bytes_host_run(base_word(aa, 0), base_word(aa, 1), base_word(aa, 2), base_word(pp, 0),
                                           base_word(pp, 1), base_word(pp, 2))
+    if op == BH_ALL_FINITE_F32:
+        return all_finite_f32_host_run(base_word(aa, 0), base_word(pp, 0))
     raise Error("base helpers: unknown operation " + String(op))
+
+
+def all_finite_f32_host_run(src: Int, count: Int) raises -> Int:
+    """`all_finite_f32` on the host (bindings/host_helpers_pack.mojo's export,
+    unpacked; lane L10, wave 6): 1 if every one of the `count` float32 words
+    at `src` is finite, else 0 (the one parallel host scan), its refusal in
+    its words."""
+    var p = f32_ptr(src)
+    if count < 0:
+        raise Error("all_finite_f32: n must be non-negative, got " + String(count))
+    return all_finite_f32(p, count)
 
 
 def gather_rows_bytes_check(src: Int, dst: Int, idx: Int, ns: Int, no: Int, width: Int) raises -> Bool:

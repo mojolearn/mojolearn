@@ -585,6 +585,10 @@ struct MselCvCarrier(Movable):
     var return_train: Bool
     var device: Bool
     var many: Bool
+    # THE FOLD'S y (audit AM, second run): True only for the parallel cross_val_score worker's carrier, whose
+    # resident scope outlives each fold: every fit drops the copy of the target its UNPACK made for it
+    # (bindings/msel_member_units_door.mojo `msel_member_fit_tool`). False for every other cv tool.
+    var drop_y: Bool
 
     def __init__(out self):
         self.search = PythonObject(None)
@@ -600,6 +604,7 @@ struct MselCvCarrier(Movable):
         self.return_train = False
         self.device = False
         self.many = False
+        self.drop_y = False
 
 
 def msel_cv_carrier(estimator: PythonObject, x_in: PythonObject, y_in: PythonObject, scoring: PythonObject,
@@ -692,8 +697,9 @@ def msel_cv_carrier_run(carrier: MselCvCarrier, folds: PythonObject, targets: In
     if carrier.device and member_scope_word(context["family_msel_rows_context"]) == MEMBER_SCOPE_NONE:
         scope = msel_rows_scope_open(context)
     try:
-        if targets != 0 or failures != 0:
-            msel_member_fit_tool(search, ya, xa, targets, failures, context, b)  # raises every refusal (THE REFUSAL RULE)
+        if targets != 0 or failures != 0 or carrier.drop_y:
+            # raises every refusal (THE REFUSAL RULE)
+            msel_member_fit_tool(search, ya, xa, targets, failures, carrier.drop_y, context, b)
         else:
             msel_member_fit_in_place(search, ya, xa, context, b)  # raises every refusal (THE REFUSAL RULE)
     finally:

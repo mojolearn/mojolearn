@@ -23,7 +23,7 @@ from xtrees.folds_device import device_folds, leaf_numbering
 from xtrees.glue_device import (
     binary_proba_device, indicator_codes_device, stack_w64_device, class_counts_device, remap_cols_device,
     rows_any_unset_device,
-    positive_codes_device, spread_leaves_device,
+    positive_codes_device,
 )
 # Family-neutral since lane untangle-loads-2 (2026-12-02): the class-weight kernels, shared with the linear binding.
 from core.label_weights_kernels import (
@@ -75,7 +75,7 @@ from xtrees.ops import (
     isotonic_predict, platt_apply_strided, isotonic_predict_strided, complement_pairs, indicator_codes, column_f64,
     bag_rows, unseen_rows, transpose_f64, stack_w64, binary_proba, class_counts, remap_cols, positive_codes,
     rows_any_unset,
-    spread_leaves, tree_shape, margin2, normalized_weights, iota_i32, fill_class_major_f64,
+    margin2, normalized_weights, iota_i32, fill_class_major_f64,
 )
 
 
@@ -122,24 +122,11 @@ def _xt_owned(var addrs: List[Int], params: PythonObject) raises -> XtOwned:
     return owned^
 
 
-# T44/C51 retained snapshot ABI, shared by GPU and host registrations: the
-# entries stay registered and report the cache as absent.
 # TOMBSTONE: MOJOLEARN_TREES_T44_METADATA_CACHE (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-08-base; code recoverable at adde5aacdd.
 # Restore: git apply experiments/removed/MOJOLEARN_TREES_T44_METADATA_CACHE.expdel2-08-base.patch; record in docs/TOMBSTONES.md.
-comptime _TREE_SHAP_CACHE = False
-
-
-def tree_shap_cache_enabled_binding() raises -> PythonObject:
-    return PythonObject(_TREE_SHAP_CACHE)
-
-
-def tree_shap_cache_create_args(forest: PythonObject, params: PythonObject) raises -> List[Int]:
-    """Checked arguments of `x_trees_tree_shap_cache_create`: the five forest
-    addresses, then d, trees, k, nodes. Each binding entry file registers the
-    cache functions itself (the GPU binding over `xtrees/shap_device.mojo`,
-    the host binding over `xtrees/shap_host.mojo`), so the GPU binding's
-    import graph never reaches the host runner's threads."""
-    raise Error("TreeSHAP cache requires the opt-in T44 binding")
+# The arm's remaining stubs (`_TREE_SHAP_CACHE = False`, `x_trees_tree_shap_cache_enabled`, the always-refusing
+# `tree_shap_cache_create_args` and the host binding's `x_trees_tree_shap_cache_create`) deleted by wave 6 lane L3e
+# with TreeExplainer's by-name reads (their only reader); recoverable at this commit's parent.
 
 
 def tree_shap_cache_values_args(params: PythonObject) raises -> List[Int]:
@@ -841,22 +828,8 @@ def positive_codes_binding(x: PythonObject, codes: PythonObject, params: PythonO
     return PythonObject(result)
 
 
-def spread_leaves_binding(vals: PythonObject, offs: PythonObject, dst: PythonObject, params: PythonObject) raises -> PythonObject:
-    """params = [n_nodes, n_trees, k]: dst (float32, n_nodes x k) row g =
-    vals[g] in column (tree of g) mod k, zeros elsewhere (TreeExplainer's
-    multiclass DART forest)."""
-    _need(params, 3, "x_trees_spread_leaves")
-    var nn = _count(_i(params, 0), "x_trees_spread_leaves")
-    var t = _count(_i(params, 1), "x_trees_spread_leaves")
-    var k = _i(params, 2)
-    if k < 1 or t < 1:
-        raise Error("x_trees_spread_leaves: needs trees and k >= 1")
-    if nn > 0:
-        comptime if XTREES_DEVICE_OPS:
-            spread_leaves_device(f32_ptr(Int(py=vals)), i32_ptr(Int(py=offs)), t, nn, k, f32_ptr(Int(py=dst)))
-        else:
-            spread_leaves(f32_ptr(Int(py=vals)), i32_ptr(Int(py=offs)), t, nn, k, f32_ptr(Int(py=dst)))
-    return PythonObject(nn)
+# `spread_leaves_binding` (`x_trees_spread_leaves`) moved by wave 6 lane L3e to xtrees/glue_runs.mojo
+# `spread_leaves_run` (XT_SPREAD_LEAVES; TreeExplainer's only use); recoverable at this commit's parent.
 
 
 def leaf_numbering_binding(left: PythonObject, node_col: PythonObject, params: PythonObject) raises -> PythonObject:
@@ -868,22 +841,11 @@ def leaf_numbering_binding(left: PythonObject, node_col: PythonObject, params: P
     return PythonObject(result)
 
 
-#: lane fam2-forests (2026-10-04): `get_depth` / `get_n_leaves` walk the tree's
-#: nodes in this binding (xtrees/ops.mojo `tree_shape`) instead of a Python
-#: loop over `tolist()` rows. Integers; every build and both tiers.
 # TOMBSTONE: MOJOLEARN_IDN_TREE_SHAPE_NATIVE_OFF (unmeasured old path: the Python tree walk) deleted 2026-11-15 by lane/expdel2-08-base; code recoverable at 3f0e029eb4.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_TREE_SHAPE_NATIVE_OFF.patch; record in docs/TOMBSTONES.md.
-
-
-def tree_shape_binding(left: PythonObject, res: PythonObject, params: PythonObject) raises -> PythonObject:
-    """params = [n_nodes]: res (int32 2) = [depth, leaf count] of the tree
-    whose `left` (int32 n_nodes, tree-relative) starts at the address."""
-    _need(params, 1, "x_trees_tree_shape")
-    var nn = _count(_i(params, 0), "x_trees_tree_shape")
-    if nn == 0:
-        raise Error("x_trees_tree_shape: empty tree")
-    tree_shape(i32_ptr(Int(py=left)), nn, i32_ptr(Int(py=res)))
-    return PythonObject(nn)
+# `tree_shape_binding` (`x_trees_tree_shape`, the by-name export DecisionTree's get_depth / get_n_leaves called)
+# deleted by wave 6 lane L3e: the walk (xtrees/ops.mojo `tree_shape`) runs in the forest member's
+# FM_QUERY_TREE_SHAPE (core/forest_member_run.mojo); recoverable at this commit's parent.
 
 
 #: lane apple-fast-py2mojo-trees (2026-10-03, Andrew: "everything is supposed
@@ -1094,7 +1056,6 @@ def label_weights_native_api_v1_binding() raises -> PythonObject:
 def register(mut m: PythonModuleBuilder) raises:
     """The shared export list; both bindings call this."""
     m.def_function[label_weights_native_api_v1_binding]("label_weights_native_api_v1")
-    m.def_function[tree_shap_cache_enabled_binding]("x_trees_tree_shap_cache_enabled")
     m.def_function[forest_auxiliary_binding]("x_trees_forest_auxiliary")
     m.def_function[sample_indices_binding]("x_trees_sample_indices")
     m.def_function[weighted_sample_binding]("x_trees_weighted_sample")
@@ -1158,11 +1119,9 @@ def register(mut m: PythonModuleBuilder) raises:
     m.def_function[class_rows_binding]("x_trees_class_rows")
     m.def_function[remap_cols_binding]("x_trees_remap_cols")
     m.def_function[positive_codes_binding]("x_trees_positive_codes")
-    m.def_function[spread_leaves_binding]("x_trees_spread_leaves")
     m.def_function[leaf_numbering_binding]("x_trees_leaf_numbering")
     # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old path, umbrella) deleted 2026-11-15 by lane/expdel2-37-series; this read folded by lane/expdel2-sweep.
     # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-sweep.patch; record in docs/TOMBSTONES.md.
-    m.def_function[tree_shape_binding]("x_trees_tree_shape")
     m.def_function[normalized_weights_binding]("x_trees_normalized_weights")
     m.def_function[iota_i32_binding]("x_trees_iota_i32")
     m.def_function[fill_class_major_f64_binding]("x_trees_fill_class_major_f64")

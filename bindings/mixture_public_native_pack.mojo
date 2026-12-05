@@ -27,7 +27,6 @@ from bindings.classical_exceptions_door import classical_require_fitted
 from bindings.host_inference_scalars_door import host_inference_scalar
 from bindings.native_owner_lifetime_door import native_release_admit
 from bindings.native_array_view_pack import native_array_ndarray_view
-from bindings.svm_mixture_native_door import svm_mixture_operation
 from providers.python.estimator_binding_pyapi_door import estimator_binding
 from bindings.cluster_side_records_unpack import (
     cluster_is_subclass,
@@ -47,7 +46,6 @@ from bindings.operation_names_mix import (
     MIX_OPN_FAMILY_MIX_GMM_PUBLIC_INITIALIZE, MIX_OPN_FAMILY_MIX_GMM_PUBLIC_BINDING, MIX_OPN_FAMILY_MIX_GMM_PUBLIC_SAMPLE,
     MIX_OPN_FAMILY_MIX_GMM_PUBLIC_PREDICT,
 )
-from bindings.operation_names_svm import SVM_OPN_FAMILY_SVM_GMM_SAMPLE
 from bindings.svm_keys_unpack import svm_keys
 from providers.python.device_route_boundary_door import device_route_clear
 from mixture.mixture_door_run import (
@@ -62,6 +60,7 @@ from providers.python.member_xcluster_public_door import (
     bgmm_public_fit, bgmm_public_query, BGMM_PUBLIC_PREDICT, BGMM_PUBLIC_PREDICT_PROBA, BGMM_PUBLIC_SCORE_SAMPLES,
     BGMM_PUBLIC_SCORE, gmm_ext_public_fit, gmm_ext_public_query, gmm_ext_public_score, GMM_EXT_PREDICT,
     gmm_default_public_fit, gmm_default_public_query, gmm_default_public_words, GMM_DEFAULT_PREDICT,
+    gmm_default_public_sample,
 )
 
 
@@ -300,7 +299,10 @@ def _gmm_public_operation(model: PythonObject, operation: Int, args: PythonObjec
     var outside = operation == MIX_OPN_FAMILY_MIX_GMM_PUBLIC_PREDICT or estimator_outside()
     if operation == MIX_OPN_FAMILY_MIX_GMM_PUBLIC_SAMPLE:
         host_inference_scalar(args[0], context)
-        var result = svm_mixture_operation(model, SVM_OPN_FAMILY_SVM_GMM_SAMPLE, Python.tuple(binding, args[0]), context)
+        # Lane typed-core-L4 wave 5b: the default fit's held member state draws the samples (the adapter reads and
+        # refuses in the old svm/mixture door's `_gmm_sample` order, after the same NumPy connection).
+        classical_connect_numpy(context)
+        var result = gmm_default_public_sample(model, binding, args[0], context)
         return _gmm_public_output(result, context) if outside else result
     var guarded = fitting or query
     if guarded and not fitting:

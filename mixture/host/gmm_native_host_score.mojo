@@ -9,6 +9,7 @@ from core.mixture_native_api import (
     MIXTURE_NATIVE_SCORE_SAMPLES, MIXTURE_NATIVE_PREDICT_PROBA, MIXTURE_NATIVE_PREDICT,
 )
 from mixture.host.gmm_host_oracle import gmmh_score_samples, gmmh_predict_proba, gmmh_predict, gmmh_score_bic_aic
+from mixture.host.gmm_host_entries import gmm_sample_into
 
 
 def gmm_native_host_score(operation: Int, weights: Int, means: Int, covariances: Int, precisions: Int, log_det: Int,
@@ -46,3 +47,19 @@ def gmm_native_host_score(operation: Int, weights: Int, means: Int, covariances:
     _ = p^
     _ = l^
     _ = x^
+
+
+def gmm_native_host_sample(weights: Int, means: Int, precisions: Int, x: Int, labels: Int, components: Int,
+                           features: Int, rows: Int, seed: UInt64) raises:
+    """MIXTURE_NATIVE_SAMPLE on the host images (lane typed-core-L4 wave 5b): the deleted Python `gmm_sample`
+    entry's body (bindings/mixture_host_scoring_pack.mojo `gmm_sample_binding`), word for word: the weights,
+    means and precision factors copied, then `gmm_sample_into` (its sabotage arm included). Same bits."""
+    var k = components
+    var d = features
+    var w = read_f32(weights, max(0, k))
+    var m = read_f32(means, max(0, k * d))
+    var p = read_f32(precisions, max(0, k * d * d))
+    gmm_sample_into(w, m, p, k, d, rows, seed, f32_ptr(x), i32_ptr(labels))
+    _ = w^
+    _ = m^
+    _ = p^

@@ -1245,12 +1245,15 @@ def _svgp_pack(fields: PythonObject, context: PythonObject, plan: MemberPlan, st
     py_setitem(fields, "n_features_in_", PythonObject(features))
 
 
-def _svgp_state(fields: PythonObject, context: PythonObject, b: PythonObject, plan: MemberPlan) raises -> Int:
+def _svgp_state(fields: PythonObject, context: PythonObject, b: PythonObject, plan: MemberPlan,
+    finite: Bool = True) raises -> Int:
     """A state from Z_, _alpha, _C (q_mu_ / q_sqrt_ when present), elbo_ and
-    n_features_in_."""
-    var z = _f32_block(fields, "Z_", 2, context)
-    var alpha = _f32_block(fields, "_alpha", 1, context)
-    var c = _f32_block(fields, "_C", 2, context)
+    n_features_in_. `finite` False (lane typed-core-L4 wave 5b: the public
+    adapter's hold miss): Z_, _alpha, _C are admitted without the finite
+    test, as the old door's query read them by address."""
+    var z = _f32_block(fields, "Z_", 2, context, finite)
+    var alpha = _f32_block(fields, "_alpha", 1, context, finite)
+    var c = _f32_block(fields, "_C", 2, context, finite)
     var elbo_source = py_get(fields, PythonObject("elbo_"))
     var features_source = py_get(fields, PythonObject("n_features_in_"))
     if elbo_source is None or features_source is None:
@@ -1260,8 +1263,8 @@ def _svgp_state(fields: PythonObject, context: PythonObject, b: PythonObject, pl
     var qmu = PythonObject(None)
     var qsqrt = PythonObject(None)
     if py_get(fields, PythonObject("q_mu_")) is not None and py_get(fields, PythonObject("q_sqrt_")) is not None:
-        qmu = _f32_block(fields, "q_mu_", 1, context)
-        qsqrt = _f32_block(fields, "q_sqrt_", 2, context)
+        qmu = _f32_block(fields, "q_mu_", 1, context, finite)
+        qsqrt = _f32_block(fields, "q_sqrt_", 2, context, finite)
     var call = member_new(plan)
     try:
         call.block = SV_BLOCK_Z

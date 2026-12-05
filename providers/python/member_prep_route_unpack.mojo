@@ -49,8 +49,9 @@ from bindings.prep_encode_onehot_run import OH_DROP_GIVEN
 from core.prep_member import (
     PREP_KIND_ORDINAL, PREP_ORDINAL_PARAM_COUNT, PREP_KIND_ONEHOT, PREP_ONEHOT_PARAM_COUNT, PREP_ONEHOT_ERROR,
     PREP_ONEHOT_IGNORE, PREP_ONEHOT_INFREQUENT, PREP_ONEHOT_WARN, PREP_ENC_TAIL_ORDINAL, PREP_ENC_TAIL_ONEHOT,
-    PREP_BLOCK_GROUPS, PREP_BLOCK_INFREQUENT,
+    PREP_BLOCK_GROUPS, PREP_BLOCK_INFREQUENT, PREP_KIND_TARGET, PREP_TARGET_PARAM_COUNT, PREP_ENC_TAIL_TARGET,
 )
+from bindings.prep_target_unpack import prep_target_scratch
 from core.prep_member import (
     PREP_KIND_BINARIZER, PREP_STATELESS_PARAM_COUNT, PREP_KIND_POLYNOMIAL, PREP_POLY_PARAM_COUNT,
     PREP_BLOCK_POLY_INDEX, PREP_BLOCK_POLY_START,
@@ -675,7 +676,12 @@ def _encoder_words(mut words: List[Float64], tail: Int, grouping: Bool, fields: 
     var mf = enc_min_frequency(fields["min_frequency"], context)
     words[tail + 2] = Float64(mf[0])
     words[tail + 3] = mf[1]
-    var categories = fields["categories"]
+    _category_list_words(words, tail, fields["categories"], context)
+
+
+def _category_list_words(mut words: List[Float64], tail: Int, categories: PythonObject, context: PythonObject) raises:
+    # The given category lists' words of `_encoder_words` (lane pyout-w5-L6: split unchanged; TargetEncoder's
+    # admission reads its lists the same way): [tail + 4] -1 for 'auto', else c and the c lists.
     if enc_is_str(categories) and String(categories) == "auto":
         words[tail + 4] = -1.0
         return
@@ -693,6 +699,14 @@ def prep_ordinal_admit(model: PythonObject, fields: PythonObject, context: Pytho
     # and words, read once here (the door per fit): every form (categories
     # 'auto' or given, the infrequent grouping, the FAST image's packed
     # category route) is a member route (lane mf-enc6).
+    return prep_ordinal_admit_on(model, fields, PythonObject(None), context, owner)
+
+
+def prep_ordinal_admit_on(model: PythonObject, fields: PythonObject, given_entries: PythonObject,
+    context: PythonObject, mut owner: MemberOwner) raises -> Bool:
+    # Lane pyout-w5-L6: `prep_ordinal_admit`'s body (unchanged) on an image selection the caller already made for this
+    # fit (`given_entries`, on the process's default mode: the public adapter's, as the door's `_ordinal_fit` read
+    # it), else the selection made here at the same point, after the checks.
     var grouping = enc_check_infrequent(fields, context)
     var handle = fields["handle_unknown"]
     var handle_text = String(handle) if enc_is_str(handle) else String("")
@@ -706,7 +720,9 @@ def prep_ordinal_admit(model: PythonObject, fields: PythonObject, context: Pytho
     if not enc_real_like(emv, context):
         raise Error("TypeError: mojolearn: encoded_missing_value must be a number (or NaN)")
     var mode = context["backend_fields"]["_DEFAULT_MODE"]
-    var entries = scaler_entries(model, mode, context)
+    var entries = given_entries
+    if entries is None:
+        entries = scaler_entries(model, mode, context)
     var words = List[Float64](length=PREP_ORDINAL_PARAM_COUNT, fill=0.0)
     words[0] = Float64(PREP_KIND_ORDINAL)
     words[1] = _encoder_route(mode, entries)
@@ -731,6 +747,13 @@ def prep_onehot_admit(model: PythonObject, fields: PythonObject, context: Python
     # `encode_drop_given` reads them) and every handle_unknown (the
     # transform's warnings are the state's notice words) are member routes
     # (lane mf-enc6).
+    return prep_onehot_admit_on(model, fields, PythonObject(None), context, owner)
+
+
+def prep_onehot_admit_on(model: PythonObject, fields: PythonObject, given_entries: PythonObject,
+    context: PythonObject, mut owner: MemberOwner) raises -> Bool:
+    # Lane pyout-w5-L6: `prep_onehot_admit`'s body (unchanged) on an image selection the caller already made for this
+    # fit (`given_entries`, as `prep_ordinal_admit_on`), else the selection made here at the same point.
     var grouping = enc_check_infrequent(fields, context)
     var handle = fields["handle_unknown"]
     var text = String(handle) if enc_is_str(handle) else String("")
@@ -742,7 +765,9 @@ def prep_onehot_admit(model: PythonObject, fields: PythonObject, context: Python
                     + "per feature")
     var word = encode_drop_word(drop)
     var mode = context["backend_fields"]["_DEFAULT_MODE"]
-    var entries = scaler_entries(model, mode, context)
+    var entries = given_entries
+    if entries is None:
+        entries = scaler_entries(model, mode, context)
     var words = List[Float64](length=PREP_ONEHOT_PARAM_COUNT, fill=0.0)
     words[0] = Float64(PREP_KIND_ONEHOT)
     words[1] = _encoder_route(mode, entries)
@@ -857,4 +882,119 @@ def prep_encoder_state(model: PythonObject, fields: PythonObject, context: Pytho
     _ = len(group_words)
     _ = len(inf_words)
     _ = record
+    return call.state
+
+
+def prep_target_admit_on(model: PythonObject, fields: PythonObject, mode: PythonObject, entries: PythonObject,
+    context: PythonObject, mut owner: MemberOwner, staged: Bool, cv: Int, seed_lo: Int, seed_hi: Int,
+    shuffle: Bool) raises:
+    """TargetEncoder's admission (lane pyout-w5-L6): the encode door's `_target_run` reads, in its order, on the
+    door's image selection (`mode`, `entries`): the category route (the encoders' `_encoder_route`), the C08 word
+    (`x_prep_c08_routes` bit 1), the work region, the given category lists (DATA, as `_given_categories` read
+    them; checked at FIT), the device-codes switch (`_target_scratch`), smooth, the host column word; `staged`
+    (fit_transform with an integer cv): the folds' words the door's `_target_fit_transform` read (`cv`, the seed,
+    shuffle; 0 for a fit, which reads none of them)."""
+    var words = List[Float64](length=PREP_TARGET_PARAM_COUNT, fill=0.0)
+    words[0] = Float64(PREP_KIND_TARGET)
+    words[1] = _encoder_route(mode, entries)
+    words[2] = 1.0 if enc_c08_route(mode, entries, 1) else 0.0
+    words[3] = 1.0 if xprep_r3("work") else 0.0
+    words[PREP_ENC_TAIL_TARGET + 1] = -1.0
+    _category_list_words(words, PREP_ENC_TAIL_TARGET, fields["categories"], context)
+    words[4] = 1.0 if prep_target_scratch(mode, entries) else 0.0
+    var smooth = fields["smooth"]
+    words[6] = -1.0 if (enc_is_str(smooth) and String(smooth) == "auto") else enc_float(smooth)
+    words[5] = 1.0 if py_get(entries, "x_prep_host_column") is not None else 0.0
+    if staged:
+        words[7] = Float64(cv)
+        words[8] = Float64(seed_lo)
+        words[9] = Float64(seed_hi)
+        words[10] = 1.0 if shuffle else 0.0
+    prep_route_admit(model, entries, context, owner, enc_caps(model, entries), False)
+    owner.plan.params = words^
+
+
+def prep_target_serving_words(mode: PythonObject, entries: PythonObject) raises -> List[Float64]:
+    # A transform's TargetEncoder words after a MISS (lane pyout-w5-L6): the kind, the work region word and the
+    # device-codes switch of the fitted mode's image (the door's transform read `_target_scratch(numeric_mode_)`).
+    var words = List[Float64](length=PREP_TARGET_PARAM_COUNT, fill=0.0)
+    words[0] = Float64(PREP_KIND_TARGET)
+    words[3] = 1.0 if xprep_r3("work") else 0.0
+    words[4] = 1.0 if prep_target_scratch(mode, entries) else 0.0
+    words[PREP_ENC_TAIL_TARGET + 1] = -1.0
+    return words^
+
+
+def prep_target_serving_state(record: PythonObject, fields: PythonObject, context: PythonObject,
+    plan: MemberPlan) raises -> Int:
+    """TargetEncoder's state imported once (lane pyout-w5-L6, a transform's MISS): the category record's block and
+    sizes, `_T` and `_cmax` as the door's transform read them (`Int(py=...)`), and the `_enc` / `_meta` words its
+    program read (`prep_fitted_vector`, as `_fitted_flat` converted them: fewer than d x cmax x T / 2 T words refuse,
+    the door's kernel read past them; more import the words it read). The caller frees the state, or keeps it."""
+    var d = len(record[4])
+    var kmax = Int(py=record[3])
+    var T = Int(py=fields["_T"])
+    var cmax = Int(py=fields["_cmax"])
+    var scalars: List[Float64] = [Float64(d), Float64(kmax), Float64(T), Float64(cmax)]
+    var call = member_new(plan)
+    try:
+        call.flags = 0
+        call.block = PREP_BLOCK_CENTER
+        call.x = MemberMatrix(Int(py=classical_address(record[2])), 1, Int(py=record[6]))
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        call.block = PREP_BLOCK_SCALE
+        call.x = MemberMatrix(Int(py=classical_address(record[5])), 1, d)
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        prep_import_vector(plan, call, fields["_enc"], PREP_BLOCK_EXTRA, d * cmax * T, context, PREP_IMPORT_READ)
+        prep_import_vector(plan, call, fields["_meta"], PREP_BLOCK_ANCHOR, 2 * T, context, PREP_IMPORT_READ)
+        call.block = MEMBER_BLOCK_SCALARS
+        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
+        call.flags = MEMBER_IMPORT_DONE
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    except error:
+        member_free(plan, call)
+        raise error
+    _ = len(scalars)
+    _ = record  # the record's block and size words live past the imports
+    return call.state
+
+
+def prep_encoder_serving_state(record: PythonObject, plan: MemberPlan) raises -> Int:
+    """Lane pyout-w5-L6: the state a public encoder transform serves (its hold missed), imported once from the
+    fitted category record (`_category_record` of the model's current `categories_`: the door's own build, which
+    its transform read): the (d, kmax) block, the d sizes, kmax and the width. Every other word the door's transform
+    read (the handle words, `_missing`, `_grouping`, `_drop_after`, `_infrequent`) travels with each call
+    (core/prep_member.mojo PREP_ENC_WORDS_GIVEN), so the NaN slots and the drops are imported as -1 (never read under
+    that flag) and nothing the door's transform accepted is refused here. The caller frees the state, or keeps it."""
+    var d = len(record[4])
+    var kmax = Int(py=record[3])
+    var block_words = Int(py=record[6])
+    var scalars: List[Float64] = [Float64(d), Float64(kmax)]
+    var unread = List[Float32](length=max(d, 1), fill=Float32(-1))
+    var call = member_new(plan)
+    try:
+        call.flags = 0
+        call.block = PREP_BLOCK_CENTER
+        call.x = MemberMatrix(Int(py=classical_address(record[2])), 1, block_words)
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        call.block = PREP_BLOCK_SCALE
+        call.x = MemberMatrix(Int(py=classical_address(record[5])), 1, d)
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        call.block = PREP_BLOCK_EXTRA
+        call.x = MemberMatrix(Int(unread.unsafe_ptr()), 1, d)
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        if plan.kind == PREP_KIND_ONEHOT:
+            call.block = PREP_BLOCK_ANCHOR
+            call.x = MemberMatrix(Int(unread.unsafe_ptr()), 1, d)
+            _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        call.block = MEMBER_BLOCK_SCALARS
+        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
+        call.flags = MEMBER_IMPORT_DONE
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    except error:
+        member_free(plan, call)
+        raise error
+    _ = len(scalars)
+    _ = len(unread)
+    _ = record  # the record's block and size words live past the imports
     return call.state

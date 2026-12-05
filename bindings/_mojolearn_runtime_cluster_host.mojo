@@ -16,8 +16,6 @@ from bindings.py_type_registry import py_type_absent, py_type_attach
 from bindings.hdbscan_query_boundary_unpack import HdbscanQueryRecord
 from std.sys.compile import is_defined
 from bindings.classical_cluster_door import classical_cluster_c
-from bindings.kde_native_boundary_unpack import KDEResidentOwner, kde_resident_owner_pins
-from bindings.native_owner_registry_unpack import register_native_owner_type
 from bindings.kde_admission_boundary_unpack import KDEAdmissionOwner
 
 comptime RUNTIME_CLUSTER_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
@@ -41,16 +39,10 @@ def register_hdbscan_query_record(mut module: PythonModuleBuilder) raises:
 # typed-core-L4: nothing constructs it (KMeans' public door is the member adapter); code recoverable at f2ed0dbf1e.
 
 
-def register_KDEResidentOwner(mut module: PythonModuleBuilder) raises:
-    var existing = PythonObject(None)
-    try:
-        existing = lookup_py_type_object[KDEResidentOwner]()
-    except error:
-        if not py_type_absent(error):
-            raise error
-        _ = module.add_type[KDEResidentOwner]("_KDEResidentOwner")
-        return
-    py_type_attach(module.module, "_KDEResidentOwner", existing)
+# TOMBSTONE: register_KDEResidentOwner (`_KDEResidentOwner`) and its native owner-type registration
+# (`register_native_owner_type[KDEResidentOwner](published, kde_resident_owner_pins)`) deleted by lane
+# typed-core-L4 wave 5b: nothing constructs it (KernelDensity's resident fit is its held member state's).
+# Recoverable at 3c4d28cae2.
 
 
 def register_KDEAdmissionOwner(mut module: PythonModuleBuilder) raises:
@@ -83,17 +75,12 @@ def build__mojolearn_runtime_cluster_host() -> PythonObject:
     try:
         var module = PythonModuleBuilder("_mojolearn_runtime_cluster_host")
         register_hdbscan_query_record(module)
-        register_KDEResidentOwner(module)
         register_KDEAdmissionOwner(module)
         module.def_py_c_function(classical_cluster_c, "family_cluster_native_call")
         module.def_function[entry_host_numeric_mode]("runtime_cluster_host_numeric_mode")
         module.def_function[entry_host_vendor]("runtime_cluster_host_vendor")
         module.def_function[entry_host_column]("runtime_cluster_host_column")
         module.def_function[entry_flag[RUNTIME_CLUSTER_SABOTAGE]]("runtime_cluster_host_sabotage")
-        # Owner identities need the finalized type objects (Mojo 1.2 creates
-        # them in finalize(); see bindings/native_owner_registry.mojo).
-        var published = module.finalize()
-        register_native_owner_type[KDEResidentOwner](published, kde_resident_owner_pins)
-        return published
+        return module.finalize()
     except error:
         abort(String("failed to create _mojolearn_runtime_cluster_host: ", error))

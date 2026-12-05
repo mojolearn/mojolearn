@@ -18,8 +18,8 @@ from providers.python.radius_public_lifecycle_pyapi_door import radius_fit, radi
 from bindings.neighbors_knn_native_door import neighbors_knn_operation, knn_release
 from bindings.neighbors_semi_native_door import schi2_public_weights, schi2_public_set_weights
 from providers.python.xneighbors_public_door import xn_sampler_public_operation, xn_local_public_operation
+from providers.python.xneighbors_public_door import xn_graph_public_operation
 from providers.python.neighbors_feature_names_pyapi_door import neighbors_feature_names
-from bindings.neighbors_graph_native_door import neighbors_graph_operation
 from bindings.neighbors_ann_native_door import neighbors_ann_operation
 from bindings.fingerprint_native_door import fingerprint_operation
 from bindings.neighbors_spatial_native_door import neighbors_spatial_operation
@@ -106,7 +106,9 @@ def neighbors_operation(model: PythonObject, operation: String, args: PythonObje
     if operation.startswith("family_xn_semi_"):
         return xn_sampler_public_operation(model, operation, args, context)
     if operation.startswith("family_xn_graph_"):
-        return neighbors_graph_operation(model, operation, args, context)
+        # Lane typed-core-L4 wave 5b: SVGP's and PageRank's operations are the XNEIGHBORS member adapter's (the same
+        # lifecycle); every other graph operation goes on to the graph door from there, unchanged.
+        return xn_graph_public_operation(model, operation, args, context)
     if operation.startswith("family_xn_ann_"):
         return neighbors_ann_operation(model, operation, args, context)
     # lane chem-graph-1 (2026-11-29): the fingerprint functions, after every older prefix

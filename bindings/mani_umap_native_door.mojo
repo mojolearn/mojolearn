@@ -16,7 +16,6 @@ from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from bindings.admitted_family_door import admit_family_meta
 from bindings.native_loaded_module_door import native_loaded_module
-from std.python._cpython import GILReleased
 from bindings.py_balanced import py_call, py_get, py_setitem, py_contains, py_type, py_fields
 from bindings.py_attr import py_attr
 from bindings.classical_arrays_door import classical_address
@@ -30,9 +29,7 @@ from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin, 
 from bindings.classical_validate_unpack import classical_view
 from bindings.umap_parameters_native_door import umap_parameters_fields, umap_neighbors_value_code, umap_scalar as _umap_scalar, umap_integer as _umap_integer
 from bindings.native_array_storage_door import native_array_unfilled
-from bindings.umap_graph_pack import umap_graph_stores, umap_store_address, umap_graph_pack
 from core.native_array_layout import native_array_code
-from umap.graph_out import umap_graph_capacity
 from umap.spectral_init_notice import umap_init_fallback_words
 from bindings.metrics_native_support_door import metric_warn
 from x_ann.mani_umap_run import (
@@ -54,7 +51,7 @@ from providers.python.estimator_binding_pyapi_door import estimator_binding_rout
 from core.mode_answer import fast_is_answered_by_identical, MODE_FAMILY_SPECTRAL
 from core.neighbors_entry_table import NeighborsEntryKey
 from core.neighbors_entry_table_umap import (
-    UmapConfigWords, UmapTargetWords, umap_ops_entry, umap_fit_call, umap_fit_ex_call, umap_transform_call, umap_fit_graph_call,
+    UmapConfigWords, umap_fit_call, umap_fit_ex_call, umap_transform_call,
     UMAP_TAIL_LEGACY, UMAP_TAIL_RATES, UMAP_TAIL_EXTRAS, UMAP_FIT_WORD_COMPONENTS,
     UMAP_OP_FIT_KNN, UMAP_OP_FIT_CONN, UMAP_METRIC_PRECOMPUTED, umap_fit_supplied_call,
 )
@@ -355,62 +352,11 @@ def _umap_graph_record(config: PythonObject, extras: PythonObject, neighbors: In
     return Python.tuple(config, extras, PythonObject(neighbors), words, PythonObject(mode))
 
 
-def umap_graph_attribute(model: PythonObject, settings: ManifoldSettings, b: PythonObject,
-                         context: PythonObject) raises -> PythonObject:
-    """`UMAP.graph_` (lane sc-leftovers-1, 2026-11-28): the fit's fuzzy
-    simplicial set as the CSR tuple, built on first read by ONE native call
-    (UMAP_OP_FIT_GRAPH: the fit's graph body and supervised intersection
-    over the fit's words and its retained training copy, in the fitted
-    mode's image) and kept until the next fit. The fit itself makes no
-    graph arrays. AttributeError before a fit (and on a loaded model:
-    `graph_` is not saved)."""
-    classical_connect_numpy(context)
-    var nk = mani_keys()
-    var cached = py_get(settings.fields, nk[].k__umap_graph_cache, PythonObject(None))
-    if cached is not None:
-        return cached
-    var record = py_get(settings.fields, nk[].k__umap_graph_record, PythonObject(None))
-    if record is None:
-        raise Error("AttributeError: 'UMAP' object has no attribute 'graph_'")
-    var fitted_mode = record[4]
-    var mode = String(py=fitted_mode)
-    var binding = estimator_binding_routed(model, fitted_mode, "_mojolearn_umap", mani_route_context(context), False)
-    var key = _umap_check_mode(binding, mode, "UMAP binary numeric mode disagrees with fitted mode")
-    var training_pin = ArrayPin()
-    var training = _umap_state(mani_field(settings.fields, nk[].k__transform_training, "_transform_training"),
-                               "training", context, training_pin)
-    var n = training.source.rows
-    var d = training.source.cols
-    var cfg = _umap_config_words(record[0], record[1])
-    var neighbors = Int(py=record[2])
-    var target = record[3]
-    var target_words = UmapTargetWords.none()
-    var target_k = cfg.n_neighbors
-    var target_values = PythonObject(None)
-    if not (target is None):
-        target_values = target[4]
-        target_k = Int(py=target[2])
-        target_words = UmapTargetWords(Int(py=target[0]), Int(py=target[1]), target_k, Float64(py=target[3]),
-                                       Int(py=classical_address(target_values)))
-    var cap = umap_graph_capacity(n, cfg.n_neighbors, target_words.kind, target_k)
-    var g_stores = umap_graph_stores(n, cap)
-    var ptr_address = umap_store_address(g_stores[0])
-    var idx_address = umap_store_address(g_stores[1])
-    var val_address = umap_store_address(g_stores[2])
-    var entry = umap_ops_entry(key)
-    var training_address = training.source.addr
-    var edges = 0
-    with GILReleased(Python()):
-        edges = umap_fit_graph_call(entry, training_address, n, d, cfg, target_words, neighbors, ptr_address,
-                                    idx_address, val_address)
-    _ = target_values  # keep the Python object alive through the native call above
-    _ = training  # keep the Python object alive through the native call above
-    _ = training_pin^  # the pin held the training copy through RUN
-    # `b`: the builtins manifold_operation admitted for this call (lane perf-fix-12a: no per-call NativeModules)
-    var graph = umap_graph_pack(g_stores, n, cap, b, context)
-    _ = edges  # the pack reads the count from indptr[n] and refuses one past the capacity
-    py_setitem(settings.fields, nk[].k__umap_graph_cache, graph)
-    return graph
+# TOMBSTONE-NOTE (audit lane A5, wave 5 second run): `umap_graph_attribute` (`UMAP.graph_`) is gone: the attribute is
+# providers/python/member_manifold_boundary_door.mojo `umap_public_graph`, UNPACK -> the UMAP member's
+# MANIFOLD_GRAPH_OUT (core/manifold_member.mojo: the same `umap_fit_graph_call` on the same words) -> the same
+# PACK (`umap_graph_pack`), the three final stores handed over as a table of their addresses. Recoverable at the
+# parent of the switch commit.
 
 
 def _umap_concat_tuple(config: PythonObject, extras: PythonObject) raises -> PythonObject:

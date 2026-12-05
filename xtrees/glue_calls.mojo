@@ -28,7 +28,8 @@ from xtrees.glue_abi import (
     XT_PSHAP_VALUES, XT_PSHAP_DSYNTH, XT_PSHAP_DVALUES, XT_PSHAP_VALUES_LINEAR, XT_AGN_MODEL_LOAD,
     XT_AGN_MODEL_RELEASE, XT_KSHAP_SOLVE_MODEL, XT_PSHAP_VALUES_MODEL, XT_AGN_POOL_RELEASE, XT_BLOCK_MEAN, XT_LOGIT,
     XT_KSHAP_SOLVE_LINEAR, XT_IMPORT_SHAP_PREPARE, XT_IMPORT_SHAP_CONTRIBS, XT_IMPORT_SHAP_RELEASE,
-    XT_IMPORT_LOAD, XT_IMPORT_TEXTS, XT_IMPORT_PREDICT,
+    XT_SPREAD_LEAVES, XT_TREE_SHAP_PREPARE, XT_TREE_SHAP_VALUES, XT_TREE_SHAP_INTERACTIONS, XT_IMPORT_LOAD,
+    XT_IMPORT_TEXTS, XT_IMPORT_PREDICT,
 )
 
 
@@ -523,9 +524,11 @@ def xt_import_shap_release(glue: EntryRef, handle: Int) raises:
     _ = _xt_ints(glue, XT_IMPORT_SHAP_RELEASE, List[Int](), params)
 
 
-def xt_import_load(glue: EntryRef, text: Int, nbytes: Int, is_path: Bool, format: Int, meta: Int) raises -> Int:
-    """ImportedTreeModel's load (lane typed-core-L9 wave 6): the model text (or its path) as `nbytes` UTF-8 bytes at
-    `text`, its meta words into `meta` (Int32 IMP_META_WORDS); returns the model's handle."""
+def xt_import_load_utf8(glue: EntryRef, text: Int, nbytes: Int, is_path: Bool, format: Int, meta: Int) raises -> Int:
+    """XT_IMPORT_LOAD over borrowed bytes (ImportedTreeModel's construction, lane typed-core-L9 wave 6): the model
+    text (or its path) as `nbytes` UTF-8 bytes at `text` (a str's own buffer, no copy in the door), its meta words
+    into `meta` (Int32 IMP_META_WORDS); returns the model's handle. `xt_import_load` below is the same operation over
+    a String."""
     var addrs: List[Int] = [text, meta]
     var params: List[Int] = [nbytes, 1 if is_path else 0, format]
     return _xt_ints(glue, XT_IMPORT_LOAD, addrs, params)
@@ -548,6 +551,53 @@ def xt_import_predict(glue: EntryRef, handle: Int, x: Int, dst: Int, n: Int, d: 
     var floats: List[Float64] = [Float64(handle), Float64(n), Float64(d), Float64(kind), Float64(t0), Float64(t1),
                                  Float64(1 if missing_set else 0), missing]
     return xt_glue(glue, XT_IMPORT_PREDICT, addrs, ints, floats)
+
+
+# ---- TreeExplainer (wave 6 lane L3e; xtrees/glue_runs.mojo, the former by-name explainer exports).
+
+
+def xt_spread_leaves(glue: EntryRef, vals: Int, offs: Int, dst: Int, nn: Int, trees: Int, k: Int) raises -> Int:
+    var addrs: List[Int] = [vals, offs, dst]
+    var params: List[Int] = [nn, trees, k]
+    return _xt_ints(glue, XT_SPREAD_LEAVES, addrs, params)
+
+
+def xt_tree_shap_prepare(glue: EntryRef, forest: List[Int], tscale: Int, bg: Int, cover: Int, ev: Int, meta: Int,
+                         params: List[Int]) raises -> Int:
+    """params = [nb, d, n_trees, k, n_nodes]; returns the retained cache handle (GPU column) or 0 (CPU column)."""
+    var addrs: List[Int] = [forest[0], forest[1], forest[2], forest[3], forest[4], tscale, bg, cover, ev, meta]
+    return _xt_ints(glue, XT_TREE_SHAP_PREPARE, addrs, params)
+
+
+def xt_tree_shap_values(glue: EntryRef, forest: List[Int], tscale: Int, cover: Int, x: Int, dst: Int,
+                        params: List[Int], interactions: Bool) raises -> Int:
+    """params = [n, d, n_trees, k, n_nodes, slots, width]: phi (or, `interactions`, the interaction values)."""
+    var addrs: List[Int] = [forest[0], forest[1], forest[2], forest[3], forest[4], tscale, cover, x, dst]
+    return _xt_ints(glue, XT_TREE_SHAP_INTERACTIONS if interactions else XT_TREE_SHAP_VALUES, addrs, params)
+
+
+def xt_shap_handle_values(glue: EntryRef, op: Int, handle: Int, x: Int, dst: Int, n: Int, slots: Int,
+                          width: Int) raises -> Int:
+    """One of XT_TREE_SHAP_CACHE_VALUES / _CACHE_INTERACTIONS / XT_IMPORT_SHAP_VALUES / _INTERACTIONS over a
+    retained handle."""
+    var addrs: List[Int] = [x, dst]
+    var params: List[Int] = [handle, n, slots, width]
+    return _xt_ints(glue, op, addrs, params)
+
+
+def xt_handle_release(glue: EntryRef, op: Int, handle: Int) raises:
+    """One of XT_TREE_SHAP_CACHE_RELEASE / XT_IMPORT_SHAP_RELEASE / _RELEASE_MODEL / XT_IMPORT_RELEASE."""
+    var params: List[Int] = [handle]
+    _ = _xt_ints(glue, op, List[Int](), params)
+
+
+def xt_import_load(glue: EntryRef, text: String, is_path: Bool, format: Int, meta: Int) raises -> Int:
+    """A model text (or path) parsed under a new imported-model handle; meta int32 words written."""
+    var addrs: List[Int] = [Int(text.unsafe_ptr()), meta]
+    var params: List[Int] = [text.byte_length(), 1 if is_path else 0, format]
+    var handle = _xt_ints(glue, XT_IMPORT_LOAD, addrs, params)
+    _ = text  # the run read its bytes through the address above
+    return handle
 
 
 def xt_pshap_values_model(glue: EntryRef, x: Int, phi: Int, params: List[Int]) raises -> Int:

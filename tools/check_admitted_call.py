@@ -331,13 +331,17 @@ DEBT = {
     'bindings/neighbors_ann_native_door.mojo': {'native_loaded_module': 9},
     'bindings/neighbors_ann_query_native_door.mojo': {'native_loaded_module': 3},
     'bindings/neighbors_fp_knn_door.mojo': {'native_loaded_module': 1},
-    'bindings/neighbors_graph_native_door.mojo': {'native_loaded_module': 6},
+    # 6 -> 4: SVGP fit's operator.le and Louvain fit's operator.lt reads moved with `_svgp_fit` / `_louvain_fit` to
+    # providers/python/xneighbors_public_door.mojo (wave 5b).
+    'bindings/neighbors_graph_native_door.mojo': {'native_loaded_module': 4},
     'bindings/neighbors_knn_native_door.mojo': {'cpython': 2, 'native_loaded_module': 5},
     'bindings/neighbors_local_native_door.mojo': {'native_loaded_module': 3},
     'bindings/neighbors_lp_query_unpack.mojo': {'native_loaded_module': 2},
     'bindings/neighbors_semi_native_door.mojo': {'native_loaded_module': 6},
     'providers/python/select_public_door.mojo': {'native_loaded_module': 1},
-    'providers/python/xneighbors_public_door.mojo': {'native_loaded_module': 2},
+    # +2 (wave 5b): SVGP fit's operator.le and Louvain fit's operator.lt reads, moved with `_svgp_fit` / `_louvain_fit`
+    # from bindings/neighbors_graph_native_door.mojo.
+    'providers/python/xneighbors_public_door.mojo': {'native_loaded_module': 4},
     'bindings/neighbors_spatial_native_door.mojo': {'native_loaded_module': 5},
     'bindings/neural_labels_native_unpack.mojo': {'cpython': 4},
     'bindings/neural_prefill_native_door.mojo': {'native_loaded_module': 5},
@@ -385,7 +389,13 @@ DEBT = {
     'bindings/prep_classify_common_door.mojo': {'native_loaded_module': 1},
     'bindings/prep_composition_lifecycle_door.mojo': {'cpython': 1, 'native_loaded_module': 2},
     'bindings/prep_context_native_door.mojo': {'native_loaded_module': 2},
-    'bindings/prep_encode_native_door.mojo': {'cpython': 3, 'native_loaded_module': 5},
+    'bindings/prep_encode_native_door.mojo': {'cpython': 2, 'native_loaded_module': 2},
+    # lane pyout-w5-L6 (wave 5b): the door's `_target_check` moved here unchanged (the door's 3 -> 2)
+    'bindings/prep_target_unpack.mojo': {'native_loaded_module': 1},
+    # lane pyout-w5-L6 (wave 5b): the door's `_onehot_caller_location` (cpython) and its two builtins reads
+    # (`_num_text`, the unknown-category warning's UserWarning) moved here with OrdinalEncoder / OneHotEncoder
+    # (the door's cpython 3 -> 2, native_loaded_module 5 -> 3)
+    'providers/python/prep_encoder_public_door.mojo': {'cpython': 1, 'native_loaded_module': 2},
     # lane pyout-w5-L6: the door's `_is_bool` / `_cmp` moved here unchanged (the door's 7 -> 5)
     'bindings/prep_encode_cats_unpack.mojo': {'native_loaded_module': 2},
     # lane pyout-w4g-L6: the door's `_is_str` / `_is_float` / `_real_like` moved here unchanged (the door's 13 -> 10);
@@ -452,7 +462,8 @@ DEBT = {
     'bindings/svc_kernel_params_unpack.mojo': {'native_loaded_module': 1},
     'bindings/svc_linear_boundary_unpack.mojo': {'native_loaded_module': 3},
     'bindings/svc_score_boundary_door.mojo': {'cpython': 1},
-    'bindings/svm_mixture_native_door.mojo': {'native_loaded_module': 3},
+    # 3 -> 2: GaussianMixture.sample's operator read moved with `_gmm_sample` to member_xcluster_public_door (wave 5b).
+    'bindings/svm_mixture_native_door.mojo': {'native_loaded_module': 2},
     'bindings/tokenizer_public_native_door.mojo': {'cpython': 12, 'native_loaded_module': 11},
     'bindings/torch_parameter_form_pack.mojo': {'native_loaded_module': 1},
     'bindings/training_cross_entropy_native_door.mojo': {'native_loaded_module': 1},
@@ -552,8 +563,9 @@ DEBT = {
     # The MeanShift bandwidth refusal's builtins.format read, moved from cluster_fit_public_native_unpack (wave 4e);
     # MiniBatchKMeans partial_fit's hasattr, ne, getattr and add reads, moved with its UNPACK and PACK (wave 4f);
     # the GaussianMixture option-parity and default queries' operator.ne feature-count reads, moved with
-    # `_gmm_ext_score` and `_gmm_score_call` (wave 4h).
-    'providers/python/member_xcluster_public_door.mojo': {'native_loaded_module': 7},
+    # `_gmm_ext_score` and `_gmm_score_call` (wave 4h); GaussianMixture.sample's operator read, moved with
+    # `_gmm_sample` from bindings/svm_mixture_native_door.mojo (wave 5b).
+    'providers/python/member_xcluster_public_door.mojo': {'native_loaded_module': 8},
     'providers/python/member_xdecomp_boundary_door.mojo': {'native_loaded_module': 9},  # +1: FastICA's whiten test moved here from the deleted bindings/ica_native_unpack.mojo (wave 4b); +1: LocallyLinearEmbedding's refusal words ('.3g') moved here from the deleted `_lle_fit` (wave 4h); +1: Isomap's disconnected-graph warning from the deleted `_iso_fit` (wave 4i); +1: LatentDirichletAllocation's learning_method test from the deleted `lda_fit` (wave 5)
     'providers/python/member_xlinear_boundary_door.mojo': {'cpython': 1},
     'providers/python/member_xneighbors_boundary_door.mojo': {'native_loaded_module': 2},

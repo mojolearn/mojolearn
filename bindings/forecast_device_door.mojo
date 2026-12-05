@@ -8,9 +8,10 @@ from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_item
-from bindings.py_typed_call import py_call_typed
+from bindings.base_helpers_key_unpack import base_helpers_key
 from bindings.xseq_keys_unpack import xseq_keys
-from bindings.xseq_native_common_door import XF32P, xseq_base
+from bindings.xseq_native_common_door import XF32P
+from core.base_helpers_calls import base_all_finite_f32
 from core.family_cast_impl import family_min_f32
 from core.host_finite_scan import host_all_finite_f32
 from providers.python.device_route_boundary_door import device_admit
@@ -34,15 +35,24 @@ def forecast_finite(cpu_table: Bool, address: PythonObject, size: Int, context: 
     beside a GPU set (`cpu_table`) scans on the host's cores: the process
     base binding is the GPU image's, and nothing of a `device="cpu"`
     estimator runs on a device its caller did not name. Every other route
-    keeps the base binding's `all_finite_f32`, as before."""
+    keeps the base binding's `all_finite_f32`, now through the base helper
+    table's typed operation (BH_ALL_FINITE_F32, core/base_helpers_calls.mojo
+    `base_all_finite_f32`; lane L10, wave 6): the same body (the device scan,
+    else the host pass), the GIL released around it as the export released
+    it, no CPython call. One scan per fit, as before."""
     if cpu_table:
         var words = XF32P(unsafe_from_address=Int(py=address))
         var answer = False
         with GILReleased(Python()):
             answer = host_all_finite_f32(words, size)
         return answer
-    # call-table: base helper
-    return Bool(py=py_call_typed(xseq_base(context, "all_finite_f32"), address, PythonObject(size)))
+    var start = Int(py=address)
+    var nk = xseq_keys()
+    var base = base_helpers_key(py_item(context, nk[].k_xseq_base))
+    var answer = False
+    with GILReleased(Python()):
+        answer = base_all_finite_f32(base, start, size)
+    return answer
 
 
 def forecast_positive_host(address: Int, size: Int) -> Bool:

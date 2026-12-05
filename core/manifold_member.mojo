@@ -120,7 +120,7 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.neighbors_entry_table_umap import (
     UmapConfigWords, UmapTargetWords, umap_fit_call, umap_fit_ex_call, umap_transform_call,
     UMAP_TAIL_LEGACY, UMAP_TAIL_RATES, UMAP_TAIL_EXTRAS, UMAP_FIT_WORD_COMPONENTS,
-    UMAP_FIT_WORD_IVF, umap_fit_supplied_call,
+    UMAP_FIT_WORD_IVF, umap_fit_supplied_call, umap_fit_graph_call,
 )
 from x_ann.mani_umap_run import (
     umap_check_input, umap_check_neighbors, umap_check_spectral_samples, umap_continuous_target_dims,
@@ -184,6 +184,19 @@ comptime MANIFOLD_FIT_GRAPH = 18014398509481984     # 2^54
 comptime MANIFOLD_GRAPH_WORDS = 10
 #: TRANSFORM: the caller's `dst` is zero-filled already (a new public Array): the zero copy is not made again.
 comptime MANIFOLD_DST_ZEROED = 36028797018963968    # 2^55
+#: TRANSFORM of `UMAP.graph_` (audit lane A5, wave 5 second run; family-local, L5's range; default off): the old
+#: attribute door's one typed call (bindings/mani_umap_native_door.mojo `umap_graph_attribute`, recoverable at the
+#: parent of the switch commit: `umap_fit_graph_call` over the fit's words and its training rows), moved unchanged.
+#: Needs no state (`call.state` 0 is accepted): X is the training rows the caller admitted (host float32 n x d);
+#: `call.params` holds MANIFOLD_GRAPH_OUT_WORDS Int words [n_neighbors, n_components, n_epochs, min_dist,
+#: spread, set_op_mix_ratio, local_connectivity, seed, learning_rate, repulsion_strength, negative_sample_rate,
+#: metric code, metric argument, a, b, target kind, target dims, target_n_neighbors, target_weight, the target
+#: values' address, the neighbor search code] (the float ones as their exact float64 bits); THE DESTINATION AS A
+#: TABLE OF STORE ADDRESSES: `call.dst.data` is the address of four host Int words [the indptr int64 store, the
+#: indices int32 store, the data float32 store, their capacity] (MEMBER_I64, 1 x 4), the caller's three final
+#: stores, which the entry writes in place as it wrote the door's; the edge count comes back in `call.out_cols`.
+comptime MANIFOLD_GRAPH_OUT = 72057594037927936     # 2^56
+comptime MANIFOLD_GRAPH_OUT_WORDS = 21
 #: The curve's two words in the state (past the thirty-three NEW words) and its block.
 comptime MF_CURVE_WORD = 33
 comptime MF_BLOCK_CURVE = MEMBER_BLOCK_FAMILY + 2
@@ -863,6 +876,31 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].fitted = True
 
 
+@always_inline
+def _word_f64(word: Int) -> Float64:
+    """A float setting carried as its exact float64 bits in an Int word (MANIFOLD_GRAPH_OUT)."""
+    return bitcast[DType.float64](Int64(word))
+
+
+def _graph_out(call: _CallPtr) raises:
+    """MANIFOLD_GRAPH_OUT (`UMAP.graph_`): the old attribute door's `umap_fit_graph_call`, the same words, the
+    caller's training rows and its three final stores (THE DESTINATION AS A TABLE OF STORE ADDRESSES). No state,
+    no copy: the entry writes the stores in place; the caller trims and wraps them as the door did."""
+    if call[].param_count != MANIFOLD_GRAPH_OUT_WORDS or not call[].params:
+        raise Error("member ABI: a UMAP graph_ call takes twenty-one words (the fit's config, extras and target "
+            + "words, the neighbor search code)")
+    _dense(call[].x, "the training rows")
+    if call[].dst.data == 0 or call[].dst.dtype != MEMBER_I64 or call[].dst.rows * call[].dst.cols != 4:
+        raise Error("member ABI: a UMAP graph_ call's dst is the table of its three store addresses and capacity")
+    var w = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].params)
+    var cfg = UmapConfigWords(w[0], w[1], w[2], _word_f64(w[3]), _word_f64(w[4]), _word_f64(w[5]), _word_f64(w[6]),
+        w[7], _word_f64(w[8]), _word_f64(w[9]), w[10], w[11], _word_f64(w[12]), _word_f64(w[13]), _word_f64(w[14]))
+    var target = UmapTargetWords(w[15], w[16], w[17], _word_f64(w[18]), w[19])
+    var table = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
+    call[].out_cols = umap_fit_graph_call(call[].route.entry.call, call[].x.data, call[].x.rows, call[].x.cols, cfg,
+                                          target, w[20], table[0], table[1], table[2])
+
+
 def _manifold_member(operation: Int, address: Int) raises -> Int:
     var call = _CallPtr(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
@@ -923,6 +961,10 @@ def _manifold_member(operation: Int, address: Int) raises -> Int:
         call[].classes = 0
         call[].out_cols = components
         call[].out_dtype = MEMBER_F32
+        return 0
+    if operation == MEMBER_OP_TRANSFORM and (call[].flags & MANIFOLD_GRAPH_OUT) != 0:
+        # `UMAP.graph_` (stateless; every other TRANSFORM pays this one test)
+        _graph_out(call)
         return 0
     var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
     if operation == MEMBER_OP_FIT:

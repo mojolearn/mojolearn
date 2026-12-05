@@ -75,10 +75,14 @@ PARTIAL_FIT continues the imported optimizer block. y is the float32 target
 (one row per sequence, one per step with output="sequence"; a classifier's
 codes, `call.classes` its output count); sample weights in `call.weights`.
 PARTIAL_FIT is one epoch and keeps the optimizer block (3 P + 4 words).
-PREDICT (regressor) / PREDICT_PROBA (classifier scores) read ten words: [0]
+PREDICT (regressor) / PREDICT_PROBA (classifier scores) read eleven words: [0]
 directions; [1] output="sequence"; [2] 1: the options form of RNN_PREDICT;
 [3] lengths, [4] h_0, [5] c_0, [6] h_n, [7] c_n (final-state buffers), [8]
-the hidden-sequence buffer, or 0; [9] 1: fill it. `dst` is (n, or n T) x
+the hidden-sequence buffer, or 0; [9] 1: fill it; [10] the caller's
+predict_chunk, read by the public predict per call as the old door read it
+(lane L7c, wave 6): the kernel refuses one below 1 in its own words, and NEW
+word [8] is not read on this form (the public fit does not read
+predict_chunk, as the old fit did not). `dst` is (n, or n T) x
 outputs. IMPORT_DONE reads one word, the directions, for the layout check.
 Option blocks, EXPORT: `MEMBER_BLOCK_FAMILY + 2` float32 the validation
 curve (epochs + 2 words: losses, epochs run, best epoch; empty without
@@ -160,7 +164,7 @@ comptime _BLOCK_LOOP = MEMBER_BLOCK_FAMILY + 4096
 comptime _FIT_WORDS = 20
 comptime _FIT_STREAM_WORDS = 32
 comptime _BLOCK_STREAM = MEMBER_BLOCK_FAMILY + 4
-comptime _PREDICT_WORDS = 10
+comptime _PREDICT_WORDS = 11
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -637,7 +641,7 @@ def _forward_options(slot: _SlotP, call: _CallP, dst: Int) raises:
     if call[].row_index.rows > 0:
         raise Error("TypeError: an " + estimator + " member's public predict reads whole host views")
     if call[].param_count != _PREDICT_WORDS or not call[].params:
-        raise Error("member ABI: a recurrent member's public predict takes ten option words")
+        raise Error("member ABI: a recurrent member's public predict takes eleven option words")
     var o = _F64P(unsafe_from_address=call[].params)
     var steps_t = _sequences(call[].x, estimator)
     var features = Int(slot[].scalars[2])
@@ -646,7 +650,7 @@ def _forward_options(slot: _SlotP, call: _CallP, dst: Int) raises:
             + String(features))
     var ints = _ints(slot)
     var task = 1 if slot[].classifier else 0
-    var chunk = Int(slot[].words[8])
+    var chunk = Int(o[10])  # the caller's predict_chunk of this call (word [10]); NEW word [8] is not read here
     var want_seq = o[9] != 0.0
     if o[2] == 0.0:
         var n_params = xseq_run_rnn_layout(ints, len(slot[].params))
@@ -675,7 +679,7 @@ def _predict_options(slot: _SlotP, call: _CallP, scores: Bool) raises:
     var steps_t = _sequences(call[].x, estimator)
     var outputs = Int(slot[].scalars[3]) if slot[].fitted else 0
     if call[].param_count != _PREDICT_WORDS or not call[].params:
-        raise Error("member ABI: a recurrent member's public predict takes ten option words")
+        raise Error("member ABI: a recurrent member's public predict takes eleven option words")
     var seq_out = _F64P(unsafe_from_address=call[].params)[1] != 0.0
     if call[].dst.rows != call[].x.rows * (steps_t if seq_out else 1) or call[].dst.cols != outputs:
         raise Error("ValueError: the prediction buffer holds one row of outputs per sequence (per step with "
