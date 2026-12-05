@@ -1240,6 +1240,46 @@ def _fa_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) rai
     return call.state
 
 
+def _fa_state_read(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
+    """IMPORT on the public hold's miss, as every old query read the state (f2ed0dbf1e
+    bindings/fa_native_unpack.mojo `fa_query` :156-160): components_ (py_item), noise_variance_ and mean_
+    (decomp_attr: Python's AttributeError when absent), each admit_x with its finite test, in that order; the
+    count and width from the admitted components_; n_iter_ (read by no query) 0 when it does not convert."""
+    var call = member_new(plan)
+    var scalars = List[Float64]()
+    try:
+        var w = admit_x(py_item(fields, "components_"), 2, "components_", context)
+        var nc = Int(py=w.shape[0])
+        var d = Int(py=w.shape[1])
+        _xd_import_words(plan, call, XDECOMP_BLOCK_COMPONENTS, Int(py=classical_address(w)), nc * d)
+        _ = w
+        var psi = admit_x(decomp_attr(model, fields, "noise_variance_"), 1, "noise_variance_", context)
+        _xd_import_words(plan, call, XDECOMP_BLOCK_COMPONENTS + 1, Int(py=classical_address(psi)),
+                         Int(py=psi.shape[0]))
+        _ = psi
+        var mean = admit_x(decomp_attr(model, fields, "mean_"), 1, "mean_", context)
+        _xd_import_words(plan, call, XDECOMP_BLOCK_COMPONENTS + 2, Int(py=classical_address(mean)),
+                         Int(py=mean.shape[0]))
+        _ = mean
+        var iterations = Float64(0.0)
+        var iterations_source = py_get(fields, "n_iter_")
+        if iterations_source is not None:
+            try:
+                iterations = Float64(decomp_int(iterations_source))
+            except:
+                iterations = 0.0
+        scalars = [Float64(nc), Float64(d), iterations, 0.0]
+        call.block = MEMBER_BLOCK_SCALARS
+        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
+        call.flags = MEMBER_IMPORT_DONE
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    except error:
+        member_free(plan, call)
+        raise error
+    _ = len(scalars)
+    return call.state
+
+
 # ---------------------------------------------------------------- the dictionary-learning kit
 
 
@@ -1603,6 +1643,62 @@ def _mcd_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, of
     try:
         _import(plan, call, fields, "location_", 1, XDECOMP_BLOCK_COMPONENTS, context)
         _import(plan, call, fields, "_precision", 2, XDECOMP_BLOCK_COMPONENTS + 1, context)
+        call.block = MEMBER_BLOCK_SCALARS
+        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
+        call.flags = MEMBER_IMPORT_DONE
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    except error:
+        member_free(plan, call)
+        raise error
+    _ = len(scalars)
+    return call.state
+
+
+# MinCovDet / EllipticEnvelope public hold callers (`_mcd_hold`'s `reads`).
+comptime _MCD_READS_X = 1  # score / mahalanobis / score_samples / decision / predict: location_ then _precision
+comptime _MCD_READS_PRECISION = 2  # get_precision: _precision alone
+
+
+def _mcd_state_read(fields: PythonObject, context: PythonObject, plan: MemberPlan, reads: Int,
+    mut location_stood: Bool) raises -> Int:
+    """IMPORT on a public hold miss (f2ed0dbf1e bindings/mcd_native_door.mojo `mcd_operation` :216-224, `_fitted`
+    :81): the fields the `reads` caller's old door read, admit_x of their own rank, in its order, WITHOUT the
+    finite scan here: that scan, in its words, is the member's per-call retest under MEMBER_STATE_UNTESTED
+    (`_mcd_retest`, `_derived_mcd`), which every public query sets. get_precision did not read location_: it comes
+    by `_xd_import_unread` (never refused; a stand-in sets `location_stood`, and such a state serves get_precision
+    only). p from the admitted _precision; dist_ (read by no query) its length when it has one; offset_ the call's
+    word."""
+    location_stood = False
+    var call = member_new(plan)
+    var scalars = List[Float64]()
+    try:
+        var p = 0
+        if reads == _MCD_READS_X:
+            var location = admit_x(py_item(fields, "location_"), 1, "location_", context, finite=False)
+            var precision = admit_x(py_item(fields, "_precision"), 2, "_precision", context, finite=False)
+            p = Int(py=precision.shape[0])
+            _xd_import_words(plan, call, XDECOMP_BLOCK_COMPONENTS, Int(py=classical_address(location)),
+                             Int(py=location.size))
+            _xd_import_words(plan, call, XDECOMP_BLOCK_COMPONENTS + 1, Int(py=classical_address(precision)),
+                             Int(py=precision.size))
+            _ = location
+            _ = precision
+        else:
+            var precision = admit_x(py_item(fields, "_precision"), 2, "_precision", context, finite=False)
+            p = Int(py=precision.shape[0])
+            _xd_import_words(plan, call, XDECOMP_BLOCK_COMPONENTS + 1, Int(py=classical_address(precision)),
+                             Int(py=precision.size))
+            _ = precision
+            location_stood = (_xd_import_unread(plan, call, fields, "location_", XDECOMP_BLOCK_COMPONENTS, p, context)
+                              == _UNREAD_STAND_IN)
+        var rows = Float64(0.0)
+        var dist = py_get(fields, "dist_")
+        if dist is not None:
+            try:
+                rows = Float64(Int(py=dist.shape[0]))
+            except:
+                rows = 0.0
+        scalars = [Float64(p), rows, 0.0]
         call.block = MEMBER_BLOCK_SCALARS
         call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
         call.flags = MEMBER_IMPORT_DONE
@@ -2725,12 +2821,13 @@ def fa_public_fit(model: PythonObject, source: PythonObject, transform: Bool, co
 def _fa_hold(model: PythonObject, fields: PythonObject, entries: PythonObject, mode: PythonObject,
     context: PythonObject) raises -> MemberHeldView:
     """UNPACK of THE VIEW HOLD: the held state when components_, noise_variance_ and mean_ are still its views;
-    else the fields imported ONCE into a new state (`_fa_state`), kept, and re-pointed to its views."""
+    else the fields imported ONCE into a new state (`_fa_state_read`, as the old queries read them), kept, and
+    re-pointed to its views."""
     var held = member_held_object_view(model, entries, context, _fa_keys(fields), List[Float64]())
     if held.published:
         return held^
     var plan = _table_public_plan(model, XDECOMP_KIND_FA, XDECOMP_FA_PARAM_COUNT, entries, mode, context)
-    var state = _fa_state(fields, context, plan)
+    var state = _fa_state_read(model, fields, context, plan)
     var owner = _fa_pack_views(model, fields, context, plan, state, entries, False)
     held.plan = plan^
     held.state = state
@@ -3104,8 +3201,10 @@ def _mcd_unfilled(shape: PythonObject, count: Int, context: PythonObject) raises
 
 
 def _mcd_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
-    entries: PythonObject, envelope: Bool, fit: Bool) raises -> PythonObject:
-    """PACK AS VIEWS: `state` to the estimator's held owner (one record write). `fit`: the old `mcd_fit` PACK in its
+    entries: PythonObject, envelope: Bool, fit: Bool, location_stood: Bool) raises -> PythonObject:
+    """`location_stood` (get_precision's import found no admissible location_): location_ is left as the user's
+    field, keyed as it is and pinned, and the state carries the word [_MCD_READS_PRECISION] (`_mcd_hold`).
+    PACK AS VIEWS: `state` to the estimator's held owner (one record write). `fit`: the old `mcd_fit` PACK in its
     order (raw_location_, raw_covariance_, raw_support_, location_, covariance_, _precision, precision_ (the same
     object, or None without store_precision), support_, dist_, n_features_in_, offset_ for an EllipticEnvelope),
     the float32 arrays views of the state's blocks, the supports '<u1' copies. Not `fit` (the import fallback):
@@ -3125,17 +3224,28 @@ def _mcd_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
         raise error^
     var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_view.data)
     var p = Int(scalars[0])
-    var owner = member_held_object_keep(model, entries, context, entries, plan, state, List[Float64]())
+    var held_words = List[Float64]()
+    var left_location = PythonObject(None)
+    var pins = entries
+    if location_stood:
+        held_words.append(Float64(_MCD_READS_PRECISION))
+        left_location = py_get(fields, nk[].k_location_)
+        pins = Python.tuple(entries, left_location)
+    var owner = member_held_object_keep(model, entries, context, pins, plan, state, held_words^)
     var output = py_item(context, nk[].k_output_context)
     var location = member_view_array(owner, blocks[0].data, p, 0, "<f4", output)
     var precision = member_view_array(owner, blocks[1].data, p, p, "<f4", output)
     var keys = List[Int](capacity=4)
-    member_held_key(keys, location, blocks[0].data)
+    if location_stood:
+        _held_field_key(keys, left_location)
+    else:
+        member_held_key(keys, location, blocks[0].data)
     member_held_key(keys, precision, blocks[1].data)
     member_held_view_identify(owner, keys, List[Int]())
     if not fit:
         var previous = py_get(fields, nk[].k__precision)
-        py_setitem(fields, nk[].k_location_, location)
+        if not location_stood:
+            py_setitem(fields, nk[].k_location_, location)
         py_setitem(fields, nk[].k__precision, precision)
         if previous is not None and py_get(fields, nk[].k_precision_) is previous:
             py_setitem(fields, nk[].k_precision_, precision)
@@ -3212,7 +3322,7 @@ def mcd_public_fit(model: PythonObject, source: PythonObject, envelope: Bool, pr
     except error:
         member_free(plan, call)
         raise error^
-    var owner = _mcd_pack_views(model, fields, context, plan, call.state, entries, envelope, True)
+    var owner = _mcd_pack_views(model, fields, context, plan, call.state, entries, envelope, True, False)
     _ = x
     _ = owner
     if not predict:
@@ -3221,10 +3331,10 @@ def mcd_public_fit(model: PythonObject, source: PythonObject, envelope: Bool, pr
 
 
 def _mcd_hold(model: PythonObject, fields: PythonObject, entries: PythonObject, mode: PythonObject, envelope: Bool,
-    context: PythonObject) raises -> MemberHeldView:
+    context: PythonObject, reads: Int) raises -> MemberHeldView:
     """THE VIEW HOLD: the held state when location_ and _precision are still its views (for this route's table);
-    else both imported ONCE (`_mcd_state`; offset_ is the call's word, so its absence refuses nothing here), kept
-    and re-pointed to the new state's views."""
+    else both imported ONCE (`_mcd_state_read`, as the `reads` caller's old door read them; offset_ is the call's
+    word, so its absence refuses nothing here), kept and re-pointed to the new state's views."""
     var nk = mcd_keys()
     var keys = List[Int](capacity=4)
     _held_field_key(keys, py_get(fields, nk[].k_location_))
@@ -3232,10 +3342,16 @@ def _mcd_hold(model: PythonObject, fields: PythonObject, entries: PythonObject, 
     var held = member_held_object_view(model, entries, context, keys, List[Float64]())
     if held.published:
         return held^
+    # a state get_precision imported with a stand-in location_ serves get_precision only (its word [reads])
+    var partial_words: List[Float64] = [Float64(reads)]
+    held = member_held_object_view(model, entries, context, keys, partial_words)
+    if held.published:
+        return held^
     var plan = _kit_public_plan(model, XDECOMP_KIND_ENVELOPE, XDECOMP_ENVELOPE_PARAM_COUNT, entries, mode, context)
     plan.params[4] = 1.0 if envelope else 0.0  # the member's EllipticEnvelope marker (no fit reads it here)
-    var state = _mcd_state(fields, context, plan, True)
-    held.keeper = _mcd_pack_views(model, fields, context, plan, state, entries, envelope, False)
+    var location_stood = False
+    var state = _mcd_state_read(fields, context, plan, reads, location_stood)
+    held.keeper = _mcd_pack_views(model, fields, context, plan, state, entries, envelope, False, location_stood)
     held.plan = plan^
     held.state = state
     held.published = True
@@ -3257,7 +3373,7 @@ def mcd_public_query(model: PythonObject, source: PythonObject, operation: Int, 
     if operation == MCD_OPN_GET_PRECISION:
         # the old get_precision ran with no query model: _precision admitted every call (MEMBER_STATE_UNTESTED),
         # never frozen, never uploaded
-        var held = _mcd_hold(model, fields, entries, mode, envelope, context)
+        var held = _mcd_hold(model, fields, entries, mode, envelope, context, _MCD_READS_PRECISION)
         var p = Int(py=py_item(fields, nk[].k__precision).shape[0])
         var out = _mcd_unfilled(Python.tuple(p, p), p * p, context)
         var call = MemberCall(held.plan.route, held.state)
@@ -3270,7 +3386,7 @@ def mcd_public_query(model: PythonObject, source: PythonObject, operation: Int, 
         return out
     var x = kit_input(source, "X", context)
     var n = Int(py=x.shape[0])
-    var held = _mcd_hold(model, fields, entries, mode, envelope, context)
+    var held = _mcd_hold(model, fields, entries, mode, envelope, context, _MCD_READS_X)
     var flags = held.plan.route.flags
     if (flags & XDECOMP_ROUTE_KIT_RESIDENT) != 0 and (flags & XDECOMP_ROUTE_POOL) != 0:
         # the member keeps their device copies (`_kit_operand`): frozen at the first query, as the old door
