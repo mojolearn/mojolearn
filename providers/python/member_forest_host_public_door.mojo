@@ -123,8 +123,12 @@ def host_forest_public_operation(model: PythonObject, fields: PythonObject, oper
         # The door held the GIL around the grove engine.
         _ = member_call(held.plan.member, op, call)
     else:
-        with GILReleased(Python()):  # the door released the GIL around fh_vote; the member is GIL-free
-            _ = member_call(held.plan.member, op, call)
+        try:
+            with GILReleased(Python()):  # the door released the GIL around fh_vote; the member is GIL-free
+                _ = member_call(held.plan.member, op, call)
+        except error:
+            _ = held.keeper  # OBLIGATION 1 (R3-SHR doubt 1): named on the refusal path, past the window
+            raise error^
     _ = held.keeper  # the owner (and the state) stay alive through the call above
     _ = x^  # the admitted input lives through the member call
     if operation == "host_tree_vote":

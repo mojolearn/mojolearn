@@ -636,8 +636,12 @@ def _public_score(model: PythonObject, X: PythonObject, want: Int, wide: Bool,
     else:
         call.dst = MemberMatrix(trees_address(values), n_query, 1, MEMBER_F64 if wide_out else MEMBER_F32)
     var py = Python()
-    with GILReleased(py):
-        _ = member_call(held.plan.member, _public_operation(want), call)
+    try:
+        with GILReleased(py):
+            _ = member_call(held.plan.member, _public_operation(want), call)
+    except error:
+        _ = held.keeper  # OBLIGATION 1 (R3-SHR doubt 1): named on the refusal path, past the window
+        raise error^
     _ = held.keeper  # OBLIGATION 1: the owner (state and plan) stays named past the released window
     _ = x.array  # the lent query stays alive through the call above
     _ = values  # written through its address by the call above
@@ -665,9 +669,13 @@ def iforest_export_forest(model: PythonObject, context: PythonObject) raises -> 
     # As the door's two IF_OP_EXPORT calls: the sizes and the read-out with the GIL released, the five
     # Arrays allocated with it held, the copy into them with it released again.
     var blocks = List[MemberMatrix](capacity=5)
-    with GILReleased(py):
-        for i in range(5):  # driver-loop: over the five fixed forest blocks
-            blocks.append(_export(held.plan, call, MEMBER_BLOCK_FAMILY + i))
+    try:
+        with GILReleased(py):
+            for i in range(5):  # driver-loop: over the five fixed forest blocks
+                blocks.append(_export(held.plan, call, MEMBER_BLOCK_FAMILY + i))
+    except error:
+        _ = held.keeper  # OBLIGATION 1 (R3-SHR doubt 1): named on the refusal path, past the window
+        raise error^
     var parts = Python.list()
     var dests = List[Int](capacity=5)
     for i in range(5):  # driver-loop: over the five fixed forest blocks
