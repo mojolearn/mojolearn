@@ -1775,6 +1775,24 @@ def xcnn_res_handle(owner: PythonObject, name: String) raises -> Int:
     return owner.unchecked_downcast_value_ptr[XcnnResidentOwner]()[].table.handle(name)
 
 
+def xcnn_res_pop(owner: PythonObject, name: String) raises -> Int:
+    """`dev.h.pop(name, None)` of a native owner: the entry's handle (0: none), the entry removed; the caller frees
+    the handle (the graph attachment's run frees the old CSR views)."""
+    ref t = owner.unchecked_downcast_value_ptr[XcnnResidentOwner]()[].table
+    var at = t.find(name)
+    if at < 0:
+        return 0
+    var h = t.handles[at]
+    t.remove(at)
+    return h
+
+
+def xcnn_res_put(owner: PythonObject, name: String, handle: Int, count: Int) raises:
+    """`dev.h[name] = (handle, count)` of a native owner for a name it does not hold (popped before): appended, as
+    a new dict key."""
+    owner.unchecked_downcast_value_ptr[XcnnResidentOwner]()[].table.add(name, handle, count)
+
+
 def xcnn_res_words(owner: PythonObject, name: String) raises -> Int:
     """`dev.h[name][1]` of a native owner (the array's words), or 0 when it holds no such array."""
     ref t = owner.unchecked_downcast_value_ptr[XcnnResidentOwner]()[].table
