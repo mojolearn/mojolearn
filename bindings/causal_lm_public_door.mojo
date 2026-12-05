@@ -2352,11 +2352,15 @@ def _run(mut mods: NativeModules, words: CausalModelWords, held: PythonObject, m
 def _run_prepared(mut mods: NativeModules, words: CausalModelWords, held: PythonObject, model: PythonObject, ids: PythonObject, state: PythonObject,
                   mut call_layers: Optional[GenerationCallLayers], mut read_plan: Optional[LegacyGenerationReadPlan], remote_step: Bool,
                   admitted: Bool, retain_resident: Bool, resident_verdict: Int,
-                  resident_blocks: List[PythonObject], state_held: PythonObject) raises -> PythonObject:
+                  resident_blocks: List[PythonObject], state_held: PythonObject, state_checked: Bool = False) raises -> PythonObject:
     # `admitted`: the caller (the generation loop) already guarded the Array
     # class for this GIL-release window; do not repeat the full guard.
     # `state_held`: the state's native owner when the caller holds it for a
     # whole read (`GenerationHandle.state_held`), else None.
+    # `state_checked`: the caller made this forward's state check (`_state`,
+    # same words, same b and l) with nothing changed since: the read's first
+    # forward after `_read_typed` declined the read past its own `_state`
+    # (audit ALMS: the check ran twice on that read).
     if not admitted:
         _causal_array_guard()
     var shape = ids.shape
@@ -2364,7 +2368,7 @@ def _run_prepared(mut mods: NativeModules, words: CausalModelWords, held: Python
     var l = Int(py=shape[1])
     if read_plan:
         read_plan.value().positions(b, l)
-    else:
+    elif not state_checked:
         _state(mods, words, model, state, b, l)
     try:
         if words.parallel:
@@ -3495,9 +3499,17 @@ def _resident_read_cleanup(lm: PythonObject) raises:
 # Same kernels, same entries, same words, same order, and the same zero-filled inputs (a fresh Array was zero
 # filled; a reused native buffer is zeroed before each use exactly where the old Array was zero filled), so the
 # same picks for the same seed. Any check that would refuse at the first token (a layer the owner does not hold,
-# a resident-session word, a profile mismatch, a buffer shape, a weight refresh failure, no block session) makes
+# a resident-session word, a profile mismatch, a buffer shape, a weight refresh failure, no block session; and a
+# layer state two Transformer layers share, whose second profile check depends on the first layer's run) makes
 # UNPACK hand the read to the per-token loop unchanged, which refuses at the old place with the old side effects.
 # Not served here (unchanged): ParallelCausalLM, the resident route, uncaptured states, the decode program.
+
+
+# `_read_typed`'s two hand-offs to the per-token loop (audit ALMS): declined
+# before the first forward's state check, or after it (that loop's first
+# forward then does not repeat `_state`).
+comptime _TYPED_DECLINED = -1
+comptime _TYPED_DECLINED_CHECKED = -2
 
 
 struct CausalHostDecodeLayer(Copyable, Movable):
@@ -3794,20 +3806,32 @@ def _read_typed(mut mods: NativeModules, mut s: GenerationHandle, capacity: Int,
                 mut sampling: GenerationSamplingScratch, mut call_layers: Optional[GenerationCallLayers],
                 mut admission: Optional[NativeArrayAdmission]) raises -> Int:
     """The typed host decode loop of one read when it serves the read (the
-    tokens written, >= 0), else -1 with nothing changed but the first
-    token's own checks (`_state`, the block captures), which the per-token
-    loop then makes again at the same place. See the section header."""
+    tokens written, >= 0), else a hand-off to the per-token loop:
+    `_TYPED_DECLINED` (-1) before the first forward's state check, nothing
+    changed but the Array class admission, which that loop's first token
+    makes at this same place; `_TYPED_DECLINED_CHECKED` (-2) after it (the
+    loop's first forward then skips its `_state`, which would repeat this
+    one on unchanged words; audit ALMS), with nothing changed but the first
+    token's own UNPACK (the block captures, the owner's buffer words, block
+    sessions opened in layer order), which that loop makes again at the same
+    place. See the section header."""
     if capacity < 1 or s.done() or s.state_held is None or s.model_held is None:
-        return -1
+        return _TYPED_DECLINED
+    # The per-token loop's first act (its `if not admission:` at the top of
+    # the first token), at the same place: before the state check, before any
+    # UNPACK (audit ALMS: it stood after the plan build and the counter load,
+    # so its refusal left the profile words written and the counters loaded).
+    if not admission:
+        admission = NativeArrayAdmission(generation_array_context())
     var model_held = s.model_held
     var state_held = s.state_held
     var words = model_held.downcast_value_ptr[CausalModelOwner]()[].words.copy()
     if words.parallel or causal_resident_candidate(words):
-        return -1
+        return _TYPED_DECLINED
     if words.kind != CAUSAL_LAYER_TRANSFORMER and words.kind != CAUSAL_LAYER_MAMBA1 and words.kind != CAUSAL_LAYER_MAMBA2:
-        return -1
+        return _TYPED_DECLINED
     if not _legacy_read_captured(mods, s.model, s.state):
-        return -1
+        return _TYPED_DECLINED
     var b = len(s.finished)
     var l0 = Int(py=s.current.shape[1])
     # The first forward's state check, at its place (`_run_prepared` before its
@@ -3827,7 +3851,7 @@ def _read_typed(mut mods: NativeModules, mut s: GenerationHandle, capacity: Int,
         ref snapshot = model_held.downcast_value_ptr[CausalModelOwner]()[].snapshot.value()
         var route = snapshot.layer_route.copy()
         if not route.bound or route.kind != words.kind:
-            return -1
+            return _TYPED_DECLINED_CHECKED
         var state_owner = state_held.downcast_value_ptr[CausalStateOwner]()
         plan.kind = route.kind
         plan.b = b
@@ -3835,25 +3859,38 @@ def _read_typed(mut mods: NativeModules, mut s: GenerationHandle, capacity: Int,
         plan.v = snapshot.vocab
         plan.l = l0
         var d = plan.d
+        # Which unique layer states a Transformer layer already took (below).
+        var seen = List[Bool](length=len(state_owner[].layers), fill=False)
         for i in range(len(snapshot.layers)):  # driver-loop: over the model's layers, once per read
             var fields = causal_state_layer_unpack(mods, state_held, i, layer_states[i], route.kind)
             if fields is None:
-                return -1
+                return _TYPED_DECLINED_CHECKED
             if py_get(fields, nk[].k__resident_session) is not None:
-                return -1
+                return _TYPED_DECLINED_CHECKED
             ref layer = snapshot.layers[i]
             var slot = state_owner[].slots[i]
             var entry = CausalHostDecodeLayer()
             entry.slot = slot
             entry.zero_fill = not route.device_mamba
             if route.kind == CAUSAL_LAYER_TRANSFORMER:
+                # One layer state shared by two Transformer layers (a state the
+                # user built with one layer object twice): the old loop checks the
+                # second layer's profile words AFTER the first layer of the same
+                # token wrote its profile and its counter (`_causal_layer_run_owned`
+                # UNPACK interleaved with RUN), so it can refuse ("state arithmetic
+                # profile differs", "cached state requires arithmetic profile
+                # metadata") where this once-per-read check, on the values before
+                # the read, would not. Handed to the old loop (audit ALMS).
+                if seen[slot]:
+                    return _TYPED_DECLINED_CHECKED
+                seen[slot] = True
                 var profile_id = call.profiles[i]
                 var old_profile = py_get(fields, nk[].k_arithmetic_profile)
                 var cached = Int(py=py_item(fields, nk[].k_cached_tokens))
                 if old_profile is None and cached != 0 and call.changed[i]:
-                    return -1
+                    return _TYPED_DECLINED_CHECKED
                 if old_profile is not None and profile_id is not None and not Bool(py=old_profile == profile_id):
-                    return -1
+                    return _TYPED_DECLINED_CHECKED
                 if profile_id is not None:
                     profile_sets.append(i)
                 var layer_capacity = Int(py=py_item(fields, nk[].k_max_tokens))
@@ -3884,7 +3921,7 @@ def _read_typed(mut mods: NativeModules, mut s: GenerationHandle, capacity: Int,
                     entry.operation = NEURAL_BLOCK_SESSION_FORWARD_INT15 if op15 else NEURAL_BLOCK_SESSION_FORWARD
                     sessions.append(session)
                 else:
-                    return -1
+                    return _TYPED_DECLINED_CHECKED
                 report_arrays.append(PythonObject(None))
                 report_arrays.append(PythonObject(None))
                 plan.reports.append(0)
@@ -3903,7 +3940,7 @@ def _read_typed(mut mods: NativeModules, mut s: GenerationHandle, capacity: Int,
                     var m_params: List[Int] = [b, l0, d]
                     var profile = route.mamba1_profile
                     if Int(py=py_item(fields, nk[].k_profile_id)) != profile or not Bool(py=py_item(fields, nk[].k__nn34_usable)):
-                        return -1
+                        return _TYPED_DECLINED_CHECKED
                     # The counter as the old run read it (a value it could not read hands the read back).
                     _ = Int(py=py_item(fields, nk[].k_absolute_position))
                     if profile == 2:
@@ -3931,7 +3968,12 @@ def _read_typed(mut mods: NativeModules, mut s: GenerationHandle, capacity: Int,
                     m_addresses.append(0)
                     entry.report_count = b * nh * 64 * 128
                     for _ in range(2):  # small-loop(the two alternating h_last reports of one layer)
-                        var report = generation_array_unfilled([b, nh, 64, 128]) if route.device_mamba else generation_array([b, nh, 64, 128])
+                        # Unfilled: the loop zero-fills a report before each run that
+                        # writes it (`zero_fill`, the old fresh zero-filled Array per
+                        # run; a device Mamba's stays unfilled, as before). A zero fill
+                        # here as well was two more passes over b*nh*64*128 words per
+                        # layer per read (audit ALMS).
+                        var report = generation_array_unfilled([b, nh, 64, 128])
                         plan.reports.append(Int(py=report._addr))
                         report_arrays.append(report)
                     # The counter as the old run read it (a value it could not read hands the read back).
@@ -3957,7 +3999,7 @@ def _read_typed(mut mods: NativeModules, mut s: GenerationHandle, capacity: Int,
         plan.ids_address = _addr(s.current, keep)
     except:
         mods.released()
-        return -1
+        return _TYPED_DECLINED_CHECKED
     mods.released()
     # Committed: from here the typed loop serves the read. The position words of
     # the read plan, then the counters and the position as owner words (part 2).
@@ -3969,39 +4011,52 @@ def _read_typed(mut mods: NativeModules, mut s: GenerationHandle, capacity: Int,
     for k in range(len(profile_sets)):  # driver-loop: over the Transformer layers with a profile word, once per read
         py_setitem(causal_snapshot_fields(mods, layer_states[profile_sets[k]]), nk[].k_arithmetic_profile,
                    call_now.profiles[profile_sets[k]])
-    causal_state_counters_load(mods, state_held, layer_states, state_fields, plan.kind)
-    var state_owner = state_held.downcast_value_ptr[CausalStateOwner]()
-    for slot in range(len(state_owner[].layers)):  # driver-loop: over the state's unique layer states, once per read
-        plan.counters.append(state_owner[].layers[slot].counter)
-    plan.positions = state_owner[].words.positions
-    var d = plan.d
-    var span = b * l0
-    plan.x_a = List[Float32](length=max(1, span * d), fill=0)
-    plan.x_b = List[Float32](length=max(1, span * d), fill=0)
-    plan.hn = List[Float32](length=max(1, span * d), fill=0)
-    plan.logits = List[Float32](length=max(1, span * plan.v), fill=0)
-    if plan.packed:
-        plan.hi = List[Int8](length=max(1, span * d), fill=0)
-        plan.lo = List[Int8](length=max(1, span * d), fill=0)
-        plan.ex = List[Int32](length=max(1, span), fill=0)
-    else:
-        plan.hi = List[Int8](length=1, fill=0)
-        plan.lo = List[Int8](length=1, fill=0)
-        plan.ex = List[Int32](length=1, fill=0)
-    plan.tokens2 = List[Int32](length=2 * b, fill=0)
-    if not admission:
-        admission = NativeArrayAdmission(generation_array_context())
+    # From the counter load to the PACK every exit publishes (audit ALMS: a
+    # raise between the load and the loop, or from the re-check after it, left
+    # the words loaded and the captured dictionaries behind them). The PACK is
+    # correct at any point: it writes back only loaded words and commits only
+    # completed picks. On a failure the PACK is cleanup: its own error does not
+    # replace the read's (the pattern of `_read`'s `_legacy_resident_finish`).
     try:
+        causal_state_counters_load(mods, state_held, layer_states, state_fields, plan.kind)
+        var loaded_owner = state_held.downcast_value_ptr[CausalStateOwner]()
+        for slot in range(len(loaded_owner[].layers)):  # driver-loop: over the state's unique layer states, once per read
+            plan.counters.append(loaded_owner[].layers[slot].counter)
+        plan.positions = loaded_owner[].words.positions
+        var width = plan.d
+        var span = b * l0
+        # Scratch unfilled: the loop zero-fills every word a run reads or writes
+        # in part before each run, exactly where the old loop's fresh Arrays were
+        # zero filled (embedding output, each non-device-Mamba layer output, norm
+        # output, logits, hi / lo / ex). A zero fill here as well was one more pass
+        # over b*l0*(3d+v) words per read, the prompt read's largest (audit ALMS).
+        plan.x_a = List[Float32](unsafe_uninit_length=max(1, span * width))
+        plan.x_b = List[Float32](unsafe_uninit_length=max(1, span * width))
+        plan.hn = List[Float32](unsafe_uninit_length=max(1, span * width))
+        plan.logits = List[Float32](unsafe_uninit_length=max(1, span * plan.v))
+        if plan.packed:
+            plan.hi = List[Int8](unsafe_uninit_length=max(1, span * width))
+            plan.lo = List[Int8](unsafe_uninit_length=max(1, span * width))
+            plan.ex = List[Int32](unsafe_uninit_length=max(1, span))
+        else:
+            plan.hi = List[Int8](length=1, fill=0)
+            plan.lo = List[Int8](length=1, fill=0)
+            plan.ex = List[Int32](length=1, fill=0)
+        plan.tokens2 = List[Int32](length=2 * b, fill=0)
         _host_decode_tokens(plan, s, capacity, tokens, sampling)
+        mods.released()
+        # One post-release re-check for the loop's GIL-release windows, before
+        # the PACK reads Python objects again (the per-token loop re-checked
+        # after every forward because it read Array objects every token: the
+        # logits, the next token Array, the current ids; this loop reads none).
+        admission.value().recheck(generation_array_context())
     except error:
         mods.released()
-        _read_typed_pack(mods, s, plan, state_held, layer_states, state_fields, call_now.blocks, report_arrays)
+        try:
+            _read_typed_pack(mods, s, plan, state_held, layer_states, state_fields, call_now.blocks, report_arrays)
+        except:
+            mods.released()
         raise error
-    mods.released()
-    # One post-release re-check for the loop's GIL-release windows, before
-    # the PACK reads Python objects again (the per-token loop re-checked
-    # after every forward because it read them every token).
-    admission.value().recheck(generation_array_context())
     _read_typed_pack(mods, s, plan, state_held, layer_states, state_fields, call_now.blocks, report_arrays)
     _ = keep^
     _ = sessions^
@@ -4074,11 +4129,14 @@ def _read(mut mods: NativeModules, mut s: GenerationHandle, count: Int, mut admi
         # through manually exposed internal storage or mutable model weights.
         # Lane LMS, wave 6 (part 3): the typed host decode loop serves the read
         # when the per-layer route on the state owner's words serves all of it
-        # (`_read_typed`, section THE TYPED HOST DECODE LOOP); -1: the per-token
-        # loop below, unchanged, with the block captures `_read_typed` built.
+        # (`_read_typed`, section THE TYPED HOST DECODE LOOP); < 0: the per-token
+        # loop below, unchanged, with the block captures `_read_typed` built
+        # (and, after `_TYPED_DECLINED_CHECKED`, the first forward's state check
+        # `_read_typed` made: not repeated, audit ALMS).
         var typed_wrote = _read_typed(mods, s, capacity, tokens, sampling, call_layers, admission)
         if typed_wrote >= 0:
             wrote = typed_wrote
+        var state_checked = typed_wrote == _TYPED_DECLINED_CHECKED
         # Lane dw-causal: the model's native owner, once per read; every
         # token's forward reads its typed words through this handle (before:
         # the entry registry and its `parallel_call` word read per token).
@@ -4093,7 +4151,8 @@ def _read(mut mods: NativeModules, mut s: GenerationHandle, count: Int, mut admi
             if not admission:
                 admission = NativeArrayAdmission(generation_array_context())
             var l = Int(py=s.current.shape[1])
-            var logits = _run_prepared(mods, model_owner.words, model_held, s.model, s.current, s.state, call_layers, read_plan, s.produced > 0, True, reuse_sampling_uploads and not legacy_resident, -1, List[PythonObject](), s.state_held)
+            var logits = _run_prepared(mods, model_owner.words, model_held, s.model, s.current, s.state, call_layers, read_plan, s.produced > 0, True, reuse_sampling_uploads and not legacy_resident, -1, List[PythonObject](), s.state_held, state_checked)
+            state_checked = False
             # Post-release re-check for this forward's GIL-release window (not redundant).
             admission.value().recheck(generation_array_context())
             var raw = f32_ptr(Int(py=logits._addr))

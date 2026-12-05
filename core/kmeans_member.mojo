@@ -190,7 +190,8 @@ struct KMeansMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[KMeansMemberStore, "MojolearnKMeansMemberStoreV2", 2]
+# V3 (audit XC, wave 6): KMeansMemberSlot gained `loop` this wave (THE RULE, core/shared_slot.mojo).
+comptime _STORE = SharedSlot[KMeansMemberStore, "MojolearnKMeansMemberStoreV3", 3]
 comptime _Slot = MutPointer[KMeansMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 

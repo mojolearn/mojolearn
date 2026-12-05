@@ -397,7 +397,9 @@ struct ClassicalKeys(Defaultable, Movable):
 
 
 # V3 (lane family-door-1): the door keys renamed to the doors' export names and the `door_table` field.
-comptime _CLASSICAL_KEYS = SharedSlot[ClassicalKeys, "MojolearnClassicalKeysV3"]
+# V4 (audit ASCR, wave 6): ClassicalKeys lost `k_r2_score` / `k_r2_score_weighted` and gained `k_metrics_r2_key`
+# (lane SCR, 1c720ae30f) with the name and version left (THE RULE, core/shared_slot.mojo).
+comptime _CLASSICAL_KEYS = SharedSlot[ClassicalKeys, "MojolearnClassicalKeysV4", 4]
 
 
 def _classical_keys_fill(nk: UnsafePointer[ClassicalKeys, MutUntrackedOrigin]) raises:

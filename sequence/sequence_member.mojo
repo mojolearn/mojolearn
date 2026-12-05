@@ -228,7 +228,9 @@ struct SequenceMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[SequenceMemberStore, "MojolearnSequenceMemberStoreV2", 2]
+# V3 (audit XC, wave 6): SequenceMemberSlot gained `loop`, `opt`, `stream`, `vcurve` this wave (THE RULE,
+# core/shared_slot.mojo).
+comptime _STORE = SharedSlot[SequenceMemberStore, "MojolearnSequenceMemberStoreV3", 3]
 
 comptime _SlotP = MutPointer[SequenceMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]

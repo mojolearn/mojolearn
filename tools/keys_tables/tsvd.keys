@@ -1,7 +1,8 @@
 # bindings/tsvd_keys_unpack.mojo: every name its family reads or writes, once (from the hand-written table, lane typed-core-L6).
 family  tsvd
 struct  TsvdKeys
-slot    MojolearnTsvdKeysV1
+# V2 (audit XC, wave 6): the table lost `tsvd_fold_factory` this wave (THE RULE, core/shared_slot.mojo).
+slot    MojolearnTsvdKeysV2
 prefix  TSVD
 key     _DEFAULT_MODE
 key     _HOST_INFERENCE_ONLY

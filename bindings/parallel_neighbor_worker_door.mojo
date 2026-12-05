@@ -95,8 +95,9 @@ struct NeighborSnapshots(Defaultable, Movable):
         self.ivf = PythonObject(None)
 
 
-# V2 (audit lane AMG, 2026-12-04): the `ivf` field.
-comptime NEIGHBOR_SNAPSHOTS = SharedSlot[NeighborSnapshots, "MojolearnParallelNeighborSnapshotsV1", 2]
+# V2 (audit lane AMG, 2026-12-04): the `ivf` field. The name's V2 added by audit XC, wave 6 (the version had
+# moved alone; THE RULE, core/shared_slot.mojo, moves both).
+comptime NEIGHBOR_SNAPSHOTS = SharedSlot[NeighborSnapshots, "MojolearnParallelNeighborSnapshotsV2", 2]
 
 
 def _snapshots() raises -> PythonObject:

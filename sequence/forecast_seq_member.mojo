@@ -188,7 +188,9 @@ struct ForecastSeqMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[ForecastSeqMemberStore, "MojolearnForecastSeqMemberStoreV2", 2]
+# V3 (audit XC, wave 6): ForecastSeqMemberSlot gained `borrowed`, `states` this wave (THE RULE,
+# core/shared_slot.mojo).
+comptime _STORE = SharedSlot[ForecastSeqMemberStore, "MojolearnForecastSeqMemberStoreV3", 3]
 
 comptime _SlotP = MutPointer[ForecastSeqMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]

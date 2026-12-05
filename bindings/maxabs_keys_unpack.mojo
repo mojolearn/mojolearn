@@ -49,7 +49,7 @@ struct MaxAbsKeys(Defaultable, Movable):
         self.k_scale_ = PythonObject(None)
 
 
-comptime _MAXABS_KEYS = SharedSlot[MaxAbsKeys, "MojolearnMaxAbsKeysV1"]
+comptime _MAXABS_KEYS = SharedSlot[MaxAbsKeys, "MojolearnMaxAbsKeysV2", 2]
 
 
 def _maxabs_keys_fill(nk: UnsafePointer[MaxAbsKeys, MutUntrackedOrigin]) raises:

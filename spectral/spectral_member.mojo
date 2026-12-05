@@ -347,7 +347,9 @@ struct SpectralMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[SpectralMemberStore, "MojolearnSpectralMemberStoreV2", 2]
+# V3 (audit XC, wave 6): SpectralMemberSlot gained `no_affinity_rows`, `se_flags`, `se_store_slot` this wave (THE
+# RULE, core/shared_slot.mojo).
+comptime _STORE = SharedSlot[SpectralMemberStore, "MojolearnSpectralMemberStoreV3", 3]
 comptime _Slot = MutPointer[SpectralMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _Words = MutPointer[Float64, MutUntrackedOrigin]

@@ -1,7 +1,8 @@
 # MaxAbsScaler (bindings/maxabs_native_door.mojo): every name its door reads or writes, once.
 family  maxabs
 struct  MaxAbsKeys
-slot    MojolearnMaxAbsKeysV1
+# V2 (audit XC, wave 6): the table lost `x_prep_maxabs_fit_direct` this wave (THE RULE, core/shared_slot.mojo).
+slot    MojolearnMaxAbsKeysV2
 prefix  MAXABS
 key     _mojolearn_fitted
 key     copy

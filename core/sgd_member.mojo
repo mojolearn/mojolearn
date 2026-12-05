@@ -209,7 +209,8 @@ struct SgdMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[SgdMemberStore, "MojolearnSgdMemberStoreV2", 2]
+# V3 (audit XC, wave 6): SgdMemberSlot gained `loop` this wave (THE RULE, core/shared_slot.mojo).
+comptime _STORE = SharedSlot[SgdMemberStore, "MojolearnSgdMemberStoreV3", 3]
 comptime _SlotP = MutPointer[SgdMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
