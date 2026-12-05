@@ -681,7 +681,12 @@ FITTED_STATE_RE = re.compile(r'"[A-Za-z]\w*_"|\bk_\w+_\b|"_(?:index|y_cols|fp_in
 #: numeric mode resolved ONCE into its entries; the route LinearRegression's worked conversion uses).
 SANCTIONED_FILES = ("bindings/member_held_view_door.mojo", "bindings/member_held_owner_unpack.mojo",
                     "bindings/py_model_records.mojo", "bindings/member_held_door.mojo",
-                    "providers/python/device_route_boundary_door.mojo")
+                    "providers/python/device_route_boundary_door.mojo",
+                    # THE CATEGORY RECORD HOLD (lane pyout-w5-L6): the encoders' form of the view hold, whose record
+                    # keeps the held member owner of the fit (bindings/prep_encode_cats_pack.mojo
+                    # `encode_auto_categories`, its eighth word); it also keeps the packed category block (an open
+                    # doubt for the orchestrator, pyout-w6-TOOL-RESULT.md)
+                    "bindings/prep_encode_cats_unpack.mojo", "bindings/prep_encode_cats_pack.mojo")
 #: A record keyed by the class or by a compiled image / binding (a hoisted admission or route check), not a model.
 CLASS_KEY_RE = re.compile(r"\bcls\b|\bpy_type\(|\bbinding\b|\bimage\b|_class\b")
 #: Native work in a branch that the PACK test refuses: a GIL release (a native call runs), a compiled-entry call,
@@ -792,7 +797,8 @@ def _follow(repo, path, text, depth, skip=()):
                 if r[1:] in seen or r[1] in skip:
                     continue
                 seen.add(r[1:])
-                body = _body(repo, r[1], r[2])
+                # another caller's or another kind's arms are not this class's path (`_strip_caller_arms`)
+                body = _strip_caller_arms(_body(repo, r[1], r[2]))
                 out.append((r[1], r[2], body))
                 nxt.append((r[1], body))
         frontier = nxt
@@ -837,8 +843,63 @@ def _dispatch_sites(repo, path, ops, kind=None):
             # class whose module names its kind (`{OrdinalEncoder: "ordinal", ...}`) reads its own kind's branches
             if kind is not None and kinds and kind not in kinds:
                 continue
+            # ... and a branch of a function every caller reaches under another kind's arm (`prep_rfe_call`, called
+            # inside `kind == "rfe"` of bindings/prep_composition_native_door.mojo) serves that kind only
+            if kind is not None and _caller_kinds(repo, path, pre) - {kind} and kind not in _caller_kinds(
+                    repo, path, pre):
+                continue
             out.append((pre, body, refusal, ends))
     return out
+
+
+_CALLER_KINDS = {}
+#: The door files (bindings/, providers/), set by `surface` from the scan.
+DOOR_FILES = []
+
+
+def _caller_kinds(repo, path, pre):
+    """The kinds under whose arms the function holding a branch is called (lane TOOL, THE KIND FILTER): every call of
+    the function (its name is the first `def` of the branch's preamble... read from the file's definitions) in the
+    door files that import it or define it, each with the `kind == "<x>"` arms enclosing the call; an empty set
+    when any call is not under such an arm (or none is found)."""
+    lines, _, defs, _ = _mojo(repo, path)
+    name = None
+    # the function holding the branch: the definition whose lines hold the branch's first preamble line
+    first = pre.splitlines()[0] if pre.strip() else ""
+    for n, ranges in defs.items():
+        for s, e in ranges:
+            if any(_code(lines[i]) == first for i in range(s, e)):
+                name = n
+    if name is None:
+        return set()
+    key = (path, name)
+    if key in _CALLER_KINDS:
+        return _CALLER_KINDS[key]
+    found, unguarded = set(), False
+    pat = re.compile(r"(?<![\w.])%s\s*\(" % re.escape(name))
+    for other in sorted(set(DOOR_FILES) | {path}):
+        if other != path and name not in read(os.path.join(repo, other)):
+            continue
+        olines, _, odefs, oimports = _mojo(repo, other)
+        if other != path and oimports.get(name, (None, None))[0] != path:
+            continue
+        for i, l in enumerate(olines):  # glue: one door file's lines
+            if not pat.search(_code(l)) or l.startswith("def "):
+                continue
+            level, kinds = _indent(l), set()
+            for m in range(i - 1, -1, -1):  # glue: back to the enclosing function's start
+                lm = olines[m]
+                if lm.startswith("def "):
+                    break
+                if lm.strip() and not lm.lstrip().startswith("#") and _indent(lm) < level:
+                    level = _indent(lm)
+                    kinds |= set(KIND_HEADER_RE.findall(_code(lm)))
+            if kinds:
+                found |= kinds
+            else:
+                unguarded = True
+    _CALLER_KINDS[key] = set() if unguarded else found
+    return _CALLER_KINDS[key]
 
 
 def _testing_functions(repo, path, ops):
@@ -991,13 +1052,17 @@ def _side_record(repo, path, pre, body):
 
 
 CALLER_ARM_RE = re.compile(r"^\s*(?:if|elif)\b.*\bcontext\b.*:$")
+KIND_ARM_RE = re.compile(r'^\s*(?:if|elif)\s+\(?\s*\w*kind\s*==\s*"(\w+)"\s*\)?\s*:$')
+#: The kind of the class whose method is being read (THE KIND FILTER; set by `method_door`, None otherwise).
+_KIND = [None]
 
 
 def _strip_caller_arms(body):
-    """The branch without the arms another caller takes (lane TOOL): an `if` / `elif` arm whose condition reads the
+    """The text without the arms another caller takes (lane TOOL): an `if` / `elif` arm whose condition reads the
     connection `context` (`if Bool(py=py_get(context, nk[].k_scaler_explicit_host, False)):`, the explicit host
     class's own transform; `cv_fixed_owner`, the model-selection fold caller) serves the caller that context names,
-    not the public class this row is; its `else` arm stays."""
+    and an arm `if kind == "<other kind>":` serves another class of a shared family door (when the class's own kind
+    is known); neither is the public class this row is. An `else` arm stays."""
     out = []
     skip = None
     for line in body.splitlines():
@@ -1006,7 +1071,8 @@ def _strip_caller_arms(body):
             if ind > skip:
                 continue
             skip = None
-        if CALLER_ARM_RE.match(line):
+        m = KIND_ARM_RE.match(line)
+        if CALLER_ARM_RE.match(line) or (m and _KIND[0] is not None and m.group(1) != _KIND[0]):
             skip = ind
             continue
         out.append(line)
@@ -1134,7 +1200,11 @@ def method_door(repo, key, method, classes, by_name, doors, by_entry, module_cac
     verdict, files = _verdict(traced)
     if verdict != "NATIVE-DOOR":
         return "owed", files
-    return _adapter_verdict(repo, traced, {c for c in mc if c in doors}, CLASS_KIND.get(key))
+    _KIND[0] = CLASS_KIND.get(key)
+    try:
+        return _adapter_verdict(repo, traced, {c for c in mc if c in doors}, _KIND[0])
+    finally:
+        _KIND[0] = None
 
 
 # ---------------------------------------------------------------- a `score` run by the door over the member
@@ -1444,6 +1514,7 @@ def surface(repo, rows_scanned):
     member_door_ops = {op for op, files in doors.items() if any(f in member_doors for f in files)}
     by_entry = entry_doors(rows_scanned)
     score_sets = None  # THE SCORE RULE's function index, built at the first class that needs it
+    DOOR_FILES[:] = [r[0] for r in rows_scanned if r[0].startswith(("bindings/", "providers/"))]
     module_cache = {}
     trees = {}
     out = []
