@@ -656,6 +656,7 @@ def _lin_svd(args: PythonObject, device: FunctionDevice, context: PythonObject) 
                     # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
                     _ = r
                     _ = c_store
+                    _ = a
                     raise released_error^
                 _ = r  # keep the Python object alive through the RUN above
                 c_store = _lin_out(kit, ur, context)
