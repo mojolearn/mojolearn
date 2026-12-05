@@ -2721,7 +2721,8 @@ FAMILIES = (
             "metrics_host_column", "metrics_host_sabotage", "metrics_vendor",
             "metrics_numeric_mode", "accuracy_score", "adjusted_rand_score",
             "mutual_info_score", "homogeneity_score",
-            "completeness_score", "v_measure_score", "r2_score", "silhouette",
+            "completeness_score", "v_measure_score", "r2_score",
+            # silhouette: deleted (lane R2-FUN, 2026-12-05; no reader: the doors run the cluster table's two-phase form)
             # manifest sync (ne-fix-tests-b, 2026-11-07): registered in the binding source
             "homogeneity_completeness_v_measure",
             "umap_numeric_mode",

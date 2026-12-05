@@ -74,7 +74,7 @@ from core.neighbors_entry_table import neighbors_vendor_word
 from metrics.r2_entry_device import metrics_r2_key_words
 from bindings.py_balanced import py_setattr
 from metrics.cluster_entry_device import (
-    METRICS_CLUSTER_DEVICE_API, metrics_cluster_device_run, metrics_cluster_device_v1, metrics_silhouette_device_run,
+    METRICS_CLUSTER_DEVICE_API, metrics_cluster_device_run, metrics_cluster_device_v1,
 )
 from core.metrics_cluster_table import (
     CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_HOMOGENEITY,
@@ -354,50 +354,11 @@ def log_loss_binding(
 # Restore: git show 718b093a26:bindings/_mojolearn_metrics.mojo
 
 
-# ===========================================================================
-# Group C: silhouette. Writes n_rows per-sample scores, returns their mean.
-# ===========================================================================
-
-
-def silhouette_binding(
-    x_addr: PythonObject,
-    labels_addr: PythonObject,
-    scores_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """`ML::Metrics::Batched::silhouette_score`, the float batched entry
-    cuML's Python dispatches (DEVIATIONS 654, 656). Writes `n_rows` float32
-    per-sample coefficients to `scores_addr` (cuML's `silhouette_samples`)
-    and returns their mean (cuML's `silhouette_score`).
-
-    `params`, in this exact order (mirrored in
-    `python/mojolearn/_metrics_impl.py`):
-
-        0  n_rows
-        1  n_cols
-        2  n_labels    (labels must already be mapped onto [0, n_labels-1])
-        3  chunksize   (cuML's chunk, default 40000; validated >= 1,
-                        SCHEDULING only -- no distance tile is materialized)
-
-    There is no `metric` slot: only `DistanceType::L2SqrtUnexpanded` (cuML
-    'euclidean'/'l2') is implemented and the Python wrapper refuses every other
-    name before reaching here.
-    """
-    _want(String("silhouette"), params, 4)
-    var n_rows = Int(py=params[0])
-    var n_cols = Int(py=params[1])
-    var n_labels = Int(py=params[2])
-    var chunk = Int(py=params[3])
-    var x = Int(py=x_addr)
-    var labels = Int(py=labels_addr)
-    var scores = Int(py=scores_addr)
-    var mean = Float32(0.0)
-    # the body moved to metrics/cluster_entry_device.mojo (lane typed-core-L8 wave 4d): the same
-    # loads, kernel and copy, now also the cluster table's CLUSTER_OP_SILHOUETTE; the loads now run
-    # with the GIL released too
-    with GILReleased(Python()):
-        mean = metrics_silhouette_device_run(x, labels, n_rows, n_cols, n_labels, chunk, scores)
-    return PythonObject(Float64(mean))
+# TOMBSTONE: the by-name `silhouette` export (no caller: silhouette_score / silhouette_samples run the cluster
+# table's two-phase CLUSTER_OP_LOAD / ON_LOADED / FREE, bindings/mcls_cluster_door.mojo `_silhouette`; rg of the
+# whole repo found no reader) and its body `metrics_silhouette_device_run` deleted 2026-12-05 by lane R2-FUN;
+# code recoverable at 884a71c668.
+# Restore: git show 884a71c668:bindings/_mojolearn_metrics.mojo
 
 
 # ===========================================================================
@@ -558,7 +519,6 @@ def build__mojolearn_metrics() -> PythonObject:
         m.def_function[log_loss_binding]("log_loss")
         # confusion_matrix, precision_recall_fscore: deleted (lane FW-MS wave 6; CLUSTER_OP_CONFUSION / CLUSTER_OP_PRF)
         m.def_function[umap_numeric_mode_binding]("metrics_numeric_mode")
-        m.def_function[silhouette_binding]("silhouette")
         m.def_function[metric_slots_binding]("metric_slots")
         m.def_function[metric_slot_create_binding]("metric_slot_create")
         var published_module = m.finalize()
