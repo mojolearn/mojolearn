@@ -279,10 +279,17 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     slot[].scalars = [Float64(iterations[0]), result.objective, Float64(result.retcode)]
     _ = info^
     _ = status^
-    _ = coef^
     slot[].w = w^
     slot[].features = cols
-    _split(slot)
+    if cols > 0:
+        # The run already copied the first `cols` words of [coef | intercept]
+        # into `coef` (glm/qn_door_run.mojo `qn_door_fit_publish`): keep that
+        # list instead of a second copy (`_split`'s), wave 7 round 1.
+        slot[].coef = coef^
+        slot[].intercept = [slot[].w[cols] if slot[].params[1] != 0.0 else Float32(0.0)]
+    else:
+        _ = coef^
+        _split(slot)
     slot[].fitted = True
 
 
