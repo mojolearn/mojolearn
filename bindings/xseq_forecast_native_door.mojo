@@ -52,7 +52,10 @@ from sequence.xseq_forecast_run import (
 )
 from core.admitted_input_nd import admitted_cast_nd_f32
 from bindings.admitted_sequence_door import admitted_ndarray_f32
-from bindings.member_held_view_door import member_held_view, member_held_view_keep, member_held_route_plan
+from bindings.member_held_view_door import (
+    member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
+    member_held_object_view,
+)
 from providers.python.device_route_boundary_door import DeviceRouteOwner
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
@@ -213,7 +216,8 @@ def _theta_predict(model: PythonObject, fields: PythonObject, args: PythonObject
     (sequence/forecast_seq_member.mojo, family 43 kind 0) -> PACK.
 
     THE HOLD (bindings/member_held_view_door.mojo): the state is keyed on the
-    data address of `_y` (one view: the state BORROWS `_y`, the fit's own
+    data address and identity of `_y` (THE OBJECT FORM since audit A7b; the
+    state BORROWS `_y`, the fit's own
     private copy, pinned by the owner) and on the eight NEW words read from
     the settings (the old door's `fit_key`); the plan key is the route owner
     (the old key's `route.word`). A HIT predicts on the held state: at the
@@ -235,12 +239,17 @@ def _theta_predict(model: PythonObject, fields: PythonObject, args: PythonObject
     var route = xseq_route(model, fields, context)
     if not py_contains(fields, nk[].k__y):
         raise Error("AttributeError: Theta: call fit before predict")
-    var captured = _stored_buffer(py_item(fields, nk[].k__y), "Theta observations", 2, context)
+    var y_obj = py_item(fields, nk[].k__y)
+    var captured = _stored_buffer(y_obj, "Theta observations", 2, context)
     var batch = captured.shape[0]
     var n = captured.shape[1]
     var words = theta_member_words(fields, context)
-    var views: List[Int] = [captured.address]
-    var held = member_held_view(model, route.owner, context, views, words)
+    # THE OBJECT KEY (audit A7b, wave 5; case (b): the field kept as it is, its object pinned by the owner):
+    # `_y`'s data address AND identity. Before, the address alone: an array starting at `_y`'s first byte
+    # assigned to `_y` (a slice, a reshape) hit the held state.
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, y_obj, captured.address)
+    var held = member_held_object_view(model, route.owner, context, keys, words)
     var plan: MemberPlan
     var state: Int
     var keeper: PythonObject
@@ -259,9 +268,11 @@ def _theta_predict(model: PythonObject, fields: PythonObject, args: PythonObject
             member_free(plan, fit)
             raise error^
         # The owner frees the state from here; it pins the route's images
-        # and `_y`, which the state reads in place.
-        keeper = member_held_view_keep(model, route.owner, context, Python.tuple(route.owner, captured.keep),
-                                       plan, fit.state, views^, words^)
+        # and `_y` (the object, which makes its identity a safe key), which
+        # the state reads in place.
+        keeper = member_held_object_keep(model, route.owner, context,
+                                         Python.tuple(route.owner, captured.keep, y_obj), plan, fit.state, words^)
+        member_held_view_identify(keeper, keys, List[Int]())
         state = fit.state
     var forecast = xseq_zeros(Python.tuple(batch, h), context)
     var call = MemberCall(plan.route, state)
@@ -456,7 +467,7 @@ def _ets_predict(model: PythonObject, fields: PythonObject, args: PythonObject, 
     (sequence/forecast_seq_member.mojo, family 43 kind 1) -> PACK, on the
     view hold, as `_theta_predict`.
 
-    THE HOLD: the state is keyed on the data address of `_y` (the fit's
+    THE HOLD: the state is keyed on the data address and identity of `_y` (the fit's
     private copy, BORROWED by the state and pinned by the owner) and on the
     fourteen NEW words read from the settings plus the season letter the
     fit kept (`_season`): the old door's cache key `(ip, fp, route.word)`,
@@ -474,7 +485,8 @@ def _ets_predict(model: PythonObject, fields: PythonObject, args: PythonObject, 
     var nk = xseq_keys()
     if not py_contains(fields, nk[].k__y):
         raise Error("AttributeError: ETS: call fit before predict")
-    var captured = _stored_buffer(py_item(fields, nk[].k__y), "ETS observations", 2, context)
+    var y_obj = py_item(fields, nk[].k__y)
+    var captured = _stored_buffer(y_obj, "ETS observations", 2, context)
     var batch = captured.shape[0]
     var n = captured.shape[1]
     var s = String(py=py_item(fields, nk[].k__season))
@@ -486,8 +498,10 @@ def _ets_predict(model: PythonObject, fields: PythonObject, args: PythonObject, 
     var route = xseq_route(model, fields, context)
     var key = words.copy()
     key.append(Float64(letter))
-    var views: List[Int] = [captured.address]
-    var held = member_held_view(model, route.owner, context, views, key)
+    # THE OBJECT KEY (audit A7b, wave 5; case (b), as `_theta_predict`): `_y`'s data address AND identity.
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, y_obj, captured.address)
+    var held = member_held_object_view(model, route.owner, context, keys, key)
     var plan: MemberPlan
     var state: Int
     var keeper: PythonObject
@@ -507,9 +521,11 @@ def _ets_predict(model: PythonObject, fields: PythonObject, args: PythonObject, 
             member_free(plan, fit)
             raise error^
         # The owner frees the state from here; it pins the route's images
-        # and `_y`, which the state reads in place.
-        keeper = member_held_view_keep(model, route.owner, context, Python.tuple(route.owner, captured.keep),
-                                       plan, fit.state, views^, key^)
+        # and `_y` (the object, which makes its identity a safe key), which
+        # the state reads in place.
+        keeper = member_held_object_keep(model, route.owner, context,
+                                         Python.tuple(route.owner, captured.keep, y_obj), plan, fit.state, key^)
+        member_held_view_identify(keeper, keys, List[Int]())
         state = fit.state
     var forecast = xseq_zeros(Python.tuple(batch, h), context)
     var call = MemberCall(plan.route, state)
