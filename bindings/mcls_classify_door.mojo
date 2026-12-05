@@ -70,10 +70,7 @@ from std.python._cpython import GILReleased
 from core.entry_table import EntryRef
 from core.metrics_cluster_table import cluster_ops_entry, cluster_confusion_run, cluster_prf_run
 from core.metrics_entry_table import metrics_accuracy_run
-from bindings.mcls_cluster_door import _reg_default_entry
-from core.native_descriptor_abi import NativeDescriptorCall
-from bindings.py_balanced import py_type, py_get, py_fields
-from bindings.py_scalars import builtin_types
+from bindings.mcls_cluster_door import _reg_default_entry, mcls_function_table_entry
 
 
 def _label_table_entry(binding: PythonObject) raises -> EntryRef:
@@ -85,15 +82,9 @@ def _label_table_entry(binding: PythonObject) raises -> EntryRef:
     bodies the by-name `confusion_matrix`, `precision_recall_fscore`, `roc_auc_score` and `precision_recall_curve`
     exports ran there before they moved onto the table, so nothing such an image served is refused (audit AMS,
     wave 6; the form of bf93c61d65). Vendor builds and host images: the same key read and resolve as before."""
-    try:
-        var key = binding.metrics_cluster_key
-        return cluster_ops_entry(Int(py=key[0]), Int(py=key[1]))
-    except error:
-        var unkeyed = py_get(py_fields(binding), "metrics_cluster_unkeyed_entry")
-        if unkeyed is None or py_type(unkeyed) is not builtin_types()[].t_int:
-            raise error^
-        var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=Int(py=unkeyed))[0]
-        return EntryRef(call, 0)
+    # One resolver body (bindings/mcls_cluster_door.mojo `mcls_function_table_entry`, the same key read and
+    # cluster_ops_entry, then the vendorless fallback).
+    return mcls_function_table_entry(binding)
 
 # ------------------------------------------------------------------ targets
 
