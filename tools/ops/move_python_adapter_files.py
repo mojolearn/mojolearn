@@ -57,6 +57,12 @@ moved file's path built from parts or written as a regular expression (`ROOT / "
   python3 tools/ops/move_python_adapter_files.py                 the dry run (default): every rename, every rewrite,
                                                                  the checks; writes nothing
   python3 tools/ops/move_python_adapter_files.py --apply         the same, then the edits and `git mv`
+  python3 tools/ops/move_python_adapter_files.py --rewrite-done --skip-missing [--apply]
+                                                                 AFTER A MERGE into the moved tree (lane SPLIT): the
+                                                                 rows already moved are rewritten again, so an import
+                                                                 or path a merge brought in its old form
+                                                                 (`bindings.x_run`, `providers.python.y`) follows the
+                                                                 file to its new place; nothing is renamed
   python3 tools/ops/move_python_adapter_files.py --packaging     THE PACKAGING RULE instead of the map (python/ and the
                                                                  wheel build into bindings/, same depth; see "the
                                                                  packaging rule" below): dry run, or --apply
@@ -807,8 +813,11 @@ def run_rewrites(files, renames, files_before, files_after, roots, external, doc
 # ------------------------------------------------------------------ the plan
 
 
-def plan(map_path, args_allow_split, skip_missing, workers, docs_all=False, record=True):
-    """Everything the dry run decides, in memory. Returns a dict (see the keys at the end)."""
+def plan(map_path, args_allow_split, skip_missing, workers, docs_all=False, record=True, rewrite_done=False):
+    """Everything the dry run decides, in memory. Returns a dict (see the keys at the end).
+    rewrite_done (--rewrite-done, after a merge into the moved tree): the rows already moved are rewritten again as
+    if the move were still to come, so an import or path a merge brought in its OLD form (`from bindings.x_run`,
+    `providers.python.y`, a file at the old path) is rewritten to the new place; nothing is renamed for them."""
     rows = read_map(map_path)
     present = present_files()
     roots = build_roots()
@@ -884,10 +893,17 @@ def plan(map_path, args_allow_split, skip_missing, workers, docs_all=False, reco
     after_present = (present - set(rename)) | set(rename.values())
     mojo_after = {p for p in after_present if p.endswith(".mojo")}
     files = sorted(present)
-    results = run_rewrites(files, renames, mojo_before, mojo_after, roots, external, docs_all, False, workers, record)
+    rw_renames, rw_before = renames, mojo_before
+    if rewrite_done and done:
+        # the old paths stand in the "before" tree for the rows already moved, so the old forms resolve there
+        rw_renames = sorted(renames + done)
+        rw_before = (mojo_before - {d for _, d in done}) | {o for o, _ in done if o.endswith(".mojo")}
+    results = run_rewrites(files, rw_renames, rw_before, mojo_after, roots, external, docs_all, False, workers,
+                           record)
     return dict(rows=rows, present=present, roots=roots, external=external, scan=scan, edges=edges, need=need,
                 reach=reach, unres_before=unres_before, problems=problems, stale=stale, held=held, pending=renames,
-                done=done, missing=missing, mojo_before=mojo_before, mojo_after=mojo_after, results=results)
+                done=done, missing=missing, mojo_before=mojo_before, mojo_after=mojo_after, results=results,
+                rw_renames=rw_renames, rw_before=rw_before)
 
 
 # ------------------------------------------------------------------ the packaging rule (--packaging)
@@ -1173,6 +1189,8 @@ def main():
     ap.add_argument("--quiet", action="store_true", help="counts only: no per-rename and per-rewrite lines")
     ap.add_argument("--report", help="write every list in full to this file (JSON)")
     ap.add_argument("--limit", type=int, default=40, help="lines printed per problem list")
+    ap.add_argument("--rewrite-done", action="store_true",
+                    help="after a merge into the moved tree: rewrite old-form imports and paths of rows already moved")
     ap.add_argument("--packaging", action="store_true",
                     help="the packaging rule instead of the map: python/ and the wheel build into bindings/")
     args = ap.parse_args()
@@ -1181,7 +1199,7 @@ def main():
         return packaging_main(args, workers)
 
     p = plan(ROOT / args.map, args.allow_split_first, args.skip_missing, workers, args.docs_all,
-             record=not args.quiet)
+             record=not args.quiet, rewrite_done=args.rewrite_done)
     rename = dict(p["pending"])
     totals, by_place, changed_files, binary = {}, {}, [], []
     left_mojo, left_other, frozen_rows, dir_refs, rewrite_problems = [], [], [], [], []
@@ -1296,7 +1314,7 @@ def main():
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
         applied_before = dict(pool.map(applies, patches))
-    run_rewrites(sorted(p["present"]), p["pending"], p["mojo_before"], p["mojo_after"], p["roots"], p["external"],
+    run_rewrites(sorted(p["present"]), p["rw_renames"], p["rw_before"], p["mojo_after"], p["roots"], p["external"],
                  args.docs_all, True, workers, False)
     by_dest = {}
     for old, new in p["pending"]:
