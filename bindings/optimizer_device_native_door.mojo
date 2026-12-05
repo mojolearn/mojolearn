@@ -28,7 +28,7 @@ from core.train_dev_pool import TRAIN_DEV_F32, TRAIN_DEV_I8, TRAIN_DEV_I32, trai
 # (moved byte for byte by lane thin-edges-1, 2026-11-28) and are exported from here under the same names.
 from bindings.optimizer_device_array_door import (
     device_float32, device_entries, device_shape, device_set, device_new, DeviceHandleLease, device_adopt,
-    DeviceAllocation, _device_allocate, device_allocate,
+    DeviceAllocation, _device_allocate, device_allocate, DeviceOutputLeases, DeviceLayerCall,
 )
 
 
@@ -49,16 +49,9 @@ def _device_fields(owner: PythonObject, context: PythonObject, cleanup: Bool) ra
     return fields
 
 
-def device_publish(binding: PythonObject, mut lease: DeviceHandleLease, dims: List[Int],
-                   context: PythonObject) raises -> PythonObject:
-    """PACK one device array a RUN allocated (training/optimizer_device_run.mojo): a new TrainDeviceArray owner
-    with the lease's handle, `dims`, no base and `binding`, its fields written in the order `device_allocate` wrote
-    them (`device_new` then `device_adopt`: h, shape, size, _base, _b). Only the native lease owns the handle until
-    the owner's last field is written; a failed publication frees it there, never twice (the owner's finalizer
-    frees nothing while `_b` is unset). Lane typed-core-L11 wave 6 (FW-OPT)."""
-    var owner = device_new(binding, PythonObject(lease.control.handle), dims, PythonObject(None), context)
-    _ = lease.control.detach()
-    return owner
+# TOMBSTONE: `device_publish` (one RUN-allocated handle published under a DeviceHandleLease; lane typed-core-L11
+# FW-OPT) replaced 2026-12-05 by `DeviceOutputLeases.publish` (bindings/optimizer_device_array_door.mojo), which
+# every RUN-allocating door now uses (lane typed-core-L11 FW-OPT2); code recoverable at f282675a91.
 
 
 def device_finalize(owner: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -154,8 +147,8 @@ def device_operation(operation: Int, owner: PythonObject, values: PythonObject, 
         var handle = -1
         with GILReleased(Python()):
             handle = optimizer_train_to_device_run(driver, view)
-        var lease = DeviceHandleLease(driver, handle)
-        var published = device_publish(py_item(entries, nk[].k_module), lease, view.shape, context)
+        var outputs = DeviceOutputLeases(driver, [handle])
+        var published = outputs.publish(0, py_item(entries, nk[].k_module), view.shape, context)
         _ = provider
         _ = buffer_pins
         _ = view^

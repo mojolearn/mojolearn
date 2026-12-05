@@ -19,7 +19,9 @@ conversions.
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_type, py_fields, py_get, py_item, py_setitem
-from bindings.optimizer_device_array_door import device_entries, device_shape, device_allocate, device_set, shape_count
+from bindings.optimizer_device_array_door import (
+    device_entries, device_shape, device_allocate, device_set, shape_count, DeviceLayerCall,
+)
 from bindings.optimizer_keys_unpack import optimizer_keys
 from bindings.linalg_keys_unpack import linalg_keys
 from core.function_device import FunctionDevice
@@ -180,6 +182,34 @@ def lin_dev_new(entries: PythonObject, held: PythonObject, dims: List[Int], dtyp
     device_set(storage, py_item(fields, nk[].k__b), py_item(fields, nk[].k_h), dims, PythonObject(None))
     py_setitem(fields, nk[].k_dtype, PythonObject(dtype))
     return storage
+
+
+def lin_dev_call(entries: PythonObject, held: PythonObject, provider: PythonObject, op: Int,
+                 shapes: List[List[Int]], dtypes: List[Int], slots: List[Int], mut addresses: List[Int],
+                 params: List[Int]) raises -> List[PythonObject]:
+    """One linalg device operation `op` of the linalg table `provider` with its outputs allocated in the same RUN:
+    output i, of element shape `shapes[i]` and storage dtype `dtypes[i]`, is one pool handle of the words its
+    elements occupy (as `lin_dev_new`), written to `addresses[slots[i]]` before the operation runs; then each is
+    published, in order, as a TrainDeviceArray of the training binding of `entries` (with its dtype word for a typed
+    one, as `lin_dev_new` published it). Lane typed-core-L11 wave 6 (FW-OPT2): one GIL release and one provider
+    resolution per call (was `lin_dev_new` per output: provider resolution, GIL release, owner publication; then
+    `lin_call`'s own release)."""
+    var counts = List[Int](capacity=len(shapes))
+    for i in range(len(shapes)):  # driver-loop: over the operation's outputs (one to three)
+        var n = shape_count(shapes[i])
+        counts.append(n if dtypes[i] == TRAIN_DEV_F32 else train_dev_words(n, train_dev_itemsize(dtypes[i])))
+    var call = DeviceLayerCall(entries, op, provider)
+    var outputs = call.run_addressed(counts, slots, addresses, params, List[Float64]())
+    var nk = optimizer_keys()
+    var results = List[PythonObject](capacity=len(shapes))
+    for i in range(len(shapes)):  # driver-loop: over the operation's outputs: publish each
+        var owner = call.publish(outputs, i, shapes[i], held[1])
+        if dtypes[i] != TRAIN_DEV_F32:
+            py_setitem(py_fields(owner), nk[].k_dtype, PythonObject(dtypes[i]))
+        results.append(owner)
+    _ = outputs^
+    _ = call^
+    return results^
 
 
 def lin_dev_handle(result: PythonObject) raises -> Int:

@@ -46,7 +46,7 @@ from bindings.linalg_ops_lowbit_run import (
     LIN_OP_DEQUANTIZE_INT15_DEV, LIN_OP_GEMM_INT15_DEV, LIN_OP_FROM_F16_DEV, LIN_OP_COPY_DEV)
 from bindings.linalg_dev_arrays_unpack import (
     lin_train_device, lin_is_device_array, lin_any_device_array, lin_dev_device, lin_dev_entries, lin_dev_operand,
-    lin_dev_out, lin_dev_new, lin_dev_handle, lin_dev_dtype, LinDevOperand,
+    lin_dev_out, lin_dev_call, lin_dev_dtype, LinDevOperand,
 )
 from core.train_dev_pool import TRAIN_DEV_F32, TRAIN_DEV_I8, TRAIN_DEV_I32, TRAIN_DEV_U16, train_dev_itemsize, train_dev_words
 from bindings.admitted_input_unpack import AdmittedBuf, AdmittedTypedPin, admitted_typed_once, admitted_typed_c, admitted_typed_output, admitted_unfilled, admit_typed, admitted_shape_tuple
@@ -95,12 +95,20 @@ def lin_call(context: PythonObject, op: Int, addresses: List[Int], parameters: L
     a Python list of the shape words, which the provider path then read back
     word by word into these two lists). The host image has had the table
     since ne1-k-fail-b, so no binding is left without it."""
+    var provider = lin_provider(context)
+    return neural_descriptor_execute(provider, op, addresses, parameters, List[Float64]())
+
+
+def lin_provider(context: PythonObject) raises -> PythonObject:
+    """The connected linalg binding's operations table (`lin_call`'s provider), refused in `lin_call`'s words when
+    the loaded extension has none. One dictionary read. Lane typed-core-L11 FW-OPT2 (split out of `lin_call` for
+    the device operations that allocate their outputs in the same RUN, `lin_dev_call`)."""
     var nk = linalg_keys()
     var provider = py_get(lin_state(context), nk[].k__native_provider)
     if provider is None:
         raise Error("RuntimeError: mojolearn.linalg: the loaded linalg extension has no native operations "
                     + "table (linalg_native_api_v1); rebuild it with bindings/build_linalg.sh")
-    return neural_descriptor_execute(provider, op, addresses, parameters, List[Float64]())
+    return provider
 
 
 def lin_backend_mode(context: PythonObject) raises -> String:
@@ -989,10 +997,16 @@ def lin_dev_copy(value: PythonObject, dtype: Int, name: String, binding: PythonO
     'float32') and a same-format repack return for device arrays, as the host path returns a copy."""
     var entries = lin_dev_entries(value, held)
     var a = lin_dev_operand(value, name, "copy", entries, held, dtype, 0)
-    var out = lin_dev_new(entries, held, a.shape, dtype)
+    # lane typed-core-L11 wave 6 (FW-OPT2): the profile admission first, then the output's allocation and the copy in
+    # one RUN (`lin_dev_call`); was `lin_dev_new` before the admission, then `lin_call`.
     _ = lin_lowbit(binding, context)
-    _ = lin_call(context, LIN_OP_COPY_DEV, [a.handle, lin_dev_handle(out)],
-                 [train_dev_words(a.count(), train_dev_itemsize(dtype))])
+    var shapes: List[List[Int]] = [a.shape.copy()]
+    var dtypes: List[Int] = [dtype]
+    var slots: List[Int] = [1]
+    var addresses: List[Int] = [a.handle, -1]
+    var outs = lin_dev_call(entries, held, lin_provider(context), LIN_OP_COPY_DEV, shapes, dtypes, slots, addresses,
+                            [train_dev_words(a.count(), train_dev_itemsize(dtype))])
+    var out = outs[0]
     return out
 
 
@@ -1032,9 +1046,16 @@ def _lin_matmul_dev(args: PythonObject, controls: PythonObject, binding: PythonO
                     + "b.shape=" + bb.text() + ", transpose_a=" + ("True" if ta else "False") + ", "
                     + "transpose_b=" + ("True" if tb else "False") + "). The row-major shapes for each "
                     + "op are in this function's table and in contract section 0.1.")
-    var out = lin_dev_new(entries, held, [m, n], TRAIN_DEV_F32)
     # ORDER as LIN_OP_GEMM: the product's handle, then a and b; params (m, n, k, op).
-    _ = lin_call(context, LIN_OP_GEMM_DEV, [lin_dev_handle(out), a.handle, bb.handle], [m, n, k, op])
+    # lane typed-core-L11 wave 6 (FW-OPT2): the product's allocation and the GEMM in one RUN (`lin_dev_call`; was
+    # `lin_dev_new`, then `lin_call`).
+    var shapes: List[List[Int]] = [[m, n]]
+    var dtypes: List[Int] = [TRAIN_DEV_F32]
+    var slots: List[Int] = [0]
+    var addresses: List[Int] = [-1, a.handle, bb.handle]
+    var outs = lin_dev_call(entries, held, lin_provider(context), LIN_OP_GEMM_DEV, shapes, dtypes, slots, addresses,
+                            [m, n, k, op])
+    var out = outs[0]
     _ = args
     return out
 
@@ -1061,9 +1082,17 @@ def _lin_bf16_convert_dev(narrow: Bool, args: PythonObject, binding: PythonObjec
     var a = lin_dev_operand(args[1], "x" if narrow else "bits", who, entries, held,
                            TRAIN_DEV_F32 if narrow else TRAIN_DEV_U16, 0)
     var n = a.count()
-    var out = lin_dev_new(entries, held, a.shape, TRAIN_DEV_U16 if narrow else TRAIN_DEV_F32)
+    # lane typed-core-L11 wave 6 (FW-OPT2): the profile admission first, then the output's allocation and the
+    # conversion in one RUN (`lin_dev_call`); was `lin_dev_new` before the admission, then `lin_call`.
     _ = lin_lowbit(binding, context)
-    _ = lin_call(context, LIN_OP_TO_BF16_DEV if narrow else LIN_OP_FROM_BF16_DEV, [lin_dev_handle(out), a.handle], [n])
+    var shapes: List[List[Int]] = [a.shape.copy()]
+    var dtypes: List[Int] = [TRAIN_DEV_U16 if narrow else TRAIN_DEV_F32]
+    var slots: List[Int] = [0]
+    var addresses: List[Int] = [-1, a.handle]
+    var outs = lin_dev_call(entries, held, lin_provider(context),
+                            LIN_OP_TO_BF16_DEV if narrow else LIN_OP_FROM_BF16_DEV, shapes, dtypes, slots, addresses,
+                            [n])
+    var out = outs[0]
     _ = args
     return out
 
@@ -1073,12 +1102,16 @@ def _lin_quantize_int8_dev(binding: PythonObject, x: LinDevOperand, entries: Pyt
     """`quantize_int8` of an admitted device operand: (codes, exponents) as new device arrays (int8 / int32)."""
     var rows = x.dim(0)
     var cols = x.dim(1)
-    var codes = lin_dev_new(entries, held, [rows, cols], TRAIN_DEV_I8)
-    var exps = lin_dev_new(entries, held, [rows], TRAIN_DEV_I32)
+    # lane typed-core-L11 wave 6 (FW-OPT2): the profile admission first, then both outputs' allocations and the
+    # quantization in one RUN (`lin_dev_call`); was `lin_dev_new` twice before the admission, then `lin_call`.
     _ = lin_lowbit(binding, context)
-    _ = lin_call(context, LIN_OP_QUANTIZE_INT8_DEV, [lin_dev_handle(codes), lin_dev_handle(exps), x.handle],
-                 [rows, cols])
-    return Python.tuple(codes, exps)
+    var shapes: List[List[Int]] = [[rows, cols], [rows]]
+    var dtypes: List[Int] = [TRAIN_DEV_I8, TRAIN_DEV_I32]
+    var slots: List[Int] = [0, 1]
+    var addresses: List[Int] = [-1, -1, x.handle]
+    var outs = lin_dev_call(entries, held, lin_provider(context), LIN_OP_QUANTIZE_INT8_DEV, shapes, dtypes, slots,
+                            addresses, [rows, cols])
+    return Python.tuple(outs[0], outs[1])
 
 
 def _lin_dequantize_int8_dev(args: PythonObject, binding: PythonObject, held: PythonObject,
@@ -1092,9 +1125,16 @@ def _lin_dequantize_int8_dev(args: PythonObject, binding: PythonObject, held: Py
     if e.dim(0) != rows:
         raise Error("mojolearn.linalg.dequantize_int8: exponents has shape " + e.text() + ", want ("
                     + String(rows) + ",)")
-    var out = lin_dev_new(entries, held, [rows, cols], TRAIN_DEV_F32)
+    # lane typed-core-L11 wave 6 (FW-OPT2): the profile admission first, then the output's allocation and the
+    # dequantization in one RUN (`lin_dev_call`); was `lin_dev_new` before the admission, then `lin_call`.
     _ = lin_lowbit(binding, context)
-    _ = lin_call(context, LIN_OP_DEQUANTIZE_INT8_DEV, [lin_dev_handle(out), q.handle, e.handle], [rows, cols])
+    var shapes: List[List[Int]] = [[rows, cols]]
+    var dtypes: List[Int] = [TRAIN_DEV_F32]
+    var slots: List[Int] = [0]
+    var addresses: List[Int] = [-1, q.handle, e.handle]
+    var outs = lin_dev_call(entries, held, lin_provider(context), LIN_OP_DEQUANTIZE_INT8_DEV, shapes, dtypes, slots,
+                            addresses, [rows, cols])
+    var out = outs[0]
     _ = args
     return out
 
@@ -1136,10 +1176,16 @@ def _lin_matmul_int8_dev(args: PythonObject, binding: PythonObject, held: Python
     if k != kb:
         raise Error("mojolearn.linalg.matmul_int8: contracted extents differ, a has k=" + String(k) + " and b has k="
                     + String(kb) + " (a codes " + pa[0].text() + ", b codes " + pb[0].text() + ")")
-    var out = lin_dev_new(entries, held, [m, n], TRAIN_DEV_F32)
+    # lane typed-core-L11 wave 6 (FW-OPT2): the profile admission first, then the product's allocation and the GEMM
+    # in one RUN (`lin_dev_call`); was `lin_dev_new` before the admission, then `lin_call`.
     _ = lin_lowbit(binding, context)
-    _ = lin_call(context, LIN_OP_GEMM_INT8_DEV,
-                 [lin_dev_handle(out), pa[0].handle, pa[1].handle, pb[0].handle, pb[1].handle], [m, n, k])
+    var shapes: List[List[Int]] = [[m, n]]
+    var dtypes: List[Int] = [TRAIN_DEV_F32]
+    var slots: List[Int] = [0]
+    var addresses: List[Int] = [-1, pa[0].handle, pa[1].handle, pb[0].handle, pb[1].handle]
+    var outs = lin_dev_call(entries, held, lin_provider(context), LIN_OP_GEMM_INT8_DEV, shapes, dtypes, slots,
+                            addresses, [m, n, k])
+    var out = outs[0]
     _ = keep^
     _ = args
     return out
@@ -1168,10 +1214,16 @@ def _lin_matmul_bf16_dev(args: PythonObject, controls: PythonObject, binding: Py
     if k != kb:
         raise Error("mojolearn.linalg.matmul_bf16: contracted extents differ, a gives k=" + String(k)
                     + " and b gives k=" + String(kb) + " (a.shape=" + a.text() + ", b.shape=" + bb.text() + ")")
-    var out = lin_dev_new(entries, held, [m, n], TRAIN_DEV_F32)
+    # lane typed-core-L11 wave 6 (FW-OPT2): the profile admission first, then the product's allocation and the GEMM
+    # in one RUN (`lin_dev_call`); was `lin_dev_new` before the admission, then `lin_call`.
     _ = lin_lowbit(binding, context)
-    _ = lin_call(context, LIN_OP_GEMM_BF16_DEV, [lin_dev_handle(out), a.handle, bb.handle],
-                 [m, n, k, op, 1 if a_bits else 0])
+    var shapes: List[List[Int]] = [[m, n]]
+    var dtypes: List[Int] = [TRAIN_DEV_F32]
+    var slots: List[Int] = [0]
+    var addresses: List[Int] = [-1, a.handle, bb.handle]
+    var outs = lin_dev_call(entries, held, lin_provider(context), LIN_OP_GEMM_BF16_DEV, shapes, dtypes, slots,
+                            addresses, [m, n, k, op, 1 if a_bits else 0])
+    var out = outs[0]
     _ = args
     return out
 
@@ -1183,9 +1235,16 @@ def _lin_from_f16_dev(args: PythonObject, binding: PythonObject, held: PythonObj
     var entries = lin_dev_entries(args[1], held)
     var a = lin_dev_operand(args[1], "bits", "from_f16", entries, held, TRAIN_DEV_U16, 0)
     var n = a.count()
-    var out = lin_dev_new(entries, held, a.shape, TRAIN_DEV_F32)
+    # lane typed-core-L11 wave 6 (FW-OPT2): the profile admission first, then the output's allocation and the
+    # widening in one RUN (`lin_dev_call`); was `lin_dev_new` before the admission, then `lin_call`.
     _ = lin_lowbit(binding, context)
-    _ = lin_call(context, LIN_OP_FROM_F16_DEV, [lin_dev_handle(out), a.handle], [n])
+    var shapes: List[List[Int]] = [a.shape.copy()]
+    var dtypes: List[Int] = [TRAIN_DEV_F32]
+    var slots: List[Int] = [0]
+    var addresses: List[Int] = [-1, a.handle]
+    var outs = lin_dev_call(entries, held, lin_provider(context), LIN_OP_FROM_F16_DEV, shapes, dtypes, slots,
+                            addresses, [n])
+    var out = outs[0]
     _ = args
     return out
 
@@ -1196,14 +1255,17 @@ def _lin_quantize_int15_dev(binding: PythonObject, x: LinDevOperand, entries: Py
     (int8, int8, int32), the host entry's kernel on the pool views."""
     var rows = x.dim(0)
     var cols = x.dim(1)
-    var hi = lin_dev_new(entries, held, [rows, cols], TRAIN_DEV_I8)
-    var lo = lin_dev_new(entries, held, [rows, cols], TRAIN_DEV_I8)
-    var exps = lin_dev_new(entries, held, [rows], TRAIN_DEV_I32)
+    # lane typed-core-L11 wave 6 (FW-OPT2): the profile admission first, then the three planes' allocations and the
+    # quantization in one RUN (`lin_dev_call`); was `lin_dev_new` three times before the admission, then `lin_call`.
     _ = lin_int15(binding, context)
     # ORDER as LIN_OP_QUANTIZE_INT15: hi, lo, exponents, x.
-    _ = lin_call(context, LIN_OP_QUANTIZE_INT15_DEV,
-                 [lin_dev_handle(hi), lin_dev_handle(lo), lin_dev_handle(exps), x.handle], [rows, cols])
-    return Python.tuple(hi, lo, exps)
+    var shapes: List[List[Int]] = [[rows, cols], [rows, cols], [rows]]
+    var dtypes: List[Int] = [TRAIN_DEV_I8, TRAIN_DEV_I8, TRAIN_DEV_I32]
+    var slots: List[Int] = [0, 1, 2]
+    var addresses: List[Int] = [-1, -1, -1, x.handle]
+    var outs = lin_dev_call(entries, held, lin_provider(context), LIN_OP_QUANTIZE_INT15_DEV, shapes, dtypes, slots,
+                            addresses, [rows, cols])
+    return Python.tuple(outs[0], outs[1], outs[2])
 
 
 def _lin_int15_dev_planes(x: PythonObject, name: String, who: String, entries: PythonObject,
@@ -1230,11 +1292,17 @@ def _lin_dequantize_int15_dev(args: PythonObject, binding: PythonObject, held: P
                                   held)
     var rows = p[0].dim(0)
     var cols = p[0].dim(1)
-    var out = lin_dev_new(entries, held, [rows, cols], TRAIN_DEV_F32)
+    # lane typed-core-L11 wave 6 (FW-OPT2): the profile admission first, then the output's allocation and the
+    # dequantization in one RUN (`lin_dev_call`); was `lin_dev_new` before the admission, then `lin_call`.
     _ = lin_int15(binding, context)
     # ORDER as LIN_OP_DEQUANTIZE_INT15: y, hi, lo, exponents.
-    _ = lin_call(context, LIN_OP_DEQUANTIZE_INT15_DEV, [lin_dev_handle(out), p[0].handle, p[1].handle, p[2].handle],
-                 [rows, cols])
+    var shapes: List[List[Int]] = [[rows, cols]]
+    var dtypes: List[Int] = [TRAIN_DEV_F32]
+    var slots: List[Int] = [0]
+    var addresses: List[Int] = [-1, p[0].handle, p[1].handle, p[2].handle]
+    var outs = lin_dev_call(entries, held, lin_provider(context), LIN_OP_DEQUANTIZE_INT15_DEV, shapes, dtypes, slots,
+                            addresses, [rows, cols])
+    var out = outs[0]
     _ = args
     return out
 
@@ -1277,12 +1345,18 @@ def _lin_matmul_int15_dev(args: PythonObject, binding: PythonObject, held: Pytho
         raise Error("mojolearn.linalg.matmul_int15: contracted extents differ, a "
                     + "gives k=" + String(k) + " and b gives k=" + String(kb))
     _lin_int15_max_k(k, context)
-    var out = lin_dev_new(entries, held, [m, n], TRAIN_DEV_F32)
+    # lane typed-core-L11 wave 6 (FW-OPT2): the profile admission first, then the product's allocation and the GEMM
+    # in one RUN (`lin_dev_call`); was `lin_dev_new` before the admission, then `lin_call`.
     _ = lin_int15(binding, context)
     # ORDER as LIN_OP_GEMM_INT15: c, a hi, a lo, a exponents, b hi, b lo, b exponents.
-    _ = lin_call(context, LIN_OP_GEMM_INT15_DEV,
-                 [lin_dev_handle(out), pa[0].handle, pa[1].handle, pa[2].handle, pb[0].handle, pb[1].handle,
-                  pb[2].handle], [m, n, k])
+    var shapes: List[List[Int]] = [[m, n]]
+    var dtypes: List[Int] = [TRAIN_DEV_F32]
+    var slots: List[Int] = [0]
+    var addresses: List[Int] = [-1, pa[0].handle, pa[1].handle, pa[2].handle, pb[0].handle, pb[1].handle,
+                                pb[2].handle]
+    var outs = lin_dev_call(entries, held, lin_provider(context), LIN_OP_GEMM_INT15_DEV, shapes, dtypes, slots,
+                            addresses, [m, n, k])
+    var out = outs[0]
     _ = keep^
     _ = args
     return out
