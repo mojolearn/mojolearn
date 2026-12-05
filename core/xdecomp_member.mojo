@@ -423,6 +423,13 @@ comptime XDECOMP_MDS_INIT_LENT = 8589934592
 #: `iso_reconstruction_error_run` over the state's _Kc and eigenvalues_m_ blocks on the same image, X unread, the
 #: error written as one Float64 at `call.dst.data`. Without it a transform is a transform, as before.
 comptime XDECOMP_ISO_RECON = 72057594037927936   # 2^56
+#: `call.flags` of MEMBER_OP_EXPORT (audit lane AMISC, wave 6; family-local, every kind), default off: export
+#: nothing, release this state's device copies (`_release`: the pool handles, the Gram, the IPCA / ALS device
+#: state) and leave the state fitted on its host words; a later query re-uploads. A refit sends it to the state
+#: its model holds before the new state allocates, as the old doors dropped the model's resident record before
+#: the fit (bindings/decomp_kit_native_door.mojo `decomp_resident_drop` at f2ed0dbf1e): the device holds no old
+#: copy beside the new fit's buffers, and a refit that fails leaves the model fitted, as before.
+comptime XDECOMP_DEVICE_RELEASE = 576460752303423488   # 2^59
 #: An IncrementalPCA MEMBER_OP_PARTIAL_FIT (lane typed-core-L5, wave 4i; no flag: the kind refused the operation
 #: before) takes `call.params` = these three words: [0] n_components (-1: None), [1] n_samples_seen before this
 #: batch, [2] the PREVIOUS state's handle (0: none; read when n_samples_seen > 0, as the old door read the public
@@ -3934,7 +3941,11 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
         else:
             _query(slot, call, inverse)
     elif operation == MEMBER_OP_EXPORT:
-        _export(slot, call)
+        if (call[].flags & XDECOMP_DEVICE_RELEASE) != 0:
+            # a refit about to allocate: this held state's device copies go first (re-uploaded by a later query)
+            _release(slot)
+        else:
+            _export(slot, call)
     elif operation == MEMBER_OP_IMPORT:
         _import(slot, call)
     else:

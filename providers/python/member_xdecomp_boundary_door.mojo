@@ -101,12 +101,13 @@ from bindings.operation_names_mani import MANI_OPN_FAMILY_MANI_ISO_FIT, MANI_OPN
 from bindings.operation_names_mani import MANI_OPN_FAMILY_MANI_MDS_FIT
 from bindings.mani_decomp_native_door import mani_iso_plan, mani_lle_plan, _mani_check
 from bindings.classical_attributes_door import classical_connect_numpy
-from bindings.member_held_owner_unpack import MemberHeldOwner
+from bindings.member_held_owner_unpack import MemberHeldOwner, MEMBER_HELD_SLOT
+from bindings.py_model_records import records_get, RECORDS_PREPARED
 from core.array_metadata import ArrayMetadata
 from bindings.family_common_unpack import family_repr
 from bindings.mani_decomp_native_door import _mani_metric, _mani_truth, _mani_eq, _mani_int, _mani_float, _mani_seed
 from bindings.mani_decomp_native_door import _mani_f32
-from core.xdecomp_member import XDECOMP_ISO_RECON
+from core.xdecomp_member import XDECOMP_ISO_RECON, XDECOMP_DEVICE_RELEASE
 from core.xdecomp_member import XDECOMP_LDA_CALL_WORDS, XDECOMP_LDA_PARTIAL_WORDS, XDECOMP_LDA_PERPLEXITY
 from bindings.mani_decomp_run import MDS_INIT_CLASSICAL, MDS_INIT_RANDOM, MDS_INIT_ARRAY, MdsPlan
 from bindings.admitted_family_door import admit_family_meta
@@ -2359,6 +2360,28 @@ def _query_freeze(value: PythonObject) raises:
     _ = decomp_resident_freeze(value)
 
 
+def _refit_release_device(model: PythonObject, kind: Int) raises:
+    """A REFIT'S FIRST STEP (audit lane AMISC, wave 6) for the kinds whose old door dropped the model's resident
+    record before fitting (f2ed0dbf1e bindings/rp_native_door.mojo :53, bindings/als_native_door.mojo :90:
+    `decomp_resident_drop(model)`): the device copies of the state `model` holds now (its held owner, any route)
+    are released (XDECOMP_DEVICE_RELEASE), so the new fit allocates with no old copy beside it, the old door's
+    peak. The old state stays held and fitted on its host words: a refit that fails leaves the model as the old
+    door left it (fitted, its next query uploading again). No held state, or one of another kind: nothing. One
+    record read per fit."""
+    var record = records_get(RECORDS_PREPARED, model, MEMBER_HELD_SLOT)
+    if record is None:
+        return
+    var native = record.downcast_value_ptr[MemberHeldOwner]()
+    if native[].plan.family != MEMBER_FAMILY_XDECOMP or native[].plan.kind != kind:
+        return
+    if (native[].plan.route.flags & XDECOMP_ROUTE_POOL) == 0:
+        return
+    var call = MemberCall(native[].plan.route, native[].state)
+    call.flags = XDECOMP_DEVICE_RELEASE
+    _ = member_call(native[].plan.member, MEMBER_OP_EXPORT, call)
+    _ = record  # the owner (and so its state) stays alive through the call above
+
+
 def _table_public_plan(model: PythonObject, kind: Int, count: Int, entries: PythonObject, mode: PythonObject,
     context: PythonObject) raises -> MemberPlan:
     """The member plan of a table-entry kind's route (`entries`, the table its resolver returned: a changed
@@ -2457,9 +2480,9 @@ def rp_public_fit(model: PythonObject, source: PythonObject, kind: Int, transfor
     """`_RandomProjection.fit(X)` (returns the model) / `fit_transform(X)` (returns the projection of the X the
     fit admitted, one conversion): UNPACK as the old door, a NEW member state fitted, PACK as views."""
     var fields = py_fields(model)
-    # A new fitted matrix replaces the old. The old door-side resident record (N350) is written by nothing since
-    # the member keeps its own device copies (freed with the state the new held owner replaces), so its drop went
-    # (audit lane AMISC, wave 6).
+    # A new fitted matrix replaces the old: the held state's device copies go now, before the fit allocates
+    # (N350; the old door's `decomp_resident_drop(model)` at this point; audit lane AMISC, wave 6).
+    _refit_release_device(model, kind)
     decomp_set_mode(fields, context)
     var mode = decomp_attr(model, fields, "numeric_mode_")
     var entries = decomp_entries_routed(model, fields, mode, context)
@@ -5434,8 +5457,9 @@ def als_public_fit(model: PythonObject, args: PythonObject, context: PythonObjec
     state (the GIL released, as the door released it around the same run), PACK as views."""
     var nk = als_keys()
     var fields = py_fields(model)
-    # New factors replace the old; the member state keeps their device copies (freed with the state the new held
-    # owner replaces), so the old door-side record drop went (nothing writes that record; audit lane AMISC, wave 6)
+    # New factors replace the old: the held state's device copies go now, before the fit allocates (the old
+    # door's `decomp_resident_drop(model)` at this point; audit lane AMISC, wave 6)
+    _refit_release_device(model, XDECOMP_KIND_ALS)
     var mode = kit_mode(py_item(fields, nk[].k_numeric_mode), context)
     py_setitem(fields, nk[].k_numeric_mode_, mode)
     var entries = decomp_entries_routed(model, fields, mode, context)
