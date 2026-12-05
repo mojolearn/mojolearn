@@ -114,11 +114,11 @@ def trees_lru_image(group: Int, key: EntryRef) -> Int:
 
 
 @always_inline
-def _lock_of(lru: MutPointer[TreesLru, MutUntrackedOrigin]) -> _I64P:
+def _lock_of(lru: UnsafePointer[TreesLru, MutUntrackedOrigin]) -> _I64P:
     return rebind[_I64P](lru[].lock.unsafe_ptr())
 
 
-def _evict_at(lru: MutPointer[TreesLru, MutUntrackedOrigin], index: Int, mut victims: List[TreesLruVictim]):
+def _evict_at(lru: UnsafePointer[TreesLru, MutUntrackedOrigin], index: Int, mut victims: List[TreesLruVictim]):
     """Under the lock: entry `index` leaves; its slot's words say "not built"; its release goes to `victims`."""
     var entry = lru[].entries.pop(index)
     _IntP(unsafe_from_address=entry.snapshot_word)[] = 0
