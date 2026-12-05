@@ -627,6 +627,7 @@ def _public_score(model: PythonObject, X: PythonObject, want: Int, wide: Bool,
     var py = Python()
     with GILReleased(py):
         _ = member_call(held.plan.member, _public_operation(want), call)
+    _ = held.keeper  # OBLIGATION 1: the owner (state and plan) stays named past the released window
     _ = x.array  # the lent query stays alive through the call above
     _ = values  # written through its address by the call above
     _ = labels
@@ -669,6 +670,8 @@ def iforest_export_forest(model: PythonObject, context: PythonObject) raises -> 
                 unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dests[i]),
                               src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=blocks[i].data),
                               count=count * 4)
+    # OBLIGATION 1: the owner stays named past both released windows (the blocks are views of its state).
+    _ = held.keeper
     return Python.tuple(parts[0], parts[1], parts[2], parts[3], parts[4])
 
 

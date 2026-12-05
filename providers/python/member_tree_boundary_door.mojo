@@ -704,6 +704,7 @@ def tree_public_predict(model: PythonObject, kind: String, x: AdmittedX, proba: 
         else:
             _ = member_call(held.plan.member, op, call)
     except error:
+        _ = held.keeper  # OBLIGATION 1: named on the refusal path too, past the released window
         if public and not x.finite:
             admitted_finite_entry_refuse(error, est)
         raise error^
