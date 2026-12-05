@@ -154,11 +154,17 @@ def isolation_forest_member_pack(model: PythonObject, fields: PythonObject, cont
     iforest_member_pack_fields(model, fields, forest, offset, max_samples, n_features, run)
 
 
-def _import(plan: MemberPlan, mut call: MemberCall, block: Int, view: MemberMatrix) raises:
+def _import(plan: MemberPlan, mut call: MemberCall, block: Int, view: MemberMatrix, flags: Int = 0) raises:
     call.block = block
     call.x = view
-    call.flags = 0
+    call.flags = flags
     _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+
+
+# THE BORROWED FOREST (lane R2-TREE, wave 7; w7-round1-SAVE-RESULT.md F2): the family-local IMPORT bit of
+# isolation_forest/isolation_forest_member.mojo `IF_FLAG_BORROW`, restated here (this door does not import the
+# member module); the two must stay equal.
+comptime _IF_FLAG_BORROW = 140737488355328   # 2^47
 
 
 def isolation_forest_member_state(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
@@ -328,9 +334,11 @@ def _public_operation(want: Int) -> Int:
 
 
 def _forest_state(plan: MemberPlan, forest: PythonObject, offset: Float64, max_samples: Int, n_features: Int,
-    context: PythonObject) raises -> Int:
+    context: PythonObject, lent_pins: PythonObject) raises -> Int:
     """A new member state IMPORTED from a saved forest tuple (its checks: `iforest_forest_words`) and its
-    scalars. The caller frees it."""
+    scalars. The caller frees it. THE BORROWED FOREST: the state reads the five saved arrays where they are
+    (no copy; the old door read them by address on every score); their admitted views are appended to
+    `lent_pins`, which the caller's owner pins for the state's whole life."""
     var unpacked = iforest_forest_words(forest, context)
     var words = unpacked[0]
     var scalars: List[Float64] = [offset, Float64(max_samples), Float64(n_features)]
@@ -348,11 +356,11 @@ def _forest_state(plan: MemberPlan, forest: PythonObject, offset: Float64, max_s
     try:
         with GILReleased(py):
             _import(plan, call, MEMBER_BLOCK_SCALARS, MemberMatrix(Int(scalars.unsafe_ptr()), 1, 3, MEMBER_F64))
-            _import(plan, call, MEMBER_BLOCK_FAMILY, MemberMatrix(offsets, 1, trees + 1, MEMBER_I32))
-            _import(plan, call, MEMBER_BLOCK_FAMILY + 1, MemberMatrix(feature, 1, total, MEMBER_I32))
-            _import(plan, call, MEMBER_BLOCK_FAMILY + 2, MemberMatrix(threshold, 1, total, MEMBER_F32))
-            _import(plan, call, MEMBER_BLOCK_FAMILY + 3, MemberMatrix(left, 1, total, MEMBER_I32))
-            _import(plan, call, MEMBER_BLOCK_FAMILY + 4, MemberMatrix(right, 1, total, MEMBER_I32))
+            _import(plan, call, MEMBER_BLOCK_FAMILY, MemberMatrix(offsets, 1, trees + 1, MEMBER_I32), _IF_FLAG_BORROW)
+            _import(plan, call, MEMBER_BLOCK_FAMILY + 1, MemberMatrix(feature, 1, total, MEMBER_I32), _IF_FLAG_BORROW)
+            _import(plan, call, MEMBER_BLOCK_FAMILY + 2, MemberMatrix(threshold, 1, total, MEMBER_F32), _IF_FLAG_BORROW)
+            _import(plan, call, MEMBER_BLOCK_FAMILY + 3, MemberMatrix(left, 1, total, MEMBER_I32), _IF_FLAG_BORROW)
+            _import(plan, call, MEMBER_BLOCK_FAMILY + 4, MemberMatrix(right, 1, total, MEMBER_I32), _IF_FLAG_BORROW)
             call.block = 0
             call.x = MemberMatrix()
             call.flags = MEMBER_IMPORT_DONE
@@ -360,7 +368,8 @@ def _forest_state(plan: MemberPlan, forest: PythonObject, offset: Float64, max_s
     except error:
         member_free(plan, call)
         raise error^
-    _ = unpacked  # the five forest views stay alive through the imports above
+    # The admitted views (the buffers the state now reads) join the owner's pins.
+    _ = py_call(lent_pins.append, unpacked[1])
     _ = forest
     _ = len(scalars)
     return call.state
@@ -409,11 +418,13 @@ def _public_hold(model: PythonObject, fields: PythonObject, svm: PythonObject, t
         return held^
     var plan = _public_plan(model, fields, svm, False, context)
     var n_features = Int(py=py_call(bi.int, py_item(fields, nk[].k_n_features_in_)))
-    var state = _forest_state(plan, forest, offset, max_samples, n_features, context)
+    var pins = Python.list(svm, context, forest)
+    var state = _forest_state(plan, forest, offset, max_samples, n_features, context, pins)
     # The owner PINS the keyed tuple (wave 5 lane L3d: it was keyed unpinned, so after two reassignments of
     # `_if_forest` a new tuple at a freed one's address could hit; the old door's side record held the forest
-    # object it compared with `is`). The tuple holds saved Arrays, never views of this state: no cycle.
-    held.keeper = _public_keep(model, svm, context, Python.list(svm, context, forest), plan, state, keys, words^)
+    # object it compared with `is`) and the admitted views of its arrays, which the state BORROWS (THE BORROWED
+    # FOREST: no host copy; the tuple holds saved Arrays, never views of this state: no cycle).
+    held.keeper = _public_keep(model, svm, context, pins, plan, state, keys, words^)
     held.plan = plan^
     held.state = state
     held.published = True
@@ -627,6 +638,7 @@ def _public_score(model: PythonObject, X: PythonObject, want: Int, wide: Bool,
     var py = Python()
     with GILReleased(py):
         _ = member_call(held.plan.member, _public_operation(want), call)
+    _ = held.keeper  # OBLIGATION 1: the owner (state and plan) stays named past the released window
     _ = x.array  # the lent query stays alive through the call above
     _ = values  # written through its address by the call above
     _ = labels
@@ -669,6 +681,8 @@ def iforest_export_forest(model: PythonObject, context: PythonObject) raises -> 
                 unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dests[i]),
                               src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=blocks[i].data),
                               count=count * 4)
+    # OBLIGATION 1: the owner stays named past both released windows (the blocks are views of its state).
+    _ = held.keeper
     return Python.tuple(parts[0], parts[1], parts[2], parts[3], parts[4])
 
 
