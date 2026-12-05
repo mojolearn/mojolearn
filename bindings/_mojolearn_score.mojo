@@ -39,6 +39,10 @@ WHAT IS HERE, all of it executed by an estimator's `score` path:
     care-2-classical, 2026-12-02), as it did on the metrics binding.
   * `score_vendor`, `score_numeric_mode`: the read-back probes
     (`python/mojolearn/_backend.py` `_vendor_fn`; the score doors' mode check).
+  * `accuracy_score`, `accuracy_score_weighted`, `r2_score`, `r2_score_weighted`
+    (bindings/score_entries_pack.mojo): read only by the Darwin build gate
+    (bindings/build_score.sh), which launches each kernel group of the fresh
+    artifact through them; no estimator calls them.
 
 The table's R^2 and accuracy operations are one body with the metrics
 binding's `r2_score` / `r2_score_weighted` / `accuracy_score` /
@@ -70,6 +74,13 @@ from metrics.r2_entry_device import publish_metrics_r2_device, metrics_r2_key_wo
 # lane SCR (wave 6): their callers (labels_r2, trees_r2, gbdt_adapter_score) call the R^2 table's MR_R2 /
 # MR_R2_WEIGHTED / MR_ACCURACY / MR_ACCURACY_WEIGHTED (the same functions); the metrics binding keeps its own
 # registrations of the same entries. Code recoverable at 94deea5fee.
+# RESTORED on this (GPU) binding by audit ASCR (wave 6): the Darwin build gate bindings/build_score.sh:264-267 calls
+# the four entries by name on the freshly built artifact (one launch from each kernel group: against a zero-kernel
+# Metal artifact each raises), and it has no other way into the kernels. No product caller reads them: the score
+# doors call the R^2 table. The host binding (_mojolearn_score_host) has no such gate and stays without them.
+from bindings.score_entries_pack import (
+    accuracy_score_binding, accuracy_score_weighted_binding, r2_score_binding, r2_score_weighted_binding,
+)
 from bindings.py_balanced import py_setattr
 from core.neighbors_entry_table import neighbors_vendor_word
 
@@ -109,6 +120,11 @@ def build__mojolearn_score() -> PythonObject:
         publish_metrics_r2_device()
         m.def_function[entry_vendor]("score_vendor")
         m.def_function[entry_numeric_mode]("score_numeric_mode")
+        # The build gate's four launches (bindings/build_score.sh:264-267; audit ASCR, wave 6): see the import note.
+        m.def_function[accuracy_score_binding]("accuracy_score")
+        m.def_function[accuracy_score_weighted_binding]("accuracy_score_weighted")
+        m.def_function[r2_score_binding]("r2_score")
+        m.def_function[r2_score_weighted_binding]("r2_score_weighted")
         var published_module = m.finalize()
         _publish_score_key(published_module)
         return published_module

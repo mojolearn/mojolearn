@@ -10,7 +10,8 @@ That binding still registers them for the public metric functions
 four for every estimator's `score()` until lane SCR (wave 6, 2026-12-05): the
 label and tree doors now call that image's R^2 table (MR_R2, MR_R2_WEIGHTED,
 MR_ACCURACY, MR_ACCURACY_WEIGHTED), which runs the same metrics/r2_entry_device.mojo
-functions these entries run. Same address contracts, same `params` lists, same kernels
+functions these entries run; `_mojolearn_score` registers the four again only
+for its Darwin build gate (bindings/build_score.sh; audit ASCR, wave 6). Same address contracts, same `params` lists, same kernels
 (metrics/score_estimator.mojo, metrics/r2_entry_device.mojo; the address
 loads of metrics/metrics_loads_run.mojo). None of these imports
 metrics/estimator.mojo, so an edit to another metric's kernel does not
