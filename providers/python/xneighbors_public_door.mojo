@@ -453,7 +453,7 @@ def _schi2_hold(model: PythonObject, fields: PythonObject, binding: PythonObject
     var params: List[Float64] = [Float64(XNEIGHBORS_KIND_SCHI2), Float64(components), skew, 0.0,
         1.0 if lazy else 0.0]
     plan.params = params^
-    var state = _schi2_state(fields, context, plan)
+    var state = _schi2_state(fields, context, plan, False)
     var owner = _schi2_pack_views(model, fields, binding, context, pins, plan, state, skew, components, False)
     held.plan = plan^
     held.state = state
@@ -758,7 +758,7 @@ def _lof_hold(model: PythonObject, fields: PythonObject, binding: PythonObject, 
     var params: List[Float64] = [Float64(XNEIGHBORS_KIND_LOF), words[0], words[3], 1.0, 0.0,
         1.0 if _loc_flag(context, "unfused_knn") else 0.0, 0.0]
     plan.params = params^
-    var state = _lof_state(fields, context, b, plan)
+    var state = _lof_state(fields, context, b, plan, False)
     var owner = _lof_pack_views(model, fields, binding, context, pins, plan, state, PythonObject(None),
         words.copy(), False)
     held.plan = plan^
@@ -1071,7 +1071,7 @@ def _oc_public_query(model: PythonObject, binding: PythonObject, source: PythonO
         var params: List[Float64] = [Float64(XNEIGHBORS_KIND_OCSVM), words[1], 0.0, words[2], words[3],
             Float64(OC_GAMMA_VALUE), words[4], 0.0, 0.0, 0.0, 0.0, 1.0 if fused else 0.0, 0.0, words[0]]
         plan.params = params^
-        var state = _ocsvm_state(fields, context, b, plan)
+        var state = _ocsvm_state(fields, context, b, plan, False)
         held.keeper = _oc_pack_views(model, fields, binding, context, Python.tuple(pins, PythonObject(None)), plan,
             state, words.copy(), False)
         held.plan = plan^
@@ -1325,7 +1325,7 @@ def _imp_public_transform(model: PythonObject, args: PythonObject, context: Pyth
         var plan = _lof_plan_kind(model, binding, context, b, XNEIGHBORS_KIND_IMPUTER, pins)
         # Word [9] (the lean fit entry) is read by fit only.
         plan.params = _imp_params(words, _loc_flag(context, "uncompact_impute"), False)
-        var state = _imputer_state(fields, context, plan)
+        var state = _imputer_state(fields, context, plan, False)
         held.keeper = _imp_pack_views(model, fields, binding, context, pins, plan, state, PythonObject(None), True,
             words.copy(), False)
         held.plan = plan^
@@ -1731,7 +1731,7 @@ def _nc_hold(model: PythonObject, fields: PythonObject, binding: PythonObject, c
     var params: List[Float64] = [Float64(XNEIGHBORS_KIND_NEAREST_CENTROID), 0.0 if euclidean else 1.0,
         Float64(NC_PRIORS_UNIFORM), 0.0, 1.0 if fused else 0.0, 1.0 if wide else 0.0]
     plan.params = params^
-    var state = _nc_state(fields, context, plan)
+    var state = _nc_state(fields, context, plan, False)
     held.keeper = _nc_pack_views(model, fields, binding, context, pins, plan, state, euclidean, False)
     held.plan = plan^
     held.state = state
