@@ -42,10 +42,10 @@ from bindings.py_balanced import py_type, py_get, py_fields, py_call, py_setitem
 from bindings.scaler_route_unpack import (
     SCALER_ROUTE_CPU_TABLE, scaler_route_held, scaler_held_caps,
 )
-from bindings.x_prep_native_owner_run import XprepCaps
+from core.x_prep_native_owner_run import XprepCaps
 from bindings.prep_entry_cache_unpack import prep_entry_text, prep_entry_word
 from core.device_route import DEVICE_GPU, DEVICE_CPU, device_installed, device_mode_word
-from providers.python.device_route_boundary_door import (
+from bindings.device_route_boundary_door import (
     DeviceRouteOwner, device_request, device_route_owner, device_route_keep, device_cpu_connect_late,
 )
 from x_prep.transport_abi import xp_vendor_word

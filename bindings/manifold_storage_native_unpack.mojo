@@ -5,7 +5,7 @@
 # its host words and/or its x_decomp pool id, the image key and dispatch of
 # that id, and the side the fit left it on (or, THE VIEW FORM below, a view of a
 # member state's matrix pinned by its held owner: that pin is its one Python object). A read
-# by a later transform never moves it (the typed kit, bindings/mani_kit_run.mojo,
+# by a later transform never moves it (the typed kit, core/mani_kit_run.mojo,
 # reads it through an MFitted), the copy made for the other side is kept here
 # once (rows N291, N301), and its pool id goes back to the pool through the
 # image's own dispatch when the owner dies.

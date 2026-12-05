@@ -60,7 +60,7 @@ def _hold_cpu_connect(context):
     (`connect_cpu`): a device="cpu" estimator restored without construction
     (unpickle, copy, archive load) admits the CPU device at its first label
     step or score route through it, once, as construction does
-    (providers/python/device_route_boundary_door.mojo
+    (bindings/device_route_boundary_door.mojo
     `device_cpu_connect_late`). A CPU-only installation needs none."""
     # glue: import-time registration, once per family context
     from . import _backend
@@ -72,7 +72,7 @@ def _connect_cpu(context):
     # glue: once per process, at the first construction or set_params of a
     # device="cpu" estimator beside a GPU set (never at import, never per
     # call). The CPU metrics connection every family's device route shares
-    # (providers/python/metrics_route_boundary_door.mojo
+    # (bindings/metrics_route_boundary_door.mojo
     # `device_route_metrics_cpu`): the R^2 / accuracy programs of a
     # device="cpu" estimator's score. The label steps of a device="cpu"
     # classifier of any shared-context family (SVC, neighbors,
@@ -88,7 +88,7 @@ def _connect_cpu(context):
 def connect_cpu():
     """Connect the host label and metrics images to the shared family
     context: called by the compiled device check
-    (providers/python/device_route_boundary_door.mojo `device_admit_class`)
+    (bindings/device_route_boundary_door.mojo `device_admit_class`)
     when an estimator is given `device="cpu"` beside a GPU set. Once per
     process; later calls return at the first flag."""
     # glue: lazy connection of the CPU route's images, once
@@ -179,7 +179,7 @@ def _cpu_metrics_cells():
 
 #: The glue families `connect()` connects the doors of when its caller names
 #: none: "family", every door of a `family_*` operation
-#: (bindings/native_operation_codes.mojo `classical_glue_doors`).
+#: (core/native_operation_codes.mojo `classical_glue_doors`).
 #: tools/lane_select.py reads this literal for a `connect()` with no argument.
 _DEFAULT_DOORS = ("family",)
 
@@ -295,7 +295,7 @@ def connect_bindings(*names):
     readers = context.setdefault('family_binding_readers', {})
     # The CPU identical module of each binding name, beside the device one: what
     # an estimator constructed with device="cpu" resolves to on a GPU
-    # installation (providers/python/estimator_binding_pyapi_door.mojo
+    # installation (bindings/estimator_binding_pyapi_door.mojo
     # `_estimator_binding_cpu`). Connected here, at import, because a public
     # operation never calls back into Python to load a module.
     cpu_connections = context.setdefault('family_binding_connections_cpu', {})

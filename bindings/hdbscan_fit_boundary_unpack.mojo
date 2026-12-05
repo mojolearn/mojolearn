@@ -19,11 +19,11 @@ from bindings.family_common_unpack import (
 from bindings.family_common_pack import family_call
 from bindings.py_balanced import py_get, py_contains, py_fields, py_item
 from bindings.cluster_keys_unpack import cluster_keys
-from providers.python.estimator_binding_pyapi_door import _estimator_mode_word
-from providers.python.hdbscan_public_lifecycle_run import hdbscan_epsilon_refused
+from bindings.estimator_binding_pyapi_door import _estimator_mode_word
+from bindings.hdbscan_public_lifecycle_run import hdbscan_epsilon_refused
 from core.hdbscan_fit_api import HDBSCAN_FIT_ABI, HDBSCAN_FIT_COUNT, HDBSCAN_FIT_HOST, HdbscanFitDriver
 from core.kmeans_variants_api import VariantsSpan
-from providers.python.neural_descriptor_pyapi_door import (
+from bindings.neural_descriptor_pyapi_door import (
     NeuralDescriptorProvider, neural_descriptor_entry, neural_descriptor_connect_factory_once,
 )
 from bindings.classical_arrays_door import classical_address

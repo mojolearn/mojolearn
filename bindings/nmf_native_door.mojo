@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # NMF UNPACK readers: the typed words of the public options (the loss's beta and the solver, refused in the old
 # door's words), the integer / float / truth / seed readers and the output address. The public NMF door is
-# providers/python/member_xdecomp_boundary_door.mojo `nmf_public_*` (wave 4c, lane typed-core-L5: UNPACK ->
+# bindings/member_xdecomp_boundary_door.mojo `nmf_public_*` (wave 4c, lane typed-core-L5: UNPACK ->
 # member_call -> PACK over the XDecomp member with the view hold); the old fit / transform / inverse door that
 # stood here was deleted then (recoverable at its parent commit). Every decision is RUN,
 # x_decomp/nmf_native_run.mojo, which the member (core/xdecomp_member.mojo) calls.

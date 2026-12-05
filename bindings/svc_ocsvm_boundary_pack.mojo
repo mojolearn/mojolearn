@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # PACK of OneClassSVM's queries: the public result vector of score_samples,
-# decision_function and predict (providers/python/xneighbors_public_door.mojo
+# decision_function and predict (bindings/xneighbors_public_door.mojo
 # section "OneClassSVM", the adapter over the XNEIGHBORS member).
 #
 # TOMBSTONE: `OcFitOutputs`, `oc_fit_outputs`, `oc_fit_pack` (the deleted door's fit PACK, last caller

@@ -35,7 +35,7 @@ from bindings.classical_arrays_door import classical_address, classical_input
 from bindings.scaler_lifecycle_native_door import _entries
 from bindings.prep_encode_native_door import EncProg, _default_mode, _iword
 from bindings.family_common_array_pack import _xc_array
-from providers.python.x_cluster_out_pyapi_pack import _py_array
+from bindings.x_cluster_out_pyapi_pack import _py_array
 from core.tails64 import inf64
 from core.padjust64 import harmonic
 from core.padjust_words import ADJ_BH, ADJ_BY
@@ -44,7 +44,7 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.neighbors_entry_table import NeighborsEntryKey
 from x_prep.scorecard_table import SC_OP_PADJUST, SC_OP_MULTITEST, sc_ops_entry, sc_call
 from std.memory import bitcast
-from bindings.stats_tests_run import (
+from x_prep.stats_tests_run import (
     StOperand, StPlan, ttest_one_stage, st_rank_tails, st_t_tails, StResample,
     st_mwu_words, st_signed_rank_hw, st_trim_sizes, st_check_sets, st_multitest_method, st_multitest_levels,
     st_t_ci, st_rank_sum_program, st_signed_rank_program, st_ttest_ind_program,
@@ -412,7 +412,7 @@ def stats_rank_sum(mwu: Bool, args: PythonObject, context: PythonObject) raises 
     var flags = alt + (ST_F_CONT if cont else 0) + (ST_F_OMIT if omit else 0) + (ST_F_MWU if mwu else 0) + method
     var kmax = -1
     if mwu:
-        # the sizes check and the exact counts' bound (bindings/stats_tests_run.mojo, lane oracle-framework)
+        # the sizes check and the exact counts' bound (x_prep/stats_tests_run.mojo, lane oracle-framework)
         var words = st_mwu_words(lx.n, ly.n, method, omit)
         flags += words.fits
         kmax = words.kmax
@@ -481,7 +481,7 @@ def stats_wilcoxon(args: PythonObject, context: PythonObject) raises -> PythonOb
         if lx.n != ly.n:
             raise Error("ValueError: wilcoxon: `x` and `y` must have the same length along `axis`.")
     var omit = policy == _NP_OMIT
-    # the exact counts' (or the sign-flip ranks') words per feature (bindings/stats_tests_run.mojo)
+    # the exact counts' (or the sign-flip ranks') words per feature (x_prep/stats_tests_run.mojo)
     var hw = st_signed_rank_hw(lx.n, method, omit)
     var flags = alt + (ST_F_CONT if cont else 0) + (ST_F_OMIT if omit else 0) + method + (zmode << ST_Z_SHIFT)
     var fin = EncProg()
@@ -691,7 +691,7 @@ def stats_t_ci(args: PythonObject, context: PythonObject) raises -> PythonObject
     var dfp = _F64P(unsafe_from_address=df.address)
     var sep = _F64P(unsafe_from_address=se.address)
     var estp = _F64P(unsafe_from_address=est.address)
-    # RUN: bindings/stats_tests_run.mojo `st_t_ci` (lane FW-FN1: the parallel loop moved there unchanged, same tasks)
+    # RUN: x_prep/stats_tests_run.mojo `st_t_ci` (lane FW-FN1: the parallel loop moved there unchanged, same tasks)
     st_t_ci(dfp, sep, estp, n, alt, level, outp)
     var interval = args[0]
     mods.released()

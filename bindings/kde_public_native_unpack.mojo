@@ -196,7 +196,7 @@ def _kde_text(value: PythonObject, context: PythonObject) raises -> String:
 
 
 # ---- moved unchanged from bindings/kde_public_native_pack.mojo (lane typed-core-L4 wave 5, move only: the
-# KernelDensity member adapter, providers/python/member_density_boundary_door.mojo, reads them from this leaf).
+# KernelDensity member adapter, bindings/member_density_boundary_door.mojo, reads them from this leaf).
 
 
 def _kde_copy(value: PythonObject, context: PythonObject) raises -> PythonObject:

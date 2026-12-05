@@ -18,7 +18,7 @@ from core.shared_slot import SharedSlot
 from core.scaler_native_api import PrepProgramAPI
 from x_prep.transport_device import publish_x_prep_transport_device
 from x_prep.prep_program_native_device import PrepProgramDeviceKernels
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from checks.vendor import COMPILED_VENDOR
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 from std.sys.compile import is_defined
@@ -27,7 +27,7 @@ from x_prep.device import run_program_device, run_program_device_ranges, X_PREP_
 from x_prep.store_slot import x_prep_ctx, X_PREP_STORE
 from x_prep.folds import I32P
 from x_prep.fastnb_csr import NB_TEXT_CSR, IDN_NB_CSR
-from providers.python.x_prep_fastnb_csr_pyapi_pack import nb_csr_fit_py, nb_csr_jll_py, nb_csr_fit_int_py, nb_csr_jll_chk_py
+from bindings.x_prep_fastnb_csr_pyapi_pack import nb_csr_fit_py, nb_csr_jll_py, nb_csr_fit_int_py, nb_csr_jll_chk_py
 from x_prep.blocked import IDN_NB_ONEPASS, IDN_NB_CSR_DENSE
 from x_prep.blocked import IDN_STATS_BLOCKED, IDN_CLASS_ONEPASS
 from x_prep.select_blocked import IDN_SELECT_BLOCKED

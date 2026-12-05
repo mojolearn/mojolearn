@@ -22,7 +22,7 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report
 from core.neighbors_entry_table import neighbors_vendor_word
 from core.shared_slot import SharedSlot
-from bindings.ivf_device_run import (
+from ivf.ivf_device_run import (
     ivf_device_extend_run,
     ivf_device_prepare_run,
     ivf_device_resident_search_run,
@@ -30,7 +30,7 @@ from bindings.ivf_device_run import (
     ivf_flat_build_resident_run,
     ivf_flat_build_run,
 )
-from bindings.parallel_ivf_entry_device import ivf_flat_index_export_device_run
+from ivf.parallel_ivf_entry_device import ivf_flat_index_export_device_run
 from ivf.ivf_index_arrays_run import (
     ivf_admit_index_arrays_run,
     ivf_extend_count_word,

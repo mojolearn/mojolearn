@@ -68,7 +68,7 @@ def test_incomplete_or_false_pass_evidence_rejected(fault):
 
 @pytest.mark.parametrize('fault', ['drop_result', 'reverse_results'])
 def test_transport_controls_set_and_restore_the_native_switch(fault, monkeypatch):
-    # the native pools read the native switch (bindings/parallel_shard_common_run.mojo
+    # the native pools read the native switch (core/parallel_shard_common_run.mojo
     # `shard_faults_arm`, read by `shard_map`); the control arms it for its block
     # and disarms it, and never touches the environment
     import os

@@ -275,7 +275,7 @@ def main(argv):
     device = {"field": "device", "value": {"parameter": "device"}, "position": "last", "default": None,
               "source": "python/mojolearn/_native_full_reset_params.py _install (every class whose own "
                         "constructor does not name device)",
-              "check": "providers/python/device_route_boundary_door.mojo device_admit_class"}
+              "check": "bindings/device_route_boundary_door.mojo device_admit_class"}
     if "--check" in argv:
         print("stale helpers:", stale or "none")
         print("changed constructors:", changed or "none")

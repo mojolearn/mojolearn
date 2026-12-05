@@ -35,8 +35,8 @@ from core.base_helpers_host import publish_base_helpers_host
 from core.base_helpers_calls import base_helpers_ref
 from core.native_archive_scalar_text import archive_float_text
 from x_metrics.descriptor_host import metrics_program_host_v1
-from bindings.msel_split_plan_run import MselSeed, MselSplitRoute, MselSizeWord, MSEL_SIZE_INT
-from bindings.msel_split_spec_run import (
+from core.msel_split_plan_run import MselSeed, MselSplitRoute, MselSizeWord, MSEL_SIZE_INT
+from core.msel_split_spec_run import (
     MselSplitSpec, MselGroupCodes, msel_spec_sides, msel_joined_row_codes, MSEL_SPEC_STRATIFIED_SHUFFLE,
 )
 

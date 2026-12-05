@@ -32,8 +32,8 @@ from core.parallel_entry_table import (
     parallel_ivf_merge_shards, parallel_ivf_shard_plan, parallel_rebase_offsets_i32, parallel_table_entry,
     parallel_topk_merge_f32,
 )
-from bindings.parallel_base_entry_host import publish_parallel_base_host
-from bindings.parallel_ivf_entry_host import publish_parallel_ivf_host
+from core.parallel_base_entry_host import publish_parallel_base_host
+from ivf.parallel_ivf_entry_host import publish_parallel_ivf_host
 from ivf.index_arrays_impl import ivf_finalize_distances_host
 
 comptime PARALLEL_ARCHIVE_CASES = 8

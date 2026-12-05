@@ -22,7 +22,7 @@ from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.prep_encode_native_door import prep_encode_c, prep_encode_scores_call
 from bindings.prep_labels_native_door import prep_labels_call
 from bindings.prep_owner_route_unpack import prep_route_context, prep_route_vendor_used, prep_cpu_scope
-from providers.python.function_device_boundary_door import function_device_admit
+from bindings.function_device_boundary_door import function_device_admit
 from bindings.prep_mutual_info_native_door import prep_mutual_info_call
 from bindings.prep_markers_native_door import prep_rank_genes_call
 from bindings.public_lifecycle_owner_door import lifecycle_begin, lifecycle_end, lifecycle_complete, lifecycle_result

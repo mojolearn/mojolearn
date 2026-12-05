@@ -14,10 +14,10 @@ the last call that reads `address` (AGENTS.md: Mojo frees a local at its
 last named use). Field names match AdmittedX's typed fields, so a body that
 read `x.address` / `x.rows` reads the view unchanged."""
 
-from bindings.device_rows_door_run import DoorRowsStore
+from core.device_rows_door_run import DoorRowsStore
 from bindings.admitted_finite_wording import admitted_finite_refuse
 from core.admitted_refusals import admitted_entry_nonfinite
-from bindings.tensor_view import TensorView, base_format
+from core.tensor_view import TensorView, base_format
 from core.admitted_convert import admitted_convert
 from core.admitted_input_nd import admitted_cast_nd_f32
 from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_SIGNED, CAST_KIND_FLOAT, CAST_KIND_BOOL

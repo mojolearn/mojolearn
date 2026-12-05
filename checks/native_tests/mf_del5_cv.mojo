@@ -40,8 +40,8 @@ from core.base_entry_table import BaseEntryKey
 from core.base_helpers_host import publish_base_helpers_host
 from core.base_helpers_calls import base_helpers_ref
 from x_metrics.descriptor_host import metrics_program_host_v1
-from bindings.msel_split_plan_run import MselSplitRoute
-from bindings.msel_split_spec_run import (
+from core.msel_split_plan_run import MselSplitRoute
+from core.msel_split_spec_run import (
     MselSplitSpec, MselSides, MselGroupCodes, msel_spec_sides, msel_spec_sides_targets, msel_target_codes_run,
     MSEL_SPEC_KFOLD, MSEL_SPEC_STRATIFIED_KFOLD,
 )

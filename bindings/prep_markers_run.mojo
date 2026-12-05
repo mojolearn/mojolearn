@@ -19,8 +19,8 @@ from core.preprocessing_program import prep_program_stage
 from core.host_parallel import host_parallelize
 from core.tails64 import normal_p, student_p, TAIL_TWO_SIDED
 from core.padjust64 import padjust_set, ADJ_BH, ADJ_BONFERRONI
-from bindings.prep_encode_prog_run import EncProgram, enc_input
-from bindings.prep_scprep_run import (
+from core.prep_encode_prog_run import EncProgram, enc_input
+from core.prep_scprep_run import (
     SpInput, GeneBlocks, sp_input, gene_gather_stage, sp_chunk_width, row_order_stage_at, row_order_scratch_words,
 )
 from x_prep.py2mojo import P2M_BASE

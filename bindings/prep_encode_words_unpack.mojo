@@ -17,7 +17,7 @@ from bindings.py_typed_call import py_call_typed
 from bindings.prep_entry_cache_unpack import prep_entry_text
 from bindings.prep_owner_route_unpack import prep_route_caps
 from bindings.x_prep_native_owner_door import xprep_caps
-from bindings.x_prep_native_owner_run import XprepCaps
+from core.x_prep_native_owner_run import XprepCaps
 
 
 # x_prep_idn_fam bit 1: IDN_STATS_BLOCKED.

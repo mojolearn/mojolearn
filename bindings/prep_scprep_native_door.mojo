@@ -22,7 +22,7 @@ from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem, py_contains
 from bindings.classical_arrays_door import classical_address, classical_dtype_str, classical_typed, classical_c_order
-from bindings.prep_encode_prog_run import enc_input
+from core.prep_encode_prog_run import enc_input
 from core.csr_structure_check import csr_structure_code, csr_structure_words, CSR_STRUCTURE_OK
 from core.column_subset import column_mask_excl, column_indices_narrow
 from bindings.admitted_input_unpack import classical_view
@@ -38,26 +38,26 @@ from bindings.prep_encode_native_door import EncProg
 # `_csr_matrix` no longer read here (the last readers, HighlyVariableGenes' PACKs, are its adapter's).
 from bindings.prep_scprep_pack import _i32_out
 from bindings.prep_scprep_unpack import _repr, _float
-from providers.python.prep_sc_pointwise_public_door import sc_pointwise_public_fit, sc_pointwise_public_apply
+from bindings.prep_sc_pointwise_public_door import sc_pointwise_public_fit, sc_pointwise_public_apply
 # Lane pyout-w6-L6c: TotalCountNormalizer is the public adapter over the Prep member kind 14.
-from providers.python.prep_sc_rowtotal_public_door import sc_rowtotal_public_fit, sc_rowtotal_public_transform
+from bindings.prep_sc_rowtotal_public_door import sc_rowtotal_public_fit, sc_rowtotal_public_transform
 # Lane pyout-w6-L6c: ClippedStandardScaler is the public adapter over the Prep member kind 15.
-from providers.python.prep_sc_scale_public_door import sc_scale_public_fit, sc_scale_public_transform
+from bindings.prep_sc_scale_public_door import sc_scale_public_fit, sc_scale_public_transform
 # Lane pyout-w6-L6d: RegressOut is the public adapter over the Prep member kind 16 (the regression stages and
 # `prep_fitted_vector`, read only by its fit / transform here, are the member's and the adapter's imports now).
-from providers.python.prep_sc_regress_public_door import sc_regress_public_fit, sc_regress_public_transform
+from bindings.prep_sc_regress_public_door import sc_regress_public_fit, sc_regress_public_transform
 from core.prep_member import PREP_SC_LOG1P, PREP_SC_ASINH
 from bindings.prep_stateless_route_unpack import stateless_entries
 # Lane pyout-w6-L6d: HighlyVariableGenes is the public adapter over the Prep member kind 17 (its stage builders are
 # the member's imports now; this door keeps `SpInput` for `_SpX.own`, which bindings/prep_markers_native_door.mojo
 # calls).
-from providers.python.prep_sc_hvg_public_door import sc_hvg_public_fit, sc_hvg_public_transform
-from bindings.prep_scprep_run import SpInput
+from bindings.prep_sc_hvg_public_door import sc_hvg_public_fit, sc_hvg_public_transform
+from core.prep_scprep_run import SpInput
 # Lane pyout-w5-L6 (wave 5b): `log1p_stage` / `asinh_stage` run in the Prep member (kind 13) now.
 from x_prep.sc_prep import SP_SEURAT, SP_CELL_RANGER, SP_SEURAT_V3
 from std.python._cpython import GILReleased
 from bindings.arena_scope_door import arena_scope_object, arena_scope_publish, arena_scope_word, arena_unpin_all
-from bindings.arena_cache_run import ArenaCacheReleased, arena_scope_new, arena_scope_close
+from core.arena_cache_run import ArenaCacheReleased, arena_scope_new, arena_scope_close
 from bindings.arena_owner_door import ARENA_OWNER_SCOPE, arena_owner_new
 from core.entry_table import entry_ref_unresolved
 # lane sc-scrublet-1: the doublet detector (kind "sc_scrublet", the last row of the fit dispatch)
@@ -225,7 +225,7 @@ def _check_width(model: PythonObject, fields: PythonObject, x: _SpX, b: PythonOb
 # Lane pyout-w6-L6c: `_word` deleted (its one reader, TotalCountNormalizer's median, is the Prep member's now; rg:
 # no other reader of this module's `_word`).
 # Lane pyout-w6-L6d: `_arena`, `_iword` and `_take_i32` deleted: their last readers (HighlyVariableGenes' fit PACK
-# and CSR transform) are the Prep member's and its adapter's (providers/python/prep_sc_hvg_public_door.mojo
+# and CSR transform) are the Prep member's and its adapter's (bindings/prep_sc_hvg_public_door.mojo
 # `_arena_i32`, the same copy); rg: no other caller. `_i32_out` (bindings/prep_scprep_pack.mojo) stays imported for
 # `_column_indices` and the Scrublet genes.
 
@@ -318,7 +318,7 @@ def _rowtotal_fit(model: PythonObject, args: PythonObject, chain: Bool, b: Pytho
         n_idx = Int(py=unpacked[1])
     # Lane pyout-w6-L6c: the program (`rowtotal_fit_stage`, or the chained `rowtotal_fit_transform_stage`), the
     # median refusal and the PACK are the Prep member's (kind 14) through the public adapter
-    # (providers/python/prep_sc_rowtotal_public_door.mojo); the reads and refusals above stay here, in their order.
+    # (bindings/prep_sc_rowtotal_public_door.mojo); the reads and refusals above stay here, in their order.
     # n_idx -1: `idx` is the mask's d EXCL words (`_column_indices`), else n_idx column indices.
     var result = sc_rowtotal_public_fit(model, median, target_value, rule, frac, idx, n_idx, x.csr, x.n, x.d, x.nnz,
                                        x.values, x.indptr, x.indices, x.data, x.cls, entries, chain, mode, context)
@@ -348,7 +348,7 @@ def _log_base(fields: PythonObject, b: PythonObject) raises -> Tuple[Bool, Float
 
 def _log_transform(model: PythonObject, x: _SpX, entries: PythonObject, b: PythonObject, context: PythonObject) raises -> PythonObject:
     # Lane pyout-w5-L6 (wave 5b): the base read and checked here per call, as before; the program is the Prep
-    # member's (kind 13) through the public adapter (providers/python/prep_sc_pointwise_public_door.mojo).
+    # member's (kind 13) through the public adapter (bindings/prep_sc_pointwise_public_door.mojo).
     var base = _log_base(py_fields(model), b)
     return sc_pointwise_public_apply(model, PREP_SC_LOG1P, base[0], base[1], x.csr, x.n, x.d, x.nnz, x.values,
                                      x.indptr, x.indices, x.data, x.cls, entries, False, context)
@@ -385,7 +385,7 @@ def _asinh_apply(model: PythonObject, x: _SpX, entries: PythonObject, inverse: B
 # block, each block's results came back and were copied segment by segment into whole-gene host arrays, and those
 # went up again for the stages that follow. A fit now builds ONE program: X and the codes once
 # (`gene_blocks_begin`), the gene blocks as its stages (`col_moments_stage`, one reused device block), and the
-# stages that read the moments chained after them on the device (bindings/prep_scprep_run.mojo, ONE PROGRAM PER
+# stages that read the moments chained after them on the device (core/prep_scprep_run.mojo, ONE PROGRAM PER
 # CALL). The door reads back only the fitted attributes.
 
 
@@ -420,7 +420,7 @@ def _scale_fit(model: PythonObject, args: PythonObject, chain: Bool, b: PythonOb
                     "zero_center=False to keep it sparse, or a dense X")
     # Lane pyout-w6-L6c: the one program (the moments of every gene block, `std_scale`, the chained apply for
     # fit_transform) and the PACK are the Prep member's (kind 15) through the public adapter
-    # (providers/python/prep_sc_scale_public_door.mojo); the reads and refusals above stay here, in their order.
+    # (bindings/prep_sc_scale_public_door.mojo); the reads and refusals above stay here, in their order.
     var result = sc_scale_public_fit(model, opts[0], opts[1], opts[2], x.csr, x.n, x.d, x.nnz, x.values, x.indptr,
                                      x.indices, x.data, x.cls, entries, chain, mode, context)
     return _Fit(x^, result, chain)
@@ -565,7 +565,7 @@ def _hvg_fit(model: PythonObject, args: PythonObject, keep_x: Bool, mut scope: P
     # Lane pyout-w6-L6d: the flavor's one program (seurat / cell_ranger: the batch moments and the dispersion stages;
     # seurat_v3: the moments with the whole-data segment, the loess, the clipped sums, the selection; then the
     # kept-column tables) and the PACK are the Prep member's (kind 17) through the public adapter
-    # (providers/python/prep_sc_hvg_public_door.mojo); the reads and refusals above stay here, in their order.
+    # (bindings/prep_sc_hvg_public_door.mojo); the reads and refusals above stay here, in their order.
     sc_hvg_public_fit(model, flavor, n_top, n_bins, span, cuts, batches, codes, x.csr, x.n, x.d, x.nnz, x.values,
                       x.indptr, x.indices, x.data, entries, mode, context)
     _ = codes
@@ -615,7 +615,7 @@ def _regress_fit(model: PythonObject, args: PythonObject, residuals: Bool, b: Py
     var x = _SpX(args[0], entries, b, context)
     var cov = _Cov(args[1], x.n, entries, b, context)
     # Lane pyout-w6-L6d: the program (`regress_fit_stage`, the residuals chained for fit_transform) and the PACK are
-    # the Prep member's (kind 16) through the public adapter (providers/python/prep_sc_regress_public_door.mojo), the
+    # the Prep member's (kind 16) through the public adapter (bindings/prep_sc_regress_public_door.mojo), the
     # covariates record its second gathered input; X's and the covariates' admissions and refusals stay here.
     var result = sc_regress_public_fit(model, x.csr, x.n, x.d, x.nnz, x.values, x.indptr, x.indices, x.data, x.cls,
                                        cov.values, cov.k, entries, residuals, mode, context)

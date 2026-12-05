@@ -155,7 +155,7 @@ def _(ml, X, yc, yr, Xh=None):
         rows8b.append(search.cv_results_["mean_test_score"])
     # Lane mf-rows8d: StratifiedShuffleSplit over a multi-output classifier's target inside the search member (an
     # outer search over one all-rows fold refits the inner search as its member): the split stratifies on each
-    # row's joined label words (core/ensemble_member.mojo `_joined_rows`, bindings/msel_split_spec_run.mojo
+    # row's joined label words (core/ensemble_member.mojo `_joined_rows`, core/msel_split_spec_run.mojo
     # `msel_joined_row_codes`). Digested by the inner search's mean test scores.
     every = np.arange(len(rows))
     joined = np.stack([np.asarray(labels, dtype=np.int64) % 2, every % 2 + 3], axis=1)

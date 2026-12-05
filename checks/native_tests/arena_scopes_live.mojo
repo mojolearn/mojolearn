@@ -13,7 +13,7 @@ split across cores.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from bindings.arena_cache_run import arena_scope_new, arena_scope_finalize, arena_scopes_live
+from core.arena_cache_run import arena_scope_new, arena_scope_finalize, arena_scopes_live
 
 
 def test_scopes_live_count() raises:

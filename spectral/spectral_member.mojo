@@ -170,7 +170,7 @@ from core.spectral_native_api import (
 from core.spectral_native_api import SPECTRAL_DATASET_STORE, SPECTRAL_CAP_DEV_STORE, SPECTRAL_CAP_DEV_QUERY
 from core.entry_table import EntryRef, entry_ref_mode, entry_ref_vendor, entry_ref_unresolved
 from core.fold_x_word import fold_x_word
-from bindings.arena_cache_run import arena_cache_free, arena_store_read
+from core.arena_cache_run import arena_cache_free, arena_store_read
 from core.metrics_store_ref import metrics_store_find, METRICS_STORE_PREFIX
 from core.member_scope_rows import MemberScopeRows, member_scope_rows_in, member_scope_rows_done_in
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE

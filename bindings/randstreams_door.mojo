@@ -25,10 +25,10 @@ from bindings.py_balanced import py_call, py_type, py_setattr, py_get, py_setite
 from bindings.py_attr import py_attr
 from bindings.classical_arrays_door import classical_address, classical_wrap_array
 from bindings.native_array_storage_door import native_array_unfilled
-from providers.python.x_cluster_out_pyapi_pack import _py_array
-from providers.python.function_device_boundary_door import function_device_admit
+from bindings.x_cluster_out_pyapi_pack import _py_array
+from bindings.function_device_boundary_door import function_device_admit
 from core.function_device import FunctionDevice
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from randstreams.native_abi import RANDSTREAMS_NATIVE_ABI, RANDSTREAMS_NATIVE_COUNT, RANDSTREAMS_OP_RUN_WORDS
 from randstreams.fill import RS_UNIFORM, RS_NORMAL, RS_EXPONENTIAL, RS_GAMMA
 from randstreams.stream import RS_MAX_RANGE, RS_MAX_PERMUTATION

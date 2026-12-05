@@ -14,8 +14,8 @@ SCALARS = ROOT / "bindings/lm_corpus_scalars_unpack.mojo"
 # lane rs-embedding-bytelm: the typed floating product is RUN code.
 SCALARS_RUN = ROOT / "training/lm_corpus_scalars_run.mojo"
 # lane dw-neural-models: preparation is typed RUN (files, manifests, training, encoding).
-PREPARE_RUN = ROOT / "bindings/lm_corpus_prepare_run.mojo"
-FILES_RUN = ROOT / "bindings/lm_corpus_files_run.mojo"
+PREPARE_RUN = ROOT / "core/lm_corpus_prepare_run.mojo"
+FILES_RUN = ROOT / "core/lm_corpus_files_run.mojo"
 JSON_VALUE = ROOT / "core/native_json_value.mojo"
 
 

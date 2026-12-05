@@ -4,7 +4,7 @@
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
-from bindings.host_logistic_run import host_infer_check_mode
+from core.host_logistic_run import host_infer_check_mode
 from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_TYPE, ERR_DEFAULT_RAW
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_fields
 from bindings.classical_attributes_door import classical_check_layout, classical_getattribute, classical_connect_numpy
@@ -24,7 +24,7 @@ from core.host_archive_impl import host_archive_support_bound
 from core.host_sparse_impl import host_sparse_uint64_bound
 from core.host_svr_impl import host_svr_bias, host_svr_indices
 from bindings.host_rest_keys_unpack import host_rest_keys
-from bindings.host_svc_run import host_svr_kernel_code, host_svr_check_machine, host_svr_check_coefficients
+from core.host_svc_run import host_svr_kernel_code, host_svr_check_machine, host_svr_check_coefficients
 from bindings.py_balanced import py_item
 
 
@@ -128,7 +128,7 @@ def host_svr_predict(model: PythonObject, fields: PythonObject, source: PythonOb
     var count = Int(py=py_item(fields, nk[].k_n_support_))
     if Int(py=x.shape[1]) != features:
         raise Error("SVR input width differs from fitted dimensions")
-    host_svr_check_machine(features, count, rows)  # RUN (bindings/host_svc_run.mojo)
+    host_svr_check_machine(features, count, rows)  # RUN (core/host_svc_run.mojo)
     if not fitting:
         host_inference_feature_names(model, fields, context)
     var code = host_svr_kernel_code(String(py_item(fields, nk[].k__hp_kernel)))  # RUN

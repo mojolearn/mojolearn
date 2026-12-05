@@ -38,9 +38,9 @@ from survx.rsf_run import (
     rsf_outputs, rsf_check_fitted, rsf_check_rows, rsf_check_column,
 )
 from core.function_device import function_device_default
-from providers.python.function_device_boundary_door import function_device_admit
-from providers.python.estimator_binding_pyapi_door import estimator_binding_device
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
+from bindings.function_device_boundary_door import function_device_admit
+from bindings.estimator_binding_pyapi_door import estimator_binding_device
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from survx.rsf_words import (
     RSF_OPERATIONS, RSF_OP_GRID, RSF_OP_FIT, RSF_OP_PREDICT, RSF_OP_RESIDENT, RSF_OP_PREDICT_RESIDENT,
     RSF_NATIVE_ABI_NAME, GI_T, GI_LEN, FI_LEN,

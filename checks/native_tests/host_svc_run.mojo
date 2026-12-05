@@ -4,7 +4,7 @@
 kernel codes, the index bounds and the epilogue layouts the door calls, with the door's words."""
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from bindings.host_svc_run import (
+from core.host_svc_run import (
     host_svc_op, host_svc_probability, host_svc_kernel_code, host_svc_check_machine, host_svc_check_classes,
     host_svc_check_decisions, host_svc_check_pair, host_svc_proba_mode, host_svc_decision_mode, host_svc_predict_mode,
     host_svc_epilogue_plan, host_svr_kernel_code, host_svr_check_machine, host_svr_check_coefficients,

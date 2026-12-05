@@ -4,7 +4,7 @@
 # UNPACK and PACK only: every refusal that compares a count, a shape, a
 # radius or a mode word, the method codes and keywords, the sort network's
 # shape and the class-set check are typed in
-# bindings/parallel_neighbor_worker_run.mojo. The radius query and the k-NN
+# core/parallel_neighbor_worker_run.mojo. The radius query and the k-NN
 # query and vote are typed end to end: neighbors/radius_run.mojo and
 # neighbors/neighbors_knn_run.mojo (operations 7 to 13 of the neighbors
 # table, the x_neighbors row sort), no `family_call`. The IVF entries are
@@ -26,10 +26,10 @@ from bindings.ivf_held_door import ivf_held_materialize
 from core.ivf_entry_table import IvfIndexSpans, IvfIndexWords
 from ivf.ivf_query_run import IvfSearchRequest
 from bindings.parallel_shard_common_door import shard_model, shard_rows, shard_dtype
-from bindings.parallel_shard_common_run import shard_item
+from core.parallel_shard_common_run import shard_item
 from bindings.arena_materialize_native_door import arena_ragged_rows
 from bindings.neighbors_metric_refusals_door import host_archive_rbc_metric_object
-from providers.python.array_metadata_pyapi_door import ArrayPin
+from bindings.array_metadata_pyapi_door import ArrayPin
 from bindings.neighbors_knn_native_door import (
     _nn_fit, _check_metric_input, _report, knn_release,
     knn_dist_words, knn_member_kneighbors, knn_member_kind, _knn_held,
@@ -54,13 +54,13 @@ from core.neighbors_member import (
 from core.entry_table import EntryRef, entry_ref_word
 from x_neighbors.descriptor_schema import XN_OPERATION_COUNT
 from bindings.kde_public_native_unpack import _kde_release
-from providers.python.member_density_boundary_door import kde_public_scores
+from bindings.member_density_boundary_door import kde_public_scores
 from bindings.member_held_view_door import member_held_drop, MemberHeldView
 from bindings.neighbors_ann_native_door import _ivf_metric
 from bindings.host_inference_scalars_door import host_inference_scalar
 from core.shared_slot import SharedSlot
 from bindings.parallel_keys_unpack import parallel_keys
-from bindings.parallel_shard_common_run import (
+from core.parallel_shard_common_run import (
     PARALLEL_SHARD_WORKER_OPN_IVF_SEARCH,
     PARALLEL_SHARD_WORKER_OPN_IVF_STORE,
     PARALLEL_SHARD_WORKER_OPN_QUERY_ROWS,
@@ -72,7 +72,7 @@ from bindings.parallel_shard_common_run import (
     PARALLEL_SHARD_WORKER_OPN_RELEASE,
 )
 from bindings.py_balanced import py_item
-from bindings.parallel_neighbor_worker_run import (
+from core.parallel_neighbor_worker_run import (
     NEIGHBOR_METHOD_KNEIGHBORS, NEIGHBOR_METHOD_RADIUS, NEIGHBOR_METHOD_PREDICT, NEIGHBOR_METHOD_PREDICT_PROBA,
     NEIGHBOR_METHOD_SCORE_SAMPLES, neighbor_method_code, neighbor_keyword_admit, neighbor_features_admit,
     neighbor_k_admit, neighbor_filled_admit, neighbor_radius_admit, neighbor_sort_admit,
@@ -88,7 +88,7 @@ struct NeighborSnapshots(Defaultable, Movable):
     var models: PythonObject
     # Distributed IVF shards by store token (audit lane AMG): the received
     # state record until the first search prepares the shard, then the int
-    # slot of its typed record (bindings/parallel_neighbor_worker_run.mojo
+    # slot of its typed record (core/parallel_neighbor_worker_run.mojo
     # `IvfShardRecord`). Transport bookkeeping only.
     var ivf: PythonObject
 
@@ -545,7 +545,7 @@ def _release(token: PythonObject, tables: PythonObject, context: PythonObject) r
     if cls is py_item(tables, nk[].k_kde_class):
         _kde_release(py_fields(model))
         # Lane typed-core-L4 wave 5: KernelDensity's resident fit is its held member state's now
-        # (providers/python/member_density_boundary_door.mojo `kde_public_scores`): drop it with the snapshot.
+        # (bindings/member_density_boundary_door.mojo `kde_public_scores`): drop it with the snapshot.
         member_held_drop(model)
     else:
         # A neighbor snapshot's member state (and its one resident index, bindings/neighbors_knn_native_door.mojo

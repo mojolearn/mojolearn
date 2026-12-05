@@ -19,8 +19,8 @@ from bindings.py_balanced import py_call, py_contains, py_fields, py_get, py_set
 from bindings.native_json_door import native_json_parse
 from bindings.native_buffer_address_unpack import native_buffer_address
 from bindings.native_transport_door import _transport_json, transport_initialize
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect, neural_descriptor_provider_id
-from bindings.parallel_byte_native_run import (
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_connect, neural_descriptor_provider_id
+from core.parallel_byte_native_run import (
     ParallelByteSession,
     PARALLEL_SCHEDULE_ABI_NAME, PARALLEL_SCHEDULE_OPERATIONS,
     PARALLEL_REPLICA, PARALLEL_MODEL_POOL, PARALLEL_OFFLOAD, PARALLEL_SCALAR_LR,
@@ -34,7 +34,7 @@ from bindings.parallel_byte_native_run import (
     byte_profile_base, byte_optimizer_scalar_admit, byte_devices_admit, byte_pool_optimizer,
     byte_model_pool_admit,
 )
-from providers.python.borrowed_buffer_pyapi_unpack import AdmittedBorrowedBuffer, admit_native_buffer_exporter
+from bindings.borrowed_buffer_pyapi_unpack import AdmittedBorrowedBuffer, admit_native_buffer_exporter
 from training.parallel_byte_impl import (
     parallel_copy_words,
     parallel_require_binary_i32,
@@ -81,7 +81,7 @@ from bindings.py_balanced import py_item
 
 
 # The schedule descriptor ABI words and the typed session are in
-# bindings/parallel_byte_native_run.mojo (RUN); this file is UNPACK and PACK.
+# core/parallel_byte_native_run.mojo (RUN); this file is UNPACK and PACK.
 
 
 struct ParallelByteBoundary(Defaultable, Movable):

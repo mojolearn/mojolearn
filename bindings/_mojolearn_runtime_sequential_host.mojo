@@ -12,7 +12,7 @@ from bindings.sequential_native_pack import sequential_c
 from bindings.native_identity_type_unpack import native_identity_type
 from bindings.sequential_admission_door import SequentialAdmissions
 from bindings.sequential_description_unpack import SequentialDescription
-from providers.python.batch_source_pyapi_door import BatchSourceOwner, BS_DOOR_SEQUENTIAL
+from bindings.batch_source_pyapi_door import BatchSourceOwner, BS_DOOR_SEQUENTIAL
 from autograd.session_lifetime import SESSION_MODE
 
 comptime RUNTIME_SEQUENTIAL_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()

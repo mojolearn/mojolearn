@@ -1451,7 +1451,7 @@ from ._expansion_metrics import (  # noqa: E402
 from . import _native_family_bridge  # noqa: E402
 _NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect("metrics")
 # Lane ne1-h-labels: operations pass as integer codes from the one native
-# table (bindings/native_operation_codes.mojo), read once at import.
+# table (core/native_operation_codes.mojo), read once at import.
 from ._native_ops import codes as _operation_codes  # noqa: E402
 _OP = _operation_codes()
 # `connect_bindings("_mojolearn_metrics")` stood here; `_metrics_door.py`

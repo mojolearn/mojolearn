@@ -139,7 +139,7 @@ from core.member_abi import (
 from core.host_parallel import host_widen_index_i64
 from core.admitted_rows_gather import admitted_gather_rows_f32, ARG_OUT_OF_RANGE
 from core.kmeans_fold_transport import kmeans_fold_store_ref
-from bindings.arena_cache_run import arena_scope_store_put, arena_cache_put, arena_cache_free
+from core.arena_cache_run import arena_scope_store_put, arena_cache_put, arena_cache_free
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_wait_lock
 from std.atomic import Atomic, Ordering
 from neighbors.neighbors_knn_run import (

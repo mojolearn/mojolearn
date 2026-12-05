@@ -6,7 +6,7 @@ from bindings.mode_metadata_native_door import _fields, _class_fields
 from bindings.native_class_admission_door import class_record, class_admit, class_watch_ready
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
 from bindings.native_array_snapshot_door import native_array_slots as neural_array_slots, native_array_snapshot as neural_array_snapshot
-from providers.python.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter, AdmittedBorrowedBuffer
+from bindings.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter, AdmittedBorrowedBuffer
 from bindings.generation_buffers_door import generation_array, py_ints
 from bindings.native_array_storage_door import native_scratch_bytes, native_scratch_address
 from transformer.causal_lm_construct_impl import causal_lm_gather_f32

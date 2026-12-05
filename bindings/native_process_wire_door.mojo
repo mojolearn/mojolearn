@@ -26,8 +26,8 @@ from bindings.native_buffer_address_unpack import native_buffer_address
 from bindings.native_instance_item_pack import native_instance_item
 from bindings.native_transport_door import _transport_state
 from bindings.native_posix_transport_unpack import posix_transfer
-from bindings.native_posix_transport_run import PosixBytes
-from providers.python.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter, AdmittedBorrowedBuffer
+from core.native_posix_transport_run import PosixBytes
+from bindings.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter, AdmittedBorrowedBuffer
 from core.parallel_worker_frame import (
     WireRecord, WireTensor, WireFrame, wire_frame_words, wire_frame_header, wire_frame_body,
     wire_dtype_word, wire_dtype_name, wire_dtype_itemsize, WIRE_FRAME_HEADER_WORDS, WIRE_RECORD_MAX_DEPTH,

@@ -57,7 +57,7 @@ def connect(scaler_class, qselect):
                    maxabs_rows_class=DeviceRows, maxabs_rows_owner=vars(DeviceRows)['_owner'].__get__, maxabs_gather_rows=gather,
                    maxabs_finite_f32=finite32, maxabs_finite_f64=finite64, classical_getframe=sys._getframe)
     # (The `prep_member_plan` key of lane pyout-L6 is gone: the held state is keyed by the image entries the fit
-    # ran on, providers/python/prep_public_member_door.mojo; lane typed-core-L8 wave 4.)
+    # ran on, bindings/prep_public_member_door.mojo; lane typed-core-L8 wave 4.)
     descriptor = door.classical_attribute_descriptor(MethodType(attribute, context))
     scaler_class.__getattribute__ = descriptor
     context.update(classical_attribute_descriptor=descriptor, classical_public_layouts={},

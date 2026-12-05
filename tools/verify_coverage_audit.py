@@ -1195,7 +1195,7 @@ def endpoints_declared(path=None):
 #: native source and the refusal's words; the audit FAILS when those words are gone from that source (the
 #: operation was implemented and needs a lane), so the row can never outlive the refusal.
 NATIVE_REFUSALS = {
-    'mojolearn.KernelDensity.sample': ('providers/python/density_public_lifecycle_pyapi_pack.mojo',
+    'mojolearn.KernelDensity.sample': ('bindings/density_public_lifecycle_pyapi_pack.mojo',
                                        'KernelDensity: sample() is not implemented'),
 }
 
@@ -1610,7 +1610,7 @@ ANNOTATIONS = {
        for e in ("neural_rng", "lr_schedule_exact")},
     "ols_predict": ("covered", ["ols", "ridge", "ols-no-intercept", "ridge-no-intercept"],
                     "the linear member's predict (glm/linear_member.mojo, through "
-                    "providers/python/member_linear_boundary_door.mojo linear_public_predict) calls it for "
+                    "bindings/member_linear_boundary_door.mojo linear_public_predict) calls it for "
                     "every LinearRegression and Ridge predict (_native_classical_bridge connect)"),
     "x_decomp_ols_tsqr_r": ("covered", ["ols"],
                             "the linear member (glm/linear_member.mojo, linear_ols_run) calls it through the "

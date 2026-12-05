@@ -29,7 +29,7 @@ of `row.param` (case 0 with param 2.0, below); in `_numpy_float_words` take `max
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from bindings.arena_prog_run import MetricRoute
+from core.arena_prog_run import MetricRoute
 from core.msel_scorer_run import (
     msel_scorer_row, msel_scorer_value, msel_scorer_code, msel_scorer_metric_code, MselScorer, MselScorerOptions,
     SCORER_POSITIVE_ABSENT, SCORER_POSITIVE_KIND, SCORER_FLOAT_POS_WORDS, SCORER_REAL_WORDS, _numpy_float_words,

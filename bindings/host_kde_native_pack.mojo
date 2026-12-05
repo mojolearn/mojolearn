@@ -6,7 +6,7 @@
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr, GILReleased
-from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_once
+from bindings.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_once
 from core.kde_native_api import KDE_NATIVE_ABI, KDE_NATIVE_COUNT, KDENativeDriver, KDEQueryRequest
 from bindings.py_balanced import py_call, py_type, py_get, py_contains
 from bindings.classical_attributes_door import classical_getattribute

@@ -14,8 +14,8 @@ from bindings.py_balanced import py_fields
 from bindings.family_common_pack import family_call, family_field
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.classical_arrays_door import classical_address
-from providers.python.x_neighbors_descriptor_pyapi_door import xn_module, xn_is_module
-from providers.python.x_neighbors_admission_pyapi_door import xn_capabilities
+from bindings.x_neighbors_descriptor_pyapi_door import xn_module, xn_is_module
+from bindings.x_neighbors_admission_pyapi_door import xn_capabilities
 from neighbors.neighbors_semi_run import xn_semi_knn_k
 from neighbors.label_propagation_run import LpQueryRequest
 

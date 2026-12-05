@@ -74,7 +74,7 @@ from std.python import Python, PythonObject
 from bindings.msel_label_columns_run import msel_output_column_copy, msel_output_codes_place
 from std.python._cpython import GILReleased
 from bindings.classical_validate_unpack import classical_check_y, classical_estimator_name
-from providers.python.member_xneighbors_boundary_door import xneighbors_kind_reads_marker, xneighbors_marker_index
+from bindings.member_xneighbors_boundary_door import xneighbors_kind_reads_marker, xneighbors_marker_index
 from core.xneighbors_member import LP_MARKER_WORD
 from bindings.member_boundary_door import (
     member_admit_labeled, member_admit_serving_deferred, member_admit_serving_labeled, member_pack,
@@ -89,7 +89,7 @@ from core.ensemble_member import (
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from bindings.msel_candidates_door import msel_grid_len, msel_sampler_check, msel_sampler_len
 from bindings.native_loaded_module_door import native_loaded_module
-from providers.python.member_ensemble_boundary_door import _all_fits_failed, _no_member_fit_words
+from bindings.member_ensemble_boundary_door import _all_fits_failed, _no_member_fit_words
 from bindings.member_class_weight_unpack import member_cw_fill_plan
 from bindings.member_owner_unpack import MemberOwner
 from bindings.member_held_door import member_held_adopt
@@ -97,7 +97,7 @@ from bindings.member_fit_notices_pack import member_fit_notices_raise, member_fi
 from core.member_notices import member_notices_take, MEMBER_NOTICE_WORDS, MEMBER_NOTICE_SCORE_FAILED
 from bindings.prep_native_estimator_door import prep_estimator_plan
 from bindings.member_scope_door import member_scope_word, member_pin_take, member_pin_return
-from bindings.arena_cache_run import arena_scope_release
+from core.arena_cache_run import arena_scope_release
 from bindings.arena_owner_door import arena_unpin
 from bindings.classifier_public_lifecycle_door import _public_labels
 from bindings.msel_common_door import (
@@ -968,7 +968,7 @@ def _member_fit(base: PythonObject, parameters: PythonObject, clone: Bool, vette
             # model_selection.py marks the searches (39, 10)): its plan's
             # params are (kind, meta plan handle, ...). Lane gs-fix-5: lane
             # gs-fix-3 tested MEMBER_FAMILY_SEARCH here, a family no class
-            # carries (providers/python/member_search_boundary_door.mojo "NOT
+            # carries (bindings/member_search_boundary_door.mojo "NOT
             # PUBLISHED YET"), so this raise still ran for every search and
             # cv tool and one NaN row failed all the fits (proving suite on
             # the L40S, 2103f25a6c: test_proving_resident, both error_score

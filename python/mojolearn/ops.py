@@ -140,7 +140,7 @@ _PACK_HANDLES, _PACK_INTS, _PACK_FLOATS = 4, 8, 4
 # The Python `_int`, `_seed_words`, `_axes`, `Session._sid` and
 # `Session._handles` refusals had no caller left (lane py-tail, 2026-11-15):
 # every Session operation is one `_SESSION_CALL` and the ops door refuses its
-# arguments (providers/python/autograd_ops_frontend_pyapi_door.mojo `_int`,
+# arguments (bindings/autograd_ops_frontend_pyapi_door.mojo `_int`,
 # `_axes`, `_seed_words`).
 
 

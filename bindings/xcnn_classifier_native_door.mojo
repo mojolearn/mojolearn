@@ -25,12 +25,12 @@ TOMBSTONE: the hand CNN classifier epoch and resident predict deleted 2026-11-09
 Restore: git apply experiments/removed/X8_CNN_HAND_EPOCH.patch
 """
 from std.python import Python, PythonObject
-from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider
+from bindings.neural_descriptor_pyapi_door import NeuralDescriptorProvider
 from sequence.xseq_neural_run import XseqNeuralEntry
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_fields, py_contains
 from bindings.xcnn_common_door import xcnn_device_word, xcnn_builtins, xcnn_labels, xcnn_f32, xcnn_addr
 from bindings.xcnn_common_door import xcnn_device_init, xcnn_device_inherit, _xcnn_route
-from providers.python.device_route_boundary_door import DeviceRouteOwner
+from bindings.device_route_boundary_door import DeviceRouteOwner
 from core.device_route import device_vendor_word, device_mode_word
 from bindings.mode_metadata_native_door import _fields
 from bindings.neural_block_admission_door import neural_plain_value
@@ -39,7 +39,7 @@ from bindings.sequential_admission_door import sequential_admit_value
 from bindings.sequential_inputs_door import sequential_input
 from bindings.sequential_arrays_door import sequential_array
 from bindings.xcnn_common_door import xcnn_shape, xcnn_tuple, xcnn_reshape, xcnn_numpy
-from providers.python.borrowed_buffer_pyapi_unpack import AdmittedBorrowedBuffer, admit_native_buffer_exporter
+from bindings.borrowed_buffer_pyapi_unpack import AdmittedBorrowedBuffer, admit_native_buffer_exporter
 from bindings.py_model_records import (
     RECORDS_PREPARED, ContentRecord, content_fields, content_object, records_stampable, records_stamped_get,
     records_stamped_put,
@@ -466,7 +466,7 @@ def _param_arrays(fields: PythonObject, context: PythonObject) raises -> PythonO
 # ---------------------------------------------------------------- fit
 
 # TOMBSTONE (lane typed-core-L7 wave 4d, 2026-12-04): `cnnclf_fit` moved to
-# providers/python/member_cnn_boundary_door.mojo `cnn_public_fit` (NEW + FIT
+# bindings/member_cnn_boundary_door.mojo `cnn_public_fit` (NEW + FIT
 # on the CNN member, the layer arrays published as views of its blocks).
 
 
@@ -514,6 +514,6 @@ def _carry(fields: PythonObject, given: PythonObject, key: PythonObject) raises:
 # record (`xcnn_clf_predict_v2`: `_predict_layers`, `_weights_frozen`,
 # `_predict_key`, `_predict_key_matches`, `_open_resident`, `_run_predict`)
 # and `cnnclf_predict` / `cnnclf_predict_proba` moved to
-# providers/python/member_cnn_boundary_door.mojo `cnn_public_predict`: the
+# bindings/member_cnn_boundary_door.mojo `cnn_public_predict`: the
 # held member state keeps its own resident session (x_cnn/cnn_member.mojo
 # RESIDENT PREDICT), found through the model's view hold.

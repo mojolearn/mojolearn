@@ -29,8 +29,8 @@ from bindings.py_c_entry import c_entry_args
 from bindings.classical_error_boundary_pack import classical_python_error
 from bindings.py_balanced import py_type
 from bindings.admitted_call_door import AdmittedCall
-from providers.python.classical_family_admission_pyapi_unpack import classical_family_admit
-from bindings.classical_door_routes import classical_family_operation
+from bindings.classical_family_admission_pyapi_unpack import classical_family_admit
+from core.classical_door_routes import classical_family_operation
 from bindings.family_common_pack import family_call
 from bindings.parallel_public_native_door import parallel_public_operation
 from bindings.parallel_plan_door import plan_devices, plan_enter_all, plan_exit_all
@@ -39,7 +39,7 @@ from bindings.parallel_keys_unpack import parallel_keys
 from bindings.py_keys import py_op_code
 from bindings.native_operation_names_unpack import operation_lookup, operation_code
 from bindings.parallel_owner_door import family_par_named_owner
-from bindings.native_operation_codes import (
+from core.native_operation_codes import (
     operation_table, OP_ROUTE_FAMILY, family_route, family_route_owner, FR_PAR_PUBLIC, FR_PAR_RUN)
 
 

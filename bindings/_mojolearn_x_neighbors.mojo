@@ -10,7 +10,7 @@ from bindings.device_plan_binding_pack import device_plan_log_binding, device_pl
 # CPU column's twin, and x_neighbors/native_descriptor_device.mojo admits the same packed words.
 
 from x_neighbors.native_descriptor_device import XN_NATIVE_API
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from core.shared_slot import SharedSlot
 from core.kpca_native_api import KPCAProviderAPI
 from core.ocsvm_resident_api import OcResidentAPI
@@ -35,16 +35,16 @@ from x_neighbors.device_ops import op_sqdist, op_nan_sqdist, op_l1dist, op_kerne
 from x_neighbors.iter_device import op_nc_stats, op_lp_knn_graph, op_lp_knn_product, op_lp_iterate, op_pr_iterate_sparse, op_pcs_resident, op_knn_sq_tiled, op_knn_impute_tiled, op_cc_iterate, op_cc_iterate_csr, op_nan_cells, op_kpca_transform, op_kernel_matmul, op_svgp_fit_ff, op_svgp_predict, op_lp_iterate_knn
 from x_neighbors.ocsvm_dev import op_ocsvm
 from x_neighbors.graph_dev import op_louvain, op_pr_csr, op_louvain_csr
-from providers.python.x_neighbors_dev_pyapi_door import kpca_resident_binding
-from providers.python.x_neighbors_dev_pyapi_door import nc_fit_lean_binding
+from bindings.x_neighbors_dev_pyapi_door import kpca_resident_binding
+from bindings.x_neighbors_dev_pyapi_door import nc_fit_lean_binding
 from x_neighbors.ocsvm_dev import OCSVM_CLS2_RES
-from providers.python.x_neighbors_dev_pyapi_door import ocsvm_resident_binding
+from bindings.x_neighbors_dev_pyapi_door import ocsvm_resident_binding
 from x_neighbors.ocsvm_dev import OCSVM_IDN_RES
-from providers.python.x_neighbors_dev_pyapi_door import ocsvm_alpha_init_binding
-from providers.python.x_neighbors_dev_pyapi_door import unit_ff_binding
-from providers.python.x_neighbors_dev_pyapi_door import ocsvm_labels_binding, nc_labels_binding, nc_proba_binding, lp_dense_proba_binding
+from bindings.x_neighbors_dev_pyapi_door import ocsvm_alpha_init_binding
+from bindings.x_neighbors_dev_pyapi_door import unit_ff_binding
+from bindings.x_neighbors_dev_pyapi_door import ocsvm_labels_binding, nc_labels_binding, nc_proba_binding, lp_dense_proba_binding
 from x_neighbors.kfeat_dev import XN_FAST_SCHI2_LAZYW, XN_KFEAT_ANY
-from providers.python.x_neighbors_dev_pyapi_door import (
+from bindings.x_neighbors_dev_pyapi_door import (
     kfeat_first_negative_binding,
     kfeat_flags_binding,
     kfeat_schi2_draw_binding,

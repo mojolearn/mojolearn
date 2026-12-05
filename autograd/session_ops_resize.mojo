@@ -10,7 +10,7 @@
 # (un)shuffle one view, one permute copy, one view, and the permute's backward). Host work here is shape
 # metadata and argument words, once per call: no loop over data.
 #
-# Integer words recorded with each call (the door, providers/python/autograd_ops_frontend_pyapi_door.mojo,
+# Integer words recorded with each call (the door, bindings/autograd_ops_frontend_pyapi_door.mojo,
 # reads them at UNPACK; a captured Program replays the same words):
 #   OPS_INTERPOLATE      [mode (0 nearest, 1 linear, 2 bilinear), align_corners (0, 1), recompute_scale_factor
 #                        (0, 1), size kind, size0, size1, scale kind]; floats [scale0, scale1]. A kind is 0 for

@@ -3,7 +3,7 @@
 from std.python import PythonObject
 from bindings.admitted_family_door import admit_family
 from bindings.classical_arrays_door import classical_address
-from providers.python.neural_descriptor_pyapi_door import (
+from bindings.neural_descriptor_pyapi_door import (
     NeuralDescriptorProvider, neural_descriptor_entry, neural_descriptor_connect_factory_once,
 )
 from core.kmeans_variants_api import (

@@ -78,12 +78,12 @@ connect_module('builtins', builtins, tuple(name for name in vars(builtins)  # gl
 connect_module('sys', sys, ('modules',))
 connect_module('array', array, ('array',))
 # mmap: the exact mapped-file exporter that lm_corpus and the safetensors checkpoint reader
-# connect (providers/python/borrowed_buffer_pyapi_unpack.mojo connect_native_mmap_exporter).
+# connect (bindings/borrowed_buffer_pyapi_unpack.mojo connect_native_mmap_exporter).
 connect_module('mmap', mmap, ('mmap',))
 # Resident fold storage admits an exact native thread-local object before
 # reading its dictionary. This standard-library owner is needed even when
 # NumPy is absent; connect the consumed type once rather than importing at use.
-connect_module('_thread', _thread, ('_local', 'LockType', 'RLock'))  # LockType, RLock: PCS RNG lock admission (providers/python/pcs_rng_pyapi_pack.mojo; NumPy 2.5 holds an RLock)
+connect_module('_thread', _thread, ('_local', 'LockType', 'RLock'))  # LockType, RLock: PCS RNG lock admission (bindings/pcs_rng_pyapi_pack.mojo; NumPy 2.5 holds an RLock)
 # TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
 # (the `_struct` connection: only SmallMLPTrainer's item reader, bindings/small_mlp_items_door.mojo, read it.)

@@ -16,8 +16,8 @@ from bindings.py_cpython_table import cpython_table
 from core.sequential_input_plan import sequence_promote as _promote, SequenceInputPlan, sequence_write, SequenceBufferFormat, sequence_buffer_shape
 from bindings.sequential_admission_door import _one_of
 from std.python._cpython import GILReleased, PyObjectPtr
-from providers.python.borrowed_buffer_pyapi_unpack import AdmittedBorrowedBuffer
-from providers.python.array_layout_boundary_pack import native_shape_pack
+from bindings.borrowed_buffer_pyapi_unpack import AdmittedBorrowedBuffer
+from bindings.array_layout_boundary_pack import native_shape_pack
 from core.native_array_layout import NativeArrayLayout
 from bindings.sequential_keys_unpack import sequential_keys, SequentialKeys
 from bindings.py_balanced import py_item

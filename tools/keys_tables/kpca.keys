@@ -1,4 +1,4 @@
-# KernelPCA (bindings/kpca_native_door.mojo; the member admission providers/python/member_xneighbors_boundary_door.mojo `_kpca_admit`): every name they read or write, once (lane typed-core-L1 wave 2). The public operations dispatch in bindings/decomp_native_door.mojo (decomp family): no op codes here.
+# KernelPCA (bindings/kpca_native_door.mojo; the member admission bindings/member_xneighbors_boundary_door.mojo `_kpca_admit`): every name they read or write, once (lane typed-core-L1 wave 2). The public operations dispatch in bindings/decomp_native_door.mojo (decomp family): no op codes here.
 family  kpca
 struct  KpcaKeys
 slot    MojolearnKpcaKeysV1

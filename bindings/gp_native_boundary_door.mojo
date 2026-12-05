@@ -10,7 +10,7 @@ from bindings.gp_kernel_storage_boundary import GPPackedKernel
 from bindings.classical_arrays_door import classical_address
 from core.gp_entry_table import GPEntryKey
 from std.python.bindings import lookup_py_type_object
-from providers.python.device_route_boundary_door import DeviceRouteOwner, device_route_refuse
+from bindings.device_route_boundary_door import DeviceRouteOwner, device_route_refuse
 from bindings.gp_keys_unpack import gp_keys
 from gaussian_process.gp_native_boundary_run import GPNative, gp_native_run
 from core.gp_native_api import (
@@ -74,7 +74,7 @@ struct GPConnection(Movable):
 
     def __init__(out self, binding: PythonObject) raises:
         # A public operation hands the estimator's route owner
-        # (providers/python/gp_public_lifecycle_pyapi_door.mojo `_gp_route`):
+        # (bindings/gp_public_lifecycle_pyapi_door.mojo `_gp_route`):
         # its entry, tier and capability word were resolved once for the
         # estimator. Archive, model-selection and worker callers hand the
         # module, whose key and table slot are read here as before.

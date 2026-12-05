@@ -21,7 +21,7 @@ from core.scaler_member import scaler_member_publish
 from core.prep_member import prep_member_publish
 from core.select_member import select_member_publish
 from x_prep.transport_abi import xp_vendor_word, XP_OP_COUNT
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from checks.vendor import COMPILED_VENDOR
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from preprocessing.estimator import validate_dimensions, validate_standard, minmax_fit_refusing, minmax_transform_refusing, standard_fit_refusing, standard_transform_refusing, minmax_fit_direct, standard_fit_direct, minmax_transform_direct, standard_transform_direct

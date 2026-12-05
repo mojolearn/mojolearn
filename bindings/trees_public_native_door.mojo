@@ -10,13 +10,13 @@ from bindings.msel_fixed_owner_pack import fixed_owner_set_params
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.py_trees_resident import trees_resident_stats
 from bindings.trees_public_forest_door import forest_get_params, forest_refresh
-from providers.python.member_tree_boundary_door import tree_public_fit, tree_args_predict, tree_args_score
+from bindings.member_tree_boundary_door import tree_public_fit, tree_args_predict, tree_args_score
 from bindings.trees_constructor_native_pack import forest_construct
 from bindings.trees_boost_constructor_native_pack import dart_construct
 from bindings.trees_public_lifecycle_native_door import forest_public_operation
-from providers.python.member_isolation_forest_boundary_door import iforest_operation
+from bindings.member_isolation_forest_boundary_door import iforest_operation
 from bindings.iforest_public_lifecycle_pack import iforest_public_operation
-from providers.python.member_isolation_forest_boundary_door import iforest_getstate
+from bindings.member_isolation_forest_boundary_door import iforest_getstate
 from bindings.trees_public_auxiliary_door import tree_export_state
 from bindings.trees_gbdt_adapter_lifecycle_door import gbdt_adapter_public_operation, gbdt_model_public_operation
 from bindings.trees_gbdt_parameters_pack import gbdt_adapter_construct, gbdt_adapter_set_params
@@ -28,13 +28,13 @@ from bindings.trees_public_gbdt_fit_door import (
     adapter_regressor_fit, gbdt_ordered_construct, gbdt_feature_freq_construct, adapter_numeric_mode_used,
 )
 from bindings.trees_public_gbdt_door import gbdt_tree_metadata_op, ordered_rmse_fit, feature_freq_fit
-from providers.python.member_gbdt_public_door import (
+from bindings.member_gbdt_public_door import (
     gbdt_predict, gbdt_predict_classes, adapter_decision_function, adapter_predict, adapter_predict_proba,
 )
 from bindings.trees_keys_unpack import trees_keys
 from bindings.trees_route_boundary_door import trees_route_context, trees_route_vendor
-from bindings.native_operation_codes import OP_LEAF_NONE
-from bindings.operation_names_trees import (
+from core.native_operation_codes import OP_LEAF_NONE
+from core.operation_names_trees import (
     TREES_OPN_TREES_RESIDENT_STATS, TREES_OPN_TREES_GBDT_ADAPTER_CONSTRUCT, TREES_OPN_TREES_GBDT_ADAPTER_PUBLIC_SET_PARAMS,
     TREES_OPN_TREES_IFOREST_GETSTATE, TREES_OPN_TREES_FOREST_GETSTATE, TREES_OPN_TREES_GBDT_GETSTATE,
     TREES_OPN_TREES_FOREST_CONSTRUCT, TREES_OPN_TREES_DART_CONSTRUCT, TREES_OPN_TREES_GBDT_ADAPTER_SET_PARAMS,
@@ -134,7 +134,7 @@ def trees_public_operation(model: PythonObject, operation: Int, name: String, ar
         # and the model-agnostic explainers hold members of any family; their
         # leaves are served by bindings/trees_composition_native_door.mojo in
         # the composition host (the classical door forwards them there:
-        # bindings/classical_door_routes.mojo). One reaching this door is refused.
+        # core/classical_door_routes.mojo). One reaching this door is refused.
         if operation >= TREES_END_PUBLIC_GBDT_MODEL and operation < TREES_END_PUBLIC_META:
             raise Error("unknown tree ensemble operation " + name)
         if operation < TREES_END_EXPLAINER:

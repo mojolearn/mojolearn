@@ -25,7 +25,7 @@ from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.family_common_pack import family_array
 from bindings.lof_provider_unpack import LofConnection
 from bindings.neighbors_graph_native_door import csr_graph_record
-from providers.python.array_metadata_pyapi_door import ArrayPin, ArrayMetadata
+from bindings.array_metadata_pyapi_door import ArrayPin, ArrayMetadata
 from bindings.py_balanced import py_setitem
 from bindings.neighbors_graph_native_door import _Csr, _csr_lists, _adjacency, _csr_of_dense
 from bindings.host_sparse_native_door import host_sparse_format, host_sparse_dense
@@ -46,8 +46,8 @@ from x_neighbors.spatial_stats_words import (
     SA_CORR_BONFERRONI, SA_R_STAT, SA_R_PNORM, SA_R_VNORM, SA_R_PRAND, SA_R_VRAND, SA_R_PZSIM, SA_R_PSIM, SA_R_VSIM,
     SA_R_ADJ,
 )
-from providers.python.estimator_binding_pyapi_door import estimator_binding_device
-from providers.python.function_device_boundary_door import function_device_admit
+from bindings.estimator_binding_pyapi_door import estimator_binding_device
+from bindings.function_device_boundary_door import function_device_admit
 from core.function_device import function_device_default
 from neighbors.spatial_run import SpatialGraphRequest, SpatialGraphOutcome, spatial_graph_run
 from x_neighbors.spatial_par import SP_SOURCE_DELAUNAY, SP_SOURCE_KNN, SP_SOURCE_RADIUS, SP_TRANSFORM_NONE, SP_TRANSFORM_SPECTRAL

@@ -25,7 +25,7 @@ def test_native_execution_closures_have_no_provider_dependencies():
 
 
 @pytest.mark.parametrize('dependency', ['std.python', 'bindings.py_balanced',
-                                       'providers.python.autograd_program_arrays_pyapi_door', 'adapters.torch',
+                                       'bindings.autograd_program_arrays_pyapi_door', 'adapters.torch',
                                        'providers.python.buffers'])
 def test_transitive_provider_dependency_is_rejected(tmp_path, dependency):
     (tmp_path / 'core').mkdir()
@@ -62,7 +62,7 @@ def test_sequential_snapshot_is_reused_after_admission():
 
 
 def test_program_input_reads_provider_fields_before_native_rank_loop():
-    source = function('providers/python/autograd_program_pyapi_door.mojo', 'array_input')
+    source = function('bindings/autograd_program_pyapi_door.mojo', 'array_input')
     for field in ('shape', 'strides', 'dtype'):
         assert source.count('a.' + field) == 1
     assert 'return (src, sh)' in source
@@ -80,7 +80,7 @@ def test_mlp_packing_reuses_destination_address():
     # The read is admitted through xseq_private_input first (cf832cdf7d).
     assert 'admit_nd_f32(xseq_private_input(coefs[l], context, "coefs_"), "coefs_", False, context)' in pack
     # The packed-weight record of the old predict door is gone (wave 4c/4e): coefs_ / intercepts_ and
-    # params_ are read-only views of the member state the model holds (providers/python/member_*_boundary_door).
+    # params_ are read-only views of the member state the model holds (bindings/member_*_boundary_door).
 
 
 def test_inventory_covers_every_current_gpu_neural_recipe():

@@ -27,16 +27,16 @@ from bindings.classical_exceptions_door import classical_require_fitted
 from bindings.host_inference_scalars_door import host_inference_scalar
 from bindings.native_owner_lifetime_door import native_release_admit
 from bindings.native_array_view_pack import native_array_ndarray_view
-from providers.python.estimator_binding_pyapi_door import estimator_binding
+from bindings.estimator_binding_pyapi_door import estimator_binding
 from bindings.cluster_side_records_unpack import (
     cluster_is_subclass,
     cluster_record_put,
     cluster_record_drop,
 )
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_entry
-from providers.python.estimator_lifecycle_pyapi_unpack import estimator_outside, estimator_feature_check, estimator_fit_begin, estimator_fit_end, estimator_fit_complete
-from providers.python.estimator_tabular_boundary_pyapi_unpack import _target, _refusal
-from bindings.operation_names_mix import (
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_entry
+from bindings.estimator_lifecycle_pyapi_unpack import estimator_outside, estimator_feature_check, estimator_fit_begin, estimator_fit_end, estimator_fit_complete
+from bindings.estimator_tabular_boundary_pyapi_unpack import _target, _refusal
+from core.operation_names_mix import (
     MIX_OPN_FAMILY_MIX_GMM_FIT, MIX_OPN_FAMILY_MIX_GMM_FIT_PREDICT, MIX_OPN_FAMILY_MIX_GMM_SCORE_SAMPLES,
     MIX_OPN_FAMILY_MIX_GMM_PREDICT_PROBA, MIX_OPN_FAMILY_MIX_GMM_PREDICT, MIX_OPN_FAMILY_MIX_GMM_BIC,
     MIX_OPN_FAMILY_MIX_GMM_AIC, MIX_OPN_FAMILY_MIX_BGMM_FIT, MIX_OPN_FAMILY_MIX_BGMM_FIT_PREDICT,
@@ -47,7 +47,7 @@ from bindings.operation_names_mix import (
     MIX_OPN_FAMILY_MIX_GMM_PUBLIC_PREDICT,
 )
 from bindings.svm_keys_unpack import svm_keys
-from providers.python.device_route_boundary_door import device_route_clear
+from bindings.device_route_boundary_door import device_route_clear
 from mixture.mixture_door_run import (
     gmm_information,
     gmm_public_fitting, gmm_public_query, gmm_public_which, gmm_public_method, gmm_public_plain,
@@ -56,7 +56,7 @@ from bindings.mixture_public_native_unpack import (
     _GMM_ADMIT_SLOT,
     _get, _get_or, _x_finite, _check_mode, _gmm_needs_ext, _gmm_public_admit,
 )
-from providers.python.member_xcluster_public_door import (
+from bindings.member_xcluster_public_door import (
     bgmm_public_fit, bgmm_public_query, BGMM_PUBLIC_PREDICT, BGMM_PUBLIC_PREDICT_PROBA, BGMM_PUBLIC_SCORE_SAMPLES,
     BGMM_PUBLIC_SCORE, gmm_ext_public_fit, gmm_ext_public_query, gmm_ext_public_score, GMM_EXT_PREDICT,
     gmm_default_public_fit, gmm_default_public_query, gmm_default_public_words, GMM_DEFAULT_PREDICT,
@@ -66,19 +66,19 @@ from providers.python.member_xcluster_public_door import (
 
 # TOMBSTONE: _pack_f, _pack_i, _state, _by_type (the owned-Array copies of the BGMM entry's result blocks and the
 # warm-state concatenation) deleted by lane typed-core-L4 wave 4h: both mixture classes publish views of the
-# x_cluster member's blocks (providers/python/member_xcluster_public_door.mojo); recoverable at its parent commit.
+# x_cluster member's blocks (bindings/member_xcluster_public_door.mojo); recoverable at its parent commit.
 
 
 # ----------------------------------------------------- GaussianMixture, default
 # TOMBSTONE: _gmm_default_fit (the default fit's five owned output Arrays and its `gmm_fit` call) deleted by lane
-# typed-core-L4 wave 4h: providers/python/member_xcluster_public_door.mojo `gmm_default_public_fit` (the mixture
+# typed-core-L4 wave 4h: bindings/member_xcluster_public_door.mojo `gmm_default_public_fit` (the mixture
 # member, kind 0, the five arrays views of its blocks); recoverable at its parent commit.
 
 
 # ------------------------------------------- GaussianMixture, option parity
 # TOMBSTONE: _gmm_ext_fit (the option-parity fit's ENTRY_BGMM call, its owned-Array copies of every entry block, the
 # `_ext` score-words and warm-state copies) deleted by lane typed-core-L4 wave 4h:
-# providers/python/member_xcluster_public_door.mojo `gmm_ext_public_fit` (the x_cluster member, kind 5 in plain mode,
+# bindings/member_xcluster_public_door.mojo `gmm_ext_public_fit` (the x_cluster member, kind 5 in plain mode,
 # views of its blocks); recoverable at its parent commit.
 
 
@@ -122,12 +122,12 @@ def _gmm_infer(model: PythonObject, binding: PythonObject, source: PythonObject,
 
 
 # TOMBSTONE: _gmm_ext_labels (the option-parity queries' owned-Array copies of the score entry's blocks) deleted by
-# lane typed-core-L4 wave 4h: providers/python/member_xcluster_public_door.mojo `gmm_ext_public_query` (the member
+# lane typed-core-L4 wave 4h: bindings/member_xcluster_public_door.mojo `gmm_ext_public_query` (the member
 # writes the one result into the returned array); recoverable at its parent commit.
 
 
 # TOMBSTONE: _gmm_default_infer (the default queries' output Arrays over `_gmm_score_call` and the operand record)
-# deleted by lane typed-core-L4 wave 4h: providers/python/member_xcluster_public_door.mojo `gmm_default_public_query`
+# deleted by lane typed-core-L4 wave 4h: bindings/member_xcluster_public_door.mojo `gmm_default_public_query`
 # (the held member state); recoverable at its parent commit.
 
 
@@ -146,7 +146,7 @@ def _gmm_fit(model: PythonObject, args: PythonObject, context: PythonObject) rai
 
 # TOMBSTONE: _bgmm_fit (BayesianGaussianMixture's ENTRY_BGMM fit and its owned-Array copies of every entry block,
 # the warm-state `_state` and the `_score_words` copy) deleted by lane typed-core-L4 wave 4g:
-# providers/python/member_xcluster_public_door.mojo `bgmm_public_fit` (the x_cluster member, kind 5, views of its
+# bindings/member_xcluster_public_door.mojo `bgmm_public_fit` (the x_cluster member, kind 5, views of its
 # blocks); recoverable at its parent commit.
 
 

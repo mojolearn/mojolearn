@@ -125,7 +125,7 @@ comptime XTREES_DEVICE_OPS = TARGET_COLUMN != COLUMN_CPU
 
 
 # THE FAST SWITCH WORD (audit lane ATB, wave 6, 2026-12-05: moved unchanged, with its A/B record, from the Python
-# adapter providers/python/xtrees_api_pyapi_door.mojo, whose `fast_switches_binding` imports it back; the tombstones
+# adapter bindings/xtrees_api_pyapi_door.mojo, whose `fast_switches_binding` imports it back; the tombstones
 # of the switches' deleted arms stay there). Answered to native callers by XT_FAST_SWITCHES (`fast_switches_run`).
 #: lane/apple-fast-trees-ensembles (2026-10-02): the build-time FAST switches
 #: of python/mojolearn/_expansion_trees.py as a bit set, filled only in the
@@ -1311,7 +1311,7 @@ def calibrated_proba_run(c: XtCall) raises -> Int:
 
 
 # ---- The model-agnostic explainers' stages (lane bm-rest-shap, 2026-11-23). Moved verbatim from the Python
-# entries `x_trees_<name>` of providers/python/xtrees_api_pyapi_door.mojo (deleted there: their one caller, the
+# entries `x_trees_<name>` of bindings/xtrees_api_pyapi_door.mojo (deleted there: their one caller, the
 # KernelExplainer / PermutationExplainer door, now runs xtrees/agnostic_values_run.mojo, which reaches these
 # through the glue entry). Same checks, same words, same host / device choice; the address order is the former
 # entry's arguments with its `tables` tuple spread in place.
@@ -1613,7 +1613,7 @@ def import_predict_run(c: XtCall) raises -> Int:
 
 # ---- TreeExplainer (wave 6 lane L3e): the bodies of the former by-name exports of both x_trees bindings
 # (bindings/_mojolearn_x_trees.mojo for the GPU column, bindings/_mojolearn_x_trees_host.mojo for the CPU column,
-# providers/python/xtrees_api_pyapi_door.mojo `spread_leaves_binding`), moved with their checks and words; the
+# bindings/xtrees_api_pyapi_door.mojo `spread_leaves_binding`), moved with their checks and words; the
 # column choice is the build-time XTREES_DEVICE_OPS each binding's own body had. Addresses are the explainer
 # door's buffers (alive across the call); every parameter is an integer.
 

@@ -21,8 +21,8 @@ the requests the door (bindings/prep_scprep_native_door.mojo) makes. NOT RUN by 
 """
 from std.math import isnan, log, sqrt
 from std.memory import bitcast
-from bindings.prep_encode_prog_run import EncProgram, enc_input
-from bindings.prep_scprep_run import (
+from core.prep_encode_prog_run import EncProgram, enc_input
+from core.prep_scprep_run import (
     SpInput, RowTotalFit, RowTotalApply, ScaleApply, RegressFit, rowtotal_fit_stage, rowtotal_apply_stage,
     log1p_stage, gene_blocks_begin, col_moments_stage, scale_apply_stage, regress_fit_stage, keep_stage,
     select_csr_stage,

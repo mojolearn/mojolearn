@@ -6,7 +6,7 @@
 # bindings/metrics_exp_rank_door.mojo (probabilities, hinge, ranking) and
 # bindings/metrics_exp_cluster.mojo (clustering); the shared program, arena
 # and label pieces in bindings/metrics_exp_common_unpack.mojo.
-from bindings.operation_names_mexp import (
+from core.operation_names_mexp import (
     MEXP_OPN_FAMILY_MEXP_CLS_LIKELIHOOD_RATIOS,
     MEXP_OPN_FAMILY_MEXP_CURVE_AUC,
     MEXP_OPN_FAMILY_MEXP_CURVE_AVERAGE_PRECISION,
@@ -19,7 +19,7 @@ from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.metrics_native_support_door import metric_arguments_to
 from bindings.metrics_device_door import metric_device_admit, metric_device_identical
-from providers.python.function_device_boundary_door import function_device_scope
+from bindings.function_device_boundary_door import function_device_scope
 from bindings.metrics_exp_cls_door import metrics_exp_cls_operation
 from bindings.metrics_exp_curve_door import metrics_exp_curve_operation
 from bindings.metrics_exp_rank_door import metrics_exp_rank_operation

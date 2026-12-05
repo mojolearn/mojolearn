@@ -3,10 +3,10 @@
 # The operation classification and the refusals that compare numbers; the
 # queries (MiniBatchKMeans / BisectingKMeans predict, transform, score;
 # MeanShift and AffinityPropagation predict; the bisection tree descent) run
-# through the held x_cluster member state (providers/python/member_xcluster_public_door.mojo).
+# through the held x_cluster member state (bindings/member_xcluster_public_door.mojo).
 # UNPACK helpers: bindings/cluster_public_native_unpack.mojo; PACK and the
 # operator: bindings/cluster_public_native_pack.mojo.
-from bindings.operation_names_xc import XC_OPN_FAMILY_XC_VARIANTS_PREDICT, XC_OPN_FAMILY_XC_VARIANTS_SCORE
+from core.operation_names_xc import XC_OPN_FAMILY_XC_VARIANTS_PREDICT, XC_OPN_FAMILY_XC_VARIANTS_SCORE
 
 
 # ----------------------------------------------------------- classification

@@ -14,13 +14,13 @@ from bindings.sequential_inputs_door import sequential_input
 from bindings.sequential_arrays_door import sequential_array
 from bindings.xseq_native_common_door import xseq_neural_provider
 from bindings.native_buffer_address_unpack import native_buffer_address
-from providers.python.borrowed_buffer_pyapi_unpack import AdmittedBorrowedBuffer, admit_native_buffer_exporter
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_execute
+from bindings.borrowed_buffer_pyapi_unpack import AdmittedBorrowedBuffer, admit_native_buffer_exporter
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_execute
 from sequence.neural_model_dispatch import MODEL_LABELS
 from bindings.admitted_input_unpack import AdmittedTypedPin, admit_view
 from bindings.admitted_input_run import admitted_view_kind
-from bindings.tensor_view import TensorView
-from bindings.tensor_view import base_format
+from core.tensor_view import TensorView
+from core.tensor_view import base_format
 
 
 

@@ -1224,7 +1224,7 @@ _native_classical, _CLASSICAL = _native_classical_bridge.connect_public_classes(
 # estimator's route picks one, once.
 _native_classical_bridge.connect_cpu_device(_CLASSICAL)
 # `load(path, device=...)` admits the loader's device with the constructor's
-# check (providers/python/device_route_boundary_door.mojo archive_load_device):
+# check (bindings/device_route_boundary_door.mojo archive_load_device):
 # the class table, the backend's fields and the lazy CPU-image connection.
 from ._device_table import connect_context as _device_connect_context
 _device_connect_context(_CLASSICAL)

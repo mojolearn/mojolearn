@@ -45,7 +45,7 @@ from bindings.py_balanced import py_call, py_get, py_setitem, py_type, py_contai
 from bindings.msel_estimator_native_door import msel_estimator_plan, msel_native_clone, msel_native_set_params
 from core.device_route import DEVICE_CPU, device_cpu_absent
 from core.function_device import FunctionDevice, function_device_member
-from providers.python.device_route_boundary_door import device_request
+from bindings.device_route_boundary_door import device_request
 
 def msel_tool_member(device: FunctionDevice, estimator: PythonObject, tool: String, context: PythonObject,
                      b: PythonObject) raises -> PythonObject:

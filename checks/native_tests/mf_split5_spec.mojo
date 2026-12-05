@@ -53,12 +53,12 @@ from core.base_entry_table import BaseEntryKey
 from core.base_helpers_host import publish_base_helpers_host
 from core.base_helpers_calls import base_helpers_ref
 from x_metrics.descriptor_host import metrics_program_host_v1
-from bindings.msel_split_plan_run import (
+from core.msel_split_plan_run import (
     MselSeed, MselSplitRoute, MselSplitPlan, MselSizeWord, msel_size_none, msel_plan_leave_one_out,
     msel_plan_leave_p_out, msel_shuffle_sizes_run, msel_plan_kfold, msel_plan_shuffle, msel_mix_seed, msel_split_fill,
     MSEL_SIZE_INT, MSEL_SIZE_REAL,
 )
-from bindings.msel_split_spec_run import (
+from core.msel_split_spec_run import (
     MselSplitSpec, MselSides, MselGroupCodes, msel_spec_sides, msel_sides_i32, msel_group_codes_run, MSEL_SPEC_KFOLD,
     MSEL_SPEC_STRATIFIED_KFOLD, MSEL_SPEC_GROUP_KFOLD, MSEL_SPEC_LOGO, MSEL_SPEC_LPGO, MSEL_SPEC_PREDEFINED,
     MSEL_SPEC_SHUFFLE, MSEL_SPEC_REPEATED_KFOLD, MSEL_SPEC_LISTED, msel_spec_mint, msel_spec_release,
@@ -406,7 +406,7 @@ def _logistic(l2: Float64) raises -> MemberPlan:
     plan.member = MemberRef(EntryRef(logistic_member_v2, 0), 0)
     var probe = MemberCall(plan.route)
     plan.member.capabilities = member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)
-    # LogisticRegression()'s own words as providers/python/member_logistic_boundary_door.mojo admits them:
+    # LogisticRegression()'s own words as bindings/member_logistic_boundary_door.mojo admits them:
     # max_iter 1000, linesearch 50, lbfgs_memory 5, penalty_normalized 1 (was 100, 20, 10, 0: the old words,
     # an unnormalized penalty N times the estimator's; lane mf-iterimp-logit, w3-cleanup).
     plan.params = [0.0, 1.0, 0.0, l2, 1000.0, 50.0, 5.0, 1.0, 1e-4, 1e-6]

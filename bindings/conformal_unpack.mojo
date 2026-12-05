@@ -10,8 +10,8 @@ from bindings.native_loaded_module_door import native_loaded_module
 from bindings.classical_arrays_door import classical_address, classical_input, classical_dtype_str, classical_c_order
 from bindings.admitted_family_door import admit_family_f64
 from bindings.family_common_array_pack import _xc_array
-from providers.python.x_cluster_out_pyapi_pack import _py_array
-from providers.python.function_device_boundary_door import function_device_admit
+from bindings.x_cluster_out_pyapi_pack import _py_array
+from bindings.function_device_boundary_door import function_device_admit
 from core.function_device import FunctionDevice
 from core.host_finite_scan import host_all_finite_f64
 from conformal.common import F64P, U8P, I32P, CONFORMAL_MAX_ROWS, first_bad_code, first_not_positive

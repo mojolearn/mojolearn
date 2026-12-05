@@ -14,7 +14,7 @@ from training.optimizer_device_storage_plan import (
     optimizer_device_upload,
     optimizer_device_transfer_span,
 )
-from bindings.tensor_view import TensorView
+from core.tensor_view import TensorView
 from checks.native_tests.optimizer_descriptor import ErrorProbe, capture_error
 from core.host_parallel import host_parallelize
 from training.host.optimizer_native import optimizer_host_v1

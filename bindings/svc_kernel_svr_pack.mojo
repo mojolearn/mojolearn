@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SVR `score`'s y checks and R^2 PACK (bindings/svc_kernel_native_door.mojo
 # sequences the operation; the prediction is the member's,
-# providers/python/kernel_svm_member_public_door.mojo). Lane typed-core-L2
+# bindings/kernel_svm_member_public_door.mojo). Lane typed-core-L2
 # wave 5b: `svr_fit_pack` and `svr_query_output` deleted with the door they
 # served (recoverable at the conversion commit's parent); `svr_score_unpack`
 # moved here word for word from bindings/svc_kernel_svr_unpack.mojo (deleted).

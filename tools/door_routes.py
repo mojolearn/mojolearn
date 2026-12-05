@@ -45,9 +45,9 @@ import re
 #: the variable the rewritten conditions test; tools/lane_select.py `_dispatch_vars` reads it as a dispatcher variable
 DOOR_VAR = "selector_door_operation"
 
-CODES = "bindings/native_operation_codes.mojo"
+CODES = "core/native_operation_codes.mojo"
 NAMES_UNPACK = "bindings/native_operation_names_unpack.mojo"
-ROUTES = "bindings/classical_door_routes.mojo"
+ROUTES = "core/classical_door_routes.mojo"
 RUN = "bindings/classical_native_run.mojo"
 PACK = "bindings/classical_native_pack.mojo"
 FAMILY_C = "bindings/classical_family_door.mojo"
@@ -1153,7 +1153,7 @@ _GLUE = []
 
 def glue_doors(read, family):
     """The door numbers (`OP_DOOR_*`) of glue family `family`, read from the product's own table
-    (bindings/native_operation_codes.mojo `classical_glue_doors`, lane family-door-1, 2026-11-28; executed like the
+    (core/native_operation_codes.mojo `classical_glue_doors`, lane family-door-1, 2026-11-28; executed like the
     rest of the model), or None when the table is not read or does not hold the family: the caller then charges
     every door. Only the model is built (no door walk)."""
     if not _GLUE:

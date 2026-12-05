@@ -22,8 +22,8 @@ from bindings.native_prepared_owner_unpack import prepared_put
 from bindings.classical_arrays_door import classical_address, classical_typed, classical_wrap_array
 from bindings.scaler_door_unpack import _ptr
 from bindings.prep_encode_cats_unpack import _category_freeze, _CAT_SLOT, _floats, _to_floats
-from bindings.prep_encode_cats_run import CatAuto, CatInfrequent
-from bindings.prep_encode_onehot_run import OH_DROP_NONE
+from core.prep_encode_cats_run import CatAuto, CatInfrequent
+from core.prep_encode_onehot_run import OH_DROP_NONE
 from core.hostptr import f32_ptr
 from core.prep_member import (
     PREP_KIND_ONEHOT, PREP_BLOCK_CENTER, PREP_BLOCK_SCALE, PREP_BLOCK_EXTRA, PREP_BLOCK_ANCHOR, PREP_BLOCK_GROUPS,

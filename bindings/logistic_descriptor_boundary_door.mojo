@@ -13,7 +13,7 @@ from glm.logistic_descriptor_boundary_run import (
     logistic_connection_index, logistic_connection_add, logistic_driver,
 )
 from bindings.py_provider_pins import ProviderPins, provider_word
-from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_factory_once
+from bindings.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_factory_once
 from bindings.logistic_keys_unpack import logistic_keys
 from bindings.py_balanced import py_item
 
@@ -38,7 +38,7 @@ def logistic_connection(entries: PythonObject) raises -> Int:
 # TOMBSTONE: `logistic_compiled_mode`, `logistic_multiclass_available`, `logistic_run_fit` and `logistic_run_link`
 # (the by-entries forms LogisticRegression's door called per public operation: each admitted the provider and
 # scanned the connection list again; the estimator's route owner resolves the connection once and calls its
-# driver, providers/python/logistic_route_boundary_door.mojo; `logistic_run_link` had no caller) deleted
+# driver, bindings/logistic_route_boundary_door.mojo; `logistic_run_link` had no caller) deleted
 # 2026-11-20 by lane dev2-logistic-device; code recoverable at 5c252f1573. `logistic_run_query` and
 # `logistic_run_log` stay: the explicit host inference owner (bindings/host_logistic_native_door.mojo) calls them.
 

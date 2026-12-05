@@ -46,7 +46,7 @@ class AdditiveChi2Sampler(_XNeighbors):
     >>> Z = mojolearn.AdditiveChi2Sampler(sample_steps=2).fit_transform(X)
     """
     # One-call native public methods: the family owner runs the whole lifecycle
-    # (providers/python/family_public_lifecycle_pyapi_door.mojo); no _mode wrappers.
+    # (bindings/family_public_lifecycle_pyapi_door.mojo); no _mode wrappers.
     _mojolearn_native_public = True
     # scikit-learn tags, read by `_mode.sklearn_tags`: stateless, non-negative input
     _sklearn_input_tags = {"positive_only": True}
@@ -183,7 +183,7 @@ class SkewedChi2Sampler(_XNeighbors):
     >>> Z = mojolearn.SkewedChi2Sampler(n_components=64, random_state=0).fit_transform(X)
     """
     # One-call native public methods: the family owner runs the whole lifecycle
-    # (providers/python/family_public_lifecycle_pyapi_door.mojo); no _mode wrappers.
+    # (bindings/family_public_lifecycle_pyapi_door.mojo); no _mode wrappers.
     _mojolearn_native_public = True
 
     #: This class takes `device=`: its doors take every compiled module from the

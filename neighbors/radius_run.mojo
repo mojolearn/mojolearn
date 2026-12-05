@@ -59,7 +59,7 @@ struct RadiusCount(Copyable, Movable):
 
 
 # The radius, option and feature-count refusals of the query are the typed
-# admits of bindings/parallel_neighbor_worker_run.mojo (neighbor_radius_admit,
+# admits of core/parallel_neighbor_worker_run.mojo (neighbor_radius_admit,
 # neighbor_sort_admit, neighbor_features_admit): one set of checks.
 
 

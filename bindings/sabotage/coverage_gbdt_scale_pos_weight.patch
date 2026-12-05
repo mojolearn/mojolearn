@@ -1,7 +1,7 @@
-diff --git a/bindings/gbdt_config_run.mojo b/bindings/gbdt_config_run.mojo
+diff --git a/core/gbdt_config_run.mojo b/core/gbdt_config_run.mojo
 index 6ed133694e..82a76356de 100644
---- a/bindings/gbdt_config_run.mojo
-+++ b/bindings/gbdt_config_run.mojo
+--- a/core/gbdt_config_run.mojo
++++ b/core/gbdt_config_run.mojo
 @@ -382,7 +382,9 @@ def gbdt_apply_scale_pos_weight(mut config: GbdtConfig, weight: Float64) raises:
      if len(config.class_weights) != 0:
          raise Error("mojolearn: scale_pos_weight and class_weights are two spellings of the class "

@@ -150,7 +150,7 @@ SPLIT_DOORS = frozenset((
 #:   `_resident_class`, `_door`, `_schema`, `_arena_io`, the parallel CV
 #:   metadata), are read by the CV estimators' doors (RidgeCV, LassoCV,
 #:   ElasticNetCV, LogisticRegressionCV: bindings/x_linear_cv_unpack.mojo,
-#:   providers/python/member_xlinear_boundary_door.mojo -> msel_split_door), the
+#:   bindings/member_xlinear_boundary_door.mojo -> msel_split_door), the
 #:   prep owners (RFE, RFECV, SelectFromModel, IterativeImputer, TargetEncoder:
 #:   bindings/prep_native_estimator_door.mojo, prep_select_native_door.mojo) and
 #:   the tree meta-estimators (stacking, calibration, explainers:
@@ -494,7 +494,7 @@ def _connect_pass(package):
         prep = loaded("_prep_encode")
         trees = loaded("_expansion_trees")
         # Lane w3f2-rfe (failures row C): a META estimator's admission hands its own plan context down the
-        # work-list (providers/python/member_ensemble_boundary_door.mojo: a search's is model selection's,
+        # work-list (bindings/member_ensemble_boundary_door.mojo: a search's is model selection's,
         # a forest's or a booster's a private copy of its family context, taken at its connection), and
         # every nested estimator is looked up through THAT context. Only the encode and trees contexts were
         # connected, so RFE over a search (or any meta inside a meta) raised "the native estimator plans are

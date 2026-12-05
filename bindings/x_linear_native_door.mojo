@@ -32,8 +32,8 @@ from bindings.x_linear_route_unpack import XLinearOps, xl_route, xl_route_host, 
 from bindings.x_linear_route_unpack import xl_route_numeric_mode_used
 from bindings.x_linear_common_unpack import _truth, _name, _xl_scope, xl_intercept_words, _float, _xl_words
 from bindings.x_linear_cd_unpack import xl_cd_host_prediction_unpack
-from providers.python.member_cd_boundary_door import xl_cd_public_fit, xl_cd_public_predict
-from providers.python.member_xlinear_boundary_door import (
+from bindings.member_cd_boundary_door import xl_cd_public_fit, xl_cd_public_predict
+from bindings.member_xlinear_boundary_door import (
     xl_glm_public_fit, xl_quantile_public_fit, xl_lars_public_fit, xl_huber_public_fit, xl_regressor_public_predict,
     xl_bayes_public_fit, xl_ard_public_fit, xl_bayes_public_predict_std, xl_ridge_cv_public_fit,
     xl_ridge_cv_splits_public_fit, xl_enetcv_public_fit, xl_ridge_classifier_public_fit, xl_classifier_public_query,
@@ -72,11 +72,11 @@ from bindings.classical_exceptions_door import classical_require_fitted
 from bindings.classical_error_boundary_pack import classical_python_error
 from bindings.classical_arrays_door import classical_address
 from bindings.native_array_view_pack import native_array_ndarray_view
-from providers.python.array_metadata_pyapi_door import array_slot_once
-from providers.python.estimator_lifecycle_pyapi_unpack import (
+from bindings.array_metadata_pyapi_door import array_slot_once
+from bindings.estimator_lifecycle_pyapi_unpack import (
     estimator_outside, estimator_feature_check, estimator_fit_begin, estimator_fit_end, estimator_fit_complete,
 )
-from providers.python.linear_score_boundary_pack import classical_r2_score
+from bindings.linear_score_boundary_pack import classical_r2_score
 from bindings.admitted_input_unpack import admit_f32, admitted_storage
 from bindings.admitted_input_run import admitted_finite_entry_refuse
 from bindings.x_linear_keys_unpack import (
@@ -130,14 +130,14 @@ from bindings.classical_labels_door import labels_cast, classical_accuracy, labe
 
 # TOMBSTONE (lane typed-core-L1, wave 4h, 2026-12-04): `xl_predict_proba_unpack`
 # is deleted: LogisticRegressionCV.predict_proba runs on its XLinear member's
-# held state (providers/python/member_xlinear_boundary_door.mojo
+# held state (bindings/member_xlinear_boundary_door.mojo
 # `xl_logistic_cv_public_proba`). Code recoverable at the parent of this commit.
 
 
 # TOMBSTONE (lane typed-core-L1, wave 4g, 2026-12-04): `_xl_offset` and
 # `xl_one_class_unpack` are deleted: SGDOneClassSVM's decision_function,
 # score_samples and predict run on its Sgd member's held state
-# (providers/python/member_xlinear_boundary_door.mojo `xl_one_class_public`).
+# (bindings/member_xlinear_boundary_door.mojo `xl_one_class_public`).
 # Code recoverable at the parent of this commit.
 
 # ---- from bindings/x_linear_infer_pack.mojo (inlined: its one importer is this file) ----
@@ -164,7 +164,7 @@ from bindings.classical_labels_door import labels_cast, classical_accuracy, labe
 # TOMBSTONE (lane typed-core-L1, wave 4, 2026-12-04): `xl_cd_fit_pack` and
 # `xl_cd_predict_pack` (inlined from bindings/x_linear_cd_pack.mojo) are
 # deleted: ElasticNet / Lasso PACK as views of their member state
-# (providers/python/member_cd_boundary_door.mojo `_cd_pack_views`). Code
+# (bindings/member_cd_boundary_door.mojo `_cd_pack_views`). Code
 # recoverable at a360e990f9.
 
 # x_linear/dispatch.mojo algorithm codes (`_expansion_linear.ALGO_*`).
@@ -246,7 +246,7 @@ def xl_regressor_predict(model: PythonObject, args: PythonObject, entries: XLine
         stored = _attr(model, "_link", PythonObject(LINK_IDENTITY))
     # Every regressor runs on its member (lane typed-core-L1 wave 4c..4h):
     # UNPACK -> the held member state's PREDICT -> PACK
-    # (providers/python/member_xlinear_boundary_door.mojo). The old door's
+    # (bindings/member_xlinear_boundary_door.mojo). The old door's
     # `xl_regressor_predict_unpack` is deleted (wave 4h, recoverable at the
     # parent of that commit).
     return xl_regressor_public_predict(model, fields, args[0], stored, entries, context)
@@ -270,7 +270,7 @@ def xl_bayes_predict_std(model: PythonObject, args: PythonObject, entries: XLine
     var stored = py_get(fields, nk[].k__link)
     if stored is None:
         stored = _attr(model, "_link", PythonObject(LINK_IDENTITY))
-    # the held state's PREDICT_STD (providers/python/member_xlinear_boundary_door.mojo
+    # the held state's PREDICT_STD (bindings/member_xlinear_boundary_door.mojo
     # `xl_bayes_public_predict_std`; lane typed-core-L1 wave 4d). The old door's
     # host-side posterior path is deleted (wave 4h, recoverable at the parent
     # of that commit).

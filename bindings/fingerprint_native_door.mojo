@@ -26,9 +26,9 @@ from bindings.lof_provider_unpack import LofConnection
 from bindings.neighbors_graph_native_door import (
     _b, _truth, _float, _addr, csr_graph_record, _CC_HAS_GPU, _CC_HAS_CPU,
 )
-from providers.python.x_neighbors_descriptor_pyapi_door import xn_admit_arguments
-from providers.python.estimator_binding_pyapi_door import estimator_binding_device
-from providers.python.function_device_boundary_door import function_device_admit
+from bindings.x_neighbors_descriptor_pyapi_door import xn_admit_arguments
+from bindings.estimator_binding_pyapi_door import estimator_binding_device
+from bindings.function_device_boundary_door import function_device_admit
 from core.function_device import function_device_default
 from neighbors.fp_run import (
     FpRows, FpRadiusOutcome, fp_metric_word, fp_shape_check, fp_width_check, fp_neighbors_check, fp_pairs_run,

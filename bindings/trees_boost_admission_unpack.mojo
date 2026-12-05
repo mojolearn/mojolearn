@@ -6,7 +6,7 @@ from bindings.py_balanced import py_type, py_get, py_contains, py_call, py_field
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.classifier_public_lifecycle_door import classifier_label_list
 from bindings.host_inference_scalars_door import host_inference_scalar
-from providers.python.classical_family_admission_pyapi_unpack import classical_family_admit
+from bindings.classical_family_admission_pyapi_unpack import classical_family_admit
 from bindings.native_loaded_module_door import NativeModules
 from bindings.trees_side_records_unpack import trees_side_get, trees_side_put, trees_side_drop, trees_key_same, trees_key_fields
 from bindings.py_model_records import (

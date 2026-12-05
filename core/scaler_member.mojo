@@ -105,7 +105,7 @@ from std.atomic import Atomic, Ordering
 from core.entry_table import entry_ref_call
 from core.scaler_core import scaler_transform_rows_valid
 from core.scaler_fit_impl import scaler_check_stats, scaler_counts
-from bindings.scaler_lifecycle_run import (
+from core.scaler_lifecycle_run import (
     ScalerSeenView, scaler_standard_partial_fit_run, SCALER_SEEN_SOURCE_SCALAR, SCALER_SEEN_SOURCE_I64,
     SCALER_SEEN_SOURCE_F32,
 )

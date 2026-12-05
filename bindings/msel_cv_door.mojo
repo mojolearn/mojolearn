@@ -17,7 +17,7 @@ from std.python import Python, PythonObject
 from bindings.base_helpers_key_unpack import base_helpers_key
 from bindings.base_helpers_released_unpack import base_check_indices_i64
 from bindings.msel_member_device_unpack import msel_member_host_folds
-from bindings.native_unit_os_threads_run import native_unit_cores
+from core.native_unit_os_threads_run import native_unit_cores
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_contains
 from bindings.native_buffer_owner_pack import native_storage_allocate
 from bindings.arena_cache_release_door import arena_cache_release_operation

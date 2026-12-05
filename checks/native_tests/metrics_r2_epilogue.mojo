@@ -28,8 +28,8 @@ The public call's input admission and the float or array it returns stay in the 
 """
 from std.math import isnan, isinf
 from std.memory import bitcast
-from bindings.arena_prog_run import MetricArenaOwner, MetricProgramInput, metrics_plan_execute
-from bindings.metrics_reg_run import _Reg, reg_raw_values
+from core.arena_prog_run import MetricArenaOwner, MetricProgramInput, metrics_plan_execute
+from core.metrics_reg_run import _Reg, reg_raw_values
 from core.metrics_program_plan import metric_term
 from core.native_descriptor_abi import NativeDescriptorCall
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
@@ -39,7 +39,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require, CPU_COLUMN_BUILD, check_cases_serial
 
 comptime R2_UNITS = 7
-comptime _RE_DIV = 1  # bindings/metrics_reg_run.mojo
+comptime _RE_DIV = 1  # core/metrics_reg_run.mojo
 
 
 def r2_values(entry: NativeDescriptorCall, y: List[Float32], p: List[Float32], mo: String, var custom: List[Float64],

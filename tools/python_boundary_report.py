@@ -5,7 +5,7 @@
     python3 tools/python_boundary_report.py [--ref REF] [--json OUT] [--top 20]
 
 The boundary files are the ones tools/python_free_dirs.sh admits: its `boundary_allow` patterns (read from the
-script itself, so this report holds no second copy) under bindings/ and providers/python/, plus the `allow:` lines
+script itself, so this report holds no second copy) under bindings/ (the adapter tree), plus the `allow:` lines
 of tools/python_free_doors.txt. It prints the boundary files and lines per pattern and, for every `*_door.mojo`,
 the code lines outside its unpack/call/pack, with the largest listed (a door that computes is an incomplete
 migration). That count is a static estimate: top-level definitions that name no Python (native work living in a
@@ -23,7 +23,7 @@ import sys
 
 FENCE = "tools/python_free_dirs.sh"
 DOORS = "tools/python_free_doors.txt"
-ROOTS = ("bindings/", "providers/python/")   # the directories the fence's boundary check scans
+ROOTS = ("bindings/",)   # the directory the fence's boundary check scans (providers/python/ folded in, lane SPLIT)
 PY_TOKEN = re.compile(r"PythonObject|\bPython\b|PyObject|GILReleased|\bpy_[A-Za-z_]+\(|_unpack\b|_pack\b|"
                       r"downcast_value_ptr|PythonModuleBuilder|lookup_py_type_object|ConvertibleFromPython|"
                       r"ConvertibleToPython|PythonConvertible")

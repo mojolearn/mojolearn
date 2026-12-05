@@ -12,7 +12,7 @@
 # the door program is bindings/metrics_program_door.mojo `MetricDoorProg`
 # (typed plan + pins), the arena reads are `MetricArenaOwner`'s, the PACK is
 # bindings/metrics_program_pack.mojo, the typed helpers are
-# bindings/metrics_exp_common_run.mojo; code recoverable at 4f5a5ae6d8.
+# core/metrics_exp_common_run.mojo; code recoverable at 4f5a5ae6d8.
 #
 # Labels: an integer or bool buffer (a mojolearn Array or an ndarray of one
 # dimension) is encoded by the host label encoder (core/label_cast.mojo,
@@ -24,11 +24,11 @@
 # Both give the sorted distinct classes and the codes into them, which is
 # all the metrics read, so the programs below see the same words.
 from bindings.admitted_family_door import admit_family
-from bindings.metrics_exp_common_run import mx_nan, mx_isnan, mx_class_code
+from core.metrics_exp_common_run import mx_nan, mx_isnan, mx_class_code
 from std.python import Python, PythonObject
 from std.memory import unsafe_memcpy
-from providers.python.metrics_vector_input_pyapi_unpack import metric_vector_exact
-from providers.python.metrics_matrix_input_pyapi_pack import metric_score_matrix
+from bindings.metrics_vector_input_pyapi_unpack import metric_vector_exact
+from bindings.metrics_matrix_input_pyapi_pack import metric_score_matrix
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from bindings.native_buffer_owner_pack import native_buffer_view

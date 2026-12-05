@@ -26,7 +26,7 @@ and exits 1 unless every selected unit is OK, 2 when it cannot run at all (fewer
 FAIL CLOSED: a unit that raises, times out or returns no digest is FAIL with a one-line reason, never a skip.
 
 THE FAULT ARM, two kinds (the `fault` column of UNITS):
-  shift   the drivers' own native negative control (bindings/parallel_shard_common_run.mojo `shard_read_shift`):
+  shift   the drivers' own native negative control (core/parallel_shard_common_run.mojo `shard_read_shift`):
           with MOJOLEARN_PAR_DRIVER_SABOTAGE=1 and MOJOLEARN_HOST_ALLOW_SABOTAGE=1 every shard on an owner above
           rank 0 reads one position early while its block is still placed at its true offset. Inert at one device,
           so a differing digest also proves the multi arm really used a second owner. The entries that honour it:

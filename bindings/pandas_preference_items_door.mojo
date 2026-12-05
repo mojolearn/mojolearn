@@ -14,8 +14,8 @@ from bindings.classical_pandas_door import _pd_class, _pd_fields, _pd_get, _pd_t
 from bindings.native_loaded_module_door import native_loaded_module, native_namespace_string_keys
 from bindings.py_cpython_table import cpython_table
 from bindings.py_balanced import py_call, py_type, py_get, py_contains
-from providers.python.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter
-from providers.python.resample_pandas_pyapi_door import _rp_sparse_field
+from bindings.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter
+from bindings.resample_pandas_pyapi_door import _rp_sparse_field
 from bindings.pandas_arrow_native_unpack import _chunked
 from bindings.sequential_admission_door import _one_of
 from core.sequential_input_plan import sequence_promote

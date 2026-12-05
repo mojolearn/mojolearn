@@ -18,14 +18,14 @@ from bindings.family_common_unpack import (
 )
 from bindings.mode_metadata_native_door import _fields
 from bindings.metrics_native_support_door import metric_warn
-from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin, array_metadata_once, array_shape_once
-from providers.python.estimator_binding_pyapi_door import estimator_binding_routed
-from providers.python.host_estimator_binding_pyapi_door import host_estimator_binding
-from providers.python.x_neighbors_descriptor_pyapi_door import xn_admit
-from providers.python.hierarchy_public_lifecycle_pyapi_unpack import hierarchy_public_begin, hierarchy_public_end, hierarchy_public_refusal
-from providers.python.hierarchy_public_lifecycle_pyapi_pack import hierarchy_public_finish
-from providers.python.hierarchy_connectivity_pyapi_door import HierarchyConnectivity, hierarchy_connectivity
-from providers.python.hierarchy_settings_pyapi_unpack import AggloSettings
+from bindings.array_metadata_pyapi_door import ArrayMetadata, ArrayPin, array_metadata_once, array_shape_once
+from bindings.estimator_binding_pyapi_door import estimator_binding_routed
+from bindings.host_estimator_binding_pyapi_door import host_estimator_binding
+from bindings.x_neighbors_descriptor_pyapi_door import xn_admit
+from bindings.hierarchy_public_lifecycle_pyapi_unpack import hierarchy_public_begin, hierarchy_public_end, hierarchy_public_refusal
+from bindings.hierarchy_public_lifecycle_pyapi_pack import hierarchy_public_finish
+from bindings.hierarchy_connectivity_pyapi_door import HierarchyConnectivity, hierarchy_connectivity
+from bindings.hierarchy_settings_pyapi_unpack import AggloSettings
 from bindings.agglo_native_boundary_door import (
     AggloSolverConnection, AggloClusterConnection, AggloZeroRowsConnection,
     agglo_array, agglo_publish, agglo_scalar_repr,
@@ -36,7 +36,7 @@ from core.device_route import device_mode_word
 from core.agglo_native_state import (
     AggloOptions, AGGLO_PAIRWISE_MAX_ROWS, agglo_metric_code, agglo_linkage_code, agglo_predicts, agglo_tree_plan,
 )
-from bindings.operation_names_cfb import (
+from core.operation_names_cfb import (
     CFB_OPN_FAMILY_CFB_AGGLO_FIT, CFB_OPN_FAMILY_CFB_AGGLO_FIT_PREDICT, CFB_OPN_FAMILY_CFB_AGGLO_PREDICT,
     CFB_OPN_FAMILY_CFB_AGGLO_GETSTATE, CFB_OPN_FAMILY_CFB_AGGLO_SETSTATE)
 from cluster.cfb_agglo_run import (
@@ -53,7 +53,7 @@ from bindings.public_lifecycle_owner_door import lifecycle_admit_fields
 from bindings.native_owner_lifetime_door import native_release_admit
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.cluster_keys_unpack import cluster_keys
-from providers.python.member_hierarchy_boundary_door import agglo_public_fit, agglo_public_predict
+from bindings.member_hierarchy_boundary_door import agglo_public_fit, agglo_public_predict
 from bindings.py_balanced import py_item
 
 # `_truth`, `_eq`, `_agglo_validate` and `_fast_mst` moved unchanged to
@@ -64,7 +64,7 @@ from bindings.cfb_agglo_validate_unpack import _truth, _eq, _agglo_validate, _fa
 # TOMBSTONE: `_agglo_legacy`, `_fit_copy`, `_agglo_x` and `_agglo_fit` (the door's own fit: fresh output
 # arrays, the solver / x_cluster / zero-row provider calls, the `_fit_X` copy, the resident mint) deleted by
 # lane typed-core-L4 wave 4d: the public fit is an adapter over the hierarchy member
-# (providers/python/member_hierarchy_boundary_door.mojo `agglo_public_fit`; same kernels and requests, run by
+# (bindings/member_hierarchy_boundary_door.mojo `agglo_public_fit`; same kernels and requests, run by
 # hierarchy/hierarchy_member.mojo `_fit_solver` / `_fit_tree`). Restore: code recoverable at 5f585a7657.
 
 
@@ -136,7 +136,7 @@ def cfb_agglo_numeric_mode_used(model: PythonObject, context: PythonObject) rais
 
 def cfb_agglo_operation(model: PythonObject, operation: Int, args: PythonObject,
                         context: PythonObject) raises -> PythonObject:
-    # `operation` is the leaf code of bindings/operation_names_cfb.mojo
+    # `operation` is the leaf code of core/operation_names_cfb.mojo
     # (Agglomerative block; lane bw2-cluster: it was the name, up to five
     # String compares and two more in the lifecycle begin).
     # Public ABI: (None, X, y) for fit/fit_predict, (None, X) for predict.

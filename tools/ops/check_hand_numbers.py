@@ -108,8 +108,8 @@ NOT_A_TABLE = {
 #   base:     the first code (1 for a table numbered from 1, whose count is the number of codes).
 TABLES: dict[str, dict] = {
     "RS_OPERATIONS": {"names": r"_?RS_OP_\w+", "files": [
-        "bindings/linalg_ops_resample_door.mojo", "providers/python/resample_resident_pyapi_door.mojo",
-        "providers/python/resample_rows_pyapi_door.mojo"]},
+        "bindings/linalg_ops_resample_door.mojo", "bindings/resample_resident_pyapi_door.mojo",
+        "bindings/resample_rows_pyapi_door.mojo"]},
     "MEMBER_OPERATION_COUNT": {"names": r"MEMBER_OP_\w+", "files": ["core/member_abi.mojo"]},
     "CAUSAL_SESSIONS_OPERATIONS": {"names": r"CAUSAL_SESSION_\w+"},
     "CAUSAL_BLOCK_OPERATIONS": {"skip": "alias of NEURAL_BLOCK_OPERATIONS"},
@@ -139,10 +139,10 @@ TABLES: dict[str, dict] = {
     "BYTE_LM_SCHEDULE_OPERATION_COUNT": {"names": r"BYTE_SCHEDULE_(?!REPLICA|MODEL_POOL|OFFLOAD|MAGIC)\w+"},
     "METRICS_CLS_OPERATION_COUNT": {
         "names": r"CLS_(PRFS|JACCARD|BALANCED|MCC|MLCM|COUNT|KAPPA|CLR|REPORT)|METRICS_CLS_ACCURACY(_COPY)?",
-        "files": ["bindings/mcls_classify_run.mojo", "core/metrics_cls_entry.mojo"]},
+        "files": ["core/mcls_classify_run.mojo", "core/metrics_cls_entry.mojo"]},
     "METRICS_REG_OPERATION_COUNT": {
         "names": r"REG_(?!MO_)[A-Z0-9_]+|METRICS_REG_GP_R2",
-        "files": ["bindings/metrics_reg_run.mojo", "core/metrics_reg_entry.mojo"]},
+        "files": ["core/metrics_reg_run.mojo", "core/metrics_reg_entry.mojo"]},
     "MODEL_OPERATION_COUNT": {"all_before": True},
     "MEMBER_FAMILY_COUNT": {"names": r"MEMBER_FAMILY_(?!COUNT)\w+"},
     "TSVD_NATIVE_COUNT": {"names": r"TSVD_(MODE|VENDOR|CAPABILITIES|QFIX|FIT|QUERY|OPEN|CLOSE)"},

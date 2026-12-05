@@ -10,21 +10,21 @@ from std.python import PythonObject
 from std.python._cpython import PyObjectPtr
 from bindings.py_c_entry import c_entry_args
 from bindings.classical_error_boundary_pack import classical_python_error
-from bindings.native_operation_codes import operation_table, OP_ROUTE_TREES, OP_ROUTE_HOST_TREE, OP_LEAF_NONE
+from core.native_operation_codes import operation_table, OP_ROUTE_TREES, OP_ROUTE_HOST_TREE, OP_LEAF_NONE
 from bindings.native_operation_names_unpack import operation_lookup, operation_code
 from bindings.host_tree_native_door import host_tree_operation
-from providers.python.member_gbdt_host_public_door import host_gbdt_public_operation
+from bindings.member_gbdt_host_public_door import host_gbdt_public_operation
 from bindings.trees_public_native_door import trees_public_operation
 from bindings.py_balanced import py_type, py_item
 from bindings.admitted_call_door import AdmittedCall
-from bindings.classical_door_routes import classical_trees_operation
+from core.classical_door_routes import classical_trees_operation
 from bindings.classical_keys_unpack import classical_keys
 
 # TOMBSTONE (lane untangle-loads-2, 2026-12-02): the host saved-model block of the classical table
-# (bindings/operation_names_classical.mojo CLASSICAL_TREES_FIRST on: `_trees_leaf` with the KDE and
+# (core/operation_names_classical.mojo CLASSICAL_TREES_FIRST on: `_trees_leaf` with the KDE and
 # IsolationForest host fits, the density constructor/save/digest, `host_bound_hash`, `archive_infer_*`,
 # `archive_knn_*`, the `host_infer_*` names and their prefix route in `_trees_prefixed`) moved unchanged to
-# bindings/classical_composition_door.mojo `_composition_leaf` (bindings/classical_door_routes.mojo
+# bindings/classical_composition_door.mojo `_composition_leaf` (core/classical_door_routes.mojo
 # `classical_composition_classical_leaf`), so this door, and `_mojolearn_runtime_trees_host`, hold tree code only.
 # Code recoverable at 55f7b25ed1.
 
@@ -43,7 +43,7 @@ def _trees_routed(model: PythonObject, route: Int, leaf: Int, name: String, args
         var nk = classical_keys()
         if name == "host_tree_predict" or name == "host_tree_proba" or name == "host_tree_vote":
             # wave 4g / 4h: a HostGBDT's predicts run the Gbdt member and a HostForest's the Forest member
-            # (providers/python/member_gbdt_host_public_door.mojo sends them on, after the door's admission
+            # (bindings/member_gbdt_host_public_door.mojo sends them on, after the door's admission
             # `host_tree_prepare`); the door compared the same names after its admission.
             return host_gbdt_public_operation(model, name, args, py_item(context, nk[].k_host_tree_context), context)
         return host_tree_operation(model, name, args, py_item(context, nk[].k_host_tree_context))

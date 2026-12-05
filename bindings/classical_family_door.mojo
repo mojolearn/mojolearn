@@ -11,12 +11,12 @@ from std.python._cpython import PyObjectPtr
 from bindings.py_c_entry import c_entry_args
 from bindings.classical_error_boundary_pack import classical_python_error
 from bindings.family_native_door import family_operation, family_operation_routed
-from bindings.native_operation_codes import operation_table, OP_ROUTE_FAMILY
+from core.native_operation_codes import operation_table, OP_ROUTE_FAMILY
 from bindings.native_operation_names_unpack import operation_lookup, operation_code
 from bindings.py_balanced import py_type
 from bindings.admitted_call_door import AdmittedCall
-from providers.python.classical_family_admission_pyapi_unpack import classical_family_admit
-from bindings.classical_door_routes import classical_family_operation
+from bindings.classical_family_admission_pyapi_unpack import classical_family_admit
+from core.classical_door_routes import classical_family_operation
 
 
 def _family_coded(model: PythonObject, code: Int, args: PythonObject, context: PythonObject) raises -> PythonObject:

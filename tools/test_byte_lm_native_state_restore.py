@@ -30,7 +30,7 @@ def test_buffer_copy_and_state_value_checks_are_native():
         source = (ROOT / name).read_text()
         for forbidden in ('PythonObject', 'std.python', 'bindings.', 'providers.'):
             assert forbidden not in source
-    boundary = (ROOT / 'providers/python/training_buffer_pyapi_door.mojo').read_text()
+    boundary = (ROOT / 'bindings/training_buffer_pyapi_door.mojo').read_text()
     strict = boundary.split('def training_words32_into(')[1].split('# TOMBSTONE: training_f32_cast_owned')[0]
     assert strict.count('var shape = value.shape') == 1
     assert strict.count('var strides = value.strides') == 1
@@ -75,7 +75,7 @@ def test_attention_report_uses_one_native_status_snapshot():
 
 
 def test_json_checkpoint_retains_bounded_format_and_native_codec():
-    source = (ROOT / 'providers/python/byte_lm_json_checkpoint_pyapi_door.mojo').read_text()
+    source = (ROOT / 'bindings/byte_lm_json_checkpoint_pyapi_door.mojo').read_text()
     assert 'BYTE_JSON_LIMIT = 2097152' in source
     assert 'native_json_parse_unique(encoded)' in source
     assert 'sha256_hexdigest(_canonical(payload))' in source

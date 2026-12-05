@@ -1,15 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
-"""The neural-blocks entry table's five families, reached natively (lane
+"""The neural-blocks entry table's families, reached natively (lane
 calltable-neural-blocks, 2026-11-11; core/neural_entry_table.mojo; the sixth,
 SmallMLPTrainer's program, left with it on 2026-12-01).
 
 Ordered preconditions first (they share the one process table): a caller
-refuses before publication; then the CPU publications the five host images
-make at module init (`_mojolearn_neural_host`, `_mojolearn_transformer_host`,
-`_mojolearn_mamba_host`, `_mojolearn_embedding_host`,
-`_mojolearn_embedding_infer_host`), repeated as a second
+refuses before publication; then the CPU publications the three core host
+images make at module init (`_mojolearn_neural_host`,
+`_mojolearn_transformer_host`, `_mojolearn_mamba_host`), repeated as a second
 module init repeats them; a mismatched tier or an invalid vendor key refuses.
+The two Embedding images' cases (this file's units 7 to 9 until lane SPLIT,
+2026-12-05) are tests/native/neural_entry_embedding.mojo: those images publish
+from their PUBLISH modules (Python), and checks/ imports no bindings/ module.
 Then one case per operation the neural block callers
 make through each published entry, each checked against the entry's own
 refusal text for an inadmissible descriptor (which proves the published
@@ -30,21 +32,12 @@ from core.neural_entry_table import (
     NEURAL_TABLE_MAMBA_TRAIN, NEURAL_BLOCK_FORWARD_FRESH,
     NEURAL_BLOCK_SESSION_FORWARD_FRESH, NEURAL_BLOCK_BACKWARD, NEURAL_MAMBA1_BACKWARD,
     NEURAL_MAMBA2_BACKWARD, NEURAL_MAMBA3_BACKWARD,
-    NEURAL_TABLE_EMBEDDING, NEURAL_TABLE_EMBEDDING_INFER, EMB_OP_FORWARD, EMB_OP_BACKWARD,
-    EMB_OP_TENSOR_ALLOC,
 )
 from training.neural_entry_neural_host import publish_neural_block_neural_host
 from transformer.host.neural_entry_host import publish_neural_transformer_host
 from mamba.host.neural_entry_host import publish_neural_mamba_host
-# The two embedding images publish from their PUBLISH modules: their entries
-# release the GIL around the host kernels, so the publication cannot move to a
-# Python-free module without moving that release to the caller. A native suite
-# may import a PUBLISH module for this, never a door, unpack, pack or py_*
-# module (tools/python_free_dirs.sh, fourth check).
-from bindings._mojolearn_embedding_host import publish_neural_embedding_host
-from bindings._mojolearn_embedding_infer_host import publish_neural_embedding_infer_host
 
-comptime NEURAL_ENTRY_CASES = 10
+comptime NEURAL_ENTRY_CASES = 7
 
 
 def _key() -> NeuralEntryKey:
@@ -149,23 +142,6 @@ def run_case(unit: Int) raises:
         var limit: List[Float64] = [0.0, 1.0]
         _expect_refusal[NEURAL_TABLE_MAMBA_TRAIN](NEURAL_MAMBA3_BACKWARD, List[Int](length=21, fill=0),
             [1, 1, 1], limit, "Mamba host backward: invalid descriptor arity")
-    elif unit == 7:
-        # Embedding training host, FORWARD: the forward's arity admission
-        _expect_refusal[NEURAL_TABLE_EMBEDDING](EMB_OP_FORWARD, none, [3, 2, 1], no_floats,
-            "embedding_forward: addrs must contain 3 addresses")
-    elif unit == 8:
-        # Embedding training host, BACKWARD: the backward's arity admission;
-        # the host image serves no resident tensors
-        _expect_refusal[NEURAL_TABLE_EMBEDDING](EMB_OP_BACKWARD, [0, 0, 0], [3, 2], no_floats,
-            "embedding_backward: params must contain 5 or 6 values")
-        _expect_refusal[NEURAL_TABLE_EMBEDDING](EMB_OP_TENSOR_ALLOC, none, [1, 0], no_floats,
-            "embedding host entry: unavailable operation")
-    elif unit == 9:
-        # Embedding inference host: FORWARD admission; no backward
-        _expect_refusal[NEURAL_TABLE_EMBEDDING_INFER](EMB_OP_FORWARD, [0, 0], [3, 2, 1], no_floats,
-            "embedding_forward: addrs must contain 3 addresses")
-        _expect_refusal[NEURAL_TABLE_EMBEDDING_INFER](EMB_OP_BACKWARD, none, none, no_floats,
-            "embedding host entry: unavailable operation")
     else:
         raise Error("unknown neural entry case")
 
@@ -173,18 +149,14 @@ def run_case(unit: Int) raises:
 # Process-global order (the tables must read unpublished first): one test.
 def test_unpublished_then_published_cases() raises:
     precondition_unpublished()
-    # The publications the five CPU images make at module init; a second
-    # init publishes the same pointers.
+    # The publications the three core CPU images make at module init; a
+    # second init publishes the same pointers.
     publish_neural_block_neural_host()
     publish_neural_transformer_host()
     publish_neural_mamba_host()
-    publish_neural_embedding_host()
-    publish_neural_embedding_infer_host()
     publish_neural_block_neural_host()
     publish_neural_transformer_host()
     publish_neural_mamba_host()
-    publish_neural_embedding_host()
-    publish_neural_embedding_infer_host()
     preconditions_published()
     comptime if TARGET_COLUMN == COLUMN_CPU:
         check_cases("neural_entry", NEURAL_ENTRY_CASES, run_case)

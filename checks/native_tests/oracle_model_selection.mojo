@@ -40,14 +40,14 @@ from core.msel_entry_table import MselEntryKey
 from core.msel_helpers_host import publish_msel_helpers_host
 from core.msel_helpers_calls import msel_helpers_ref
 from x_metrics.descriptor_host import metrics_program_host_v1
-from bindings.msel_split_plan_run import (
+from core.msel_split_plan_run import (
     MSEL_LABELS_ALIGNED, MSEL_SIZE_NONE, MSEL_SIZE_INT, MSEL_SIZE_REAL, MselCodes, MselSeed, MselSizeWord,
     MselSplitPlan, MselSplitRoute, msel_plan_kfold, msel_plan_stratified, msel_plan_group_kfold,
     msel_plan_strat_group, msel_plan_time_series, msel_plan_leave_one_out, msel_plan_leave_p_out, msel_plan_select,
     msel_plan_group_set, msel_plan_shuffle, msel_plan_strat_shuffle, msel_plan_group_shuffle, msel_plan_repeat,
     msel_code_counts, msel_split_fill, msel_shuffle_sizes_run,
 )
-from bindings.msel_parameter_grid_run import ParameterGridShape, parameter_grid_advance
+from core.msel_parameter_grid_run import ParameterGridShape, parameter_grid_advance
 
 #: One file per pinned splitter, and ParameterGrid (gen_model_selection.py BUILDERS).
 comptime MSEL_ORACLE_FILES = 15

@@ -12,11 +12,11 @@ from core.neural_entry_table import (
     NEURAL_MAMBA3_SESSION_FORWARD, MAMBA3_CAP_SESSION_PREFILL, MAMBA3_CAP_REPORTS_OPTIONAL,
     MAMBA3_CAP_HELD_FORWARD,
 )
-from providers.python.mamba3_prefill_session_pyapi_door import (
+from bindings.mamba3_prefill_session_pyapi_door import (
     mamba3_prefill_caps, mamba3_prefill_session_ensure, mamba3_prefill_session_run,
     mamba3_prefill_session_serves, mamba3_prefill_session_caps, mamba3_prefill_session_run_held,
 )
-from providers.python.neural_descriptor_pyapi_door import (
+from bindings.neural_descriptor_pyapi_door import (
     neural_descriptor_execute, neural_descriptor_construct, neural_descriptor_handle,
     neural_descriptor_reserved_execute,
 )

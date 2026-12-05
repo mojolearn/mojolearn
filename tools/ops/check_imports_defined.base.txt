@@ -21,9 +21,9 @@ gbdt/host/gbdt_oracle_multiclass.mojo: gbdt.host.gbdt_oracle has no 2026-11-23
 gemm/host/gemm_int15_oracle.mojo: gemm.contract has no shared
 gemm/neural_dispatch.mojo: gemm.checks.gemm_identical has no training/byte_lm.mojo
 mamba/checks/mamba2_oracle.mojo: core.neural_fast_nvamd has no opened
-providers/python/xtrees_api_pyapi_door.mojo: xtrees has no agnostic_device
-providers/python/xtrees_api_pyapi_door.mojo: xtrees has no ops_device_elem
-providers/python/xtrees_api_pyapi_door.mojo: xtrees has no ops_device_boost
+bindings/xtrees_api_pyapi_door.mojo: xtrees has no agnostic_device
+bindings/xtrees_api_pyapi_door.mojo: xtrees has no ops_device_elem
+bindings/xtrees_api_pyapi_door.mojo: xtrees has no ops_device_boost
 tests/boundary/classical_owner_lifetime_compile.mojo: module not found: bindings.classical_metadata
 tests/boundary/classical_owner_lifetime_compile.mojo: module not found: bindings.classical_ridge
 tests/boundary/classical_owner_lifetime_compile.mojo: module not found: bindings.classical_ols

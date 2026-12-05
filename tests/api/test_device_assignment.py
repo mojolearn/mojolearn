@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Python boundary tests of a direct `model.device = ...` on a live estimator.
 
-`device` is read once into the estimator's route (providers/python/device_route_boundary_door.mojo). A direct
+`device` is read once into the estimator's route (bindings/device_route_boundary_door.mojo). A direct
 assignment after the first operation must reach the next operation: it runs on the new device, or it refuses a bad
 value in words. One case per route owner kind: the linear entry route, LogisticRegression's own hit test, the
 decomposition route, the scaler route, the tree binding route and the shared estimator binding route. The fits are

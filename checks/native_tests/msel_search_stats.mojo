@@ -9,7 +9,7 @@ permutation p-value, against literal expected values.
 Each case is a `test_*` of this TestSuite file (one process, its own binary). No Python participates.
 """
 from std.testing import TestSuite
-from bindings.msel_search_stats_run import (
+from core.msel_search_stats_run import (
     msel_pvalue, msel_rank_best, msel_rank_scores, msel_row_means, msel_row_stds, msel_score_column,
 )
 from checks.native_tests.testsuite_cases import require

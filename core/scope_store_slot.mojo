@@ -17,7 +17,7 @@ to the operation. Outside a scope nothing here runs. Serial by nature: one cache
 """
 from core.entry_table import EntryRef, entry_ref_word
 from core.native_descriptor_abi import NativeDescriptorCall
-from bindings.arena_cache_run import arena_scope_store_put
+from core.arena_cache_run import arena_scope_store_put
 from x_prep.transport_abi import XP_OP_COUNT
 
 

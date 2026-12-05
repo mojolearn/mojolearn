@@ -3816,7 +3816,7 @@ def _published_entries(rel):
 def _delegated_exports(rel):
     """export name -> (file, impl) for the exports a binding registers through
     a function it IMPORTS: `bindings/_mojolearn_x_trees.mojo` calls
-    `providers.python.xtrees_api_pyapi_door.register(module)`, which holds 87
+    `bindings.xtrees_api_pyapi_door.register(module)`, which holds 87
     `m.def_function[impl]("name")` lines. `_binding_exports` reads the
     binding's own file only, so those exports were invisible to the per-export
     scan and reached a lane only through the whole closure of whatever else
@@ -5915,7 +5915,7 @@ def owner_evidence(rel, late):
 #: The door connection of a family's glue (python/mojolearn/_native_classical_bridge.py
 #: `connect_doors`, lane family-door-1, 2026-11-28): `connect_doors("<glue family>", ...)`
 #: at the family module's import connects the owners behind that family's doors,
-#: whose set is the product's native table (bindings/native_operation_codes.mojo
+#: whose set is the product's native table (core/native_operation_codes.mojo
 #: `classical_glue_doors`), read here through tools/door_routes.py. So is
 #: `_native_family_bridge.connect("<family>", ...)` (no argument: the bridge's
 #: `_DEFAULT_DOORS`).

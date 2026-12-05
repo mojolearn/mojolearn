@@ -60,7 +60,7 @@ from core.ensemble_member import (
     META_STACK_CLASSIFIER, META_STACK_REGRESSOR, META_OVR, META_CALIBRATED, META_MULTI_CLASSIFIER,
     META_MULTI_REGRESSOR,
 )
-from providers.python.device_route_boundary_door import device_unpack
+from bindings.device_route_boundary_door import device_unpack
 
 
 def meta_cpu_only(context: PythonObject) raises -> Bool:

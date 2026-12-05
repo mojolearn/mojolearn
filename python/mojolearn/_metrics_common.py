@@ -30,7 +30,7 @@ class UndefinedMetricWarning(UserWarning):
 
 
 # Import-time connection of the shared native program runner. Every x_metrics
-# program is built in Mojo (bindings/metrics_program_door.mojo `MetricDoorProg`, bindings/metrics_reg_run.mojo `_Reg`,
+# program is built in Mojo (bindings/metrics_program_door.mojo `MetricDoorProg`, core/metrics_reg_run.mojo `_Reg`,
 # bindings/msel_split_door.mojo `_fold_rows_run`, core/metrics_program_plan.mojo);
 # no Python program object exists, so the runner gets no Python program class.
 # TOMBSTONE: the Python program builders `_Prog`, `_Reg`, `_group`, `_counts`, `_scan_flag`, `_proba`,

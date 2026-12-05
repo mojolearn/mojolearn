@@ -82,7 +82,7 @@ from core.member_fold_x import (
     member_fold_store_ready, member_fold_store,
 )
 from core.fold_x_word import fold_x_slot
-from bindings.arena_cache_run import arena_cache_free
+from core.arena_cache_run import arena_cache_free
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock

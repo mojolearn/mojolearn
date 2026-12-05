@@ -19,7 +19,7 @@ from bindings.params_metadata_native_door import _read, _resolved
 from bindings.optimizer_public_words_unpack import stash_python_error, optimizer_python_error, PYTHON_ERROR_PENDING
 from bindings.params_keys_unpack import params_keys
 from bindings.py_balanced import py_item
-from providers.python.device_route_boundary_door import device_admit_class, device_route_clear
+from bindings.device_route_boundary_door import device_admit_class, device_route_clear
 from bindings.py_c_entry import c_entry_args
 
 

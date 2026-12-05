@@ -13,7 +13,7 @@
 # forwards the tree and family operations: the steps, their order, the
 # contexts they read and the error mapping are the ones the tree door ran
 # before, moved unchanged. Which operation is one of them:
-# bindings/classical_door_routes.mojo. How a member is called does not change:
+# core/classical_door_routes.mojo. How a member is called does not change:
 # the owners below call their members through the same compiled member doors.
 from std.python import PythonObject
 from std.python._cpython import PyObjectPtr
@@ -21,19 +21,19 @@ from bindings.py_c_entry import c_entry_args
 from bindings.classical_error_boundary_pack import classical_python_error
 from bindings.host_archive_native_door import host_archive_build
 from bindings.host_archive_predict_native_pack import host_archive_predict
-from bindings.native_operation_codes import operation_table, OP_LEAF_NONE, OP_DOOR_NONE, OP_DOOR_COMPOSITION
+from core.native_operation_codes import operation_table, OP_LEAF_NONE, OP_DOOR_NONE, OP_DOOR_COMPOSITION
 from bindings.native_operation_names_unpack import operation_lookup, operation_code
 from bindings.trees_composition_native_door import trees_composition_operation
 from bindings.py_balanced import py_type, py_get
 from bindings.admitted_call_door import AdmittedCall
-from bindings.classical_door_routes import classical_composition_operation, classical_composition_classical_leaf
+from core.classical_door_routes import classical_composition_operation, classical_composition_classical_leaf
 from bindings.classical_keys_unpack import classical_keys
-from bindings.operation_names_classical import (
+from core.operation_names_classical import (
     CLASSICAL_OPN_HOST_ARCHIVE_CLASSICAL_MODEL, CLASSICAL_OPN_HOST_ARCHIVE_LOAD, CLASSICAL_OPN_HOST_ARCHIVE_MODEL,
     CLASSICAL_OPN_HOST_ARCHIVE_PREDICT, CLASSICAL_OPN_HOST_ARCHIVE_PREDICT_PROBA,
 )
-from providers.python.device_route_boundary_door import archive_load_device
-# The host saved-model block (lane untangle-loads-2, 2026-12-02; bindings/classical_door_routes.mojo
+from bindings.device_route_boundary_door import archive_load_device
+# The host saved-model block (lane untangle-loads-2, 2026-12-02; core/classical_door_routes.mojo
 # `classical_composition_classical_leaf`): moved here unchanged from bindings/classical_trees_door.mojo `_trees_leaf`.
 from bindings.classical_caller_unpack import classical_caller_outside
 from bindings.host_knn_predict_native_pack import host_knn_predict
@@ -47,7 +47,7 @@ from bindings.host_input_native_door import host_tree_constructor_fields
 from bindings.host_density_hash_native_pack import _host_fields_hash
 from bindings.host_rest_keys_unpack import host_rest_keys
 from bindings.py_balanced import py_item
-from bindings.operation_names_classical import (
+from core.operation_names_classical import (
     CLASSICAL_INFER_FIRST,
     CLASSICAL_OPN_ARCHIVE_INFER_PREDICT, CLASSICAL_OPN_ARCHIVE_INFER_PREDICT_PROBA,
     CLASSICAL_OPN_ARCHIVE_KNN_CLASSIFIER, CLASSICAL_OPN_ARCHIVE_KNN_REGRESSOR,
@@ -94,7 +94,7 @@ def _composition_coded(model: PythonObject, code: Int, args: PythonObject, conte
     if code < 0 or code >= len(table[].names):
         raise Error("TypeError: unknown native operation code")
     # The table's `doors` word, resolved once per process at table fill
-    # (bindings/native_operation_codes.mojo; lane composition-state-1): the
+    # (core/native_operation_codes.mojo; lane composition-state-1): the
     # word the classical door forwarded on. One read and one compare, where
     # the route compare and the leaf range tests ran per call. Only a
     # `trees_*` composition leaf holds OP_DOOR_COMPOSITION, so a code of any
@@ -125,7 +125,7 @@ def _composition_leaf(model: PythonObject, operation: Int, name: String, args: P
     if operation == CLASSICAL_OPN_HOST_DENSITY_INITIALIZE:
         return host_density_initialize(model, args, py_item(context, nk[].k_host_inference_context))
     if operation >= CLASSICAL_INFER_FIRST:
-        # The `host_infer_*` names (bindings/operation_names_classical.mojo
+        # The `host_infer_*` names (core/operation_names_classical.mojo
         # numbers them last).
         return host_inference_operation(model, name, args, py_item(context, nk[].k_host_inference_context), context, classical_caller_outside(context))
     if operation == CLASSICAL_OPN_ARCHIVE_INFER_PREDICT or operation == CLASSICAL_OPN_ARCHIVE_INFER_PREDICT_PROBA:

@@ -37,11 +37,11 @@ from bindings.classical_arrays_door import classical_input, classical_address, c
 from bindings.tsa_admission_door import tsa_hw_fields, tsa_hw_class, tsa_scalar, tsa_component_index
 from bindings.admitted_input_unpack import admit_view, AdmittedTypedPin
 from bindings.admitted_input_run import admitted_view_kind
-from bindings.tensor_view import TensorView
+from core.tensor_view import TensorView
 from core.cast_in import CAST_KIND_FLOAT, CAST_KIND_SIGNED
 from bindings.native_owner_lifetime_door import native_release_admit
 from bindings.classical_attributes_door import classical_connect_numpy
-from providers.python.forecast_owner_pyapi_unpack import forecast_commit
+from bindings.forecast_owner_pyapi_unpack import forecast_commit
 from core.xseq_marshal import xseq_column_copy_f32
 from tsa.tsa_hw_run import hw_component_gather
 from core.admitted_input_nd import admitted_cast_nd_f32
@@ -58,7 +58,7 @@ from bindings.tsa_hw_route_unpack import (
     TsaHwCall, tsa_hw_route, tsa_hw_device_admit,
     tsa_hw_resident_new, tsa_hw_resident_matches, tsa_hw_resident_handle,
 )
-from providers.python.device_route_boundary_door import device_route_clear
+from bindings.device_route_boundary_door import device_route_clear
 from bindings.p3nc_fitted_freeze_unpack import fitted_is_freezable_any, fitted_freeze_any
 from bindings.tsa_keys_unpack import tsa_keys
 from bindings.py_balanced import py_item

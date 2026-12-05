@@ -7,8 +7,8 @@ from std.python._cpython import GILReleased
 from bindings.py_balanced import py_type
 from bindings.classical_arrays_door import classical_wrap_layout
 from bindings.native_array_storage_door import native_array_zeros, native_array_unfilled
-from providers.python.estimator_binding_pyapi_door import estimator_binding
-from providers.python.x_neighbors_descriptor_pyapi_door import xn_admit
+from bindings.estimator_binding_pyapi_door import estimator_binding
+from bindings.x_neighbors_descriptor_pyapi_door import xn_admit
 from core.native_array_layout import NativeArrayLayout, native_array_code
 
 

@@ -23,7 +23,7 @@ candidate or row.
 from std.python import PythonObject
 from bindings.py_balanced import py_call, py_get, py_type
 from core.device_route import DEVICE_CPU, device_cpu_absent
-from providers.python.device_route_boundary_door import device_admit, device_request
+from bindings.device_route_boundary_door import device_admit, device_request
 
 # The vendor word of a process whose base binding recorded no table key: it
 # is not 0, so nothing is treated as CPU only on a guess.

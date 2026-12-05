@@ -76,7 +76,7 @@ CPU_ONLY_CLASSES=frozenset()
 #: 'not applicable' (kind 'installation side'), never a GPU digest under the
 #: CPU label.
 INSTALLATION_SIDE_CLASSES={
-    'ParallelCausalLM':"workers follow the installation vendor (bindings/parallel_causal_native_run.mojo); "
+    'ParallelCausalLM':"workers follow the installation vendor (core/parallel_causal_native_run.mojo); "
                       "its CPU route runs on a CPU-only installation",
 }
 

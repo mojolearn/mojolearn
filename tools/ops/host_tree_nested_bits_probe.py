@@ -4,8 +4,8 @@
 A saved HostGBDT / HostForest predicts on two different kernel sets, a split that predates the member refactor:
 
 * PUBLIC (`HostGBDT.predict`, `HostForest.predict`): the member with `route.fourth` set by the class's own plan
-  (providers/python/member_gbdt_boundary_door.mojo `gbdt_host_public_plan`,
-  providers/python/member_forest_boundary_door.mojo `forest_host_public_plan`) -> gbdt/gbdt_member.mojo
+  (bindings/member_gbdt_boundary_door.mojo `gbdt_host_public_plan`,
+  bindings/member_forest_boundary_door.mojo `forest_host_public_plan`) -> gbdt/gbdt_member.mojo
   `_apply_host_ctr` (FH_GBDT_EXPAND_CTR + FH_GBDT_PREDICT on the forest host image) and
   core/forest_member_run.mojo `_host_vote` (fh_vote, or the grove engine).
 * NESTED (the same saved model used as another estimator's member, through the model-selection member-only plan,

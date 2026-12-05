@@ -269,7 +269,7 @@ class KernelRidge(_KernelMethodBase):
                        _NATIVE_CONTEXT)
 
     # The fitted X and dual live in the member state the model's owner holds
-    # (providers/python/member_kernel_ridge_boundary_door.mojo), with its
+    # (bindings/member_kernel_ridge_boundary_door.mojo), with its
     # device copy; dropping the owner frees the state. A pickle or a deepcopy
     # carries no handle: the copy imports its fields once at its first predict.
 

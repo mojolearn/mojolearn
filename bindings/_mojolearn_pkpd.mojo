@@ -9,7 +9,7 @@ from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from pkpd.pkpd_device import PKPD_DEVICE_API
 
 

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Native optimizer state spans and host-mirror preparation decisions."""
-from bindings.tensor_view import TensorView, base_format
+from core.tensor_view import TensorView, base_format
 from training.optimizer_public_common import PublicStep, I32P, registry_offsets
 
 

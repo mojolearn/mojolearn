@@ -3,7 +3,7 @@ from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
 from bindings.trees_explainer_native_door import trees_explainer_operation
-from bindings.native_operation_codes import OP_LEAF_NONE
+from core.native_operation_codes import OP_LEAF_NONE
 from bindings.native_operation_names_unpack import operation_lookup, operation_code
 
 def operation(model: PythonObject, name: PythonObject, args: PythonObject,

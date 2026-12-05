@@ -48,8 +48,8 @@ from core.member_abi import (
 )
 from core.member_families import MEMBER_FAMILY_DISCRIMINANT, MEMBER_FAMILY_ENSEMBLE
 from core.discriminant_member import discriminant_member_v2
-from bindings.prep_classify_prog_run import ClsRunPlan
-from bindings.prep_select_run import RfeFitPlan, rfe_fit_run, rfe_member_source, RFE_SELECT_COUNT
+from core.prep_classify_prog_run import ClsRunPlan
+from core.prep_select_run import RfeFitPlan, rfe_fit_run, rfe_member_source, RFE_SELECT_COUNT
 from x_prep.transport_host import x_prep_transport_host_v1
 from x_prep.transport_abi import XP_OP_COUNT
 from xtrees.glue_runs import publish_x_trees_glue

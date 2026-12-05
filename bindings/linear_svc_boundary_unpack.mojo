@@ -9,17 +9,17 @@ from core.linear_svc_native_api import (
 )
 from core.logistic_native_api import QnQueryRequest, QnFitRequest
 from core.qn_single_fit import QnSingleFitPlan
-from providers.python.neural_descriptor_pyapi_door import (
+from bindings.neural_descriptor_pyapi_door import (
     NeuralDescriptorProvider, neural_descriptor_entry, neural_descriptor_connect_factory_once,
 )
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
 from core.entry_table import EntryRef, entry_ref_word
 from core.estimators_entry_table import estimators_vendor_word
 from core.logistic_native_api import QN_NATIVE_MODE, QN_NATIVE_MULTICLASS_AVAILABLE
-from providers.python.device_route_boundary_door import (
+from bindings.device_route_boundary_door import (
     DeviceRouteOwner, device_route_held, device_route_keep, device_route_value,
 )
-from providers.python.estimator_binding_pyapi_door import estimator_binding
+from bindings.estimator_binding_pyapi_door import estimator_binding
 from bindings.py_balanced import py_call, py_get, py_item
 from bindings.svm_keys_unpack import svm_keys
 

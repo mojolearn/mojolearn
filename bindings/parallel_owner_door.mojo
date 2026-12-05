@@ -11,7 +11,7 @@ from bindings.family_native_door import family_operation_routed
 from bindings.classical_cluster_door import family_cluster_operation_routed
 from bindings.classical_metrics_door import family_metrics_operation_routed
 from bindings.classical_linalg_door import family_linalg_operation_routed
-from bindings.native_operation_codes import (
+from core.native_operation_codes import (
     OP_LEAF_NONE, family_route, family_route_door,
     OP_DOOR_FAMILY, OP_DOOR_CLUSTER, OP_DOOR_METRICS, OP_DOOR_LINALG, OP_DOOR_PARALLEL,
 )
@@ -26,7 +26,7 @@ def family_par_owner(model: PythonObject, door: Int, route: Int, leaf: Int, oper
     reaches a driver."""
     # The kernel family first (lane perf-fix-12a, perf-audit-11 A9): the owner of the drivers at 0f0842675b,
     # which called `_family_owner_call` directly, now pays one compare. Safe to test before the others: the
-    # door words are distinct (bindings/native_operation_codes.mojo: OP_DOOR_FAMILY = 1, OP_DOOR_CLUSTER = 3,
+    # door words are distinct (core/native_operation_codes.mojo: OP_DOOR_FAMILY = 1, OP_DOOR_CLUSTER = 3,
     # OP_DOOR_METRICS = 4, OP_DOOR_LINALG = 5, OP_DOOR_PARALLEL = 6), and the fall-through below already sent
     # OP_DOOR_FAMILY to the same call.
     if door == OP_DOOR_FAMILY:

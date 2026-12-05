@@ -31,7 +31,7 @@ from core.kmeans_member import kmeans_member_v2
 from core.kmeans_native_api import KMeansNativeDriver, KMEANS_CAPABILITIES
 from core.kmeans_native_host import kmeans_host_native_v1
 from core.kmeans_native_device import kmeans_device_native_v1
-from bindings.arena_cache_run import arena_scope_new, arena_scope_close
+from core.arena_cache_run import arena_scope_new, arena_scope_close
 
 comptime _ROWS = 96
 comptime _D = 3

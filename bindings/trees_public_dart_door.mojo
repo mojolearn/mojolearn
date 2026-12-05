@@ -3,7 +3,7 @@
 # (python/mojolearn/_expansion_trees.py), one native call each. Moved WHOLE, text unchanged, out of
 # bindings/trees_public_boost_door.mojo (lane family-host-split-1, 2026-11-28).
 # DART's public fit / predict / decision_function / predict_proba are the Dart member's adapter since lane
-# typed-core-L3 (wave 4, 2026-12-04): providers/python/member_dart_boundary_door.mojo `dart_public_*`, over the
+# typed-core-L3 (wave 4, 2026-12-04): bindings/member_dart_boundary_door.mojo `dart_public_*`, over the
 # member gbdt/dart_member.mojo held from fit to predict (bindings/member_held_view_door.mojo). This file keeps
 # what that adapter and the member's meta PACK share: the settings (`dart_words`, `dart_member_shape`), the first
 # member's constructor checks (`dart_first_request`), the PACK of the fitted blocks (`dart_pack_blocks`) and the
@@ -26,7 +26,7 @@ from bindings.trees_public_inputs_door import (
 from bindings.admitted_input_unpack import AdmittedX, admitted_vector
 from bindings.admitted_input_run import AdmittedXView
 from xtrees.trees_forest_run import trees_check_features, forest_export_dtype
-from bindings.trees_dart_rounds_run import (
+from core.trees_dart_rounds_run import (
     DartWords, DART_M_OFF_START, DART_M_OFF_N, DART_M_NODE_START, DART_M_NODES, DART_M_LEAF_START, DART_M_LEAF_N,
     DART_M_VAL_START, DART_M_VAL_N, DART_M_COLS, DART_M_TREES, DART_M_OUTPUTS, DART_M_WORDS, DartMemberShape,
 )
@@ -70,7 +70,7 @@ from bindings.trees_public_boost_common_door import (
 
 # Lane py-trees (2026-11-14): the round loop (`_dart_bag`, `_dart_cols`,
 # `_dart_member`, `_dart_member_fit` and the loop body of `_dart_boost`) moved
-# to bindings/trees_dart_rounds_run.mojo (`dart_rounds_run`) on typed values;
+# to core/trees_dart_rounds_run.mojo (`dart_rounds_run`) on typed values;
 # this door keeps UNPACK (fields, starts, the first member's validated request)
 # and PACK (the `trees_` members and their leaf values).
 

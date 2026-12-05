@@ -19,7 +19,7 @@ from std.python._cpython import GILReleased
 from bindings.py_balanced import py_get, py_setitem, py_type
 from bindings.native_loaded_module_door import native_namespace_string_keys
 from bindings.arena_owner_door import ARENA_OWNER_SCOPE, arena_owner_held, arena_pin, arena_unpin
-from bindings.arena_cache_run import ArenaCachePut, ArenaCacheReleased, arena_cache_drop, arena_cache_upload
+from core.arena_cache_run import ArenaCachePut, ArenaCacheReleased, arena_cache_drop, arena_cache_upload
 from core.arena_state import ARENA_HANDLE_NONE, DeviceCacheState
 from core.entry_table import EntryRef
 

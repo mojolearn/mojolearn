@@ -12,7 +12,7 @@ from bindings.native_instance_item_pack import native_instance_item
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.native_scalar_decode_unpack import native_scalar_buffer
 from bindings.sequential_admission_door import _one_of
-from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin, array_shape_once, array_metadata_once
+from bindings.array_metadata_pyapi_door import ArrayMetadata, ArrayPin, array_shape_once, array_metadata_once
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_UNSIGNED, CAST_KIND_FLOAT, cast_w64_bits
 
 comptime UMAP_F32_MAX = 3.4028234663852886e+38
@@ -303,7 +303,7 @@ def umap_parameters_fields(fields: PythonObject, context: PythonObject) raises -
     # `_umap_fit`, interned key), the constructor
     # (bindings/full_reset_constructor_native_door.mojo), set_params
     # (bindings/full_reset_params_native_door.mojo) and the member admission
-    # (providers/python/member_manifold_boundary_door.mojo).
+    # (bindings/member_manifold_boundary_door.mojo).
     var config = Python.list(neighbors, components, epochs, PythonObject(min_dist), PythonObject(spread), PythonObject(mix),
                              PythonObject(connectivity), seed, PythonObject(rate), PythonObject(repulsion), negatives)
     return (config, extras)

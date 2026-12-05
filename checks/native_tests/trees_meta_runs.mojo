@@ -31,8 +31,8 @@ from xtrees.trees_meta_vote_run import (
     STACK_DECISION, CalPair, CalFit, calibrated_proba_run, ada_classifier_run, ada_regressor_run, ADA_DECISION,
     ADA_CODES,
 )
-from bindings.arena_prog_run import MetricRoute
-from bindings.mcls_ranking_run import roc_ovr_micro_run
+from core.arena_prog_run import MetricRoute
+from core.mcls_ranking_run import roc_ovr_micro_run
 from x_metrics.descriptor_host import metrics_program_host_v1
 
 comptime CASES = 9

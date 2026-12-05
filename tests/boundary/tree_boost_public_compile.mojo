@@ -3,8 +3,8 @@ from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
 from bindings.trees_public_native_door import trees_public_operation
 from bindings.trees_composition_native_door import trees_composition_operation
-from bindings.classical_door_routes import classical_composition_trees_leaf, classical_composition_operation
-from bindings.native_operation_codes import OP_LEAF_NONE
+from core.classical_door_routes import classical_composition_trees_leaf, classical_composition_operation
+from core.native_operation_codes import OP_LEAF_NONE
 from bindings.native_operation_names_unpack import operation_lookup, operation_code
 from bindings.public_attributes_native_door import _plan, _lookup
 from bindings.mode_metadata_native_door import _fields

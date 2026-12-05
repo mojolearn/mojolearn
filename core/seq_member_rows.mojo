@@ -28,7 +28,7 @@ from core.xseq_entry_table import XseqEntryKey, xseq_store_ref
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_I32, MEMBER_I64
 from core.host_parallel import host_parallelize, host_widen_index_i64
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from bindings.arena_cache_run import (
+from core.arena_cache_run import (
     arena_scope_floor, arena_scope_store_put, arena_scope_store_hold, arena_cache_unhold, arena_store_take_rows,
     arena_cache_free,
 )

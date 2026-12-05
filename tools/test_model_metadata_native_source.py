@@ -99,7 +99,7 @@ class ModelMetadataSource(unittest.TestCase):
             self.assertIn(expected, native)
 
     def test_catalog_imported_output_and_error_helpers_use_connected_builtins(self):
-        source = (ROOT / "providers/python/autograd_program_pyapi_door.mojo").read_text()
+        source = (ROOT / "bindings/autograd_program_pyapi_door.mojo").read_text()
         for name in ("_result", "_imported_repr", "_imported_tuple", "ops_imported_run_py"):
             body = source.split("def " + name + "(", 1)[1].split("\n\ndef ", 1)[0]
             self.assertNotIn('Python.import_module("builtins")', body, name)

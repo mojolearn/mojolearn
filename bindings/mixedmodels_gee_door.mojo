@@ -22,7 +22,7 @@ from bindings.mixedmodels_unpack import (
     MmArr, mm_vec, mm_mat, mm_groups, mm_text, mm_family_code, mm_cov_code, mm_f64_out, mm_int,
     mm_float, mm_fixed_none, mm_publish_coefs,
 )
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_execute
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_execute
 from bindings.mixedmodels_route_door import mm_call_device, mm_provider
 from mixedmodels.common import mm_endog_bad
 from mixedmodels.gee import MM_COV_ROBUST, MM_COV_NAIVE

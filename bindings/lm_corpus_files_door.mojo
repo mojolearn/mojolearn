@@ -21,7 +21,7 @@ from bindings.native_json_door import native_path
 from bindings.mode_metadata_native_door import _class_fields
 from bindings.optimizer_public_words_unpack import stash_python_error
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_contains
-from bindings.lm_corpus_files_run import (
+from core.lm_corpus_files_run import (
     CORPUS_OS_ERROR, corpus_run_expand, corpus_run_normalize, corpus_run_resolve,
 )
 from core.shared_slot import SharedSlot

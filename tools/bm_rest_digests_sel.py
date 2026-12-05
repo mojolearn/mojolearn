@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Output digests of mutual_info_classif / mutual_info_regression and RFE, whose
 programs and native-member rounds moved to the typed RUN of
-bindings/prep_select_run.mojo (lane bm-rest-sel, 2026-11-23). A testing tool,
+core/prep_select_run.mojo (lane bm-rest-sel, 2026-11-23). A testing tool,
 never product execution.
 
 One line per configuration, `<name> sha256=<digest of every output's bytes>`

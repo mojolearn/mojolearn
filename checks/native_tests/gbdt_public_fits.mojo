@@ -545,13 +545,13 @@ def fit[I: GbdtImage](o: GbdtOpts, inp: GbdtInputs) raises -> GbdtFitOutcome:
     if o.boosting_type != "Ordered" and o.border_type.byte_length() > 0:
         strs.append(o.border_type)
     if o.boosting_type == "Ordered":
-        # `gbdt_fit_options`' Ordered tail (bindings/gbdt_config_run.mojo)
+        # `gbdt_fit_options`' Ordered tail (core/gbdt_config_run.mojo)
         strs.append(String("GreedyLogSum"))
         strs.append(String("Ordered"))
         strs.append(String(bitcast[DType.uint64](Float64(2.0))))
         strs.append(String(0))
     if o.constraints.byte_length() > 0:
-        # `gbdt_fit_options`' split-constraints tail (bindings/gbdt_config_run.mojo)
+        # `gbdt_fit_options`' split-constraints tail (core/gbdt_config_run.mojo)
         if len(strs) == 4:
             strs.append(String("GreedyLogSum"))
         if len(strs) == 5:

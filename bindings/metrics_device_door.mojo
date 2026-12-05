@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # `device=` of the public metrics (`mojolearn.metrics`, lane vdf-metrics,
 # 2026-11-24): the family-local UNPACK helpers over the ONE function device
-# rule (core/function_device.mojo, providers/python/function_device_boundary_door.mojo).
+# rule (core/function_device.mojo, bindings/function_device_boundary_door.mojo).
 #
 # Every public metric shell passes its `device` as the LAST item of its
 # argument tuple. The three family doors (bindings/metrics_cls_native_unpack.mojo
@@ -26,7 +26,7 @@ from bindings.py_balanced import py_call, py_get, py_type
 from core.device_route import device_cpu_fast
 from core.function_device import FunctionDevice, function_device_default
 from core.mode_answer import MODE_FAMILY_RESOLVER, answer_mode_word
-from providers.python.function_device_boundary_door import function_device_admit
+from bindings.function_device_boundary_door import function_device_admit
 from bindings.py_scalars import builtin_types
 
 comptime METRICS_HAS_GPU = True

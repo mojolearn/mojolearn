@@ -5,7 +5,7 @@ import os
 import numpy as np
 
 # A public-caller contract: without the marker this module's calls count as library-internal
-# (providers/python/estimator_lifecycle_pyapi_unpack.mojo:16 estimator_outside).
+# (bindings/estimator_lifecycle_pyapi_unpack.mojo:16 estimator_outside).
 __mojolearn_user_boundary__ = True
 import pytest
 

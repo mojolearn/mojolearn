@@ -39,9 +39,9 @@ from core.parallel_entry_table import (
     parallel_entry_vendor,
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from bindings.parallel_base_entry_host import publish_parallel_base_host
+from core.parallel_base_entry_host import publish_parallel_base_host
 from checks.vendor import COMPILED_VENDOR
-from bindings.parallel_base_entry_device import publish_parallel_base_device
+from core.parallel_base_entry_device import publish_parallel_base_device
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require, CPU_COLUMN_BUILD, check_cases_serial
 

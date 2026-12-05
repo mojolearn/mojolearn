@@ -4,7 +4,7 @@
 # Lane arena (2026-11-21): UNPACK is the owner slot read and the buffer-key
 # admission; RUN is the typed find (a hit, counted natively) or the put with
 # the interpreter lock released and the publication
-# (`bindings/arena_cache_run.mojo` `arena_cache_upload`; a lost publication
+# (`core/arena_cache_run.mojo` `arena_cache_upload`; a lost publication
 # race frees its own id and returns the id published first); PACK is the id.
 # The instance dictionary, the Python counters (`PyNumber_InPlaceAdd`, the
 # arbitrary-precision binary increment), the put / free builtins called with

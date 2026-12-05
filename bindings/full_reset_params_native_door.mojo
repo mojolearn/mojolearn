@@ -23,7 +23,7 @@ from bindings.declared_params_native_door import _assign as _declared_set, _rele
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from bindings.optimizer_public_words_unpack import stash_python_error, optimizer_python_error, PYTHON_ERROR_PENDING
 from bindings.py_model_records import bump_model_generation
-from providers.python.device_route_boundary_door import device_route_clear, device_admit_class
+from bindings.device_route_boundary_door import device_route_clear, device_admit_class
 from bindings.py_optional import py_present
 from bindings.parameter_names_unpack import resolve_parameter_names
 from bindings.py_c_entry import c_entry_args

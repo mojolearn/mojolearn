@@ -63,8 +63,10 @@ _NUMBER = re.compile(r"\b0x[0-9a-fA-F]+\b|\b\d+\b")
 # The TestSuite summary (std.testing, Mojo 1.2.0): `Summary [ 0.010 ] 3 tests run: 2 passed , 1 failed , 0 skipped`
 _SUITE_LINE = re.compile(r"^Summary \[ *[\d.]+ *\] (\d+) tests run: (\d+) passed , (\d+) failed , (\d+) skipped", re.M)
 # TestSuite check files live in checks/native_tests/ and, for the older standalone checks other checks import from
-# there, at the top of checks/ (lane ts-b9, 2026-11-22). One name in both directories is refused.
-TESTSUITE_DIRS = ("checks/native_tests", "checks")
+# there, at the top of checks/ (lane ts-b9, 2026-11-22). One name in two directories is refused. tests/native/ holds
+# the native checks that import a Python adapter module (an image root's publication): checks/ is the core's own test
+# tree and imports nothing from bindings/ (lane SPLIT, 2026-12-05).
+TESTSUITE_DIRS = ("checks/native_tests", "checks", "tests/native")
 _SUITE_MARK = re.compile(r"\A[^\n]*\n# native-check:((?: (?:cpu|gpu))+)[ \t]*\n")
 
 

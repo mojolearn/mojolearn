@@ -30,8 +30,8 @@ from core.ensemble_member import (
 )
 from core.member_abi import MemberPlan, MEMBER_BLOCK_FEATURE_IMPORTANCES
 from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_LOGISTIC
-from bindings.prep_classify_prog_run import ClsRunPlan
-from bindings.prep_select_run import rfe_rows_gather
+from core.prep_classify_prog_run import ClsRunPlan
+from core.prep_select_run import rfe_rows_gather
 
 comptime CASES = 5
 

@@ -20,7 +20,7 @@ from x_cluster.harmony_device import HARMONY_DEVICE_API
 from x_cluster.flowsom_device import FLOWSOM_DEVICE_API
 from x_cluster.optics_fit_device import OPTICS_FIT_DEVICE_API
 from x_cluster.bgmm_native_device import BGMM_NATIVE_DEVICE_API
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 from core.hostptr import f32_ptr
 from checks.numerics import GLOBAL_NUMERIC_MODE
@@ -30,8 +30,8 @@ from x_cluster.xcluster_member import xcluster_member_publish
 from x_cluster.device_execution import cluster_device_execute
 from x_cluster.minibatch_ptr import MBK_DEVSCAN_ANY
 from x_cluster.out import ClusterOut
-from providers.python.x_cluster_out_pyapi_unpack import py_floats, py_ints
-from providers.python.x_cluster_out_pyapi_pack import cluster_out_to_py
+from bindings.x_cluster_out_pyapi_unpack import py_floats, py_ints
+from bindings.x_cluster_out_pyapi_pack import cluster_out_to_py
 from x_cluster.minibatch_fast import MBK_CLS2_POOL, MBK_W2_SUMCMP
 from x_cluster.resident import xc_centers_count
 

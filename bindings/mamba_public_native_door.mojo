@@ -31,9 +31,9 @@ from bindings.neural_block_public_door import neural_training_entries, neural_tr
 from bindings.neural_block_admission_door import neural_block_fields, neural_block_snapshot, admit_block_f32, BLOCK_OPERATION, neural_array_snapshot, neural_native_scalar
 from bindings.mode_metadata_native_door import _fields, _class_fields
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
-from providers.python.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter, AdmittedBorrowedBuffer
+from bindings.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter, AdmittedBorrowedBuffer
 from bindings.neural_prefill_native_door import _prefill_mamba3_reports, _m3_output_array
-from providers.python.neural_descriptor_pyapi_door import (
+from bindings.neural_descriptor_pyapi_door import (
     neural_descriptor_handle, neural_descriptor_reserved_execute,
     neural_descriptor_execute, neural_descriptor_reuse,
 )
@@ -41,13 +41,13 @@ from bindings.samba_inference_native_door import _m3_state_call
 from training.samba_inference_run import _m3_shapes, _m3_names
 from core.neural_block_public_impl import neural_copy_row_prefixes
 from core.native_descriptor_abi import MAMBA_BLOCK_ABI_NAME, MAMBA_STATE_ABI_NAME
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_image_provider
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_image_provider
 from bindings.image_identity_pack import image_identity_of
 from core.image_identity import (
     ImageIdentity, image_identity_has, image_identity_provider_words, IMAGE_FACT_MAMBA1_PROFILE, IMAGE_PROVIDER_FOUND,
 )
 from core.mamba_state_entry_table import Mamba3StateRoute
-from providers.python.mamba3_prefill_session_pyapi_door import (
+from bindings.mamba3_prefill_session_pyapi_door import (
     mamba3_prefill_session_open, mamba3_prefill_session_info,
 )
 from mamba.impl.mamba_session_impl import mamba_copy_f32, mamba_host_copy
@@ -769,7 +769,7 @@ def mamba_session_step(mut mods: NativeModules, session: PythonObject, input: Py
     var rows = 0
     var length = 0
     # Lane fb12-rows (2026-11-17), as the Transformer session's admitted step
-    # (providers/python/transformer_decode_pyapi_door.mojo
+    # (bindings/transformer_decode_pyapi_door.mojo
     # `_transformer_decode_run_admitted`, lane flag-neural-small-rows): a
     # caller's C-contiguous float32 export of (B, d_model) or (B, 1, d_model)
     # (the board's numpy token, 2048 calls per round) is read by address

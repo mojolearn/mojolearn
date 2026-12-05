@@ -24,10 +24,10 @@ from bindings.classical_arrays_door import classical_address
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.admitted_family_door import admit_family
 from bindings.family_common_pack import family_array
-from providers.python.function_device_boundary_door import function_device_admit
+from bindings.function_device_boundary_door import function_device_admit
 from geostat.items import MODEL_NUGGET, NU_THREE_HALVES
 from geostat.native_abi import GEOSTAT_NATIVE_ABI, GEOSTAT_NATIVE_COUNT, GEOSTAT_OP_DEVICE_RUN
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from geostat.fit import GEO_LOSS_SOFT_L1
 from geostat.run import (
     Words, ModelWords, VarioRequest, FactorRequest, PredictRequest, LocalRequest, BinsRequest,

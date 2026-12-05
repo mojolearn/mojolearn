@@ -31,7 +31,7 @@ on the typed builders that replaced the door's staging over Python objects, with
 Stays in Python: the string labels' encoding and the public attribute shapes (the public boundary). Every case is
 an independent unit; the case tables run across host cores.
 """
-from bindings.prep_classify_prog_run import (
+from core.prep_classify_prog_run import (
     CLS_KIND_GNB, CLS_KIND_MNB, CLS_KIND_BNB, CLS_KIND_CNB, CLS_KIND_CAT, CLS_PRIOR_FIT, CLS_PRIOR_UNIFORM,
 )
 from checks.native_tests.prep_cls_host import (

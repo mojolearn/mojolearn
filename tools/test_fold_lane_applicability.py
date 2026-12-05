@@ -26,7 +26,7 @@ def test_descriptor_default_fold_route_reaches_native_helpers():
     # The door is UNPACK / RUN / PACK (2026-11-21): it hands typed values to the
     # RUN plan, which calls core's fold helpers; the rows are one selection.
     assert 'msel_plan_default_folds(' in body and 'msel_split_finish(' in body and 'msel_sabotage()' in body
-    run = (ROOT / 'bindings/msel_split_plan_run.mojo').read_text()
+    run = (ROOT / 'core/msel_split_plan_run.mojo').read_text()
     assert 'std.python' not in run and 'PythonObject' not in run
     plan = run[run.index('def msel_plan_default_folds('):]
     assert 'msel_fold_ids(' in plan.split('\ndef ', 1)[0]

@@ -13,12 +13,12 @@
 #
 # auc, average_precision_score and top_k_accuracy_score are UNPACK -> entry
 # -> PACK (lane typed-core-L8, wave 4c): the entry core/metrics_curve_entry.mojo
-# builds and runs their programs (bindings/metrics_exp_curve_run.mojo
+# builds and runs their programs (core/metrics_exp_curve_run.mojo
 # `curve_request_run`). roc_curve, det_curve and ranking_report still run
 # their program here (their outputs' lengths are known only after the run).
 from bindings.metrics_keys_unpack import metrics_keys
 from bindings.py_balanced import py_item
-from bindings.operation_names_mexp import (
+from core.operation_names_mexp import (
     MEXP_OPN_FAMILY_MEXP_CURVE_AUC,
     MEXP_OPN_FAMILY_MEXP_CURVE_AVERAGE_PRECISION,
     MEXP_OPN_FAMILY_MEXP_CURVE_DET,
@@ -42,11 +42,11 @@ from bindings.family_common_pack import (
 )
 from bindings.classical_arrays_door import classical_address, classical_is_array, classical_dtype_str
 from bindings.classical_validate_unpack import classical_view
-from bindings.metrics_exp_common_run import mx_nan, mx_isnan
+from core.metrics_exp_common_run import mx_nan, mx_isnan
 from bindings.metrics_program_pack import metric_sized_store, metric_prefix_array
 from bindings.native_buffer_address_unpack import native_buffer_address
 from bindings.metrics_program_door import MetricDoorProg, metric_entry_open
-from bindings.metrics_exp_curve_run import (
+from core.metrics_exp_curve_run import (
     top_k_threshold, top_k_reads_scores,
     CV_AUC, CV_AP_BINARY, CV_AP_MICRO, CV_AP_OVR, CV_TOP_K, CV_RESULT_NOT_MONOTONIC, CV_RESULT_ZERO_DIVISION,
     CV_ROC, CV_DET, CV_REPORT, CV_RESULT_ZERO_CLASS, CV_REPORT_ONE_CLASS, CV_REPORT_ZERO_DIVISION,
@@ -59,7 +59,7 @@ from core.metrics_curve_entry import (
 )
 from core.entry_table import EntryRef
 from bindings.arena_prog_native_door import metric_entry_run
-from bindings.arena_prog_run import MetricArenaOwner
+from core.arena_prog_run import MetricArenaOwner
 from bindings.metrics_exp_common_unpack import (
     MxLab, MxMat, mx_b, mx_len, mx_truthy, mx_is_bool, mx_is_str, mx_is_integral, mx_float, mx_zero_division,
     mx_warn, mx_undefined, mx_sorted, mx_list, mx_missing, mx_encode, mx_selected, mx_codes, mx_map_eq, mx_targets,
@@ -75,7 +75,7 @@ comptime _CO_ROC = 0
 comptime _CO_PR = 1
 comptime _CO_DET = 2
 # TOMBSTONE: _CO_EMPTY, _CO_ZERO_CLASS, _RANK_CURVE_SCORE (and the unused _RANK_AVERAGE, _ROW_TOPK) deleted
-# 2026-12-04 by lane typed-core-L8 wave 4d; now CV_CO_* / CV_RANK_CURVE_SCORE in bindings/metrics_exp_curve_run.mojo.
+# 2026-12-04 by lane typed-core-L8 wave 4d; now CV_CO_* / CV_RANK_CURVE_SCORE in core/metrics_exp_curve_run.mojo.
 comptime _ROC_ONE_CLASS = "Only one class is present in y_true. ROC AUC score is not defined in that case."
 
 
@@ -141,7 +141,7 @@ def _curve_out(args: PythonObject, caller: String, kind: Int,
 
 # TOMBSTONE: _curve_out's door-built program (bin_curve / curve_out on MetricDoorProg, metric_door_run,
 # metric_arena_array copies) deleted 2026-12-04 by lane typed-core-L8 wave 4d; code recoverable at 3845062d17.
-# Now bindings/metrics_exp_curve_run.mojo `curve_sized_run` on core/metrics_curve_entry.mojo (CV_ROC, CV_DET).
+# Now core/metrics_exp_curve_run.mojo `curve_sized_run` on core/metrics_curve_entry.mojo (CV_ROC, CV_DET).
 
 
 def _roc_curve(args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -327,7 +327,7 @@ def _auc(args: PythonObject, context: PythonObject) raises -> PythonObject:
 
 # TOMBSTONE: `_f64_word_list`, `_fold_ap` and the `metric_door_run` / `metric_plan_run` sites of auc,
 # average_precision_score and top_k_accuracy_score (6 sites) deleted 2026-12-04 by lane typed-core-L8 (wave 4c):
-# the entry core/metrics_curve_entry.mojo builds and runs the same programs (bindings/metrics_exp_curve_run.mojo
+# the entry core/metrics_curve_entry.mojo builds and runs the same programs (core/metrics_exp_curve_run.mojo
 # `curve_request_run`); code recoverable at 354426d66b.
 
 
@@ -388,7 +388,7 @@ def _average_precision(args: PythonObject, context: PythonObject) raises -> Pyth
     if avg == "micro":
         # `_micro_inputs` + `_curves(s.reshape((n*k,)), ...)`: the row-major
         # one-hot flags and the repeated weights, formed by stages
-        # (lane mf-score8: ONE BODY, bindings/metrics_exp_curve_run.mojo
+        # (lane mf-score8: ONE BODY, core/metrics_exp_curve_run.mojo
         # `ap_micro_stages`, which the search scorers' RUN calls too; its
         # pins in its input order)
         prog.pin_arg(s.a, args, 1)
@@ -459,7 +459,7 @@ def _top_k(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var w = mx_weights(args[4], n, caller, context)
     var codes = mx_resident_codes(dev, true, classes, context)
     var prog = MetricDoorProg()
-    # the typed builder (bindings/metrics_exp_curve_run.mojo `top_k_stages`,
+    # the typed builder (core/metrics_exp_curve_run.mojo `top_k_stages`,
     # lane mf-score5): its inputs (the scores when read, the codes, the
     # weights) pinned in that order
     var threshold = Float32(0.0)
@@ -550,7 +550,7 @@ def _ranking_report(args: PythonObject, context: PythonObject) raises -> PythonO
 
 # TOMBSTONE: _ranking_report's door-built program (two bin_curve / curve_fold / rank_epi / curve_out on
 # MetricDoorProg, metric_door_run, metric_arena_array copies) deleted 2026-12-04 by lane typed-core-L8 wave 4d;
-# code recoverable at 3845062d17. Now bindings/metrics_exp_curve_run.mojo `curve_sized_run` (CV_REPORT).
+# code recoverable at 3845062d17. Now core/metrics_exp_curve_run.mojo `curve_sized_run` (CV_REPORT).
 
 
 def metrics_exp_curve_operation(operation: Int, args: PythonObject, context: PythonObject) raises -> PythonObject:

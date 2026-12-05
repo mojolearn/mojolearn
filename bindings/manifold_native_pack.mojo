@@ -7,11 +7,11 @@
 from std.python import Python, PythonObject
 from bindings.mani_tsne_native_unpack import tsne_operation
 from bindings.mani_umap_native_door import umap_transform_refused_without_x
-from providers.python.member_manifold_boundary_door import umap_public_operation, umap_public_graph
+from bindings.member_manifold_boundary_door import umap_public_operation, umap_public_graph
 from bindings.mani_decomp_native_door import mani_decomp_vendor_used, mani_decomp_numeric_mode_used
-from providers.python.member_xdecomp_boundary_door import lle_public_fit, lle_public_transform, mds_public_fit
-from providers.python.member_xdecomp_boundary_door import cmds_public_fit
-from providers.python.member_xdecomp_boundary_door import iso_public_fit, iso_public_transform, iso_public_reconstruction_error
+from bindings.member_xdecomp_boundary_door import lle_public_fit, lle_public_transform, mds_public_fit
+from bindings.member_xdecomp_boundary_door import cmds_public_fit
+from bindings.member_xdecomp_boundary_door import iso_public_fit, iso_public_transform, iso_public_reconstruction_error
 from bindings.manifold_settings_native_door import ManifoldSettings, manifold_transforms
 from bindings.manifold_lifecycle_native_door import (
     manifold_method, manifold_require_fitted, manifold_input, manifold_ignored_target,
@@ -21,10 +21,10 @@ from bindings.classifier_public_lifecycle_door import _feature_names
 from bindings.py_balanced import py_type, py_call, py_setitem, py_get
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.sequence_array_native_unpack import sequence_array_release
-from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin
+from bindings.array_metadata_pyapi_door import ArrayMetadata, ArrayPin
 from bindings.manifold_errors_native_unpack import manifold_error
 from bindings.public_lifecycle_owner_door import lifecycle_begin, lifecycle_end
-from bindings.operation_names_mani import (
+from core.operation_names_mani import (
     MANI_OPN_FAMILY_MANI_ISO_RECONSTRUCTION_ERROR, MANI_OPN_FAMILY_MANI_MDS_FIT, MANI_OPN_FAMILY_MANI_MDS_FIT_TRANSFORM,
     MANI_OPN_FAMILY_MANI_TSNE_FIT, MANI_OPN_FAMILY_MANI_TSNE_FIT_TRANSFORM, MANI_OPN_FAMILY_MANI_UMAP_FIT,
     MANI_OPN_FAMILY_MANI_UMAP_TRANSFORM, MANI_OPN_FAMILY_MANI_VENDOR_USED, MANI_OPN_FAMILY_MANI_UMAP_GRAPH,
@@ -67,7 +67,7 @@ def manifold_operation(model: PythonObject, operation: Int, args: PythonObject,
     if operation == MANI_OPN_FAMILY_MANI_VENDOR_USED:
         # Metadata, no input and no lifecycle step (as PLS / the decomp kit).
         return mani_decomp_vendor_used(model, settings, context)
-    # Operation codes (bindings/operation_names_mani.mojo): Isomap/LLE/MDS/TSNE/CMDS 0 .. 12, UMAP_FIT 13 ..
+    # Operation codes (core/operation_names_mani.mojo): Isomap/LLE/MDS/TSNE/CMDS 0 .. 12, UMAP_FIT 13 ..
     # UMAP_TRANSFORM 15, VENDOR_USED 16, UMAP_GRAPH 17. The graph attribute (lane sc-umap-graph-1) is tested
     # inside the `>= UMAP_FIT` range after the UMAP lifecycle range (lane perf-fix-12a, perf-audit-11 A5): 17 is
     # above UMAP_TRANSFORM = 15, so the UMAP range never takes it, and the codes 0 .. 12 fail the first test as

@@ -50,8 +50,8 @@ from bindings.host_inference_scalars_door import host_inference_scalar
 from bindings.lof_provider_unpack import LofConnection
 from bindings.fingerprint_input_unpack import FpInput, fp_input
 from bindings.admitted_input_unpack import AdmittedBuf
-from providers.python.estimator_binding_pyapi_door import estimator_arguments
-from providers.python.x_neighbors_descriptor_pyapi_door import xn_admit_arguments
+from bindings.estimator_binding_pyapi_door import estimator_arguments
+from bindings.x_neighbors_descriptor_pyapi_door import xn_admit_arguments
 from neighbors.fp_run import fp_fitted_width_check
 from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize

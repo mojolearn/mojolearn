@@ -105,9 +105,9 @@ section notes at their code in `msel_search_run`.
 SERIAL BY NATURE: the waves follow one another (each bounds the gathered
 blocks); inside a wave every unit is independent and runs on the workers.
 """
-from bindings.native_unit_os_threads_run import native_unit_cores
-from bindings.arena_prog_run import MetricRoute, metric_inputs_run
-from bindings.msel_search_stats_run import msel_row_means, msel_row_stds, msel_rank_scores, msel_rank_best
+from core.native_unit_os_threads_run import native_unit_cores
+from core.arena_prog_run import MetricRoute, metric_inputs_run
+from core.msel_search_stats_run import msel_row_means, msel_row_stds, msel_rank_scores, msel_rank_best
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from std.sys.compile import is_defined
@@ -141,10 +141,10 @@ from core.member_set_run import (
 from xtrees.glue_calls import xt_device_folds, xt_gather_f32
 from std.memory import unsafe_memcpy
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from bindings.msel_split_run import MselCounterRng, msel_split_signed32
-from bindings.arena_cache_run import arena_scope_release
-from bindings.msel_split_plan_run import MselSplitRoute, MselSeed, MselProg, msel_prog_run
-from bindings.msel_split_spec_run import (
+from core.msel_split_run import MselCounterRng, msel_split_signed32
+from core.arena_cache_run import arena_scope_release
+from core.msel_split_plan_run import MselSplitRoute, MselSeed, MselProg, msel_prog_run
+from core.msel_split_spec_run import (
     MselSplitSpec, MselGroupCodes, MselSides, msel_spec_sides, msel_spec_sides_targets, msel_sides_i32,
     msel_group_codes_run, msel_spec_grouped,
 )
@@ -1438,7 +1438,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     # LANE w3f2-cv (gate 14f1 group B): candidates that do not predict (a
     # transformer, an encoder, a decomposition) are admitted only when every
     # scorer is a stand-in for a response their class lacks
-    # (providers/python/member_ensemble_boundary_door.mojo `all_missing`):
+    # (bindings/member_ensemble_boundary_door.mojo `all_missing`):
     # such a row asks no response (op -1) and raises its refusal word per side
     # (scikit-learn's `_check_response_method`, inside the score's try). Every
     # candidate is the base's class, so one mask decides.
@@ -2390,14 +2390,14 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
 #:   stage of draw t (no groups), or the m groups' `permute` stages of draws t * m .. t * m + m - 1 in group order,
 #:   `group_take` and `gather_i32` (groups). Draw k of the seed is `MselCounterRng(seed, k)`: the order the door's
 #:   one `MselRng` consumed them, permutation-major. Only one target's rows exist at a time (O(n) memory).
-#: - ROUTE: the address of the caller's `MselSplitRoute` (bindings/msel_split_plan_run.mojo; the x_metrics program
+#: - ROUTE: the address of the caller's `MselSplitRoute` (core/msel_split_plan_run.mojo; the x_metrics program
 #:   runner the door's own draws ran on, `msel_split_route`), kept alive by the caller through the call.
 #: - MEANS: the address of the P float64 means the RUN writes (each target's mean test score, `msel_row_means`
 #:   as the door's `_mean_test` took it).
 #: - GROUPS: m, the group count (0: no groups), then GROUP_KEY / GROUP_ORDER / GROUP_OFFSETS / GROUP_INVERSE:
 #:   int32 words of the door's `_group_order` (each row's sorted-order group code; the rows in group order; the
 #:   m + 1 group offsets; each row's position in group order), n, n, m + 1 and n words.
-#: - SPEC: the address of the caller's `MselSplitSpec` (bindings/msel_split_spec_run.mojo, read once by UNPACK
+#: - SPEC: the address of the caller's `MselSplitSpec` (core/msel_split_spec_run.mojo, read once by UNPACK
 #:   from the splitter the door resolved), whose folds each target redraws over its own target
 #:   (`msel_spec_sides`, the public split door's plans and fill), or 0: every target is searched over the plan's
 #:   own folds (a splitter whose folds do not read y).

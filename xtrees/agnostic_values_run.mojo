@@ -63,7 +63,7 @@ comptime AGN_BUDGET = 1 << 25
 #: MOJOLEARN_IDN_PSHAP_RESIDENT: 2^28 float32 words (1 GiB of synthetic rows on the device), a memory bound that
 #: fits every supported GPU.
 comptime AGN_BUDGET_RESIDENT = 1 << 28
-#: x_trees_fast_switches bits (providers/python/xtrees_api_pyapi_door.mojo XTREES_FAST_SWITCHES).
+#: x_trees_fast_switches bits (bindings/xtrees_api_pyapi_door.mojo XTREES_FAST_SWITCHES).
 comptime AGN_SW_KSHAP_FAST_BATCH = 8
 comptime AGN_SW_IDN_SYN_POOL = 16
 comptime AGN_SW_PSHAP_DELTA = 32

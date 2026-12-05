@@ -37,5 +37,5 @@ def _reference_queries(source: PythonObject, n_features: Int, where: String, con
 
 
 # TOMBSTONE: `_agglo_predict` (the x_cluster leaf `family_xc_agglo_predict`) moved by lane typed-core-L4
-# wave 4d to providers/python/member_hierarchy_boundary_door.mojo `agglo_xc_predict` (its refusals unchanged,
+# wave 4d to bindings/member_hierarchy_boundary_door.mojo `agglo_xc_predict` (its refusals unchanged,
 # then the held member state's non-resident query). Recoverable at 5f585a7657.

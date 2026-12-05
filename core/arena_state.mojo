@@ -143,7 +143,7 @@ struct DeviceRowsState(Movable):
 
 #: `store_id` of an entry `remove` or `drain` unlinked while a member
 #: operation still held it (`find_hold`, `publish(hold=True)`): its device
-#: free belongs to the last `unhold` (bindings/arena_cache_run.mojo
+#: free belongs to the last `unhold` (core/arena_cache_run.mojo
 #: `arena_cache_unhold`); the caller of `remove` / `drain` releases the pin
 #: only (the device copy no longer reads the host buffer).
 comptime ARENA_STORE_ID_DEFERRED = -3

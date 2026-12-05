@@ -3,7 +3,7 @@
 from std.python import PythonObject
 from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_type, py_get
-from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_once
+from bindings.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_once
 from core.scaler_native_api import SCALER_NATIVE_ABI, PREP_PROGRAM_ABI, ScalerDriver, PrepProgramDriver
 from bindings.gp_keys_unpack import gp_keys
 from bindings.py_balanced import py_item

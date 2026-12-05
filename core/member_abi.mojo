@@ -769,7 +769,7 @@ struct MemberCall(Movable):
     # bindings/arena_scope_door.mojo `arena_scope_active`, read once per
     # public operation at UNPACK), MEMBER_SCOPE_NONE without one; and the pin
     # word of the object that owns the host words of `x` (what
-    # bindings/arena_cache_run.mojo `arena_cache_find_or_put` takes), 0 when
+    # core/arena_cache_run.mojo `arena_cache_find_or_put` takes), 0 when
     # the caller pins nothing. Only a member with MEMBER_CAN_SCOPE reads
     # them, and only with `pin != 0` may it keep `x` resident past the call.
     # THE PIN RULE (round 6; MEMBER-ABI-V2.md item 27). A nonzero `pin` is ONE
@@ -857,7 +857,7 @@ struct MemberCall(Movable):
     # reference the caller took on the object that owns the words of `y`
     # (the WHOLE base view when `row_index` selects its rows), 0: none;
     # `weights_pin` the same for `weights`. A member with MEMBER_CAN_SCOPE
-    # may then keep that column resident in `scope` (bindings/arena_cache_run.mojo
+    # may then keep that column resident in `scope` (core/arena_cache_run.mojo
     # `arena_scope_store_put(scope, store, prefix, view.data, words, y_pin)`)
     # and take a fold's rows of it on the device with `arena_store_take_rows`
     # exactly as X; it writes `y_pin_kept` / `weights_pin_kept` nonzero the

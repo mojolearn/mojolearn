@@ -20,7 +20,7 @@ answer is the host route's, bit for bit.
 from std.python import PythonObject
 from bindings.metrics_slot_door import McSlots, McResidentPair, mc_resident_pair, mc_resident_none
 from bindings.mcls_common_unpack import mc_integer_view
-from bindings.mcls_common_run import MC_INT32_MAX
+from core.mcls_common_run import MC_INT32_MAX
 from bindings.classical_arrays_door import classical_address
 from bindings.metric_resident_source_door import metric_exact_buffer
 

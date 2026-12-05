@@ -23,7 +23,7 @@ from bindings.mode_metadata_native_door import _fields, _class_fields
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.classical_validate_unpack import classical_estimator_name
 from bindings.trees_route_boundary_door import trees_explainer_device, trees_explainer_run
-from providers.python.device_route_boundary_door import device_request
+from bindings.device_route_boundary_door import device_request
 from core.function_device_fitted import function_device_fitted
 from bindings.classical_attributes_door import classical_check_layout
 from bindings.prep_native_estimator_door import (
@@ -36,7 +36,7 @@ from core.member_abi import (
     MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_TEST_ROWS, MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_F32, MEMBER_F64,
     MEMBER_I32, MEMBER_I64, MEMBER_DTYPE_UNSAID, MEMBER_CAN_CLASSIFIER,
 )
-from bindings.trees_public_inputs_run import trees_finite_f32
+from core.trees_public_inputs_run import trees_finite_f32
 from bindings.trees_public_inputs_door import trees_table, trees_address, trees_reshape
 from bindings.metrics_native_support_door import metric_is_real
 from bindings.classifier_public_lifecycle_door import classifier_label_list
@@ -44,7 +44,7 @@ from bindings.admitted_input_unpack import admitted_vector, classical_view
 # TOMBSTONE: trees_view / trees_vector uses (the trees admission aliases) deleted 2026-11-09 by lane a1b-doors-opt-in-trees-linear; code recoverable at f59d913b0b.
 # Restore: experiments/removed/A1B_LABELS_ADMISSION_COPY.patch.
 from bindings.trees_public_forest_door import forest_effective_mode, _engine, _ordered_export
-from providers.python.member_tree_boundary_door import tree_public_snapshot
+from bindings.member_tree_boundary_door import tree_public_snapshot
 from xtrees.trees_forest_run import _family
 from bindings.trees_public_boost_common_door import _xk, _xt, _xr
 from bindings.trees_meta_validate_unpack import meta_seed as _seed
@@ -60,9 +60,9 @@ from xtrees.trees_meta_vote_run import VoteMember, CalPair, CalFit, STACK_PREDIC
 from bindings.member_set_door import MemberHeldCall, member_held_close, member_held_open
 from bindings.neighbors_lp_query_unpack import lp_query_unpack
 from bindings.lof_provider_unpack import LofConnection
-from providers.python.x_neighbors_descriptor_pyapi_door import xn_admit
-from providers.python.estimator_binding_pyapi_door import estimator_binding
-from providers.python.member_xneighbors_boundary_door import _family_context as xn_family_context
+from bindings.x_neighbors_descriptor_pyapi_door import xn_admit
+from bindings.estimator_binding_pyapi_door import estimator_binding
+from bindings.member_xneighbors_boundary_door import _family_context as xn_family_context
 from core.neighbors_native_driver import XnDriver
 from neighbors.label_propagation_run import LpQueryRequest
 from bindings.trees_public_meta_door import (
@@ -74,12 +74,12 @@ from bindings.msel_search_state_door import msel_search_fields
 from core.entry_table import EntryRef
 from core.trees_entry_table import TreesEntryKey
 from bindings.trees_keys_unpack import trees_keys
-from bindings.operation_names_trees import TREES_OPN_TREES_AGNOSTIC_KERNEL_INIT, TREES_OPN_TREES_AGNOSTIC_PERMUTATION_INIT, TREES_OPN_TREES_AGNOSTIC_KERNEL_VALUES, TREES_OPN_TREES_AGNOSTIC_PERMUTATION_VALUES
+from core.operation_names_trees import TREES_OPN_TREES_AGNOSTIC_KERNEL_INIT, TREES_OPN_TREES_AGNOSTIC_PERMUTATION_INIT, TREES_OPN_TREES_AGNOSTIC_KERNEL_VALUES, TREES_OPN_TREES_AGNOSTIC_PERMUTATION_VALUES
 from bindings.py_balanced import py_item
 
 comptime _F32 = MutPointer[Float32, MutUntrackedOrigin]
 
-#: x_trees_fast_switches bit 64 (providers/python/xtrees_api_pyapi_door.mojo
+#: x_trees_fast_switches bit 64 (bindings/xtrees_api_pyapi_door.mojo
 #: XTREES_FAST_SWITCHES): MOJOLEARN_IDN_SHAP_DEVICE_MODEL (an IDENTICAL GPU
 #: build: Kernel/Permutation SHAP over a built-in flat forest evaluate the
 #: model on the device, xtrees/agnostic_device.mojo `model_kernel`; moves no

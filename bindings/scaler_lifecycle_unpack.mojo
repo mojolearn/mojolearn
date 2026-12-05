@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # StandardScaler's lifecycle helpers shared with the public adapters
-# (providers/python/scaler_standard_public_door.mojo, scaler_minmax_public_door.mojo)
+# (bindings/scaler_standard_public_door.mojo, scaler_minmax_public_door.mojo)
 # and bindings/minmax_configuration_unpack.mojo: entry selection, the mode
 # answer, the fitted and feature reads, the write-back and the statistic
 # admission. Moved unchanged from bindings/scaler_lifecycle_native_door.mojo
@@ -16,7 +16,7 @@ from bindings.classical_pandas_door import native_pandas_exact, classical_admit_
 from bindings.prep_entry_cache_unpack import prep_mode_checked
 from bindings.sequential_admission_door import _ordinary_torch
 from bindings.native_torch_admission_door import native_torch_numpy
-from providers.python.preprocessing_input_pyapi_door import scaler_snapshot_write_back
+from bindings.preprocessing_input_pyapi_door import scaler_snapshot_write_back
 from bindings.scaler_door_unpack import _bool, scaler_answered_mode
 from bindings.scaler_keys_unpack import scaler_keys
 from bindings.scaler_route_unpack import scaler_selection_held, scaler_selection_keep, scaler_route_refuse_fast

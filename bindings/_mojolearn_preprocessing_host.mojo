@@ -40,7 +40,7 @@ from core.prep_entry_table import PrepEntryKey, prep_table_publish, PREP_TABLE_S
 from core.scaler_member import scaler_member_publish
 from core.prep_member import prep_member_publish
 from core.select_member import select_member_publish
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 from core.hostptr import copy_f32, f32_ptr, read_f32
 from checks.numerics import GLOBAL_NUMERIC_MODE

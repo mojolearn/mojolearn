@@ -2,7 +2,7 @@
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python.bindings import PythonModuleBuilder
-from providers.python.resample_rows_pyapi_door import ResampleRows, resample_rows_indices, resample_rows_run
+from bindings.resample_rows_pyapi_door import ResampleRows, resample_rows_indices, resample_rows_run
 from bindings.classical_attributes_door import classical_connect_numpy
 
 def rows_compile(source: PythonObject, binding: PythonObject, context: PythonObject) raises -> PythonObject:

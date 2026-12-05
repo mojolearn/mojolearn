@@ -60,7 +60,7 @@ from autograd.batch_source import (
     batch_source_seal, batch_source_fit_words, source_part_load, batch_source_class_counts, BatchSourcePtr,
     RNN_STREAM_MONITOR_WORDS, RNN_STREAM_POSITION_WORDS,
 )
-from bindings.byte_checkpoint_native_run import byte_file_write, ByteCheckpointWriteFailure
+from core.byte_checkpoint_native_run import byte_file_write, ByteCheckpointWriteFailure
 from core.cast_in import CastIn
 from checks.native_tests.training_sequential_common import SeqModel, L_DROPOUT
 from checks.native_tests.testsuite_cases import check_cases, check_cases_serial, CPU_COLUMN_BUILD, require

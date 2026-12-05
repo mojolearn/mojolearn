@@ -9,7 +9,7 @@ from bindings.py_balanced import py_type, py_get
 from bindings.native_caller_frame_pack import native_caller_globals
 from bindings.classical_arrays_door import classical_is_array
 from bindings.sequential_inputs_door import sequential_input
-from providers.python.preprocessing_input_pyapi_door import ScalerInputSnapshot
+from bindings.preprocessing_input_pyapi_door import ScalerInputSnapshot
 from bindings.scaler_keys_unpack import scaler_keys
 
 

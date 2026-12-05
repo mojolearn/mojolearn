@@ -33,7 +33,7 @@ def test_mixed_scalar_classes_retain_first_original_objects(labels):
 def test_nested_text_labels_keep_native_text_routes_and_class_identity(labels):
     expected = sorted(dict.fromkeys(labels))
     # One label per sample (6 rows), each nested in its own tuple or list: the product counts samples on the
-    # outer sequence (providers/python/gp_public_lifecycle_pyapi_door.mojo, as scikit-learn), then flattens.
+    # outer sequence (bindings/gp_public_lifecycle_pyapi_door.mojo, as scikit-learn), then flattens.
     nested = [(label,) if i % 2 else [label] for i, label in enumerate(labels)]
     x = np.array([[-3, 0], [-2, 1], [-1, -1], [1, 1], [2, -1], [3, 0]], dtype=np.float32)
     model = GaussianProcessClassifier(max_iter_predict=3).fit(x, nested)

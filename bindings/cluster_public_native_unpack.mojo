@@ -3,7 +3,7 @@
 # `_XCluster._check_fitted` and `_input_like_fit`, the fitted check and the X
 # admission every centers estimator's query makes first, in the order the
 # Python methods refused them. The queries themselves run through the held
-# x_cluster member state (providers/python/member_xcluster_public_door.mojo,
+# x_cluster member state (bindings/member_xcluster_public_door.mojo,
 # lane typed-core-L4 waves 4e and 4f). PACK and the operator are
 # bindings/cluster_public_native_pack.mojo.
 from std.python import Python, PythonObject
@@ -82,7 +82,7 @@ def _xc_input(mut mods: NativeModules, model: PythonObject, source: PythonObject
 # ------------------------------------------------------------ centers query
 # TOMBSTONE: CentersQuery, centers_query_stage, centers_resident, centers_resident_call, centers_query_call (the
 # `_CentersMixin` door's per-call centers reads, connection, resident-table lookup and typed query) deleted by lane
-# typed-core-L4 wave 4f: providers/python/member_xcluster_public_door.mojo `bisect_public_query` (the held
+# typed-core-L4 wave 4f: bindings/member_xcluster_public_door.mojo `bisect_public_query` (the held
 # x_cluster member state, its resident centers minted once per state); recoverable at its parent commit.
 
 

@@ -21,7 +21,7 @@ from bindings.admitted_buffer_pin_owner_unpack import admitted_buffer_pin_pins
 from bindings.native_owner_registry_unpack import register_native_owner_type
 from signal.device.sig_device import sig_run_device_words
 from signal.native_entry import SIGNAL_NATIVE_API
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 
 def x_signal_run_binding(words: PythonObject, count: PythonObject) raises -> PythonObject:

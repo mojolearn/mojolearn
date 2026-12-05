@@ -26,7 +26,7 @@ def test_markers_exist_only_with_a_native_lifecycle_envelope():
 
 
 def test_validation_and_output_semantics_are_native_not_removed():
-    source=_plain('providers/python/xseq_public_lifecycle_pyapi_door.mojo')
+    source=_plain('bindings/xseq_public_lifecycle_pyapi_door.mojo')
     for required in ('classical_require_fitted(model','classical_refuse_sparse(self.source','Complex data not supported','Expected 2D array','Found array with 0','_finite(x, "X"','_finite(y, "y"','lda_native_labels(','classical_warn_column(','inconsistent numbers of samples','classical_check_width(','estimator_feature_check(','estimator_fit_complete(','classical_widen_f32_f64(','cannot be fit on n_samples=1','cannot be fit on n_features=1'):
         assert required in source,required
     assert 'py_call(method' not in source and '_sk_validate' not in source.replace('_sk_validate.reraise','former validation error mapping')
@@ -37,7 +37,7 @@ def test_validation_and_output_semantics_are_native_not_removed():
 
 def test_common_feature_and_caller_boundary_are_reused():
     forest=(ROOT/'bindings/trees_public_lifecycle_native_door.mojo').read_text()
-    assert 'from providers.python.estimator_lifecycle_pyapi_unpack import' in forest
+    assert 'from bindings.estimator_lifecycle_pyapi_unpack import' in forest
     assert 'def _outside(' not in forest and 'def _feature_check(' not in forest
     bridge=(ROOT/'python/mojolearn/_native_xseq_bridge.py').read_text()
     assert 'xseq_lifecycle_context=lifecycle' in bridge
@@ -50,7 +50,7 @@ def test_common_feature_and_caller_boundary_are_reused():
 
 
 def test_finite_validation_walks_admitted_bytes_without_packed_dispatch():
-    source = (ROOT/'providers/python/xseq_public_lifecycle_pyapi_door.mojo').read_text()
+    source = (ROOT/'bindings/xseq_public_lifecycle_pyapi_door.mojo').read_text()
     finite = source.split('def _finite(', 1)[1].split('\n\n\nstruct ', 1)[0]
     assert 'host_inference_nd_finite(' in finite
     assert 'xseq_base(' not in finite
@@ -66,7 +66,7 @@ def test_recurrent_state_is_one_native_call_with_atomic_native_packing():
         body = [node for node in function.body if not isinstance(node, ast.Expr)]
         assert len(body) == 1 and isinstance(body[0], ast.Return)
         assert isinstance(body[0].value, ast.Call) and body[0].value.func.id == '_XSEQ'
-    source = (ROOT/'providers/python/recurrent_state_pyapi_door.mojo').read_text()
+    source = (ROOT/'bindings/recurrent_state_pyapi_door.mojo').read_text()
     assert 'memcpy(dest=' in source
     assert 'state[PythonObject(names[i])]' in source
     assert source.index('py_setitem(fields, "params_", packed)') > source.index('for i in range(len(names)):', source.index('var offset = 0'))

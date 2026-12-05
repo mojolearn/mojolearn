@@ -97,7 +97,7 @@ def transport_fault(fault, control):
     from mojolearn._native_parallel_shard import _native_parallel_shard
     if fault not in ('drop_result', 'reverse_results'):
         raise ValueError('unknown transport fault')
-    # The native switch (bindings/parallel_shard_common_run.mojo
+    # The native switch (core/parallel_shard_common_run.mojo
     # `shard_faults_arm`), not the environment: the shard driver no longer
     # reads MOJOLEARN_PAR_TRANSPORT_FAULT per batch.
     _native_parallel_shard('faults_take', ())

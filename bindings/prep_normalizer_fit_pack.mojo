@@ -10,13 +10,13 @@ from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_contai
 from bindings.mode_metadata_native_door import _fields, _truth
 from bindings.prep_normalizer_lifecycle_unpack import _normalizer_norm
 from bindings.prep_normalizer_lifecycle_pack import _setting, _class_setting, _tags, _native_entries
-from providers.python.prep_normalizer_public_door import normalizer_member_fit
+from bindings.prep_normalizer_public_door import normalizer_member_fit
 from bindings.prep_fit_error_pack import prep_fit_error
 from bindings.parallel_public_result_door import parallel_public_result
-from providers.python.prep_transform_pyapi_unpack import prep_transform_snapshot
-from providers.python.prep_transform_pyapi_pack import prep_transform_values
-from providers.python.array_metadata_pyapi_door import ArrayPin
-from providers.python.prep_target_pyapi_pack import prep_ignored_target
+from bindings.prep_transform_pyapi_unpack import prep_transform_snapshot
+from bindings.prep_transform_pyapi_pack import prep_transform_values
+from bindings.array_metadata_pyapi_door import ArrayPin
+from bindings.prep_target_pyapi_pack import prep_ignored_target
 
 
 from bindings.prep_normalizer_fit_unpack import (

@@ -47,8 +47,8 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_decomp.descriptor_schema import XD_OPERATION_COUNT, XD_CAPABILITIES, XD_DEV_FREE
 from x_decomp.descriptor_host import x_decomp_host_v1
 from x_decomp.descriptor_device import x_decomp_device_v1
-from bindings.mani_kit_run import MRun, MImage, MFitted, MK_F32P
-from bindings.mani_decomp_run import (
+from core.mani_kit_run import MRun, MImage, MFitted, MK_F32P
+from core.mani_decomp_run import (
     MANI_METRIC_EUCLIDEAN, IsoPlan, IsoState, LlePlan,
     cmds_core, iso_fit_run, iso_transform_run, lle_fit_run, lle_transform_run,
 )

@@ -177,7 +177,7 @@ _generic_MISSING = object()
 #: fixtures and the fixture's rows are unchanged; params lanes (no fit) are unchanged. What 8 no longer reaches here:
 #: GradientBoosting's auto-resolved Ordered boosting (taken at 500 or more iterations, ensemble.py
 #: _ORDERED_MIN_ITERATIONS) and its default leaf-estimation iterations above 200 iterations
-#: (bindings/gbdt_config_run.mojo gbdt_fit_words); both stay covered by their own lanes (gbdt-ordered-weights,
+#: (core/gbdt_config_run.mojo gbdt_fit_words); both stay covered by their own lanes (gbdt-ordered-weights,
 #: gbdt-cat-bootstrap, the OrderedRMSE lanes and the gbdt-* families at their recorded sizes). A class whose fit
 #: refuses the bound is fitted again at its own size, so the bound never turns a fitted class into an n/a part.
 #: A correctness-check size (AGENTS.md part 4, bounded fixtures), never a product dispatch rule.

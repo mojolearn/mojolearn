@@ -100,7 +100,7 @@ class Isomap(_Base):
                    "max_iter", "metric_params", "n_jobs", "neighbors_algorithm", "tol", "device")
 
     # Takes `device=`: every image of an operation comes from the estimator's
-    # binding route (providers/python/member_xdecomp_boundary_door.mojo `_mani_binding`).
+    # binding route (bindings/member_xdecomp_boundary_door.mojo `_mani_binding`).
     _mojolearn_device = True
     _mojolearn_member = (32, 16)
 
@@ -249,7 +249,7 @@ class ClassicalMDS(_Base):
                    "metric_params", "device")
 
     # Takes `device=`: every image of an operation comes from the estimator's
-    # binding route (providers/python/member_xdecomp_boundary_door.mojo `_mani_binding`).
+    # binding route (bindings/member_xdecomp_boundary_door.mojo `_mani_binding`).
     _mojolearn_device = True
 
     def __init__(self, n_components=2, *, metric="euclidean", metric_params=None, numeric_mode=None, device=None):
@@ -383,7 +383,7 @@ class MDS(_Base):
                    "metric_params", "n_jobs", "verbose", "device")
 
     # Takes `device=`: every image of an operation comes from the estimator's
-    # binding route (providers/python/member_xdecomp_boundary_door.mojo `_mani_binding`).
+    # binding route (bindings/member_xdecomp_boundary_door.mojo `_mani_binding`).
     _mojolearn_device = True
     # A native member that fits and exports its embedding (core/xdecomp_member.mojo kind 18, lane mf-member8).
     # No transform, no coef_ or feature_importances_.
@@ -533,7 +533,7 @@ class LocallyLinearEmbedding(_Base):
                    "hessian_tol", "max_iter", "modified_tol", "n_jobs", "neighbors_algorithm", "tol", "device")
 
     # Takes `device=`: every image of an operation comes from the estimator's
-    # binding route (providers/python/member_xdecomp_boundary_door.mojo `_mani_binding`).
+    # binding route (bindings/member_xdecomp_boundary_door.mojo `_mani_binding`).
     _mojolearn_device = True
     _mojolearn_member = (32, 17)
 
@@ -633,7 +633,7 @@ _native_family_bridge.tables(family_mani_pd_kind=dict(_PD_KIND))
 # glue: a manifold MEMBER (core/xdecomp_member.mojo kinds 16-18) resolves its route through the
 # x_decomp entry tables of the shared family context (`decomp_bindings`, and `decomp_cpu_bindings`
 # for device="cpu"), which the dictionary-learning owner's connection enters
-# (`_decomp_dl`, providers/python/member_xdecomp_boundary_door.mojo `_mani_route`). The single hub
+# (`_decomp_dl`, bindings/member_xdecomp_boundary_door.mojo `_mani_route`). The single hub
 # module ran that connection at every import of these classes; it runs here, once, after this
 # owner's own connection, as it did there. Its other owners (IncrementalPCA, the decomposition
 # owner, PLS, MinCovDet, ALS, linear algebra) write only their own contexts, so they are not needed.

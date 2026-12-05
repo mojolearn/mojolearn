@@ -7,7 +7,7 @@ the doors' words."""
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from core.logistic_native_api import QN_NATIVE_BINARY, QN_NATIVE_DECISION, QN_NATIVE_PROBA
-from bindings.host_logistic_run import (
+from core.host_logistic_run import (
     host_logistic_op, host_logistic_targets, host_logistic_validation_stages, host_logistic_check_dims,
     host_logistic_query_plan, HostLabelKinds, host_label_decode_plan, host_label_gather_route, host_infer_method,
     host_infer_check_mode, HOST_LOGISTIC_OP_OTHER, HOST_LOGISTIC_OP_PREDICT, HOST_LOGISTIC_OP_DECISION,

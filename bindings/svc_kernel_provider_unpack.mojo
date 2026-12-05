@@ -11,7 +11,7 @@
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CLASSICAL_NATIVE_DISPATCH.patch; record in docs/TOMBSTONES.md.
 from std.python import PythonObject
 from core.svc_native_api import SvcDrivers, SVC_DEVICE_ABI, SVC_DEVICE_COUNT, SVC_TABLE_COUNT
-from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_entry, neural_descriptor_connect_factory_once
+from bindings.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_entry, neural_descriptor_connect_factory_once
 from svm.operation_metadata import SVC_ABI_NAME
 
 

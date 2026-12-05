@@ -18,10 +18,10 @@ from bindings.admitted_input_unpack import admit_f32
 from bindings.classical_labels_door import classical_encode_labels
 from bindings.family_common_array_pack import _xc_array
 from bindings.cluster_fit_public_native_unpack import _set, _attr, _seed
-from providers.python.neural_descriptor_pyapi_door import (
+from bindings.neural_descriptor_pyapi_door import (
     NeuralDescriptorProvider, neural_descriptor_entry, neural_descriptor_connect_factory_once,
 )
-from providers.python.x_cluster_out_pyapi_pack import _py_array
+from bindings.x_cluster_out_pyapi_pack import _py_array
 from core.harmony_api import HARMONY_ABI, HARMONY_COUNT, HarmonyDriver, HarmonyRequest, HarmonyResultSlot
 
 

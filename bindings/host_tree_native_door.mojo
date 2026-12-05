@@ -108,7 +108,7 @@ def host_tree_fields(model: PythonObject, context: PythonObject) raises -> Pytho
 # TOMBSTONE (wave 4h, lane typed-core-L3): `host_tree_groves` and `host_tree_vote` (HostForest's predict RUN:
 # the five-array checks, fh_vote / the grove snapshot cached in `_groves`) are deleted: HostForest's predicts run
 # the Forest member's predict-only kind on THE SAVED-MODEL HOST ROUTE (core/forest_member_run.mojo `_host_vote`,
-# the same kernels, the snapshot owned by the state) through providers/python/member_forest_host_public_door.mojo.
+# the same kernels, the snapshot owned by the state) through bindings/member_forest_host_public_door.mojo.
 # Code recoverable at the parent of the commit that removed it.
 
 
@@ -206,7 +206,7 @@ def host_tree_labels(classes: PythonObject, vote: PythonObject, context: PythonO
 # TOMBSTONE (wave 4g, lane typed-core-L3): `host_gbdt_predict` and `_host_gbdt_run` (HostGBDT's predict UNPACK
 # and RUN, and the `host_tree_ctr_predict` operation GradientBoosting's CPU CTR route called) are deleted: both
 # callers run the Gbdt member's CPU CTR apply (gbdt/gbdt_member.mojo `_apply_host_ctr`, moved unchanged in wave
-# 4f) through providers/python/member_gbdt_host_public_door.mojo and member_gbdt_public_door.mojo. Code
+# 4f) through bindings/member_gbdt_host_public_door.mojo and member_gbdt_public_door.mojo. Code
 # recoverable at the parent of the commit that removed it.
 
 
@@ -437,7 +437,7 @@ def host_tree_fitted_operation(model: PythonObject, fields: PythonObject, gbdt: 
                 hash.update(Int(py=classical_address(value)), Int(py=value.nbytes))
         return PythonObject(hash.hexdigest())
     # TOMBSTONE (wave 4g, wave 4h; lane typed-core-L3): the predict / predict_proba / vote tail (HostGBDT's in
-    # wave 4g, HostForest's in wave 4h) moved onto the members (providers/python/member_gbdt_host_public_door.mojo,
-    # providers/python/member_forest_host_public_door.mojo); bindings/classical_trees_door.mojo routes the three
+    # wave 4g, HostForest's in wave 4h) moved onto the members (bindings/member_gbdt_host_public_door.mojo,
+    # bindings/member_forest_host_public_door.mojo); bindings/classical_trees_door.mojo routes the three
     # names there. Code recoverable at the parent of the commit that removed it.
     raise Error("TypeError: mojolearn: unknown host tree operation " + operation)

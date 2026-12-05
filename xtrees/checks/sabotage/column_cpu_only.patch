@@ -51,10 +51,10 @@ index f14d36f6bc..12032e5c54 100644
              # THE SABOTAGE ARM: one extra draw on every keyed stream, so
              # every threshold (`draw_threshold_device`, `uniform_threshold`)
              # and every rescue pick is the stream's SECOND value. Wrong on
-diff --git a/providers/python/xtrees_api_pyapi_door.mojo b/providers/python/xtrees_api_pyapi_door.mojo
+diff --git a/bindings/xtrees_api_pyapi_door.mojo b/bindings/xtrees_api_pyapi_door.mojo
 index 47ed71667c..e01e19a97c 100644
---- a/providers/python/xtrees_api_pyapi_door.mojo
-+++ b/providers/python/xtrees_api_pyapi_door.mojo
+--- a/bindings/xtrees_api_pyapi_door.mojo
++++ b/bindings/xtrees_api_pyapi_door.mojo
 @@ -403,11 +403,14 @@ def tree_score_add_binding(nodes: PythonObject, values: PythonObject, acc: Pytho
      _need(params, 2, "x_trees_tree_score_add")
      var n = _count(_i(params, 0), "x_trees_tree_score_add")

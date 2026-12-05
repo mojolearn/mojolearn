@@ -16,7 +16,7 @@
 # (the fields, the route's image and capabilities, the caller's labels: a
 # buffer becomes an owner of the door's `EncProg`, list labels become float
 # words or codes through the label table and the typed forms), RUN in
-# bindings/prep_labels_prog_run.mojo (typed requests, the stages on the typed
+# core/prep_labels_prog_run.mojo (typed requests, the stages on the typed
 # `EncProgram`, no Python object) and the typed run, then PACK here (arena
 # words to the result). No builder reads a field while it stages. The
 # list-route fit of numeric labels runs the Prep member kind 18's category
@@ -38,17 +38,17 @@ from bindings.x_prep_native_owner_door import xprep_values, xprep_address
 from bindings.prep_encode_native_door import (
     EncProg, NONE, _take1, _word, _iword, _default_mode)
 from bindings.prep_encode_words_unpack import enc_caps, _truth
-from bindings.prep_encode_prog_run import OUT_MARK
-from bindings.prep_labels_prog_run import (
+from core.prep_encode_prog_run import OUT_MARK
+from core.prep_labels_prog_run import (
     LabelWords, LabelCats, LabelCodes, LabelUnbinarize, LAB_CODES_BUFFER, LAB_CODES_WORDS, LAB_CODES_LOOKUP,
     LAB_Y_MULTILABEL, LAB_Y_MULTICLASS, LAB_Y_BINARY,
     lab_fit_stage, lab_indicator_stage,
     lab_binarize_buffer_stage, lab_binarize_codes_stage, lab_unbinarize_stage, lab_row_ones_stage,
     lab_scatter_ones_stage)
-from bindings.x_prep_native_owner_run import XprepCaps
+from core.x_prep_native_owner_run import XprepCaps
 from bindings.scaler_door_unpack import _input
 from bindings.str_labels_native_door import str_lookup, _read, str_unique_into, str_codes_into
-from bindings.str_labels_native_run import StrTable, str_classes
+from core.str_labels_native_run import StrTable, str_classes
 from bindings.boundary_read_door import text_buffer_view, read_text_rows_into, pack_ucs4_str, admitted_buffer_view
 from core.boundary_layout import BOUNDARY_KIND_UCS4, BOUNDARY_KIND_UINT, gather_i64
 from bindings.classical_pandas_door import classical_admit_value
@@ -76,11 +76,11 @@ from bindings.member_view_array_pack import member_view_array
 from bindings.x_prep_native_owner_door import xprep_storage, _scope_word
 from bindings.member_scope_door import member_pin_take, member_pin_return
 from core.prep_x_record import PREP_ROUTE_RANGES
-from bindings.x_prep_native_owner_run import xprep_r3
+from core.x_prep_native_owner_run import xprep_r3
 from bindings.prep_encode_cats_unpack import _fast_unique, _cls2_cat
-from bindings.prep_encode_cats_run import CAT_FIT_UNIQUE, CAT_FIT_SCAN, CAT_FIT_PACK_SORT, CAT_FIT_PACK_PRESENT
-from providers.python.member_held_field_unpack import held_field_address
-from providers.python.member_prep_route_unpack import prep_route_admit, prep_member_resolve
+from core.prep_encode_cats_run import CAT_FIT_UNIQUE, CAT_FIT_SCAN, CAT_FIT_PACK_SORT, CAT_FIT_PACK_PRESENT
+from bindings.member_held_field_unpack import held_field_address
+from bindings.member_prep_route_unpack import prep_route_admit, prep_member_resolve
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_new, member_free,
     MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
@@ -96,7 +96,7 @@ from core.prep_member import (
     prep_label_binarize_layout, prep_label_unbinarize_layout, PREP_LABEL_ROWS, PREP_LABEL_SCATTER,
     prep_label_mlb_layout,
 )
-from providers.python.prep_binarizer_public_door import prep_record_x
+from bindings.prep_binarizer_public_door import prep_record_x
 
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -104,7 +104,7 @@ comptime I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime I64P = MutPointer[Int64, MutUntrackedOrigin]
 
 # The stage codes and the presence route's table size are the typed
-# builders' (bindings/prep_labels_prog_run.mojo).
+# builders' (core/prep_labels_prog_run.mojo).
 # A label buffer of more int32 words takes the label input step.
 comptime LABEL_WORDS_MAX = 1073741824
 # `_take_words`: a mapped program output of at least this many words is

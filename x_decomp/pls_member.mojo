@@ -85,10 +85,10 @@ image's own kernels.
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from std.atomic import Atomic, Ordering
-from bindings.decomp_kit_run import DKit
+from core.decomp_kit_run import DKit
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_unresolved
 from x_decomp.descriptor_schema import XD_DEV_FREE
-from bindings.pls_run import PlsFitWords, pls_fit_run, pls_project, pls_rebuild, pls_predict_run
+from core.pls_run import PlsFitWords, pls_fit_run, pls_project, pls_rebuild, pls_predict_run
 from core.device_route import DeviceRoute
 from core.member_abi import (
     MEMBER_GIL_DOOR,
@@ -123,7 +123,7 @@ comptime _I_YSTD = 5
 comptime _I_XLOAD = 8
 comptime _I_XROT = 10
 #: MEMBER_OP_IMPORT, family-local `call.flags` bit read with MEMBER_IMPORT_DONE (wave 6 lane ANC; set only by the
-#: public queries' hold miss, providers/python/member_pls_boundary_door.mojo `pls_query_state`): A QUERY STATE.
+#: public queries' hold miss, bindings/member_pls_boundary_door.mojo `pls_query_state`): A QUERY STATE.
 #: Only the X mean (every query reads it) must be held; coef_, the target mean and the X / target std may be
 #: absent (a block no query of that call reads, absent or not admissible), each of its fitted size when present.
 #: An absent block exports empty (rows 0); the adapter's hold never serves a query that reads it from this state,

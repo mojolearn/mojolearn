@@ -31,14 +31,14 @@ from bindings.optimizer_public_words_unpack import optimizer_python_error, stash
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_arrays_door import classical_address
 from bindings.metric_resident_source_door import metric_resident_owner
-from bindings.x_prep_native_owner_run import xprep_r3
+from core.x_prep_native_owner_run import xprep_r3
 from bindings.x_prep_native_owner_door import xprep_address, XprepResident, xprep_resident_none, xprep_resident_of
 from bindings.x_prep_native_inputs_door import _values, _rows_fields, _dense_values
 from bindings.x_prep_native_owner_door import xprep_drop_resident
 from bindings.native_loaded_module_door import native_loaded_module, native_namespace_string_keys
 from bindings.py_cpython_table import cpython_table
 from bindings.p3_array_arena_records_unpack import P3_DICT_NATIVE_STRING_KEYS, p3_dict_admitted, p3_dict_admit
-from bindings.arena_prog_run import (
+from core.arena_prog_run import (
     _add_input, _merge_pairs, _pad, MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run,
     metric_input_temp, metric_input_source,
 )
@@ -48,7 +48,7 @@ from bindings.x_metrics_resident_door import (
 from core.entry_table import EntryRef, entry_ref_call
 from core.native_descriptor_call import native_descriptor_call
 from std.python._cpython import GILReleased
-from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_factory_once
+from bindings.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_factory_once
 from x_metrics.descriptor_schema import METRICS_PROGRAM_ABI, MP_OPERATION_COUNT, MP_CAPABILITIES, MP_HAS_STORE
 from core.env_switches import xprep_profile_on
 
@@ -236,7 +236,7 @@ def _prep_run(prog: PythonObject, mode: PythonObject, context: PythonObject) rai
     # The stage records come from the program's `_stages` list of lists.
     # TOMBSTONE: `prep_run_words` and the native-stage-word arm of this runner (the classifier owner's
     # path) deleted 2026-11-12 by lane entangled-programs: the classifier program runs typed
-    # (bindings/prep_classify_prog_run.mojo `cls_prog_execute`); code recoverable at e561a66d6b.
+    # (core/prep_classify_prog_run.mojo `cls_prog_execute`); code recoverable at e561a66d6b.
     return _prep_run_impl(prog, mode, context)
 
 
@@ -452,7 +452,7 @@ def _prep_run_impl(prog: PythonObject, mode: PythonObject, context: PythonObject
 # TOMBSTONE: `_metrics_run`, `_metrics_run_fields`, `_metrics_download` and `_metrics_execute` (the Python-record
 # metric runner and the Python `x_metrics_run*` entry calls; no caller since the "x_metrics_run" door arm was
 # deleted by lane pyout-metrics-cnn) deleted 2026-11-12 by lane entangled-programs; the native plan run is the
-# typed `metrics_plan_execute` (bindings/arena_prog_run.mojo); code recoverable at e561a66d6b.
+# typed `metrics_plan_execute` (core/arena_prog_run.mojo); code recoverable at e561a66d6b.
 
 
 # TOMBSTONE: `_metrics_run_plan` (the runner over the selected mode's x_metrics image; its last caller, the

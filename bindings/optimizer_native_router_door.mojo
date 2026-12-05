@@ -12,7 +12,7 @@ from bindings.sequence_moe_native_door import sequence_moe_operation
 from bindings.training_extra_native_door import training_chunked_lm_head, training_mlp_sessions, training_residual_dropout
 from bindings.training_function_device_unpack import training_function_op, training_function_device, training_entries_cpu
 from core.function_device import function_device_default
-from providers.python.function_device_boundary_door import function_device_admit
+from bindings.function_device_boundary_door import function_device_admit
 from bindings.schedule_device_unpack import schedule_device_agrees
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem, py_contains

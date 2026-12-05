@@ -59,47 +59,47 @@ from core.member_families import (
     MEMBER_FAMILY_TSNE,
     MEMBER_FAMILY_FORECAST_SEQ,
 )
-from providers.python.member_linear_boundary_door import linear_member_admit, linear_member_pack, linear_member_state
-from providers.python.member_logistic_boundary_door import logistic_member_admit, logistic_member_pack, logistic_member_state
-from providers.python.member_xlinear_boundary_door import xlinear_member_admit, xlinear_member_pack, xlinear_member_state
-from providers.python.member_sgd_boundary_door import sgd_member_admit, sgd_member_pack, sgd_member_state
-from providers.python.member_cd_boundary_door import cd_member_admit, cd_member_pack, cd_member_state
-from providers.python.member_linear_svm_boundary_door import linear_svm_member_admit, linear_svm_member_pack, linear_svm_member_state
-from providers.python.member_kernel_svm_boundary_door import kernel_svm_member_admit, kernel_svm_member_pack, kernel_svm_member_state
-from providers.python.member_kernel_ridge_boundary_door import kernel_ridge_member_admit, kernel_ridge_member_pack, kernel_ridge_member_state
-from providers.python.member_kernel_approx_boundary_door import kernel_approx_member_admit, kernel_approx_member_pack, kernel_approx_member_state
-from providers.python.member_naive_bayes_boundary_door import naive_bayes_member_admit, naive_bayes_member_pack, naive_bayes_member_state
-from providers.python.member_discriminant_boundary_door import discriminant_member_admit, discriminant_member_pack, discriminant_member_state
-from providers.python.member_neighbors_boundary_door import neighbors_member_admit, neighbors_member_pack, neighbors_member_state
-from providers.python.member_xneighbors_boundary_door import xneighbors_member_admit, xneighbors_member_pack, xneighbors_member_state
-from providers.python.member_tree_boundary_door import tree_member_admit, tree_member_pack, tree_member_state
-from providers.python.member_forest_boundary_door import forest_member_admit, forest_member_pack, forest_member_state
-from providers.python.member_extra_trees_boundary_door import extra_trees_member_admit, extra_trees_member_pack, extra_trees_member_state
-from providers.python.member_gbdt_boundary_door import gbdt_member_admit, gbdt_member_pack, gbdt_member_state
-from providers.python.member_dart_boundary_door import dart_member_admit, dart_member_pack, dart_member_state
-from providers.python.member_isolation_forest_boundary_door import isolation_forest_member_admit, isolation_forest_member_pack, isolation_forest_member_state
-from providers.python.member_mlp_boundary_door import mlp_member_admit, mlp_member_pack, mlp_member_state
-from providers.python.member_sequence_boundary_door import sequence_member_admit, sequence_member_pack, sequence_member_state
-from providers.python.member_cnn_boundary_door import cnn_member_admit, cnn_member_pack, cnn_member_state
-from providers.python.member_pls_boundary_door import pls_member_admit, pls_member_pack, pls_member_state
-from providers.python.member_gp_boundary_door import gp_member_admit, gp_member_pack, gp_member_state
-from providers.python.member_kmeans_boundary_door import kmeans_member_admit, kmeans_member_pack, kmeans_member_state
-from providers.python.member_xcluster_boundary_door import xcluster_member_admit, xcluster_member_pack, xcluster_member_state
-from providers.python.member_mixture_boundary_door import mixture_member_admit, mixture_member_pack, mixture_member_state
-from providers.python.member_density_boundary_door import density_member_admit, density_member_pack, density_member_state
-from providers.python.member_hdbscan_boundary_door import hdbscan_member_admit, hdbscan_member_pack, hdbscan_member_state
-from providers.python.member_hierarchy_boundary_door import hierarchy_member_admit, hierarchy_member_pack, hierarchy_member_state
-from providers.python.member_spectral_boundary_door import spectral_member_admit, spectral_member_pack, spectral_member_state
-from providers.python.member_decomposition_boundary_door import decomposition_member_admit, decomposition_member_pack, decomposition_member_state
-from providers.python.member_xdecomp_boundary_door import xdecomp_member_admit, xdecomp_member_pack, xdecomp_member_state
-from providers.python.member_manifold_boundary_door import manifold_member_admit, manifold_member_pack, manifold_member_state
-from providers.python.member_scaler_boundary_door import scaler_member_admit, scaler_member_pack, scaler_member_state
-from providers.python.member_prep_boundary_door import prep_member_admit, prep_member_pack, prep_member_state
-from providers.python.member_select_boundary_door import select_member_admit, select_member_pack, select_member_state
-from providers.python.member_forecast_boundary_door import forecast_member_admit, forecast_member_pack, forecast_member_state
-from providers.python.member_cholesky_boundary_door import cholesky_member_admit, cholesky_member_pack, cholesky_member_state
-from providers.python.member_tsne_boundary_door import tsne_member_admit, tsne_member_pack, tsne_member_state
-from providers.python.member_forecast_seq_boundary_door import forecast_seq_member_admit, forecast_seq_member_pack, forecast_seq_member_state
+from bindings.member_linear_boundary_door import linear_member_admit, linear_member_pack, linear_member_state
+from bindings.member_logistic_boundary_door import logistic_member_admit, logistic_member_pack, logistic_member_state
+from bindings.member_xlinear_boundary_door import xlinear_member_admit, xlinear_member_pack, xlinear_member_state
+from bindings.member_sgd_boundary_door import sgd_member_admit, sgd_member_pack, sgd_member_state
+from bindings.member_cd_boundary_door import cd_member_admit, cd_member_pack, cd_member_state
+from bindings.member_linear_svm_boundary_door import linear_svm_member_admit, linear_svm_member_pack, linear_svm_member_state
+from bindings.member_kernel_svm_boundary_door import kernel_svm_member_admit, kernel_svm_member_pack, kernel_svm_member_state
+from bindings.member_kernel_ridge_boundary_door import kernel_ridge_member_admit, kernel_ridge_member_pack, kernel_ridge_member_state
+from bindings.member_kernel_approx_boundary_door import kernel_approx_member_admit, kernel_approx_member_pack, kernel_approx_member_state
+from bindings.member_naive_bayes_boundary_door import naive_bayes_member_admit, naive_bayes_member_pack, naive_bayes_member_state
+from bindings.member_discriminant_boundary_door import discriminant_member_admit, discriminant_member_pack, discriminant_member_state
+from bindings.member_neighbors_boundary_door import neighbors_member_admit, neighbors_member_pack, neighbors_member_state
+from bindings.member_xneighbors_boundary_door import xneighbors_member_admit, xneighbors_member_pack, xneighbors_member_state
+from bindings.member_tree_boundary_door import tree_member_admit, tree_member_pack, tree_member_state
+from bindings.member_forest_boundary_door import forest_member_admit, forest_member_pack, forest_member_state
+from bindings.member_extra_trees_boundary_door import extra_trees_member_admit, extra_trees_member_pack, extra_trees_member_state
+from bindings.member_gbdt_boundary_door import gbdt_member_admit, gbdt_member_pack, gbdt_member_state
+from bindings.member_dart_boundary_door import dart_member_admit, dart_member_pack, dart_member_state
+from bindings.member_isolation_forest_boundary_door import isolation_forest_member_admit, isolation_forest_member_pack, isolation_forest_member_state
+from bindings.member_mlp_boundary_door import mlp_member_admit, mlp_member_pack, mlp_member_state
+from bindings.member_sequence_boundary_door import sequence_member_admit, sequence_member_pack, sequence_member_state
+from bindings.member_cnn_boundary_door import cnn_member_admit, cnn_member_pack, cnn_member_state
+from bindings.member_pls_boundary_door import pls_member_admit, pls_member_pack, pls_member_state
+from bindings.member_gp_boundary_door import gp_member_admit, gp_member_pack, gp_member_state
+from bindings.member_kmeans_boundary_door import kmeans_member_admit, kmeans_member_pack, kmeans_member_state
+from bindings.member_xcluster_boundary_door import xcluster_member_admit, xcluster_member_pack, xcluster_member_state
+from bindings.member_mixture_boundary_door import mixture_member_admit, mixture_member_pack, mixture_member_state
+from bindings.member_density_boundary_door import density_member_admit, density_member_pack, density_member_state
+from bindings.member_hdbscan_boundary_door import hdbscan_member_admit, hdbscan_member_pack, hdbscan_member_state
+from bindings.member_hierarchy_boundary_door import hierarchy_member_admit, hierarchy_member_pack, hierarchy_member_state
+from bindings.member_spectral_boundary_door import spectral_member_admit, spectral_member_pack, spectral_member_state
+from bindings.member_decomposition_boundary_door import decomposition_member_admit, decomposition_member_pack, decomposition_member_state
+from bindings.member_xdecomp_boundary_door import xdecomp_member_admit, xdecomp_member_pack, xdecomp_member_state
+from bindings.member_manifold_boundary_door import manifold_member_admit, manifold_member_pack, manifold_member_state
+from bindings.member_scaler_boundary_door import scaler_member_admit, scaler_member_pack, scaler_member_state
+from bindings.member_prep_boundary_door import prep_member_admit, prep_member_pack, prep_member_state
+from bindings.member_select_boundary_door import select_member_admit, select_member_pack, select_member_state
+from bindings.member_forecast_boundary_door import forecast_member_admit, forecast_member_pack, forecast_member_state
+from bindings.member_cholesky_boundary_door import cholesky_member_admit, cholesky_member_pack, cholesky_member_state
+from bindings.member_tsne_boundary_door import tsne_member_admit, tsne_member_pack, tsne_member_state
+from bindings.member_forecast_seq_boundary_door import forecast_seq_member_admit, forecast_seq_member_pack, forecast_seq_member_state
 
 
 def member_leaf_fill(model: PythonObject, fields: PythonObject, family: Int, kind: Int, context: PythonObject,
@@ -388,7 +388,7 @@ def member_leaf_pack_labeled(model: PythonObject, fields: PythonObject, context:
     plan: MemberPlan, state: Int, labels: PythonObject) raises:
     """`member_pack_labeled` of a LEAF classifier member."""
     # LANE w3-fix-6: the pack reads the labels array in the member's OWN
-    # context (providers/python/member_neighbors_boundary_door.mojo
+    # context (bindings/member_neighbors_boundary_door.mojo
     # `neighbors_member_pack`: `admit_c_view(labels, "classes", context)`), so
     # it is connected as the admission connects it (`_member_context_connect`).
     # A cold context (no public call of that class yet) refused the labels in

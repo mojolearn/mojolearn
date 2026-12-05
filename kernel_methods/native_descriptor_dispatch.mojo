@@ -558,7 +558,7 @@ def km_native_operation(operation: Int, a: List[Int], p: List[Int], f: List[Floa
     if operation == 17:
         # rbf_sampler_fit_transform_resident (lane typed-core-L2, wave 4b): the
         # body the `fast` door's list entry ran
-        # (providers/python/kernel_methods_rbf_resident_pyapi_pack.mojo), in
+        # (bindings/kernel_methods_rbf_resident_pyapi_pack.mojo), in
         # its address and word order; a KM_FAST_RBF_RESIDENT build only (flag
         # word bit 8 says so).
         comptime if KM_FAST_RBF_RESIDENT:

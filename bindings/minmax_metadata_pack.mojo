@@ -9,7 +9,7 @@ from bindings.classical_pandas_door import classical_admit_value
 from bindings.classical_arrays_door import classical_input, classical_is_array
 from core.classical_pandas_impl import pd_raw_at, _pd_double
 from core.cast_in import cast_in_kind, NPY_BOOL
-from providers.python.array_metadata_pyapi_door import ArrayPin, array_shape_once, array_metadata_once
+from bindings.array_metadata_pyapi_door import ArrayPin, array_shape_once, array_metadata_once
 
 from bindings.minmax_metadata_unpack import (
     _endpoint,

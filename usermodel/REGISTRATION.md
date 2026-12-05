@@ -40,7 +40,7 @@ edit to an existing file is below, as exact lines or as a patch that `git apply`
 - No new binding. The bayes bindings (`bindings/build_x_bayes.sh`, `bindings/build_x_bayes_host.sh`) and the
   optimize bindings compile the new modules through the hooks; `usermodel/` and `training/checkpoint.mojo` must be
   on their include path (`-I .`, as every family's). `training/checkpoint.mojo` imports `core/sha256.mojo`,
-  `core/identity_trace.mojo` and `bindings/byte_checkpoint_native_run.mojo` (host code only; the lowering never runs
+  `core/identity_trace.mojo` and `core/byte_checkpoint_native_run.mojo` (host code only; the lowering never runs
   in a kernel).
 - `bindings/release_families.json` python rules: `["_bayes_usermodel.py", "bayes"]` (already matched by
   `_bayes*.py`), `["_optimize_usermodel.py", "optimize"]`; module rules: `usermodel/` belongs to BOTH families

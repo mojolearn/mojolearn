@@ -44,9 +44,9 @@ from training.byte_lm_config import ByteConfig, byte_lm_arithmetic_suffix
 from training.byte_lm_config_run import byte_config_words
 from training.byte_lm_host_execution import byte_host_logits_native, byte_host_next_native, byte_host_loss_native
 from training.byte_lm_host_dispatch import BYTE_HOST_NATIVE_TABLE
-from providers.python.byte_lm_host_compat_pyapi_door import register
+from bindings.byte_lm_host_compat_pyapi_door import register
 from training.byte_lm_host_glue_entry import publish_byte_lm_host_entries
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from training.byte_lm_host_io import (
     all_finite_f32_scan,
     all_finite_f64_scan,

@@ -18,7 +18,7 @@ from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.family_common_unpack import family_isinstance
 from bindings.cluster_keys_unpack import cluster_keys
 from bindings.hdbscan_fit_boundary_pack import hdbscan_fit
-from bindings.operation_names_cfa import (
+from core.operation_names_cfa import (
     CFA_OPN_FAMILY_CFA_MBK_FIT, CFA_OPN_FAMILY_CFA_MBK_PARTIAL_FIT, CFA_OPN_FAMILY_CFA_BISECT_FIT,
     CFA_OPN_FAMILY_CFA_FIT_PREDICT, CFA_OPN_FAMILY_CFA_FIT_TRANSFORM, CFA_OPN_FAMILY_CFA_MEANSHIFT_FIT,
     CFA_OPN_FAMILY_CFA_MEANSHIFT_FIT_PREDICT, CFA_OPN_FAMILY_CFA_OPTICS_FIT, CFA_OPN_FAMILY_CFA_OPTICS_FIT_PREDICT,
@@ -31,18 +31,18 @@ from bindings.flowsom_native_door import som_fit, flowsom_fit
 from std.python._cpython import GILReleased
 from bindings.classical_arrays_door import classical_address
 from bindings.member_owner_unpack import MemberOwner
-from providers.python.member_xcluster_boundary_door import optics_member_admit_x, xcluster_member_pack
+from bindings.member_xcluster_boundary_door import optics_member_admit_x, xcluster_member_pack
 from core.member_abi import MemberMatrix, member_new, member_call, member_free, MEMBER_OP_FIT
 from cluster.cluster_fit_door_run import cluster_fit_unknown_code
-from providers.python.member_xcluster_public_door import (
+from bindings.member_xcluster_public_door import (
     bisect_public_fit, meanshift_public_fit, affinity_public_fit, BISECT_PUBLIC_FIT, BISECT_PUBLIC_FIT_PREDICT, BISECT_PUBLIC_FIT_TRANSFORM,
 )
-from providers.python.member_xcluster_public_door import minibatch_public_fit, minibatch_public_partial_fit
+from bindings.member_xcluster_public_door import minibatch_public_fit, minibatch_public_partial_fit
 from bindings.cluster_fit_public_native_unpack import _attr
 
 
 # ---------------------------------------------------------------- MeanShift
-# MeanShift.fit and fit_predict are the member adapter (providers/python/member_xcluster_public_door.mojo
+# MeanShift.fit and fit_predict are the member adapter (bindings/member_xcluster_public_door.mojo
 # `meanshift_public_fit`, lane typed-core-L4 wave 4e).
 # TOMBSTONE: meanshift_fit (the door's own fit: meanshift_fit_stage, meanshift_fit_call, the packed copies) deleted
 # by lane typed-core-L4 wave 4e; code recoverable at its parent commit.
@@ -94,7 +94,7 @@ def optics_fit(model: PythonObject, binding: PythonObject, source: PythonObject,
 
 
 # ---------------------------------------------------------------- AffinityPropagation
-# AffinityPropagation.fit and fit_predict are the member adapter (providers/python/member_xcluster_public_door.mojo
+# AffinityPropagation.fit and fit_predict are the member adapter (bindings/member_xcluster_public_door.mojo
 # `affinity_public_fit`, lane typed-core-L4 wave 4e).
 # TOMBSTONE: affinity_fit (the door's own fit: affinity_fit_stage, affinity_fit_call, the packed copies) deleted by
 # lane typed-core-L4 wave 4e; code recoverable at its parent commit.
@@ -102,7 +102,7 @@ def optics_fit(model: PythonObject, binding: PythonObject, source: PythonObject,
 
 # ---------------------------------------------------------------- MiniBatchKMeans
 # MiniBatchKMeans.fit, fit_predict, fit_transform and partial_fit are the member adapter
-# (providers/python/member_xcluster_public_door.mojo `minibatch_public_fit`, `minibatch_public_partial_fit`, lane
+# (bindings/member_xcluster_public_door.mojo `minibatch_public_fit`, `minibatch_public_partial_fit`, lane
 # typed-core-L4 wave 4f).
 # TOMBSTONE: minibatch_fit and minibatch_partial_fit (the door's own fit and step: minibatch_fit_stage /
 # minibatch_fit_call, minibatch_partial_stage / minibatch_partial_call, the VariantsPackedResult copies, the per-call

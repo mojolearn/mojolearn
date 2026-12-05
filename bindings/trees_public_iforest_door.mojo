@@ -424,7 +424,7 @@ def iforest_member_pack_fields(model: PythonObject, fields: PythonObject, forest
 
 # Wave 4 of Python out of the core (lane typed-core-L3): IsolationForest's public fit, fit_predict,
 # score_samples, decision_function, predict, save/pickle export and __getstate__ run the IsolationForest
-# member (providers/python/member_isolation_forest_boundary_door.mojo `iforest_operation_with_source`,
+# member (bindings/member_isolation_forest_boundary_door.mojo `iforest_operation_with_source`,
 # `iforest_export_forest`, `iforest_getstate`). This door's `_fit`, `_score`, `_run`, `_run_on`, `_run_forest`,
 # `_keep_token`, `_held`, `iforest_forest_spans`, `iforest_export_forest`, `iforest_getstate`,
 # `iforest_operation_with_source` and `iforest_operation` were deleted; recoverable at 65fe8d3ef0. What stays

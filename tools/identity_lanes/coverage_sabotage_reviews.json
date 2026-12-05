@@ -18,7 +18,7 @@
  },
  "coverage-x_decomp-resident": {
   "x-decomp-manifold/base": {
-   "product_check": "bindings/mani_decomp_run.mojo:467 iso_transform_run (Isomap.transform with radius): the admission that every query row has a training row within the fitted radius (the total of the per-row hit flags must equal the query row count).",
+   "product_check": "core/mani_decomp_run.mojo:467 iso_transform_run (Isomap.transform with radius): the admission that every query row has a training row within the fitted radius (the total of the per-row hit flags must equal the query row count).",
    "why_fault_reaches_check": "tools/identity_lanes/decomp.py:323 hashes Isomap(radius=...).transform(S[:32]), rows of its own training set, so on a correct build every row has itself at distance 0 and the admission passes (STABLE on the clean and restored L40S builds). The fitted rows, the query rows and the radius reach that admission as resident x_decomp arena buffers, whose uploads, downloads and moves (x_decomp/resident.mojo dev_upload_run, dev_download_run, dev_move_run) the patch steps one ulp (its rule: 0 becomes the smallest normal); on the sabotaged L40S build (nvc1-0003 x_decomp-4) the hit total no longer equals the row count and the admission refuses, while x-decomp-robust-cov and x-decomp-factor-analysis MOVED. Re-reviewed 2026-12-02 (lane tooling-tests-f) for the patch re-cut by sabotage-refresh cab2004e1b: its added and removed lines are byte-identical to the reviewed patch (only the hunk context moved, with the CF_IDN_* import added above it by fast-2-classical), it applies to x_decomp/resident.mojo at fa6ed41c11, and the admission and its error text are unchanged, so the fault and the refusal this review binds are the same.",
    "error_match": "ValueError: Isomap\\.transform: query row [0-9]+ has no training row within radius [0-9.eE+-]+",
    "patch_sha256": "fc381fae80673839e876a3d5b351b1c9e673f58522542108bd024ea690de103e"
@@ -35,7 +35,7 @@
  "coverage-precise-core-msel_rebase_device": {
   "forest-shard/base": {
    "product_check": "core/msel_device_run.mojo msel_rebase_offsets_i32_device_run: the refusal when device_rebase_offsets_i32 (core/msel_device.mojo _rebase_kernel) reports a merged offset outside int32.",
-   "why_fault_reaches_check": "forest-shard's fit_forest on a GPU column rebases its four tree ranges through the GPU base image's parallel table (bindings/parallel_base_entry_device.mojo PB_REBASE_OFFSETS); the patch makes _rebase_kernel flag the first merged offset as out of int32, so the status word refuses every valid rebase (written before the run, lane verify-gaps 2026-11-23).",
+   "why_fault_reaches_check": "forest-shard's fit_forest on a GPU column rebases its four tree ranges through the GPU base image's parallel table (core/parallel_base_entry_device.mojo PB_REBASE_OFFSETS); the patch makes _rebase_kernel flag the first merged offset as out of int32, so the status word refuses every valid rebase (written before the run, lane verify-gaps 2026-11-23).",
    "error_match": "(?:[A-Za-z]+: )?msel_rebase_offsets_i32: a merged offset leaves int32",
    "patch_sha256": "7f0db7d221a28317efeda46df636db3e0bc54168c1b2f04af72d0fb3ed7d9059"
   }
@@ -94,7 +94,7 @@
  },
  "coverage-tokenizer-ranks": {
   "tokenized-corpus/base": {
-   "product_check": "bindings/lm_corpus_prepare_run.mojo:308 _vocabulary_check: the sha256 of ranks_text of the reloaded cached ranks.tsv must equal the identity sha256 vocabulary.json pins (written from the trained vocabulary).",
+   "product_check": "core/lm_corpus_prepare_run.mojo:308 _vocabulary_check: the sha256 of ranks_text of the reloaded cached ranks.tsv must equal the identity sha256 vocabulary.json pins (written from the trained vocabulary).",
    "why_fault_reaches_check": "tokenizer/impl/ranks.mojo parse_rank_table (patched) flips the low bit of every token byte; the second LC.prepare (tools/identity_break.py tokenized-corpus, `again`) reloads the cached ranks.tsv in _mojolearn_runtime_catalog_host (lm_corpus_prepare_run.mojo:304 bpe_handle_load -> encoding.mojo load_bpe_tokenizer_from -> load_rank_table -> parse_rank_table), so ranks_text of the loaded table differs from the trained text whose hash vocabulary.json pins. Not yet observed (the catalog host joins the arm now); the same check refused under the host shell arm in 0be19c4f42 tokenizer-4.",
    "error_match": "ValueError: mojolearn: cached vocabulary does not match its vocabulary\\.json; remove it to rebuild",
    "patch_sha256": "2f774a148157c6640ef14f4d491e296153315126687a3248400c68cf12ff0292"
@@ -102,7 +102,7 @@
  },
  "coverage-tokenizer-tokenizer_host_shell_impl": {
   "tokenized-corpus/base": {
-   "product_check": "bindings/lm_corpus_prepare_run.mojo:308 _vocabulary_check: the sha256 of ranks_text of the reloaded cached ranks.tsv must equal the identity sha256 vocabulary.json pins (written from the trained vocabulary).",
+   "product_check": "core/lm_corpus_prepare_run.mojo:308 _vocabulary_check: the sha256 of ranks_text of the reloaded cached ranks.tsv must equal the identity sha256 vocabulary.json pins (written from the trained vocabulary).",
    "why_fault_reaches_check": "tokenizer/impl/tokenizer_host_shell_impl.mojo bpe_handle_load (patched, first hunk) makes ids 0 and 1 trade tokens in every loaded rank table; the second LC.prepare reloads the cached ranks.tsv through it (lm_corpus_prepare_run.mojo:304), so ranks_text of the loaded table no longer hashes to the identity vocabulary.json pins. Observed: host run 0be19c4f42 tokenizer-4.",
    "error_match": "ValueError: mojolearn: cached vocabulary does not match its vocabulary\\.json; remove it to rebuild",
    "patch_sha256": "5bab4cba9e0b5cb33c6679efca3df4cb539c0ce05cfedd5cd5f6bff26c45f35a"
@@ -110,7 +110,7 @@
  },
  "coverage-core-hotpath_impl": {
   "x-metrics-splitters/base": {
-   "product_check": "bindings/msel_split_plan_run.mojo:884-889, MSEL_FILL_INDEXED (LeavePOut): msel_count_mask_u8 of the mask msel_mask_from_indices_u8 just wrote must equal the split's test size, else 'a split's test rows are not distinct'.",
+   "product_check": "core/msel_split_plan_run.mojo:884-889, MSEL_FILL_INDEXED (LeavePOut): msel_count_mask_u8 of the mask msel_mask_from_indices_u8 just wrote must equal the split's test size, else 'a split's test rows are not distinct'.",
    "why_fault_reaches_check": "LeavePOut(2).split(Xs[:9]) (tools/identity_lanes/metrics.py:259) fills its splits through the CPU model-selection helper table published by the core host; MH_MASK_FROM_INDICES_U8 runs core/hotpath_impl.mojo mask_from_indices_u8, where the patch flips the low bit of every mask byte after the set, so the 2 test rows read 0 and the 7 others 1: count 7 != 2, refused by name at the first split.",
    "error_match": "RuntimeError: mojolearn: a split's test rows are not distinct",
    "patch_sha256": "45e27f93d1e3d83e8e7f4e0ada1598f20b27bb058b0077bf0d43425c83c4930e"
@@ -193,7 +193,7 @@
    "error_match": "DistributedIVFIndex distances and plain IVFIndex distances differ: [0-9]+ bytes of 2048",
    "patch_sha256": "7123fe03a97e2515f7ffb1911e4b0573aa6a47a71e3aa3e54b7a419e639a84e1",
    "product_check": "tools/identity_lanes/coverage.py:1582 _mismatch_bytes(DistributedIVFIndex result, plain IVFIndex.search result), the lane's byte oracle against the plain search.",
-   "why_fault_reaches_check": "All three faulted functions are distributed-only: ivf_shard_plan_host and ivf_merge_shards_host are reached only through bindings/parallel_ivf_entry_host.mojo:32/34, ivf_finalize_distances_host only through parallel_ivf_entry_host.mojo:38 and the ivf_finalize_distances door that bindings/parallel_shard_native_door.mojo:1528 calls after the merge; plain IVFIndex.search calls none of them. DistributedIVFIndex.from_index/search on the CPU column runs them, the merge steps every merged distance one ulp, and the first comparison (distances) differs: 512 of 2048 bytes (the low byte of each of 512 float32)."
+   "why_fault_reaches_check": "All three faulted functions are distributed-only: ivf_shard_plan_host and ivf_merge_shards_host are reached only through ivf/parallel_ivf_entry_host.mojo:32/34, ivf_finalize_distances_host only through parallel_ivf_entry_host.mojo:38 and the ivf_finalize_distances door that bindings/parallel_shard_native_door.mojo:1528 calls after the merge; plain IVFIndex.search calls none of them. DistributedIVFIndex.from_index/search on the CPU column runs them, the merge steps every merged distance one ulp, and the first comparison (distances) differs: 512 of 2048 bytes (the low byte of each of 512 float32)."
   }
  },
  "coverage-precise-x_neighbors-p2m_const_cols": {

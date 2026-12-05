@@ -53,7 +53,7 @@ from autograd.model_execution import model_counts_native
 from autograd.model import OUT_NEXT_TOKEN
 from autograd.model_blocks import LAYER_LM_HEAD
 from autograd.model_descriptor import MODEL_PREDICT, model_descriptor_words
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_execute
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_execute
 
 # LanguageModel's argument tuple, as python/mojolearn/_x_sequence_language_model.py passes it
 comptime LM_ARG_CONFIG = 0

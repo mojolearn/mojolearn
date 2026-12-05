@@ -18,7 +18,7 @@ from x_decomp.descriptor_device import x_decomp_device_v1
 from x_decomp.descriptor_host import x_decomp_host_v1
 from x_decomp.device import xd_ctx
 from core.train_dev_pool import train_dev_alloc, train_dev_free, train_dev_put, train_dev_get
-from bindings.linalg_ops_kit_run import LinKit, lin_svd_tall_run, lin_svd_hermitian_run, _lin_tsqr_on
+from core.linalg_ops_kit_run import LinKit, lin_svd_tall_run, lin_svd_hermitian_run, _lin_tsqr_on
 from std.testing import TestSuite
 
 comptime _FP = MutPointer[Float32, MutUntrackedOrigin]

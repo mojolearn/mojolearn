@@ -23,8 +23,8 @@ from bindings.xseq_native_common_door import xseq_addr, xseq_reshape, xseq_route
 from bindings.xseq_neural_native_door import xseq_as_f32_c
 from bindings.metrics_reg_door import metrics_reg_operation
 from bindings.metrics_cls_native_unpack import metrics_cls_operation
-from bindings.operation_names_metric import METRIC_OPN_FAMILY_METRIC_R2_OPTIONS
-from bindings.operation_names_mcls import MCLS_OPN_FAMILY_MCLS_ACCURACY_FRACTION
+from core.operation_names_metric import METRIC_OPN_FAMILY_METRIC_R2_OPTIONS
+from core.operation_names_mcls import MCLS_OPN_FAMILY_MCLS_ACCURACY_FRACTION
 from sequence.xseq_score_run import (
     xseq_run_vector_rows, xseq_run_vector_finite, xseq_run_lengths_check, xseq_run_weights_check,
     xseq_run_metrics_mode, xseq_run_r2,

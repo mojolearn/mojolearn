@@ -20,7 +20,7 @@ from bindings.xcnn_graph_store_owner_pack import register_graph_store_owner
 from bindings.xcnn_resident_owner_pack import register_xcnn_resident_owner, XcnnResidentOwner
 from bindings.native_owner_registry_unpack import register_native_owner_type
 from bindings.native_owner_registry_run import native_owner_no_pins
-from providers.python.batch_source_pyapi_door import BatchSourceOwner, BS_DOOR_RECURRENT
+from bindings.batch_source_pyapi_door import BatchSourceOwner, BS_DOOR_RECURRENT
 from autograd.session_lifetime import SESSION_MODE
 
 comptime RUNTIME_XSEQ_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Import-time connection of the classical owner's integer operation codes
-(bindings/native_operation_codes.mojo). A shell passes `_OP.<name>` where it
+(core/native_operation_codes.mojo). A shell passes `_OP.<name>` where it
 passed the operation name: the code from the one native table, read once
 here, so the native door neither copies the name nor matches it against a
 chain of names. Nothing here runs when a public method is called."""

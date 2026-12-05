@@ -127,7 +127,7 @@ from core.dbscan_native_api import DBSCAN_CAP_FOLD_X
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from hierarchy.solver_descriptor_schema import HIERARCHY_SOLVER_CAPABILITIES, HIERARCHY_SOLVER_CAP_FOLD_X
 from hierarchy.cluster_descriptor_schema import HIERARCHY_CLUSTER_CAPABILITIES, HIERARCHY_CLUSTER_CAP_FOLD_X
-from bindings.arena_cache_run import arena_cache_free, arena_store_read
+from core.arena_cache_run import arena_cache_free, arena_store_read
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -142,7 +142,7 @@ comptime _HEADER = 17
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 # Family-local FIT flags (wave 7 round 2, lane R2-CLU; spelled again in
-# providers/python/member_hierarchy_boundary_door.mojo, which does not import this module): the public
+# bindings/member_hierarchy_boundary_door.mojo, which does not import this module): the public
 # door's `int(n_clusters)` / `float(distance_threshold)` admission failed, and the door holds that refusal.
 # The member raises the marker below at the point where the old door (f2ed0dbf1e bindings/cfb_agglo_door.mojo
 # `_agglo_legacy` :138-140, `_agglo_x` :206-219) made that admission, so a second fault the old door found

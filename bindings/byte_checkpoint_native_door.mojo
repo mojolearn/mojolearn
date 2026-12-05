@@ -2,11 +2,11 @@
 """Native codec for the existing streamed byte-LM archive, including raw words."""
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
-from bindings.byte_checkpoint_native_run import (
+from core.byte_checkpoint_native_run import (
     ByteCheckpointArchive, ByteCheckpointWriteFailure, byte_checkpoint_read_header, byte_checkpoint_read_arrays,
     byte_checkpoint_write,
 )
-from providers.python.borrowed_buffer_pyapi_unpack import AdmittedBorrowedBuffer
+from bindings.borrowed_buffer_pyapi_unpack import AdmittedBorrowedBuffer
 from bindings.cross_vendor_admission_unpack import cv_types_initialize, cv_buffer, cv_int, cv_json, cv_state, CROSS_VENDOR_TYPES
 from bindings.cross_vendor_admission_pack import cv_path
 from bindings.native_json_door import native_json_parse

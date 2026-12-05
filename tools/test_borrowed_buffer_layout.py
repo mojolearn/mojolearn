@@ -16,7 +16,7 @@ def test_native_buffer_dependencies_resolve_and_layout_avoids_numeric_conversion
 
 
 def test_export_is_retained_and_released_on_error_and_destruction():
-    source=(ROOT/'providers/python/borrowed_buffer_pyapi_unpack.mojo').read_text()
+    source=(ROOT/'bindings/borrowed_buffer_pyapi_unpack.mojo').read_text()
     # Buffer calls go through the typed CPython table (5554836bc7), not a per-call symbol lookup.
     assert source.count('cpython_table()[].PyObject_GetBuffer(') == 1
     assert '"PyObject_GetBuffer"' not in source and '"PyBuffer_Release"' not in source
@@ -29,7 +29,7 @@ def test_export_is_retained_and_released_on_error_and_destruction():
 
 
 def test_shared_exporter_admission_precedes_buffer_protocols():
-    source=(ROOT/'providers/python/borrowed_buffer_pyapi_unpack.mojo').read_text()
+    source=(ROOT/'bindings/borrowed_buffer_pyapi_unpack.mojo').read_text()
     admission=source.split('def admit_native_buffer_exporter(')[1].split('struct AdmittedBorrowedBuffer')[0]
     assert 'admit_native_buffer_exporter(owner, depth + 1)' in admission
     assert 'PyType_GetFlags' in admission

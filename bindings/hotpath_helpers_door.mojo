@@ -434,7 +434,7 @@ def ic_running_min_f64_host_binding(
 # fold_pair_f32's Python door is gone (lane calltable-parallel-archive,
 # 2026-11-11): its one caller, cross_vendor's coordinator fold, reaches the
 # kernel through the parallel table entry of the base image
-# (core/parallel_entry_table.mojo; bindings/parallel_base_entry_host.mojo on
+# (core/parallel_entry_table.mojo; core/parallel_base_entry_host.mojo on
 # the CPU, bindings/hotpath_device.mojo fold_pair_f32_device_run on a GPU).
 
 

@@ -28,7 +28,7 @@ from bindings.ipca_descriptor_boundary_door import (
 )
 from x_decomp.ipca_descriptor_boundary_run import ipca_resident
 from bindings.decomp_device_route_door import decomp_device_admit, decomp_route_clear
-from providers.python.member_xdecomp_boundary_door import ipca_public_fit, ipca_public_partial_fit, ipca_public_query
+from bindings.member_xdecomp_boundary_door import ipca_public_fit, ipca_public_partial_fit, ipca_public_query
 from bindings.py_c_entry import c_entry_args
 from bindings.py_keys import py_op_code
 from bindings.ipca_keys_unpack import (
@@ -59,7 +59,7 @@ def _admitted(model: PythonObject, context: PythonObject, nk: IpcaKeysPtr) raise
 # `_publish`, `_state_key`, `_state_field`, `_free_kept`, `_adopt_state`, `_finish_fit`, `ipca_fit`,
 # `ipca_partial_fit` and `_project` are gone: IncrementalPCA fit / fit_transform / partial_fit / transform /
 # inverse_transform are the public door's `ipca_public_*` over the decomposition member (kind 0,
-# providers/python/member_xdecomp_boundary_door.mojo); recoverable at the parent of the commit that removed them.
+# bindings/member_xdecomp_boundary_door.mojo); recoverable at the parent of the commit that removed them.
 
 
 def _check(model: PythonObject, fields: PythonObject, nk: IpcaKeysPtr) raises:

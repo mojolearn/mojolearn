@@ -19,7 +19,7 @@ from bindings.py_error_raise import (
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.prep_owner_route_unpack import prep_cpu_scope
-from providers.python.function_device_boundary_door import function_device_admit
+from bindings.function_device_boundary_door import function_device_admit
 from bindings.stats_tests_native_door import (
     stats_rank_sum, stats_wilcoxon, stats_ttest_ind, stats_ttest_one, stats_t_ci, stats_fdr, stats_multipletests,
 )

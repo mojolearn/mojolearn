@@ -57,7 +57,7 @@ from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from svm.host.native_descriptor_dispatch import SVC_HOST_NATIVE_API
 from svm.kernel_svm_member import kernel_svm_member_publish
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from svm.host.svr_native_host import SVR_HOST_API
 
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr, read_f32
@@ -68,7 +68,7 @@ from checks.kernel_matrix import (
     column_name,
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE, ftz
-from providers.python.svm_host_svc_proba_pyapi_door import (
+from bindings.svm_host_svc_proba_pyapi_door import (
     svc_pair_epilogue_binding,
     svc_platt_train_binding,
     svc_splitmix_perm_binding,
@@ -100,8 +100,8 @@ from svm.host.svm_host_impl import (
     svr_fit_host,
     svr_predict_host,
 )
-from providers.python.svm_host_scale_gamma_host_pyapi_pack import scale_gamma_limbs_host_binding, py2mojo_linear_flags_binding
-from providers.python.svm_host_svc_ovo_host_pyapi_pack import svc_ovo_layout_host_binding, svc_dual_gemv_host_binding
+from bindings.svm_host_scale_gamma_host_pyapi_pack import scale_gamma_limbs_host_binding, py2mojo_linear_flags_binding
+from bindings.svm_host_svc_ovo_host_pyapi_pack import svc_ovo_layout_host_binding, svc_dual_gemv_host_binding
 
 
 # There is no `svm_host_detected_column` read-back, for the reason 8d16ce2f

@@ -283,7 +283,7 @@ struct SharedDictWatch(Defaultable, Movable):
     # count of events on any watched dictionary that wrote, replaced or
     # deleted that key (or cleared / cloned over the whole dictionary). An
     # estimator's device route holds the count it was resolved at
-    # (providers/python/device_route_boundary_door.mojo): a direct
+    # (bindings/device_route_boundary_door.mojo): a direct
     # `model.device = ...` moves the count, so no operation reads `device`
     # to learn that it did not change.
     #

@@ -18,14 +18,14 @@ from x_cluster.harmony_host import HARMONY_HOST_API
 from x_cluster.flowsom_host import FLOWSOM_HOST_API
 from x_cluster.optics_fit_host import OPTICS_FIT_HOST_API
 from x_cluster.bgmm_native_host import BGMM_NATIVE_HOST_API
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from x_cluster.host.execution import cluster_host_execute
 from x_cluster.host.host_ops import X_CLUSTER_HOST_SABOTAGE
 from x_cluster.out import ClusterOut
-from providers.python.x_cluster_out_pyapi_unpack import py_floats, py_ints
-from providers.python.x_cluster_out_pyapi_pack import cluster_out_to_py
+from bindings.x_cluster_out_pyapi_unpack import py_floats, py_ints
+from bindings.x_cluster_out_pyapi_pack import cluster_out_to_py
 
 
 from core.shared_slot import SharedSlot

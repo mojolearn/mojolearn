@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # StandardScaler.fit's C entry: the public adapter over the Scaler member
-# (providers/python/scaler_standard_public_door.mojo). The shared admission,
+# (bindings/scaler_standard_public_door.mojo). The shared admission,
 # entry, route-call and publication helpers this module held live in the leaf
 # bindings/scaler_door_unpack.mojo (lane pyout-w4d-L6), which the adapter and
 # the member boundary import; this module imports the adapter, so nothing it
@@ -12,7 +12,7 @@ from bindings.py_error_raise import native_error_raise, ERR_TYPE, ERR_IMPORT, ER
 from bindings.classical_attributes_door import classical_check_layout
 from bindings.scaler_route_unpack import scaler_route_context
 from bindings.py_c_entry import c_entry_args
-from providers.python.scaler_standard_public_door import standard_public_fit
+from bindings.scaler_standard_public_door import standard_public_fit
 
 #: The classes StandardScaler.fit's C entry raises (its ladder before the conversion: these, else ValueError).
 comptime _SCALER_FIT_ERRORS = ERR_TYPE | ERR_IMPORT | ERR_RUNTIME

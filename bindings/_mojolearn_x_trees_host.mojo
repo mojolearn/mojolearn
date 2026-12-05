@@ -17,7 +17,7 @@ from xtrees.glue_runs import publish_x_trees_glue
 # The DART entry and the DART member entry moved to bindings/_mojolearn_dart_host.mojo
 # (lane binding-split-e-1, 2026-11-28), with their two publication lines.
 from core.ensemble_member import ensemble_member_publish_image
-from providers.python.xtrees_api_pyapi_door import register
+from bindings.xtrees_api_pyapi_door import register
 from bindings.image_identity_pack import image_identity_register
 from core.image_identity import image_identity_host
 from xtrees.ops import XTREES_HOST_SABOTAGE

@@ -3,7 +3,7 @@
 `OpticsPackedResult`, were deleted by lane typed-core-L4 wave 3: the public
 OPTICS.fit packs from its member, providers/python/member_xcluster_boundary_door.mojo.)"""
 from std.python import PythonObject
-from providers.python.neural_descriptor_pyapi_door import (
+from bindings.neural_descriptor_pyapi_door import (
     NeuralDescriptorProvider, neural_descriptor_entry, neural_descriptor_connect_factory_once,
 )
 from core.optics_fit_api import OPTICS_FIT_ABI, OPTICS_FIT_COUNT, OpticsFitDriver

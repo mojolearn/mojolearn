@@ -53,7 +53,7 @@ from spectral.spectral_member import spectral_member_publish
 from spectral.spectral_native_device import SpectralDeviceKernels
 from metrics.metrics_store import METRICS_STORE_API
 from core.metrics_store_ref import metrics_store_publish
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from checks.numerics import NUMERIC_IDENTICAL as _SPECTRAL_IDENTICAL
 
 comptime _SPECTRAL_API_SLOT = "MojolearnSpectralDeviceIdenticalV1" if GLOBAL_NUMERIC_MODE == _SPECTRAL_IDENTICAL else "MojolearnSpectralDeviceFastV1"

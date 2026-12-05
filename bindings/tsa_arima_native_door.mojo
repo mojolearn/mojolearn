@@ -27,10 +27,10 @@ from std.python._cpython import GILReleased
 from arima.tsa_arima_run import _penalties
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.mode_metadata_native_door import _fields
-from providers.python.arima_lifecycle_pyapi_door import arima_order
-from providers.python.autoarima_lifecycle_pyapi_door import _buffer, _packed, _integer, _integer_object
-from providers.python.arima_buffer_pyapi_door import ArimaBuffer, arima_buffer
-from providers.python.forecast_owner_pyapi_unpack import forecast_commit
+from bindings.arima_lifecycle_pyapi_door import arima_order
+from bindings.autoarima_lifecycle_pyapi_door import _buffer, _packed, _integer, _integer_object
+from bindings.arima_buffer_pyapi_door import ArimaBuffer, arima_buffer
+from bindings.forecast_owner_pyapi_unpack import forecast_commit
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_fields, py_contains
 from bindings.classical_arrays_door import classical_input, classical_address, classical_cast_kind
 from bindings.tsa_hw_native_door import tsa_array
@@ -280,7 +280,7 @@ def _adopt_state(model: PythonObject, fields: PythonObject, arr: PythonObject, c
     var pins = Python.tuple(call.owner, arr, ex) if n_exog > 0 else Python.tuple(call.owner, arr)
     # The owner of the fitted state, UNKEYED (its key list is the hold's MEMBER_HELD_UNKEYED: no predict hits
     # it) and kept in no record: it lives as long as a published view pins it. An AutoARIMA search fits one
-    # model per candidate and reads its llf_ (providers/python/autoarima_search_pyapi_door.mojo): a record
+    # model per candidate and reads its llf_ (bindings/autoarima_search_pyapi_door.mojo): a record
     # write per candidate would add a weak side record the door never made.
     if not member_held_type_ready():
         var free = MemberCall(plan.route, state)

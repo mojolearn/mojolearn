@@ -113,7 +113,7 @@ from bindings.py_admitted_registry import (
 from bindings.admitted_meta_scope_unpack import admitted_held_verify
 from bindings.device_rows_door import door_is_device_rows, DoorRows
 from bindings.device_rows_store_door import door_rows_store_of
-from bindings.device_rows_door_run import DoorRowsStore
+from core.device_rows_door_run import DoorRowsStore
 from core.admitted_f32_plan import (
     AdmittedInputShape, admitted_numeric_kind, admitted_f32_column, admitted_f32_shape_check, admitted_f32_byte_order,
     admitted_f32_order, admitted_f32_plan, admitted_f32_run,
@@ -131,9 +131,9 @@ from bindings.py_type_registry import py_type_absent, py_type_attach
 from bindings.native_buffer_owner_pack import native_storage_allocate
 from bindings.native_owner_lifetime_door import native_release_admit, _released_dtype
 from bindings.native_numpy_metadata_unpack import native_numpy_dtype
-from bindings.tensor_view import TensorView, shape_text, _contiguous, _array_code
-from providers.python.borrowed_buffer_pyapi_unpack import AdmittedBorrowedBuffer, admit_native_buffer_exporter
-from providers.python.array_metadata_pyapi_door import array_owner_once
+from core.tensor_view import TensorView, shape_text, _contiguous, _array_code
+from bindings.borrowed_buffer_pyapi_unpack import AdmittedBorrowedBuffer, admit_native_buffer_exporter
+from bindings.array_metadata_pyapi_door import array_owner_once
 from bindings.admitted_input_run import (
     AdmittedXView,
     RESHAPE_HINT,
@@ -147,8 +147,8 @@ from bindings.admitted_input_run import (
     admitted_view_kind,
 )
 from core.native_array_layout import NativeArrayLayout, native_matrix_shape, native_array_itemsize as _array_itemsize
-from providers.python.array_layout_boundary_unpack import native_shape_unpack
-from providers.python.array_layout_boundary_pack import native_shape_pack
+from bindings.array_layout_boundary_unpack import native_shape_unpack
+from bindings.array_layout_boundary_pack import native_shape_pack
 from bindings.py_optional import py_present
 
 comptime _ADM_F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -1008,7 +1008,7 @@ struct AdmittedTypedPin(Movable):
     after the last read of the view's address."""
     # Lane entangled-array-owner-2 (2026-11-12): the former `AdmittedTyped`
     # (keep, view, pin, owner in one struct) split into this pin and the
-    # Python-free TensorView (bindings/tensor_view.mojo), the same out-pin
+    # Python-free TensorView (core/tensor_view.mojo), the same out-pin
     # shape as ArrayPin / ArrayMetadata.
     var keep: PythonObject
     var pin: Optional[AdmittedBorrowedBuffer]

@@ -38,7 +38,7 @@ the GPU image but the x_metrics program image does not read that image's store
 from std.python import Python, PythonObject
 from bindings.metrics_slot_door import McSlots, mc_slots_open, mc_slots_step, mc_resident_gather
 from bindings.mcls_common_unpack import mc_b, mc_len, mc_index, mc_i32_array, mc_integer_view, mc_class_list
-from bindings.mcls_common_run import MC_INT32_MAX
+from core.mcls_common_run import MC_INT32_MAX
 from bindings.classical_arrays_door import classical_address
 from bindings.metric_resident_source_door import metric_exact_buffer
 from bindings.family_common_pack import family_call
@@ -50,7 +50,7 @@ from bindings.metrics_program_door import MetricDoorProg, metric_route_open
 from core.native_descriptor_call import native_descriptor_call
 from core.cast_in import CAST_KIND_SIGNED
 from metrics.slot_ops import MS_ENCODE
-from providers.python.estimator_binding_pyapi_door import estimator_binding_mode
+from bindings.estimator_binding_pyapi_door import estimator_binding_mode
 from x_metrics.descriptor_schema import MP_MODE, MP_VENDOR
 
 

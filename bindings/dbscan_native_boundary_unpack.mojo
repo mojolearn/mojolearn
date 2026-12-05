@@ -5,7 +5,7 @@
 # bindings/dbscan_native_boundary_pack.mojo. (The two were
 # bindings/dbscan_native_boundary_door.mojo.)
 from std.python import PythonObject
-from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_once
+from bindings.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_once
 from core.dbscan_native_api import DBSCAN_NATIVE_ABI, DBSCAN_NATIVE_COUNT, DBSCAN_CAPABILITIES, DBSCANNativeDriver
 
 

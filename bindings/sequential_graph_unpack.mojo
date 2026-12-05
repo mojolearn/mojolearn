@@ -12,7 +12,7 @@ uploads it and builds its CSR views on the running column, once a call, at its f
 from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call
-from bindings.tensor_view import base_format, shape_text
+from core.tensor_view import base_format, shape_text
 from bindings.admitted_input_unpack import AdmittedBuf, AdmittedTypedPin, admit_view, admitted_typed_c
 from bindings.admitted_input_run import admitted_view_kind
 from autograd.model_descriptor import MODEL_GRAPH_MARK

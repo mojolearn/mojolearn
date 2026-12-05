@@ -31,8 +31,8 @@ from core.entry_table import EntryRef, entry_ref_unresolved
 from core.samba_entry_table import SambaEntryKey, samba_ref, samba_vendor_word, SAMBA_TABLE_TRAINING
 from core.function_device import FunctionDevice, function_device_decide
 from core.ordered_gradient_sum_host import ordered_gradient_sum_cpu
-from providers.python.device_route_boundary_door import device_unpack
-from bindings.parallel_mlp_native_run import (
+from bindings.device_route_boundary_door import device_unpack
+from core.parallel_mlp_native_run import (
     mlp_registry_extent, mlp_ordered_fold, mlp_fold_on_host, mlp_shards_admit, mlp_fold_admit,
     mlp_tensor_count_admit,
 )

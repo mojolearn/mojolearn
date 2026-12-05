@@ -64,7 +64,7 @@ from bindings.admitted_input_unpack import admit_c_view
 from bindings.classical_exceptions_door import classical_not_fitted_class
 from bindings.causal_exception_unpack import causal_set_exception
 from bindings.optimizer_public_words_unpack import optimizer_python_error
-from providers.python.array_metadata_pyapi_door import array_shape_once
+from bindings.array_metadata_pyapi_door import array_shape_once
 from core.native_archive_scalar_text import archive_float_text
 from core.sequence_array_format import sequence_float_text
 

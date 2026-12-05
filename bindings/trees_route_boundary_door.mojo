@@ -36,9 +36,9 @@ from bindings.trees_keys_unpack import trees_keys
 from bindings.image_identity_entry_unpack import image_identity_entry_words
 from bindings.trees_public_inputs_door import trees_builtins
 from core.device_route import DEVICE_CPU, device_vendor_code, device_cpu_fast
-from providers.python.function_device_boundary_door import function_device_admit
+from bindings.function_device_boundary_door import function_device_admit
 from core.function_device import FunctionDevice, function_device_default
-from providers.python.device_route_boundary_door import (
+from bindings.device_route_boundary_door import (
     device_admit, device_binding_held, device_binding_device, device_binding_keep, device_cpu_connect_late,
     device_route_clear,
 )

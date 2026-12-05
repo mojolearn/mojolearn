@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # The x_prep program of the native classifier owner (bindings/prep_classify_native.mojo),
 # door side (lane entangled-programs, 2026-11-12). The program itself is the typed
-# `ClsProgram` and its run the typed `cls_prog_run` (bindings/prep_classify_prog_run.mojo,
+# `ClsProgram` and its run the typed `cls_prog_run` (core/prep_classify_prog_run.mojo,
 # on the image's x_prep transport: route words, input choices, the run, the release
 # of its slots and the drop of stale resident copies). This door holds only the
 # Python owners of the caller buffers for the call's duration (UNPACK: the selected
@@ -20,16 +20,16 @@ from std.time import perf_counter_ns
 from bindings.arena_prog_native_door import _family_entries, _store, _is_rows
 from bindings.arena_owner_door import arena_pin, arena_unpin
 from bindings.arena_scope_door import arena_unpin_all
-from bindings.arena_cache_run import ArenaCachePut
+from core.arena_cache_run import ArenaCachePut
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.x_prep_native_owner_door import xprep_key, xprep_resident
 from bindings.x_prep_native_inputs_door import _values, _rows_fields, _dense_values
-from bindings.prep_classify_prog_run import (
+from core.prep_classify_prog_run import (
     ClsProgram, ClsRunInput, ClsRunPlan, ClsResident, ClsRunDone, CLS_IN_BUFFER, CLS_STAGE_WORDS,
     CLS_INPUT_RESIDENT, CLS_INPUT_DIRECT, cls_run_route, cls_host_words, cls_input_choice, cls_prog_run,
 )
 from bindings.x_prep_native_owner_door import xprep_take, xprep_address
-from bindings.x_prep_native_owner_run import xprep_r3
+from core.x_prep_native_owner_run import xprep_r3
 from core.env_switches import xprep_profile_on
 from bindings.scaler_route_unpack import (
     scaler_selection_held, scaler_selection_keep, scaler_route_refuse_fast, scaler_route_held,

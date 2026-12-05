@@ -5,7 +5,7 @@
 the token replacement, the reported offset_ and the kernel-error words, with the door's words."""
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from bindings.host_iforest_run import (
+from core.host_iforest_run import (
     host_iforest_want, host_iforest_check_trees, host_iforest_samples_auto, host_iforest_samples_count,
     host_iforest_samples_fraction, host_iforest_check_depth, host_iforest_features_count, host_iforest_features_fraction,
     host_iforest_contamination_auto, host_iforest_contamination, host_iforest_check_seed, host_iforest_refuse_option,

@@ -27,8 +27,8 @@ The string labels' encoding, the `fast` mode arm and the public float stay in Py
 column is Apple only.
 """
 from std.math import log
-from bindings.arena_prog_run import MetricProgramInput, metrics_plan_execute
-from bindings.mcls_classify_run import mc_proba_code, mc_proba_stages, mc_row_mean
+from core.arena_prog_run import MetricProgramInput, metrics_plan_execute
+from core.mcls_classify_run import mc_proba_code, mc_proba_stages, mc_row_mean
 from core.metrics_program_plan import MetricProgramPlan
 from core.native_descriptor_abi import NativeDescriptorCall
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
@@ -38,7 +38,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require, CPU_COLUMN_BUILD, check_cases_serial
 
 comptime LOG_LOSS_UNITS = 10
-comptime _ROW_LOGLOSS = 2  # bindings/mcls_classify_run.mojo
+comptime _ROW_LOGLOSS = 2  # core/mcls_classify_run.mojo
 comptime EPS32 = 1.1920928955078125e-07  # np.finfo(np.float32).eps
 
 

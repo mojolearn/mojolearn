@@ -25,10 +25,10 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from checks.native_tests.oracle_fixture import (
     OracleCase, oracle_read, oracle_index, oracle_check_out, oracle_refused, oracle_answered, widen,
 )
-from bindings.prep_encode_prog_run import EncProgram
-from bindings.prep_encode_cats_run import CatAuto
-from bindings.prep_encode_onehot_run import onehot_auto_drops, OH_DROP_NONE, OH_DROP_FIRST, OH_DROP_IF_BINARY
-from bindings.prep_labels_prog_run import LabelWords, LabelCats, lab_transform_stage, lab_inverse_stage
+from core.prep_encode_prog_run import EncProgram
+from core.prep_encode_cats_run import CatAuto
+from core.prep_encode_onehot_run import onehot_auto_drops, OH_DROP_NONE, OH_DROP_FIRST, OH_DROP_IF_BINARY
+from core.prep_labels_prog_run import LabelWords, LabelCats, lab_transform_stage, lab_inverse_stage
 from checks.native_tests.prep_enc_host import enc_host_run
 from checks.native_tests.prep_cls_host import arena_codes
 from checks.native_tests.prep_enc_cats_host import (
@@ -38,7 +38,7 @@ from checks.native_tests.prep_labels_host import word64, label_fit
 
 #: One file per public name of the family.
 comptime ENCODE_ORACLE_FILES = 3
-# bindings/prep_labels_prog_run.mojo `_lab_spec` kinds: <f4, <i4
+# core/prep_labels_prog_run.mojo `_lab_spec` kinds: <f4, <i4
 comptime _KIND_F32 = 0
 comptime _KIND_I32 = 1
 

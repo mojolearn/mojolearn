@@ -4,7 +4,7 @@
 # The shell hands over the binding `_bind` resolved for the model's numeric
 # mode; the public lifecycle runs around each operation here, and the
 # operation itself is the family's ADAPTER over the KMeans member
-# (providers/python/member_kmeans_boundary_door.mojo `kmeans_public_fit` /
+# (bindings/member_kmeans_boundary_door.mojo `kmeans_public_fit` /
 # `kmeans_public_query`: UNPACK -> member_call -> PACK as views; lane
 # typed-core-L4, wave 4, 2026-12-04).
 # TOMBSTONE: the door's own KMeans fit / query / score implementation
@@ -13,15 +13,15 @@
 # center owner) deleted 2026-12-04 by lane typed-core-L4 (same kernels, same
 # outputs through the member); code recoverable at f2ed0dbf1e.
 from std.python import Python, PythonObject
-from providers.python.family_public_lifecycle_pyapi_door import family_lifecycle_begin, family_lifecycle_finish
-from providers.python.family_public_lifecycle_run import FamilyLifecycle
-from bindings.operation_names_kmeans import (
+from bindings.family_public_lifecycle_pyapi_door import family_lifecycle_begin, family_lifecycle_finish
+from bindings.family_public_lifecycle_run import FamilyLifecycle
+from core.operation_names_kmeans import (
     KMEANS_OPN_FAMILY_KMEANS_FIT, KMEANS_OPN_FAMILY_KMEANS_FIT_PREDICT, KMEANS_OPN_FAMILY_KMEANS_FIT_TRANSFORM,
     KMEANS_OPN_FAMILY_KMEANS_PREDICT, KMEANS_OPN_FAMILY_KMEANS_TRANSFORM, KMEANS_OPN_FAMILY_KMEANS_GETSTATE,
     KMEANS_OPN_FAMILY_KMEANS_SETSTATE, KMEANS_OPN_FAMILY_KMEANS_SCORE)
-from providers.python.neighbors_public_lifecycle_pyapi_door import neighbors_public_end, neighbors_public_refusal
+from bindings.neighbors_public_lifecycle_pyapi_door import neighbors_public_end, neighbors_public_refusal
 from bindings.kmeans_owner_boundary_door import kmeans_owner_getstate, kmeans_owner_setstate
-from providers.python.member_kmeans_boundary_door import (
+from bindings.member_kmeans_boundary_door import (
     kmeans_public_fit, kmeans_public_query,
     KMEANS_PUBLIC_FIT, KMEANS_PUBLIC_FIT_PREDICT, KMEANS_PUBLIC_FIT_TRANSFORM,
     KMEANS_PUBLIC_PREDICT, KMEANS_PUBLIC_TRANSFORM, KMEANS_PUBLIC_SCORE,

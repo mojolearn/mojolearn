@@ -16,9 +16,9 @@ from bindings.py_balanced import py_call, py_type, py_get, py_setitem
 from bindings.causal_model_config_door import model_dict, model_plain, model_string, model_sequence, model_integer
 from bindings.causal_checkpoint_door import checkpoint_array
 from bindings.neural_block_admission_door import neural_array_slots
-from providers.python.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter, AdmittedBorrowedBuffer
-from providers.python.autograd_import_frontend_pyapi_door import _import
-from providers.python.autograd_program_pyapi_door import ops_imported_run_py
+from bindings.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter, AdmittedBorrowedBuffer
+from bindings.autograd_import_frontend_pyapi_door import _import
+from bindings.autograd_program_pyapi_door import ops_imported_run_py
 from core.shared_slot import SharedSlot
 from bindings.py_optional import py_or_none
 

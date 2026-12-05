@@ -40,7 +40,7 @@ FAMILIES = (("mojolearn._prep_maxabs", "_PrepBase"), ("mojolearn._prep_robust", 
 # their parameters (found by the same rule; none is a NumericModeMixin).
 # The resample results are not here: their constructors are one call to the
 # resample owner's native result initializer (family_rs_result_initialize,
-# providers/python/resample_public_pyapi_pack.mojo), which admits releases itself.
+# bindings/resample_public_pyapi_pack.mojo), which admits releases itself.
 # The shuffle and leave-P splitters were the extras; they left the table when their
 # native constructor took over their fields and `device` (eb852fc947, 72500e5210).
 EXTRAS = ()

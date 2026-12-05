@@ -18,7 +18,7 @@ from std.python import Python, PythonObject
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from chem.native_entry import CHEM_NATIVE_API
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 
 # TOMBSTONE: the by-name `chem_run` export (made unnecessary: the door calls operation 0 of this image's typed table

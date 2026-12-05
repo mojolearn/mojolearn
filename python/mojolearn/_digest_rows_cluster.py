@@ -7,7 +7,7 @@ a class; moved verbatim from `_digest_fields.py` (lane py-algo-a3,
 from . import _digest_fields
 
 EXTRA_BY_NAME = {
-    # clustering (bindings/cluster_fit_public_native_pack.mojo, providers/python/member_xcluster_boundary_door.mojo)
+    # clustering (bindings/cluster_fit_public_native_pack.mojo, bindings/member_xcluster_boundary_door.mojo)
     "BisectingKMeans": ("_tree_centers",),
     "BayesianGaussianMixture": ("_full_pchol", "_log_consts", "_score_words"),
 }

@@ -21,7 +21,7 @@ def _package_source(filename):
 
 def _cluster_lifecycle():
     """The cluster lifecycle's UNPACK and PACK files (one door until the split), by-name."""
-    return ''.join(_door('providers/python/cluster_public_lifecycle_pyapi_%s.mojo' % part) for part in ('unpack', 'pack'))
+    return ''.join(_door('bindings/cluster_public_lifecycle_pyapi_%s.mojo' % part) for part in ('unpack', 'pack'))
 
 
 def test_selected_frontdoors_delegate_binding_admission_after_native_entry():
@@ -55,7 +55,7 @@ def test_selected_frontdoors_delegate_binding_admission_after_native_entry():
     assert len(checked) == sum(len(methods) for classes in expected.values() for methods in classes.values())
 
 def test_one_shared_admission_helper_keeps_explicit_internal_arguments():
-    source = (ROOT / 'providers/python/estimator_binding_pyapi_door.mojo').read_text()
+    source = (ROOT / 'bindings/estimator_binding_pyapi_door.mojo').read_text()
     assert 'if len(args) == 0 or args[0] is not None:' in source
     assert 'estimator_binding(model, name, context)' in source
     family = (ROOT / 'bindings/family_native_door.mojo').read_text()
@@ -129,7 +129,7 @@ def test_import_connection_unwraps_host_proxy_without_attribute_callback(monkeyp
 
 
 def test_native_admission_preserves_mode_check_and_live_host_replacement():
-    source=(ROOT/'providers/python/estimator_binding_pyapi_door.mojo').read_text()
+    source=(ROOT/'bindings/estimator_binding_pyapi_door.mojo').read_text()
     assert 'context["family_binding_offerings"][name][selected_mode]' in source
     # bc9d3e04b8: the live sys.modules slot is read from the caller's admitted sys module. Since lane dw-core
     # (2026-11-20) the selection below runs when an estimator's binding route resolves (first operation, a new

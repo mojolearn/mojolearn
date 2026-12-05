@@ -214,7 +214,7 @@ def gp_kernel_operation(kernel: PythonObject, operation: Int, args: PythonObject
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.classical_arrays_door import classical_is_array
-from providers.python.array_metadata_pyapi_door import array_slot_once, array_owner_once
+from bindings.array_metadata_pyapi_door import array_slot_once, array_owner_once
 from bindings.native_buffer_owner_pack import native_buffer_view, native_storage_allocate
 from bindings.native_scalar_decode_unpack import native_scalar_buffer
 from bindings.native_numpy_metadata_unpack import native_numpy_dtype
@@ -223,7 +223,7 @@ from bindings.sequential_admission_door import _one_of
 from bindings.native_owner_lifetime_door import native_release_admit, native_release_weakrefs
 from bindings.py_balanced import py_get, py_setitem
 from bindings.gp_keys_unpack import gp_keys
-from bindings.operation_names_gp import (
+from core.operation_names_gp import (
     GP_OPN_FAMILY_GP_KERNEL_INITIALIZE, GP_OPN_FAMILY_GP_KERNEL_ADD, GP_OPN_FAMILY_GP_KERNEL_MUL,
     GP_OPN_FAMILY_GP_KERNEL_REPR, GP_OPN_FAMILY_GP_KERNEL_N_DIMS, GP_OPN_FAMILY_GP_KERNEL_THETA,
     GP_OPN_FAMILY_GP_KERNEL_BOUNDS)

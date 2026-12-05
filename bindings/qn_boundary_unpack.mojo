@@ -4,7 +4,7 @@
 # (`qn_fit_unpack`, `qn_predict_unpack`, `qn_predict_pack` here and
 # bindings/qn_boundary_pack.mojo `qn_fit_pack`) were deleted by lane
 # typed-core-L1 wave 4h (code recoverable at that commit's parent): they run
-# on QNRegressor's member, providers/python/member_qn_regressor_boundary_door.mojo.
+# on QNRegressor's member, bindings/member_qn_regressor_boundary_door.mojo.
 from core.mode_answer import MODE_FAMILY_LINEAR, answer_mode_word
 from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import native_loaded_module
@@ -14,7 +14,7 @@ from core.estimators_entry_table import (
 )
 from core.entry_table import EntryRef, entry_ref_word
 from core.device_route import DeviceRoute, device_mode_code, device_route_plan, device_route_admit
-from providers.python.device_route_boundary_door import (
+from bindings.device_route_boundary_door import (
     DeviceRouteOwner, device_route_held, device_route_keep, device_route_value, device_request,
     device_cpu_connect_late,
 )

@@ -5,7 +5,7 @@ from bindings.mode_answer_door import answer_mode_object
 from std.python import PythonObject
 from bindings.py_balanced import py_call, py_type
 from bindings.optimizer_descriptor_boundary_door import optimizer_native_mode
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_factory_once, neural_descriptor_execute
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_connect_factory_once, neural_descriptor_execute
 from training.optimizer_native_api import OPTIMIZER_NATIVE_ABI, OPT_NATIVE_COUNT, OPT_NATIVE_VENDOR
 from training.optimizer_native_extra import TRAINING_VENDOR_NONE
 from core.device_route import device_vendor_word

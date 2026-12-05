@@ -26,7 +26,7 @@ from bindings.native_identity_key_door import NativeIdentityKey
 from bindings.native_prepared_owner_unpack import prepared_get, prepared_put, prepared_drop
 from bindings.py_model_records import records_open, model_generation
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_fields, py_contains
-from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider
+from bindings.neural_descriptor_pyapi_door import NeuralDescriptorProvider
 from bindings.sequential_arrays_door import sequential_array, sequential_address, sequential_descriptor
 from bindings.xseq_native_common_door import (
     XI32P, xseq_route, XseqRoute, xseq_base, xseq_input, xseq_zeros,
@@ -34,7 +34,7 @@ from bindings.xseq_native_common_door import (
     xseq_neural_provider,
 )
 from bindings.admitted_sequence_door import admit_nd_f32
-from providers.python.xseq_public_lifecycle_pyapi_door import xseq_public_labels, xseq_private_input
+from bindings.xseq_public_lifecycle_pyapi_door import xseq_public_labels, xseq_private_input
 from core.xseq_marshal import xseq_codes_f32, xseq_take_native
 from sequence.perf3_seq_resident_words import seq_resident_token
 from sequence.xseq_neural_run import (
@@ -206,7 +206,7 @@ def _rnn_optimizer(name: PythonObject, options: PythonObject, context: PythonObj
 #
 # The per-model packed-weight records (`_record_get`, `_record_put`, `_record_put_token`,
 # `_xseq_params_frozen`, `_RNN_PARAMS_SLOT`) were read only by the recurrent and MLP predict
-# doors; both now run on the member state the model holds (providers/python/member_rnn_boundary_door.mojo,
+# doors; both now run on the member state the model holds (bindings/member_rnn_boundary_door.mojo,
 # member_mlp_boundary_door.mojo: lane typed-core-L7 waves 4c and 4e), so they are deleted.
 
 
@@ -458,7 +458,7 @@ def _rnn_class_weights(fields: PythonObject, target: PythonObject, n: Int, steps
 
 # TOMBSTONE (not an experiment): the recurrent public fit and predict (`_rnn_fit_op`, `_rnn_fit_full`,
 # `_rnn_run`, `_rnn_run_options`, `xseq_rnn`) moved to the member (lane typed-core-L7 wave 4e):
-# providers/python/member_rnn_boundary_door.mojo (UNPACK, PACK) and sequence/sequence_member.mojo
+# bindings/member_rnn_boundary_door.mojo (UNPACK, PACK) and sequence/sequence_member.mojo
 # MEMBER_FIT_OPTIONS (RUN); `_bidi_count` is sequence/xseq_neural_run.mojo xseq_run_rnn_param_count_dirs.
 
 
@@ -617,7 +617,7 @@ def _rnn_target(model: PythonObject, fields: PythonObject, y_source: PythonObjec
 
 
 # TOMBSTONE (not an experiment): the streamed recurrent fit (`_rnn_fit_source`, fit(source=) /
-# partial_fit(source=)) moved to the member (lane typed-core-L7 wave 4f): providers/python/member_rnn_boundary_door.mojo
+# partial_fit(source=)) moved to the member (lane typed-core-L7 wave 4f): bindings/member_rnn_boundary_door.mojo
 # `_rnn_public_fit_source` (UNPACK, PACK) and sequence/sequence_member.mojo `_fit_stream` (RUN).
 
 
@@ -700,7 +700,7 @@ def _mlp_layer_copy(params: PythonObject, offset: Int, shape: PythonObject, coun
 
 # TOMBSTONE (not an experiment): the public MLP fit / partial_fit / predict door (`_mlp_checkpoint_vector`,
 # `_mlp_fit`, `_mlp_forward`, `xseq_mlp`, the `xseq_mlp_packed_v1` record) moved to the MLP member and its
-# public door, providers/python/member_mlp_boundary_door.mojo (lane typed-core-L7, wave 4c); the old code is
+# public door, bindings/member_mlp_boundary_door.mojo (lane typed-core-L7, wave 4c); the old code is
 # recoverable at the parent of that commit.
 
 

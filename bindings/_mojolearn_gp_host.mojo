@@ -51,7 +51,7 @@ from gaussian_process.gp_member import gp_member_publish
 from bindings.py_balanced import py_setattr
 from gaussian_process.gp_native_host import GPHostKernels
 from core.shared_slot import SharedSlot
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from core.experiment_guards_kernel import KERNEL_GUARDS_OK
 from std.os import abort
 from std.python import Python, PythonObject

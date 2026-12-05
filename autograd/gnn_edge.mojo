@@ -5,7 +5,7 @@
 # Session codes 300..309 (python/mojolearn/ops.py, the ops door; 303..309 reserved for this family), tested by
 # OpsSession._op_run_tensors (autograd/ops_api.mojo) on its no-match path, after every other operation's test, so
 # no existing operation pays a compare. Frontend codes are 1000 + the session code
-# (autograd/autograd_ops_frontend_run.mojo), unpacked by providers/python/autograd_ops_frontend_pyapi_door.mojo only
+# (autograd/autograd_ops_frontend_run.mojo), unpacked by bindings/autograd_ops_frontend_pyapi_door.mojo only
 # where every older name has failed. A Program captures and replays them like every operation
 # (autograd/program.mojo PROGRAM_MAX_CODE); dmpnn's last integer is its dropout counter, which a training replay
 # advances from the captured one each step (autograd/program_replay_metadata.mojo, resolved once per fit).

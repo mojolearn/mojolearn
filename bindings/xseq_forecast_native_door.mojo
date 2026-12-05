@@ -27,12 +27,12 @@ from bindings.classical_pandas_door import classical_admit_value, native_pandas_
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_exceptions_door import classical_require_fitted
 from bindings.sequential_admission_door import _one_of
-from providers.python.autoarima_lifecycle_pyapi_door import _fields
-from providers.python.array_metadata_pyapi_door import ArrayPin, array_shape_once, array_metadata_once
-from providers.python.arima_buffer_pyapi_door import ArimaBuffer, arima_buffer
-from providers.python.forecast_initialize_pyapi_pack import forecast_initialize
-from providers.python.forecast_matrix_pyapi_door import forecast_matrix
-from providers.python.forecast_owner_pyapi_unpack import forecast_commit
+from bindings.autoarima_lifecycle_pyapi_door import _fields
+from bindings.array_metadata_pyapi_door import ArrayPin, array_shape_once, array_metadata_once
+from bindings.arima_buffer_pyapi_door import ArimaBuffer, arima_buffer
+from bindings.forecast_initialize_pyapi_pack import forecast_initialize
+from bindings.forecast_matrix_pyapi_door import forecast_matrix
+from bindings.forecast_owner_pyapi_unpack import forecast_commit
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_fields, py_contains
 from bindings.forecast_device_door import forecast_finite, forecast_positive_host
 from bindings.xseq_native_common_door import (
@@ -57,7 +57,7 @@ from bindings.member_held_view_door import (
     member_held_object_view,
 )
 from bindings.member_held_owner_unpack import member_held_type_ready
-from providers.python.device_route_boundary_door import DeviceRouteOwner
+from bindings.device_route_boundary_door import DeviceRouteOwner
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
     MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_EXPORT, MEMBER_SERIES_MAJOR, MEMBER_FIT_CHECKED,
@@ -850,7 +850,7 @@ def xseq_forecast(model: PythonObject, operation: Int, name: PythonObject, args:
     classical_connect_numpy(py_item(context, nk[].k_xseq_lifecycle_context))
     if operation < XSEQ_OPN_THETA_INITIALIZE:
         if operation >= XSEQ_OPN_VAR_INITIALIZE:
-            # providers/python/forecast_matrix_pyapi_door.mojo (another family) takes the name.
+            # bindings/forecast_matrix_pyapi_door.mojo (another family) takes the name.
             return forecast_matrix(model, String(py=name), args, context)
         return _forecast_unknown(model, String(py=name), args, context)
     # One block of four codes per kind: initialize, forecast, fit, predict.

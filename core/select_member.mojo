@@ -85,7 +85,7 @@ bookkeeping; the programs are the family's.
 """
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy, bitcast
-from bindings.x_prep_native_owner_run import XprepRunInput
+from core.x_prep_native_owner_run import XprepRunInput
 from x_prep.prep_stateless_native_run import PrepLayout, OP_GATHER_COLS, _variance_program, _place_scratch
 from core.preprocessing_program import prep_program_stage as _stage
 from core.prep_x_record import _execute as prep_execute, _execute_at as prep_execute_at, PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH
@@ -98,17 +98,17 @@ from core.prep_member import _whole as prep_whole, _rows as prep_rows
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.host_zero_arena import HostZeroArena
-from bindings.prep_encode_prog_run import EncProgram
-from bindings.prep_encode_select_run import (
+from core.prep_encode_prog_run import EncProgram
+from core.prep_encode_select_run import (
     ScoreClassif, ScorePearson, ScorePlan, score_classif_stage, score_pearson_stage, score_topk_stage,
 )
-from bindings.prep_encode_cats_run import CatBlock
-from bindings.prep_select_run import (
+from core.prep_encode_cats_run import CatBlock
+from core.prep_select_run import (
     mi_check_neighbors, mi_check_shape, mi_class_count_stage, mi_int_words, mi_class_check, mi_stage, MiProgram,
 )
 # Lane L6g: the public mutual_info_* with discrete columns (`_fit_mi_discrete`).
-from bindings.prep_select_run import mi_columns, mi_gather_stage, mi_discrete_check, mi_scatter
-from bindings.prep_encode_cats_run import CatFit, cat_fit_stage, cat_auto_held, cat_auto_state
+from core.prep_select_run import mi_columns, mi_gather_stage, mi_discrete_check, mi_scatter
+from core.prep_encode_cats_run import CatFit, cat_fit_stage, cat_auto_held, cat_auto_state
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_CAN_CLASSIFIER,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_OUTPUTS,
@@ -191,8 +191,8 @@ comptime SELECT_SCORES_IN_ARENA = 1125899906842624
 # target's class counts, known only after the member's class-count run, are written into the given program's count
 # words (`_kbest_counts_into`: the words `mi_stage` puts first). Only a caller in THIS image may set it: the struct's
 # layout is this build's (the public score functions and mutual_info_*, which run the member compiled into their own
-# image: providers/python/member_prep_route_unpack.mojo `prep_function_route`; SelectKBest's fit, whose never-held
-# state runs on that same local member: providers/python/select_public_door.mojo `kbest_public_fit`, wave 7 round 1
+# image: bindings/member_prep_route_unpack.mojo `prep_function_route`; SelectKBest's fit, whose never-held
+# state runs on that same local member: bindings/select_public_door.mojo `kbest_public_fit`, wave 7 round 1
 # R1-PREP). Without it the FIT builds as before.
 comptime SELECT_PROGRAM_GIVEN = 2251799813685248
 
@@ -609,7 +609,7 @@ def _fit_variance(slot: _Slot, call: _Call) raises:
         # under SELECT_EXPORT_REFUSED (the public door published both before raising); the next fit, import or
         # free clears them.
         # scikit-learn's wording, with its one-sample note. The public adapter rebuilds the threshold's text with
-        # Python's own format(threshold, ".5f") (providers/python/select_public_door.mojo); `_fixed5` serves the
+        # Python's own format(threshold, ".5f") (bindings/select_public_door.mojo); `_fixed5` serves the
         # native callers.
         var message = "No feature in X meets the variance threshold " + _fixed5(threshold)
         if n == 1:

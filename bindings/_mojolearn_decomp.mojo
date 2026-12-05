@@ -34,7 +34,7 @@ from decomposition.mojolearn_decomp_run import (
 # `_f32_ptr` of the estimators binding (glm/mojolearn_estimators_run.mojo) was a
 # one-line call of `core.hostptr.f32_ptr`; the moved entries call it directly.
 from core.hostptr import f32_ptr as _f32_ptr
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from decomposition.pca_native_device import PCA_DEVICE_API
 from decomposition.tsvd_native_device import TSVD_DEVICE_API
 from bindings.device_plan_binding_pack import device_plan_log_binding, device_plan_native_api_v1_binding

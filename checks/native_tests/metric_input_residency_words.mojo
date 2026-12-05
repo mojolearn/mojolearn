@@ -17,10 +17,10 @@ the cause from the refusal (case 2).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from bindings.arena_prog_run import (
+from core.arena_prog_run import (
     METRIC_TEMP_BITS, METRIC_SOURCE_INPUTS, metric_input_temp, metric_source_word, metric_input_source,
 )
-from bindings.metric_store_refusal import metric_store_refusal
+from core.metric_store_refusal import metric_store_refusal
 
 comptime CASES = 3
 

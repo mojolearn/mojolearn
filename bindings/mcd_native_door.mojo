@@ -15,7 +15,7 @@
 # Since lane typed-core-L5 wave 5 this file is the entry, the lifecycle, the
 # contamination check and elliptic_score's accuracy step only; fit and the
 # queries are the XDecomp member's public door (`mcd_public_fit`,
-# `mcd_public_query`, providers/python/member_xdecomp_boundary_door.mojo).
+# `mcd_public_query`, bindings/member_xdecomp_boundary_door.mojo).
 from std.python import Python, PythonObject
 from bindings.py_c_entry import c_entry_args
 from bindings.native_loaded_module_door import native_loaded_module
@@ -36,7 +36,7 @@ from bindings.public_lifecycle_owner_door import lifecycle_end
 from bindings.decomp_kit_native_door import (
     decomp_entries_routed, decomp_kit_device_operation, decomp_kit_numeric_mode_used, decomp_is_a,
 )
-from bindings.mcd_run import mcd_check_contamination
+from core.mcd_run import mcd_check_contamination
 from bindings.py_scalars import builtin_types
 from bindings.mcd_keys_unpack import (
     mcd_keys,
@@ -50,7 +50,7 @@ from bindings.mcd_keys_unpack import (
 )
 from bindings.py_keys import py_op_code
 from bindings.py_balanced import py_item
-from providers.python.member_xdecomp_boundary_door import mcd_public_fit, mcd_public_query
+from bindings.member_xdecomp_boundary_door import mcd_public_fit, mcd_public_query
 
 #: The classes this door's errors raise (its ladder before typed-core-L6: these, ZeroDivisionError, else ValueError).
 comptime _MCD_ERRORS = ERR_PENDING | ERR_TYPE | ERR_NOT_IMPLEMENTED | ERR_ATTRIBUTE | ERR_IMPORT | ERR_RUNTIME | ERR_ZERO_DIVISION
@@ -58,8 +58,8 @@ comptime _MCD_ERRORS = ERR_PENDING | ERR_TYPE | ERR_NOT_IMPLEMENTED | ERR_ATTRIB
 
 # TOMBSTONE-NOTE (lane typed-core-L5, wave 5): `mcd_fit`, `mcd_operation`'s query body, `_fitted`, `_support_pack`,
 # `_labels_pack`, `_check_fitted` and `_name` are gone: every MinCovDet / EllipticEnvelope operation is the public
-# door's `mcd_public_fit` / `mcd_public_query` over the XDecomp member (providers/python/member_xdecomp_boundary_door.mojo,
-# core/xdecomp_member.mojo kind 14: the same bindings/mcd_run.mojo steps over the same kit); `_typed` moved there
+# door's `mcd_public_fit` / `mcd_public_query` over the XDecomp member (bindings/member_xdecomp_boundary_door.mojo,
+# core/xdecomp_member.mojo kind 14: the same core/mcd_run.mojo steps over the same kit); `_typed` moved there
 # verbatim as `mcd_typed`. Recoverable at the parent of the switch commit.
 
 

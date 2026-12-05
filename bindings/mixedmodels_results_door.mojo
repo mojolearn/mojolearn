@@ -19,7 +19,7 @@ from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_call
 from bindings.family_raw_attr_pack import family_raw_get, family_raw_get_or
 from bindings.mixedmodels_unpack import MmArr, mm_vec, mm_mat, mm_f64_out, mm_float
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_execute
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_execute
 from bindings.mixedmodels_route_door import mm_call_device, mm_provider
 from mixedmodels.common import mm_normal_quantile
 from mixedmodels.plan import (

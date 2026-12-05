@@ -31,16 +31,16 @@ from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_setattr, py_setitem
 from bindings.py_attr import py_attr
-from bindings.tensor_view import shape_text
+from core.tensor_view import shape_text
 from bindings.admitted_input_unpack import (
     AdmittedBuf, AdmittedTypedPin, admit_view, admitted_typed_c, admitted_unfilled,
 )
 from bindings.admitted_input_run import admitted_view_kind
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.host_finite_scan import host_all_finite_f32, host_any_inf_f32
-from providers.python.function_device_boundary_door import function_device_admit
-from providers.python.estimator_binding_pyapi_door import estimator_binding_device, _selected_mode
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
+from bindings.function_device_boundary_door import function_device_admit
+from bindings.estimator_binding_pyapi_door import estimator_binding_device, _selected_mode
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from statespace.native_abi import STATESPACE_NATIVE_ABI, STATESPACE_NATIVE_COUNT, STATESPACE_OP_RUN_WORDS
 from statespace.request import (
     KalmanRequest, SS_OP_FILTER, SS_OP_SMOOTH, SS_OP_LOGLIK, SS_OP_INFO, SS_OP_UC_FIT, SS_KIND_LINEAR, SS_KIND_EKF,

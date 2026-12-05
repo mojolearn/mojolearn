@@ -68,8 +68,8 @@ def _xl_sgd_auto_sum(batch_size: PythonObject, loss: PythonObject, learning_rate
 # TOMBSTONE (lane typed-core-L1, wave 4g, 2026-12-04): `_xl_sgd_build`,
 # `xl_fit_sgd_regressor_unpack` and `xl_fit_one_class_unpack` are deleted: the
 # six Sgd classes fit on core/sgd_member.mojo (the same request words,
-# providers/python/member_sgd_boundary_door.mojo `sgd_member_words`;
-# providers/python/member_xlinear_boundary_door.mojo `xl_sgd_public_fit`).
+# bindings/member_sgd_boundary_door.mojo `sgd_member_words`;
+# bindings/member_xlinear_boundary_door.mojo `xl_sgd_public_fit`).
 # Code recoverable at the parent of this commit.
 # The batch-size words it built moved with it; its inline marker is kept here:
     # TOMBSTONE: MOJOLEARN_SGD_BATCH_SUM (env override, the B arm of MOJOLEARN_SGD_AUTO_STEPS_256_OFF, whose old path was
@@ -92,6 +92,6 @@ def _xl_class_codes(model: PythonObject, source: PythonObject, n: Int, context: 
 
 
 # TOMBSTONE (lane typed-core-L1, wave 4f, 2026-12-04): `xl_fit_ridge_classifier_unpack` is deleted:
-# RidgeClassifier.fit runs on its XLinear member (providers/python/member_xlinear_boundary_door.mojo
+# RidgeClassifier.fit runs on its XLinear member (bindings/member_xlinear_boundary_door.mojo
 # `xl_ridge_classifier_public_fit`; the device fold and the class-weight table moved in as member routes).
 # Code recoverable at 0d7b756748.

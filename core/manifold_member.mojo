@@ -129,8 +129,8 @@ from x_ann.mani_umap_run import (
     umap_init_shape_matches, umap_init_shape_refusal, umap_check_init_finite,
 )
 from std.memory import bitcast
-from bindings.mani_kit_run import MRun, MImage
-from bindings.mani_umap_init_run import umap_random_start_run, umap_pca_start_run
+from core.mani_kit_run import MRun, MImage
+from core.mani_umap_init_run import umap_random_start_run, umap_pca_start_run
 from core.member_abi import (
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_HOME_DEVICE, MEMBER_I32, MEMBER_I64,
     MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES, MEMBER_F64,
@@ -140,7 +140,7 @@ from core.metrics_store_ref import metrics_store_find, METRICS_STORE_PREFIX
 from core.member_scope_rows import MemberScopeRows, member_scope_rows_in, member_scope_rows_done_in
 from core.admitted_rows_gather import admitted_gather_rows_f32, ARG_OUT_OF_RANGE
 from core.fold_x_word import fold_x_word
-from bindings.arena_cache_run import arena_cache_free
+from core.arena_cache_run import arena_cache_free
 from core.neighbors_entry_table_umap import umap_rows_read_call
 
 comptime MANIFOLD_KIND_UMAP = 0
@@ -150,7 +150,7 @@ comptime MANIFOLD_INIT_RANDOM = 1
 comptime MANIFOLD_INIT_PCA = 2
 comptime MANIFOLD_INIT_ARRAY = 3
 #: 'multi_component' (module docstring, word 20). Its route carries `MEMBER_CAN_NOTICES` in `route.flags`
-#: (providers/python/member_manifold_boundary_door.mojo): the capability answer of such a plan alone.
+#: (bindings/member_manifold_boundary_door.mojo): the capability answer of such a plan alone.
 comptime MANIFOLD_INIT_COMPONENTS = -1
 #: `_start`'s answer for 'multi_component' (no start address is -1: 0 is 'spectral', the others are addresses).
 comptime MF_START_COMPONENTS = -1

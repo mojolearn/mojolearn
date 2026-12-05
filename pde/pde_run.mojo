@@ -15,7 +15,7 @@ The door calls each check at the place its old reader made it, so a call with se
 the same one, in the same words, as before. The native checks (pde/checks/pde_suite.mojo) build their requests with
 the same `pde_<op>_plan` functions. No Python object, no module state.
 """
-from bindings.tensor_view import shape_text
+from core.tensor_view import shape_text
 from pde.pde_body import (
     PDE_BC_PERIODIC, PDE_BC_DIRICHLET, PDE_BC_NEUMANN, PDE_SW_PERIODIC, PDE_SW_WALL, PDE_SW_EXTRAP,
 )

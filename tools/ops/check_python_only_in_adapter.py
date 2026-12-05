@@ -7,7 +7,8 @@ offending code line, rc 2 on a usage or git error. Run from anywhere inside the 
 A finding is a TRACKED `.mojo` file (`git ls-files`, the index of the worktree this script lives in)
 outside the adapter trees and the non-shipping trees
 
-    bindings/  providers/python/          (the Python adapter)
+    bindings/                             (the Python adapter's one tree; providers/python/ folded into
+                                          it, lane SPLIT 2026-12-05: a file there now is NOT exempt)
     tests/  bench/  experiments/          (never built into the package)
 
 whose CODE, with comments, docstrings and string literals blanked, either
@@ -21,13 +22,13 @@ With --adapter-imports it ALSO fails on the import direction (a core file depend
 import statement, in code, of a module of bindings/ or providers/python/: `from bindings.x import`,
 `import bindings.x`, `from bindings import x`, and a bare `from x import` / `import x` that the build's include
 roots (`-I . -I bindings`, the binding compile lines) resolve into bindings/ because the repository root has no `x`
-module or package. Not yet in tools/ops/merge_checks.sh: at the head that added it (w7-MOVE-PREP) 335 statements
-fail, every one of them resolved by the Python adapter move (the Python-free targets leave bindings/ for the core
-side, tools/ops/python_adapter_move_map.tsv) except checks/native_tests/neural_entry.mojo's two image-root imports;
-it is wired in when it passes.
+module or package. In tools/ops/merge_checks.sh as `adapter` since lane SPLIT (2026-12-05): at the head that added
+it (w7-MOVE-PREP) 335 statements failed; the Python adapter move (tools/ops/python_adapter_move_map.tsv) took the
+Python-free targets out of bindings/ to the core side, and the two image-root imports of
+checks/native_tests/neural_entry.mojo moved with their cases to tests/native/neural_entry_embedding.mojo.
 
 There is NO allow list and no baseline: one finding fails. What it does not do (tools/python_free_dirs.sh
-keeps doing it): the boundary naming inside bindings/ and providers/python/, the RUN-module list, the
+keeps doing it): the boundary naming inside bindings/, the RUN-module list, the
 "no non-boundary file imports a boundary module" check, and untracked files.
 
 The files are split over every core (one worker per core from os.cpu_count(), chunks of files); the
@@ -43,7 +44,7 @@ import subprocess
 import sys
 
 #: The trees where Python may appear: the adapter and the trees that are never built into the package.
-EXEMPT_PREFIXES = ("bindings/", "providers/python/", "tests/", "bench/", "experiments/")
+EXEMPT_PREFIXES = ("bindings/", "tests/", "bench/", "experiments/")
 
 IMPORT_RE = re.compile(
     r"^[ \t]*(?:from[ \t]+(?:(?:std\.)?python|providers\.python)(?:\.[\w.]+)?[ \t]+import\b"
@@ -167,7 +168,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--root", default=None, help="the worktree root (default: this script's checkout)")
     ap.add_argument("--adapter-imports", action="store_true",
-                    help="also fail on a file outside the adapter importing a module of bindings/ or providers/python/")
+                    help="also fail on a file outside the adapter importing a module of bindings/ (or providers.python)")
     args = ap.parse_args()
     root = args.root or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
     try:
@@ -191,7 +192,7 @@ def main():
     hits.sort()
     if hits:
         names = sorted({h[0] for h in hits})
-        print("check_python_only_in_adapter: %d lines in %d files outside bindings/ and providers/python/ "
+        print("check_python_only_in_adapter: %d lines in %d files outside bindings/ "
               "(tests/, bench/, experiments/ exempt) import Python or name PythonObject%s:"
               % (len(hits), len(names), " or import the adapter" if bare is not None else ""))
         for rel, line, what, src in hits:

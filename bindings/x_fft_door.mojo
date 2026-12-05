@@ -37,16 +37,16 @@ from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_buffer_owner_pack import native_storage_allocate
 from bindings.py_balanced import py_call, py_type, py_setattr
 from bindings.py_attr import py_attr
-from bindings.tensor_view import TensorView, base_format, shape_text
+from core.tensor_view import TensorView, base_format, shape_text
 from bindings.admitted_input_unpack import (
     AdmittedBuf, AdmittedTypedPin, admit_view, admitted_typed_c, admitted_typed_output, admitted_unfilled,
     admitted_shape_tuple,
 )
 from bindings.admitted_input_run import admitted_view_kind
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from providers.python.function_device_boundary_door import function_device_admit
-from providers.python.estimator_binding_pyapi_door import estimator_binding_device, _selected_mode
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
+from bindings.function_device_boundary_door import function_device_admit
+from bindings.estimator_binding_pyapi_door import estimator_binding_device, _selected_mode
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from x_fft.native_abi import FFT_NATIVE_ABI, FFT_NATIVE_COUNT, FFT_OP_RUN_WORDS
 from x_fft.sht_plan import (
     sht_table, vsht_table, SHT_GRID_EQUIANGULAR, SHT_GRID_LEGENDRE_GAUSS, SHT_GRID_LOBATTO, SHT_NORM_ORTHO, SHT_NORM_FOUR_PI,

@@ -21,8 +21,8 @@
 # Defines read here: none. The text names MOJOLEARN_AFN_GEMM_EPILOGUE (the Apple
 # fast epilogue arm, operation 15, refused in words by a build without it) and
 # MOJOLEARN_NUMERIC_MODE (in a refusal's advice).
-from providers.python.estimator_binding_pyapi_door import estimator_binding, estimator_binding_device
-from providers.python.function_device_boundary_door import function_device_admit
+from bindings.estimator_binding_pyapi_door import estimator_binding, estimator_binding_device
+from bindings.function_device_boundary_door import function_device_admit
 from core.function_device import FunctionDevice, function_device_default
 from std.python import Python, PythonObject
 from std.os import getenv
@@ -30,14 +30,14 @@ from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.host_inference_scalars_door import host_inference_scalar
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_reuse, neural_descriptor_execute, neural_descriptor_entry
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_reuse, neural_descriptor_execute, neural_descriptor_entry
 from bindings.py_balanced import py_call, py_get, py_setitem, py_type, py_fields
 from bindings.family_common_unpack import family_repr, family_str, family_type_name, family_isinstance
 from bindings.family_common_pack import family_call
-from bindings.tensor_view import TensorView, shape_text
+from core.tensor_view import TensorView, shape_text
 from bindings.linalg_ops_buffers_unpack import lin_truth, lin_dtype_name
 from bindings.linalg_ops_buffers_run import lin_is_f32
-from bindings.linalg_ops_lowbit_run import (
+from core.linalg_ops_lowbit_run import (
     LIN_OP_GEMM_FUSED, LIN_OPERATION_COUNT, LIN_OP_GEMM, LIN_OP_GEMM_BF16, LIN_OP_GEMM_INT8, LIN_OP_QUANTIZE_INT8, LIN_OP_DEQUANTIZE_INT8,
     LIN_OP_GEMM_INT15, LIN_OP_QUANTIZE_INT15, LIN_OP_DEQUANTIZE_INT15, LIN_OP_TO_BF16, LIN_OP_FROM_BF16,
     LIN_OP_FROM_F16, LIN_OP_LINALG_NUMERIC_MODE, LIN_OP_LINALG_PROFILE_VERSION, LIN_OP_LOWBIT_PROFILE_VERSION,
@@ -52,7 +52,7 @@ from core.train_dev_pool import TRAIN_DEV_F32, TRAIN_DEV_I8, TRAIN_DEV_I32, TRAI
 from bindings.admitted_input_unpack import AdmittedBuf, AdmittedTypedPin, admitted_typed_once, admitted_typed_c, admitted_typed_output, admitted_unfilled, admit_typed, admitted_shape_tuple
 from bindings.linalg_keys_unpack import linalg_keys
 from bindings.py_balanced import py_item
-from bindings.operation_names_linops import (
+from core.operation_names_linops import (
     LINOPS_OPN_FAMILY_LIN_DEQUANTIZE_INT15, LINOPS_OPN_FAMILY_LIN_DEQUANTIZE_INT8, LINOPS_OPN_FAMILY_LIN_FROM_BF16,
     LINOPS_OPN_FAMILY_LIN_FROM_F16, LINOPS_OPN_FAMILY_LIN_MATMUL, LINOPS_OPN_FAMILY_LIN_MATMUL_BF16,
     LINOPS_OPN_FAMILY_LIN_MATMUL_FUSED, LINOPS_OPN_FAMILY_LIN_MATMUL_INT15, LINOPS_OPN_FAMILY_LIN_MATMUL_INT8,
@@ -127,7 +127,7 @@ def lin_connected_binding(context: PythonObject) raises -> PythonObject:
 
 # ---------------------------------------------------------------------------
 # `device=` of the linalg functions (lane vdf-linalg, 2026-11-24;
-# core/function_device.mojo, providers/python/function_device_boundary_door.mojo).
+# core/function_device.mojo, bindings/function_device_boundary_door.mojo).
 #
 # The linalg binding has both sides: the device kernels (`_mojolearn_linalg`,
 # gemm/linalg_dispatch.mojo, decomposition/linalg_public_device.mojo) and the
@@ -967,7 +967,7 @@ def lin_lowbit_dev(operation: Int, args: PythonObject, controls: PythonObject, b
 
 
 # lane vdf-linalg5: the device-array conversions mojolearn.lowbit packs and widens with
-# (providers/python/lowbit_weight_pyapi_door.mojo): the same entries as linalg's own device forms.
+# (bindings/lowbit_weight_pyapi_door.mojo): the same entries as linalg's own device forms.
 
 
 def lin_dev_widen_bf16(bits: PythonObject, binding: PythonObject, held: PythonObject,
@@ -1364,7 +1364,7 @@ def _lin_matmul_int15_dev(args: PythonObject, binding: PythonObject, held: Pytho
 
 def lin_lowbit_operation(operation: Int, var args: PythonObject, var context: PythonObject,
                          has_device: Bool = True) raises -> PythonObject:
-    # bw2-linalg: `operation` is a leaf code of bindings/operation_names_linops.mojo
+    # bw2-linalg: `operation` is a leaf code of core/operation_names_linops.mojo
     # (it was up to three String compares here and fifteen below).
     # Scalar controls may be NumPy scalar owners; exact numeric admission
     # precedes their native truth slots, including object-dtype rejection.

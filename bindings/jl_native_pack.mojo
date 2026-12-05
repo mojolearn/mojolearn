@@ -16,7 +16,7 @@ from bindings.py_typed_call import typed_python_error
 from bindings.py_cpython_table import cpython_table, CPythonTable
 from bindings.cpython_utf8_unpack import cpython_utf8
 from bindings.classical_attributes_door import classical_connect_numpy
-from providers.python.jl_scalar_pyapi_unpack import (
+from bindings.jl_scalar_pyapi_unpack import (
     JlTypeWords, jl_type_words, jl_type_word, jl_builtin_scalar, jl_scalar_word,
 )
 from x_decomp.jl_run import jl_bound

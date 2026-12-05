@@ -7,7 +7,7 @@
 # functions. `_call` and `_attr` came with them (their one user is
 # `_discrete_mask`). The mutual-information programs run on the encode
 # owner's transport (bindings/prep_encode_native_door.mojo `EncProg`), staged
-# by the typed builders of bindings/prep_select_run.mojo.
+# by the typed builders of core/prep_select_run.mojo.
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
@@ -24,13 +24,13 @@ from bindings.x_prep_native_owner_door import xprep_values
 from bindings.prep_stateless_words_unpack import _fam
 from bindings.prep_encode_words_unpack import _seed64
 from bindings.prep_encode_native_door import _default_mode
-from bindings.prep_select_run import mi_check_neighbors, mi_check_shape, mi_mask_of_bools, mi_mask_of_indices, mi_columns
+from core.prep_select_run import mi_check_neighbors, mi_check_shape, mi_mask_of_bools, mi_mask_of_indices, mi_columns
 # Lane L6g (pyout-w6-FW): the programs run on the Select member (`prep_mutual_info_call`).
 from bindings.prep_encode_cats_unpack import _fast_unique, _cls2_cat
-from bindings.prep_encode_cats_run import CAT_FIT_UNIQUE, CAT_FIT_SCAN, CAT_FIT_PACK_SORT, CAT_FIT_PACK_PRESENT
+from core.prep_encode_cats_run import CAT_FIT_UNIQUE, CAT_FIT_SCAN, CAT_FIT_PACK_SORT, CAT_FIT_PACK_PRESENT
 from bindings.x_prep_native_owner_door import xprep_storage, xprep_take
-from bindings.x_prep_native_owner_run import xprep_r3
-from bindings.prep_encode_prog_run import EncProgram
+from core.x_prep_native_owner_run import xprep_r3
+from core.prep_encode_prog_run import EncProgram
 from bindings.member_owner_unpack import MemberOwner
 from core.member_abi import MemberMatrix, member_new, member_free, MEMBER_OP_FIT, MEMBER_I32
 from core.member_families import MEMBER_FAMILY_SELECT
@@ -38,8 +38,8 @@ from core.select_member import (
     SELECT_KIND_KBEST, SELECT_MI_FUNCTION_HEAD, SELECT_SCORE_MI_CLASSIF, SELECT_SCORE_MI_REGRESSION,
     SELECT_SCORES_IN_ARENA, SELECT_Y_OF_ROWS, SELECT_PROGRAM_GIVEN, select_kbest_build, KbestBuilt, KbestStaged,
 )
-from providers.python.member_prep_route_unpack import prep_function_route
-from providers.python.prep_binarizer_public_door import prep_record_x, prep_member_call_pinned
+from bindings.member_prep_route_unpack import prep_function_route
+from bindings.prep_binarizer_public_door import prep_record_x, prep_member_call_pinned
 from bindings.prep_keys_unpack import prep_keys, PREP_OPN_MUTUAL_INFO_CLASSIF
 from bindings.py_scalars import builtin_types
 
@@ -124,7 +124,7 @@ def _discrete_mask(df: PythonObject, d: Int, context: PythonObject) raises -> Li
 # member (core/select_member.mojo `_fit_mi_discrete`, `mi_gather_stage` over X as owner 0). Audit lane A6g had
 # restored it with the door's body (`_mutual_info_door`) for a process where the preprocessing image publishes no
 # Select member; wave 7b PREP-IMG deletes both again: that process runs the Select member compiled into this image
-# (providers/python/member_prep_route_unpack.mojo `prep_function_route`). Whole-repo rg: no other caller.
+# (bindings/member_prep_route_unpack.mojo `prep_function_route`). Whole-repo rg: no other caller.
 # Recoverable at 468a09839f.
 
 

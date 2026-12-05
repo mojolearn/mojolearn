@@ -14,12 +14,12 @@ from bindings.native_numpy_metadata_unpack import native_numpy_dtype
 from bindings.sequential_admission_door import sequential_admit_value, SequentialValueAdmitter
 from bindings.sequential_arrays_door import sequential_array
 from bindings.str_labels_native_door import _read, str_unique_into
-from bindings.str_labels_native_run import StrTable
+from core.str_labels_native_run import StrTable
 from bindings.native_buffer_address_unpack import native_buffer_address
-from providers.python.borrowed_buffer_pyapi_unpack import AdmittedBorrowedBuffer, admit_native_buffer_exporter
+from bindings.borrowed_buffer_pyapi_unpack import AdmittedBorrowedBuffer, admit_native_buffer_exporter
 from bindings.admitted_input_unpack import AdmittedTypedPin, admit_view
 from bindings.admitted_input_run import admitted_view_kind
-from bindings.tensor_view import TensorView
+from core.tensor_view import TensorView
 
 
 

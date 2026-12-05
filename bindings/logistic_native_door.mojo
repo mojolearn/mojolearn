@@ -16,7 +16,7 @@
 # (glm/logistic_member.mojo, lane typed-core-L1 wave 4b): `logistic_fit_run` /
 # `logistic_query_run` on the estimator's route, or the fold entry over a
 # resident DeviceRows fold, GIL released; it holds no Python object. PACK is
-# THE VIEW HOLD (providers/python/member_logistic_boundary_door.mojo
+# THE VIEW HOLD (bindings/member_logistic_boundary_door.mojo
 # `logistic_pack_views`: `_w`, `coef_`, `intercept_` are views of the member
 # state's blocks) and the label decode of predict. Old RUN/PACK (request
 # building here, `logistic_fit_pack`, `_infer_fold`, the fold RUN functions)
@@ -68,19 +68,19 @@ from core.member_abi import (
     MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_DECISION, MEMBER_OP_PREDICT_PROBA,
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_HOME_DEVICE, MEMBER_W_TESTED, MEMBER_PROBA_LOG,
 )
-from providers.python.member_logistic_boundary_door import (
+from bindings.member_logistic_boundary_door import (
     logistic_public_plan, logistic_pack_views, logistic_public_hold,
 )
-from providers.python.logistic_route_boundary_door import (
+from bindings.logistic_route_boundary_door import (
     LogisticRouteCall, logistic_route_held, logistic_route_context, logistic_route_current, logistic_route_resolve,
     logistic_route_of, logistic_route_xtrees,
     logistic_device_admit,
 )
-from providers.python.device_route_boundary_door import device_route_clear
+from bindings.device_route_boundary_door import device_route_clear
 from bindings.classical_attributes_door import classical_connect_numpy, classical_getattribute
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.classical_exceptions_door import classical_require_fitted, classical_not_fitted_class
-from providers.python.linear_metadata_boundary_door import classical_is_fitted, linear_fitted_unpack
+from bindings.linear_metadata_boundary_door import classical_is_fitted, linear_fitted_unpack
 from bindings.logistic_admission_unpack import logistic_storage, logistic_fields, logistic_fit_replacements_admit
 from bindings.logistic_admission_pack import logistic_initialize, logistic_set_params
 from bindings.prep_lda_admission_door import lda_native_context, lda_native_labels
@@ -150,7 +150,7 @@ def _name(model: PythonObject) raises -> String:
 # `_host_mode_value`, `_entries`, `_entries_value`: per public call the numeric-mode word build and its
 # normalisation, the `lr_bindings` / `lr_x_trees` reads by mode word, the explicit-host-class question, the
 # provider admission and connection scan, the compiled-tier compare; replaced by the estimator's route owner,
-# resolved once, providers/python/logistic_route_boundary_door.mojo `logistic_route_resolve`) deleted 2026-11-20 by
+# resolved once, bindings/logistic_route_boundary_door.mojo `logistic_route_resolve`) deleted 2026-11-20 by
 # lane dev2-logistic-device; code recoverable at 5c252f1573.
 
 

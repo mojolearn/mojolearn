@@ -49,7 +49,7 @@ from core.parallel_worker_frame import WireRecord
 from bindings.native_worker_inventory_door import native_worker_inventory, native_require_worker_inventory
 from bindings.tsa_hw_native_door import tsa_array
 from core.shared_slot import SharedSlot
-from bindings.parallel_shard_common_run import (
+from core.parallel_shard_common_run import (
     shard_read_shift,
     shard_worker_of,
     shard_faults_take,
@@ -141,7 +141,7 @@ def shard_devices(devices: PythonObject) raises -> Int:
     return len(selected)
 
 struct ShardTrace(Defaultable, Movable):
-    # The fault counter is typed RUN state (bindings/parallel_shard_common_run.mojo).
+    # The fault counter is typed RUN state (core/parallel_shard_common_run.mojo).
     # The records are typed too (lane pools-frame, 2026-11-21: they were a
     # Python list of dictionaries, one new dictionary per served request).
     # `inventories[i]` holds the identity replies of record i's workers as

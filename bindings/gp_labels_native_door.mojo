@@ -31,7 +31,7 @@ from bindings.label_integer_storage_unpack import labels_float_storage, _ndarray
 from bindings.boundary_read_door import admitted_buffer_view
 from core.boundary_layout import BufferLayout, gather_i64, BOUNDARY_KIND_INT, BOUNDARY_KIND_UINT
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_UNSIGNED
-from providers.python.array_metadata_pyapi_door import ArrayPin, array_shape_once, array_metadata_once
+from bindings.array_metadata_pyapi_door import ArrayPin, array_shape_once, array_metadata_once
 from core.gp_label_gather_impl import label_float_gather_f64
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.classical_labels_door import (
@@ -46,7 +46,7 @@ from bindings.gp_svm_records_door import gpsvm_side_get, gpsvm_side_put, _label_
 from bindings.gp_class_table_boundary_unpack import GPPreparedClassTable
 from bindings.gp_score_label_storage_unpack import GPDecodedScoreLabels
 from core.gp_native_label_table import GPLabelTable, GP_LABEL_I64, GP_LABEL_F64
-from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_once
+from bindings.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_once
 from core.labels_native_api import LABELS_NATIVE_ABI_NAME, LABELS_NATIVE_FACTORY, LABELS_NATIVE_OPERATION_COUNT, LabelsNativeDriver, LabelsPrepareRequest, LabelsGatherRequest
 from bindings.gp_label_input_boundary_unpack import gp_label_input
 from std.python._cpython import GILReleased

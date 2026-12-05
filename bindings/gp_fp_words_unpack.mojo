@@ -52,7 +52,7 @@ def _gp_tanimoto_only(fields: PythonObject, context: PythonObject) raises -> Boo
     beside it)."""
     var nk = gp_keys()
     # The constructor's `kernel` first (smoke2-trees-neighbors, 2026-11-30): the public fit admits X
-    # (providers/python/gp_public_lifecycle_pyapi_door.mojo) before the fit owner's validation writes `_kernel`,
+    # (bindings/gp_public_lifecycle_pyapi_door.mojo) before the fit owner's validation writes `_kernel`,
     # so a first fit on packed words read them as counts (n_features_in_ 16 for 128 bits, L40S smoke of
     # 79542eaaa0); a refit after set_params(kernel=...) reads the new tree, not the last fit's. None is the
     # default kernel (not Tanimoto-only); a load writes both fields (bindings/host_archive_native_door.mojo).

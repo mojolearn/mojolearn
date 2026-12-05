@@ -39,7 +39,7 @@ from core.admitted_input import admitted_cast_f32
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.host_inference_scalars_door import host_inference_scalar
 from bindings.native_owner_lifetime_door import native_release_admit
-from providers.python.estimator_binding_pyapi_door import _estimator_mode_word
+from bindings.estimator_binding_pyapi_door import _estimator_mode_word
 from bindings.cluster_side_records_unpack import (
     cluster_refuse_fit_callbacks,
 )
@@ -47,7 +47,7 @@ from bindings.cluster_side_records_pack import (
     cluster_record_key,
     cluster_record_get,
 )
-from providers.python.neural_descriptor_pyapi_door import (
+from bindings.neural_descriptor_pyapi_door import (
     NeuralDescriptorProvider, neural_descriptor_entry, neural_descriptor_connect_factory_once,
 )
 from core.bgmm_native_api import (
@@ -248,7 +248,7 @@ def _bgmm_connection(binding: PythonObject) raises -> _BgmmConnection:
 
 # TOMBSTONE: _bgmm_fit_call, _bgmm_score_span (ENTRY_BGMM and ENTRY_BGMM_SCORE on the typed transport, the
 # descriptor looked up per call) deleted by lane typed-core-L4 wave 4h: both mixture classes run them in the
-# x_cluster member over the held route (providers/python/member_xcluster_public_door.mojo); recoverable at its
+# x_cluster member over the held route (bindings/member_xcluster_public_door.mojo); recoverable at its
 # parent commit.
 
 
@@ -407,7 +407,7 @@ def gmm_fit_random_state(model: PythonObject) raises -> Int:
 
 
 # TOMBSTONE: _gmm_score_call (the default queries' fitted reads, per-query casts and the per-model operand record
-# `_GMM_OPERANDS_SLOT`) deleted by lane typed-core-L4 wave 4h: providers/python/member_xcluster_public_door.mojo
+# `_GMM_OPERANDS_SLOT`) deleted by lane typed-core-L4 wave 4h: bindings/member_xcluster_public_door.mojo
 # `_gmm_default_run` (the view hold over the mixture member's state); recoverable at its parent commit.
 
 
@@ -525,7 +525,7 @@ def gmm_ext_fit_stage(model: PythonObject, source: PythonObject, context: Python
 
 
 # TOMBSTONE: _gmm_ext_score (the option-parity queries' reads and ENTRY_BGMM_SCORE over `_ext`'s score words)
-# deleted by lane typed-core-L4 wave 4h: providers/python/member_xcluster_public_door.mojo `_gmm_ext_run` (the held
+# deleted by lane typed-core-L4 wave 4h: bindings/member_xcluster_public_door.mojo `_gmm_ext_run` (the held
 # x_cluster member state's score words); recoverable at its parent commit.
 
 
@@ -627,7 +627,7 @@ def bgmm_fit_stage(model: PythonObject, source: PythonObject, context: PythonObj
 
 
 # TOMBSTONE: _bgmm_score (BayesianGaussianMixture's per-query reads and ENTRY_BGMM_SCORE call over `_score_words`)
-# deleted by lane typed-core-L4 wave 4g: providers/python/member_xcluster_public_door.mojo `bgmm_public_query` (the
+# deleted by lane typed-core-L4 wave 4g: bindings/member_xcluster_public_door.mojo `bgmm_public_query` (the
 # held x_cluster member state's score words); recoverable at its parent commit.
 
 

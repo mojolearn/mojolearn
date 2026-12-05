@@ -10,7 +10,7 @@ are independent tests.
 """
 from std.testing import TestSuite
 from std.memory import bitcast
-from bindings.normal_dist_helpers_run import erfc64, normal_cdf64, normal_inv_cdf64
+from core.normal_dist_helpers_run import erfc64, normal_cdf64, normal_inv_cdf64
 from checks.native_tests.testsuite_cases import require
 
 

@@ -77,7 +77,7 @@ from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_archive_door import _archive_unpack_member, _archive_class_name_unpack
 from bindings.archive_npz_door import _npz_value, _npz_is
 from bindings.archive_schema_native_door import archive_schema_lookup, _schema_run, _schema_gp_state, _schema_mode
-from providers.python.classical_family_admission_pyapi_unpack import classical_family_admit
+from bindings.classical_family_admission_pyapi_unpack import classical_family_admit
 from core.native_archive_write import NativeArchiveMember
 from core.fitted_digest import fitted_digest_hex
 

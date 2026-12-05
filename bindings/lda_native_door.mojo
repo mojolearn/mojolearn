@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # LatentDirichletAllocation's keys and the two UNPACK readers its public door
-# (providers/python/member_xdecomp_boundary_door.mojo `lda_public_*`, over the
+# (bindings/member_xdecomp_boundary_door.mojo `lda_public_*`, over the
 # XDecomp member, core/xdecomp_member.mojo kind 15) reads through: `_init_fields`
 # (the `_init` attributes: priors, seed, draw counters) and `_batch_size`.
 from std.python import Python, PythonObject
@@ -159,6 +159,6 @@ def _init_fields(fields: PythonObject) raises:
 # TOMBSTONE-NOTE (lane typed-core-L5, wave 5): `_run`, `lda_fit`, `lda_partial_fit`, `lda_query`, `lda_project`
 # (and `_address`, the `_FIT` .. `_PERPLEXITY` op codes) are gone: every LatentDirichletAllocation operation is the
 # public door's `lda_public_fit` / `lda_public_partial_fit` / `lda_public_query` over the XDecomp member
-# (providers/python/member_xdecomp_boundary_door.mojo, core/xdecomp_member.mojo kind 15: the same LDARequest
+# (bindings/member_xdecomp_boundary_door.mojo, core/xdecomp_member.mojo kind 15: the same LDARequest
 # through the same table entry); recoverable at the parent of the switch commit. `_batch_size`, `_init_fields` and
 # the keys stay: the public door reads through them.

@@ -1,6 +1,6 @@
-diff --git a/bindings/stats_tests_run.mojo b/bindings/stats_tests_run.mojo
---- a/bindings/stats_tests_run.mojo
-+++ b/bindings/stats_tests_run.mojo
+diff --git a/x_prep/stats_tests_run.mojo b/x_prep/stats_tests_run.mojo
+--- a/x_prep/stats_tests_run.mojo
++++ b/x_prep/stats_tests_run.mojo
 @@ -469,7 +469,7 @@ def resample_stage(mut prog: EncProgram, plan: StPlan, rs: StResample, test: Int
          kind_byte = RESAMPLE_KIND_MONTE_CARLO
      elif test == ST_RS_WILCOXON:

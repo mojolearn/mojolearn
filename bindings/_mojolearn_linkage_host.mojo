@@ -36,7 +36,7 @@ from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from hierarchy.solver_descriptor_host import HIERARCHY_SOLVER_HOST_API
 from hierarchy.host.linkage_host import LINKAGE_HOST_SABOTAGE
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 from core.hostptr import i32_ptr
 from checks.kernel_matrix import (

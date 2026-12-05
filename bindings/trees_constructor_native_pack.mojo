@@ -17,7 +17,7 @@ from bindings.trees_constructor_native_unpack import (
 from bindings.trees_keys_unpack import trees_keys
 from bindings.py_balanced import py_item
 from bindings.trees_route_boundary_door import trees_device_admit
-from providers.python.device_route_boundary_door import device_route_clear
+from bindings.device_route_boundary_door import device_route_clear
 
 
 def tree_constructor_values(model: PythonObject, args: PythonObject, constructors: PythonObject) raises -> PythonObject:

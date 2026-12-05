@@ -14,9 +14,9 @@ whose image did not load refuses in words: the call never runs the host column i
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from bindings.py_balanced import py_get, py_type
-from providers.python.function_device_boundary_door import function_device_admit
+from bindings.function_device_boundary_door import function_device_admit
 from survx.native_abi import SURVX_NATIVE_ABI, SURVX_NATIVE_COUNT, SURVX_OP_DEVICE_RUN
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from core.function_device import FunctionDevice
 from survx.reads import ReadWords, survx_reads_host
 

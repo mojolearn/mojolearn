@@ -17,7 +17,7 @@ from bindings.family_common_unpack import family_repr, family_isinstance
 from bindings.family_common_pack import family_call
 from bindings.svc_common_unpack import svc_builtins, svc_field, svc_float, svc_int, svc_truthy
 from bindings.svc_common_run import svc_isfinite
-from providers.python.array_metadata_pyapi_door import ArrayMetadata
+from bindings.array_metadata_pyapi_door import ArrayMetadata
 from bindings.svm_keys_unpack import svm_keys
 from svm.operation_metadata import SvcOperationSettings
 from core.svc_native_api import SvcDrivers

@@ -9,7 +9,7 @@ from bindings.py_balanced import py_get, py_type, py_fields, py_call, py_setitem
 from bindings.classical_keys_unpack import classical_keys
 from bindings.py_cpython_table import cpython_table
 from core.device_route import DEVICE_CPU
-from providers.python.device_route_boundary_door import device_route_resolved, device_cpu_connect_late
+from bindings.device_route_boundary_door import device_route_resolved, device_cpu_connect_late
 from core.shared_slot import SharedSlot
 from core.hotpath_impl import HpStat
 from core.labels_native_api import (
@@ -23,7 +23,7 @@ from bindings.labels_descriptor_boundary_run import (
     labels_prepare_run, labels_reduce_run, labels_threshold_run, labels_argmax_run, labels_gather_run,
     labels_ratio_run,
 )
-from providers.python.neural_descriptor_pyapi_door import (
+from bindings.neural_descriptor_pyapi_door import (
     NeuralDescriptorProvider, neural_descriptor_entry, neural_descriptor_connect_factory_once,
 )
 

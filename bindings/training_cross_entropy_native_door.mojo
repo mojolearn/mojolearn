@@ -7,7 +7,7 @@ from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_type, py_fields
 from bindings.optimizer_admission_door import opt_value, opt_numpy
 from bindings.optimizer_public_door import tensor_view, new_array, refuse_kwargs
-from bindings.tensor_view import TensorView, base_format
+from core.tensor_view import TensorView, base_format
 from training.optimizer_input_plan import optimizer_contiguous_address
 from bindings.optimizer_device_native_door import device_entries, device_shape, shape_count, device_float32, DeviceLayerCall
 from bindings.training_embedding_native_door import embedding_indices, embedding_leaves, embedding_native_call, embedding_int_list

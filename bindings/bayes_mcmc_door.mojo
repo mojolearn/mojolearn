@@ -29,11 +29,11 @@ from bindings.admitted_input_unpack import (
     AdmittedBuf, AdmittedTypedPin, admit_view, admitted_typed_c, admitted_storage_native,
 )
 from bindings.admitted_input_run import admitted_view_kind
-from providers.python.function_device_boundary_door import function_device_admit
+from bindings.function_device_boundary_door import function_device_admit
 from core.function_device import FunctionDevice
 from core.host_finite_scan import host_all_finite_f32
 from bayes.native_abi import BAYES_NATIVE_ABI, BAYES_NATIVE_COUNT, BAYES_OP_DEVICE_RUN
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from bayes.models import MODEL_MVN, MODEL_LINREG, MODEL_LOGREG, MODEL_HIER, MODEL_MAX_SITES, model_dim, model_sites
 from bayes.samplers import (
     ALGO_RWM, ALGO_HMC, ALGO_NUTS, PL_ALGO, PL_KIND, PL_N, PL_P, PL_D, PL_INTERCEPT, PL_S0, PL_S1, PL_S2, PL_CHAINS,

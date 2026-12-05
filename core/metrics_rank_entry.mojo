@@ -56,8 +56,8 @@ from core.native_resolve import (
 from core.admitted_ids import admitted_codes_in_range
 from core.admitted_values import admitted_values_finite, admitted_weights_word, admitted_weights_refuse
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from bindings.arena_prog_run import MetricRoute
-from bindings.metrics_exp_rank_run import (
+from core.arena_prog_run import MetricRoute
+from core.metrics_exp_rank_run import (
     rank_request_run, RK_PROGRAMS, RK_BRIER, RK_D2_LOG, RK_D2_BRIER, RK_HINGE, RK_DCG, RK_NDCG,
 )
 

@@ -11,7 +11,7 @@ CalibratedClassifierCV(GridSearchCV(..., refit=True), cv=2).predict_proba(X); or
 
 EXPECTED:
 - `zo`, `zo_neg`, `zo_count`, `ham`, `ham_neg`, `zo_w`, `zo_count_w`, `ham_w`: values equal to the last bits or
-  within 1e-6 relative (the RUN's COUNT program, bindings/mcls_classify_run.mojo `label_count_run`, is the stages
+  within 1e-6 relative (the RUN's COUNT program, core/mcls_classify_run.mojo `label_count_run`, is the stages
   of the door's `_cm_count`, over class codes ranked as the door's present labels: bits change only where the
   rank map of the side's labels differs from the door's sorted labels, which it does not for these targets).
 - `cal_zo`: predict_proba equal within 1e-6 (the folds' search members fitted by the RUN instead of the door

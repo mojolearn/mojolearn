@@ -33,7 +33,7 @@ _ARCHIVE, _ARCHIVE_CONTEXT = _native_archive_bridge.connect()
 # splitter='random' grows one extra-trees tree there).
 _TREES, _TREES_CONTEXT = _native_trees_bridge.connect()
 # Lane ne1-h-labels: operations pass as integer codes from the one native
-# table (bindings/native_operation_codes.mojo), read once at import.
+# table (core/native_operation_codes.mojo), read once at import.
 from ._native_ops import codes as _operation_codes  # noqa: E402
 _OP = _operation_codes()
 # Bagging member publication (`estimators_`) takes the bag's run context from the
@@ -47,7 +47,7 @@ _OP = _operation_codes()
 # set the FAST + Apple build fills, 0 in every other build), read through
 # the binding once per fit: no env read. IDENTICAL (the default) runs the
 # code above and below them unchanged. Each is ON by default in the FAST +
-# Apple build since the M3 A/B (providers/python/xtrees_api_pyapi_door.mojo XTREES_FAST_SWITCHES):
+# Apple build since the M3 A/B (bindings/xtrees_api_pyapi_door.mojo XTREES_FAST_SWITCHES):
 #   MOJOLEARN_TE_NATIVE_SPLITS  the cv fold bookkeeping of Stacking /
 #     CalibratedClassifierCV, OneVsRest's targets and MultiOutputClassifier's
 #     label columns leave their Python row loops (`_trees_native_folds`;

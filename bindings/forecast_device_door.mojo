@@ -14,7 +14,7 @@ from bindings.xseq_native_common_door import XF32P
 from core.base_helpers_calls import base_all_finite_f32
 from core.family_cast_impl import family_min_f32
 from core.host_finite_scan import host_all_finite_f32
-from providers.python.device_route_boundary_door import device_admit
+from bindings.device_route_boundary_door import device_admit
 
 
 def forecast_device_admit(value: PythonObject, context: PythonObject) raises:

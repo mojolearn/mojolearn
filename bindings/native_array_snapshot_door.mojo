@@ -6,7 +6,7 @@ from bindings.py_cpython_table import cpython_table
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
 from bindings.mode_metadata_native_door import _class_fields
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
-from providers.python.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter, AdmittedBorrowedBuffer
+from bindings.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter, AdmittedBorrowedBuffer
 from bindings.native_keys_unpack import native_keys
 from bindings.native_owner_registry_unpack import registered_native_owner_pins
 from bindings.py_balanced import py_item

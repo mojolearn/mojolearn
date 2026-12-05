@@ -2,7 +2,7 @@
 # TruncatedSVD's UNPACK helpers: the host-class test, the attribute and scalar reads, the numeric-mode word, the
 # estimator's route (read, resolve, keep), the x_decomp factory, the component count, the array address and the
 # zero-filled float32 output. Moved verbatim from bindings/tsvd_native_door.mojo by lane typed-core-L5 wave 4f, so
-# the public door (providers/python/member_decomposition_boundary_door.mojo) and the entry door
+# the public door (bindings/member_decomposition_boundary_door.mojo) and the entry door
 # (bindings/tsvd_native_door.mojo, which calls it) share them without an import cycle.
 from core.mode_answer import MODE_FAMILY_TSVD, answer_mode_word
 from std.python import Python, PythonObject

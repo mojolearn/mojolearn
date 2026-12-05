@@ -17,7 +17,7 @@ from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_fields
 from bindings.py_typed_call import py_call_typed
 from bindings.classical_attributes_door import classical_connect_numpy, classical_check_layout
 from bindings.classical_arrays_door import classical_input, classical_address, classical_typed, classical_is_array, classical_is_f32, classical_cast_kind, classical_c_order
-from providers.python.preprocessing_input_pyapi_door import ScalerInputSnapshot, scaler_operation_input, _scaler_float
+from bindings.preprocessing_input_pyapi_door import ScalerInputSnapshot, scaler_operation_input, _scaler_float
 from core.scaler_fit_impl import scaler_cast, scaler_fill, scaler_counts
 from std.python._cpython import GILReleased
 from core.entry_table import entry_ref_call, entry_ref_unresolved

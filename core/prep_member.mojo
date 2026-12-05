@@ -267,7 +267,7 @@ bookkeeping; the programs are the family's.
 """
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy
-from bindings.x_prep_native_owner_run import XprepRunInput
+from core.x_prep_native_owner_run import XprepRunInput
 from core.prep_x_record import (
     PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH, PREP_ROUTE_RANGES, PREP_ROUTE_DEV_PUT, PREP_ROUTE_MAXABS_DIRECT, _PUT_WORDS, PrepXHeld, _resident_pinned, _x_record, _gathered_record,
     _enc_arena_words, _execute, _execute_at,
@@ -289,36 +289,36 @@ from x_prep.prep_stateless_native_run import (
     _quantile_program, _power_program,
 )
 from core.preprocessing_program import prep_program_stage as _stage
-from bindings.prep_encode_prog_run import EncProgram, enc_sel_chunks, enc_input, SCRATCH_SPAN, ENC_ROW_BLOCK, OUT_MARK
-from bindings.prep_labels_prog_run import (
+from core.prep_encode_prog_run import EncProgram, enc_sel_chunks, enc_input, SCRATCH_SPAN, ENC_ROW_BLOCK, OUT_MARK
+from core.prep_labels_prog_run import (
     LabelWords, LabelCats, lab_fit_stage, lab_transform_stage, lab_inverse_stage, lab_list_transform_stage_at,
     lab_lookup_codes_of, LabelUnbinarize, lab_binarize, lab_buffer_codes, lab_indicator_stage, lab_unbinarize_stage,
     LAB_NONE, LAB_Y_MULTILABEL, lab_row_ones_stage, lab_scatter_ones_of,
 )
-from bindings.str_labels_native_run import StrTable, str_classes, _str_unique_native, _str_codes_native
-from bindings.prep_encode_kbins_run import (
+from core.str_labels_native_run import StrTable, str_classes, _str_unique_native, _str_codes_native
+from core.prep_encode_kbins_run import (
     KBinsFit, KBinsApply, KBinsInverse, kbins_fit_stage, kbins_transform_stage, kbins_inverse_stage,
     enc_weights_stage, KB_DRAW_NONE, KB_DRAW_PLAIN, KB_DRAW_WEIGHTED, KB_RNG_WORDS,
 )
-from bindings.prep_encode_spline_run import (
+from core.prep_encode_spline_run import (
     SplineFit, SplineApply, spline_fit_stage, spline_transform_stage, spline_features,
     SPL_KNOTS_GIVEN, SPL_PERIODIC,
 )
-from bindings.prep_encode_imputer_run import (
+from core.prep_encode_imputer_run import (
     ImputerFit, ImputerApply, imputer_fit_stage, imputer_transform_stage, IMP_CONSTANT,
 )
-from bindings.prep_encode_cats_run import (
+from core.prep_encode_cats_run import (
     CatFit, CatFitPlan, CatBlock, CatAuto, CatInfrequent, InfrequentFit, cat_fit_stage, cat_auto_state, cat_auto_held,
     cat_codes_stage, cat_infrequent_stage, cat_infrequent_ks, cat_infrequent_threshold, cat_infrequent_lists,
     cat_grouped_sizes, cat_given_column, cat_given_state, CAT_FIT_INVERSE, CAT_FIT_SCAN, CAT_FIT_PACK_SORT,
     CAT_FIT_PACK_PRESENT, cat_list_max,
 )
 from x_prep.cat_cls2 import CAT_PACK_OPS
-from bindings.prep_encode_target_run import (
+from core.prep_encode_target_run import (
     TargetFit, TargetApply, target_fit_stage, target_transform_stage, TE_FOLDS_NONE, TE_FOLDS_STAGED, TE_FOLDS_GIVEN,
 )
-from bindings.prep_encode_select_run import score_integral_stage
-from bindings.prep_scprep_run import (
+from core.prep_encode_select_run import score_integral_stage
+from core.prep_scprep_run import (
     SpInput, log1p_stage, asinh_stage, RowTotalFit, RowTotalApply, rowtotal_fit_stage, rowtotal_fit_transform_stage,
     rowtotal_apply_stage, ScaleApply, gene_blocks_begin, col_moments_stage, scale_apply_at, scale_apply_stage,
     RegressFit, RegressApply, regress_fit_stage, regress_apply_stage,
@@ -326,11 +326,11 @@ from bindings.prep_scprep_run import (
     hvg_v3_select_stage, keep_stage, select_dense_stage, select_csr_stage, _blocks as sp_scan_blocks,
 )
 from x_prep.sc_prep import SP_PRE_NONE, SP_PRE_EXPM1, SP_SEURAT, SP_SEURAT_V3
-from bindings.prep_encode_ordinal_run import (
+from core.prep_encode_ordinal_run import (
     OrdinalApply, OrdinalInverse, ordinal_transform_stage, ordinal_inverse_stage, ordinal_cards_clash,
     ordinal_auto_refusal, ord_number_text,
 )
-from bindings.prep_encode_onehot_run import (
+from core.prep_encode_onehot_run import (
     OneHotApply, OneHotInverse, OneHotDrops, onehot_transform_stage, onehot_inverse_stage, onehot_drop_index,
     onehot_widths, onehot_total, OH_DROP_NONE, OH_DROP_GIVEN,
 )
@@ -352,7 +352,7 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from std.atomic import Atomic, Ordering
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.arena_state import ARENA_CACHES, arena_handle
-from bindings.arena_cache_run import (
+from core.arena_cache_run import (
     arena_scope_floor, arena_scope_cache, arena_cache_find_or_put, arena_cache_drop, arena_cache_route,
     arena_unlink_epoch_at,
 )
@@ -797,8 +797,8 @@ def prep_spline_dst_arena(n: Int, d: Int, knots_words: Int, features: Int, check
 # The words of the arena the encode door ran each public OrdinalEncoder / OneHotEncoder program in (its `EncProg`
 # storage), so the public adapter allocates that storage and the member runs there under MEMBER_DST_ARENA and
 # copies nothing (the door took the output with `_take2`: a view of a large mapped arena, else one copy). Pure
-# arithmetic over the builders' allocations in their order (bindings/prep_encode_ordinal_run.mojo,
-# bindings/prep_encode_onehot_run.mojo, bindings/prep_encode_cats_run.mojo); the member checks the caller's word
+# arithmetic over the builders' allocations in their order (core/prep_encode_ordinal_run.mojo,
+# core/prep_encode_onehot_run.mojo, core/prep_encode_cats_run.mojo); the member checks the caller's word
 # count against the program it builds (`_enc_arena_at`) and answers the output's and the unknown counts' words, so a
 # miscount refuses and never misplaces a read. 0: past the Int32 bound (the caller hands one word; the member
 # refuses in the door's words before it reads dst). OneHotEncoder's large output (the image's output region) is
@@ -1038,7 +1038,7 @@ struct PrepMemberSlot(Copyable, Movable, Defaultable):
     # Audit lane L6f: the memo is served only while THE UNLINK EPOCH word (`dev_epoch_at`, its address) still reads
     # `dev_epoch` and the caller's transport route is `dev_memo_route` (route + 1), all three set at the rebind under
     # `dev_lock`; while `dev_scope` names the memo's scope only `dev_epoch` moves (atomically, under `dev_lock`:
-    # `_dev_memo_recheck`, lane L6g) (bindings/arena_cache_run.mojo `_Unlinks`).
+    # `_dev_memo_recheck`, lane L6g) (core/arena_cache_run.mojo `_Unlinks`).
     var dev_epoch: Int
     var dev_epoch_at: Int
     var dev_memo_route: Int
@@ -3953,7 +3953,7 @@ def _inverse_onehot(slot: _Slot, call: _Call) raises:
 # The encode door's `_target_run` (the category fit, then one target program: the codes, the target words, the
 # folds, te_global, the bucketed te_enc and, for fit_transform, te_apply over the training rows) and
 # `_target_transform` (the codes and te_apply over the fitted encodings): the same typed builders
-# (bindings/prep_encode_target_run.mojo, bindings/prep_encode_cats_run.mojo), programs and arenas. Its fit is two
+# (core/prep_encode_target_run.mojo, core/prep_encode_cats_run.mojo), programs and arenas. Its fit is two
 # FIT calls (PREP_TARGET_CATEGORIES, then PREP_TARGET_RUN), the door's two programs, so the second runs in the
 # caller's arena. The state: the category block in `center`, the sizes in `scale`, the full-data encodings
 # (`_enc`, d x cmax x T) in `extra`, their target statistics (`_meta`, T x 2) in `anchor`, scalars [n_features_in_,
@@ -4187,7 +4187,7 @@ def _transform_target(slot: _Slot, call: _Call) raises:
 # ---------------------------------------------------------------- Log1pTransformer / ArcsinhTransformer (kind 13)
 # The count-data door's stateless pair (lane pyout-w5-L6): the fit records X's width (no program, as the door's);
 # transform (and ArcsinhTransformer's inverse) is the door's one stage (`log1p_stage` / `asinh_stage`,
-# bindings/prep_scprep_run.mojo) over dense X (owner 0, the caller's view) or a CSR X's stored values: under
+# core/prep_scprep_run.mojo) over dense X (owner 0, the caller's view) or a CSR X's stored values: under
 # MEMBER_X_CSR `call.x.data` is the address of four Int words [indptr, indices, data, nnz] (the leading words of
 # core/tsvd_csr_api.mojo's request block; this kind writes none back) and `call.x.rows` x `call.x.cols` the shape;
 # the three buffers are owners 1..3, as the door's `_SpX.own` recorded them. The parameter words are the caller's
@@ -4408,7 +4408,7 @@ def _transform_sc_rowtotal(slot: _Slot, call: _Call) raises:
 # The count-data door's `_scale_fit` (one program: X once, the column moments of every gene block, then scale_ =
 # x_prep op 102 `std_scale` of the variances; fit_transform chains `scale_apply_at` on the words the fit wrote) and
 # `_scale_transform` (`scale_apply_stage` over the fitted mean_ / scale_), the same builders and stages
-# (bindings/prep_scprep_run.mojo). X as `_ScX` (dense owner 0, or the CSR request block's owners 1..3).
+# (core/prep_scprep_run.mojo). X as `_ScX` (dense owner 0, or the CSR request block's owners 1..3).
 @fieldwise_init
 struct ScScalePlan(ImplicitlyCopyable, Movable):
     # The arena words of the fit program: the means (then the variances, d words on), the deviations, the output.
@@ -4559,7 +4559,7 @@ def _transform_sc_scale(slot: _Slot, call: _Call) raises:
 # The count-data door's `_regress_fit` (one program: the covariates' column statistics and standardization, the
 # normal equations' pseudo-inverse, X centred in the residual block, every gene's coefficients; fit_transform the
 # residuals in the same program) and `_regress_transform` (`regress_apply_stage` over the fitted words), the same
-# builders and stages (bindings/prep_scprep_run.mojo). X as `_ScX` (dense owner 0, or the CSR request block's
+# builders and stages (core/prep_scprep_run.mojo). X as `_ScX` (dense owner 0, or the CSR request block's
 # owners 1..3); the covariates the second gathered input (`_ScCov`, owner len(seconds) after X's). The residuals are
 # dense n x d (a CSR X densified by the stage), as the door returned them.
 struct _ScCov(Movable):
@@ -4730,7 +4730,7 @@ def _transform_sc_regress(slot: _Slot, call: _Call) raises:
 # The count-data door's `_hvg_fit` (one program per flavor: seurat / cell_ranger the batch moments and the
 # dispersion stages; seurat_v3 the moments with the whole-data segment, the loess, the clipped sums and the
 # selection; both then the kept-column tables) and `_hvg_transform` (`select_dense_stage` over `_keep_idx`, or
-# `select_csr_stage` over `_keep_inv`), the same builders and stages (bindings/prep_scprep_run.mojo). fit_transform
+# `select_csr_stage` over `_keep_inv`), the same builders and stages (core/prep_scprep_run.mojo). fit_transform
 # is FIT then TRANSFORM, two programs, as the door's (the transform's size is the fit's result); the door's own
 # scope keeps X's device copy across the two.
 def _hvg_i32_block(base: _F32P, offset: Int, count: Int) -> List[Float32]:
@@ -4835,7 +4835,7 @@ def _fit_sc_hvg(slot: _Slot, call: _Call) raises:
 
 @fieldwise_init
 struct KeepPlanCopy(ImplicitlyCopyable, Movable):
-    # The arena words of `keep_stage`'s tables (bindings/prep_scprep_run.mojo KeepPlan), held across the flavors.
+    # The arena words of `keep_stage`'s tables (core/prep_scprep_run.mojo KeepPlan), held across the flavors.
     var idx: Int
     var inv: Int
     var count: Int
@@ -4936,7 +4936,7 @@ def _transform_sc_hvg(slot: _Slot, call: _Call) raises:
 # ---------------------------------------------------------------- LabelEncoder (kind 18, lane pyout-w6-L6e)
 # The public LabelEncoder runs this kind (bindings/prep_labels_native_door.mojo, section "LabelEncoder on the Prep
 # member"; the door's own routes named below are recoverable at 62fa0d0cbb). The buffer routes: the three
-# numeric label-buffer programs the door ran through its EncProg, the same builders (bindings/prep_labels_prog_run.mojo)
+# numeric label-buffer programs the door ran through its EncProg, the same builders (core/prep_labels_prog_run.mojo)
 # with the same owners (the label buffer, then the fitted class words), in the caller's arena (MEMBER_DST_ARENA) so
 # the adapter's PACK keeps the door's `_take_words` view of a mapped arena; an output in the image's output region
 # goes to the caller's separate store (`dst`, no MEMBER_DST_ARENA), as RegressOut's.
@@ -5996,7 +5996,7 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             # the public RobustScaler runs this member): (1) no operation of the kind touches CPython (fx-gil trace:
             # CLEAN); (2) its RUN calls are the transport `xprep_execute` / `xprep_release`, which the door ran inside
             # its GIL release (bindings/x_prep_native_owner_door.mojo `xprep_run_records`), the resident scope's
-            # cache (bindings/arena_cache_run.mojo, written to run with the lock released, its own lock word), and
+            # cache (core/arena_cache_run.mojo, written to run with the lock released, its own lock word), and
             # pure layout / program builders (x_prep/robust_native_run.mojo) over local words; (3) the slot store has
             # its own lock (`_mint` / `_lookup`). The other kinds stay GIL-held until each is traced.
             # MaxAbsScaler (lane pyout-w4-L6, its public door runs this member): the same three facts (its programs

@@ -51,7 +51,7 @@ from bindings.native_transport_door import (
     transport_sleep,
     _transport_state,
 )
-from bindings.native_transport_run import transport_terminate, transport_clock
+from core.native_transport_run import transport_terminate, transport_clock
 from bindings.native_process_wire_door import (
     WireOutgoing, WireReply, wire_send, wire_send_fd, wire_receive_fd, wire_receive_typed_fd,
     wire_reply_pack, wire_unpack, wire_text, _wire_socket,

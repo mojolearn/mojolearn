@@ -30,8 +30,8 @@ from bindings.py_balanced import py_call, py_fields, py_get, py_item, py_setitem
 from bindings.image_identity_entry_unpack import image_identity_entry_mode, image_identity_entry_words
 from autograd.model_descriptor import MODEL_ABI_NAME
 from sequence.neural_model_dispatch import MODEL_OPERATION_COUNT
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_reuse
-from providers.python.device_route_boundary_door import (
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_reuse
+from bindings.device_route_boundary_door import (
     DeviceRouteOwner, device_admit, device_unpack, device_route_clear, device_route_held, device_route_keep,
 )
 from bindings.sequential_keys_unpack import sequential_keys

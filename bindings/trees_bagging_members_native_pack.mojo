@@ -99,7 +99,7 @@ def bagging_members(model: PythonObject, context: PythonObject) raises -> Python
 
 def bagging_members_set(model: PythonObject, value: PythonObject, context: PythonObject) raises -> PythonObject:
     # Assignment preserves identity; only actual consumption admits members.
-    from providers.python.classical_family_admission_pyapi_unpack import classical_family_admit
+    from bindings.classical_family_admission_pyapi_unpack import classical_family_admit
     var fields = classical_family_admit(model)
     var nk = trees_keys()
     py_setitem(fields, nk[].k__estimators, value)

@@ -31,7 +31,7 @@ close frees its slots with MH_STORE_FREE.
 
 No Python object; called with the interpreter lock released.
 """
-from bindings.arena_cache_run import (
+from core.arena_cache_run import (
     ArenaCachePut, ArenaStoreOps, arena_store_ops_transport, arena_scope_cache, arena_cache_put, arena_cache_free,
 )
 from core.arena_state import ARENA_CACHES, arena_handle

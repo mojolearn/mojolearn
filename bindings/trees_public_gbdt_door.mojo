@@ -4,7 +4,7 @@
 # loss tests, the CPU tree owner's context), the tree metadata inspection and
 # the OrderedRMSE and FeatureFreq fits. The public predicts of GradientBoosting
 # and its scikit-learn adapters run on the Gbdt member since wave 4f
-# (providers/python/member_gbdt_public_door.mojo).
+# (bindings/member_gbdt_public_door.mojo).
 from core.mode_answer import MODE_FAMILY_GBDT, answer_mode_word
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
@@ -21,7 +21,7 @@ from std.math import isfinite
 from std.memory import unsafe_memcpy, bitcast
 from core.trees_gbdt_metadata import gbdt_tree_metadata
 from bindings.trees_public_inputs_door import trees_builtins, trees_table, trees_address
-from bindings.trees_public_inputs_run import trees_finite_f32
+from core.trees_public_inputs_run import trees_finite_f32
 from bindings.admitted_input_unpack import AdmittedX, admit_f32, admit_ids, admitted_vector
 from bindings.py_optional import py_present
 from gbdt.trees_gbdt_run import gbdt_mode_checked, gbdt_text_has_ctr, _type_or_value
@@ -36,7 +36,7 @@ from bindings.trees_keys_unpack import trees_keys
 from bindings.host_tree_native_door import host_tree_key
 from bindings.member_held_view_door import member_held_key, member_held_object_keep, member_held_view_identify
 from bindings.member_held_owner_unpack import member_held_type_ready
-from bindings.gbdt_config_run import GbdtConfig, gbdt_config_words
+from core.gbdt_config_run import GbdtConfig, gbdt_config_words
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
 from core.member_families import MEMBER_FAMILY_GBDT
 from core.member_abi import (
@@ -208,14 +208,14 @@ def _int(value: PythonObject) raises -> Int:
 
 # THE PUBLIC PREDICTS moved onto the Gbdt member (lane typed-core-L3, wave 4f): `gbdt_predict`,
 # `gbdt_predict_proba`, `gbdt_predict_classes` and the adapters' `adapter_*` are
-# providers/python/member_gbdt_public_door.mojo; the resident copy this door held in `_resident`
+# bindings/member_gbdt_public_door.mojo; the resident copy this door held in `_resident`
 # (`gbdt_resident`), its `GbdtApply` UNPACK / RUN, `_fitted_x` (moved there as `_gbdt_x`) and the
 # CPU CTR route (`host_tree_ctr_predict`, now the member's `_apply_host_ctr`) were deleted here.
 
 
 # ------------------------------------------------- the public member plan
 # (wave 4f) GradientBoosting's public fit and predicts hold ONE Gbdt member
-# state per fitted model (providers/python/member_gbdt_public_door.mojo, the
+# state per fitted model (bindings/member_gbdt_public_door.mojo, the
 # hold; bindings/trees_public_gbdt_fit_door.mojo, the fit): its plan is made
 # here, once per fit or hold miss.
 

@@ -886,9 +886,12 @@ def read_inventory(path):
         for line in fh:
             r = line.rstrip("\n").split("\t")
             row = dict(zip(head, r))
-            cited = set(re.findall(r"((?:bindings|providers/python|tests|bench|experiments)/[\w/]+\.mojo)",
-                                   row.get("door file:line", "") + " " + row.get("member or entry file:line", "")
-                                   + " " + row.get("gap", "")))
+            # an inventory written before lane SPLIT (2026-12-05) cites providers/python/<x>.mojo: that file is
+            # bindings/<x>.mojo now (the fold keeps the name)
+            cited = set(re.sub(r"^providers/python/", "bindings/", c) for c in re.findall(
+                r"((?:bindings|providers/python|tests|bench|experiments)/[\w/]+\.mojo)",
+                row.get("door file:line", "") + " " + row.get("member or entry file:line", "")
+                + " " + row.get("gap", "")))
             out.append((row.get("name", ""), row.get("family", ""), cited))
     return out
 
@@ -906,7 +909,7 @@ def inventory_lanes(path):
             if lane in ("", "-"):
                 continue
             for f in re.findall(r"((?:bindings|providers/python)/[\w/]+\.mojo)", row.get("door file:line", "")):
-                out[f].add(lane.split()[0])
+                out[re.sub(r"^providers/python/", "bindings/", f)].add(lane.split()[0])
     return out
 
 

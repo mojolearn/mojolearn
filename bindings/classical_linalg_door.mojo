@@ -21,13 +21,13 @@ from bindings.py_c_entry import c_entry_args
 from bindings.classical_error_boundary_pack import classical_python_error
 from bindings.py_balanced import py_type
 from bindings.admitted_call_door import AdmittedCall
-from providers.python.classical_family_admission_pyapi_unpack import classical_family_admit
-from bindings.classical_door_routes import classical_family_operation
+from bindings.classical_family_admission_pyapi_unpack import classical_family_admit
+from core.classical_door_routes import classical_family_operation
 from bindings.native_operation_names_unpack import operation_lookup, operation_code
 from bindings.linalg_native_door import linalg_operation, linalg_unknown_operation
 from bindings.linalg_ops_native_unpack import linalg_ops_operation, linalg_ops_unknown_operation
-from providers.python.lowbit_weight_pyapi_door import lowbit_weight_operation, lowbit_weight_unknown_operation
-from bindings.native_operation_codes import (
+from bindings.lowbit_weight_pyapi_door import lowbit_weight_operation, lowbit_weight_unknown_operation
+from core.native_operation_codes import (
     operation_table, OP_ROUTE_FAMILY, family_route, family_route_owner, OP_LEAF_NONE,
     FR_CHOL, FR_LOW, FR_LINALG_OPS)
 # Moved, not removed (lane audit-build, 2026-11-29): the pharmacometrics owners FR_PKPD (`family_pk_*`,

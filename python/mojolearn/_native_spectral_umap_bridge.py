@@ -11,7 +11,7 @@ _SYMBOLS = {
     "spectral": ("_mojolearn_spectral", (
         "spectral_native_api_v1", "spectral_numeric_mode",
         # The image's vendor word: spectral_embedding's resident-store slot
-        # (providers/python/member_spectral_boundary_door.mojo `_se_route`, whose
+        # (bindings/member_spectral_boundary_door.mojo `_se_route`, whose
         # route vendor `_se_store_slot` names the store by) reads it; uncaptured,
         # every call inside resident() raised AttributeError
         # (fn-spectral-embedding, L40S smoke of main 3cd641b37e; lane gs-fix).
@@ -75,7 +75,7 @@ def _host_owner(binding):
     # `_HostBinding` facade. Its entries belong to the host extension module,
     # so a `_capture` copy would not own `x_decomp_native_api_v1` and the
     # manifold kit's provider admission
-    # (providers/python/neural_descriptor_pyapi_door.mojo `neural_descriptor_entry`)
+    # (bindings/neural_descriptor_pyapi_door.mojo `neural_descriptor_entry`)
     # refuses it. Resolve the facade to its exact host module at import, as
     # _native_family_bridge.connect_bindings does.
     from . import _backend

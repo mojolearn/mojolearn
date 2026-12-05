@@ -29,7 +29,7 @@ def _blocks(n=60, k=3, seed=0):
 def _Csr(x):
     """CSR buffers as plain attributes (what the door reads), built with NumPy only: no SciPy, ever (Andrew,
     2026-11-28). Entries in row order, ascending column. An exact `types.SimpleNamespace`, the CSR record the graph
-    admission reads by exact type (providers/python/family_public_lifecycle_pyapi_door.mojo `_graph_duck_shape`):
+    admission reads by exact type (bindings/family_public_lifecycle_pyapi_door.mojo `_graph_duck_shape`):
     a user-defined class is refused before any attribute read, because reading it could run its Python hooks
     (AGENTS.md "No calls back into Python"). A Python class here made every case refuse (verify smoke 681314a2cc)."""
     from types import SimpleNamespace

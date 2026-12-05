@@ -79,7 +79,7 @@ calls the same core functions).
 # fold-row gather, binary proba column and the
 # parallel forest's offset merge (bindings/msel_host.mojo).
 from core.experiment_guards_linear import LINEAR_GUARDS_OK
-from bindings.parallel_base_entry_host import publish_parallel_base_host
+from core.parallel_base_entry_host import publish_parallel_base_host
 from bindings.msel_host_pack import (
     msel_live_binding,
 )
@@ -197,7 +197,7 @@ from core.shared_slot import SharedSlot
 # KMeans fit body live in core/mojolearn_core_host_run.mojo.
 from core.mojolearn_core_host_run import _CORE_HOST_INT_TYPE, KMEANS_NATIVE_TABLE, kmeans_fit_host_run
 from core.kmeans_member import kmeans_member_publish
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 
 #: Reported by `core_host_sabotage()`. The helpers move bytes and fold

@@ -43,7 +43,7 @@ from bindings.trees_public_inputs_door import (
     trees_encode_labels,
     trees_table,
 )
-from bindings.trees_public_inputs_run import trees_finite_f32
+from core.trees_public_inputs_run import trees_finite_f32
 from bindings.admitted_input_run import AdmittedXView
 from bindings.admitted_input_unpack import (
     AdmittedX, admit_f32, admit_weight_words, admitted_vector, admitted_array, classical_view, admitted_dtype,
@@ -53,7 +53,7 @@ from bindings.classical_arrays_door import classical_address, classical_c_order
 # Restore: experiments/removed/A1B_LABELS_ADMISSION_COPY.patch.
 from bindings.member_held_view_door import member_held_drop
 from bindings.trees_public_gbdt_door import gbdt_table, gbdt_entry_of, _field, _int, _repr, ordered_option_values
-from bindings.gbdt_config_run import (
+from core.gbdt_config_run import (
     GbdtConfig, GbdtWords, GBDT_UNSET, GBDT_RATE_AUTO, gbdt_fit_words, gbdt_pad_tail, gbdt_push_int,
     gbdt_fit_options, gbdt_resolved_rate, gbdt_resolved_boosting, gbdt_slot_is_float,
     gbdt_apply_constraints, gbdt_apply_scale_pos_weight,
@@ -91,10 +91,10 @@ from gbdt.gbdt_auto_rate_table import gbdt_auto_rate_row
 from bindings.trees_keys_unpack import trees_keys
 from bindings.base_helpers_key_unpack import base_helpers_key
 from core.base_helpers_calls import base_gather_i32
-from bindings.operation_names_trees import TREES_OPN_TREES_GBDT_BOOSTING_TYPE, TREES_OPN_TREES_GBDT_LEARNING_RATE
+from core.operation_names_trees import TREES_OPN_TREES_GBDT_BOOSTING_TYPE, TREES_OPN_TREES_GBDT_LEARNING_RATE
 from bindings.py_balanced import py_item
 from bindings.trees_route_boundary_door import trees_device_admit
-from providers.python.device_route_boundary_door import device_route_clear
+from bindings.device_route_boundary_door import device_route_clear
 
 def _b() raises -> PythonObject:
     return trees_builtins()
@@ -1418,7 +1418,7 @@ def gbdt_fit_unpack(model: PythonObject, args: PythonObject, context: PythonObje
     var pairs = args[6]
     var pairs_weight = args[7]
     # A refit drops the previous model's device copy here, not at the next
-    # call: the held Gbdt member state (providers/python/member_gbdt_public_door.mojo,
+    # call: the held Gbdt member state (bindings/member_gbdt_public_door.mojo,
     # wave 4f) is released with its resident model.
     member_held_drop(model)
     var table = gbdt_table(fields, context)
@@ -1543,7 +1543,7 @@ def gbdt_fit_unpack(model: PythonObject, args: PythonObject, context: PythonObje
         var lo = py_call_typed(helper, held[3], PythonObject(0), PythonObject(n_eval_rows), PythonObject(0))
         var hi = py_call_typed(helper, held[3], PythonObject(0), PythonObject(n_eval_rows), PythonObject(1))
         eval_constant = Bool(py=lo == hi)
-    # The settings read once into the typed config (bindings/gbdt_config_run.mojo),
+    # The settings read once into the typed config (core/gbdt_config_run.mojo),
     # the request slots resolved from the rows there (RUN): the same words the
     # Gbdt member builds (gbdt/gbdt_member.mojo).
     var config = gbdt_config(fields, model, False, context)

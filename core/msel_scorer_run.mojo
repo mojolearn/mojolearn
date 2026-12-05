@@ -148,25 +148,25 @@ appends (`refuse_word`), raised per side in that door's words, so the
 error_score rule applies as scikit-learn's scorer error would.
 """
 from std.memory import bitcast
-from bindings.arena_prog_run import MetricRoute
-from bindings.metrics_reg_run import (
+from core.arena_prog_run import MetricRoute
+from core.metrics_reg_run import (
     reg_metric_run, reg_metric_options_run, reg_metric_caller, reg_metric_d2, reg_metric_takes_multioutput,
     reg_metric_takes_variance, REG_R2, REG_MSE, REG_MAE, REG_RMSE, REG_MSLE, REG_RMSLE, REG_MAPE, REG_MEDAE,
     REG_EXPLAINED_VARIANCE, REG_MAX_ERROR, REG_POISSON, REG_GAMMA, REG_D2_ABSOLUTE, REG_PINBALL, REG_TWEEDIE,
     REG_D2_TWEEDIE, REG_D2_PINBALL, REG_MO_UNIFORM,
 )
-from bindings.mcls_classify_run import (
+from core.mcls_classify_run import (
     label_metric_run, label_binary_run, label_metric_options_run, label_binary_options_run, log_loss_run, LBL_JACCARD, LBL_BALANCED, LBL_PRECISION, LBL_RECALL, LBL_F1, LBL_MCC,
     LBL_MICRO, LBL_MACRO, LBL_WEIGHTED, label_count_run, CNT_LOSS, CNT_COUNT, CNT_CORRECT, log_loss_options_run,
     kappa_run, clr_run,
 )
-from bindings.mcls_ranking_run import (
+from core.mcls_ranking_run import (
     roc_auc_run, roc_auc_options_run, ROC_BINARY, ROC_OVR, ROC_OVR_WEIGHTED, ROC_OVO, ROC_OVO_WEIGHTED, ROC_OVR_MICRO,
     ROC_OVR_NONE,
 )
-from bindings.metrics_exp_curve_run import average_precision_run, top_k_run, top_k_options_run, AP_MACRO, AP_NONE
-from bindings.metrics_exp_rank_run import brier_run, brier_options_run, hinge_run, d2_proba_run
-from bindings.metrics_exp_common_run import cluster_mi_run
+from core.metrics_exp_curve_run import average_precision_run, top_k_run, top_k_options_run, AP_MACRO, AP_NONE
+from core.metrics_exp_rank_run import brier_run, brier_options_run, hinge_run, d2_proba_run
+from core.metrics_exp_common_run import cluster_mi_run
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.metrics_entry_table import MR_R2, MR_MSE, MR_MAE, MR_RMSE
 from core.native_descriptor_call import native_descriptor_call
@@ -180,7 +180,7 @@ from core.member_notices import (
     MEMBER_NOTICE_METRIC_FEW, MEMBER_NOTICE_METRIC_TOP_K, MEMBER_NOTICE_METRIC_KAPPA, MEMBER_NOTICE_METRIC_CLR,
     MEMBER_NOTICE_METRIC_ROC_ONE,
 )
-from bindings.arena_prog_run import metric_inputs_run
+from core.arena_prog_run import metric_inputs_run
 from core.labels_accuracy_plan import label_accuracy_plan
 from core.member_abi import (
     MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_TRANSFORM, MEMBER_F64, MEMBER_I64,
@@ -208,7 +208,7 @@ comptime _F_CLUSTER = 9
 comptime _F_COUNT = 10
 comptime _CNT_HAMMING = 2
 #: lane mf-score8: accuracy_score normalize=False on the COUNT tail (its
-#: metric word: bindings/mcls_classify_run.mojo CNT_CORRECT) and the
+#: metric word: core/mcls_classify_run.mojo CNT_CORRECT) and the
 #: cohen_kappa_score family.
 comptime _CNT_CORRECT = CNT_CORRECT
 comptime _F_KAPPA = 11
@@ -297,7 +297,7 @@ comptime _TOP_K = 2
 #: `MselSearchPlan.positives` words a scorer reads (`msel_scorer_positive_kind`).
 comptime SCORER_POSITIVE_NONE = 0
 comptime SCORER_POSITIVE_LABEL_ONE = 1   # the class code of the label 1 (-1: not a label)
-comptime SCORER_POSITIVE_MARKS = 2       # bindings/metrics_exp_rank_run.mojo `brier_marks_positive`'s marks
+comptime SCORER_POSITIVE_MARKS = 2       # core/metrics_exp_rank_run.mojo `brier_marks_positive`'s marks
 #: Lane mf-cluster5: the positive WORD a binary label scorer gets when its
 #: pos_label=1 is not one of the labels: integer labels without 1, or labels
 #: of another type than pos_label's (module note).
@@ -678,7 +678,7 @@ def _table() -> List[MselScorer]:
     # one-vs-rest / one-vs-one programs over the response the class has
     # (`_dual`: decision first, as 'roc_auc''s pair). A decision side that
     # does not sum to one per row raises roc_auc_score's words in the
-    # program (bindings/mcls_ranking_run.mojo `_ROC_ROWS_WORDS`), as
+    # program (core/mcls_ranking_run.mojo `_ROC_ROWS_WORDS`), as
     # `_multiclass_roc_auc_score` does; a binary member's one column takes
     # the binary arm (scikit-learn ignores multi_class there).
     t.append(MselScorer("roc_auc(multi_class='ovr')", _F_ROC, ROC_OVR, 0, 1.0, MEMBER_OP_DECISION))

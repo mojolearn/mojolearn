@@ -155,7 +155,7 @@ def msel_sampler_len(dists: PythonObject, n_iter: PythonObject, context: PythonO
 # ---------------------------------------------------------------- score tables
 
 
-# RUN: bindings/msel_search_stats_run.mojo (row means and deviations, the
+# RUN: core/msel_search_stats_run.mojo (row means and deviations, the
 # candidates' ranks, the best candidate, the p-value) on native tables; this
 # door packs its answers into `cv_results_`.
 

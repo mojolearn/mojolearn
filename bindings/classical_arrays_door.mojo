@@ -24,8 +24,8 @@ from core.sequential_input_plan import sequence_array_typestr
 from bindings.native_buffer_address_unpack import native_buffer_address
 from bindings.native_array_storage_admission_door import array_storage_admit, array_storage_address
 from core.native_array_layout import NativeArrayLayout, native_matrix_shape, native_array_code as _store_code, native_array_itemsize
-from providers.python.array_layout_boundary_unpack import native_shape_unpack
-from providers.python.array_layout_boundary_pack import native_shape_pack
+from bindings.array_layout_boundary_unpack import native_shape_unpack
+from bindings.array_layout_boundary_pack import native_shape_pack
 from bindings.classical_keys_unpack import classical_keys
 from bindings.py_balanced import py_item
 from bindings.native_array_storage_door import native_array_unfilled

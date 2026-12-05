@@ -13,7 +13,7 @@ from bindings.optimizer_public_words_unpack import stash_python_error
 from bindings.classical_arrays_door import classical_numpy, classical_wrap_layout, classical_typed_native, classical_address
 from bindings.classical_archive_door import _archive_file_call
 from bindings.classical_warnings_unpack import classical_warning
-from providers.python.array_layout_boundary_pack import native_shape_pack
+from bindings.array_layout_boundary_pack import native_shape_pack
 from core.native_array_layout import NativeArrayLayout, native_array_code
 from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_npy import ArchiveLiteralWarning

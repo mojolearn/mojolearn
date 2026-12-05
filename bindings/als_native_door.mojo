@@ -10,11 +10,11 @@
 # Typed core (lane typed-core-L3, 2026-12-04; docs/plans/TYPED_CORE.md): UNPACK reads typed words through the held
 # keys (bindings/als_keys_unpack.mojo, from tools/keys_tables/als.keys) and the operation code; every decision
 # (the cg_steps and N refusals, the row checks, the skip row of recommend) is a RUN function in
-# bindings/als_run.mojo; the error classes are the one ladder (bindings/py_error_raise.mojo).
+# core/als_run.mojo; the error classes are the one ladder (bindings/py_error_raise.mojo).
 #
 # Since audit lane A5 (wave 5 second run) this file is the entry, the lifecycle and the metadata reads only: fit,
-# recommend and similar_items are the XDecomp member's public door (providers/python/member_xdecomp_boundary_door.mojo
-# `als_public_fit` / `als_public_query`, core/xdecomp_member.mojo kind 20: the same bindings/als_run.mojo steps).
+# recommend and similar_items are the XDecomp member's public door (bindings/member_xdecomp_boundary_door.mojo
+# `als_public_fit` / `als_public_query`, core/xdecomp_member.mojo kind 20: the same core/als_run.mojo steps).
 # TOMBSTONE-NOTE: `als_fit`, `als_query`, `_fitted`, `_typed`, `_topn_pack` and `_ALS_UNIT` are gone, recoverable at
 # the parent of the switch commit.
 from std.python import PythonObject
@@ -35,7 +35,7 @@ from bindings.decomp_public_lifecycle_pack import decomp_public_finish
 from x_decomp.decomp_public_lifecycle_run import decomp_public_method
 from bindings.public_lifecycle_owner_door import lifecycle_end
 from bindings.decomp_kit_native_door import decomp_kit_device_operation, decomp_kit_numeric_mode_used
-from providers.python.member_xdecomp_boundary_door import als_public_fit, als_public_query
+from bindings.member_xdecomp_boundary_door import als_public_fit, als_public_query
 
 
 #: The classes this door's errors raise (its ladder before the conversion: these, else ValueError).

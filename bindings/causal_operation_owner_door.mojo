@@ -24,7 +24,7 @@ from core.causal_owner import (
 )
 from bindings.causal_keys_unpack import causal_keys, CausalKeys
 from bindings.py_balanced import py_item
-from providers.python.generation_metadata_pyapi_door import GenerationOperationSnapshot
+from bindings.generation_metadata_pyapi_door import GenerationOperationSnapshot
 from core.causal_owner import (
     CausalModelWords, CausalStateWords, CausalLayerStateWords, CausalBufferWords,
     CAUSAL_STATE_BUFFERS, causal_state_buffer_used, causal_generation_next,

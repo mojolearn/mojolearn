@@ -41,7 +41,7 @@ from core.experiment_guards_linear import LINEAR_GUARDS_OK
 from gemm.host.linalg_dispatch import LINALG_NATIVE_TABLE
 from cholesky.cholesky_member import cholesky_member_publish
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from std.os import abort
 from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import native_loaded_module

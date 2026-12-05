@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # UNPACK pieces of the kernel SVMs (SVC and SVR; the public adapter
-# providers/python/kernel_svm_member_public_door.mojo and the member boundary
+# bindings/kernel_svm_member_public_door.mojo and the member boundary
 # use them): the admission of a fit X and of a query X with their owners (a
 # host buffer, or a model-selection fold that stays on the device), the host
 # finite scan, and the int32 packing of a support index sequence. Lane
@@ -17,10 +17,10 @@ from bindings.classical_arrays_door import classical_is_array, classical_wrap_ar
 from bindings.family_common_pack import family_call
 from bindings.svc_common_unpack import svc_builtins
 from bindings.device_rows_door import door_is_device_rows
-from bindings.device_rows_door_run import DoorRowsStore
+from core.device_rows_door_run import DoorRowsStore
 from bindings.admitted_input_unpack import admit_x_unrecorded, admitted_finite_refuse, admit_rows_host_unchecked
 from core.host_finite_scan import host_all_finite_f32_strided
-from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin
+from bindings.array_metadata_pyapi_door import ArrayMetadata, ArrayPin
 from bindings.svm_keys_unpack import svm_keys
 
 # ---------------------------------------------------------------- support indices

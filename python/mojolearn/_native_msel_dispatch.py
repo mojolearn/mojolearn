@@ -204,7 +204,7 @@ def connect(context, package):
     # CV metadata serve model selection's scorers and searches only: connected
     # once model selection is imported, never by another family's import
     # (lane py-tables-1). Their readers: bindings/msel_scorer_native_door.mojo,
-    # msel_search_state_door.mojo, providers/python/member_ensemble_boundary_door.mojo
+    # msel_search_state_door.mojo, bindings/member_ensemble_boundary_door.mojo
     # `_scorer_kwargs` (a `scoring=` value, which only model selection makes),
     # and bindings/parallel_cv_native_door.mojo (parallel_model_selection).
     selection = loaded('model_selection')

@@ -4,7 +4,7 @@
 # TSQR, geqrf + orgqr, the round-robin Jacobi eigh, the QR + one-sided Jacobi
 # SVD and `_svd_tall`'s U) driven here on the same x_decomp cells and linalg
 # binding entries, with the same operands in the same order
-# (bindings/linalg_ops_kit_run.mojo is `_M` / `_Kit`, typed). Same kernels,
+# (core/linalg_ops_kit_run.mojo is `_M` / `_Kit`, typed). Same kernels,
 # same words: the bits do not move. The bindings are acquired the way the
 # Python acquired them: the linalg binding through `_load()`'s cache, the
 # x_decomp binding of the default mode, each only on the route that used it.
@@ -19,7 +19,7 @@ from std.python._cpython import GILReleased
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.host_inference_scalars_door import host_inference_scalar
-from providers.python.estimator_binding_pyapi_door import estimator_binding, estimator_binding_device
+from bindings.estimator_binding_pyapi_door import estimator_binding, estimator_binding_device
 from core.function_device import FunctionDevice, function_device_default
 from bindings.py_balanced import py_call, py_type
 from bindings.classical_arrays_door import classical_address
@@ -29,7 +29,7 @@ from bindings.admitted_input_unpack import AdmittedBuf, admitted_zeros, admitted
 from bindings.linalg_ops_lowbit_door import (
     lin_operand, lin_state, lin_device, lin_device_binding, lin_device_context, LIN_HAS_GPU, LIN_HAS_CPU,
 )
-from providers.python.linalg_result_pyapi_door import linalg_result_new
+from bindings.linalg_result_pyapi_door import linalg_result_new
 from bindings.kit_call_unpack import kit_capabilities, kit_entry_ref
 from bindings.kit_call_pack import kit_connect
 from x_decomp.descriptor_schema import (
@@ -37,11 +37,11 @@ from x_decomp.descriptor_schema import (
     XD_DEV_TSQR_R, XD_DEV_TSQR_Q, XD_DEV_R_SIGNS,
 )
 from core.entry_table import EntryRef, entry_ref_call
-from bindings.linalg_ops_kit_run import LinKit, KIT_F32P, lin_svd_tall_run, lin_svd_hermitian_run
-from bindings.linalg_ops_kit_run import _lin_tsqr_on
+from core.linalg_ops_kit_run import LinKit, KIT_F32P, lin_svd_tall_run, lin_svd_hermitian_run
+from core.linalg_ops_kit_run import _lin_tsqr_on
 from bindings.linalg_keys_unpack import linalg_keys
 from bindings.py_balanced import py_item
-from bindings.operation_names_linops import (
+from core.operation_names_linops import (
     LINOPS_OPN_FAMILY_LIN_QR, LINOPS_OPN_FAMILY_LIN_EIGH, LINOPS_OPN_FAMILY_LIN_SVDVALS, LINOPS_OPN_FAMILY_LIN_SVD)
 from bindings.linalg_dev_arrays_unpack import (
     lin_train_device, lin_is_device_array, lin_dev_device, lin_dev_entries, lin_dev_operand, lin_dev_call,
@@ -51,9 +51,9 @@ from bindings.linalg_dev_out_run import lin_kit_train_output_run
 from bindings.optimizer_device_array_door import DeviceOutputLeases, shape_count
 from bindings.optimizer_descriptor_boundary_door import optimizer_provider_entries, optimizer_driver
 from bindings.optimizer_keys_unpack import optimizer_keys
-from bindings.linalg_ops_lowbit_run import LIN_OP_SVDVALS_DEV, LIN_OP_QR_R_DEV, LIN_OP_SVDVALS, LIN_OP_QR_R
-from bindings.linalg_ops_lowbit_run import LIN_OP_LOAD, LIN_OP_ON_LOADED, LIN_OP_FREE
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_execute
+from core.linalg_ops_lowbit_run import LIN_OP_SVDVALS_DEV, LIN_OP_QR_R_DEV, LIN_OP_SVDVALS, LIN_OP_QR_R
+from core.linalg_ops_lowbit_run import LIN_OP_LOAD, LIN_OP_ON_LOADED, LIN_OP_FREE
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_execute
 from core.train_dev_pool import TRAIN_DEV_F32
 
 
@@ -771,7 +771,7 @@ def _lin_decomp_dev(operation: Int, args: PythonObject, device: FunctionDevice, 
 
 
 def lin_decomp_operation(operation: Int, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    # bw2-linalg: `operation` is a leaf code of bindings/operation_names_linops.mojo.
+    # bw2-linalg: `operation` is a leaf code of core/operation_names_linops.mojo.
     # Admit public scalar controls before equality/truth conversion; input
     # exporters are captured by the shared native linalg buffer boundary.
     # The one admission of the operand: every _lin_* below passes

@@ -25,7 +25,7 @@ from core.xseq_entry_table import XseqEntryKey, xseq_glue_ref
 from sequence.xseq_door_run import xseq_run_glue
 from bindings.sequential_arrays_door import sequential_array, sequential_address
 from bindings.sequential_inputs_door import sequential_input
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_reuse, neural_descriptor_execute
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_reuse, neural_descriptor_execute
 from sequence.neural_model_dispatch import MODEL_OPERATION_COUNT, MODEL_UNIFORM
 from autograd.model_descriptor import MODEL_ABI_NAME
 from core.xseq_marshal import xseq_column_copy_f32, xseq_column_copy_i64
@@ -33,7 +33,7 @@ from sequence.xseq_native_common_run import xseq_stream_child_seed
 from bindings.xseq_keys_unpack import xseq_keys
 from bindings.py_balanced import py_item
 from core.device_route import device_mode_code, device_route_plan, device_route_admit
-from providers.python.device_route_boundary_door import (
+from bindings.device_route_boundary_door import (
     DeviceRouteOwner, device_route_held, device_route_keep, device_request, device_cpu_connect_late,
 )
 

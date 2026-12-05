@@ -25,11 +25,11 @@ the Python boundary test (test_lm_corpus_native_boundary.py).
 """
 from std.os import getenv
 from std.time import perf_counter_ns
-from bindings.lm_corpus_files_run import (
+from core.lm_corpus_files_run import (
     corpus_run_atomic_abort, corpus_run_join, corpus_run_mkdirs, corpus_run_normalize, corpus_run_parent,
     corpus_run_read, corpus_run_write_bytes,
 )
-from bindings.lm_corpus_prepare_run import (
+from core.lm_corpus_prepare_run import (
     CorpusPrepareRequest, corpus_prepare_run, tokens_manifest_sha,
 )
 from core.native_json_value import (

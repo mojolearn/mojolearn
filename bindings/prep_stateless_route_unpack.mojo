@@ -37,9 +37,9 @@ from bindings.scaler_route_unpack import (
     scaler_selection_held, scaler_selection_keep, scaler_route_refuse_fast, scaler_route_held, scaler_held_caps,
     SCALER_ROUTE_CPU_TABLE,
 )
-from bindings.x_prep_native_owner_run import XprepCaps
+from core.x_prep_native_owner_run import XprepCaps
 from core.device_route import DEVICE_GPU, DEVICE_CPU, device_installed
-from providers.python.device_route_boundary_door import (
+from bindings.device_route_boundary_door import (
     DeviceRouteOwner, device_request, device_route_owner, device_route_keep,
 )
 from x_prep.transport_abi import xp_vendor_word

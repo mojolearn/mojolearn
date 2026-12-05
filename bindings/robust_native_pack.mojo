@@ -28,7 +28,7 @@ from bindings.py_error_raise import (
 # TOMBSTONE: P1_NATIVE_SKLEARN_TAGS (removed: native code importing sklearn.utils._tags and building its Tag dataclasses; the tags are built by the Python compatibility layer, _mode.sklearn_tags) deleted 2026-11-09 by lane p1-python-callbacks-worst; code recoverable at e68654a757.
 # Restore: experiments/removed/P1_NATIVE_SKLEARN_TAGS.patch.
 from bindings.classical_attributes_door import classical_connect_numpy, classical_check_layout, classical_getattribute
-from providers.python.linear_metadata_boundary_door import classical_is_fitted
+from bindings.linear_metadata_boundary_door import classical_is_fitted
 from bindings.classical_exceptions_door import classical_not_fitted_class
 from bindings.scaler_lifecycle_native_door import _public_result
 from bindings.py_optional import py_or_none, py_present
@@ -40,7 +40,7 @@ from bindings.robust_keys_unpack import (
     ROBUST_OPN_IS_FITTED, ROBUST_OPN_FIT, ROBUST_OPN_FIT_TRANSFORM, ROBUST_OPN_TRANSFORM, ROBUST_OPN_NUMERIC_MODE_USED,
 )
 from core.prep_member import PREP_KIND_ROBUST
-from providers.python.prep_public_member_door import prep_public_fit, prep_public_transform
+from bindings.prep_public_member_door import prep_public_fit, prep_public_transform
 
 comptime _KEYS = UnsafePointer[RobustKeys, MutUntrackedOrigin]
 #: The classes this door's errors raise (its ladder before the conversion: these, else ValueError).
@@ -60,7 +60,7 @@ def _robust_fitted(model: PythonObject, fields: PythonObject, context: PythonObj
 # `robust_transform`, `robust_fit_pack`: the route, the x_prep arena layout and programs, the transport run and the
 # fitted-field pack, a second implementation beside the member's) are deleted; the public operations run the Prep
 # member (core/prep_member.mojo `_fit_robust` / `_transform_robust`: the same x_prep/robust_native_run.mojo plans and
-# programs over the same transport, so the same outputs) through providers/python/prep_public_member_door.mojo.
+# programs over the same transport, so the same outputs) through bindings/prep_public_member_door.mojo.
 # Code recoverable at the parent of the deleting commit (bindings/robust_native_pack.mojo).
 
 
@@ -137,7 +137,7 @@ def robust_lifecycle_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> 
             # record read and one pointer compare per data operation.
             var run = scaler_route_context(model, context)
             # UNPACK -> the Prep member's FIT (fit_output TRANSFORM for fit_transform) -> PACK
-            # (providers/python/prep_public_member_door.mojo).
+            # (bindings/prep_public_member_door.mojo).
             result = py_present(prep_public_fit(model, fields, PREP_KIND_ROBUST, args[0], args[1], run, project))
             if project:
                 result = py_present(_public_result(py_or_none(result), run))

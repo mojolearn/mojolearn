@@ -32,7 +32,7 @@ from core.tsa_hw_run import (
     tsa_hw_resident_prepare_run, tsa_hw_query_resident_run, tsa_hw_route_fits, tsa_hw_route_resident,
     tsa_hw_route_resolve,
 )
-from bindings.holtwinters_host_predict_run import holtwinters_forecast_run, holtwinters_predict_run
+from holtwinters.holtwinters_host_predict_run import holtwinters_forecast_run, holtwinters_predict_run
 from holtwinters.impl.tsa.holtwinters_params import seasonal_name
 from tsa.tsa_ops_forecast_host import publish_tsa_hw_ops_forecast_host
 from tsa.tsa_ops_host import publish_tsa_hw_ops_host

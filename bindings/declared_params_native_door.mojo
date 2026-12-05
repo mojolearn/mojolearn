@@ -15,7 +15,7 @@ from bindings.mode_metadata_native_door import _fields
 from bindings.params_metadata_native_door import _plan, _connected_plan, _resolved
 from bindings.params_setter_native_door import _constructor_layout
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
-from providers.python.device_route_boundary_door import device_admit_class, device_route_clear
+from bindings.device_route_boundary_door import device_admit_class, device_route_clear
 
 
 def _assignment_plan(model: PythonObject, fields: PythonObject, context: PythonObject) raises -> PythonObject:

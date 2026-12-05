@@ -85,8 +85,8 @@ from std.builtin.sort import sort
 from sequence.ops import FP
 from sequence.exec_trait import Exec
 from autograd.rankn import ShapeN
-from bindings.native_posix_transport_run import posix_errno
-from bindings.byte_checkpoint_native_run import byte_file_write, ByteCheckpointWriteFailure
+from core.native_posix_transport_run import posix_errno
+from core.byte_checkpoint_native_run import byte_file_write, ByteCheckpointWriteFailure
 from core.host_parallel import host_parallelize
 from core.sha256 import Sha256
 from core.native_archive_span import ArchiveSpan
@@ -1161,7 +1161,7 @@ def source_part_load(src: UnsafePointer[Int64, MutUntrackedOrigin]) raises -> Pr
     return out^
 
 
-#: a kept opened source, by address (the handle's owner holds it; providers/python/batch_source_pyapi_door.mojo)
+#: a kept opened source, by address (the handle's owner holds it; bindings/batch_source_pyapi_door.mojo)
 comptime BatchSourcePtr = UnsafePointer[BatchSource, MutUntrackedOrigin]
 
 #: the words a streamed fit's door hands the training image: the kept source's address and max_steps

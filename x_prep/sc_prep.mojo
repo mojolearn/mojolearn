@@ -379,7 +379,7 @@ def sp_sinh_unit(t: Int, f: FP, q: IP):
 # PERM[START[b] ..] = the rows of batch b ascending: a stable counting sort of the rows by their batch code.
 # Before, one unit per batch walked all n rows twice (B threads, n B steps, and one thread over every row when
 # there is one batch; recoverable at this lane's parent sha). Now the rows are cut into blocks and every stage is
-# one unit per block or per batch (`row_order_stage`, bindings/prep_scprep_run.mojo):
+# one unit per block or per batch (`row_order_stage`, core/prep_scprep_run.mojo):
 #   SP_ORDER_COUNT  one unit per block of rows: its rows counted per batch, CNT[blk*B + b];
 #   SP_ORDER_FOLD   one unit per batch: CNT's column b turned into its exclusive prefix over the blocks (the
 #                   batch's rows in earlier blocks), TOT[b] the batch's rows;
@@ -863,7 +863,7 @@ def sp_bin_stats_unit(t: Int, f: FP, q: IP):
 # group) with a non-NaN key that sort before g's (ascending, or descending when DESC; equal keys, -0.0 == +0.0, by
 # index), -1 for a NaN key or a group below zero. Before, one unit per gene counted the whole batch: d^2 work per
 # batch (sp_rank_unit, recoverable at this lane's parent sha). Now three stages (`sp_rank_stages`,
-# bindings/prep_scprep_run.mojo), split across every core and the device's threads:
+# core/prep_scprep_run.mojo), split across every core and the device's threads:
 #   SP_RANK_KEYS  one unit per gene: its (order word, gene) pair;
 #   SP_RANK_SORT  one unit per chunk of a batch (at most SP_RANK_CHUNKS_MAX chunks of at least SP_RANK_CHUNK_MIN
 #                 genes): the chunk heap-sorted by (excluded, group, order word, gene);
@@ -1132,7 +1132,7 @@ def sp_norm_disp_unit(t: Int, f: FP, q: IP):
 # THE TOP-N CHOICES (lane sc-kernels-fix-1, 2026-11-28). The three choices of the first NTOP genes each counted,
 # per gene, the genes that come before it: one unit per gene walking all d (d^2 work; recoverable at this lane's
 # parent sha). They now read the sorted chunks of THE RANK (SP_RANK_KEYS, SP_RANK_SORT over PAIRS; the builders
-# are `sp_sorted_pairs`, bindings/prep_scprep_run.mojo): per gene one binary search per chunk, d log d in all.
+# are `sp_sorted_pairs`, core/prep_scprep_run.mojo): per gene one binary search per chunk, d log d in all.
 # Each count is an exact count under the same order as before, so every HV word is the counted form's.
 #   sp_hv_cut    fewer than NTOP non-NaN DN of the batch are ABOVE the gene's value: the pairs of the batch's
 #                DN (descending) whose order word is below the value's.

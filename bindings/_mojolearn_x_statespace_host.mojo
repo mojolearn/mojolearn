@@ -22,7 +22,7 @@ from bindings.native_owner_registry_unpack import register_native_owner_type
 from statespace.request import ss_request_read
 from statespace.host import ss_run_host, SS_HOST_SABOTAGE
 from statespace.host_native_entry import STATESPACE_HOST_NATIVE_API
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 
 def statespace_native_api_v1_binding() raises -> PythonObject:

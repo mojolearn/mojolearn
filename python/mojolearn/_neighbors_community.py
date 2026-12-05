@@ -71,7 +71,7 @@ class Louvain(_XNeighbors):
     >>> labels = mojolearn.Louvain().fit_predict(A)
     """
     # One-call native public methods: the family owner runs the whole lifecycle
-    # (providers/python/family_public_lifecycle_pyapi_door.mojo); no _mode wrappers.
+    # (bindings/family_public_lifecycle_pyapi_door.mojo); no _mode wrappers.
     _mojolearn_native_public = True
 
     #: This class takes `device=`: its doors take every compiled module from the

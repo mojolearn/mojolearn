@@ -2140,7 +2140,7 @@ from . import _native_model_selection_bridge  # noqa: E402
 _NATIVE, _NATIVE_CONTEXT = _native_model_selection_bridge.connect()
 _native_family_bridge.tables(family_msel_scorers=_scorer_table(), family_msel_scorer_class=_Scorer)
 # glue: the x_trees image every search, cross-validation tool and RFE runs its META entry on
-# (providers/python/member_ensemble_boundary_door.mojo `_msel_x_trees` -> `_trees_key`), connected once
+# (bindings/member_ensemble_boundary_door.mojo `_msel_x_trees` -> `_trees_key`), connected once
 # here: its entry tables of both modes and the process default mode. Before (lane w3f3-a), the door
 # imported `_expansion_trees` on the first search through an importlib connection that never existed, so
 # `cross_val_score(Ridge(), ...)` in a fresh process raised ImportError. The tree family is not loaded.

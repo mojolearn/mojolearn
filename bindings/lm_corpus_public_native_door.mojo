@@ -20,9 +20,9 @@ from bindings.lm_corpus_metadata_door import (corpus_context, corpus_connect, co
     corpus_plain, corpus_fields, corpus_new, corpus_empty, corpus_mapped, corpus_ids_snapshot, corpus_batch_base,
     corpus_json_node)
 from bindings.lm_corpus_files_door import corpus_path, corpus_path_object, corpus_bytes_object, corpus_os_error_pending
-from bindings.lm_corpus_files_run import (CORPUS_OS_ERROR, corpus_env_lm_cache, corpus_run_expand, corpus_run_normalize,
+from core.lm_corpus_files_run import (CORPUS_OS_ERROR, corpus_env_lm_cache, corpus_run_expand, corpus_run_normalize,
     corpus_run_join, corpus_run_file_size)
-from bindings.lm_corpus_prepare_run import (TOKENS_SCHEMA, SCHEDULE, CorpusRange, CorpusPrepareRequest, CorpusPrepared,
+from core.lm_corpus_prepare_run import (TOKENS_SCHEMA, SCHEDULE, CorpusRange, CorpusPrepareRequest, CorpusPrepared,
     TokensManifest,
     corpus_prepare_run, corpus_tokenize_run, tokens_manifest_read, tokens_manifest_sha, tokens_manifest_digest,
     tokens_manifest_payload, tokens_manifest_range)
@@ -33,7 +33,7 @@ from core.native_json_value import JsonDoc
 from core.device_route import DEVICE_INSTALL, DEVICE_GPU
 from core.function_device import function_device_decide
 from bindings.lm_corpus_metadata_door import CORPUS_GPU_CONNECTION, corpus_gpu_ready
-from providers.python.device_route_boundary_door import device_unpack
+from bindings.device_route_boundary_door import device_unpack
 from tokenizer.impl.tokenizer_host_shell_impl import BpeHandle
 from core.lm_batch_run import LmBatchRequest, lm_batch_dims, lm_batch_run, lm_batch_steps_run
 from bindings.native_json_door import native_json_parse
@@ -145,7 +145,7 @@ def _corpus_init(value: PythonObject, directory: PythonObject, ranks: PythonObje
 
 def _prepare_released(request: CorpusPrepareRequest) raises -> CorpusPrepared:
     # RUN of `prepare` with the GIL released: BPE training and the whole-corpus
-    # encode touch no Python object (bindings/lm_corpus_prepare_run.mojo).
+    # encode touch no Python object (core/lm_corpus_prepare_run.mojo).
     var py = Python()
     with GILReleased(py):
         return corpus_prepare_run(request)

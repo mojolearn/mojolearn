@@ -28,13 +28,13 @@ from bindings.native_prepared_owner_unpack import prepared_namespace_admitted, p
 from bindings.py_balanced import py_call, py_contains, py_fields, py_get, py_item, py_setattr, py_setitem, py_type
 from checks.numerics import NUMERIC_IDENTICAL
 from core.native_descriptor_abi import TRANSFORMER_BLOCK_ABI_NAME, PRIMITIVE_ABI_NAME, MAMBA_STATE_ABI_NAME
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_reuse, neural_descriptor_image_provider
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_reuse, neural_descriptor_image_provider
 from bindings.image_identity_pack import image_identity_of
 from core.image_identity import (
     ImageIdentity, image_identity_answers, image_identity_has, IMAGE_FACT_MAMBA1_PROFILE,
     IMAGE_FACT_TRANSFORMER_PROFILE, IMAGE_FACT_TRANSFORMER_PROFILE_CHANGED,
 )
-from providers.python.transformer_block_session_pyapi_door import (
+from bindings.transformer_block_session_pyapi_door import (
     transformer_block_session_open, transformer_block_session_entry, transformer_block_session_handle,
     transformer_block_session_run_words,
 )
@@ -43,7 +43,7 @@ from core.neural_entry_table import (
     NEURAL_BLOCK_SESSION_FORWARD, NEURAL_BLOCK_SESSION_FORWARD_INT15,
 )
 from core.generation_metadata import generation_transformer_addresses
-from providers.python.generation_metadata_pyapi_door import (
+from bindings.generation_metadata_pyapi_door import (
     GenerationWeightSnapshot, GenerationLayerSnapshot, GenerationHeadSnapshot, GenerationOperationSnapshot, GenerationCallLayers, GenerationEngineAdmission, _generation_bool,
     _generation_fields,
 )
@@ -76,7 +76,7 @@ from core.hostptr import f32_ptr, i32_ptr
 from core.sha256 import Sha256
 from core.native_archive_write import NativeArchiveMember, archive_owned, archive_text_bytes
 from core.fitted_digest import fitted_digest_hex
-from providers.python.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter, AdmittedBorrowedBuffer
+from bindings.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter, AdmittedBorrowedBuffer
 from bindings.sha256_door import sha256_update, sha256_update_text
 from std.math import isfinite
 from std.sys.compile import is_defined

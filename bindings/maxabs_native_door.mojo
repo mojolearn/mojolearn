@@ -24,7 +24,7 @@ from bindings.maxabs_keys_unpack import (
 # TOMBSTONE: P1_NATIVE_SKLEARN_TAGS (removed: native code importing sklearn.utils._tags and building its Tag dataclasses; the tags are built by the Python compatibility layer, _mode.sklearn_tags) deleted 2026-11-09 by lane p1-python-callbacks-worst; code recoverable at e68654a757.
 # Restore: experiments/removed/P1_NATIVE_SKLEARN_TAGS.patch.
 from bindings.classical_attributes_door import classical_connect_numpy, classical_check_layout
-from providers.python.linear_metadata_boundary_door import classical_is_fitted
+from bindings.linear_metadata_boundary_door import classical_is_fitted
 from bindings.classical_exceptions_door import classical_not_fitted_class
 from bindings.scaler_lifecycle_native_door import _public_result
 from bindings.py_optional import py_or_none, py_present
@@ -32,7 +32,7 @@ from bindings.scaler_route_unpack import (
     scaler_route_context, scaler_route_clear, scaler_device_admit, scaler_route_vendor_used,
     scaler_route_numeric_mode_used,
 )
-from providers.python.prep_maxabs_public_door import maxabs_public_fit, maxabs_public_transform
+from bindings.prep_maxabs_public_door import maxabs_public_fit, maxabs_public_transform
 
 #: The classes this door's errors raise (its ladder before the conversion: these, else ValueError).
 comptime _MAXABS_ERRORS = ERR_NOT_FITTED_CTX | ERR_WARNING_CTX | ERR_TYPE | ERR_ATTRIBUTE | ERR_IMPORT | ERR_RUNTIME
@@ -41,7 +41,7 @@ comptime _MAXABS_ERRORS = ERR_NOT_FITTED_CTX | ERR_WARNING_CTX | ERR_TYPE | ERR_
 # ---------------------------------------------------------------- the data operations
 # The door's own fit, transform and pack (`maxabs_select_unpack`, `maxabs_x_unpack`, `maxabs_fit_pack`, `maxabs_fit`,
 # `_maxabs_apply`) were replaced by the public adapter over the Prep member kind 1
-# (providers/python/prep_maxabs_public_door.mojo; lane pyout-w4-L6): the same routes (the direct fit where the image
+# (bindings/prep_maxabs_public_door.mojo; lane pyout-w4-L6): the same routes (the direct fit where the image
 # ships it, else the x_prep program), the same plans, programs and refusals, run by core/prep_member.mojo.
 # Recoverable at f2ed0dbf1e.
 

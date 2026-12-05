@@ -39,7 +39,7 @@ def test_cpu_session_and_causal_frontdoors_use_the_common_provider():
     assert '_causal_table_call(request.entry, request.operation, request.addresses, request.words, request.floats)' in causal
     mamba=(ROOT/'bindings/mamba_public_native_door.mojo').read_text()
     assert 'neural_descriptor_execute(h[].provider, 2 * kind - 1, addresses, p, f)' in mamba
-    transformer=(ROOT/'providers/python/transformer_decode_pyapi_door.mojo').read_text()
+    transformer=(ROOT/'bindings/transformer_decode_pyapi_door.mojo').read_text()
     assert 'neural_descriptor_execute(h[].provider, 33, a, p, [])' in transformer
 
 

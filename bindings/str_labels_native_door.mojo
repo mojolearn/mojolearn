@@ -17,7 +17,7 @@ from std.python._cpython import PyObjectPtr, GILReleased
 from bindings.py_cpython_table import cpython_table
 from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.py_balanced import py_call, py_type
-from bindings.str_labels_native_run import (
+from core.str_labels_native_run import (
     StrTable, StrClasses, StrUnseen, str_classes, _str_unique_native, _str_codes_native,
 )
 from bindings.p3_labels_metrics_native_door import (

@@ -13,7 +13,7 @@
 # TOMBSTONE (lane typed-core-L1, wave 4d, 2026-12-04): `xl_fit_ridge_cv_pack` and
 # `xl_fit_ridge_cv_kfold_pack` are deleted: RidgeCV's cv=None and k-fold fits
 # publish views of the XLinear member state
-# (providers/python/member_xlinear_boundary_door.mojo `_xl_regressor_pack_views`,
+# (bindings/member_xlinear_boundary_door.mojo `_xl_regressor_pack_views`,
 # same attributes in the same order, then `_link`; the singular refusal in the
 # same words through `_xl_refuse_as_model`). Code recoverable at 419a8874a2.
 
@@ -41,6 +41,6 @@
 
 # TOMBSTONE (lane typed-core-L1, wave 4h, 2026-12-04): `xl_fit_logistic_cv_pack`
 # is deleted: LogisticRegressionCV's attributes are published by its public
-# fit on the XLinear member (providers/python/member_xlinear_boundary_door.mojo
+# fit on the XLinear member (bindings/member_xlinear_boundary_door.mojo
 # `xl_logistic_cv_public_fit`: coef_ / intercept_ views, the rest in the same
 # order). Code recoverable at the parent of this commit.

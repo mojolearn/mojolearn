@@ -68,7 +68,7 @@ def test_shared_host_allocator_has_no_archive_or_tree_training_dependency():
 #: MEMBER ABI v2 (0703b61b94, 2026-11-21; the generated leaf dispatch 0d296f2c81, 2026-11-23): a META estimator
 #: (model selection's searches and splitters, prep's IterativeImputer / SelectFromModel / RFE, the trees host's
 #: meta-ensembles) admits a nested member of ANY family through one family door each,
-#: providers/python/member_<family>_boundary_door.mojo. Those doors import their family's own binding doors, so a
+#: bindings/member_<family>_boundary_door.mojo (providers/python/ until lane SPLIT). Those doors import their family's own binding doors, so a
 #: META host's closure holds every family it can nest. These are the development units that host META families.
 #: Lane host-split-1 (2026-11-28, docs/build/HOT_GROUPS.md section 8): the trees host's meta-ensembles and prep's
 #: IterativeImputer / RFE moved whole to the composition host, so the prep and trees units hold their own family
@@ -78,7 +78,7 @@ META_UNITS = {('host', 'runtime_model_selection'), ('host', 'runtime_composition
 
 def member_family_doors():
     """The per-family member doors (the edge from a META host to every family)."""
-    return {path.resolve() for path in (ROOT/'providers/python').glob('member_*_boundary_door.mojo')}
+    return {path.resolve() for path in (ROOT/'bindings').glob('member_*_boundary_door.mojo')}
 
 
 def closure_without(member, cut):
@@ -220,7 +220,7 @@ def test_sequential_adds_no_registered_type_and_existing_types_each_keep_one_own
     # The sequential owner registers only its own types and attaches the shared identity key.
     # Besides them it registers its own door's BatchSource owner (Sequential.fit(source=), lane
     # w3i11-source-keep): BatchSourceOwner carries its DOOR as a type parameter, so each image that keeps a
-    # source registers a distinct Mojo type under the one Python name (providers/python/batch_source_pyapi_door.mojo
+    # source registers a distinct Mojo type under the one Python name (bindings/batch_source_pyapi_door.mojo
     # BS_DOOR_*).
     own, shared = registered_types('_mojolearn_runtime_sequential_host')
     assert own and all(name.startswith('_Sequential') or name == '_BatchSourceOwner' for name in own), own

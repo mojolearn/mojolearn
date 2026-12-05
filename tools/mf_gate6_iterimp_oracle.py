@@ -10,7 +10,7 @@ every step's tree keeps the estimator's own random_state (0 here) and never draw
 which only `truncnorm.rvs` (:460, sample_posterior), `choice` (:504, n_nearest_features) and `shuffle` (:550, order
 'random') consume. skip_complete defaults to False (:326); with True only features with missing entries get a step
 (:534-537). Ours: the member plan carries the tree's own words (its random_state among them,
-providers/python/forest_member_common_boundary_door.mojo `forest_member_admit_common`); x_prep/iterimp_run.mojo never
+bindings/forest_member_common_boundary_door.mojo `forest_member_admit_common`); x_prep/iterimp_run.mojo never
 hands its splitmix64 stream to a member fit. So the extra steps of skip_complete=False cannot move a tree's draws.
 
 This script settles it on values. The deterministic configurations only (imputation_order ascending / roman / arabic,

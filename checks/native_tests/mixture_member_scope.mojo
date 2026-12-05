@@ -34,7 +34,7 @@ from core.mixture_native_api import GmmDriver, MIXTURE_NATIVE_CAPABILITIES, MIXT
 from mixture.host.gmm_native_host import gmm_native_host_v1
 from mixture.gmm_native_device import gmm_native_device_v1
 from mixture.mixture_store import mixture_store_v1
-from bindings.arena_cache_run import arena_scope_new, arena_scope_close, arena_cache_live
+from core.arena_cache_run import arena_scope_new, arena_scope_close, arena_cache_live
 from x_prep.transport_abi import XP_OP_COUNT
 
 comptime _ROWS = 96
@@ -78,7 +78,7 @@ def _route(device: Bool) raises -> DeviceRoute:
     route.flags = GmmDriver(route.entry.call).metadata(MIXTURE_NATIVE_CAPABILITIES)
     comptime if not CPU_COLUMN_BUILD:
         if device:
-            # What providers/python/member_mixture_boundary_door.mojo hands the member: the store's transport entry.
+            # What bindings/member_mixture_boundary_door.mojo hands the member: the store's transport entry.
             route.second = EntryRef(mixture_store_v1, entry_ref_word(route.mode, route.vendor, XP_OP_COUNT))
             route.has_second = True
     return route^

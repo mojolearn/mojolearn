@@ -12,9 +12,9 @@ identical image; `ii_output` and `ii_transform` read what PACK reads. Nothing he
 from std.memory import bitcast, unsafe_memcpy
 from core.entry_table import EntryRef
 from core.member_abi import MemberPlan, MemberCall, member_call
-from bindings.x_prep_native_owner_run import XprepRunInput, XprepRoute, xprep_execute, xprep_release, xprep_r3
-from bindings.prep_encode_prog_run import EncProgram
-from bindings.prep_encode_imputer_run import ImputerFit, ImputerApply
+from core.x_prep_native_owner_run import XprepRunInput, XprepRoute, xprep_execute, xprep_release, xprep_r3
+from core.prep_encode_prog_run import EncProgram
+from core.prep_encode_imputer_run import ImputerFit, ImputerApply
 from x_prep.iterimp_run import (
     IterImpRunner, IterImpFit, IterImpFitted, IterImpApply, IterImpStep, iterimp_transform, II_NONE,
 )

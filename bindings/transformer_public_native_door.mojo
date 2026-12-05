@@ -11,7 +11,7 @@ from std.memory import unsafe_memcpy
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from bindings.mode_metadata_native_door import _fields, _class_fields
 from bindings.generation_buffers_door import generation_initialize_binding, generation_array, py_ints
-from providers.python.borrowed_buffer_pyapi_unpack import AdmittedBorrowedBuffer, admit_native_buffer_exporter
+from bindings.borrowed_buffer_pyapi_unpack import AdmittedBorrowedBuffer, admit_native_buffer_exporter
 from bindings.neural_block_admission_door import neural_native_scalar, neural_array_slots
 from bindings.native_prepared_owner_unpack import prepared_key_add, prepared_key_same
 from bindings.native_class_admission_door import class_record, class_admit, class_watch_ready

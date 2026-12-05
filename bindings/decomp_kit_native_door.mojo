@@ -7,11 +7,11 @@
 # PACK's fresh public Arrays (decomp_kit_publish / decomp_kit_out_shape; the
 # copy itself is the kit's `DKit.copy_out`) and the read-only rule.
 # The RUN half, python/mojolearn/_expansion_decomp.py's `_Kit` / `_M` with no
-# Python, is bindings/decomp_kit_run.mojo (DKit).
+# Python, is core/decomp_kit_run.mojo (DKit).
 from core.mode_answer import MODE_FAMILY_DECOMP_KIT, answer_mode_word
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
-from providers.python.device_route_boundary_door import device_cpu_connect_late
+from bindings.device_route_boundary_door import device_cpu_connect_late
 from bindings.decomp_device_route_door import (
     decomp_route_table_hit, decomp_route_keep_table, decomp_route_resolve_device, decomp_route_on_cpu_image,
     decomp_device_admit, decomp_route_clear, decomp_route_mode,
@@ -20,13 +20,13 @@ from core.device_route import device_vendor_word, device_mode_word
 from bindings.py_cpython_table import cpython_table
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.p3nc_fitted_freeze_unpack import fitted_is_freezable_any, fitted_freeze_any
-from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin
+from bindings.array_metadata_pyapi_door import ArrayMetadata, ArrayPin
 from bindings.py_balanced import py_call, py_get, py_type, py_contains, py_setattr, py_fields
 from bindings.classical_arrays_door import classical_typed, classical_address, classical_kind
 from bindings.classical_arrays_door import classical_wrap_layout
 from bindings.native_array_storage_door import native_array_unfilled
 from core.native_array_layout import NativeArrayLayout
-from providers.python.array_layout_boundary_unpack import native_shape_unpack
+from bindings.array_layout_boundary_unpack import native_shape_unpack
 from bindings.admitted_input_unpack import admit_x
 from std.python._cpython import GILReleased
 from core.linear_entry_table import LinearEntryKey
@@ -35,7 +35,7 @@ from core.decomp_entry_table import decomp_ref
 from x_decomp.descriptor_schema import XD_DEV_ALLOC, XD_DEV_FREE, XD_DEV_UPLOAD
 from bindings.classical_validate_unpack import classical_view
 from bindings.host_sparse_native_door import host_sparse_format, host_sparse_dense
-from bindings.decomp_kit_run import (
+from core.decomp_kit_run import (
     DKit, DK_HAS_DEV_SVD, DK_HAS_DEV_LU, DK_HAS_DEV_CODE_ROWS, DK_HAS_DEV_EIGH_TO, DK_HAS_S_FLAGS,
     DK_HAS_QFIX_FLAGS, DK_HAS_IDN_FLAGS,
 )
@@ -43,7 +43,7 @@ from bindings.decomp_kit_run import (
 comptime DecompF32 = MutPointer[Float32, MutUntrackedOrigin]
 
 # TOMBSTONE: DecompKit's elementwise and move code copies (XD_ADD .. XD_SELECT, XD_TAKE_ROWS ..
-# XD_I32_MAX) moved with the kit to bindings/decomp_kit_run.mojo (DK_*) by lane entangled-decompkit, 2026-11-12.
+# XD_I32_MAX) moved with the kit to core/decomp_kit_run.mojo (DK_*) by lane entangled-decompkit, 2026-11-12.
 comptime XD_SPARSE_ALGOS = "('lasso_lars', 'lasso_cd', 'lars', 'omp', 'threshold')"
 comptime XD_RESHAPE_HINT = ". Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample."
 
@@ -304,7 +304,7 @@ def decomp_freeze_array(array: PythonObject) raises:
 
 # TOMBSTONE: DecompMatrix and the Python-holding DecompKit (its entries dict, output context,
 # one Python Array per matrix, input owners and query model) deleted 2026-11-12 by lane
-# entangled-decompkit; the typed DKit (bindings/decomp_kit_run.mojo) is the kit, the door
+# entangled-decompkit; the typed DKit (core/decomp_kit_run.mojo) is the kit, the door
 # half (DecompDoor, decomp_kit_unpack, decomp_door_*, decomp_kit_publish) is below. Code
 # recoverable at 2999c0855c (git show 2999c0855c:bindings/decomp_kit_native.mojo).
 
@@ -328,7 +328,7 @@ def decomp_freeze_array(array: PythonObject) raises:
 # dict_learning_native_unpack.mojo). Recoverable at 98d568b820^.
 # TOMBSTONE-NOTE (audit lane AMISC, wave 6): `decomp_resident_drop` and its prepared-registry slot
 # `_DK_RESIDENT_SLOT` ("decomp_resident_operands_v1") went with the record they dropped: nothing wrote it after
-# 98d568b820, so the three calls in providers/python/member_xdecomp_boundary_door.mojo (RP fit and pack, ALS fit)
+# 98d568b820, so the three calls in bindings/member_xdecomp_boundary_door.mojo (RP fit and pack, ALS fit)
 # dropped nothing (one registry lookup per fit). Whole-repo rg: no other reference. Recoverable at the parent of
 # this commit.
 
@@ -492,7 +492,7 @@ def decomp_kit_out_shape(mut door: DecompDoor, mut kit: DKit, a: Int, shape: Pyt
     if n:
         var dst = Int(py=classical_address(result))
         # The words go into the fresh store through the kit's own Python-free
-        # copy (bindings/decomp_kit_run.mojo `DKit.copy_out`: a device-only
+        # copy (core/decomp_kit_run.mojo `DKit.copy_out`: a device-only
         # matrix comes down once straight into it, else one memcpy), with the
         # GIL released around the whole copy (wave 6 FW-MISC: it was held
         # for the host memcpy; nothing there touches Python).

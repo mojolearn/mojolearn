@@ -19,7 +19,7 @@ from std.python import Python, PythonObject
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from seqmc.native_entry import SEQMC_NATIVE_API
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 
 # TOMBSTONE: the by-name `x_seqmc_run` export (made unnecessary: the door calls operation 0 of this image's typed

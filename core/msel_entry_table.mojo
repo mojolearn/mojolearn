@@ -97,7 +97,7 @@ comptime MH_GATHER_I32 = 9
 #: retired lane vdf-scope-cv, 2026-11-24). The number stays reserved and is refused.
 comptime MH_RETIRED_10 = 10
 #: 11 was MH_FIRST_SEEN_I32 and 12 MH_STRAT_FOLD_ASSIGN_I32: the stratified
-#: splitters' address forms, whose one caller (bindings/msel_split_plan_run.mojo)
+#: splitters' address forms, whose one caller (core/msel_split_plan_run.mojo)
 #: now runs their stored-code forms MH_FIRST_SEEN_RES / MH_STRAT_FOLD_ASSIGN_RES
 #: (lane vdf-scope-split, 2026-11-24). The numbers stay reserved and are refused.
 comptime MH_RETIRED_11 = 11

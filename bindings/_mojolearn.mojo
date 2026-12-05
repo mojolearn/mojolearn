@@ -170,7 +170,7 @@ from bindings.native_process_pool_type_door import register_process_pool_owner
 from checks.mode_policy import mode_policy_mask
 from checks.numerics import GLOBAL_NUMERIC_MODE
 
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from core.labels_native_api import LabelsArgmaxRequest, LabelsGatherRequest, LabelsRatioRequest
 from core.labels_native_device import LabelsDeviceKernels
 from core.labels_admission import labels_argmax_shape, labels_gather_shape, labels_ratio_shape
@@ -185,12 +185,12 @@ from core.store_transport_device import publish_store_transport_device
 
 from max.gpu.host import DeviceContext
 from core.neural_context import process_ctx
-from bindings.parallel_base_entry_device import CORE_DEVCTX_SLOT, publish_parallel_base_device
+from core.parallel_base_entry_device import CORE_DEVCTX_SLOT, publish_parallel_base_device
 
 #: This binding's ONE process-lifetime DeviceContext (core/neural_context.mojo,
 #: lane/devctx-lifetime): a context per call exhausts Metal command queues.
 #: Defined once beside the parallel base entry that shares it
-#: (bindings/parallel_base_entry_device.mojo).
+#: (core/parallel_base_entry_device.mojo).
 comptime _DEVCTX_SLOT = CORE_DEVCTX_SLOT
 
 

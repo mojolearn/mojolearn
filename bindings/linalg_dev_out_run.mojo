@@ -8,7 +8,7 @@ were two releases with the owner's publication between them; the door publishes 
 file of its own so the native checks that import bindings/linalg_ops_kit_run.mojo do not pull the training driver
 into their images. Typed Mojo only, no Python import (tools/python_free_dirs.sh).
 """
-from bindings.linalg_ops_kit_run import LinKit
+from core.linalg_ops_kit_run import LinKit
 from training.optimizer_native_api import OptimizerNativeDriver
 
 

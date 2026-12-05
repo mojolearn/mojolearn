@@ -3,7 +3,7 @@
 # parameter checks (`_gpr_validate`), its binding and mode check (`_gpr_ext`)
 # and the theta admission of log_marginal_likelihood. Every public operation
 # runs over the Gp member with the view hold
-# (providers/python/gpr_member_public_door.mojo; lane typed-core-L2, wave 4f).
+# (bindings/gpr_member_public_door.mojo; lane typed-core-L2, wave 4f).
 # TOMBSTONE (door code, not an experiment): the door's own fit / predict /
 # predict_cov / sample_y / log_marginal_likelihood / score paths, its
 # normalization, optimizer and gradient helpers and its resident record

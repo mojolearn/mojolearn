@@ -195,7 +195,7 @@ class KMeans(_NumericModeMixin):
     >>> distances = model.transform(X)
     """
     # One-call native public methods: the family owner runs the whole lifecycle
-    # (providers/python/family_public_lifecycle_pyapi_door.mojo); no _mode wrappers.
+    # (bindings/family_public_lifecycle_pyapi_door.mojo); no _mode wrappers.
     _mojolearn_native_public = True
     # scikit-learn tags, read by `_mode.sklearn_tags`
     _estimator_type = "clusterer"
@@ -407,7 +407,7 @@ class KMeans(_NumericModeMixin):
         return _NATIVE(self, "family_kmeans_fit_transform", (None, X, sample_weight), _NATIVE_CONTEXT)
 
     # The fitted centroids live on the device after the first query, in the
-    # held KMeans member state (providers/python/member_kmeans_boundary_door.mojo,
+    # held KMeans member state (bindings/member_kmeans_boundary_door.mojo,
     # the view hold: `cluster_centers_` and `labels_` are views of its blocks).
     # A pickle or a deepcopy carries no device handle; the copy imports its
     # centers once at its first query. The state is freed with its owner.

@@ -70,7 +70,7 @@ comptime XT_ACCUMULATE_COLS_MANY = 50
 comptime XT_OVR_ASSEMBLE = 51
 comptime XT_CALIBRATED_PROBA = 52
 # The model-agnostic explainers' stages (lane bm-rest-shap, 2026-11-23): the
-# former Python entries `x_trees_<name>` of providers/python/xtrees_api_pyapi_door.mojo,
+# former Python entries `x_trees_<name>` of bindings/xtrees_api_pyapi_door.mojo,
 # same address order and int parameters (the float view mirrors them).
 # Reached only natively, by xtrees/agnostic_values_run.mojo.
 comptime XT_KSHAP_SCHEDULE = 53

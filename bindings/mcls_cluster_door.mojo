@@ -17,7 +17,7 @@
 # homogeneity_completeness_v_measure; lane mf-cluster5) are UNPACK here and
 # THE TYPED RUN of core/metrics_cluster_table.mojo, the one body the search
 # scorers' RUN calls: the same image entry bodies, the same union codes.
-from bindings.operation_names_mcls import (
+from core.operation_names_mcls import (
     MCLS_OPN_FAMILY_MCLS_ADJUSTED_RAND,
     MCLS_OPN_FAMILY_MCLS_COMPLETENESS,
     MCLS_OPN_FAMILY_MCLS_ENTROPY,
@@ -67,7 +67,7 @@ from bindings.family_common_pack import (
     family_array,
 )
 from bindings.metrics_reg_door import _reg_metric, _reg_metric_finite
-from bindings.metrics_reg_run import REG_MSE, REG_MAE, REG_RMSE, REG_R2
+from core.metrics_reg_run import REG_MSE, REG_MAE, REG_RMSE, REG_R2
 from bindings.metrics_native_inputs_door import metric_shape
 from bindings.mcls_common_unpack import (
     mc_b, mc_len, mc_float, mc_int, mc_is_str, mc_shape_of, mc_rank, mc_dim, mc_i32_1d, mc_f32_1d,
@@ -76,7 +76,7 @@ from bindings.mcls_common_unpack import (
 from core.host_finite_scan import host_all_finite_f32
 from bindings.metrics_slot_door import mc_slots_open, mc_slots_call, mc_slot_inputs
 from bindings.metric_resident_pair_door import mc_resident_caller_pair
-from bindings.arena_prog_run import metric_source_word, metric_input_source
+from core.arena_prog_run import metric_source_word, metric_input_source
 from metrics.slot_ops import (
     MS_RAND, MS_ARI, MS_ENTROPY, MS_MSE, MS_MAE, MS_RMSE, MS_KL, MS_SILHOUETTE, MS_TRUST,
     MS_MI, MS_FM, MS_HOMOG, MS_COMPL, MS_V_MEASURE, MS_HCV,

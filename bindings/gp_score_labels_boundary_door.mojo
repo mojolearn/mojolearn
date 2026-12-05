@@ -13,7 +13,7 @@ from bindings.gp_label_input_boundary_unpack import gp_label_input
 from bindings.label_input_sources_unpack import LABELS_LIST_INT
 from bindings.labels_score_boundary_door import ScoreKeyOwner, score_keys_unpack
 from bindings.mcls_common_unpack import mc_integer_view, mc_label_list, mc_refuse_multilabel
-from bindings.mcls_common_run import MC_INT32_MAX
+from core.mcls_common_run import MC_INT32_MAX
 from bindings.metrics_native_inputs_door import metric_shape_admitted
 from bindings.metrics_native_support_door import metric_is_integral_type
 from bindings.classical_pandas_door import classical_admit_value
@@ -21,7 +21,7 @@ from bindings.classical_arrays_door import classical_address, classical_is_array
 from bindings.native_buffer_owner_pack import native_buffer_view
 from bindings.py_balanced import py_type
 from bindings.arena_prog_native_door import _family_entries
-from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_factory_once
+from bindings.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_factory_once
 from x_metrics.descriptor_schema import METRICS_PROGRAM_ABI, MP_OPERATION_COUNT
 from bindings.gp_keys_unpack import gp_keys
 from bindings.py_balanced import py_item

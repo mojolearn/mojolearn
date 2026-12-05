@@ -106,7 +106,7 @@ struct _Case(Movable):
             for c in range(d):
                 arena[x + i * d + c] = values[i * d + c]
         var program = List[Int32]()
-        # the stages of bindings/prep_scprep_run.mojo `row_order_stage` (one block of rows, one scan block)
+        # the stages of core/prep_scprep_run.mojo `row_order_stage` (one block of rows, one scan block)
         prep_program_stage(program, SP_ORDER_COUNT, 1, codes, n, k, cnt)
         prep_program_stage(program, SP_ORDER_FOLD, k, cnt, 1, k, tot)
         prep_program_stage(program, SP_SCAN_PART, 1, tot, k, part)

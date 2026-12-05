@@ -72,7 +72,7 @@ class SVGP(_XNeighbors):
     >>> mean, var = model.predict_y(X)
     """
     # One-call native public methods: the family owner runs the whole lifecycle
-    # (providers/python/family_public_lifecycle_pyapi_door.mojo); no _mode wrappers.
+    # (bindings/family_public_lifecycle_pyapi_door.mojo); no _mode wrappers.
     _mojolearn_native_public = True
     #: This class takes `device=`: its doors take every compiled module from the
     #: estimator's device route, and the check builds its other side as the same

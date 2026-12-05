@@ -23,7 +23,7 @@ from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from hdbscan.native_query_host import HDBSCAN_QUERY_INFER_HOST_API
 
 from bindings.hdbscan_host_predict_pack import (

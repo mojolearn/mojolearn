@@ -9,7 +9,7 @@
 # Split (lane doorsplit-linear, 2026-11-11): fit and predict are UNPACK and
 # PACK around a Python-free RUN; since lane typed-core-L1 wave 4h that RUN is
 # QNRegressor's member (core/qn_regressor_member.mojo) and UNPACK / PACK are
-# providers/python/member_qn_regressor_boundary_door.mojo; this file keeps the
+# bindings/member_qn_regressor_boundary_door.mojo; this file keeps the
 # registered entry, the public lifecycle admission and the composition.
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
@@ -18,23 +18,23 @@ from bindings.native_owner_lifetime_door import native_release_admit
 from bindings.host_inference_scalars_door import host_inference_scalar
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.classical_exceptions_door import classical_require_fitted
-from providers.python.linear_metadata_boundary_door import linear_fitted_unpack
+from bindings.linear_metadata_boundary_door import linear_fitted_unpack
 from bindings.classical_attributes_door import _type_mro
 from bindings.mode_metadata_native_door import _class_fields
 from bindings.family_raw_attr_pack import family_raw_get_or
-from providers.python.classical_family_admission_pyapi_unpack import classical_family_admit
-from providers.python.neural_descriptor_pyapi_door import (
+from bindings.classical_family_admission_pyapi_unpack import classical_family_admit
+from bindings.neural_descriptor_pyapi_door import (
     _neural_descriptor_module_fields, _neural_descriptor_function_owner,
 )
 from bindings.native_array_view_pack import native_array_ndarray_view
-from providers.python.estimator_lifecycle_pyapi_unpack import estimator_fit_begin, estimator_fit_end, estimator_fit_complete, estimator_feature_check
-from providers.python.estimator_tabular_boundary_pyapi_unpack import _refusal
+from bindings.estimator_lifecycle_pyapi_unpack import estimator_fit_begin, estimator_fit_end, estimator_fit_complete, estimator_feature_check
+from bindings.estimator_tabular_boundary_pyapi_unpack import _refusal
 from std.python._cpython import PyObjectPtr
 from bindings.qn_boundary_unpack import qn_route
-from providers.python.member_qn_regressor_boundary_door import qn_public_fit, qn_public_predict
+from bindings.member_qn_regressor_boundary_door import qn_public_fit, qn_public_predict
 from core.device_route import device_vendor_word, device_mode_word
 from core.estimators_entry_table import estimators_vendor_word
-from providers.python.device_route_boundary_door import device_admit, device_route_clear
+from bindings.device_route_boundary_door import device_admit, device_route_clear
 from bindings.py_error_raise import (
     native_error_raise_ctx, ERR_NOT_FITTED_CTX, ERR_WARNING_CTX, ERR_PENDING, ERR_TYPE, ERR_NOT_IMPLEMENTED,
     ERR_ATTRIBUTE, ERR_IMPORT, ERR_RUNTIME,
@@ -43,7 +43,7 @@ from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_validate_unpack import classical_check_x, classical_check_y, classical_estimator_name
 from bindings.classical_validate_run import classical_check_width
-from providers.python.linear_score_boundary_pack import classical_r2_score
+from bindings.linear_score_boundary_pack import classical_r2_score
 from bindings.native_class_admission_door import dict_keys_admitted, dict_keys_admit, class_record, class_admit
 from bindings.qn_keys_unpack import (
     qn_keys, QN_OPN_INITIALIZE, QN_OPN_FIT, QN_OPN_PREDICT, QN_OPN_SCORE, QN_OPN_VENDOR_USED, QN_OPN_NUMERIC_MODE_USED,
@@ -74,7 +74,7 @@ def _metric_table(metric: PythonObject, context: PythonObject) raises:
 def qn_regressor_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
     # On QNRegressor's member (lane typed-core-L1 wave 4h): UNPACK, the
     # member's FIT with the GIL released, PACK as views
-    # (providers/python/member_qn_regressor_boundary_door.mojo).
+    # (bindings/member_qn_regressor_boundary_door.mojo).
     return qn_public_fit(model, args, context)
 
 

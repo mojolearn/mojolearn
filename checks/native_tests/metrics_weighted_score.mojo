@@ -47,10 +47,10 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, fixture_f32, fixture_i32, require, check_cases_serial
 from std.sys.compile import is_defined
 from std.math import sqrt
-from bindings.arena_prog_run import MetricArenaOwner, MetricProgramInput, metrics_plan_execute
-from bindings.mcls_classify_run import McSums, mc_count_tail
-from bindings.mcls_common_run import MC_NONE
-from bindings.metrics_reg_run import _Reg, reg_raw_values
+from core.arena_prog_run import MetricArenaOwner, MetricProgramInput, metrics_plan_execute
+from core.mcls_classify_run import McSums, mc_count_tail
+from core.mcls_common_run import MC_NONE
+from core.metrics_reg_run import _Reg, reg_raw_values
 from core.metrics_program_plan import MetricProgramPlan, metric_term
 from core.native_descriptor_abi import NativeDescriptorCall
 from x_metrics.descriptor_host import metrics_program_host_v1
@@ -187,7 +187,7 @@ def test_cases() raises:
 # ---- test_weighted_count_and_errors ----
 
 comptime OPTION_UNITS = 11
-comptime _RE_DIV = 1  # bindings/metrics_reg_run.mojo
+comptime _RE_DIV = 1  # core/metrics_reg_run.mojo
 comptime _RE_ROOT = 2
 comptime _NONE = -1
 

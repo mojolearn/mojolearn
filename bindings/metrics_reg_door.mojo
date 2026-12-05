@@ -15,7 +15,7 @@
 #   UNPACK: the Python admissions in the public order (each target's dtype and
 #   shape, the weights', the multioutput string or custom weights', the alpha
 #   and power types), each value refusal through the RUN's one body
-#   (bindings/metrics_reg_run.mojo `reg_check_*`, `reg_metric_shape_check`)
+#   (core/metrics_reg_run.mojo `reg_check_*`, `reg_metric_shape_check`)
 #   at the same point, the image's route and the inputs' addresses or
 #   resident slots read once (bindings/metrics_program_door.mojo
 #   `metric_entry_open`);
@@ -27,9 +27,9 @@
 from bindings.metrics_keys_unpack import metrics_keys
 from bindings.admitted_family_door import admit_family, admit_family_f64
 from std.python import Python, PythonObject
-from providers.python.metrics_vector_input_pyapi_unpack import metric_vector_exact
-from providers.python.metrics_matrix_input_pyapi_unpack import metric_sample_weights
-from providers.python.metrics_matrix_input_pyapi_pack import metric_reg_target
+from bindings.metrics_vector_input_pyapi_unpack import metric_vector_exact
+from bindings.metrics_matrix_input_pyapi_unpack import metric_sample_weights
+from bindings.metrics_matrix_input_pyapi_pack import metric_reg_target
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from bindings.native_buffer_owner_pack import native_buffer_view
 from bindings.classical_arrays_door import classical_address, classical_is_array, classical_dtype_str
@@ -39,13 +39,13 @@ from bindings.metrics_native_support_door import (
     metric_is_real, metric_is_bool, metric_float, metric_arguments_to, metric_undefined,
 )
 from bindings.metrics_device_door import metric_device_admit, metric_device_identical
-from providers.python.function_device_boundary_door import function_device_scope
+from bindings.function_device_boundary_door import function_device_scope
 from bindings.classical_validate_unpack import classical_view
-from bindings.arena_prog_run import metric_source_word
+from core.arena_prog_run import metric_source_word
 from bindings.arena_prog_native_door import metric_entry_run
 from bindings.metrics_program_door import metric_entry_open
 from bindings.metrics_program_pack import metric_f64_array
-from bindings.metrics_reg_run import (
+from core.metrics_reg_run import (
     reg_check_alpha, reg_check_target, reg_check_weights, reg_check_custom, reg_metric_shape_check, reg_metric_d2,
     reg_tweedie_power_refuse,
     REG_R2, REG_MSE, REG_MAE, REG_RMSE, REG_MSLE, REG_RMSLE, REG_MAPE, REG_MEDAE, REG_EXPLAINED_VARIANCE,
@@ -71,7 +71,7 @@ from bindings.family_common_pack import (
     family_call_kw,
     family_array,
 )
-from bindings.operation_names_metric import (
+from core.operation_names_metric import (
     METRIC_OPN_FAMILY_METRIC_D2_ABSOLUTE,
     METRIC_OPN_FAMILY_METRIC_D2_PINBALL,
     METRIC_OPN_FAMILY_METRIC_D2_TWEEDIE,
@@ -105,7 +105,7 @@ def _reg_src() -> UInt64:
 # TOMBSTONE: `_Prog` (the third copy of the metric program builder, with a per-program Python opcode
 # snapshot), the Python-holding `_Reg`, `_reg_run` and the `_arena_*` readers deleted 2026-11-12 by lane
 # metric-programs-2: one door program (bindings/metrics_program_door.mojo `MetricDoorProg`), a typed `_Reg`
-# (bindings/metrics_reg_run.mojo) and the typed reads on `MetricArenaOwner`; code recoverable at 4f5a5ae6d8.
+# (core/metrics_reg_run.mojo) and the typed reads on `MetricArenaOwner`; code recoverable at 4f5a5ae6d8.
 # TOMBSTONE: the door's own program assembly and run (`_mean_error`, `_median_absolute_error`, `_max_error`,
 # `_explained_variance`, `_tweedie`, `_d2_pinball`, `_r2_options`, `_regression_report`'s stages, `_reg_result`)
 # deleted 2026-12-04 by lane typed-core-L8: the entry core/metrics_reg_entry.mojo runs the same builders

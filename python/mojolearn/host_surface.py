@@ -2941,7 +2941,7 @@ FAMILIES = (
         classes=("ExponentialSmoothing", "kpss_test", "select_d"),
         display="Holt-Winters",
         host_modules=("holtwinters/host/hw_oracle.mojo", "tsa/checks/kpss_oracle.mojo",
-                      "holtwinters/host/hw_predict.mojo", "bindings/holtwinters_host_predict_run.mojo",
+                      "holtwinters/host/hw_predict.mojo", "holtwinters/holtwinters_host_predict_run.mojo",
                       "tsa/kpss_host_test_impl.mojo"),
         exports=(
             "tsa_host_numeric_mode", "tsa_host_vendor", "tsa_host_column",
@@ -4168,7 +4168,7 @@ FAMILIES = (
         # takes when it is not (`_backend._HOST_INFERENCE_MODULES`), which is
         # an installed CPU-only wheel. lane/inference-holtwinters (2026-09-15)
         # adds saved Holt-Winters models the same way: holtwinters_forecast
-        # and holtwinters_predict from bindings/holtwinters_host_predict_run.mojo,
+        # and holtwinters_predict from holtwinters/holtwinters_host_predict_run.mojo,
         # the source the reference tsa binding registers them from, and the
         # `_mojolearn_tsa` route when that binding is not built.
         family="forecast",
@@ -4186,7 +4186,7 @@ FAMILIES = (
                  " exogenous regressors, and Holt-Winters"
                  " forecasts and in-sample one-step predictions, additive and multiplicative"),
         host_modules=("arima/host/arima_oracle.mojo", "arima/arima_ops_host_inference.mojo",
-                      "holtwinters/host/hw_predict.mojo", "bindings/holtwinters_host_predict_run.mojo",
+                      "holtwinters/host/hw_predict.mojo", "holtwinters/holtwinters_host_predict_run.mojo",
                       "tsa/checks/kpss_oracle.mojo", "tsa/kpss_host_test_impl.mojo"),
         exports=(
             "forecast_host_numeric_mode", "forecast_host_vendor", "forecast_host_column",
@@ -4267,7 +4267,7 @@ FAMILIES = (
         classes=(),
         display="native classical orchestration and resident tree ownership",
         host_modules=("bindings/classical_native_pack.mojo", "bindings/trees_lifetime_door.mojo",
-                      "bindings/classical_door_routes.mojo",
+                      "core/classical_door_routes.mojo",
                       "bindings/classical_public_attribute_door.mojo",
                       "bindings/labels_native_entry_pack.mojo"),
         exports=(

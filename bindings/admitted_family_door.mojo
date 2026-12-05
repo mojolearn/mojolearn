@@ -57,7 +57,7 @@ from bindings.device_rows_door import door_is_device_rows
 from bindings.host_sparse_native_door import host_sparse_format, host_sparse_dense
 from bindings.family_common_unpack import family_repr
 from bindings.family_common_pack import family_array
-from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin, array_shape_once, array_metadata_once, array_python_shape
+from bindings.array_metadata_pyapi_door import ArrayMetadata, ArrayPin, array_shape_once, array_metadata_once, array_python_shape
 from core.admitted_input import admitted_cast_f32, admitted_cast_f64
 from core.admitted_weights import (
     admitted_fill, admitted_weight_status, WEIGHTS_NONFINITE, WEIGHTS_NEGATIVE, WEIGHTS_ALL_ZERO,

@@ -6,7 +6,7 @@ The door evaluator (`_DoorModel`: the model's compiled door per chunk, serially 
 models that still reached it were meta-estimators with a member whose META admission answered False for settings
 only a FIT reads: a CalibratedClassifierCV over a DeviceRows base (GaussianNB, LDA, QDA) as a member, a fitted search
 as a member (its scorers, cv, splitter and candidates), a Stacking or Calibrated member whose cv is a splitter
-object. A fitted member is now admitted for predict only (providers/python/member_ensemble_boundary_door.mojo, a
+object. A fitted member is now admitted for predict only (bindings/member_ensemble_boundary_door.mojo, a
 SERVING admission), so each is explained natively; its SHAP values are additive against the model's own public
 output (Kernel SHAP's efficiency constraint; Permutation SHAP's telescoping sum), which is what the door's values
 were additive against. A model nothing native serves is refused in words (`_unserved`); no public model reaches

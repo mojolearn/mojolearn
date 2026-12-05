@@ -6,7 +6,7 @@
 # (`core/arena_state.mojo`: `ARENA_CACHES`, `ARENA_SCOPES`) behind the one
 # owner object in the Python instance's `_owner` slot
 # (`bindings/arena_owner_door.mojo`). UNPACK here is the slot read and the
-# argument admission; RUN is `bindings/arena_cache_run.mojo` with the
+# argument admission; RUN is `core/arena_cache_run.mojo` with the
 # interpreter lock released; PACK drops the freed entries' sources. A cache
 # is built on the x_prep transport entry of its binding (mode and vendor
 # words read once at construction): the put / free / live builtins are no
@@ -36,7 +36,7 @@ from bindings.image_identity_entry_unpack import image_identity_entry_mode, imag
 from bindings.arena_cache_get_door import arena_cache_key, arena_cache_view
 from bindings.arena_cache_binding_pack import cache_binding_attribute, _cache_entry_name
 from bindings.arena_cache_upload_door import CachePendingError, _take_pending, _drop_pending, _restore_pending
-from bindings.arena_cache_run import (
+from core.arena_cache_run import (
     ArenaCacheReleased, arena_cache_close, arena_cache_new, arena_cache_release, arena_scope_close, arena_scope_new,
 )
 from bindings.arena_owner_door import (

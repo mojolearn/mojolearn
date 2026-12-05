@@ -6,7 +6,7 @@
 # `sparse_encode`. Each public operation is one call into dict_learning_c,
 # which checks the parameters, converts the inputs once and runs the steps
 # the Python shells ran (`_dict_learning`, `_sparse_encode`, the mini-batch
-# loop, the SparsePCA ridge projection) over the typed kit (bindings/dict_learning_run.mojo):
+# loop, the SparsePCA ridge projection) over the typed kit (core/dict_learning_run.mojo):
 # the same x_decomp entries with the same words in the same order, so the
 # bits are unchanged. fit_transform keeps X (host and device copies) and the
 # fitted matrices between its fit and transform steps: X is converted and
@@ -30,8 +30,8 @@ from bindings.decomp_kit_native_door import (
     decomp_entries, decomp_entries_routed, decomp_input, decomp_shape, XD_SPARSE_ALGOS, decomp_kit_unpack, decomp_kit_publish,
     decomp_kit_out_shape, decomp_door_borrow, decomp_door_input,
 )
-from bindings.decomp_kit_run import DKit
-from bindings.dict_learning_run import (
+from core.decomp_kit_run import DKit
+from core.dict_learning_run import (
     EncodeWords, Gram, DictWords, DictFit, MiniBatchWords, SpcaFit, dl_split_sign, dl_sparse_encode, dl_encode_run,
     dl_inverse_run, dl_dict_learning, dl_minibatch_fit, dl_spca_project, dl_spca_inverse, dl_spca_fit_run,
     dl_encode_budget, dl_needs_gram, dl_batch_plan,
@@ -128,7 +128,7 @@ def _matrix(mut door: DecompDoor, mut kit: DKit, source: PythonObject, name: Str
 # The dictionary learners' refusal of a Python `callback` (sklearn calls it
 # on every iteration: serving it would call back into Python). One text for
 # the fit doors (bindings/dict_learning_native_pack.mojo) and the member
-# admission (providers/python/member_xdecomp_boundary_door.mojo), with the
+# admission (bindings/member_xdecomp_boundary_door.mojo), with the
 # native alternative named (lane mf-nbr6).
 comptime DL_CALLBACK_WORDS = ("NotImplementedError: callback is not carried (a Python callback would be called "
     + "back on every iteration); construct the estimator with callback=None: n_iter_ records the iterations run")
@@ -177,7 +177,7 @@ def _dict_words(nc: Int, alpha: PythonObject, max_iter: PythonObject, tol: Pytho
 
 # TOMBSTONE-NOTE (lane typed-core-L5, wave 4g): `coding_transform`, `sparse_pca_transform`, `_fitted_row` and
 # `_minibatch_words` are gone: the four dictionary-learning classes' queries and fits are the public door's
-# `dl_public_query` / `dl_public_fit` over the decomposition member (providers/python/member_xdecomp_boundary_door.mojo,
+# `dl_public_query` / `dl_public_fit` over the decomposition member (bindings/member_xdecomp_boundary_door.mojo,
 # the same reads in the same order; the member runs the same dl_* RUN); recoverable at e027d87d4c.
 
 

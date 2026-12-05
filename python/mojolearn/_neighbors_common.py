@@ -25,13 +25,13 @@ from . import _digest_rows_neighbors  # noqa: F401 - the neighbors family's dige
 # are one native call each, handed the binding `_bind` resolves.
 _NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect("cluster")
 # Lane ne1-h-labels: operations pass as integer codes from the one native
-# table (bindings/native_operation_codes.mojo), read once at import.
+# table (core/native_operation_codes.mojo), read once at import.
 from ._native_ops import codes as _operation_codes  # noqa: E402
 _OP = _operation_codes()
 
 # PolynomialCountSketch's NumPy RandomState metadata (random_state=None or a
 # RandomState) is connected natively at the first such call
-# (providers/python/pcs_rng_pyapi_pack.mojo _pcs_connect); importing the package
+# (bindings/pcs_rng_pyapi_pack.mojo _pcs_connect); importing the package
 # never loads NumPy (NUMPY_FREE_CONTRACT.md).
 
 # x_neighbors/items.mojo's codes

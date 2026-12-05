@@ -12,7 +12,7 @@ from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_host_column, entry_numeric_mode, entry_host_vendor, entry_flag
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from providers.python.x_ann_abi_pyapi_unpack import py_int_list
+from bindings.x_ann_abi_pyapi_unpack import py_int_list
 from x_ann.host.ivf_pq_host import X_ANN_HOST_SABOTAGE
 from x_ann.ops_entry_host_fit import (
     ann_ivf_pq_build_host_run, ann_ivf_sq_build_host_run, ann_ivf_rabitq_build_host_run,

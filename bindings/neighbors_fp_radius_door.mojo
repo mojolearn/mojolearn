@@ -40,7 +40,7 @@ from bindings.host_inference_scalars_door import host_inference_scalar
 from bindings.lof_provider_unpack import LofConnection
 from bindings.fingerprint_input_unpack import FpInput, fp_input
 from bindings.neighbors_fp_knn_door import _fp_xn_binding
-from bindings.parallel_neighbor_worker_run import neighbor_radius_admit, neighbor_sort_admit
+from core.parallel_neighbor_worker_run import neighbor_radius_admit, neighbor_sort_admit
 from neighbors.fp_run import (
     FpRows, fp_knn_metric_code, fp_knn_metric_word, fp_admit_run, fp_fitted_width_check, fp_radius_request_check,
     fp_radius_cells,

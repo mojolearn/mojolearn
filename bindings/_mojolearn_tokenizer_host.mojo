@@ -96,7 +96,7 @@ from bindings.lm_corpus_public_native_door import LmCorpusIteratorHandle
 from bindings.tokenizer_public_native_door import (
     tokenizer_public_c, tokenizer_vocab_fingerprint, _ids,
 )
-from providers.python.transformer_decode_pyapi_door import TransformerDecodeHandle
+from bindings.transformer_decode_pyapi_door import TransformerDecodeHandle
 from bindings.mamba_public_native_door import MambaDecodeHandle
 from bindings.native_transport_door import transport_c, transport_initialize
 from bindings.cross_vendor_native_door import cross_vendor_c, CrossReadyOwner, CrossRateOwner, CrossFeedOwner, CrossWorkerOwner, CrossCoordinatorOwner
@@ -213,10 +213,10 @@ from tokenizer.impl.tokenizer_host_shell_impl import (
     vocab_encode_ids,
     vocab_fingerprint_hex,
 )
-from providers.python.transformer_block_session_pyapi_door import transformer_block_session_type
-from providers.python.mamba3_prefill_session_pyapi_door import mamba3_prefill_session_type
-from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider, NativeDescriptorResource, neural_descriptor_info, neural_descriptor_provider_pins, native_descriptor_resource_pins
-from providers.python.operation_lock_pyapi_door import ProviderOperationLock, operation_lock_connect, operation_lock_c
+from bindings.transformer_block_session_pyapi_door import transformer_block_session_type
+from bindings.mamba3_prefill_session_pyapi_door import mamba3_prefill_session_type
+from bindings.neural_descriptor_pyapi_door import NeuralDescriptorProvider, NativeDescriptorResource, neural_descriptor_info, neural_descriptor_provider_pins, native_descriptor_resource_pins
+from bindings.operation_lock_pyapi_door import ProviderOperationLock, operation_lock_connect, operation_lock_c
 from bindings.causal_operation_owner_door import CausalExecutionEntries, CausalModelOwner, CausalStateOwner, CausalLease
 from bindings.causal_lm_public_door import (
     GenerationHandle, PreparedGenerationLayer, causal_lm_allocate_binding,

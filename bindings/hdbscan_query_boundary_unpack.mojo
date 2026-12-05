@@ -11,7 +11,7 @@ from core.hdbscan_query_api import (
     HDBSCAN_QUERY_ABI, HDBSCAN_QUERY_COUNT, HDBSCAN_QUERY_HOST, HdbscanQueryDriver, HdbscanQueryDimensions,
 )
 from core.member_abi import MemberPlan, MemberCall, member_free
-from providers.python.neural_descriptor_pyapi_door import (
+from bindings.neural_descriptor_pyapi_door import (
     NeuralDescriptorProvider, neural_descriptor_entry, neural_descriptor_connect_factory_once,
 )
 

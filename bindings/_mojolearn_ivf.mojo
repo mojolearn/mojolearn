@@ -28,7 +28,7 @@ from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from bindings.image_identity_pack import image_identity_register
 from core.image_identity import image_identity_gpu
-from bindings.parallel_ivf_entry_device import (
+from ivf.parallel_ivf_entry_device import (
     ivf_finalize_distances_device_run, ivf_flat_index_export_device_run, publish_parallel_ivf_device,
 )
 from bindings.py_balanced import py_setattr
@@ -46,7 +46,7 @@ from ivf.resident import ivf_resident_release
 from ivf.ivf_index_arrays_run import ivf_arrays_check_cells
 # The RUN bodies of these doors, on the binding's one process-lifetime
 # DeviceContext (lane rs-decomposition, 2026-11-12).
-from bindings.ivf_device_run import (
+from ivf.ivf_device_run import (
     ivf_device_extend_run,
     ivf_device_prepare_run,
     ivf_device_search_run,
@@ -121,7 +121,7 @@ def ivf_finalize_distances_binding(address: PythonObject, count: PythonObject, m
 # `ivf_merge_shards` and `ivf_shard_plan` have no Python door any more (lane
 # calltable-parallel-archive, 2026-11-11): their one caller, the distributed
 # IVF owner, reaches the device bodies through this image's parallel IVF
-# table entry (bindings/parallel_ivf_entry_device.mojo).
+# table entry (ivf/parallel_ivf_entry_device.mojo).
 
 
 # ===========================================================================
@@ -193,7 +193,7 @@ def ivf_flat_build_resident_binding(addrs: PythonObject, params: PythonObject) r
 
 def ivf_flat_index_export_binding(handle: PythonObject, address: PythonObject, count: PythonObject) raises -> PythonObject:
     # The archive writer reaches the same body through the archive export
-    # table (bindings/parallel_ivf_entry_device.mojo); this door stays for
+    # table (ivf/parallel_ivf_entry_device.mojo); this door stays for
     # the Python and neighbor-query callers.
     ivf_flat_index_export_device_run(Int(py=handle), Int(py=address), Int(py=count))
     return PythonObject(0)

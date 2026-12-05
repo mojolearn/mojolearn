@@ -192,7 +192,7 @@ reach:
   `_mojolearn_runtime_family_host` as `trees_native_call` and `family_native_call`. The classical door hands them the
   caller's own argument tuple (`PyObject_Call` of the entry, no Python frame), so the steps, their order, the contexts
   and the error mapping are the ones it ran before. Import setup retains the two entries in the classical connection
-  context (`python/mojolearn/_native_classical_bridge.py` `_classical_doors`); `bindings/classical_door_routes.mojo`
+  context (`python/mojolearn/_native_classical_bridge.py` `_classical_doors`); `core/classical_door_routes.mojo`
   (a leaf) names which operations go where, so `family_native` and `trees_public_native` left the classical compile.
 - The other entries moved as they were: the same function under the same name. The tokenizer host keeps a native
   refusal under every moved name (`runtime_classical_unavailable_c`, the 0.8.60 classical precedent), and
@@ -316,7 +316,7 @@ not depend on sharing a file with its former neighbours.
 
 ## 8. The 2026-11-28 composition split: a family host holds its own family
 
-A member's door (`providers/python/member_<family>_boundary_door.mojo`) imports its family's own doors, so a binding
+A member's door (`bindings/member_<family>_boundary_door.mojo`, providers/python/ until lane SPLIT) imports its family's own doors, so a binding
 that can nest a member of any family compiles every family. Three hosts did: the model selection host (`shared`), the
 trees host (Voting, Stacking, MultiOutput, OneVsRest, CalibratedClassifierCV, Bagging, AdaBoost, the model-agnostic
 explainers, and the archive readers that restore any estimator) and the prep host (IterativeImputer, RFE). A change in
@@ -333,8 +333,8 @@ compiled calls, and nothing is looked up at run time that was not before.
 
 `classical_native_call` forwards a composition operation to `context["classical_composition_door"]` exactly as it
 forwards the tree and family operations; which operation is one is a range test on its leaf code
-(`bindings/classical_door_routes.mojo`); for the `trees_*` composition leaves it is run once, when the operation table
-is built, and stored in its `doors` column (`bindings/native_operation_codes.mojo`), which the classical door and the
+(`core/classical_door_routes.mojo`); for the `trees_*` composition leaves it is run once, when the operation table
+is built, and stored in its `doors` column (`core/native_operation_codes.mojo`), which the classical door and the
 composition door read on a call.
 IterativeImputer and RFE call `prep_composition_native_call`, resolved once at
 import (`python/mojolearn/_native_prep_encode_bridge.py` `connect_composition`). DART and RandomTreesEmbedding share
@@ -367,7 +367,7 @@ estimator-argument step and the cluster refusal are the text that ran in the one
 
 `classical_native_call` forwards a `family_*` operation to `context["classical_<family>_door"]` exactly as it forwards
 the tree and composition operations. The door of every operation is resolved once per process, when the operation
-table is filled, into its `doors` column (`bindings/native_operation_codes.mojo` `OP_DOOR_*`, `family_route_door`); a
+table is filled, into its `doors` column (`core/native_operation_codes.mojo` `OP_DOOR_*`, `family_route_door`); a
 call reads that one word, which replaces the route read and compares and the tree leaf's range tests. A `family_*`
 name the table does not hold goes to the door its prefix names, for that owner's own unknown-operation text.
 

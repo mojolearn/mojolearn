@@ -36,7 +36,7 @@ from core.member_abi import (
 from core.neighbors_member import neighbors_member_v2
 from neighbors.ops_entry_host import neighbors_ops_host_v1
 from neighbors.ops_entry_device import neighbors_ops_device_v1
-from bindings.arena_cache_run import arena_scope_new, arena_scope_close
+from core.arena_cache_run import arena_scope_new, arena_scope_close
 
 comptime _ROWS = 96
 comptime _D = 3

@@ -62186,7 +62186,7 @@
             ],
             "MOJOLEARN_QR_FAST_DEV": [
               "bindings/linalg_ops_decomp_door.mojo",
-              "providers/python/x_decomp_api_pyapi_pack.mojo",
+              "bindings/x_decomp_api_pyapi_pack.mojo",
               "x_decomp/device.mojo"
             ]
           },

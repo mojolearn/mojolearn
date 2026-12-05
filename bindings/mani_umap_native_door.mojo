@@ -4,7 +4,7 @@
 # compiled entries in the requested or fitted mode; it validates parameters with
 # `_parameters` / `_extras` / `_target`'s refusals (same wording, same order),
 # builds a 'random' or 'pca' start with the decomp kit's cells exactly as
-# `_initial` did (the typed kit, bindings/mani_umap_init_run.mojo: the same
+# `_initial` did (the typed kit, core/mani_umap_init_run.mojo: the same
 # x_decomp operations, operands and order; the identical-mode image,
 # `_svd_flip_v` on the default-mode image),
 # encodes a categorical target, runs `umap_fit_transform` /
@@ -21,10 +21,10 @@ from bindings.classical_arrays_door import classical_address
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.pca_exact_unpack import pca_copied
 from bindings.manifold_settings_native_door import ManifoldSettings, mani_field, mani_route_context
-from bindings.operation_names_mani import (
+from core.operation_names_mani import (
     MANI_OPN_FAMILY_MANI_UMAP_FIT, MANI_OPN_FAMILY_MANI_UMAP_FIT_TRANSFORM, MANI_OPN_FAMILY_MANI_UMAP_TRANSFORM,
 )
-from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin, array_shape_once, array_metadata_once, array_python_shape
+from bindings.array_metadata_pyapi_door import ArrayMetadata, ArrayPin, array_shape_once, array_metadata_once, array_python_shape
 from bindings.classical_validate_unpack import classical_view
 from bindings.umap_parameters_native_door import umap_parameters_fields, umap_neighbors_value_code, umap_scalar as _umap_scalar, umap_integer as _umap_integer
 from bindings.native_array_storage_door import native_array_unfilled
@@ -46,7 +46,7 @@ from bindings.family_common_unpack import (
 from bindings.family_common_pack import (
     family_array,
 )
-from providers.python.estimator_binding_pyapi_door import estimator_binding_routed
+from bindings.estimator_binding_pyapi_door import estimator_binding_routed
 from core.mode_answer import fast_is_answered_by_identical, MODE_FAMILY_SPECTRAL
 from core.neighbors_entry_table import NeighborsEntryKey
 from core.neighbors_entry_table_umap import (
@@ -63,8 +63,8 @@ from bindings.label_list_words_unpack import label_store_address
 from bindings.label_list_words_pack import label_list_store
 from core.label_words_impl import label_words_f64, label_words_i64, label_dense_codes, label_codes_i32_to_f32
 from bindings.mani_kit_door import mk_image, mk_out2, mk_finish, mk_seed_word
-from bindings.mani_kit_run import MRun
-from bindings.mani_umap_init_run import umap_random_start_run, umap_pca_start_run
+from core.mani_kit_run import MRun
+from core.mani_umap_init_run import umap_random_start_run, umap_pca_start_run
 from bindings.mani_keys_unpack import mani_keys
 from bindings.py_balanced import py_item
 
@@ -351,7 +351,7 @@ comptime _UMAP_SUPPLIED_NO_X = "_umap_supplied_graph_no_x"
 
 
 # TOMBSTONE-NOTE (audit lane A5, wave 5 second run): `umap_graph_attribute` (`UMAP.graph_`) is gone: the attribute is
-# providers/python/member_manifold_boundary_door.mojo `umap_public_graph`, UNPACK -> the UMAP member's
+# bindings/member_manifold_boundary_door.mojo `umap_public_graph`, UNPACK -> the UMAP member's
 # MANIFOLD_GRAPH_OUT (core/manifold_member.mojo: the same `umap_fit_graph_call` on the same words) -> the same
 # PACK (`umap_graph_pack`), the three final stores handed over as a table of their addresses. Recoverable at the
 # parent of the switch commit.
@@ -375,6 +375,6 @@ def umap_transform_refused_without_x(settings: ManifoldSettings) raises:
 
 # TOMBSTONE-NOTE (lane typed-core-L5, wave 4i): `_umap_initial`, `_umap_fit`, `_umap_fit_supplied`,
 # `_umap_transform` and `umap_operation` are gone: UMAP fit / fit_transform / transform are the public door's
-# `umap_public_operation` over the manifold member (providers/python/member_manifold_boundary_door.mojo; the
+# `umap_public_operation` over the manifold member (bindings/member_manifold_boundary_door.mojo; the
 # start, the fit entries and the graph fit run in core/manifold_member.mojo). Recoverable at the parent of the
 # commit that removed them. `graph_` (`umap_graph_attribute`) and the target coding stay here.

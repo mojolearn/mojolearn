@@ -28,8 +28,8 @@ from bindings.scaler_door_unpack import _ptr, _input
 from bindings.prep_stateless_words_unpack import _int_like, _repr
 from bindings.prep_entry_cache_unpack import prep_entry_word
 from bindings.prep_encode_words_unpack import _user_values, _f32, _is_nan_value, _real_like, _float, _truth, _is_str
-from bindings.prep_encode_cats_run import CAT_MF_NONE, CAT_MF_COUNT, CAT_MF_FRACTION
-from bindings.prep_encode_onehot_run import OH_DROP_NONE, OH_DROP_FIRST, OH_DROP_IF_BINARY
+from core.prep_encode_cats_run import CAT_MF_NONE, CAT_MF_COUNT, CAT_MF_FRACTION
+from core.prep_encode_onehot_run import OH_DROP_NONE, OH_DROP_FIRST, OH_DROP_IF_BINARY
 
 
 def _floats(values: List[Float64], context: PythonObject) raises -> PythonObject:
@@ -217,7 +217,7 @@ def _category_record(owner: PythonObject, categories: PythonObject, context: Pyt
 
 
 # ---------------------------------------------------------------- THE CATEGORY RECORD HOLD (lane pyout-w5-L6)
-# The public OrdinalEncoder / OneHotEncoder adapter (providers/python/prep_encoder_public_door.mojo) holds its fitted
+# The public OrdinalEncoder / OneHotEncoder adapter (bindings/prep_encoder_public_door.mojo) holds its fitted
 # member state in the category record above (orchestrator decision, wave 5b, form (b)): the record stays the
 # validity test the encode door's transform made on every call (`_category_record`: `categories_` and each column
 # the same objects, every column a frozen mojolearn Array; the record pins them, so its identity compares cannot

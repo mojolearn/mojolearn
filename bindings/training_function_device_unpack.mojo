@@ -42,8 +42,8 @@ from bindings.optimizer_keys_unpack import (
 )
 from core.device_route import device_cpu_fast
 from core.function_device import FunctionDevice
-from providers.python.device_route_boundary_door import device_cpu_connect_late
-from providers.python.function_device_boundary_door import function_device_admit
+from bindings.device_route_boundary_door import device_cpu_connect_late
+from bindings.function_device_boundary_door import function_device_admit
 
 comptime TRAINING_HAS_GPU = True
 comptime TRAINING_HAS_CPU = True

@@ -35,7 +35,7 @@ from bindings.native_numpy_metadata_pack import native_numpy_type
 from bindings.mode_metadata_native_door import _fields, _class_fields
 from bindings.neural_block_admission_door import neural_plain_value
 from bindings.sequential_admission_door import sequential_admit_value
-from providers.python.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter, AdmittedBorrowedBuffer
+from bindings.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter, AdmittedBorrowedBuffer
 
 # lane fam-neural switch bits (`x_cnn_idn_flags`)
 # The lane switch bits, the size/shape-text words and the native call moved
@@ -52,7 +52,7 @@ from x_cnn.resident_table import (
     XcnnResidentTable, XR_MASK_LIVE, XR_GRAD_AUX0, XR_GRAD_AUX1, XR_GW_PENDING, XR_GB_PENDING, XR_CARRIED,
 )
 from core.device_route import DEVICE_INSTALL, device_route_plan, device_route_admit, device_cpu_absent
-from providers.python.device_route_boundary_door import (
+from bindings.device_route_boundary_door import (
     DeviceRouteOwner, device_route_held, device_route_keep, device_request, device_admit_class, device_route_clear, device_unpack,
     device_cpu_connect_late, device_route_record, device_owner_current,
 )

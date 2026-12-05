@@ -6,7 +6,7 @@ from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_class_admission_door import dict_keys_admitted, dict_keys_admit
 from bindings.py_balanced import py_type
 from core.label_weights_native_api import LABEL_WEIGHTS_ABI, LABEL_WEIGHTS_COUNT, LabelWeightsDriver, LabelWeightsRequest
-from providers.python.neural_descriptor_pyapi_door import (
+from bindings.neural_descriptor_pyapi_door import (
     NeuralDescriptorProvider, neural_descriptor_connect_factory_once, neural_descriptor_connect_once,
     _neural_descriptor_dictionary,
 )

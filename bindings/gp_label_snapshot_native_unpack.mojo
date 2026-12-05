@@ -6,7 +6,7 @@
 from std.python import Python, PythonObject
 from bindings.py_balanced import py_call, py_type
 from bindings.classical_labels_door import _label_list, _flatten_label_pins
-from providers.python.array_metadata_pyapi_door import ArrayPin, array_shape_once, array_metadata_once
+from bindings.array_metadata_pyapi_door import ArrayPin, array_shape_once, array_metadata_once
 
 
 from bindings.gp_label_snapshot_native_pack import (

@@ -39,8 +39,8 @@ from core.base_helpers_host import publish_base_helpers_host
 from core.base_helpers_calls import base_helpers_ref
 from core.hotpath_impl_rows import threshold_labels_i64
 from x_metrics.descriptor_host import metrics_program_host_v1
-from bindings.msel_split_plan_run import MselSeed, MselSplitRoute, msel_plan_kfold, msel_plan_time_series
-from bindings.msel_split_spec_run import (
+from core.msel_split_plan_run import MselSeed, MselSplitRoute, msel_plan_kfold, msel_plan_time_series
+from core.msel_split_spec_run import (
     MselSplitSpec, MselGroupCodes, msel_spec_sides, MSEL_SPEC_KFOLD, MSEL_SPEC_TIME_SERIES, MSEL_SPEC_REPEATED_KFOLD,
     MSEL_SPEC_LISTED, msel_spec_mint, msel_spec_release,
 )

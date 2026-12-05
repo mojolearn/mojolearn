@@ -21,8 +21,8 @@ from std.python import Python, PythonObject
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem
 from bindings.py_attr import py_attr
 from bindings.member_owner_unpack import MemberOwner
-from providers.python.member_logistic_boundary_door import logistic_member_admit
-from providers.python.member_linear_boundary_door import linear_member_admit
+from bindings.member_logistic_boundary_door import logistic_member_admit
+from bindings.member_linear_boundary_door import linear_member_admit
 from core.member_abi import member_resolve_family
 from core.member_abi import (
     member_kind_capabilities, MEMBER_CAN_FIT, MEMBER_CAN_EXPORT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR,

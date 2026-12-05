@@ -17,7 +17,7 @@ from cluster.cfb_agglo_run import (
     agglo_ward_accepts, agglo_ward_refusal, agglo_check_cluster_choice, agglo_check_threshold_tree,
     agglo_full_tree_mode,
 )
-from providers.python.hierarchy_settings_pyapi_unpack import AggloSettings
+from bindings.hierarchy_settings_pyapi_unpack import AggloSettings
 
 
 def _truth(value: PythonObject) raises -> Bool:

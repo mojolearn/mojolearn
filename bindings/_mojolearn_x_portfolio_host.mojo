@@ -17,7 +17,7 @@ from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_host_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from portfolio.host.native import PORTFOLIO_NATIVE_TABLE
 from portfolio.host.host import PORTFOLIO_HOST_SABOTAGE
 from bindings.portfolio_door import x_portfolio_c

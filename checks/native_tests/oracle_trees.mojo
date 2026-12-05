@@ -22,7 +22,7 @@ from checks.native_tests.oracle_fixture import (
 )
 from checks.native_tests.py2mojo_forest_fits import RfSpec, rf_fit, predict, INT32_MAX
 from checks.native_tests.bm_trees_et_fits import EtSpec, et_fit, et_predict
-from bindings.forest_config_run import FOREST_FEATURES_ALL
+from core.forest_config_run import FOREST_FEATURES_ALL
 from isolation_forest.iforest_host_impl import iforest_run_host
 
 #: One file per public name of the family covered here.

@@ -63,7 +63,7 @@ from bindings.tsvd_keys_unpack import (
 from bindings.py_keys import py_op_code
 from bindings.py_balanced import py_item
 from bindings.py_c_entry import c_entry_args
-from providers.python.member_decomposition_boundary_door import tsvd_public_fit, tsvd_public_query
+from bindings.member_decomposition_boundary_door import tsvd_public_fit, tsvd_public_query
 from bindings.tsvd_route_unpack import (
     _host_only, _attr, _int, _mode, _host_connection, TSVDRouted, _route_read, _route_tables, _route_resolve,
     _route, _decomp, _components, _address, _f32, _algorithm,
@@ -226,7 +226,7 @@ def _exact(model: PythonObject, fields: PythonObject, admitted: AdmittedX, rows:
 # TOMBSTONE-NOTE (lane typed-core-L5 wave 4f): `_csr_fit`, `_csr_transform`, `tsvd_transform` and
 # `tsvd_inverse_transform` moved to the decomposition member and the public door
 # (core/decomposition_member.mojo `_fit_tsvd_csr` / `_query_tsvd_csr`,
-# providers/python/member_decomposition_boundary_door.mojo `tsvd_public_fit` / `tsvd_public_query`); the old
+# bindings/member_decomposition_boundary_door.mojo `tsvd_public_fit` / `tsvd_public_query`); the old
 # code is recoverable at a622721c6f.
 
 
@@ -373,7 +373,7 @@ def tsvd_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
         var result = PythonObject(None)
         try:
             # Lane typed-core-L5 wave 4f: every operation but the host class's fit runs on the decomposition
-            # member (providers/python/member_decomposition_boundary_door.mojo); the host test is the class
+            # member (bindings/member_decomposition_boundary_door.mojo); the host test is the class
             # record the old fit read once per fit.
             if operation == TSVD_OPN_FIT or operation == TSVD_OPN_FIT_TRANSFORM:
                 var project = operation == TSVD_OPN_FIT_TRANSFORM

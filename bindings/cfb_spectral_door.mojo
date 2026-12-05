@@ -3,10 +3,10 @@
 # scratch, requests and resident handles use the typed native plans. Public
 # Arrays and provider images remain boundary pins. Normalized scalar fields
 # retain archive/attribute compatibility; execution consumes native config.
-from providers.python.function_device_boundary_door import function_device_admit
-from providers.python.device_route_boundary_door import device_request
+from bindings.function_device_boundary_door import function_device_admit
+from bindings.device_route_boundary_door import device_request
 from core.function_device_fitted import function_device_fitted
-from providers.python.estimator_binding_pyapi_door import estimator_binding_device
+from bindings.estimator_binding_pyapi_door import estimator_binding_device
 from core.function_device import function_device_default
 from core.spectral_native_api import (
     SPECTRAL_CAP_AFFINITY, SPECTRAL_RBF,
@@ -23,7 +23,7 @@ from core.device_route import device_mode_word
 from std.python import Python, PythonObject
 from bindings.image_identity_pack import image_identity_words_of, image_identity_mode_of
 from bindings.admitted_family_door import admit_family_f64, admit_family_input
-from providers.python.array_metadata_pyapi_door import ArrayPin
+from bindings.array_metadata_pyapi_door import ArrayPin
 from bindings.admitted_input_unpack import admit_typed
 from bindings.py_balanced import py_call, py_type, py_contains, py_setitem, py_fields, py_get
 from bindings.classical_arrays_door import classical_address
@@ -47,7 +47,7 @@ from core.spectral_preparation_api import (
 from core.spectral_preparation_api import (
     SpectralCOOCountRequest, SpectralCOOFillRequest, SpectralKNNRequest,
 )
-from bindings.operation_names_cfb import (
+from core.operation_names_cfb import (
     CFB_OPN_FAMILY_CFB_SC_FIT, CFB_OPN_FAMILY_CFB_SC_FIT_PREDICT, CFB_OPN_FAMILY_CFB_SC_PREDICT,
     CFB_OPN_FAMILY_CFB_SC_PREDICT_EMBEDDING, CFB_OPN_FAMILY_CFB_SE_FIT, CFB_OPN_FAMILY_CFB_SE_FIT_TRANSFORM,
     CFB_OPN_FAMILY_CFB_SE_VALIDATE, CFB_OPN_FAMILY_CFB_SE_KNN_AFFINITY, CFB_OPN_FAMILY_CFB_SPECTRAL_EMBEDDING,
@@ -63,17 +63,17 @@ from bindings.classical_validate_run import classical_check_width
 from bindings.classical_exceptions_door import classical_require_fitted, classical_not_fitted_class
 from bindings.native_array_view_pack import native_array_ndarray_view
 from bindings.native_owner_lifetime_door import native_release_admit
-from providers.python.spectral_lifecycle_pyapi_unpack import spectral_input
-from providers.python.spectral_lifecycle_pyapi_pack import spectral_admit
-from providers.python.estimator_lifecycle_pyapi_unpack import (
+from bindings.spectral_lifecycle_pyapi_unpack import spectral_input
+from bindings.spectral_lifecycle_pyapi_pack import spectral_admit
+from bindings.estimator_lifecycle_pyapi_unpack import (
     estimator_outside, estimator_feature_check, estimator_fit_begin, estimator_fit_end, estimator_fit_complete,
 )
-from providers.python.estimator_tabular_boundary_pyapi_unpack import _target, _refusal
+from bindings.estimator_tabular_boundary_pyapi_unpack import _target, _refusal
 from spectral.cfb_spectral_run import (
     spectral_csr_rows,
 )
 from bindings.cluster_keys_unpack import cluster_keys
-from providers.python.member_spectral_boundary_door import (
+from bindings.member_spectral_boundary_door import (
     spectral_public_fit, spectral_public_predict, spectral_public_binding, se_public_fit, se_public_function,
     diffmap_member_plan,
 )
@@ -122,7 +122,7 @@ def spectral_knn_run(connection: SpectralPreparationConnection, request: Spectra
 
 # TOMBSTONE: `spectral_assignment_run`, `spectral_assignment_pack` (the inlined assignment UNPACK/PACK) and
 # `cfb_borrow_copy` deleted by lane typed-core-L4 wave 5: SpectralClustering's fit is an adapter over the Spectral
-# member (providers/python/member_spectral_boundary_door.mojo `spectral_public_fit`), which runs the assignment
+# member (bindings/member_spectral_boundary_door.mojo `spectral_public_fit`), which runs the assignment
 # entry on its route and keeps `_fit_X` by the same rule (MEMBER_REFS_LENT). Recoverable at d8227f9461.
 
 
@@ -239,7 +239,7 @@ def _knn_affinity(fields: PythonObject, source: PythonObject, clustering: Bool, 
 
 # TOMBSTONE: `_sc_fit`, `_sc_resident`, `_sc_predict` (SpectralClustering's own fit, resident lease and Nystrom
 # predict) deleted by lane typed-core-L4 wave 5: the class is an adapter over the Spectral member
-# (providers/python/member_spectral_boundary_door.mojo `spectral_public_fit` / `spectral_public_predict`: the same
+# (bindings/member_spectral_boundary_door.mojo `spectral_public_fit` / `spectral_public_predict`: the same
 # fit, assignment, preparation, x_decomp and predict entries with the same requests; the held member state keeps
 # its own resident prediction state). Recoverable at d8227f9461.
 
@@ -247,7 +247,7 @@ def _knn_affinity(fields: PythonObject, source: PythonObject, clustering: Bool, 
 
 # TOMBSTONE: `_se_fit`, `_se_execute` and `_se_scope_slot` (SpectralEmbedding's fit and the function form's
 # shared body, the dataset route's resident-store slot) deleted by lane typed-core-L4 wave 5b: the class's fit and
-# `spectral_embedding` are adapters over the Spectral member, kind 1 (providers/python/member_spectral_boundary_door.mojo
+# `spectral_embedding` are adapters over the Spectral member, kind 1 (bindings/member_spectral_boundary_door.mojo
 # `se_public_fit`, `se_public_function`, `_se_store_slot`; spectral/spectral_member.mojo `_fit_se_rows`: the same
 # fit entry's EMBED requests, the same preparation and x_decomp entries, the same refusals). Recoverable at the
 # parent of the commit that removed them.
@@ -378,7 +378,7 @@ def cfb_spectral_numeric_mode_used(model: PythonObject, context: PythonObject) r
 
 def cfb_spectral_operation(model: PythonObject, operation: Int, args: PythonObject,
                            context: PythonObject) raises -> PythonObject:
-    # `operation` is the leaf code of bindings/operation_names_cfb.mojo
+    # `operation` is the leaf code of core/operation_names_cfb.mojo
     # (spectral block; lane bw2-cluster: it was the name, up to twelve String
     # compares here and eleven in the algorithm owner, plus a method String
     # built per call from two suffix tests).

@@ -10,7 +10,7 @@ def test_engine_endpoint_dependencies_resolve():
 
 
 def test_common_invocation_reads_only_admitted_native_state():
-    source = (ROOT/'providers/python/native_execution_pyapi_door.mojo').read_text()
+    source = (ROOT/'bindings/native_execution_pyapi_door.mojo').read_text()
     invocation = source.split('def _native_execution_run')[1].split('struct AdmittedNativeExecution')[0]
     # The typed lease and its finish are RUN (core/native_execution.mojo).
     finish = (ROOT/'core/native_execution.mojo').read_text().split('def _native_execution_finish')[1]

@@ -76,7 +76,7 @@ from core.tsvd_native_api import (
     TSVDFitRequest, TSVDQueryRequest, TSVDNativeDriver, TSVD_GRAM, TSVD_FUSED, TSVD_EXPLAINED,
     TSVD_RANDOMIZED, TSVD_TSQR,
 )
-from bindings.pca_exact_run import pca_refusal, pca_too_small
+from core.pca_exact_run import pca_refusal, pca_too_small
 from x_decomp.tsvd_run import _too_small as tsvd_too_small
 from x_decomp.tsvd_run import (
     tsvd_component_count, tsvd_randomized_refuse, tsvd_tsqr_route, tsvd_tsqr_refuse, tsvd_exact_route,
@@ -105,7 +105,7 @@ from core.tsvd_csr_api import (
 )
 from core.member_abi import MEMBER_X_CSR, MEMBER_STATE_UNTESTED, MEMBER_X_FINITE, MEMBER_NO_RESIDENT
 from x_decomp.pca_exact_impl import pca_check_state
-from bindings.arena_cache_run import (
+from core.arena_cache_run import (
     arena_scope_store_put, arena_scope_store_hold, arena_cache_unhold, arena_cache_put, arena_cache_free,
     arena_store_take_rows, arena_scope_floor,
 )

@@ -34,7 +34,7 @@ from bindings.py_admitted_registry import (
 )
 from bindings.py_admitted_registry import admitted_held_index
 from bindings.admitted_meta_scope_unpack import admitted_held_verify
-from bindings.trees_public_inputs_run import trees_finite_f32
+from core.trees_public_inputs_run import trees_finite_f32
 from core.admitted_refusals import admitted_finite_refuse
 from bindings.native_buffer_owner_pack import native_storage_allocate
 from bindings.family_common_pack import family_call
@@ -117,11 +117,11 @@ from bindings.prep_native_estimator_door import (
 from bindings.classical_labels_door import _label_list, classical_score_from_codes
 from bindings.member_owner_unpack import member_mark
 from bindings.trees_meta_device_door import meta_members_device, meta_member_device_set, meta_device_origin
-from providers.python.member_xneighbors_boundary_door import xneighbors_kind_reads_marker, xneighbors_marker_index
+from bindings.member_xneighbors_boundary_door import xneighbors_kind_reads_marker, xneighbors_marker_index
 from core.ensemble_member import META_CAL_BINARY_MARKER_WORDS
 from bindings.p3_labels_metrics_native_door import p3_interleave_columns
 from bindings.metrics_cls_native_unpack import metrics_cls_operation
-from bindings.operation_names_mcls import MCLS_OPN_FAMILY_MCLS_R2
+from core.operation_names_mcls import MCLS_OPN_FAMILY_MCLS_R2
 from bindings.classifier_public_lifecycle_door import classifier_label_list
 from bindings.classical_pandas_door import native_pandas_exact
 from bindings.native_unit_threads_unpack import native_unit_jobs, native_unit_device_workers
@@ -136,9 +136,9 @@ from bindings.trees_meta_admission_door import meta_admit_configuration
 from bindings.member_boundary_door import member_admit_labeled
 from bindings.member_owner_unpack import MemberOwner, member_labels_hold
 from bindings.member_held_door import member_held_adopt
-from providers.python.member_ensemble_boundary_door import ensemble_member_pack_leaves, MetaPackLeaves
-from providers.python.member_ensemble_boundary_door import META_PUBLIC_UNITS, META_PUBLIC_RIDGE
-from providers.python.member_ensemble_boundary_door import META_PUBLIC_UNITS_WEIGHTED
+from bindings.member_ensemble_boundary_door import ensemble_member_pack_leaves, MetaPackLeaves
+from bindings.member_ensemble_boundary_door import META_PUBLIC_UNITS, META_PUBLIC_RIDGE
+from bindings.member_ensemble_boundary_door import META_PUBLIC_UNITS_WEIGHTED
 from core.ensemble_member import META_BLOCK_NESTED, META_EXPORT_RELEASE, meta_nonfinite_member
 from core.ensemble_member import META_CAL_NO_SCORES, meta_state_fail_notices
 from core.ensemble_member import MetaMultiRidge, META_MULTI_RIDGE_FIT, meta_ridge_store_take
@@ -162,12 +162,12 @@ from core.linear_entry_table import LinearEntryKey
 from core.entry_table import EntryRef
 from xtrees.linear_multi_calls import ridge_multi_ref, ridge_multi_available, rm_predict, rm_predict_slot
 from core.entry_table import entry_ref_word
-from bindings.arena_cache_run import arena_cache_free
+from core.arena_cache_run import arena_cache_free
 # Lane ENS2 (wave 6, item 2b): the resident scope's two operations called in the cache door directly (`_cal_scope_op`).
 from bindings.arena_cache_release_door import arena_cache_release_operation
 from bindings.arena_resident_native_door import arena_rows_error_raise
 from bindings.optimizer_public_words_unpack import stash_python_error
-from providers.python.neural_descriptor_pyapi_door import (
+from bindings.neural_descriptor_pyapi_door import (
     NeuralDescriptorProvider, neural_descriptor_connect_factory_once,
 )
 from x_prep.transport_abi import XP_TRANSPORT_ABI, XP_OP_COUNT

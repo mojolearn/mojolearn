@@ -3,7 +3,7 @@
 # entangled-mkit, 2026-11-12): the `x_decomp_*` Python entries the manifold kit
 # (was bindings/mani_kit.mojo `MKit.fn(name)` + `family_call`) still called by
 # name, appended as table operations so the typed kit
-# (bindings/mani_kit_run.mojo) calls the image's dispatch with plain words.
+# (core/mani_kit_run.mojo) calls the image's dispatch with plain words.
 # Each operation runs the SAME typed body its `*_py` door ran, with the same
 # integer checks and the same float32 rounding: no numeric change.
 #

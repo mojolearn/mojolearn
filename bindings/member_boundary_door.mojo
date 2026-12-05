@@ -23,9 +23,9 @@ from core.member_families import (
     MEMBER_FAMILY_SEARCH,
     MEMBER_FAMILY_PIPELINE,
 )
-from providers.python.member_ensemble_boundary_door import ensemble_member_admit, ensemble_member_pack, ensemble_member_state
-from providers.python.member_search_boundary_door import search_member_admit, search_member_pack, search_member_state
-from providers.python.member_pipeline_boundary_door import pipeline_member_admit, pipeline_member_pack, pipeline_member_state
+from bindings.member_ensemble_boundary_door import ensemble_member_admit, ensemble_member_pack, ensemble_member_state
+from bindings.member_search_boundary_door import search_member_admit, search_member_pack, search_member_state
+from bindings.member_pipeline_boundary_door import pipeline_member_admit, pipeline_member_pack, pipeline_member_state
 
 
 def member_admit(model: PythonObject, fields: PythonObject, plan: PythonObject, context: PythonObject,

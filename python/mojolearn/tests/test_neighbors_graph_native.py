@@ -192,7 +192,7 @@ def test_svgp_refusals_match_former_path(params, data):
     native, old = mojolearn.SVGP(**params), mojolearn.SVGP(**params)
     if data == "short_y":
         # The public fit's shared lifecycle validates y before the owner runs
-        # (providers/python/family_public_lifecycle_pyapi_door.mojo, target=2),
+        # (bindings/family_public_lifecycle_pyapi_door.mojo, target=2),
         # with scikit-learn's wording, as the former `_mode` wrapper did; the
         # frozen helper is the inner fit only.
         assert _outcome(native.fit, x, y) == (

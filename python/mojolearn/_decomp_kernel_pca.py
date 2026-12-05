@@ -85,7 +85,7 @@ class KernelPCA(_XNeighbors):
     >>> Z = mojolearn.KernelPCA(n_components=2, kernel="rbf").fit_transform(X)
     """
     # One-call native public methods: the family owner runs the whole lifecycle
-    # (providers/python/family_public_lifecycle_pyapi_door.mojo); no _mode wrappers.
+    # (bindings/family_public_lifecycle_pyapi_door.mojo); no _mode wrappers.
     _mojolearn_native_public = True
     #: `device=None | "gpu" | "cpu"`: a field of the compiled field-only constructor, read once into
     #: the estimator's native route (bindings/kpca_native_door.mojo); the check
@@ -217,7 +217,7 @@ from . import _native_decomp_bridge  # noqa: E402
 _KPCA_CALL, _KPCA_CONTEXT = _native_decomp_bridge.connect_public(
     {"KernelPCA": KernelPCA}, neighbors=True,
     metadata={"kpca_kernels": dict(_KERNELS)})
-# The same context, for KernelPCA's member boundary (providers/python/member_xneighbors_boundary_door.mojo
+# The same context, for KernelPCA's member boundary (bindings/member_xneighbors_boundary_door.mojo
 # `_kpca_context`): a member reads the tables and switches the estimator's own doors read.
 _native_family_bridge.tables(family_xn_kpca_context=_KPCA_CONTEXT)
 

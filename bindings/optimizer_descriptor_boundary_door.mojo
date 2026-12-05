@@ -2,7 +2,7 @@
 """Optimizer descriptor UNPACK: exact factories and lifetime pins stay here."""
 from std.python import PythonObject
 from core.shared_slot import SharedSlot
-from providers.python.neural_descriptor_pyapi_door import (
+from bindings.neural_descriptor_pyapi_door import (
     _neural_descriptor_function_owner,
     NeuralDescriptorProvider, neural_descriptor_connect_once, neural_descriptor_connect_factory_once,
 )
@@ -14,7 +14,7 @@ from training.optimizer_descriptor_boundary_run import (
 from bindings.py_provider_pins import ProviderPins, provider_word
 from bindings.optimizer_keys_unpack import optimizer_keys
 from bindings.py_balanced import py_item
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_execute
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_execute
 from core.native_descriptor_abi import PRIMITIVE_ABI_NAME
 
 # The neural primitive table's operation count (training/native_primitive_dispatch.mojo; the count every

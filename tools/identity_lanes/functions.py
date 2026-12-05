@@ -419,7 +419,7 @@ def _(ml, X, yc, yr, Xh=None):
     replacement, and a full permutation of one array (the default n_samples)."""
     # HARNESS FIX (w3-fix-9-s3, 2026-11-25): the third part passed stratify=,
     # which the product refuses by name (resample/NOT_IMPLEMENTED.tsv;
-    # providers/python/resample_rows_operation_pyapi_pack.mojo:28), so the
+    # bindings/resample_rows_operation_pyapi_pack.mojo:28), so the
     # clean lane was REFUSED in every run. It is now the default-size
     # permutation of one array.
     v = _functions_cont(X, 256, 3, "fn-resample-resample:v")

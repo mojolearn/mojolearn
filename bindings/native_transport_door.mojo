@@ -19,12 +19,12 @@ from bindings.native_numpy_metadata_pack import native_numpy_type, native_numpy_
 from bindings.native_posix_transport_unpack import (
     posix_sleep, posix_open, posix_accept, posix_transfer, posix_spawn, posix_wait,
 )
-from bindings.native_posix_transport_run import (
+from core.native_posix_transport_run import (
     PosixBytes, PosixWords, posix_close, posix_errno, posix_failure,
 )
 from bindings.py_cpython_table import cpython_table
 from core.shared_slot import SharedSlot
-from bindings.native_transport_run import (
+from core.native_transport_run import (
     transport_clock,
     _transport_timeout,
     transport_hostname,

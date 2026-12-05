@@ -56,7 +56,7 @@ from std.memory import unsafe_memcpy
 from bindings.py_balanced import py_call, py_type
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.classical_arrays_door import classical_address, classical_is_array
-from bindings.classical_labels_run import _encode_code, _native_code
+from core.classical_labels_run import _encode_code, _native_code
 from bindings.admitted_input_unpack import admit_c_view, admitted_dtype, admitted_vector
 from bindings.classical_labels_door import (
     ClassicalLabels, labels_builtins, labels_cast, labels_address, _flatten_labels, _text_list_labels,
@@ -82,7 +82,7 @@ from bindings.py_attr import py_attr
 from bindings.py_cpython_table import cpython_table
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.optimizer_public_words_unpack import stash_python_error
-from providers.python.borrowed_buffer_pyapi_unpack import NATIVE_NDARRAY_EXPORTER
+from bindings.borrowed_buffer_pyapi_unpack import NATIVE_NDARRAY_EXPORTER
 from core.shared_slot import SharedSlot
 from bindings.classical_pandas_door import native_pandas_exact
 from bindings.label_input_sources_unpack import (

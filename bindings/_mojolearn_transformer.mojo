@@ -467,7 +467,7 @@ def transformer_session_backward_binding(
 from transformer.native_block_dispatch import NATIVE_TRANSFORMER_BLOCK_API, BLOCK_SESSIONS
 from core.transformer_block_session import TransformerBlockSession, transformer_block_session_of
 from transformer.neural_entry_device import publish_neural_transformer_device
-from providers.python.causal_session_handles_pyapi_unpack import causal_session_handles_type
+from bindings.causal_session_handles_pyapi_unpack import causal_session_handles_type
 
 
 # TOMBSTONE: TRANSFORMER_FORWARD_TAPE_API (DELETED: superseded by the attention step op and the tape rule, lane x6) deleted 2026-11-09 by e49d0ee90d; code recoverable at 4f41e3d67d.

@@ -9,8 +9,8 @@ from bindings.classical_pandas_door import classical_admit_value
 from bindings.native_array_storage_door import native_array_from_bytes
 from bindings.manifold_scalar_native_door import ManifoldScalarSnapshot, manifold_buffer_bytes, manifold_scalar_type, _snapshot
 from bindings.sequence_dtype_native_door import sequence_dtype_classes, sequence_dtype_instance, sequence_dtype_create
-from providers.python.classical_family_admission_pyapi_unpack import classical_family_admit
-from bindings.operation_names_mani import (
+from bindings.classical_family_admission_pyapi_unpack import classical_family_admit
+from core.operation_names_mani import (
     MANI_OPN_FAMILY_MANI_CMDS_FIT, MANI_OPN_FAMILY_MANI_CMDS_FIT_TRANSFORM, MANI_OPN_FAMILY_MANI_ISO_FIT,
     MANI_OPN_FAMILY_MANI_ISO_FIT_TRANSFORM, MANI_OPN_FAMILY_MANI_ISO_RECONSTRUCTION_ERROR, MANI_OPN_FAMILY_MANI_ISO_TRANSFORM,
     MANI_OPN_FAMILY_MANI_LLE_FIT, MANI_OPN_FAMILY_MANI_LLE_FIT_TRANSFORM, MANI_OPN_FAMILY_MANI_LLE_TRANSFORM,
@@ -107,7 +107,7 @@ def _setting(value: PythonObject, context: PythonObject, depth: Int = 0,
 
 
 # The operation sets of the former suffix tests (lane bw2-manifold): each set
-# is written out from the names of bindings/operation_names_mani.mojo.
+# is written out from the names of core/operation_names_mani.mojo.
 @always_inline
 def manifold_fit_only(operation: Int) -> Bool:
     """The names ending `_fit`."""

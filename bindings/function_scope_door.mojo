@@ -39,7 +39,7 @@ from bindings.py_balanced import py_get
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.arena_scope_door import arena_scope_active
 from bindings.arena_owner_door import arena_pin, arena_unpin
-from bindings.arena_cache_run import ArenaCachePut, arena_scopes_live, arena_scope_floor, arena_scope_store_put
+from core.arena_cache_run import ArenaCachePut, arena_scopes_live, arena_scope_floor, arena_scope_store_put
 from bindings.metric_resident_source_door import metric_resident_owner
 from core.entry_table import EntryRef
 

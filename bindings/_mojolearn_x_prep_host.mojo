@@ -17,7 +17,7 @@ from core.shared_slot import SharedSlot
 from core.scaler_native_api import PrepProgramAPI
 from x_prep.transport_host import publish_x_prep_transport_host
 from x_prep.prep_program_native_host import PrepProgramHostKernels
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from x_prep.common import X_PREP_HOST_SABOTAGE
 from x_prep.host.program import run_program_host

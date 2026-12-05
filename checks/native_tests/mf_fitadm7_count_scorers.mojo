@@ -28,7 +28,7 @@ map normalize False to "zero_one_loss" (case 1, the count); in `msel_scorer_call
 from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from bindings.arena_prog_run import MetricRoute
+from core.arena_prog_run import MetricRoute
 from core.msel_scorer_run import (
     msel_scorer_row, msel_scorer_value, msel_scorer_metric_code, msel_scorer_caller, MselScorer, MselScorerOptions,
 )

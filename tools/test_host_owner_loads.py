@@ -22,7 +22,7 @@ import door_routes  # noqa: E402  the native door-set table, executed from its M
 
 #: The door connection (lane family-door-1, 2026-11-28): `connect_doors("<glue family>")` and
 #: `_native_family_bridge.connect("<glue family>")` connect the owners behind the family's doors
-#: (bindings/native_operation_codes.mojo `classical_glue_doors`); these two files forward their
+#: (core/native_operation_codes.mojo `classical_glue_doors`); these two files forward their
 #: callers' names (non-literal) and the connector holds the door table `_DOOR_ENTRIES`.
 DOOR_CONNECTOR = "_native_classical_bridge.py"
 FORWARDERS = (DOOR_CONNECTOR, "_native_family_bridge.py")
@@ -69,7 +69,7 @@ def _door_owners(families):
     out = set()
     for family in families:
         doors = door_routes.glue_doors(_raw, family)
-        assert doors is not None, f"{family!r} is not a glue family of bindings/native_operation_codes.mojo"
+        assert doors is not None, f"{family!r} is not a glue family of core/native_operation_codes.mojo"
         out |= {owner_of[entries[door]] for door in doors if entries[door] in owner_of}
     return out
 

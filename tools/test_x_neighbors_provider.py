@@ -31,8 +31,8 @@ def test_generated_tables_preserve_current_wrapper_schemas_and_native_calls():
 
 
 def test_existing_provider_is_admitted_outside_packed_operation_loops():
-    text = (ROOT / 'providers/python/x_neighbors_descriptor_pyapi_door.mojo').read_text()
-    admission = (ROOT / 'providers/python/x_neighbors_admission_pyapi_door.mojo').read_text()
+    text = (ROOT / 'bindings/x_neighbors_descriptor_pyapi_door.mojo').read_text()
+    admission = (ROOT / 'bindings/x_neighbors_admission_pyapi_door.mojo').read_text()
     assert 'struct ' not in text and 'struct ' not in admission
     assert 'downcast_value_ptr[CompiledBindingSnapshot]' in text
     assert 'neural_descriptor_connect(factory, String(XN_ABI_NAME), XN_OPERATION_COUNT)' in admission
@@ -53,14 +53,14 @@ def test_existing_provider_is_admitted_outside_packed_operation_loops():
         assert ('LofConnection(' in source or 'NcConnection(' in source) and 'with GILReleased(Python()):' in source, filename
     # The local (LocalOutlierFactor, KNNImputer, NearestCentroid) and semi-supervised (the chi2 samplers,
     # LabelPropagation, LabelSpreading) operations left their doors for the XNEIGHBORS member adapter
-    # (providers/python/xneighbors_public_door.mojo; lane typed-core-L4 waves 4i and 5). The same properties
+    # (bindings/xneighbors_public_door.mojo; lane typed-core-L4 waves 4i and 5). The same properties
     # on the code that carries them now: the binding is admitted once per public operation (the local door's
     # `neighbors_local_admit`, called once by the local route; `xn_admit_arguments` once in the semi route),
     # no Python list is packed for a named xn_* export, and every step of a fit or query is ONE member call
     # (the member runs its kernels on the image's typed native descriptor entry) inside a single GIL release.
     local = (ROOT / 'bindings/neighbors_local_native_door.mojo').read_text()
     assert local.count('args = xn_admit_arguments(args, context)') == 1
-    adapter = (ROOT / 'providers/python/xneighbors_public_door.mojo').read_text()
+    adapter = (ROOT / 'bindings/xneighbors_public_door.mojo').read_text()
     for source, label in ((local, 'local door'), (adapter, 'adapter')):
         assert 'xn_execute(' not in source and 'Python.list(classical_address' not in source, label
 
@@ -78,8 +78,8 @@ def test_existing_provider_is_admitted_outside_packed_operation_loops():
         assert steps.index('with GILReleased(Python()):') < steps.index('member_call('), name
     # OneClassSVM admits its binding once per public operation and runs every step on one typed
     # connection (OcConnection: the native driver), never a named per-step provider lookup.
-    # Wave 4i: the door is the XNEIGHBORS member adapter (providers/python/xneighbors_public_door.mojo).
-    ocsvm = (ROOT / 'providers/python/xneighbors_public_door.mojo').read_text()
+    # Wave 4i: the door is the XNEIGHBORS member adapter (bindings/xneighbors_public_door.mojo).
+    ocsvm = (ROOT / 'bindings/xneighbors_public_door.mojo').read_text()
     operation = ocsvm[ocsvm.index('def xn_ocsvm_public_operation('):]
     assert operation.count('oc_binding_unpack(model, args[0], context)') == 1
     assert operation.count('OcConnection(binding)') == 1
@@ -108,10 +108,10 @@ def test_selected_public_method_bodies_have_no_python_binding_lookup():
 
 
 def test_capabilities_are_operation_local_and_do_not_mutate_cached_provider():
-    snapshot = (ROOT/'providers/python/compiled_binding_snapshot_pyapi_door.mojo').read_text()
+    snapshot = (ROOT/'bindings/compiled_binding_snapshot_pyapi_door.mojo').read_text()
     assert 'var provider: PythonObject' in snapshot and 'var capabilities: List[Int]' in snapshot
     assert 'def execute' not in snapshot and 'neural_descriptor_execute' not in snapshot
-    source = (ROOT/'providers/python/x_neighbors_admission_pyapi_door.mojo').read_text()
+    source = (ROOT/'bindings/x_neighbors_admission_pyapi_door.mojo').read_text()
     assert 'var capabilities = neural_descriptor_execute(provider, xn_operation_id("capabilities"), [], [], [])' in source
     assert 'CompiledBindingSnapshot(provider, binding, String(XN_ABI_NAME), mode, [capabilities])' in source
     assert 'capabilities[0]' in source

@@ -9,7 +9,7 @@
 from std.python import PythonObject
 from bindings.py_balanced import py_call
 from bindings.py_scalars import builtin_types
-from bindings.tensor_view import TensorView, base_format, _format_name, _typestr_name
+from core.tensor_view import TensorView, base_format, _format_name, _typestr_name
 
 # TOMBSTONE: LinAdmission, LinBuf, LinBufferPin, register_lin_buffer_pin,
 # lin_admitted_c, lin_borrow_array, lin_convert, lin_typed, lin_admitted_output,

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Native optimizer buffer-layout and gradient-shape plans."""
-from bindings.tensor_view import TensorView, base_format, shape_text
+from core.tensor_view import TensorView, base_format, shape_text
 from std.memory import unsafe_memcpy
 from core.classical_pandas_impl import pd_raw_at
 from core.host_parallel import host_parallelize

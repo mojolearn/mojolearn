@@ -44,7 +44,7 @@ from training.optimizer_state_plan import (
 
 from bindings.optimizer_public_words_unpack import optimizer_python_error, stash_python_error
 from bindings.py_balanced import py_call, py_setitem, py_type, py_get, py_fields
-from bindings.tensor_view import (
+from core.tensor_view import (
     TensorView, shape_text, _contiguous, base_format, _format_name, _typestr_name, _array_code,
 )
 from bindings.optimizer_admission_door import opt_guards, opt_owner, opt_value, opt_scalar, opt_schedule
@@ -179,7 +179,7 @@ def type_name(value: PythonObject) raises -> String:
     return String(py=py_call(py_item(OPT_DOOR.get_or_create_ptr()[].context, nk[].k_type_name), py_type(value)))
 
 
-# shape_text, TensorView, _contiguous, base_format, _format_name, _typestr_name and _array_code moved to bindings/tensor_view.mojo (lane a6-device-x-family-classical).
+# shape_text, TensorView, _contiguous, base_format, _format_name, _typestr_name and _array_code moved to core/tensor_view.mojo (lane a6-device-x-family-classical).
 
 
 def new_array(dims: List[Int], dtype: String) raises -> PythonObject:

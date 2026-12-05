@@ -56,9 +56,9 @@ from bindings.family_common_unpack import family_repr, family_type_name, family_
 from bindings.family_raw_attr_pack import family_raw_get_or
 from bindings.linalg_keys_unpack import linalg_keys
 from core.function_device import function_device_default
-from providers.python.function_device_boundary_door import function_device_admit
-from providers.python.estimator_binding_pyapi_door import estimator_binding_device
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
+from bindings.function_device_boundary_door import function_device_admit
+from bindings.estimator_binding_pyapi_door import estimator_binding_device
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from optimize.words import (
     OPT_OPERATIONS, OPT_OP_QP, OPT_OP_PDLP, OPT_OP_SIMPLEX, OPTIMIZE_NATIVE_ABI_NAME, QI_LEN, LI_LEN,
     OPT_OP_MINIMIZE, MIN_LBFGS, MIN_NELDER_MEAD, OBJ_ROSENBROCK, OBJ_QUADRATIC, OBJ_LEAST_SQUARES, OBJ_LOGISTIC,

@@ -32,7 +32,7 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from core.host_sort64 import host_sort_ids64
 from checks.numerics import identical_mul64, identical_log64
 from core.tails64 import normal_sf2
-from bindings.normal_dist_helpers_run import normal_inv_cdf64
+from core.normal_dist_helpers_run import normal_inv_cdf64
 
 comptime F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime IP = MutPointer[Int, MutUntrackedOrigin]

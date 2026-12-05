@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # RUN part of bindings/classical_native.mojo: typed Mojo only (no Python
 # imports); the door in classical_native.mojo keeps the unpack and pack.
-from bindings.native_operation_codes import (
+from core.native_operation_codes import (
     operation_table, OP_DOOR_NONE, OP_DOOR_TREES, OP_DOOR_FAMILY, OP_DOOR_COMPOSITION, OP_DOOR_CLUSTER,
 )
 
 #: The door a coded operation is forwarded to (`classical_coded_door`): the
 #: `OP_DOOR_*` words of the operation table's `doors` column
-#: (bindings/native_operation_codes.mojo), resolved once per process at table
+#: (core/native_operation_codes.mojo), resolved once per process at table
 #: fill. The family doors after the kernel one (lane family-host-split-1,
 #: 2026-11-28) are CLASSICAL_DOOR_CLUSTER and above.
 comptime CLASSICAL_DOOR_TREES = 0

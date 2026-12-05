@@ -30,7 +30,7 @@ from neighbors.lof_run import LofFitRequest, LofFitOutcome, LofQueryRequest
 from neighbors.radius_run import (
     RadiusRequest, RadiusCount, radius_widen_run,
 )
-from bindings.parallel_neighbor_worker_run import (
+from core.parallel_neighbor_worker_run import (
     neighbor_radius_admit, neighbor_sort_admit, neighbor_features_admit,
 )
 

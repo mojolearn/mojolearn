@@ -11,7 +11,7 @@ from bindings.native_loaded_module_door import NativeModules, native_loaded_modu
 from bindings.py_balanced import py_call, py_contains, py_get, py_item
 from core.cast_in import CastIn
 from autograd.model_descriptor import MODEL_PREDICT, model_descriptor_words
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_execute
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_execute
 from bindings.sequential_description_unpack import sequential_fields, SequentialDescription, _integer
 from bindings.sequential_description_pack import sequential_native_description
 from bindings.sequential_arrays_door import sequential_address, sequential_input, sequential_x_snapshot

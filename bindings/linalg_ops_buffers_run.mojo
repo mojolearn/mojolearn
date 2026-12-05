@@ -3,7 +3,7 @@
 (bindings/linalg_ops_buffers.mojo): the float32 test on an admitted layout.
 Typed Mojo only, no Python import (tools/python_free_dirs.sh); moved
 unchanged (lane rs-decomposition, 2026-11-12)."""
-from bindings.tensor_view import TensorView, base_format
+from core.tensor_view import TensorView, base_format
 
 
 def lin_is_f32(v: TensorView) -> Bool:

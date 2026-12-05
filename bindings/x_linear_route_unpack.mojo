@@ -47,8 +47,8 @@ from core.linear_entry_table import LINEAR_TABLE_X_LINEAR
 from core.linear_entry_table_ext import xl_ops_entry, XL_OPERATION_COUNT
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.solver_entry_table import SolverEntryKey, solver_ops_entry, SV_OPERATION_COUNT
-from providers.python.linear_entry_boundary_door import linear_entry_connection
-from providers.python.device_route_boundary_door import (
+from bindings.linear_entry_boundary_door import linear_entry_connection
+from bindings.device_route_boundary_door import (
     DeviceRouteOwner, device_route_held, device_route_keep, device_request, device_admit, device_route_clear,
     device_cpu_connect_late,
 )

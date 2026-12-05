@@ -13,7 +13,7 @@
 # same records, same declared outputs as before: the bits do not move.
 from std.python import PythonObject
 from core.metrics_program_plan import MetricProgramPlan
-from bindings.arena_prog_run import MetricArenaOwner, METRIC_TEMP_BITS, metric_source_word
+from core.arena_prog_run import MetricArenaOwner, METRIC_TEMP_BITS, metric_source_word
 from bindings.arena_prog_native_door import (
     metrics_run_plan_entries, metrics_run_plan_slots, metric_route_of, metric_route_entries, MetricRoutePin,
     MetricInputsPin, metric_inputs_unpack,

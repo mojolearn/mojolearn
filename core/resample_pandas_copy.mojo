@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # The typed cell conversions of the pandas resample storage
-# (providers/python/resample_pandas_pyapi_door.mojo): one cell of a source
+# (bindings/resample_pandas_pyapi_door.mojo): one cell of a source
 # layout converted into a target layout, by native ABI word operations. No
 # Python import.
 #

@@ -127,7 +127,7 @@ host's cores; the programs are the family's and run on the route's device.
 from std.sys.info import size_of
 from std.sys.compile import is_defined
 from std.memory import unsafe_memcpy
-from bindings.prep_classify_prog_run import (
+from core.prep_classify_prog_run import (
     ClsProgram, ClsRunPlan, ClsBorrowed, ClsLabels, CLS_NONE, CLS_W_PREDICT, CLS_W_PROBA, CLS_W_LOG,
     CLS_PRIOR_GIVEN, CLS_PRIOR_FIT, CLS_PRIOR_UNIFORM,
     cls_gnb_fit_program, cls_gnb_partial_program, cls_dnb_counts, cls_dnb_partial_program, cls_dnb_params, cls_score_program, cls_borrowed_run,
@@ -254,7 +254,7 @@ comptime NB_FIT_ROWS_TAKEN = 1
 comptime NB_QUERY_LOG_PROBA = 1
 comptime NB_QUERY_JOINT = 2
 # MEMBER_OP_IMPORT, family-local `call.flags` bit read with MEMBER_IMPORT_DONE (wave 6 lane ANB; set only by
-# the public doors' query imports, providers/python/member_naive_bayes_boundary_door.mojo
+# the public doors' query imports, bindings/member_naive_bayes_boundary_door.mojo
 # `naive_bayes_query_state`): a SCORING state. Only the blocks the scoring program reads must be whole (GaussianNB
 # theta_, var_, _const; MultinomialNB feature_log_prob_ and class_log_prior_; ComplementNB feature_log_prob_ and,
 # with one class, class_log_prior_; BernoulliNB _w and _bias; CategoricalNB _flp, class_log_prior_ and
@@ -479,12 +479,12 @@ def _capabilities(flags: Int) -> Int:
     # caller releases the GIL around it, as the family's own door does around
     # the same RUN (bindings/prep_classify_prog_door.mojo `ClsProg.run`:
     # `cls_prog_run` and the resident put, inside `with GILReleased`). A
-    # member operation runs `cls_borrowed_run` (bindings/prep_classify_prog_run.mojo):
+    # member operation runs `cls_borrowed_run` (core/prep_classify_prog_run.mojo):
     # the route words, `cls_input_choice`, the scope's leased caches
-    # (bindings/arena_cache_run.mojo `ARENA_SCOPES.acquire`, its own lock) and
+    # (core/arena_cache_run.mojo `ARENA_SCOPES.acquire`, its own lock) and
     # that same `cls_prog_run`; the label passes and block copies read the
     # call's own views. No CPython: neither this file nor
-    # bindings/prep_classify_prog_run.mojo imports std.python. The store has
+    # core/prep_classify_prog_run.mojo imports std.python. The store has
     # its own lock (`shared_slot_lock`). NOT `MEMBER_GIL_FREE`: the x_prep
     # transports behind the route are not traced for parallel workers.
     var mask = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_EXPORT

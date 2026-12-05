@@ -6,7 +6,7 @@
 # checks, fit bookkeeping, NumPy views for callers outside the package) and
 # the label decode / accuracy / R^2 PACK; every operation's UNPACK -> RUN ->
 # PACK is the adapter over the KernelSvm member,
-# providers/python/kernel_svm_member_public_door.mojo (lane typed-core-L2,
+# bindings/kernel_svm_member_public_door.mojo (lane typed-core-L2,
 # wave 5b). The member (svm/kernel_svm_member.mojo) runs the same typed RUN
 # this door ran (svm/svc_kernel_fit_run.mojo, svm/svc_kernel_native_run.mojo,
 # core/svr_native_api.mojo over core/svc_native_api.mojo's tables) with the
@@ -18,8 +18,8 @@ from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.gp_svm_records_door import gpsvm_no_fit_callbacks
 from bindings.classical_exceptions_door import classical_require_fitted
 from bindings.native_array_view_pack import native_array_ndarray_view
-from providers.python.estimator_lifecycle_pyapi_unpack import estimator_outside, estimator_feature_check, estimator_fit_begin, estimator_fit_end, estimator_fit_complete
-from providers.python.kernel_svm_member_public_door import (
+from bindings.estimator_lifecycle_pyapi_unpack import estimator_outside, estimator_feature_check, estimator_fit_begin, estimator_fit_end, estimator_fit_complete
+from bindings.kernel_svm_member_public_door import (
     ksvm_public_fit, ksvm_public_query, ksvm_public_svr_predict, ksvm_public_coef,
     SVC_QUERY_DECISION, SVC_QUERY_CODES, SVC_QUERY_PROBA, SVC_QUERY_LOG_PROBA,
 )
@@ -28,7 +28,7 @@ from bindings.svc_common_unpack import svc_field
 from bindings.svc_common_pack import svc_decode
 from bindings.svc_common_door import svc_accuracy_codes
 from bindings.labels_descriptor_boundary_door import labels_scope
-from bindings.operation_names_svc import SVC_OPN_FAMILY_SVC_SVC_COEF, SVC_OPN_FAMILY_SVC_SVC_DECISION, SVC_OPN_FAMILY_SVC_SVC_FIT, SVC_OPN_FAMILY_SVC_SVC_LOG_PROBA, SVC_OPN_FAMILY_SVC_SVC_PREDICT, SVC_OPN_FAMILY_SVC_SVC_PROBA, SVC_OPN_FAMILY_SVC_SVC_SCORE, SVC_OPN_FAMILY_SVC_SVC_VALIDATE, SVC_OPN_FAMILY_SVC_SVR_FIT, SVC_OPN_FAMILY_SVC_SVR_PREDICT, SVC_OPN_FAMILY_SVC_SVR_SCORE, SVC_OPN_FAMILY_SVC_SVR_VALIDATE
+from core.operation_names_svc import SVC_OPN_FAMILY_SVC_SVC_COEF, SVC_OPN_FAMILY_SVC_SVC_DECISION, SVC_OPN_FAMILY_SVC_SVC_FIT, SVC_OPN_FAMILY_SVC_SVC_LOG_PROBA, SVC_OPN_FAMILY_SVC_SVC_PREDICT, SVC_OPN_FAMILY_SVC_SVC_PROBA, SVC_OPN_FAMILY_SVC_SVC_SCORE, SVC_OPN_FAMILY_SVC_SVC_VALIDATE, SVC_OPN_FAMILY_SVC_SVR_FIT, SVC_OPN_FAMILY_SVC_SVR_PREDICT, SVC_OPN_FAMILY_SVC_SVR_SCORE, SVC_OPN_FAMILY_SVC_SVR_VALIDATE
 from bindings.svm_keys_unpack import svm_keys
 from bindings.svc_kernel_params_unpack import _svm_validate
 
@@ -36,7 +36,7 @@ from bindings.svc_kernel_params_unpack import _svm_validate
 # (lane typed-core-L2, wave 5b: Python out of the core.) Every SVC / SVR
 # operation is UNPACK -> the member -> PACK over the KernelSvm member
 # (svm/kernel_svm_member.mojo) with THE VIEW HOLD:
-# providers/python/kernel_svm_member_public_door.mojo. Deleted from this door
+# bindings/kernel_svm_member_public_door.mojo. Deleted from this door
 # and its unpack / pack files (recoverable at this commit's parent): `_svc_fit`,
 # `_svc_query`, `_svr_fit`, `_svr_predict`, `_linear_coef` and the files
 # bindings/svc_kernel_fit_unpack.mojo, svc_kernel_fit_pack.mojo,

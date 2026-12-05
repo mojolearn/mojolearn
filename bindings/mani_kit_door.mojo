@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # UNPACK and PACK of the typed manifold kit (lane entangled-mkit, 2026-11-12).
-# The kit itself is RUN, with no Python object (bindings/mani_kit_run.mojo
+# The kit itself is RUN, with no Python object (core/mani_kit_run.mojo
 # `MRun`). This file is its boundary:
 #   UNPACK  mk_image   an exact x_decomp binding module -> an MImage (its
 #                      dispatch as an EntryRef, its key, its capability word,
@@ -33,7 +33,7 @@ from bindings.family_common_pack import family_array
 from bindings.kit_call_unpack import kit_capabilities, kit_entry_ref, kit_provider, kit_call
 from bindings.kit_call_pack import kit_connect
 from bindings.manifold_storage_native_unpack import ManifoldMatrix
-from bindings.mani_kit_run import MRun, MImage, MFitted, MExport, MK_F32P
+from core.mani_kit_run import MRun, MImage, MFitted, MExport, MK_F32P
 from x_decomp.descriptor_schema import XD_ABI_NAME, XD_OPERATION_COUNT, XD_MODE, XD_CAPABILITIES, XD_VENDOR
 from bindings.mani_keys_unpack import mani_keys
 

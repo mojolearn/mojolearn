@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # Native public parallel output boundary; no Python format/conversion helper.
 # UNPACK and PACK only: the widening rules and the cast are typed, in
-# bindings/parallel_public_result_run.mojo.
+# core/parallel_public_result_run.mojo.
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_arrays_door import classical_is_array, classical_typed, classical_address
 from bindings.admitted_input_unpack import admit_x
-from bindings.parallel_public_result_run import (
+from core.parallel_public_result_run import (
     parallel_result_widens, parallel_result_widen, parallel_result_widen_ndarray, parallel_result_widen_array,
 )
 from bindings.public_result_door import _outside

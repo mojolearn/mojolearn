@@ -23,7 +23,7 @@ from core.member_abi import (
 from core.admitted_rows_gather import admitted_gather_rows_f32, ARG_OUT_OF_RANGE
 from core.host_parallel import host_widen_index_i64
 from core.entry_table import EntryRef
-from bindings.arena_cache_run import arena_scope_store_hold, arena_cache_unhold, arena_store_take_rows, arena_cache_free
+from core.arena_cache_run import arena_scope_store_hold, arena_cache_unhold, arena_store_take_rows, arena_cache_free
 
 
 struct MemberScopeRows(Movable):

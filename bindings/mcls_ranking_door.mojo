@@ -20,14 +20,14 @@ from bindings.metric_resident_labels_door import (
     MetricResidentLabels, metric_resident_labels, metric_pin_codes, metric_put_codes,
 )
 from metrics.slot_ops import MS_ROC_AUC, MS_PR_CURVE
-from bindings.operation_names_mcls import (
+from core.operation_names_mcls import (
     MCLS_OPN_FAMILY_MCLS_PR_CURVE,
     MCLS_OPN_FAMILY_MCLS_ROC_AUC,
 )
 from std.memory import bitcast
 from std.python import Python, PythonObject
 from bindings.admitted_family_door import admit_family
-from bindings.arena_prog_run import MetricArenaOwner, metric_source_word
+from core.arena_prog_run import MetricArenaOwner, metric_source_word
 from bindings.classical_arrays_door import classical_address, classical_dtype_str
 from bindings.family_common_unpack import (
     FAMILY_F32P,
@@ -40,14 +40,14 @@ from bindings.family_common_pack import (
     family_call,
     family_array,
 )
-from bindings.mcls_common_run import MC_NONE, MC_INT32_MAX
+from core.mcls_common_run import MC_NONE, MC_INT32_MAX
 from bindings.mcls_common_unpack import (
     McLabels, mc_b, mc_len, mc_bool, mc_eq, mc_ne, mc_in, mc_is_str, mc_is_bool, mc_is_real, mc_float, mc_int,
     mc_sorted, mc_set, mc_nan, mc_warn, mc_undefined, mc_entry, mc_shape_of, mc_rank, mc_dim, mc_labels,
     mc_map_order, mc_map_equal, mc_selected, mc_positive, mc_weights, mc_f32_lists,
 )
 from bindings.metrics_program_door import MetricDoorProg, metric_door_run, metric_route_open
-from bindings.mcls_ranking_run import McAuc, RocMicro, mc_fold_auc_value, roc_ovr_micro_run_slot
+from core.mcls_ranking_run import McAuc, RocMicro, mc_fold_auc_value, roc_ovr_micro_run_slot
 from std.python._cpython import GILReleased
 from bindings.metrics_program_pack import metric_arena_array, metric_sized_store_f32, metric_prefix_typed
 from bindings.native_array_storage_door import native_array_unfilled
@@ -55,7 +55,7 @@ from bindings.native_buffer_address_unpack import native_buffer_address
 from core.metrics_cluster_table import (
     CLUSTER_OP_ROC_AUC, CLUSTER_OP_PR_CURVE, cluster_load_run, cluster_loaded_run, cluster_free_run,
 )
-from bindings.mcls_ranking_run import (
+from core.mcls_ranking_run import (
     _CF_OUT, _CF_CHUNK, _OVO_WORDS, _RANK_ROW_SUM, _RANK_CURVE_SCORE, _RANK_AVERAGE, _RANK_OVO_MASK, _RANK_OVO_PAIR,
     _CO_PR, _CO_EMPTY, _CO_ZERO_CLASS, mc_fold_stages, mc_stage_average, mc_roc_binary_stages, mc_roc_ovr_stages,
     RocOvo, ROC_OVO_OK, ROC_OVO_ROWS, ROC_OVO_LABEL, roc_ovo_run_slot,
@@ -190,7 +190,7 @@ def _kernel_resident(mut dev: MetricResidentLabels, op: Int, flags_slot: Int, sc
 
 
 # -------------------------------------------------------- the curve fold
-# (the typed stages: bindings/mcls_ranking_run.mojo)
+# (the typed stages: core/mcls_ranking_run.mojo)
 
 
 def mc_fold_auc(arena: MetricArenaOwner, off: Int, partial: Bool, max_fpr: Float64, context: PythonObject) raises -> PythonObject:
@@ -225,7 +225,7 @@ def _roc_binary(true: McLabels, mut dev: MetricResidentLabels, args: PythonObjec
     var partial = max_fpr is not None and mc_float(max_fpr, context) != 1
     var mf = mc_float(max_fpr, context) if partial else 0.0
     # `_fold_curves(s, flags, w, n, 1, fold="auc", max_fpr=mf)`
-    # the typed builder (bindings/mcls_ranking_run.mojo `mc_roc_binary_stages`):
+    # the typed builder (core/mcls_ranking_run.mojo `mc_roc_binary_stages`):
     # inputs s, flags and (weighted) w, pinned in that order
     var prog = MetricDoorProg()
     var out = mc_roc_binary_stages(prog.plan, n, w is not None, partial, mf)
@@ -274,7 +274,7 @@ def _roc_ovr(true: McLabels, mut dev: MetricResidentLabels, s: PythonObject, k: 
         # `_micro_inputs` and `_curves(s.reshape((n * k,)), flags, wm, n * k, 1, fold="auc")`
         # Lane bm-meta-3 (2026-11-23): UNPACK here (the route, the pinned
         # scores, codes and weights), RUN `roc_ovr_micro_run`
-        # (bindings/mcls_ranking_run.mojo: the same program, typed, through
+        # (core/mcls_ranking_run.mojo: the same program, typed, through
         # the one program runner `metric_inputs_run`), PACK the float.
         var pin = metric_route_open(args[8], context)
         var w_at = 0
@@ -314,7 +314,7 @@ def _roc_ovr(true: McLabels, mut dev: MetricResidentLabels, s: PythonObject, k: 
             return mc_nan()
         return PythonObject(got.auc.value)
     # `_fold_curves(s, _OneHot(codes, n, k, 0), w, n, k, stride=k, fold="auc", tail=tail)`: the typed
-    # builder (bindings/mcls_ranking_run.mojo `mc_roc_ovr_stages`), inputs s, codes and (weighted) w
+    # builder (core/mcls_ranking_run.mojo `mc_roc_ovr_stages`), inputs s, codes and (weighted) w
     var prog = MetricDoorProg()
     var slots = mc_roc_ovr_stages(prog.plan, n, k, w is not None, average is not None, weighted_avg)
     prog.pin_arg(s, args, 2)
@@ -356,7 +356,7 @@ def _roc_ovo(true: McLabels, mut dev: MetricResidentLabels, s: PythonObject, k: 
     var weighted_avg = String(args[3]) == "weighted"
     var codes = _codes(dev, true, classes, context)
     # UNPACK here (the route, the pinned scores and codes, every address read
-    # with the GIL held), RUN `roc_ovo_run_slot` (bindings/mcls_ranking_run.mojo:
+    # with the GIL held), RUN `roc_ovo_run_slot` (core/mcls_ranking_run.mojo:
     # the same programs, typed, lane mf-metric4; device codes read in place,
     # lane vdf-xm-wire4), PACK the warnings and float.
     var pin = metric_route_open(args[8], context)

@@ -214,7 +214,7 @@ stack_method='predict' writes its predicted codes as float32 meta features
 from std.math import isnan
 from std.memory import bitcast, unsafe_memcpy
 from std.sys.info import size_of
-from bindings.native_unit_os_threads_run import native_unit_cores
+from core.native_unit_os_threads_run import native_unit_cores
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.ensemble_meta_run import meta_f64_zero
@@ -226,9 +226,9 @@ from core.forest_calls import (
     xf_export_sizes, xf_export_into, xf_export_release,
 )
 from core.forest_fit_request import XF_CAP_SESSION, XF_CAP_ADA
-from bindings.arena_prog_run import MetricRoute
-from bindings.prep_classify_prog_run import ClsRunPlan
-from bindings.prep_select_run import (
+from core.arena_prog_run import MetricRoute
+from core.prep_classify_prog_run import ClsRunPlan
+from core.prep_select_run import (
     RfeFitPlan, RfeFitResult, rfe_fit_run, rfe_select_count, rfe_step_count, rfe_final_plan,
 )
 from core.msel_search_run import MselSearchPlan, MselSearchResult, msel_search_run, MselOtherTier, msel_search_run_targets
@@ -264,7 +264,7 @@ from core.label_weights_native_api import (
 )
 from core.label_weights_native import label_weights_native_v1
 from core.member_notices import member_notice_add, MEMBER_NOTICE_SPLIT_LEAST, MEMBER_NOTICE_BAG_NO_BOOTSTRAP, MEMBER_NOTICE_FOLD_LACKING
-from bindings.msel_split_spec_run import (
+from core.msel_split_spec_run import (
     MselSplitSpec, MselGroupCodes, MselSides, MSEL_SPEC_NONE, MSEL_SPEC_LOO, MSEL_SPEC_STRATIFIED_SHUFFLE, msel_spec_sides, msel_sides_i32,
     msel_group_codes_run, msel_spec_has_n_splits, msel_spec_sides_targets, msel_spec_stratified,
     msel_joined_row_codes,
@@ -282,17 +282,17 @@ from xtrees.glue_calls import (
     xt_ref, xt_device_folds, xt_gather_f32, xt_scatter, xt_indicator_codes, xt_binary_proba, xt_argmax_rows,
     xt_unseen_rows, xt_transpose_f32, xt_exact_sum, xt_iota_i32,
 )
-from bindings.trees_meta_ridge_run import RidgeMultiFit, ridge_multi_fit_run
-from bindings.arena_cache_run import arena_scope_store_hold, arena_cache_unhold, arena_store_take_rows, arena_cache_free
+from core.trees_meta_ridge_run import RidgeMultiFit, ridge_multi_fit_run
+from core.arena_cache_run import arena_scope_store_hold, arena_cache_unhold, arena_store_take_rows, arena_cache_free
 from xtrees.trees_ada_fit_run import (
     ADA_MEMBER_SEED_WORD, AdaFitPlan, AdaFitResult, ada_fit_run, ada_release_handles, ada_release_members,
 )
 from xtrees.trees_forest_run import forest_export_counts
 from core.forest_member_run import FM_HEAD, FM_WORD_SLOTS
-from bindings.forest_config_run import (
+from core.forest_config_run import (
     FOREST_RF_SLOT_BINS, FOREST_RF_SLOT_MAX_SAMPLES, ForestConfig, forest_target_need,
 )
-from bindings.trees_public_inputs_run import TREES_NONFINITE
+from core.trees_public_inputs_run import TREES_NONFINITE
 from xtrees.trees_boost_run import _sub_seed, boost_count_check, boost_weight_flags_check
 from xtrees.trees_calibrated_fit_run import (
     CalFitPlan, CalFitOut, calibrated_fit_run, cal_fold_place, cal_cv_check, CAL_ALL_ANSWERED, CAL_FIT_FAILED,
@@ -343,7 +343,7 @@ comptime META_KIND_LAST = META_RFE_REGRESSOR
 comptime META_ITERIMP = 16
 comptime META_PARAM_COUNT = 6
 #: NEW parameter [5] (lane mf-door7, 2026-11-23): 1.0 marks a SERVING search plan (the admission of a fitted
-#: search for a caller that only predicts: providers/python/member_ensemble_boundary_door.mojo
+#: search for a caller that only predicts: bindings/member_ensemble_boundary_door.mojo
 #: `_admit_search_serving`), whose one candidate is the fitted best (imported as candidate 0); 0.0 otherwise.
 #: NEW does not read it.
 comptime META_PARAM_SERVING = 5
@@ -464,7 +464,7 @@ comptime META_BLOCK_FOLDS = MEMBER_BLOCK_FAMILY + 16
 #: THE MULTI-OUTPUT KIND's settings words: [0] reserved.
 comptime META_MULTI_WORDS = 1
 #: THE RFE KIND's settings words (lane mf-meta5), read by the boundary's UNPACK as the door reads RFE's
-#: fields (bindings/prep_select_run.mojo `rfe_select_count` / `rfe_step_count` resolve them per fit over its
+#: fields (core/prep_select_run.mojo `rfe_select_count` / `rfe_step_count` resolve them per fit over its
 #: X's columns): n_features_to_select's kind (RFE_SELECT_*), fraction and count; step as a fraction (1.0)
 #: or a count, and its value and count; the importance block and whether it is squared
 #: (`rfe_member_source`); whether the rounds' plan has the importance word set (`rfe_final_plan` clears
@@ -508,7 +508,7 @@ comptime META_CW_BALANCED = 1
 comptime META_CW_DICT = 2
 #: THE SPLITTER CV of a stack, a calibration or a search (lanes mf-split4,
 #: mf-split5): one of OUR splitters, read at UNPACK as typed words
-#: (bindings/msel_split_spec_run.mojo `MselSplitSpec`, every native splitter),
+#: (core/msel_split_spec_run.mojo `MselSplitSpec`, every native splitter),
 #: its folds computed inside each FIT over that fit's own rows by the public
 #: split door's own plans and fill (`msel_spec_sides`). Before (mf-split4)
 #: only KFold and StratifiedKFold had words (META_SPLIT_*, removed).

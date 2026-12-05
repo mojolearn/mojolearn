@@ -47,10 +47,10 @@ from core.native_resolve import (
     native_resolve_word, native_resolve_check, NATIVE_FAMILY_METRICS_REGRESSION, NATIVE_RESOLVE_UNKNOWN,
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from bindings.arena_prog_run import MetricRoute
+from core.arena_prog_run import MetricRoute
 from core.gp_native_score import GPRScoreProgram, GPRScoreSnapshots, gpr_score_program, gp_r2_value
 from core.linear_score_run import MetricR2Sums
-from bindings.metrics_reg_run import (
+from core.metrics_reg_run import (
     reg_metric_request_run, reg_report_run, REG_REPORT, REG_MO_RAW, REG_MO_CUSTOM,
 )
 

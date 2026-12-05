@@ -17,7 +17,7 @@ from std.python import Python, PythonObject
 from bindings.admitted_family_door import (
     admit_family, admit_family_weights_array, admit_family_input, admit_family_cast, admitted_family_x,
 )
-from providers.python.array_metadata_pyapi_door import ArrayPin, array_python_shape
+from bindings.array_metadata_pyapi_door import ArrayPin, array_python_shape
 from bindings.admitted_input_unpack import AdmittedX, admit_x_unrecorded, admitted_finite_refuse
 from bindings.device_rows_door import door_is_device_rows, door_rows_refuse
 from bindings.py_scalars import builtin_types
@@ -49,7 +49,7 @@ comptime _HOLDER = "_resident_holder"
 
 # TOMBSTONE: _kmeans_release / _kmeans_centers_ready (the old door's resident holder release and
 # its in-place centers test) deleted 2026-12-04 by lane typed-core-L4 (the member adapter,
-# providers/python/member_kmeans_boundary_door.mojo); code recoverable at f2ed0dbf1e.
+# bindings/member_kmeans_boundary_door.mojo); code recoverable at f2ed0dbf1e.
 
 
 # TOMBSTONE: _kmeans_nonfinite / _kmeans_f32 (KMeans' own "X contains a NaN or an infinity; ... refused by name" wording and its host scan of X) deleted 2026-11-09 by lane a7d-device-x-decomp-cluster; code recoverable at 5b5490960d.

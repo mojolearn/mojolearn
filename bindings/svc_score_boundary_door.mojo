@@ -22,7 +22,7 @@ from bindings.classical_labels_door import (
     _refuse_multilabel,
     _accuracy_context,
 )
-from bindings.classical_labels_run import _encode_code
+from core.classical_labels_run import _encode_code
 from bindings.label_admission_native_unpack import LabelTypeKinds
 from bindings.label_admission_native_pack import classifier_label_list
 from bindings.label_input_sources_unpack import LABELS_LIST_INT
@@ -35,8 +35,8 @@ from bindings.labels_score_boundary_door import ScoreKeyOwner, score_keys_unpack
 from core.labels_score_keys import ScoreKeyIndex, score_integer_keys, score_key_codes
 from svm.svc_score_codes import svc_score_codes_valid, svc_used_classes, svc_gather_words, SvcUsedClasses
 from core.metrics_cls_entry import metrics_cls_accuracy_copy
-from providers.python.estimator_binding_pyapi_door import estimator_binding_routed
-from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_factory_once
+from bindings.estimator_binding_pyapi_door import estimator_binding_routed
+from bindings.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_factory_once
 from x_metrics.descriptor_schema import METRICS_PROGRAM_ABI, MP_OPERATION_COUNT
 from bindings.svm_keys_unpack import svm_keys
 from bindings.py_balanced import py_item

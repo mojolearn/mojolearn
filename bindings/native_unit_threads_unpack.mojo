@@ -14,7 +14,7 @@ from bindings.py_scalars import builtin_types
 from std.sys.compile import is_defined
 
 from bindings.py_balanced import py_get, py_type
-from bindings.native_unit_os_threads_run import native_unit_cores
+from core.native_unit_os_threads_run import native_unit_cores
 
 
 #: Units whose member fits run on a GPU run ONE AT A TIME (orchestrator

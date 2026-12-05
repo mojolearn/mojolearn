@@ -1,5 +1,5 @@
---- a/bindings/holtwinters_host_predict_run.mojo
-+++ b/bindings/holtwinters_host_predict_run.mojo
+--- a/holtwinters/holtwinters_host_predict_run.mojo
++++ b/holtwinters/holtwinters_host_predict_run.mojo
 @@ -57,6 +57,7 @@
          st == SEASONAL_ADDITIVE,
          h,

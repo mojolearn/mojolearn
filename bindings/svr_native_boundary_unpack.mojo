@@ -6,7 +6,7 @@ parent): the KernelSvm member holds one lease per fitted state
 (svm/kernel_svm_member.mojo `_lease`)."""
 from std.python import PythonObject
 from core.svr_native_api import SVR_NATIVE_ABI, SVR_NATIVE_COUNT, SvrNativeDriver
-from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_entry, neural_descriptor_connect_factory_once
+from bindings.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_entry, neural_descriptor_connect_factory_once
 
 
 @fieldwise_init

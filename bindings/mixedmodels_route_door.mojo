@@ -7,9 +7,9 @@ binding's table "mojolearn.mixedmodels.v1". Read once per call, after every refu
 (astro's door form). No module state."""
 from std.python import PythonObject
 from core.function_device import FunctionDevice, function_device_default
-from providers.python.function_device_boundary_door import function_device_admit
-from providers.python.estimator_binding_pyapi_door import estimator_binding_device
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once
+from bindings.function_device_boundary_door import function_device_admit
+from bindings.estimator_binding_pyapi_door import estimator_binding_device
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_connect_once
 from mixedmodels.plan import MM_NATIVE_ABI_NAME, MM_NATIVE_OPERATIONS
 
 #: The family's device image (bindings/_mojolearn_x_mixedmodels.mojo); its host twin is `_mojolearn_x_mixedmodels_host`.

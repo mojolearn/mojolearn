@@ -21,7 +21,7 @@ from bindings.classical_arrays_door import classical_address, classical_c_order
 from bindings.trees_keys_unpack import trees_keys
 from bindings.py_balanced import py_item
 from bindings.member_held_view_door import member_held_route_plan
-from providers.python.forest_member_common_boundary_door import forest_member_route
+from bindings.forest_member_common_boundary_door import forest_member_route
 from core.forest_member_run import FM_QUERY_TREE_SHAPE
 from core.member_families import MEMBER_FAMILY_TREE, member_table_resolve
 from core.entry_table import EntryRef, entry_ref_unresolved

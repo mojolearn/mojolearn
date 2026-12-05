@@ -19,15 +19,15 @@ from bindings.py_balanced import py_call, py_type, py_setitem
 from bindings.admitted_input_unpack import AdmittedBuf, admit_typed, admitted_unfilled, admitted_zeros
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.pharmadev_operation_names import PD_OPN_NCA, PD_OPN_BIOEQUIVALENCE, PD_OPN_DRM, PD_OPN_PBPK_SIMULATE
-from providers.python.estimator_binding_pyapi_door import estimator_binding_device
-from providers.python.function_device_boundary_door import function_device_admit
+from bindings.estimator_binding_pyapi_door import estimator_binding_device
+from bindings.function_device_boundary_door import function_device_admit
 from core.function_device import FunctionDevice, function_device_default
 from pharmadev.door_run import (
     pd_broadcast_rows, pd_fill_rows, pd_unit_bioavailability, pd_pack_points, pd_pack_curves, pd_pack_stats, PD_FILL,
     PD_VOLUMES, PD_FLOWS,
 )
 from pkpd.door_run import pk_subject_changes, pk_pack_records
-from providers.python.neural_descriptor_pyapi_door import (
+from bindings.neural_descriptor_pyapi_door import (
     NeuralDescriptorProvider, neural_descriptor_entry, neural_descriptor_connect_factory_once,
 )
 from pharmadev.pharmadev_api import PD_ABI, PD_COUNT, PdDriver, PdNcaRequest, PdDrcRequest, PdPbpkRequest, PdBeRequest

@@ -19,15 +19,15 @@ from bindings.msel_fixed_owner_unpack import fixed_owner_context, fixed_owner_fi
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.trees_bagging_members_native_pack import bagging_members, bagging_members_set
 from bindings.trees_public_boost_door import boost_operation
-from providers.python.tree_boost_public_lifecycle_pyapi_pack import tree_boost_public_operation
+from bindings.tree_boost_public_lifecycle_pyapi_pack import tree_boost_public_operation
 from bindings.trees_public_meta_door import meta_operation
 from bindings.trees_public_meta_lifecycle_pack import meta_public_operation
 from bindings.trees_public_mixin_score_pack import boost_score
 from bindings.trees_agnostic_native_door import trees_agnostic_operation
 from bindings.trees_keys_unpack import trees_keys
 from bindings.trees_route_boundary_door import trees_route_context
-from bindings.native_operation_codes import OP_LEAF_NONE
-from bindings.operation_names_trees import (
+from core.native_operation_codes import OP_LEAF_NONE
+from core.operation_names_trees import (
     TREES_OPN_TREES_BAGGING_MEMBERS, TREES_OPN_TREES_BAGGING_MEMBERS_SET, TREES_OPN_TREES_BOOST_SCORE,
     TREES_FIRST_LATE, TREES_FIRST_PUBLIC_META, TREES_END_PUBLIC_META, TREES_FIRST_AGNOSTIC, TREES_END_AGNOSTIC,
     TREES_FIRST_PUBLIC_BOOST, TREES_END_PUBLIC_BOOST, TREES_FIRST_BOOST, TREES_END_BOOST,

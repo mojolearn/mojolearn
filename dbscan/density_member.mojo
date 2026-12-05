@@ -430,7 +430,7 @@ def _fit_rows(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
     # weights as `_dbscan_fit` makes them (the caller admitted X finite, so
     # the finite scan is not repeated). A resident slot is never precomputed.
     # MEMBER_X_ROWS_TESTED: the caller (the public adapter,
-    # providers/python/member_density_boundary_door.mojo `dbscan_public_fit`)
+    # bindings/member_density_boundary_door.mojo `dbscan_public_fit`)
     # already made this whole check in the old door's place and order.
     if not x.resident and (call[].flags & MEMBER_X_ROWS_TESTED) == 0:
         dbscan_check_x(x.source, rows, d, True, slot[].metric)

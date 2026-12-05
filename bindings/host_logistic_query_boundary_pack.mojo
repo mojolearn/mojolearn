@@ -11,7 +11,7 @@ from bindings.host_inference_scalars_door import host_inference_scalar
 from bindings.host_logistic_native_door import host_logistic_classes, host_logistic_inference
 from bindings.host_rest_keys_unpack import host_rest_keys
 from bindings.py_balanced import py_item
-from bindings.host_logistic_run import host_infer_method, host_infer_check_mode
+from core.host_logistic_run import host_infer_method, host_infer_check_mode
 
 
 def host_logistic_operation(model: PythonObject, fields: PythonObject, operation: String,

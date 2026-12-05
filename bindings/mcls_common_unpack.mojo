@@ -21,10 +21,10 @@
 # is bindings/metrics_program_door.mojo `MetricDoorProg` (typed plan + pins),
 # the arena reads are `MetricArenaOwner`'s, the PACK is
 # bindings/metrics_program_pack.mojo `metric_arena_array`, the typed pieces
-# are bindings/mcls_common_run.mojo; code recoverable at 4f5a5ae6d8.
+# are core/mcls_common_run.mojo; code recoverable at 4f5a5ae6d8.
 from bindings.admitted_family_door import admit_family
-from bindings.mcls_common_run import MC_NONE, MC_INT32_MAX, mc_view_kind
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_entry
+from core.mcls_common_run import MC_NONE, MC_INT32_MAX, mc_view_kind
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_entry
 from bindings.metrics_native_support_door import metric_is_real, metric_float, metric_integer, metric_is_integral_type, metric_warn, metric_undefined
 from bindings.metrics_native_inputs_door import metric_shape, metric_shape_admitted, metric_flatten, metric_flatten_admitted
 from bindings.classical_pandas_door import classical_admit_value
@@ -54,7 +54,7 @@ from core.host_finite_scan import host_all_finite_f32
 from core.admitted_ids import admitted_ids_i64, admitted_narrow_i32
 from core.labels_score_encode import score_encode_signed as mc_encode_signed
 from core.metrics_exp_impl import mexp_gather_i32
-from providers.python.metrics_vector_input_pyapi_unpack import metric_vector_exact, metric_i32_vector, metric_f32_vector
+from bindings.metrics_vector_input_pyapi_unpack import metric_vector_exact, metric_i32_vector, metric_f32_vector
 from bindings.metrics_reg_door import _reg_weights
 from bindings.native_array_storage_door import native_array_unfilled
 from bindings.p3_labels_metrics_native_door import (

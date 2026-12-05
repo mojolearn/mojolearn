@@ -16,7 +16,7 @@ from std.python import Python
 from bindings.py_balanced import py_call
 from core.device_plan import device_plan_log_take, device_plan_ranks_take
 from core.device_plan_native import DEVICE_PLAN_NATIVE_TABLE
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 
 def device_plan_native_api_v1_binding() raises -> PythonObject:

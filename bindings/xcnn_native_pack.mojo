@@ -17,7 +17,7 @@ from bindings.xcnn_bn_native_door import xcnn_bn_layers
 from bindings.xcnn_conv_native_door import xcnn_conv_layers, xcnn_layer_state, xcnn_layer_parameters
 from bindings.xcnn_graph_native_door import xcnn_graph_layers, xcnn_graph_state, xcnn_graph_parameters
 from bindings.xcnn_classifier_native_door import cnnclf_initialize, cnnclf_weights
-from providers.python.member_cnn_boundary_door import cnn_public_fit, cnn_public_predict, cnn_public_predict_labels
+from bindings.member_cnn_boundary_door import cnn_public_fit, cnn_public_predict, cnn_public_predict_labels
 from bindings.xcnn_classifier_native_door import cnnclf_adopt, cnnclf_vendor_used, cnnclf_numeric_mode_used
 from bindings.xcnn_keys_unpack import (
     xcnn_keys, XCNN_OPN_TENSOR_FINALIZE, XCNN_OPN_TENSOR_RESHAPE, XCNN_OPN_BLOCK_INIT,

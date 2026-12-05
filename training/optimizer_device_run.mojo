@@ -19,7 +19,7 @@ A handle this module allocated is freed here when a later step of the same call 
 finalizer freed it before (bindings/optimizer_device_native_door.mojo `device_finalize`: one best-effort free).
 """
 from std.memory import unsafe_memcpy
-from bindings.tensor_view import TensorView
+from core.tensor_view import TensorView
 from core.neural_descriptor_run import neural_descriptor_record_call
 from core.train_dev_pool import train_dev_words
 from training.optimizer_native_api import OptimizerNativeDriver

@@ -33,7 +33,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from x_prep.common import FP, IP
 from x_prep.host.program import run_program_host_ptr
-from bindings.prep_encode_prog_run import EncProgram, ENC_STAGE_WORDS
+from core.prep_encode_prog_run import EncProgram, ENC_STAGE_WORDS
 from core.padjust_words import (
     PW, PB, PJ_CHUNK, MT_OK, MT_OOPS, MT_HOMMEL, MT_SIMES_HOCHBERG, MT_FDR_TSBH, MT_FDR_TSBKY, MT_FDR_GBS, pj_set_serial,
     pj_set_words, pj_step, mt_hommel_c_unit, mt_hommel_fold_unit,
@@ -44,7 +44,7 @@ from x_prep.host.padjust_host import sc_multitest_host
 from std.builtin.sort import sort
 from core.padjust64 import harmonic, padjust_set, padjust_set_wide, ADJ_BONFERRONI, ADJ_SIDAK, ADJ_HOLM, ADJ_HOLM_SIDAK, ADJ_BH, ADJ_BY
 from core.tails64 import student_ppf, student_p
-from bindings.stats_tests_run import (
+from x_prep.stats_tests_run import (
     StOperand, StPlan, rank_sum_stage, signed_rank_stage, ttest_ind_stage, ttest_one_stage, st_rank_tails,
     st_t_tails, StResample, resample_stage, ST_RS_MWU, ST_RS_WILCOXON, ST_RS_TTEST,
 )
@@ -674,7 +674,7 @@ def test_corrections_wide_equal_serial() raises:
 
 # ---------------------------------------------------------------- the resampling methods (lane stats-resample-1)
 #
-# Hand-enumerated exact permutation p-values (bindings/stats_tests_run.mojo `resample_stage`, x_prep/stats_tests.mojo
+# Hand-enumerated exact permutation p-values (x_prep/stats_tests_run.mojo `resample_stage`, x_prep/stats_tests.mojo
 # "the resampling methods"):
 #     Mann-Whitney, males against females: of the C(9, 5) = 126 splits, U1 >= 17 in 7 (= #{U1 <= 3}, the exact
 #         distribution above), so 'greater' 7 / 126 and two-sided 14 / 126 (n_resamples >= 126 enumerates them).

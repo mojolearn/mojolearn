@@ -22,7 +22,7 @@ from bindings.py_entry_common import entry_host_numeric_mode, entry_host_vendor,
 from std.sys.compile import is_defined
 from bindings.randstreams_door import x_randstreams_c
 from randstreams.host_native_entry import RANDSTREAMS_HOST_NATIVE_API
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 comptime RANDSTREAMS_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 

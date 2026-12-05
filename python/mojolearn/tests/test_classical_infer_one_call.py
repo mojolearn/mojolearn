@@ -47,7 +47,7 @@ def test_pca_plain_array_never_consults_the_fold_provider(operation, monkeypatch
 
     class Forbidden:
         """The fold bases record the PCA door reads to resolve the member's fold route
-        (providers/python/member_decomposition_boundary_door.mojo `_fold_base_loaded`, read through
+        (bindings/member_decomposition_boundary_door.mojo `_fold_base_loaded`, read through
         `.get` for a mapping that is not an exact dict). The route is resolved once, on the
         estimator's first fit; a later fit or transform of a plain array must not read it."""
 

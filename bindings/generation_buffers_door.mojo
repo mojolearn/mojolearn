@@ -22,7 +22,7 @@ from bindings.native_array_storage_door import native_array_zeros, native_array_
 from bindings.native_buffer_address_unpack import native_buffer_address
 from bindings.p3nc_fitted_freeze_unpack import fitted_freeze_foreign
 from core.weight_epoch import weight_epoch_bump
-from providers.python.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter
+from bindings.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter
 from core.generation_buffers_impl import (
     generation_ids_into, generation_array_layout, generation_shape_size, generation_shape_text,
     generation_bytes_copy,

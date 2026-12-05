@@ -31,7 +31,7 @@ from bindings.hdbscan_fit_boundary_unpack import (
     hdbscan_fit_connection, hdbscan_buffer_span, hdbscan_fit_settings, hdbscan_fit_stage,
     hdbscan_fit_options, hdbscan_member_plan, _hdbscan_mode,
 )
-from providers.python.hdbscan_public_lifecycle_run import hdbscan_fit_rows
+from bindings.hdbscan_public_lifecycle_run import hdbscan_fit_rows
 
 
 def hdbscan_pack_head(address: Int, count: Int, typestr: String, context: PythonObject) raises -> PythonObject:

@@ -16,7 +16,7 @@ from std.python import Python, PythonObject
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from randstreams.native_entry import RANDSTREAMS_NATIVE_API
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 
 def randstreams_native_api_v1_binding() raises -> PythonObject:

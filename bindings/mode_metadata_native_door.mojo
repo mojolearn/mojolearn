@@ -15,7 +15,7 @@ from bindings.optimizer_public_words_unpack import stash_python_error
 from core.shared_slot import SharedSlot
 from bindings.py_keys import py_key, py_op_add
 from core.device_route import DEVICE_CPU
-from providers.python.device_route_boundary_door import device_admit_class, device_request, device_route_resolved
+from bindings.device_route_boundary_door import device_admit_class, device_request, device_route_resolved
 from bindings.py_keys import py_op_code
 from bindings.py_balanced import py_item
 
@@ -486,7 +486,7 @@ def _readback(model: PythonObject, operation: Int, context: PythonObject) raises
         # DEVICE-AWARE: the class's read-back plan below names the device
         # binaries. An estimator whose device route resolved to the CPU
         # beside a GPU set runs the CPU identical binaries
-        # (providers/python/device_route_boundary_door.mojo), so the answer is
+        # (bindings/device_route_boundary_door.mojo), so the answer is
         # the route's. Before its first operation the estimator holds no
         # route yet: the answer is then what its admitted `device` will
         # resolve to (the one read a route miss makes; the constructor

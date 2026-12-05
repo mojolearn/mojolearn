@@ -10,9 +10,9 @@ from bindings.py_balanced import py_call, py_type, py_get
 from bindings.optimizer_admission_door import opt_value, opt_numpy
 from bindings.optimizer_public_words_unpack import stash_python_error
 from bindings.optimizer_public_door import tensor_view, new_array
-from bindings.tensor_view import TensorView
+from core.tensor_view import TensorView
 from training.optimizer_input_plan import optimizer_contiguous_address
-from providers.python.array_layout_boundary_pack import native_shape_pack
+from bindings.array_layout_boundary_pack import native_shape_pack
 from std.memory import unsafe_memcpy
 from bindings.optimizer_device_native_door import shape_count
 from bindings.training_rms_native_unpack import rms_host_view

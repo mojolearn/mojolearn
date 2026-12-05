@@ -22,7 +22,7 @@ as None.
 from std.python import PythonObject
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_fields, py_get, py_setitem, py_type
-from providers.python.function_device_boundary_door import function_device_admit
+from bindings.function_device_boundary_door import function_device_admit
 
 #: a schedule's rate is a host-evaluated closed form handed to either side's
 #: optimizer kernel as a scalar: both sides serve it

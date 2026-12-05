@@ -3,7 +3,7 @@
 # (python/mojolearn/svm.py), one native call each: ADAPTER ONLY (lane
 # typed-core-L2, wave 4, 2026-12-04: Python out of the core). Each operation is
 # UNPACK -> member_call -> PACK over the LinearSvm member
-# (core/linear_svm_member.mojo) through providers/python/member_linear_svm_boundary_door.mojo
+# (core/linear_svm_member.mojo) through bindings/member_linear_svm_boundary_door.mojo
 # (`linear_svm_public_fit`, `linear_svc_public_codes`, `linear_svm_public_scores`):
 # the fitted public arrays are views of the member state held by the
 # estimator (THE VIEW HOLD). The score metrics are the old door's PACK
@@ -16,7 +16,7 @@
 # request words.
 from std.python import PythonObject
 from bindings.classical_attributes_door import classical_connect_numpy
-from bindings.operation_names_svc import (
+from core.operation_names_svc import (
     SVC_OPN_FAMILY_SVC_LINEAR_SVR_FIT, SVC_OPN_FAMILY_SVC_LINEAR_SVR_SCORE, SVC_OPN_FAMILY_SVC_LINEAR_SVC_FIT,
     SVC_OPN_FAMILY_SVC_LINEAR_SVC_PREDICT, SVC_OPN_FAMILY_SVC_LINEAR_SVC_SCORE,
 )
@@ -25,7 +25,7 @@ from bindings.svc_linear_boundary_pack import linear_svc_predict_pack, linear_sv
 from bindings.labels_descriptor_boundary_door import labels_scope
 from bindings.svc_common_unpack import svc_has
 from bindings.svm_keys_unpack import svm_keys
-from providers.python.member_linear_svm_boundary_door import (
+from bindings.member_linear_svm_boundary_door import (
     linear_svm_public_fit, linear_svc_public_codes, linear_svm_public_scores,
 )
 

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# One native call per public method (lane native-neighbors-20261024): NearestCentroid public methods (LocalOutlierFactor and KNNImputer: providers/python/xneighbors_public_door.mojo)
+# One native call per public method (lane native-neighbors-20261024): NearestCentroid public methods (LocalOutlierFactor and KNNImputer: bindings/xneighbors_public_door.mojo)
 # (python/mojolearn/_expansion_neighbors.py).
 # Each `family_xn_loc_*` operation validates, prepares, runs the family's compiled
 # kernels and returns, with the former Python method's refusals, operations
@@ -17,7 +17,7 @@
 # Scalars derived on the host (the contamination percentile, the prior
 # checks) are the same binary64 operations in the same order; products that
 # feed a sum are pinned (`pinned_mul_f64`), since Python never fuses.
-from providers.python.x_neighbors_descriptor_pyapi_door import xn_admit_arguments
+from bindings.x_neighbors_descriptor_pyapi_door import xn_admit_arguments
 from std.python import Python, PythonObject
 from bindings.admitted_family_door import admit_family
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
@@ -219,7 +219,7 @@ def _lof_check(fields: PythonObject, context: PythonObject) raises:
 
 # LocalOutlierFactor's fit, fit_predict, score_samples, decision_function and
 # predict are adapters over the XNEIGHBORS member, kind 1
-# (providers/python/xneighbors_public_door.mojo `xn_local_public_operation`,
+# (bindings/xneighbors_public_door.mojo `xn_local_public_operation`,
 # wave 4i, lane typed-core-L4). Deleted here: _LofFitOperands,
 # _lof_fit_unpack, _lof_fit_pack, _lof_fit, _lof_fit_predict, _lof_novelty,
 # _LofQueryOperands, _lof_query_unpack, _lof_query, _lof_score_samples,
@@ -269,7 +269,7 @@ def _class_array(classes: PythonObject, codes: List[Int32], context: PythonObjec
 # TOMBSTONE: NearestCentroid's own door (`_NcFitOperands`, `_nc_fit_unpack`, `_nc_fit`, `_NcQueryOperands`,
 # `_nc_query_unpack`, `_nc_predict_values`, `_nc_predict`, `_nc_scored_unpack`, `_nc_decision`,
 # `_nc_probabilities`, `_nc_predict_proba`, `_nc_predict_log_proba`, `_nc_score`) deleted by lane typed-core-L4
-# wave 5: the class is an adapter over the XNEIGHBORS member, kind 0 (providers/python/xneighbors_public_door.mojo
+# wave 5: the class is an adapter over the XNEIGHBORS member, kind 0 (bindings/xneighbors_public_door.mojo
 # section "NearestCentroid": the same neighbors/nearest_centroid_run.mojo kernels, same requests). `_class_array`
 # stays (the adapter's label decode). Recoverable at d8227f9461.
 
@@ -311,7 +311,7 @@ def _imp_missing(fields: PythonObject, count: Int) raises -> Tuple[Bool, Float64
 
 
 # KNNImputer's fit, transform and fit_transform are adapters over the
-# XNEIGHBORS member, kind 9 (providers/python/xneighbors_public_door.mojo,
+# XNEIGHBORS member, kind 9 (bindings/xneighbors_public_door.mojo,
 # section "KNNImputer", wave 4i, lane typed-core-L4). Deleted here: _imp_fit,
 # _imp_transform (same requests, run by core/xneighbors_member.mojo `_im_fit` /
 # `_im_transform`); recoverable at the parent of the commit that removed them.
@@ -340,5 +340,5 @@ def neighbors_local_admit(model: PythonObject, operation: String, mut args: Pyth
 
 # TOMBSTONE: `_neighbors_local_operation`, `neighbors_local_operation` (the local family's dispatch) deleted by
 # lane typed-core-L4 wave 5: every `family_xn_loc_*` operation (LocalOutlierFactor, KNNImputer, NearestCentroid)
-# is routed to providers/python/xneighbors_public_door.mojo `xn_local_public_operation` (the same lifecycle).
+# is routed to bindings/xneighbors_public_door.mojo `xn_local_public_operation` (the same lifecycle).
 # Recoverable at d8227f9461.

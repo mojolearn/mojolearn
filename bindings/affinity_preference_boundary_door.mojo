@@ -11,7 +11,7 @@ from bindings.py_balanced import py_call, py_type, py_get, py_fields
 from bindings.sequential_admission_door import _one_of
 from bindings.sequential_inputs_door import SequenceBoundaryCapture, sequential_capture_row_items
 from bindings.pandas_preference_items_door import pandas_preference_items
-from providers.python.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter, AdmittedBorrowedBuffer
+from bindings.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter, AdmittedBorrowedBuffer
 from core.borrowed_buffer import BorrowedBufferLayout
 from core.affinity_preference_plan import AffinityPreferencePlan
 from core.shared_slot import SharedSlot

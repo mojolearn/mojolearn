@@ -261,7 +261,7 @@ from core.nmf_native_api import (
     NMFNativeDriver, NMFFitRequest, NMFInverseRequest, nmf_regularization,
 )
 from core.admitted_refusals import admitted_finite_refuse
-from bindings.rp_native_run import rp_density, rp_density_ok, rp_fit_fused_ok, rp_check_features, rp_project_tiled
+from core.rp_native_run import rp_density, rp_density_ok, rp_fit_fused_ok, rp_check_features, rp_project_tiled
 from core.decomp_factor_api import (
     RPFitRequest, RPProjectRequest, rp_fit_call, rp_project_call,
     ICAFitRequest, ICAProjectRequest, ica_fit_call, ica_project_call,
@@ -284,23 +284,23 @@ from core.entry_table import EntryRef, entry_ref_unresolved
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
-from bindings.decomp_kit_run import DKit, DK_SCALE, DK_ADDS
-from bindings.mcd_run import mcd_fit_run, mcd_labels_run, mcd_mahal, mcd_score_run
-from bindings.als_run import (
+from core.decomp_kit_run import DKit, DK_SCALE, DK_ADDS
+from core.mcd_run import mcd_fit_run, mcd_labels_run, mcd_mahal, mcd_score_run
+from core.als_run import (
     AlsFitWords, AlsTop, als_fit_run, als_recommend_run, als_unit_run, als_similar_run, als_row_check,
     als_recommend_skip_row,
 )
 from core.fit_loop_clock import FitLoop
 from core.member_abi import MEMBER_I64
 from core.decomp_native_impl import decomp_f32_to_i32, decomp_u8_to_f32
-from bindings.mani_kit_run import MRun, MImage, MFitted
+from core.mani_kit_run import MRun, MImage, MFitted
 from core.cluster_member_words import member_words_byte_slots, member_words_take_text
-from bindings.mani_decomp_run import (
+from core.mani_decomp_run import (
     IsoPlan, IsoState, iso_fit_run, iso_transform_run, LlePlan, lle_fit_run, lle_transform_run, LLE_HESSIAN,
     LLE_MODIFIED, MdsPlan, mds_dissimilarity_run, mds_fit_run, MDS_INIT_ARRAY, iso_reconstruction_error_run,
     cmds_core,
 )
-from bindings.dict_learning_run import (
+from core.dict_learning_run import (
     EncodeWords, Gram, DictWords, MiniBatchWords, SpcaFit, dl_split_sign, dl_encode_run, dl_inverse_run,
     dl_dict_learning, dl_minibatch_fit, dl_spca_project, dl_spca_inverse, dl_spca_fit_run,
     dl_encode_budget, dl_needs_gram, dl_fit_components, dl_fit_split, dl_batch_plan, dl_minibatch_iters,
@@ -318,7 +318,7 @@ comptime XDECOMP_KIND_ICA = 7
 comptime XDECOMP_ICA_PARAM_COUNT = 12   # [9 .. 11] a given w_init (lane mf-nbr6)
 comptime XDECOMP_KIND_FA = 8
 comptime XDECOMP_FA_PARAM_COUNT = 6  # plus the noise_variance_init values
-# The dictionary-learning kinds run the typed kit (bindings/decomp_kit_run.mojo
+# The dictionary-learning kinds run the typed kit (core/decomp_kit_run.mojo
 # `DKit` over the image's x_decomp operations entry).
 comptime XDECOMP_KIND_DL = 9
 comptime XDECOMP_DL_PARAM_COUNT = 23    # [17 .. 22] code_init, dict_init (lane mf-nbr6)
@@ -346,7 +346,7 @@ comptime XDECOMP_KIND_ENVELOPE = 14
 comptime XDECOMP_ENVELOPE_PARAM_COUNT = 6
 #: `call.flags` of a MinCovDet / EllipticEnvelope (kind 14) MEMBER_OP_FIT (lane typed-core-L5, wave 5; family-local
 #: in this member, noted in core/member_abi.mojo), default off: NEW word [1] is the support size h itself, as the
-#: public door computed it (bindings/mcd_run.mojo `mcd_support_size`, with Python's `int(fraction * n)` where RUN
+#: public door computed it (core/mcd_run.mojo `mcd_support_size`, with Python's `int(fraction * n)` where RUN
 #: cannot give its answer), not the support fraction.
 comptime XDECOMP_MCD_SUPPORT_GIVEN = 4503599627370496   # 2^52
 #: `call.flags` of a kind-14 MEMBER_OP_SCORE_SAMPLES (wave 5; family-local), default off: `mahalanobis(X)`, the
@@ -392,7 +392,7 @@ comptime XDECOMP_MDS_PARAM_COUNT = 14
 comptime XDECOMP_KIND_CMDS = 19          # lane typed-core-L5, wave 5 (ClassicalMDS: its door's `_cmds_fit`, moved)
 comptime XDECOMP_CMDS_PARAM_COUNT = 7
 #: AlternatingLeastSquares (audit lane A5, wave 5 second run): bindings/als_native_door.mojo `als_fit` / `als_query`
-#: (recoverable at the parent of the switch commit) moved, the same bindings/als_run.mojo steps over the same kit.
+#: (recoverable at the parent of the switch commit) moved, the same core/als_run.mojo steps over the same kit.
 #: NEW words: [1] unit confidence (alpha == 1.0, the door's Python compare), [2] alpha, [3] the seed word (masked to
 #: 32 bits), [4] factors, [5] use_cg, [6] cg_steps, [7] iterations, [8] calculate_training_loss, [9] regularization.
 #: FIT: X = user_items (dense host float32 users x items). Blocks: scalars [n_users, n_items, the user width,
@@ -809,7 +809,7 @@ def _whole(call: _Call, estimator: String) raises:
 
 # ---------------------------------------------------------------- THE RESIDENT ROUTE (lane vdf-scope-neural3)
 # A GPU image exports its device pool as a scope transport (x_decomp/member_store.mojo `x_decomp_store_v1`); the
-# member's UNPACK (providers/python/member_xdecomp_boundary_door.mojo `_store_route`) puts it in `route.fifth` with
+# member's UNPACK (bindings/member_xdecomp_boundary_door.mojo `_store_route`) puts it in `route.fifth` with
 # SEQ_ROUTE_STORE. On such a route the kinds below answer MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE and read their X
 # through `_rows` (core/seq_member_rows.mojo `member_rows_open`, prefix "x_decomp"): with a scope and a pin the
 # whole X is put ONCE in the scope's cache and each fold is taken ON THE DEVICE into a fresh pool id that the
@@ -1630,7 +1630,7 @@ def _import_fa(slot: _Slot, call: _Call) raises:
 # ---------------------------------------------------------------- the dictionary-learning kit
 # DictionaryLearning (9), MiniBatchDictionaryLearning (10), SparseCoder (11),
 # SparsePCA (12), MiniBatchSparsePCA (13): the door's typed kit RUN
-# (bindings/dict_learning_run.mojo over bindings/decomp_kit_run.mojo `DKit`),
+# (core/dict_learning_run.mojo over core/decomp_kit_run.mojo `DKit`),
 # the kit built from the route words the admit read from the image's entries
 # (`decomp_kit_unpack`). Fitted operands stay on the device across queries
 # as the door's resident record keeps them (pool ids in `handles`: 0
@@ -1659,7 +1659,7 @@ def _four(a: Int, b: Int, c: Int, d: Int) -> List[Float64]:
 # TOMBSTONE-NOTE (audit lane AMISC, wave 6): `_kit_copy` was a second copy of the kit's PACK copy (one body per
 # operation): its test `device >= 0 and store < 0 and borrowed == 0` is `DKit._has_host`'s negation, its two branches
 # (one download straight into `dst`, `on_device` cleared; else one memcpy from `kit.at(a)`) and its empty-matrix
-# return are `DKit.copy_out`'s (bindings/decomp_kit_run.mojo), word for word. Its three callers call
+# return are `DKit.copy_out`'s (core/decomp_kit_run.mojo), word for word. Its three callers call
 # `kit.copy_out` now. Recoverable at the parent of this commit.
 
 
@@ -2081,7 +2081,7 @@ def _kit_width(words: MutPointer[Float64, MutUntrackedOrigin], asked: Int, featu
 
 # ---------------------------------------------------------------- EllipticEnvelope
 # Kind 14: bindings/mcd_native_door.mojo `mcd_fit` / `mcd_operation` over
-# the kit (bindings/mcd_run.mojo). Blocks after the scalars [n_features_in_,
+# the kit (core/mcd_run.mojo). Blocks after the scalars [n_features_in_,
 # training rows, offset_]: 1 location_ (1 x p), 2 _precision (p x p), 3
 # raw_location_, 4 raw_covariance_, 5 covariance_, 6 dist_ (1 x n), 7
 # raw_support_, 8 support_ (1 x n, 0 / 1 words). An imported state needs
@@ -2628,7 +2628,7 @@ def _fit_rp_rows(slot: _Slot, call: _Call, rows: SeqRows) raises:
         kc = Int(slot[].words[1])
     var density = Float64(0.0)
     if sparse:
-        # RUN (bindings/rp_native_run.mojo): the door's density decision and range (lane typed-core-L5).
+        # RUN (core/rp_native_run.mojo): the door's density decision and range (lane typed-core-L5).
         density = rp_density(d, slot[].words[3] < 0.0, slot[].words[3])
         if not rp_density_ok(density):
             raise Error("Expected density in range ]0, 1], got: " + String(density))
@@ -2787,7 +2787,7 @@ def _import_rp(slot: _Slot, call: _Call) raises:
 
 
 # ---------------------------------------------------------------- Isomap (16), LocallyLinearEmbedding (17)
-# The other kit: bindings/mani_kit_run.mojo `MRun`, with ONE image built from
+# The other kit: core/mani_kit_run.mojo `MRun`, with ONE image built from
 # the route (the door's `mk_image`, read at admit): entry = call.route.entry
 # (the x_decomp table of the estimator's binding), params [1] the image's
 # capability word, [2] the ordered-LLE word, [3] the binding key its pool ids

@@ -21,7 +21,7 @@ def test_transformer_session_public_methods_are_single_native_connections():
 
 
 def test_native_session_owner_preserves_cpu_copies_gpu_provider_and_cleanup():
-    source=(ROOT/'providers/python/transformer_decode_pyapi_door.mojo').read_text()
+    source=(ROOT/'bindings/transformer_decode_pyapi_door.mojo').read_text()
     assert 'var weights: List[List[Float32]]' in source
     assert 'var k_cache: List[Float32]' in source
     assert 'snapshot.packed.resolve(keep)' in source
@@ -55,7 +55,7 @@ def test_resident_whole_model_uses_original_run_and_atomic_group_reservation():
 
 
 def test_decode_captures_fields_and_uses_retained_native_entry_dictionary():
-    source=(ROOT/'providers/python/transformer_decode_pyapi_door.mojo').read_text()
+    source=(ROOT/'bindings/transformer_decode_pyapi_door.mojo').read_text()
     # The one instance-dictionary read is the admitted per-token check (ce964f069e), native and
     # hook-free; no other function reads owner fields that way.
     assert source.count('py_fields(') == 1
@@ -84,9 +84,9 @@ def test_decode_session_keeps_binding_words():
     # N192: vendor and mode words are read once per compiled entry pair. The provider
     # native_handle (N186) and the value-handle cache went with the provider arm
     # (8c1cbf86b5, 58fbf80607).
-    source=(ROOT/'providers/python/transformer_decode_pyapi_door.mojo').read_text()
+    source=(ROOT/'bindings/transformer_decode_pyapi_door.mojo').read_text()
     assert 'transformer_resident_decode_call(' not in source
     words=source.split('def _transformer_decode_words(')[1].split('comptime _TRANSFORMER_DECODE_STEP')[0]
     assert 'g[].vendor_entries[i] is vendor_entry and g[].mode_entries[i] is mode_entry' in words
-    provider=(ROOT/'providers/python/neural_descriptor_pyapi_door.mojo').read_text()
+    provider=(ROOT/'bindings/neural_descriptor_pyapi_door.mojo').read_text()
     assert 'def neural_descriptor_value_handle(' not in provider

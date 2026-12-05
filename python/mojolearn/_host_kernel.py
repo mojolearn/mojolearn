@@ -217,7 +217,7 @@ class HostGaussianProcessClassifier(_c._NativeArchiveLoad, GaussianProcessClassi
 
     _HOST_INFERENCE_ONLY = True
     # Its own member mark and the HOST-ONLY word (lane mf-cal3b, 2026-11-23): a meta-estimator fits it as a
-    # native member on the image `_bind` returns (providers/python/gp_public_lifecycle_pyapi_door.mojo
+    # native member on the image `_bind` returns (bindings/gp_public_lifecycle_pyapi_door.mojo
     # `gp_host_class_binding`), so a member fit on the inference-only image refuses in the words its own fit
     # raises there, and on the reference image fits as its own fit does.
     _mojolearn_member = (23, 1)

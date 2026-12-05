@@ -12,13 +12,13 @@ the fold-row words an operation owns (`PrepXHeld`), the fold's row check / widen
 the program's host arena size (`_enc_arena_words`) and one program run through the route's transport
 (`_execute`, `_execute_ranges`, `_execute_at`)."""
 from std.memory import unsafe_memcpy
-from bindings.x_prep_native_owner_run import XprepRunInput, XprepRoute, xprep_execute, xprep_release
-from bindings.prep_encode_prog_run import EncProgram
+from core.x_prep_native_owner_run import XprepRunInput, XprepRoute, xprep_execute, xprep_release
+from core.prep_encode_prog_run import EncProgram
 from core.host_zero_arena import HostZeroArena
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_I64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from bindings.arena_cache_run import arena_scope_floor, arena_scope_cache, arena_cache_find_or_put
+from core.arena_cache_run import arena_scope_floor, arena_scope_cache, arena_cache_find_or_put
 
 comptime PREP_ROUTE_OUT = 1
 comptime PREP_ROUTE_SCRATCH = 2

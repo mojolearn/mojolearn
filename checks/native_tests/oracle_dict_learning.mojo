@@ -23,8 +23,8 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.entry_table import EntryRef, entry_ref_word
 from x_decomp.descriptor_schema import XD_OPERATION_COUNT
 from x_decomp.descriptor_host import x_decomp_host_v1
-from bindings.decomp_kit_run import DKit, DK_HAS_IDN_FLAGS
-from bindings.dict_learning_run import (
+from core.decomp_kit_run import DKit, DK_HAS_IDN_FLAGS
+from core.dict_learning_run import (
     EncodeWords, Gram, dl_sparse_encode, dl_encode_run, dl_inverse_run, dl_encode_budget, dl_batch_plan,
     dl_minibatch_iters,
 )

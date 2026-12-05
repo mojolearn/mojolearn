@@ -14,7 +14,7 @@ from core.kmeans_native_api import (
 )
 from x_cluster.kmeans_descriptor_boundary_run import kmeans_connection_index, kmeans_connection_add, kmeans_driver
 from bindings.py_provider_pins import ProviderPins, provider_word
-from providers.python.neural_descriptor_pyapi_door import (
+from bindings.neural_descriptor_pyapi_door import (
     NeuralDescriptorProvider, neural_descriptor_entry, neural_descriptor_connect_factory_once,
 )
 

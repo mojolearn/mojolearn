@@ -2,7 +2,7 @@
 # UNPACK helpers of the spectral public doors (lane typed-core-L4, wave 5): the
 # admission, validation and route helpers that bindings/cfb_spectral_door.mojo
 # (SpectralEmbedding, DiffusionMap, the function forms and the lifecycle shell)
-# and providers/python/member_spectral_boundary_door.mojo (the Spectral member's
+# and bindings/member_spectral_boundary_door.mojo (the Spectral member's
 # boundary and SpectralClustering's adapter) both read. Moved unchanged out of
 # bindings/cfb_spectral_door.mojo, so the member door no longer imports the
 # door that now calls it (no import cycle). Recoverable at d8227f9461.
@@ -22,10 +22,10 @@ from bindings.family_common_unpack import family_repr, family_str, family_is_str
 from bindings.family_common_pack import family_call, family_array, family_field
 from bindings.spectral_umap_routes_unpack import spectral_umap_entry
 from bindings.spectral_umap_routes_pack import spectral_umap_route
-from providers.python.neural_descriptor_pyapi_door import (
+from bindings.neural_descriptor_pyapi_door import (
     NeuralDescriptorProvider, neural_descriptor_connect_factory_once,
 )
-from providers.python.estimator_binding_pyapi_door import estimator_binding_routed
+from bindings.estimator_binding_pyapi_door import estimator_binding_routed
 from bindings.cfb_sparse_read_unpack import cfb_sparse_triples
 from bindings.host_sparse_native_door import host_sparse_format, host_sparse_dense
 from bindings.native_loaded_module_door import native_loaded_module

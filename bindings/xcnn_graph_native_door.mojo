@@ -35,7 +35,7 @@ from std.python._cpython import GILReleased
 from bindings.py_cpython_table import cpython_table
 from bindings.mode_metadata_native_door import _fields
 from bindings.native_buffer_owner_pack import native_buffer_view
-from providers.python.borrowed_buffer_pyapi_unpack import AdmittedBorrowedBuffer
+from bindings.borrowed_buffer_pyapi_unpack import AdmittedBorrowedBuffer
 from bindings.neural_block_admission_door import neural_plain_value, neural_string_keys
 from bindings.native_loaded_module_door import NativeModules
 from bindings.sequential_admission_door import sequential_admit_value

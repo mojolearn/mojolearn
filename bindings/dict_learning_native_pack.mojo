@@ -6,7 +6,7 @@
 # `sparse_encode`. Each public operation is one call into dict_learning_c,
 # which checks the parameters, converts the inputs once and runs the steps
 # the Python shells ran (`_dict_learning`, `_sparse_encode`, the mini-batch
-# loop, the SparsePCA ridge projection) over the typed kit (bindings/dict_learning_run.mojo):
+# loop, the SparsePCA ridge projection) over the typed kit (core/dict_learning_run.mojo):
 # the same x_decomp entries with the same words in the same order, so the
 # bits are unchanged. fit_transform keeps X (host and device copies) and the
 # fitted matrices between its fit and transform steps: X is converted and
@@ -34,14 +34,14 @@ from bindings.decomp_kit_native_door import (
     decomp_entries, decomp_entries_routed, decomp_kit_device_operation, decomp_kit_numeric_mode_used, decomp_input, decomp_shape, XD_SPARSE_ALGOS, decomp_kit_unpack, decomp_kit_publish,
     decomp_kit_out_shape, decomp_door_borrow, decomp_door_input,
 )
-from bindings.dict_learning_run import (
+from core.dict_learning_run import (
     EncodeWords, Gram, DictWords, DictFit, MiniBatchWords, SpcaFit, dl_split_sign, dl_sparse_encode, dl_encode_run,
     dl_inverse_run, dl_dict_learning, dl_minibatch_fit, dl_spca_project, dl_spca_inverse, dl_spca_fit_run,
     dl_fit_components, dl_fit_split, dl_minibatch_iters, dl_coder_check_width,
 )
 from bindings.py_lists import py_list_f64
 from std.python._cpython import GILReleased
-from providers.python.member_xdecomp_boundary_door import dl_public_fit, dl_public_query, coder_public_fit, coder_public_query
+from bindings.member_xdecomp_boundary_door import dl_public_fit, dl_public_query, coder_public_fit, coder_public_query
 from core.xdecomp_member import XDECOMP_KIND_DL, XDECOMP_KIND_MBDL, XDECOMP_KIND_SPCA
 from bindings.dict_keys_unpack import (
     dict_keys,
@@ -87,12 +87,12 @@ comptime _DICT_ERRORS = ERR_PENDING | ERR_TYPE | ERR_NOT_IMPLEMENTED | ERR_ATTRI
 # ------------------------------------------------------------ the estimators
 # TOMBSTONE-NOTE (lane typed-core-L5, wave 4g): `dictionary_learning_fit` and `minibatch_dictionary_fit` are gone:
 # DictionaryLearning / MiniBatchDictionaryLearning fit and fit_transform are the public door's `dl_public_fit`
-# over the decomposition member (providers/python/member_xdecomp_boundary_door.mojo); recoverable at e027d87d4c.
+# over the decomposition member (bindings/member_xdecomp_boundary_door.mojo); recoverable at e027d87d4c.
 
 
 # TOMBSTONE-NOTE (lane typed-core-L5, wave 4h): `sparse_coder` (and its `_copy_out`) is gone: SparseCoder fit is
 # `coder_public_fit`, transform / fit_transform / inverse_transform `coder_public_query` over the decomposition
-# member with the dictionary lent in place (providers/python/member_xdecomp_boundary_door.mojo); recoverable at
+# member with the dictionary lent in place (bindings/member_xdecomp_boundary_door.mojo); recoverable at
 # cfff2e2677.
 
 

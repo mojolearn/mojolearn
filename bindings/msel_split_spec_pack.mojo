@@ -14,7 +14,7 @@ from std.ffi import external_call, c_size_t
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
 from bindings.py_cpython_table import cpython_table
-from bindings.msel_split_spec_run import msel_spec_release
+from core.msel_split_spec_run import msel_spec_release
 from core.shared_slot import SharedSlot
 
 comptime _Words = MutPointer[Int, MutUntrackedOrigin]

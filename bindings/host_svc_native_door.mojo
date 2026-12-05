@@ -4,7 +4,7 @@
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
-from bindings.host_logistic_run import host_infer_check_mode
+from core.host_logistic_run import host_infer_check_mode
 from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_TYPE, ERR_DEFAULT_RAW
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_fields
 from bindings.classical_attributes_door import classical_check_layout, classical_getattribute, classical_connect_numpy
@@ -26,7 +26,7 @@ from core.host_helpers_impl import argmax_rows_f64
 from core.host_archive_impl import host_archive_copy_f32
 from core.host_svr_impl import host_svr_indices, host_svr_bias
 from bindings.host_rest_keys_unpack import host_rest_keys
-from bindings.host_svc_run import (
+from core.host_svc_run import (
     host_svc_op, host_svc_probability, host_svc_kernel_code, host_svc_check_machine, host_svc_check_classes,
     host_svc_check_decisions, host_svc_check_pair, host_svc_proba_mode, host_svc_decision_mode, host_svc_predict_mode,
     host_svc_epilogue_plan, host_svc_check_coefficients, host_svc_check_support, HOST_SVC_OP_PREDICT, HOST_SVC_OP_DECISION, HOST_SVC_KERNEL_PRECOMPUTED, HOST_SVC_I8,

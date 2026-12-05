@@ -19,7 +19,7 @@ from . import _metrics_common  # noqa: F401
 # The metrics binding's connection in the shared context (its device and CPU
 # images by mode, `family_binding_connections`), which the metric functions'
 # doors resolve by name (`estimator_binding*("_mojolearn_metrics", ...)`:
-# providers/python/metric_binding_pyapi_pack.mojo, bindings/metric_resident_labels_door.mojo).
+# bindings/metric_binding_pyapi_pack.mojo, bindings/metric_resident_labels_door.mojo).
 # `_metrics_common.py` made it until lane metrics-split-1 (2026-11-28), at this
 # point of this import; it now connects the score binding only, so the metric
 # functions connect their own binding here, once, before their door.
@@ -34,7 +34,7 @@ _native_family_bridge.connect_bindings("_mojolearn_metrics")
 from . import _native_family_bridge  # noqa: E402
 _NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect("metrics")
 # Lane ne1-h-labels: operations pass as integer codes from the one native
-# table (bindings/native_operation_codes.mojo), read once at import.
+# table (core/native_operation_codes.mojo), read once at import.
 from ._native_ops import codes as _operation_codes  # noqa: E402
 _OP = _operation_codes()
 

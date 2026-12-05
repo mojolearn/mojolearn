@@ -17,7 +17,7 @@ from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_fields
 from bindings.py_typed_call import py_call_typed
 from bindings.optimizer_public_door import tensor_view, new_array
-from bindings.tensor_view import TensorView, base_format, shape_text
+from core.tensor_view import TensorView, base_format, shape_text
 from training.optimizer_input_plan import optimizer_contiguous_address
 from bindings.optimizer_device_native_door import shape_count, device_entries, device_shape, device_float32, DeviceLayerCall
 from bindings.optimizer_admission_door import opt_value
@@ -28,7 +28,7 @@ from bindings.optimizer_keys_unpack import optimizer_keys
 from bindings.optimizer_keys_unpack import OPTIMIZER_OPN_RESIDUAL_DROPOUT
 from bindings.py_balanced import py_item
 from bindings.optimizer_descriptor_boundary_door import optimizer_provider_entries
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_execute
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_execute
 from training.optimizer_native_api import (
     OPT_NATIVE_RESIDUAL_DROPOUT, OPT_NATIVE_RESIDUAL_DROPOUT_BACKWARD, OPT_NATIVE_RESIDUAL_DROPOUT_DEV,
     OPT_NATIVE_RESIDUAL_DROPOUT_BACKWARD_DEV, OPT_NATIVE_LM_HEAD_LOSS, OPT_NATIVE_LM_HEAD_TRAIN,

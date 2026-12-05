@@ -12,7 +12,7 @@ from bindings.optimizer_admission_door import opt_scalar, opt_value
 from training.optimizer_input_plan import same_shape
 from bindings.optimizer_device_native_door import device_shape, shape_count
 from bindings.sequence_optimizer_native_door import seq_binding, seq_device_bound, seq_device_refuse_resident
-from providers.python.function_device_boundary_door import function_device_admit
+from bindings.function_device_boundary_door import function_device_admit
 from bindings.sequence_ops_door import (
     seq_ops_call, seq_ops_device, seq_ops_native, seq_tensor_new, seq_tensor_release, seq_tensor_put,
 )
@@ -21,7 +21,7 @@ from sequence.neural_model_dispatch import (
 )
 from bindings.sequence_device_native_unpack import seq_device_make
 from bindings.classical_arrays_door import classical_input, classical_typed, classical_address
-from providers.python.sequence_layer_buffer_pyapi_unpack import SequenceFloatBuffer as MoEBuffer, SequenceResidentSnapshot as MoEDevice, _array
+from bindings.sequence_layer_buffer_pyapi_unpack import SequenceFloatBuffer as MoEBuffer, SequenceResidentSnapshot as MoEDevice, _array
 from core.hotpath_impl_rows import normal_init_f32
 from core.sequence_array_cast import sequence_cast_leaf
 from bindings.sequence_array_warnings_unpack import sequence_array_report

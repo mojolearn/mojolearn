@@ -34,7 +34,7 @@ from bindings.classical_arrays_door import classical_wrap_array
 from bindings.classical_warnings_unpack import classical_warning
 from bindings.prep_native_estimator_door import prep_native_context, prep_native_split
 from bindings.msel_split_unpack import msel_split_route, msel_split_finish
-from bindings.msel_split_plan_run import MselSplitPlan, MselSeed, msel_plan_kfold
+from core.msel_split_plan_run import MselSplitPlan, MselSeed, msel_plan_kfold
 from bindings.msel_inputs_unpack import msel_admit
 from bindings.admitted_input_unpack import admit_ids
 from bindings.x_linear_keys_unpack import x_linear_keys
@@ -231,7 +231,7 @@ def xl_ridge_cv_refuse(fields: PythonObject) raises -> List[Float64]:
 # TOMBSTONE (lane typed-core-L1, wave 4e, 2026-12-04): RidgeCV's split path
 # (`XlRidgeCv`, `XL_RIDGE_CV_SPLITS`, `xl_fit_ridge_cv_splits_unpack`,
 # `xl_ridge_cv_split_words`) is deleted: its UNPACK moved unchanged into
-# providers/python/member_xlinear_boundary_door.mojo
+# bindings/member_xlinear_boundary_door.mojo
 # `xl_ridge_cv_splits_public_fit` and its RUN into the XLinear member's door
 # split route (core/xlinear_member.mojo `_ridge_cv_given`, MEMBER_SPLITS_GIVEN).
 # Code recoverable at 0ae4b69032.
@@ -243,7 +243,7 @@ def xl_ridge_cv_refuse(fields: PythonObject) raises -> List[Float64]:
 # TOMBSTONE (lane typed-core-L1, wave 4e, 2026-12-04): LassoCV / ElasticNetCV
 # (`XlEnetCvFit`, `_xl_enetcv_unpack`, `xl_fit_lasso_cv_unpack`,
 # `xl_fit_elastic_net_cv_unpack`, `_xl_kfold_ids_f32`) fit on the XLinear member
-# (providers/python/member_xlinear_boundary_door.mojo `xl_enetcv_public_fit`:
+# (bindings/member_xlinear_boundary_door.mojo `xl_enetcv_public_fit`:
 # the same refusals in the same order; the member makes the contiguous ids
 # with the same `xl_kfold_ids_f32_run` and, for the door's own splits,
 # MEMBER_SPLITS_GIVEN runs the same fold-id / role RUNs). Code recoverable at
@@ -261,7 +261,7 @@ def _is_int_plain(value: PythonObject) raises -> Bool:
 
 # TOMBSTONE (lane typed-core-L1, wave 4h, 2026-12-04): `XlLogCvFit` and
 # `xl_fit_logistic_cv_unpack` are deleted: LogisticRegressionCV.fit runs on
-# its XLinear member (providers/python/member_xlinear_boundary_door.mojo
+# its XLinear member (bindings/member_xlinear_boundary_door.mojo
 # `xl_logistic_cv_public_fit`, the same admissions in the same order). Code
 # recoverable at the parent of this commit.
 

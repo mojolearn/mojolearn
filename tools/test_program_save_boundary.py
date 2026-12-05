@@ -7,11 +7,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from boundary_keys_plain import plain  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT/'providers/python/autograd_program_save_pyapi_door.mojo'
+SOURCE = ROOT/'bindings/autograd_program_save_pyapi_door.mojo'
 
 
 def _text():
-    return plain('providers/python/autograd_program_save_pyapi_door.mojo', SOURCE.read_text())
+    return plain('bindings/autograd_program_save_pyapi_door.mojo', SOURCE.read_text())
 
 
 def section(name):

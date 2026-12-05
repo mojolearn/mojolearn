@@ -22,10 +22,10 @@ from sequence.xseq_prophet_run import (
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.sequential_arrays_door import sequential_array
 from bindings.classical_exceptions_door import classical_require_fitted
-from providers.python.prophet_lifecycle_pyapi_unpack import prophet_scalar
-from providers.python.prophet_lifecycle_pyapi_pack import prophet_fields
-from providers.python.prophet_buffers_pyapi_door import prophet_source, prophet_contiguous, prophet_nanoseconds
-from providers.python.forecast_owner_pyapi_unpack import forecast_commit
+from bindings.prophet_lifecycle_pyapi_unpack import prophet_scalar
+from bindings.prophet_lifecycle_pyapi_pack import prophet_fields
+from bindings.prophet_buffers_pyapi_door import prophet_source, prophet_contiguous, prophet_nanoseconds
+from bindings.forecast_owner_pyapi_unpack import forecast_commit
 from bindings.native_owner_lifetime_door import native_release_admit
 from bindings.xseq_keys_unpack import xseq_keys
 from bindings.py_balanced import py_item

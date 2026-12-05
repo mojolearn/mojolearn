@@ -57,7 +57,7 @@ class PolynomialCountSketch(_XNeighbors):
     """
 
     #: `device=None | "gpu" | "cpu"`: every operation takes its image from the estimator's binding route
-    #: (providers/python/estimator_binding_pyapi_door.mojo); the check runs both devices in this process.
+    #: (bindings/estimator_binding_pyapi_door.mojo); the check runs both devices in this process.
     _mojolearn_device = True
 
     # Runs as a native member of a meta-estimator: (member family, kind) of

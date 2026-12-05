@@ -5,7 +5,7 @@
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
 from std.ffi import c_int
-from providers.python.borrowed_buffer_pyapi_unpack import AdmittedBorrowedBuffer
+from bindings.borrowed_buffer_pyapi_unpack import AdmittedBorrowedBuffer
 
 
 def byte_view_bytes(view: PythonObject, minimum: Int) raises -> List[UInt8]:

@@ -30,7 +30,7 @@ def test_session_ownership_is_a_registry_handle():
     assert 'PREFILL_SESSIONS.insert(Mamba3PrefillSession())' in NATIVE
     assert 'PREFILL_SESSIONS.acquire(mamba3_prefill_session_of(words[0]))' in NATIVE
     assert 'def neural_mamba_session_call(' not in PUBLIC
-    helpers = (ROOT / 'providers/python/mamba3_prefill_session_pyapi_door.mojo').read_text()
+    helpers = (ROOT / 'bindings/mamba3_prefill_session_pyapi_door.mojo').read_text()
     assert 'downcast_value_ptr[Mamba3PrefillHandle]()' in helpers
     shell = (ROOT / 'bindings/_mojolearn_mamba.mojo').read_text()
     assert 'downcast_value_ptr[Mamba3PrefillSession]()' not in shell

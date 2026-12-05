@@ -7,7 +7,7 @@ from std.python._cpython import PyObjectPtr
 from std.sys.compile import is_defined
 from bindings.classical_error_boundary_pack import classical_python_error
 from bindings.manifold_native_pack import manifold_operation, manifold_unknown_operation
-from bindings.native_operation_codes import FR_MANI, family_route_owner
+from core.native_operation_codes import FR_MANI, family_route_owner
 from bindings.native_operation_names_unpack import operation_lookup, operation_code
 
 # This owner reports the existing whole-host-set negative-control flag. Its

@@ -39,7 +39,7 @@ the interpreter lock released.
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from bindings.py_balanced import py_call, py_get, py_type
-from bindings.arena_cache_run import (
+from core.arena_cache_run import (
     ARENA_PREFIX_X_PREP, ArenaCachePut, arena_scopes_live, arena_scope_floor, arena_scope_store_put,
     arena_store_take_rows, arena_store_read, arena_cache_free,
 )
@@ -47,7 +47,7 @@ from bindings.arena_owner_door import arena_pin, arena_unpin
 from bindings.arena_materialize_native_door import _prepared_info, _empty, _empty_unfilled, _slot
 from bindings.member_scope_door import member_scope_word
 from bindings.metric_resident_source_door import metric_resident_owner, _exact_kind, _c_order
-from bindings.msel_split_plan_run import (
+from core.msel_split_plan_run import (
     MselSplitRoute, MselCodes, msel_prog_store, msel_stratified_on_slot, msel_default_folds_stored,
 )
 from core.msel_scope_codes import msel_scope_codes_put, msel_helper_store_ops, MSEL_HELPER_CODES_PREFIX

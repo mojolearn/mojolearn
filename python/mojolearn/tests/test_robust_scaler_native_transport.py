@@ -112,7 +112,7 @@ def test_every_owned_release_is_attempted_and_primary_error_is_retained(primary_
             audit = audit_native_call(ml.RobustScaler().fit, source)
         report = audit.report()
         if not isinstance(audit.exception, RuntimeError):
-            # The release is a native table call (bindings/x_prep_native_owner_run.mojo `xprep_release`,
+            # The release is a native table call (core/x_prep_native_owner_run.mojo `xprep_release`,
             # XP_DEV_FREE through the image's transport key): the entries dictionary's `x_prep_dev_free` is
             # not on the call path, so replacing it injects no fault. The operation then keeps its own
             # outcome and frees every slot it took.

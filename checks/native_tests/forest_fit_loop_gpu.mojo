@@ -30,7 +30,7 @@ from core.entry_table import entry_ref_unresolved
 from core.fit_loop_clock import FitLoop
 from core.forest_fit_request import fit_loop_put
 from core.device_plan import device_plan_current
-from bindings.forest_config_run import forest_request
+from core.forest_config_run import forest_request
 from xtrees.trees_forest_run import ForestFit
 from ensemble.instruments import StageTimes
 from ensemble.mojolearn_rf_run import _rf_classifier_fit_forest, _rf_regressor_fit_forest

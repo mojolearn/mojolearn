@@ -13,17 +13,17 @@ from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
 
-from providers.python.x_decomp_api_pyapi_pack import (
+from bindings.x_decomp_api_pyapi_pack import (
     colsum_py, eigh_py, ew_py, gemm_py, lu_py, lu_solve_py, numeric_mode_py, orth_py, orth_diag_py, rand_py, svd_py, lasso_rows_py, lars_rows_py, lu_aux_py, omp_rows_py, absmax_sign_py, geqrf_py, orgqr_py, move_py, select_smallest_py, argmin_all_py, pca_mle_rank_host_py, rowsum_py, sqdist_py, vendor_py, idn_flags_py, ols_tsqr_r_py,
 )
 from x_decomp.device import DevExec
 from x_decomp.member_store import X_DECOMP_STORE_API
 from x_decomp.pca_randomized_dev import DevRDev
-from providers.python.x_decomp_tsvd_owner_pyapi_pack import tsvd_randomized_py, tsvd_tsqr_py
+from bindings.x_decomp_tsvd_owner_pyapi_pack import tsvd_randomized_py, tsvd_tsqr_py
 from x_decomp.ipca_owner_dev import DevIpcaDev
-from providers.python.x_decomp_ipca_owner_pyapi_door import ipca_fit_py, ipca_partial_py, ipca_project_py
+from bindings.x_decomp_ipca_owner_pyapi_door import ipca_fit_py, ipca_partial_py, ipca_project_py
 from x_decomp.decomp_owner_dev import DevDecomp
-from providers.python.x_decomp_decomp_owner_pyapi_pack import nmf_fit_py, nmf_inverse_py
+from bindings.x_decomp_decomp_owner_pyapi_pack import nmf_fit_py, nmf_inverse_py
 
 # TOMBSTONE: MOJOLEARN_LU_FAST_SHARED_SUB (never measured, deleted) deleted 2026-11-09 by 0a1dfdf971; code recoverable at
 # f59d913b0b (its reach counter x_decomp_shared_sub_count, with MOJOLEARN_CHOL_FAST_SHARED_SUB).
@@ -37,41 +37,41 @@ from providers.python.x_decomp_decomp_owner_pyapi_pack import nmf_fit_py, nmf_in
 # TOMBSTONE: MOJOLEARN_MCD_FAST_G1_GRAM (its witnesses mcd_g1_gram_on, mcd_g1_gram_count, mcd_g1_gram_last) deleted 2026-11-08 by a2159de2cb; code recoverable at 41ffcec665.
 # Restore: git apply experiments/removed/MOJOLEARN_MCD_FAST_G1_GRAM.patch
 
-from providers.python.x_decomp_select_ops_pyapi_pack import order_small_py, reduce_py
-from providers.python.x_decomp_select_dev_pyapi_pack import (
+from bindings.x_decomp_select_ops_pyapi_pack import order_small_py, reduce_py
+from bindings.x_decomp_select_dev_pyapi_pack import (
     dev_order_small_py, dev_pca_mle_rank_py,
 )
 # TOMBSTONE: MOJOLEARN_MCD_ORDERED_COV (x_decomp_mcd_cov_reach, x_decomp_mcd_cov_probe, x_decomp_dev_mcd_cov) deleted 2026-11-08 by 65b756872d; code recoverable at 41ffcec665.
 # Restore: git apply experiments/removed/MOJOLEARN_MCD_ORDERED_COV.patch
-from providers.python.x_decomp_resident_pyapi_pack import (
+from bindings.x_decomp_resident_pyapi_pack import (
     dev_alloc_py, dev_ew_py, dev_free_py, dev_live_py, dev_upload_py,
 )
 from x_decomp.resident import GRP_CLS2_ANY
-from providers.python.x_decomp_resident_pyapi_pack import grp_cls2_py
+from bindings.x_decomp_resident_pyapi_pack import grp_cls2_py
 from x_decomp.resident import IDN_SVD_RESIDENT
-from providers.python.x_decomp_resident_pyapi_pack import dev_svd_py
+from bindings.x_decomp_resident_pyapi_pack import dev_svd_py
 from x_decomp.resident import IDN_LU_RESIDENT
-from providers.python.x_decomp_resident_pyapi_pack import dev_lu_py, dev_lu_aux_py
+from bindings.x_decomp_resident_pyapi_pack import dev_lu_py, dev_lu_aux_py
 from x_decomp.resident import IDN_CODE_RESIDENT
-from providers.python.x_decomp_resident_pyapi_pack import dev_code_rows_py
+from bindings.x_decomp_resident_pyapi_pack import dev_code_rows_py
 from x_decomp.resident import IDN_EIGH_RESIDENT
-from providers.python.x_decomp_resident_pyapi_pack import dev_eigh_to_py
+from bindings.x_decomp_resident_pyapi_pack import dev_eigh_to_py
 # TOMBSTONE: MOJOLEARN_LLE_FAST_DEV_LU (the w4 alias of `dev_lu_aux_py`; "x_decomp_dev_lu_aux" is now only the
 # IDN_LU_RESIDENT entry) deleted 2026-11-08 by ed9ba6e7a1; code recoverable at 41ffcec665.
 # Restore: git apply experiments/removed/MOJOLEARN_LLE_FAST_DEV_LU.patch
 from x_decomp.qfix import LU_QFIX
-from providers.python.x_decomp_qfix_pyapi_pack import lu_resid_py, qfix_flags_py
+from bindings.x_decomp_qfix_pyapi_pack import lu_resid_py, qfix_flags_py
 # TOMBSTONE: MOJOLEARN_TSVD_FAST_CHOLQR3 (DROPPED-slower) deleted 2026-10-09 by lane/owed-deletions-D3; code recoverable at b639a2bd2.
 # Tried: TSVD_QFIX's R from shifted CholeskyQR3 on the matrix unit (x_decomp/tsvd_fast.mojo) instead of the Householder TSQR; tsvd istella +19.9% (verdicts batch 6).
 # Restore: git apply experiments/removed/MOJOLEARN_TSVD_FAST_CHOLQR3.patch; record in docs/TOMBSTONES.md.
 from x_decomp.s_linalg_fast import DECOMP_FAST_ORTH_WS, LU_FAST_RESIDENT
-from providers.python.x_decomp_s_linalg_fast_pyapi_pack import (
+from bindings.x_decomp_s_linalg_fast_pyapi_pack import (
     dev_orth_ws_py, s_flags_py,
 )
 
 
 from x_decomp.descriptor_device import X_DECOMP_DEVICE_API
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 
 from core.shared_slot import SharedSlot

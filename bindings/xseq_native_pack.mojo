@@ -23,17 +23,17 @@ from bindings.causal_exception_unpack import causal_borrowed_item, causal_set_ex
 from bindings.optimizer_public_words_unpack import PYTHON_ERROR_PENDING, optimizer_python_error
 from bindings.xseq_neural_native_door import xseq_rnn_sequence_score
 # RNN / LSTM / GRU: the public door on the member (lane typed-core-L7, wave 4e)
-from providers.python.member_rnn_boundary_door import xseq_rnn
+from bindings.member_rnn_boundary_door import xseq_rnn
 # MLP: the public door on the member (lane typed-core-L7, wave 4c)
-from providers.python.member_mlp_boundary_door import xseq_mlp
+from bindings.member_mlp_boundary_door import xseq_mlp
 from bindings.xseq_forecast_native_door import xseq_forecast
 from bindings.xseq_score_native_door import xseq_regressor_score, xseq_classifier_score
 from bindings.xseq_prophet_native_door import prophet_fit, prophet_predict
-from providers.python.prophet_lifecycle_pyapi_pack import prophet_initialize, prophet_add_seasonality
+from bindings.prophet_lifecycle_pyapi_pack import prophet_initialize, prophet_add_seasonality
 from bindings.py_balanced import py_fields
-from providers.python.xseq_public_lifecycle_pyapi_door import XseqPublicLifecycle
-from providers.python.recurrent_state_pyapi_door import recurrent_state
-from providers.python.estimator_lifecycle_pyapi_unpack import estimator_fit_begin, estimator_fit_end
+from bindings.xseq_public_lifecycle_pyapi_door import XseqPublicLifecycle
+from bindings.recurrent_state_pyapi_door import recurrent_state
+from bindings.estimator_lifecycle_pyapi_unpack import estimator_fit_begin, estimator_fit_end
 from bindings.py_keys import py_op_code
 from bindings.xseq_keys_unpack import (
     xseq_keys, XSEQ_OPN_RNN_STATE_DICT, XSEQ_OPN_RNN_LOAD_STATE_DICT, XSEQ_OPN_RNN_FIT, XSEQ_OPN_RNN_PREDICT,
@@ -216,7 +216,7 @@ def xseq_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
         var context = call[3]
         var result: PythonObject
         if owner == _XSEQ_STATE:
-            # providers/python/recurrent_state_pyapi_door.mojo (another family) takes the name.
+            # bindings/recurrent_state_pyapi_door.mojo (another family) takes the name.
             result = recurrent_state(model, String(py=name), args, context)
         elif owner == _XSEQ_RNN or owner == _XSEQ_MLP:
             if operation == XSEQ_OPN_MLP_FIT:

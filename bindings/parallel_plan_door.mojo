@@ -21,10 +21,10 @@ from core.device_plan import DEVICE_PLAN_WORKER, DEVICE_PLAN_CHOLESKY
 from core.device_plan_native import (
     DEVICE_PLAN_NATIVE_ABI_NAME, DEVICE_PLAN_NATIVE_OPERATION_COUNT, DEVICE_PLAN_OP_ENTER, DEVICE_PLAN_OP_EXIT,
 )
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.optimizer_public_words_unpack import stash_python_error
-from bindings.parallel_plan_run import (
+from core.parallel_plan_run import (
     PLAN_DEVICES_REFUSAL, plan_indices_admit, plan_vendor_admit, plan_vendor_is_gpu, plan_mode_admitted,
 )
 

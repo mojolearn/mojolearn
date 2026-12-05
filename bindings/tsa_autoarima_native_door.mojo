@@ -3,8 +3,8 @@
 # staged fitted-model replacement. Search and output have separate providers.
 from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import native_loaded_module
-from providers.python.autoarima_owner_pyapi_unpack import autoarima_model_class, autoarima_commit
-from providers.python.autoarima_lifecycle_pyapi_door import _fields, _integer, _number, _packed, _buffer
+from bindings.autoarima_owner_pyapi_unpack import autoarima_model_class, autoarima_commit
+from bindings.autoarima_lifecycle_pyapi_door import _fields, _integer, _number, _packed, _buffer
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_fields, py_contains
 from bindings.py_typed_call import py_call_typed
 from bindings.classical_arrays_door import classical_address, classical_typed
@@ -14,7 +14,7 @@ from core.member_abi import MemberPlan
 from bindings.tsa_arima_route_unpack import autoarima_route
 from bindings.tsa_hw_route_unpack import TsaHwCall
 from bindings.tsa_hw_native_door import tsa_array
-from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin
+from bindings.array_metadata_pyapi_door import ArrayMetadata, ArrayPin
 from bindings.tsa_keys_unpack import tsa_keys
 from bindings.py_balanced import py_item
 

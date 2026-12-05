@@ -20,10 +20,10 @@
 # inputs: the bits do not move.
 #
 # Nystroem and RBFSampler (lane typed-core-L2, wave 4b) are adapter only over
-# the KernelApprox member (providers/python/member_kernel_approx_boundary_door.mojo
+# the KernelApprox member (bindings/member_kernel_approx_boundary_door.mojo
 # `kernel_approx_public_fit` / `_transform`): the member's FIT with
 # `fit_output` keeps fit_transform's one entry (X uploaded once). KernelRidge
-# (wave 4c) over the KernelRidge member (providers/python/member_kernel_ridge_boundary_door.mojo
+# (wave 4c) over the KernelRidge member (bindings/member_kernel_ridge_boundary_door.mojo
 # `kernel_ridge_public_fit` / `_predict`): its resident device copy, the
 # `fast` pointer entries and the device folds are the member's.
 from core.mode_answer import MODE_FAMILY_KERNEL
@@ -31,13 +31,13 @@ from std.python import Python, PythonObject
 from bindings.admitted_family_door import admit_family, admit_family_meta, admit_family_fold_meta
 from bindings.admitted_input_unpack import admit_x_unrecorded
 from bindings.device_rows_door import door_is_device_rows
-from bindings.device_rows_door_run import DoorRowsStore
-from providers.python.estimator_binding_pyapi_door import estimator_arguments, estimator_binding
-from providers.python.estimator_lifecycle_pyapi_unpack import estimator_outside, estimator_fit_begin, estimator_fit_end
-from providers.python.kernel_public_lifecycle_pyapi_unpack import kernel_public_finite, kernel_public_ignored_target, kernel_public_refusal, kernel_public_feature_snapshot, kernel_public_fit_complete
-from providers.python.kernel_public_lifecycle_pyapi_pack import kernel_public_admit, kernel_public_result
+from core.device_rows_door_run import DoorRowsStore
+from bindings.estimator_binding_pyapi_door import estimator_arguments, estimator_binding
+from bindings.estimator_lifecycle_pyapi_unpack import estimator_outside, estimator_fit_begin, estimator_fit_end
+from bindings.kernel_public_lifecycle_pyapi_unpack import kernel_public_finite, kernel_public_ignored_target, kernel_public_refusal, kernel_public_feature_snapshot, kernel_public_fit_complete
+from bindings.kernel_public_lifecycle_pyapi_pack import kernel_public_admit, kernel_public_result
 from bindings.mcls_cluster_door import mcls_score_r2
-from bindings.operation_names_km import (
+from core.operation_names_km import (
     KM_OPN_FAMILY_KM_GETSTATE, KM_OPN_FAMILY_KM_SETSTATE, KM_OPN_FAMILY_KM_PAR_FIT, KM_OPN_FAMILY_KM_PAR_APPLY,
     KM_OPN_FAMILY_KM_KRR_FIT, KM_OPN_FAMILY_KM_KRR_PREDICT, KM_OPN_FAMILY_KM_KRR_SCORE, KM_OPN_FAMILY_KM_NYS_FIT,
     KM_OPN_FAMILY_KM_NYS_FIT_TRANSFORM, KM_OPN_FAMILY_KM_NYS_TRANSFORM, KM_OPN_FAMILY_KM_RBF_FIT,
@@ -46,10 +46,10 @@ from bindings.operation_names_km import (
 from bindings.parallel_plan_door import plan_devices, plan_enter, plan_exit, plan_field, plan_require_identical
 from core.device_plan import DEVICE_PLAN_WORKER, DEVICE_PLAN_CHOLESKY
 from bindings.py_balanced import py_type, py_get, py_fields, py_item
-from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin
+from bindings.array_metadata_pyapi_door import ArrayMetadata, ArrayPin
 from bindings.svm_keys_unpack import svm_keys
-from providers.python.member_kernel_approx_boundary_door import kernel_approx_public_fit, kernel_approx_public_transform
-from providers.python.member_kernel_ridge_boundary_door import kernel_ridge_public_fit, kernel_ridge_public_predict
+from bindings.member_kernel_approx_boundary_door import kernel_approx_public_fit, kernel_approx_public_transform
+from bindings.member_kernel_ridge_boundary_door import kernel_ridge_public_fit, kernel_ridge_public_predict
 from bindings.kernel_methods_boundary_pack import km_getstate, km_setstate
 from kernel_methods.km_door_run import (
     km_op_fitting, km_op_method, km_op_krr_device_x, km_op_rbf, km_op_ignored_target,
@@ -209,7 +209,7 @@ def _kernel_methods_operation(model: PythonObject, operation: Int, args: PythonO
                               context: PythonObject, x: ArrayMetadata, x_pin: ArrayPin,
                               fold: DoorRowsStore = DoorRowsStore.none()) raises -> PythonObject:
     # KernelRidge: adapter only over the KernelRidge member (lane typed-core-L2,
-    # wave 4c; providers/python/member_kernel_ridge_boundary_door.mojo).
+    # wave 4c; bindings/member_kernel_ridge_boundary_door.mojo).
     if operation == KM_OPN_FAMILY_KM_KRR_FIT:
         kernel_ridge_public_fit(model, args, context, x, x_pin, fold)
         return model
@@ -226,7 +226,7 @@ def _kernel_methods_operation(model: PythonObject, operation: Int, args: PythonO
         return mcls_score_r2(Python.tuple(score, truth, prediction, args[3],
                              PythonObject("uniform_average"), PythonObject(True), mode), context)
     # Nystroem and RBFSampler: adapter only over the KernelApprox member (lane
-    # typed-core-L2, wave 4b; providers/python/member_kernel_approx_boundary_door.mojo).
+    # typed-core-L2, wave 4b; bindings/member_kernel_approx_boundary_door.mojo).
     if operation == KM_OPN_FAMILY_KM_NYS_FIT:
         return kernel_approx_public_fit(model, args[0], 0, False, context, x, x_pin)
     if operation == KM_OPN_FAMILY_KM_NYS_TRANSFORM:

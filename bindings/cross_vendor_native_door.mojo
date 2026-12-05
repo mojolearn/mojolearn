@@ -40,7 +40,7 @@ from bindings.native_transport_door import (
     transport_unpack,
     _transport_json,
 )
-from bindings.native_transport_run import transport_clock, transport_hostname
+from core.native_transport_run import transport_clock, transport_hostname
 from bindings.causal_exception_unpack import causal_borrowed_item, causal_set_exception
 from bindings.parallel_byte_native_door import (
     parallel_byte_call, parallel_byte_init, _parallel_array, _parallel_int, _parallel_float, _parallel_record,
@@ -63,17 +63,17 @@ from bindings.cross_vendor_admission_pack import (
     cv_path,
 )
 from bindings.byte_checkpoint_native_door import byte_checkpoint_initialize, byte_checkpoint_save, byte_checkpoint_load, byte_checkpoint_raw, byte_checkpoint_validate, byte_checkpoint_file_error
-from bindings.byte_checkpoint_native_run import byte_checkpoint_write, ByteCheckpointWriteFailure
+from core.byte_checkpoint_native_run import byte_checkpoint_write, ByteCheckpointWriteFailure
 from bindings.byte_checkpoint_io_unpack import ByteCheckpointIOError
 from bindings.py_balanced import py_call, py_contains, py_fields, py_get, py_setattr, py_setitem, py_type
 from core.device_route import device_code, device_refusal
 from core.function_device import FunctionDevice, function_device_decide, function_device_default
 from core.sha256 import Sha256
-from providers.python.borrowed_buffer_pyapi_unpack import AdmittedBorrowedBuffer
+from bindings.borrowed_buffer_pyapi_unpack import AdmittedBorrowedBuffer
 from core.shared_slot import SharedSlot
 from core.parallel_entry_table import ParallelEntryKey, parallel_ref, parallel_ordered_fold_f32, PARALLEL_TABLE_BASE
 from core.hotpath_impl_rows import ordered_fold_f32
-from bindings.cross_vendor_native_run import (
+from core.cross_vendor_native_run import (
     CROSS_SCHEME_V1, CROSS_SCHEME_SLICED, CROSS_COMMIT, CROSS_DONE, CROSS_HOST_FOLD,
     CROSS_DEFECT_NONE, CROSS_DEFECT_NAME, CROSS_DEFECT_IDS, CROSS_DEFECT_ID,
     CrossFeed, CrossRates, CrossCoordinatorState, CrossWorkerState,
@@ -377,7 +377,7 @@ def _cross_events(owner: PythonObject) raises -> PythonObject:
 # `device_refusal`) and decided by the shared rule (core/function_device.mojo
 # `function_device_decide`; "gpu" on a CPU-only installation gets the
 # estimators' `device_gpu_absent` words). This host image holds no backend
-# context, so the shared UNPACK (providers/python/function_device_boundary_door.mojo)
+# context, so the shared UNPACK (bindings/function_device_boundary_door.mojo)
 # is not reachable here; the CPU-only word is the base image's vendor key
 # recorded at import (vendor 0: the CPU base image). The digests
 # (state_hash, trainer_state_hash) compute no data and take no `device`.

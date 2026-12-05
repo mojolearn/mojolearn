@@ -22,13 +22,13 @@ from bindings.decomp_kit_native_door import (
     decomp_input, decomp_freeze_array, decomp_kit_unpack, decomp_kit_publish, decomp_kit_out_shape,
     decomp_door_borrow, decomp_door_input,
 )
-from bindings.decomp_kit_run import DKit, DK_HAS_S_FLAGS, DK_HAS_QFIX_FLAGS, DK_HAS_IDN_FLAGS
+from core.decomp_kit_run import DKit, DK_HAS_S_FLAGS, DK_HAS_QFIX_FLAGS, DK_HAS_IDN_FLAGS
 from std.python._cpython import GILReleased
 from bindings.linalg_keys_unpack import linalg_keys
 from core.device_route import device_cpu_fast
 from core.function_device import FunctionDevice
-from providers.python.device_route_boundary_door import device_cpu_connect_late
-from providers.python.function_device_boundary_door import function_device_admit
+from bindings.device_route_boundary_door import device_cpu_connect_late
+from bindings.function_device_boundary_door import function_device_admit
 from bindings.py_balanced import py_item
 
 
@@ -114,7 +114,7 @@ def _f32_input(source: PythonObject, name: String, ndim: Int, context: PythonObj
 # device set: `decomp_cpu_bindings`, bindings/decomp_kit_native_door.mojo
 # `decomp_entries_routed`). The word is the last item of the tuple; the
 # C entry reads it once, before any work, through the shared UNPACK
-# (providers/python/function_device_boundary_door.mojo). None: one identity
+# (bindings/function_device_boundary_door.mojo). None: one identity
 # compare, and `ld_entries` is `decomp_entries` exactly as before.
 comptime LD_HAS_GPU = True
 comptime LD_HAS_CPU = True

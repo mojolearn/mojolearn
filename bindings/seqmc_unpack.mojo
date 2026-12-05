@@ -17,15 +17,15 @@ from core.host_predict_threads import host_predict_chunk
 from bindings.py_balanced import py_call, py_get, py_type
 from bindings.native_loaded_module_door import native_loaded_module
 from seqmc.native_abi import SEQMC_NATIVE_ABI, SEQMC_NATIVE_COUNT, SEQMC_OP_DEVICE_RUN
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from bindings.classical_arrays_door import (
     classical_address, classical_input, classical_is_array, classical_cast_kind, classical_dtype_str,
     classical_c_order,
 )
 from bindings.admitted_family_door import admit_family_f64, admitted_array
 from bindings.family_common_array_pack import _xc_array
-from providers.python.x_cluster_out_pyapi_pack import _py_array
-from providers.python.function_device_boundary_door import function_device_admit
+from bindings.x_cluster_out_pyapi_pack import _py_array
+from bindings.function_device_boundary_door import function_device_admit
 from core.admitted_input import admitted_cast_f32
 from core.host_finite_scan import host_all_finite_f32, host_all_finite_f64
 from core.function_device import FunctionDevice

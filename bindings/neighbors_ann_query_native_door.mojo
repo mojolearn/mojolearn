@@ -20,7 +20,7 @@ from x_ann.neighbors_ann_query_run import (
     ann_device_codes, ann_search_full_mask, ann_search_operation, ann_check_stored_lists,
 )
 from bindings.admitted_family_door import admit_family_meta
-from providers.python.array_metadata_pyapi_door import ArrayPin
+from bindings.array_metadata_pyapi_door import ArrayPin
 from bindings.admitted_input_unpack import admitted_finite_refuse
 from bindings.admitted_finite_wording import admitted_finite_wording
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
@@ -35,7 +35,7 @@ from bindings.classical_validate_unpack import classical_view
 from bindings.family_common_unpack import FAMILY_I32P
 from bindings.family_common_pack import family_array, family_call_kw
 from bindings.parallel_public_result_door import parallel_public_result
-from providers.python.array_metadata_pyapi_door import (
+from bindings.array_metadata_pyapi_door import (
     array_shape_once, array_slot_once, array_owner_once, array_metadata_once,
 )
 from bindings.native_ops_key_ann_unpack import ann_ops_key

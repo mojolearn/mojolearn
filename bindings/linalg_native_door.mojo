@@ -32,15 +32,15 @@ from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.host_inference_scalars_door import host_inference_scalar
-from providers.python.estimator_binding_pyapi_door import estimator_binding
-from providers.python.estimator_lifecycle_pyapi_unpack import estimator_fit_begin, estimator_fit_end
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_entry
+from bindings.estimator_binding_pyapi_door import estimator_binding
+from bindings.estimator_lifecycle_pyapi_unpack import estimator_fit_begin, estimator_fit_end
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_entry
 from bindings.image_identity_pack import image_identity_mode_of, image_identity_words_of
 from bindings.native_owner_lifetime_door import native_release_admit
 from bindings.linalg_keys_unpack import linalg_keys, LinalgKeys
 from bindings.py_balanced import py_item
 from bindings.mode_answer_door import fast_answers_compiled_code
-from providers.python.device_route_boundary_door import (
+from bindings.device_route_boundary_door import (
     device_binding_held, device_binding_device, device_admit, device_route_clear,
 )
 from core.device_route import DeviceRoute, DEVICE_CPU
@@ -48,16 +48,16 @@ from core.mode_answer import MODE_FAMILY_LINALG
 from bindings.gp_native_boundary_door import gp_entry_key
 from core.gp_entry_table import gp_table_resolve
 from core.gp_native_api import GPDriver, GPCholLoadRequest, GP_CHOL_FACTOR, GP_CHOL_SOLVE
-from bindings.linalg_ops_lowbit_run import LIN_OP_CHOL_FACTOR, LIN_OP_CHOL_SOLVE, LIN_OP_CHOL_JITTER, LIN_OPERATION_COUNT
-from bindings.linalg_ops_lowbit_run import LIN_OP_LOAD, LIN_OP_FREE
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
+from core.linalg_ops_lowbit_run import LIN_OP_CHOL_FACTOR, LIN_OP_CHOL_SOLVE, LIN_OP_CHOL_JITTER, LIN_OPERATION_COUNT
+from core.linalg_ops_lowbit_run import LIN_OP_LOAD, LIN_OP_FREE
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from std.python._cpython import GILReleased
 from std.memory import bitcast
 from bindings.member_held_view_door import (
     member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify, member_held_object_view,
 )
 from bindings.member_view_array_pack import member_view_native_array
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_provider_id
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_provider_id
 from core.neural_descriptor_run import neural_descriptor_record_admit, neural_descriptor_record_call
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
@@ -70,7 +70,7 @@ from cholesky.cholesky_member import (
     CHOLESKY_KIND, CHOLESKY_PARAM_COUNT, CHOLESKY_IMAGE_WORD, CHOLESKY_RECORD_WORD, CHOLESKY_JITTER_WORD,
     CHOLESKY_SCALAR_COUNT, CHOLESKY_BLOCK_FACTOR, CHOLESKY_X_LOADED,
 )
-from bindings.operation_names_chol import (
+from core.operation_names_chol import (
     CHOL_OPN_FAMILY_CHOL_INITIALIZE, CHOL_OPN_FAMILY_CHOL_LOGDET, CHOL_OPN_FAMILY_CHOL_BINDING,
     CHOL_OPN_FAMILY_CHOL_DOOR, CHOL_OPN_FAMILY_CHOL_VENDOR, CHOL_OPN_FAMILY_CHOL_PROFILE_JITTER,
     CHOL_OPN_FAMILY_CHOL_FIT, CHOL_OPN_FAMILY_CHOL_SOLVE, CHOL_OPN_FAMILY_CHOL_PAR_FIT,
@@ -671,7 +671,7 @@ def linalg_unknown_operation(operation: String) raises:
 
 def linalg_operation(model: PythonObject, operation: Int, var args: PythonObject,
                      context: PythonObject) raises -> PythonObject:
-    # bw2-linalg: `operation` is the leaf code of bindings/operation_names_chol.mojo,
+    # bw2-linalg: `operation` is the leaf code of core/operation_names_chol.mojo,
     # resolved once by the family door (it was up to 14 String compares here).
     var nk = linalg_keys()
     classical_connect_numpy(context)

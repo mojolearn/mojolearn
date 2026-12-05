@@ -31,7 +31,7 @@ from bindings.native_owner_registry_unpack import register_native_owner_type
 from neuralops.no_plan import no_program_read
 from neuralops.device.no_device import no_run_device
 from neuralops.native_entry import NEURALOPS_NATIVE_API
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 
 def x_neuralops_run_binding(words: PythonObject, count: PythonObject) raises -> PythonObject:

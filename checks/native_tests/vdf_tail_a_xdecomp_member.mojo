@@ -60,7 +60,7 @@ from x_decomp.descriptor_host import x_decomp_host_v1
 from x_decomp.member_store import x_decomp_store_v1
 from x_decomp.resident import pool_live_count
 from x_prep.transport_abi import xp_vendor_word
-from bindings.arena_cache_run import arena_scope_new, arena_scope_close
+from core.arena_cache_run import arena_scope_new, arena_scope_close
 
 comptime CASES = 4
 comptime _ROWS = 48

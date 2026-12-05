@@ -335,7 +335,7 @@ def trees_class_codes(target: ScoreLabels, var classes: PythonObject, context: P
 
 
 # forest_score / forest_score_public (the forests' score over the door's predict) deleted (lane typed-core-L3,
-# wave 4d): every forest class scores through its forest member (providers/python/member_tree_boundary_door.mojo
+# wave 4d): every forest class scores through its forest member (bindings/member_tree_boundary_door.mojo
 # `tree_public_score`, `tree_args_score`), with `_score_codes` / `_score_values` below. Recoverable at 980643ae25.
 
 

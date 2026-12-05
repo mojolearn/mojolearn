@@ -15,7 +15,7 @@ bindings/byte_lm_trainer_native_door.mojo:byte_lm_logits:lengths  # lane lastuse
 bindings/host_tree_native_door.mojo:host_tree_fitted_operation:value  # lane lastuse-addr-arg: host_tree_array returns fields[name] itself (it refuses, never converts); the fields dict holds it through the hash update
 bindings/neural_block_admission_door.mojo:_block_destination:scratch  # lane lastuse-addr-arg: `store` (a memoryview of scratch, an argument of the same call) holds scratch, and the Array the call builds keeps `store`
 bindings/x_prep_native_owner_door.mojo:xprep_run_records:value  # lane lastuse-addr-arg: value is record[1] of owners[...], the caller's borrowed list that holds every record through the run
-providers/python/prep_metadata_pyapi_unpack.mojo:prep_numeric_vector:output  # lane lastuse-addr-arg: `pin = ArrayPin(output, ...)` (the caller's pin) holds output before the address is taken
-providers/python/prep_transform_pyapi_unpack.mojo:_pandas_snapshot:output  # lane lastuse-addr-arg: `pin = ArrayPin(output, owner)` (the caller's pin) holds output before the address is read back
-providers/python/prep_transform_pyapi_unpack.mojo:_rows_snapshot:output  # lane lastuse-addr-arg: `pin = ArrayPin(output, owner)` (the caller's pin) holds output before the address is read back
-providers/python/member_ensemble_boundary_door.mojo:_admit_search:addresses  # lane member-fits-5: a PythonObject; `proba_addresses = addresses` holds the same array and is appended to owner.pins (the plan pin) after `dst` is written into the words
+bindings/prep_metadata_pyapi_unpack.mojo:prep_numeric_vector:output  # lane lastuse-addr-arg: `pin = ArrayPin(output, ...)` (the caller's pin) holds output before the address is taken
+bindings/prep_transform_pyapi_unpack.mojo:_pandas_snapshot:output  # lane lastuse-addr-arg: `pin = ArrayPin(output, owner)` (the caller's pin) holds output before the address is read back
+bindings/prep_transform_pyapi_unpack.mojo:_rows_snapshot:output  # lane lastuse-addr-arg: `pin = ArrayPin(output, owner)` (the caller's pin) holds output before the address is read back
+bindings/member_ensemble_boundary_door.mojo:_admit_search:addresses  # lane member-fits-5: a PythonObject; `proba_addresses = addresses` holds the same array and is appended to owner.pins (the plan pin) after `dst` is written into the words

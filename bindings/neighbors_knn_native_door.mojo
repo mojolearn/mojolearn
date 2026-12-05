@@ -39,8 +39,8 @@
 # Public methods pass None in the binding slot. The operation owner resolves
 # the import-connected provider after entry: `_mojolearn` for prediction and
 # x_neighbors for fit. Explicit bindings remain supported for native drivers.
-from providers.python.estimator_binding_pyapi_door import estimator_arguments, estimator_binding
-from providers.python.neighbors_public_lifecycle_pyapi_door import neighbors_public_begin, neighbors_public_end, neighbors_public_finish, neighbors_public_refusal
+from bindings.estimator_binding_pyapi_door import estimator_arguments, estimator_binding
+from bindings.neighbors_public_lifecycle_pyapi_door import neighbors_public_begin, neighbors_public_end, neighbors_public_finish, neighbors_public_refusal
 from core.hotpath_impl import HpStat
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
@@ -62,8 +62,8 @@ from bindings.classical_attributes_door import classical_connect_numpy, classica
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.host_sparse_native_door import host_sparse_format
 from bindings.host_inference_scalars_door import host_inference_scalar
-from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin
-from providers.python.x_neighbors_descriptor_pyapi_door import xn_admit_arguments
+from bindings.array_metadata_pyapi_door import ArrayMetadata, ArrayPin
+from bindings.x_neighbors_descriptor_pyapi_door import xn_admit_arguments
 from bindings.lof_provider_unpack import LofConnection
 from bindings.family_common_unpack import (
     family_repr,
@@ -86,7 +86,7 @@ from bindings.admitted_input_unpack import admit_c_view, admitted_dtype, admitte
 from bindings.admitted_finite_wording import admitted_finite_wording
 from bindings.device_rows_door import door_is_device_rows, door_rows_refuse
 from bindings.device_rows_store_door import door_rows_store
-from bindings.device_rows_door_run import DoorRowsStore
+from core.device_rows_door_run import DoorRowsStore
 from bindings.mcls_common_unpack import mc_is_integer_labels, mc_dtype_name
 from bindings.mcls_cluster_door import mcls_score_r2
 from bindings.neighbors_metric_refusals_door import host_archive_rbc_metric_object
@@ -94,7 +94,7 @@ from bindings.neighbors_fp_knn_door import knn_fp_fitted, knn_fp_fit, _fp_k, _fp
 from neighbors.fp_run import KNN_DIST_FP_TANIMOTO, KNN_DIST_FP_MINMAX, fp_knn_metric_code
 from x_neighbors.fp_items import FP_MINMAX
 from x_neighbors.descriptor_schema import XN_OPERATION_COUNT
-from bindings.parallel_neighbor_worker_run import neighbor_class_sets_admit
+from core.parallel_neighbor_worker_run import neighbor_class_sets_admit
 from core.shared_slot import SharedSlot
 # THE MEMBER (lane L4c, wave 6): KNeighborsClassifier / KNeighborsRegressor run on core/neighbors_member.mojo's
 # door route; this file keeps their UNPACK (admission, label steps, checks) and PACK.

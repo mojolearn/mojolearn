@@ -21,7 +21,7 @@ from bindings.mixedmodels_unpack import (
 from mixedmodels.common import (
     mul, logd, mm_endog_bad, mm_theta_count, mm_nan, MM_LOG_2PI, MM_FAMILY_GAUSSIAN, MM_FAMILY_BINOMIAL,
 )
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_execute
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_execute
 from bindings.mixedmodels_route_door import mm_call_device, mm_provider
 from mixedmodels.plan import (
     MM_NATIVE_OP_LMM_FIT, MM_NATIVE_OP_GLMM_FIT, GLW_FAMILY, LA_LEN, LW_LEN, LA_Y, LA_X, LA_Z, LA_CODES, LA_FE, LA_COV_FE, LA_COV_RE, LA_RE, LA_FITTED,

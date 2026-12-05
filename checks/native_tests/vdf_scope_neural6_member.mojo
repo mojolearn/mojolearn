@@ -68,7 +68,7 @@ from x_decomp.pca_randomized import NoRDev
 from x_decomp.pca_randomized_dev import DevRDev
 from x_decomp.member_store import x_decomp_store_v1
 from x_decomp.resident import pool_live_count
-from bindings.arena_cache_run import arena_scope_new, arena_scope_close
+from core.arena_cache_run import arena_scope_new, arena_scope_close
 
 comptime CASES = 5
 comptime _ROWS = 48

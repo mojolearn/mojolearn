@@ -11,7 +11,7 @@ Outputs: cv_results_'s split0..2 test scores, or the raised words.
 
 EXPECTED (base vs head):
 - `pin03`, `pin09`, `d2pin`, `tw0`, `tw3`, `d2tw0`, `r2_ff`, `r2_raw`, `r2_var`, `ev_ff`, `mae_raw`, `medae_uni`:
-  equal within 1e-6 relative (the head runs bindings/metrics_reg_run.mojo `reg_metric_options_run`, the stages
+  equal within 1e-6 relative (the head runs core/metrics_reg_run.mojo `reg_metric_options_run`, the stages
   the door's `_mean_error` / `_tweedie` / `_d2_pinball` / `_r2_options` / `_explained_variance` build, over the
   fold rows; the door units ran the same door). Last bits may differ: the head's side targets are the RUN's
   float32 fold rows, the base's the door's float32 admission of the same values.

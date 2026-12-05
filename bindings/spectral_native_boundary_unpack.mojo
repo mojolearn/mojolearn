@@ -6,13 +6,13 @@ from core.spectral_native_api import (
     SPECTRAL_NATIVE_ABI, SPECTRAL_NATIVE_COUNT, SPECTRAL_CAPABILITIES, SpectralDriver, SpectralEmbeddingRequest,
 )
 from bindings.spectral_umap_routes_unpack import spectral_umap_entry
-from providers.python.neural_descriptor_pyapi_door import (
+from bindings.neural_descriptor_pyapi_door import (
     NeuralDescriptorProvider, neural_descriptor_connect_factory_once,
 )
 
 # TOMBSTONE: `SpectralPredictionPins`, `SpectralStatePins`, `spectral_fit_run`, `spectral_query_run` deleted by lane
 # typed-core-L4 wave 5: their one caller, SpectralClustering's old fit / predict door, is an adapter over the
-# Spectral member now (providers/python/member_spectral_boundary_door.mojo). Recoverable at d8227f9461.
+# Spectral member now (bindings/member_spectral_boundary_door.mojo). Recoverable at d8227f9461.
 
 
 @fieldwise_init

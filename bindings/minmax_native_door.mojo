@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # MinMaxScaler's door: parameters, archives and the lifecycle. Its data operations (fit, fit_transform,
 # partial_fit, transform, inverse_transform) are UNPACK -> member_call -> PACK over the Scaler member
-# (providers/python/scaler_minmax_public_door.mojo, lane pyout-w4-L6 wave 4b); the explicit host class's
+# (bindings/scaler_minmax_public_door.mojo, lane pyout-w4-L6 wave 4b); the explicit host class's
 # transform stays here (`minmax_transform`: its kernel is a compiled Python entry, no scaler table). The
 # configuration and selection helpers live in bindings/minmax_configuration_unpack.mojo.
 from std.memory import unsafe_memcpy
@@ -20,12 +20,12 @@ from bindings.classical_attributes_door import classical_connect_numpy, classica
 from bindings.classical_arrays_door import classical_address, classical_typed
 from bindings.classical_exceptions_door import classical_not_fitted_class
 from bindings.causal_exception_unpack import causal_borrowed_item, causal_set_exception
-from providers.python.preprocessing_input_pyapi_door import ScalerInputSnapshot, scaler_operation_input
+from bindings.preprocessing_input_pyapi_door import ScalerInputSnapshot, scaler_operation_input
 from bindings.scaler_door_unpack import _ptr, scaler_transform_calls, ScalerDoorCalls
 from core.scaler_core import ScalerTransformSpec, scaler_transform_rows, scaler_transform_rows_valid, scaler_transform_core
 from bindings.scaler_lifecycle_native_door import _fitted, _write_back, _public_result
 from bindings.minmax_configuration_unpack import _configuration, _features, _minmax_entries, _statistic
-from providers.python.scaler_minmax_public_door import (
+from bindings.scaler_minmax_public_door import (
     minmax_public_fit, minmax_public_partial_fit, minmax_public_transform,
 )
 from bindings.minmax_metadata_unpack import _flag

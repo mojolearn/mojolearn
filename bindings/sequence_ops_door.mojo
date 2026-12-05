@@ -38,7 +38,7 @@ from std.python import PythonObject
 from bindings.py_balanced import py_get, py_item, py_setitem
 from bindings.py_typed_call import py_call_typed
 from bindings.sequence_keys_unpack import sequence_keys
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_execute, neural_descriptor_reuse
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_execute, neural_descriptor_reuse
 from autograd.model_descriptor import MODEL_ABI_NAME
 from sequence.neural_model_dispatch import (
     MODEL_OPERATION_COUNT, SEQ_TENSOR_ALLOC, SEQ_TENSOR_FREE, SEQ_TENSOR_UPLOAD,

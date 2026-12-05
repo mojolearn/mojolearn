@@ -14,24 +14,24 @@ from bindings.image_identity_pack import image_identity_register
 from core.image_identity import image_identity_gpu
 from std.python._cpython import PyObjectPtr
 from sequence.model_device_dispatch import NATIVE_MODEL_API
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
-from providers.python.autograd_python_errors_pyapi_unpack import graph_python_error
-from providers.python.autograd_session_public_request_pyapi_unpack import ops_session_public_connect_py
-from providers.python.autograd_session_public_request_pyapi_pack import ops_session_public_call_py
-from providers.python.autograd_program_public_request_pyapi_pack import ops_program_public_call_py
-from providers.python.batch_source_pyapi_door import batch_source_call_py, BatchSourceOwner
-from providers.python.autograd_session_public_dispatch_pyapi_unpack import NativeSessionPublicAPI
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.autograd_python_errors_pyapi_unpack import graph_python_error
+from bindings.autograd_session_public_request_pyapi_unpack import ops_session_public_connect_py
+from bindings.autograd_session_public_request_pyapi_pack import ops_session_public_call_py
+from bindings.autograd_program_public_request_pyapi_pack import ops_program_public_call_py
+from bindings.batch_source_pyapi_door import batch_source_call_py, BatchSourceOwner
+from bindings.autograd_session_public_dispatch_pyapi_unpack import NativeSessionPublicAPI
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from providers.python.autograd_owned_program_public_pyapi_door import ops_owned_program_connect_py, ops_owned_program_call_py
-from providers.python.autograd_owned_program_dispatch_pyapi_unpack import NativeOwnedProgramPublicAPI, owned_program_public_native_v1
-from providers.python.autograd_owned_program_factory_pyapi_unpack import owned_program_create_envelope, owned_program_create_devices, owned_program_create_execute
-from providers.python.autograd_session_frontend_pyapi_door import ops_session_initialize_py
+from bindings.autograd_owned_program_public_pyapi_door import ops_owned_program_connect_py, ops_owned_program_call_py
+from bindings.autograd_owned_program_dispatch_pyapi_unpack import NativeOwnedProgramPublicAPI, owned_program_public_native_v1
+from bindings.autograd_owned_program_factory_pyapi_unpack import owned_program_create_envelope, owned_program_create_devices, owned_program_create_execute
+from bindings.autograd_session_frontend_pyapi_door import ops_session_initialize_py
 from autograd.session_lifetime import SessionLifetime
-from providers.python.autograd_session_lifetime_pyapi_pack import ops_session_create_py
-from providers.python.small_mlp_program_pyapi_pack import small_mlp_program_open_py, small_mlp_program_run_py, small_mlp_sessions_py
+from bindings.autograd_session_lifetime_pyapi_pack import ops_session_create_py
+from bindings.small_mlp_program_pyapi_pack import small_mlp_program_open_py, small_mlp_program_run_py, small_mlp_sessions_py
 from autograd.small_mlp_program import SMALL_MLP_PROGRAM_OPEN, SMALL_MLP_PROGRAM_SESSIONS
-from providers.python.scvi_pyapi_door import scvi_call_py, scvi_latent_args, scvi_runs_on_host, SCVI_FIT_TRANSFORM  # scvi-2
+from bindings.scvi_pyapi_door import scvi_call_py, scvi_latent_args, scvi_runs_on_host, SCVI_FIT_TRANSFORM  # scvi-2
 from bindings.py_balanced import py_call  # audit-python: SCVI's device='cpu' hand-over to the host image
 
 from checks.numerics import GLOBAL_NUMERIC_MODE
@@ -45,21 +45,21 @@ from training.mlp_member import mlp_member_publish
 from x_cnn.cnn_member import cnn_member_publish
 from sequence.sequence_member import sequence_member_publish
 from sequence.forecast_seq_member import forecast_seq_member_publish
-from providers.python.sequence_pyapi_door import opt_step_py, rnn_fit_py, rnn_predict_py, mlp_fit_py, mlp_predict_py, layer_norm_py, moe_forward_py
+from bindings.sequence_pyapi_door import opt_step_py, rnn_fit_py, rnn_predict_py, mlp_fit_py, mlp_predict_py, layer_norm_py, moe_forward_py
 from sequence.opt_resident import AF_RESIDENT
-from providers.python.sequence_opt_resident_pyapi_unpack import adafactor_resident_open_py, lamb_resident_open_py, opt_resident_open_py
-from providers.python.sequence_opt_resident_pyapi_pack import adafactor_resident_step_py, lamb_resident_step_py, opt_resident_close_py, opt_resident_move_py, opt_resident_step_py
-from providers.python.autograd_program_pyapi_door import ops_program_execute_py, ops_program_inspect_py, ops_program_fit_native_py, ops_imported_run_py
-from providers.python.autograd_program_device_pyapi_unpack import ops_imported_run_device_py
-from providers.python.autograd_torch_program_pyapi_door import ops_torch_program_run_py
-from providers.python.autograd_program_control_pyapi_pack import ops_program_control_py
-from providers.python.autograd_distributed_pyapi_unpack import (
+from bindings.sequence_opt_resident_pyapi_unpack import adafactor_resident_open_py, lamb_resident_open_py, opt_resident_open_py
+from bindings.sequence_opt_resident_pyapi_pack import adafactor_resident_step_py, lamb_resident_step_py, opt_resident_close_py, opt_resident_move_py, opt_resident_step_py
+from bindings.autograd_program_pyapi_door import ops_program_execute_py, ops_program_inspect_py, ops_program_fit_native_py, ops_imported_run_py
+from bindings.autograd_program_device_pyapi_unpack import ops_imported_run_device_py
+from bindings.autograd_torch_program_pyapi_door import ops_torch_program_run_py
+from bindings.autograd_program_control_pyapi_pack import ops_program_control_py
+from bindings.autograd_distributed_pyapi_unpack import (
     distributed_object,
     distributed_devices,
     distributed_fit_py,
     distributed_enter_py,
 )
-from providers.python.autograd_distributed_pyapi_pack import (
+from bindings.autograd_distributed_pyapi_pack import (
     distributed_open,
     distributed_load,
     distributed_run_py,
@@ -68,11 +68,11 @@ from providers.python.autograd_distributed_pyapi_pack import (
     distributed_save_py,
     distributed_close_py,
 )
-from providers.python.autograd_partition_pyapi_unpack import (
+from bindings.autograd_partition_pyapi_unpack import (
     partition_fit_py,
     partition_enter_py,
 )
-from providers.python.autograd_partition_pyapi_pack import (
+from bindings.autograd_partition_pyapi_pack import (
     partition_open,
     partition_load,
     partition_run_py,
@@ -83,42 +83,42 @@ from providers.python.autograd_partition_pyapi_pack import (
     partition_profile_py,
 )
 from sequence.x_sequence_impl import device_executors
-from providers.python.autograd_program_control_grad_pyapi_pack import ops_program_control_vjp_py
-from providers.python.autograd_pyapi_door import model_fit_py, model_labels_check, model_labels_result, model_n_params_py, model_predict_py
-from providers.python.autograd_pyapi_door import model_gather_labels_py
-from providers.python.autograd_pyapi_door import model_fit_labels_check, model_fit_labels_py, model_predict_labels_py
-from providers.python.autograd_pyapi_door import model_import_params_py
+from bindings.autograd_program_control_grad_pyapi_pack import ops_program_control_vjp_py
+from bindings.autograd_pyapi_door import model_fit_py, model_labels_check, model_labels_result, model_n_params_py, model_predict_py
+from bindings.autograd_pyapi_door import model_gather_labels_py
+from bindings.autograd_pyapi_door import model_fit_labels_check, model_fit_labels_py, model_predict_labels_py
+from bindings.autograd_pyapi_door import model_import_params_py
 from sequence.label_cast_device import device_unique_inverse_cast
 from sequence.exec_device import sequence_ctx
-from providers.python.autograd_pyapi_door import ops_shape_py
+from bindings.autograd_pyapi_door import ops_shape_py
 from autograd.ops_api import OPS_DEVICE
 # the ONNX model reader and shape resolution (autograd/import_reader.mojo,
 # import_resolve.mojo): host only, the same entries in both bindings
-from providers.python.autograd_import_reader_pyapi_unpack import onnx_native_api_py
-from providers.python.autograd_import_reader_pyapi_pack import onnx_read_py, onnx_info_py, onnx_buffers_py
-from providers.python.autograd_import_resolve_pyapi_pack import onnx_resolve_py
+from bindings.autograd_import_reader_pyapi_unpack import onnx_native_api_py
+from bindings.autograd_import_reader_pyapi_pack import onnx_read_py, onnx_info_py, onnx_buffers_py
+from bindings.autograd_import_resolve_pyapi_pack import onnx_resolve_py
 # the lowering onto session operations (autograd/import_lower.mojo)
-from providers.python.autograd_import_frontend_pyapi_door import ops_import_model_c
-from providers.python.autograd_graph_metadata_pyapi_door import graph_record_c
-from providers.python.autograd_import_lower_pyapi_unpack import onnx_import_py, onnx_import_file_py
-from providers.python.autograd_model_verify_pyapi_pack import verify_digest_py, verify_file_sha256_py, verify_fill_py, verify_model_info_py
-from providers.python.autograd_model_checkpoint_pyapi_pack import model_checkpoint_info_py, model_load_checkpoint_py, model_save_checkpoint_py
-from providers.python.sequence_pyapi_door import ival, _getenv_seq, moe_forward_check, moe_forward_run, fptr
-from providers.python.sequence_pyapi_door import moe_backward_py, moe_backward_resident
-from providers.python.sequence_opt_resident_pyapi_pack import adafactor_resident_step_dev_py, lamb_resident_step_dev_py, opt_resident_step_dev_py
-from providers.python.sequence_seq_tensor_pyapi_pack import (
+from bindings.autograd_import_frontend_pyapi_door import ops_import_model_c
+from bindings.autograd_graph_metadata_pyapi_door import graph_record_c
+from bindings.autograd_import_lower_pyapi_unpack import onnx_import_py, onnx_import_file_py
+from bindings.autograd_model_verify_pyapi_pack import verify_digest_py, verify_file_sha256_py, verify_fill_py, verify_model_info_py
+from bindings.autograd_model_checkpoint_pyapi_pack import model_checkpoint_info_py, model_load_checkpoint_py, model_save_checkpoint_py
+from bindings.sequence_pyapi_door import ival, _getenv_seq, moe_forward_check, moe_forward_run, fptr
+from bindings.sequence_pyapi_door import moe_backward_py, moe_backward_resident
+from bindings.sequence_opt_resident_pyapi_pack import adafactor_resident_step_dev_py, lamb_resident_step_dev_py, opt_resident_step_dev_py
+from bindings.sequence_seq_tensor_pyapi_pack import (
     seq_tensor_alloc_py, seq_tensor_copy_py, seq_tensor_download_py, seq_tensor_free_py, seq_tensor_upload_py,
 )
-from providers.python.sequence_layernorm_dev_pyapi_unpack import layer_norm_dev_alloc_py
-from providers.python.sequence_layernorm_dev_pyapi_pack import layer_norm_dev_py
+from bindings.sequence_layernorm_dev_pyapi_unpack import layer_norm_dev_alloc_py
+from bindings.sequence_layernorm_dev_pyapi_pack import layer_norm_dev_py
 from checks.numerics import NUMERIC_FAST
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 
 # TOMBSTONE: sched_exp_block (MOJOLEARN_SCHED_FAST_TABLE) (dead native entry: no Python reader since the schedules went native; MOJOLEARN_SCHED_FAST_TABLE went with it) deleted 2026-10-26 by 9552c0ecb; code recoverable at 485ba9cc1.
 # Restore: git apply experiments/removed/sched_exp_block.patch
 from sequence.moe_weights import moe_weights_put, moe_weights_ptrs, moe_weights_free
-from providers.python.sequence_moe_dev_pyapi_unpack import moe_forward_dev_alloc_py
-from providers.python.sequence_moe_dev_pyapi_pack import moe_forward_dev_py
+from bindings.sequence_moe_dev_pyapi_unpack import moe_forward_dev_alloc_py
+from bindings.sequence_moe_dev_pyapi_pack import moe_forward_dev_py
 from core.shared_slot import SharedSlot
 # TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
@@ -324,7 +324,7 @@ def small_mlp_program_binding(op: PythonObject, addresses: PythonObject, ints: P
     return small_mlp_program_run_py[DeviceExec, OPS_DEVICE](code, addresses, ints)
 
 
-# scvi-2 begin: SCVI's one binding call (providers/python/scvi_pyapi_door.mojo, autograd/scvi_model.mojo)
+# scvi-2 begin: SCVI's one binding call (bindings/scvi_pyapi_door.mojo, autograd/scvi_model.mojo)
 def scvi_binding(op: PythonObject, model: PythonObject, args: PythonObject, host: PythonObject) raises -> PythonObject:
     """SCVI fit and inference on the device executor (op 6: fit then the mean latent representation). A model with
     device='cpu' runs on `host`, the host image's entry connected at import (lane audit-python: the route is read
@@ -488,7 +488,7 @@ def ops_owned_program_call_c_binding(py_self: PyObjectPtr, packed: PyObjectPtr) 
 
 
 def batch_source_call_c_binding(py_self: PyObjectPtr, packed: PyObjectPtr) abi("C") -> PyObjectPtr:
-    # lane batch-source: mojolearn.ops.BatchSource's one entry (providers/python/batch_source_pyapi_door.mojo);
+    # lane batch-source: mojolearn.ops.BatchSource's one entry (bindings/batch_source_pyapi_door.mojo);
     # the handle holds no executor state, so both executors' bindings run the same door
     try:
         var args = c_entry_args(packed, 3, "TypeError: batch_source_call expects three arguments")
@@ -780,7 +780,7 @@ def build__mojolearn_x_sequence() -> PythonObject:
         # Restore: git apply experiments/removed/dead_entries_x_sequence.patch
         # the operation session (autograd/ops_api.mojo)
         _ = m.add_type[SessionLifetime[DeviceExec, OPS_DEVICE]]("_OpsSessionLifetime")
-        # a BatchSource handle's opened source, kept across fit calls (providers/python/batch_source_pyapi_door.mojo)
+        # a BatchSource handle's opened source, kept across fit calls (bindings/batch_source_pyapi_door.mojo)
         _ = m.add_type[BatchSourceOwner[True]]("_BatchSourceOwner")
         m.def_function[ops_session_create_binding]("ops_session_create")
         m.def_function[small_mlp_program_binding]("small_mlp_program")

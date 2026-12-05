@@ -25,7 +25,7 @@ from bindings.decomp_device_route_door import (
 )
 from bindings.decomp_owner_common_unpack import decomp_attr
 from bindings.native_class_admission_door import dict_keys_admitted, dict_keys_admit
-from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_factory_once
+from bindings.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_factory_once
 
 
 comptime IPCA_PROVIDER_PINS = SharedSlot[ProviderPins, "MojolearnIPCAProviderPinsV1"]

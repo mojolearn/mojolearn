@@ -42,7 +42,7 @@ finally:
     setattr(module, name, original)
 if sys.argv[1] == 'storage':
     # `array.array` is a connected export (_native_loaded_modules; buffer admission reads it through
-    # providers/python/borrowed_buffer_pyapi_unpack.mojo): replacing it refuses before any hook runs
+    # bindings/borrowed_buffer_pyapi_unpack.mojo): replacing it refuses before any hook runs
     assert type(audit.exception) is TypeError, audit.report()
     assert 'native module connection export changed: array.array' in str(audit.exception)
     assert not calls

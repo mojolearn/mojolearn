@@ -18,7 +18,7 @@ as case-table rows across the host cores.
 from std.math import min, max
 from core.entry_table import entry_ref_unresolved
 from core.forest_fit_request import FOREST_ARG_NO_INT
-from bindings.forest_config_run import (
+from core.forest_config_run import (
     ForestConfig, forest_request, FOREST_FEATURES_ALL, FOREST_FEATURES_SQRT, FOREST_FEATURES_LOG2,
     FOREST_FEATURES_FRACTION,
 )

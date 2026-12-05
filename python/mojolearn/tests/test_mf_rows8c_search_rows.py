@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The search admission rows lane mf-rows8c (2026-11-23) closed (providers/python/member_ensemble_boundary_door.mojo).
+"""The search admission rows lane mf-rows8c (2026-11-23) closed (bindings/member_ensemble_boundary_door.mojo).
 
 - scoring=None over a member kind with no native score operation (the forests' and the neighbors' regressors and
   classifiers, the GP, kernel ridge, PLS, EllipticEnvelope, ...): scored by the typed scorer the class's own

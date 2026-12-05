@@ -61,7 +61,7 @@ from bindings.parallel_shard_common_door import (
     shard_wave,
     SHARD_IDLE,
 )
-from bindings.parallel_shard_common_run import (
+from core.parallel_shard_common_run import (
     shard_read_shift, shard_width_admit, shard_bounds, shard_indices_admit, shard_block_copy, SHARD_DEVICE_NOT_AN_INDEX,
     shard_request_decode, shard_batch_admit,
     PARALLEL_SHARD_WORKER_OPN_IDENTITY,
@@ -71,7 +71,7 @@ from bindings.parallel_shard_common_run import (
     PARALLEL_FORECAST_WORKER_OPN_HW_FIT_SHARD,
     PARALLEL_FORECAST_WORKER_OPN_HW_PREDICT_SHARD,
 )
-from bindings.parallel_forecast_native_run import (
+from core.parallel_forecast_native_run import (
     forecast_arima_mode_admit, forecast_process_mode_admit, forecast_exog_admit, forecast_span_admit,
     forecast_positive_admit, forecast_out_of_sample_admit, forecast_index_admit, forecast_batch_admit,
     forecast_length_admit, forecast_envelope_admit, forecast_rows_copy, forecast_rows_place, forecast_words_place,

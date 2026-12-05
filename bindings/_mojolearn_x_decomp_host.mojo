@@ -13,21 +13,21 @@ from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from providers.python.x_decomp_api_pyapi_pack import (
+from bindings.x_decomp_api_pyapi_pack import (
     colsum_py, eigh_py, ew_py, gemm_py, lu_py, lu_solve_py, numeric_mode_py, orth_py, orth_diag_py, rand_py, svd_py, lasso_rows_py, lars_rows_py, lu_aux_py, omp_rows_py, absmax_sign_py, geqrf_py, orgqr_py, move_py, select_smallest_py, argmin_all_py, pca_mle_rank_host_py, rowsum_py, sqdist_py, vendor_py, idn_flags_py, ols_tsqr_r_py,
 )
 from x_decomp.host import HostExec, X_DECOMP_HOST_SABOTAGE
 from x_decomp.pca_randomized import NoRDev
-from providers.python.x_decomp_tsvd_owner_pyapi_pack import tsvd_randomized_py
+from bindings.x_decomp_tsvd_owner_pyapi_pack import tsvd_randomized_py
 from x_decomp.ipca_owner import NoIpcaDev
-from providers.python.x_decomp_ipca_owner_pyapi_door import ipca_fit_py, ipca_partial_py, ipca_project_py
+from bindings.x_decomp_ipca_owner_pyapi_door import ipca_fit_py, ipca_partial_py, ipca_project_py
 from x_decomp.decomp_owner_host import HostDecomp
-from providers.python.x_decomp_decomp_owner_pyapi_pack import nmf_fit_py, nmf_inverse_py
-from providers.python.x_decomp_select_ops_pyapi_pack import order_small_py, reduce_py
+from bindings.x_decomp_decomp_owner_pyapi_pack import nmf_fit_py, nmf_inverse_py
+from bindings.x_decomp_select_ops_pyapi_pack import order_small_py, reduce_py
 
 
 from x_decomp.descriptor_host import X_DECOMP_HOST_API
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 
 from core.shared_slot import SharedSlot

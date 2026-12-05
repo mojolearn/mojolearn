@@ -87,7 +87,7 @@ from core.ensemble_member import (
     META_BLOCK_SEARCH, META_SEARCH_WORDS, META_SEARCH_HEAD,
 )
 from core.msel_scorer_run import MselScorerOptions, msel_scorer_group_words, SCORER_GROUP_WORDS
-from bindings.arena_prog_run import MetricRoute
+from core.arena_prog_run import MetricRoute
 from core.entry_table import entry_ref_unresolved
 from core.member_abi import MEMBER_OP_SCORE
 from core.msel_search_run import MselSearchPlan, msel_search_run
@@ -160,7 +160,7 @@ def _logistic(l2: Float64) raises -> MemberPlan:
     plan.member = MemberRef(EntryRef(logistic_member_v2, 0), 0)
     var probe = MemberCall(plan.route)
     plan.member.capabilities = member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)
-    # LogisticRegression()'s own words as providers/python/member_logistic_boundary_door.mojo admits them:
+    # LogisticRegression()'s own words as bindings/member_logistic_boundary_door.mojo admits them:
     # max_iter 1000, linesearch 50, lbfgs_memory 5, penalty_normalized 1 (was 100, 20, 10, 0: the old words,
     # an unnormalized penalty N times the estimator's; lane mf-iterimp-logit, w3-cleanup).
     plan.params = [0.0, 1.0, 0.0, l2, 1000.0, 50.0, 5.0, 1.0, 1e-4, 1e-6]

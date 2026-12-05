@@ -17,7 +17,7 @@ from bindings.mode_metadata_native_door import _fields, _class_fields
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
 from bindings.native_identity_key_door import NativeIdentityKey
 from bindings.native_prepared_owner_unpack import prepared_get, prepared_put, prepared_drop, prepared_key_add, prepared_key_fields, prepared_key_same
-from providers.python.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter
+from bindings.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter
 from bindings.boundary_read_door import buffer_view, view_int_at, read_exact_int_items
 from core.boundary_layout import BOUNDARY_KIND_FLOAT, BOUNDARY_KIND_BOOL
 from std.memory import unsafe_memcpy
@@ -27,10 +27,10 @@ from bindings.causal_lm_public_door import causal_lm_admit_binding, causal_lm_ad
 from core.hostptr import f32_ptr
 from core.host_helpers_impl import all_finite_f32
 from core.native_descriptor_abi import TRANSFORMER_BLOCK_ABI_NAME, MAMBA_BLOCK_ABI_NAME, MAMBA_STATE_ABI_NAME
-from providers.python.operation_lock_pyapi_door import OperationLockLease, operation_lock_create
+from bindings.operation_lock_pyapi_door import OperationLockLease, operation_lock_create
 from bindings.py_model_records import bump_model_generation
 from bindings.torch_to_unpack import torch_to_device
-from providers.python.neural_descriptor_pyapi_door import (
+from bindings.neural_descriptor_pyapi_door import (
     neural_descriptor_reuse, neural_descriptor_image_provider,
 )
 from bindings.image_identity_pack import image_identity_of
@@ -38,20 +38,20 @@ from core.image_identity import (
     ImageIdentity, image_identity_answers, image_identity_has, IMAGE_FACT_TRANSFORMER_PROFILE,
     IMAGE_FACT_TRANSFORMER_PROFILE_CHANGED,
 )
-from providers.python.transformer_block_session_pyapi_door import (
+from bindings.transformer_block_session_pyapi_door import (
     transformer_block_session_open, transformer_block_session_handle, transformer_block_session_serves,
     transformer_block_session_close,
 )
-from providers.python.mamba3_prefill_session_pyapi_door import (
+from bindings.mamba3_prefill_session_pyapi_door import (
     mamba3_prefill_caps, mamba3_prefill_session_ensure, mamba3_prefill_session_run,
 )
 from bindings.causal_lm_public_door import _causal_array_guard
 from bindings.causal_lm_public_door import causal_mamba_entry, causal_mamba_stateless_run
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_call
 from core.causal_layer_run import CausalLayerRoute
-from providers.python.generation_metadata_pyapi_door import causal_layer_route
+from bindings.generation_metadata_pyapi_door import causal_layer_route
 from core.device_route import DEVICE_CPU, DEVICE_GPU, device_name, device_route_plan, device_cpu_absent
-from providers.python.device_route_boundary_door import (
+from bindings.device_route_boundary_door import (
     DeviceRouteOwner, device_unpack, device_route_keep,
     device_route_stale, device_route_owner, device_owner_current, device_route_record, device_cpu_connect_late,
 )
@@ -491,7 +491,7 @@ def _neural_block_route(mut mods: NativeModules, device: PythonObject,
 
 def _neural_route_publish(block: PythonObject, route: PythonObject, context: PythonObject) raises:
     # The block's resolved device on the ONE route owner
-    # (providers/python/device_route_boundary_door.mojo), written where the
+    # (bindings/device_route_boundary_door.mojo), written where the
     # device is read: construction, `set_params`, restore. The owner lives in
     # the weak model-record table, not in the instance dictionary, so it is
     # the block's own even when its fields were handed over from another

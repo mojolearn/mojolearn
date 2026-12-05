@@ -46,10 +46,10 @@ from bindings.neural_block_admission_door import neural_array_snapshot
 from bindings.optimizer_public_words_unpack import stash_python_error
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from core.device_route import DEVICE_CPU, DEVICE_GPU, DEVICE_INSTALL, device_cpu_fast, device_gpu_absent
-from providers.python.device_route_boundary_door import device_unpack
+from bindings.device_route_boundary_door import device_unpack
 from core.function_device import function_device_decide
-from providers.python.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter, AdmittedBorrowedBuffer
-from providers.python.autograd_program_arrays_pyapi_door import is_integer_input
+from bindings.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter, AdmittedBorrowedBuffer
+from bindings.autograd_program_arrays_pyapi_door import is_integer_input
 from tokenizer.encoding import GPT2_ENDOFTEXT, GPT2_PAT_STR, BpeTokenizer, string_bytes
 from tokenizer.impl.ranks import RankTable
 from tokenizer.impl.byte_unicode import codepoint_to_byte

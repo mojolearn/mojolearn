@@ -32,7 +32,7 @@ GIL, a Mojo test or another RUN):
 from std.memory import unsafe_memcpy
 from std.sys.compile import is_defined
 from std.time import perf_counter_ns
-from bindings.native_unit_os_threads_run import native_unit_cores
+from core.native_unit_os_threads_run import native_unit_cores
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.device_route import DEVICE_CPU
 from core.host_parallel import host_parallelize

@@ -24,7 +24,7 @@ from bindings.metrics_slot_door import (
     mc_resident_gather, McSlots, McResidentPair,
 )
 from metrics.slot_ops import MS_ACCURACY, MS_ACCURACY_W, MS_CONFUSION, MS_PRFS
-from bindings.operation_names_mcls import (
+from core.operation_names_mcls import (
     MCLS_OPN_FAMILY_MCLS_ACCURACY,
     MCLS_OPN_FAMILY_MCLS_ACCURACY_FRACTION,
     MCLS_OPN_FAMILY_MCLS_CONFUSION,
@@ -34,7 +34,7 @@ from bindings.operation_names_mcls import (
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
 from bindings.admitted_family_door import admit_family
-from bindings.arena_prog_run import MetricArenaOwner, metric_source_word
+from core.arena_prog_run import MetricArenaOwner, metric_source_word
 from bindings.py_attr import py_attr
 from bindings.classical_arrays_door import classical_address, classical_dtype_str
 from bindings.metric_resident_pair_door import mc_resident_caller_pair
@@ -49,7 +49,7 @@ from bindings.family_common_pack import (
     family_call,
     family_array,
 )
-from bindings.mcls_common_run import MC_NONE, MC_INT32_MAX
+from core.mcls_common_run import MC_NONE, MC_INT32_MAX
 from bindings.mcls_common_unpack import (
     McLabels, mc_b, mc_len, mc_bool, mc_eq, mc_in, mc_is_str, mc_is_bool, mc_is_real, mc_float, mc_int, mc_sorted,
     mc_set, mc_list, mc_index, mc_nan, mc_warn, mc_undefined, mc_shape_of, mc_rank, mc_dim, mc_labels,
@@ -61,7 +61,7 @@ from bindings.metric_resident_labels_door import (
     metric_program_reads_slots, metric_program_store_refusal, metric_resident_labels, metric_order_table,
 )
 from bindings.metrics_program_pack import metric_arena_array
-from bindings.mcls_classify_run import (
+from core.mcls_classify_run import (
     _CM_COUNT, _CM_NORM, _CM_WSUM_LEAF, _CM_WSUM_FOLD, _WSUM_BLOCK, _ROW_LOGLOSS, _RANK_MEAN,
     McEpi, McSums, mc_wsum_sf64, mc_count_tail, mc_row_mean, mc_proba_stages, mc_proba_code,
     mc_sums_stages, mc_epi_stage, mc_log_loss_stages, mc_confusion_weighted_stages,
@@ -170,7 +170,7 @@ def mc_sums(mut prog: MetricDoorProg, pair: McPair, order: PythonObject, epis: L
     var labels = mc_len(order)
     var yt = mc_map_order(pair.true, order, context)
     var yp = mc_map_order(pair.pred, order, context)
-    # the typed builder (bindings/mcls_classify_run.mojo `mc_sums_stages`):
+    # the typed builder (core/mcls_classify_run.mojo `mc_sums_stages`):
     # inputs a, b and (weighted) w, pinned here in that order
     var s = mc_sums_stages(prog.plan, n, labels, pair.w is not None)
     prog.pin(yt, False)
@@ -838,7 +838,7 @@ def _log_loss_options(args: PythonObject, context: PythonObject) raises -> Pytho
     var w = PythonObject(None)
     if args[3] is not None:
         w = mc_weights(args[3], n, caller, context)
-    # the typed builder (bindings/mcls_classify_run.mojo `mc_log_loss_stages`):
+    # the typed builder (core/mcls_classify_run.mojo `mc_log_loss_stages`):
     # inputs proba, codes and (weighted) w, pinned in that order
     var prog = MetricDoorProg()
     var put = mc_log_loss_stages(prog.plan, n, k, binary, w is not None, mc_bool(args[2]))

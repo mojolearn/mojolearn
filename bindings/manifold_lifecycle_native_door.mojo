@@ -6,7 +6,7 @@ from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
 from bindings.manifold_settings_native_door import ManifoldSettings, manifold_fit_only, manifold_fit_transform
-from bindings.operation_names_mani import MANI_OPN_FAMILY_MANI_ISO_RECONSTRUCTION_ERROR
+from core.operation_names_mani import MANI_OPN_FAMILY_MANI_ISO_RECONSTRUCTION_ERROR
 from bindings.classical_validate_unpack import classical_view, RESHAPE_HINT
 from bindings.classical_pandas_door import classical_admit_value, native_pandas_exact, _classical_admit, _ClassicalAdmitTypes
 from bindings.sequential_admission_door import _SequentialValueTypes
@@ -19,7 +19,7 @@ from bindings.family_common_unpack import FAMILY_F32P, family_repr
 from bindings.family_common_pack import family_array
 from bindings.classical_arrays_door import classical_address
 from bindings.parallel_public_result_door import parallel_public_result
-from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin, array_shape_once, array_metadata_once, array_python_shape
+from bindings.array_metadata_pyapi_door import ArrayMetadata, ArrayPin, array_shape_once, array_metadata_once, array_python_shape
 from core.cast_in import cast_in_kind
 from core.admitted_input import admitted_cast_f32
 from core.host_finite_scan import host_all_finite_nd

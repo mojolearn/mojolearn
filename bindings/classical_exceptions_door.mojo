@@ -6,7 +6,7 @@ from bindings.py_scalars import builtin_types
 from std.python import Python, PythonObject
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_contains
 from bindings.py_slice_native import py_slice
-from providers.python.linear_metadata_boundary_door import linear_fitted_unpack
+from bindings.linear_metadata_boundary_door import linear_fitted_unpack
 from bindings.mode_metadata_native_door import _class_fields
 from bindings.classical_keys_unpack import classical_keys
 from bindings.py_balanced import py_item

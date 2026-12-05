@@ -11,7 +11,7 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from pmx.native_host import PMX_HOST_NATIVE_TABLE
 from pmx.host import PMX_HOST_SABOTAGE
 from bindings.admitted_input_unpack import register_admitted_buffer_pin, AdmittedBufferPin

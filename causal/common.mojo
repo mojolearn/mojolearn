@@ -27,7 +27,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from checks.numerics import identical_mul64, identical_exp64, identical_log64
 from core.tails64 import normal_p, TAIL_TWO_SIDED
-from bindings.normal_dist_helpers_run import normal_inv_cdf64
+from core.normal_dist_helpers_run import normal_inv_cdf64
 from causal.bodies import FOLD_CHUNK, w64, chunk_fold, totals_fold, offsets_fold, chunk_scan
 
 comptime F64P = MutPointer[Float64, MutUntrackedOrigin]

@@ -7,7 +7,7 @@ _ESTIMATOR_ENTRIES = ("logistic_native_api_v1",)
 #: binding as the quasi-Newton entry (lane untangle-loads-2, 2026-12-02): they were read from `_mojolearn_x_trees`,
 #: so every LogisticRegression process and lane loaded the tree family's binding. The context keys keep their
 #: names (`lr_x_trees`, `lr_cpu_x_trees`: bindings/logistic_keys_unpack.mojo,
-#: providers/python/logistic_route_boundary_door.mojo read them).
+#: bindings/logistic_route_boundary_door.mojo read them).
 _LABEL_WEIGHT_ENTRIES = ("label_weights_native_api_v1",)
 
 
@@ -113,7 +113,7 @@ def connect_host(cls, context, estimators_host, host_context):
 
 #: The constructor's parameters, in its order. `device` is last: it is stored
 #: as given, checked when it is given and read once into the estimator's
-#: native route owner (providers/python/logistic_route_boundary_door.mojo).
+#: native route owner (bindings/logistic_route_boundary_door.mojo).
 _PARAMETERS = ('penalty', 'tol', 'C', 'fit_intercept', 'class_weight', 'max_iter',
                'linesearch_max_iter', 'l1_ratio', 'solver', 'numeric_mode', 'device')
 #: The parameters every operation admits again before it reads them. `device`
@@ -132,7 +132,7 @@ def connect_cpu_device(context):
     they load at the first device="cpu" admission beside a GPU set
     (fx-host-import, `_native_family_bridge.cpu_load_later`), never at
     import; an estimator restored without construction connects them at its
-    first CPU route (providers/python/logistic_route_boundary_door.mojo).
+    first CPU route (bindings/logistic_route_boundary_door.mojo).
     Nothing is registered in a CPU-only process."""
     # glue: import-time registration, once
     if context["vendor"] == "cpu":

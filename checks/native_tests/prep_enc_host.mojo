@@ -9,7 +9,7 @@ input record is filled from its owner's words (`owners[owner]`) or from the prog
 (`owner` -1), then one run of `stage_words()` through the x_prep host program runner.
 """
 from std.memory import unsafe_memcpy
-from bindings.prep_encode_prog_run import EncProgram, ENC_STAGE_WORDS
+from core.prep_encode_prog_run import EncProgram, ENC_STAGE_WORDS
 from x_prep.host.program import run_program_host
 
 comptime PREP_KB_DIR = "checks/native_tests/fixtures/prep_kb/"

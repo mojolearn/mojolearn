@@ -22,7 +22,7 @@ from bindings.sequential_weights_pack import sequential_load_weights, sequential
 from bindings.torch_to_unpack import torch_to_device
 from bindings.py_model_records import bump_model_generation
 from bindings.sequential_checkpoint_door import sequential_save, sequential_load_checkpoint
-from providers.python.autograd_program_arrays_pyapi_door import initialize_program_arrays
+from bindings.autograd_program_arrays_pyapi_door import initialize_program_arrays
 from bindings.sequential_admission_door import sequential_admit
 from bindings.sequential_route_door import sequential_device_admit, sequential_route_clear
 from bindings.py_keys import py_op_code

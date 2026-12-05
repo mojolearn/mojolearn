@@ -12,7 +12,7 @@ from bindings.classical_arrays_door import classical_address, classical_input
 from bindings.admitted_family_door import admit_family_f64
 from bindings.classical_labels_door import classical_encode_labels, labels_type_name
 from bindings.family_common_array_pack import _xc_array
-from providers.python.x_cluster_out_pyapi_pack import _py_array
+from bindings.x_cluster_out_pyapi_pack import _py_array
 from core.host_finite_scan import host_all_finite_f64
 from mixedmodels.common import (
     F64P, I32P, MM_FAMILY_GAUSSIAN, MM_FAMILY_BINOMIAL, MM_FAMILY_POISSON, sqrtd, mm_canon_nan, mm_two_sided,

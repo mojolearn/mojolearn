@@ -39,9 +39,9 @@ from bindings.optimize_door import (
     _is_pair_seq, _python_error, _positive,
 )
 from core.function_device import function_device_default
-from providers.python.function_device_boundary_door import function_device_admit
-from providers.python.estimator_binding_pyapi_door import estimator_binding_device
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
+from bindings.function_device_boundary_door import function_device_admit
+from bindings.estimator_binding_pyapi_door import estimator_binding_device
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from portfolio.words import (
     PF_OPERATIONS, PF_OP_QP, PF_OP_RISK_PARITY, PORTFOLIO_NATIVE_ABI_NAME, PM_MIN_VARIANCE, PM_MEAN_VARIANCE,
     PM_MAX_SHARPE, PI_RETURN, PI_VARIANCE, PI_VOLATILITY, PI_SHARPE, PI_LEN,

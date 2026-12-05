@@ -34,9 +34,9 @@ from bindings.py_balanced import py_contains, py_fields
 from bindings.svm_keys_unpack import svm_keys
 from kernel_methods.km_door_run import km_check_features
 from kernel_methods.native_call_run import km_call_admit, km_call_run, km_rbf_transform_call
-from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin
-from providers.python.kernel_method_descriptor_pyapi_door import kernel_method_member_provider
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_provider_id
+from bindings.array_metadata_pyapi_door import ArrayMetadata, ArrayPin
+from bindings.kernel_method_descriptor_pyapi_door import kernel_method_member_provider
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_provider_id
 
 
 def rbf_shard_transform(model: PythonObject, args: PythonObject, context: PythonObject, x_meta: ArrayMetadata,

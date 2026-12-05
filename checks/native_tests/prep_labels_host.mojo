@@ -7,8 +7,8 @@ the presence route on the identical image, else the sort, over the typed label b
 """
 from std.math import isnan
 from std.memory import bitcast
-from bindings.prep_encode_prog_run import EncProgram
-from bindings.prep_labels_prog_run import LabelWords, lab_fit_stage
+from core.prep_encode_prog_run import EncProgram
+from core.prep_labels_prog_run import LabelWords, lab_fit_stage
 from x_prep.label_fast import IDN_LABEL
 from checks.native_tests.prep_enc_host import enc_host_run
 from checks.native_tests.prep_cls_host import arena_words

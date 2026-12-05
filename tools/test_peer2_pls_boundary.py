@@ -19,7 +19,7 @@ def _owner():
     # wave 4e, the member's public door with the view hold that runs every operation); read together.
     return "\n".join(plain(path, (ROOT / path).read_text()) for path in (
         "bindings/pls_boundary_unpack.mojo", "bindings/pls_boundary_pack.mojo", "bindings/pls_native_door.mojo",
-        "providers/python/member_pls_boundary_door.mojo"))
+        "bindings/member_pls_boundary_door.mojo"))
 
 
 def _score():
@@ -85,7 +85,7 @@ def test_kit_retains_snapshot_owner_and_drops_address_when_device_writes():
     snapshot = door[door.index("def decomp_door_snapshot("):door.index("def decomp_door_tested(")]
     assert 'door.keep(pin.owner)' in snapshot
     assert 'kit.borrow(snapshot.source.addr, rows, cols)' in snapshot
-    kit = (ROOT / "bindings/decomp_kit_run.mojo").read_text()
+    kit = (ROOT / "core/decomp_kit_run.mojo").read_text()
     invalidation = kit[kit.index('    def wrote_device('):kit.index('    def wrote_host(')]
     assert 'self.matrices[a].store = -1' in invalidation
     assert 'self.matrices[a].borrowed = 0' in invalidation
@@ -113,9 +113,9 @@ def test_public_lifecycle_replaces_decorators_only_for_pls_family():
 
 
 def test_snapshot_addresses_survive_shared_host_views():
-    # The typed kit RUN (bindings/decomp_kit_run.mojo) gives a view the parent's store and its
+    # The typed kit RUN (core/decomp_kit_run.mojo) gives a view the parent's store and its
     # borrowed flag, so a view never outlives or re-addresses the snapshot it shares.
-    kit = (ROOT / "bindings/decomp_kit_run.mojo").read_text()
+    kit = (ROOT / "core/decomp_kit_run.mojo").read_text()
     views = kit[kit.index("    def transpose("):kit.index("    def hstack(")]
     adds = [line for line in views.splitlines() if "self.add(" in line]
     assert adds

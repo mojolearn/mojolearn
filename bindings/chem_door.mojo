@@ -26,7 +26,7 @@ from bindings.classical_arrays_door import classical_address
 from bindings.admitted_input_unpack import admit_typed, classical_view
 from bindings.fingerprint_input_unpack import fp_input
 from bindings.boundary_read_door import read_str
-from providers.python.function_device_boundary_door import function_device_admit
+from bindings.function_device_boundary_door import function_device_admit
 from core.function_device import FunctionDevice
 from neighbors.fp_run import fp_metric_word
 from x_neighbors.fp_cells import IP
@@ -36,7 +36,7 @@ from chem.chem_host import MolBatch, host_check, host_read_smiles
 from chem.run import ChemRequest, RUN_MORGAN, RUN_PATH, RUN_DESC, RUN_BUTINA, RUN_MAXMIN, run_request_host
 from chem.descriptors import DESC_COUNT, desc_name
 from chem.native_abi import CHEM_NATIVE_ABI, CHEM_NATIVE_COUNT, CHEM_OP_DEVICE_RUN
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from chem.select import maxmin_seed_picks
 from chem.door_run import (
     chem_check_radius, chem_check_fp_size, chem_check_paths, chem_check_unsupported, chem_check_thresh,

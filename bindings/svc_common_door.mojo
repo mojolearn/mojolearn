@@ -16,7 +16,7 @@ from std.python import Python, PythonObject
 from bindings.admitted_family_door import admit_family
 from bindings.classical_arrays_door import classical_address
 from bindings.classical_labels_door import classical_score_from_codes
-from bindings.metrics_reg_run import _Reg, _RE_DIV
+from core.metrics_reg_run import _Reg, _RE_DIV
 from bindings.metrics_program_door import metric_plan_run, metric_plan_run_from
 from core.metrics_program_plan import metric_term
 from bindings.svc_common_run import svc_r2_check

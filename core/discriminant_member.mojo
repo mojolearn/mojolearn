@@ -83,7 +83,7 @@ are the family's and run on the route's device.
 """
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy
-from bindings.prep_classify_prog_run import (
+from core.prep_classify_prog_run import (
     ClsProgram, ClsBorrowed, ClsDaMode, CLS_NONE, CLS_W_PREDICT, CLS_W_PROBA, CLS_W_LOG, CLS_KIND_LDA, CLS_KIND_QDA,
     CLS_LDA_SVD, CLS_LDA_LSQR, CLS_LDA_EIGEN,
     cls_lda_svd_program, cls_lda_cov_program, cls_lda_transform_program, cls_lda_pair_program, cls_qda_fit_program,
@@ -150,7 +150,7 @@ comptime DA_QUERY_JOINT = 2
 #: (lane typed-core-L2, wave 5; the public door is the caller; default off).
 comptime DA_TRANSFORM_CALLER = -1
 #: MEMBER_OP_IMPORT, family-local `call.flags` bit read with MEMBER_IMPORT_DONE (wave 6 lane ANC; set only by the
-#: LinearDiscriminantAnalysis public queries' hold miss, providers/python/member_discriminant_boundary_door.mojo
+#: LinearDiscriminantAnalysis public queries' hold miss, bindings/member_discriminant_boundary_door.mojo
 #: `discriminant_query_state`): A QUERY STATE. Each of LDA's three block groups (`_coef` / `_inter` the scoring,
 #: the pair rows the two-class decision, xbar_ / `_scal_full` the transform) is held whole or not at all; a group
 #: no query of this call reads may be absent, and then exports empty (the adapter's hold never serves that group's
@@ -319,12 +319,12 @@ def _family_capabilities(flags: Int) -> Int:
     # caller releases the GIL around it, as the family's own door does around
     # the same RUN (bindings/prep_classify_prog_door.mojo `ClsProg.run`:
     # `cls_prog_run` and the resident put, inside `with GILReleased`). A
-    # member operation runs `cls_borrowed_run` (bindings/prep_classify_prog_run.mojo):
+    # member operation runs `cls_borrowed_run` (core/prep_classify_prog_run.mojo):
     # the route words, `cls_input_choice`, the scope's leased caches
-    # (bindings/arena_cache_run.mojo `ARENA_SCOPES.acquire`, its own lock) and
+    # (core/arena_cache_run.mojo `ARENA_SCOPES.acquire`, its own lock) and
     # that same `cls_prog_run`; the label passes and block copies read the
     # call's own views. No CPython: neither this file nor
-    # bindings/prep_classify_prog_run.mojo imports std.python. The store has
+    # core/prep_classify_prog_run.mojo imports std.python. The store has
     # its own lock (`shared_slot_lock`). NOT `MEMBER_GIL_FREE`: the x_prep
     # transports behind the route are not traced for parallel workers.
     var mask = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_DECISION

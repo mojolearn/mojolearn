@@ -23,9 +23,9 @@ from bindings.family_common_unpack import family_is_str, family_repr, family_typ
 from bindings.admitted_input_unpack import AdmittedBuf, admitted_zeros
 from bindings.linalg_keys_unpack import linalg_keys
 from bindings.linalg_ops_resample_door import rs_int, rs_real, _rs_typed
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
-from providers.python.estimator_binding_pyapi_door import estimator_binding_device
-from providers.python.function_device_boundary_door import function_device_admit
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
+from bindings.estimator_binding_pyapi_door import estimator_binding_device
+from bindings.function_device_boundary_door import function_device_admit
 from core.function_device import FunctionDevice, function_device_default
 from pmx.native_words import (
     PMX_NATIVE_ABI_NAME, PMX_NATIVE_OPERATION_COUNT, PMX_OP_STRATA, PMX_OP_VPC, PMX_OP_NPDE,

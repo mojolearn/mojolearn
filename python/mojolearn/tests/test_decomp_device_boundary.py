@@ -7,7 +7,7 @@ GPU where the installation has a GPU set, else the CPU. `get_params` returns wha
 explicit `device="gpu"` on a CPU-only installation is refused in words that name `device="cpu"`; `device="cpu"`
 always runs. These four classes have a field-only constructor and `set_params`, so the value is stored as given and
 checked where it is given (the constructor, `set_params`) and read once, when the estimator's route is resolved,
-into the one native route owner (providers/python/device_route_boundary_door.mojo); `get_params`, `set_params`,
+into the one native route owner (bindings/device_route_boundary_door.mojo); `get_params`, `set_params`,
 clone and pickle carry it, and `set_params(device=...)` resolves again. No public call reads the device. On a GPU installation both images exist in one process and `device="cpu"` runs the CPU
 binaries (`vendor_used() == "cpu"`); that it returns the bits the GPU returns is the verify lanes' (pca, tsvd,
 x-decomp-ipca, x-decomp-nmf and the rows' lanes below). These tests run on a GPU installation and on a CPU-only one; what needs two devices is skipped by name on the CPU-only one.

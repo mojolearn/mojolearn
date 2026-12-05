@@ -25,8 +25,10 @@
 #   names     tools/ops/check_names_used_defined.py --base tools/ops/check_names_used_defined.base.txt
 #             --kinds acdef                                     count = findings not in the base
 #   hand      tools/ops/check_hand_numbers.py                   count = problems
-#   adapter   tools/ops/check_python_only_in_adapter.py         count = offending lines (no allow list:
-#             Python only in bindings/ and providers/python/; tests/, bench/, experiments/ exempt)
+#   adapter   tools/ops/check_python_only_in_adapter.py --adapter-imports
+#                                                               count = offending lines (no allow list:
+#             Python only in bindings/, the adapter's one tree; tests/, bench/, experiments/ exempt; and no
+#             file outside those imports a bindings/ module: the core never imports the adapter, lane SPLIT)
 set -u
 
 if [ $# -ne 1 ]; then
@@ -66,7 +68,7 @@ run_one() {
         names) python3 tools/ops/check_names_used_defined.py --base tools/ops/check_names_used_defined.base.txt \
                    --kinds acdef ;;
         hand) python3 tools/ops/check_hand_numbers.py ;;
-        adapter) python3 tools/ops/check_python_only_in_adapter.py ;;
+        adapter) python3 tools/ops/check_python_only_in_adapter.py --adapter-imports ;;
     esac > "$log" 2>&1
     rc=$?
     echo "$rc" > "$logdir/$name.rc"

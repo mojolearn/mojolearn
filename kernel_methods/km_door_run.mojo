@@ -37,7 +37,7 @@ or wording changes.
     km_refusal_device / km_refusal_native_kind / km_refusal_input_nonfinite / km_refusal_message
                                             the public envelope's rewrite of a refused operation's text
 """
-from bindings.operation_names_km import (
+from core.operation_names_km import (
     KM_OPN_FAMILY_KM_KRR_FIT, KM_OPN_FAMILY_KM_KRR_PREDICT, KM_OPN_FAMILY_KM_KRR_SCORE, KM_OPN_FAMILY_KM_NYS_FIT,
     KM_OPN_FAMILY_KM_NYS_FIT_TRANSFORM, KM_OPN_FAMILY_KM_RBF_FIT, KM_OPN_FAMILY_KM_RBF_FIT_TRANSFORM,
     KM_OPN_FAMILY_KM_RBF_TRANSFORM,

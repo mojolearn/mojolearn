@@ -10,7 +10,7 @@ from bindings.py_cpython_table import cpython_table
 from bindings.p3_array_arena_records_unpack import P3_STATS_LAYOUT, p3_layout_admitted, p3_layout_admit
 from bindings.arena_owner_door import ARENA_OWNER_CACHE, arena_owner_held
 from bindings.arena_scope_door import arena_scope_object, arena_scope_word
-from bindings.arena_cache_run import arena_scope_stats
+from core.arena_cache_run import arena_scope_stats
 from core.arena_state import ARENA_CACHES, arena_handle
 
 

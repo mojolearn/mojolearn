@@ -24,7 +24,7 @@ the reference's ratios are at most one (its own condition, stored with the refer
 Stays in Python: the label encoding, the priors' admission and the rank and count refusals' messages (the
 public boundary). Every case is an independent unit; the case tables run across host cores.
 """
-from bindings.prep_classify_prog_run import CLS_KIND_GNB, CLS_KIND_MNB, CLS_PRIOR_GIVEN
+from core.prep_classify_prog_run import CLS_KIND_GNB, CLS_KIND_MNB, CLS_PRIOR_GIVEN
 from checks.native_tests.prep_da_host import (
     DA_TOL, SOLVER_SVD, SOLVER_LSQR, SOLVER_EIGEN, Lda, Qda, lda_fit, lda_transform, lda_decision, lda_scores, qda_fit,
     qda_scores,

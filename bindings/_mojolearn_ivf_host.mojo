@@ -25,7 +25,7 @@ from bindings.image_identity_pack import image_identity_register
 from core.image_identity import image_identity_host
 
 from core.hostptr import read_f32
-from bindings.parallel_ivf_entry_host import publish_parallel_ivf_host
+from ivf.parallel_ivf_entry_host import publish_parallel_ivf_host
 from bindings.py_balanced import py_setattr
 from ivf.ops_entry_host_build import publish_ivf_ops_host
 from bindings.ivf_host_search_door import (

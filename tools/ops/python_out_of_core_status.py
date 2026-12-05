@@ -104,7 +104,7 @@ METHOD_OP = {
     # core/xdecomp_member.mojo): FactorAnalysis / MinCovDet / EllipticEnvelope get_covariance, get_precision =
     # TRANSFORM with MEMBER_DERIVED; mahalanobis = SCORE_SAMPLES with XDECOMP_MCD_MAHALANOBIS;
     # LatentDirichletAllocation perplexity = SCORE with XDECOMP_LDA_PERPLEXITY; Isomap reconstruction_error =
-    # TRANSFORM with XDECOMP_ISO_RECON (providers/python/member_xdecomp_boundary_door.mojo fa_public_query,
+    # TRANSFORM with XDECOMP_ISO_RECON (bindings/member_xdecomp_boundary_door.mojo fa_public_query,
     # mcd_public_query, lda_public_query, iso_public_reconstruction_error).
     "get_covariance": ["TRANSFORM"], "get_precision": ["TRANSFORM"], "mahalanobis": ["SCORE_SAMPLES"],
     "perplexity": ["SCORE"], "reconstruction_error": ["TRANSFORM"],
@@ -308,8 +308,6 @@ def directory_table(rows):
     table = collections.OrderedDict()
     for path, names, code, *_ in rows:
         top = path.split("/", 1)[0] if "/" in path else "."
-        if path.startswith("providers/python/"):
-            top = "providers/python"
         t = table.setdefault(top, [0, 0, 0, 0])
         t[0] += 1
         t[3] += code
@@ -958,7 +956,7 @@ def _late_doors(op, doors, byname_of):
         decoded step, `_dispatch_sites`);
       THE RENAMED OPERATION: a door that dispatches the operation's family (an operation sharing its first three
         words) names, in a literal, another family's word with the same tail (`family_density_kde_score_samples`
-        -> `"family_xn_kde_score_samples"`, providers/python/density_public_lifecycle_pyapi_pack.mojo:208-210):
+        -> `"family_xn_kde_score_samples"`, bindings/density_public_lifecycle_pyapi_pack.mojo:208-210):
         the renaming door and the doors dispatching the renamed word are its doors; returns the renamed words."""
     renamed = set()
     if op in _DOOR_SITES:
@@ -1184,7 +1182,7 @@ SIDE_RECORD_RE = re.compile(
     # object or session); storing None only forgets one
     # (lane TOOL3, wave 7b) the None test is a lookahead over the spaces: `,\s*(?!PythonObject\(None\))` let `\s*`
     # give back the space after the comma, so `, PythonObject(None))` matched (UMAP's fit clearing its graph cache,
-    # providers/python/member_manifold_boundary_door.mojo `_umap_public_fit`)
+    # bindings/member_manifold_boundary_door.mojo `_umap_public_fit`)
     r"|\bpy_setitem\([^,\n]+,\s*\w+\[\]\.k__(?:\w*(?:record|cache)|resident|resident_sessions?)\s*,"
     r"(?!\s*PythonObject\(None\))")
 #: What makes a model's record FITTED STATE (the standard's "fitted-state stamps, a device handle, a cache"), not a
@@ -1194,7 +1192,7 @@ SIDE_RECORD_RE = re.compile(
 FITTED_STATE_RE = re.compile(r'"[A-Za-z]\w*_"|\bk_\w+_\b|"_(?:index|y_cols|fp_index)"|\bresident')
 #: (lane TOOL3, wave 7b) THE PACKED PUBLIC VALUE: a private cache key given a value the same function built with a
 #: `*_pack(` call (`var graph = umap_graph_pack(g_stores, ...)` then `py_setitem(settings.fields,
-#: nk[].k__umap_graph_cache, graph)`, providers/python/member_manifold_boundary_door.mojo `_umap_public_fit_graph`:
+#: nk[].k__umap_graph_cache, graph)`, bindings/member_manifold_boundary_door.mojo `_umap_public_fit_graph`:
 #: the public `graph_` of this fit, packed from the stores the member's FIT wrote, as `embedding_` is) is PACK of
 #: a published attribute, which no member operation reads back: not a record. Group 1: the stored name.
 PACKED_STORE_RE = re.compile(r"\bpy_setitem\([^,\n]+,\s*\w+\[\]\.k__\w*cache\s*,\s*(\w+)\s*\)\s*$")
@@ -1227,11 +1225,11 @@ def _packed_value(name, text):
     return bool(re.search(PACKED_DECLARED_RE % n, text) and re.search(PACKED_ASSIGNED_RE % n, text))
 #: The sanctioned records (no record outside the member in the standard's sense): the shared view hold and the
 #: record slot it uses (the owner of a member handle between calls, pyout-w4.md "the ownership scheme"), and the
-#: one shared device-route owner (providers/python/device_route_boundary_door.mojo: the estimator's device and
+#: one shared device-route owner (bindings/device_route_boundary_door.mojo: the estimator's device and
 #: numeric mode resolved ONCE into its entries; the route LinearRegression's worked conversion uses).
 SANCTIONED_FILES = ("bindings/member_held_view_door.mojo", "bindings/member_held_owner_unpack.mojo",
                     "bindings/py_model_records.mojo", "bindings/member_held_door.mojo",
-                    "providers/python/device_route_boundary_door.mojo",
+                    "bindings/device_route_boundary_door.mojo",
                     # THE CATEGORY RECORD HOLD (lane pyout-w5-L6): the encoders' form of the view hold, whose record
                     # keeps the held member owner of the fit (bindings/prep_encode_cats_pack.mojo
                     # `encode_auto_categories`, its eighth word); it also keeps the packed category block (an open
@@ -1771,7 +1769,7 @@ def _branches(repo, path, pats):
 #: (AGENTS.md "hoist invariant admission"); the orchestrator counts CNNClassifier.weights converted with its door's
 #: `_ADMIT_STAMP`. Not one: a fact about the fitted data (an index scanned finite, a class set checked), derived
 #: or decoded fitted state, a device handle.
-#: (providers/python/xseq_public_lifecycle_pyapi_door.mojo `_owner_record_put` / `_OWNER_SLOT`: "every field is the
+#: (bindings/xseq_public_lifecycle_pyapi_door.mojo `_owner_record_put` / `_OWNER_SLOT`: "every field is the
 #: object admitted before", the recurrent models' constructor-parameter admission record, is one too.)
 ADMISSION_RE = re.compile(r"admit|_stamped_|\b_?owner_record\w*|_OWNER_SLOT\b", re.I)
 #: THE IDENTITY-KEY STAMP (lane TOOL2): a record whose stored value is itself an identity key, the list built by
@@ -1964,7 +1962,7 @@ def _strip_once(body):
             skip = ind
             continue
         # (lane TOOL2) ANOTHER OPERATION'S ARM: a callee that dispatches on the operation again
-        # (providers/python/member_manifold_boundary_door.mojo `umap_public_operation`, reached from the range
+        # (bindings/member_manifold_boundary_door.mojo `umap_public_operation`, reached from the range
         # branch of fit, fit_transform and transform alike): an arm testing one other operation is not this one's
         o = OP_ARM_RE.match(line)
         if o and _OPS[0] and _sibling_operation(o.group(1) or o.group(2).lower(), _OPS[0]):
@@ -1985,7 +1983,7 @@ def _byname_path(repo, path, body):
     """("owed", '<file>:<function>') when the branch, or a function it reaches within BYNAME_DEPTH calls, makes THE
     BY-NAME METRIC CALL; ("untraced", why) when the function that calls the one making it returns along two paths at
     different depths (`tree_public_score`: `if <classifier>: return _score_codes(...)` then `return
-    _score_values(...)`, providers/python/member_tree_boundary_door.mojo: a classifier takes the typed count, a
+    _score_values(...)`, bindings/member_tree_boundary_door.mojo: a classifier takes the typed count, a
     regressor the by-name R^2, and the source does not say which class this row is); None otherwise (lane TOOL2)."""
     if PATH_BYNAME_RE.search(body):
         return "owed", "%s:branch" % path
@@ -2299,7 +2297,7 @@ def _adapter_verdict(repo, files, ops, kind=None):
         testing = [(path, name, body) for path in sorted(files) for name, body in _testing_functions(repo, path, ops)]
         if not testing:
             # (lane TOOL2) THE SELECTOR: one function of the traced doors tests the operation only to choose words
-            # for a shared call further on (providers/python/member_xdecomp_boundary_door.mojo `mcd_public_query`:
+            # for a shared call further on (bindings/member_xdecomp_boundary_door.mojo `mcd_public_query`:
             # `elif operation == MCD_OPN_DECISION_FUNCTION: op = MEMBER_OP_DECISION`, then one member call): no
             # branch of it ends, so it is read whole, without the arms that test one other operation
             testing = [(path, name, body) for path in sorted(files)
@@ -2348,7 +2346,7 @@ def served_by_member(key, method, classes, by_name, method_ops, module_mapped, m
     """A public method with no ABI operation of its name that the member serves anyway (lane L10, wave 6), read from
     the source: every operation name its body hands the native call is (a) one a mapped method of a class in the same
     module issues (`step` issues `predict` / `predict_proba`'s own operation), or (b) dispatched by a member boundary
-    door that runs member operations (`hidden_sequence`: providers/python/member_rnn_boundary_door.mojo)."""
+    door that runs member operations (`hidden_sequence`: bindings/member_rnn_boundary_door.mojo)."""
     found = method_operations(key, method, classes, by_name, method_ops)
     if found is None or not found[0]:
         return False

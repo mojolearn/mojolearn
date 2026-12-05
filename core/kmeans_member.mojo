@@ -113,9 +113,9 @@ from core.admitted_rows_gather import admitted_gather_rows_f32, ARG_OUT_OF_RANGE
 from core.member_abi import MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE
 from core.host_parallel import host_widen_index_i64
 # lane vdf-scope-cluster (2026-11-24): the scope's per-family store (lane vdf-scope-run,
-# bindings/arena_cache_run.mojo) on the fold image's store (core/kmeans_fold_transport.mojo).
+# core/arena_cache_run.mojo) on the fold image's store (core/kmeans_fold_transport.mojo).
 from core.kmeans_fold_transport import kmeans_fold_store_ref, KMEANS_FOLD_PREFIX
-from bindings.arena_cache_run import arena_scope_store_put, arena_cache_put, arena_cache_free
+from core.arena_cache_run import arena_scope_store_put, arena_cache_put, arena_cache_free
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216

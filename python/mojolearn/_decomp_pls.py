@@ -376,7 +376,7 @@ from ._native_decomp_kit_bridge import connect_public as _connect_decomp_kit  # 
 _native_family_bridge.connect_bindings("_mojolearn_score")
 _PLS_CALL, _PLS_CONTEXT = _connect_decomp_kit("pls_native_call", pls_regression_class=PLSRegression,
                                               pls_canonical_class=PLSCanonical, pls_cca_class=CCA)
-# The score binding's route (providers/python/estimator_binding_pyapi_door.mojo `estimator_binding_routed`) reads the
+# The score binding's route (bindings/estimator_binding_pyapi_door.mojo `estimator_binding_routed`) reads the
 # import-time connection tables `connect_bindings` wrote into the shared context; the kit context is its own
 # `_state_context()`, so they are named here, the same dict objects (lane verify-fix, 2026-12-04: every PLS score
 # refused with "ValueError: 'family_binding_connections'" since untangle-bridges-2; lane x-decomp-pls).

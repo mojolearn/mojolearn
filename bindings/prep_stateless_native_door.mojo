@@ -27,11 +27,11 @@ from bindings.prep_normalizer_fit_pack import normalizer_fit
 from bindings.public_lifecycle_owner_door import lifecycle_begin, lifecycle_end, lifecycle_complete, lifecycle_result
 # lane sc-prep-1 (2026-11-28): the count-data transformers, kinds "sc_*" (dense and CSR X)
 from bindings.prep_scprep_native_door import scprep_dispatch, scprep_csr_like
-from providers.python.prep_binarizer_public_door import binarizer_public_fit, binarizer_public_transform
-from providers.python.prep_poly_public_door import poly_public_fit, poly_public_transform
-from providers.python.prep_quantile_public_door import quantile_public_fit, quantile_public_transform
-from providers.python.prep_power_public_door import power_public_fit, power_public_transform
-from providers.python.select_public_door import variance_public_fit, select_public_transform
+from bindings.prep_binarizer_public_door import binarizer_public_fit, binarizer_public_transform
+from bindings.prep_poly_public_door import poly_public_fit, poly_public_transform
+from bindings.prep_quantile_public_door import quantile_public_fit, quantile_public_transform
+from bindings.prep_power_public_door import power_public_fit, power_public_transform
+from bindings.select_public_door import variance_public_fit, select_public_transform
 from core.select_member import SELECT_KIND_VARIANCE, SELECT_KIND_KBEST
 from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_IMPORT, ERR_PENDING, ERR_RUNTIME, ERR_TYPE
 from bindings.py_scalars import builtin_types
@@ -76,12 +76,12 @@ def _words(values: List[Int], context: PythonObject) raises -> PythonObject:
 
 # PolynomialFeatures' `_fit` and `_transform` (the term table, its program and the order='F' transpose) moved into the
 # Prep member (core/prep_member.mojo kind 4, lane pyout-w4f-L6): its public door is
-# providers/python/prep_poly_public_door.mojo. No other kind reached them (Binarizer and Normalizer moved before).
+# bindings/prep_poly_public_door.mojo. No other kind reached them (Binarizer and Normalizer moved before).
 
 
 # Lane pyout-w5-L6: VarianceThreshold's fit (`_variance_fit`, with `_f64_input`) moved into the Select member
 # (core/select_member.mojo `_fit_variance`, the same program and words); its public door is
-# providers/python/select_public_door.mojo. `_col_stats` had no caller (deleted with them).
+# bindings/select_public_door.mojo. `_col_stats` had no caller (deleted with them).
 
 
 # Lane pyout-w4i-L6: `_support_columns` moved unchanged to bindings/prep_stateless_words_unpack.mojo (imported
@@ -89,7 +89,7 @@ def _words(values: List[Int], context: PythonObject) raises -> PythonObject:
 # Lane pyout-w5-L6: the selectors' transform (`_select_keep`, `_select_transform`, `_select_gather`,
 # `_select_gather_run`: one gather_cols x_prep program) moved into the Select member (core/select_member.mojo
 # `_transform_select`, the same stage and arena); VarianceThreshold, SelectKBest and RFE call
-# providers/python/select_public_door.mojo. `_words` stays (RFE's fit publishes its `_support_words_` with it).
+# bindings/select_public_door.mojo. `_words` stays (RFE's fit publishes its `_support_words_` with it).
 
 
 def _stateless_kinds(model: PythonObject, kind: String, operation: String, args: PythonObject, b: PythonObject,
@@ -105,7 +105,7 @@ def _stateless_kinds(model: PythonObject, kind: String, operation: String, args:
     elif kind == "quantile" and (operation == "fit" or operation == "fit_transform" or operation == "transform"
                                  or operation == "inverse_transform"):
         # Lane pyout-w4g-L6: the public adapter over the Prep member (kind 5) on the view hold
-        # (providers/python/prep_quantile_public_door.mojo); the door's quantile programs moved into the member.
+        # (bindings/prep_quantile_public_door.mojo); the door's quantile programs moved into the member.
         if operation == "transform" or operation == "inverse_transform":
             result = quantile_public_transform(model, args[0], context, operation == "inverse_transform")
         else:
@@ -113,21 +113,21 @@ def _stateless_kinds(model: PythonObject, kind: String, operation: String, args:
     elif kind == "power" and (operation == "fit" or operation == "fit_transform" or operation == "transform"
                               or operation == "inverse_transform"):
         # Lane pyout-w4g-L6: the public adapter over the Prep member (kind 6) on the view hold
-        # (providers/python/prep_power_public_door.mojo); the door's power programs moved into the member.
+        # (bindings/prep_power_public_door.mojo); the door's power programs moved into the member.
         if operation == "transform" or operation == "inverse_transform":
             result = power_public_transform(model, args[0], context, operation == "inverse_transform")
         else:
             result = power_public_fit(model, args[0], context, operation == "fit_transform")
     elif kind == "binarizer" and (operation == "fit" or operation == "fit_transform" or operation == "transform"):
         # Lane pyout-w4d-L6: the public adapter over the Prep member (kind 2) on the view hold
-        # (providers/python/prep_binarizer_public_door.mojo); the door's binarizer program moved into the member.
+        # (bindings/prep_binarizer_public_door.mojo); the door's binarizer program moved into the member.
         if operation == "transform":
             result = binarizer_public_transform(model, args[0], context)
         else:
             result = binarizer_public_fit(model, args[0], context, operation == "fit_transform")
     elif kind == "polynomial" and (operation == "fit" or operation == "fit_transform" or operation == "transform"):
         # Lane pyout-w4f-L6: the public adapter over the Prep member (kind 4) on the view hold
-        # (providers/python/prep_poly_public_door.mojo); the door's term table and program moved into the member.
+        # (bindings/prep_poly_public_door.mojo); the door's term table and program moved into the member.
         if operation == "transform":
             result = poly_public_transform(model, args[0], context)
         else:
@@ -143,7 +143,7 @@ def _stateless_kinds(model: PythonObject, kind: String, operation: String, args:
         var values = xprep_values(args[0], entries, context)
         var selector = kind == "variance_threshold" or kind == "selector"
         # Lane pyout-w5-L6: the selectors' public adapter over the Select member (core/select_member.mojo) on the
-        # view hold (providers/python/select_public_door.mojo); the door's `_variance_fit` and routed gather moved
+        # view hold (bindings/select_public_door.mojo); the door's `_variance_fit` and routed gather moved
         # into the member. The selection `entries` is the one X was admitted on (the door selected it twice).
         if operation == "transform":
             if not selector:

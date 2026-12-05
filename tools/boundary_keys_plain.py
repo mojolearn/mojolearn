@@ -27,7 +27,7 @@ Rules it relies on (the codemod and the recipe keep them):
   * a family's table file is `bindings/<family>_keys_unpack.mojo`; it is returned unchanged (its fill lists
     every name of the family, so readers treat it as a manifest, never as a caller);
   * a family owner's operation-name file is `bindings/operation_names_<owner>.mojo` (the names and leaf codes
-    `bindings/native_operation_codes.mojo` registers for an owner reached through a forwarding dispatcher,
+    `core/native_operation_codes.mojo` registers for an owner reached through a forwarding dispatcher,
     lane bw2-core): a manifest too, returned unchanged. Its constants are `<FAMILY>_OPN_<FULL NAME upper>`
     (`GP_OPN_FAMILY_GP_GPR_FIT` reads back as `"family_gp_gpr_fit"`).
 Import statements are left as written.

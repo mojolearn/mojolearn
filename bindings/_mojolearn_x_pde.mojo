@@ -28,7 +28,7 @@ from bindings.native_owner_registry_unpack import register_native_owner_type
 from pde.pde_plan import pde_request_read
 from pde.device.pde_device import pde_run_device
 from pde.native_entry import PDE_NATIVE_API
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 
 def x_pde_run_binding(words: PythonObject, count: PythonObject) raises -> PythonObject:

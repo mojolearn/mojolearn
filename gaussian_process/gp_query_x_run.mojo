@@ -3,7 +3,7 @@
 words and the fold store only. The admitted query itself is built in the door
 (`bindings/gp_query_x_door.mojo`)."""
 from core.admitted_refusals import admitted_finite_refuse, door_rows_refuse
-from bindings.device_rows_door_run import DoorRowsStore
+from core.device_rows_door_run import DoorRowsStore
 
 
 def gp_query_refuse(finite: Int, in_range: Int, store: DoorRowsStore, est: String) raises:

@@ -25,7 +25,7 @@ EXTRA_BY_NAME = {
 
 PARAMS_BY_NAME = {
     # SCVI (lane verify-new-api, 2026-12-02: it gained `digest_`): the network the flat `params_` block belongs to
-    # and how its answers read it (providers/python/scvi_pyapi_door.mojo builds ScviConfig from these words; the
+    # and how its answers read it (bindings/scvi_pyapi_door.mojo builds ScviConfig from these words; the
     # length of `params_` alone does not say). The training settings (epochs, batch size, splits, optimizer, KL
     # warm-up, early stopping, random_state) are not listed: their effect is in `params_`.
     "SCVI": ("n_hidden", "n_latent", "n_layers", "dispersion", "gene_likelihood",

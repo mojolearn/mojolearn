@@ -5,7 +5,7 @@ from std.python._cpython import GILReleased
 from core.gp_native_score import GPRScoreValues, gpr_score_prepare
 from core.metrics_reg_entry import metrics_reg_gp_r2
 from bindings.arena_prog_native_door import _family_entries
-from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_factory_once
+from bindings.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_factory_once
 from x_metrics.descriptor_schema import METRICS_PROGRAM_ABI, MP_OPERATION_COUNT
 from bindings.family_common_pack import family_array
 from bindings.classical_arrays_door import classical_address

@@ -87,6 +87,7 @@ compile_unit() {
     else
         log="$TS_OUT/logs/build-ts-$id.log"; dst="$TS_BIN/ts/$id"
         src="checks/native_tests/$id.mojo"; [ -f "$src" ] || src="checks/$id.mojo"
+        [ -f "$src" ] || src="tests/native/$id.mojo"   # adapter-side native checks (lane SPLIT, 2026-12-05)
     fi
     tm="$log.time"
     # a program whose inputs did not change is copied from NC_TS_CACHE (tools/ops/native_testsuite_cache.py: the key
@@ -121,8 +122,9 @@ export -f compile_unit
 
 case "$cmd" in
 is)
-    # checks/native_tests/<name>.mojo, or a standalone check at the top of checks/ (lane ts-b9, 2026-11-22)
-    for f in "checks/native_tests/${2:?is <name>}.mojo" "checks/$2.mojo"; do
+    # checks/native_tests/<name>.mojo, or a standalone check at the top of checks/ (lane ts-b9, 2026-11-22), or an
+    # adapter-side native check in tests/native/ (lane SPLIT, 2026-12-05)
+    for f in "checks/native_tests/${2:?is <name>}.mojo" "checks/$2.mojo" "tests/native/$2.mojo"; do
         head -n 2 "$f" 2> /dev/null | sed -n 2p | grep -qE '^# native-check:( (cpu|gpu))+[[:space:]]*$' && exit 0
     done
     exit 1 ;;
@@ -224,7 +226,7 @@ one)
     worst=0
     for name in "${names[@]}"; do
         src=""
-        for f in "checks/native_tests/$name.mojo" "checks/$name.mojo"; do [ -f "$f" ] && src=$f && break; done
+        for f in "checks/native_tests/$name.mojo" "checks/$name.mojo" "tests/native/$name.mojo"; do [ -f "$f" ] && src=$f && break; done
         [ -n "$src" ] || { echo "no TestSuite file named $name"; worst=2; continue; }
         if ! pixi run mojo build $TS_DEFINES $extra $TS_TARGET -I . -o "$work/$name" "$src" > "$work/build-$name.log" 2>&1; then
             echo "$name: compile failed ($work/build-$name.log)"; grep -m 5 -A 6 'error' "$work/build-$name.log"; worst=1; continue

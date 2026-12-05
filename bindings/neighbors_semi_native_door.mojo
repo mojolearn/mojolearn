@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # The shared UNPACK / PACK steps of the `family_xn_semi_*` public operations (the chi2 samplers, LabelPropagation /
 # LabelSpreading): their public methods are adapters over the XNEIGHBORS member
-# (providers/python/xneighbors_public_door.mojo; lane typed-core-L4, waves 4b and 5), which read the helpers here:
+# (bindings/xneighbors_public_door.mojo; lane typed-core-L4, waves 4b and 5), which read the helpers here:
 # the scalar reads (`_semi_*`), the chi2 interval, the CSR pack of a sparse chi2 map, the seed word, the
 # SkewedChi2Sampler weights property, the class decode (`_semi_class_array`) and alpha's float32 word. The
 # operations themselves (once UNPACK / RUN / PACK here, lane native-neighbors-20261024) are deleted (TOMBSTONEs
 # below). Import-time switches the Python module read once (MOJOLEARN_XN_UNFUSED_KNN) are read from the context.
-from providers.python.x_neighbors_descriptor_pyapi_door import xn_module, xn_is_module
-from providers.python.pcs_rng_pyapi_pack import pcs_seed, _pcs_connect
+from bindings.x_neighbors_descriptor_pyapi_door import xn_module, xn_is_module
+from bindings.pcs_rng_pyapi_pack import pcs_seed, _pcs_connect
 from std.python import Python, PythonObject
 from bindings.image_identity_pack import image_identity_mode_of
 from bindings.py_scalars import builtin_types
@@ -240,7 +240,7 @@ def _achi2_interval_unpack(fields: PythonObject) raises -> Tuple[Float64, Bool]:
 # TOMBSTONE: `_achi2_fit` / `_achi2_transform` (the AdditiveChi2Sampler public
 # fit, transform and fit_transform) deleted 2026-12-04 by lane typed-core-L4
 # (wave 4b): the public methods are an adapter over the XNEIGHBORS member
-# (providers/python/xneighbors_public_door.mojo; RUN core/xneighbors_member.mojo
+# (bindings/xneighbors_public_door.mojo; RUN core/xneighbors_member.mojo
 # `_ac_fit`, `_ac_transform`: the same requests and kernels). Plain deletion,
 # no define; code recoverable at ac1617edbe.
 # Restore: git show ac1617edbe:bindings/neighbors_semi_native_door.mojo.
@@ -322,7 +322,7 @@ def schi2_public_set_weights(model: PythonObject, value: PythonObject) raises:
 
 # TOMBSTONE: `_schi2_fit` / `_schi2_transform` (the SkewedChi2Sampler public fit,
 # transform and fit_transform) deleted 2026-12-04 by lane typed-core-L4 (wave 4b):
-# adapters over the XNEIGHBORS member (providers/python/xneighbors_public_door.mojo;
+# adapters over the XNEIGHBORS member (bindings/xneighbors_public_door.mojo;
 # RUN core/xneighbors_member.mojo `_sc_fit`, `_sc_transform`: the same requests and
 # kernels). Plain deletion, no define; recoverable at e0300d75fe.
 # Restore: git show e0300d75fe:bindings/neighbors_semi_native_door.mojo.
@@ -386,7 +386,7 @@ def _lp_alpha_f32(fields: PythonObject, spreading: Bool) raises -> Float64:
 # TOMBSTONE: `_lp_fit`, `_lp_query`, `_lp_proba`, `_lp_predict` (LabelPropagation / LabelSpreading's public fit,
 # predict_proba, predict and score) and this door's dispatch `_neighbors_semi_operation_route` /
 # `neighbors_semi_operation` deleted by lane typed-core-L4 wave 5: the public methods are adapters over the
-# XNEIGHBORS member, kinds 7 / 8 (providers/python/xneighbors_public_door.mojo, section "LabelPropagation /
+# XNEIGHBORS member, kinds 7 / 8 (bindings/xneighbors_public_door.mojo, section "LabelPropagation /
 # LabelSpreading"; RUN core/xneighbors_member.mojo `_lp_fit`, `_lp_predict`, `_lp_proba`: the same
 # `lp_fit_run` / `lp_query_run` requests), routed by bindings/neighbors_native_pack.mojo with the chi2 samplers
 # (`xn_sampler_public_operation`, the same lifecycle). Kept here: `_semi_class_array`, `_lp_alpha_f32` (the

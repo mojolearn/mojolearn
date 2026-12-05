@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """KDE admission/packing and lifetime pins around a Python-free native driver."""
 from std.python import Python, PythonObject
-from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_once
+from bindings.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_once
 from core.kde_native_api import KDE_NATIVE_ABI, KDE_NATIVE_COUNT, KDE_CAPABILITIES, KDENativeDriver
 
 

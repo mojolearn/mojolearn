@@ -1,5 +1,5 @@
---- a/bindings/msel_split_plan_run.mojo
-+++ b/bindings/msel_split_plan_run.mojo
+--- a/core/msel_split_plan_run.mojo
++++ b/core/msel_split_plan_run.mojo
 @@ -955,7 +955,7 @@
      var offsets = msel_draw_rows(route, rng, want, plan.arena)
      for s in range(len(want)):  # driver-loop: over splits

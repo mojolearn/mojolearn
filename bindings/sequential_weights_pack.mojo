@@ -11,12 +11,12 @@ from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_contains, py_get, py_setitem, py_type
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
-from providers.python.autograd_weight_frontend_pyapi_pack import _checkpoint, _record
+from bindings.autograd_weight_frontend_pyapi_pack import _checkpoint, _record
 from autograd.program_io import ProgramInput
 from bindings.sequential_description_unpack import sequential_fields, SequentialDescription
 from bindings.sequential_description_pack import sequential_native_description
 from bindings.sequential_model_file_door import sequential_file_counts, sequential_file_import, sequential_file_export
-from providers.python.sequence_pyapi_door import py_ints
+from bindings.sequence_pyapi_door import py_ints
 from bindings.sequential_execution_pack import sequential_entries
 from bindings.sequential_arrays_door import sequential_array, sequential_address, sequential_input
 from bindings.py_model_records import bump_model_generation

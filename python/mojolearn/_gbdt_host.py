@@ -232,7 +232,7 @@ class HostGBDT:
 # connects this class when HostForest is the first public name imported.
 from ._forest_host import _load, _native_host_archive, _ARCHIVE_CONTEXT
 # Lane ne1-h-labels: operations pass as integer codes from the one native
-# table (bindings/native_operation_codes.mojo), read once at import.
+# table (core/native_operation_codes.mojo), read once at import.
 from ._native_ops import codes as _operation_codes  # noqa: E402
 _OP = _operation_codes()
 

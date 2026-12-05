@@ -14,16 +14,16 @@
 # are bindings/cluster_fit_public_native_pack.mojo's.
 from std.python import Python, PythonObject
 from bindings.classical_attributes_door import classical_connect_numpy
-from bindings.operation_names_xc import (
+from core.operation_names_xc import (
     XC_OPN_FAMILY_XC_PREDICT, XC_OPN_FAMILY_XC_BISECT_PREDICT, XC_OPN_FAMILY_XC_AP_PREDICT,
     XC_OPN_FAMILY_XC_AGGLO_PREDICT, XC_OPN_FAMILY_XC_SOM_PREDICT, XC_OPN_FAMILY_XC_FLOWSOM_PREDICT)
 from bindings.flowsom_native_door import som_predict, flowsom_predict
-from providers.python.member_hierarchy_boundary_door import agglo_xc_predict
-from providers.python.member_xcluster_public_door import (
+from bindings.member_hierarchy_boundary_door import agglo_xc_predict
+from bindings.member_xcluster_public_door import (
     bisect_public_query, meanshift_public_predict, affinity_public_predict,
     BISECT_PUBLIC_PREDICT, BISECT_PUBLIC_TRANSFORM, BISECT_PUBLIC_SCORE, CENTERS_PUBLIC_PREDICT,
 )
-from bindings.operation_names_xc import XC_OPN_FAMILY_XC_VARIANTS_PREDICT, XC_OPN_FAMILY_XC_VARIANTS_TRANSFORM
+from core.operation_names_xc import XC_OPN_FAMILY_XC_VARIANTS_PREDICT, XC_OPN_FAMILY_XC_VARIANTS_TRANSFORM
 from cluster.cluster_door_run import cluster_query_variants, cluster_unknown_code
 
 

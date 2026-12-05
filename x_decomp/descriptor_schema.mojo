@@ -119,7 +119,7 @@ comptime XD_DEV_LU_FACTOR = 67    # a: [a, lu, piv(int32), info] i: [ia, ilu, ip
 comptime XD_DEV_LU_SOLVE = 68     # a: [b, x] i: [ilu, ipv, ia, n, nrhs, refine]        (LU_RESIDENT_ENTRIES)
 comptime XD_RANDOMIZED_SVD = 69   # a: [x, u, s, vt] i: [rows, cols, nc, oversamples, iterations, auto, transpose, flip_sign, seed, deferred, x id, u id, s id, vt id] (an id >= 0, lane vdf-linalg7: that pool id in place of the address, which is unread; GPU images only)
 # lane entangled-kits (2026-11-12): the order_small doors the linalg kit
-# (bindings/linalg_ops_kit_run.mojo) called as Python entries
+# (core/linalg_ops_kit_run.mojo) called as Python entries
 # (`x_decomp_order_small`, `x_decomp_dev_order_small`), appended.
 comptime XD_ORDER_SMALL = 70      # a: [x, dst] i: [n]
 comptime XD_DEV_ORDER_SMALL = 71  # i: [x, dst, n]

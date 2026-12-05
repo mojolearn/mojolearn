@@ -30,7 +30,7 @@ class _RandomProjection(_DeviceDoor, _Base):
 
 
     # The fitted matrix lives in the native owner's `_rp_components` field
-    # (a view of the XDecomp member state's block, providers/python/member_xdecomp_boundary_door.mojo
+    # (a view of the XDecomp member state's block, bindings/member_xdecomp_boundary_door.mojo
     # `rp_public_*`); reading, assigning and pickling it are each
     # one native call.
     @property

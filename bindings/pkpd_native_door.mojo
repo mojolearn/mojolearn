@@ -23,10 +23,10 @@ from bindings.py_balanced import py_call, py_type
 from bindings.admitted_input_unpack import AdmittedBuf, admit_typed, admitted_zeros
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.operation_names_pkpd import PKPD_OPN_FAMILY_PK_EXPM, PKPD_OPN_FAMILY_PK_EXPM_MULTIPLY
-from providers.python.estimator_binding_pyapi_door import estimator_binding_device
-from providers.python.function_device_boundary_door import function_device_admit
+from bindings.estimator_binding_pyapi_door import estimator_binding_device
+from bindings.function_device_boundary_door import function_device_admit
 from core.function_device import FunctionDevice, function_device_default
-from providers.python.neural_descriptor_pyapi_door import (
+from bindings.neural_descriptor_pyapi_door import (
     NeuralDescriptorProvider, neural_descriptor_entry, neural_descriptor_connect_factory_once,
 )
 from pkpd.pkpd_api import PKPD_ABI, PKPD_COUNT, PkpdDriver, PkpdSimRequest

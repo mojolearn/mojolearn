@@ -3,7 +3,7 @@
 # stream synchronization remain in the same x_prep exported implementations.
 from bindings.native_array_storage_door import native_array_empty, native_array_zeros
 from bindings.native_loaded_module_door import native_loaded_module
-from bindings.x_prep_native_owner_run import xprep_r3, XprepInput, XprepRunInput, XprepRoute, XprepCaps, xprep_execute, xprep_release, XPREP_OWNER_NATIVE
+from core.x_prep_native_owner_run import xprep_r3, XprepInput, XprepRunInput, XprepRoute, XprepCaps, xprep_execute, xprep_release, XPREP_OWNER_NATIVE
 from std.time import perf_counter_ns
 from std.memory import ArcPointer
 from std.python import Python, PythonObject
@@ -14,7 +14,7 @@ from bindings.sequential_admission_door import sequential_admit_value
 from bindings.x_prep_native_inputs_door import _dense_values, _values, _rows_fields
 from bindings.py_cpython_table import cpython_table
 from bindings.arena_scope_door import arena_scope_active, arena_cache_slot, arena_cache_drop_inout
-from bindings.arena_cache_run import arena_scope_cache, arena_scope_cache_found, arena_scope_floor
+from core.arena_cache_run import arena_scope_cache, arena_scope_cache_found, arena_scope_floor
 from core.arena_state import ARENA_CACHES, ARENA_HANDLE_NONE, DeviceCacheState, arena_handle
 
 from std.python._cpython import GILReleased

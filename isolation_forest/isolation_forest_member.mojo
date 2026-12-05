@@ -95,7 +95,7 @@ from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_index, member_fold_take_f32,
     member_fold_store_ready,
 )
-from bindings.arena_cache_run import arena_cache_free
+from core.arena_cache_run import arena_cache_free
 from core.member_families import MEMBER_FAMILY_ISOLATION_FOREST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report

@@ -32,8 +32,8 @@ Python storage objects and records; per member call: the same `member_call`.
 """
 from std.ffi import external_call, c_size_t
 from core.member_abi import MemberPlan, MemberCall, member_call, MEMBER_I64
-from bindings.prep_encode_prog_run import EncProgram
-from bindings.x_prep_native_owner_run import XprepRunInput
+from core.prep_encode_prog_run import EncProgram
+from core.x_prep_native_owner_run import XprepRunInput
 from core.prep_x_record import (
     PrepXHeld, _resident_of, _fold_rows, _execute_at, _enc_arena_words, _PUT_WORDS,
     PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH, PREP_ROUTE_RANGES, PREP_ROUTE_DEV_PUT, PREP_ROUTE_TAKE_ROWS,

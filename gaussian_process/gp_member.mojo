@@ -129,7 +129,7 @@ from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_f32, member_fold_take_into,
     member_fold_store_ready,
 )
-from bindings.arena_cache_run import arena_cache_free, arena_store_read
+from core.arena_cache_run import arena_cache_free, arena_store_read
 from core.member_families import MEMBER_FAMILY_GP
 from core.member_notices import member_notice_add, MEMBER_NOTICE_GP_RIDGE, MEMBER_NOTICE_WORDS
 from core.native_descriptor_abi import NativeDescriptorError

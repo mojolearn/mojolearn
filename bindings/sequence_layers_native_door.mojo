@@ -12,15 +12,15 @@ from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_contai
 from bindings.py_typed_call import py_call_typed
 from bindings.mode_metadata_native_door import _fields, _class_fields
 from training.optimizer_input_plan import same_shape
-from providers.python.array_layout_boundary_pack import native_shape_pack
+from bindings.array_layout_boundary_pack import native_shape_pack
 from bindings.optimizer_device_native_door import device_shape, shape_count
 from bindings.optimizer_admission_door import opt_scalar
 from bindings.sequence_optimizer_native_door import seq_binding, seq_device_bound, seq_device_refuse_resident
-from providers.python.function_device_boundary_door import function_device_admit
+from bindings.function_device_boundary_door import function_device_admit
 from bindings.sequence_device_native_unpack import seq_device_make
 from bindings.classical_arrays_door import classical_address
 from bindings.classical_attributes_door import classical_connect_numpy
-from providers.python.sequence_layer_buffer_pyapi_unpack import SequenceFloatBuffer, SequenceResidentSnapshot, _array, _array_unfilled
+from bindings.sequence_layer_buffer_pyapi_unpack import SequenceFloatBuffer, SequenceResidentSnapshot, _array, _array_unfilled
 from bindings.optimizer_keys_unpack import (
     OPTIMIZER_OPN_SEQLN_BACKWARD,
     OPTIMIZER_OPN_SEQLN_DEVICE_IO,

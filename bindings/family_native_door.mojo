@@ -19,10 +19,10 @@
 #   bindings/classical_linalg_door.mojo    FR_CHOL, FR_LOW, FR_LINALG_OPS
 #   bindings/classical_parallel_door.mojo  FR_PAR_PUBLIC, FR_PAR_RUN
 # `classical_native_call` picks the door from the owner word
-# (bindings/native_operation_codes.mojo `family_owner_door`), so an owner of
+# (core/native_operation_codes.mojo `family_owner_door`), so an owner of
 # another door never reaches this file; if one does (a direct call of this
 # binding's entry), it is refused as an unknown family operation.
-from providers.python.estimator_binding_pyapi_door import estimator_arguments
+from bindings.estimator_binding_pyapi_door import estimator_arguments
 from std.python import PythonObject
 from bindings.py_balanced import py_type, py_get
 from bindings.family_common_pack import family_call
@@ -30,7 +30,7 @@ from bindings.kernel_methods_native_door import kernel_methods_operation, kernel
 from bindings.svm_mixture_native_door import svm_mixture_operation, svm_mixture_unknown_operation
 from bindings.svc_native_pack import svc_operation, svc_unknown_operation
 from bindings.gp_native_pack import gp_operation, gp_unknown_operation
-from bindings.native_operation_codes import (
+from core.native_operation_codes import (
     family_route, family_route_owner, family_route_pre, OP_LEAF_NONE,
     FR_PRE_SVM, FR_PRE_X_NEIGHBORS,
     FR_KM, FR_SVM, FR_MSEL, FR_SVC, FR_GP, FR_MANI)

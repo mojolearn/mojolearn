@@ -2,7 +2,7 @@
 # The LDA owner reads only connected native class storage and admitted values.
 from std.math import isfinite, floor
 from bindings.native_loaded_module_door import native_loaded_module
-from providers.python.device_route_boundary_door import device_admit
+from bindings.device_route_boundary_door import device_admit
 from x_prep.transport_abi import xp_vendor_word
 from bindings.prep_classify_common_door import cls_builtins
 from std.python import Python, PythonObject
@@ -13,7 +13,7 @@ from bindings.classifier_public_lifecycle_door import classifier_label_list
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.classical_labels_door import _flatten_labels, labels_shape_of
 from bindings.classical_exceptions_door import classical_not_fitted_class
-from providers.python.linear_metadata_boundary_door import classical_is_fitted
+from bindings.linear_metadata_boundary_door import classical_is_fitted
 from bindings.optimizer_public_words_unpack import stash_python_error
 from bindings.metrics_native_support_door import metric_float, metric_is_real, metric_is_integral, metric_warn
 from bindings.classical_warnings_unpack import COLUMN_WARNING, _warning_category

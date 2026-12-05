@@ -33,11 +33,11 @@ from core.native_scalar_decode import NativeRealBits, native_scalar_real
 from bindings.mode_metadata_native_door import _fields
 from bindings.host_inference_scalars_door import host_inference_scalar
 from bindings.native_loaded_module_door import NativeModules, native_loaded_module
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
-from providers.python.resample_resident_pyapi_door import rs_resident, rs_resident_slot
-from providers.python.resample_public_pyapi_pack import resample_arguments, resample_result_initialize, resample_result_layout
-from providers.python.resample_rows_operation_pyapi_pack import resample_rows_operation
-from bindings.operation_names_linops import (
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
+from bindings.resample_resident_pyapi_door import rs_resident, rs_resident_slot
+from bindings.resample_public_pyapi_pack import resample_arguments, resample_result_initialize, resample_result_layout
+from bindings.resample_rows_operation_pyapi_pack import resample_rows_operation
+from core.operation_names_linops import (
     LINOPS_OPN_FAMILY_RS_RESULT_INITIALIZE, LINOPS_OPN_FAMILY_RS_RESAMPLE, LINOPS_OPN_FAMILY_RS_BOOTSTRAP,
     LINOPS_OPN_FAMILY_RS_PERMUTATION_TEST, LINOPS_OPN_FAMILY_RS_MONTE_CARLO_INTEGRATE,
     LINOPS_OPN_FAMILY_RS_RESAMPLE_INDICES)
@@ -56,7 +56,7 @@ from bindings.family_common_pack import (
 )
 from bindings.linalg_ops_buffers_unpack import lin_truth
 from bindings.admitted_input_unpack import AdmittedBuf, AdmittedTypedPin, admitted_typed_once, admitted_typed_c, admitted_zeros, admitted_shape_tuple
-from bindings.tensor_view import TensorView
+from core.tensor_view import TensorView
 from bindings.linalg_keys_unpack import linalg_keys
 
 
@@ -71,8 +71,8 @@ comptime RS_OP_RESAMPLE_INDICES = 4
 comptime RS_OP_MONTE_CARLO = 5
 comptime RS_OP_NUMERIC_MODE = 6
 #: lane gd-rf-resample: 7 the image's resident store route word
-#: (providers/python/resample_resident_pyapi_door.mojo RS_OP_STORE_ROUTE),
-#: 8 the row resample (providers/python/resample_rows_pyapi_door.mojo).
+#: (bindings/resample_resident_pyapi_door.mojo RS_OP_STORE_ROUTE),
+#: 8 the row resample (bindings/resample_rows_pyapi_door.mojo).
 comptime RS_OPERATIONS = 9
 
 
@@ -109,7 +109,7 @@ def rs_run(provider: PythonObject, op: Int, addresses: List[Int], ints: List[Int
 
 
 # The `resident()` scope of these functions (lane gd-rf-resample): `rs_resident`
-# / `rs_resident_slot` in providers/python/resample_resident_pyapi_door.mojo,
+# / `rs_resident_slot` in bindings/resample_resident_pyapi_door.mojo,
 # shared with the row resample door.
 
 
@@ -544,7 +544,7 @@ def _rs_resample_indices(args: PythonObject, context: PythonObject) raises -> Py
 
 
 def rs_operation(operation: Int, var args: PythonObject, context: PythonObject) raises -> PythonObject:
-    # bw2-linalg: `operation` is a leaf code of bindings/operation_names_linops.mojo
+    # bw2-linalg: `operation` is a leaf code of core/operation_names_linops.mojo
     # (the per-argument data test made up to three String compares per argument).
     if operation == LINOPS_OPN_FAMILY_RS_RESULT_INITIALIZE:
         return resample_result_initialize(args, context)

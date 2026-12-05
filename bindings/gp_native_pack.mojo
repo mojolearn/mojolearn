@@ -4,15 +4,15 @@
 # The regressor's operations are bindings/gp_regressor_native_door.mojo's, the
 # classifier's bindings/gp_classifier_native_door.mojo's.
 from std.python import PythonObject
-from providers.python.estimator_binding_pyapi_door import estimator_binding_routed
+from bindings.estimator_binding_pyapi_door import estimator_binding_routed
 from bindings.gp_argument_pins_unpack import GPArgumentPins
-from providers.python.gpr_member_public_door import gp_regressor_operation
-from providers.python.gpc_member_public_door import gp_classifier_operation
+from bindings.gpr_member_public_door import gp_regressor_operation
+from bindings.gpc_member_public_door import gp_classifier_operation
 from bindings.gp_kernel_public_native_door import gp_kernel_operation
-from providers.python.gp_public_lifecycle_pyapi_door import gp_public_operation
+from bindings.gp_public_lifecycle_pyapi_door import gp_public_operation
 
 
-from bindings.operation_names_gp import (
+from core.operation_names_gp import (
     GP_OPN_FAMILY_GP_GPR_FIT, GP_OPN_FAMILY_GP_GPC_LML, GP_OPN_FAMILY_GP_GPC_FIT, GP_OPN_FAMILY_GP_GPC_PREDICT,
     GP_OPN_FAMILY_GP_GPC_SCORE)
 
@@ -32,7 +32,7 @@ def gp_unknown_operation(operation: String) raises:
 
 def gp_operation(model: PythonObject, operation: Int, var args: PythonObject,
          context: PythonObject) raises -> PythonObject:
-    # bw2-core: `operation` is the leaf code of bindings/operation_names_gp.mojo
+    # bw2-core: `operation` is the leaf code of core/operation_names_gp.mojo
     # (kernel codes, then regressor, then classifier), resolved once by the
     # family door; the owner is a range test (it was three prefix tests on the
     # name String, then each owner's exact-name chain).

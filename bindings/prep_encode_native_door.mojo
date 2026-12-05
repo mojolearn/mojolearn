@@ -36,20 +36,20 @@ from bindings.prep_encode_cats_unpack import (
 )
 # Lane pyout-w5-L6 (wave 5b): OrdinalEncoder / OneHotEncoder / TargetEncoder are the public adapters over the Prep
 # member kinds 10 / 11 / 12; TargetEncoder's parameter check moved to its UNPACK leaf (imported back).
-from providers.python.prep_encoder_public_door import encoder_public_fit, encoder_public_transform, encoder_public_inverse
-from providers.python.prep_target_public_door import target_public_fit, target_public_transform
+from bindings.prep_encoder_public_door import encoder_public_fit, encoder_public_transform, encoder_public_inverse
+from bindings.prep_target_public_door import target_public_fit, target_public_transform
 from bindings.prep_target_unpack import _target_check
 from core.prep_member import PREP_KIND_ORDINAL, PREP_KIND_ONEHOT
-from providers.python.prep_imputer_public_door import imputer_public_fit, imputer_public_transform
-from providers.python.prep_spline_public_door import spline_public_fit, spline_public_transform
-from providers.python.prep_kbins_public_door import kbins_public_fit, kbins_public_transform, kbins_public_inverse
+from bindings.prep_imputer_public_door import imputer_public_fit, imputer_public_transform
+from bindings.prep_spline_public_door import spline_public_fit, spline_public_transform
+from bindings.prep_kbins_public_door import kbins_public_fit, kbins_public_transform, kbins_public_inverse
 from bindings.x_prep_native_owner_door import xprep_storage, xprep_take, xprep_values, xprep_run_records, xprep_caps
-from bindings.prep_encode_prog_run import (
+from core.prep_encode_prog_run import (
     EncProgram, OUT_MIN_WORDS, OUT_MARK,
     enc_col_stats)
-from bindings.prep_encode_kbins_run import enc_seed_words
-from bindings.prep_encode_target_run import target_fold_table_clear, target_fold_sizes
-from bindings.prep_encode_cats_run import (
+from core.prep_encode_kbins_run import enc_seed_words
+from core.prep_encode_target_run import target_fold_table_clear, target_fold_sizes
+from core.prep_encode_cats_run import (
     CatFit, CatFitPlan, CatBlock, CAT_FIT_UNIQUE, CAT_FIT_SCAN, CAT_FIT_PACK_SORT,
     CAT_FIT_PACK_PRESENT, cat_fit_stage, cat_auto_held)
 # Lane L6g: the public score functions run on the Select member (`prep_encode_scores_call`).
@@ -62,13 +62,13 @@ from core.select_member import (
 )
 # The functions' route, once per call: the x_prep transport's and this image's Select member (audit lane A6g item 4a,
 # wave 7b PREP-IMG).
-from providers.python.member_prep_route_unpack import prep_function_route
-from providers.python.prep_binarizer_public_door import prep_record_x, prep_member_call_pinned
-from bindings.x_prep_native_owner_run import xprep_r3, XprepCaps
+from bindings.member_prep_route_unpack import prep_function_route
+from bindings.prep_binarizer_public_door import prep_record_x, prep_member_call_pinned
+from core.x_prep_native_owner_run import xprep_r3, XprepCaps
 from bindings.public_lifecycle_owner_door import lifecycle_begin, lifecycle_end, lifecycle_complete, lifecycle_result
 from bindings.classical_validate_unpack import classical_estimator_name
 from bindings.prep_stateless_native_door import _name
-from providers.python.select_public_door import kbest_public_fit
+from bindings.select_public_door import kbest_public_fit
 from bindings.prep_stateless_words_unpack import _int_like, _repr, _fam
 from bindings.classical_labels_door import labels_address, classical_encode_labels
 from bindings.admitted_input_unpack import admit_f32, admit_ids, admitted_vector
@@ -291,7 +291,7 @@ def _default_mode(context: PythonObject) raises -> PythonObject:
 # same route order, `cat_fit_stage`, `cat_auto_held` and `cat_auto_state` over the same words). Audit lane A6g had
 # restored them as mutual_info's door route for a process without the preprocessing image; wave 7b PREP-IMG deletes
 # them again: that process runs the Select member compiled into this image
-# (providers/python/member_prep_route_unpack.mojo `prep_function_route`). Whole-repo rg: no other caller.
+# (bindings/member_prep_route_unpack.mojo `prep_function_route`). Whole-repo rg: no other caller.
 # Recoverable at 468a09839f.
 
 # Lane pyout-w5-L6: `_f32_array` moved unchanged to bindings/prep_encode_cats_pack.mojo. Wave 5b: its last users
@@ -319,14 +319,14 @@ def _default_mode(context: PythonObject) raises -> PythonObject:
 # other caller; recoverable at 9c992b02ff): `_fit_infrequent`, `_num_text`, `_auto_run`, `_auto_fit`,
 # `_ordinal_fit`, `_ordinal_transform`, `_ordinal_inverse`, `_grouped_sizes`, `_set_drop_idx`, `_onehot_drops`,
 # `_onehot_widths`, `_onehot_widths_of`, `_onehot_fit`, `_onehot_transform`, `_onehot_inverse`, `_bad_rows`. The
-# encoders are the public adapter providers/python/prep_encoder_public_door.mojo over the Prep member kinds 10 / 11
+# encoders are the public adapter bindings/prep_encoder_public_door.mojo over the Prep member kinds 10 / 11
 # (core/prep_member.mojo `_fit_encoder`, `_transform_ordinal`, `_inverse_ordinal`, `_transform_onehot`,
 # `_inverse_onehot`: the same typed stage builders, programs and arenas); `_onehot_caller_location` and the
 # warning moved there, `_onehot_drops` and `_num_text` too.
 
 
 # ---------------------------------------------------------------- TargetEncoder
-# Lane pyout-w5-L6 (wave 5b): TargetEncoder is the public adapter providers/python/prep_target_public_door.mojo over
+# Lane pyout-w5-L6 (wave 5b): TargetEncoder is the public adapter bindings/prep_target_public_door.mojo over
 # the Prep member kind 12 (core/prep_member.mojo `_fit_target`, `_transform_target`: the same typed builders,
 # programs and arenas). Deleted here (whole-repo rg: no other caller; recoverable at this commit's parent):
 # `_target_transform`, `_all_integral` (the member's `_target_integral`), `_target_info` (split around that test:
@@ -340,7 +340,7 @@ def _default_mode(context: PythonObject) raises -> PythonObject:
 # ---------------------------------------------------------------- SplineTransformer
 # Lane pyout-w5-L6: `_spline_fit` (the knots program, fused with the apply for fit_transform) and `_no_nan` moved
 # into the Prep member (core/prep_member.mojo `_fit_spline`, `_spline_no_nan_at`); SplineTransformer's public door
-# is providers/python/prep_spline_public_door.mojo `spline_public_fit` (fit and the fused fit_transform).
+# is bindings/prep_spline_public_door.mojo `spline_public_fit` (fit and the fused fit_transform).
 
 
 # ---------------------------------------------------------------- TargetEncoder fit
@@ -435,7 +435,7 @@ def _target_splitter_folds(model: PythonObject, x: PythonObject, y: PythonObject
 # ---------------------------------------------------------------- SelectKBest
 # Lane pyout-w5-L6: SelectKBest's fit (`_select_fit`, with its `_score_words` and `_topk_from`) moved into the Select
 # member (core/select_member.mojo kind 1: `_fit_kbest`, `_fit_kbest_mi`); its public door is
-# providers/python/select_public_door.mojo `kbest_public_fit`. Lane L6g: `prep_encode_scores_call` runs the public
+# bindings/select_public_door.mojo `kbest_public_fit`. Lane L6g: `prep_encode_scores_call` runs the public
 # score functions' requests on that member (its `_kbest_stage`, SELECT_KBEST_SCORE_COUNT). Audit lane A6g had
 # restored the door's own route (`_scores_door`, `_scores_classif`, `_pearson`) for a process where the preprocessing
 # image publishes no Select member; wave 7b PREP-IMG deletes it again (whole-repo rg: no other caller; recoverable at
@@ -655,15 +655,15 @@ def _fit(model: PythonObject, kind: String, values: PythonObject, weights: Pytho
     # `_encode_dispatch` through their public adapter, never here.
     if kind == "simple_imputer":
         # Lane pyout-w4g-L6: the public adapter over the Prep member (kind 7) on the view hold
-        # (providers/python/prep_imputer_public_door.mojo); the door's imputer programs moved into the member.
+        # (bindings/prep_imputer_public_door.mojo); the door's imputer programs moved into the member.
         imputer_public_fit(model, values, context)
     elif kind == "kbins":
         # Lane pyout-w4h-L6: the public adapter over the Prep member (kind 8) on the view hold
-        # (providers/python/prep_kbins_public_door.mojo); the door's kbins fit and transform programs moved into the member.
+        # (bindings/prep_kbins_public_door.mojo); the door's kbins fit and transform programs moved into the member.
         kbins_public_fit(model, values, weights, context)
     elif kind == "spline":
         # Lane pyout-w4i-L6: the public adapter over the Prep member (kind 9) on the view hold
-        # (providers/python/prep_spline_public_door.mojo); lane pyout-w5-L6: the fused fit_transform too.
+        # (bindings/prep_spline_public_door.mojo); lane pyout-w5-L6: the fused fit_transform too.
         _ = spline_public_fit(model, values, weights, context, False)
     else:
         raise Error("TypeError: the native encode owner does not fit this class")
@@ -676,7 +676,7 @@ def _transform(model: PythonObject, kind: String, values: PythonObject, context:
         return kbins_public_transform(model, values, context)
     if kind == "ordinal":
         # Lane pyout-w5-L6: the public adapter over the Prep member (kind 10) on the category record hold
-        # (providers/python/prep_encoder_public_door.mojo; its `_check_width` first, as here before).
+        # (bindings/prep_encoder_public_door.mojo; its `_check_width` first, as here before).
         return encoder_public_transform(model, PREP_KIND_ORDINAL, values, context)
     if kind == "onehot":
         # Lane pyout-w5-L6: the public adapter over the Prep member (kind 11), as OrdinalEncoder's.
@@ -694,7 +694,7 @@ def _encode_dispatch(model: PythonObject, kind: String, operation: String, args:
     var result = PythonObject(None)
     if (operation == "fit" or operation == "fit_transform") and kind == "target":
         # TargetEncoder: fit(X, y); fit_transform(X, y, splits or None). Lane pyout-w5-L6 (wave 5b): the public
-        # adapter over the Prep member kind 12 (providers/python/prep_target_public_door.mojo); the door's
+        # adapter over the Prep member kind 12 (bindings/prep_target_public_door.mojo); the door's
         # `_target_run` programs moved into the member. The parameter check, X's admission and a user splitter's
         # folds stay here, in their order.
         _target_check(py_fields(model), context)
@@ -716,7 +716,7 @@ def _encode_dispatch(model: PythonObject, kind: String, operation: String, args:
         _ = entries
     elif (operation == "fit" or operation == "fit_transform") and kind == "select_kbest":
         # SelectKBest: fit(X, y); fit_transform(X, y) keeps the support's columns. Lane pyout-w5-L6: the public
-        # adapter over the Select member kind 1 (providers/python/select_public_door.mojo); the door's `_select_fit`
+        # adapter over the Select member kind 1 (bindings/select_public_door.mojo); the door's `_select_fit`
         # and its fit_transform gather moved into the member. The selection X was admitted on is handed in.
         var entries = scaler_entries(model, _default_mode(context), context)
         var values = xprep_values(args[0], entries, context)
@@ -751,7 +751,7 @@ def _encode_dispatch(model: PythonObject, kind: String, operation: String, args:
         elif encoder:
             # Lane pyout-w5-L6: OrdinalEncoder / OneHotEncoder fit and fit_transform (the C08 route among them: the
             # fit's codes are the transform's, OneHotEncoder bit 2, OrdinalEncoder bit 4, categories='auto') are the
-            # public adapter over the Prep member kinds 10 / 11 (providers/python/prep_encoder_public_door.mojo), on
+            # public adapter over the Prep member kinds 10 / 11 (bindings/prep_encoder_public_door.mojo), on
             # this image selection; it returns the model, or the encoded rows of fit_transform.
             result = encoder_public_fit(model, PREP_KIND_ORDINAL if kind == "ordinal" else PREP_KIND_ONEHOT, values,
                                         entries, context, operation == "fit_transform")

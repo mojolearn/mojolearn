@@ -5,7 +5,7 @@ These are boundary controls, not proof that sys.setprofile observes native
 C-API calls. Numerical/native handle contracts have separate Mojo fixtures.
 
 An estimator admits its connection ONCE, when its device route is resolved
-(its first operation; providers/python/linear_route_boundary_door.mojo). A
+(its first operation; bindings/linear_route_boundary_door.mojo). A
 substitute placed in the editable entry dictionary is therefore refused by
 the next estimator that resolves a route there, and an estimator whose route
 is already resolved keeps running on the images it admitted: the edited

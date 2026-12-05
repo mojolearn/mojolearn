@@ -48,8 +48,8 @@ from bindings.classical_pandas_door import classical_admit_value
 from bindings.host_inference_scalars_door import host_inference_scalar
 from bindings.lof_provider_unpack import LofConnection
 from bindings.fingerprint_input_unpack import FpInput, fp_input
-from providers.python.estimator_binding_pyapi_door import estimator_arguments
-from providers.python.x_neighbors_descriptor_pyapi_door import xn_admit_arguments
+from bindings.estimator_binding_pyapi_door import estimator_arguments
+from bindings.x_neighbors_descriptor_pyapi_door import xn_admit_arguments
 from neighbors.radius_run import radius_widen_run
 from neighbors.fp_run import (
     FpRows, fp_knn_metric_word, fp_admit_run, fp_fitted_width_check, fp_neighbors_check, fp_knn_fitted_run,

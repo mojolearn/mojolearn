@@ -57,7 +57,7 @@ def test_aux_operations_exist_on_both_targets_with_capability_bits():
 
 def test_exports_registered_on_both_bindings_and_listed():
     surface = _read('python/mojolearn/_surface_neighbors.py')
-    execute = _read('providers/python/x_neighbors_descriptor_pyapi_door.mojo')
+    execute = _read('bindings/x_neighbors_descriptor_pyapi_door.mojo')
     for suffix in ('', '_host'):
         binding = _read(f'bindings/_mojolearn_x_neighbors{suffix}.mojo')
         for name, _, _, export, _ in NEW:
@@ -91,7 +91,7 @@ def test_fused_doors_keep_the_op_chain_fallback():
     # Wave 5 (lane typed-core-L4): the public query runs in the XNEIGHBORS member. The adapter's UNPACK
     # reads the image's dense-proba operation into the state's word [12] (fit and the hold's import),
     # and the member's query request carries it to the same typed RUN on the connected entry.
-    adapter = _read('providers/python/xneighbors_public_door.mojo')
+    adapter = _read('bindings/xneighbors_public_door.mojo')
     assert adapter.count('var dense = (not knn) and lp_dense_available(binding)') == 2
     member = _read('core/xneighbors_member.mojo')
     assert 'slot[].lp_fused = words[12] != 0.0' in member

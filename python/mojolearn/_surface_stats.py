@@ -31,7 +31,7 @@ FAMILIES = (
                  "false_discovery_control", "multipletests"),
         display="statistical tests and multiple-testing corrections",
         host_modules=(
-            "bindings/stats_family_door.mojo", "bindings/stats_tests_native_door.mojo", "bindings/stats_tests_run.mojo",
+            "bindings/stats_family_door.mojo", "bindings/stats_tests_native_door.mojo", "x_prep/stats_tests_run.mojo",
             "core/tails64.mojo", "core/padjust64.mojo",
         ),
         exports=(

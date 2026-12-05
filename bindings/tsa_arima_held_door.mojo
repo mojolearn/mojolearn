@@ -18,7 +18,7 @@ from bindings.member_held_view_door import (
     member_held_object_view,
 )
 from bindings.member_held_owner_unpack import member_held_type_ready
-from providers.python.device_route_boundary_door import DeviceRouteOwner
+from bindings.device_route_boundary_door import DeviceRouteOwner
 from bindings.p3nc_fitted_freeze_unpack import fitted_is_freezable_any, fitted_freeze_any
 from bindings.tsa_hw_route_unpack import TsaHwCall
 from core.arima_run import arima_route_resident

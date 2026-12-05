@@ -15,7 +15,7 @@ from x_linear.ops_entry_device import (
     xl_decision_device_run, xl_decision_codes_device_run, xl_decision_rows_device_run, xl_huber_out_device_run,
     xl_class_prep_device_run, xl_spearman_device_run, xl_best_alpha_run,
 )
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from x_linear.tsqr_descriptor_device import X_LINEAR_TSQR_DEVICE_API
 from core.experiment_guards_linear import LINEAR_GUARDS_OK
 from bindings.device_plan_binding_pack import device_plan_log_binding, device_plan_native_api_v1_binding
@@ -24,7 +24,7 @@ from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
-from providers.python.core_py2mojo_rows_pyapi_pack import py2mojo_rows_device_binding
+from bindings.core_py2mojo_rows_pyapi_pack import py2mojo_rows_device_binding
 from core.py2mojo_linear import py2mojo_linear_flags
 from x_linear.device import linear_ctx as _p2m_ctx
 from core.accelerator_target import TARGET_HAS_APPLE_GPU

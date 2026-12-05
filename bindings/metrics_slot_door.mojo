@@ -39,14 +39,14 @@ from x_prep.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS
 from bindings.py_balanced import py_item, py_type, py_call
 from bindings.classical_arrays_door import classical_address
 from bindings.metric_resident_source_door import metric_resident_owner
-from bindings.arena_prog_run import metric_input_temp, metric_input_source
+from core.arena_prog_run import metric_input_temp, metric_input_source
 from bindings.metrics_keys_unpack import metrics_keys
 from bindings.x_prep_native_owner_door import XprepResident, xprep_resident, xprep_resident_none
-from bindings.arena_cache_run import arena_scopes_live
+from core.arena_cache_run import arena_scopes_live
 from bindings.x_prep_native_inputs_door import _rows_fields
 from bindings.family_common_pack import family_call
 from bindings.mcls_common_unpack import mc_entry, mc_class_list
-from bindings.metric_store_refusal import metric_store_refusal
+from core.metric_store_refusal import metric_store_refusal
 from metrics.slot_ops import MS_ENCODE_PAIR, MS_GATHER
 from core.cast_in import CAST_KIND_SIGNED
 

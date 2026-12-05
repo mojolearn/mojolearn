@@ -32,7 +32,7 @@ def test_mcd_step_cost() raises:
     for i in range(n * d):
         var u = splitmix64_next(state) >> 40  # 24 bits
         X.d[i] = Float32(Float64(Int(u)) / 8388608.0 - 1.0)
-    # the binding's plan (bindings/mcd_run.mojo mcd_fit_run, n > 500)
+    # the binding's plan (core/mcd_run.mojo mcd_fit_run, n > 500)
     var n_sub = n // 300
     var n_ss = n // n_sub
     var n_m = min(1500, n)

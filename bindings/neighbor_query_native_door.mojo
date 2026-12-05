@@ -22,7 +22,7 @@ from bindings.sequential_admission_door import _ordinary_torch
 from bindings.native_torch_admission_door import native_torch_numpy
 from bindings.sequential_inputs_door import sequential_input, sequential_sequence
 from bindings.family_common_pack import family_array, family_call, family_call_kw
-from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin, array_shape_once, array_metadata_once, array_python_shape
+from bindings.array_metadata_pyapi_door import ArrayMetadata, ArrayPin, array_shape_once, array_metadata_once, array_python_shape
 from core.cast_in import CAST_KIND_FLOAT, CAST_KIND_SIGNED
 from bindings.neighbors_knn_native_door import knn_door, knn_state_values, knn_state_unchanged
 from bindings.neighbors_ann_native_door import _ivf_metric, ivf_member_plan, IVF_QUERY_STATE_SLOT
@@ -48,8 +48,8 @@ from bindings.parallel_public_result_door import parallel_public_result
 from bindings.public_result_door import _outside
 from bindings.p3nc_fitted_freeze_unpack import fitted_is_freezable, fitted_freeze
 from bindings.py_optional import py_present
-from providers.python.estimator_binding_pyapi_door import estimator_binding_routed
-from providers.python.x_neighbors_admission_pyapi_door import xn_module
+from bindings.estimator_binding_pyapi_door import estimator_binding_routed
+from bindings.x_neighbors_admission_pyapi_door import xn_module
 from bindings.radius_estimators_door import radius_estimator_query
 from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_DEFAULT_TYPE, ERR_IMPORT, ERR_PENDING, ERR_RUNTIME, ERR_TYPE
 from bindings.py_scalars import builtin_types

@@ -20,7 +20,7 @@ from std.memory import bitcast
 from core.native_descriptor_abi import NativeDescriptorError
 from core.neural_descriptor_run import NeuralDescriptorRecord
 from core.native_descriptor_call import native_descriptor_report
-from bindings.parallel_byte_native_run import (
+from core.parallel_byte_native_run import (
     ParallelByteSession, PARALLEL_SCHEDULE_OPERATIONS, PARALLEL_REPLICA, PARALLEL_MODEL_POOL,
     PARALLEL_OP_CLOSE, PARALLEL_OP_OPEN, PARALLEL_OP_STEP, PARALLEL_OP_EXPORT, PARALLEL_OP_ROLLBACK,
     PARALLEL_OP_OWNERSHIP, PARALLEL_OP_SET_LR, PARALLEL_OP_SHARD_GRADIENT, PARALLEL_OP_APPLY_GRADIENT,

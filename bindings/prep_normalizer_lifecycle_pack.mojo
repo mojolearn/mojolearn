@@ -15,10 +15,10 @@ from bindings.optimizer_public_words_unpack import stash_python_error
 from bindings.metrics_native_support_door import metric_warn
 from bindings.parallel_public_result_door import parallel_public_result
 from bindings.prep_entry_cache_unpack import prep_mode_checked
-from providers.python.prep_transform_pyapi_unpack import prep_transform_snapshot
-from providers.python.prep_transform_pyapi_pack import prep_transform_values
-from providers.python.array_metadata_pyapi_door import ArrayPin
-from providers.python.prep_normalizer_public_door import normalizer_member_transform
+from bindings.prep_transform_pyapi_unpack import prep_transform_snapshot
+from bindings.prep_transform_pyapi_pack import prep_transform_values
+from bindings.array_metadata_pyapi_door import ArrayPin
+from bindings.prep_normalizer_public_door import normalizer_member_transform
 from core.shared_slot import SharedSlot
 
 
@@ -208,7 +208,7 @@ def _native_entries(mode: PythonObject, context: PythonObject) raises -> PythonO
 
 # Moved (lane pyout-w4e-L6): `_normalizer_apply` (the door's RUN) is the Prep member kind 3's transform
 # now (core/prep_member.mojo `_transform_stateless`, the same stage, layout, large-output rule and transport), called
-# through providers/python/prep_normalizer_public_door.mojo; recoverable at 582ee61be4.
+# through bindings/prep_normalizer_public_door.mojo; recoverable at 582ee61be4.
 
 
 def normalizer_transform(model: PythonObject, source: PythonObject, context: PythonObject) raises -> PythonObject:

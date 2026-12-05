@@ -42,7 +42,7 @@ def connect_cpu_device(context, cpu_entries):
     `device="cpu"` estimator first runs."""
     # glue: import-time registration, once per scaler context
     # The builtins module the shared compiled device check takes
-    # (providers/python/device_route_boundary_door.mojo `device_admit`): read
+    # (bindings/device_route_boundary_door.mojo `device_admit`): read
     # by the scaler doors only for a device that is not None and when an
     # estimator's route is resolved.
     import builtins

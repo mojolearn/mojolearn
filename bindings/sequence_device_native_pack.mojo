@@ -11,7 +11,7 @@ from bindings.native_loaded_module_door import native_loaded_module
 from bindings.optimizer_admission_door import opt_scalar, opt_value
 from bindings.optimizer_device_native_door import device_shape, shape_count
 from training.optimizer_input_plan import same_shape
-from providers.python.array_layout_boundary_pack import native_shape_pack
+from bindings.array_layout_boundary_pack import native_shape_pack
 from bindings.sequence_optimizer_native_door import seq_binding, seq_device, seq_device_get, seq_cast
 from bindings.classical_arrays_door import classical_input, classical_typed, classical_address
 from bindings.classical_attributes_door import classical_connect_numpy
@@ -44,7 +44,7 @@ from bindings.sequence_ops_door import (
     SEQ_ROUTE_NATIVE, seq_ops_route, seq_tensor_new, seq_tensor_release, seq_tensor_put, seq_tensor_get,
     seq_tensor_clone,
 )
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_execute_id, neural_descriptor_provider_id
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_execute_id, neural_descriptor_provider_id
 from sequence.neural_model_dispatch import SEQ_TENSOR_FREE
 from bindings.py_c_entry import c_entry_args
 

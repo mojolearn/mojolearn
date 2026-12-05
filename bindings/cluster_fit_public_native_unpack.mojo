@@ -13,7 +13,7 @@
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from bindings.admitted_family_door import admit_family, admit_family_weights
-from providers.python.array_metadata_pyapi_door import ArrayPin
+from bindings.array_metadata_pyapi_door import ArrayPin
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.family_raw_attr_pack import family_raw_get, family_raw_get_or
 from bindings.py_balanced import py_call, py_type, py_contains, py_setattr, py_item
@@ -128,7 +128,7 @@ def _init_array(init: PythonObject, k: Int, d: Int, context: PythonObject) raise
 
 # ---------------------------------------------------------------- MeanShift
 # TOMBSTONE: MeanShiftFit, meanshift_fit_stage, meanshift_fit_call (the MeanShift door's fit UNPACK and typed call)
-# deleted by lane typed-core-L4 wave 4e: providers/python/member_xcluster_public_door.mojo `meanshift_public_fit`
+# deleted by lane typed-core-L4 wave 4e: bindings/member_xcluster_public_door.mojo `meanshift_public_fit`
 # reads in this order and fits through the x_cluster member; recoverable at its parent commit.
 
 
@@ -170,13 +170,13 @@ def _optics_metric(model: PythonObject, context: PythonObject) raises -> OpticsM
 
 # ---------------------------------------------------------------- AffinityPropagation
 # TOMBSTONE: AffinityFit, affinity_fit_stage, affinity_fit_call (the AffinityPropagation door's fit UNPACK and typed
-# call) deleted by lane typed-core-L4 wave 4e: providers/python/member_xcluster_public_door.mojo
+# call) deleted by lane typed-core-L4 wave 4e: bindings/member_xcluster_public_door.mojo
 # `affinity_public_fit` reads in this order and fits through the x_cluster member; recoverable at its parent commit.
 
 
 # ---------------------------------------------------------------- MiniBatchKMeans
 # TOMBSTONE: MiniBatchFit, minibatch_fit_stage, minibatch_fit_call, MiniBatchPartial, minibatch_partial_stage,
 # minibatch_partial_call (the MiniBatchKMeans door's fit and partial_fit UNPACK and typed calls) deleted by lane
-# typed-core-L4 wave 4f: providers/python/member_xcluster_public_door.mojo `minibatch_public_fit` and
+# typed-core-L4 wave 4f: bindings/member_xcluster_public_door.mojo `minibatch_public_fit` and
 # `minibatch_public_partial_fit` read in this order and run through the x_cluster member (kind 0); recoverable at its
 # parent commit.

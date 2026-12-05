@@ -45,8 +45,8 @@ from bindings.linalg_dev_arrays_unpack import (
 from bindings.decomp_kit_native_door import decomp_kit_unpack, decomp_float, decomp_int, decomp_seed, decomp_seed_word
 from bindings.classical_arrays_door import classical_typed
 from bindings.linalg_keys_unpack import linalg_keys
-from bindings.decomp_kit_run import DKit
-from bindings.linalg_decomp_run import (
+from core.decomp_kit_run import DKit
+from core.linalg_decomp_run import (
     LstsqOut, ld_dev_solve_run, ld_dev_lstsq_run, ld_dev_rsvd_run, ld_dev_pair_route, ld_dev_qfix_route,
     ld_dev_pair_solve_route, ld_dev_lu_factor_pair_run, ld_dev_lu_factor_kit_run, ld_dev_lu_solve_on_pair_run,
     ld_dev_lu_solve_kit_run,
@@ -123,7 +123,7 @@ def solve_dev_call(args: PythonObject, device: FunctionDevice, held: PythonObjec
     var entries = ld_entries(device, args[2], context)
     var kit = decomp_kit_unpack(entries)
     try:
-        # RUN (bindings/linalg_decomp_run.mojo `ld_dev_solve_run`: the route words, the adoption of A and B and the
+        # RUN (core/linalg_decomp_run.mojo `ld_dev_solve_run`: the route words, the adoption of A and B and the
         # gesv / resident pair / kit solve sequence), one typed call with the GIL released.
         var solved: Tuple[Int, Int, Int] = (-1, 0, 2)
         var py = Python()
@@ -224,7 +224,7 @@ def randomized_svd_dev_call(args: PythonObject, device: FunctionDevice, held: Py
     var entries = ld_entries(device, args[8], context)
     var kit = decomp_kit_unpack(entries)
     try:
-        # RUN (bindings/linalg_decomp_run.mojo `ld_dev_rsvd_run`: M adopted, the three device outputs, the driver)
+        # RUN (core/linalg_decomp_run.mojo `ld_dev_rsvd_run`: M adopted, the three device outputs, the driver)
         var usv: Tuple[Int, Int, Int] = (-1, -1, -1)
         var py = Python()
         try:
@@ -318,7 +318,7 @@ def lu_factor_dev_call(args: PythonObject, device: FunctionDevice, held: PythonO
     var kit = decomp_kit_unpack(entries)
     try:
         var py = Python()
-        # the route word (bindings/linalg_decomp_run.mojo `ld_dev_pair_route`), read where the route words were read
+        # the route word (core/linalg_decomp_run.mojo `ld_dev_pair_route`), read where the route words were read
         var pair_route = ld_dev_pair_route(kit)
         var lu_out = lin_dev_new(tentries, held, [n, n], TRAIN_DEV_F32)
         var piv_out = lin_dev_new(tentries, held, List[Int](length=1, fill=n), TRAIN_DEV_I32)
@@ -401,7 +401,7 @@ def lu_solve_dev_call(args: PythonObject, device: FunctionDevice, held: PythonOb
     var kit = decomp_kit_unpack(entries)
     try:
         var py = Python()
-        # the route words (bindings/linalg_decomp_run.mojo), read where the route words were read
+        # the route words (core/linalg_decomp_run.mojo), read where the route words were read
         var pair_solve_route = ld_dev_pair_solve_route(kit)
         var qfix_route = ld_dev_qfix_route(kit)
         var dev = py_call(bi.getattr, pair, PythonObject("_dev"), PythonObject(None))

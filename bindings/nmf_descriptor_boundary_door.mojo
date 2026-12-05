@@ -14,14 +14,14 @@ from x_decomp.nmf_descriptor_boundary_run import (
 from bindings.py_provider_pins import ProviderPins, provider_word
 from bindings.py_balanced import py_call, py_get, py_type
 from bindings.native_class_admission_door import dict_keys_admitted, dict_keys_admit
-from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_factory_once
+from bindings.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_factory_once
 from bindings.nmf_keys_unpack import nmf_keys
 from bindings.decomp_device_route_door import (
     decomp_route_hit, decomp_route_keep, decomp_route_resolve_device, decomp_route_on_cpu_image,
     decomp_route_expected_vendor, decomp_route_mode, DecompRoute,
 )
 from bindings.py_balanced import py_item
-from providers.python.device_route_boundary_door import device_cpu_connect_late
+from bindings.device_route_boundary_door import device_cpu_connect_late
 
 
 comptime NMF_PROVIDER_PINS = SharedSlot[ProviderPins, "MojolearnNMFProviderPinsV1"]

@@ -1,5 +1,5 @@
---- a/providers/python/autograd_program_pyapi_door.mojo	2026-11-22 12:34:50
-+++ b/providers/python/autograd_program_pyapi_door.mojo	2026-11-22 12:34:55
+--- a/bindings/autograd_program_pyapi_door.mojo	2026-11-22 12:34:50
++++ b/bindings/autograd_program_pyapi_door.mojo	2026-11-22 12:34:55
 @@ -10,6 +10,7 @@
  from bindings.py_cpython_table import cpython_table
  from std.python._cpython import PyObjectPtr
@@ -7,7 +7,7 @@
 +from std.memory import bitcast
  from std.time import perf_counter_ns
  from sequence.exec_trait import Exec
- from providers.python.autograd_execution_profile_pyapi_pack import execution_profile_object
+ from bindings.autograd_execution_profile_pyapi_pack import execution_profile_object
 @@ -613,6 +614,14 @@
      var leaf_depth = -1
      _sequence_values(a, 0, dims, values, ids, integer, leaf_depth)

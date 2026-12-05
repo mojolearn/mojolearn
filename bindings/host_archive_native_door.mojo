@@ -37,7 +37,7 @@ from core.host_archive_gbdt import HostArchiveGBDT
 from std.collections import Dict
 from bindings.optimizer_public_words_unpack import stash_python_error
 from bindings.classical_archive_output_door import archive_member_pack, archive_numeric_pack
-from providers.python.array_layout_boundary_pack import native_shape_pack
+from bindings.array_layout_boundary_pack import native_shape_pack
 from core.native_archive_copy import archive_copy_bytes
 from core.native_archive_write import archive_contiguous_strides
 from core.native_archive_reader import (

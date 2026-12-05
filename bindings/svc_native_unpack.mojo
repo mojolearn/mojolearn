@@ -4,13 +4,13 @@
 # OneClassSVM): one native call per public method, reached from
 # bindings/family_native.mojo for every `family_svc_*` operation. The linear
 # machines are bindings/svc_linear_native_door.mojo, the kernel machines
-# bindings/svc_kernel_native.mojo, OneClassSVM providers/python/xneighbors_public_door.mojo (the XNEIGHBORS member).
+# bindings/svc_kernel_native.mojo, OneClassSVM bindings/xneighbors_public_door.mojo (the XNEIGHBORS member).
 from std.python import Python, PythonObject
 from bindings.svc_linear_native_door import svc_linear_operation
 from bindings.svc_kernel_native_door import svc_kernel_operation
-from providers.python.xneighbors_public_door import xn_ocsvm_public_operation
-from providers.python.svc_public_state_pyapi_pack import svc_public_state_operation
-from bindings.operation_names_svc import (
+from bindings.xneighbors_public_door import xn_ocsvm_public_operation
+from bindings.svc_public_state_pyapi_pack import svc_public_state_operation
+from core.operation_names_svc import (
     SVC_OPN_FAMILY_SVC_PUBLIC_SVR_SETSTATE, SVC_OPN_FAMILY_SVC_LINEAR_SVR_SCORE, SVC_OPN_FAMILY_SVC_SVR_VALIDATE,
     SVC_OPN_FAMILY_SVC_OCSVM_SCORE_SAMPLES,
 )

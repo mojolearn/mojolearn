@@ -37,5 +37,5 @@ def dbscan_array(shape: List[Int], typestr: String, context: PythonObject) raise
 # TOMBSTONE: `dbscan_mint` and `dbscan_reference_labels` (the per-model
 # resident reference owner's mint and query) deleted by lane typed-core-L4
 # wave 4c: DBSCAN predict is RUN by the density member state
-# (providers/python/member_density_boundary_door.mojo `dbscan_public_predict`).
+# (bindings/member_density_boundary_door.mojo `dbscan_public_predict`).
 # Restore: code recoverable at 1d40b36423 (git show 1d40b36423:bindings/dbscan_native_boundary_pack.mojo).

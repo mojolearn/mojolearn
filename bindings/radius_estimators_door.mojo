@@ -57,8 +57,8 @@ from bindings.neighbors_knn_native_door import (
     knn_clf_targets, knn_reg_targets, knn_resolve_weights, knn_member_kind, _knn_held,
     knn_radius_estimator_kind, _reduce, _class_name,
 )
-from providers.python.radius_public_lifecycle_pyapi_door import radius_settings, radius_fit_settings
-from providers.python.estimator_binding_pyapi_door import estimator_binding
+from bindings.radius_public_lifecycle_pyapi_door import radius_settings, radius_fit_settings
+from bindings.estimator_binding_pyapi_door import estimator_binding
 from neighbors.neighbors_knn_run import KNN_CODE_I32, KNN_REDUCE_MIN, knn_copy_proba_block
 from neighbors.radius_vote import radius_compact_count_run, radius_compact_run, rn_most_frequent_code
 # Lane L4f (wave 6): the vote on the estimator's member state (core/neighbors_member.mojo NB_QUERY_RADIUS_VOTE).

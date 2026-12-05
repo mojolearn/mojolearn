@@ -33,7 +33,7 @@ from bindings.declared_params_native_door import _release as _declared_release
 from bindings.umap_parameters_native_door import umap_parameters_fields, umap_neighbors_code
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from bindings.optimizer_public_words_unpack import optimizer_python_error, PYTHON_ERROR_PENDING
-from providers.python.device_route_boundary_door import device_admit_class
+from bindings.device_route_boundary_door import device_admit_class
 from bindings.py_c_entry import c_entry_args
 from bindings.py_scalars import builtin_types
 

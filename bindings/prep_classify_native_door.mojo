@@ -5,7 +5,7 @@
 # predict_proba, predict_log_proba, predict_joint_log_proba, score,
 # decision_function, transform and fit_transform is one call into
 # prep_classify_c, which runs the class's lifecycle and hands the operation to
-# its member adapter (providers/python/gnb_member_public_door.mojo,
+# its member adapter (bindings/gnb_member_public_door.mojo,
 # dnb_member_public_door.mojo, cat_member_public_door.mojo,
 # da_member_public_door.mojo: UNPACK, one member call over the x_prep programs
 # the old door built, PACK as views of the member state; lane typed-core-L2,
@@ -24,19 +24,19 @@ from bindings.classifier_public_lifecycle_door import classifier_after_fit
 from bindings.public_lifecycle_owner_door import lifecycle_begin, lifecycle_end, lifecycle_complete, lifecycle_result
 from bindings.public_lifecycle_owner_run import lifecycle_fitting
 from bindings.classical_validate_unpack import classical_estimator_name
-from providers.python.linear_metadata_boundary_door import classical_is_fitted
+from bindings.linear_metadata_boundary_door import classical_is_fitted
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.msel_fixed_owner_unpack import fixed_owner_context, fixed_owner_fields
 from bindings.msel_fixed_owner_pack import fixed_owner_set_params
 from bindings.public_result_door import _public_result, _predict_result
 from bindings.scaler_route_unpack import scaler_route_context, scaler_route_clear
-from providers.python.dnb_member_public_door import dnb_public_fit, dnb_public_partial_fit, dnb_public_query
-from providers.python.cat_member_public_door import cat_public_fit, cat_public_partial_fit, cat_public_query
-from providers.python.gnb_member_public_door import (
+from bindings.dnb_member_public_door import dnb_public_fit, dnb_public_partial_fit, dnb_public_query
+from bindings.cat_member_public_door import cat_public_fit, cat_public_partial_fit, cat_public_query
+from bindings.gnb_member_public_door import (
     gnb_public_fit, gnb_public_partial_fit, gnb_public_query,
     GNB_PREDICT, GNB_PROBA, GNB_LOG_PROBA, GNB_JOINT, GNB_SCORE,
 )
-from providers.python.da_member_public_door import da_public_fit, da_public_transform, da_public_query, DA_DECISION
+from bindings.da_member_public_door import da_public_fit, da_public_transform, da_public_query, DA_DECISION
 from bindings.x_prep_native_inputs_door import _rows_fields
 from bindings.arena_cache_release_door import arena_cache_release_operation
 from bindings.prep_classify_common_door import (
@@ -92,7 +92,7 @@ def _csr_route_ready(context: PythonObject) raises -> Bool:
 
 # Moved (not an experiment, no tombstone): LinearDiscriminantAnalysis / QuadraticDiscriminantAnalysis scoring
 # (predict, predict_proba, predict_log_proba, predict_joint_log_proba, score, decision_function) runs over the
-# Discriminant member, providers/python/da_member_public_door.mojo (lane typed-core-L2, wave 5). The door's
+# Discriminant member, bindings/da_member_public_door.mojo (lane typed-core-L2, wave 5). The door's
 # ScoreAttrs, _attr, _score_attrs, _proba64_on, _base_scores, _scores, _predict, _predict_proba,
 # _predict_log_proba, _joint_log_proba, _score and _decision_function are recoverable at the parent of the commit
 # that removed them.
@@ -102,14 +102,14 @@ def _csr_route_ready(context: PythonObject) raises -> Bool:
 
 
 # Moved (not an experiment, no tombstone): GaussianNB's fit, partial_fit and scoring run over its member,
-# providers/python/gnb_member_public_door.mojo (lane typed-core-L2, wave 4h). The door's `_gnb_publish`,
+# bindings/gnb_member_public_door.mojo (lane typed-core-L2, wave 4h). The door's `_gnb_publish`,
 # `_gnb_fit`, `_gnb_partial_fit` and the "gnb" fitted-block read of `_score_attrs` are recoverable at the parent
 # of the commit that removed them.
 
 
 # ---------------------------------------------------------------- discrete naive Bayes
 # Moved (not an experiment, no tombstone): MultinomialNB / BernoulliNB / ComplementNB fit, partial_fit, scoring
-# and their CSR route run over the NaiveBayes member, providers/python/dnb_member_public_door.mojo (lane
+# and their CSR route run over the NaiveBayes member, bindings/dnb_member_public_door.mojo (lane
 # typed-core-L2, wave 4i). The door's Counts, _prior_stages, _kind_word, _binarize, _fit_counts, _fit_counts_csr,
 # _check_nonnegative, _params, _no_partial, _dnb_fit, _dnb_partial_fit, _tail, _no_csr, the CSR branch of _scores
 # and the mnb / bnb / cnb reads of _score_attrs are recoverable at the parent of the commit that removed them.
@@ -135,7 +135,7 @@ def _resident_exit(scope: PythonObject, context: PythonObject) raises:
 
 
 # Moved (not an experiment, no tombstone): CategoricalNB fit, partial_fit and scoring run over the NaiveBayes member,
-# providers/python/cat_member_public_door.mojo (lane typed-core-L2, wave 4j). The door's _prev_block, _check_alpha,
+# bindings/cat_member_public_door.mojo (lane typed-core-L2, wave 4j). The door's _prev_block, _check_alpha,
 # DnbPrior, _dnb_prior, _resident_enter, _int_list, _cat_blocks, _cat_fit_programs, _cat_fit, _cat_fit_op,
 # _cat_partial_fit, _ncat_address, _score_refusals and the "cat" read of _score_attrs are recoverable at the parent
 # of the commit that removed them.
@@ -149,9 +149,9 @@ def _resident_exit(scope: PythonObject, context: PythonObject) raises:
 # fix-round2-host-20261024 (no Python in the runtime); code recoverable at
 # 809a28acb. Restore: none; no compiled covariance-estimator API exists.
 # (Its refusal guard `_estimator_covs` went with the door's discriminant fits, below: the refusal is
-# providers/python/member_discriminant_boundary_door.mojo `discriminant_member_words`, before any stage.)
+# bindings/member_discriminant_boundary_door.mojo `discriminant_member_words`, before any stage.)
 # Moved (not an experiment, no tombstone): LinearDiscriminantAnalysis and QuadraticDiscriminantAnalysis fit,
-# fit_transform and transform run over the Discriminant member, providers/python/da_member_public_door.mojo
+# fit_transform and transform run over the Discriminant member, bindings/da_member_public_door.mojo
 # (lane typed-core-L2, wave 5). The door's _estimator_covs, _prior_list, _sized_attr, _lda_publish_coef, _lda_fit,
 # _lda_cov_solver, _lda_transform and _qda_fit are recoverable at the parent of the commit that removed them.
 

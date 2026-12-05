@@ -24,11 +24,11 @@ from bindings.host_inference_scalars_door import host_inference_primitive_number
 from core.cast_in import CAST_KIND_SIGNED
 from core.host_finite_scan import host_all_finite_f32_strided
 from bindings.admitted_input_unpack import admitted_finite_refuse
-from providers.python.kernel_public_lifecycle_pyapi_unpack import kernel_public_finite, kernel_public_column_target
-from providers.python.kernel_method_descriptor_pyapi_door import kernel_method_provider, kernel_method_metadata
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_entry, neural_descriptor_provider_id
+from bindings.kernel_public_lifecycle_pyapi_unpack import kernel_public_finite, kernel_public_column_target
+from bindings.kernel_method_descriptor_pyapi_door import kernel_method_provider, kernel_method_metadata
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_entry, neural_descriptor_provider_id
 from bindings.py_balanced import py_type, py_get, py_contains, py_fields, py_item
-from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin, array_shape_once, array_metadata_once
+from bindings.array_metadata_pyapi_door import ArrayMetadata, ArrayPin, array_shape_once, array_metadata_once
 from bindings.family_common_unpack import family_repr, family_snapshot_min
 from bindings.family_common_pack import family_call, family_field
 from bindings.svm_keys_unpack import svm_keys

@@ -31,7 +31,7 @@ from core.fit_loop_clock import FitLoop
 from core.forest_fit_request import (
     ForestFitArgs, XF_FIT_WORDS, XF_W_LOOP, fit_loop_put, forest_fit_args_at, forest_fit_words,
 )
-from bindings.forest_config_run import forest_request
+from core.forest_config_run import forest_request
 from xtrees.trees_forest_run import ForestFit
 from ensemble.mojolearn_rf_host_run import RF_HOST_EXPORTS, rf_host_fit_handle
 from extratrees.mojolearn_et_host_run import ET_HOST_EXPORTS, et_host_fit_handle

@@ -51,7 +51,7 @@ from bindings.cpython_borrowed_unpack import borrowed_type_word
 from bindings.native_array_storage_door import native_scratch_bytes
 from bindings.native_buffer_address_unpack import native_buffer_address
 from bindings.sequential_keys_unpack import sequential_keys
-from providers.python.array_layout_boundary_pack import native_shape_pack
+from bindings.array_layout_boundary_pack import native_shape_pack
 from core.arrow_table_plan import (
     ArrowFormat, ArrowPiece, ArrowTablePlan, arrow_format, arrow_format_is_struct, arrow_text, arrow_table_write,
 )

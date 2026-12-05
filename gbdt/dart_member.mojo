@@ -72,8 +72,8 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_gil_free
 from core.trees_entry_table import TreesEntryKey
 from core.forest_fit_request import ForestFitArgs
-from bindings.forest_config_run import ForestConfig, forest_request
-from bindings.trees_dart_rounds_run import (
+from core.forest_config_run import ForestConfig, forest_request
+from core.trees_dart_rounds_run import (
     DartWords, DartRounds, dart_starts, dart_round_plan, dart_round_admit, dart_rounds_run,
     DART_M_OFF_START, DART_M_NODE_START, DART_M_VAL_START, DART_M_VAL_N, DART_M_WORDS, DART_M_OFF_N,
 )
@@ -128,7 +128,7 @@ comptime _BLOCKS = 10
 #: an EXPORT of an arena block is refused from then on (no caller exports a held public state: the fit PACK reads
 #: the arenas before the lend). The caller lends only arrays its owner pins (each array itself, not only the
 #: lists) for the state's whole life, before the state is published (no predict runs while the words move):
-#: providers/python/member_dart_boundary_door.mojo `_dart_keep`. A fit, an import or a free ends the lend
+#: bindings/member_dart_boundary_door.mojo `_dart_keep`. A fit, an import or a free ends the lend
 #: (`_clear`). Family-local flag; off (every older caller), nothing changes.
 comptime DART_FLAG_LEND = 140737488355328   # 2^47
 comptime DART_LEND_WORDS = 10

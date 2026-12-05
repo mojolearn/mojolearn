@@ -30,7 +30,7 @@ from bindings.native_owner_registry_unpack import register_native_owner_type
 from neuralops.no_plan import no_program_read
 from neuralops.host.no_host import no_run_host, NO_HOST_SABOTAGE
 from neuralops.host.native_entry import NEURALOPS_HOST_NATIVE_API
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 
 def x_neuralops_run_binding(words: PythonObject, count: PythonObject) raises -> PythonObject:

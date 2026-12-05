@@ -7,8 +7,9 @@ kept in the repo so the public runtime inventory can follow a public method THRO
 native door instead of stopping at the first native call. Source only: nothing is built,
 imported or run.
 
-This inventory covers bindings/ and providers/python/. Its walk stops outside those
-directories; it does not establish that other files avoid Python or that a public
+This inventory covers bindings/ (the Python adapter's one tree; providers/python/ folded into it,
+lane SPLIT 2026-12-05). Its walk stops outside that
+directory; it does not establish that other files avoid Python or that a public
 operation is Python-free. The retired kernel source guard is not evidence for either claim.
 
 Every door line that touches Python gets one class:
@@ -56,7 +57,7 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-DOOR_PATTERNS = ("bindings/*.mojo", "providers/python/*.mojo")
+DOOR_PATTERNS = ("bindings/*.mojo",)
 TOOLING = ("*/checks/*", "*/tests/*", "*/test_*.mojo")
 
 # Modules implemented in C (or holding only C objects): reading them runs no Python code.
@@ -585,7 +586,7 @@ class DoorIndex:
         self.root = Path(root)
         if files is None:
             files = {}
-            for pattern in ("bindings", "providers/python"):
+            for pattern in ("bindings",):
                 for p in sorted((self.root / pattern).rglob("*.mojo")):
                     rel = p.relative_to(self.root).as_posix()
                     if is_door(rel):

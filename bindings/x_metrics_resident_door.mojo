@@ -51,9 +51,9 @@ from bindings.sequential_admission_door import sequential_admit_value
 from bindings.x_prep_native_inputs_door import _rows_fields, _dense_values
 from bindings.x_prep_native_owner_door import XprepResident, xprep_resident_none
 from bindings.arena_scope_door import arena_scope_active
-from bindings.arena_cache_run import arena_scope_floor
+from core.arena_cache_run import arena_scope_floor
 from core.entry_table import EntryRef
-from bindings.metric_store_refusal import metric_store_refusal
+from core.metric_store_refusal import metric_store_refusal
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from core.prep_entry_table import xp_transport_call

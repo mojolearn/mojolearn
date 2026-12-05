@@ -9,8 +9,8 @@ from std.python import Python, PythonObject
 from bindings.py_balanced import py_call, py_get, py_item, py_setitem, py_type, py_contains
 from bindings.metrics_keys_unpack import metrics_keys
 from core.function_device import FunctionDevice
-from providers.python.estimator_binding_pyapi_door import estimator_binding_device
-from providers.python.function_device_boundary_door import function_device_admit, function_device_scope
+from bindings.estimator_binding_pyapi_door import estimator_binding_device
+from bindings.function_device_boundary_door import function_device_admit, function_device_scope
 
 # Which implementations model selection's functions have (door constants, the
 # module note): both, on every function and splitter of this family.

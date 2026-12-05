@@ -21,7 +21,7 @@ from bindings.arena_materialize_native_door import (
 from bindings.arena_owner_door import (
     ArenaOwnerView, ArenaRows, arena_pin, arena_pinned, arena_unpin, arena_rows_publish_host,
 )
-from bindings.device_rows_door_run import DoorRowsStore
+from core.device_rows_door_run import DoorRowsStore
 from bindings.msel_inputs_unpack import msel_input
 from core.arena_state import ARENA_RESIDENTS, ArenaResidentState, ArenaResidentEntry, arena_handle
 from core.msel_helpers_calls import msel_store_put, msel_store_free, msel_store_take_rows

@@ -15,9 +15,9 @@ from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_class_admission_door import dict_keys_admitted, dict_keys_admit
 from bindings.optimizer_admission_door import opt_exact, opt_scalar, opt_value, opt_schedule
 from bindings.optimizer_public_door import tensor_view
-from bindings.tensor_view import TensorView, base_format
+from core.tensor_view import TensorView, base_format
 from training.optimizer_input_plan import same_shape
-from providers.python.array_layout_boundary_pack import native_shape_pack
+from bindings.array_layout_boundary_pack import native_shape_pack
 from bindings.optimizer_device_native_door import device_shape, shape_count
 from bindings.optimizer_schedule_native_door import schedule_run
 from bindings.classical_arrays_door import classical_input, classical_typed, classical_address, classical_is_array, classical_cast_kind, classical_numpy
@@ -52,8 +52,8 @@ from bindings.schedule_device_unpack import schedule_device_agrees
 from bindings.py_balanced import py_item
 from core.device_route import device_cpu_fast
 from core.function_device import FunctionDevice
-from providers.python.device_route_boundary_door import device_cpu_connect_late
-from providers.python.function_device_boundary_door import function_device_admit
+from bindings.device_route_boundary_door import device_cpu_connect_late
+from bindings.function_device_boundary_door import function_device_admit
 
 
 def seq_key(entries: PythonObject) raises -> EntryRef:

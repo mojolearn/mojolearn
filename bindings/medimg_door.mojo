@@ -40,9 +40,9 @@ from bindings.native_loaded_module_door import native_loaded_module
 from bindings.family_common_unpack import family_repr, family_type_name, family_is_str
 from bindings.linalg_keys_unpack import linalg_keys
 from core.function_device import FunctionDevice, function_device_default
-from providers.python.function_device_boundary_door import function_device_admit
-from providers.python.estimator_binding_pyapi_door import estimator_binding_device
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
+from bindings.function_device_boundary_door import function_device_admit
+from bindings.estimator_binding_pyapi_door import estimator_binding_device
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from medimg.body import MI_MAX_RANK
 from medimg.region_body import MI_MAX_OFFSETS
 from medimg.plan import (

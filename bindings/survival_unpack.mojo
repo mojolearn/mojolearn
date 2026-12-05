@@ -10,14 +10,14 @@ from bindings.py_balanced import py_call, py_get, py_type
 from bindings.classical_arrays_door import classical_address, classical_input
 from bindings.admitted_family_door import admit_family_f64
 from bindings.family_common_array_pack import _xc_array
-from providers.python.x_cluster_out_pyapi_pack import _py_array
-from providers.python.function_device_boundary_door import function_device_admit
+from bindings.x_cluster_out_pyapi_pack import _py_array
+from bindings.function_device_boundary_door import function_device_admit
 from core.function_device import FunctionDevice
 from core.host_finite_scan import host_all_finite_f64
 from survival.common import F64P, any_not_positive
 from survival.run import Words, run_host
 from survival.native_abi import SURVIVAL_NATIVE_ABI, SURVIVAL_NATIVE_COUNT, SURVIVAL_OP_DEVICE_RUN
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 
 # REMOVED (lane gpu-owed, 2026-12-02; not an experiment): `_SURV_HAS_GPU = False` and `_device`, the refusal of
 # device='gpu' for Kaplan-Meier: every survival call now admits its device with `surv_device` and runs on the image

@@ -30,7 +30,7 @@ def test_public_frontdoors_only_enter_native_owner():
             assert isinstance(calls[0].func, ast.Name) and calls[0].func.id == '_NATIVE'
 
 def test_shared_binding_admission_uses_live_registry_without_load_callbacks():
-    source = read('providers/python/estimator_binding_pyapi_door.mojo')
+    source = read('bindings/estimator_binding_pyapi_door.mojo')
     assert 'backend["_SETS"]' in source and 'fields["_modules"]' in source
     assert 'context["family_mode_set_fields"]' in source
     assert 'py_type(module) is not py_type(bi)' in source
@@ -39,7 +39,7 @@ def test_shared_binding_admission_uses_live_registry_without_load_callbacks():
         assert text not in source
 
 def test_computation_transport_reuses_common_provider_and_resource():
-    source = read('providers/python/kernel_method_descriptor_pyapi_door.mojo')
+    source = read('bindings/kernel_method_descriptor_pyapi_door.mojo')
     assert 'struct ' not in source
     assert 'neural_descriptor_reuse(previous, factory' in source
     assert 'neural_descriptor_execute(native, operation' in source
@@ -66,8 +66,8 @@ def test_computation_transport_reuses_common_provider_and_resource():
     run = read('kernel_methods/native_call_run.mojo')
     assert 'PythonObject' not in run and 'py=' not in run and 'std.python' not in run
     assert 'neural_descriptor_record_call(provider_id, call.operation, call.a, call.p, call.f)' in run
-    for path in ('providers/python/member_kernel_ridge_boundary_door.mojo',
-                 'providers/python/member_kernel_approx_boundary_door.mojo'):
+    for path in ('bindings/member_kernel_ridge_boundary_door.mojo',
+                 'bindings/member_kernel_approx_boundary_door.mojo'):
         assert re.search(r'with GILReleased\(Python\(\)\):\n\s+_ = member_call\(', read(path)), path
     assert 'with GILReleased(Python()):\n        _ = km_call_run(provider_id, call)' in read('bindings/rbf_shard_transform_door.mojo')
     door = read('bindings/kernel_methods_native_door.mojo')
@@ -80,7 +80,7 @@ def test_compound_transform_reuses_admitted_x_and_provider():
     # Lane typed-core-L2, wave 5b: the same property on the code that carries it since wave 4b (the door's
     # `_nys_fit` / `_rbf_fit` were deleted then): the public fit (and fit_transform) takes the admitted X, and
     # the member's fit_transform runs the same transform request on the same provider entry as its transform.
-    part = body(read('providers/python/member_kernel_approx_boundary_door.mojo'), 'kernel_approx_public_fit')
+    part = body(read('bindings/member_kernel_approx_boundary_door.mojo'), 'kernel_approx_public_fit')
     assert 'x_meta: ArrayMetadata' in part
     assert part.count('admit_family_meta(args[1]') == 0
     member = read('kernel_methods/kernel_approx_member.mojo')
@@ -99,7 +99,7 @@ def _assert_x_admitted_once_per_operation(source):
     assert operation.count('admit_family_meta(fx.array, 2, "X", context, x_pin, True)') == 1
     inner = body(source, '_kernel_methods_operation')
     assert 'admit_family_meta(args[1]' not in inner
-    # the member doors (providers/python/member_kernel_{ridge,approx}_boundary_door.mojo) take the admitted X
+    # the member doors (bindings/member_kernel_{ridge,approx}_boundary_door.mojo) take the admitted X
     for call in ('kernel_ridge_public_fit(model, args, context, x, x_pin, fold)',
                  'kernel_ridge_public_predict(model, args, context, x, x_pin, True, fold)',
                  'kernel_approx_public_fit(model, args[0], 0, False, context, x, x_pin)',
@@ -146,7 +146,7 @@ def test_private_span_bounds_and_scalar_schemas_are_checked_before_dispatch():
 
 
 def test_common_array_metadata_snapshot_retains_owner_and_native_shape():
-    source = read('providers/python/array_metadata_pyapi_door.mojo')
+    source = read('bindings/array_metadata_pyapi_door.mojo')
     # c7893b3b8d: the door's ArrayPin keeps the storage; the typed view (core/array_metadata.mojo) holds the CastIn.
     assert 'var keep: PythonObject' in source.split('struct ArrayPin', 1)[1]
     assert 'var source: CastIn' in read('core/array_metadata.mojo').split('struct ArrayMetadata', 1)[1]
@@ -167,8 +167,8 @@ def test_common_array_metadata_snapshot_retains_owner_and_native_shape():
     assert 'snapshot.replace_f32(address)\n        pin.keep = result' in pack
     source = read('bindings/kernel_methods_native_door.mojo')
     _assert_x_admitted_once_per_operation(source)
-    ridge = read('providers/python/member_kernel_ridge_boundary_door.mojo')
-    approx = read('providers/python/member_kernel_approx_boundary_door.mojo')
+    ridge = read('bindings/member_kernel_ridge_boundary_door.mojo')
+    approx = read('bindings/member_kernel_approx_boundary_door.mojo')
     for door, name in ((ridge, 'kernel_ridge_public_fit'), (ridge, 'kernel_ridge_public_predict'),
                        (approx, 'kernel_approx_public_fit'), (approx, 'kernel_approx_public_transform')):
         part = body(door, name)

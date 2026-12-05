@@ -18,7 +18,7 @@ from checks.native_tests.oracle_fixture import (
     OracleCase, OracleFile, oracle_read, oracle_index, oracle_check_out, oracle_refused, oracle_answered,
 )
 from core.pca_native_api import PCANativeDriver, PCAFoldStore, PCAFitRequest, PCA_CAP_EXACT, PCA_CAP_FULL
-from bindings.pca_fit_run import pca_fit_route, pca_check_shape, pca_keep_mode, pca_keep_plan, pca_check_solver_count
+from core.pca_fit_run import pca_fit_route, pca_check_shape, pca_keep_mode, pca_keep_plan, pca_check_solver_count
 from decomposition.pca_native_host import pca_host_native_v1
 from core.tsvd_native_api import TSVDNativeDriver, TSVDFitRequest, TSVD_RANDOMIZED
 from decomposition.tsvd_native_host import tsvd_host_native_v1
@@ -49,7 +49,7 @@ def _component_signs(comps: List[Float32], keep: Int, cols: Int) -> List[Float64
 def _pca(c: OracleCase) raises -> List[List[Float64]]:
     var rows = c.word("ROWS", 0)
     var cols = c.word("COLS", 0)
-    # The door's RUN (bindings/pca_fit_run.mojo) builds the request words from the case's parameters: DENSE is
+    # The door's RUN (core/pca_fit_run.mojo) builds the request words from the case's parameters: DENSE is
     # svd_solver='full', KEEP_MODE the n_components kind, COUNT the given integer, FRACTION the given float.
     var route = pca_fit_route(c.word("DENSE", 0) != 0, False, cols, PCA_CAP_EXACT | PCA_CAP_FULL)
     pca_check_shape(route, rows, cols, 1)

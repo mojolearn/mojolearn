@@ -7,7 +7,7 @@ from std.python import PythonObject
 from bindings.py_balanced import py_type, py_setitem
 from bindings.classical_arrays_door import classical_address
 from bindings.classical_validate_unpack import classical_view
-from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin, array_shape_once, array_metadata_once
+from bindings.array_metadata_pyapi_door import ArrayMetadata, ArrayPin, array_shape_once, array_metadata_once
 from core.cast_in import CAST_KIND_SIGNED
 from core.pcs_native_api import PCSFitPlan, pcs_options, pcs_feature_width
 from bindings.pcs_native_boundary_pack import pcs_binding, pcs_array
@@ -41,5 +41,5 @@ def _pcs_hash(source: PythonObject, degree: Int, name: String, context: PythonOb
 
 
 # `_pcs_fit` (the draw into public tables) deleted in wave 4i, lane typed-core-L4: PolynomialCountSketch.fit
-# is an adapter over the XNEIGHBORS member (providers/python/xneighbors_public_door.mojo `xn_pcs_public_fit`);
+# is an adapter over the XNEIGHBORS member (bindings/xneighbors_public_door.mojo `xn_pcs_public_fit`);
 # recoverable at the parent of the commit that removed it.

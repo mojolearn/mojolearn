@@ -12,7 +12,7 @@ from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder, lookup_py_type_object
 from bindings.py_entry_common import entry_host_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from bindings.py_type_registry import py_type_absent, py_type_attach
-from providers.python.pca_query_cache_pyapi_unpack import PCAQueryCache
+from bindings.pca_query_cache_pyapi_unpack import PCAQueryCache
 from bindings.tsvd_owner_boundary_unpack import TSVDResidentOwner
 from std.sys.compile import is_defined
 from bindings.pca_native_door import pca_c

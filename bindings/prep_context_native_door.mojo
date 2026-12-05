@@ -8,7 +8,7 @@ from bindings.classical_attributes_door import classical_connect_numpy
 from core.shared_slot import SharedSlot
 from bindings.prep_keys_unpack import prep_keys
 from bindings.py_balanced import py_item, py_contains
-from providers.python.device_route_boundary_door import device_cpu_connect_late
+from bindings.device_route_boundary_door import device_cpu_connect_late
 
 
 def _exact_dict(mapping: PythonObject, b: PythonObject) raises:

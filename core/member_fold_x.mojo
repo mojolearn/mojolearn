@@ -32,7 +32,7 @@ from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_mode, ent
 from core.store_entry_table import xp_store_ref
 from core.host_parallel import host_widen_index_i64, host_parallelize
 from core.fold_x_word import fold_x_word
-from bindings.arena_cache_run import (
+from core.arena_cache_run import (
     ARENA_PREFIX_X_PREP, ARENA_STORE_PUT, arena_scope_store_hold, arena_cache_unhold, arena_store_take_rows,
     arena_cache_free,
 )

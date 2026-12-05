@@ -124,7 +124,7 @@ def _numpy_free_context():
 #: The compiled doors `classical_native_call` forwards to (2026-11-07 host
 #: split, docs/build/HOT_GROUPS.md sections 6 and 9), in the order of the
 #: native door numbers `OP_DOOR_TREES` .. `OP_DOOR_PARALLEL`
-#: (bindings/native_operation_codes.mojo): the export name each door runs,
+#: (core/native_operation_codes.mojo): the export name each door runs,
 #: which is also the key the native door reads it under in the shared host
 #: owner's namespace (bindings/classical_native_pack.mojo `classical_door_call`).
 #: Which family connects which door is NOT kept here: it is the native table
@@ -148,7 +148,7 @@ _DOORS_CONNECTED = set()
 
 def connect_doors(*families):
     """Connect the host bindings behind the doors of the named glue families
-    (bindings/native_operation_codes.mojo `classical_glue_doors`: "trees",
+    (core/native_operation_codes.mojo `classical_glue_doors`: "trees",
     "composition", "kernel", "cluster", "metrics", "linalg",
     "parallel", "family"), once per family per process, at the import of the
     family's module and never on a call (lane family-door-1, 2026-11-28).
@@ -190,7 +190,7 @@ def connect_doors(*families):
         doors = _DOOR_SETS.get(family)
         if doors is None:
             raise ValueError(f"mojolearn: {family!r} is not a glue family of the compiled door table "
-                             "(bindings/native_operation_codes.mojo classical_glue_doors)")
+                             "(core/native_operation_codes.mojo classical_glue_doors)")
         for door in doors:  # glue: the fixed doors of one family
             owner = owner_of.get(_DOOR_ENTRIES[door])
             if owner is None:
@@ -376,7 +376,7 @@ def connect_shared():
     It also filled the linear estimators' tables of both modes (`_connect_tables`:
     the estimators and x_linear images, LinearRegression's TSQR image and the
     x_metrics score table), which no decomposition owner reads either: their
-    only readers are the linear doors (providers/python/linear_route_boundary_door.mojo
+    only readers are the linear doors (bindings/linear_route_boundary_door.mojo
     `classical_bindings`, linear_score_boundary_unpack.mojo and
     member_linear_boundary_door.mojo `classical_metrics`, bindings/qn_native_door.mojo),
     whose contexts `linear_model` connects itself (`connect_public_classes`).
@@ -458,7 +458,7 @@ def connect_cpu_device(context):
     first device="cpu" admission beside a GPU set (fx-audit 9), never at
     import (`_native_family_bridge.cpu_load_later`); an estimator restored
     without construction connects it at its first CPU route
-    (providers/python/linear_route_boundary_door.mojo). Nothing in a CPU-only
+    (bindings/linear_route_boundary_door.mojo). Nothing in a CPU-only
     process."""
     # glue: import-time registration, once
     if "classical_bindings" not in context or context["vendor"] == "cpu":
@@ -478,7 +478,7 @@ def _load_cpu_device(holder):
     Each host binary publishes its native entry table when it initializes;
     the compiled owner resolves an estimator's route against the device
     table or this one, once per estimator
-    (providers/python/linear_route_boundary_door.mojo). In a CPU-only process
+    (bindings/linear_route_boundary_door.mojo). In a CPU-only process
     the selected family already is the CPU family and nothing is loaded.
     A host binary that is not built is kept as its refusal text, said when a
     `device="cpu"` estimator first runs."""
@@ -498,7 +498,7 @@ def _load_cpu_device(holder):
         except errors as error:
             cpu["tsqr"] = type(error).__name__ + ": " + str(error)
         # `score` of a device="cpu" estimator runs its R^2 program on the CPU
-        # metrics table (providers/python/metrics_route_boundary_door.mojo).
+        # metrics table (bindings/metrics_route_boundary_door.mojo).
         try:
             cpu["metrics"] = _native_table_cells(_backend.load_host_module(_CPU_DEVICE_METRICS_HOST), "x_metrics")
         except errors as error:

@@ -24,7 +24,7 @@ from core.host_sparse_impl import host_sparse_uint64_bound
 from bindings.p3_linear_helpers_pack import py_list_select
 from bindings.host_rest_keys_unpack import host_rest_keys
 from bindings.py_balanced import py_item
-from bindings.host_logistic_run import (
+from core.host_logistic_run import (
     host_logistic_op, host_logistic_targets, host_logistic_validation_stages, host_logistic_check_dims,
     host_logistic_query_plan, HostLogisticQueryPlan, HostLabelKinds, host_label_decode_plan, host_label_gather_route,
     HOST_LABELS_SELECT, HOST_LABELS_I64,

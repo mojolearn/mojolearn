@@ -17,7 +17,7 @@
 # UNPACK / RUN / PACK (device wave, lane dw-msel-parallel, 2026-11-21). This
 # file is the boundary: it reads the splitter's stored fields, the row
 # count, the labels (as int32 codes) and the seed into typed values
-# (UNPACK), hands them to bindings/msel_split_plan_run.mojo, which computes
+# (UNPACK), hands them to core/msel_split_plan_run.mojo, which computes
 # every fold on typed values with no Python object (RUN, the GIL released
 # once per call), and returns the (train, test) Arrays (PACK,
 # bindings/msel_split_unpack.mojo `msel_split_finish`: the Arrays are
@@ -58,7 +58,7 @@ from bindings.msel_scope_rows_door import (
     msel_scope_rows, msel_scope_take_pair, msel_scope_codes_slot, msel_scope_helper_codes_id,
 )
 # RUN: every fold computation, on typed values (no Python object).
-from bindings.msel_split_plan_run import (
+from core.msel_split_plan_run import (
     MSEL_LABELS_ALIGNED, MSEL_LABELS_SORTED, MSEL_LABELS_FIRST_SEEN, MselCodes, MselSeed, MselSplitRoute,
     MselSplitPlan, msel_seed_refusal, msel_code_counts, msel_plan_default_folds, msel_plan_kfold,
     msel_plan_stratified, msel_plan_group_kfold, msel_plan_strat_group, msel_plan_time_series, msel_plan_shuffle,
@@ -1125,7 +1125,7 @@ def msel_repeated_split(sp: MselSplitter, x: PythonObject, y: PythonObject, grou
         var plan = MselSplitPlan()
         try:
             with GILReleased(Python()):
-                # The one body of a repeat (bindings/msel_split_plan_run.mojo
+                # The one body of a repeat (core/msel_split_plan_run.mojo
                 # `msel_plan_repeat`; a member fit calls it too).
                 plan = msel_plan_repeat(route, n, view, form, k, stratified, base, r)
         except released_error:

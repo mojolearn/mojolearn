@@ -18,10 +18,10 @@ from x_ann.ops_entry_device_fit import (
     ann_ivf_pq_build_device_run, ann_ivf_pq_build_resident_device_run, ann_ivf_pq_register_built_device_run,
     ann_ivf_sq_build_device_run, ann_ivf_rabitq_build_device_run, ann_cagra_build_device_run,
 )
-from providers.python.x_ann_abi_pyapi_unpack import py_int_list
+from bindings.x_ann_abi_pyapi_unpack import py_int_list
 from x_ann.switches import IVF_PQ_RESIDENT_FIT
-from providers.python.x_ann_resident_pyapi_pack import x_ann_index_release_binding
-from providers.python.x_ann_resident_pyapi_pack import x_ann_index_export_codes_binding
+from bindings.x_ann_resident_pyapi_pack import x_ann_index_release_binding
+from bindings.x_ann_resident_pyapi_pack import x_ann_index_export_codes_binding
 from bindings.archive_x_ann_entry import publish_archive_x_ann
 from x_ann.ops_entry_device import (
     ANN_OPS_DEVICE_API, ann_ops_device_v1, ann_ivf_pq_search_device_run, ann_ivf_sq_search_device_run,

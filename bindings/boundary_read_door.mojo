@@ -45,7 +45,7 @@ from bindings.optimizer_public_words_unpack import stash_python_error
 from bindings.native_array_storage_door import native_array_zeros, native_array_unfilled
 from bindings.native_buffer_address_unpack import native_buffer_address
 from bindings.classical_arrays_door import classical_wrap_layout
-from providers.python.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter
+from bindings.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter
 from core.native_array_layout import NativeArrayLayout, native_array_code, native_array_itemsize
 from core.native_string import unsafe_string_from_utf8_cstr
 from core.shared_slot import SharedSlot

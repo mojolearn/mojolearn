@@ -1,23 +1,23 @@
 # SPDX-License-Identifier: Apache-2.0
 # Incremental native classical owner. Public activation waits for full API
 # migration; this private entry is exercised directly by strict audit tests.
-from providers.python.device_route_boundary_door import archive_load_device
+from bindings.device_route_boundary_door import archive_load_device
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from bindings.py_c_entry import c_entry_args
 from bindings.classical_error_boundary_pack import classical_python_error
 from bindings.sequential_description_unpack import sequential_fields
-from providers.python.linear_parameter_boundary_unpack import classical_ridge_parameters
-from providers.python.member_linear_boundary_door import linear_public_fit, linear_public_predict, linear_public_score
-from providers.python.linear_metadata_boundary_door import classical_initialize, classical_get_params, classical_set_params, classical_is_fitted, classical_parameter_list
+from bindings.linear_parameter_boundary_unpack import classical_ridge_parameters
+from bindings.member_linear_boundary_door import linear_public_fit, linear_public_predict, linear_public_score
+from bindings.linear_metadata_boundary_door import classical_initialize, classical_get_params, classical_set_params, classical_is_fitted, classical_parameter_list
 from bindings.classical_attributes_door import classical_check_layout_call, classical_getattribute, classical_connect_numpy
 from bindings.classical_archive_door import classical_archive_save, classical_archive_hash as classical_host_hash
 from bindings.classical_archive_read_door import classical_archive_load, classical_host_model
 from bindings.archive_schema_native_door import archive_schema_save
 from bindings.archive_npz_door import archive_npz_call
 from bindings.fitted_digest_door import fitted_digest_call
-from bindings.native_operation_codes import (
+from core.native_operation_codes import (
     operation_table, OP_LEAF_NONE, OP_ROUTE_CLASSICAL,
     family_route, family_route_door,
     OP_DOOR_TREES, OP_DOOR_FAMILY, OP_DOOR_COMPOSITION, OP_DOOR_CLUSTER, OP_DOOR_METRICS, OP_DOOR_LINALG,
@@ -27,7 +27,7 @@ from bindings.native_operation_names_unpack import operation_lookup, operation_c
 from bindings.classical_native_run import (
     classical_coded_door, CLASSICAL_DOOR_TREES, CLASSICAL_DOOR_FAMILY, CLASSICAL_DOOR_COMPOSITION,
 )
-from bindings.classical_door_routes import (
+from core.classical_door_routes import (
     classical_trees_operation, classical_family_operation, classical_composition_operation,
 )
 from bindings.classical_exceptions_door import classical_require_fitted, classical_error_restore, classical_error_reduce
@@ -39,10 +39,10 @@ from bindings.py_balanced import py_call, py_type, py_get, py_contains
 from bindings.native_loaded_module_door import NativeModules
 from bindings.admitted_call_door import AdmittedCall
 from core.linear_metadata import linear_vendor_name, linear_constructor_check, linear_constructor_device
-from providers.python.linear_route_boundary_door import linear_route_call, linear_device_admit
-from providers.python.device_route_boundary_door import device_route_clear
+from bindings.linear_route_boundary_door import linear_route_call, linear_device_admit
+from bindings.device_route_boundary_door import device_route_clear
 from bindings.classical_keys_unpack import classical_keys, ClassicalKeys
-from bindings.operation_names_classical import (
+from core.operation_names_classical import (
     CLASSICAL_LEAF_TREES_DOOR, CLASSICAL_LEAF_FAMILY_DOOR, CLASSICAL_LEAF_COMPOSITION_DOOR,
     CLASSICAL_LEAF_CLUSTER_DOOR, CLASSICAL_LEAF_METRICS_DOOR, CLASSICAL_LEAF_LINALG_DOOR, CLASSICAL_LEAF_PARALLEL_DOOR,
     CLASSICAL_OPN_ARCHIVE_NPZ, CLASSICAL_OPN_ARCHIVE_SAVE, CLASSICAL_OPN_FITTED_DIGEST,
@@ -60,7 +60,7 @@ from bindings.py_balanced import py_item, py_setitem
 
 # TOMBSTONE: `classical_entries` (the per-call entry-family selection: the mode String, the bindings and
 # verdict dictionary reads, the vendor and tier questions; replaced by the estimator's route owner, resolved once,
-# providers/python/linear_route_boundary_door.mojo `linear_route_call`) deleted 2026-11-20 by lane
+# bindings/linear_route_boundary_door.mojo `linear_route_call`) deleted 2026-11-20 by lane
 # pilot-ridge-device; code recoverable at bc0418b70a.
 
 
@@ -121,7 +121,7 @@ def classical_operation_leaf(name: PythonObject) raises -> Int:
         return OP_LEAF_NONE
     # ONE read (lane sc-hotpath-fix-1, 2026-11-28): the table resolved, once
     # per process, what this path acts on for every name (`sent`,
-    # bindings/native_operation_codes.mojo). It was a route read and compare,
+    # core/native_operation_codes.mojo). It was a route read and compare,
     # then a leaf read or a door read and subtraction, and the caller tested
     # every leaf for the archive readers (two more compares).
     return names[].table.sent[code]
@@ -135,13 +135,13 @@ def classical_operation_leaf(name: PythonObject) raises -> Int:
 # where import setup published it when the door's family connected it
 # (python/mojolearn/_host_import_aliases.py; lane family-door-1, 2026-11-28:
 # `_native_classical_bridge.connect_doors`, at the import of each family
-# module, the door set of bindings/native_operation_codes.mojo
+# module, the door set of core/native_operation_codes.mojo
 # `classical_glue_doors`). Before that it was a key of the connection context,
 # so all seven doors were connected at the first context of any family, for a
 # context is copied by the families that share it. This door hands the entry
 # the caller's own argument tuple, so the owner, its steps and its error
 # mapping are the ones that ran here before. The door names and the operation
-# split are in the leaf bindings/classical_door_routes.mojo.
+# split are in the leaf core/classical_door_routes.mojo.
 def classical_door_call(doors: PythonObject, key: PythonObject, entry: String, args_ptr: PyObjectPtr) raises -> PyObjectPtr:
     """The compiled door `doors[key]` (the export `entry` of its host binding)
     called with this call's argument tuple: its result, or NULL with the
@@ -164,7 +164,7 @@ def classical_door_call(doors: PythonObject, key: PythonObject, entry: String, a
 # whose closure held the clustering, kernel, linalg and metrics families and
 # the parallel drivers together. Each family owner is compiled in the host
 # binding of its release family; the door is chosen from the owner word of the
-# operation table (bindings/native_operation_codes.mojo `family_owner_door`).
+# operation table (core/native_operation_codes.mojo `family_owner_door`).
 def classical_family_door_call(door: Int, nk: UnsafePointer[ClassicalKeys, MutUntrackedOrigin],
                                args_ptr: PyObjectPtr) raises -> PyObjectPtr:
     """The family door `door` (an `OP_DOOR_*` at or after OP_DOOR_CLUSTER)
@@ -190,7 +190,7 @@ def classical_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjec
         var nk = classical_keys()
         if py_type(request[1]) is b.int and py_type(request[3]) is b.dict:
             # Lane ne1-h-labels: an integer operation code from the one table
-            # (bindings/native_operation_codes.mojo): no String copy of the
+            # (core/native_operation_codes.mojo): no String copy of the
             # operation and no match chain before the owner, which is a tree
             # or family door (host split, above), or the composition door
             # (lane host-split-1: the estimators that hold any member). A
@@ -218,7 +218,7 @@ def classical_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjec
         var operation = classical_operation_leaf(request[1])
         var args = request[2]
         var context = request[3]
-        # The door leaves are the negative codes (bindings/operation_names_classical.mojo: OP_LEAF_NONE = -1,
+        # The door leaves are the negative codes (core/operation_names_classical.mojo: OP_LEAF_NONE = -1,
         # CLASSICAL_LEAF_TREES_DOOR = -2, CLASSICAL_LEAF_FAMILY_DOOR = -3, CLASSICAL_LEAF_COMPOSITION_DOOR = -4,
         # CLASSICAL_LEAF_CLUSTER_DOOR = -5 .. CLASSICAL_LEAF_PARALLEL_DOOR = -8); this door's own leaves are
         # 0 .. 25 and the host saved-model block CLASSICAL_TREES_FIRST = 26 .. 48 is sent as
@@ -272,7 +272,7 @@ def classical_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjec
                     return sets.steal_data()
         # TOMBSTONE (lane untangle-loads-2, 2026-12-02): `elif operation >= CLASSICAL_TREES_FIRST` forwarded the
         # host saved-model block to the tree door. The table now sends that whole block to the composition door
-        # (`sent` = CLASSICAL_LEAF_COMPOSITION_DOOR, bindings/classical_door_routes.mojo
+        # (`sent` = CLASSICAL_LEAF_COMPOSITION_DOOR, core/classical_door_routes.mojo
         # `classical_composition_classical_leaf`), so no positive leaf at or above it reaches here. Code
         # recoverable at 55f7b25ed1.
         if operation == CLASSICAL_OPN_OPERATION_CODES:
@@ -373,7 +373,7 @@ def classical_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjec
             # installation's device) is one identity compare. It is stored
             # verbatim like every constructor parameter and read once, by the
             # estimator's first operation, into its route owner
-            # (providers/python/linear_route_boundary_door.mojo). A default
+            # (bindings/linear_route_boundary_door.mojo). A default
             # construction costs, more than before: that compare and one
             # lookup of the estimator's address in the model record table
             # (the route clear below). No owner is allocated here.

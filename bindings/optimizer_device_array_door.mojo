@@ -18,7 +18,7 @@ from training.optimizer_device_storage_plan import (
 from bindings.optimizer_keys_unpack import optimizer_keys
 from bindings.py_balanced import py_item
 from core.train_dev_pool import TRAIN_DEV_F32
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_provider_id
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_provider_id
 from core.neural_descriptor_run import neural_descriptor_record_admit
 from training.optimizer_device_run import optimizer_device_layer_run, optimizer_device_outputs_call_run
 

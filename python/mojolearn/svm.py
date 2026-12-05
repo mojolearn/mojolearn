@@ -156,7 +156,7 @@ class LinearSVC(_LinearSVMBase):
     >>> labels = clf.predict(X)
     """
     # One-call native public methods: the family owner runs the whole lifecycle
-    # (providers/python/family_public_lifecycle_pyapi_door.mojo); no _mode wrappers.
+    # (bindings/family_public_lifecycle_pyapi_door.mojo); no _mode wrappers.
     _mojolearn_native_public = True
 
     # Runs as a native member of a meta-estimator: (member family, kind) of
@@ -336,7 +336,7 @@ class LinearSVR(_LinearSVMBase):
     >>> pred = model.predict(X)
     """
     # One-call native public methods: the family owner runs the whole lifecycle
-    # (providers/python/family_public_lifecycle_pyapi_door.mojo); no _mode wrappers.
+    # (bindings/family_public_lifecycle_pyapi_door.mojo); no _mode wrappers.
     _mojolearn_native_public = True
 
     # Runs as a native member of a meta-estimator: (member family, kind) of

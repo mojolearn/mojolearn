@@ -36,7 +36,7 @@ from dbscan.mojolearn_density_run import _DEVCTX_SLOT
 # `_f32_ptr` / `_i32_ptr` of the estimators binding (glm/mojolearn_estimators_run.mojo)
 # were one-line calls of these; the moved entries call them directly.
 from core.hostptr import f32_ptr as _f32_ptr, i32_ptr as _i32_ptr
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from dbscan.dbscan_native_device import DBSCAN_DEVICE_API, DBSCANDeviceKernels
 from core.dbscan_native_api import DBSCANFitRequest
 from kde.kde_native_device import KDE_DEVICE_API, KDEDeviceKernels

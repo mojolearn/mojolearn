@@ -3,7 +3,7 @@ from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
 from bindings.trees_public_native_door import trees_public_operation
-from bindings.native_operation_codes import OP_LEAF_NONE
+from core.native_operation_codes import OP_LEAF_NONE
 from bindings.native_operation_names_unpack import operation_lookup, operation_code
 
 def compile_entry(model: PythonObject, operation: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:

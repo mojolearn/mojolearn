@@ -28,7 +28,7 @@ def _member_manifold_section():
     # since lane typed-core-L5 waves 4h-5 they are member doors in this provider (the old door's `_mani_arguments`,
     # `_lle_fit`, `_iso_fit`, `_mds_fit`, `_cmds_fit` and `mani_decomp_operation` are gone), from its
     # LocallyLinearEmbedding section to the end of the file.
-    member = _source("providers/python/member_xdecomp_boundary_door.mojo")
+    member = _source("bindings/member_xdecomp_boundary_door.mojo")
     return member, member.split("# ------------------------------------------------------------ LocallyLinearEmbedding", 1)[1]
 
 
@@ -73,7 +73,7 @@ def test_native_tsne_resolves_both_optional_binding_slots():
 
 
 def test_manifold_kit_refuses_proxies_before_looking_up_cells():
-    # lane entangled-mkit: the kit is typed RUN (bindings/mani_kit_run.mojo);
+    # lane entangled-mkit: the kit is typed RUN (core/mani_kit_run.mojo);
     # its UNPACK admits the exact module and connects the table provider once.
     source = _source("bindings/mani_kit_door.mojo")
     image = source.split("def mk_image(", 1)[1].split("\ndef ", 1)[0]
@@ -81,7 +81,7 @@ def test_manifold_kit_refuses_proxies_before_looking_up_cells():
     assert image.index("raise Error") < image.index("kit_connect(")
     assert "object.__getattribute__" not in image
     assert ".getattr" not in image
-    run = _source("bindings/mani_kit_run.mojo")
+    run = _source("core/mani_kit_run.mojo")
     assert "PythonObject" not in run and "std.python" not in run
     code = "\n".join(line.split("#", 1)[0] for line in run.splitlines())
     assert '"x_decomp_' not in code  # cell names appear only in comments naming the flag's origin
@@ -94,7 +94,7 @@ def test_manifold_input_copy_uses_snapshot_words_and_keeps_original_owner():
     mds = manifold.split("def mds_public_fit(", 1)[1].split("\ndef ", 1)[0]
     assert mds.count("admit_family_meta(") == 1
     assert "_ = init_pin^" in mds
-    run = _source("bindings/mani_kit_run.mojo")
+    run = _source("core/mani_kit_run.mojo")
     copy = run.split("    def host_snapshot(", 1)[1].split("    def from_snapshot(", 1)[0]
     for forbidden in (".shape[", ".ndim", "classical_address("):
         assert forbidden not in copy
@@ -141,12 +141,12 @@ def test_settings_admission_precedes_snapshot_and_is_shared_by_every_owner():
     dispatch = _source("bindings/manifold_native_pack.mojo")
     assert dispatch.count('ManifoldSettings(model, operation, context)') == 1
     # The four x_decomp manifold estimators publish from their member doors (the manifold section of
-    # providers/python/member_xdecomp_boundary_door.mojo, lane typed-core-L5 waves 4h-5); the old door keeps only
+    # bindings/member_xdecomp_boundary_door.mojo, lane typed-core-L5 waves 4h-5); the old door keeps only
     # vendor_used / numeric_mode_used and the shared settings reads, so it publishes nothing but must still read no
     # estimator dictionary of its own.
     implementations = [(f"bindings/{owner}.mojo", _source(f"bindings/{owner}.mojo"))
                        for owner in ('mani_decomp_native_door', 'mani_tsne_native_unpack', 'mani_umap_native_door')]
-    implementations.append(("providers/python/member_xdecomp_boundary_door.mojo (manifold section)",
+    implementations.append(("bindings/member_xdecomp_boundary_door.mojo (manifold section)",
                             _member_manifold_section()[1]))
     for owner, implementation in implementations:
         for forbidden in ('py_fields(model)', '_fields(model)', '_DEFAULT_MODE', 'family_raw_get(model', '_mani_mode('):

@@ -46,7 +46,7 @@ from x_prep.transport_abi import XP_OP_COUNT
 from x_prep.transport_device import x_prep_transport_device_v1
 from x_prep.transport_host import x_prep_transport_host_v1
 from preprocessing.prep_member_store import prep_member_store_v1
-from bindings.arena_cache_run import arena_scope_new, arena_scope_close
+from core.arena_cache_run import arena_scope_new, arena_scope_close
 
 comptime CASES = 4
 comptime _ROWS = 40

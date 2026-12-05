@@ -5,7 +5,7 @@
 # publication (`_gpc_binary_result`, `_gpc_set_fitted`), and the workers' binary
 # fit, latent pass and one-vs-rest combine (bindings/parallel_shard_native_door.mojo).
 # Every public operation runs over the Gp member with the view hold
-# (providers/python/gpc_member_public_door.mojo; lane typed-core-L2, wave 4f).
+# (bindings/gpc_member_public_door.mojo; lane typed-core-L2, wave 4f).
 # TOMBSTONE (door code, not an experiment): the door's own fit / predict /
 # predict_proba / latent_mean_and_variance / score paths and its resident
 # record (`gpc_resident_fitted_v1`) were deleted when the class moved onto the

@@ -15,7 +15,7 @@ from bindings.svm_keys_unpack import svm_keys
 
 # `linear_svr_fit_pack` and `linear_svc_fit_pack` are deleted (lane typed-core-L2,
 # wave 4; recoverable at f2ed0dbf1e): the fitted fields are views of the member
-# state (providers/python/member_linear_svm_boundary_door.mojo `_linear_svm_pack_views`).
+# state (bindings/member_linear_svm_boundary_door.mojo `_linear_svm_pack_views`).
 
 
 def linear_svc_predict_pack(model: PythonObject, prediction: LinearSvcPrediction,

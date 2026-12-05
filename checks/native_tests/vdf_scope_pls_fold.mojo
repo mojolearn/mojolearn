@@ -38,10 +38,10 @@ from x_decomp.descriptor_mani_schema import XD_CAP_DEV_LU, XD_CAP_DEV_EIGH
 from x_decomp.descriptor_host import x_decomp_host_v1
 from x_decomp.descriptor_device import x_decomp_device_v1
 from x_decomp.member_store import x_decomp_store_v1
-from bindings.decomp_kit_run import (
+from core.decomp_kit_run import (
     DKit, DK_HAS_DEV_SVD, DK_HAS_DEV_LU, DK_HAS_DEV_EIGH_TO, DK_HAS_S_FLAGS, DK_HAS_QFIX_FLAGS, DK_HAS_IDN_FLAGS,
 )
-from bindings.pls_run import PlsFitWords, pls_fit_run, pls_project, pls_rebuild, pls_predict_run
+from core.pls_run import PlsFitWords, pls_fit_run, pls_project, pls_rebuild, pls_predict_run
 
 comptime _ROWS = 24
 comptime _D = 5

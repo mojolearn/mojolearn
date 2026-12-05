@@ -70,7 +70,7 @@ from glm.mojolearn_estimators_host_run import (
     _publish_linear_entry_table, _publish_estimators_qn_table,
 )
 from glm.host.linear_svc_native_host import LINEAR_SVC_HOST_API
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from core.label_weights_native import LABEL_WEIGHTS_API
 # Lane binding-split-2: the DBSCAN, KernelDensity and labeled-reference imports (their host
 # APIs and kernels, request types, oracles and sabotage arms, the member publications,
@@ -89,8 +89,8 @@ from bindings.host_estimators_index_unpack import _index
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
-from providers.python.core_py2mojo_rows_pyapi_pack import py2mojo_rows_host_binding
-from providers.python.svm_host_scale_gamma_host_pyapi_pack import py2mojo_linear_flags_binding
+from bindings.core_py2mojo_rows_pyapi_pack import py2mojo_rows_host_binding
+from bindings.svm_host_scale_gamma_host_pyapi_pack import py2mojo_linear_flags_binding
 
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr, read_f32
 from core.host_finite_scan import host_finite_status

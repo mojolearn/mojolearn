@@ -17,7 +17,7 @@ from bindings.classical_exceptions_door import classical_require_fitted
 from bindings.classifier_public_lifecycle_door import classifier_after_fit, classifier_label_list, _feature_names
 from bindings.prep_lda_admission_door import lda_native_labels
 from bindings.parallel_public_result_door import parallel_public_result
-from providers.python.estimator_lifecycle_pyapi_unpack import estimator_feature_check
+from bindings.estimator_lifecycle_pyapi_unpack import estimator_feature_check
 from bindings.trees_constructor_native_unpack import tree_parameter_storage
 from bindings.trees_public_state_pack import tree_is_fitted
 from bindings.admitted_input_unpack import admit_f32, classical_view
@@ -35,7 +35,7 @@ from bindings.trees_public_gbdt_fit_door import (
 from bindings.trees_public_gbdt_fit_door import gbdt_fit, _tables as _gbdt_tables, _in as _gbdt_in
 from bindings.trees_public_gbdt_fit_door import gbdt_constraint_names_wanted
 from bindings.trees_public_gbdt_door import ordered_rmse_fit, feature_freq_fit
-from providers.python.member_gbdt_public_door import (
+from bindings.member_gbdt_public_door import (
     adapter_decision_function, adapter_predict, adapter_predict_proba, gbdt_predict, gbdt_predict_proba,
 )
 from bindings.trees_public_mixin_score_unpack import gbdt_adapter_score

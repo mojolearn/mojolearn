@@ -5,13 +5,13 @@ run split): the public method of a cluster operation. Lane bw2-cluster: the
 method is chosen by the operation's owner and leaf code (it was a String
 built per call from up to eight suffix tests of the name, then compared up
 to six times); its text is a static literal, for the not-fitted message."""
-from bindings.native_operation_codes import FR_CFA, FR_XC
-from bindings.operation_names_xc import XC_OPN_FAMILY_XC_VARIANTS_TRANSFORM, XC_OPN_FAMILY_XC_VARIANTS_SCORE
-from bindings.operation_names_cfa import (
+from core.native_operation_codes import FR_CFA, FR_XC
+from core.operation_names_xc import XC_OPN_FAMILY_XC_VARIANTS_TRANSFORM, XC_OPN_FAMILY_XC_VARIANTS_SCORE
+from core.operation_names_cfa import (
     CFA_OPN_FAMILY_CFA_MBK_PARTIAL_FIT, CFA_OPN_FAMILY_CFA_FIT_PREDICT, CFA_OPN_FAMILY_CFA_FIT_TRANSFORM,
     CFA_OPN_FAMILY_CFA_MEANSHIFT_FIT_PREDICT, CFA_OPN_FAMILY_CFA_OPTICS_FIT_PREDICT,
     CFA_OPN_FAMILY_CFA_AP_FIT_PREDICT)
-from bindings.operation_names_mix import (
+from core.operation_names_mix import (
     MIX_OPN_FAMILY_MIX_BGMM_FIT, MIX_OPN_FAMILY_MIX_BGMM_FIT_PREDICT, MIX_OPN_FAMILY_MIX_BGMM_PREDICT,
     MIX_OPN_FAMILY_MIX_BGMM_PREDICT_PROBA, MIX_OPN_FAMILY_MIX_BGMM_SCORE_SAMPLES)
 

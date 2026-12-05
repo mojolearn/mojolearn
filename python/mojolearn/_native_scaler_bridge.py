@@ -6,7 +6,7 @@ def _entries(prep, xprep):
     # glue: the compiled scaler and x_prep exports of one pair of images, connected during import
     from types import BuiltinFunctionType
     from . import _backend
-    # The provider admission (providers/python/neural_descriptor_pyapi_door.mojo
+    # The provider admission (bindings/neural_descriptor_pyapi_door.mojo
     # `neural_descriptor_entry`) takes an exact module that owns its
     # entry. On a CPU-only install `_backend.binding` returns the lazy
     # `_HostBinding` facade; resolve it to its host module here, as

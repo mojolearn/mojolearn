@@ -7,14 +7,14 @@
 #
 # What is left here (lane typed-core-L5, wave 5): every fit and transform of
 # the four is a member door over the decomposition member
-# (providers/python/member_xdecomp_boundary_door.mojo, core/xdecomp_member.mojo
-# kinds 16-19, the same RUN functions of bindings/mani_decomp_run.mojo). This
+# (bindings/member_xdecomp_boundary_door.mojo, core/xdecomp_member.mojo
+# kinds 16-19, the same RUN functions of core/mani_decomp_run.mojo). This
 # file keeps the UNPACK pieces those doors and the member admits share (the
 # settings reads and refusals in the Python methods' words, `mani_iso_plan`,
 # `mani_lle_plan`, the metric spec) and the two metadata reads
 # (`vendor_used`, `numeric_mode_used`).
 # Runtime/vendor evidence is pending.
-# Kept inline tombstones of the steps that moved to bindings/mani_decomp_run.mojo (permanent record):
+# Kept inline tombstones of the steps that moved to core/mani_decomp_run.mojo (permanent record):
         # TOMBSTONE: the host assembly of T (a j x j host matrix of the batch's
         # alphas and betas) and its dense `k.eigh` deleted 2026-11-09 by lane
         # n9-decomp-eigh-families; code recoverable at the lane's base
@@ -27,12 +27,12 @@ from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_contains, py_type
 from core.device_route import device_mode_word
-from providers.python.estimator_binding_pyapi_door import estimator_binding_routed
+from bindings.estimator_binding_pyapi_door import estimator_binding_routed
 from bindings.manifold_settings_native_door import ManifoldSettings, mani_field, mani_route_context
 from bindings.manifold_scalar_native_door import manifold_number
 from bindings.family_common_unpack import family_repr, family_str, family_is_str, family_is_int, family_type_name
 from bindings.mani_kit_door import mk_seed_word
-from bindings.mani_decomp_run import (
+from core.mani_decomp_run import (
     MANI_METRIC_PRECOMPUTED, MANI_METRIC_EUCLIDEAN, LLE_STANDARD, LLE_LTSA, LLE_HESSIAN, LLE_MODIFIED, IsoPlan, LlePlan,
 )
 from bindings.mani_keys_unpack import mani_keys
@@ -171,14 +171,14 @@ def _mani_metric(metric: PythonObject, metric_params: PythonObject, who: String,
 # ---------------------------------------------------------------- ClassicalMDS
 # TOMBSTONE-NOTE (lane typed-core-L5, wave 5): `_cmds_fit` (and the `_mani_kit` / `_mani_x` helpers only it still
 # used, `_mani_arguments`, `mani_decomp_operation`) are gone: ClassicalMDS fit / fit_transform are `cmds_public_fit`
-# over the decomposition member (providers/python/member_xdecomp_boundary_door.mojo; core/xdecomp_member.mojo kind
+# over the decomposition member (bindings/member_xdecomp_boundary_door.mojo; core/xdecomp_member.mojo kind
 # 19, the same `cmds_core`), dispatched by bindings/manifold_native_pack.mojo; recoverable at the parent of the
 # switch commit.
 
 
 # ---------------------------------------------------------------- MDS
 # TOMBSTONE-NOTE (lane typed-core-L5, wave 4h): `_mds_fit` is gone: MDS fit / fit_transform are `mds_public_fit`
-# over the decomposition member (providers/python/member_xdecomp_boundary_door.mojo), dispatched by
+# over the decomposition member (bindings/member_xdecomp_boundary_door.mojo), dispatched by
 # bindings/manifold_native_pack.mojo; recoverable at 2852b90f30.
 
 
@@ -220,7 +220,7 @@ def mani_iso_plan(fields: PythonObject, context: PythonObject) raises -> IsoPlan
 
 # TOMBSTONE-NOTE (lane typed-core-L5, wave 4i): `_iso_fit`, `_iso_transform` and `_iso_reconstruction_error` are
 # gone: Isomap fit / fit_transform / transform / reconstruction_error are the public door's `iso_public_*` over the
-# decomposition member (providers/python/member_xdecomp_boundary_door.mojo, kind 16); recoverable at the parent of
+# decomposition member (bindings/member_xdecomp_boundary_door.mojo, kind 16); recoverable at the parent of
 # the commit that removed them. `mani_iso_plan` stays (the member admit and the public door read it).
 
 
@@ -269,7 +269,7 @@ def mani_lle_plan(fields: PythonObject, context: PythonObject) raises -> LlePlan
 
 # TOMBSTONE-NOTE (lane typed-core-L5, wave 4h): `_lle_fit` and `_lle_transform` are gone: LocallyLinearEmbedding
 # fit / fit_transform / transform are `lle_public_fit` / `lle_public_transform` over the decomposition member
-# (providers/python/member_xdecomp_boundary_door.mojo), dispatched by bindings/manifold_native_pack.mojo;
+# (bindings/member_xdecomp_boundary_door.mojo), dispatched by bindings/manifold_native_pack.mojo;
 # recoverable at 302806a6dd.
 
 

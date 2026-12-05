@@ -9,7 +9,7 @@ from std.sys.info import CompilationTarget
 from std.math import isfinite
 from std.python import Python
 
-from bindings.native_posix_transport_run import (
+from core.native_posix_transport_run import (
     PosixBytes, PosixWords, posix_errno, posix_failure, posix_clock, posix_close, posix_again,
     posix_deadline, posix_socket_prepare, posix_terminate, posix_ready_run, posix_transfer_run,
 )

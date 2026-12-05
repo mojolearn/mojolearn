@@ -6,7 +6,7 @@
 #   UNPACK  bindings/pls_boundary_unpack.mojo: the settings snapshot, the
 #           admission of X and the target;
 #   RUN     the PLS member (x_decomp/pls_member.mojo) through THE VIEW HOLD
-#           (providers/python/member_pls_boundary_door.mojo `pls_member_fit`,
+#           (bindings/member_pls_boundary_door.mojo `pls_member_fit`,
 #           `pls_member_query`): the same kit operations of bindings/pls_run
 #           .mojo, the GIL released, the same x_decomp entries with the same
 #           words in the same order. fit_transform projects the X and Y the
@@ -41,7 +41,7 @@ from bindings.pls_keys_unpack import (
 from bindings.py_keys import py_op_code
 from bindings.pls_boundary_unpack import PlsPublicUnpacked, pls_public_unpack, pls_check_fitted, pls_score_binding
 from bindings.pls_boundary_pack import pls_fit_enter, pls_fit_leave, pls_fit_annotate, pls_fit_mark
-from providers.python.member_pls_boundary_door import pls_member_fit, pls_member_query
+from bindings.member_pls_boundary_door import pls_member_fit, pls_member_query
 from bindings.py_c_entry import c_entry_args
 
 

@@ -91,7 +91,7 @@ from cholesky.cholesky_member import cholesky_member_publish
 from bindings.py_balanced import py_setattr
 from gaussian_process.gp_native_device import GPDeviceKernels
 from core.shared_slot import SharedSlot
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from core.experiment_guards_kernel import KERNEL_GUARDS_OK
 from bindings.device_plan_binding_pack import device_plan_log_binding, device_plan_native_api_v1_binding
 from gaussian_process.unnorm import GP_PY2MOJO, gpc_binary_out, gpc_ovr_targets

@@ -24,7 +24,7 @@ from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_item, py_setitem
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.manifold_settings_native_door import ManifoldSettings, mani_field, mani_route_context
-from bindings.operation_names_mani import MANI_OPN_FAMILY_MANI_TSNE_FIT, MANI_OPN_FAMILY_MANI_TSNE_FIT_TRANSFORM
+from core.operation_names_mani import MANI_OPN_FAMILY_MANI_TSNE_FIT, MANI_OPN_FAMILY_MANI_TSNE_FIT_TRANSFORM
 from bindings.manifold_scalar_native_door import manifold_number
 from bindings.classical_validate_unpack import classical_view
 from bindings.manifold_lifecycle_native_door import _cast
@@ -35,10 +35,10 @@ from bindings.member_held_view_door import (
     member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
 )
 from bindings.member_view_array_pack import member_view_native_array
-from providers.python.array_metadata_pyapi_door import (
+from bindings.array_metadata_pyapi_door import (
     ArrayMetadata, ArrayPin, array_shape_once, array_metadata_once, array_python_shape,
 )
-from providers.python.estimator_binding_pyapi_door import estimator_binding_routed
+from bindings.estimator_binding_pyapi_door import estimator_binding_routed
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
     MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_BLOCK_SCALARS,

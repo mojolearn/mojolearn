@@ -62,23 +62,23 @@ from x_prep.host.program import run_program_host
 from x_prep.prep_stateless_native_run import PrepLayout, OP_GATHER_COLS, _variance_program, _place_scratch
 from x_prep.blocked import IDN_STATS_BLOCKED, IDN_CLASS_ONEPASS
 from x_prep.select_blocked import IDN_SELECT_BLOCKED
-from bindings.prep_encode_prog_run import EncProgram
-from bindings.prep_encode_select_run import (
+from core.prep_encode_prog_run import EncProgram
+from core.prep_encode_select_run import (
     ScoreClassif, ScorePearson, ScorePlan, score_classif_stage, score_pearson_stage, score_topk_stage,
 )
 from checks.native_tests.prep_enc_host import enc_host_run
 from checks.native_tests.prep_cls_host import (
     all_close, check_close, arena_words, codes_words, cls_host_run, da_host_mode, cls_scores, agreement,
 )
-from bindings.prep_encode_cats_run import CatBlock, CatFit, CAT_FIT_UNIQUE, CAT_NONE, cat_fit_stage
-from bindings.prep_classify_prog_run import ClsProgram, CLS_KIND_LDA, cls_lda_svd_program
-from bindings.prep_select_run import (
+from core.prep_encode_cats_run import CatBlock, CatFit, CAT_FIT_UNIQUE, CAT_NONE, cat_fit_stage
+from core.prep_classify_prog_run import ClsProgram, CLS_KIND_LDA, cls_lda_svd_program
+from core.prep_select_run import (
     MiProgram, mi_columns, mi_mask_of_bools, mi_mask_of_indices, mi_gather_stage, mi_class_count_stage,
     mi_int_words, mi_class_check, mi_discrete_check, mi_stage, mi_scatter,
     RfeKeys, rfe_first_stage, rfe_round_stage, rfe_member_importances, rfe_member_source, rfe_select_count,
     RFE_NO_IMPORTANCES, RfeFitPlan, RfeFitResult, rfe_fit_run,
 )
-from bindings.prep_classify_prog_run import ClsRunPlan
+from core.prep_classify_prog_run import ClsRunPlan
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_word

@@ -65,7 +65,7 @@ class PageRank(_XNeighbors):
     >>> scores = mojolearn.PageRank(alpha=0.85).fit(A).pagerank_
     """
     # One-call native public methods: the family owner runs the whole lifecycle
-    # (providers/python/family_public_lifecycle_pyapi_door.mojo); no _mode wrappers.
+    # (bindings/family_public_lifecycle_pyapi_door.mojo); no _mode wrappers.
     _mojolearn_native_public = True
 
     #: This class takes `device=`: its doors take every compiled module from the

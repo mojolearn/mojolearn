@@ -106,7 +106,7 @@ bindings/prep_stateless_native_door.mojo
 bindings/trees_bagging_members_native_pack.mojo
 bindings/trees_public_meta_door.mojo
 bindings/trees_public_native_door.mojo
-providers/python/estimator_lifecycle_pyapi_unpack.mojo"
+bindings/estimator_lifecycle_pyapi_unpack.mojo"
 
 die() { echo "bisect_hang_group: $*" >&2; exit 2; }
 usage() { sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }

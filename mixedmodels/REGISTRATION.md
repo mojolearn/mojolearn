@@ -160,7 +160,7 @@ PUBLIC_PENDING_LANES = {
 ## 13. Depends on other nf lanes
 
 None. The family calls only existing shared code (`core/tails64.mojo`, `core/host_sort64.mojo`,
-`core/host_parallel.mojo`, `checks/numerics.mojo`, `bindings/normal_dist_helpers_run.mojo` and the admission
+`core/host_parallel.mojo`, `checks/numerics.mojo`, `core/normal_dist_helpers_run.mojo` and the admission
 helpers of `bindings/`). The nlme family's Laplace (`nlme/laplace_hd*.mojo`) was read for its stages, not called
 (module note of `mixedmodels/glmm.mojo`).
 

@@ -14,10 +14,10 @@ from bindings.py_balanced import py_call, py_get, py_type, py_fields
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.kpca_native_door import kpca_fit, kpca_fit_transform, kpca_transform, kpca_route_vendor, kpca_route_numeric_mode
 from bindings.classical_error_boundary_pack import classical_python_error
-from providers.python.family_public_lifecycle_pyapi_door import family_lifecycle_begin, family_lifecycle_finish
-from providers.python.family_public_lifecycle_run import kpca_lifecycle_spec
-from providers.python.neighbors_public_lifecycle_pyapi_door import neighbors_public_end, neighbors_public_refusal
-from providers.python.member_xdecomp_boundary_door import (
+from bindings.family_public_lifecycle_pyapi_door import family_lifecycle_begin, family_lifecycle_finish
+from bindings.family_public_lifecycle_run import kpca_lifecycle_spec
+from bindings.neighbors_public_lifecycle_pyapi_door import neighbors_public_end, neighbors_public_refusal
+from bindings.member_xdecomp_boundary_door import (
     rp_public_fit, rp_public_query, rp_public_components, rp_public_set_components, rp_public_getstate,
     ica_public_fit, ica_public_query, fa_public_fit, fa_public_query,
     nmf_public_fit, nmf_public_fit_transform, nmf_public_transform, nmf_public_inverse,
@@ -115,7 +115,7 @@ def _decomp_dispatch(model: PythonObject, family: String, operation: String, arg
         return decomp_kit_device_operation(model, False, args, context)
     if family == "FastICA":
         # UNPACK -> member_call -> PACK over the XDecomp member with the view hold (wave 4b,
-        # providers/python/member_xdecomp_boundary_door.mojo `ica_public_*`).
+        # bindings/member_xdecomp_boundary_door.mojo `ica_public_*`).
         if operation == "fit":
             result = ica_public_fit(model, args[0], False, context)
         elif operation == "fit_transform":
@@ -130,7 +130,7 @@ def _decomp_dispatch(model: PythonObject, family: String, operation: String, arg
             raise Error("unknown private FastICA operation")
     elif family == "NMF":
         # UNPACK -> member_call -> PACK over the XDecomp member with the view hold (wave 4c,
-        # providers/python/member_xdecomp_boundary_door.mojo `nmf_public_*`).
+        # bindings/member_xdecomp_boundary_door.mojo `nmf_public_*`).
         if operation == "fit":
             result = nmf_public_fit(model, args[0], args[1], context)
         elif operation == "fit_transform":
@@ -149,7 +149,7 @@ def _decomp_dispatch(model: PythonObject, family: String, operation: String, arg
             raise Error("unknown private NMF operation")
     elif family == "FactorAnalysis":
         # UNPACK -> member_call -> PACK over the XDecomp member with the view hold (wave 4b,
-        # providers/python/member_xdecomp_boundary_door.mojo `fa_public_*`).
+        # bindings/member_xdecomp_boundary_door.mojo `fa_public_*`).
         if operation == "fit":
             result = fa_public_fit(model, args[0], False, context)
         elif operation == "fit_transform":
@@ -174,7 +174,7 @@ def _decomp_dispatch(model: PythonObject, family: String, operation: String, arg
             raise Error("unknown private FactorAnalysis operation")
     elif family == "LatentDirichletAllocation":
         # UNPACK -> member_call -> PACK over the XDecomp member with the view hold (wave 5,
-        # providers/python/member_xdecomp_boundary_door.mojo `lda_public_*`).
+        # bindings/member_xdecomp_boundary_door.mojo `lda_public_*`).
         if operation == "fit":
             result = lda_public_fit(model, args[0], False, False, context)
         elif operation == "fit_transform":
@@ -196,7 +196,7 @@ def _decomp_dispatch(model: PythonObject, family: String, operation: String, arg
             raise Error("unknown private LatentDirichletAllocation operation")
     elif family == "GaussianRandomProjection" or family == "SparseRandomProjection":
         # Adapter only (lane typed-core-L5, wave 4): UNPACK -> the XDecomp member -> PACK, with the view hold
-        # (providers/python/member_xdecomp_boundary_door.mojo `rp_public_*`).
+        # (bindings/member_xdecomp_boundary_door.mojo `rp_public_*`).
         var kind = XDECOMP_KIND_SRP if family == "SparseRandomProjection" else XDECOMP_KIND_GRP
         if operation == "fit" or operation == "fit_transform":
             # fit_transform projects the X the fit admitted: one conversion

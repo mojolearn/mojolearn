@@ -154,11 +154,11 @@ from core.forest_fit_request import (
 from core.forest_calls import xf_fit_rows, xf_resident_rows
 from core.forest_entry_table import FOREST_TABLE_RF, FOREST_TABLE_ET
 from core.forest_store_transport import forest_store_transport_ref, FOREST_STORE_PREFIX_RF, FOREST_STORE_PREFIX_ET
-from bindings.arena_cache_run import arena_scope_store_put
+from core.arena_cache_run import arena_scope_store_put
 from core.fold_x_word import fold_x_word
 from core.host_parallel import host_widen_index_i64
-from bindings.forest_config_run import ForestConfig, forest_request
-from bindings.forest_predict_run import (
+from core.forest_config_run import ForestConfig, forest_request
+from core.forest_predict_run import (
     ForestState, forest_labels_route, FOREST_ROUTE_SEQUENTIAL, FOREST_ROUTE_STRICT,
 )
 from xtrees.trees_forest_run import ForestFit, forest_fit_core, forest_export_counts
@@ -250,7 +250,7 @@ comptime FM_QUERY_TREE_SHAPE = MEMBER_BLOCK_FAMILY + 9
 #: and density checks); every block 0 .. 4 of one import carries it or none does (block 0 decides; a mixed import
 #: is refused). Every reader of the five arrays goes through `_model_addresses` / `_model_count`; an EXPORT of a
 #: borrowed block is a view of the borrowed words. The caller borrows only arrays its owner pins for the state's
-#: whole life (providers/python/forest_member_common_boundary_door.mojo `forest_member_state_lent`). A fit, a
+#: whole life (bindings/forest_member_common_boundary_door.mojo `forest_member_state_lent`). A fit, a
 #: copying import or a free ends the borrow. Family-local flag; off (every older caller), nothing changes.
 comptime FM_FLAG_BORROW = 562949953421312   # 2^49
 comptime _HEAD = FM_HEAD
@@ -789,7 +789,7 @@ def _prepare(slot: _SlotPtr, key: EntryRef) raises:
         slot[].release_op = XF_RESIDENT_RELEASE
     if slot[].snapshot != 0:
         # The tree resident counts (wave 5 lane L3c): the table's bytes of a forest snapshot, the five flat
-        # arrays at 4 bytes an item (bindings/forest_predict_run.mojo `forest_snapshot_prepare` at f2ed0dbf1e).
+        # arrays at 4 bytes an item (core/forest_predict_run.mojo `forest_snapshot_prepare` at f2ed0dbf1e).
         slot[].snapshot_bytes = 4 * ((slot[].trees + 1) + 3 * slot[].nodes + slot[].nodes * slot[].outputs)
         trees_resident_built(slot[].snapshot_bytes)
         # THE TREE RESIDENT BOUND (wave 7b D5): listed in the process registry, PINNED for the builder (so no other

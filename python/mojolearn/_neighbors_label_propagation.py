@@ -19,7 +19,7 @@ from ._neighbors_common import _NATIVE, _NATIVE_CONTEXT, _OP, _UNFUSED_KNN, _XNe
 class _LabelPropagationBase(_XNeighbors):
     """Shared implementation of LabelPropagation and LabelSpreading."""
     # One-call native public methods: the family owner runs the whole lifecycle
-    # (providers/python/family_public_lifecycle_pyapi_door.mojo); no _mode wrappers.
+    # (bindings/family_public_lifecycle_pyapi_door.mojo); no _mode wrappers.
     _mojolearn_native_public = True
     # scikit-learn tags, read by `_mode.sklearn_tags`
     _estimator_type = "classifier"

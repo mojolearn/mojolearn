@@ -33,7 +33,7 @@ from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 # `_index`: the estimators host binding's, now the leaf both import (lane binding-split-2).
 from bindings.host_estimators_index_unpack import _index
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from decomposition.pca_native_host import PCA_HOST_API
 from decomposition.tsvd_native_host import TSVD_HOST_API
 from decomposition.mojolearn_decomp_host_run import (

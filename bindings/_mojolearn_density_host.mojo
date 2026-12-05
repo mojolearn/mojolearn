@@ -33,7 +33,7 @@ from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 # `_index`: the estimators host binding's, now the leaf both import (lane binding-split-2).
 from bindings.host_estimators_index_unpack import _index
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from dbscan.dbscan_native_host import DBSCAN_HOST_API, DBSCANHostKernels
 from dbscan.density_member import density_member_publish
 from hierarchy.hierarchy_member import hierarchy_member_publish

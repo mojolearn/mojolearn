@@ -22,7 +22,7 @@
 # calls each once per side with a device-bound `ml`; the drivers are imported from their modules (not reached
 # through the view), so they keep `devices=` and receive no `device=`; the plain estimators the drivers take and
 # the oracles are built through `ml` and carry the side.
-#   * ONE-SIDED, missing="cpu": the cooperative drivers (bindings/parallel_plan_run.mojo plan_vendor_admit: a
+#   * ONE-SIDED, missing="cpu": the cooperative drivers (core/parallel_plan_run.mojo plan_vendor_admit: a
 #     CPU-only installation refuses "no CPU implementation of the cooperative multi-GPU driver"; a GPU process
 #     refuses a member that says device='cpu', bindings/parallel_public_native_door.mojo), and the byte-LM
 #     sessions (bindings/parallel_byte_native_door.mojo parallel_byte_open). Each missing side is an owed
@@ -30,7 +30,7 @@
 #   * BOTH SIDES: the drivers whose shards a CPU-only installation runs on the host bindings in the native local
 #     pool (the Python-sharded drivers, bindings/parallel_shard_native_door.mojo; the forecasting drivers,
 #     bindings/parallel_forecast_native_door.mojo; the parallel cross-validation, bindings/parallel_cv_native_run.mojo
-#     cv_vendor_admit; ParallelCausalLM's CPU route, bindings/parallel_causal_native_run.mojo). In a process with a GPU set these drivers
+#     cv_vendor_admit; ParallelCausalLM's CPU route, core/parallel_causal_native_run.mojo). In a process with a GPU set these drivers
 #     choose their route from the installation, not from the member's device: the shard and forecasting doors
 #     refuse a member that says device='cpu' (`_member_device`), so their CPU side FAILS on a GPU installation
 #     until that door runs the host shards for it. That is the product gap this lane reports, not hides.
@@ -561,7 +561,7 @@ def _(ml, X, yc, yr, Xh=None):
     ids = _ids(X, 4 * shape.batch, shape.length + 1)
     shards = [ids[0:2], ids[2:4]]
     # pool_optimizer=False on both: the split-step entries require complete optimizer replicas
-    # (bindings/parallel_byte_native_run.mojo parallel_session_require_split; the replica schedule's default is a
+    # (core/parallel_byte_native_run.mojo parallel_session_require_split; the replica schedule's default is a
     # pooled optimizer, python/mojolearn/parallel_training.py), and the reference train_step runs the same layout.
     # Harness fix, lane gs-fix: the lane was refused "shard_gradient requires devices=(d,) and pool_optimizer=False".
     with P(state0, devices=dev, logical_shards=2, pool_optimizer=False) as tr, \

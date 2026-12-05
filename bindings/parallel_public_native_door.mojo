@@ -5,7 +5,7 @@
 # UNPACK and PACK only: every refusal that is a comparison on a word or a
 # number, and the recipe / route codes, are typed in
 # bindings/parallel_public_native_run.mojo; the device indices are admitted by
-# bindings/parallel_plan_run.mojo. The member's compiled entry is reached
+# core/parallel_plan_run.mojo. The member's compiled entry is reached
 # through `family_call` (a boundary call) until member families publish entry
 # tables.
 from std.python import Python, PythonObject
@@ -21,7 +21,7 @@ from bindings.msel_member_device_unpack import member_says_cpu, member_multi_gpu
 from bindings.native_buffer_owner_pack import native_storage_allocate
 from bindings.trees_public_forest_door import forest_effective_mode, _engine
 from bindings.parallel_plan_door import plan_indices
-from bindings.parallel_plan_run import PLAN_DEVICES_REFUSAL, plan_indices_admit
+from core.parallel_plan_run import PLAN_DEVICES_REFUSAL, plan_indices_admit
 from bindings.parallel_public_native_run import (
     PUBLIC_CHECK_GRAM, PUBLIC_CHECK_KMEANS, PUBLIC_CHECK_GMM_PREDICT, PUBLIC_CHECK_POSTERIOR, PUBLIC_CHECK_IFOREST,
     PUBLIC_CHECK_UMAP_TRANSFORM, PUBLIC_CHECK_RESAMPLE,

@@ -12,19 +12,19 @@ from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_fields
 from bindings.native_array_storage_door import native_array_zeros
 from bindings.byte_lm_trainer_native_door import byte_state_unpack, _tier_process, byte_lm_model_digest
 from bindings.byte_checkpoint_io_unpack import ByteCheckpointIOError
-from providers.python.byte_lm_json_checkpoint_pyapi_door import byte_json_payload, byte_json_arrays, byte_json_read
+from bindings.byte_lm_json_checkpoint_pyapi_door import byte_json_payload, byte_json_arrays, byte_json_read
 from bindings.linalg_ops_native_unpack import linalg_ops_operation
 from bindings.native_loaded_module_door import NativeModules
 from bindings.py_scalars import builtin_types
 from bindings.native_buffer_owner_pack import native_storage_allocate
-from providers.python.byte_lm_metadata_pyapi_door import _Shape, _shape_of, byte_lm_lengths, byte_lm_config_operation
+from bindings.byte_lm_metadata_pyapi_door import _Shape, _shape_of, byte_lm_lengths, byte_lm_config_operation
 from bindings.admitted_sequence_door import admit_nd_owned_f32
 from training.training_state_validation import training_byte_shape_validate
 from core.sha256 import sha256_hex_addr
 from bindings.tsa_hw_native_door import tsa_array
 from core.neural_block_public_impl import neural_copy_row_prefixes
 from bindings.byte_lm_trainer_native_run import byte_trainer_next_indices
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_entry, neural_descriptor_reuse, neural_descriptor_execute
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_entry, neural_descriptor_reuse, neural_descriptor_execute
 from bindings.classical_arrays_door import classical_input, classical_address, classical_cast_kind, classical_wrap_array
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_pandas_door import classical_admit_value

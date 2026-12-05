@@ -169,7 +169,7 @@ comptime _SOP_RNN = 148
 # nn-blocks-qkv begin: attention over explicit q, k, v (122); its own name code, clear of the shared 1xx run
 comptime _SOP_ATTENTION_QKV = 1122
 # nn-blocks-qkv end
-# nn-blocks-pg begin: optimizer parameter groups (providers/python/nn_pg_pyapi_door.mojo); a range of its own,
+# nn-blocks-pg begin: optimizer parameter groups (bindings/nn_pg_pyapi_door.mojo); a range of its own,
 # clear of the shared sequence above
 comptime _SOP_PG_OPTIMIZER = 1190
 comptime _SOP_PG_LEARNING_RATES = 1191
@@ -575,7 +575,7 @@ struct _SessionOpCodes(Defaultable, Movable):
 comptime _SESSION_OP_CODES = SharedSlot[_SessionOpCodes, "MojolearnSessionOpCodesV10"]
 
 
-# The name lookup is the door's (providers/python/autograd_ops_frontend_pyapi_door.mojo
+# The name lookup is the door's (bindings/autograd_ops_frontend_pyapi_door.mojo
 # `_session_op_names`): one Python dictionary built once from this table and
 # read with the caller's own str. The former `_session_op_code(name: String)`
 # (a String copy and a hash of the copy per Session operation) had no caller left.

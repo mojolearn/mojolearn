@@ -15,7 +15,7 @@ from bindings.mode_metadata_native_door import _fields, _class_fields
 from bindings.params_setter_native_door import _release_admit
 from bindings.params_metadata_native_door import _connected_plan, _resolved
 from bindings.classical_attributes_door import classical_connect_numpy
-from providers.python.device_route_boundary_door import device_admit, device_route_clear
+from bindings.device_route_boundary_door import device_admit, device_route_clear
 from bindings.py_c_entry import c_entry_args
 from bindings.py_error_raise import native_error_raise, ERR_PENDING, ERR_VALUE, ERR_RUNTIME, ERR_ATTRIBUTE, ERR_DEFAULT_TYPE
 

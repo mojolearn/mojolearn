@@ -308,7 +308,7 @@ def check_do_not_raise_errors_in_init_or_set_params(name, estimator_orig):
     `device`. `device` is the one parameter Mojolearn checks where it is given:
     an unknown value is refused in words at construction and at set_params,
     before the estimator changes (core/device_route.mojo,
-    providers/python/device_route_boundary_door.mojo `device_admit_class`,
+    bindings/device_route_boundary_door.mojo `device_admit_class`,
     af986f85ec; test_device_parameter.py `test_unknown_device_is_refused_in_words`
     and `test_set_params_checks_the_device_before_the_estimator_changes`).
     Every other parameter is stored verbatim and checked at fit."""

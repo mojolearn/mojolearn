@@ -31,10 +31,10 @@ from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setit
 from bindings.classical_arrays_door import classical_address, classical_is_array
 from bindings.classical_attributes_door import classical_connect_numpy, classical_check_layout
 from bindings.classical_validate_unpack import classical_view, classical_refuse_sparse, classical_estimator_name
-from providers.python.estimator_binding_pyapi_door import estimator_arguments, estimator_binding_device
-from providers.python.function_device_boundary_door import function_device_admit
+from bindings.estimator_binding_pyapi_door import estimator_arguments, estimator_binding_device
+from bindings.function_device_boundary_door import function_device_admit
 from core.function_device import function_device_default
-from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin, array_shape_once, array_metadata_once
+from bindings.array_metadata_pyapi_door import ArrayMetadata, ArrayPin, array_shape_once, array_metadata_once
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_UNSIGNED
 from bindings.family_common_unpack import (
     family_repr,
@@ -57,7 +57,7 @@ from bindings.ivf_held_door import ivf_held_drop, ivf_held_keep, ivf_held_make, 
 from bindings.neighbors_knn_native_door import _knn_member_context, _knn_route, knn_ops_key
 from core.member_abi import MemberPlan
 from core.neighbors_ivf_words import NB_IVF_BUILD, NB_KIND_IVF, nb_ivf_key_word
-from providers.python.estimator_binding_pyapi_door import estimator_binding_routed
+from bindings.estimator_binding_pyapi_door import estimator_binding_routed
 from bindings.image_identity_pack import image_identity_mode_of
 from bindings.native_ops_key_ann_unpack import ann_ops_key, ann_function_ops_words
 from std.python._cpython import GILReleased
@@ -75,8 +75,8 @@ from x_ann.neighbors_ann_fit_run import (
 from bindings.neighbors_ann_query_native_door import neighbors_ann_search, ann_pq_materialize, ann_stored_drop
 from bindings.mode_metadata_native_door import _fields
 from bindings.p3nc_fitted_freeze_unpack import fitted_freeze
-from providers.python.estimator_lifecycle_pyapi_unpack import estimator_outside, estimator_fit_begin
-from providers.python.neighbors_public_lifecycle_pyapi_door import (
+from bindings.estimator_lifecycle_pyapi_unpack import estimator_outside, estimator_fit_begin
+from bindings.neighbors_public_lifecycle_pyapi_door import (
     NeighborPublicCall, _target, neighbors_public_end, neighbors_public_finish, neighbors_public_refusal,
 )
 

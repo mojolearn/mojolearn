@@ -47,7 +47,7 @@ from bindings.trees_public_inputs_door import (
     trees_call,
     trees_class_rows_only,
 )
-from bindings.trees_public_inputs_run import TREES_NONFINITE, trees_finite_f32
+from core.trees_public_inputs_run import TREES_NONFINITE, trees_finite_f32
 from core.member_notices import member_notice_add, MEMBER_NOTICE_BAG_NO_BOOTSTRAP
 from core.bag_draws import BagWeights, bag_weights, bag_rows_count, bag_draw_units, bag_counts_units
 from core.admitted_refusals import admitted_finite_refuse
@@ -91,7 +91,7 @@ from xtrees.trees_boost_run import (
     rte_fit_run, rte_numbering_run, rte_transform_run,
     boost_count_resolve, boost_bag_fraction, boost_uniform_weight, boost_weight_flags_words,
 )
-from providers.python.member_tree_boundary_door import tree_public_fit, tree_args_predict
+from bindings.member_tree_boundary_door import tree_public_fit, tree_args_predict
 from bindings.trees_public_forest_door import (
     forest_get_params,
     forest_refresh,
@@ -125,8 +125,8 @@ from core.member_abi import MemberPlan, member_resolve_family
 from core.member_families import MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES
 from bindings.member_owner_unpack import MemberOwner
 from bindings.member_fit_notices_pack import member_fit_notices_raise
-from providers.python.forest_member_common_boundary_door import forest_member_admit_common, forest_member_pack_common
-from bindings.forest_config_run import forest_target_need
+from bindings.forest_member_common_boundary_door import forest_member_admit_common, forest_member_pack_common
+from core.forest_config_run import forest_target_need
 from bindings.trees_public_forest_door import forest_dt_random_inner, forest_dt_random_adopt
 from bindings.trees_staged_input_door import trees_stage_native
 from bindings.label_weights_boundary_unpack import label_weights_provider, label_weights_driver
@@ -156,7 +156,7 @@ from bindings.trees_public_boost_common_door import (
 )
 from bindings.trees_public_dart_door import rte_fit, rte_transform, rte_fit_transform
 # DART's public operations are the Dart member's adapter (lane typed-core-L3, wave 4).
-from providers.python.member_dart_boundary_door import (
+from bindings.member_dart_boundary_door import (
     dart_public_fit, dart_public_codes, dart_public_predict, dart_public_decision, dart_public_proba,
 )
 from xtrees.glue_calls import (
@@ -174,7 +174,7 @@ from xtrees.glue_calls import (
 
 
 # The MOJOLEARN_DART_ROUND_REF_OFF A/B define moved with the round loop to
-# bindings/trees_dart_rounds_run.mojo (lane py-trees, 2026-11-14).
+# core/trees_dart_rounds_run.mojo (lane py-trees, 2026-11-14).
 
 
 def _as_array(m: AdmittedX, shape: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -1200,7 +1200,7 @@ def _bagging_oob_outputs(xt: PythonObject, fields: PythonObject, x: AdmittedXVie
 
 # NOT ON THE META MEMBER YET (lane w6-FW-TB, 2026-12-04): the META kind (core/ensemble_member.mojo `_fit_bag`) runs
 # this fit's draws, waves and out-of-bag pass in core, but a public fit switched to it would pay more: its PACK lists
-# no unit for THE NESTED ADOPTION (providers/python/member_ensemble_boundary_door.mojo `_unit_pack`, Bagging's
+# no unit for THE NESTED ADOPTION (bindings/member_ensemble_boundary_door.mojo `_unit_pack`, Bagging's
 # `_pack_member(...)` with no index), so on a CPU route every member would import its state again at the first
 # predict (this fit's member sets adopt them: `set.adopt_trees`), and it writes no `fit_loop_`. The draws, the
 # out-of-bag sums and scores and the members' combination are Python-free RUNs (core/bag_draws.mojo,

@@ -10,16 +10,16 @@ from bindings.classical_arrays_door import classical_address
 from core.pcs_native_api import PCSFitPlan, pcs_options
 from bindings.pcs_native_boundary_pack import pcs_binding
 from bindings.public_lifecycle_owner_door import lifecycle_admit_fields
-from providers.python.pcs_public_lifecycle_pyapi_unpack import pcs_public_begin
-from providers.python.pcs_public_lifecycle_pyapi_pack import pcs_feature_names
-from providers.python.neighbors_public_lifecycle_pyapi_door import neighbors_public_end, neighbors_public_finish, neighbors_public_refusal
+from bindings.pcs_public_lifecycle_pyapi_unpack import pcs_public_begin
+from bindings.pcs_public_lifecycle_pyapi_pack import pcs_feature_names
+from bindings.neighbors_public_lifecycle_pyapi_door import neighbors_public_end, neighbors_public_finish, neighbors_public_refusal
 from bindings.family_common_pack import family_field
-from providers.python.radius_public_lifecycle_pyapi_door import radius_fit, radius_refusals
+from bindings.radius_public_lifecycle_pyapi_door import radius_fit, radius_refusals
 from bindings.neighbors_knn_native_door import neighbors_knn_operation, knn_release
 from bindings.neighbors_semi_native_door import schi2_public_weights, schi2_public_set_weights
-from providers.python.xneighbors_public_door import xn_sampler_public_operation, xn_local_public_operation
-from providers.python.xneighbors_public_door import xn_graph_public_operation
-from providers.python.neighbors_feature_names_pyapi_door import neighbors_feature_names
+from bindings.xneighbors_public_door import xn_sampler_public_operation, xn_local_public_operation
+from bindings.xneighbors_public_door import xn_graph_public_operation
+from bindings.neighbors_feature_names_pyapi_door import neighbors_feature_names
 from bindings.neighbors_ann_native_door import neighbors_ann_operation
 from bindings.fingerprint_native_door import fingerprint_operation
 from bindings.neighbors_spatial_native_door import neighbors_spatial_operation
@@ -27,11 +27,11 @@ from bindings.radius_estimators_door import radius_estimators_operation
 
 
 from bindings.neighbors_native_unpack import _pcs_int, _pcs_real
-from providers.python.xneighbors_public_door import xn_pcs_public_fit, xn_pcs_public_transform
+from bindings.xneighbors_public_door import xn_pcs_public_fit, xn_pcs_public_transform
 
 
 # PolynomialCountSketch's fit and transform are adapters over the XNEIGHBORS
-# member, kind 4 (providers/python/xneighbors_public_door.mojo
+# member, kind 4 (bindings/xneighbors_public_door.mojo
 # `xn_pcs_public_fit` / `xn_pcs_public_transform`, wave 4i, lane
 # typed-core-L4). Deleted: this file's `_pcs_transform` and
 # bindings/neighbors_native_unpack.mojo `_pcs_fit` (same draw and query

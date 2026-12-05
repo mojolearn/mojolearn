@@ -21,7 +21,7 @@ from bindings.trees_side_records_unpack import trees_side_get, trees_side_put
 from bindings.p3nc_fitted_freeze_unpack import fitted_is_freezable_any
 from bindings.py_optional import py_present
 from bindings.host_tree_archive_keys_unpack import host_tree_archive_keys
-from bindings.host_iforest_run import (
+from core.host_iforest_run import (
     HostIForestKnob, host_iforest_check_trees, host_iforest_samples_auto, host_iforest_samples_count,
     host_iforest_samples_fraction, host_iforest_check_depth, host_iforest_features_count, host_iforest_features_fraction,
     host_iforest_contamination_auto, host_iforest_contamination, host_iforest_check_seed, host_iforest_refuse_option,
@@ -85,7 +85,7 @@ def _iforest_resolve(fields: PythonObject, context: PythonObject) raises:
     var names = Python.tuple("n_estimators", "max_samples", "max_depth", "max_features", "bootstrap", "contamination", "random_state", "warm_start", "verbose")
     for i in range(len(names)):  # driver-loop: fixed constructor scalar fields
         host_inference_scalar(fields[names[i]], context, String(names[i]) == "bootstrap" or String(names[i]) == "warm_start" or String(names[i]) == "verbose")
-    # UNPACK reads each stored option in the old order; RUN (bindings/host_iforest_run.mojo) resolves and refuses
+    # UNPACK reads each stored option in the old order; RUN (core/host_iforest_run.mojo) resolves and refuses
     # it at the same point; the resolved words are written back as before.
     var trees = Int(py=py_call(native_int, py_item(fields, nk[].k_n_estimators)))
     host_iforest_check_trees(trees)  # RUN

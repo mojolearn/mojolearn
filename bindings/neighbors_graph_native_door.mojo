@@ -18,7 +18,7 @@
 # the kernel). MOJOLEARN_XN_LAZY_OUT (an opt-in memory-map A/B arm for
 # outputs of 64 MB or more, same zeros and the same bits) is not consulted.
 from bindings.function_scope_door import FunctionScope, ScopeBlock
-from providers.python.x_neighbors_descriptor_pyapi_door import xn_admit_arguments
+from bindings.x_neighbors_descriptor_pyapi_door import xn_admit_arguments
 from std.python import Python, PythonObject
 from bindings.graph_record_type_unpack import GRAPH_RECORD_TYPE
 from bindings.admitted_family_door import admit_family
@@ -39,12 +39,12 @@ from neighbors.neighbors_graph_run import (
     xn_graph_merge_triples, xn_graph_merged_copy, xn_graph_dense_counts, xn_graph_dense_fill, xn_graph_csr_check,
     xn_svgp_zero_denominator, xn_svgp_gamma,
 )
-from providers.python.estimator_binding_pyapi_door import estimator_binding_device
-from providers.python.function_device_boundary_door import function_device_admit
+from bindings.estimator_binding_pyapi_door import estimator_binding_device
+from bindings.function_device_boundary_door import function_device_admit
 from core.function_device import function_device_default
-from providers.python.family_public_lifecycle_pyapi_door import family_lifecycle_begin, family_lifecycle_finish
-from providers.python.family_public_lifecycle_run import family_lifecycle_spec
-from providers.python.neighbors_public_lifecycle_pyapi_door import neighbors_public_end, neighbors_public_refusal
+from bindings.family_public_lifecycle_pyapi_door import family_lifecycle_begin, family_lifecycle_finish
+from bindings.family_public_lifecycle_run import family_lifecycle_spec
+from bindings.neighbors_public_lifecycle_pyapi_door import neighbors_public_end, neighbors_public_refusal
 from bindings.py_optional import py_or_none, py_present
 from bindings.cluster_keys_unpack import cluster_keys
 from std.python._cpython import GILReleased
@@ -368,7 +368,7 @@ def _csr_lists(source: PythonObject, graph: Bool, context: PythonObject) raises 
 
 
 # TOMBSTONE: `_unit_admit` and `_pagerank_fit` (PageRank's own fit) deleted by lane typed-core-L4 wave 5b: PageRank
-# is an adapter over the XNEIGHBORS member, kind 11 (providers/python/xneighbors_public_door.mojo section
+# is an adapter over the XNEIGHBORS member, kind 11 (bindings/xneighbors_public_door.mojo section
 # "PageRank": the same `pagerank_fit_run` request, the reads and refusals in this door's order). Whole-repo rg: no
 # other caller. Recoverable at the parent of the commit that removed them.
 
@@ -438,7 +438,7 @@ def _connected_components(args: PythonObject, context: PythonObject) raises -> P
 
 
 # TOMBSTONE: `_louvain_fit` (Louvain's own fit) deleted by lane typed-core-L4 wave 5b: Louvain is an adapter over the
-# XNEIGHBORS member, kind 12 (providers/python/xneighbors_public_door.mojo section "Louvain": the same
+# XNEIGHBORS member, kind 12 (bindings/xneighbors_public_door.mojo section "Louvain": the same
 # `louvain_fit_run` / `size_relabel_run` requests, the reads and refusals in this door's order). Whole-repo rg: no
 # other caller. Recoverable at the parent of the commit that removed it.
 
@@ -447,7 +447,7 @@ def _connected_components(args: PythonObject, context: PythonObject) raises -> P
 
 
 # TOMBSTONE: `_leiden_fit` (Leiden's own fit) deleted by lane typed-core-L4 wave 5b: Leiden is an adapter over the
-# XNEIGHBORS member, kind 13 (providers/python/xneighbors_public_door.mojo section "Leiden": the same `leiden_fit_run`
+# XNEIGHBORS member, kind 13 (bindings/xneighbors_public_door.mojo section "Leiden": the same `leiden_fit_run`
 # / `size_relabel_run` requests, the reads and refusals in this door's order). Whole-repo rg: no other caller.
 # Recoverable at the parent of the commit that removed it.
 
@@ -555,7 +555,7 @@ def _snn(args: PythonObject, context: PythonObject) raises -> PythonObject:
 
 
 # TOMBSTONE: `_group_csr_matrix` and `_paga_fit` (PAGA's own fit and its PACK copies) deleted by lane typed-core-L4
-# wave 5b: PAGA is an adapter over the XNEIGHBORS member, kind 14 (providers/python/xneighbors_public_door.mojo section
+# wave 5b: PAGA is an adapter over the XNEIGHBORS member, kind 14 (bindings/xneighbors_public_door.mojo section
 # "PAGA": the same `paga_run` request, the reads and refusals in this door's order; the CSR records now read views of
 # the state's `paga_group_csr` lists instead of copies). Whole-repo rg: no other caller. Recoverable at the parent of
 # the commit that removed them.
@@ -579,7 +579,7 @@ def _ph_partition_name(value: PythonObject) raises -> String:
 
 # TOMBSTONE: `_phenograph_fit` and `_phenograph_public` (PhenoGraph's own fit and its lifecycle) deleted by lane
 # typed-core-L4 wave 5b: PhenoGraph is an adapter over the XNEIGHBORS member, kind 15
-# (providers/python/xneighbors_public_door.mojo section "PhenoGraph": the same `phenograph_run` request, the reads,
+# (bindings/xneighbors_public_door.mojo section "PhenoGraph": the same `phenograph_run` request, the reads,
 # refusals and lifecycle in this door's order; graph_'s arrays are views of the state, no longer copies). Whole-repo
 # rg: no other caller. Recoverable at the parent of the commit that removed them.
 
@@ -608,7 +608,7 @@ def _svgp_gamma(model: PythonObject) raises -> Float64:
 
 # TOMBSTONE: `_svgp_fit`, `_svgp_query`, `_svgp_predict`, `_svgp_predict_y`, `_svgp_predict_f`, `_svgp_score`
 # (SVGP's own fit and queries) deleted by lane typed-core-L4 wave 5b: SVGP is an adapter over the XNEIGHBORS member,
-# kind 10 (providers/python/xneighbors_public_door.mojo section "SVGP": the same `svgp_fit_run` / `svgp_query_run`
+# kind 10 (bindings/xneighbors_public_door.mojo section "SVGP": the same `svgp_fit_run` / `svgp_query_run`
 # requests, the reads and refusals in this door's order). `_svgp_gamma` and `_float_of` stay (the adapter and the
 # meta boundary read them). Whole-repo rg: no other caller. Recoverable at the parent of the commit that removed
 # them.
@@ -637,7 +637,7 @@ def _neighbors_graph_operation_route(model: PythonObject, operation: String, arg
     if operation == "family_xn_graph_connected_components":
         # connected_components(numeric_mode, A, directed, connection,
         # return_labels, device): the family door resolves no binding for it
-        # (bindings/native_operation_codes.mojo `family_route`), so the one
+        # (core/native_operation_codes.mojo `family_route`), so the one
         # lookup is here, after the call's `device` (lane vdf-misc) is
         # admitted in the shared words. None (device and mode) is the same
         # estimator_binding_mode(None, ...) call the family door made; a mode
@@ -651,7 +651,7 @@ def _neighbors_graph_operation_route(model: PythonObject, operation: String, arg
             _ = py_call(selected.append, args[i])
         return _connected_components(xn_admit_arguments(selected, context), context)
     # Lane typed-core-L4 wave 5b: the PageRank, Louvain and SVGP branches left with their estimators
-    # (providers/python/xneighbors_public_door.mojo `xn_graph_public_operation` takes them before this route).
+    # (bindings/xneighbors_public_door.mojo `xn_graph_public_operation` takes them before this route).
     # Lane typed-core-L4 wave 5b: the Leiden and PAGA branches left with their estimators (`xn_graph_public_operation`).
     if operation == "family_xn_graph_snn":
         # shared_neighbors_graph(numeric_mode, knn, prune_snn, device): the

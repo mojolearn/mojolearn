@@ -8,15 +8,15 @@
 # The PACK half of the former `bindings/svc_native.mojo` (fence-flip-2 split, 2026-11-12);
 # the UNPACK half is `bindings/svc_native_unpack.mojo`.
 from std.python import Python, PythonObject
-from providers.python.family_public_lifecycle_pyapi_door import family_lifecycle_begin, family_lifecycle_finish
-from providers.python.family_public_lifecycle_run import FamilyLifecycle
-from bindings.operation_names_svc import (
+from bindings.family_public_lifecycle_pyapi_door import family_lifecycle_begin, family_lifecycle_finish
+from bindings.family_public_lifecycle_run import FamilyLifecycle
+from core.operation_names_svc import (
     SVC_OPN_FAMILY_SVC_LINEAR_SVC_FIT, SVC_OPN_FAMILY_SVC_LINEAR_SVC_PREDICT, SVC_OPN_FAMILY_SVC_LINEAR_SVC_SCORE,
     SVC_OPN_FAMILY_SVC_LINEAR_SVR_FIT, SVC_OPN_FAMILY_SVC_LINEAR_SVR_SCORE, SVC_OPN_FAMILY_SVC_OCSVM_DECISION,
     SVC_OPN_FAMILY_SVC_OCSVM_FIT, SVC_OPN_FAMILY_SVC_OCSVM_FIT_PREDICT, SVC_OPN_FAMILY_SVC_OCSVM_PREDICT,
     SVC_OPN_FAMILY_SVC_OCSVM_SCORE_SAMPLES,
 )
-from providers.python.neighbors_public_lifecycle_pyapi_door import neighbors_public_end, neighbors_public_refusal
+from bindings.neighbors_public_lifecycle_pyapi_door import neighbors_public_end, neighbors_public_refusal
 from bindings.gp_svm_gp_state_door import gp_x_mark, gp_x_release
 from bindings.host_sparse_native_door import host_sparse_format
 from bindings.py_optional import py_present

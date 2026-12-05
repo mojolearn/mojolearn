@@ -25,7 +25,7 @@ from bindings.labels_descriptor_boundary_door import labels_scope
 from core.mode_answer import MODE_FAMILY_FOREST
 from std.python import Python, PythonObject
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem, py_fields, py_item
-from providers.python.device_route_boundary_door import device_unpack
+from bindings.device_route_boundary_door import device_unpack
 from bindings.py_typed_call import py_call_typed
 from bindings.trees_public_inputs_door import (
     TreesLabels,
@@ -43,7 +43,7 @@ from bindings.trees_public_inputs_door import (
     trees_weighted_rows,
     trees_cast,
 )
-from bindings.trees_public_inputs_run import (
+from core.trees_public_inputs_run import (
     TREES_NONFINITE,
     trees_finite_f32,
 )
@@ -72,7 +72,7 @@ from xtrees.trees_forest_run import (
     ForestFit, FOREST_MODEL_FIELDS, forest_export_selection, forest_export_counts, forest_export_dtype,
     forest_export_verdict_check, forest_fit_notice_codes, trees_refuse, trees_check_features, forest_fit_core,
 )
-from bindings.forest_config_run import (
+from core.forest_config_run import (
     ForestFeatures, ForestConfig, forest_features_fraction, forest_request, forest_target_need, forest_target_check,
     FOREST_FEATURES_SQRT, FOREST_FEATURES_LOG2, FOREST_FEATURES_COUNT, FOREST_FEATURES_FRACTION,
     FOREST_FEATURES_REFUSED, FOREST_TARGET_ANY, FOREST_TARGET_POISSON,
@@ -953,7 +953,7 @@ def _et_max_features(max_features: PythonObject, context: PythonObject) raises -
 # _device_scan (the per-fit reads of the `_cfg` dictionary, each scalar boxed
 # as a Python object, and the Python comparisons of the target check) deleted
 # 2026-11-21 by lane dw-trees: `forest_config` reads the configuration once
-# into `ForestConfig` and bindings/forest_config_run.mojo builds the request
+# into `ForestConfig` and core/forest_config_run.mojo builds the request
 # and checks the target on plain values.
 
 
@@ -994,7 +994,7 @@ def _finite_or_refuse(x: AdmittedX, device_scan: Bool, context: PythonObject) ra
 
 # TOMBSTONE (wave 4h, lane typed-core-L3): the tree-ID shard fit door (`forest_fit`, `rf_fit`, `et_fit`,
 # `_rf_fit_classifier`, `_rf_fit_regressor`, `_rf_fit_arrays`, `_et_fit_arrays`, `_launch_on`) is deleted: a shard
-# fit runs the forest member with FM_FLAG_TREE_START (providers/python/member_tree_boundary_door.mojo
+# fit runs the forest member with FM_FLAG_TREE_START (bindings/member_tree_boundary_door.mojo
 # `_forest_member_fit`, the shard refusals moved in their order; core/forest_member_run.mojo). Code recoverable
 # at the parent of the commit that removed it.
 
@@ -1259,7 +1259,7 @@ def _report_engine(model: PythonObject, context: PythonObject) raises:
 
 # ---------------------------------------------------------------- predict
 # Predict, predict_proba, score and the explainers' snapshot run on the forest members
-# (providers/python/member_tree_boundary_door.mojo, core/forest_member_run.mojo); what stays here are the helpers
+# (bindings/member_tree_boundary_door.mojo, core/forest_member_run.mojo); what stays here are the helpers
 # they share with the boost, shard and explainer doors.
 # The fitted bytes stay the five package arrays in the instance dictionary:
 # the boost door, the explainers, save and pickling read them by name there.
@@ -1297,7 +1297,7 @@ def _model_list(fields: PythonObject) raises -> List[PythonObject]:
 
 # TOMBSTONE: `_state`, `_snapshot`, `_resident`, `forest_handle_done` (the explainers' kept resident snapshot in
 # the tree resident table, a second upload beside the member's predict snapshot) deleted 2026-12-04 by wave 5 audit
-# A3b; the explainers' gate asks the member (providers/python/member_tree_boundary_door.mojo `tree_public_snapshot`);
+# A3b; the explainers' gate asks the member (bindings/member_tree_boundary_door.mojo `tree_public_snapshot`);
 # code recoverable at 7a10351b2d.
 
 

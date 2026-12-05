@@ -25,7 +25,7 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from checks.native_tests.oracle_fixture import (
     OracleCase, oracle_read, oracle_index, oracle_check_out, oracle_refused, oracle_answered, widen,
 )
-from bindings.prep_classify_prog_run import (
+from core.prep_classify_prog_run import (
     CLS_KIND_GNB, CLS_KIND_MNB, CLS_KIND_BNB, CLS_KIND_CNB, CLS_KIND_CAT,
 )
 from checks.native_tests.prep_cls_host import ClsAnswer, gnb_fit, dnb_fit, cls_scores

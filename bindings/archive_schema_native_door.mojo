@@ -163,7 +163,7 @@ from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.host_inference_scalars_door import host_inference_scalar
 from bindings.classical_attributes_door import _type_mro
-from providers.python.array_metadata_pyapi_door import array_shape_once
+from bindings.array_metadata_pyapi_door import array_shape_once
 from bindings.gp_kernel_public_native_door import gp_kernel_nodes
 from bindings.gp_mapping_boundary_unpack import gp_mapping_snapshot
 from bindings.classifier_public_lifecycle_door import classifier_label_list
@@ -172,20 +172,20 @@ from bindings.gp_state_admission_native_unpack import _gp_scalar_fields, _gp_arr
 from bindings.mode_metadata_native_door import _fields
 from bindings.mode_answer_door import answer_mode_object
 from core.mode_answer import MODE_FAMILY_FOREST
-from providers.python.classical_family_admission_pyapi_unpack import classical_family_admit
+from bindings.classical_family_admission_pyapi_unpack import classical_family_admit
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_contains, py_fields, py_item
 from bindings.classical_arrays_door import classical_address, classical_wrap_array, classical_is_array, classical_input, classical_dtype_str, classical_c_bytes, _store_code
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_archive_door import classical_archive_write, _archive_array, _archive_unpack_member, _archive_class_name_unpack
 from bindings.classical_archive_read_door import _archive_builtin_repr
-from providers.python.member_isolation_forest_boundary_door import iforest_export_forest
+from bindings.member_isolation_forest_boundary_door import iforest_export_forest
 from std.python import PythonObject
 from bindings.py_balanced import py_fields, py_setitem
 from bindings.classical_archive_door import _archive_open, _archive_methods, _archive_pack_members, _archive_file_call
 from core.native_archive_write import NativeArchiveMember
 from core.native_archive_cholesky import NativeCholeskyArchivePlan, NativeCholeskyArchiveSaved, native_cholesky_archive_members
-from providers.python.array_layout_boundary_unpack import native_shape_unpack
+from bindings.array_layout_boundary_unpack import native_shape_unpack
 from core.linear_metadata import linear_mode_name
 from core.native_archive_cholesky import NativeCholeskyArchiveSaved, native_cholesky_save_factor
 from bindings.classical_keys_unpack import classical_keys

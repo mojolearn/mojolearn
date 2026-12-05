@@ -184,7 +184,7 @@ def _enter_cluster_class(cls, replaced):
     """Enter one cluster class in the family's fixed tables, once, at the end of
     the module that defines it: its constructor's parameter names
     (`cluster_public_parameters`, read by
-    providers/python/cluster_constructor_pyapi_pack.mojo and the lifecycle
+    bindings/cluster_constructor_pyapi_pack.mojo and the lifecycle
     unpack through the class's ancestry) and the fields its native fit owner
     replaces (`cluster_public_replaced_fields`, for callback-free release).
     Both tables are keyed by the class; the cluster door built them whole,

@@ -26,7 +26,7 @@ from std.math import isfinite
 from core.native_array_layout import NativeArrayLayout
 from std.memory import bitcast, unsafe_memcpy
 from core.native_label_codes import NativeLabelCodes
-from bindings.classical_labels_run import _native_code, _encode_code, _LabelsCodeSource, _NativeLabelCodes
+from core.classical_labels_run import _native_code, _encode_code, _LabelsCodeSource, _NativeLabelCodes
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem, py_setattr, py_fields
@@ -61,7 +61,7 @@ from bindings.py_balanced import py_call
 from bindings.p3_labels_metrics_native_door import p3_array_numbers
 from bindings.native_scalar_decode_unpack import NativeScalarBuffer
 from core.native_scalar_decode import NativeRealBits, native_scalar_real
-from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin, array_shape_once, array_metadata_once
+from bindings.array_metadata_pyapi_door import ArrayMetadata, ArrayPin, array_shape_once, array_metadata_once
 from bindings.label_integer_storage_unpack import _ndarray_buffer_address
 from bindings.label_input_sources_unpack import (
     labels_list_scalar_kind,
@@ -74,7 +74,7 @@ from bindings.label_input_sources_pack import (
     labels_series_values,
 )
 from bindings.str_labels_native_door import _read_source, str_unique_into
-from bindings.str_labels_native_run import StrTable
+from core.str_labels_native_run import StrTable
 from bindings.label_sequence_source_unpack import label_source_count, label_source_raw
 from bindings.label_sequence_source_pack import label_source_value
 from bindings.py_cpython_table import cpython_table

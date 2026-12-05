@@ -5,7 +5,7 @@ HOST ONLY: the GPU binding's export names and address contract, running the
 same x_linear/ source (`fit_dispatch`, `decision_one`) directly on the CPU."""
 from x_linear.ridge_descriptor_host import RIDGE_FIT_HOST_API
 from x_linear.x_linear_host_binding_run import _publish_linear_entry_table
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from x_linear.tsqr_descriptor_host import X_LINEAR_TSQR_HOST_API
 from x_linear.ops_entry_host import (
     xl_x_status_host, xl_class_prep_host_run, xl_spearman_host_run,
@@ -17,8 +17,8 @@ from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
-from providers.python.core_py2mojo_rows_pyapi_pack import py2mojo_rows_host_binding
-from providers.python.svm_host_scale_gamma_host_pyapi_pack import py2mojo_linear_flags_binding
+from bindings.core_py2mojo_rows_pyapi_pack import py2mojo_rows_host_binding
+from bindings.svm_host_scale_gamma_host_pyapi_pack import py2mojo_linear_flags_binding
 from x_linear.ops import FP, IP, X_LINEAR_HOST_SABOTAGE
 from x_linear.x_linear_host_impl import x_linear_fit_host, x_linear_decision_host, x_linear_decision_codes_host, x_linear_decision_rows_host, x_linear_decision_huber_out_host
 

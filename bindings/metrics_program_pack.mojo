@@ -5,7 +5,7 @@
 # `mc_arena_f64_array` / `mc_arena_i64_array` (bindings/mcls_common.mojo).
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
-from bindings.arena_prog_run import MetricArenaOwner
+from core.arena_prog_run import MetricArenaOwner
 from bindings.family_common_pack import family_array
 from bindings.classical_arrays_door import classical_address, classical_wrap_array
 from bindings.native_array_storage_door import native_array_unfilled, native_array_keep_prefix

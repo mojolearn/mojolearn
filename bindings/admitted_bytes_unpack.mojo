@@ -8,7 +8,7 @@ admission module (bindings/admitted_input_unpack.mojo, rebuilt by 30
 bindings) so only its two users rebuild."""
 from std.python import PythonObject
 from bindings.admitted_input_unpack import AdmittedBuf, AdmittedTypedPin, admit_view, _typed_borrow_array
-from bindings.tensor_view import shape_text
+from core.tensor_view import shape_text
 
 
 def admit_word_bytes(source: PythonObject, name: String, context: PythonObject) raises -> AdmittedBuf:

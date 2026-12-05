@@ -27,8 +27,8 @@ from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_get, py_type
 from core.device_route import device_cpu_fast
-from providers.python.device_route_boundary_door import device_cpu_connect_late
-from providers.python.function_device_boundary_door import function_device_admit
+from bindings.device_route_boundary_door import device_cpu_connect_late
+from bindings.function_device_boundary_door import function_device_admit
 
 comptime GENERATOR_HAS_GPU = True
 comptime GENERATOR_HAS_CPU = True

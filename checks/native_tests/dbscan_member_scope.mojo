@@ -34,7 +34,7 @@ from core.dbscan_native_api import DBSCANNativeDriver, dbscan_native_v1, DBSCAN_
 from dbscan.dbscan_native_host import DBSCANHostKernels
 from dbscan.dbscan_native_device import DBSCANDeviceKernels
 from glm.estimators_store import estimators_store_v1
-from bindings.arena_cache_run import arena_scope_new, arena_scope_close, arena_cache_live
+from core.arena_cache_run import arena_scope_new, arena_scope_close, arena_cache_live
 from x_prep.transport_abi import XP_OP_COUNT
 
 comptime _ROWS = 96
@@ -77,7 +77,7 @@ def _route(device: Bool) raises -> DeviceRoute:
     route.flags = DBSCANNativeDriver(route.entry.call).metadata(DBSCAN_CAPABILITIES)
     comptime if not CPU_COLUMN_BUILD:
         if device:
-            # What providers/python/member_density_boundary_door.mojo hands the member: the store's transport entry.
+            # What bindings/member_density_boundary_door.mojo hands the member: the store's transport entry.
             route.second = EntryRef(estimators_store_v1, entry_ref_word(route.mode, route.vendor, XP_OP_COUNT))
             route.has_second = True
     return route^

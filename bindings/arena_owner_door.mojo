@@ -38,7 +38,7 @@ from bindings.py_type_registry import py_type_absent
 from core.arena_state import (
     ARENA_RESIDENTS, ARENA_ROWS, ARENA_ROWS_PIN_BASE, ARENA_ROWS_PIN_INDICES, ARENA_ROWS_PIN_HOST, arena_handle,
 )
-from bindings.arena_cache_run import arena_cache_finalize, arena_scope_finalize
+from core.arena_cache_run import arena_cache_finalize, arena_scope_finalize
 from core.entry_table import EntryRef
 from core.msel_helpers_calls import msel_store_free
 

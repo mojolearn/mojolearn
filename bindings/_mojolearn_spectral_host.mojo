@@ -42,7 +42,7 @@ from core.shared_slot import SharedSlot
 from spectral.spectral_native_provider import SpectralProviderAPI
 from spectral.spectral_member import spectral_member_publish
 from spectral.spectral_native_host import SpectralHostKernels
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from checks.numerics import NUMERIC_IDENTICAL as _SPECTRAL_IDENTICAL
 
 comptime _SPECTRAL_API_SLOT = "MojolearnSpectralHostIdenticalV1" if GLOBAL_NUMERIC_MODE == _SPECTRAL_IDENTICAL else "MojolearnSpectralHostFastV1"

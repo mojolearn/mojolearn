@@ -33,16 +33,16 @@ from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_fields
 from bindings.classical_arrays_door import classical_input, classical_address, classical_cast_kind, classical_is_array, classical_dtype_str
 from core.cast_in import CAST_KIND_SIGNED
 from core.native_array_layout import NativeArrayLayout
-from providers.python.array_layout_boundary_pack import native_shape_pack
+from bindings.array_layout_boundary_pack import native_shape_pack
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.native_class_admission_door import class_record, class_admit
 from bindings.native_buffer_owner_pack import native_buffer_view, native_storage_allocate
 from bindings.neural_block_public_door import _neural_lengths
 from core.neural_block_public_impl import neural_copy_row_prefixes
-from providers.python.byte_lm_metadata_pyapi_door import _Shape, _shape_of, byte_lm_config_operation
-from providers.python.training_metadata_pyapi_unpack import training_f32_scalar, training_schedule_json
-from providers.python.training_buffer_pyapi_door import training_words32_into
+from bindings.byte_lm_metadata_pyapi_door import _Shape, _shape_of, byte_lm_config_operation
+from bindings.training_metadata_pyapi_unpack import training_f32_scalar, training_schedule_json
+from bindings.training_buffer_pyapi_door import training_words32_into
 from training.training_input_copy import training_copy_f32
 from training.training_state_validation import training_admit_moments_and_flags, training_byte_shape_validate
 from bindings.native_json_door import native_json_parse, native_path_exists
@@ -52,7 +52,7 @@ from core.native_archive_write import NativeArchiveMember, archive_owned
 from core.fitted_digest import fitted_digest_hex
 from bindings.byte_checkpoint_io_unpack import ByteCheckpointIOError
 from bindings.byte_checkpoint_native_door import byte_checkpoint_save, byte_checkpoint_load
-from providers.python.byte_lm_json_checkpoint_pyapi_door import BYTE_JSON_LIMIT, byte_json_payload, byte_json_arrays, byte_json_encode, byte_json_read, byte_json_write
+from bindings.byte_lm_json_checkpoint_pyapi_door import BYTE_JSON_LIMIT, byte_json_payload, byte_json_arrays, byte_json_encode, byte_json_read, byte_json_write
 from bindings.tsa_hw_native_door import tsa_array, tsa_array_unfilled
 from bindings.native_array_storage_door import native_scratch_bytes, native_scratch_address
 from core.admitted_ids import admitted_ids_i32
@@ -72,7 +72,7 @@ from bindings.byte_lm_trainer_native_run import (
 from bindings.byte_lm_trainer_owner_pack import byte_lm_trainer_owner_new
 from core.entry_table import EntryRef
 from core.device_route import device_route_plan, device_mode_code
-from providers.python.device_route_boundary_door import (
+from bindings.device_route_boundary_door import (
     DeviceRouteOwner, device_admit, device_request, device_unpack, device_route_held, device_route_keep, device_route_clear,
 )
 from training.byte_lm_glue_abi import (
@@ -197,7 +197,7 @@ def _mode(mut mods: NativeModules, context: PythonObject) raises -> PythonObject
 #
 # A trainer's device (`device=None | "gpu" | "cpu"`) and the process tier are
 # resolved ONCE into the one `DeviceRouteOwner`
-# (providers/python/device_route_boundary_door.mojo) with the rule and words
+# (bindings/device_route_boundary_door.mojo) with the rule and words
 # of core/device_route.mojo. The owner pins `images` = the mode -> image table
 # of the route's device (the process set, or the CPU identical image loaded
 # beside a GPU set at import: python/mojolearn/_byte_lm_impl.py

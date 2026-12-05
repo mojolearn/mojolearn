@@ -3,7 +3,7 @@
 # python/mojolearn/_solver_impl.py) own refusals, word for word
 # (`_xl_cd_validate`, the refusal constants) and the explicit host class's
 # words and prediction. Fit and predict are UNPACK -> member_call -> PACK over
-# the Cd member: providers/python/member_cd_boundary_door.mojo
+# the Cd member: bindings/member_cd_boundary_door.mojo
 # `xl_cd_public_fit` / `xl_cd_public_predict` (lane typed-core-L1, wave 4).
 from std.python import Python, PythonObject
 from bindings.x_linear_common_unpack import (
@@ -73,7 +73,7 @@ def xl_cd_host_fit_words(model: PythonObject) raises -> String:
 # TOMBSTONE (lane typed-core-L1, wave 4, 2026-12-04): `XlCdFit`, `XlCdPredict`,
 # `xl_cd_fit_unpack` and `xl_cd_predict_unpack` are deleted: ElasticNet /
 # Lasso fit and predict are UNPACK -> member_call -> PACK over the Cd member
-# (providers/python/member_cd_boundary_door.mojo `xl_cd_public_fit`,
+# (bindings/member_cd_boundary_door.mojo `xl_cd_public_fit`,
 # `xl_cd_public_predict`: the same admissions and refusals in the same
 # order). Code recoverable at a360e990f9.
 

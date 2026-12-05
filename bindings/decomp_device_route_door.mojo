@@ -32,7 +32,7 @@ from core.device_route import (
     DEVICE_CPU, DEVICE_GPU, DEVICE_INSTALL, device_code, device_refusal, device_installed,
     device_route_plan, device_vendor_code,
 )
-from providers.python.device_route_boundary_door import (
+from bindings.device_route_boundary_door import (
     DeviceRouteOwner, device_route_held, device_route_keep, device_route_value, device_route_clear,
     device_cpu_connect_late,
 )

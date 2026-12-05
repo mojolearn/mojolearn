@@ -17,7 +17,7 @@ from std.python._cpython import GILReleased
 from bindings.py_balanced import py_type, py_get
 from bindings.conformal_unpack import conf_device_admit
 from conformal.native_abi import CONFORMAL_NATIVE_ABI, CONFORMAL_NATIVE_COUNT, CONFORMAL_OP_DEVICE_RUN
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from conformal.request import ConfReq
 from conformal.run import run_host
 from bindings.py_scalars import builtin_types

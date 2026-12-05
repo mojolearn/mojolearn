@@ -17,7 +17,7 @@ degrees of freedom, p = exp(-13/10). The tails are float64 since lane survival-2
 from std.math import exp, log, sqrt
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from bindings.normal_dist_helpers_run import normal_cdf64
+from core.normal_dist_helpers_run import normal_cdf64
 from survival.common import F64P, I32P, normal_quantile, chi2_sf
 from survival.km import km_fit, km_at, km_table_rows, KM_CI_LOGLOG, KM_AT_SURVIVAL, KM_AT_PERCENTILE, KM_AT_RISK_COUNTS
 from survival.logrank import logrank, LR_LOGRANK, LR_WILCOXON, LR_PETO, LR_FLEMING_HARRINGTON

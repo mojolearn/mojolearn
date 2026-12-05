@@ -23,7 +23,7 @@ def test_all_public_lowbit_bodies_enter_native_once():
 
 def test_lowbit_uses_existing_numerical_provider_not_public_python_wrappers():
     # bw2-linalg: the door reads held keys and leaf codes; plain() gives the by-name form.
-    rel='providers/python/lowbit_weight_pyapi_door.mojo'
+    rel='bindings/lowbit_weight_pyapi_door.mojo'
     source=plain(rel, (ROOT/rel).read_text())
     assert 'lin_connected_binding(context)' in source and 'lin_call(' in source
     assert 'neural_descriptor_connect' not in source and 'struct ' not in source
@@ -37,7 +37,7 @@ def test_lowbit_uses_existing_numerical_provider_not_public_python_wrappers():
     # 83f9f8918f: family_low_* resolve to FR_LOW in the one operation table; the linalg family door (lane
     # family-host-split-1: FR_LOW moved whole out of bindings/family_native_door.mojo) routes FR_LOW here
     # (bw2-linalg: by its leaf code; a name the table lacks gets the owner's unknown-operation text).
-    assert 'elif operation.startswith("family_low_"):\n        owner = FR_LOW' in (ROOT/'bindings/native_operation_codes.mojo').read_text()
+    assert 'elif operation.startswith("family_low_"):\n        owner = FR_LOW' in (ROOT/'core/native_operation_codes.mojo').read_text()
     assert ('if owner == FR_LOW:\n        if leaf == OP_LEAF_NONE:\n            lowbit_weight_unknown_operation(operation)\n'
             '        return lowbit_weight_operation(model, leaf, args, context)') in (ROOT/'bindings/classical_linalg_door.mojo').read_text()
 
@@ -66,5 +66,5 @@ def test_sequence_target_preserves_direct_float_storage_and_other_callers():
     assert 'elif kind == 2 or float_target:' in source
     f32=source.split('def sequential_sequence_f32(mut mods', 1)[1].split('\ndef ', 1)[0]
     assert 'sequential_sequence_native(mods, value, context, True)' in f32
-    low=(ROOT/'providers/python/lowbit_weight_pyapi_door.mojo').read_text()
+    low=(ROOT/'bindings/lowbit_weight_pyapi_door.mojo').read_text()
     assert 'sequential_sequence_f32(value, context)' in low

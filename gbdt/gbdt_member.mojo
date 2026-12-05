@@ -149,10 +149,10 @@ from core.host_archive_gbdt import HostArchiveGBDT, host_archive_gbdt_text
 from core.host_entry_table_calls import fh_gbdt_expand_ctr, fh_gbdt_predict, fh_gbdt_sigmoid_pair
 from core.host_helpers_impl import argmax_rows_f64, argmax_rows_f32
 from core.label_words_impl import id_words_coded, group_runs_scan
-from bindings.gbdt_config_run import (
+from core.gbdt_config_run import (
     GbdtConfig, gbdt_config_of_words, gbdt_fit_words, gbdt_fit_options, gbdt_pad_tail, gbdt_push_int,
 )
-from bindings.trees_public_inputs_run import trees_finite_f32
+from core.trees_public_inputs_run import trees_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.member_abi import (
@@ -274,7 +274,7 @@ comptime GB_FLAG_TEXT_LEND = 4503599627370496   # 2^52
 #: parses; MEMBER_IMPORT_DONE takes a text byte count of 0. Only kind 5 takes it, and such a state predicts only
 #: on THE CPU CTR APPLY (raw scores; its sigmoid pair widens them); an export of its text block is refused. The
 #: caller lends only arrays its owner pins (each array, and the `_arrays` dict) for the state's whole life
-#: (providers/python/member_gbdt_host_public_door.mojo `_host_hold`). Family-local flag; off, nothing changes.
+#: (bindings/member_gbdt_host_public_door.mojo `_host_hold`). Family-local flag; off, nothing changes.
 comptime GB_FLAG_HOST_LEND = 9007199254740992   # 2^53
 comptime GB_HOST_ARRAYS = 18
 comptime GB_HOST_META = 14
@@ -2823,7 +2823,7 @@ def _capabilities(kind: Int, loss: String) -> Int:
     # same resident registry; their own work is host loops over plain words.
     # MEMBER_CAN_IMPORTANCES (lane mf-imp6): every fitting kind computes
     # `feature_importances_` at FIT (MEMBER_BLOCK_FEATURE_IMPORTANCES), so RFE
-    # reads it (bindings/prep_select_run.mojo `rfe_member_source`). HostGBDT
+    # reads it (core/prep_select_run.mojo `rfe_member_source`). HostGBDT
     # (predict-only) exports it when its file carried it, without the bit.
     # MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE (lane vdf-scope-trees2b): the
     # three fitting kinds 0..2 on a route whose resident predict reads THE

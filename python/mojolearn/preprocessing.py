@@ -27,7 +27,7 @@ def _prep():
 
 
 # TOMBSTONE (lane PYW, wave 6): `_seen` (n_samples_seen_ as one number or a per-feature vector) deleted: no
-# caller anywhere; the scalers' PACK builds it natively (providers/python/scaler_standard_public_door.mojo
+# caller anywhere; the scalers' PACK builds it natively (bindings/scaler_standard_public_door.mojo
 # `scaler_member_seen`). Its `_Array` import went with it. Code recoverable at ee3304f192.
 
 

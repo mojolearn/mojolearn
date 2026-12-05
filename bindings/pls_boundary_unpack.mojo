@@ -13,17 +13,17 @@ from std.python import Python, PythonObject
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_contains, py_item
 from bindings.classical_exceptions_door import classical_not_fitted_class
 from bindings.classical_validate_run import classical_check_width
-from providers.python.estimator_lifecycle_pyapi_unpack import estimator_feature_check
-from providers.python.array_metadata_pyapi_door import ArrayPin, array_shape_once, array_metadata_once
+from bindings.estimator_lifecycle_pyapi_unpack import estimator_feature_check
+from bindings.array_metadata_pyapi_door import ArrayPin, array_shape_once, array_metadata_once
 from bindings.admitted_input_unpack import admit_f32, admit_x_unrecorded, classical_view
-from providers.python.estimator_binding_pyapi_door import estimator_binding_routed
-from providers.python.classical_family_admission_pyapi_unpack import classical_family_admit
+from bindings.estimator_binding_pyapi_door import estimator_binding_routed
+from bindings.classical_family_admission_pyapi_unpack import classical_family_admit
 from bindings.native_scalar_decode_unpack import native_scalar_buffer
 from bindings.sequential_admission_door import _one_of
 from bindings.classifier_public_lifecycle_door import _feature_names
 from bindings.classical_arrays_door import classical_kind
 from bindings.host_sparse_native_door import host_sparse_format, host_sparse_dense
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_entry
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_entry
 from bindings.image_identity_pack import image_identity_mode_of
 from bindings.decomp_kit_native_door import decomp_entries_routed, decomp_is_a, decomp_class_attr
 from bindings.pls_keys_unpack import (

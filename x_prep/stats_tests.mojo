@@ -894,7 +894,7 @@ def st_t_score_unit(t: Int, f: FP, q: IP):
 # THE SAMPLE ROUTE (lane devices-gaps-a, 2026-11-29). The units above run one thread per FEATURE, each walking
 # its feature's n samples (the gather, a heap sort per segment, the rank walk, the moment folds): right when the
 # features fill the machine, but the 1-D API (d = 1) ran on ONE GPU thread. The builders
-# (bindings/stats_tests_run.mojo `st_par_chunk`) take this route instead when the shape says the features cannot
+# (x_prep/stats_tests_run.mojo `st_par_chunk`) take this route instead when the shape says the features cannot
 # fill the device (d below ST_PAR_FEATURES) and a feature is long (n at least ST_PAR_MIN_SAMPLES); the rule reads
 # the shape only, so every column (each GPU and the host) runs the same stages and holds the same words. Here the
 # units are (feature, chunk of ST_PAR_CHUNK samples):

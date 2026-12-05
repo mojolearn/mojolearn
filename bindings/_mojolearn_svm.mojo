@@ -61,13 +61,13 @@ from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from checks.vendor import COMPILED_VENDOR
 from svm.native_descriptor_dispatch import SVC_NATIVE_API
 from svm.kernel_svm_member import kernel_svm_member_publish
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from svm.svr_native_device import SVR_DEVICE_API
 from svm.svc_native_device import SVC_DEVICE_API
 from checks.numerics import GLOBAL_NUMERIC_MODE
 # cgfin-c-svm: the epilogues, Platt, the shuffle and the row glue run on
 # the device (the CPU binding runs svm/host/svc_proba.mojo's host twin)
-from providers.python.svm_impl_svc_epilogue_pyapi_door import (
+from bindings.svm_impl_svc_epilogue_pyapi_door import (
     svc_pair_epilogue_device_binding,
     svc_platt_train_device_binding,
     svc_splitmix_perm_device_binding,
@@ -83,7 +83,7 @@ from svm.estimator import (
 )
 
 
-from providers.python.svm_impl_scale_gamma_device_pyapi_pack import scale_gamma_limbs_device_binding, py2mojo_linear_flags_binding
+from bindings.svm_impl_scale_gamma_device_pyapi_pack import scale_gamma_limbs_device_binding, py2mojo_linear_flags_binding
 from svm.estimator import _family_ctx as _sg_family_ctx
 from core.device_query_x import QueryFold
 from svm.svm_resident_state import (
@@ -97,7 +97,7 @@ from svm.svm_binding_run import (
     svc_fit_store_run,
     svr_fit_store_run,
 )
-from providers.python.svm_impl_svc_ovo_layout_pyapi_pack import svc_ovo_layout_device_binding, svc_dual_gemv_device_binding
+from bindings.svm_impl_svc_ovo_layout_pyapi_pack import svc_ovo_layout_device_binding, svc_dual_gemv_device_binding
 
 def svr_native_api_binding() raises -> PythonObject:
     var table = SVR_DEVICE_API.get_or_create_ptr()

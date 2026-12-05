@@ -52,7 +52,7 @@ from ._classical_owner import _CLASSICAL, _native_classical
 # pass (the host saved-model block: `host_infer_*`, `archive_infer_*`,
 # `archive_knn_*`, the density operations, `host_bound_hash`, `host_archive_*`),
 # connected at this module's import, which every host module imports (lane
-# family-door-1, 2026-11-28: bindings/native_operation_codes.mojo
+# family-door-1, 2026-11-28: core/native_operation_codes.mojo
 # `classical_glue_doors`). It is the composition door (lane untangle-loads-2,
 # 2026-12-02): the block was the tree door's, and the glue family "host" this
 # module named connected the tree door too, so the host model of every family

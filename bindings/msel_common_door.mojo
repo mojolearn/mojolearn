@@ -36,7 +36,7 @@ from bindings.arena_resident_native_door import (
 )
 from core.entry_table import entry_ref_unresolved
 from bindings.arena_materialize_native_door import _prepared_info, _slot
-from providers.python.borrowed_buffer_pyapi_unpack import AdmittedBorrowedBuffer
+from bindings.borrowed_buffer_pyapi_unpack import AdmittedBorrowedBuffer
 from bindings.msel_inputs_unpack import msel_admit, msel_input, msel_input_count
 from bindings.sequential_admission_door import _one_of
 from bindings.classical_labels_door import _label_list, classical_encode_labels
@@ -46,8 +46,8 @@ from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.metrics_native_support_door import metric_warn
 from bindings.native_torch_admission_door import native_torch_exact
 from bindings.msel_helpers_key_unpack import msel_helpers_key
-from bindings.msel_split_run import MselCounterRng
-from bindings.msel_split_plan_run import msel_seed_refusal
+from core.msel_split_run import MselCounterRng
+from core.msel_split_plan_run import msel_seed_refusal
 from bindings.msel_helpers_released_unpack import msel_arange_i64
 
 comptime MSEL_U8P = MutPointer[UInt8, MutUntrackedOrigin]
@@ -674,7 +674,7 @@ struct MselRng(Movable):
 
     # TOMBSTONE: `permutation_rows` (one door program of permute + rows64 stages, read back as int64 row Arrays)
     # deleted 2026-12-04 by lane FW-MS wave 6, no caller left (whole-repo rg: comments only; its callers moved to
-    # bindings/msel_split_plan_run.mojo `msel_draw_rows` and core/msel_search_run.mojo `_target_rows` in wave 5);
+    # core/msel_split_plan_run.mojo `msel_draw_rows` and core/msel_search_run.mojo `_target_rows` in wave 5);
     # code recoverable at e8c4873f16.
 
     def permutation(mut self, size: Int, context: PythonObject) raises -> PythonObject:
@@ -700,7 +700,7 @@ struct MselRng(Movable):
 
 # ---------------------------------------------------------------- shuffle sizes
 # `_validate_shuffle_split` moved to ONE typed body (lane mf-split5,
-# bindings/msel_split_plan_run.mojo `msel_shuffle_sizes_run`; its UNPACK is
+# core/msel_split_plan_run.mojo `msel_shuffle_sizes_run`; its UNPACK is
 # bindings/msel_split_unpack.mojo `msel_size_word`), which the splitter door
 # and member fits both call. `msel_shuffle_sizes` and `_size_kind` went with it.
 

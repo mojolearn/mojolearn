@@ -37,7 +37,7 @@ from spectral.spectral_native_host import SpectralHostKernels
 from spectral.spectral_native_device import SpectralDeviceKernels
 from metrics.metrics_store import metrics_store_v1, METRICS_STORE_API
 from core.metrics_store_ref import metrics_store_publish, metrics_store_find
-from bindings.arena_cache_run import arena_scope_new, arena_scope_close, arena_cache_live
+from core.arena_cache_run import arena_scope_new, arena_scope_close, arena_cache_live
 
 comptime _ROWS = 96
 comptime _D = 3
@@ -71,7 +71,7 @@ def _route(device: Bool) raises -> DeviceRoute:
     var route = DeviceRoute(1 if device else 0)
     route.mode = Int(GLOBAL_NUMERIC_MODE)
     route.vendor = device_vendor_code(String(COMPILED_VENDOR)) if device else 0
-    # What providers/python/member_spectral_boundary_door.mojo hands the member: the fit and the predict
+    # What bindings/member_spectral_boundary_door.mojo hands the member: the fit and the predict
     # entries of one image (here the same), the predict entry's capabilities.
     # the device entry only in a GPU column build: a CPU column build would elaborate the device kernels
     # ("target 'unknown' is not supported by this build")

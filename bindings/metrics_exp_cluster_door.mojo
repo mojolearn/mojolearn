@@ -18,7 +18,7 @@
 # wave 4b): the entry core/metrics_cluster_entry.mojo builds and runs the
 # contingency program and the NMI / AMI finish; calinski_harabasz_score and
 # davies_bouldin_score too (wave 4c: `cluster_score_stages`).
-from bindings.operation_names_mexp import (
+from core.operation_names_mexp import (
     MEXP_OPN_FAMILY_MEXP_CLUSTER_AMI,
     MEXP_OPN_FAMILY_MEXP_CLUSTER_CALINSKI_HARABASZ,
     MEXP_OPN_FAMILY_MEXP_CLUSTER_CONTINGENCY,
@@ -26,7 +26,7 @@ from bindings.operation_names_mexp import (
     MEXP_OPN_FAMILY_MEXP_CLUSTER_NMI,
     MEXP_OPN_FAMILY_MEXP_CLUSTER_PAIR_CONFUSION,
 )
-from bindings.metrics_exp_common_run import (
+from core.metrics_exp_common_run import (
     contingency_dtype_code, CLU_CONTINGENCY, CLU_PAIR, CLU_NMI, CLU_AMI, CLU_CH, CLU_DB, CLU_MAX_CELLS,
 )
 from core.metrics_cluster_entry import (
@@ -55,7 +55,7 @@ from bindings.metrics_exp_common_unpack import (
 )
 
 # TOMBSTONE: `_CL_*` and `_cluster_score_run`'s program and its `metric_door_run` deleted 2026-12-04 by lane
-# typed-core-L8 (wave 4c): bindings/metrics_exp_common_run.mojo `cluster_score_stages`, run by the entry
+# typed-core-L8 (wave 4c): core/metrics_exp_common_run.mojo `cluster_score_stages`, run by the entry
 # core/metrics_cluster_entry.mojo; code recoverable at 354426d66b.
 
 
@@ -116,7 +116,7 @@ def _clusterings(labels_true: PythonObject, labels_pred: PythonObject, mode: Pyt
 
 # TOMBSTONE: `_Cont` and `_contingency` (the door's contingency program and its `metric_door_run`) deleted
 # 2026-12-04 by lane typed-core-L8 (wave 4b): the entry core/metrics_cluster_entry.mojo builds and runs the same
-# `contingency_stages` program (bindings/metrics_exp_common_run.mojo `cluster_request_run`); code recoverable at
+# `contingency_stages` program (core/metrics_exp_common_run.mojo `cluster_request_run`); code recoverable at
 # the lane's merge base f2ed0dbf1e.
 
 

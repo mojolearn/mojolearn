@@ -23,7 +23,7 @@ from glm.mojolearn_estimators_run import (
     _publish_linear_entry_table, _publish_estimators_qn_table,
 )
 from glm.linear_svc_native_device import LINEAR_SVC_DEVICE_API
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from core.label_weights_native import LABEL_WEIGHTS_API
 from glm.estimators_store import ESTIMATORS_STORE_API
 from bindings.device_plan_binding_pack import device_plan_log_binding, device_plan_native_api_v1_binding
@@ -42,7 +42,7 @@ from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
-from providers.python.core_py2mojo_rows_pyapi_pack import py2mojo_rows_device_binding
+from bindings.core_py2mojo_rows_pyapi_pack import py2mojo_rows_device_binding
 from core.py2mojo_linear import py2mojo_linear_flags
 
 

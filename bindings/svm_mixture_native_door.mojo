@@ -6,7 +6,7 @@ from std.python import Python, PythonObject
 from bindings.admitted_family_door import admit_family
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type
-from providers.python.member_linear_svm_boundary_door import linear_svm_public_scores
+from bindings.member_linear_svm_boundary_door import linear_svm_public_scores
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.family_common_unpack import (
     family_isinstance,
@@ -15,17 +15,17 @@ from bindings.family_common_pack import (
     family_call,
     family_entry,
 )
-from providers.python.family_public_lifecycle_pyapi_door import family_lifecycle_begin, family_lifecycle_finish
-from providers.python.family_public_lifecycle_run import FamilyLifecycle
-from bindings.operation_names_svm import (
+from bindings.family_public_lifecycle_pyapi_door import family_lifecycle_begin, family_lifecycle_finish
+from bindings.family_public_lifecycle_run import FamilyLifecycle
+from core.operation_names_svm import (
     SVM_OPN_FAMILY_SVM_LINEAR_SVC_DECISION, SVM_OPN_FAMILY_SVM_LINEAR_SVR_PREDICT,
 )
-from providers.python.neighbors_public_lifecycle_pyapi_door import neighbors_public_end, neighbors_public_refusal
+from bindings.neighbors_public_lifecycle_pyapi_door import neighbors_public_end, neighbors_public_refusal
 
 
 # LinearSVC decision_function and LinearSVR predict run the LinearSvm member
 # over the estimator's held state (lane typed-core-L2, wave 4:
-# providers/python/member_linear_svm_boundary_door.mojo `linear_svm_public_scores`);
+# bindings/member_linear_svm_boundary_door.mojo `linear_svm_public_scores`);
 # the old `_qn_score_input` / `_qn_scores` / `_qn_scores_native` are deleted
 # (recoverable at f2ed0dbf1e).
 
@@ -45,7 +45,7 @@ def _class_count(classes: PythonObject) raises -> Int:
 # binding's Python `gmm_sample` entry) and its `family_svm_gmm_sample` operation deleted by lane typed-core-L4
 # wave 5b: the public `family_mix_gmm_public_sample` (bindings/mixture_public_native_pack.mojo, its one caller)
 # runs the adapter over the default fit's held mixture member state
-# (providers/python/member_xcluster_public_door.mojo `gmm_default_public_sample`: the same reads and refusals in
+# (bindings/member_xcluster_public_door.mojo `gmm_default_public_sample`: the same reads and refusals in
 # order, the image's MIXTURE_NATIVE_SAMPLE, the same body). Recoverable at the parent of the commit that removed it.
 
 

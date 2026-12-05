@@ -76,12 +76,12 @@ from std.memory import unsafe_memcpy
 from std.builtin.sort import sort
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from bindings.prep_encode_prog_run import (
+from core.prep_encode_prog_run import (
     EncProgram, enc_input, enc_col_stats, enc_mark_missing, enc_floats_of, enc_ii_rows)
-from bindings.prep_encode_kbins_run import enc_seed_words
-from bindings.prep_encode_imputer_run import (
+from core.prep_encode_kbins_run import enc_seed_words
+from core.prep_encode_imputer_run import (
     ImputerFit, ImputerApply, IMP_CONSTANT, imputer_fit_stage, imputer_transform_stage)
-from bindings.normal_dist_helpers_run import truncnorm_draws
+from core.normal_dist_helpers_run import truncnorm_draws
 from core.member_class_weight import member_cw_from_values, member_cw_values_refusal
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_STD,

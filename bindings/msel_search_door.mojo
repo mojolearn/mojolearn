@@ -8,7 +8,7 @@
 # size or permutation (`MselFoldRows`); the loops over candidates, folds,
 # sizes and permutations are this owner's; the estimator and the scorers are
 # the caller's objects. The score tables use the `row_means_f64` /
-# `row_stds_f64` passes (through bindings/msel_search_stats_run.mojo) and the permutations the same counter
+# `row_stds_f64` passes (through core/msel_search_stats_run.mojo) and the permutations the same counter
 # draws, so every result is unchanged.
 from std.memory import unsafe_memcpy
 from core.admitted_convert import admitted_convert_vector
@@ -41,7 +41,7 @@ from bindings.msel_helpers_key_unpack import msel_helpers_key
 from bindings.msel_member_device_unpack import msel_member_host_folds, msel_params_name_device
 # lane calltable-msel: the score-table passes both base bindings exported,
 # linked into this door instead of called through CPython.
-from bindings.msel_search_stats_run import (
+from core.msel_search_stats_run import (
     msel_row_means, msel_pvalue, msel_train_sizes_run, MSEL_TRAIN_SIZES_FRACTIONS, MSEL_TRAIN_SIZES_ABSOLUTE,
 )
 from bindings.family_common_unpack import FAMILY_I32P
@@ -60,8 +60,8 @@ from bindings.msel_cv_door import (
 )
 from bindings.msel_split_unpack import msel_split_route, MselRoutePin
 from bindings.msel_split_spec_unpack import msel_split_spec_read
-from bindings.msel_split_plan_run import msel_mix_seed
-from bindings.msel_split_spec_run import (
+from core.msel_split_plan_run import msel_mix_seed
+from core.msel_split_spec_run import (
     MselSplitSpec, MSEL_SPEC_KFOLD, MSEL_SPEC_STRATIFIED_KFOLD, MSEL_SPEC_GROUP_KFOLD,
     MSEL_SPEC_STRATIFIED_GROUP_KFOLD, MSEL_SPEC_SHUFFLE, MSEL_SPEC_GROUP_SHUFFLE, MSEL_SPEC_STRATIFIED_SHUFFLE,
     MSEL_SPEC_REPEATED_KFOLD, MSEL_SPEC_REPEATED_STRATIFIED_KFOLD,
@@ -266,7 +266,7 @@ def msel_search_fit(model: PythonObject, args: PythonObject, context: PythonObje
     # (core/msel_search_run.mojo) through `_search_member_fit`; what that
     # kind does not take is refused there in its words (lane mf-r9b: the
     # units fallback is deleted; module note of
-    # providers/python/member_ensemble_boundary_door.mojo `_admit_search`).
+    # bindings/member_ensemble_boundary_door.mojo `_admit_search`).
     # TOMBSTONE: MOJOLEARN_MSEL_MEMBER_UNITS_OFF (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
     # THE RESIDENT FOLD ROWS (lane mf-search5): where the old units handed a
     # device member DeviceRows (the member's own

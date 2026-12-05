@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Connection to the MeanShift/AffinityPropagation (centroid-fit) entries."""
 from std.python import PythonObject
-from providers.python.neural_descriptor_pyapi_door import (
+from bindings.neural_descriptor_pyapi_door import (
     NeuralDescriptorProvider, neural_descriptor_entry, neural_descriptor_connect_factory_once,
 )
 from core.cluster_centroid_fit_api import (

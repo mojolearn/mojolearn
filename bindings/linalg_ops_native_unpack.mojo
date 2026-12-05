@@ -7,8 +7,8 @@ from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.linalg_ops_lowbit_door import lin_lowbit_operation
 from bindings.linalg_ops_resample_door import rs_operation
 from bindings.linalg_ops_decomp_door import lin_decomp_operation
-from providers.python.linalg_result_pyapi_door import linalg_result_operation
-from bindings.operation_names_linops import (
+from bindings.linalg_result_pyapi_door import linalg_result_operation
+from core.operation_names_linops import (
     LINOPS_OPN_FAMILY_LIN_QR, LINOPS_OPN_FAMILY_LIN_NUMERIC_MODE, LINOPS_OPN_FAMILY_RS_RESULT_INITIALIZE,
     LINOPS_OPN_FAMILY_LIN_FROM_BF16, LINOPS_OPN_FAMILY_LIN_DEQUANTIZE_INT8)
 
@@ -50,7 +50,7 @@ def linalg_ops_operation(model: PythonObject, operation: String, args: PythonObj
 
 def linalg_ops_operation(model: PythonObject, operation: Int, args: PythonObject,
          context: PythonObject) raises -> PythonObject:
-    # bw2-linalg: `operation` is the leaf code of bindings/operation_names_linops.mojo
+    # bw2-linalg: `operation` is the leaf code of core/operation_names_linops.mojo
     # (results 0-1, decompositions 2-5, low-bit and GEMM 6-20, resampling
     # 21-26), resolved once by the family door; the owner is a range test (it
     # was two prefix tests, four name compares and two more prefix tests).

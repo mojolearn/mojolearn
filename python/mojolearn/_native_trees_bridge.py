@@ -37,7 +37,7 @@ _PUBLIC_FOREST_KINDS = ("rf_classifier", "rf_regressor", "et_classifier", "et_re
 #: with the names rf, trees, x_trees, score, gbdt, iforest and estimators, and
 #: bindings/trees_route_boundary_door.mojo reads x_trees by name; a member or an
 #: explainer that runs on the x_neighbors image resolves it through
-#: `estimator_binding` (providers/python/member_xneighbors_boundary_door.mojo,
+#: `estimator_binding` (bindings/member_xneighbors_boundary_door.mojo,
 #: bindings/trees_agnostic_native_door.mojo `_lp_open`), which loads it from the
 #: member's own family connection. So every tree import stopped loading that image
 #: in both numeric modes (and its host image at the device="cpu" load), and a
@@ -175,7 +175,7 @@ def x_trees_tables():
     """{mode: the x_trees binding's entry table, or the refusal recorded for
     it}, both numeric modes, connected once per process. Model selection
     connects it at its own import (a search's and RFE's META entry runs on
-    the x_trees image, providers/python/member_ensemble_boundary_door.mojo
+    the x_trees image, bindings/member_ensemble_boundary_door.mojo
     `_msel_x_trees`) without loading the tree family; the tree owner's
     `_bindings` reuses the same tables (lane w3f3-a: the door imported
     `_expansion_trees` through an importlib connection that never existed)."""
@@ -296,7 +296,7 @@ def connect():
             raise TypeError("the tree ensembles require the compiled classical_native_call entry")
         context = _state_context()
         # The tree and composition doors (lane family-door-1, 2026-11-28): the
-        # operations passed with this context (bindings/native_operation_codes.mojo
+        # operations passed with this context (core/native_operation_codes.mojo
         # `classical_glue_doors`, "trees").
         connect_doors("trees")
     except ImportError as error:

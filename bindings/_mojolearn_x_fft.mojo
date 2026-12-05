@@ -22,7 +22,7 @@ from bindings.native_owner_registry_unpack import register_native_owner_type
 from x_fft.fft_plan import fft_program_read
 from x_fft.device.fft_device import fft_run_device, x_fft_sht_lease_open, XFftShtLease
 from x_fft.native_entry import FFT_NATIVE_API
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 
 def x_fft_run_binding(words: PythonObject, count: PythonObject) raises -> PythonObject:

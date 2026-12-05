@@ -20,8 +20,8 @@ CPU-only input step), and it is float64 transcendental work Apple's GPU
 cannot do."""
 from std.python import Python, PythonObject
 
-# RUN: the typed draw (bindings/normal_dist_helpers_run.mojo).
-from bindings.normal_dist_helpers_run import truncnorm_draws
+# RUN: the typed draw (core/normal_dist_helpers_run.mojo).
+from core.normal_dist_helpers_run import truncnorm_draws
 
 
 def truncnorm_draws_binding(

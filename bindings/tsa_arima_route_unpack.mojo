@@ -36,7 +36,7 @@ from core.device_route import (
     DeviceRoute, DEVICE_CPU, device_mode_code, device_route_plan, device_vendor_code,
 )
 from core.mode_answer import MODE_FAMILY_TSA, fast_is_answered_by_identical
-from providers.python.device_route_boundary_door import (
+from bindings.device_route_boundary_door import (
     DeviceRouteOwner, device_admit, device_request, device_route_held, device_route_keep, device_route_value,
 )
 

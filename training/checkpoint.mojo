@@ -99,7 +99,7 @@ from std.memory import bitcast
 
 from core.identity_trace import FNV_OFFSET, fnv1a64_bytes
 from core.sha256 import sha256_hex
-from bindings.byte_checkpoint_native_run import byte_file_write, ByteCheckpointWriteFailure
+from core.byte_checkpoint_native_run import byte_file_write, ByteCheckpointWriteFailure
 
 
 # ===========================================================================

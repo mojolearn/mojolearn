@@ -26,8 +26,8 @@ from checks.native_tests.oracle_fixture import (
 from x_prep.common import FP, IP
 from x_prep.host.program import run_program_host_ptr
 from x_prep.host.padjust_host import sc_padjust_host, sc_multitest_host
-from bindings.prep_encode_prog_run import EncProgram, ENC_STAGE_WORDS
-from bindings.stats_tests_run import (
+from core.prep_encode_prog_run import EncProgram, ENC_STAGE_WORDS
+from x_prep.stats_tests_run import (
     StOperand, StPlan, rank_sum_stage, signed_rank_stage, ttest_ind_stage, ttest_one_stage, st_rank_tails,
     st_t_tails, st_mwu_words, st_signed_rank_hw, st_trim_sizes, st_check_sets, st_multitest_method,
     st_multitest_levels,

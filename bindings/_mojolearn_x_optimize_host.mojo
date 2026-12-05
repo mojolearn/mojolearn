@@ -18,7 +18,7 @@ from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_host_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from optimize.host.native import OPTIMIZE_NATIVE_TABLE
 from optimize.host.host import OPTIMIZE_HOST_SABOTAGE
 from bindings.optimize_door import x_optimize_c

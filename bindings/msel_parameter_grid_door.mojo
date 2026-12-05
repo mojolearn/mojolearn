@@ -10,7 +10,7 @@ from std.python._cpython import PyObjectPtr
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_setitem
 from bindings.msel_search_state_door import msel_parameter_values
-from bindings.msel_parameter_grid_run import ParameterGridShape, parameter_grid_advance
+from core.msel_parameter_grid_run import ParameterGridShape, parameter_grid_advance
 
 
 def parameter_grid_dicts(param_grid_in: PythonObject, context: PythonObject,

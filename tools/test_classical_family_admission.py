@@ -99,7 +99,7 @@ def test_native_family_door_admits_storage_before_dispatch_and_operation_coercio
 
 
 def test_guard_keeps_none_passive_subclasses_and_native_dictionary_boundary():
-    rel = 'providers/python/classical_family_admission_pyapi_unpack.mojo'
+    rel = 'bindings/classical_family_admission_pyapi_unpack.mojo'
     source = plain(rel, (ROOT / rel).read_text())
     assert source.index('if model is None:') < source.index('mods.module("mojolearn._native_family_layouts")')
     assert 'len(ancestry) - start != len(connected)' in source

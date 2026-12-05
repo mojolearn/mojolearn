@@ -6,13 +6,13 @@ from check_generation_native_boundary import audit
 ROOT = Path(__file__).resolve().parents[1]
 # The kernel SVM door and its UNPACK / PACK files (lane dw-svc-kernel split the door). Lane typed-core-L2,
 # wave 5b: the door is adapter only over the KernelSvm member; its fit / query / svr UNPACK and PACK files were
-# deleted and their UNPACK / PACK is the public adapter (providers/python/kernel_svm_member_public_door.mojo)
+# deleted and their UNPACK / PACK is the public adapter (bindings/kernel_svm_member_public_door.mojo)
 # with the route builder it shares with the member boundary; the RUN is the member (MEMBER below).
 PUBLIC = '\n'.join((ROOT / name).read_text() for name in (
     'bindings/svc_kernel_native_door.mojo', 'bindings/svc_kernel_params_unpack.mojo',
     'bindings/svc_kernel_rows_unpack.mojo', 'bindings/svc_kernel_svr_pack.mojo',
-    'bindings/svc_kernel_provider_unpack.mojo', 'providers/python/kernel_svm_member_public_door.mojo'))
-BOUNDARY = (ROOT / 'providers/python/member_kernel_svm_boundary_door.mojo').read_text()
+    'bindings/svc_kernel_provider_unpack.mojo', 'bindings/kernel_svm_member_public_door.mojo'))
+BOUNDARY = (ROOT / 'bindings/member_kernel_svm_boundary_door.mojo').read_text()
 MEMBER = (ROOT / 'svm/kernel_svm_member.mojo').read_text()
 RUN = (ROOT / 'svm/svc_kernel_native_run.mojo').read_text()
 FIT = (ROOT / 'svm/svc_kernel_fit_run.mojo').read_text()
@@ -115,7 +115,7 @@ def test_pair_fold_and_calibration_calls_use_same_native_provider():
 
 
 def test_epilogue_typed_bridge_retains_numerical_owners():
-    old = (ROOT / 'providers/python/svm_impl_svc_epilogue_pyapi_door.mojo').read_text()
+    old = (ROOT / 'bindings/svm_impl_svc_epilogue_pyapi_door.mojo').read_text()
     new = (ROOT / 'svm/native_epilogue_dispatch.mojo').read_text()
     numerical = r'\b(?:device_gather|device_select|device_fold_split|device_fold_finish|device_c_rows|device_pair_epilogue|device_platt_train|device_splitmix_perm)\('
     assert re.findall(numerical, old) == re.findall(numerical, new)
@@ -190,7 +190,7 @@ def test_svm_shared_inputs_are_snapshotted_outside_pair_and_fold_loops():
     # adapter's record, held past RUN (was `svc_query_unpack` / `svr_query_unpack`)
     assert 'q.address' in body('_query_x')
     assert 'q^' in body('_ksvm_query_x')
-    metadata=(ROOT/'providers/python/array_metadata_pyapi_door.mojo').read_text()
+    metadata=(ROOT/'bindings/array_metadata_pyapi_door.mojo').read_text()
     for slot in ('_store', '_base', '_pin', '_mv'):
         assert f'array_slot_once(value, "{slot}", context)' in metadata
     owned=(ROOT/'bindings/admitted_family_door.mojo').read_text().split('def admit_family_owned(value: ArrayMetadata',1)[1].split('\ndef ',1)[0]
@@ -230,7 +230,7 @@ def test_cpu_svm_table_uses_same_schema_and_existing_host_owners():
     assert 'svm.estimator' not in host
     assert 'neural_descriptor_capsule(table[].name, table[].entries)' in (ROOT/'bindings/_mojolearn_svm_host.mojo').read_text()
     native=(ROOT/'svm/host/native_epilogue_dispatch.mojo').read_text()
-    old=(ROOT/'providers/python/svm_host_svc_proba_pyapi_door.mojo').read_text()
+    old=(ROOT/'bindings/svm_host_svc_proba_pyapi_door.mojo').read_text()
     calls=r'\bhost_(?:gather|select|fold_split|fold_finish|c_rows|check_pairs|pair_epilogue|platt_train|splitmix_perm)\('
     assert re.findall(calls,native)==re.findall(calls,old)
     assert 'dec_addr if nsr * nsc > 0 else dst' in native

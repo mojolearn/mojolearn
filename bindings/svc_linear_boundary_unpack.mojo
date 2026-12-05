@@ -8,7 +8,7 @@ typed-core-L2, wave 4); the old fit and query UNPACK is deleted (end of file).
 """
 from std.python import Python, PythonObject
 from bindings.admitted_family_door import admit_family, admit_family_copied, admit_family_meta, admit_family_weights_array
-from providers.python.array_metadata_pyapi_door import ArrayPin
+from bindings.array_metadata_pyapi_door import ArrayPin
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_type, py_contains, py_setitem, py_fields
 from bindings.classical_arrays_door import classical_address
@@ -26,7 +26,7 @@ from bindings.class_weight_boundary_unpack import CLASS_WEIGHT_SVC
 from bindings.class_weight_rows_boundary_pack import class_weight_plan_admitted
 from bindings.label_weights_boundary_unpack import label_weights_run
 from core.label_weights_native_api import LabelWeightsRequest, LABEL_WEIGHTS_MULTIPLY, LABEL_WEIGHTS_ROWS
-from providers.python.estimator_binding_pyapi_door import estimator_binding_routed
+from bindings.estimator_binding_pyapi_door import estimator_binding_routed
 from bindings.classical_labels_door import labels_type_name, classical_encode_labels
 from bindings.labels_descriptor_boundary_door import labels_scope
 from bindings.linear_svc_boundary_unpack import LinearSvcConnection, linear_svc_route
@@ -121,7 +121,7 @@ def _linear_strengths_values(fields: PythonObject) raises -> Array[Float64, 2]:
 # `LinearSvcFitUnpacked` / `linear_svc_fit_unpack`, `LinearSvcCodesUnpacked` /
 # `linear_svc_codes_unpack`) is deleted (lane typed-core-L2, wave 4; recoverable
 # at f2ed0dbf1e): the public operations are the LinearSvm member's
-# (providers/python/member_linear_svm_boundary_door.mojo THE PUBLIC DOOR), whose
+# (bindings/member_linear_svm_boundary_door.mojo THE PUBLIC DOOR), whose
 # class weights are core/member_class_weight.mojo's (the same plan and product).
 # `_class_weight_message` moved whole to bindings/member_class_weight_unpack.mojo,
 # its one caller (lane typed-core-L2, wave 5).

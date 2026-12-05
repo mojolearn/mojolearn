@@ -96,7 +96,7 @@ def test_umap_initializer_retains_its_transitive_decomp_symbols(bridge):
     # the typed kit reads no entry by name; every primitive is an operation of
     # the provider `x_decomp_native_api_v1`, which the decomp capture keeps.
     _, module = bridge
-    run = (ROOT / "bindings/mani_kit_run.mojo").read_text() + (ROOT / "bindings/mani_umap_init_run.mojo").read_text()
+    run = (ROOT / "core/mani_kit_run.mojo").read_text() + (ROOT / "core/mani_umap_init_run.mojo").read_text()
     code = "\n".join(line.split("#", 1)[0] for line in run.splitlines())
     assert '"x_decomp_' not in code  # names appear only in comments naming a flag's origin
     assert '"x_decomp_native_api_v1"' in (ROOT / "bindings/mani_kit_door.mojo").read_text()

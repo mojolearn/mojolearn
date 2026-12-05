@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # UNPACK of an operation NAME into its code (lane bw2-core, 2026-11-20): the
-# str half of bindings/native_operation_codes.mojo.
+# str half of core/native_operation_codes.mojo.
 #
 # WHAT IT REPLACES. A door that received the operation as a str copied it into
 # a Mojo String (`String(request[1])`), and every dispatcher under it walked a
@@ -29,7 +29,7 @@
 # first str call.
 from std.python import Python, PythonObject
 from core.shared_slot import SharedSlot
-from bindings.native_operation_codes import OperationTable
+from core.native_operation_codes import OperationTable
 from bindings.py_keys import py_op_add, py_op_code
 
 

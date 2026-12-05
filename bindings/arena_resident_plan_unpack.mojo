@@ -16,7 +16,7 @@ from bindings.msel_helpers_key_unpack import msel_helpers_key
 from core.entry_table import EntryRef
 from core.msel_helpers_calls import msel_store_put, msel_store_free, msel_store_take_rows
 from bindings.msel_inputs_unpack import msel_input
-from providers.python.borrowed_buffer_pyapi_unpack import AdmittedBorrowedBuffer
+from bindings.borrowed_buffer_pyapi_unpack import AdmittedBorrowedBuffer
 
 
 struct ResidentRecord(Copyable, Movable):

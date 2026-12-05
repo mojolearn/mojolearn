@@ -28,7 +28,7 @@ from bindings.trees_public_score_door import (
 )
 from bindings.classical_labels_door import classical_score_from_codes, _classification_encoded as labels_classification_encoded
 from bindings.trees_public_gbdt_door import _adapter_fitted
-from providers.python.member_gbdt_public_door import adapter_codes, adapter_decision_function
+from bindings.member_gbdt_public_door import adapter_codes, adapter_decision_function
 from bindings.trees_keys_unpack import trees_keys
 from bindings.py_balanced import py_item
 

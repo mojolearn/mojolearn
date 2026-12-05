@@ -75,7 +75,7 @@ from kernel_methods.km_binding_impl import (
 )
 
 
-from providers.python.svm_impl_scale_gamma_device_pyapi_pack import scale_gamma_limbs_device_binding, py2mojo_linear_flags_binding
+from bindings.svm_impl_scale_gamma_device_pyapi_pack import scale_gamma_limbs_device_binding, py2mojo_linear_flags_binding
 from kernel_methods.estimator import _family_ctx as _sg_family_ctx
 from kernel_methods.rbf_resident import KM_FAST_RBF_RESIDENT
 from kernel_methods.krr_resident import (
@@ -83,7 +83,7 @@ from kernel_methods.krr_resident import (
     kernel_ridge_resident_release,
     kernel_ridge_predict_resident,
 )
-from providers.python.kernel_methods_rbf_resident_pyapi_pack import rbf_sampler_fit_transform_binding, rbf_staged_binding
+from bindings.kernel_methods_rbf_resident_pyapi_pack import rbf_sampler_fit_transform_binding, rbf_staged_binding
 
 from kernel_methods.native_descriptor_dispatch import KERNEL_METHOD_NATIVE_API
 from kernel_methods.kernel_ridge_member import kernel_ridge_member_publish
@@ -93,7 +93,7 @@ from kernel_methods.kernel_methods_binding_run import (
     nystroem_transform_model_run,
     nystroem_transform_ptr_run,
 )
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 
 def kernel_methods_api_v1_binding() raises -> PythonObject:

@@ -6,12 +6,12 @@
 # the same bits) and the fitted attributes or the returned scores.
 #
 # UNPACK / RUN / PACK (lane bm-rest-sel, 2026-11-23): every program here is
-# staged by the typed builders of bindings/prep_select_run.mojo (no Python
+# staged by the typed builders of core/prep_select_run.mojo (no Python
 # object in them); this door reads the arguments, owns the programs' caller
 # buffers and packs results. RFE over a native member (lane mf-meta5) is the
 # typed `rfe_fit_run` there WHOLE (every round and the final fit: THE ONE BODY,
 # which THE RFE KIND of core/ensemble_member.mojo runs too); its UNPACK and
-# PACK pieces are providers/python/member_rfe_boundary_door.mojo's.
+# PACK pieces are bindings/member_rfe_boundary_door.mojo's.
 #
 # RFE's estimator must be a mojolearn estimator with a connected native plan and a native member (lane
 # mf-rfe7: every fit runs over the member; the door's own rounds through the plan's compiled fit and the
@@ -38,19 +38,19 @@ from core.member_abi import MemberCall, member_free, MEMBER_F32, MEMBER_I32, MEM
 from core.member_abi import MEMBER_IGNORES_Y
 from bindings.member_given_y_unpack import member_given_y
 from core.member_families import MEMBER_FAMILY_GBDT, MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES
-from bindings.trees_public_inputs_run import trees_finite_f32
-from providers.python.member_rfe_boundary_door import (
+from core.trees_public_inputs_run import trees_finite_f32
+from bindings.member_rfe_boundary_door import (
     RfeBase, RfeDottedPath, rfe_base_admit_door, rfe_count_words, rfe_image, rfe_publish, rfe_plan_labels,
     rfe_fit_keywords, rfe_member_fit_params, rfe_dotted_path, rfe_member_context_connect,
 )
 from bindings.arena_owner_door import arena_pin, arena_unpin
 from bindings.x_prep_native_owner_door import xprep_resident
 from core.member_set_run import MemberFitExtras
-from providers.python.member_gbdt_boundary_door import gbdt_member_fit_params, gbdt_member_label_check
+from bindings.member_gbdt_boundary_door import gbdt_member_fit_params, gbdt_member_label_check
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.scaler_route_unpack import scaler_cpu_scope
 from bindings.msel_estimator_native_door import msel_estimator_plan, msel_native_clone, msel_native_set_params
-from providers.python.device_route_boundary_door import device_request
+from bindings.device_route_boundary_door import device_request
 from core.device_route import DEVICE_CPU, DEVICE_INSTALL, device_cpu_absent
 from core.function_device import function_device_member
 from bindings.optimizer_public_words_unpack import stash_python_error
@@ -64,7 +64,7 @@ from bindings.scaler_door_unpack import _ptr
 from bindings.scaler_lifecycle_native_door import _entries
 from bindings.x_prep_native_owner_door import xprep_values
 from bindings.prep_stateless_words_unpack import _support_columns
-from providers.python.select_public_door import rfe_public_transform
+from bindings.select_public_door import rfe_public_transform
 from bindings.prep_stateless_words_unpack import _fam
 from bindings.prep_encode_words_unpack import _seed64
 from bindings.prep_encode_native_door import (
@@ -72,8 +72,8 @@ from bindings.prep_encode_native_door import (
 # Lane pyout-w5-L6: `_category_build` moved unchanged to this leaf.
 from bindings.prep_encode_cats_unpack import _category_build
 from bindings.prep_encode_words_unpack import IDN_STATS_BLOCKED
-from bindings.prep_encode_cats_run import CatBlock
-from bindings.prep_select_run import (
+from core.prep_encode_cats_run import CatBlock
+from core.prep_select_run import (
     mi_check_neighbors, mi_check_shape, mi_mask_of_bools, mi_mask_of_indices, mi_columns, mi_gather_stage,
     mi_class_count_stage, mi_int_words, mi_class_check, mi_discrete_check, mi_stage, mi_scatter, MiProgram,
     rfe_select_count, rfe_step_count, RfeFitPlan, RfeFitResult, rfe_fit_run, rfe_rows_gather, RFE_NO_IMPORTANCES,
@@ -645,8 +645,8 @@ def _rfe_rounds(model: PythonObject, fields: PythonObject, estimator: PythonObje
     var b = native_loaded_module("builtins")
     var n = arr.n
     var d = arr.d
-    # UNPACK of n_features_to_select and step (providers/python/member_rfe_boundary_door.mojo
-    # `rfe_count_words`); their counts are typed (bindings/prep_select_run.mojo `rfe_select_count`,
+    # UNPACK of n_features_to_select and step (bindings/member_rfe_boundary_door.mojo
+    # `rfe_count_words`); their counts are typed (core/prep_select_run.mojo `rfe_select_count`,
     # `rfe_step_count`, resolved in `_rfe_native`).
     var counts = rfe_count_words(fields, b)
     # step's refusal first, in the door's order (before the estimator's admission).
@@ -662,7 +662,7 @@ def _rfe_rounds(model: PythonObject, fields: PythonObject, estimator: PythonObje
 def _rfe_transform(model: PythonObject, x: PythonObject, context: PythonObject) raises -> PythonObject:
     var nk = prep_keys()
     # `_SelectorMixin.transform`, as the stateless owner runs it. Lane pyout-w5-L6: the gather runs on the Select
-    # member (providers/python/select_public_door.mojo `rfe_public_transform`: the cached support words in place,
+    # member (bindings/select_public_door.mojo `rfe_public_transform`: the cached support words in place,
     # else the current `_mask`, the door's refusals); this door's x_prep gather program is gone.
     var fields = py_fields(model)
     if not py_contains(fields, nk[].k_n_features_in_):
@@ -677,7 +677,7 @@ def _rfe_transform(model: PythonObject, x: PythonObject, context: PythonObject) 
 
 
 # Lane pyout-w5-L6: `rfe_support_cached` moved (the same reads, through `_rfe_cached_mask`) to
-# providers/python/select_public_door.mojo; bindings/prep_composition_lifecycle_door.mojo imports it from there.
+# bindings/select_public_door.mojo; bindings/prep_composition_lifecycle_door.mojo imports it from there.
 
 
 def prep_rfe_call(model: PythonObject, op: Int, operation: String, args: PythonObject,

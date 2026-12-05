@@ -37,7 +37,7 @@ split; it runs once per estimator, never per row.
 from std.python import PythonObject
 from bindings.py_balanced import py_type, py_get, py_fields, py_call, py_setitem
 from bindings.prep_entry_cache_unpack import prep_entry_word, prep_entry_text
-from bindings.x_prep_native_owner_run import XprepCaps
+from core.x_prep_native_owner_run import XprepCaps
 from core.device_route import (
     DEVICE_GPU, DEVICE_CPU, device_installed, device_cpu_fast, device_mode_code, device_mode_word,
 )
@@ -45,7 +45,7 @@ from core.mode_answer import MODE_FAMILY_SCALER, answer_mode_word
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_unresolved
 from core.prep_entry_table import PrepEntryKey, xp_transport_ref, scaler_ref
 from core.scaler_native_api import SCALER_OP_DIRECT
-from providers.python.device_route_boundary_door import (
+from bindings.device_route_boundary_door import (
     DeviceRouteOwner, device_request, device_admit, device_route_owner, device_route_keep, device_route_clear,
     device_cpu_connect_late,
 )

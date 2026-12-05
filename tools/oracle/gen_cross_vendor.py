@@ -9,7 +9,7 @@ it does); with --write it rewrites it. Nothing here is imported by a test or by 
 
 Reference: Python's hashlib.sha256 over the little-endian bytes of parameters, m, v (float32[n]) and flags
 (int32[nt]), in that order (the docstring's definition). The fixture's words (the check
-checks/native_tests/oracle_cross_vendor.mojo runs bindings/cross_vendor_native_run.mojo `cross_state_hash`, the RUN of
+checks/native_tests/oracle_cross_vendor.mojo runs core/cross_vendor_native_run.mojo `cross_state_hash`, the RUN of
 the public call): N, NT; four input slots params, m, v (float32 words) and flags (the int32 values as float32 words,
 exact below 2^24); one output slot, the 32 digest bytes.
 """

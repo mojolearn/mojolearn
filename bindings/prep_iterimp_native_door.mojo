@@ -59,7 +59,7 @@ from bindings.member_class_weight_unpack import member_cw_fill_keyed
 from bindings.member_fit_notices_pack import member_fit_notices_raise
 from bindings.member_owner_unpack import MemberOwner, member_mark
 from bindings.classifier_public_lifecycle_door import _public_labels
-from providers.python.member_xneighbors_boundary_door import xneighbors_kind_reads_marker
+from bindings.member_xneighbors_boundary_door import xneighbors_kind_reads_marker
 from core.xneighbors_member import LP_MARKER_WORD
 from core.member_abi import (
     MemberPlan, MemberCall, member_call, member_kind_capabilities, member_call_of, member_free,
@@ -76,14 +76,14 @@ from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem
 from bindings.classical_arrays_door import classical_typed, classical_address
 from bindings.scaler_lifecycle_native_door import scaler_entries
 from bindings.x_prep_native_owner_door import xprep_values, xprep_storage, xprep_run_records
-from bindings.x_prep_native_owner_run import XprepInput, XprepCaps, XPREP_OWNER_NATIVE, xprep_r3
+from core.x_prep_native_owner_run import XprepInput, XprepCaps, XPREP_OWNER_NATIVE, xprep_r3
 from bindings.user_objects_native_door import user_objects_call
 from bindings.prep_stateless_native_door import _name
 from bindings.prep_stateless_words_unpack import _int_like, _repr, _fam
 from bindings.prep_native_estimator_door import (
     prep_estimator_admit, prep_estimator_clone, prep_estimator_has, prep_estimator_plan)
-from bindings.prep_encode_prog_run import EncProgram
-from bindings.prep_encode_imputer_run import (
+from core.prep_encode_prog_run import EncProgram
+from core.prep_encode_imputer_run import (
     ImputerFit, ImputerApply, IMP_MEAN, IMP_MEDIAN, IMP_MOST_FREQUENT, IMP_CONSTANT)
 from bindings.prep_encode_words_unpack import _seed64
 from bindings.prep_encode_native_door import (
@@ -119,7 +119,7 @@ from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.ensemble_member import META_ITERIMP, META_PARAM_COUNT, meta_iterimp_keep_result, meta_iterimp_adopt
 from core.meta_iterimp_run import MetaIterImpFitBox, MetaIterImpApplyBox, MetaIterImpOut, META_ITERIMP_BOX
 from core.prep_x_record import PREP_ROUTE_RANGES
-from bindings.prep_encode_prog_run import OUT_MARK
+from core.prep_encode_prog_run import OUT_MARK
 from bindings.member_held_owner_unpack import MemberHeldOwner, member_held_type_ready
 from bindings.member_held_view_door import (
     member_held_scalars_keep, member_held_scalars, member_route_keep, member_route_plan,
@@ -129,7 +129,7 @@ from bindings.member_scope_door import member_pin_take, member_pin_return
 from bindings.x_prep_native_owner_door import _scope_word
 from bindings.classical_arrays_door import classical_wrap_array
 from bindings.native_array_storage_door import native_array_unfilled
-from providers.python.member_prep_route_unpack import prep_route_admit
+from bindings.member_prep_route_unpack import prep_route_admit
 
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -782,7 +782,7 @@ def _member(estimator: PythonObject, posterior: Bool, context: PythonObject) rai
     # A DecisionTree* splitter='random' (lane w3f2-cal): the tree's own fit
     # grows its inner one-tree ExtraTrees forest (bindings/trees_public_forest_door.mojo
     # `dt_random_fit`), so its member is that inner forest's, as AdaBoost's
-    # member rounds admit it (providers/python/member_ensemble_boundary_door.mojo,
+    # member rounds admit it (bindings/member_ensemble_boundary_door.mojo,
     # `forest_dt_random_inner`): the template becomes the clone's unfitted
     # inner forest, admitted below as an extra-trees member; PACK packs each
     # step into a clone's inner forest, which the clone adopts (`_member_pack`).

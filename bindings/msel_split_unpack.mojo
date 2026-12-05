@@ -35,7 +35,7 @@ from bindings.msel_common_door import (
 )
 from bindings.family_common_unpack import family_str
 from bindings.family_common_pack import family_call
-from bindings.msel_split_plan_run import (
+from core.msel_split_plan_run import (
     MselCodes, MselSplitRoute, MselSplitPlan, msel_split_route_none, msel_split_fill,
     MSEL_LABELS_ALIGNED, MselSizeWord, MSEL_SIZE_NONE, MSEL_SIZE_INT, MSEL_SIZE_REAL, MSEL_SIZE_BAD,
 )

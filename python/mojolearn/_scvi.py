@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # Engineering notes (lane scvi-2, 2026-11-29). SCVI over its compiled door: every public method is ONE binding
-# call (`scvi_call` of the x_sequence bindings, providers/python/scvi_pyapi_door.mojo), which reads this object's
+# call (`scvi_call` of the x_sequence bindings, bindings/scvi_pyapi_door.mojo), which reads this object's
 # settings, runs autograd/scvi_model.mojo and writes the fitted attributes. Nothing here computes or validates:
 # the constructor stores its arguments (scikit-learn's rule), the door refuses bad values by name. The two
 # compiled entries (the device image's and, on a GPU installation, the host image's: the CPU table of

@@ -50,7 +50,7 @@ def _(ml, X, yc, yr, Xh=None):
     dc = _functions_stats_sample((10, 4), "fn-stats-rank:dc", -1.0, 1.4)
     sp = ("statistic", "pvalue")
     spz = ("statistic", "pvalue", "zstatistic")
-    # lane devices-gaps-a: long samples of one or two features, the sample route (bindings/stats_tests_run.mojo
+    # lane devices-gaps-a: long samples of one or two features, the sample route (x_prep/stats_tests_run.mojo
     # `st_par_chunk`: under 1024 features and at least 4096 pooled samples); the two-feature pair along axis 1
     # takes the copy before the sort
     xl = _functions_stats_sample((5000,), "fn-stats-rank:xl", 0.0, 4.0)
@@ -126,7 +126,7 @@ def _(ml, X, yc, yr, Xh=None):
     an[3::29, 4] = np.float32(np.nan)
     pops = np.ascontiguousarray(np.linspace(-0.5, 0.75, 6).astype(np.float32))
     tp = ("statistic", "pvalue", "df", "standard_error", "estimate")
-    # lane devices-gaps-a: long samples of one feature (the sample route, bindings/stats_tests_run.mojo
+    # lane devices-gaps-a: long samples of one feature (the sample route, x_prep/stats_tests_run.mojo
     # `st_par_chunk`) and a two-feature pair along axis 1 (the copy before Yuen's sort)
     al = _functions_stats_sample((5000,), "fn-stats-ttest:al", -1.0, 1.5, tenths=False)
     bl = _functions_stats_sample((4500,), "fn-stats-ttest:bl", -1.2, 1.1, tenths=False)

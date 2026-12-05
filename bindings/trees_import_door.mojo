@@ -38,7 +38,7 @@ from bindings.trees_route_boundary_door import trees_explainer_device, trees_cpu
 from core.device_route import device_cpu_fast
 from bindings.trees_keys_unpack import trees_keys
 from bindings.py_balanced import py_item
-from bindings.operation_names_trees import (
+from core.operation_names_trees import (
     TREES_OPN_TREES_IMPORT_INIT, TREES_OPN_TREES_IMPORT_PREDICT, TREES_OPN_TREES_IMPORT_CLOSE,
 )
 from xtrees.tree_import import (

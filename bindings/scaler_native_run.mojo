@@ -18,7 +18,7 @@ fields as typed words and call these; the statistics, transforms and merges were
     scaler_seen_source(dtype)                 a per-feature n_samples_seen_ row's source kind from its dtype word
 """
 from std.memory import bitcast
-from bindings.scaler_lifecycle_run import SCALER_SEEN_SOURCE_I64, SCALER_SEEN_SOURCE_F32
+from core.scaler_lifecycle_run import SCALER_SEEN_SOURCE_I64, SCALER_SEEN_SOURCE_F32
 
 comptime SCALER_MODE_FAST = 0
 comptime SCALER_MODE_IDENTICAL = 1

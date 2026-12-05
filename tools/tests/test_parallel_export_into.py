@@ -29,7 +29,7 @@ def test_owner_has_no_instance_callables():
     assert '"byte_lm_schedule_api_v1"' in owner
     # The session operations are typed RUN (no Python object, no Python
     # import); the owner door only unpacks, calls them and packs.
-    run = (ROOT / "bindings/parallel_byte_native_run.mojo").read_text(encoding="utf-8")
+    run = (ROOT / "core/parallel_byte_native_run.mojo").read_text(encoding="utf-8")
     assert "neural_descriptor_record_execute(" in run
     assert "PythonObject" not in run and "std.python" not in run
     assert "parallel_session_step_begin(" in owner

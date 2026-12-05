@@ -5,7 +5,7 @@ from check_generation_native_boundary import audit
 
 ROOT = Path(__file__).resolve().parents[1]
 NATIVE = (ROOT / 'transformer/native_block_dispatch.mojo').read_text()
-PROVIDER = (ROOT / 'providers/python/neural_descriptor_pyapi_door.mojo').read_text()
+PROVIDER = (ROOT / 'bindings/neural_descriptor_pyapi_door.mojo').read_text()
 PUBLIC = (ROOT / 'bindings/neural_block_public_door.mojo').read_text()
 
 
@@ -80,7 +80,7 @@ def test_connection_carries_named_factory_and_checked_session_admission():
     assert 'comptime assert not is_defined["MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF"]()' in guards
     for door in ('bindings/neural_block_public_door.mojo', 'bindings/mamba_public_native_door.mojo',
                  'bindings/causal_lm_public_door.mojo', 'bindings/causal_lm_construct_door.mojo',
-                 'providers/python/transformer_decode_pyapi_door.mojo',
-                 'providers/python/neural_descriptor_pyapi_door.mojo'):
+                 'bindings/transformer_decode_pyapi_door.mojo',
+                 'bindings/neural_descriptor_pyapi_door.mojo'):
         code = '\n'.join(line.split('#', 1)[0] for line in (ROOT / door).read_text().splitlines())
         assert 'getenv("MOJOLEARN_NEURAL_NATIVE_DISPATCH' not in code, door  # comments may name the retired read

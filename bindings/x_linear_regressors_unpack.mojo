@@ -16,7 +16,7 @@ from bindings.py_balanced import py_item
 
 # TOMBSTONE (lane typed-core-L1, wave 4c, 2026-12-04): `XlHuberFit` and
 # `xl_fit_huber_unpack` are deleted: HuberRegressor fits through the XLinear
-# member (providers/python/member_xlinear_boundary_door.mojo
+# member (bindings/member_xlinear_boundary_door.mojo
 # `xl_huber_public_fit`, same refusals in the same order; core/xlinear_member.mojo
 # `_fit` runs the same `xl_huber_fit_run` request and flags). Code recoverable at
 # f2b535acaf.
@@ -42,14 +42,14 @@ def _xl_tweedie_link(fields: PythonObject) raises -> Int:
 
 # TOMBSTONE (lane typed-core-L1, wave 4c, 2026-12-04): `xl_fit_glm_unpack` is
 # deleted: PoissonRegressor / GammaRegressor / TweedieRegressor fit through the
-# XLinear member (providers/python/member_xlinear_boundary_door.mojo
+# XLinear member (bindings/member_xlinear_boundary_door.mojo
 # `xl_glm_public_fit`, same refusals in the same order, same request words in
 # core/xlinear_member.mojo `_fit`). Code recoverable at f2b535acaf.
 
 
 # TOMBSTONE (lane typed-core-L1, wave 4d, 2026-12-04): `xl_fit_bayes_unpack` and
 # `xl_fit_ard_unpack` are deleted: BayesianRidge / ARDRegression fit through the
-# XLinear member (providers/python/member_xlinear_boundary_door.mojo
+# XLinear member (bindings/member_xlinear_boundary_door.mojo
 # `xl_bayes_public_fit` / `xl_ard_public_fit`, same refusals in the same order,
 # same ALGO_BAYES / ALGO_ARD request words in core/xlinear_member.mojo `_plain_fit`).
 # Code recoverable at 419a8874a2.
@@ -57,13 +57,13 @@ def _xl_tweedie_link(fields: PythonObject) raises -> Int:
 
 # TOMBSTONE (lane typed-core-L1, wave 4c, 2026-12-04): `xl_fit_lars_unpack` is
 # deleted: Lars / LassoLars fit through the XLinear member
-# (providers/python/member_xlinear_boundary_door.mojo `xl_lars_public_fit`, same
+# (bindings/member_xlinear_boundary_door.mojo `xl_lars_public_fit`, same
 # refusals in the same order, same request words in core/xlinear_member.mojo
 # `_plain_fit`). Code recoverable at f2b535acaf.
 
 
 # TOMBSTONE (lane typed-core-L1, wave 4c, 2026-12-04): `xl_fit_quantile_unpack`
 # is deleted: QuantileRegressor fits through the XLinear member
-# (providers/python/member_xlinear_boundary_door.mojo `xl_quantile_public_fit`,
+# (bindings/member_xlinear_boundary_door.mojo `xl_quantile_public_fit`,
 # same refusals in the same order, same request words in core/xlinear_member.mojo
 # `_plain_fit`). Code recoverable at f2b535acaf.

@@ -15,7 +15,7 @@ from std.python._cpython import PyObjectPtr
 
 # TOMBSTONE (lane typed-core-L1, wave 4c, 2026-12-04): `xl_fit_glm_pack` is
 # deleted: the GLM's fitted attributes are views of its XLinear member state
-# (providers/python/member_xlinear_boundary_door.mojo `_xl_regressor_pack_views`, same
+# (bindings/member_xlinear_boundary_door.mojo `_xl_regressor_pack_views`, same
 # attributes in the same order; the out-of-range refusal is the member's, in the
 # same words). Code recoverable at f2b535acaf.
 
@@ -46,7 +46,7 @@ def _xl_huber_mask(flags: PythonObject, address: Int, count: Int) raises -> Pyth
 
 # TOMBSTONE (lane typed-core-L1, wave 4c, 2026-12-04): `xl_fit_huber_pack` is
 # deleted: HuberRegressor publishes views of its XLinear member state
-# (providers/python/member_xlinear_boundary_door.mojo `_xl_regressor_pack_views`,
+# (bindings/member_xlinear_boundary_door.mojo `_xl_regressor_pack_views`,
 # same attributes in the same order, outliers_ through `_xl_huber_mask` over the
 # fit's flag bytes, then `_link`). Code recoverable at f2b535acaf.
 
@@ -54,19 +54,19 @@ def _xl_huber_mask(flags: PythonObject, address: Int, count: Int) raises -> Pyth
 # TOMBSTONE (lane typed-core-L1, wave 4d, 2026-12-04): `xl_fit_bayes_pack`,
 # `xl_bayes_posterior_pack` and `xl_fit_ard_pack` are deleted: BayesianRidge /
 # ARDRegression publish views of their XLinear member state
-# (providers/python/member_xlinear_boundary_door.mojo `_xl_regressor_pack_views` and
+# (bindings/member_xlinear_boundary_door.mojo `_xl_regressor_pack_views` and
 # `_xl_posterior_views`, same attributes in the same order, then `_link`). Code
 # recoverable at 419a8874a2.
 
 
 # TOMBSTONE (lane typed-core-L1, wave 4c, 2026-12-04): `xl_fit_lars_pack` is
 # deleted: Lars / LassoLars publish views of their XLinear member state
-# (providers/python/member_xlinear_boundary_door.mojo `_xl_regressor_pack_views`,
+# (bindings/member_xlinear_boundary_door.mojo `_xl_regressor_pack_views`,
 # same attributes in the same order, then `_link`). Code recoverable at f2b535acaf.
 
 
 # TOMBSTONE (lane typed-core-L1, wave 4c, 2026-12-04): `xl_fit_quantile_pack` is
 # deleted: QuantileRegressor's fitted attributes are views of its XLinear member
-# state (providers/python/member_xlinear_boundary_door.mojo
+# state (bindings/member_xlinear_boundary_door.mojo
 # `_xl_regressor_pack_views`, same attributes in the same order, then `_link`).
 # Code recoverable at f2b535acaf.

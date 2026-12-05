@@ -16,7 +16,7 @@ from core.estimators_entry_table import EstimatorsEntryKey, estimators_table_pub
 from core.pca_native_fold import PCA_FOLD_API, pca_fold_native_v1
 from core.tsvd_native_fold import tsvd_fold_native_v1
 from core.msel_fold_transport import msel_fold_store_v1
-from bindings.parallel_base_entry_device import CORE_DEVCTX_SLOT
+from core.parallel_base_entry_device import CORE_DEVCTX_SLOT
 from core.shared_slot import SharedSlot
 from core.kmeans_native_api import KMEANS_NATIVE_ABI
 from core.kmeans_native_device import kmeans_device_native_v1

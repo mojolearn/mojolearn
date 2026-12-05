@@ -32,7 +32,7 @@ def poisoned_native(monkeypatch, name, operation, *args, **kwargs):
     """`operation` under a replaced `builtins.<name>` when it reads no
     connected export: it completes natively and never calls the replacement.
     A device owner's method reaches its provider through the identity hit of
-    providers/python/neural_descriptor_pyapi_door.mojo
+    bindings/neural_descriptor_pyapi_door.mojo
     `neural_descriptor_connect_factory_once`, which reads no module since lane
     gs-fix-4 (2026-11-26; the builtins read on every call was what refused
     here before), so there is no connection check left to refuse in."""

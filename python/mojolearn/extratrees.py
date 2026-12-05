@@ -146,7 +146,7 @@ _UNSUPPORTED_CRITERIA = {
 # The constructor checks (`_validate_device`, the n_jobs/verbose refusals, the
 # criterion) and the stored `_cfg` are the native owner's `_et_derive`
 # (bindings/trees_public_forest_door.mojo), and the bootstrap count is the
-# fit request's (bindings/forest_config_run.mojo), from the stored parameters; lane
+# fit request's (core/forest_config_run.mojo), from the stored parameters; lane
 # py-trees (2026-11-14) deleted their Python copies here.
 
 

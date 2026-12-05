@@ -6,7 +6,7 @@
 # (bindings/{ica,fa,lda,rp}_native_*.mojo) called these as Python entries of
 # the binding module (`x_decomp_ica_fit`, ..., `x_decomp_rp_project`): one
 # boxed parameter list and one float list per call, unpacked by the `*_py`
-# doors of providers/python/x_decomp_decomp_owner_pyapi_pack.mojo. Each
+# doors of bindings/x_decomp_decomp_owner_pyapi_pack.mojo. Each
 # branch here is the body of that door on typed words: the same pointer and
 # dimension checks in the same order (`door_ptr` -> `xd_f32`, `door_dim` ->
 # `xd_dim`), the same driver, the same arguments. A float result goes to a

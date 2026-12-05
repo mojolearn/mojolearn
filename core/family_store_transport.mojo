@@ -40,7 +40,7 @@ def family_store_op(mut store: DeviceStore, ctx: DeviceContext, family: String, 
     if op == XP_DEV_LIVE:
         return store.live_count()
     if op == XP_DEV_READ:
-        # Lane vdf-scope-cluster8, an addition (bindings/arena_cache_run.mojo `arena_store_read`): a slot a fitted
+        # Lane vdf-scope-cluster8, an addition (core/arena_cache_run.mojo `arena_store_read`): a slot a fitted
         # state keeps read home once (the export of its training rows block); x_prep's own read, same words.
         if p[1] < 0 or (p[1] > 0 and a[0] == 0):
             raise Error(family + " store: invalid read buffer")

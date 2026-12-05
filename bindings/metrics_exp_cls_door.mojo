@@ -10,14 +10,14 @@
 # is the refusals (wording and order), the classes, the chosen labels and the
 # codes in their order (on the host, or mapped on the device for a resident
 # side) and the route; the entry core/metrics_cls_entry.mojo builds and runs
-# the same x_metrics PROGRAM (bindings/mcls_classify_run.mojo
+# the same x_metrics PROGRAM (core/mcls_classify_run.mojo
 # `cls_request_run`: the same stage records, order and parameter words) with
 # the GIL released; PACK reads its result words into the warnings and the
 # public values. classification_report is one program (the sums, the four
 # set-wise epilogues and the support total). Same programs, same kernels.
 from bindings.metrics_keys_unpack import metrics_keys
 from bindings.py_balanced import py_item
-from bindings.operation_names_mexp import (
+from core.operation_names_mexp import (
     MEXP_OPN_FAMILY_MEXP_CLS_BALANCED_ACCURACY,
     MEXP_OPN_FAMILY_MEXP_CLS_FBETA,
     MEXP_OPN_FAMILY_MEXP_CLS_HAMMING,
@@ -36,12 +36,12 @@ from bindings.py_balanced import py_call, py_contains, py_setitem
 from bindings.family_common_unpack import FAMILY_F32P, FAMILY_I32P, family_str, family_repr
 from bindings.family_common_pack import family_array, family_call_kw
 from bindings.classical_arrays_door import classical_address
-from bindings.metrics_exp_common_run import mx_nan, mx_inf, mx_isnan, mx_isinf
+from core.metrics_exp_common_run import mx_nan, mx_inf, mx_isnan, mx_isinf
 from bindings.metrics_program_door import MetricDoorProg, metric_entry_open
 from bindings.arena_prog_native_door import metric_entry_run
 from core.entry_table import EntryRef
 from std.memory import bitcast
-from bindings.mcls_classify_run import (
+from core.mcls_classify_run import (
     CLS_PRFS, CLS_JACCARD, CLS_BALANCED, CLS_MCC, CLS_MLCM, CLS_COUNT, CLS_KAPPA, CLS_CLR, CLS_REPORT,
 )
 from core.metrics_cls_entry import (
@@ -62,7 +62,7 @@ from bindings.metrics_exp_common_unpack import (
 # TOMBSTONE: the door's program builders (`MxSums`, `_sums`, `_wsum_sf64`, `_cm_stage`, `_prf_result`,
 # `_support_array`, the report's total stage and the kappa / likelihood-ratio program calls) and its runs
 # (`metric_door_run`) deleted 2026-12-04 by lane typed-core-L8 (wave 4b): the entry core/metrics_cls_entry.mojo
-# builds and runs the same programs (bindings/mcls_classify_run.mojo `cls_request_run`: `mc_sums_stages`,
+# builds and runs the same programs (core/mcls_classify_run.mojo `cls_request_run`: `mc_sums_stages`,
 # `mc_epi_stage`, `mc_mcc_words`, `mc_count_tail`, `kappa_stages`, `clr_stages`, the same stage words);
 # code recoverable at the lane's merge base f2ed0dbf1e.
 
@@ -397,7 +397,7 @@ def _zero_one(args: PythonObject, context: PythonObject) raises -> PythonObject:
 
 
 # Lane mf-score8: `MxConf` and `_confusion` went with their last callers (`_kappa`, `_likelihood_ratios`:
-# bindings/mcls_classify_run.mojo `kappa_stages`, `clr_stages`).
+# core/mcls_classify_run.mojo `kappa_stages`, `clr_stages`).
 
 
 def _kappa(args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -422,7 +422,7 @@ def _kappa(args: PythonObject, context: PythonObject) raises -> PythonObject:
     # was raised while the program was built, before the run's uploads).
     if k > 4096:
         raise Error("mojolearn metrics: at most 4096 labels in a confusion matrix")
-    # The program is bindings/mcls_classify_run.mojo `kappa_stages` (lane
+    # The program is core/mcls_classify_run.mojo `kappa_stages` (lane
     # mf-score8, ONE BODY with the search scorers), built and run by the entry
     # core/metrics_cls_entry.mojo; its pins in its input order (the true and
     # predicted codes in `chosen`'s order, then the weights). Host codes are
@@ -483,7 +483,7 @@ def _likelihood_ratios(args: PythonObject, context: PythonObject) raises -> Pyth
         raise Error("mojolearn metrics: at most 4096 labels in a confusion matrix")
     if k != 2:
         raise Error("class_likelihood_ratios needs a 2 x 2 confusion matrix")
-    # The program is bindings/mcls_classify_run.mojo `clr_stages` (lane
+    # The program is core/mcls_classify_run.mojo `clr_stages` (lane
     # mf-score8, ONE BODY with the search scorers), built and run by the entry
     # core/metrics_cls_entry.mojo; its pins in its input order. Host codes are
     # never kept resident (lane vdf-xm-wire2); a resident side is mapped on
@@ -565,7 +565,7 @@ def _report(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var order = mx_label_order(sel, d.pair.present)
     var k = mx_len(sel)
     var zd = _epi_zd(zero_division, context)
-    # One program (bindings/mcls_classify_run.mojo `cls_request_run`
+    # One program (core/mcls_classify_run.mojo `cls_request_run`
     # CLS_REPORT, built and run by the entry core/metrics_cls_entry.mojo): the
     # sums, the four set-wise epilogues (AVG 0..3) and the support total
     # (p3-labels-metrics: staged in this program over the support words).

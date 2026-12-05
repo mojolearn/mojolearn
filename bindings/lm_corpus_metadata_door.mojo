@@ -10,7 +10,7 @@ from bindings.native_array_storage_door import native_array_zeros
 from bindings.native_buffer_address_unpack import native_buffer_address
 from bindings.lm_corpus_files_door import corpus_files_initialize
 from bindings.lm_corpus_scalars_unpack import corpus_numeric_base
-from providers.python.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter, connect_native_mmap_exporter
+from bindings.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter, connect_native_mmap_exporter
 from core.shared_slot import SharedSlot
 from core.native_json_value import (JsonDoc, json_add_array, json_add_bool, json_add_null, json_add_number,
     json_add_object, json_add_string, json_push, json_put)

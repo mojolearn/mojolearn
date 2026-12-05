@@ -10,7 +10,7 @@
 #                                trustworthiness, mean_squared/absolute/root_mean_squared_error, r2_score
 #   bindings/mcls_classify_door.mojo  accuracy_score, confusion_matrix, precision/recall/f1_score, log_loss
 #   bindings/mcls_ranking_door.mojo   roc_auc_score, precision_recall_curve
-from bindings.operation_names_mcls import (
+from core.operation_names_mcls import (
     MCLS_OPN_FAMILY_MCLS_ACCURACY,
     MCLS_OPN_FAMILY_MCLS_ACCURACY_FRACTION,
     MCLS_OPN_FAMILY_MCLS_CONFUSION,
@@ -27,8 +27,8 @@ from bindings.classical_pandas_door import classical_admit_value
 from bindings.metrics_native_support_door import metric_arguments_to
 from bindings.metrics_device_door import metric_device_admit, metric_device_identical
 from core.function_device import FunctionDevice, function_device_default
-from providers.python.function_device_boundary_door import function_device_scope
-from providers.python.metric_binding_pyapi_pack import metric_binding_arguments
+from bindings.function_device_boundary_door import function_device_scope
+from bindings.metric_binding_pyapi_pack import metric_binding_arguments
 from bindings.mcls_cluster_door import mcls_cluster_operation
 from bindings.mcls_classify_door import mcls_classify_operation
 from bindings.mcls_ranking_door import mcls_ranking_operation

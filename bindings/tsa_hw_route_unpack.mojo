@@ -35,7 +35,7 @@ from core.entry_table import EntryRef, entry_ref_call, entry_ref_same
 from core.mode_answer import MODE_FAMILY_TSA, fast_is_answered_by_identical
 from core.tsa_entry_table import TSA_OP_HW_RESIDENT_RELEASE, TSA_TABLE_FORECAST
 from core.tsa_hw_run import tsa_hw_route_resolve
-from providers.python.device_route_boundary_door import (
+from bindings.device_route_boundary_door import (
     DeviceRouteOwner, device_admit, device_request, device_route_held, device_route_keep, device_route_value,
 )
 

@@ -271,7 +271,7 @@ from core.member_fold_x import (
 )
 # lane vdf-scope-cluster5: THE FITTED-ROWS SLOT (the fold's rows kept resident by the fitted state).
 from core.entry_table import EntryRef, entry_ref_unresolved
-from bindings.arena_cache_run import arena_cache_free
+from core.arena_cache_run import arena_cache_free
 from core.member_families import MEMBER_FAMILY_XNEIGHBORS
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -404,14 +404,14 @@ comptime OC_BLOCK_SUPPORT = MEMBER_BLOCK_FAMILY + 2
 comptime OC_BLOCK_SCALARS = MEMBER_BLOCK_FAMILY + 3
 comptime _OC_BLOCKS = 4
 #: MEMBER_OP_IMPORT, family-local `call.flags` bit read with MEMBER_IMPORT_DONE (wave 6 lane ANB; set only by the
-#: public queries' hold misses, providers/python/member_xneighbors_boundary_door.mojo `_nc_state` / `_lof_state` /
+#: public queries' hold misses, bindings/member_xneighbors_boundary_door.mojo `_nc_state` / `_lof_state` /
 #: `_ocsvm_state` with `finite` False): A QUERY STATE. A block no query reads may be absent (not imported):
 #: NearestCentroid deviations_, LocalOutlierFactor negative_outlier_factor_, a non-precomputed OneClassSVM's
 #: support_. Its export then answers zero rows, so the re-point publishes nothing for it. Off (fit, every META
 #: import): every block must be whole, as before.
 comptime XN_IMPORT_QUERY = 1125899906842624
 #: LocalOutlierFactor decision_function / predict, family-local `call.flags` bit (wave 7 round 3, lane R3-NEI; set
-#: only by the public adapter, providers/python/xneighbors_public_door.mojo `_lof_public_query`): `call.params`
+#: only by the public adapter, bindings/xneighbors_public_door.mojo `_lof_public_query`): `call.params`
 #: holds one word, this call's `offset_` (the old door read it per call), which the query uses in place of the
 #: state's fitted offset. Off (META queries, score_samples): the state's offset, as before.
 comptime XN_LOF_OFFSET_GIVEN = 140737488355328
@@ -461,7 +461,7 @@ comptime _LP_WORDS = 14
 #: code of the label -1 (its rows take part in the graph, not in classes_; -1: no marker).
 comptime LP_MARKER_WORD = 13
 #: LabelPropagation / LabelSpreading's word [11] (lane typed-core-L4 wave 5; family-local bits, 0 for every
-#: earlier caller): THE PUBLIC ADAPTER'S WORDS (providers/python/xneighbors_public_door.mojo, section
+#: earlier caller): THE PUBLIC ADAPTER'S WORDS (bindings/xneighbors_public_door.mojo, section
 #: "LabelPropagation / LabelSpreading"). LP_CODES_ADMITTED: the codes are the caller's own encoder's (every code
 #: 0 .. classes-1 present, none outside), so the fit skips `_lp_codes_check` (the estimator's door never made that
 #: pass). LP_FITTED_CODES: predict writes the FITTED classes' codes (0 .. fitted classes - 1, the marker's code

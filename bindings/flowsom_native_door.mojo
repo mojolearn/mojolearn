@@ -17,10 +17,10 @@ from bindings.py_balanced import py_call, py_type
 from bindings.admitted_input_unpack import admit_f32, admit_typed
 from bindings.family_common_array_pack import _xc_array
 from bindings.cluster_fit_public_native_unpack import _set, _attr, _seed
-from providers.python.neural_descriptor_pyapi_door import (
+from bindings.neural_descriptor_pyapi_door import (
     NeuralDescriptorProvider, neural_descriptor_entry, neural_descriptor_connect_factory_once,
 )
-from providers.python.x_cluster_out_pyapi_pack import _py_array
+from bindings.x_cluster_out_pyapi_pack import _py_array
 from x_cluster.bodies import LINK_WARD, LINK_COMPLETE, LINK_AVERAGE, LINK_SINGLE
 from core.flowsom_api import (
     FLOWSOM_ABI, FLOWSOM_COUNT, FLOWSOM_SOM, FLOWSOM_FIT, FLOWSOM_MAP, FLOWSOM_INIT_SAMPLE, FLOWSOM_INIT_PCA,

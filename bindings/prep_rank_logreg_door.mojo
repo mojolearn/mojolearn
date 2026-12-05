@@ -41,7 +41,7 @@ from bindings.member_boundary_door import member_admit_labeled
 from bindings.member_class_weight_unpack import member_cw_fill_plan
 from bindings.member_fit_notices_pack import member_fit_notices_raise
 from bindings.family_common_array_pack import _xc_array
-from providers.python.x_cluster_out_pyapi_pack import _py_array
+from bindings.x_cluster_out_pyapi_pack import _py_array
 from core.member_abi import (
     MemberMatrix, member_call, member_new, member_free, member_kind_capabilities,
     MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_BLOCK_COEF, MEMBER_F32, MEMBER_I32,

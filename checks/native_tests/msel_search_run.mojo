@@ -149,8 +149,8 @@ removed (case 21: output 1 reads output 0's columns).
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from bindings.arena_prog_run import MetricRoute
-from bindings.msel_search_stats_run import msel_row_means, msel_row_stds, msel_rank_scores, msel_rank_best
+from core.arena_prog_run import MetricRoute
+from core.msel_search_stats_run import msel_row_means, msel_row_stds, msel_rank_scores, msel_rank_best
 from core.device_route import DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_unresolved
 from glm.logistic_member import logistic_member_v2
@@ -167,7 +167,7 @@ from core.msel_search_run import (
     SEARCH_ROWS_GATHERED, SEARCH_ROWS_INDEXED, SEARCH_ROWS_RESIDENT,
     _held_codes_col, _map_multi_codes, _place_multi_proba,
 )
-from bindings.msel_split_spec_run import msel_target_codes_run, MSEL_GIVEN_F64, MSEL_GIVEN_I32, MSEL_GIVEN_I64
+from core.msel_split_spec_run import msel_target_codes_run, MSEL_GIVEN_F64, MSEL_GIVEN_I32, MSEL_GIVEN_I64
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.msel_scorer_run import (
@@ -175,7 +175,7 @@ from core.msel_scorer_run import (
     msel_scorer_pos_words, MselScorer, MselScorerOptions, msel_scorer_group_words, msel_scorer_group_read,
     SCORER_GROUP_WORDS,
 )
-from bindings.mcls_classify_run import label_binary_run, LBL_PRECISION, LBL_RECALL, LBL_F1
+from core.mcls_classify_run import label_binary_run, LBL_PRECISION, LBL_RECALL, LBL_F1
 from core.trees_entry_table import TreesEntryKey
 from glm.host.logistic_native_host import qn_host_native_v1
 from x_metrics.descriptor_host import metrics_program_host_v1
@@ -222,7 +222,7 @@ def _logistic(l2: Float64, l1: Float64) raises -> MemberPlan:
     plan.member = MemberRef(EntryRef(logistic_member_v2, 0), 0)
     var probe = MemberCall(plan.route)
     plan.member.capabilities = member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)
-    # LogisticRegression()'s own words as providers/python/member_logistic_boundary_door.mojo admits them:
+    # LogisticRegression()'s own words as bindings/member_logistic_boundary_door.mojo admits them:
     # max_iter 1000, linesearch 50, lbfgs_memory 5, penalty_normalized 1 (was 100, 20, 10, 0: the old words,
     # an unnormalized penalty N times the estimator's; lane mf-iterimp-logit, w3-cleanup).
     plan.params = [0.0, 1.0, l1, l2, 1000.0, 50.0, 5.0, 1.0, 1e-4, 1e-6]

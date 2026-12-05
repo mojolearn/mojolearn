@@ -16,7 +16,7 @@ from bindings.logistic_admission_unpack import (
 )
 from bindings.logistic_keys_unpack import logistic_keys
 from bindings.py_balanced import py_item
-from providers.python.logistic_route_boundary_door import logistic_device_admit
+from bindings.logistic_route_boundary_door import logistic_device_admit
 
 
 def logistic_initialize(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:

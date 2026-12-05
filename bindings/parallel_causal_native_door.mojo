@@ -32,7 +32,7 @@ from core.parallel_worker_request import (
     PC_ALLOCATE, PC_RELEASE, PC_STATE, PC_PUBLISH_STATE, PC_RUN_LAYERS, PC_PARAMETERS, PC_RUN, PC_BLOCK_FIELDS,
 )
 from core.parallel_worker_frame import WIRE_RESULT, WIRE_ERROR, WIRE_CLOSE, WIRE_MAP, WIRE_LIST
-from bindings.parallel_causal_native_run import (
+from core.parallel_causal_native_run import (
     CAUSAL_DEVICE_INEXACT,
     causal_route_reads_devices, causal_route_plan, causal_route_name, causal_layer_map_admit,
     causal_closed_admit, causal_layer_format_admit, causal_layer_owner_admit,

@@ -18,10 +18,10 @@ from bindings.mcrisk_opnames import (
     MCRISK_OPN_BS, MCRISK_OPN_IV, MCRISK_OPN_SDE, MCRISK_OPN_PRICE, MCRISK_OPN_AMERICAN, MCRISK_OPN_VAR,
     MCRISK_OPN_MCVAR, MCRISK_OPN_STRESS, MCRISK_OPN_COPULA,
 )
-from providers.python.estimator_binding_pyapi_door import estimator_binding_device
-from providers.python.function_device_boundary_door import function_device_admit
+from bindings.estimator_binding_pyapi_door import estimator_binding_device
+from bindings.function_device_boundary_door import function_device_admit
 from core.function_device import FunctionDevice, function_device_default
-from providers.python.neural_descriptor_pyapi_door import (
+from bindings.neural_descriptor_pyapi_door import (
     NeuralDescriptorProvider, neural_descriptor_entry, neural_descriptor_connect_factory_once,
 )
 from mcrisk.api import MC_ABI, MC_COUNT, McDriver

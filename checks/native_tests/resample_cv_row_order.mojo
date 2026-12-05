@@ -27,7 +27,7 @@ Fixtures (CV_ROW_ORDER_FIXTURES):
 The group permutation of permutation_test_score (public GaussianNB fits and
 the public metric) stays in Python.
 """
-from bindings.arena_prog_run import MetricArenaOwner, MetricProgramInput, metrics_plan_execute
+from core.arena_prog_run import MetricArenaOwner, MetricProgramInput, metrics_plan_execute
 from core.metrics_program_plan import MetricProgramPlan
 from core.native_descriptor_abi import NativeDescriptorCall
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL

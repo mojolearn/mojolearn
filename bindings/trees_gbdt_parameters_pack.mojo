@@ -13,7 +13,7 @@ from bindings.trees_keys_unpack import trees_keys
 from bindings.parameter_names_unpack import names_in_table, resolve_parameter_names
 from bindings.py_balanced import py_item
 from bindings.trees_route_boundary_door import trees_device_admit
-from providers.python.device_route_boundary_door import device_route_clear
+from bindings.device_route_boundary_door import device_route_clear
 
 
 def gbdt_adapter_construct(model: PythonObject, args: PythonObject,

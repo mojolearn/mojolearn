@@ -14,7 +14,7 @@ from gemm.f16_widen import f16_bits_to_f32
 from bindings.sequential_admission_door import _one_of, _ctypes_array_owner
 from bindings.admitted_input_unpack import admit_view, AdmittedTypedPin
 from bindings.admitted_input_run import admitted_view_kind
-from bindings.tensor_view import TensorView
+from core.tensor_view import TensorView
 from core.cast_in import CAST_KIND_BOOL, CAST_KIND_FLOAT, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED
 from bindings.tsa_keys_unpack import tsa_keys
 from bindings.py_balanced import py_item

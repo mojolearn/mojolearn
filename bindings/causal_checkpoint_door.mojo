@@ -18,7 +18,7 @@ from bindings.neural_block_admission_door import neural_array_slots, neural_arra
 from bindings.mode_metadata_native_door import _class_fields
 from bindings.native_class_admission_door import class_record, class_admit
 from bindings.causal_model_config_door import model_record_fields, model_dict, model_plain, model_string, model_integer, model_sequence
-from providers.python.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter, AdmittedBorrowedBuffer, connect_native_mmap_exporter
+from bindings.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter, AdmittedBorrowedBuffer, connect_native_mmap_exporter
 from bindings.linalg_ops_lowbit_door import (
     _lin_from_f16, lin_device, lin_device_context, lin_device_binding, LIN_HAS_GPU, LIN_HAS_CPU,
 )

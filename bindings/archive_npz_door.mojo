@@ -34,7 +34,7 @@ from bindings.classical_archive_read_door import (
 )
 from bindings.classical_archive_output_door import archive_member_pack, archive_warning_pack, archive_events_pack
 from bindings.classical_archive_read_run import _archive_missing
-from providers.python.array_layout_boundary_pack import native_shape_pack
+from bindings.array_layout_boundary_pack import native_shape_pack
 from core.native_archive_span import ArchiveSpan
 from core.native_archive_npy import native_npy_layout_collect
 from core.native_archive_npy_header import npy_shape_text, npy_header_v1, npz_member_order

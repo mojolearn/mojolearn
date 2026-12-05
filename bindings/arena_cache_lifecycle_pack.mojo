@@ -7,7 +7,7 @@
 # built); the `_live` builtin and its identity table are gone.
 from std.python import PythonObject
 from bindings.arena_owner_door import ARENA_OWNER_CACHE, arena_owner_held
-from bindings.arena_cache_run import arena_cache_live
+from core.arena_cache_run import arena_cache_live
 
 
 def arena_cache_lifecycle(model: PythonObject, operation: String,

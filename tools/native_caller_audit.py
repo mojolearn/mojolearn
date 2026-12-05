@@ -48,9 +48,11 @@ MANIFESTS = (
     re.compile(r"^python/mojolearn/_surface_[a-z_]+\.py$"),
     re.compile(r"^python/mojolearn/host_surface\.py$"),
     re.compile(r"^tools/verify_coverage_audit\.py$"),
-    re.compile(r"^bindings/native_operation_codes\.mojo$"),   # the name -> integer code table; callers use _OP.<name>
+    re.compile(r"^core/native_operation_codes\.mojo$"),   # the name -> integer code table; callers use _OP.<name>
     re.compile(r"^bindings/[a-z0-9_]+_keys_unpack\.mojo$"),   # a family's held keys and operation codes (py_keys.mojo)
-    re.compile(r"^bindings/operation_names_[a-z0-9_]+\.mojo$"),  # a family owner's operation names and leaf codes
+    # a family owner's operation names and leaf codes (all but pkpd's moved to core/ with lane SPLIT, 2026-12-05;
+    # core/ held none before the move)
+    re.compile(r"^(?:bindings|core)/operation_names_[a-z0-9_]+\.mojo$"),
     re.compile(r"^tools/native_caller_audit\.py$"),
     re.compile(r"^tools/test_native_caller_audit\.py$"),
 )
@@ -82,7 +84,7 @@ FAMILIES = (
                        r"|tests/_legacy_neighbors_[a-z]+)\.py$",
                        r"""\._op\(\s*["']([a-z0-9_]+)\b"""),
          note="_op(name, ...) calls the export xn_<name>; tests/_legacy_neighbors_*.py are the frozen test oracles"),
-    # (retired 2026-12-05, lane PREFIX: providers/python/x_neighbors_descriptor_pyapi_door.mojo's xn_execute no longer
+    # (retired 2026-12-05, lane PREFIX: bindings/x_neighbors_descriptor_pyapi_door.mojo's xn_execute no longer
     # builds the export name `"xn_" + name`; since 5429c86434 a module binding runs the operation
     # `xn_operation_id(name)` on its typed x_neighbors table, so no export is reached by a built name there)
     dict(site="bindings/_mojolearn_x_neighbors.mojo", literal="def _add_ops(mut m: PythonModuleBuilder)", strict=False,
@@ -96,7 +98,7 @@ FAMILIES = (
          suffixes=_src(r"^python/mojolearn/_parallel_plans_cluster\.py$",
                        r"""\{name:'family_mix_gmm_'\+name for name in (\([^)]*\))"""),
          note="the parallel GaussianMixture output entries"),
-    dict(site="providers/python/tree_boost_public_lifecycle_pyapi_pack.mojo", literal='"trees_boost_" + method',
+    dict(site="bindings/tree_boost_public_lifecycle_pyapi_pack.mojo", literal='"trees_boost_" + method',
          strict=True, prefixes=["trees_boost_"],
          suffixes=_src(_PUBLIC, r"""(?:["']|_OP\.)trees_public_boost_(fit|fit_transform|predict|predict_proba|"""
                                 r"""decision_function|transform)\b"""),

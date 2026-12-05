@@ -2,13 +2,13 @@
 # KernelDensity's public operations (`family_xn_kde_*`): the lifecycle shell of `fit`, `score_samples` and
 # `score` (begin, the state admission, the input admission, the estimator's binding, refusal translation, end,
 # finish). Lane typed-core-L4 wave 5: the operations themselves are ADAPTERS over the density member, kind 0
-# (providers/python/member_density_boundary_door.mojo `kde_public_fit`, `kde_public_scores`; RUN
+# (bindings/member_density_boundary_door.mojo `kde_public_fit`, `kde_public_scores`; RUN
 # dbscan/density_member.mojo `_kde_fit`, `_kde_scores_rows` on core/kde_native_api.mojo `KDENativeDriver`, the
 # entries and requests of neighbors/neighbors_kde_run.mojo this file ran). UNPACK helpers are
 # bindings/kde_public_native_unpack.mojo. (This file and that one were the single door
 # bindings/neighbors_kde_native_door.mojo.)
-from providers.python.estimator_binding_pyapi_door import estimator_arguments
-from providers.python.neighbors_public_lifecycle_pyapi_door import neighbors_public_begin, neighbors_public_end, neighbors_public_finish, neighbors_public_refusal
+from bindings.estimator_binding_pyapi_door import estimator_arguments
+from bindings.neighbors_public_lifecycle_pyapi_door import neighbors_public_begin, neighbors_public_end, neighbors_public_finish, neighbors_public_refusal
 from std.python import PythonObject
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_pandas_door import classical_admit_value
@@ -16,16 +16,16 @@ from bindings.host_sparse_native_door import host_sparse_format
 # TOMBSTONE: _any_contiguous_address use (the labels admission copy's buffer address read) deleted 2026-11-09 by lane a1b-doors-opt-in-trees-linear; code recoverable at f59d913b0b.
 # Restore: experiments/removed/A1B_LABELS_ADMISSION_COPY.patch.
 from bindings.kde_public_native_unpack import _kde_admit_state
-from providers.python.member_density_boundary_door import kde_public_fit, kde_public_scores
+from bindings.member_density_boundary_door import kde_public_fit, kde_public_scores
 
 
 # `_kde_copy`, `_kde_copy_finite`, `_kde_release` moved unchanged to bindings/kde_public_native_unpack.mojo (lane
-# typed-core-L4 wave 5, move only), so providers/python/member_density_boundary_door.mojo reads them from a leaf
+# typed-core-L4 wave 5, move only), so bindings/member_density_boundary_door.mojo reads them from a leaf
 # and this file may call that door (no import cycle).
 
 # TOMBSTONE: `_kde_fit`, `_kde_scores`, `_kde_handle`, `KDEResidentLookup` (KernelDensity's own fit, its scores
 # over the per-model resident fit owner `_resident`, and that owner's lookup) deleted by lane typed-core-L4 wave
-# 5: the public methods are adapters over the density member (providers/python/member_density_boundary_door.mojo
+# 5: the public methods are adapters over the density member (bindings/member_density_boundary_door.mojo
 # `kde_public_fit` / `kde_public_scores`: the same snapshot `_x` / `_w`, the same prepare / query / resident-query
 # requests; the held member state keeps its own resident fit). Recoverable at the parent of the commit that
 # removed them. The deleted `_kde_fit` carried this inline marker (kept verbatim):

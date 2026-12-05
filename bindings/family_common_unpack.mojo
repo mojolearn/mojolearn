@@ -7,7 +7,7 @@
 # a CPU-only install's by-name refusal, a user callable's own exception) is
 # stashed and restored unchanged at the door (`stash_python_error`), so the
 # caller sees the class and message it saw before the migration.
-from providers.python.array_metadata_pyapi_door import ArrayMetadata
+from bindings.array_metadata_pyapi_door import ArrayMetadata
 from bindings.native_loaded_module_door import native_loaded_module
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types

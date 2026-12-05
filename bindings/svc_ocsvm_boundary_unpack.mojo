@@ -6,8 +6,8 @@
 # and the typed requests RUN reads (svm/svc_ocsvm_native_run.mojo:
 # OcFitRequest, OcQueryRequest). Every parameter is read before RUN starts;
 # RUN sees addresses and plain words only.
-from providers.python.x_neighbors_descriptor_pyapi_door import xn_admit, xn_module, xn_is_module, xn_capabilities
-from providers.python.estimator_binding_pyapi_door import estimator_binding
+from bindings.x_neighbors_descriptor_pyapi_door import xn_admit, xn_module, xn_is_module, xn_capabilities
+from bindings.estimator_binding_pyapi_door import estimator_binding
 from std.python import PythonObject
 from bindings.image_identity_pack import image_identity_mode_of
 from bindings.ocsvm_provider_unpack import OcConnection
@@ -17,7 +17,7 @@ from core.ocsvm_plan import oc_i32_address
 from bindings.ocsvm_scalar_boundary_door import oc_dictionary, oc_name, oc_kernel_admit, oc_parameter_repr, oc_mode_value, oc_scalar_admit, oc_precomputed
 from bindings.admitted_family_door import admit_family
 from bindings.native_loaded_module_door import _loaded_fields
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_entry
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_entry
 from bindings.py_balanced import py_type, py_get, py_fields, py_item
 from bindings.classical_arrays_door import classical_address
 from bindings.family_common_unpack import (

@@ -14,13 +14,13 @@ from bindings.native_loaded_module_door import native_loaded_module, native_name
 from bindings.native_class_admission_door import dict_keys_admitted, dict_keys_admit
 from bindings.native_type_module_unpack import native_type_module
 from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem, py_contains
-from providers.python.linear_metadata_boundary_door import classical_is_fitted
+from bindings.linear_metadata_boundary_door import classical_is_fitted
 from bindings.classical_exceptions_door import classical_not_fitted_class
 from bindings.classical_validate_unpack import classical_estimator_name, RESHAPE_HINT
 from bindings.optimizer_public_words_unpack import stash_python_error
 from bindings.parallel_public_result_door import parallel_public_result
-from providers.python.array_metadata_pyapi_door import array_slot_once
-from providers.python.estimator_lifecycle_pyapi_unpack import (
+from bindings.array_metadata_pyapi_door import array_slot_once
+from bindings.estimator_lifecycle_pyapi_unpack import (
     estimator_feature_check, estimator_fit_begin, estimator_fit_end, estimator_fit_complete,
 )
 from bindings.public_lifecycle_owner_run import lifecycle_fitting, lifecycle_needs_fit

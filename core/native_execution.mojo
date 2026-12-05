@@ -54,7 +54,7 @@ struct NativeExecutionEndpoint(Copyable, Movable):
 # Moved verbatim from bindings/native_execution_pyapi_run.mojo (lane bindings-inline, 2026-11-22).
 # The typed native execution lease (RUN): the admitted entry, its call counters, session and
 # reservation words, and the counted call and finish used by the GIL-releasing endpoint in
-# `providers/python/native_execution_pyapi_door.mojo`.
+# `bindings/native_execution_pyapi_door.mojo`.
 
 struct NativeExecutionLease(Copyable, Movable):
     var entry: NativeDescriptorCall

@@ -15,7 +15,7 @@ from bindings.native_process_pool_type_door import register_process_pool_owner
 from std.sys.compile import is_defined
 from bindings.native_transport_door import transport_initialize
 from bindings.transformer_public_native_door import transformer_public_c
-from providers.python.transformer_decode_pyapi_door import transformer_decode_native_c
+from bindings.transformer_decode_pyapi_door import transformer_decode_native_c
 from bindings.mamba_public_native_door import mamba_native_c
 from bindings.neural_block_public_door import neural_block_c
 from bindings.causal_lm_construct_door import causal_model_c

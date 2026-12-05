@@ -1257,7 +1257,7 @@ def test_the_door_model_is_the_products_own_table_and_tests():
     assert leaf(dr._Name("ridge_fit")) == m.ns["CLASSICAL_OPN_RIDGE_FIT"]
     assert leaf(dr._Name("not_an_operation")) == m.ns["OP_LEAF_NONE"]
     # no number is copied: the sources are the tracked files the table is filled from
-    assert dr.CODES in m.sources and "bindings/operation_names_trees.mojo" in m.sources
+    assert dr.CODES in m.sources and "core/operation_names_trees.mojo" in m.sources
     assert all(ls._door_raw(p) is not None for p in m.sources)
     assert set(ls.door_route_sources()) == set(m.sources) or ls.door_route_report()[0].startswith("DOOR-ROUTES REFUSED")
     assert state.counts["heads"] > 20 and state.counts["guards"] > 0

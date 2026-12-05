@@ -24,16 +24,16 @@ from bindings.classical_arrays_door import classical_address, classical_c_order
 def _check_rank(view: PythonObject, rank: Int, name: String) raises:
     if Int(py=view.ndim) != rank:
         raise Error("mojolearn: " + name + " must be " + String(rank) + "-D, got " + String(Int(py=view.ndim)) + "-D")
-from providers.python.array_metadata_pyapi_door import array_owner_once
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_entry
+from bindings.array_metadata_pyapi_door import array_owner_once
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_entry
 from bindings.trees_keys_unpack import trees_keys
 from bindings.trees_route_boundary_door import trees_explainer_device, trees_explainer_run
 from bindings.classical_validate_unpack import classical_estimator_name
-from providers.python.device_route_boundary_door import device_request
+from bindings.device_route_boundary_door import device_request
 from core.function_device_fitted import function_device_fitted
 from core.device_route import DEVICE_CPU
-from bindings.operation_names_trees import TREES_OPN_TREES_EXPLAINER_INIT, TREES_OPN_TREES_EXPLAINER_CLOSE, TREES_OPN_TREES_EXPLAINER_VALUES
-from bindings.operation_names_trees import TREES_OPN_TREES_EXPLAINER_INTERACTIONS
+from core.operation_names_trees import TREES_OPN_TREES_EXPLAINER_INIT, TREES_OPN_TREES_EXPLAINER_CLOSE, TREES_OPN_TREES_EXPLAINER_VALUES
+from core.operation_names_trees import TREES_OPN_TREES_EXPLAINER_INTERACTIONS
 from bindings.py_balanced import py_item
 # lane shap-gbdt-1: TreeExplainer over GradientBoosting (its model text read by the import entries)
 from xtrees.tree_import import (
@@ -621,7 +621,7 @@ def _construct(fields: PythonObject, args: PythonObject, context: PythonObject) 
     if width > 256:
         raise Error("NotImplementedError: TreeExplainer supports paths with at most 255 distinct split features")
     # The host column's retained-cache arm (`x_trees_tree_shap_cache_enabled` / `_cache_create`) was read here by
-    # name; its switch is the comptime False of providers/python/xtrees_api_pyapi_door.mojo `_TREE_SHAP_CACHE`
+    # name; its switch is the comptime False of bindings/xtrees_api_pyapi_door.mojo `_TREE_SHAP_CACHE`
     # (the T44 arm, tombstoned 2026-11-15) and `tree_shap_cache_create_args` refuses always, so the read never
     # created a cache: removed with the by-name reads (wave 6 lane L3e).
     var shape = Python.tuple(nt, k, nn, slots, width)

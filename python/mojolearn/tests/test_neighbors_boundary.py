@@ -5,7 +5,7 @@ import os
 import numpy as np
 
 # These are public-caller contracts. Public wrappers tell a user call from a library-internal one by the
-# caller's module (providers/python/estimator_lifecycle_pyapi_unpack.mojo:16 estimator_outside): this module
+# caller's module (bindings/estimator_lifecycle_pyapi_unpack.mojo:16 estimator_outside): this module
 # lives in mojolearn.tests, so without the marker its calls count as internal.
 __mojolearn_user_boundary__ = True
 import pytest

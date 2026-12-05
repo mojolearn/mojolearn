@@ -13,8 +13,8 @@
 #
 # Every name is UNPACK -> entry -> PACK (lane typed-core-L8, wave 4c): the
 # entry core/metrics_rank_entry.mojo builds and runs the same program and its
-# post-run checks (bindings/metrics_exp_rank_run.mojo `rank_request_run`).
-from bindings.operation_names_mexp import (
+# post-run checks (core/metrics_exp_rank_run.mojo `rank_request_run`).
+from core.operation_names_mexp import (
     MEXP_OPN_FAMILY_MEXP_RANK_BRIER,
     MEXP_OPN_FAMILY_MEXP_RANK_COVERAGE,
     MEXP_OPN_FAMILY_MEXP_RANK_D2_BRIER,
@@ -31,8 +31,8 @@ from bindings.py_balanced import py_call, py_contains
 from bindings.family_common_unpack import FAMILY_F32P, family_str
 from bindings.classical_arrays_door import classical_address
 from core.host_finite_scan import host_all_finite_f32
-from bindings.metrics_exp_common_run import mx_nan
-from bindings.metrics_exp_rank_run import (
+from core.metrics_exp_common_run import mx_nan
+from core.metrics_exp_rank_run import (
     ProbaShape, RK_BRIER, RK_D2_LOG, RK_D2_BRIER, RK_HINGE, RK_DCG, RK_NDCG, RK_COVERAGE, RK_LRAP, RK_RANKLOSS,
 )
 from bindings.metrics_program_door import MetricDoorProg, metric_entry_open
@@ -53,7 +53,7 @@ from bindings.metrics_exp_resident_labels_door import mx_resident_targets, mx_re
 
 # TOMBSTONE: the Python-holding `_Proba` fields beside its shape, `_row_fold`, `_row_mean_stage`,
 # `_proba_check` and the stage half of `_put_proba` / `_dcg_table` moved to the typed
-# bindings/metrics_exp_rank_run.mojo 2026-11-12 by lane metric-programs-2; code recoverable at 4f5a5ae6d8.
+# core/metrics_exp_rank_run.mojo 2026-11-12 by lane metric-programs-2; code recoverable at 4f5a5ae6d8.
 
 
 def _pin_weights(mut prog: MetricDoorProg, w: PythonObject, args: PythonObject, w_arg: Int):
@@ -66,7 +66,7 @@ def _pin_weights(mut prog: MetricDoorProg, w: PythonObject, args: PythonObject, 
 
 # TOMBSTONE: `_row_mean`, `_dcg_table`'s table stage and every `metric_door_run` of this door (9 sites) deleted
 # 2026-12-04 by lane typed-core-L8 (wave 4c): the entry core/metrics_rank_entry.mojo builds and runs the same
-# programs (bindings/metrics_exp_rank_run.mojo `rank_request_run`); code recoverable at 354426d66b.
+# programs (core/metrics_exp_rank_run.mojo `rank_request_run`); code recoverable at 354426d66b.
 
 
 def _rank_run(program: Int, prog: MetricDoorProg, n: Int, k: Int, form: Int, option: Int, K: Int, base: Float64,

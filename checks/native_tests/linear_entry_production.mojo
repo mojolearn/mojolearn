@@ -110,7 +110,7 @@ def device_rules() raises:
 
 def route_metrics_default() raises:
     # Only a CPU route resolved beside a GPU set is given a metrics entry
-    # (providers/python/metrics_route_boundary_door.mojo). Every other route
+    # (bindings/metrics_route_boundary_door.mojo). Every other route
     # scores on the process's table: it claims none, and its metrics ref
     # refuses a call instead of calling anything.
     for device in range(DEVICE_GPU, DEVICE_INSTALL + 1):  # the three device words

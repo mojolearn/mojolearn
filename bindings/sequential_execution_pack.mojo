@@ -10,8 +10,8 @@ from core.cast_in import CastIn
 from autograd.model_execution import model_counts_native
 from autograd.model_descriptor import MODEL_FIT, MODEL_FIT_LABELS, MODEL_PREDICT, MODEL_PREDICT_LABELS, model_descriptor_words
 from autograd.model_descriptor import FIT_SOURCE_MARK, FIT_STATE3_MARK  # lane stream-fits
-from providers.python.autograd_pyapi_door import _ints, model_float64_words, model_admit_addresses
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_execute
+from bindings.autograd_pyapi_door import _ints, model_float64_words, model_admit_addresses
+from bindings.neural_descriptor_pyapi_door import neural_descriptor_execute
 from bindings.sequential_description_unpack import sequential_fields, SequentialDescription, _integer
 from bindings.sequential_description_pack import sequential_sample_shape, sequential_native_description
 from bindings.sequential_arrays_door import sequential_array, sequential_address, sequential_input, sequential_descriptor, sequential_x_snapshot, sequential_curve
@@ -36,10 +36,10 @@ from autograd.nn_optim import NN_TRAIN_MARK, NN_TRAIN_WORDS  # lane p090n-optim
 from autograd.nn_losses3_ops import NN_LOSS_MARK, NN_LOSS_WORDS  # lane p090n-loss2
 # lane stream-fits: Sequential.fit(source=)
 from autograd.batch_source import BS_FIELD_STEPS, BS_FIELD_TARGETS, batch_source_fit_words
-from providers.python.batch_source_pyapi_door import (
+from bindings.batch_source_pyapi_door import (
     batch_source_spec, batch_source_position_out, batch_source_hold, BS_DOOR_SEQUENTIAL,
 )
-from providers.python.autograd_program_arrays_pyapi_door import is_integer_input
+from bindings.autograd_program_arrays_pyapi_door import is_integer_input
 from bindings.admitted_sequence_door import admit_nd_f32
 from sequence.fit_loop_words import FIT_LOOP_MARK, fit_loop_words
 from bindings.fit_loop_pack import fit_loop_pack

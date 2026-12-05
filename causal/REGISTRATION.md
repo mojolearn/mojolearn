@@ -255,8 +255,8 @@ the device-imputed effects between its two member stages.
 
 **depends on** (shared, exact entries): core/member_abi.mojo `member_new`, `member_call`, `member_free`,
 `member_kind_capabilities`, `member_resolve_family`, MEMBER_OP_FIT / MEMBER_OP_EXPORT, MEMBER_BLOCK_COEF / _SCALARS /
-_FAMILY; providers/python/member_logistic_boundary_door.mojo `logistic_member_admit`;
-providers/python/member_linear_boundary_door.mojo `linear_member_admit`; the member tables published by the
+_FAMILY; bindings/member_logistic_boundary_door.mojo `logistic_member_admit`;
+bindings/member_linear_boundary_door.mojo `linear_member_admit`; the member tables published by the
 estimators images (identical and fast, every vendor).
 
 ### python/mojolearn/_families.py `DEPENDS` (shared)
@@ -369,5 +369,5 @@ README causal row: last column `CPU` -> `CPU and GPU`. SUPPORT_MATRIX: as bayes'
 ### What the orchestrator compiles
 `bindings/build_x_causal.sh` (NEW GPU binding; identical and fast; NVIDIA, AMD, Metal) and
 `bindings/build_x_causal_host.sh` (changed: causal_unpack device rule, every door, the host bodies, the members'
-admission: it now compiles providers/python/member_logistic_boundary_door.mojo and member_linear_boundary_door.mojo in
+admission: it now compiles bindings/member_logistic_boundary_door.mojo and member_linear_boundary_door.mojo in
 and no longer the glm host oracles).

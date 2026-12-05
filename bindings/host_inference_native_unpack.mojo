@@ -24,8 +24,8 @@ from bindings.host_kde_native_pack import (
 from bindings.host_kde_native_pack import host_kde_inference
 from bindings.host_iforest_native_door import host_iforest_admit_option, host_iforest_admit_state, host_iforest_inference
 from bindings.host_logistic_native_door import host_logistic_classes
-from bindings.host_logistic_run import host_infer_method, host_infer_check_mode
-from bindings.host_iforest_run import host_iforest_want
+from core.host_logistic_run import host_infer_method, host_infer_check_mode
+from core.host_iforest_run import host_iforest_want
 from bindings.host_logistic_query_boundary_pack import host_logistic_operation
 from bindings.host_inference_state_unpack import host_inference_state
 from bindings.native_torch_admission_door import native_torch_numpy

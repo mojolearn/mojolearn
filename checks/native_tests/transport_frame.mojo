@@ -17,9 +17,9 @@ from core.transport_header import (
     TransportHeader, transport_header_has, transport_header_int, transport_header_bool,
     transport_header_text, transport_header_words, transport_header_payload_bytes,
 )
-from bindings.native_posix_transport_run import posix_close, posix_clock, posix_socket_prepare
-from bindings.native_transport_run import transport_send_words, transport_receive_into
-from bindings.byte_checkpoint_native_run import (
+from core.native_posix_transport_run import posix_close, posix_clock, posix_socket_prepare
+from core.native_transport_run import transport_send_words, transport_receive_into
+from core.byte_checkpoint_native_run import (
     byte_checkpoint_write, ByteCheckpointWriteFailure, byte_checkpoint_read_header, byte_checkpoint_read_arrays,
 )
 

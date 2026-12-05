@@ -3,7 +3,7 @@
 the empty-input refusal from typed shape words. No Python import
 (tools/python_free_dirs.sh). Lane rs-shared-infra-b (2026-11-12): moved word
 for word."""
-from bindings.tensor_view import shape_text
+from core.tensor_view import shape_text
 
 
 def low_empty(name: String, shape: List[Int]) raises:
