@@ -86,7 +86,8 @@ OTHER_FLAG_WORDS = re.compile(r"route\.flags|route_flags|entry\.flags|plan\.flag
                               r"_flags\b|slot\[\]\.\w+_flags|\bflags\s*\[|self\.flags|\.flags\s*=\s*List")
 
 # --- tables -----------------------------------------------------------------------------------
-COUNT_RE = re.compile(r"^(?P<stem>\w+?)_(?:OP_COUNT|OPERATION_COUNT|OPERATIONS|OPS_COUNT|N_OPS|OPERATION_END|PROGRAMS)$")
+COUNT_RE = re.compile(r"^(?P<stem>\w+?)_(?:OP_COUNT|OPERATION_COUNT|OPERATIONS|OPS_COUNT|N_OPS|OPERATION_END|PROGRAMS|"
+                      r"NATIVE_COUNT|FAMILY_COUNT)$")
 # Count-shaped names that are not the count of a code table (reason beside each). A count whose
 # value is another constant's name (an alias: `METRICS_CLUSTER_OPERATION_COUNT = CLU_PROGRAMS`) is
 # checked through the constant it names and skipped itself.
@@ -143,6 +144,10 @@ TABLES: dict[str, dict] = {
         "names": r"REG_(?!MO_)[A-Z0-9_]+|METRICS_REG_GP_R2",
         "files": ["bindings/metrics_reg_run.mojo", "core/metrics_reg_entry.mojo"]},
     "MODEL_OPERATION_COUNT": {"all_before": True},
+    "MEMBER_FAMILY_COUNT": {"names": r"MEMBER_FAMILY_(?!COUNT)\w+"},
+    "TSVD_NATIVE_COUNT": {"names": r"TSVD_(MODE|VENDOR|CAPABILITIES|QFIX|FIT|QUERY|OPEN|CLOSE)"},
+    "GP_NATIVE_COUNT": {"names": r"GP_(MODE|VENDOR|CAPABILITIES|GPR_\w+|GPC_\w+|THETA|LEASE_\w+|CHOL_\w+)"},
+    "BGMM_NATIVE_COUNT": {"names": r"BGMM_NATIVE_(MODE|FIT|SCORE)"},
     # word layouts several callers fill by index (a count named `*_WORDS`)
     "MSEL_TARGETS_WORDS": {"names": r"MSEL_TARGETS_(?!WORDS)\w+"},
     # readers' subsets of another table (the full table is checked where it is defined; MIRRORS
@@ -466,8 +471,9 @@ def _stem_codes(scan: FileScan, stem: str, count: Const) -> list[Const]:
     before = list(reversed(run_of(list(reversed(consts[:index])))))
     after = run_of(consts[index + 1:])
     def whole_file(prefix: str) -> list[Const]:
+        # every `<P>_OP_*` name is a code (`*_OP_RUN_WORDS` included), except the count itself
         return [c for c in consts if c.name.startswith(prefix) and c.value is not None and c is not count
-                and not c.name.endswith("_OP_COUNT") and not _not_code(c.name, prefix.rstrip("_"))]
+                and not c.name.endswith("_OP_COUNT")]
 
     for run, near in ((before, before[-1:]), (after, after[:1])):
         if any(c.name.startswith(stem + "_OP_") for c in run):
