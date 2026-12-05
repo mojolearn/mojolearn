@@ -169,25 +169,11 @@ class _XNeighbors(NumericModeMixin):
     # TOMBSTONE: _take_rows / _take_cols (no caller) deleted 2026-11-15 by lane py-buffer;
     # code recoverable at 8579360a2e.
 
-    def _knn_sq(self, Q, R, k, exclude_self):
-        """(squared distances, indices) of the k nearest rows of R to each row
-        of Q, ascending by (value, index): `knn_select(sqdist(Q, R))` without
-        the n x m matrix (the fused `knn_sq` item runs the same statements;
-        MOJOLEARN_XN_UNFUSED_KNN=1 restores the two ops, an A/B arm)."""
-        if _UNFUSED_KNN:
-            return self._knn_select(self._sqdist(Q, R), k, exclude_self)
-        n, d = Q.shape
-        m = R.shape[0]
-        dist = _empty_out((n, k), "<f4")
-        idx = empty((n, k), "<i4")
-        self._op("knn_sq_tiled", [(Q, 0), (R, 0), (dist, 1), (idx, 1)],
-                 (n, m, d, k, 1 if exclude_self else 0))
-        return dist, idx
-
-    def _knn(self, Q, R, k, exclude_self):
-        """Exact k-NN, euclidean: (distances, indices), ascending by (distance,
-        index)."""
-        sq, idx = self._knn_sq(Q, R, k, exclude_self)
-        return self._unary(sq, _U_SQRT), idx
+    # TOMBSTONE (lane PYW, wave 6): `_knn_sq` (k-NN as `knn_sq_tiled`, or `knn_select(sqdist)` under the A/B
+    # arm) and `_knn` (`_knn_sq` then a square root) deleted: no product caller (the product's kNN graph is
+    # neighbors/label_propagation_run.mojo); `_knn` had no caller at all, `_knn_sq` only the LabelPropagation
+    # test oracle, which now holds the frozen copy (python/mojolearn/tests/_legacy_neighbors_semi.py `_knn_sq`).
+    # `_UNFUSED_KNN` stays: the native owners read it (`family_xn_loc_flags` above). Code recoverable at
+    # ee3304f192.
 
 

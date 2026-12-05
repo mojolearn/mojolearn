@@ -33,8 +33,9 @@ from ._native_full_reset_params import _INIT_ENTRY as _FULL_RESET_INIT, _CONTEXT
 # optimizer arguments and runs `rnn_fit` / `rnn_predict`.
 _XSEQ, _XSEQ_CONTEXT = _native_xseq_bridge.connect()
 
-CELLS = {"rnn_tanh": 0, "rnn_relu": 1, "lstm": 2, "gru": 3}
-GATES = {0: 1, 1: 1, 2: 4, 3: 3}
+# TOMBSTONE (lane PYW, wave 6): `CELLS` (cell name -> code) and `GATES` (code -> gate count) deleted: no reader
+# anywhere (rg -w over python, bindings, providers, tools, checks, tests, bench, docs; no string key); the native
+# owner reads each class's `_CELL` text. Code recoverable at ee3304f192.
 OPTIMIZERS = {"sgd": 0, "adam": 1, "adamw": 2, "rmsprop": 3, "adagrad": 4, "lion": 7, "adamax": 8, "nadam": 9}
 _OPT_DEFAULTS = {
     "sgd": dict(momentum=0.0, dampening=0.0, nesterov=False, weight_decay=0.0),

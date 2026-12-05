@@ -356,7 +356,8 @@ def _grow_code(name: String) raises -> Int:
 
 
 def _gpu_rate_row(loss: String, use_best: Bool, bfa: Bool) -> List[Float64]:
-    """`ensemble._GPU_AUTO_LEARNING_RATE`; empty where CatBoost has no row."""
+    """This check's own copy of CatBoost's GPU rows (the product's are gbdt/gbdt_auto_rate_table.mojo `_gpu_row`,
+    formerly `ensemble._GPU_AUTO_LEARNING_RATE`); empty where CatBoost has no row."""
     if loss == "Logloss":
         if use_best and bfa:
             return [0.04, -3.226, -0.488, 0.758]

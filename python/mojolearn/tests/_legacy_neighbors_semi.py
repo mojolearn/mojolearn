@@ -3,7 +3,7 @@
 chi2 samplers' public methods, used only as an independent test oracle for
 their one-call native doors (bindings/neighbors_semi_native_door.mojo). Each
 function takes the estimator in place of `self`; the primitives
-(`_op`, `_knn_sq`, `_kernel`, `_matmul`, `_unary`) are the package's own."""
+(`_op`, `_kernel`, `_matmul`, `_unary`) are the package's own; `_knn_sq` is a frozen copy below."""
 import struct
 
 from mojolearn.tests._oracle_support import addr, addr_ro, empty, empty_out as _empty_out, require_numpy
@@ -29,6 +29,26 @@ def _classical_graph_normalization(est):
     """C43 binary capability, IDENTICAL only and default OFF."""
     flag = getattr(est._bind(), "x_neighbors_classical_graph_normalization", None)
     return flag is not None and bool(flag())
+
+
+# Frozen copy of the former `_neighbors_common._XNeighbors._knn_sq` (moved here by lane PYW, wave 6: only this
+# oracle called it; the product's kNN-graph label propagation is neighbors/label_propagation_run.mojo). The same
+# statements; `est` in place of `self`, the A/B arm read from the product module as before.
+def _knn_sq(est, Q, R, k, exclude_self):
+    """(squared distances, indices) of the k nearest rows of R to each row
+    of Q, ascending by (value, index): `knn_select(sqdist(Q, R))` without
+    the n x m matrix (the fused `knn_sq` item runs the same statements;
+    MOJOLEARN_XN_UNFUSED_KNN=1 restores the two ops, an A/B arm)."""
+    from mojolearn._neighbors_common import _UNFUSED_KNN
+    if _UNFUSED_KNN:
+        return est._knn_select(est._sqdist(Q, R), k, exclude_self)
+    n, d = Q.shape
+    m = R.shape[0]
+    dist = _empty_out((n, k), "<f4")
+    idx = empty((n, k), "<i4")
+    est._op("knn_sq_tiled", [(Q, 0), (R, 0), (dist, 1), (idx, 1)],
+            (n, m, d, k, 1 if exclude_self else 0))
+    return dist, idx
 
 
 # Frozen copy of the former `_expansion_neighbors._seed_word` (deleted by lane
@@ -258,7 +278,7 @@ def lp_fit(est, X, y):
         ys = None
     if est.kernel == "knn":
         k = min(int(est.n_neighbors), n)
-        _, idx = est._knn_sq(X, X, k, False)
+        _, idx = _knn_sq(est, X, X, k, False)
         G = _compact_graph(est, idx, n, 0 if est._variant == "propagation" else 1)
     else:
         G = _build_graph(est, X)
@@ -314,7 +334,7 @@ def lp_predict_proba(est, X):
     n = est.X_.shape[0]
     if est.kernel == "knn":
         k = min(int(est.n_neighbors), n)
-        _, idx = est._knn_sq(Q, est.X_, k, False)
+        _, idx = _knn_sq(est, Q, est.X_, k, False)
         W = _compact_graph(est, idx, n, 2)
     else:
         W = est._kernel(Q, est.X_, "rbf", est.gamma, 0.0, 0)
