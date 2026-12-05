@@ -2674,12 +2674,17 @@ def _lp_fit(slot: _SlotPtr, call: _CallPtr) raises:
     # THE UNLABELED MARKER: the caller's code of -1 is not a class; `lp_fit_run` reads it as the door does
     # (its marker word is that code; without one, the class count).
     var marker = slot[].lp_marker
-    if marker >= given or (marker >= 0 and given < 2):
+    # THE ALL-UNLABELED y (lane typed-core-L4 wave 5b): the estimator's door handed `lp_fit_run` zero classes
+    # (marker 0, nc 0) and refused only when it decoded transduction_ through the empty classes_ ("IndexError:
+    # list index out of range", after X's finite refusal and the fit's publications). The public adapter
+    # (LP_CODES_ADMITTED) keeps that run; another caller is refused here, as before.
+    var admitted = (slot[].lp_flags & LP_CODES_ADMITTED) != 0
+    if marker >= given or (marker >= 0 and given < 2 and not admitted):
         raise Error("ValueError: a " + estimator + " member's unlabeled marker is not one of its " + String(given)
                     + " class codes")
     var classes = given - 1 if marker >= 0 else given
     var marker_word = marker if marker >= 0 else given
-    if (slot[].lp_flags & LP_CODES_ADMITTED) == 0:
+    if not admitted:
         # A caller whose codes are not its own encoder's (a fold, a draw): the presence pass. The public
         # adapter's codes are its encoder's (LP_CODES_ADMITTED): no pass, as the estimator's door made none.
         _lp_codes_check(call[].y.data, rows, given, marker, estimator)
@@ -2693,7 +2698,9 @@ def _lp_fit(slot: _SlotPtr, call: _CallPtr) raises:
     _rows_dev_free(slot)
     slot[].fit_rows = List[Float32]()
     slot[].rows_addr = call[].x.data
-    slot[].lp_dist = List[Float32](length=rows * classes, fill=Float32(0.0))
+    # At least one word: with zero classes (the all-unlabeled y above) the final argmax reads word 0 of each
+    # row, as the door's (n, 0) array was read; never a null address. rows * classes >= 1 otherwise: unchanged.
+    slot[].lp_dist = List[Float32](length=max(rows * classes, 1), fill=Float32(0.0))
     slot[].lp_codes = List[Int32](length=rows, fill=Int32(0))
     var request = LpFitRequest(call[].x.data, call[].y.data, Int(slot[].lp_dist.unsafe_ptr()),
         Int(slot[].lp_codes.unsafe_ptr()), rows, features, classes, marker_word,

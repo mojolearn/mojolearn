@@ -148,7 +148,7 @@ from core.xneighbors_member import (
 )
 from bindings.neighbors_semi_native_door import _semi_eq, _semi_truth, _lp_alpha_f32, _semi_class_array
 from bindings.neighbors_lp_query_unpack import lp_dense_available
-from bindings.member_family_view_pack import member_family_view
+from bindings.member_family_view_pack import member_family_view, member_family_view_shape
 from bindings.family_common_unpack import family_repr, family_is_str
 from neighbors.neighbors_semi_run import xn_lp_alpha_check, xn_lp_static_weight
 from neighbors.neighbors_graph_run import xn_rows_match_check
@@ -1792,7 +1792,12 @@ def _lp_pack_views(model: PythonObject, fields: PythonObject, binding: PythonObj
     var views: List[Int] = [rows_address, dist_address]
     var kept = Python.tuple(pins, fit_x if fit else PythonObject(None))
     var owner = member_held_view_keep(model, binding, context, kept, plan, state, views^, words^)
-    var distributions = member_family_view(owner, dist_address, rows, classes_count, "<f4", False, context)
+    var distributions: PythonObject
+    if classes_count == 0:
+        # An all-unlabeled y (zero classes): the door's (n, 0) array, published before its transduction_ refusal.
+        distributions = member_family_view_shape(owner, dist_address, [rows, 0], "<f4", False, context)
+    else:
+        distributions = member_family_view(owner, dist_address, rows, classes_count, "<f4", False, context)
     if not fit:
         py_setitem(fields, "X_", member_family_view(owner, rows_address, rows, features, "<f4", False, context))
         py_setitem(fields, "label_distributions_", distributions)
