@@ -60,8 +60,8 @@ lm_corpus	n/a	-
 GPT2Tokenizer	ALIAS	-
 IsolationForest	UNTRACED	decision_function,fit,fit_predict,predict,score_samples
 KMeans	MEMBER-FULL	-
-KNeighborsClassifier	MEMBER-PARTIAL	fit,kneighbors,predict,predict_proba,radius_neighbors,radius_neighbors_graph
-KNeighborsRegressor	MEMBER-PARTIAL	fit,kneighbors,predict,radius_neighbors,radius_neighbors_graph
+KNeighborsClassifier	MEMBER-PARTIAL	kneighbors,predict,predict_proba,radius_neighbors,radius_neighbors_graph
+KNeighborsRegressor	MEMBER-PARTIAL	kneighbors,predict,radius_neighbors,radius_neighbors_graph
 Lasso	MEMBER-FULL	-
 LinearRegression	MEMBER-FULL	-
 LinearSVC	MEMBER-FULL	-
@@ -84,7 +84,7 @@ TransformerBlock	NATIVE-DOOR	-
 TransformerState	NATIVE-DOOR	-
 NearestNeighbors	MEMBER-PARTIAL	kneighbors,radius_neighbors,radius_neighbors_graph
 PCA	MEMBER-FULL	-
-RadiusNeighbors	MEMBER-PARTIAL	fit
+RadiusNeighbors	MEMBER-FULL	-
 RadiusNeighborsClassifier	NATIVE-DOOR	-
 RadiusNeighborsRegressor	NATIVE-DOOR	-
 RandomForestClassifier	MEMBER-PARTIAL	apply,predict_with_leaves,score,staged_predict
@@ -713,8 +713,8 @@ model_selection.cross_validate	NATIVE-DOOR	-
 model_selection.cross_val_predict	NATIVE-DOOR	-
 model_selection.ParameterGrid	NATIVE-DOOR	-
 model_selection.ParameterSampler	NATIVE-DOOR	-
-model_selection.GridSearchCV	MEMBER-PARTIAL	decision_function,fit,predict,predict_proba,score,transform
-model_selection.RandomizedSearchCV	MEMBER-PARTIAL	decision_function,fit,predict,predict_proba,score,transform
+model_selection.GridSearchCV	MEMBER-PARTIAL	decision_function,predict,predict_proba,score,transform
+model_selection.RandomizedSearchCV	MEMBER-PARTIAL	decision_function,predict,predict_proba,score,transform
 model_selection.validation_curve	NATIVE-DOOR	-
 model_selection.learning_curve	NATIVE-DOOR	-
 model_selection.permutation_test_score	NATIVE-DOOR	-

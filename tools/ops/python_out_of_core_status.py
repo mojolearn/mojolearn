@@ -1657,6 +1657,42 @@ def _format_verdict(repo, path, body):
     return True, "typed reader (%s)" % ",".join(sorted({"%s:%s" % (f, b) for f, _, bs in arms for b in bs}))
 
 
+#: What a door that only SEQUENCES TYPED CALLS never does (`_typed_calls`): a float read of an ELEMENT of a Python
+#: container (`Float64(py=values[0])`: arithmetic on data starts there; a scalar parameter's coercion, `Float64(py=
+#: family_call(b.float, p))`, is UNPACK), a Python object's method called by name (`py_call(py_attr(...))`, a nested
+#: estimator's `estimator_call`), a compiled export called by name with boxed values (`py_call_typed(entry, ...)`,
+#: `entry_ref_call(...)`, `py_call(<x>entry, ...)`, the by-name metric call `py_call(py_item(metrics, ...))`).
+#: A definition line (`def msel_estimator_call(`) is no call; a builtin type's method (`py_call(py_attr(py_type(
+#: Python.list()), "copy"), value)`: a list copy) is PACK.
+UNTYPED_WORK_RE = re.compile(r"\bFloat(?:64|32)\(\s*py\s*=\s*[\w.]+\[|\bpy_call\(\s*py_attr\((?!\s*(?:py_type\(|b\.|b\[\]))"
+                             r"|(?<![\w.])(?<!def )\w*estimator_call\(|\bentry_ref_call\("
+                             r"|\bpy_call(?:_typed)?\(\s*\w*entry\b|\bpy_call(?:_typed)?\(\s*py_item\(\s*metrics\s*,")
+
+
+def _typed_calls(repo, path, body, far):
+    """SEVERAL TYPED CALLS (orchestrator decision, wave 6, lane TOOL3: "a door that makes SEVERAL typed calls into
+    Python-free code is an adapter; 'one typed call' is not read literally"; LogisticRegression's fit: label
+    encoding, class-weight rows, a weight multiply, then the member, bindings/logistic_native_door.mojo:183-220):
+    'typed calls (n)' when the branch and the door functions it reaches within MEMBER_DEPTH calls (`far`) call
+    functions of Python-free modules (n distinct ones) and do no other native work (UNTYPED_WORK_RE); None
+    otherwise. Python objects handled around the calls are UNPACK / PACK. Limit (stated, never hidden): computation
+    on Python objects with no float read is not seen here either."""
+    if UNTYPED_WORK_RE.search(body) or any(UNTYPED_WORK_RE.search(b) for _, _, b in far):
+        if os.environ.get("TOOL3_DEBUG"):
+            for f, n, b in [(path, "branch", body)] + list(far):
+                for l in b.splitlines():
+                    if UNTYPED_WORK_RE.search(l):
+                        print("DEBUG untyped", f, n, l.strip()[:150], file=sys.stderr)
+        return None
+    called = set()
+    for p, t in [(path, body)] + [(f, b) for f, _, b in far]:
+        for c in _calls(t):
+            r = _resolve(repo, p, c)
+            if r is not None and r[0] == "core":
+                called.add(r[1:])
+    return "typed calls (%d)" % len(called) if called else None
+
+
 def _branch_verdict(repo, path, pre, body, refusal):
     """(True, how) or (False, why) of one dispatching branch under THE DOOR TEST (see the comment above
     MEMBER_DEPTH): refusal, member, stateless or pack, and no record outside the member. Lane TOOL (the refusal /
@@ -1688,6 +1724,8 @@ def _branch_verdict(repo, path, pre, body, refusal):
         elif (not NATIVE_WORK_RE.search(body) and not any(NATIVE_WORK_RE.search(b) for _, _, b in far)
               and len(far) <= PACK_MAX):
             how = "pack(%d)" % len(far)
+        elif _typed_calls(repo, path, body, far):
+            how = _typed_calls(repo, path, body, far)
         else:
             return False, "native work in the door (no member call, no Python-free call within two calls), %s" % path
     if record is not None:
