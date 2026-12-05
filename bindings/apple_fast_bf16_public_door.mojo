@@ -2,8 +2,10 @@
 """Native public boundary for Apple fast BF16 operations.
 
 The BF16 simdgroup kernel already exists in gemm.afn_apple_fast. This
-boundary owns validation, host packing, output allocation, upload, dispatch,
-download and synchronization. Python exports bind these functions directly.
+boundary owns validation, host packing and output allocation; the upload,
+dispatch, download and synchronization are one typed RUN call each
+(gemm/apple_fast_bf16_public_run.mojo), made with the GIL released while this
+door keeps the host owners alive. Python exports bind these functions directly.
 No _buffer, Array method, NumPy operation or Python callback drives a call.
 The CPython builtins used here (array.array and memoryview) only own/copy
 bytes. Array slots are initialized natively; its Python constructor is not
@@ -25,18 +27,10 @@ from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from bindings.py_balanced import py_call, py_setattr, py_setitem, py_type
 
-from core.hostptr import f32_ptr, u16_ptr
-from core.neural_context import process_ctx
-from gemm.afn_apple_fast import (
-    AFN_GEMM_BF16_MMA,
-    afn_gemm_bf16_bits_into,
-    afn_gemm_bf16_into,
-)
-from gemm.checks.gemm_lowbit import bf16_narrow, bf16_widen
+from gemm.afn_apple_fast import AFN_GEMM_BF16_MMA
 from gemm.contract import OP_NN, OP_NT, OP_TN
-from max.gpu.host import DeviceContext
 from core.shared_slot import SharedSlot
-from gemm.apple_fast_bf16_public_run import _require_candidate
+from gemm.apple_fast_bf16_public_run import _require_candidate, afn_to_bf16_run, afn_from_bf16_run, afn_matmul_bf16_run
 
 
 struct _Boundary(Defaultable, Movable):
@@ -164,15 +158,8 @@ def fast_to_bf16_binding(value: PythonObject) raises -> PythonObject:
     var result = _new_array(source.shape, True)
     var dst_address = Int(py=result._addr)
     with GILReleased(Python()):
-        var ctx = process_ctx["MojolearnAppleFastBf16PublicContextV3"]()
-        var src = ctx.enqueue_create_buffer[DType.float32](source.count)
-        var dst = ctx.enqueue_create_buffer[DType.uint16](source.count)
-        ctx.enqueue_copy(dst_buf=src, src_ptr=f32_ptr(source.address))
-        bf16_narrow(ctx, dst, src, source.count)
-        ctx.enqueue_copy(dst_ptr=u16_ptr(dst_address), src_buf=dst)
-        ctx.synchronize()
-        _ = src^
-        _ = dst^
+        # RUN: gemm/apple_fast_bf16_public_run.mojo (upload, bf16_narrow, download, wait)
+        afn_to_bf16_run(source.address, dst_address, source.count)
     # Host copies enqueue asynchronously. Mojo's last-use destruction must
     # not free the packed array immediately after its address is consumed.
     # Keep its owner through the final wait, on every shape.
@@ -186,15 +173,8 @@ def fast_from_bf16_binding(value: PythonObject) raises -> PythonObject:
     var result = _new_array(source.shape, False)
     var dst_address = Int(py=result._addr)
     with GILReleased(Python()):
-        var ctx = process_ctx["MojolearnAppleFastBf16PublicContextV3"]()
-        var src = ctx.enqueue_create_buffer[DType.uint16](source.count)
-        var dst = ctx.enqueue_create_buffer[DType.float32](source.count)
-        ctx.enqueue_copy(dst_buf=src, src_ptr=u16_ptr(source.address))
-        bf16_widen(ctx, dst, src, source.count)
-        ctx.enqueue_copy(dst_ptr=f32_ptr(dst_address), src_buf=dst)
-        ctx.synchronize()
-        _ = src^
-        _ = dst^
+        # RUN: gemm/apple_fast_bf16_public_run.mojo (upload, bf16_widen, download, wait)
+        afn_from_bf16_run(source.address, dst_address, source.count)
     _ = source^
     return result
 
@@ -329,27 +309,9 @@ def fast_matmul_bf16_binding(
     var result = out if direct else _new_array(shape, False)
     var dst_address = Int(py=result._addr)
     with GILReleased(Python()):
-        var ctx = process_ctx["MojolearnAppleFastBf16PublicContextV3"]()
-        var db = ctx.enqueue_create_buffer[DType.uint16](right.count)
-        var dc = ctx.enqueue_create_buffer[DType.float32](m * n)
-        ctx.enqueue_copy(dst_buf=db, src_ptr=u16_ptr(right.address))
-        var served = False
-        if left.bf16:
-            var da = ctx.enqueue_create_buffer[DType.uint16](left.count)
-            ctx.enqueue_copy(dst_buf=da, src_ptr=u16_ptr(left.address))
-            served = afn_gemm_bf16_bits_into(ctx, dc, da, db, m, n, k, op)
-            ctx.synchronize()
-        else:
-            var da = ctx.enqueue_create_buffer[DType.float32](left.count)
-            ctx.enqueue_copy(dst_buf=da, src_ptr=f32_ptr(left.address))
-            served = afn_gemm_bf16_into(ctx, dc, da, db, m, n, k, op)
-            ctx.synchronize()
-        if not served:
-            raise Error("fast matmul_bf16: native Apple BF16 route refused the operation")
-        ctx.enqueue_copy(dst_ptr=f32_ptr(dst_address), src_buf=dc)
-        ctx.synchronize()
-        _ = db^
-        _ = dc^
+        # RUN: gemm/apple_fast_bf16_public_run.mojo (uploads, the BF16 GEMM, download, waits; the refusal when the
+        # native route does not serve the operation, raised there in the same words)
+        afn_matmul_bf16_run(left.address, left.count, left.bf16, right.address, right.count, dst_address, m, n, k, op)
     # These own the host-pointer upload bytes. Explicit destruction after
     # the wait prevents last-use release at enqueue_copy (a particularly
     # visible use-after-free for small allocator bins, not a shape rule).
