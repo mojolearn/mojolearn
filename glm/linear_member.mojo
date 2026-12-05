@@ -103,12 +103,11 @@ struct LinearMemberSlot(Copyable, Movable, Defaultable):
     var mean: List[Float32]
     var scalars: List[Float64]
     # THE 2-D y (lane w3f3-k): the target count (coef is targets x features,
-    # scalars the targets' intercepts then the y mean), the intercepts as
-    # the multi-target predict reads them, and the score's predictions
-    # (grown, never shrunk: no allocation per call).
+    # scalars the targets' intercepts then the y mean) and the intercepts as
+    # the multi-target predict reads them. (The score's kept predictions
+    # buffer was removed in wave 7 round 1: the score's own call holds it.)
     var targets: Int
     var intercepts: List[Float64]
-    var predictions: List[Float32]
 
     def __init__(out self):
         self.generation = 0
@@ -122,7 +121,6 @@ struct LinearMemberSlot(Copyable, Movable, Defaultable):
         self.scalars = List[Float64]()
         self.targets = 1
         self.intercepts = List[Float64]()
-        self.predictions = List[Float32]()
 
 
 struct LinearMemberStore(Defaultable, Movable):
@@ -139,7 +137,8 @@ struct LinearMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[LinearMemberStore, "MojolearnLinearMemberStoreV2", 2]
+# V3 (wave 7 round 1): LinearMemberSlot lost its `predictions` field.
+comptime _STORE = SharedSlot[LinearMemberStore, "MojolearnLinearMemberStoreV3", 3]
 
 
 def _slot_address(index: Int) raises -> Int:
@@ -198,7 +197,6 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
             slot[].mean = List[Float32]()
             slot[].scalars = List[Float64]()
             slot[].intercepts = List[Float64]()
-            slot[].predictions = List[Float32]()
             store[].free.append(index)
         return address
     finally:
@@ -528,12 +526,15 @@ def _score_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: M
         if call[].weights.rows > 0:
             raise Error("NotImplementedError: mojolearn: a weighted score of a " + estimator
                 + " member is not published; the caller predicts and runs its own weighted metric")
-        var count = call[].x.rows * slot[].targets
-        if len(slot[].predictions) < count:
-            slot[].predictions = List[Float32](length=count, fill=0.0)
-        _predict_targets(slot, call, Int(slot[].predictions.unsafe_ptr()))
-        call[].value = linear_r2_targets(call[].y.data, Int(slot[].predictions.unsafe_ptr()), call[].x.rows,
+        # The predictions live for this call only, as the public door's own
+        # buffer did (7f24405063^ providers/python/linear_score_boundary_unpack.mojo
+        # `_score_targets`): a slot buffer kept rows x targets words alive in
+        # the held state between calls (wave 7 round 1, lane R1-LIN).
+        var predictions = List[Float32](length=max(call[].x.rows * slot[].targets, 1), fill=0.0)
+        _predict_targets(slot, call, Int(predictions.unsafe_ptr()))
+        call[].value = linear_r2_targets(call[].y.data, Int(predictions.unsafe_ptr()), call[].x.rows,
             slot[].targets)
+        _ = predictions^  # read through its address above
         return
     if call[].y.cols != 1:
         raise Error("ValueError: a " + estimator + " member scores one target column")
