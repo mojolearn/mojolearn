@@ -22,11 +22,18 @@ SCOPE (not a class; the class is computed the same way in every scope):
            host-instruction guard, ROCm runtime, allocation, packaging manifests, lazy family import.
   PRODUCT  everything else.
 
+CONNECTION CODE (connect_units). The module's import-time code, the top-level functions it calls or whose name says
+connection (CONNECT_RE), decorators that register and return what they decorate, and the private top-level functions
+those call. Connection code runs once over metadata: its parameters are never data, its file reads are manifests,
+its records and registry appends are not state, and its by-name entry fetches are wiring.
+
 DATA FLOW. A function's DATA values are: its parameters named like data (DATA_PARAM: X, y, data, values, arrays,
-labels, tokens, texts, sample_weight, ...), the results of a door or binding call, of a NumPy computation, of
-`.tolist()`, of a public estimator method on self or another object, fitted attributes (`self.<name>_`), and every
-name assigned from an expression holding one of those. Reading a data value's size or type (`len`, `.shape`, `.dtype`,
-`.ndim`, `isinstance`, `is None`) does not carry data. SIZES are names assigned from such a size read.
+labels, tokens, texts, sample_weight, ...; none in connection code), the results of a door call, of a NumPy
+computation, of `.tolist()`, of a public estimator method on self or another object, fitted attributes
+(`self.<name>_`), file contents a product function reads, and every name assigned from an expression holding one of
+those. Reading a data value's size or type (`len`, `.shape`, `.dtype`, `.ndim`, `isinstance`, `is None`) does not
+carry data. SIZES are names assigned from such a size read. DATA_COLLECTION parameters (arrays, texts, files,
+modalities) are collections: a loop over one is over its items, not its elements.
 
 SIGNALS (string literals and docstrings are never read as code)
   loop_data     a for / while / comprehension over the ELEMENTS of data: a data parameter itself or a subscript of
@@ -36,42 +43,57 @@ SIGNALS (string literals and docstrings are never read as code)
                 structure: classes, folds, trees, estimators, iterations, candidates; or an unknown iterable) whose
                 body computes on values: value arithmetic, a NumPy / math call, a value comparison that keeps or
                 selects (not one that only raises), or a reduction.
-  loop_tglue    a loop over a data collection (not its elements) whose body only converts, wraps or calls.
+  loop_tglue    a loop over a data collection (not its elements) whose body calls something per item (a body of
+                plain assignments copying fields is glue).
   compose       a public estimator method (`fit`, `predict`, `predict_proba`, `transform`, `score`, ...) called on an
                 object other than `self` / a binding; `compose_loop` the subset inside a loop over non-handful
                 values; `clone` / `deepcopy` inside such a loop counts there too.
-  np_math       a NumPy call that computes (anything but the allocation, conversion and dtype names of NP_ADAPTER),
-                and a reduction method (`.sum()`, `.mean()`, `.argsort()`, `.cumsum()`, `.dot()`, ...) on data.
+  np_math       a NumPy call that computes (anything but the allocation, conversion, dtype, layout and interchange
+                names of NP_ADAPTER and np.rec / np.char), and a reduction method (`.sum()`, `.mean()`,
+                `.argsort()`, `.cumsum()`, `.dot()`, ...) on data.
   value_arith   arithmetic (+ - * / // % ** @, unary minus, min / max of two) with a data operand, and `math.*` calls
                 on data (isfinite / isnan / isinf are checks). `param_arith` the same with a value-named parameter
                 or a float literal but no data operand (a learning-rate schedule, a resolved default). Size, offset,
-                counter and text arithmetic is neither.
-  reduce        builtin sum / min / max / sorted / any / all over data or a generator over data.
+                counter, text and constant arithmetic is neither.
+  reduce        builtin sum / min / max / sorted / any / all over data or a generator over data (any / all of
+                isinstance tests is admission, not a reduction).
   enum          itertools.product / combinations / permutations / accumulate, collections.Counter, bisect, heapq:
                 candidate enumeration and counting.
   random        draws: `random.*`, `np.random.*`, `default_rng`, a generator's draw methods, `SeedSequence`, seed
                 arithmetic (a seed / random_state name in arithmetic).
   py_counter    state the result depends on kept in Python: an augmented assignment to a `self.` attribute or to a
-                `global` name (step counters, schedules); `py_cache` a module-level dict or a `self.` cache / memo
-                attribute filled outside `__init__`, a global cache name assigned, or an lru_cache decorator.
-  byname        reaching a compiled binding by name: `getattr(<binding/module>, ...)`, `importlib.import_module`,
-                `__import__`, a call through `table[name](...)`.
-  fmt_parse     a file or wire format parsed or written in Python: struct, zipfile, tarfile, zlib/gzip, int.from_bytes,
-                np.load / np.save*, pickle, mmap, hashlib, base64, csv; `fmt_io` open / json / read_* / write_*.
+                `global` name (step counters, schedules), outside connection code. `py_state` a dict or list held on
+                the instance and filled at call time (`self.h[k] = ...`); `py_cache` a module-level cache of COMPUTED
+                values (data or a door's result), a `self.` cache / memo / history attribute filled outside
+                `__init__`, or an lru_cache decorator. A module record of connections, entries or class metadata is
+                `py_record` (information).
+  byname        an entry reached by a computed name and called with values here: `getattr(<binding>, <expr>)(...)`,
+                `table[name](...)` (a refusal class looked up in a raise is not; a zero-argument probe is not).
+  multi_native  the distinct native entries a unit calls with values (door calls, entry calls; not binding loads or
+                zero-argument probes; a nested function's call is its own) plus the same-module functions and
+                same-class methods it calls that reach one, two levels deep: an operation composed in Python.
+  fmt_parse     a file or wire format parsed or written in Python on data or file contents: struct, zipfile,
+                tarfile, zlib/gzip, int.from_bytes, np.load / np.save*, pickle, hashlib, base64, csv. On constants,
+                manifests or metadata it is `fmt_meta`; `fmt_io` open / json / read_* / write_* (information).
+  num_table     a module-level literal table holding 8 or more float constants (coefficients or parameter defaults:
+                read to decide).
   door          the adapter's call into the compiled door: a call of a name bound at module level by
-                `X, X_CONTEXT = ...`, or any call shaped `X(obj, "entry", ..., <name>_CONTEXT)`; `binding` a call
-                reaching a loaded binding (`_backend.*`, `_merged.*`, `_binding()`).
+                `X, X_CONTEXT = ...`, any call shaped `X(obj, "entry", ..., <name>_CONTEXT)`, or an ALL-CAPS
+                module callable called as `X(obj, "entry" | _OP.entry, ...)`; `binding` a call reaching a loaded
+                binding (`_backend.*`, `_merged.*`, `_binding()`, `entry("name")(...)`, `self.b.entry(...)`).
   checks / raises / warns  isinstance / type tests, raise statements, warnings.
 
 THE RULE (a class per function; calibrated by reading, pyout-w6-sweep-python-RESULT.md). See classify().
   WORK        loop_data, loop_value, compose_loop, np_math, random, enum, reduce, fmt_parse or py_counter >= 1;
-              value_arith >= 2; compose >= 2; or compose >= 1 with value_arith >= 1.
+              value_arith >= 2; compose >= 2; compose >= 1 with value_arith >= 1; or multi_native >= 2 outside
+              connection code.
+  PYTHON-ONLY no WORK term and a Python protocol: a dunder other than the data dunders, get_params / set_params,
+              metadata routing, repr helpers, or scikit-learn compatibility (PY_ONLY_FILES, PY_ONLY_NAME_RE); then,
+              after the UNSURE test, an `__init__` that calls no door, or a body that validates, warns or raises
+              with no door call and no loop.
   UNSURE      no WORK term but one of: value_arith == 1, param_arith >= 1, compose == 1, loop_tglue, byname,
-              py_cache, fmt_io.
-  PYTHON-ONLY no WORK or UNSURE term and the function is a Python protocol or convenience: a dunder other than the
-              data dunders (__call__, __iter__, __getitem__, __len__, __array__, arithmetic dunders ...), get_params
-              / set_params / sklearn tags / metadata routing / repr helpers, an `__init__` that calls no door, or a
-              body that validates, warns or raises with no door call and no loop.
+              py_cache, py_state, num_table (byname and py_cache not in connection code nor next to a binding reach
+              with no value signal: a lazy connection).
   ADAPTER     the rest: door calls with argument reads, checks, wrapping and refusals around them, or plain glue.
 """
 from __future__ import annotations
@@ -117,7 +139,7 @@ NP_ADAPTER = {"asarray", "ascontiguousarray", "asfortranarray", "asanyarray", "a
 ARRAY_REDUCE_METHODS = {"sum", "mean", "std", "var", "argmin", "argmax", "argsort", "cumsum", "cumprod", "prod",
                         "dot", "round", "clip", "nonzero", "searchsorted", "ptp", "trace", "max", "min", "any",
                         "all", "argpartition", "partition", "sort"}
-MATH_MODULES = {"math", "cmath", "_math", "statistics", "_portable_math", "fractions", "decimal"}
+MATH_MODULES = {"math", "cmath", "_math", "statistics", "_portable_math"}  # decimal.Context is setup (round 3)
 MATH_CHECKS = {"isfinite", "isnan", "isinf", "copysign"}
 REDUCE_BUILTINS = {"sum", "min", "max", "sorted", "any", "all"}
 ENUM_CALLS = {("itertools", "product"), ("itertools", "combinations"), ("itertools", "permutations"),
@@ -125,7 +147,7 @@ ENUM_CALLS = {("itertools", "product"), ("itertools", "combinations"), ("itertoo
               ("collections", "Counter"), ("bisect", "*"), ("heapq", "*")}
 ENUM_BARE = {"product", "combinations", "permutations", "combinations_with_replacement", "accumulate", "Counter",
              "bisect_left", "bisect_right", "insort", "heappush", "heappop", "nlargest", "nsmallest"}
-RANDOM_MODULES = {"random", "secrets"}
+RANDOM_MODULES = {"random"}  # a `secrets` nonce is provenance, not a draw on data (round 3: seal_document)
 RANDOM_METHODS = {"permutation", "shuffle", "choice", "integers", "randint", "normal", "uniform", "standard_normal",
                   "binomial", "poisson", "gamma", "beta", "exponential", "multinomial", "random_sample", "rand",
                   "randn", "spawn"}
@@ -818,19 +840,26 @@ class Scanner:
             # a record keyed by a class is Python class metadata (round 1: _sk_validate._x_words)
             if qual != "<module>" and not (isinstance(key, ast.Name) and key.id in ("cls", "klass", "owner", "base")) and \
                     not (isinstance(key, ast.Call) and _dotted(key.func)[1] == "type"):
-                self.sig("py_cache", node.lineno)
+                # a module cache of COMPUTED values (data, a door's result) is state; one of connections, entries or
+                # class metadata is the adapter's wiring (round 3: label_context_cpu, _merged._index)
+                value = getattr(node, "value", None)
+                computed = value is not None and (self.carries(value) or any(
+                    self.is_door_call(sub) for sub in ast.walk(value)))
+                self.sig("py_cache" if computed else "py_record", node.lineno)
         elif isinstance(tgt, ast.Subscript) and isinstance(tgt.value, ast.Attribute) and \
                 isinstance(tgt.value.value, ast.Name) and tgt.value.value.id == "self" and \
                 not qual.endswith("__init__") and not tgt.value.attr.startswith("__"):
             # a dict or list held on the instance and filled at call time (round 1: _Dev.get's resource handles)
-            self.sig("py_cache", node.lineno)
+            self.sig("py_state", node.lineno)
         elif isinstance(tgt, ast.Attribute) and isinstance(tgt.value, ast.Name) and tgt.value.id == "self":
             # whole words only (round 2: `lbfgs_memory` matched `memo`)
             if re.search(r"(?:^|_)(?:cache|cached|memo|history|schedule|counter|n_calls)(?:_|$)", tgt.attr) and \
                     not qual.endswith("__init__"):
                 self.sig("py_cache", node.lineno)
         elif isinstance(tgt, ast.Name) and tgt.id in self.globals_ and qual != "<module>":
-            if re.search(r"cache|memo|count|counter|history|seen|calls", tgt.id, re.I):
+            value = getattr(node, "value", None)
+            if re.search(r"cache|memo|count|counter|history|seen|calls", tgt.id, re.I) and value is not None and (
+                    self.carries(value) or any(self.is_door_call(sub) for sub in ast.walk(value))):
                 self.sig("py_cache", node.lineno)
 
     def loop_kind(self, iters, is_while, node):
@@ -994,7 +1023,7 @@ class Scanner:
                 isinstance(node.func, ast.Attribute) and name in FMT_IO_METHODS):
             self.sig("fmt_io", line)
             return
-        if self.byname_entry(node.func):
+        if self.byname_entry(node.func) and (node.args or node.keywords):  # a zero-argument probe is metadata (r3)
             # getattr(<binding>, <computed name>)(values): an entry reached by name and called with boxed values
             # here. Fetching entries into a table without calling them is connection (round 2: cpu_prog_context).
             self.sig("byname", line)
@@ -1145,6 +1174,13 @@ def connect_units(units):
                     names.add(sub.func.id)
         calls[u.qual] = names
     connect = {"<module>"} | {q for q in tops if CONNECT_RE.match(q) or q in calls.get("<module>", ())}
+    for q, u in tops.items():
+        # a decorator that registers and returns what it decorates runs at class definition (round 3)
+        args = u.node.args.args
+        last = u.node.body[-1] if u.node.body else None
+        if args and isinstance(last, ast.Return) and isinstance(last.value, ast.Name) and \
+                last.value.id == args[0].arg and args[0].arg in ("method", "func", "fn", "cls", "f", "function"):
+            connect.add(q)
     frontier = list(connect)
     while frontier:  # driver-loop: over the module's own functions, a fixed point
         q = frontier.pop()
@@ -1161,15 +1197,16 @@ def native_closure(units, connect):
     module helpers; _XNeighbors._knn chains two primitive-op methods)."""
     by_qual = {u.qual: u for u in units}
     native = {u.qual for u in units if u.natives and u.qual not in connect}
-    changed = True
-    while changed:  # driver-loop: fixed point over the module's units
-        changed = False
+    # Two levels only: a primitive (one entry call) and a helper over primitives (round 3: deeper propagation made
+    # a command-line dispatcher, _verify.cmd_verify, a composition of operations).
+    for _ in range(1):  # driver-loop: one extra level over the module's units
+        level = set()
         for u in units:
             if u.qual in native or u.qual in connect:
                 continue
             if any(c in native for c in _callees(u, by_qual)):
-                native.add(u.qual)
-                changed = True
+                level.add(u.qual)
+        native |= level
     for u in units:
         if u.qual in connect:
             continue
@@ -1223,7 +1260,7 @@ def classify(unit, connect=False, rel=""):
         unsure.append("param_arith")
     if g("compose", 0) == 1:
         unsure.append("compose==1")
-    for t in ("loop_tglue", "byname", "py_cache", "num_table"):  # fmt_io is information (round 2: _canonical)
+    for t in ("loop_tglue", "byname", "py_cache", "py_state", "num_table"):  # fmt_io is information (round 2)
         if g(t, 0) >= 1:
             if (connect or lazy_connection) and t in ("byname", "py_cache"):
                 continue  # import-time / lazy connection: entries fetched and kept once, the adapter's own wiring
