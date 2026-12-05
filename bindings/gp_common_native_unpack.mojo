@@ -11,7 +11,6 @@ from bindings.py_scalars import builtin_types
 from core.gp_native_storage import GPFreeParameters, GPKernelStorage
 from bindings.gp_kernel_storage_boundary import GPPackedKernel
 from bindings.admitted_family_door import admit_family, admit_family_owned
-from bindings.gp_native_boundary_door import GPConnection
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_fields, py_setitem
 from std.memory import unsafe_memcpy
 from bindings.family_common_unpack import family_repr, family_is_str, FAMILY_F32P
@@ -25,9 +24,8 @@ from bindings.py_balanced import py_item
 
 
 
-def gp_caps(binding: PythonObject) raises -> Int:
-    var connection = GPConnection(binding)
-    return connection.native.capabilities
+# `gp_caps` deleted (lane typed-core-L2, wave 5): its callers, the GaussianProcessClassifier door's fits, moved
+# to its member in wave 4f; recoverable at the parent of the commit that removed it.
 
 
 def gp_kernel_arrays(kernel: PythonObject, context: PythonObject) raises -> PythonObject:
