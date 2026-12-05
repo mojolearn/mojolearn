@@ -233,6 +233,43 @@ def _generation_array(dims: List[Int], code: String, unfilled: Bool) raises -> P
     return result
 
 
+def generation_array_view(dims: List[Int], address: Int, view: PythonObject, pin: PythonObject) raises -> PythonObject:
+    """A writable float32 C-order Array of `dims` over words a native owner
+    holds at `address` (lane LMS, wave 6: the CausalLM state buffers,
+    bindings/causal_state_storage_pack.mojo). The VIEW form every member view
+    publisher writes (bindings/member_family_view_pack.mojo `_family_view`):
+    `_store` None, `_base` None, `_mv` the raw float32 memoryview `view` over
+    the words (no exporter), `_pin` the registered native owner `pin`, which
+    frees the words when its last holder lets go. The other slots are the
+    ones `generation_array` writes for the same `dims` (same shape, strides,
+    dtype, order and read-only word), through the same held setters.
+    One Array per buffer, once per state allocation."""
+    var g = GENERATION_BOUNDARY.get_or_create_ptr()
+    if g[].array_cls is None:
+        raise Error("RuntimeError: generation requires its import-time Array connection")
+    var setters = _generation_setters()
+    var stride_words = List[Int]()
+    var n = generation_array_layout(dims, 4, stride_words)
+    var result = py_call(g[].bi.object.__new__, g[].array_cls)
+    var shape = py_call(g[].bi.tuple, py_ints(dims))
+    var strides = py_call(g[].bi.tuple, py_ints(stride_words))
+    py_call(setters[_SET_STORE], result, PythonObject(None))
+    py_call(setters[_SET_BASE], result, PythonObject(None))
+    py_call(setters[_SET_PIN], result, pin)
+    py_call(setters[_SET_MV], result, view)
+    py_call(setters[_SET_ADDR], result, PythonObject(address))
+    py_call(setters[_SET_READONLY], result, PythonObject(False))
+    py_call(setters[_SET_SHAPE], result, shape)
+    py_call(setters[_SET_DTYPE], result, PythonObject("<f4"))
+    py_call(setters[_SET_NDIM], result, PythonObject(len(dims)))
+    py_call(setters[_SET_SIZE], result, PythonObject(n))
+    py_call(setters[_SET_NBYTES], result, PythonObject(n * 4))
+    py_call(setters[_SET_ITEMSIZE], result, PythonObject(4))
+    py_call(setters[_SET_ORDER], result, PythonObject("C"))
+    py_call(setters[_SET_STRIDES], result, strides)
+    return result
+
+
 def generation_address(value: PythonObject, mut keep: List[PythonObject]) raises -> Int:
     if value is None:
         return 0
