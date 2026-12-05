@@ -603,7 +603,9 @@ comptime MEMBER_FIT_OPTIONS = 134217728
 #: reconstruction_error, wave 4i). Next free: 2^57.
 #: Bit 2^51 is also family-local in core/xdecomp_member.mojo (lane typed-core-L5, wave 5; L5's own range 2^51 ..
 #: 2^56, read only by that member): `XDECOMP_LDA_PERPLEXITY` (a LatentDirichletAllocation MEMBER_OP_SCORE is the
-#: perplexity). No shared value is added.
+#: perplexity). Bits 2^52 and 2^53 likewise (wave 5): `XDECOMP_MCD_SUPPORT_GIVEN` (MinCovDet / EllipticEnvelope FIT
+#: with the caller's support size) and `XDECOMP_MCD_MAHALANOBIS` (SCORE_SAMPLES as mahalanobis). No shared value is
+#: added.
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
