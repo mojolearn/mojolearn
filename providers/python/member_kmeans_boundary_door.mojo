@@ -185,8 +185,10 @@ def kmeans_member_pack(model: PythonObject, fields: PythonObject, context: Pytho
     py_setitem(fields, nk[].k_sum_scale_, PythonObject(sum_scale))
     py_setitem(fields, nk[].k_weight_scale_, PythonObject(weight_scale))
     py_setitem(fields, nk[].k_n_features_in_, PythonObject(d))
-    # TOMBSTONE: the `_resident_holder = None` write (the old `_kmeans_release`) deleted by lane
-    # typed-core-L4 wave 4d: the held member state owns the resident centers; nothing reads the field.
+    # The estimator's own `_kmeans_release` (f2ed0dbf1e bindings/kmeans_native_pack.mojo:228-230): the field
+    # stays in `__dict__` as None, as the public fit writes it (`_kmeans_pack_views`). Nothing reads it; the
+    # write keeps the fitted model's fields (vars, pickle state) the old door's (wave 7 round 2, R2-CLU).
+    py_setitem(fields, _HOLDER, PythonObject(None))
 
 
 def kmeans_member_state(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
