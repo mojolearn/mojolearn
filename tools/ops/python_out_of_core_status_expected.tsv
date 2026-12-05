@@ -302,9 +302,9 @@ logistic_inference	NATIVE-DOOR	-
 PolynomialFeatures	MEMBER-FULL	-
 SplineTransformer	MEMBER-FULL	-
 Binarizer	MEMBER-FULL	-
-LabelEncoder	NONE	-
-LabelBinarizer	NONE	-
-MultiLabelBinarizer	NONE	-
+LabelEncoder	NATIVE-DOOR	-
+LabelBinarizer	NATIVE-DOOR	-
+MultiLabelBinarizer	NATIVE-DOOR	-
 IterativeImputer	NATIVE-DOOR	-
 VarianceThreshold	MEMBER-FULL	-
 SelectKBest	MEMBER-FULL	-
