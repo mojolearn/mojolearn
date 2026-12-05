@@ -7,7 +7,7 @@ One call, `x_cluster_call(which, x_addr, x_len, a_addr, a_len, ip, fp)`, runs
 CPU host binding `_mojolearn_x_cluster_host` exports the same names with the
 same contract over `HostOps`."""
 from core.experiment_guards_cluster import CLUSTER_GUARDS_OK
-from bindings.device_plan_binding_pack import device_plan_enter_binding, device_plan_exit_binding, device_plan_log_binding, device_plan_native_api_v1_binding
+from bindings.device_plan_binding_pack import device_plan_log_binding, device_plan_native_api_v1_binding
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
@@ -146,9 +146,7 @@ def build__mojolearn_x_cluster() -> PythonObject:
         m.def_function[optics_fit_native_api_v1_binding]("optics_fit_native_api_v1")
         m.def_function[bgmm_native_api_v1_binding]("bgmm_native_api_v1")
         m.def_function[spectral_assign_native_api_v1_binding]("spectral_assign_native_api_v1")
-        m.def_function[device_plan_enter_binding]("device_plan_enter")
         m.def_function[device_plan_native_api_v1_binding]("device_plan_native_api_v1")
-        m.def_function[device_plan_exit_binding]("device_plan_exit")
         m.def_function[device_plan_log_binding]("device_plan_log")
         m.def_function[entry_numeric_mode]("x_cluster_numeric_mode")
         m.def_function[mbk_devscan_binding]("x_cluster_mbk_devscan")

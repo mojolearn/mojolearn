@@ -30,7 +30,7 @@ contract says so in section 10 ("no cross-vendor result of any kind"), and
 neither that sentence nor this one may be softened without a leg to point at.
 """
 from core.experiment_guards_base import BASE_GUARDS_OK
-from bindings.device_plan_binding_pack import device_plan_enter_binding, device_plan_exit_binding, device_plan_log_binding, device_plan_native_api_v1_binding
+from bindings.device_plan_binding_pack import device_plan_log_binding, device_plan_native_api_v1_binding
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python.bindings import PythonModuleBuilder
@@ -73,9 +73,7 @@ def build__mojolearn_spectral() -> PythonObject:
     try:
         var m = PythonModuleBuilder("_mojolearn_spectral")
         m.def_function[spectral_native_api_v1_binding]("spectral_native_api_v1")
-        m.def_function[device_plan_enter_binding]("device_plan_enter")
         m.def_function[device_plan_native_api_v1_binding]("device_plan_native_api_v1")
-        m.def_function[device_plan_exit_binding]("device_plan_exit")
         m.def_function[device_plan_log_binding]("device_plan_log")
         m.def_function[entry_vendor]("spectral_vendor")
         m.def_function[entry_numeric_mode]("spectral_numeric_mode")

@@ -1,7 +1,7 @@
 """THE NEIGHBORS EXPANSION LANE'S GPU BINDING:
 every export is xn_<op>(addresses, ints, floats) over x_neighbors/device_ops.mojo."""
 from core.experiment_guards_cluster import CLUSTER_GUARDS_OK
-from bindings.device_plan_binding_pack import device_plan_enter_binding, device_plan_exit_binding, device_plan_log_binding, device_plan_native_api_v1_binding
+from bindings.device_plan_binding_pack import device_plan_log_binding, device_plan_native_api_v1_binding
 # TOMBSTONE: MOJOLEARN_C43_RESIDENT_NORMALIZATION (unmeasured opt-in arm, owner expdel2-05-base; non-owner sites) deleted 2026-11-15 by lane/expdel2-10-cluster; code recoverable at f379abdf05.
 # Restore: git apply experiments/removed/MOJOLEARN_C43_RESIDENT_NORMALIZATION.expdel2-10-cluster.patch; record in docs/TOMBSTONES.md.
 # SPDX-License-Identifier: Apache-2.0
@@ -1060,9 +1060,7 @@ def _add_ops(mut m: PythonModuleBuilder) raises:
     m.def_function[ocsvm_resident_native_api_binding]("ocsvm_resident_native_api_v1")
     m.def_function[kpca_neighbors_native_api_binding]("kpca_neighbors_native_api_v1")
     m.def_function[sqdist_binding]("xn_sqdist")
-    m.def_function[device_plan_enter_binding]("device_plan_enter")
     m.def_function[device_plan_native_api_v1_binding]("device_plan_native_api_v1")
-    m.def_function[device_plan_exit_binding]("device_plan_exit")
     m.def_function[device_plan_log_binding]("device_plan_log")
     m.def_function[l1dist_binding]("xn_l1dist")
     m.def_function[kernel_binding]("xn_kernel")

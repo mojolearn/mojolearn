@@ -42,7 +42,7 @@ from core.dbscan_native_api import DBSCANFitRequest
 from kde.kde_native_device import KDE_DEVICE_API, KDEDeviceKernels
 from glm.estimators_store import ESTIMATORS_STORE_API
 from core.kde_native_api import KDEPrepareRequest, KDEQueryRequest, KDEResidentQuery, KDE_CAP_IMMUTABLE
-from bindings.device_plan_binding_pack import device_plan_enter_binding, device_plan_exit_binding, device_plan_log_binding, device_plan_native_api_v1_binding
+from bindings.device_plan_binding_pack import device_plan_log_binding, device_plan_native_api_v1_binding
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
@@ -447,9 +447,7 @@ def build__mojolearn_density() -> PythonObject:
     comptime assert CLUSTER_GUARDS_OK, "invalid integrated experiment configuration (cluster guards)"
     try:
         var m = PythonModuleBuilder("_mojolearn_density")
-        m.def_function[device_plan_enter_binding]("device_plan_enter")
         m.def_function[device_plan_native_api_v1_binding]("device_plan_native_api_v1")
-        m.def_function[device_plan_exit_binding]("device_plan_exit")
         m.def_function[device_plan_log_binding]("device_plan_log")
         m.def_function[entry_vendor]("density_vendor")
         m.def_function[entry_numeric_mode]("density_numeric_mode")

@@ -28,7 +28,7 @@ THE GIL is released around every device call, and nothing inside a
 """
 
 from core.experiment_guards_cluster import CLUSTER_GUARDS_OK
-from bindings.device_plan_binding_pack import device_plan_enter_binding, device_plan_exit_binding, device_plan_log_binding, device_plan_native_api_v1_binding
+from bindings.device_plan_binding_pack import device_plan_log_binding, device_plan_native_api_v1_binding
 from std.os import abort
 from core.hostptr import f32_ptr, i32_ptr
 from std.python import Python, PythonObject
@@ -145,9 +145,7 @@ def build__mojolearn_mixture() -> PythonObject:
         var m = PythonModuleBuilder("_mojolearn_mixture")
         # TOMBSTONE: the *_parallel_available multi-GPU capability probes (dead native entries: constant 1, no driver or package code looks them up) deleted 2026-10-26 by b3cad1ef6; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_parallel_probes.patch
-        m.def_function[device_plan_enter_binding]("device_plan_enter")
         m.def_function[device_plan_native_api_v1_binding]("device_plan_native_api_v1")
-        m.def_function[device_plan_exit_binding]("device_plan_exit")
         m.def_function[device_plan_log_binding]("device_plan_log")
         m.def_function[entry_vendor]("mixture_vendor")
         m.def_function[entry_numeric_mode]("mixture_numeric_mode")
