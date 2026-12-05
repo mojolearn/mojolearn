@@ -32,6 +32,8 @@ from bindings.admitted_input_run import admitted_view_kind
 from providers.python.function_device_boundary_door import function_device_admit
 from core.function_device import FunctionDevice
 from core.host_finite_scan import host_all_finite_f32
+from bayes.native_abi import BAYES_NATIVE_ABI, BAYES_NATIVE_COUNT, BAYES_OP_DEVICE_RUN
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from bayes.models import MODEL_MVN, MODEL_LINREG, MODEL_LOGREG, MODEL_HIER, MODEL_MAX_SITES, model_dim, model_sites
 from bayes.samplers import (
     ALGO_RWM, ALGO_HMC, ALGO_NUTS, PL_ALGO, PL_KIND, PL_N, PL_P, PL_D, PL_INTERCEPT, PL_S0, PL_S1, PL_S2, PL_CHAINS,
@@ -288,8 +290,10 @@ def bayes_image(device: FunctionDevice, context: PythonObject, who: String, b: P
 
 
 def bayes_run(image: PythonObject, words: Words) raises:
-    """RUN of a request: on the host cores with the GIL released, or the GPU image's `x_bayes_run` (it releases the
-    GIL itself and returns None or the error's text)."""
+    """RUN of a request: on the host cores with the GIL released, or the GPU image's typed table
+    (`x_bayes_native_api_v1`, operation 0, bayes/native_entry.mojo) with the GIL released, connected once per process
+    (a hit is one entry read and one identity compare); its refusal propagates in its own words. Lane typed-core-L8
+    wave 5: was the by-name `x_bayes_run` export called with two boxed integers, which returned its error text."""
     if image is None:
         var failure = String("")
         with GILReleased(Python()):
@@ -300,10 +304,11 @@ def bayes_run(image: PythonObject, words: Words) raises:
         if failure != "":
             raise Error(failure)
         return
-    var got = py_call(py_attr(image, "x_bayes_run"), PythonObject(words.address()), PythonObject(words.count()))
+    var provider = neural_descriptor_connect_once(image, "x_bayes_native_api_v1", String(BAYES_NATIVE_ABI),
+                                                  BAYES_NATIVE_COUNT)
+    _ = neural_descriptor_execute(provider, BAYES_OP_DEVICE_RUN, [words.address()], [words.count()],
+                                  List[Float64]())
     _ = words.count()  # the words were read in place by the entry above
-    if got is not None:
-        raise Error(String(got))
 
 
 # ---------------------------------------------------------------- MCMC.run
