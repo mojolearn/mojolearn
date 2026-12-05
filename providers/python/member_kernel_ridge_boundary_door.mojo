@@ -43,9 +43,9 @@ from bindings.member_held_view_door import (
     member_held_object_view,
 )
 from bindings.member_owner_unpack import MemberOwner
-from bindings.member_view_array_pack import member_view_array
-from bindings.p3nc_fitted_freeze_unpack import fitted_freeze_foreign
-from bindings.py_balanced import py_call, py_contains, py_fields, py_get, py_setattr, py_setitem
+from bindings.member_view_array_pack import member_view_native_array
+from bindings.p3nc_fitted_freeze_unpack import fitted_owns_store_any, fitted_freeze_any
+from bindings.py_balanced import py_call, py_contains, py_fields, py_get, py_setitem
 from bindings.svm_keys_unpack import svm_keys
 from core.member_families import MEMBER_FAMILY_KERNEL_RIDGE
 from kernel_methods.km_door_run import km_krr_predict_gather, km_krr_predict_scan
@@ -235,8 +235,9 @@ def kernel_ridge_member_state(model: PythonObject, fields: PythonObject, context
 # the state reads it: no copy), else the state's own copy (MEMBER_EXPORT_OWN,
 # the old door's one memcpy), or a fold's device copy back. Where the member
 # keeps a device copy (flag word bit 1) both fitted arrays are made read-only
-# at PACK (the old door froze them at the first resident predict: hazard class
-# A). No word is compared: the fitted scalars (`_kernel_params`, `info_`,
+# at the first resident predict, as the old door froze them, or that predict
+# runs per call when they cannot be frozen (`_krr_query_freeze`; hazard class
+# A; audit lane AMISC, wave 6: they were frozen at PACK). No word is compared: the fitted scalars (`_kernel_params`, `info_`,
 # `n_targets_`, `_squeeze`) are the held state's, as fitted; the predict's
 # targets and squeeze are the held plan's words 6 and 7.
 # Old door code deleted (recoverable at 1241d3964d): bindings/kernel_methods_native_door.mojo `_krr_fit`,
@@ -282,13 +283,24 @@ def _krr_route_plan(model: PythonObject, fields: PythonObject, binding: PythonOb
 
 
 
-def _freeze_view(value: PythonObject) raises:
-    """Read-only for a fitted view the member keeps a device copy of: an
-    Array of the storage class or an exact ndarray (NumPy connected:
-    `member_view_array` returns `numpy.asarray`, which has no `_readonly`
-    slot) by `fitted_freeze_foreign`, any other Array by its flag."""
-    if not fitted_freeze_foreign(value):
-        py_setattr(value, "_readonly", PythonObject(True))
+def _krr_query_freeze(fields: PythonObject) raises -> Bool:
+    """THE READ-ONLY RULE of the old door (f2ed0dbf1e bindings/kernel_methods_boundary_pack.mojo
+    `km_resident_state`, `_km_freezable`, `_km_freeze_fitted`), at a resident predict, before the member uploads:
+    when X_fit_ and dual_coef_ are both exact mojolearn Arrays owning their words, both are frozen (the `_readonly`
+    flag, honoured by the Array's `__array_interface__` and `__buffer__`, so a NumPy view made later is read-only)
+    and True comes back: the member keeps its device copy. Otherwise nothing is frozen and False: the caller sets
+    MEMBER_NO_RESIDENT, the pointer predict over the host words per call, as the old door's KM_RESIDENT_NONE.
+    Audit lane AMISC (wave 6): replaced `_freeze_view` at PACK, which froze both at the fit, before any predict."""
+    var nk = svm_keys()
+    var x_fit = py_get(fields, nk[].k_X_fit_)
+    var dual = py_get(fields, nk[].k_dual_coef_)
+    if not fitted_owns_store_any(x_fit) or not fitted_owns_store_any(dual):
+        return False
+    if not Bool(py=x_fit._readonly):
+        _ = fitted_freeze_any(x_fit)
+    if not Bool(py=dual._readonly):
+        _ = fitted_freeze_any(dual)
+    return True
 
 
 def _krr_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, binding: PythonObject,
@@ -331,19 +343,17 @@ def _krr_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
     # which the owner pins; the dual_coef_ view).
     var owner = member_held_object_keep(model, binding, context, Python.tuple(route_pins, x_keep), plan, state,
         List[Float64]())
+    # mojolearn Arrays with or without NumPy, as the old door published them (`km_fit_owned`, `km_krr_public`:
+    # `family_array`); writable until a resident predict freezes them (`_krr_query_freeze`). Audit lane AMISC
+    # (wave 6): these were `member_view_array` (an ndarray when NumPy is connected) frozen here at PACK.
     var x_fit = x_keep
     if x_keep is None:
-        x_fit = member_view_array(owner, addresses[0], n, d, "<f4", context)
-    var dual = member_view_array(owner, addresses[1], n, 0 if squeeze else targets, "<f4", context)
+        x_fit = member_view_native_array(owner, addresses[0], n, d, "<f4", context)
+    var dual = member_view_native_array(owner, addresses[1], n, 0 if squeeze else targets, "<f4", context)
     var keys = List[Int](capacity=4)
     member_held_key(keys, x_fit, addresses[0])
     member_held_key(keys, dual, addresses[1])
     member_held_view_identify(owner, keys, List[Int]())
-    if (plan.route.flags & _KRR_POINTER) != 0:
-        # The member keeps a device copy at its first predict: an in-place
-        # write then raises instead of leaving that copy stale (hazard class A).
-        _freeze_view(x_fit)
-        _freeze_view(dual)
     py_setitem(fields, nk[].k_X_fit_, x_fit)
     if not fit:
         py_setitem(fields, nk[].k_dual_coef_, dual)
@@ -509,8 +519,12 @@ def kernel_ridge_public_predict(model: PythonObject, args: PythonObject, context
     else:
         call.x = MemberMatrix(xq_meta.source.addr, q, d)
     call.dst = MemberMatrix(dst.address, q, t)
+    var keep = resident
+    if keep and not fold.active() and (held.plan.route.flags & _KRR_POINTER) != 0:
+        # the resident predict keeps a device copy: frozen now, or the per-call predict (the old door's rule)
+        keep = _krr_query_freeze(fields)
     call.flags = (MEMBER_X_TESTED | (MEMBER_ENTRY_TESTS if pointer else 0)
-        | (0 if resident else MEMBER_NO_RESIDENT))
+        | (0 if keep else MEMBER_NO_RESIDENT))
     with GILReleased(Python()):
         _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
     # The held state and X outlive RUN.
