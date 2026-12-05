@@ -93,6 +93,7 @@ from core.member_abi import (
     MEMBER_CAN_DECISION, MEMBER_CAN_PREDICT_PROBA, member_kind_capabilities,
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE,
 )
+from core.member_abi import MEMBER_CAN_SAMPLE_WEIGHT
 from bindings.member_scope_door import member_pin_take, member_pin_return, member_scope_word
 from xtrees.trees_calibrated_fit_run import cal_fold_place
 from bindings.member_set_door import (
@@ -140,6 +141,7 @@ from core.ensemble_member import META_BLOCK_NESTED, META_EXPORT_RELEASE, meta_no
 from core.ensemble_member import META_CAL_NO_SCORES, meta_state_fail_notices
 from core.ensemble_member import MetaMultiRidge, META_MULTI_RIDGE_FIT, meta_ridge_store_take
 from core.ensemble_member import MetaMultiHeld, META_MULTI_HELD_FIT
+from core.ensemble_member import MetaStackFit, META_STACK_FOLDS_FIT
 from bindings.member_fit_notices_pack import member_fit_notices_raise
 from core.member_abi import (
     MemberCall, member_new, member_call, member_free, MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_OP_CAPABILITIES,
@@ -637,8 +639,18 @@ def _unit_given(mut set: MemberSet, given: PythonObject, unit_n: Int, context: P
     _ = source  # the view reads its buffer through member_set_given above
 
 
-# DELETED (lane L7d, wave 6): `_fit_units`, `_fit_members`, `_fit_members_x` (the MultiOutputClassifier member-set
-# route, its last caller: the class is on the META route, `_multioutput_classifier_fit`); recoverable at e302448748.
+# DELETED (lane L7d, wave 6): `_fit_members_x` (the MultiOutputClassifier member-set route, its last caller: the
+# class is on the META route, `_multioutput_classifier_fit`); recoverable at e302448748. RESTORED by audit L7e
+# (wave 6): `_fit_units` and `_fit_members`, deleted beside it, are still called by Stacking's final-estimator fit
+# (`_stacking_fit`, `_fit_members(_repeat(final_, 1), meta32, ...)`): text identical to e302448748.
+
+
+def _fit_units(clones: PythonObject, xs: PythonObject, d: Int, targets: PythonObject, float_targets: Bool,
+               weights: PythonObject, counts: PythonObject, jobs: Int, context: PythonObject,
+               givens: PythonObject) raises:
+    """`_fit_units_drawn` with no row draws and no kind masks asked."""
+    _ = _fit_units_drawn(clones, xs, d, targets, float_targets, weights, counts, jobs, context, givens,
+                         PythonObject(None), False)
 
 
 def _fit_units_drawn(clones: PythonObject, xs: PythonObject, d: Int, targets: PythonObject, float_targets: Bool,
@@ -918,6 +930,15 @@ def _meta_compose(mx: _MetaX, rows: PythonObject, context: PythonObject) raises 
     _ = rows  # read through its address above
     _ = mx.draw
     return out
+
+
+def _fit_members(clones: PythonObject, X: PythonObject, n: Int, d: Int, targets: PythonObject, float_targets: Bool,
+                 weights: PythonObject, counts: PythonObject, jobs: Int, context: PythonObject,
+                 givens: PythonObject) raises:
+    """`_fit_units` for members that all read the one X (`n` x `d`) and the
+    one sample-weight Array (or None)."""
+    var m = len(clones)
+    _fit_units(clones, _repeat(X, m), d, targets, float_targets, _repeat(weights, m), counts, jobs, context, givens)
 
 
 def _x_finite(Xa: PythonObject, d: Int) raises -> Bool:
@@ -1417,7 +1438,7 @@ def _meta_member_fit(adm: _MetaAdmitted, model: PythonObject, fields: PythonObje
 def _meta_member_fit_units(adm: _MetaAdmitted, model: PythonObject, fields: PythonObject, classifier: Bool,
                            mx: _MetaX, codes: PythonObject, y: PythonObject, weights: PythonObject,
                            classes: PythonObject, active: Active, context: PythonObject, columns: PythonObject,
-                           mut units: _MultiUnits, fold_codes: Bool = False) raises:
+                           mut units: _MultiUnits, fold_codes: Bool = False, stack_box: Int = 0) raises:
     """THE META ROUTE of a vote / stack / unit fit (lane typed-core-L7, wave 4h; wave 4i: the admission
     is the caller's `_meta_fit_admit`, made before X was admitted, published):
     UNPACK (X as `mx`: a fold's whole base with its rows as the row index,
@@ -1471,7 +1492,9 @@ def _meta_member_fit_units(adm: _MetaAdmitted, model: PythonObject, fields: Pyth
             _ = py_call(taken.append, col)
             table.append(trees_address(col))
     else:
-        if not classifier:
+        # (`codes` given for a regressor: its float32 targets, already admitted by its caller: the public
+        # Stacking fit's `y32`, lane L7e wave 6, so they are not converted twice.)
+        if not classifier and codes is None:
             targets = _f32_array(y, 1, "y", context)
         # scikit-learn's check_consistent_length: a regressor's float32 y, and (audit A7, wave 5) a classifier's
         # codes, whose length the old Voting / OneVsRest doors never compared with X's (the member then read
@@ -1508,6 +1531,11 @@ def _meta_member_fit_units(adm: _MetaAdmitted, model: PythonObject, fields: Pyth
                 call.param_count = META_MULTI_HELD_FIT
         else:
             call.y = MemberMatrix(trees_address(yt), n, 1, MEMBER_I32 if classifier else MEMBER_F32)
+            if stack_box != 0:
+                # THE DOOR'S FOLDS (lane L7e, wave 6; core `META_STACK_FOLDS_FIT`): the public Stacking fit's
+                # folds and its final estimator's inputs, read by the stack FIT through `call.params`.
+                call.params = stack_box
+                call.param_count = META_STACK_FOLDS_FIT
         if wt is not None:
             call.weights = MemberMatrix(trees_address(wt), n, 1)
         if mx.draw is not None:
@@ -1546,6 +1574,12 @@ def _meta_member_fit_units(adm: _MetaAdmitted, model: PythonObject, fields: Pyth
                     given_store = _given_rows(view, mx.inv, -1, n)
                     if len(given_store) == n:
                         call.y_given = MemberMatrix(Int(given_store.unsafe_ptr()), n, 1, MEMBER_F64)
+                if stack_box != 0 and view.rows == mx.n:
+                    # THE DOOR'S FOLDS: the final estimator's GIVEN y, every row of the fit as given (the door's
+                    # `whole_given`: the view itself, no gather).
+                    var box = MutPointer[MetaStackFit, MutUntrackedOrigin](unsafe_from_address=stack_box)
+                    box[].given_fold = view.data
+                    box[].given_dtype = view.dtype
         # THE RESIDENT SCOPE (the door's set offered it, bindings/member_set_door.mojo
         # `member_set_resident`): inside the thread's `resident()` scope the META FIT
         # hands the scope and X's, y's and the weights' pins on to the nested members
@@ -2353,7 +2387,30 @@ def _stacking_fit(model: PythonObject, X: PythonObject, y_full: PythonObject, co
     whole fit and nothing comes down between the folds. Before, each fold's
     train and test sides were `_gather` (all of X uploaded, the rows
     gathered and DOWNLOADED, per fold, then uploaded again by every member).
-    Same rows in the same order: no bit change."""
+    Same rows in the same order: no bit change.
+
+    THE ONE DECISION (lane L7e, wave 6; orchestrator decision of wave 6): one META admission per fit, from
+    the configuration alone (no row read), before X: when it serves every base (each base's member has the
+    stack method its `stack_method` names, and the final estimator a native fit), the fit is ONE META member
+    FIT with the door's folds and routes moved in (`_stacking_member_fit`, core/ensemble_member.mojo
+    `_fit_stack` under `META_STACK_FOLDS_FIT`); otherwise (a base whose family has no native stack method,
+    served through its own public method: ADAPTER work) the door's route below, whole and unchanged. Never a
+    mix inside one fit."""
+    # THE ONE DECISION: the admission's failure is swallowed (`_meta_fit_admit`): the door's route then raises
+    # its own words in its own order.
+    var fields = py_fields(model)
+    var labels = _attr(model, PythonObject("classes_"), Python.list()) if classifier else PythonObject(None)
+    var adm = _meta_fit_admit(model, fields, labels, context)
+    var served = adm.owner.published
+    if served and sample_weight is not None:
+        # Sample weights: every nested kind must take them (the META kind mask: all of them, core `_kind_mask`),
+        # as the door's member sets asked each member (`member_set_admit` needs MEMBER_CAN_SAMPLE_WEIGHT and
+        # refuses in its words): else the door's route, whose set raises those words. One kind question per
+        # weighted fit (one META state minted, asked, released); no answer: the door's route.
+        try:
+            served = (member_kind_capabilities(adm.owner.plan) & MEMBER_CAN_SAMPLE_WEIGHT) != 0
+        except:
+            served = False
     # THE FOLD IN PLACE (lane vdf-meta3): a DeviceRows fold is read out of its base (`_meta_x_fit`); the cv
     # folds' rows are then composed inside it (`_meta_compose`).
     var mx = _meta_x_fit(X, context)
@@ -2367,12 +2424,78 @@ def _stacking_fit(model: PythonObject, X: PythonObject, y_full: PythonObject, co
         if member_scope_word(py_item(mctx, PythonObject("family_msel_rows_context"))) == MEMBER_SCOPE_NONE:
             scope = _cal_scope_open(mctx)
     try:
-        _ = _stacking_fit_run(model, mx, y_full, codes, splits, final, sample_weight, classifier, y_given,
-                              scoped, context)
+        if served:
+            _stacking_member_fit(adm, model, fields, mx, y_full, splits, final, sample_weight, classifier, y_given,
+                                 scoped, context)
+        else:
+            _ = _stacking_fit_run(model, mx, y_full, codes, splits, final, sample_weight, classifier, y_given,
+                                  scoped, context)
     finally:
         if scope is not None:
             _cal_scope_close(scope, mctx)
     return model
+
+
+def _stacking_member_fit(adm: _MetaAdmitted, model: PythonObject, fields: PythonObject, mx: _MetaX,
+                         y_full: PythonObject, splits: PythonObject, final: PythonObject, sample_weight: PythonObject,
+                         classifier: Bool, y_given: PythonObject, scoped: Bool, context: PythonObject) raises:
+    """THE META ROUTE of a public Stacking fit (lane L7e, wave 6; THE ONE DECISION in `_stacking_fit`): UNPACK
+    in the door's order (`_stacking_fit_run` at e9704b4913: the members, the final estimator's member check,
+    the device, the weights, `estimators_` emptied, n_jobs' words), the door's folds (`splits`, read once by
+    `_splits` in the public UNPACK, fold positions) and the final estimator's inputs handed in THE DOOR'S
+    FOLDS (`MetaStackFit`) -> one META FIT (`_meta_member_fit_units`: X as `mx`, a fold's whole base read by
+    its row index, the targets and weights at its rows, THE GIVEN y of a regressor, the resident scope and the
+    pins) -> PACK and THE NESTED ADOPTION. Routes, door (e9704b4913) -> member (core/ensemble_member.mojo):
+    the fold rows by number in the resident scope (`_fit_units_drawn` draws + `member_set_resident`) ->
+    `_fit_stack` `_set_of_call` / `_fit_offered` / `_offer_scope_strided`; the test rows read by number
+    (`_stack_place_indexed`) -> `_fit_stack` THE TEST ROWS BY NUMBER (`VoteRows` with the index, scope and
+    pin); the fold in place (`_meta_compose`, `_meta_take`) -> `_stack_reads_index` + the composed rows; the
+    `_splits` row check and fold refusals -> unchanged, in the public UNPACK before X (the FIT computes none).
+
+    Per site: loop = one public fit; old = the door's member sets (one admission per member and per fold
+    unit, their scans, fits, packs and adoptions), its head and fold gathers and placements; new = one META
+    admission (made by `_stacking_fit` for the decision), the same scans (X once), fits, gathers and
+    placements in the FIT, m + 1 packs and adoptions; no added copy, scan or upload."""
+    var owner = _owner(model)
+    var nk = trees_keys()
+    var active = _active(_attr(model, nk[].k_estimators, PythonObject(None)), owner, context)
+    _require_member(final, owner, context)
+    var all_names = py_call(trees_builtins().list, active.names)
+    var all_ests = py_call(trees_builtins().list, active.ests)
+    _ = py_call(all_names.append, PythonObject("final_estimator"))
+    _ = py_call(all_ests.append, final)
+    # The members and the final estimator run on the ensemble's device (bindings/trees_meta_device_door.mojo):
+    # read once per fit, checked before any fit, as the door.
+    var device = py_get(fields, "device")
+    var origin = meta_device_origin(model, device)
+    meta_members_device(device, all_ests, owner, origin, context, trees_builtins())
+    var sw = _member_weights(all_names, all_ests, sample_weight, mx.n, context)
+    _set(model, "estimators_", Python.list())  # the door's empty member list, set before any fit
+    _ = native_unit_jobs(_attr(model, nk[].k_n_jobs, PythonObject(None)), owner)  # its words only (the META FIT runs its own workers)
+    # THE DOOR'S FOLDS: the fold positions of `splits` (alive to the end of this call) and the final
+    # estimator's own targets and weights (the fold's rows, as the door's final fit read them).
+    var box = MetaStackFit(mx.n)
+    for f in range(len(splits)):  # driver-loop: over the cv folds (their fold positions' addresses, once each)
+        var tr = splits[f][0]
+        var te = splits[f][1]
+        box.train_at.append(trees_address(tr))
+        box.train_n.append(Int(py=tr.shape[0]))
+        box.test_at.append(trees_address(te))
+        box.test_n.append(Int(py=te.shape[0]))
+    box.y_fold = trees_address(y_full)
+    box.w_fold = trees_address(sw) if sw is not None else 0
+    box.resident = scoped
+    var classes = _attr(model, PythonObject("classes_"), Python.list()) if classifier else PythonObject(None)
+    var units = _MultiUnits()
+    _meta_member_fit_units(adm, model, fields, classifier, mx, y_full, y_full if classifier else y_given, sw,
+                           classes, Active(all_names, all_ests), context, PythonObject(None), units, False,
+                           Int(UnsafePointer(to=box)))
+    _ = splits  # the fold positions were read through THE DOOR'S FOLDS by the FIT
+    _ = y_full
+    _ = sw
+    _ = y_given
+    _ = len(box.train_at)  # read through `call.params` by the FIT
+    _ = box.n
 
 
 def _stacking_fit_run(model: PythonObject, mx: _MetaX, y_full: PythonObject, codes: Bool, splits: PythonObject,

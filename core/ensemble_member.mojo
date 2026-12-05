@@ -2490,37 +2490,177 @@ def _fit_vote(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].widths = List[Int]()
 
 
+#: THE DOOR'S FOLDS of a public Stacking fit (lane L7e, wave 6): the family-local meaning of `call.params` /
+#: `call.param_count` of a META_STACK_* FIT: `param_count` is META_STACK_FOLDS_FIT and `params` the address of
+#: ONE `MetaStackFit` the caller filled. Its UNPACK read the cv ONCE, in the public door's words and order
+#: (bindings/trees_public_meta_door.mojo `_splits`: the X / y row check, an int cv's stratified device folds, a
+#: splitter's split, a user's index list checked as a partition), before X was admitted, and hands the folds as
+#: int32 fold positions: the FIT computes and checks none. With an int32 row index (THE FOLD IN PLACE: X, y and
+#: the weights are the caller's whole base, the fit's `n` rows are the index's) the members read the base by
+#: number (the full fit draws the index, each fold's units draw its composed train rows, inside the caller's
+#: resident scope, X's pin offered), each fold's test rows are read by number on the device when every base
+#: member reads a row index and a scope (`resident`), else gathered once, and the final estimator reads the
+#: meta features with the fit's own targets / weights / given y (`y_fold`, `w_fold`, `given_fold`: what the
+#: public door's final fit read; no gather).
+comptime META_STACK_FOLDS_FIT = 3
+
+
+struct MetaStackFit(Movable):
+    """THE DOOR'S FOLDS (`META_STACK_FOLDS_FIT`): `n` the fit's rows; per fold its train and test int32 fold
+    positions (addresses and counts, the caller's arrays, alive through the FIT); `y_fold` the fit's own
+    targets (n int32 codes / float32 targets), `w_fold` its own float32 weights (0: none), `given_fold` /
+    `given_dtype` THE GIVEN y of the fit's rows (0: none), all read by the final estimator; `resident`: the
+    public fit runs in a resident scope of its own or the caller's (the door's `_meta_rows_resident`), so the
+    test rows may be read by number."""
+    var n: Int
+    var train_at: List[Int]
+    var train_n: List[Int]
+    var test_at: List[Int]
+    var test_n: List[Int]
+    var y_fold: Int
+    var w_fold: Int
+    var given_fold: Int
+    var given_dtype: Int
+    var resident: Bool
+
+    def __init__(out self, n: Int):
+        self.n = n
+        self.train_at = List[Int]()
+        self.train_n = List[Int]()
+        self.test_at = List[Int]()
+        self.test_n = List[Int]()
+        self.y_fold = 0
+        self.w_fold = 0
+        self.given_fold = 0
+        self.given_dtype = MEMBER_F32
+        self.resident = False
+
+
+def _stack_folds_call(slot: _SlotPtr, call: _CallPtr) -> Bool:
+    """A Stacking FIT whose caller handed THE DOOR'S FOLDS (`META_STACK_FOLDS_FIT`)."""
+    return (_stack_kind_code(slot[].kind) and call[].params != 0
+            and call[].param_count == META_STACK_FOLDS_FIT)
+
+
+def _stack_reads_index(slot: _SlotPtr, call: _CallPtr) -> Bool:
+    """THE FOLD IN PLACE of a public Stacking FIT (lane L7e, wave 6): an int32 host row index beside THE
+    DOOR'S FOLDS is read in place (no gather, `_fit`); any other stacking fit's index is gathered by `_fit`."""
+    return (_stack_folds_call(slot, call) and _index_given(call) and call[].row_index.dtype == MEMBER_I32
+            and _index_ok(call[].row_index))
+
+
+def _offer_scope_strided(slot: _SlotPtr, mut run: MemberSetRun, call: _CallPtr, stride: Int) -> List[UInt8]:
+    """`_offer_scope` for a set whose member v is slot member `v % stride` (a stack's fold units: `stride`
+    members per fold), THE PIN RULE as there: the caller's scope and X's token offered to the units of the
+    members `_scope_offers` offers, y's and the weights' tokens only where the unit reads the caller's own."""
+    var offered = List[UInt8]()
+    if call[].scope == MEMBER_SCOPE_NONE or not member_pins_offered(call[]):
+        return offered^
+    var per = max(stride, 1)
+    var offers = _scope_offers(slot, per)
+    offered = List[UInt8](length=len(run.plans), fill=UInt8(0))
+    for v in range(len(run.plans)):  # driver-loop: over the set's units (one mask test each)
+        if offers[v % per] == UInt8(0):
+            continue
+        offered[v] = UInt8(1)
+        if call[].pin != 0:
+            run.pin_tokens[v] = call[].pin
+        if call[].y_pin != 0 and call[].y.data != 0 and run.targets[v] == call[].y.data:
+            run.y_pin_tokens[v] = call[].y_pin
+        if call[].weights_pin != 0 and call[].weights.data != 0 and run.weights[v] == call[].weights.data:
+            run.weights_pin_tokens[v] = call[].weights_pin
+    return offered^
+
+
 def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
+    """`_StackingBase._fit_stack`: the members on every row, the width probe, the cv folds' members and
+    their test outputs into the meta features, the passthrough columns, the final estimator. THE DOOR'S
+    FOLDS (`META_STACK_FOLDS_FIT`, lane L7e wave 6: the public fit, module note above): the folds are the
+    caller's, X may be read by row index in the caller's resident scope (the public door's routes, moved:
+    bindings/trees_public_meta_door.mojo `_stacking_fit_run` at e9704b4913), and the final estimator reads
+    the fit's own targets. Without it (a nested stack: a search candidate, a member of another
+    meta-estimator) the folds are computed here over the fit's rows, as before."""
     var classifier = slot[].kind == META_STACK_CLASSIFIER
     var k = call[].classes if classifier else 0
     var y_dtype = MEMBER_I32 if classifier else MEMBER_F32
-    var n = call[].x.rows
+    var nb = call[].x.rows  # rows of X as the members read it (a fold's whole base under a row index)
     var d = call[].x.cols
     var x = call[].x.data
-    var y = call[].y.data
+    var y = call[].y.data  # the members' targets at the rows of X
     var weights = call[].weights.data if call[].weights.given() else 0
     var bases = len(slot[].stack_kinds)
     var glue = slot[].glue
     var binary = k == 2
     var every = List[Int32]()  # a member that holds every class
-    # THE SPLITTER CV (lane mf-split4): this fit's folds first, as the door
-    # computes its splits before any member fit.
-    if slot[].split.kind != MSEL_SPEC_NONE:
+    var door_folds = _stack_folds_call(slot, call)
+    var index = call[].row_index.data if (door_folds and _index_given(call)) else 0
+    var n = nb  # the fit's rows (the meta features' rows)
+    var y_fold = y
+    var w_fold = weights
+    var given_fold = 0
+    var given_dtype = MEMBER_F32
+    var resident = False
+    var tr_at = List[Int]()
+    var tr_n = List[Int]()
+    var te_at = List[Int]()
+    var te_n = List[Int]()
+    if door_folds:
+        var box = MutPointer[MetaStackFit, MutUntrackedOrigin](unsafe_from_address=call[].params)
+        n = box[].n
+        if (index != 0 and call[].row_index.rows != n) or (index == 0 and n != nb) or len(box[].train_at) < 1 or (
+                len(box[].train_n) != len(box[].train_at) or len(box[].test_at) != len(box[].train_at)
+                or len(box[].test_n) != len(box[].train_at)):
+            raise Error("member ABI: a stacking member's caller folds need the fit's rows and a train and a test "
+                        + "side per fold")
+        y_fold = box[].y_fold
+        w_fold = box[].w_fold
+        given_fold = box[].given_fold
+        given_dtype = box[].given_dtype
+        resident = box[].resident
+        tr_at = box[].train_at.copy()
+        tr_n = box[].train_n.copy()
+        te_at = box[].test_at.copy()
+        te_n = box[].test_n.copy()
+    elif slot[].split.kind != MSEL_SPEC_NONE:
+        # THE SPLITTER CV (lane mf-split4): this fit's folds first, as the door
+        # computes its splits before any member fit.
         _split_folds(slot, n, y if classifier else 0, k, _no_groups(), 0 if classifier else y,
                      0 if classifier else slot[].fit_given, slot[].fit_given_dtype)
+    var columns = List[Int32](length=max(d, 1), fill=Int32(0))
+    for j in range(d):  # small-loop(the column numbers 0 .. d-1 of a fold's gather, once per fit)
+        columns[j] = Int32(j)
     slot[].classes = k
     slot[].states = List[Int](length=bases + 1, fill=0)
-    # 1. The members on every row (one set).
-    var full = _set_of(slot, x, n, d, y_dtype)
+    # 1. The members on every row (one set). THE DOOR'S FOLDS: they draw the caller's row index (0: every row)
+    # out of X in the caller's resident scope, X's, y's and the weights' pins offered (the door's full
+    # `_fit_units_drawn` with `full_draws`, its set's `member_set_resident` / `_inputs`).
+    var full = _set_of_call(slot, call, y_dtype) if door_folds else _set_of(slot, x, n, d, y_dtype)
     for u in range(bases):  # driver-loop: over the stacked members (admission, once each)
-        _add(slot, full, u, k, y, weights, 0, 0)
-    _fit_set(full, call, bases)
+        _add(slot, full, u, k, y, weights, index, n if index != 0 else 0)
+    if door_folds:
+        _fit_offered(slot, full, call, bases)
+    else:
+        _fit_set(full, call, bases)
     _keep_states(slot, full, 0)
     _nested_outputs(slot)
     var counts = _stack_counts(slot, k, every)
-    # 2. The width probe over the first rows.
+    # THE TEST ROWS BY NUMBER (the door's `indexable`, its full fit's kind masks): inside a resident scope,
+    # every base member's kind reads a row index and keeps X resident.
+    var indexable = door_folds and resident and call[].scope != MEMBER_SCOPE_NONE and bases > 0
+    for u in range(bases):  # driver-loop: over the stacked members (one mask test each)
+        if u >= len(slot[].masks) or (slot[].masks[u] & MEMBER_CAN_ROW_INDEX) == 0 or (
+                slot[].masks[u] & MEMBER_CAN_SCOPE) == 0:
+            indexable = False
+    # 2. The width probe over the first rows (THE FOLD IN PLACE: the fit's first rows, gathered: the door's
+    # `head`).
     var head_keep = List[List[Float32]]()
-    var head = VoteRows(x, min(n, 2), d)
+    var head_n = min(n, 2)
+    var head_rows = List[Float32]()
+    var head = VoteRows(x, head_n, d)
+    if index != 0:
+        head_rows = List[Float32](length=max(head_n * d, 1), fill=0.0)
+        _ = xt_gather_f32(glue, x, index, Int(columns.unsafe_ptr()), Int(head_rows.unsafe_ptr()), nb, d, head_n, d)
+        head = VoteRows(Int(head_rows.unsafe_ptr()), head_n, d)
     var members = _stack_members(slot, slot[].states, 0, head, every, head_keep)
     var widths = List[Int]()
     var refused = stack_place_run(glue, head, members, slot[].stack_kinds, counts, k, binary, 0, 0, 0, 0, 0,
@@ -2536,17 +2676,15 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].total = total
     var meta = List[Float64](length=max(n * width, 1), fill=0.0)
     var meta_at = Int(meta.unsafe_ptr())
-    # 3. The cv folds: a user's index list (the entry's typed folds, checked
-    # here), else stratified over the codes (classifier) or plain (regressor).
-    var tr_at = List[Int]()
-    var tr_n = List[Int]()
-    var te_at = List[Int]()
-    var te_n = List[Int]()
-    var n_splits = slot[].folds
+    # 3. The cv folds: THE DOOR'S FOLDS (read above), else a user's index list (the entry's typed folds,
+    # checked here), else stratified over the codes (classifier) or plain (regressor).
+    var n_splits = 0 if door_folds else slot[].folds
     var fold_counts = List[Int32](length=n_splits + 1, fill=Int32(0))
     var fold_rows = List[Int32](length=max(n_splits * n, 1), fill=Int32(0))
     var rows_at = Int(fold_rows.unsafe_ptr())
-    if len(slot[].fold_test) > 0:
+    if door_folds:
+        pass
+    elif len(slot[].fold_test) > 0:
         _user_folds(slot, n, tr_at, tr_n, te_at, te_n, True)
     else:
         var codes_at = y if classifier else Int(fold_counts.unsafe_ptr())
@@ -2567,16 +2705,28 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
             te_at.append(rows_at + 4 * (f * n + n - c))
             te_n.append(c)
     var used = len(te_at)
+    # THE FOLD IN PLACE: each fold's train and test rows as rows of X (one parallel gather each, the door's
+    # `_meta_compose`); without an index they are the fold positions themselves.
+    var tr_x = tr_at.copy()
+    var te_x = te_at.copy()
+    var composed = List[List[Int32]]()
+    if index != 0:
+        for f in range(used):  # driver-loop: over the cv folds (their train and test rows composed, once each)
+            composed.append(List[Int32](length=max(tr_n[f], 1), fill=Int32(0)))
+            tr_x[f] = Int(composed[len(composed) - 1].unsafe_ptr())
+            _gather_bytes(index, tr_at[f], False, tr_n[f], 4, tr_x[f])
+            composed.append(List[Int32](length=max(te_n[f], 1), fill=Int32(0)))
+            te_x[f] = Int(composed[len(composed) - 1].unsafe_ptr())
+            _gather_bytes(index, te_at[f], False, te_n[f], 4, te_x[f])
     # A classifier fold whose train rows lack a class (a user's folds can) is
     # fitted on its own classes, re-coded, as the door's member fit on that
     # fold's codes; its members' columns are then placed at their classes.
+    # (THE FOLD IN PLACE: over the members' targets at the rows of X, the fold's composed train rows: the
+    # door's `_fit_units_drawn` class pass and re-code over its `_meta_take` targets.)
     var held = List[List[Int32]]()
     var recoded = List[List[Int32]]()
     if classifier:
-        _held_and_codes(y, k, n, tr_at, tr_n, held, recoded)
-    var columns = List[Int32](length=max(d, 1), fill=Int32(0))
-    for j in range(d):  # small-loop(the column numbers 0 .. d-1 of a fold's gather, once per fit)
-        columns[j] = Int32(j)
+        _held_and_codes(y, k, nb, tr_x, tr_n, held, recoded)
     # Waves of folds: as many folds' train blocks as the workers use at once
     # (ceil(workers / members) folds on the CPU, one fold when a member runs on
     # a GPU), the wave rule of `_stacking_fit`.
@@ -2593,7 +2743,9 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
     var f0 = 0
     while f0 < used:  # driver-loop: over waves of cv folds
         var f1 = min(used, f0 + wave)
-        var run = _set_of(slot, x, n, d, y_dtype)
+        # THE DOOR'S FOLDS: the units draw their composed train rows out of X in the caller's resident scope
+        # (`_set_of_call`), X's pin (and y's / the weights' where a unit reads the caller's own) offered.
+        var run = _set_of_call(slot, call, y_dtype) if door_folds else _set_of(slot, x, n, d, y_dtype)
         # The held classes were read above: the set makes no second cover pass.
         run.skip_lacking = classifier
         for f in range(f0, f1):  # driver-loop: over the wave's cv folds (their units)
@@ -2603,9 +2755,16 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
                 target = Int(recoded[f].unsafe_ptr())
                 classes = len(held[f])
             for u in range(bases):  # driver-loop: over the stacked members
-                _add(slot, run, u, classes, target, weights, tr_at[f], tr_n[f])
+                _add(slot, run, u, classes, target, weights, tr_x[f], tr_n[f])
         try:
-            _fit_set(run, call, bases)
+            if door_folds:
+                var offered = _offer_scope_strided(slot, run, call, bases)
+                try:
+                    _fit_set(run, call, bases)
+                finally:
+                    _note_scope(run, call, offered)
+            else:
+                _fit_set(run, call, bases)
             for v in range(len(run.states)):  # driver-loop: over the wave's units (their fit notices)
                 _take_notices(slot, v % bases, run.plans[v], run.states[v])
             for f in range(f0, f1):  # driver-loop: over the wave's cv folds (test outputs)
@@ -2615,23 +2774,47 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
                 # The members' calls read their class count from the slot's plans in place.
                 for u in range(bases):  # driver-loop: over the stacked members (the fold's class count)
                     slot[].plans[u].classes = _held_classes(fold_held, k) if classifier else 0
-                var xte = List[Float32](length=max(c * d, 1), fill=0.0)
-                _ = xt_gather_f32(glue, x, test_at, Int(columns.unsafe_ptr()), Int(xte.unsafe_ptr()), n, d, c, d)
-                var rows = VoteRows(Int(xte.unsafe_ptr()), c, d)
-                var fold_keep = List[List[Float32]]()
-                var fold_members = _stack_members(slot, run.states, (f - f0) * bases, rows, fold_held, fold_keep)
                 var fold_counts_of = _stack_counts(slot, k, fold_held)
                 var got = List[Int]()
-                var missed = stack_place_run(glue, rows, fold_members, slot[].stack_kinds, fold_counts_of, k, binary,
-                                             meta_at, n, width, test_at, 0, got, 0)
-                _ = len(fold_keep)  # the label blocks are read through the RUN above
+                # THE TEST ROWS BY NUMBER (the door's `_stack_place_indexed`): every member reads the fold's
+                # test rows by number out of the resident X, X's pin offered (THE PIN RULE, as `_rows`); a
+                # refused call or one that raises places nothing the gathered placement below does not
+                # place again (the door's fallback rule).
+                var placed = False
+                if indexable:
+                    var pin = call[].pin if _one_cache(slot) else 0
+                    var took = Int(UnsafePointer(to=call[].pin_kept)) if pin != 0 else 0
+                    var by_number = VoteRows(x, nb, d, te_x[f], c, call[].scope, pin, took)
+                    try:
+                        var number_keep = List[List[Float32]]()
+                        var number_members = _stack_members(slot, run.states, (f - f0) * bases, by_number, fold_held,
+                                                            number_keep)
+                        var answered = stack_place_run(glue, by_number, number_members, slot[].stack_kinds,
+                                                       fold_counts_of, k, binary, meta_at, n, width, test_at, 0, got, 0)
+                        _ = len(number_keep)  # the label blocks are read through the RUN above
+                        placed = answered == VOTE_ALL_ANSWERED
+                    except:
+                        placed = False
+                if not placed:
+                    got = List[Int]()
+                    var xte = List[Float32](length=max(c * d, 1), fill=0.0)
+                    _ = xt_gather_f32(glue, x, te_x[f], Int(columns.unsafe_ptr()), Int(xte.unsafe_ptr()), nb, d, c, d)
+                    var rows = VoteRows(Int(xte.unsafe_ptr()), c, d)
+                    var fold_keep = List[List[Float32]]()
+                    var fold_members = _stack_members(slot, run.states, (f - f0) * bases, rows, fold_held, fold_keep)
+                    var missed = stack_place_run(glue, rows, fold_members, slot[].stack_kinds, fold_counts_of, k,
+                                                 binary, meta_at, n, width, test_at, 0, got, 0)
+                    _ = len(fold_keep)  # the label blocks are read through the RUN above
+                    if missed != VOTE_ALL_ANSWERED:
+                        _raise_member(fold_members[missed], rows)
+                    _ = len(xte)  # read through the RUN above
                 _ = len(fold_held)  # the class columns are read through the RUN above
-                if missed != VOTE_ALL_ANSWERED:
-                    _raise_member(fold_members[missed], rows)
                 for j in range(bases):  # driver-loop: over the stacked members
                     if got[j] != widths[j]:
+                        # THE DOOR'S FOLDS: the public door's words (`_stacking_fit_run`); a nested stack's, as before.
+                        if door_folds:
+                            raise Error("a member's output width changed between folds")
                         raise Error("ValueError: a member's output width changed between folds")
-                _ = len(xte)  # read through the RUN above
         finally:
             # scikit-learn keeps no fold estimator: the wave's states and
             # gathered train blocks go here; the full members' class count
@@ -2641,13 +2824,22 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
                 slot[].plans[u].classes = k
         f0 = f1
     _ = len(recoded)  # the re-coded targets are read through the fold sets above
-    # 4. Passthrough: X after the members' columns.
+    _ = len(composed)  # the composed fold rows are read through the fold sets and gathers above
+    # 4. Passthrough: X after the members' columns (THE FOLD IN PLACE: the fit's own rows of X, gathered once,
+    # as the door's passthrough gathered `mx.draw`).
     if slot[].flag:
         var order = List[Int32](length=max(n, 1), fill=Int32(0))
         for i in range(n):  # small-loop(the row numbers 0 .. n-1 the scatter places, once per fit)
             order[i] = Int32(i)
-        _ = xt_scatter(glue, meta_at, x, Int(order.unsafe_ptr()), n, width, n, d, total)
+        var source = x
+        var fold_x = List[Float32]()
+        if index != 0:
+            fold_x = List[Float32](length=max(n * d, 1), fill=0.0)
+            _ = xt_gather_f32(glue, x, index, Int(columns.unsafe_ptr()), Int(fold_x.unsafe_ptr()), nb, d, n, d)
+            source = Int(fold_x.unsafe_ptr())
+        _ = xt_scatter(glue, meta_at, source, Int(order.unsafe_ptr()), n, width, n, d, total)
         _ = len(order)
+        _ = len(fold_x)  # read through the scatter above
     # 5. The final estimator on the float32 meta features.
     slot[].meta32 = List[Float32](length=max(n * width, 1), fill=0.0)
     for i in range(n * width):  # small-loop(one rounding pass of the meta features, as the door's float32 admission)
@@ -2656,8 +2848,21 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
     _ = len(fold_rows)  # the fold draws are read through the fold sets above
     _ = len(fold_counts)
     _ = len(columns)
+    _ = len(head_rows)
+    # THE DOOR'S FOLDS: the final estimator's finite proof of the meta features, as the public door's final
+    # fit proved its float32 meta block (`_fit_units_drawn`: one host scan when its kind does not test its
+    # rows, refused in scikit-learn's words in the final estimator's name: member `bases`).
+    if door_folds and bases < len(slot[].masks) and (slot[].masks[bases] & MEMBER_CAN_TEST_ROWS) == 0:
+        if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(
+                slot[].meta32.unsafe_ptr())), n * width):
+            raise Error(String(META_NONFINITE) + String(bases) + " X")
     var last_set = _set_of(slot, Int(slot[].meta32.unsafe_ptr()), n, width, y_dtype)
-    _add(slot, last_set, bases, k, y, weights, 0, 0)
+    # The final estimator reads the fit's own rows: THE DOOR'S FOLDS hand its targets, weights and given y
+    # (the public door's final fit read y, the weights and THE GIVEN y as given); else the caller's.
+    _add(slot, last_set, bases, k, y_fold, w_fold, 0, 0)
+    if (door_folds and y_fold != slot[].fit_y and given_fold != 0 and not classifier and bases < len(slot[].masks)
+            and (slot[].masks[bases] & MEMBER_READS_Y_GIVEN) != 0):
+        last_set.given_target(given_fold, given_dtype)
     member_set_fit(last_set)
     _keep_states(slot, last_set, bases)
 
@@ -5104,7 +5309,8 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
         return
     if (call[].flags & (MEMBER_X_UNTESTED | MEMBER_Y_UNTESTED)) != 0:
         _prove_nested_finite(slot, call)
-    if _gather_wanted(slot, call) and not _cal_reads_index(slot, call):
+    # (THE FOLD IN PLACE of a public Stacking fit, lane L7e wave 6: `_stack_reads_index`, read in place too.)
+    if _gather_wanted(slot, call) and not _cal_reads_index(slot, call) and not _stack_reads_index(slot, call):
         _fit_gathered(slot, call)
         return
     _fit_views(slot, call)
@@ -5173,7 +5379,8 @@ def _fit_check(slot: _SlotPtr, call: _CallPtr) raises:
     # addressed as X: the whole base's rows); every other kind's index was gathered by `_fit`.
     if call[].column_index.rows > 0 or (_index_given(call) and not ((_indexed_kind(slot[].kind)
                                                                        and _index_ok(call[].row_index))
-                                                                      or _cal_reads_index(slot, call))):
+                                                                      or _cal_reads_index(slot, call)
+                                                                      or _stack_reads_index(slot, call))):
         raise Error("TypeError: a " + name + " member reads whole host views or a host row index (no column index)")
     var y_dtype = MEMBER_I32 if _classifier_kind(slot[].kind) else MEMBER_F32
     # THE 2-D y (lane mf-search4): a multi-output kind, or a search whose
