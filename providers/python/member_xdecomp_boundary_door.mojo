@@ -114,7 +114,7 @@ from providers.python.array_metadata_pyapi_door import ArrayPin
 from bindings.mani_keys_unpack import mani_keys
 from bindings.manifold_settings_native_door import mani_field
 from bindings.mani_kit_door import mk_image, mk_fitted, mk_keep, mk_seed_word
-from bindings.mani_kit_run import MRun, MImage
+from bindings.mani_kit_run import MRun, MImage, OP_DIV, OP_SQRT
 from bindings.family_common_pack import family_array
 from bindings.metrics_native_support_door import metric_warn
 from providers.python.estimator_binding_pyapi_door import estimator_binding_routed
@@ -2167,7 +2167,8 @@ def _lle_pack(model: PythonObject, fields: PythonObject, context: PythonObject, 
 
 
 def _mani_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, names: List[String],
-    blocks: List[Int], matrices: Int, width_of: Int, fourth: Float64, query: Bool = False) raises -> Int:
+    blocks: List[Int], matrices: Int, width_of: Int, fourth: Float64, query: Bool = False,
+    iso_derive: Bool = False) raises -> Int:
     # IMPORT what the kind's transform reads, from its `_ManifoldMatrix`
     # owners (`mk_fitted`; a device-only owner comes down once and keeps the
     # host copy, `mk_keep`), then the scalars and shapes. `blocks[j]` is the
@@ -2176,8 +2177,26 @@ def _mani_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, n
     # `query` (a public hold's miss): each owner read as the old transform read it (f2ed0dbf1e
     # bindings/mani_decomp_native_door.mojo `_iso_transform` :423-451 / `_lle_transform` :608-611: `mani_field`,
     # Python's AttributeError when absent; a None owner is `mk_fitted`'s RuntimeError below).
+    # `iso_derive` (an Isomap saved before `_iso_v_m_` was kept, lane w6-FW-TB by the orchestrator's decision): the
+    # `_iso_v_m_` block is MADE here, once per import, as the fit makes it (bindings/mani_decomp_run.mojo
+    # `mani_iso_fit`: eigenvectors / sqrt(eigenvalues), `run.ew` OP_SQRT then OP_DIV on the route's image) and as the
+    # old transform made it for such a model (f2ed0dbf1e `_iso_transform`: eigenvalues_m_ then eigenvectors_m_ read
+    # in that order with its words); the member's transform is unchanged.
     var owners = List[PythonObject]()
+    var w_owner = PythonObject(None)
+    var v_owner = PythonObject(None)
     for j in range(len(names)):  # driver-loop: the kind's fitted matrices (at most five)
+        if iso_derive and names[j] == "_iso_v_m_":
+            if query:
+                w_owner = mani_field(fields, PythonObject("eigenvalues_m_"), "eigenvalues_m_")
+                v_owner = mani_field(fields, PythonObject("eigenvectors_m_"), "eigenvectors_m_")
+            else:
+                w_owner = py_get(fields, "eigenvalues_m_")
+                v_owner = py_get(fields, "eigenvectors_m_")
+                if w_owner is None or v_owner is None:
+                    raise Error("NotFittedError: this member is not fitted yet")
+            owners.append(PythonObject(None))  # made below, not imported from an owner
+            continue
         if query:
             owners.append(mani_field(fields, PythonObject(names[j]), names[j]))
             continue
@@ -2187,11 +2206,21 @@ def _mani_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, n
         owners.append(held)
     var scalars = List[Float64](length=4 + 2 * matrices, fill=0.0)
     var run = MRun()
-    _ = run.image(MImage(plan.route.entry, Int(plan.params[3]), Int(plan.params[1]), plan.params[2] != 0.0, -1))
+    var kit = run.image(MImage(plan.route.entry, Int(plan.params[3]), Int(plan.params[1]), plan.params[2] != 0.0, -1))
+    var derived_w = -1  # the arena matrices the derivation read (`iso_derive`), kept for their owners below
+    var derived_v = -1
     var call = member_new(plan)
     try:
         for j in range(len(names)):  # driver-loop: the kind's fitted matrices (at most five)
-            var a = mk_fitted(run, owners[j], names[j])
+            var a = -1
+            if iso_derive and names[j] == "_iso_v_m_":
+                derived_w = mk_fitted(run, w_owner, "eigenvalues_m_")
+                derived_v = mk_fitted(run, v_owner, "eigenvectors_m_")
+                a = run.ew(kit, OP_DIV, derived_v, run.ew(kit, OP_SQRT, derived_w))
+            elif iso_derive and names[j] == "eigenvalues_m_" and derived_w >= 0:
+                a = derived_w  # the same owner, already in the arena: not read twice
+            else:
+                a = mk_fitted(run, owners[j], names[j])
             var address = run.addr(a)
             var rows = run.r(a)
             var cols = run.c(a)
@@ -2206,7 +2235,13 @@ def _mani_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, n
             call.x = MemberMatrix(address, rows, cols)
             call.flags = 0
             _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
-            mk_keep(run, a, owners[j])
+            if owners[j] is not None:
+                mk_keep(run, a, owners[j])
+        if derived_w >= 0:
+            # the copies the derivation made of eigenvalues_m_ / eigenvectors_m_, kept by their owners (the old
+            # transform's `mk_keep(run, st.w, w)` / `mk_keep(run, st.v, v)`); a second keep of one owner keeps nothing
+            mk_keep(run, derived_w, w_owner)
+            mk_keep(run, derived_v, v_owner)
         scalars[3] = fourth
         call.block = MEMBER_BLOCK_SCALARS
         call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
@@ -2224,14 +2259,15 @@ def _mani_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, n
 
 def _iso_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
     # What `_iso_transform` reads: _fit_X, dist_matrix_m_, _k_col, _k_all,
-    # _iso_v_m_ (a model fitted before _iso_v_m_ was kept keeps its door).
-    if py_get(fields, "_iso_v_m_") is None:
-        raise Error("NotImplementedError: member ABI: an Isomap fitted without _iso_v_m_ is served by its door")
+    # _iso_v_m_. A model saved before _iso_v_m_ was kept: it is made once here from eigenvalues_m_ /
+    # eigenvectors_m_ with the fit's kit operations (`_mani_state` `iso_derive`; lane w6-FW-TB, the
+    # orchestrator's decision; was refused).
+    var derive = py_get(fields, "_iso_v_m_") is None
     var components = py_get(fields, "n_connected_components_")
     var names: List[String] = ["_fit_X", "dist_matrix_m_", "_k_col", "_k_all", "_iso_v_m_"]
     var blocks: List[Int] = [8, 0, 1, 2, 7]
     return _mani_state(fields, context, plan, names, blocks, 9, 4,
-                       Float64(decomp_int(components)) if components is not None else 1.0)
+                       Float64(decomp_int(components)) if components is not None else 1.0, False, derive)
 
 
 def _lle_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, query: Bool = False) raises -> Int:
@@ -4908,10 +4944,11 @@ def _iso_public_words(prefix: List[Float64], knn: Int, kind: Int, pw: Float64, u
 
 def _iso_public_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
     # THE VIEW HOLD's import fallback: what `_iso_transform` and `_iso_reconstruction_error` read (_fit_X,
-    # dist_matrix_m_, _k_col, _k_all, _iso_v_m_; _Kc, eigenvalues_m_), once.
-    if py_get(fields, "_iso_v_m_") is None:
-        raise Error("NotImplementedError: member ABI: an Isomap fitted without _iso_v_m_ (a model saved before "
-            + "it was kept) is not served; refit it")
+    # dist_matrix_m_, _k_col, _k_all, _iso_v_m_; _Kc, eigenvalues_m_), once. A model saved before _iso_v_m_ was
+    # kept: it is made here, once per miss, from eigenvalues_m_ / eigenvectors_m_ with the fit's kit operations, as
+    # the old transform made it per call (`_mani_state` `iso_derive`; lane w6-FW-TB, the orchestrator's decision;
+    # was refused). The member's transform is unchanged: a hit reads the imported block as before.
+    var derive = py_get(fields, "_iso_v_m_") is None
     var components = py_get(fields, "n_connected_components_")
     var names: List[String] = ["_fit_X", "dist_matrix_m_", "_k_col", "_k_all", "_iso_v_m_", "_Kc", "eigenvalues_m_"]
     var blocks: List[Int] = [8, 0, 1, 2, 7, 6, 3]
@@ -4923,7 +4960,7 @@ def _iso_public_state(fields: PythonObject, context: PythonObject, plan: MemberP
             fourth = Float64(decomp_int(components))
         except:
             fourth = 1.0
-    return _mani_state(fields, context, plan, names, blocks, 9, 4, fourth, True)
+    return _mani_state(fields, context, plan, names, blocks, 9, 4, fourth, True, derive)
 
 
 def iso_public_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObject, x: ArrayMetadata,
@@ -5028,9 +5065,17 @@ def _iso_public_held(model: PythonObject, settings: ManifoldSettings, args: Pyth
     _mani_owner_key(keys, py_get(fields, nk[].k_dist_matrix_m_))
     _mani_owner_key(keys, py_get(fields, nk[].k__k_col))
     _mani_owner_key(keys, py_get(fields, nk[].k__k_all))
-    _mani_owner_key(keys, py_get(fields, nk[].k__iso_v_m_))
+    var iv = py_get(fields, nk[].k__iso_v_m_)  # read once: its key here, the import's choice below
+    _mani_owner_key(keys, iv)
     _mani_owner_key(keys, py_get(fields, nk[].k__Kc))
     _mani_owner_key(keys, py_get(fields, nk[].k_eigenvalues_m_))
+    # A model saved before `_iso_v_m_` was kept (lane w6-FW-TB): its import MAKES that block from eigenvalues_m_
+    # (keyed above) and eigenvectors_m_, so eigenvectors_m_ is keyed too (an eighth key, only while `_iso_v_m_` is
+    # absent: the same eight on the next call, a hit; a replaced eigenvectors_m_ misses and imports once, as the old
+    # transform read it on every call). The absent `_iso_v_m_` keys None's identity, the same on every call.
+    var derive = iv is None
+    if derive:
+        _mani_owner_key(keys, py_get(fields, nk[].k_eigenvectors_m_))
     var hold = _mani_hold(context)
     var held = member_held_object_view(model, binding, hold, keys, List[Float64]())
     if held.published:
@@ -5038,16 +5083,24 @@ def _iso_public_held(model: PythonObject, settings: ManifoldSettings, args: Pyth
     var pins = PythonObject(None)
     var plan = _mani_public_plan(model, settings, binding, XDECOMP_KIND_ISOMAP, XDECOMP_ISOMAP_PARAM_COUNT, -1,
         PythonObject(None), context, pins)
-    var iv = py_get(fields, "_iso_v_m_")
     var width = 0
-    if iv is not None:
+    if not derive:
         width = iv.downcast_value_ptr[ManifoldMatrix]()[].cols
+    else:
+        # the block the import makes has eigenvectors_m_'s columns (eigenvectors / sqrt(eigenvalues)); an absent
+        # owner is refused by the import below in the old transform's words
+        var vectors = py_get(fields, nk[].k_eigenvectors_m_)
+        if vectors is not None:
+            width = vectors.downcast_value_ptr[ManifoldMatrix]()[].cols
     plan.params = _iso_public_words(plan.params, 0, 0, 0.0, False, 0.0, String(""), width)
     var state = _iso_public_state(fields, context, plan)
-    # the seven owners the import read, pinned so their identities (the keys) stay theirs while held
+    # the seven owners the import read, pinned so their identities (the keys) stay theirs while held (and
+    # eigenvectors_m_, the eighth key, when the import made `_iso_v_m_`)
     var kept = Python.tuple(pins, py_get(fields, nk[].k__fit_X), py_get(fields, nk[].k_dist_matrix_m_),
         py_get(fields, nk[].k__k_col), py_get(fields, nk[].k__k_all), py_get(fields, nk[].k__iso_v_m_),
         py_get(fields, nk[].k__Kc), py_get(fields, nk[].k_eigenvalues_m_))
+    if derive:
+        kept = Python.tuple(kept, py_get(fields, nk[].k_eigenvectors_m_))
     held.keeper = member_held_object_keep(model, binding, hold, kept, plan, state, List[Float64]())
     member_held_view_identify(held.keeper, keys, List[Int]())
     held.plan = plan^
