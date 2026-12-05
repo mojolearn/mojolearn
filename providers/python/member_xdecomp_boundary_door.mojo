@@ -5069,17 +5069,17 @@ def _iso_public_held(model: PythonObject, settings: ManifoldSettings, args: Pyth
     _mani_owner_key(keys, iv)
     _mani_owner_key(keys, py_get(fields, nk[].k__Kc))
     _mani_owner_key(keys, py_get(fields, nk[].k_eigenvalues_m_))
-    # A model saved before `_iso_v_m_` was kept (lane w6-FW-TB): its import MAKES that block from eigenvalues_m_
-    # (keyed above) and eigenvectors_m_, so eigenvectors_m_ is keyed too (an eighth key, only while `_iso_v_m_` is
-    # absent: the same eight on the next call, a hit; a replaced eigenvectors_m_ misses and imports once, as the old
-    # transform read it on every call). The absent `_iso_v_m_` keys None's identity, the same on every call.
-    var derive = iv is None
-    if derive:
-        _mani_owner_key(keys, py_get(fields, nk[].k_eigenvectors_m_))
     var hold = _mani_hold(context)
     var held = member_held_object_view(model, binding, hold, keys, List[Float64]())
     if held.published:
         return held^
+    # A model saved before `_iso_v_m_` was kept (lane w6-FW-TB): its import MAKES that block from eigenvalues_m_
+    # and eigenvectors_m_ (`_iso_public_state`). Decided here, on the miss only (audit lane ATB, 2026-12-05: the
+    # test and an eighth key, eigenvectors_m_, sat before the lookup, so every transform of every model paid them):
+    # the hit path is the seven keys it was before that lane, the absent `_iso_v_m_` keying None's identity, the
+    # same on every call, so such a model hits from its second call. A replaced eigenvalues_m_ misses (keyed); a
+    # replaced eigenvectors_m_ alone is not keyed (the difference is listed in the audit's RESULT).
+    var derive = iv is None
     var pins = PythonObject(None)
     var plan = _mani_public_plan(model, settings, binding, XDECOMP_KIND_ISOMAP, XDECOMP_ISOMAP_PARAM_COUNT, -1,
         PythonObject(None), context, pins)
@@ -5094,13 +5094,10 @@ def _iso_public_held(model: PythonObject, settings: ManifoldSettings, args: Pyth
             width = vectors.downcast_value_ptr[ManifoldMatrix]()[].cols
     plan.params = _iso_public_words(plan.params, 0, 0, 0.0, False, 0.0, String(""), width)
     var state = _iso_public_state(fields, context, plan)
-    # the seven owners the import read, pinned so their identities (the keys) stay theirs while held (and
-    # eigenvectors_m_, the eighth key, when the import made `_iso_v_m_`)
+    # the seven owners the import read, pinned so their identities (the keys) stay theirs while held
     var kept = Python.tuple(pins, py_get(fields, nk[].k__fit_X), py_get(fields, nk[].k_dist_matrix_m_),
         py_get(fields, nk[].k__k_col), py_get(fields, nk[].k__k_all), py_get(fields, nk[].k__iso_v_m_),
         py_get(fields, nk[].k__Kc), py_get(fields, nk[].k_eigenvalues_m_))
-    if derive:
-        kept = Python.tuple(kept, py_get(fields, nk[].k_eigenvectors_m_))
     held.keeper = member_held_object_keep(model, binding, hold, kept, plan, state, List[Float64]())
     member_held_view_identify(held.keeper, keys, List[Int]())
     held.plan = plan^

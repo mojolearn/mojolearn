@@ -78,19 +78,46 @@ def optimizer_device_to_host_run(driver: OptimizerNativeDriver, handle: Int, add
 
 def optimizer_device_layer_run(driver: OptimizerNativeDriver, provider_id: Int, operation: Int, counts: List[Int],
                                slots: List[Int], addresses: List[Int], mut words: List[Int],
-                               floats: List[Float64]) raises -> List[Int]:
+                               floats: List[Float64], mut result: Int, mut phase: Int) raises -> List[Int]:
     """One training device layer: allocates `counts[i]` floats for each output (in order), writes its handle into
     `words[slots[i]]`, then runs `operation` (an OPT_NATIVE_*_DEV of the optimizer table, word layouts in
     training/optimizer_native_extra.mojo) on the provider record `provider_id`, which the door admitted
-    (`neural_descriptor_record_admit`, under the GIL) and keeps pinned. Returns the output handles in order; the
+    (`neural_descriptor_record_admit`, under the GIL) and keeps pinned; the operation's return word goes to
+    `result` (for the doors that check it, e.g. the MLP sessions' written count). `phase` is 1 while the outputs
+    are allocated and 2 once the operation is called, so a door whose old refusal words differed between its
+    allocation and its operation (Generator's device draw) keeps them. Returns the output handles in order; the
     caller publishes them. On a failure every handle allocated by this call is freed and the error raised."""
     var handles = List[Int](capacity=len(counts))
     try:
-        for i in range(len(counts)):  # driver-loop: over the layer's outputs (one or two device arrays)
+        phase = 1
+        for i in range(len(counts)):  # driver-loop: over the operation's outputs (device arrays, one per result)
             var handle = driver.allocate_device(counts[i])
             handles.append(handle)
             words[slots[i]] = handle
-        _ = neural_descriptor_record_call(provider_id, operation, addresses, words, floats)
+        phase = 2
+        result = neural_descriptor_record_call(provider_id, operation, addresses, words, floats)
+    except error:
+        _free_best_effort(driver, handles)
+        raise error^
+    return handles^
+
+
+def optimizer_device_outputs_call_run(driver: OptimizerNativeDriver, provider_id: Int, operation: Int,
+                                      counts: List[Int], slots: List[Int], mut addresses: List[Int],
+                                      words: List[Int], floats: List[Float64], mut result: Int) raises -> List[Int]:
+    """`optimizer_device_layer_run` for an operation that takes its device handles among its ADDRESS words (the
+    linalg family's device operations, `LIN_OP_*_DEV`: bindings/linalg_ops_lowbit_run.mojo): allocates `counts[i]`
+    float words for each output through the training driver (the pool the TrainDeviceArrays live in), writes its
+    handle into `addresses[slots[i]]`, then runs `operation` of another provider record `provider_id` (the linalg
+    binding's table, admitted and pinned by the door). Returns the handles in order; on a failure every handle this
+    call allocated is freed and the error raised. Lane typed-core-L11 wave 6 (FW-OPT2)."""
+    var handles = List[Int](capacity=len(counts))
+    try:
+        for i in range(len(counts)):  # driver-loop: over the operation's outputs (one to three device arrays)
+            var handle = driver.allocate_device(counts[i])
+            handles.append(handle)
+            addresses[slots[i]] = handle
+        result = neural_descriptor_record_call(provider_id, operation, addresses, words, floats)
     except error:
         _free_best_effort(driver, handles)
         raise error^

@@ -21,12 +21,14 @@
 # every free and publication, so an owner's own finalizer cannot observe a
 # half-closed resident or replace the first error.
 from std.python import Python, PythonObject
-from std.python._cpython import GILReleased
+from std.python._cpython import GILReleased, PyObjectPtr
 from bindings.py_balanced import py_call, py_get
+from bindings.py_error_raise import native_error_raise, ERR_TYPE, ERR_INDEX, ERR_ATTRIBUTE
+from bindings.optimizer_public_words_unpack import optimizer_python_error, PYTHON_ERROR_PENDING
 from bindings.arena_cache_release_door import FirstFailure
 from bindings.arena_owner_door import (
     ArenaOwnerView, ARENA_OWNER_RESIDENT, arena_owner_new, arena_owner_slot, arena_owner_view, arena_resident_view,
-    arena_unpin,
+    arena_unpin, _resident_finalize,
 )
 from bindings.arena_resident_rows_door import arena_resident_take
 from bindings.msel_helpers_key_unpack import msel_helpers_key
@@ -106,13 +108,60 @@ def _initialize(model: PythonObject, context: PythonObject) raises:
         # Reinitialization frees the live entries. A failed free keeps the
         # old owner in the slot with the failed entries published.
         _close(arena_owner_view(previous, ARENA_OWNER_RESIDENT))
-    var store = _store_entry(context)
-    var word = arena_handle_word(ARENA_RESIDENTS.insert(ArenaResidentState()))
+    var opened = arena_resident_open(context)
     # From here the owner object releases the state when CPython frees it.
-    var owner = arena_owner_new(ARENA_OWNER_RESIDENT, word, store)
+    var owner = arena_owner_new(ARENA_OWNER_RESIDENT, opened.word, opened.store)
     _ = py_call(context["arena_resident_owner_set"], model, owner)
     # The replaced owner (if any) is freed here: its state is empty.
     _ = previous^
+
+
+# ---------------------------------------------------------------- the typed lifecycle (no Python owner object)
+# Audit AMS (wave 6): the model-selection doors' own resident rows (bindings/msel_common_door.mojo `MselResident`:
+# train_test_split's resident take, the cv fold rows' device set) called this door through the Python
+# `_Resident` instance and the rows door's by-name C function (a tuple, an operation string, the owner slot read
+# per operation). They now hold the state's view and call these: the same steps, the same state and store.
+
+
+def arena_resident_open(context: PythonObject) raises -> ArenaOwnerView:
+    """A new resident store state and the fold store's entry (`_initialize`'s steps for a fresh owner: the
+    entry's refusal first, then the state). The caller releases it with `arena_resident_drop`."""
+    var store = _store_entry(context)
+    var word = arena_handle_word(ARENA_RESIDENTS.insert(ArenaResidentState()))
+    return ArenaOwnerView(word, store)
+
+
+def arena_resident_release_view(view: ArenaOwnerView, values: PythonObject) raises:
+    """`_Resident.release(values)` over the view."""
+    _release(view, values)
+
+
+def arena_resident_close_view(view: ArenaOwnerView) raises:
+    """`_Resident.close()` over the view (every entry freed; a failed free stays published, the first failure
+    raised)."""
+    _close(view)
+
+
+def arena_resident_drop(view: ArenaOwnerView):
+    """What the owner object's destructor does for a resident state (bindings/arena_owner_door.mojo
+    `ArenaOwner.__del__`): every id still held freed best effort, the state released, the pins dropped last.
+    Nothing is reported (`arena_resident_close_view` is the reporting path)."""
+    try:
+        _resident_finalize(view.word, view.store)
+    except error:
+        pass
+
+
+def arena_rows_error_raise(error: Error) -> PyObjectPtr:
+    """The Python exception the rows door's C function raises for a failed operation (its one error ladder:
+    bindings/arena_rows_native_door.mojo `arena_rows_c` and the typed resident callers both use it). The rung
+    order: a caller's pending exception, an `OverflowError:` / `RuntimeError:` prefix through
+    `optimizer_python_error` (which strips only "<Class>: "), then the TypeError / IndexError / AttributeError
+    prefixes, else ValueError."""
+    if (String(error) == PYTHON_ERROR_PENDING or String(error).startswith("OverflowError:")
+            or String(error).startswith("RuntimeError:")):
+        return optimizer_python_error(error)
+    return native_error_raise(error, ERR_TYPE | ERR_INDEX | ERR_ATTRIBUTE)
 
 
 def arena_resident_operation(model: PythonObject, operation: String, args: PythonObject,

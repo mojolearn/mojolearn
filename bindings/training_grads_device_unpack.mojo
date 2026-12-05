@@ -13,7 +13,7 @@ entry. Nothing is downloaded or re-uploaded but the two clip info words. The sca
 from std.python import Python, PythonObject
 from bindings.py_balanced import py_type, py_fields, py_item
 from bindings.native_loaded_module_door import native_loaded_module
-from bindings.optimizer_device_native_door import device_entries, device_allocate, device_new, shape_count
+from bindings.optimizer_device_native_door import device_entries, device_new, shape_count, DeviceLayerCall
 from bindings.optimizer_keys_unpack import optimizer_keys
 from bindings.optimizer_container_boundary_pack import optimizer_sequence_items, optimizer_pack_list
 from bindings.optimizer_public_door import (
@@ -128,20 +128,31 @@ def accumulate_device(values: PythonObject, entries: PythonObject, context: Pyth
     # lane typed-core-L8 wave 4f: OPT_NATIVE_ACCUMULATE_DEV of the optimizer table, GIL released (was the by-name
     # `accumulate_dev` entry with three Python lists of boxed words and a params list). Words: [A, tokens, J, J result
     # handles, A x J input handles, J float counts].
-    var results = List[PythonObject]()
+    # lane typed-core-L11 wave 6 (FW-OPT2): the J results' allocations and the operation are one RUN
+    # (training/optimizer_device_run.mojo `optimizer_device_layer_run`, through `DeviceLayerCall`) under one GIL
+    # release; was one provider resolution, GIL release and owner publication per result (`device_allocate`), then
+    # the operation's own. The results are published after it, under native leases, in the old order.
     var words = List[Int](capacity=3 + j * (2 + a))
     words.append(a)
     words.append(Int(py=t_tokens))
     words.append(j)
-    for k in range(j):  # driver-loop: over gradient tensors: one result array each
-        var r = device_allocate(native, shapes[k], context)
-        words.append(Int(py=py_item(py_fields(r), nk[].k_h)))
-        results.append(r)
+    var counts = List[Int](capacity=j)
+    var slots = List[Int](capacity=j)
+    for k in range(j):  # driver-loop: over gradient tensors: one result array each (its handle written by RUN)
+        slots.append(len(words))
+        words.append(-1)
+        counts.append(shape_count(shapes[k]))
     for i in range(len(handles)):  # driver-loop: over the A x J input handles (not data)
         words.append(handles[i])
     for k in range(j):  # driver-loop: over gradient tensors (float counts, not data)
-        words.append(shape_count(shapes[k]))
-    _ = training_optimizer_call(entries, OPT_NATIVE_ACCUMULATE_DEV, List[Int](), words, List[Float64]())
+        words.append(counts[k])
+    var layer = DeviceLayerCall(native, OPT_NATIVE_ACCUMULATE_DEV)
+    var outputs = layer.run(counts, slots, List[Int](), words, List[Float64]())
+    var results = List[PythonObject](capacity=j)
+    for k in range(j):  # driver-loop: over gradient tensors: publish each result array
+        results.append(layer.publish(outputs, k, shapes[k], context))
+    _ = outputs^
+    _ = layer^
     _ = parts^
     if single:
         return results[0]
@@ -181,17 +192,20 @@ def mlp_sessions_device(values: PythonObject, entries: PythonObject, context: Py
         total += shapes[i][0]
     # Every session empty (the host form accepts that and returns a (0, out_width) array): the entry gets a
     # one-float array to write nothing into, published as a (0, out_width) view that keeps it alive.
-    var storage = device_allocate(native, [max(1, total), out_width], context)
-    var output = storage if total > 0 else device_new(
-        py_item(entries, nk[].k_module), py_item(py_fields(storage), nk[].k_h), [0, out_width], storage, context)
+    var storage_shape: List[Int] = [max(1, total), out_width]
     # lane typed-core-L8 wave 4f: OPT_NATIVE_MLP_SESSIONS_DEV of the optimizer table, GIL released (was the by-name
     # `mlp_sessions_dev` entry with three Python lists of boxed words). Words: [width, hidden, out width, logits,
     # weight1, bias1, weight2, bias2 handles, S input handles, S row counts].
+    # lane typed-core-L11 wave 6 (FW-OPT2): the logits' allocation and the operation are one RUN
+    # (training/optimizer_device_run.mojo `optimizer_device_layer_run`, through `DeviceLayerCall`) under one GIL
+    # release, the logits handle written into word 3 by RUN; was `device_allocate` (provider resolution, GIL release,
+    # owner publication) before the operation. The storage (and the empty view) are published after it, then the
+    # written count is checked, as before.
     var words = List[Int](capacity=8 + 2 * len(handles))
     words.append(width)
     words.append(hidden)
     words.append(out_width)
-    words.append(Int(py=py_item(py_fields(storage), nk[].k_h)))
+    words.append(-1)
     words.append(Int(py=py_item(w1, nk[].k_h)))
     words.append(Int(py=py_item(b1, nk[].k_h)))
     words.append(Int(py=py_item(w2, nk[].k_h)))
@@ -200,7 +214,16 @@ def mlp_sessions_device(values: PythonObject, entries: PythonObject, context: Py
         words.append(handles[i])
     for i in range(len(handles)):  # driver-loop: over the caller's sessions (row counts, not data)
         words.append(shapes[i][0])
-    var wrote = training_optimizer_call(entries, OPT_NATIVE_MLP_SESSIONS_DEV, List[Int](), words, List[Float64]())
+    var counts: List[Int] = [shape_count(storage_shape)]
+    var slots: List[Int] = [3]
+    var layer = DeviceLayerCall(native, OPT_NATIVE_MLP_SESSIONS_DEV)
+    var outputs = layer.run(counts, slots, List[Int](), words, List[Float64]())
+    var wrote = outputs.result
+    var storage = layer.publish(outputs, 0, storage_shape, context)
+    _ = outputs^
+    _ = layer^
+    var output = storage if total > 0 else device_new(
+        py_item(entries, nk[].k_module), py_item(py_fields(storage), nk[].k_h), [0, out_width], storage, context)
     if wrote != total * out_width:
         raise Error("RuntimeError: MLP sessions returned an invalid output count")
     _ = values

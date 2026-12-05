@@ -52,7 +52,7 @@ from xtrees.api_kernels import (
 from xtrees.glue_abi import XtOwned
 from xtrees.xtrees_api_run import _count
 from xtrees.glue_runs import (
-    XTREES_DEVICE_OPS, accumulate_run, accumulate_cols_run, accumulate_onehot_run, accumulate_rows_run,
+    XTREES_DEVICE_OPS, XTREES_FAST_SWITCHES, accumulate_run, accumulate_cols_run, accumulate_onehot_run, accumulate_rows_run,
     apply_run, argmax_rows_run, bag_rows_run, binary_proba_run, class_counts_run, class_priors_run,
     complement_pairs_run, count_equal_run, count_rows_run, dart_rescale_run, dart_thresholds_run,
     device_folds_run, exact_sum_run, fill_class_major_f64_run, gather_f32_run, gather_i32_run,
@@ -858,48 +858,24 @@ def column_f64_binding(src: PythonObject, dst: PythonObject, params: PythonObjec
     return PythonObject(n)
 
 
-#: lane/apple-fast-trees-ensembles (2026-10-02): the build-time FAST switches
-#: of python/mojolearn/_expansion_trees.py as a bit set, filled only in the
-#: FAST + Apple build; 0 in every other build, so IDENTICAL and the other
-#: vendors never see a switch. Default ON in FAST + Apple since the M3 A/B
-#: (lane/apple-fast-trees-ensembles 09a978f4c, n=1, quality identical in every
-#: pair): native splits istella stacking-clf -5.1%, stacking-reg -2.9%,
-#: calibrated -9.6%, ovr -2.2%, multioutput-clf -5.9%; ada session taxi
-#: adaboost-clf -9.0%, adaboost-reg -42%; session share on top adaboost-clf
-#: -22%. `-D MOJOLEARN_TE_<NAME>_OFF` turns one off; the old `-D
-#: MOJOLEARN_TE_<NAME>` is harmless. The AdaBoost data session itself is no
-#: longer a switch (lane m1-followups-misc: every build opens it; bits 2 and
-#: 128 are always 0), only SHARE is.
-comptime _XT_FAST_APPLE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+#: THE FAST SWITCH WORD (`XTREES_FAST_SWITCHES` and the switches it sums: `_XT_FAST_APPLE`, `_XT_NATIVE_SPLITS`,
+#: `_XT_ADA_SESSION_SHARE`, `_XT_AGN_DEVICE_MODEL`) moved with its A/B record to the Python-free
+#: xtrees/glue_runs.mojo (audit lane ATB, wave 6, 2026-12-05), where the glue operation XT_FAST_SWITCHES answers it
+#: to native callers; `fast_switches_binding` below answers the same word to Python. The tombstones of the switches'
+#: deleted arms stay here, where the arms were.
 # TOMBSTONE: MOJOLEARN_TE_NATIVE_SPLITS_OFF (old path of the FAST Apple default, EXP:124 KEPT ed49f2b11; promoted on Apple M3 only, FAST is Apple only so no NVIDIA/AMD A/B is owed) deleted 2026-11-15 by lane/expdel2-08-base; code recoverable at 6037d8cab6.
 # Restore: git apply experiments/removed/MOJOLEARN_TE_NATIVE_SPLITS_OFF.patch; record in docs/TOMBSTONES.md.
-comptime _XT_NATIVE_SPLITS = _XT_FAST_APPLE
 # TOMBSTONE: MOJOLEARN_TE_ADA_SESSION_OFF (escape from the AdaBoost data session) deleted 2026-11-09 by lane/m1-followups-misc; code recoverable at 5b5490960d.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ADA_SESSION_OFF.patch
 # TOMBSTONE: MOJOLEARN_TE_ADA_SESSION_SHARE_OFF (old path of the FAST Apple default, EXP:123 KEPT ed49f2b11; promoted on Apple M3 only, FAST is Apple only so no NVIDIA/AMD A/B is owed) deleted 2026-11-15 by lane/expdel2-08-base; code recoverable at 1eebdbdc8f.
 # Restore: git apply experiments/removed/MOJOLEARN_TE_ADA_SESSION_SHARE_OFF.patch; record in docs/TOMBSTONES.md.
-comptime _XT_ADA_SESSION_SHARE = _XT_FAST_APPLE
 # TOMBSTONE: MOJOLEARN_IDN_ADA_SESSION_OFF (`_XT_IDN_ADA_SESSION`, bit 128: the IDENTICAL escape from the AdaBoost data
 # session; the session moved no bit) deleted 2026-11-09 by lane/m1-followups-misc; code recoverable at 5b5490960d.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ADA_SESSION_OFF.patch
-#: fam2-forests (2026-10-04), an IDENTICAL GPU build's switch (bit 64, every
-#: vendor; never the host column; fast NVIDIA/AMD too since lane care-2-trees, 2026-12-02): Kernel and Permutation SHAP over one of
-#: this library's flat forests evaluate the model on the device
-#: (xtrees/agnostic_device.mojo MOJOLEARN_IDN_SHAP_DEVICE_MODEL). Moves no
-#: bit. `-D MOJOLEARN_IDN_SHAP_DEVICE_MODEL_OFF` clears it.
-comptime _XT_AGN_DEVICE_MODEL = XTREES_DEVICE_OPS and agn_dev.AGN_IDN_DEVICE_MODEL
 # TOMBSTONE: MOJOLEARN_KSHAP_FAST_DEVICE_MODEL (never measured, deleted) deleted 2026-11-09 by e2adeea367; code
 # recoverable at f59d913b0b. Same commit: its twin MOJOLEARN_PSHAP_FAST_DEVICE_MODEL (bits 1024 / 2048, always 0 now); the
 # model-route exports below compile under bit 64 alone.
 # Restore: git apply experiments/removed/MOJOLEARN_KSHAP_FAST_DEVICE_MODEL.patch
-comptime XTREES_FAST_SWITCHES = (
-    (1 if _XT_NATIVE_SPLITS else 0)
-    + (4 if _XT_ADA_SESSION_SHARE else 0)
-    + (8 if agn_dev.KSHAP_FAST_BATCH else 0)
-    + (16 if agn_dev.AGN_IDN_SYN_POOL else 0)
-    + (32 if agn_dev.PSHAP_DELTA else 0)
-    + (64 if _XT_AGN_DEVICE_MODEL else 0)
-)
 
 
 def fast_switches_binding() raises -> PythonObject:

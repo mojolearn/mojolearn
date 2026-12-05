@@ -88,6 +88,7 @@ from bindings.score_entries_host_pack import (
 from bindings.py_balanced import py_setattr
 from metrics.host.cluster_entry_host import (
     METRICS_CLUSTER_HOST_API, metrics_cluster_host_run, metrics_cluster_host_v1, metrics_silhouette_host_run,
+    metrics_confusion_host_run,
 )
 from core.metrics_cluster_table import (
     CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_HOMOGENEITY,
@@ -456,6 +457,32 @@ def log_loss_binding(
 # metrics/host/cluster_entry_host.mojo `metrics_confusion_host_run` / `metrics_prf_host_run` are these exports'
 # bodies moved unchanged) deleted 2026-12-04 by lane FW-MS wave 6; code recoverable at e8c4873f16.
 # Restore: git show e8c4873f16:bindings/_mojolearn_metrics_host.mojo
+# Audit AMS (wave 6): the host `confusion_matrix` export is registered again below, because a caller still reads it
+# by name (python/mojolearn/tests/test_cpu_training_e2.py `_METRICS_THREADS_CODE`, the host thread-count check). It
+# is the old export's UNPACK and words over the one moved body (`metrics_confusion_host_run`); the door still calls
+# the table. `precision_recall_fscore` has no remaining by-name reader and stays deleted.
+
+
+def confusion_matrix_binding(
+    true_addr: PythonObject, pred_addr: PythonObject, out_addr: PythonObject, params: PythonObject,
+) raises -> PythonObject:
+    """Confusion counts on the host. `params`: `0 n, 1 n_classes,
+    2 normalization`; normalization 0 writes Int64 counts, 1 (true), 2
+    (pred) and 3 (all) write Float32 ratios. Returns `k * k`."""
+    _want(String("confusion_matrix"), params, 3)
+    var n = _index(params[0])
+    var k = _index(params[1])
+    var normalization = _index(params[2])
+    var address = _index(out_addr)
+    # The old export's order: the null-output refusal before the label addresses are read (the body repeats it).
+    if address == 0:
+        raise Error("confusion_matrix: null output")
+    var true_word = _index(true_addr)
+    var pred_word = _index(pred_addr)
+    var cells = 0
+    with GILReleased(Python()):
+        cells = metrics_confusion_host_run(true_word, pred_word, n, k, normalization, address)
+    return PythonObject(cells)
 
 
 # TOMBSTONE: the by-name `kl_divergence` export (made unnecessary: the door calls CLUSTER_OP_KL_DIVERGENCE of the cluster table, metrics/host/cluster_entry_host.mojo) deleted 2026-12-04 by lane typed-core-L8 wave 4f; code recoverable at 718b093a26.
@@ -556,7 +583,9 @@ def build__mojolearn_metrics_host() -> PythonObject:
         module.def_function[silhouette_binding]("silhouette")
         module.def_function[rand_score_binding]("rand_score")
         module.def_function[log_loss_binding]("log_loss")
-        # confusion_matrix, precision_recall_fscore: deleted (lane FW-MS wave 6; CLUSTER_OP_CONFUSION / CLUSTER_OP_PRF)
+        # precision_recall_fscore: deleted (lane FW-MS wave 6; CLUSTER_OP_PRF). confusion_matrix: registered again
+        # (audit AMS, wave 6: a by-name reader remains), over the moved body.
+        module.def_function[confusion_matrix_binding]("confusion_matrix")
         # `umap_numeric_mode` stays registered here as the tier read-back alias the GPU binding keeps; the
         # UMAP entries left with their bodies for bindings/_mojolearn_umap_host.mojo (lane binding-split-3).
         module.def_function[entry_numeric_mode]("umap_numeric_mode")

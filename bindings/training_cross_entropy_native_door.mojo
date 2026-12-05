@@ -9,7 +9,7 @@ from bindings.optimizer_admission_door import opt_value, opt_numpy
 from bindings.optimizer_public_door import tensor_view, new_array, refuse_kwargs
 from bindings.tensor_view import TensorView, base_format
 from training.optimizer_input_plan import optimizer_contiguous_address
-from bindings.optimizer_device_native_door import device_entries, device_shape, device_allocate, shape_count, device_float32
+from bindings.optimizer_device_native_door import device_entries, device_shape, shape_count, device_float32, DeviceLayerCall
 from bindings.training_embedding_native_door import embedding_indices, embedding_leaves, embedding_native_call, embedding_int_list
 from bindings.training_scalar_native_door import training_scalar_number, training_scalar_float
 from bindings.training_loss_options_unpack import loss_truth, loss_reduction
@@ -149,14 +149,14 @@ def training_cross_entropy(values: PythonObject, entries: PythonObject, context:
             row_loss = new_array([rows], "<f4")
             row_address = row_loss._addr
         # Optional, not a PythonObject(None) sentinel (modular/modular#7546).
+        # lane typed-core-L11 wave 6 (FW-OPT2): a device gradient is allocated in the operation's RUN below (was
+        # `device_allocate` here: provider resolution, GIL release and owner publication before the operation).
         var gradient = Optional[PythonObject]()
-        if device:
+        if not device:
             if want_grad:
-                gradient = device_allocate(native, shape, context)
-        elif want_grad:
-            gradient = new_array(shape, "<f4")
-        else:
-            gradient = new_array([1], "<f4")
+                gradient = new_array(shape, "<f4")
+            else:
+                gradient = new_array([1], "<f4")
         var ignored = training_scalar_number(values[2], nk[].k_cross_entropy, context, True)
         var divisor = training_scalar_number(PythonObject(0) if values[5] is None else values[5], nk[].k_cross_entropy, context, True)
         # lane typed-core-L8 wave 4f: the typed tables (the host route PRIM_CE_LOSS of the primitive table, the device
@@ -170,9 +170,23 @@ def training_cross_entropy(values: PythonObject, entries: PythonObject, context:
         var rows_address = Int(py=row_address)
         var targets_address = Int(py=targets[1])
         var keep = List[List[Float32]]()
-        if device:
-            var output_handle = py_item(fields, nk[].k_h) if not gradient else py_item(py_fields(gradient.value()), nk[].k_h)
-            ints.append(Int(py=output_handle))
+        if device and want_grad:
+            # lane typed-core-L11 wave 6 (FW-OPT2): the gradient's allocation and OPT_NATIVE_CE_LOSS_DEV are one RUN
+            # (training/optimizer_device_run.mojo `optimizer_device_layer_run`, through `DeviceLayerCall`) under one
+            # GIL release, the gradient handle written into the output word by RUN; published after it under a
+            # native lease.
+            var slots: List[Int] = [len(ints)]
+            ints.append(-1)
+            ints.append(Int(py=py_item(fields, nk[].k_h)))
+            var counts: List[Int] = [shape_count(shape)]
+            var layer = DeviceLayerCall(native, OPT_NATIVE_CE_LOSS_DEV)
+            var outputs = layer.run(counts, slots, [loss_address, rows_address, targets_address], ints, floats)
+            gradient = layer.publish(outputs, 0, shape, context)
+            _ = outputs^
+            _ = layer^
+        elif device:
+            # no gradient: the output word is the logits' own handle, as before
+            ints.append(Int(py=py_item(fields, nk[].k_h)))
             ints.append(Int(py=py_item(fields, nk[].k_h)))
             _ = training_optimizer_call(entries, OPT_NATIVE_CE_LOSS_DEV, [loss_address, rows_address, targets_address],
                                         ints, floats)

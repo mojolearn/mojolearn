@@ -122,6 +122,14 @@ comptime _I_XSTD = 4
 comptime _I_YSTD = 5
 comptime _I_XLOAD = 8
 comptime _I_XROT = 10
+#: MEMBER_OP_IMPORT, family-local `call.flags` bit read with MEMBER_IMPORT_DONE (wave 6 lane ANC; set only by the
+#: public queries' hold miss, providers/python/member_pls_boundary_door.mojo `pls_query_state`): A QUERY STATE.
+#: Only the X mean (every query reads it) must be held; coef_, the target mean and the X / target std may be
+#: absent (a block no query of that call reads, absent or not admissible), each of its fitted size when present.
+#: An absent block exports empty (rows 0); the adapter's hold never serves a query that reads it from this state,
+#: and `_block` refuses it should any caller try. Off (fit, every META import): coef_, the target mean, the X mean
+#: and std must be whole, as before.
+comptime PLS_IMPORT_QUERY = 1125899906842624
 
 
 struct PlsMemberSlot(Copyable, Movable, Defaultable):
@@ -616,6 +624,18 @@ def _import(slot: _SlotP, call: _CallP) raises:
         raise Error("member ABI: a fitted PLS state needs its scalars block")
     var p = Int(slot[].scalars[1])
     var q = Int(slot[].scalars[2])
+    if (call[].flags & PLS_IMPORT_QUERY) != 0:
+        # A QUERY STATE: the X mean whole; every other checked block absent or of its fitted size.
+        var coef_held = len(slot[].blocks[_I_COEF]) > 0
+        if (p < 1 or len(slot[].blocks[_I_XMEAN]) != p
+                or (coef_held and (slot[].rows[_I_COEF] != q or slot[].cols[_I_COEF] != p))
+                or (len(slot[].blocks[_I_YMEAN]) > 0 and len(slot[].blocks[_I_YMEAN]) != q)
+                or (len(slot[].blocks[_I_XSTD]) > 0 and len(slot[].blocks[_I_XSTD]) != p)
+                or (len(slot[].blocks[_I_YSTD]) > 0 and len(slot[].blocks[_I_YSTD]) != q)):
+            raise Error("member ABI: a fitted PLS state needs coef (targets x features), the target mean and the X "
+                + "mean and std")
+        slot[].fitted = True
+        return
     if (slot[].rows[_I_COEF] != q or slot[].cols[_I_COEF] != p or len(slot[].blocks[_I_YMEAN]) != q
             or len(slot[].blocks[_I_XMEAN]) != p or len(slot[].blocks[_I_XSTD]) != p):
         raise Error("member ABI: a fitted PLS state needs coef (targets x features), the target mean and the X "

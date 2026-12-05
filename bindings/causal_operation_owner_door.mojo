@@ -623,6 +623,13 @@ comptime CAUSAL_ENTRY_FORWARD15 = "forward15"
 comptime CAUSAL_ENTRY_RESIDENT = "resident"
 comptime CAUSAL_ENTRY_RESIDENT_VENDOR = "resident_vendor"
 comptime CAUSAL_ENTRY_PROGRAM_READ = "program_read"
+# The GPU Transformer block image's arithmetic profile label (str) and its
+# changed flag (bool), read ONCE at admission from the image's exports of the
+# same names (audit lane ALM, wave 6; before: the export function objects were
+# kept here and called by name, boxed, by every resident route check, i.e. per
+# public forward).
+comptime CAUSAL_ENTRY_PROFILE = "transformer_arithmetic_profile"
+comptime CAUSAL_ENTRY_PROFILE_CHANGED = "transformer_arithmetic_profile_changed"
 
 
 def causal_entry_is_plain(name: String) -> Bool:
@@ -632,7 +639,8 @@ def causal_entry_is_plain(name: String) -> Bool:
         or name == CAUSAL_ENTRY_MODE or name == CAUSAL_ENTRY_VENDOR
         or name == CAUSAL_ENTRY_BLOCK_SESSION or name == CAUSAL_ENTRY_FORWARD15
         or name == CAUSAL_ENTRY_RESIDENT or name == CAUSAL_ENTRY_RESIDENT_VENDOR
-        or name == CAUSAL_ENTRY_PROGRAM_READ)
+        or name == CAUSAL_ENTRY_PROGRAM_READ or name == CAUSAL_ENTRY_PROFILE
+        or name == CAUSAL_ENTRY_PROFILE_CHANGED)
 
 
 def causal_pin_entries(mut mods: NativeModules, fields: PythonObject, entries: PythonObject) raises:

@@ -44,10 +44,13 @@ from bindings.py_balanced import py_item
 from bindings.operation_names_linops import (
     LINOPS_OPN_FAMILY_LIN_QR, LINOPS_OPN_FAMILY_LIN_EIGH, LINOPS_OPN_FAMILY_LIN_SVDVALS, LINOPS_OPN_FAMILY_LIN_SVD)
 from bindings.linalg_dev_arrays_unpack import (
-    lin_train_device, lin_is_device_array, lin_dev_device, lin_dev_entries, lin_dev_operand, lin_dev_new,
-    lin_dev_handle,
+    lin_train_device, lin_is_device_array, lin_dev_device, lin_dev_entries, lin_dev_operand, lin_dev_call,
 )
-from bindings.linalg_ops_lowbit_door import lin_call
+from bindings.linalg_ops_lowbit_door import lin_call, lin_provider
+from bindings.linalg_dev_out_run import lin_kit_train_output_run
+from bindings.optimizer_device_array_door import DeviceOutputLeases, shape_count
+from bindings.optimizer_descriptor_boundary_door import optimizer_provider_entries, optimizer_driver
+from bindings.optimizer_keys_unpack import optimizer_keys
 from bindings.linalg_ops_lowbit_run import LIN_OP_SVDVALS_DEV, LIN_OP_QR_R_DEV, LIN_OP_SVDVALS, LIN_OP_QR_R
 from core.train_dev_pool import TRAIN_DEV_F32
 
@@ -294,11 +297,21 @@ def _lin_pack_vector(mut kit: LinKit, m: Int, length: Int, src: LinSource, entri
 def _lin_dev_out(mut kit: LinKit, m: Int, dims: List[Int], entries: PythonObject, held: PythonObject) raises -> PythonObject:
     """PACK: a new float32 TrainDeviceArray of `dims` (one training pool handle, `lin_dev_new`) holding matrix m's
     words; a device matrix is copied device to device, a host one (a small host-made result) uploaded once."""
-    var out = lin_dev_new(entries, held, dims, TRAIN_DEV_F32)
-    var handle = lin_dev_handle(out)
+    # lane typed-core-L11 wave 6 (FW-OPT2): the allocation and the copy are one RUN
+    # (bindings/linalg_dev_out_run.mojo `lin_kit_train_output_run`) under one GIL release; was `lin_dev_new`
+    # (provider resolution, GIL release, owner publication) then the copy's release. The handle is published after
+    # it under a native lease, as `lin_dev_new` published it (the training binding of `entries`, context held[1]).
+    var nk = optimizer_keys()
+    var provider = optimizer_provider_entries(entries)
+    var driver = optimizer_driver(provider)
+    var count = shape_count(dims)
+    var handle = -1
     var py = Python()
     with GILReleased(py):
-        kit.to_train(m, handle)
+        handle = lin_kit_train_output_run(kit, m, driver, count)
+    var outputs = DeviceOutputLeases(driver, [handle])
+    var out = outputs.publish(0, py_item(entries, nk[].k_module), dims, held[1])
+    _ = provider
     return out
 
 
@@ -678,7 +691,6 @@ def _lin_decomp_dev(operation: Int, args: PythonObject, device: FunctionDevice, 
         # as `lin_svdvals_of`: a wide A's values are A^T's, transposed by the entry on the device
         var wide = rows < cols
         var n_values = rows if wide else cols
-        var out = lin_dev_new(entries, held, [n_values], TRAIN_DEV_F32)
         var params = List[Int]()
         if wide:
             params.append(cols)
@@ -687,7 +699,15 @@ def _lin_decomp_dev(operation: Int, args: PythonObject, device: FunctionDevice, 
         else:
             params.append(rows)
             params.append(cols)
-        _ = lin_call(context, LIN_OP_SVDVALS_DEV, [a.handle, lin_dev_handle(out)], params)
+        # lane typed-core-L11 wave 6 (FW-OPT2): the values' allocation and the entry in one RUN (`lin_dev_call`); was
+        # `lin_dev_new`, then `lin_call`.
+        var shapes: List[List[Int]] = [List[Int](length=1, fill=n_values)]
+        var dtypes: List[Int] = [TRAIN_DEV_F32]
+        var slots: List[Int] = [1]
+        var addresses: List[Int] = [a.handle, -1]
+        var outs = lin_dev_call(entries, held, lin_provider(context), LIN_OP_SVDVALS_DEV, shapes, dtypes, slots,
+                                addresses, params)
+        var out = outs[0]
         return out
     if operation == LINOPS_OPN_FAMILY_LIN_EIGH:
         var lower = _lin_eigh_admit(args[1], rows, cols)
@@ -696,9 +716,16 @@ def _lin_decomp_dev(operation: Int, args: PythonObject, device: FunctionDevice, 
         var mode = _lin_qr_mode(args[1])
         if mode == "r" and rows >= cols:
             _ = _lin_door(device, context)
-            var r = lin_dev_new(entries, held, [cols, cols], TRAIN_DEV_F32)
             # ORDER as qr_r: (a, r_out), params (n_rows, n_cols)
-            _ = lin_call(context, LIN_OP_QR_R_DEV, [a.handle, lin_dev_handle(r)], [rows, cols])
+            # lane typed-core-L11 wave 6 (FW-OPT2): R's allocation and the entry in one RUN (`lin_dev_call`); was
+            # `lin_dev_new`, then `lin_call`.
+            var shapes: List[List[Int]] = [[cols, cols]]
+            var dtypes: List[Int] = [TRAIN_DEV_F32]
+            var slots: List[Int] = [1]
+            var addresses: List[Int] = [a.handle, -1]
+            var outs = lin_dev_call(entries, held, lin_provider(context), LIN_OP_QR_R_DEV, shapes, dtypes, slots,
+                                    addresses, [rows, cols])
+            var r = outs[0]
             return r
         if mode == "reduced" and _lin_tsqr_on(rows, cols):
             return _lin_qr_tsqr_dev(src, device, entries, held, context)

@@ -20,6 +20,9 @@ is not published (admit answers False and the caller keeps its door).
     labels through the label hook (`member_labels_take`).
   * `discriminant_member_state` (UNPACK): a member state from a fitted
     estimator.
+  * `discriminant_query_state` (UNPACK): an LDA public query's hold-miss
+    state, the block group that query reads (and the others when they can
+    be admitted).
 
 SERIAL BY NATURE: one member's admission or publication (field reads and
 one copy per fitted block); a caller runs its members in parallel.
@@ -44,7 +47,7 @@ from core.hostptr import f32_ptr
 from core.discriminant_member import (
     DA_KIND_LDA, DA_KIND_QDA, DA_PARAM_HEAD, DA_BLOCK_MEANS, DA_BLOCK_PRIORS, DA_BLOCK_XBAR, DA_BLOCK_COEF,
     DA_BLOCK_INTER, DA_BLOCK_SCAL, DA_BLOCK_EVR, DA_BLOCK_COV, DA_BLOCK_PAIR_COEF, DA_BLOCK_PAIR_INTER,
-    DA_BLOCK_ROT, DA_BLOCK_LOGC, DA_BLOCK_ROTATIONS, DA_BLOCK_SCALINGS, discriminant_kind_published,
+    DA_BLOCK_ROT, DA_BLOCK_LOGC, DA_BLOCK_ROTATIONS, DA_BLOCK_SCALINGS, DA_IMPORT_QUERY, discriminant_kind_published,
 )
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free,
@@ -265,12 +268,142 @@ def _native_int(fields: PythonObject, name: String, who: String) raises -> Int:
     return Int(py=value)
 
 
+#: The LinearDiscriminantAnalysis block groups a public query reads (wave 6 lane ANC; the old door's per-call reads,
+#: f2ed0dbf1e bindings/prep_classify_native_door.mojo): predict, predict_proba, predict_log_proba,
+#: predict_joint_log_proba, score and decision_function with more than two classes read `_coef` and `_inter`
+#: (`_score_attrs` :186-190); decision_function with two classes reads coef_ and intercept_ (`_decision_function`
+#: :432-433, `_sized_attr`); transform reads xbar_ and `_scal_full` (`_lda_transform` :1174-1175, `_sized_attr`).
+#: No field is read by every query. The adapter's hold keys each group as one pair of extras
+#: (da_member_public_door.mojo `_da_hold`).
+comptime DA_GROUP_SCORE = 0
+comptime DA_GROUP_PAIR = 1
+comptime DA_GROUP_TRANSFORM = 2
+comptime DA_GROUPS = 3
+
+
+def _lda_query_value(fields: PythonObject, name: String, words: Int, required: Bool,
+    context: PythonObject) raises -> PythonObject:
+    """One fitted block of an LDA query import. `required` (the query reads it): the old door's read, in its words
+    and order: `fields[name]` (absent: its KeyError), `f32_input`, then (`words` > 0) `_sized_attr`'s size refusal.
+    Not required: None when it is absent, not admissible or not of `words` words (nothing refused: no query of
+    this call reads it; the state then does not hold its group). `words` 0: the size is checked by the caller."""
+    if required:
+        var value = f32_input(fields[PythonObject(name)], context)
+        if words > 0 and Int(py=value.size) != words:
+            raise Error("ValueError: LinearDiscriminantAnalysis " + name + " does not hold its fitted size")
+        return value
+    if not py_contains(fields, PythonObject(name)):
+        return PythonObject(None)
+    try:
+        var value = f32_input(fields[PythonObject(name)], context)
+        if words <= 0 or Int(py=value.size) == words:
+            return value
+        return PythonObject(None)
+    except:
+        return PythonObject(None)
+
+
+def _lda_query_import(plan: MemberPlan, mut call: MemberCall, value: PythonObject, block: Int, rows: Int,
+    cols: Int) raises:
+    """One admitted block copied into the state (the member copies the words before `value` is released)."""
+    call.block = block
+    call.flags = 0
+    call.x = MemberMatrix(Int(py=classical_address(value)), rows, cols)
+    _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    _ = value  # read by address inside the call above
+
+
+def discriminant_query_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, need: Int) raises -> Int:
+    """UNPACK of a LinearDiscriminantAnalysis public query's hold miss (wave 6 lane ANC; the caller is
+    da_member_public_door.mojo `_da_hold`; it frees nothing: a raise frees the state here). A new member state
+    (DA_IMPORT_QUERY) holding the block group `need` (DA_GROUP_*) read as the old door read it for that query (its
+    reads, refusals and words: `_lda_query_value`), plus each other group that is present and admissible, so that
+    a query of another kind is served by the same state; nothing is refused for those, an inadmissible one is not
+    held (its block exports empty, the adapter neither re-points nor keys it, and the query that reads it imports
+    once, then, in the old words). Before, one import required every group for every query: a predict refused an
+    absent or NaN xbar_ / `_scal_full`, a transform an absent `_inter`, though the old queries never read them.
+    The class count word: `_inter`'s size when the scoring group is held (as before); 2 for the two-class decision
+    (its own `len(classes_)`, read by the caller); else 2, a word no query of that state reads (it holds neither
+    the scoring nor the pair rows). `_max_components` / `_rank`: as lane ANB read them (Int() as the old transform,
+    0 when absent or not convertible; the public transform reads them itself before the hold)."""
+    var who = String("LinearDiscriminantAnalysis")
+    var d = _native_int(fields, "n_features_in_", who)
+    var score = need == DA_GROUP_SCORE
+    var pair = need == DA_GROUP_PAIR
+    var project = need == DA_GROUP_TRANSFORM
+    var K = 2
+    # The scoring group, `_coef` then `_inter` (the old `_score_attrs` order); its size words from `_inter`.
+    var coef = _lda_query_value(fields, "_coef", 0, score, context)
+    var inter = PythonObject(None)
+    if coef is not None:
+        inter = _lda_query_value(fields, "_inter", 0, score, context)
+    var scored = False
+    if inter is not None:
+        var classes = Int(py=inter.size)
+        if score and (d < 1 or classes < 2):
+            raise Error("ValueError: " + who + " does not hold a fitted state")
+        if score and Int(py=coef.size) != classes * d:
+            raise Error("ValueError: " + who + " _coef does not hold its fitted size")
+        # optional: whole, and (for the two-class decision) of its two classes
+        scored = score or (classes >= 2 and Int(py=coef.size) == classes * d and (not pair or classes == 2))
+        if scored:
+            K = classes
+    # The pair rows: the two-class decision's (`_sized_attr` of coef_ (d words), intercept_ (1)); optional only
+    # beside a held two-class scoring group.
+    var pcoef = PythonObject(None)
+    var pinter = PythonObject(None)
+    if pair or (scored and K == 2):
+        pcoef = _lda_query_value(fields, "coef_", d, pair, context)
+        if pcoef is not None:
+            pinter = _lda_query_value(fields, "intercept_", 1, pair, context)
+    var paired = pcoef is not None and pinter is not None
+    # The transform's records (`_sized_attr` of xbar_ (d words), `_scal_full` (d x d)).
+    var xbar = _lda_query_value(fields, "xbar_", d, project, context)
+    var scal = PythonObject(None)
+    if xbar is not None:
+        scal = _lda_query_value(fields, "_scal_full", d * d, project, context)
+    var projected = xbar is not None and scal is not None
+    var rank = 0
+    var components = 0
+    if py_contains(fields, "_max_components"):
+        try:
+            components = Int(py=fields[PythonObject("_max_components")])
+        except:
+            components = 0
+    if py_contains(fields, "_rank"):
+        try:
+            rank = Int(py=fields[PythonObject("_rank")])
+        except:
+            rank = 0
+    var scalars: List[Float64] = [Float64(d), Float64(K), Float64(rank), Float64(components)]
+    var call = member_new(plan)
+    try:
+        if scored:
+            _lda_query_import(plan, call, coef, DA_BLOCK_COEF, K, d)
+            _lda_query_import(plan, call, inter, DA_BLOCK_INTER, 1, K)
+        if paired:
+            _lda_query_import(plan, call, pcoef, DA_BLOCK_PAIR_COEF, 1, d)
+            _lda_query_import(plan, call, pinter, DA_BLOCK_PAIR_INTER, 1, 1)
+        if projected:
+            _lda_query_import(plan, call, xbar, DA_BLOCK_XBAR, 1, d)
+            _lda_query_import(plan, call, scal, DA_BLOCK_SCAL, d, d)
+        call.block = MEMBER_BLOCK_SCALARS
+        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
+        call.flags = MEMBER_IMPORT_DONE | DA_IMPORT_QUERY
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    except error:
+        member_free(plan, call)
+        raise error
+    _ = len(scalars)
+    return call.state
+
+
 def discriminant_member_state(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
-    plan: MemberPlan, query: Bool = False) raises -> Int:
+    plan: MemberPlan) raises -> Int:
     """UNPACK: a new member state holding the fitted attributes of `model`.
-    The caller frees it (`member_free`). `query` True (the public queries'
-    hold miss, da_member_public_door.mojo `_da_hold`): LDA's `_max_components`
-    and `_rank` are read as the old door read them (below)."""
+    The caller frees it (`member_free`). The META callers' import (every
+    block whole); QDA's public hold miss too. An LDA public query's miss is
+    `discriminant_query_state`."""
     if not discriminant_kind_published(plan.kind):
         raise Error("ValueError: mojolearn: Discriminant member kind " + String(plan.kind) + " is not published")
     var who = _kind_name(plan.kind)
@@ -287,26 +420,7 @@ def discriminant_member_state(model: PythonObject, fields: PythonObject, context
     var solver = Int(plan.params[1])
     var rank = d
     var components = 0
-    if lda and query:
-        # wave 6 lane ANB: the old predict / decision_function (f2ed0dbf1e bindings/prep_classify_native_door.mojo
-        # `_score_attrs` :155-199, `_decision_function` :418-450) never read `_max_components` / `_rank`; the old
-        # transform read them per call with Int() (`_lda_transform` :1171), which the public transform still does
-        # before the hold (da_member_public_door.mojo `da_public_transform`). Before, the import refused any value
-        # that is not a native int (a NumPy integer, after a load) for every query. Now: Int() as the old
-        # transform, 0 when absent or not convertible (the transform's own read refuses that first).
-        if py_contains(fields, "_max_components"):
-            try:
-                components = Int(py=fields[PythonObject("_max_components")])
-            except:
-                components = 0
-        if py_contains(fields, "_rank"):
-            try:
-                rank = Int(py=fields[PythonObject("_rank")])
-            except:
-                rank = 0
-        else:
-            rank = 0
-    elif lda:
+    if lda:
         components = _native_int(fields, "_max_components", who) if py_contains(fields, "_max_components") else 0
         rank = _native_int(fields, "_rank", who) if py_contains(fields, "_rank") else 0
     var scalars: List[Float64] = [Float64(d), Float64(K), Float64(rank), Float64(components)]

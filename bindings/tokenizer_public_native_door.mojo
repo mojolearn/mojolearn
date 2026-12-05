@@ -794,22 +794,26 @@ def _bpe_adopt(tokenizer: PythonObject, handle: PythonObject, source: PythonObje
     # routes on the handle flag it already downcasts: no added lookup per call.
     owner[].gpu_only = device == DEVICE_GPU
     # TOK_GPU_OP_BPE_LOAD (lane FW-LM2 wave 6; was the by-name `bpe_gpu_load` with a Python str, its
-    # handle object kept in the tokenizer's `_gpu` field): the device tables live on the handle,
-    # released with it (`BpeHandle.__del__`), or here when the handle is adopted again (where the
-    # replaced `_gpu` object was dropped).
-    var former = owner[].gpu_table
-    var former_entry = owner[].gpu_entry
-    owner[].gpu_table = 0
+    # handle object kept in the tokenizer's `_gpu` field): the device tables live on the handle and
+    # are released with it (`BpeHandle.__del__`), never earlier. A handle adopted again without
+    # device='gpu' (the private `_adopt`, DEVICE_INSTALL) keeps its tables until it goes, as the old
+    # `_gpu` object lived as long as the tokenizer holding it: another tokenizer sharing this handle
+    # may be inside a GPU call with the GIL released (audit ALM2: the adopt freed them under it).
+    # A fresh device load replaces a former table only after it succeeded (unreachable from a
+    # public constructor, whose handle is always new).
     if device == DEVICE_GPU:
         _bpe_gpu_ready(context)
         var entry = TOKENIZER_PUBLIC_CONNECTION.get_or_create_ptr()[].bpe_gpu_entry
-        owner[].gpu_table = _bpe_gpu_load(entry, text)
+        var loaded = _bpe_gpu_load(entry, text)
+        var former = owner[].gpu_table
+        var former_entry = owner[].gpu_entry
+        owner[].gpu_table = loaded
         owner[].gpu_entry = entry
-    if former != 0:
-        var addresses: Array[Int, 1] = [former]
-        var ints: Array[Int, 0] = []
-        var floats: Array[Float64, 0] = []
-        _ = entry_ref_call(former_entry, TOK_GPU_OP_BPE_FREE, addresses, ints, floats)
+        if former != 0:
+            var addresses: Array[Int, 1] = [former]
+            var ints: Array[Int, 0] = []
+            var floats: Array[Float64, 0] = []
+            _ = entry_ref_call(former_entry, TOK_GPU_OP_BPE_FREE, addresses, ints, floats)
     # `_gpu` stays a state field (None): the device tables are the handle's now
     py_setitem(fields, "_gpu", PythonObject(None))
     # TOMBSTONE (lane FW-LM2 wave 6): the fast provider arm of BpeTokenizer (`bpe_fast_load` here, its

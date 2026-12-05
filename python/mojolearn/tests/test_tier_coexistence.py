@@ -27,7 +27,10 @@ REGISTERING = {
     "_mojolearn_mamba": "_Mamba1DecodeSession",
     "_mojolearn_transformer": "_TransformerDecodeSession",
     "_mojolearn_byte_lm": "_ByteLMSession",
-    "_mojolearn_x_tokenizer": "_GpuBpeHandle",
+    # The GPU tokenizer registers no type since its handles moved into its native entry (lane FW-LM2,
+    # audit ALM2, wave 6); its two tiers must still load side by side, each with its own module
+    # function (and its own entry slot), so the row names the function each tier registers.
+    "_mojolearn_x_tokenizer": "x_tokenizer_numeric_mode",
     "_mojolearn_x_fft": "_XFftShtLease",  # lane fft-2: the spherical transforms' device-table lease owner
 }
 

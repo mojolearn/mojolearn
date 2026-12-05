@@ -30,10 +30,8 @@ from bindings.py_balanced import py_call, py_get, py_setitem, py_type, py_item, 
 from bindings.optimizer_keys_unpack import optimizer_keys
 from bindings.optimizer_admission_door import opt_value, opt_scalar, opt_exact, opt_numpy
 from bindings.py_cpython_table import cpython_table
-from bindings.optimizer_device_native_door import device_entries, device_allocate, shape_count
-from bindings.optimizer_descriptor_boundary_door import optimizer_provider_entries
+from bindings.optimizer_device_native_door import device_entries, shape_count, DeviceLayerCall, DeviceOutputLeases
 from bindings.training_layers_device_unpack import _dev_fields
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_execute
 from training.optimizer_native_api import OPT_NATIVE_NEURAL_RNG_DEV
 from bindings.generator_state_native_unpack import generator_fields
 from bindings.generator_state_native_pack import generator_next, generator_construct, generator_snapshot, generator_restore
@@ -395,6 +393,25 @@ def _generator_device_binding(fields: PythonObject, entries: PythonObject, where
                     + "use a Generator with numeric_mode='identical'")
 
 
+def _generator_device_run(layer: DeviceLayerCall, counts: List[Int], slots: List[Int], mut ints: List[Int],
+                          floats: List[Float64]) raises -> DeviceOutputLeases:
+    """The device draw's one RUN (`DeviceLayerCall.run_phased`) with its old refusal words: an allocation failure
+    raised as it is (it was `device_allocate`'s, outside the wrap), a RuntimeError as it is, any other refusal of the
+    admission or the operation as the base Exception type, as the host draw's. Lane typed-core-L11 FW-OPT2."""
+    var phase = 0
+    try:
+        var outputs = layer.run_phased(counts, slots, List[Int](), ints, floats, phase)
+        return outputs^
+    except error:
+        if phase == 1:
+            raise error^
+        var message = String(error)
+        if message.startswith("RuntimeError:"):
+            raise error^
+        # The host draw's refusals are the base Exception type; the same here.
+        raise Error("Exception: " + message)
+
+
 def _generator_device_emit(entries: PythonObject, shape: List[Int], array_fields: PythonObject, kind: Int,
                            offset: PythonObject, seed: PythonObject, stream: PythonObject, a: PythonObject,
                            b: PythonObject, input: PythonObject) raises -> PythonObject:
@@ -412,20 +429,23 @@ def _generator_device_emit(entries: PythonObject, shape: List[Int], array_fields
     var which = py_call(bi.int, stream)
     var pa = py_call(bi.float, a)
     var pb = py_call(bi.float, b)
-    var result = device_allocate(entries, shape, g[].optimizer_context)
+    # lane typed-core-L11 wave 6 (FW-OPT2): the result's allocation and OPT_NATIVE_NEURAL_RNG_DEV are one RUN
+    # (training/optimizer_device_run.mojo `optimizer_device_layer_run`, through `DeviceLayerCall`) under one GIL
+    # release, the result handle written into word 6 by RUN; was `device_allocate` (provider resolution, GIL release,
+    # owner publication) before the operation. An allocation failure keeps its own words and the admission's or the
+    # operation's refusals are wrapped as before (`run_phased`); the result is published after it under a native
+    # lease, then the written count is checked.
     var ints: List[Int] = [count, Int(py=first), Int(py=low), Int(py=high), Int(py=which), kind,
-                           Int(py=py_item(py_fields(result), nk[].k_h)), Int(py=py_item(array_fields, nk[].k_h))]
+                           -1, Int(py=py_item(array_fields, nk[].k_h))]
     var floats: List[Float64] = [Float64(py=pa), Float64(py=pb)]
-    var written = 0
-    try:
-        written = neural_descriptor_execute(optimizer_provider_entries(entries), OPT_NATIVE_NEURAL_RNG_DEV,
-                                            List[Int](), ints, floats)
-    except error:
-        var message = String(error)
-        if message.startswith("RuntimeError:"):
-            raise error^
-        # The host draw's refusals are the base Exception type; the same here.
-        raise Error("Exception: " + message)
+    var counts: List[Int] = [count]
+    var slots: List[Int] = [6]
+    var layer = DeviceLayerCall(entries, OPT_NATIVE_NEURAL_RNG_DEV)
+    var outputs = _generator_device_run(layer, counts, slots, ints, floats)
+    var written = outputs.result
+    var result = layer.publish(outputs, 0, shape, g[].optimizer_context)
+    _ = outputs^
+    _ = layer^
     # The input array owns the handle the call read: keep it past the call.
     _ = input
     _ = array_fields

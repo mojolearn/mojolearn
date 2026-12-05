@@ -21,9 +21,10 @@ from core.base_entry_table import (
     BaseEntryKey, base_table_publish, base_check_spans, base_word, base_entry_vendor,
     BASE_HELPERS_ABI, BH_OP_COUNT,
     BH_CHECK_INDICES_I64, BH_BINCOUNT_I64, BH_REDUCE_STAT, BH_EQUAL_ELEMENTS, BH_GATHER_ROWS_BYTES,
-    BH_ALL_FINITE_F32,
+    BH_ALL_FINITE_F32, BH_GATHER_I32,
 )
 from core.labels_native_device import LabelsDeviceKernels
+from core.msel_helpers_device import msel_gather_device_run
 from core.base_helpers_host import base_helpers_host_dispatch, base_stat_store, gather_rows_bytes_check
 from core.rows_bytes_device import device_gather_rows_bytes
 from core.hotpath_device import (
@@ -101,6 +102,12 @@ def base_helpers_device_dispatch(op: Int, aa: Int, pp: Int) raises -> Int:
         # `all_finite_f32_binding`, unpacked; lane L10, wave 6): the device scan where it covers the call, else
         # the host pass, the same refusal (`LabelsDeviceKernels.finite`, one body).
         return LabelsDeviceKernels.finite(base_word(aa, 0), base_word(pp, 0), False)
+    if op == BH_GATHER_I32:
+        # `gather_i32` as the GPU binding's export runs it (bindings/hotpath_device_door.mojo `gather_i32_binding`,
+        # unpacked; audit lane ATB, wave 6): the device gather `msel_gather_device_run` kind 0, its words;
+        # a [table, codes, dst], p [n_table, n].
+        return msel_gather_device_run(0, base_word(aa, 0), base_word(pp, 0), base_word(aa, 1), base_word(pp, 1),
+                                      base_word(aa, 2))
     # Row means, fold assignment, fold hits and split roles: the host runs,
     # as the GPU binding's Python exports always were.
     return base_helpers_host_dispatch(op, aa, pp)

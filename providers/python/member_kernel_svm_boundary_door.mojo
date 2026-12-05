@@ -362,12 +362,55 @@ def _i32_view(value: PythonObject, name: String, count: Int, context: PythonObje
     return MemberMatrix(Int(py=classical_address(held)), 1, count, MEMBER_I32)
 
 
+def _support_lenient(value: PythonObject, name: String, count: Int, context: PythonObject,
+    pins: PythonObject) raises -> MemberMatrix:
+    """A support index vector no query of this import reads (wave 6 lane ANC): its view when it can be admitted
+    with `count` entries, else an empty view (nothing refused; the state then does not hold it)."""
+    if value is None:
+        return MemberMatrix()
+    try:
+        return _i32_view(value, name, count, context, pins)
+    except:
+        return MemberMatrix()
+
+
+def _prob_words(ab: PythonObject, pairs: Int, strict: Bool, mut prob: List[Float64]) raises -> Bool:
+    """The sigmoid parameters of `_prob_ab` into `prob` (two words per class pair). `strict` (predict_proba /
+    predict_log_proba, the only old queries that read it: f2ed0dbf1e bindings/svc_kernel_query_unpack.mojo
+    :234-240): the old door's reads (`svc_float(ab[i][0])`, `svc_float(ab[i][1])`), their refusals propagated;
+    True. Else (wave 6 lane ANC: predict, decision_function, score, coef_ never read it): False, and `prob`
+    empty, when it cannot be read whole or does not hold one pair per class pair (the state then holds no
+    sigmoid block and a probability query imports once, then, in the old words)."""
+    if strict:
+        prob = List[Float64](length=2 * len(ab), fill=0.0)
+        for q in range(len(ab)):  # driver-loop: over the class pairs (their sigmoid parameters)
+            prob[2 * q] = svc_float(ab[q][0])
+            prob[2 * q + 1] = svc_float(ab[q][1])
+        return True
+    prob = List[Float64]()
+    try:
+        var count = len(ab)
+        if count != pairs:
+            return False
+        var words = List[Float64](length=2 * count, fill=0.0)
+        for q in range(count):  # driver-loop: over the class pairs (their sigmoid parameters)
+            words[2 * q] = svc_float(ab[q][0])
+            words[2 * q + 1] = svc_float(ab[q][1])
+        prob = words^
+        return True
+    except:
+        return False
+
+
 def kernel_svm_member_state(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
-    plan: MemberPlan, query: Bool = False) raises -> Int:
+    plan: MemberPlan, query: Bool = False, proba: Bool = False) raises -> Int:
     """UNPACK: a new member state holding the fitted attributes of `model`.
     The caller frees it (`member_free`). `query` True (the public queries'
     hold miss, kernel_svm_member_public_door.mojo `_ksvm_import`): the float32
-    blocks are admitted without the finite scan (below)."""
+    blocks are admitted without the finite scan (below); with a kernel other
+    than 'precomputed' the support indices are held only when they can be
+    admitted, and `_prob_ab` is read strictly only when `proba` (a probability
+    query), else held only when it can be read (wave 6 lane ANC, below)."""
     var nk = svm_keys()
     # wave 6 lane ANB (`query`): the old queries (f2ed0dbf1e bindings/svc_kernel_query_unpack.mojo
     # `svc_query_unpack` :152-180 `_keep`, bindings/svc_kernel_svr_unpack.mojo `svr_query_unpack` :228-229) read
@@ -391,6 +434,9 @@ def kernel_svm_member_state(model: PythonObject, fields: PythonObject, context: 
     var k = len(svc_field(fields, nk[].k_classes_, "classes_")) if classifier else 0
     var ab = py_get(fields, nk[].k__prob_ab, PythonObject(None)) if classifier else PythonObject(None)
     var probability = ab is not None
+    # wave 6 lane ANC: 'precomputed'-coded (a fingerprint fit too) reads the support indices at every query;
+    # any other kernel never did (`_support_lenient` on the public miss). The kernel code is NEW word 1.
+    var indexed = fp or Int(plan.params[1]) == 4
     var pins = Python.list()
     var machines = 1 if pairs is None else len(pairs)
     var table = List[Float64](length=4 * machines, fill=0.0)
@@ -471,12 +517,12 @@ def kernel_svm_member_state(model: PythonObject, fields: PythonObject, context: 
     elif classifier:
         scalars[6] = svc_float(svc_field(fields, nk[].k__label0, "_label0"))
         scalars[7] = svc_float(svc_field(fields, nk[].k__label1, "_label1"))
-    scalars[8] = 1.0 if probability else 0.0
-    var prob = List[Float64](length=2 * len(ab) if probability else 0, fill=0.0)
+    var prob = List[Float64]()
     if probability:
-        for q in range(len(ab)):  # driver-loop: over the class pairs (their sigmoid parameters)
-            prob[2 * q] = svc_float(ab[q][0])
-            prob[2 * q + 1] = svc_float(ab[q][1])
+        # wave 6 lane ANC: strict for META and for a probability query; a predict / decision / coef_ miss holds
+        # the sigmoid block only when `_prob_ab` reads whole (else the state has none: scalars[8] 0).
+        probability = _prob_words(ab, k * (k - 1) // 2, proba or not query, prob)
+    scalars[8] = 1.0 if probability else 0.0
     var call = member_new(plan)
     try:
         _import(plan, call, MEMBER_BLOCK_SCALARS, MemberMatrix(Int(scalars.unsafe_ptr()), 1, 9, MEMBER_F64))
@@ -493,8 +539,22 @@ def kernel_svm_member_state(model: PythonObject, fields: PythonObject, context: 
                 if not fp:
                     _import(plan, call, _B_MACHINE0 + 1, _f32_view(svc_field(fields, nk[].k_support_vectors_,
                         "support_vectors_"), 2, "support_vectors_", total, cols, context, pins, finite))
-                _import(plan, call, _B_MACHINE0 + 2, _i32_view(svc_field(fields, nk[].k_support_, "support_"),
-                    "support_", total, context, pins))
+                if indexed or not query:
+                    _import(plan, call, _B_MACHINE0 + 2, _i32_view(svc_field(fields, nk[].k_support_, "support_"),
+                        "support_", total, context, pins))
+                else:
+                    # wave 6 lane ANC: not 'precomputed': the old SVC query required support_ to exist
+                    # (`svc_field`, its words) and never read it; the old SVR query never read it at all.
+                    # Held only when it can be admitted (`_support_lenient`); else the state has none (its
+                    # export is empty and the re-point leaves the field as it is).
+                    var support = PythonObject(None)
+                    if classifier:
+                        support = svc_field(fields, nk[].k_support_, "support_")
+                    else:
+                        support = py_get(fields, nk[].k_support_, PythonObject(None))
+                    var view = _support_lenient(support, "support_", total, context, pins)
+                    if view.rows > 0:
+                        _import(plan, call, _B_MACHINE0 + 2, view)
         else:
             for q in range(machines):  # driver-loop: over the class pairs (their fitted machines)
                 var p = pairs[q]
@@ -505,8 +565,15 @@ def kernel_svm_member_state(model: PythonObject, fields: PythonObject, context: 
                     context, pins, finite))
                 _import(plan, call, _B_MACHINE0 + 3 * q + 1, _f32_view(py_item(p, nk[].k_sv), 2,
                     "a pair's support rows", n, cols, context, pins, finite))
-                _import(plan, call, _B_MACHINE0 + 3 * q + 2, _i32_view(py_item(p, nk[].k_support), "a pair's support",
-                    n, context, pins))
+                if indexed or not query:
+                    _import(plan, call, _B_MACHINE0 + 3 * q + 2, _i32_view(py_item(p, nk[].k_support),
+                        "a pair's support", n, context, pins))
+                else:
+                    # wave 6 lane ANC: not 'precomputed': the old query never read a pair's support (:184-188)
+                    var view = _support_lenient(py_get(p, nk[].k_support, PythonObject(None)), "a pair's support", n,
+                        context, pins)
+                    if view.rows > 0:
+                        _import(plan, call, _B_MACHINE0 + 3 * q + 2, view)
             if query:
                 # The six top-level blocks admitted above (all, or none: `top`).
                 for t in range(len(top_views)):  # driver-loop: over the (at most six) top-level blocks

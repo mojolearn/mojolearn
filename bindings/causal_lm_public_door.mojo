@@ -87,7 +87,7 @@ from bindings.tokenizer_public_native_door import tokenizer_vocab_encode, tokeni
 from bindings.mode_metadata_native_door import _fields as _native_record_fields, _truth
 from bindings.neural_block_admission_door import neural_record_fields, neural_native_scalar, neural_plain_value, neural_string_keys, neural_block_weight_names, neural_metadata_snapshot, neural_block_fields
 from bindings.causal_model_config_door import model_record_fields, model_plan_snapshot, model_dict, model_plain
-from bindings.causal_operation_owner_door import CAUSAL_ENTRY_CPU, CAUSAL_ENTRY_MODE, CAUSAL_ENTRY_VENDOR, CAUSAL_ENTRY_WEIGHT_NAMES, CAUSAL_ENTRY_BLOCK_SESSION, CAUSAL_ENTRY_FORWARD15, CAUSAL_ENTRY_RESIDENT, CAUSAL_ENTRY_RESIDENT_VENDOR, CAUSAL_ENTRY_MAMBA1_PROFILE, CAUSAL_ENTRY_PROGRAM_READ
+from bindings.causal_operation_owner_door import CAUSAL_ENTRY_CPU, CAUSAL_ENTRY_MODE, CAUSAL_ENTRY_VENDOR, CAUSAL_ENTRY_WEIGHT_NAMES, CAUSAL_ENTRY_BLOCK_SESSION, CAUSAL_ENTRY_FORWARD15, CAUSAL_ENTRY_RESIDENT, CAUSAL_ENTRY_RESIDENT_VENDOR, CAUSAL_ENTRY_MAMBA1_PROFILE, CAUSAL_ENTRY_PROGRAM_READ, CAUSAL_ENTRY_PROFILE, CAUSAL_ENTRY_PROFILE_CHANGED
 from bindings.causal_operation_owner_door import causal_model_capture, causal_model_publish, causal_model_origin, causal_state_capture, causal_state_publish, causal_state_origin, causal_state_fields, causal_snapshot_fields, causal_model_cache_set, causal_block_cache_set, causal_checkpoint_capture, causal_pin_entries, causal_layer_capture, causal_layer_publish
 from bindings.causal_operation_owner_door import CausalLease, causal_model_lease, causal_lease_publish, causal_lease_mirror
 from core.causal_owner import (
@@ -423,9 +423,20 @@ def causal_lm_admit(mut mods: NativeModules, mut admission: CausalAdmission,
             causal_sessions_tables_admit(key, CAUSAL_SESSIONS_TRANSFORMER)
             py_setitem(entries, CAUSAL_ENTRY_RESIDENT, PythonObject(True))
             py_setitem(entries, CAUSAL_ENTRY_RESIDENT_VENDOR, PythonObject(vendor))
-            for name in [String("transformer_arithmetic_profile"), String("transformer_arithmetic_profile_changed")]:  # small-loop(optional profile entry names)
-                if _native_has_entry(mods, block_binding, name):
-                    py_setitem(entries, name, _native_function(mods, block_binding, name))
+            # The block image's arithmetic profile label and changed flag
+            # (compile-time constants of the image): each export called ONCE
+            # here and its answer kept as a plain registry word (audit lane
+            # ALM, wave 6). Before, the export function objects were kept and
+            # `_resident_profiles_ok` called both by name, boxed, at every
+            # resident route check (per public forward). Same exports, same
+            # presence test per name, same answers.
+            if _native_has_entry(mods, block_binding, CAUSAL_ENTRY_PROFILE):
+                py_setitem(entries, CAUSAL_ENTRY_PROFILE, _native_function(mods, block_binding, CAUSAL_ENTRY_PROFILE)())
+                mods.released()
+            if _native_has_entry(mods, block_binding, CAUSAL_ENTRY_PROFILE_CHANGED):
+                var changed = Bool(py=_native_function(mods, block_binding, CAUSAL_ENTRY_PROFILE_CHANGED)())
+                mods.released()
+                py_setitem(entries, CAUSAL_ENTRY_PROFILE_CHANGED, PythonObject(changed))
     elif kind == "mamba1":
         var profile = 1
         if _native_has_entry(mods, block_binding, "mamba1_profile"):
@@ -1625,16 +1636,17 @@ def _resident_profiles_ok(mut mods: NativeModules, model: PythonObject, state: P
     # Profile tags are ordinary checkpoint metadata, including for the default
     # compiled arithmetic. Compare with the selected resident module, rather
     # than declining every tagged model or silently discarding a mismatch.
+    # The image's label and changed flag are plain registry words, read at
+    # admission (`causal_lm_admit`; before: both exports called by name here,
+    # per check). Same presence tests, same values.
     var e = model._native_entries
     var selected = PythonObject(None)
     var changed = False
-    if py_contains(e, "transformer_arithmetic_profile"):
-        selected = e["transformer_arithmetic_profile"]()
-        mods.released()
-        if not py_contains(e, "transformer_arithmetic_profile_changed"):
+    if py_contains(e, CAUSAL_ENTRY_PROFILE):
+        selected = py_item(e, PythonObject(CAUSAL_ENTRY_PROFILE))
+        if not py_contains(e, CAUSAL_ENTRY_PROFILE_CHANGED):
             return False
-        changed = Bool(py=e["transformer_arithmetic_profile_changed"]())
-        mods.released()
+        changed = Bool(py=py_item(e, PythonObject(CAUSAL_ENTRY_PROFILE_CHANGED)))
     var g = GENERATION_BOUNDARY.get_or_create_ptr()
     var nk = causal_keys()
     var namespace = mods.module("types").SimpleNamespace

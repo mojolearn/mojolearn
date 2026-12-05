@@ -8,13 +8,13 @@ from bindings.optimizer_admission_door import opt_value
 from bindings.optimizer_public_door import tensor_view, new_array
 from bindings.tensor_view import TensorView, base_format
 from training.optimizer_input_plan import optimizer_contiguous_address
-from bindings.optimizer_device_native_door import device_entries, device_shape, device_allocate, shape_count, device_float32
+from bindings.optimizer_device_native_door import device_entries, device_shape, shape_count, device_float32, DeviceLayerCall
 from training.training_linear_run import linear_dimensions
 from bindings.optimizer_keys_unpack import optimizer_keys
 from bindings.optimizer_keys_unpack import OPTIMIZER_OPN_LINEAR_BACKWARD
 from bindings.py_balanced import py_item
 from bindings.optimizer_descriptor_boundary_door import (
-    training_primitive_call, training_optimizer_call, PRIM_LINEAR_FORWARD, PRIM_LINEAR_BACKWARD,
+    training_primitive_call, PRIM_LINEAR_FORWARD, PRIM_LINEAR_BACKWARD,
 )
 from training.optimizer_native_api import OPT_NATIVE_LINEAR_FORWARD_DEV, OPT_NATIVE_LINEAR_BACKWARD_DEV
 
@@ -64,23 +64,36 @@ def linear_device(operation: Int, where: PythonObject, a: PythonObject, weight: 
         raise Error("ValueError: linear device gradient shape does not match its stored element count")
     # lane typed-core-L8 wave 4g: OPT_NATIVE_LINEAR_*_DEV of the optimizer table, GIL released (was the by-name
     # `linear_*_dev` entry read and type-checked per call, two Python lists of boxed words, read back by the entry).
+    # lane typed-core-L11 wave 6 (FW-OPT2): the outputs' allocations and the operation are one RUN
+    # (training/optimizer_device_run.mojo `optimizer_device_layer_run`) under one GIL release, through
+    # `DeviceLayerCall` (bindings/optimizer_device_array_door.mojo); was one provider resolution, GIL release and owner
+    # publication per output (`device_allocate`), then the operation's own. The outputs are published after it, under
+    # native leases, in the old order.
     var a_h = Int(py=py_item(af, nk[].k_h))
     var w_h = Int(py=py_item(wf, nk[].k_h))
+    var layer = DeviceLayerCall(native, OPT_NATIVE_LINEAR_BACKWARD_DEV if backward else OPT_NATIVE_LINEAR_FORWARD_DEV)
     if not backward:
         var shape = ashape.copy()
         shape[len(shape) - 1] = dims[1]
-        var result = device_allocate(native, shape, context)
-        var fwd_words: List[Int] = [Int(py=py_item(py_fields(result), nk[].k_h)), a_h, w_h, dims[0], dims[1], dims[2]]
-        _ = training_optimizer_call(entries, OPT_NATIVE_LINEAR_FORWARD_DEV, List[Int](), fwd_words, List[Float64]())
+        # words [result handle (written by RUN), a handle, weight handle, the three dimensions]
+        var fwd_words: List[Int] = [-1, a_h, w_h, dims[0], dims[1], dims[2]]
+        var fwd_counts: List[Int] = [shape_count(shape)]
+        var fwd_slots: List[Int] = [0]
+        var fwd_outputs = layer.run(fwd_counts, fwd_slots, List[Int](), fwd_words, List[Float64]())
+        var result = layer.publish(fwd_outputs, 0, shape, context)
+        _ = layer^
         _ = a_owner^
         _ = weight_owner^
         _ = gradient_owner^
         return result
-    var da = device_allocate(native, ashape, context)
-    var dw = device_allocate(native, wshape, context)
-    var bwd_words: List[Int] = [Int(py=py_item(py_fields(da), nk[].k_h)), Int(py=py_item(py_fields(dw), nk[].k_h)),
-                                Int(py=py_item(gf, nk[].k_h)), a_h, w_h, dims[0], dims[1], dims[2]]
-    _ = training_optimizer_call(entries, OPT_NATIVE_LINEAR_BACKWARD_DEV, List[Int](), bwd_words, List[Float64]())
+    # words [da handle, dw handle (both written by RUN), gradient handle, a handle, weight handle, the three dimensions]
+    var bwd_words: List[Int] = [-1, -1, Int(py=py_item(gf, nk[].k_h)), a_h, w_h, dims[0], dims[1], dims[2]]
+    var bwd_counts: List[Int] = [shape_count(ashape), shape_count(wshape)]
+    var bwd_slots: List[Int] = [0, 1]
+    var outputs = layer.run(bwd_counts, bwd_slots, List[Int](), bwd_words, List[Float64]())
+    var da = layer.publish(outputs, 0, ashape, context)
+    var dw = layer.publish(outputs, 1, wshape, context)
+    _ = layer^
     var result = Python.tuple(da, dw)
     _ = a_owner^
     _ = weight_owner^
