@@ -97,6 +97,9 @@ struct NativeArchivePlan(Movable):
     var reals: List[Float64]
     var texts: List[String]
     var flags: Int
+    # 32-bit words a format lays out for PACK (SVC one-vs-one: support_, n_support_, dual_coef_ bits), held
+    # at the width of the array they fill (R1-SAVE: as Int words they took twice the old door's scratch).
+    var words: List[UInt32]
 
     def __init__(out self):
         self.blocks = List[Int]()
@@ -104,6 +107,7 @@ struct NativeArchivePlan(Movable):
         self.reals = List[Float64]()
         self.texts = List[String]()
         self.flags = 0
+        self.words = List[UInt32]()
 
 
 # ---- member reads with the old builders' meaning ----
@@ -2044,7 +2048,7 @@ comptime ARCHIVE_SVM_AT_PROB = 10        # reals: prob_ab's words
 comptime ARCHIVE_SVM_AT_LABELS = 11      # reals: the two solver labels (binary SVC)
 comptime ARCHIVE_SVM_AT_PAIRS = 12       # ints: per pair, its row count and iteration count
 comptime ARCHIVE_SVM_AT_BIAS = 13        # reals: per pair, its saved bias (float32 widened, as the old loader read it)
-comptime ARCHIVE_SVM_AT_LAYOUT = 14      # ints: support_ (n_SV), n_support_ (k), dual_coef_ ((k - 1) * n_SV float32 bits)
+comptime ARCHIVE_SVM_AT_LAYOUT = 14      # words: support_ (n_SV), n_support_ (k), dual_coef_ ((k - 1) * n_SV float32 bits)
 comptime ARCHIVE_SVM_N_SV = 15
 comptime ARCHIVE_SVM_TOTAL = 16          # the pair machines' total row count
 comptime ARCHIVE_SVM_K = 17              # the class count (multiclass SVC)
@@ -2168,8 +2172,9 @@ def _archive_svm_ovo(members: List[NativeArchiveDecoded], mut plan: NativeArchiv
     block read is bounded separately), each pair's classes, row count and
     int32 iteration count, the decision shape and break_ties, then
     `_set_ovo`'s layout (`host_archive_svc_layout`, moved): the support rows'
-    bound, class-major support_, n_support_ and dual_coef_. Words are read
-    byte-wise in place; dual_coef_ keeps the saved float32 bits (negated)."""
+    bound, class-major support_, n_support_ and dual_coef_, as 32-bit words in
+    `plan.words`. Words are read byte-wise in place; dual_coef_ keeps the
+    saved float32 bits (negated)."""
     var classes = native_archive_field_index(members, "classes")
     if classes < 0:
         raise Error(archive_mark() + ARCHIVE_SVM_CLASSES_MISSING + archive_mark())
@@ -2248,7 +2253,9 @@ def _archive_svm_ovo(members: List[NativeArchiveDecoded], mut plan: NativeArchiv
             offset += m
             q += 1
     var column_of = List[Int](length=max(1, bound), fill=-1)
-    var layout = List[Int](capacity=cap + k)
+    # The layout straight into `plan.words` (R1-SAVE): support_ (n_SV), n_support_ (k), dual_coef_ ((k - 1) n_SV
+    # float32 bits), each a 32-bit word as the old door's scratch arrays held them; no Int lists beside it.
+    plan.words = List[UInt32](capacity=cap + k)
     var counts = List[Int](length=k, fill=0)
     var n_sv = 0
     for c in range(k):  # driver-loop: saved classes, class-major support order
@@ -2258,14 +2265,15 @@ def _archive_svm_ovo(members: List[NativeArchiveDecoded], mut plan: NativeArchiv
                 if n_sv >= cap:
                     raise Error("saved SVC support rows exceed their layout bound")
                 column_of[r] = n_sv
-                layout.append(r)
+                plan.words.append(UInt32(r))   # r < bound, and bound - 1 is a saved int32 row: it fits
                 n_sv += 1
         counts[c] = n_sv - start
     if n_sv < 0 or n_sv > cap:
         raise Error("saved SVC native layout returned an invalid row count")
     for c in range(k):  # small-loop(classes): n_support_ after support_
-        layout.append(counts[c])
-    var cells = List[Int](length=(k - 1) * n_sv, fill=0)   # dual_coef_ float32 bits; +0.0 where no pair writes
+        plan.words.append(UInt32(counts[c]))
+    var at_cells = len(plan.words)
+    plan.words.resize(at_cells + (k - 1) * n_sv, UInt32(0))   # dual_coef_ float32 bits; +0.0 where no pair writes
     offset = 0
     q = 0
     for i in range(k):  # driver-loop: saved one-vs-one class machines
@@ -2275,14 +2283,11 @@ def _archive_svm_ovo(members: List[NativeArchiveDecoded], mut plan: NativeArchiv
                 var word = UInt32(archive_data_word(members[dual].layout.payload, 4 * archive_physical(members[dual], offset + e), 4))
                 var row = (j - 1) if bitcast[DType.float32](word) < Float32(0.0) else i
                 # `-d`: the sign bit flipped, every other bit kept (NaN payloads included).
-                cells[row * n_sv + column_of[archive_i32(members[support], offset + e)]] = Int(word ^ UInt32(0x80000000))
+                plan.words[at_cells + row * n_sv + column_of[archive_i32(members[support], offset + e)]] = (
+                    word ^ UInt32(0x80000000))
             offset += m
             q += 1
-    plan.blocks[ARCHIVE_SVM_AT_LAYOUT] = len(plan.ints)
-    for v in layout:  # small-loop(layout): support_ then n_support_
-        plan.ints.append(v)
-    for v in cells:  # driver-loop: dual_coef_ words
-        plan.ints.append(v)
+    plan.blocks[ARCHIVE_SVM_AT_LAYOUT] = 0   # `plan.words` from its first word
     plan.flags |= ARCHIVE_SVM_OVO
     plan.blocks[ARCHIVE_SVM_N_SV] = n_sv
     plan.blocks[ARCHIVE_SVM_TOTAL] = total

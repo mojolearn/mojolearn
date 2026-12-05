@@ -1700,11 +1700,11 @@ def host_archive_svm_ovo(fields: PythonObject, members: List[NativeArchiveDecode
     var count_words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(public_counts)))
     var dual_words = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(result_dual)))
     for t in range(n_sv):  # driver-loop: PACK of the reader's support_ words
-        support_words[t] = Int32(plan.ints[at + t])
+        support_words[t] = plan.words[at + t].cast[DType.int32]()
     for c in range(k):  # driver-loop: PACK of the reader's n_support_ words
-        count_words[c] = Int32(plan.ints[at + n_sv + c])
+        count_words[c] = plan.words[at + n_sv + c].cast[DType.int32]()
     for t in range((k - 1) * n_sv):  # driver-loop: PACK of the reader's dual_coef_ float32 bits
-        dual_words[t] = UInt32(plan.ints[at + n_sv + k + t])
+        dual_words[t] = plan.words[at + n_sv + k + t]
     _ = result_support  # keep the Python object alive through the native writes above
     _ = public_counts  # keep the Python object alive through the native writes above
     _ = result_dual  # keep the Python object alive through the native writes above
