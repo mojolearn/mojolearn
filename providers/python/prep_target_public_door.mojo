@@ -302,7 +302,7 @@ def target_public_fit(model: PythonObject, values: PythonObject, y: PythonObject
     var capture = plan.params[2] != 0.0 and plan.params[PREP_ENC_TAIL_TARGET + 4] < 0.0
     var call = member_new(plan)
     var owner = PythonObject(None)
-    var output = PythonObject(model)
+    var output = model
     var fit_arena = PythonObject(None)
     var storage = PythonObject(None)
     var out_store = PythonObject(None)
