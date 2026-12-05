@@ -4918,6 +4918,25 @@ comptime PREP_LABEL_INTS = 16
 comptime PREP_LABEL_WORDS = 32
 comptime PREP_LABEL_TEXT = 64
 comptime PREP_LABEL_OBJECT = 128
+# LabelBinarizer on kind 18 (lane L6f; the same fitted class state as LabelEncoder's, its fit is LabelEncoder's).
+# TRANSFORM with PREP_LABEL_BINARIZE: the dense label_binarize output (n, W) int32 of the door's `_lb_transform`
+# (bindings/prep_labels_native_door.mojo at 774fab9e82, :1561ff), from the labels' float codes: the label buffer
+# among the class words (no form bit: `lab_binarize_buffer_stage`), the held 'U' CLASS TABLE (+ TEXT: the codes
+# `_text_codes(..., as_float=True)` made natively, then `lab_binarize_codes_stage` over them; no table: -1, the
+# door's None), numeric list values among the class words (+ WORDS: LAB_CODES_LOOKUP), a float32 code buffer
+# (+ PREP_LABEL_CODES: LAB_CODES_BUFFER, the door's `_str_codes` result) or n Float64 code words (+ CODES + WORDS:
+# LAB_CODES_WORDS, the door's `_object_code_words`). PREP_LABEL_INDICATOR: `lab_indicator_stage` over the
+# caller's float32 (n, K) indicator. The words after the NEW words: [K, W, neg_label, pos_label].
+# INVERSE with PREP_LABEL_UNBINARIZE: the door's `_lb_inverse` program (`lab_unbinarize_stage`) over X (owner 0,
+# the door's `own_x`): words [target, K, W, threshold]; + PREP_LABEL_GATHER (numeric classes, not multilabel:
+# the class words gathered, doubled for one class as the door's table) and + PREP_LABEL_INTS. `call.value` OUT:
+# the result's arena word (OUT_MARK: the output region).
+comptime PREP_LABEL_BINARIZE = 256
+comptime PREP_LABEL_INDICATOR = 512
+comptime PREP_LABEL_CODES = 1024
+comptime PREP_LABEL_UNBINARIZE = 2048
+comptime PREP_LABEL_GATHER = 4096
+comptime PREP_LABEL_BIN_WORDS = 4
 comptime _LabelTablePtr = MutPointer[StrTable, MutUntrackedOrigin]
 #: THE TABLE'S LAYOUT WORD (audit L6f): a caller hands its `StrTable` by address with `call.x.cols` = ITS image's
 #: `size_of[StrTable]()` (this constant, evaluated where the caller is compiled); the member compares it with its
@@ -5203,6 +5222,9 @@ def _transform_label(slot: _Slot, call: _Call) raises:
     """The door's `_le_transform_device` :938 over the caller's label buffer and the state's class words."""
     if not slot[].fitted:
         raise Error("RuntimeError: mojolearn: this LabelEncoder instance is not fitted yet")
+    if (Int(call[].value) & (PREP_LABEL_BINARIZE | PREP_LABEL_INDICATOR)) != 0:
+        _binarize_label(slot, call)  # LabelBinarizer (lane L6f)
+        return
     if (Int(call[].value) & PREP_LABEL_TEXT) != 0:
         _transform_label_text(slot, call)
         return
@@ -5240,6 +5262,9 @@ def _inverse_label(slot: _Slot, call: _Call) raises:
     """The door's `_le_inverse_device` :1034 over the caller's code buffer and the state's class words."""
     if not slot[].fitted:
         raise Error("RuntimeError: mojolearn: this LabelEncoder instance is not fitted yet")
+    if (Int(call[].value) & PREP_LABEL_UNBINARIZE) != 0:
+        _unbinarize_label(slot, call)  # LabelBinarizer (lane L6f)
+        return
     var w = _label_words(call)
     var ints = (Int(call[].value) & PREP_LABEL_INTS) != 0
     var K = len(slot[].center)
@@ -5251,6 +5276,152 @@ def _inverse_label(slot: _Slot, call: _Call) raises:
         raise Error(_LABEL_UNSEEN)
     call[].value = Float64(plan.words)
     _ = arena^
+
+
+def _lab_bin_program(mut prog: EncProgram, form: Int, n: Int, per: Int, address: Int, kc: Int, K: Int, W: Int,
+    neg: Int, pos: Int, region: Bool, layout: Bool) raises -> Int:
+    """THE ONE BODY of a LabelBinarizer transform program (kind 18 note): the door's builders in its order, owners
+    1 (the caller's buffer, or the 'U' codes) and 2 (the class words; 1 for the lookup of list values). `layout`:
+    the same program over no data (the adapter's arena size): a list's words are an input record of the same size
+    (`prep_label_list_layout`'s rule). Returns the output offset."""
+    if (form & PREP_LABEL_INDICATOR) != 0:
+        return lab_indicator_stage(prog, 1, n * per, neg, pos, region)
+    var codes = 0
+    if (form & PREP_LABEL_TEXT) != 0 or ((form & PREP_LABEL_CODES) != 0 and (form & PREP_LABEL_WORDS) == 0):
+        codes = enc_input(prog, n, 1)  # LAB_CODES_BUFFER (`lab_codes`)
+    elif (form & PREP_LABEL_WORDS) != 0:
+        var xo = prog.input(max(n, 1), -1, 0) if layout else prog.put_floats_at(address, n)
+        if (form & PREP_LABEL_CODES) != 0:
+            codes = xo  # LAB_CODES_WORDS (`prog.put_floats(values)`)
+        else:
+            codes = lab_lookup_codes_of(prog, xo, n, LabelCats(1, kc, kc))[0]  # LAB_CODES_LOOKUP
+    else:
+        codes = lab_buffer_codes(prog, LabelWords(form % PREP_LABEL_PRESENT, n, n * per, 1), LabelCats(2, kc, kc))
+    return lab_binarize(prog, codes, n, K, W, neg, pos, region)
+
+
+def prep_label_binarize_layout(form: Int, n: Int, per: Int, kc: Int, K: Int, W: Int, work_on: Bool,
+    route_flags: Int) raises -> Tuple[Int, Int]:
+    """(the caller's arena words, the output-region words) of a LabelBinarizer transform (`_lab_bin_program`)."""
+    var prog = EncProgram(work_on)
+    _ = _lab_bin_program(prog, form, n, per, 0, kc, K, W, 0, 1, (route_flags & PREP_ROUTE_OUT) != 0, True)
+    return (_enc_arena_words(prog, route_flags), prog.out_words)
+
+
+def _label_call_words(call: _Call, count: Int) raises -> List[Float64]:
+    # The per-call words after kind 18's NEW words (TargetEncoder's PREP_TARGET_RUN convention).
+    if call[].params == 0 or call[].param_count != PREP_LABEL_PARAM_COUNT + count:
+        raise Error("member ABI: this LabelBinarizer operation takes the NEW words and " + String(count)
+                    + " per-call words")
+    var given = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+    var words = List[Float64](capacity=count)
+    for i in range(count):  # small-loop(params: the per-call words)
+        words.append(given[PREP_LABEL_PARAM_COUNT + i])
+    return words^
+
+
+def _binarize_label(slot: _Slot, call: _Call) raises:
+    """LabelBinarizer.transform (kind 18 note): the door's `_lb_transform_indicator`, `_lb_transform_device` and
+    `_lb_binarize_run` programs, the codes of a 'U' vector from the held CLASS TABLE."""
+    var form = Int(call[].value)
+    var w = _label_call_words(call, PREP_LABEL_BIN_WORDS)
+    var K = Int(w[0])
+    var W = Int(w[1])
+    var kc = len(slot[].center)
+    var region = (call[].route.flags & PREP_ROUTE_OUT) != 0
+    var prog = EncProgram(slot[].words[1] != 0.0)
+    var n = call[].x.rows
+    var per = call[].x.cols
+    var seconds = List[Int]()
+    var text_codes = List[Float32]()
+    var state = 0
+    if (form & PREP_LABEL_INDICATOR) != 0:
+        seconds.append(call[].x.data)
+    elif (form & PREP_LABEL_TEXT) != 0:
+        # the door's `_text_codes(classes, text, as_float=True)`: None when the classes are not all str
+        var kt = Int(slot[].scalars[0])
+        if Int(slot[].scalars[1]) != 2 or kt == 0:
+            call[].value = -1.0
+            return
+        var rows = _label_table_of(call)
+        n = len(rows[].starts)
+        per = 1
+        text_codes = List[Float32](length=max(n, 1), fill=Float32(0))
+        var known = _label_table(slot)
+        var lookup = str_classes(known, kt)
+        _ = _str_codes_native(rows[], known, lookup, Int(text_codes.unsafe_ptr()), True)
+        seconds.append(Int(text_codes.unsafe_ptr()))
+        _ = known^
+        _ = lookup^
+    elif (form & PREP_LABEL_CODES) != 0 and (form & PREP_LABEL_WORDS) == 0:
+        if not call[].x.dense_host(MEMBER_F32) or per != 1:
+            raise Error("member ABI: a LabelBinarizer code buffer is n float32 words")
+        seconds.append(call[].x.data)
+    elif (form & PREP_LABEL_WORDS) != 0:
+        if call[].x.cols != 1 or call[].x.dtype != MEMBER_F64:
+            raise Error("member ABI: a LabelBinarizer member reads its list values as n Float64 words")
+        if (form & PREP_LABEL_CODES) == 0:
+            seconds.append(Int(slot[].center.unsafe_ptr()))
+            state = Int(slot)
+    else:
+        _ = _label_words(call)
+        seconds.append(call[].x.data)
+        seconds.append(Int(slot[].center.unsafe_ptr()))
+        state = Int(slot)
+    var out = _lab_bin_program(prog, form, n, per, call[].x.data, kc, K, W, Int(w[2]), Int(w[3]), region, False)
+    var arena = _label_run(slot, call, prog, seconds, state)
+    call[].value = Float64(out)
+    _ = arena^
+    _ = len(text_codes)  # the 'U' codes are read by the run above
+
+
+def _unbinarize_label(slot: _Slot, call: _Call) raises:
+    """LabelBinarizer.inverse_transform (kind 18 note): the door's `_lb_inverse` program over X, the class words
+    gathered (doubled for one class, the door's table) or the float codes left for the caller's decode."""
+    var form = Int(call[].value)
+    var w = _label_call_words(call, 4)
+    var target = Int(w[0])
+    var K = Int(w[1])
+    var W = Int(w[2])
+    if call[].x.cols != W:
+        raise Error("member ABI: a LabelBinarizer inverse reads X of the given width")
+    var n = _rows(call)
+    var gather = (form & PREP_LABEL_GATHER) != 0 and target != LAB_Y_MULTILABEL
+    var ints = (form & PREP_LABEL_INTS) != 0
+    var seconds = List[Int]()
+    var doubled = List[Float32]()
+    var cats = LabelCats(LAB_NONE, 0, 0)
+    var state = 0
+    if gather:
+        var kc = len(slot[].center)
+        if K <= 1:
+            # the door's table for one class: its words twice (both codes name it)
+            doubled = List[Float32](length=max(2 * kc, 1), fill=Float32(0))
+            for r in range(2):  # driver-loop: over the two codes that name the one class
+                for i in range(kc):  # driver-loop: over the fitted class words (one)
+                    doubled[r * kc + i] = slot[].center[i]
+            seconds.append(Int(doubled.unsafe_ptr()))
+            cats = LabelCats(1, 2 * kc, 2 * kc)
+        else:
+            seconds.append(Int(slot[].center.unsafe_ptr()))
+            cats = LabelCats(1, kc, kc)
+            state = Int(slot)
+    var prog = EncProgram(slot[].words[1] != 0.0)
+    var plan = lab_unbinarize_stage(prog, LabelUnbinarize(target, n, W, K, 0, w[3], gather, cats^, ints))
+    var arena = _label_run(slot, call, prog, seconds, state)
+    call[].value = Float64(plan.codes if (not gather and target != LAB_Y_MULTILABEL) else plan.words)
+    _ = arena^
+    _ = len(doubled)  # the doubled class words are read by the run above
+
+
+def prep_label_unbinarize_layout(target: Int, n: Int, W: Int, K: Int, kc: Int, gather: Bool, ints: Bool,
+    work_on: Bool, route_flags: Int) raises -> Int:
+    """The arena words of a LabelBinarizer inverse (`lab_unbinarize_stage`; no output region)."""
+    var prog = EncProgram(work_on)
+    var words = (2 * kc if K <= 1 else kc) if gather else 0
+    _ = lab_unbinarize_stage(prog, LabelUnbinarize(target, n, W, K, 0, 0.0, gather and target != LAB_Y_MULTILABEL,
+                                                   LabelCats(1 if gather else LAB_NONE, words, words), ints))
+    return _enc_arena_words(prog, route_flags)
 
 
 def _apply_sc_pointwise(slot: _Slot, call: _Call, inverse: Bool) raises:
