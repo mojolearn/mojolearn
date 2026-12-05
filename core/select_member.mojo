@@ -124,6 +124,10 @@ comptime SELECT_KIND_VARIANCE = 0
 comptime SELECT_VARIANCE_PARAM_COUNT = 4
 comptime SELECT_KIND_KBEST = 1
 comptime SELECT_KBEST_PARAM_COUNT = 7
+# Lane L6g (pyout-w6-FW, the public score functions f_classif / chi2 / f_regression / r_regression on this kind, the
+# encode door's `prep_encode_scores_call`): SelectKBest's seven words, then [7] center and [8] force_finite (1.0
+# True) of f_regression / r_regression; a score function's words keep every column ([5] 1.0: no top-k stage).
+comptime SELECT_KBEST_SCORE_COUNT = 9
 comptime SELECT_SCORE_F_CLASSIF = 0
 comptime SELECT_SCORE_CHI2 = 1
 comptime SELECT_SCORE_F_REGRESSION = 2
@@ -209,7 +213,12 @@ def _kbest_stage(mut prog: EncProgram, n: Int, d: Int, words: List[Float64], cla
             plan = score_classif_stage(prog, ScoreClassif(n, d, 0, 1, n, classes, score == SELECT_SCORE_CHI2,
                 (fam & _IDN_STATS_BLOCKED) != 0, (fam & _IDN_CLASS_ONEPASS) != 0, (fam & _IDN_SELECT_BLOCKED) != 0))
         else:
-            plan = score_pearson_stage(prog, ScorePearson(n, d, 0, 1, True, True, (fam & _IDN_SELECT_BLOCKED) != 0))
+            # SELECT_KBEST_SCORE_COUNT words (the public f_regression / r_regression, lane L6g): their center and
+            # force_finite; SelectKBest's seven words: both True, as `_select_fit` called `_pearson`.
+            var center = len(words) < SELECT_KBEST_SCORE_COUNT or words[7] != 0.0
+            var finite = len(words) < SELECT_KBEST_SCORE_COUNT or words[8] != 0.0
+            plan = score_pearson_stage(prog, ScorePearson(n, d, 0, 1, center, finite,
+                                                          (fam & _IDN_SELECT_BLOCKED) != 0))
         out.scores = plan.extra if score == SELECT_SCORE_R_REGRESSION else plan.scores
         out.pvalues = -1 if score == SELECT_SCORE_R_REGRESSION else plan.pvalues
         out.extra = plan.extra
@@ -867,8 +876,8 @@ def _select_member(operation: Int, address: Int) raises -> Int:
             if call[].param_count != SELECT_VARIANCE_PARAM_COUNT:
                 raise Error("member ABI: a VarianceThreshold member takes four parameters")
         elif source[0] == Float64(SELECT_KIND_KBEST):
-            if call[].param_count != SELECT_KBEST_PARAM_COUNT:
-                raise Error("member ABI: a SelectKBest member takes seven parameters")
+            if call[].param_count != SELECT_KBEST_PARAM_COUNT and call[].param_count != SELECT_KBEST_SCORE_COUNT:
+                raise Error("member ABI: a SelectKBest member takes seven parameters (nine: a score function's)")
             if source[1] < 0.0 or source[1] > 5.0:
                 raise Error("member ABI: unknown SelectKBest score_func code")
         else:

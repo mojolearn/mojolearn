@@ -17,7 +17,7 @@ from bindings.native_prepared_owner_unpack import prepared_get, prepared_put
 from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_contains
 from bindings.prep_native_estimator_door import prep_native_split
 from bindings.classical_attributes_door import classical_connect_numpy
-from bindings.classical_arrays_door import classical_wrap_array
+from bindings.classical_arrays_door import classical_wrap_array, classical_address
 from bindings.scaler_door_unpack import _input
 from bindings.scaler_lifecycle_native_door import _entries, scaler_entries
 from bindings.prep_owner_route_unpack import (
@@ -52,8 +52,16 @@ from bindings.prep_encode_target_run import target_fold_table_clear, target_fold
 from bindings.prep_encode_cats_run import (
     CatFit, CatFitPlan, CatBlock, CAT_FIT_UNIQUE, CAT_FIT_SCAN, CAT_FIT_PACK_SORT,
     CAT_FIT_PACK_PRESENT, cat_fit_stage, cat_auto_held)
-from bindings.prep_encode_select_run import (
-    ScoreClassif, ScorePearson, ScorePlan, score_classif_stage, score_pearson_stage)
+# Lane L6g: the public score functions run on the Select member (`prep_encode_scores_call`).
+from bindings.member_owner_unpack import MemberOwner
+from core.member_abi import MemberMatrix, member_new, member_free, member_resolve_family, MEMBER_OP_FIT, MEMBER_I32
+from core.member_families import MEMBER_FAMILY_SELECT
+from core.select_member import (
+    SELECT_KIND_KBEST, SELECT_KBEST_SCORE_COUNT, SELECT_SCORE_F_CLASSIF, SELECT_SCORE_CHI2, SELECT_SCORE_F_REGRESSION,
+    SELECT_SCORE_R_REGRESSION, SELECT_SCORES_IN_ARENA, SELECT_Y_OF_ROWS, select_kbest_dst_words,
+)
+from providers.python.member_prep_route_unpack import prep_route_admit
+from providers.python.prep_binarizer_public_door import prep_record_x, prep_member_call_pinned
 from bindings.x_prep_native_owner_run import xprep_r3, XprepCaps
 from bindings.public_lifecycle_owner_door import lifecycle_begin, lifecycle_end, lifecycle_complete, lifecycle_result
 from bindings.classical_validate_unpack import classical_estimator_name
@@ -495,78 +503,95 @@ def _target_splitter_folds(model: PythonObject, x: PythonObject, y: PythonObject
 
 
 # ---------------------------------------------------------------- SelectKBest
-def _scores_classif(mut p: EncProg, values: PythonObject, y: PythonObject, chi: Bool, mode: PythonObject,
-                    entries: PythonObject, context: PythonObject) raises -> ScorePlan:
-    """`_scores_classif`: UNPACK (the label input step's class codes, the
-    image's family word as three Bool fields, X and the codes as owners),
-    then the typed stages (bindings/prep_encode_select_run.mojo
-    `score_classif_stage`). The plan's `extra`: chi2's negative-minimum count word."""
-    var n = Int(py=values[3])
-    var d = Int(py=values[4])
-    var labels = classical_encode_labels(y, context)
-    if labels.n != n:
-        raise Error("mojolearn: X and y have different numbers of rows")
-    var fam = _fam(mode, entries)
-    var x = p.own_x(values)
-    var count = Int(py=labels.codes.size)
-    var codes = p.own(labels.codes, count)
-    var request = ScoreClassif(n, d, x, codes, count, len(labels.classes), chi, (fam & IDN_STATS_BLOCKED) != 0,
-                               (fam & IDN_CLASS_ONEPASS) != 0, (fam & IDN_SELECT_BLOCKED) != 0)
-    return score_classif_stage(p.prog, request)
-
-
-def _pearson(mut p: EncProg, values: PythonObject, y: PythonObject, mode: PythonObject, entries: PythonObject,
-             context: PythonObject, center: Bool = True, force_finite: Bool = True) raises -> ScorePlan:
-    """`_pearson(X, y, center, force_finite)`: UNPACK (the admitted float32
-    y, the image's family word as a Bool field, X and y as owners), then the
-    typed stages (`score_pearson_stage`). The plan's `extra`: the correlations."""
-    var n = Int(py=values[3])
-    var d = Int(py=values[4])
-    var target = admit_f32(y, 1, "y", context, finite=False)
-    if target.rows != n:
-        raise Error("mojolearn: X and y have different numbers of rows")
-    # fb-boost-copy (2026-11-17): the program reads the admitted C-order
-    # float32 y in place (its owner is held for the run); it was copied
-    # into a zero-filled vector per f_regression call (O(n)).
-    var x = p.own_x(values)
-    var held = p.own(target.array, n)
-    var request = ScorePearson(n, d, x, held, center, force_finite, (_fam(mode, entries) & IDN_SELECT_BLOCKED) != 0)
-    var plan = score_pearson_stage(p.prog, request)
-    _ = target^
-    return plan^
-
-
 # Lane pyout-w5-L6: SelectKBest's fit (`_select_fit`, with its `_score_words` and `_topk_from`) moved into the Select
 # member (core/select_member.mojo kind 1: `_fit_kbest`, `_fit_kbest_mi`); its public door is
-# providers/python/select_public_door.mojo `kbest_public_fit`. `_scores_classif` / `_pearson` stay for the public
-# score functions (`prep_encode_scores_call`).
+# providers/python/select_public_door.mojo `kbest_public_fit`. Lane L6g: `_scores_classif` / `_pearson` (the public
+# score functions' programs) are deleted: `prep_encode_scores_call` runs the same requests on that member (its
+# `_kbest_stage`, SELECT_KBEST_SCORE_COUNT); whole-repo rg: no other caller (checks/native_tests/oracle_prep.mojo
+# calls the typed builders, not these). Recoverable at 7ecb14b958.
 
 
 def prep_encode_scores_call(operation: String, args: PythonObject, context: PythonObject) raises -> PythonObject:
     """f_classif(X, y), chi2(X, y), f_regression(X, y, center, force_finite)
     and r_regression(X, y, center, force_finite): `_scores_classif` /
     `_pearson`'s one program, the scores (and p-values) as float32 Arrays."""
+    # Lane L6g (pyout-w6-FW): the program, its run and the chi2 refusal are the Select member's SelectKBest scoring
+    # (core/select_member.mojo `_fit_kbest` over `_kbest_stage`: the same `score_classif_stage` /
+    # `score_pearson_stage` request, X owner 0, y owner 1, run in this door's storage under SELECT_SCORES_IN_ARENA,
+    # as `run_caps` ran it), with every column kept (no top-k stage) and f_regression / r_regression's center and
+    # force_finite as words [7] / [8] (SELECT_KBEST_SCORE_COUNT). UNPACK and PACK stay here, in the door's order:
+    # the selection, X, (center, force_finite), y and its row check, the image's family word; the scores (and
+    # p-values) taken from the storage as `_take1` took them. The state is made and freed in this call.
     var mode = _default_mode(context)
     var entries = _entries(mode, context)
     var values = xprep_values(args[0], entries, context)
-    var d = Int(py=values[4])
-    var p = EncProg()
-    var result = PythonObject(None)
-    if operation == "f_classif" or operation == "chi2":
-        var chi = operation == "chi2"
-        var plan = _scores_classif(p, values, args[1], chi, mode, entries, context)
-        var ran = p.run(entries, context)
-        if chi and _word(ran, plan.extra) != 0:
-            # the device's count of negative column minima (one word)
-            raise Error("mojolearn: Input X must be non-negative.")
-        result = Python.tuple(_take1(ran, plan.scores, d, context), _take1(ran, plan.pvalues, d, context))
+    var x = prep_record_x(values)
+    var n = x.rows
+    var d = x.cols
+    var classif = operation == "f_classif" or operation == "chi2"
+    var words = List[Float64](length=SELECT_KBEST_SCORE_COUNT, fill=0.0)
+    words[0] = Float64(SELECT_KIND_KBEST)
+    words[5] = 1.0  # every column kept: the scores only
+    words[7] = 1.0
+    words[8] = 1.0
+    var y_owner = PythonObject(None)
+    var y_view = MemberMatrix()
+    var classes = 0
+    if classif:
+        words[1] = Float64(SELECT_SCORE_CHI2 if operation == "chi2" else SELECT_SCORE_F_CLASSIF)
+        var labels = classical_encode_labels(args[1], context)
+        if labels.n != n:
+            raise Error("mojolearn: X and y have different numbers of rows")
+        y_owner = labels.codes
+        y_view = MemberMatrix(Int(py=classical_address(y_owner)), n, 1, MEMBER_I32)
+        classes = len(labels.classes)
     else:
-        var plan = _pearson(p, values, args[1], mode, entries, context, _truth(args[2]), _truth(args[3]))
-        var ran = p.run(entries, context)
-        if operation == "r_regression":
-            result = _take1(ran, plan.extra, d, context)
-        else:
-            result = Python.tuple(_take1(ran, plan.scores, d, context), _take1(ran, plan.pvalues, d, context))
+        words[1] = Float64(SELECT_SCORE_R_REGRESSION if operation == "r_regression" else SELECT_SCORE_F_REGRESSION)
+        words[7] = 1.0 if _truth(args[2]) else 0.0
+        words[8] = 1.0 if _truth(args[3]) else 0.0
+        var target = admit_f32(args[1], 1, "y", context, finite=False)
+        if target.rows != n:
+            raise Error("mojolearn: X and y have different numbers of rows")
+        y_view = MemberMatrix(target.address, n, 1)
+        y_owner = target.array
+    words[3] = Float64(_fam(mode, entries))
+    words[4] = 1.0 if xprep_r3("work") else 0.0
+    var owner = MemberOwner()
+    owner.plan.family = MEMBER_FAMILY_SELECT
+    owner.plan.kind = SELECT_KIND_KBEST
+    prep_route_admit(PythonObject(None), entries, context, owner, xprep_caps(entries), False)
+    owner.plan.params = words^
+    owner.plan.member = member_resolve_family(MEMBER_FAMILY_SELECT, owner.plan.route)
+    owner.plan.classes = classes
+    var arena_words = max(select_kbest_dst_words(n, d, owner.plan.params, classes, owner.plan.route.flags), 1)
+    var storage = xprep_storage(arena_words, context)
+    var call = member_new(owner.plan)
+    var scores_at = -1
+    var pvalues_at = -1
+    try:
+        call.y = y_view
+        call.classes = classes
+        call.dst = MemberMatrix(Int(py=storage[1]), 1, arena_words)
+        call.flags |= SELECT_SCORES_IN_ARENA
+        if x.row_index.rows > 0:
+            call.flags |= SELECT_Y_OF_ROWS  # X is a fold of a device-resident base: y is the fold's own targets
+        call.value = -1.0
+        # y offered as its pin inside a scope: the door's EncProg owned it and its run kept it resident
+        prep_member_call_pinned(owner.plan, call, MEMBER_OP_FIT, x.x, x.row_index, x.record[1], y_owner,
+                                PythonObject(None), context)
+        scores_at = Int(call.value)
+        pvalues_at = call.out_cols
+    finally:
+        member_free(owner.plan, call)
+    _ = y_owner  # the targets live past the run
+    var out = context["output_context"]
+    var result = PythonObject(None)
+    if operation == "r_regression":
+        result = xprep_take(storage[0], scores_at, d, 0, out)
+    else:
+        result = Python.tuple(xprep_take(storage[0], scores_at, d, 0, out), xprep_take(storage[0], pvalues_at, d, 0, out))
+    _ = storage  # the scoring arena lives past the takes above (a large view pins it, as the door's)
+    _ = x^
     _ = values^
     return result
 
