@@ -207,7 +207,7 @@ comptime MEMBER_HELD_UNKEYED = 0
 
 
 @always_inline
-def member_held_key(mut keys: List[Int], value: PythonObject, address: Int):
+def member_held_key(mut keys: List[Int], value: PythonObject, address: Int) raises:
     """Append one fitted array's key: `address` (its data address, as the
     caller read it from `value`) and the identity of `value` itself."""
     keys.append(address)

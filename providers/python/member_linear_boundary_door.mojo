@@ -25,7 +25,8 @@ from bindings.classical_validate_unpack import (
     classical_check_x_snapshot, classical_check_y, classical_check_weights_input, classical_estimator_name,
 )
 from bindings.member_held_view_door import (
-    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan, member_held_set_route,
+    MemberHeldView, member_held_route_plan, member_held_set_route, member_held_key, member_held_object_keep,
+    member_held_view_identify, member_held_object_view,
 )
 from bindings.member_view_array_pack import member_view_array
 from bindings.py_scalars import builtin_types
@@ -342,21 +343,28 @@ def _linear_pack_views(model: PythonObject, fields: PythonObject, context: Pytho
     # a multi-target intercept_ -> SCALARS[0 .. targets) (a view, compared);
     # a one-target intercept_ -> SCALARS[0] (a word, compared); _x_mean ->
     # FAMILY (a view; no predict reads it, so it is not compared); _y_mean ->
-    # SCALARS[targets] (a word nothing after fit reads).
-    var views: List[Int] = [coef_address]
+    # SCALARS[targets] (a word nothing after fit reads). THE OBJECT KEY (lane
+    # HK, wave 5): each compared view by its data address AND its identity
+    # (bindings/member_held_view_door.mojo), given after the views exist.
     var words = List[Float64]()
-    if targets > 1:
-        views.append(scalars_address)
-    else:
+    if targets == 1:
         words.append(scalars[0])
-    var owner = member_held_view_keep(model, plan_key, context, pins, plan, state, views^, words^)
+    var owner = member_held_object_keep(model, plan_key, context, pins, plan, state, words^)
+    var keys = List[Int](capacity=4)
     if targets > 1:
-        py_setitem(fields, "coef_", member_view_array(owner, coef_address, targets, cols, "<f4", context))
-        py_setitem(fields, "intercept_", member_view_array(owner, scalars_address, targets, 0, "<f8", context))
+        var coef = member_view_array(owner, coef_address, targets, cols, "<f4", context)
+        var intercepts = member_view_array(owner, scalars_address, targets, 0, "<f8", context)
+        py_setitem(fields, "coef_", coef)
+        py_setitem(fields, "intercept_", intercepts)
+        member_held_key(keys, coef, coef_address)
+        member_held_key(keys, intercepts, scalars_address)
     else:
-        py_setitem(fields, "coef_", member_view_array(owner, coef_address, cols, 0, "<f4", context))
+        var coef = member_view_array(owner, coef_address, cols, 0, "<f4", context)
+        py_setitem(fields, "coef_", coef)
+        member_held_key(keys, coef, coef_address)
         if fit:
             py_setitem(fields, "intercept_", scalars[0])
+    member_held_view_identify(owner, keys, List[Int]())
     if fit or py_get(fields, "_x_mean") is not None:
         # a loaded estimator has no `_x_mean`: the re-point adds none
         py_setitem(fields, "_x_mean", member_view_array(owner, mean_address, cols, 0, "<f4", context))
@@ -496,7 +504,10 @@ def _linear_hold(model: PythonObject, fields: PythonObject, coefficient_source: 
     re-pointed to its views (`_linear_pack_views`, the fit's own PACK).
     `targets`: the fitted target count (a multi-target fit's `intercept_` is
     an array; its count is `coef_`'s first axis, read only then)."""
-    var views: List[Int] = [_field_address(coefficient_source)]
+    # THE OBJECT KEY: each field's data address and its identity (the
+    # objects this call already read).
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, coefficient_source, _field_address(coefficient_source))
     var words = List[Float64]()
     targets = 1
     if py_type(intercept_source) is builtin_types()[].t_float:
@@ -504,11 +515,11 @@ def _linear_hold(model: PythonObject, fields: PythonObject, coefficient_source: 
     else:
         var address = _field_address(intercept_source)
         if address >= 0:
-            views.append(address)
+            member_held_key(keys, intercept_source, address)
             targets = Int(py=coefficient_source.shape[0])
         else:
             words.append(Float64(py=intercept_source))
-    var held = member_held_view(model, routed.owner, context, views, words)
+    var held = member_held_object_view(model, routed.owner, context, keys, words)
     if held.published:
         return held^
     # THE FALLBACK: the old doors read these fields by address on every call;
