@@ -35,6 +35,7 @@ from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from bindings.classical_arrays_door import classical_address, classical_typed
 from bindings.classical_labels_door import classical_decode_labels, classical_score_from_codes
+from bindings.member_held_owner_unpack import MemberHeldOwner
 from bindings.member_held_view_door import (
     MemberHeldView, member_held_key, member_held_object_keep, member_held_view_identify, member_held_object_view,
 )
@@ -60,7 +61,7 @@ from core.naive_bayes_member import (
 )
 from providers.python.gnb_member_public_door import (
     GNB_PREDICT, GNB_PROBA, GNB_LOG_PROBA, GNB_JOINT, GNB_SCORE, nb_weights, _gnb_address, _mode_words,
-    _gnb_plan, _gnb_x, _gnb_run, _gnb_export, _gnb_same_words, nb_field_key,
+    _gnb_plan, _gnb_x, _gnb_run, _gnb_export, _gnb_same_words, nb_field_key, nb_partial_merge, _nb_pin_unheld,
 )
 from providers.python.member_naive_bayes_boundary_door import (
     naive_bayes_discrete_words, naive_bayes_member_state, naive_bayes_query_state,
@@ -201,6 +202,8 @@ def _dnb_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
         member_held_key(keys, w, views[4])
         member_held_key(keys, bias, views[5])
     member_held_view_identify(owner, keys, List[Int]())
+    _nb_pin_unheld(owner, fields, held, [nk[].k_feature_log_prob_, nk[].k_class_log_prior_, nk[].k_nb_feature_count_,
+                                         nk[].k_gnb_class_count_], route_pins, mode)
     if publish:
         py_setitem(fields, nk[].k_numeric_mode_, mode)
         py_setitem(fields, nk[].k_n_features_in_, PythonObject(d))
@@ -361,9 +364,10 @@ def dnb_public_partial_fit(model: PythonObject, fields: PythonObject, kind_word:
     var route_pins = PythonObject(None)
     var plan = MemberPlan()
     var state = 0
-    # `fresh`: a state this call made (the first call's, or one import).
-    var fresh = True
+    # The state this call made (the first call's, one import, or the NEW state a held state's batch is merged
+    # into: THE PREVIOUS STATE, gnb_member_public_door.mojo `gnb_public_partial_fit`, w7 round 3 safety).
     var keeper = PythonObject(None)
+    var previous = 0
     if pc.first:
         plan = _gnb_plan(model, mode, context, words.copy(), route_pins, kind)
         var made = member_new(plan)
@@ -374,48 +378,20 @@ def dnb_public_partial_fit(model: PythonObject, fields: PythonObject, kind_word:
         if held.published and _gnb_same_words(held.plan.params, words):
             plan = MemberPlan()
             swap(plan, held.plan)  # moved out of the view: no second copy (SHR-B)
-            state = held.state
+            previous = held.state
             keeper = held.keeper
-            fresh = False
+            route_pins = keeper.downcast_value_ptr[MemberHeldOwner]()[].pins[0]
+            var made = member_new(plan)
+            state = made.state
         else:
             plan = _gnb_plan(model, mode, context, words.copy(), route_pins, kind)
             state = naive_bayes_member_state(model, fields, context, PythonObject(None), plan)
-    var x = _gnb_x(arr, plan.route.flags, False, context)
-    var call = MemberCall(plan.route, state)
-    call.x = x.x
-    call.classes = K
-    if pc.dev:
-        # the raw label words, looked up among the K class words on the device
-        call.block = 1 + pc.kind
-        call.y = MemberMatrix(Int(py=classical_address(pc.words)), Int(py=pc.words.size), 1, MEMBER_I32)
-        call.dst = MemberMatrix(Int(py=classical_address(pc.cats)), Int(py=pc.cats.size), 1, MEMBER_F32)
-    else:
-        call.block = NB_PARTIAL_CODES
-        call.y = MemberMatrix(Int(py=classical_address(pc.codes)), n, 1, MEMBER_I32)
-    if w is not None:
-        call.weights = MemberMatrix(Int(py=classical_address(w)), n, 1)
-    try:
-        _gnb_run(plan, call, MEMBER_OP_PARTIAL_FIT, x.pin_source, context)
-    except error:
-        if fresh:
-            member_free(plan, call)
-        raise error^
-    _ = x.keep  # X's words are read by address through the call above
-    _ = w
-    if call.value > 0.0:
-        # an unknown device-coded label: the state is unchanged; the walk names it
-        if fresh:
-            member_free(plan, call)
+    var unknown = nb_partial_merge(plan, state, previous, keeper, arr, pc, K, w, context)
+    if unknown:
+        # an unknown device-coded label: nothing was merged (the new state freed); the walk names it
         _ = partial_walk(fields, pc.y, pc.n, context)
         raise Error("mojolearn: a target label in y does not exist in the initial classes")
-    if fresh:
-        _ = _dnb_pack_views(model, fields, context, plan, state, route_pins, mode, kind, True)
-        return model
-    # The held state's merged blocks were copied over its own words: the
-    # fields are its views already. The words the old door published per call.
-    py_setitem(fields, nk[].k_numeric_mode_, mode)
-    py_setitem(fields, nk[].k_n_features_in_, PythonObject(d))
-    _ = keeper  # the owner holds the state through the calls above
+    _ = _dnb_pack_views(model, fields, context, plan, state, route_pins, mode, kind, True)
     return model
 
 

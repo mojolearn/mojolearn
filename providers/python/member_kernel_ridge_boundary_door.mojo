@@ -55,7 +55,7 @@ from providers.python.member_kernel_approx_boundary_door import kernel_approx_de
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
+    MemberPlan, MemberCall, MemberMatrix, MemberRef, member_call, member_new, member_free, member_resolve_family,
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
     MEMBER_IMPORT_DONE, MEMBER_EXPORT_OWN, MEMBER_F64, MEMBER_I64, MEMBER_HOME_DEVICE,
     MEMBER_X_TESTED, MEMBER_ENTRY_TESTS, MEMBER_NO_RESIDENT,
@@ -75,6 +75,15 @@ comptime _WHERE = "KernelRidge"
 # kernel_methods/kernel_ridge_member.mojo's block names (docstring order).
 comptime _B_X_FIT = MEMBER_BLOCK_FAMILY
 comptime _B_DUAL = MEMBER_BLOCK_FAMILY + 1
+
+
+def _krr_released(member: MemberRef, operation: Int, mut call: MemberCall) raises:
+    """RUN of one member operation with the GIL released, in a function of its own (THE SAFETY RULES
+    obligation 1 and its doubt 1, bindings/member_held_view_door.mojo; w7 round 3 safety, lane R3-SVM): the
+    caller's Python-holding locals (the hold view and its keeper, X's owners, the result) stay alive across
+    this call on every path, the raise edge included, so none is destroyed (a Py_DECREF) inside the window."""
+    with GILReleased(Python()):
+        _ = member_call(member, operation, call)
 
 
 def kernel_ridge_member_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
@@ -446,8 +455,7 @@ def kernel_ridge_public_fit(model: PythonObject, args: PythonObject, context: Py
         call.weights = MemberMatrix(u.a[1], n, 1, MEMBER_F64)
     call.flags = MEMBER_X_TESTED | (MEMBER_ENTRY_TESTS if entry_tests else 0)
     try:
-        with GILReleased(Python()):
-            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+        _krr_released(plan.member, MEMBER_OP_FIT, call)
     except error:
         member_free(plan, call)
         raise error^
@@ -557,8 +565,7 @@ def kernel_ridge_public_predict(model: PythonObject, args: PythonObject, context
         keep = _krr_query_freeze(fields)
     call.flags = (MEMBER_X_TESTED | (MEMBER_ENTRY_TESTS if pointer else 0)
         | (0 if keep else MEMBER_NO_RESIDENT))
-    with GILReleased(Python()):
-        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    _krr_released(held.plan.member, MEMBER_OP_PREDICT, call)
     # The held state and X outlive RUN.
     _ = held.keeper
     _ = xq_meta

@@ -65,7 +65,7 @@ from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_field
 from core.device_route import DeviceRoute
 from core.gp_native_api import GP_CAP_OVR, GP_CAP_RESIDENT
 from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
+    MemberPlan, MemberCall, MemberMatrix, MemberRef, member_call, member_new, member_free, member_resolve_family,
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_IMPORT_DONE, MEMBER_F64, MEMBER_I32, MEMBER_I64,
     MEMBER_HOME_DEVICE, MEMBER_X_TESTED, MEMBER_ENTRY_TESTS, MEMBER_FAMILY_QUERY, MEMBER_NO_RESIDENT,
@@ -91,6 +91,15 @@ comptime _B_MEMBERS = MEMBER_BLOCK_FAMILY + 11
 comptime _SCALARS = 16
 # gaussian_process/gp_member.mojo THE CLASSIFIER'S FAMILY QUERY.
 comptime _Q_LATENT = 4
+
+
+def _gpc_released(member: MemberRef, operation: Int, mut call: MemberCall) raises:
+    """RUN of one member operation with the GIL released, in a function of its own (THE SAFETY RULES
+    obligation 1 and its doubt 1, bindings/member_held_view_door.mojo; w7 round 3 safety, lane R3-SVM): the
+    caller's Python-holding locals (the hold view and its keeper, X's owners, the result) stay alive across
+    this call on every path, the raise edge included, so none is destroyed (a Py_DECREF) inside the window."""
+    with GILReleased(Python()):
+        _ = member_call(member, operation, call)
 
 
 def gpc_member_words(kernel: PythonObject, max_iter: Int, context: PythonObject) raises -> List[Float64]:
@@ -421,8 +430,7 @@ def _gpc_public_fit(model: PythonObject, args: GPArgumentPins, context: PythonOb
     # The door's admissions above are the fit's tests: no second scan.
     call.flags = MEMBER_X_TESTED
     try:
-        with GILReleased(Python()):
-            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+        _gpc_released(plan.member, MEMBER_OP_FIT, call)
         lifecycle_admit_fields(fields)
     except error:
         member_free(plan, call)
@@ -565,8 +573,7 @@ def _gpc_prediction_codes(model: PythonObject, binding: PythonObject,
     call.flags = MEMBER_X_TESTED | _gpc_resident_flag(fields, held.plan.route.flags)
     _gpc_query_x(call, gq)
     call.dst = MemberMatrix(Int(codes.unsafe_ptr()), n_star, 1, MEMBER_I64)
-    with GILReleased(Python()):
-        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    _gpc_released(held.plan.member, MEMBER_OP_PREDICT, call)
     lifecycle_admit_fields(fields)
     _ = held.keeper
     _ = gq^
@@ -596,8 +603,7 @@ def _gpc_predict_proba(model: PythonObject, args: GPArgumentPins, context: Pytho
     call.flags = MEMBER_X_TESTED | _gpc_resident_flag(fields, held.plan.route.flags)
     _gpc_query_x(call, gq)
     call.dst = MemberMatrix(Int(py=classical_address(probabilities)), n_star, k, MEMBER_F64)
-    with GILReleased(Python()):
-        _ = member_call(held.plan.member, MEMBER_OP_PREDICT_PROBA, call)
+    _gpc_released(held.plan.member, MEMBER_OP_PREDICT_PROBA, call)
     lifecycle_admit_fields(fields)
     _ = held.keeper
     _ = gq^
@@ -625,8 +631,7 @@ def _gpc_latent_mean_and_variance(model: PythonObject, args: GPArgumentPins, con
     call.y = MemberMatrix(Int(py=classical_address(variance)), n_star, 1)
     call.block = _Q_LATENT
     call.flags = MEMBER_FAMILY_QUERY | MEMBER_X_TESTED
-    with GILReleased(Python()):
-        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    _gpc_released(held.plan.member, MEMBER_OP_PREDICT, call)
     lifecycle_admit_fields(fields)
     _ = held.keeper
     _ = gq^

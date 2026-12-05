@@ -140,6 +140,7 @@ break_ties argmax, the accuracy count) runs in row tasks across the cores.
 """
 from std.memory import unsafe_memcpy
 from std.sys.info import size_of
+from std.atomic import Atomic, Ordering
 from core.admitted_cast_elements import admitted_cast_elements
 from core.hotpath_impl import HP_F32, HP_F64, HP_I32, HP_I64
 from core.host_parallel import host_parallelize
@@ -461,15 +462,32 @@ def _lease(slot: _Slot, call: _Call) raises -> Int:
     """The state's device lease (a GPU route only), opened once per fitted
     state through the SVR table's LEASE_OPEN, as the estimator's own door
     opens one per fitted model. 0 (no SVR table on the route): the resident
-    entry uploads the machines for this call only (same launches, same bits)."""
-    if slot[].lease == 0 and call[].route.has_third:
-        slot[].lease = SvrNativeDriver(call[].route.third.call).lease_open()
-        slot[].lease_entry = call[].route.third
-        if slot[].lease != 0 and (call[].flags & MEMBER_ENTRY_TESTS) != 0:
-            # THE PUBLIC ADAPTER'S WORDS: this call opened the state's lease (once per state), so the adapter
-            # makes the mirrored public arrays read-only now, as the old door's lease did at its first query.
-            call[].value = 1.0
-    return slot[].lease
+    entry uploads the machines for this call only (same launches, same bits).
+    THE LEASE ONCE (w7 round 3 safety, lane R3-SVM): a query runs with the
+    GIL released, so two first GPU queries on one state may both find no
+    lease. Each opens one; the compare-and-swap publishes the first, and the
+    other closes its own and uses the published one (before: both wrote the
+    word, the earlier lease was never closed). After the first query: one
+    acquire load, no lock."""
+    var word = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].lease)))
+    var current = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
+    if current != 0 or not call[].route.has_third:
+        return current
+    var opened = SvrNativeDriver(call[].route.third.call).lease_open()
+    if opened == 0:
+        return 0
+    var expected = Int64(0)
+    if not Atomic.compare_exchange[success_ordering=Ordering.SEQUENTIAL, failure_ordering=Ordering.ACQUIRE](
+            word, expected, Int64(opened)):
+        _close_lease(call[].route.third, opened)
+        return Int(expected)
+    # Read only by the drop and the release, which no query overlaps (the caller's keeper).
+    slot[].lease_entry = call[].route.third
+    if (call[].flags & MEMBER_ENTRY_TESTS) != 0:
+        # THE PUBLIC ADAPTER'S WORDS: this call opened the state's lease (once per state), so the adapter
+        # makes the mirrored public arrays read-only now, as the old door's lease did at its first query.
+        call[].value = 1.0
+    return opened
 
 
 def _whole(call: _Call, estimator: String) raises:

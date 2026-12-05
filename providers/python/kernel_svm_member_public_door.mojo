@@ -101,7 +101,7 @@ from providers.python.member_kernel_svm_boundary_door import (
 )
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
+    MemberPlan, MemberCall, MemberMatrix, MemberRef, member_call, member_new, member_free, member_resolve_family,
     MEMBER_OP_EXPORT, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_DECISION, MEMBER_OP_PREDICT_PROBA,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_FAMILY,
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_HOME_DEVICE,
@@ -149,6 +149,22 @@ comptime _PAIR_CODES = "RuntimeError: mojolearn SVC: the solver's label pair for
 
 
 # ---------------------------------------------------------------- the route, the words, the views
+
+
+def _ksvm_fp_admit_released(xn: XnDriver, counts: FpRows, name: String) raises:
+    """`fp_admit_run` with the GIL released, in a function of its own for the same reason as `_ksvm_released`
+    (the fit's fingerprint owner `fp`, whose words the admission reads, stays alive on the raise edge)."""
+    with GILReleased(Python()):
+        fp_admit_run(xn, counts, name)
+
+
+def _ksvm_released(member: MemberRef, operation: Int, mut call: MemberCall) raises:
+    """RUN of one member operation with the GIL released, in a function of its own (THE SAFETY RULES
+    obligation 1 and its doubt 1, bindings/member_held_view_door.mojo; w7 round 3 safety, lane R3-SVM): the
+    caller's Python-holding locals (the hold view and its keeper, X's owners, the result) stay alive across
+    this call on every path, the raise edge included, so none is destroyed (a Py_DECREF) inside the window."""
+    with GILReleased(Python()):
+        _ = member_call(member, operation, call)
 
 
 def _ksvm_plan(model: PythonObject, binding: PythonObject, kind: Int, fp: Bool, context: PythonObject,
@@ -738,8 +754,7 @@ def _fit_state(plan: MemberPlan, mut call: MemberCall) raises:
     """RUN: the member's FIT with the GIL released (the old door released it
     around its RUN); the new state freed on a refusal."""
     try:
-        with GILReleased(Python()):
-            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+        _ksvm_released(plan.member, MEMBER_OP_FIT, call)
     except error:
         member_free(plan, call)
         raise error^
@@ -777,8 +792,7 @@ def ksvm_public_fit(model: PythonObject, args: PythonObject, kind: Int, context:
         # member then makes the Gram matrix without checking them again (KSVM_FIT_FP_ADMITTED).
         var counts = FpRows(fp.address, fp.address, fp.rows, fp.rows, fp.width, fp.metric)
         var xn = XnDriver(plan.route.fourth.call)
-        with GILReleased(Python()):
-            fp_admit_run(xn, counts, name)
+        _ksvm_fp_admit_released(xn, counts, name)
         # The Gram matrix's shape record (n x n; the member makes its words).
         x_meta = admit_family_fold_meta(fp.rows, fp.rows)
     else:
@@ -1016,8 +1030,7 @@ def ksvm_public_query(model: PythonObject, args: PythonObject, kind: Int, contex
     call.block = _QUERY_WORDS - w
     x.into(call)
     call.dst = dst
-    with GILReleased(Python()):
-        _ = member_call(held.plan.member, operation, call)
+    _ksvm_released(held.plan.member, operation, call)
     if call.value != 0.0:
         # This query opened the state's device lease (once per state): the old lease's read-only rule.
         _ksvm_freeze(fields, True)
@@ -1056,8 +1069,7 @@ def ksvm_public_svr_predict(model: PythonObject, args: PythonObject, context: Py
     call.flags = MEMBER_ENTRY_TESTS
     x.into(call)
     call.dst = MemberMatrix(Int(py=classical_address(result)), n_rows, 1)
-    with GILReleased(Python()):
-        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    _ksvm_released(held.plan.member, MEMBER_OP_PREDICT, call)
     if call.value != 0.0:
         # This query opened the state's device lease (once per state): the old lease's read-only rule.
         _ksvm_freeze(fields, False)
@@ -1136,7 +1148,6 @@ def ksvm_public_coef(model: PythonObject, binding: PythonObject, classifier: Boo
     call.flags = MEMBER_FAMILY_QUERY
     call.block = _QUERY_COEF
     call.dst = MemberMatrix(Int(py=classical_address(result)), count, d)
-    with GILReleased(Python()):
-        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    _ksvm_released(held.plan.member, MEMBER_OP_PREDICT, call)
     _ = held.keeper
     return result
