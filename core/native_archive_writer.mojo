@@ -82,8 +82,11 @@ def archive_merge_named(var typed: List[NativeArchiveMember],
     (String byte order, the old writer's `sort` of the member names; names
     are distinct within a file)."""
     var result = List[NativeArchiveMember](capacity=len(typed) + len(admitted))
-    while len(typed) or len(admitted):  # small-loop(members): a format's fixed member list
-        if not len(admitted) or (len(typed) and typed[0].name < admitted[0].name):
+    while len(typed) > 0 or len(admitted) > 0:  # small-loop(members): a format's fixed member list
+        var take_typed = len(admitted) == 0
+        if len(typed) > 0 and len(admitted) > 0:
+            take_typed = typed[0].name < admitted[0].name
+        if take_typed:
             result.append(typed.pop(0))
         else:
             result.append(admitted.pop(0))
@@ -91,13 +94,15 @@ def archive_merge_named(var typed: List[NativeArchiveMember],
 
 
 def archive_add_named(mut members: List[NativeArchiveMember], var member: NativeArchiveMember):
-    """Insert `member` into `members` (in name order) at its name's place."""
-    var at = len(members)
-    for i in range(len(members)):  # small-loop(members): a format's fixed member list
-        if member.name < members[i].name:
-            at = i
-            break
-    members.insert(at, member^)
+    """Place `member` into `members` (in name order) at its name's place: a
+    merge of the one member with the list (the `pop(0)` / `append` form
+    core/native_archive_standard.mojo compiles; no `List.insert` of a
+    move-only member)."""
+    var current = List[NativeArchiveMember]()
+    swap(current, members)
+    var one = List[NativeArchiveMember]()
+    one.append(member^)
+    members = archive_merge_named(one^, current^)
 
 
 def archive_head_named(mut members: List[NativeArchiveMember], tag: String, estimator: String, fast: Bool):
