@@ -537,7 +537,7 @@ def _text_fit_member(model: PythonObject, call: GbdtTextFit, feature_freq: Bool,
     """RUN and PACK of an OrderedRMSE or FeatureFreq fit on the Gbdt member (wave 4h): NEW (the booster's public
     plan, `gbdt_public_plan`), FIT with GB_FLAG_TEXT_FIT_REQUEST (the member runs the door's former RUN on this
     request's words: `xg_ordered_fit` / `xg_feature_freq_fit`, then `xg_importances` on the fit's column-major
-    X, as `_text_fit_importances` did; the GIL held, as the door held it), then PACK from the state's blocks (the
+    X, as `_text_fit_importances` did; the GIL released around the call, as the door's entries released it), then PACK from the state's blocks (the
     model text, the door's `_fitted_text` attributes, `feature_importances_`) and the state handed to the model's
     held owner (keyed by the new `model_` str), so the next predict is a hit instead of an import. Per fit,
     against the door: one member NEW and FIT call, fifteen request words, three block exports; the model text is
@@ -568,7 +568,11 @@ def _text_fit_member(model: PythonObject, call: GbdtTextFit, feature_freq: Bool,
     var text: PythonObject
     var pins: PythonObject
     try:
-        _ = member_call(plan.member, MEMBER_OP_FIT, mcall)
+        # THE GIL (audit w7 R1-TREE): the door's `xg_ordered_fit` / `xg_feature_freq_fit` / `xg_importances` ran
+        # with the GIL released by the gbdt entry (`gbdt_entry_releases`); the member marks its entry GIL-free
+        # (`_fit_text_request`), so the release is here, around the GIL-free member call, as `gbdt_fit_member`.
+        with GILReleased(Python()):
+            _ = member_call(plan.member, MEMBER_OP_FIT, mcall)
         _ = len(words)  # read through its address by the fit above (`call` keeps the request's buffers alive)
         var scalars = _text_export(plan, state, MEMBER_BLOCK_SCALARS)
         var nbytes = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars.data)[7])
