@@ -223,7 +223,9 @@ def _xn_public_plan(model: PythonObject, binding: PythonObject, context: PythonO
     var prior = member_held_route_plan(model, binding, context)
     if prior.published:
         pins = prior.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins
-        return prior.plan.copy()
+        var moved = MemberPlan()
+        swap(moved, prior.plan)  # moved out of the view: no second copy (SHR-B)
+        return moved^
     var owner = MemberOwner()
     _route_of(binding, b, owner)
     owner.plan.family = MEMBER_FAMILY_XNEIGHBORS
@@ -568,7 +570,9 @@ def _lof_plan_kind(model: PythonObject, binding: PythonObject, context: PythonOb
     if prior.published:
         var kept = prior.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins
         pins = kept[0]
-        return prior.plan.copy()
+        var moved = MemberPlan()
+        swap(moved, prior.plan)  # moved out of the view: no second copy (SHR-B)
+        return moved^
     var owner = MemberOwner()
     _route_of(binding, b, owner)
     owner.plan.family = MEMBER_FAMILY_XNEIGHBORS
@@ -1604,7 +1608,9 @@ def _nc_plan(model: PythonObject, binding: PythonObject, context: PythonObject, 
         pins = prior.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins
         fused = prior.plan.params[4] != 0.0
         wide = prior.plan.params[5] != 0.0
-        return prior.plan.copy()
+        var moved = MemberPlan()
+        swap(moved, prior.plan)  # moved out of the view: no second copy (SHR-B)
+        return moved^
     var owner = MemberOwner()
     _route_of(binding, b, owner)
     fused = owner.plan.params[0] != 0.0
