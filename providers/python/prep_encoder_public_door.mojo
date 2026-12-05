@@ -121,7 +121,7 @@ def _fit_plan(model: PythonObject, fields: PythonObject, kind: Int, entries: Pyt
     if prior.published:
         var plan = MemberPlan()
         swap(plan, prior.plan)  # moved out of the view: no second copy (SHR-B)
-        plan.params = owner.plan.params.copy()
+        swap(plan.params, owner.plan.params)  # the admitted words moved, not copied (R1-PREP); `owner` is not read after
         return plan^
     owner.plan.member = prep_member_resolve(MEMBER_FAMILY_PREP, owner.plan.route)
     owner.published = True
@@ -248,7 +248,7 @@ def _run(mut held: _EncHeld, var words: List[Float64], operation: Int, x: _Binar
 
 # ---------------------------------------------------------------- OrdinalEncoder
 def _ordinal_transform(model: PythonObject, fields: PythonObject, x: _BinarizerX, entries: PythonObject,
-    run: PythonObject, fresh: Optional[_EncHeld], codes: Int) raises -> PythonObject:
+    run: PythonObject, var fresh: Optional[_EncHeld], codes: Int) raises -> PythonObject:
     """The encode door's `_ordinal_transform` reads, in its order, then the member's TRANSFORM. `fresh`: the state a
     fit_transform just made (no hold); `codes`: its C08 codes (0: X is looked up)."""
     var handle = fields["handle_unknown"]
@@ -272,7 +272,7 @@ def _ordinal_transform(model: PythonObject, fields: PythonObject, x: _BinarizerX
     var d = x.cols
     if n * d == 0:
         return _empty(n, d, run)
-    var held = fresh.value().copy() if fresh else _hold(model, PREP_KIND_ORDINAL, record, entries, run)
+    var held = fresh.take() if fresh else _hold(model, PREP_KIND_ORDINAL, record, entries, run)
     var words = _head(held.plan, PREP_KIND_ORDINAL)
     words[4] = 1.0 if use else (0.0 if handle_text == "error" else Float64(PREP_ORDINAL_OTHER))
     words[5] = unknown_value
@@ -373,7 +373,7 @@ def _onehot_caller_location() raises -> PythonObject:
 
 
 def _onehot_transform(model: PythonObject, fields: PythonObject, x: _BinarizerX, entries: PythonObject,
-    run: PythonObject, fresh: Optional[_EncHeld], codes: Int) raises -> PythonObject:
+    run: PythonObject, var fresh: Optional[_EncHeld], codes: Int) raises -> PythonObject:
     """The encode door's `_onehot_transform` reads, in its order, then the member's TRANSFORM and the door's
     unknown-category warning. `fresh` / `codes` as `_ordinal_transform`'s."""
     var record = _category_record(model, fields["categories_"], run)
@@ -395,7 +395,7 @@ def _onehot_transform(model: PythonObject, fields: PythonObject, x: _BinarizerX,
     var d = x.cols
     if n * d == 0:
         return _empty(n, total, run)
-    var held = fresh.value().copy() if fresh else _hold(model, PREP_KIND_ONEHOT, record, entries, run)
+    var held = fresh.take() if fresh else _hold(model, PREP_KIND_ONEHOT, record, entries, run)
     var words = _head(held.plan, PREP_KIND_ONEHOT)
     words[4] = Float64(code)
     words[5] = 1.0 if dropping else 0.0
@@ -616,9 +616,9 @@ def encoder_public_fit(model: PythonObject, kind: Int, values: PythonObject, ent
             var held = Optional[_EncHeld](_EncHeld(plan.copy(), state, owner, False))
             _check_width(model, x.cols)
             if kind == PREP_KIND_ORDINAL:
-                output = _ordinal_transform(model, fields, x, entries, run, held, codes)
+                output = _ordinal_transform(model, fields, x, entries, run, held^, codes)
             else:
-                output = _onehot_transform(model, fields, x, entries, run, held, codes)
+                output = _onehot_transform(model, fields, x, entries, run, held^, codes)
     finally:
         if owner is None:
             member_free(plan, call)
