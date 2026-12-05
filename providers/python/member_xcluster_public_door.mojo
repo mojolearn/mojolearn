@@ -66,6 +66,7 @@ from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call
 from bindings.cluster_fit_public_native_unpack import _truthy
 from core.kmeans_variants_api import VARIANTS_CAP_RESIDENT, VARIANTS_CAP_DEVSCAN
+from bindings.p3nc_fitted_freeze_unpack import fitted_freeze
 from bindings.admitted_family_door import admit_family
 from bindings.kmeans_variants_boundary_door import VariantsAuxiliaryPins
 from bindings.cluster_fit_public_native_unpack import _init_array, _attr_or_none
@@ -176,14 +177,33 @@ def _xc_export(plan: MemberPlan, mut call: MemberCall, block: Int) raises:
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
 
 
+def _xc_query_freeze(model: PythonObject, plan: MemberPlan, d: Int, context: PythonObject) raises:
+    """THE FIRST RESIDENT CENTERS QUERY (lane FZ, wave 6): before a query the member answers from its resident
+    copy of the centers (x_cluster/xcluster_member.mojo `_centers_query`, minted at the first such query on an
+    image with VARIANTS_CAP_RESIDENT), the published cluster_centers_ (the held state's view) is made read-only,
+    so no in-place write can leave that copy stale. The old door's point and rule (f2ed0dbf1e
+    bindings/cluster_public_native_unpack.mojo:145-166 `centers_resident`: `fitted_freeze` of an exact mojolearn
+    Array, before the upload, at the first centers query, only for centers as wide as X); never at fit, so a write
+    between fit and the first query reaches the copy, as before. Host images: nothing. A later query: one flag
+    read."""
+    if (plan.route.flags & VARIANTS_CAP_RESIDENT) == 0:
+        return
+    var centers = py_get(py_fields(model), PythonObject("cluster_centers_"), PythonObject(None))
+    if centers is None or Int(py=centers.shape[1]) != d:
+        return
+    if Bool(py=centers._readonly):
+        return
+    _ = fitted_freeze(centers, context)
+
+
 def _bisect_pack_views(model: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
     binding: PythonObject, pins: PythonObject, fit: Bool) raises -> PythonObject:
     """PACK AS VIEWS: hand `state` to the estimator's held owner (one record
     write) and point cluster_centers_, _tree_centers and tree_nodes_ at views
     of its blocks; `fit`: also labels_, inertia_ and n_features_in_, in
-    `bisect_fit`'s order. cluster_centers_ is frozen on an image that keeps
-    the centers resident (the old door froze it at its first resident query:
-    an in-place write would leave the device copy stale). Returns the owner."""
+    `bisect_fit`'s order. cluster_centers_ is published writable; the first
+    query that takes the resident copy freezes it (`_xc_query_freeze`, the old
+    door's point). Returns the owner."""
     var call = MemberCall(plan.route, state)
     var centers_address = 0
     var k = 0
@@ -219,10 +239,10 @@ def _bisect_pack_views(model: PythonObject, context: PythonObject, plan: MemberP
     # THE OBJECT KEY (wave 6, audit lane A4; bindings/member_held_view_door.mojo): the three compared arrays keyed
     # on their data address AND the identity of the published view.
     var owner = member_held_object_keep(model, binding, context, pins, plan, state, List[Float64]())
-    var frozen = (plan.route.flags & VARIANTS_CAP_RESIDENT) != 0
-    var centers = member_family_view(owner, centers_address, k, d, "<f4", frozen, context)
+    # writable: frozen by the first resident centers query (`_xc_query_freeze`), as the old door (lane FZ)
+    var centers = member_family_view(owner, centers_address, k, d, "<f4", False, context)
     _set(model, "cluster_centers_", centers)
-    var tree = member_family_view(owner, tree_address, m, d, "<f4", False, context)
+    var tree =member_family_view(owner, tree_address, m, d, "<f4", False, context)
     _set(model, "_tree_centers", tree)
     var nodes = member_family_view(owner, nodes_address, m, 3, "<i4", False, context)
     _set(model, "tree_nodes_", nodes)
@@ -301,6 +321,9 @@ def bisect_public_fit(model: PythonObject, binding: PythonObject, source: Python
     _ = w
     _ = _bisect_pack_views(model, context, plan, call.state, binding, pins, True)
     if output == BISECT_PUBLIC_FIT_TRANSFORM:
+        # the fit's transform read the resident copy it minted (`_fit_done`): the old fit_transform's transform
+        # query froze cluster_centers_ in this same call
+        _xc_query_freeze(model, plan, d, context)
         return distances
     if output == BISECT_PUBLIC_FIT_PREDICT:
         return _attr(model, "labels_")
@@ -424,6 +447,9 @@ def bisect_public_query(model: PythonObject, binding: PythonObject, source: Pyth
     else:
         destination = family_array(Python.tuple(n), "<i4", context)
         call.dst = MemberMatrix(Int(py=classical_address(destination)), n, 1, MEMBER_I32)
+    if operation != MEMBER_OP_PREDICT or held.plan.kind != _KIND_BISECT:
+        # a centers query (not the tree descent, which reads no resident copy): the old door's freeze point
+        _xc_query_freeze(model, held.plan, d, context)
     var py = Python()
     with GILReleased(py):
         _ = member_call(held.plan.member, operation, call)
@@ -440,8 +466,8 @@ def _minibatch_pack_views(model: PythonObject, context: PythonObject, plan: Memb
     binding: PythonObject, pins: PythonObject, mode: Int) raises -> PythonObject:
     """PACK AS VIEWS (lane typed-core-L4 wave 4f): hand `state` to the
     estimator's held owner (one record write) and point cluster_centers_ at a
-    view of its centers block (frozen on an image that keeps the centers
-    resident, as the old door froze it at its first resident query).
+    view of its centers block (writable; frozen by the first query that takes
+    the resident copy, `_xc_query_freeze`, as the old door froze it).
     `_MB_PACK_FIT`: also counts_ and labels_ (views), inertia_, n_steps_,
     n_iter_, fit_loop_ and n_features_in_ in `minibatch_fit`'s order;
     `_MB_PACK_PARTIAL`: counts_, labels_, inertia_, _partial_state, n_steps_
@@ -496,8 +522,8 @@ def _minibatch_pack_views(model: PythonObject, context: PythonObject, plan: Memb
     # THE OBJECT KEY (wave 6, audit lane A4; one pair since wave 6 lane ANB): cluster_centers_ on (address,
     # identity of the published view).
     var owner = member_held_object_keep(model, binding, context, pins, plan, state, List[Float64]())
-    var frozen = (plan.route.flags & VARIANTS_CAP_RESIDENT) != 0
-    var centers = member_family_view(owner, centers_address, k, d, "<f4", frozen, context)
+    # writable: frozen by the first resident centers query (`_xc_query_freeze`), as the old door (lane FZ)
+    var centers = member_family_view(owner, centers_address, k, d, "<f4", False, context)
     _set(model, "cluster_centers_", centers)
     # wave 6 lane ANB: cluster_centers_ alone (no tree extras: a tree descent never hits this state; `_centers_hold`).
     var keys = List[Int](capacity=2)
@@ -613,6 +639,9 @@ def minibatch_public_fit(model: PythonObject, binding: PythonObject, source: Pyt
     _ = len(auxiliary.owners)
     _ = _minibatch_pack_views(model, context, plan, call.state, binding, pins, _MB_PACK_FIT)
     if output == BISECT_PUBLIC_FIT_TRANSFORM:
+        # the fit's transform read the resident copy it minted (`_fit_done`): the old fit_transform's transform
+        # query froze cluster_centers_ in this same call
+        _xc_query_freeze(model, plan, d, context)
         return distances
     if output == BISECT_PUBLIC_FIT_PREDICT:
         return _attr(model, "labels_")
@@ -741,9 +770,9 @@ def minibatch_public_partial_fit(model: PythonObject, binding: PythonObject, sou
 def _meanshift_pack_views(model: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
     binding: PythonObject, pins: PythonObject, fit: Bool) raises -> PythonObject:
     """PACK AS VIEWS: hand `state` to the estimator's held owner and point
-    cluster_centers_ at a view of its centers block (frozen on an image that
-    keeps the centers resident, as the old door froze it at its first
-    resident query); `fit`: also labels_ (a view), bandwidth_, n_iter_ and
+    cluster_centers_ at a view of its centers block (writable; frozen by the
+    first resident predict, `_xc_query_freeze`, as the old door froze it);
+    `fit`: also labels_ (a view), bandwidth_, n_iter_ and
     n_features_in_, in `meanshift_fit`'s order. Returns the owner."""
     var call = MemberCall(plan.route, state)
     var centers_address = 0
@@ -773,8 +802,8 @@ def _meanshift_pack_views(model: PythonObject, context: PythonObject, plan: Memb
     # view no query reads, not compared. bandwidth_, n_iter_, n_features_in_: copied attributes.
     # THE OBJECT KEY (wave 6, audit lane A4): cluster_centers_ on (address, identity of the published view).
     var owner = member_held_object_keep(model, binding, context, pins, plan, state, List[Float64]())
-    var frozen = (plan.route.flags & VARIANTS_CAP_RESIDENT) != 0
-    var centers = member_family_view(owner, centers_address, k, d, "<f4", frozen, context)
+    # writable: frozen by the first resident predict (`_xc_query_freeze`), as the old door (lane FZ)
+    var centers = member_family_view(owner, centers_address, k, d, "<f4", False, context)
     _set(model, "cluster_centers_", centers)
     var keys = List[Int](capacity=2)
     member_held_key(keys, centers, centers_address)
@@ -875,6 +904,7 @@ def meanshift_public_predict(model: PythonObject, binding: PythonObject, source:
     call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
     var destination = family_array(Python.tuple(n), "<i4", context)
     call.dst = MemberMatrix(Int(py=classical_address(destination)), n, 1, MEMBER_I32)
+    _xc_query_freeze(model, held.plan, d, context)
     var py = Python()
     with GILReleased(py):
         _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
@@ -888,8 +918,8 @@ def _affinity_pack_views(model: PythonObject, context: PythonObject, plan: Membe
     binding: PythonObject, pins: PythonObject, fit: Bool, precomputed: Bool) raises -> PythonObject:
     """PACK AS VIEWS: hand `state` to the estimator's held owner and point
     cluster_centers_ (not for a precomputed fit, as `affinity_fit`) at a view
-    of its centers block (frozen on an image that keeps the centers
-    resident); `fit`: first cluster_centers_indices_, labels_,
+    of its centers block (writable; frozen by the first resident predict,
+    `_xc_query_freeze`, as the old door froze it); `fit`: first cluster_centers_indices_, labels_,
     affinity_matrix_, message_diag_ (views), n_iter_ and n_features_in_, in
     `affinity_fit`'s order. Returns the owner."""
     var call = MemberCall(plan.route, state)
@@ -945,8 +975,8 @@ def _affinity_pack_views(model: PythonObject, context: PythonObject, plan: Membe
         _set(model, "n_features_in_", PythonObject(n if precomputed else d))
     var centers = PythonObject(None)
     if not precomputed:
-        var frozen = (plan.route.flags & VARIANTS_CAP_RESIDENT) != 0
-        centers = member_family_view(owner, centers_address, k, d, "<f4", frozen, context)
+        # writable: frozen by the first resident predict (`_xc_query_freeze`), as the old door (lane FZ)
+        centers = member_family_view(owner, centers_address, k, d, "<f4", False, context)
         _set(model, "cluster_centers_", centers)
     var keys = List[Int](capacity=2)
     member_held_key(keys, centers, MEMBER_HELD_NO_ARRAY if precomputed else centers_address)
@@ -1065,6 +1095,7 @@ def affinity_public_predict(model: PythonObject, binding: PythonObject, source: 
     var call = MemberCall(held.plan.route, held.state)
     call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
     call.dst = MemberMatrix(Int(py=classical_address(destination)), n, 1, MEMBER_I32)
+    _xc_query_freeze(model, held.plan, d, context)
     var py = Python()
     with GILReleased(py):
         _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
