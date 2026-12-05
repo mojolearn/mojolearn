@@ -55,7 +55,7 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_FAMILY_QUERY, MEMBER_F32, MEMBER_F64, MEMBER_I32,
 )
 from core.member_families import MEMBER_FAMILY_DISCRIMINANT
-from core.naive_bayes_member import NB_ROUTE_PROBA64
+from core.naive_bayes_member import NB_ROUTE_PROBA64, NB_FIT_ROWS_TAKEN
 from core.discriminant_member import (
     DA_KIND_LDA, DA_KIND_QDA, DA_PARAM_HEAD, DA_BLOCK_MEANS, DA_BLOCK_PRIORS, DA_BLOCK_XBAR, DA_BLOCK_COEF,
     DA_BLOCK_INTER, DA_BLOCK_SCAL, DA_BLOCK_EVR, DA_BLOCK_COV, DA_BLOCK_PAIR_COEF, DA_BLOCK_PAIR_INTER,
@@ -497,9 +497,15 @@ def da_public_fit(model: PythonObject, fields: PythonObject, kind_word: String, 
     var K = len(py_item(fields, nk[].k_classes_))
     var route_pins = PythonObject(None)
     var plan = _da_plan(model, mode, context, words^, route_pins, kind)
-    var x = _gnb_x(arr, plan.route.flags, False, context)
+    # A DeviceRows fold: its base + int64 row numbers on a route that gathers, the rows gathered on the device as
+    # the old door's `ClsProg.run` gathered them (`_mojolearn_device_rows`); else its host rows. Its labels are the
+    # fold's own (NB_FIT_ROWS_TAKEN, read by the member's shared `_fit_views`). (w7 round 1 cost audit: this took
+    # the fold's host rows and uploaded them per fit since e8578070aa.)
+    var x = _gnb_x(arr, plan.route.flags, True, context)
     var call = member_new(plan)
     call.x = x.x
+    call.row_index = x.index
+    call.block = NB_FIT_ROWS_TAKEN
     call.y = MemberMatrix(Int(py=classical_address(codes)), n, 1, MEMBER_I32)
     call.classes = K
     try:
@@ -526,9 +532,13 @@ def da_public_transform(model: PythonObject, fields: PythonObject, arr: XIn,
     var mc = min(Int(py=py_item(fields, nk[].k__max_components)), Int(py=py_item(fields, nk[].k__rank)))
     var solver = CLS_LDA_EIGEN if da_solver_is(fields, "eigen") else CLS_LDA_SVD
     var mode = py_item(fields, nk[].k_numeric_mode_)
-    var x = _gnb_x(arr, 0, False, context)
     var held = _da_hold(model, fields, DA_KIND_LDA, mode, context, DA_GROUP_TRANSFORM)
+    # A DeviceRows fold: base + row numbers on a route that gathers, gathered on the device as the old door's
+    # `ClsProg.run` did; else its host rows. w7 round 1 cost audit: this took the fold's host rows and uploaded
+    # them per call since e8578070aa.
+    var x = _gnb_x(arr, held.plan.route.flags, True, context)
     var call = MemberCall(held.plan.route, held.state)
+    call.row_index = x.index
     var result = classical_typed(Python.tuple(arr.n, mc), "<f4", py_item(context, nk[].k_output_context))
     call.dst = MemberMatrix(Int(py=classical_address(result)), arr.n, mc, MEMBER_F32)
     call.block = DA_TRANSFORM_CALLER - solver
@@ -553,11 +563,15 @@ def da_public_query(model: PythonObject, fields: PythonObject, kind_word: String
     var arr = cls_x2d(X, context)
     check_width(model, fields, arr.d)
     var n = arr.n
-    var x = _gnb_x(arr, 0, False, context)
     # the block group this query reads (LDA): the two-class decision the pair rows, any other the scoring blocks
     var group = DA_GROUP_PAIR if (kind == DA_KIND_LDA and query == DA_DECISION and K == 2) else DA_GROUP_SCORE
     var held = _da_hold(model, fields, kind, mode, context, group)
+    # A DeviceRows fold: base + row numbers on a route that gathers, gathered on the device as the old door's
+    # `ClsProg.run` did; else its host rows. w7 round 1 cost audit: this took the fold's host rows and uploaded
+    # them per call since e8578070aa.
+    var x = _gnb_x(arr, held.plan.route.flags, True, context)
     var call = MemberCall(held.plan.route, held.state)
+    call.row_index = x.index
     var oc = py_item(context, nk[].k_output_context)
     var result = PythonObject(None)
     var operation = MEMBER_OP_PREDICT

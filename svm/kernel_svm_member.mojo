@@ -446,7 +446,9 @@ def _name(slot: _Slot) -> String:
 
 
 def _settings(slot: _Slot, features: Int, gamma: Float64) -> SvcOperationSettings:
-    var p = slot[].params.copy()
+    # Read in place (w7 round 1 cost audit): every query builds its settings here, and a copy of the
+    # 17 parameter words was one heap List per query that nothing writes.
+    ref p = slot[].params
     return SvcOperationSettings(Int(p[1]), Int(p[2]), Int(p[9]), Int(p[10]), features, gamma, p[6], p[7], p[3], p[11])
 
 
@@ -1255,7 +1257,9 @@ def _predict(slot: _Slot, call: _Call, operation: Int) raises:
     var route = call[].route
     if not route.has_third:
         raise Error("ImportError: mojolearn: the SVR member needs the SVR table on its route")
-    var p = slot[].params.copy()
+    # The parameter words read in place (w7 round 1 cost audit: a copy was one heap List per SVR query; the
+    # query writes none of them).
+    ref p = slot[].params
     var status = List[Int32](length=2, fill=Int32(0))
     var n = slot[].machines[0].supports
     # The estimator's own route (bindings/svc_kernel_svr_unpack.mojo): a GPU
