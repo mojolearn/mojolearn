@@ -5,10 +5,11 @@ two host bindings (lane metrics-split-1, 2026-11-28).
 
 HOST ONLY. `accuracy_score`, `accuracy_score_weighted`, `r2_score` and
 `r2_score_weighted` moved verbatim out of `bindings/_mojolearn_metrics_host.mojo`,
-which still registers them for the public metric functions on the CPU column;
-`bindings/_mojolearn_score_host.mojo` registers the same four under the same
-names for every estimator's `score()` on the CPU column (a CPU-only install,
-and a `device="cpu"` estimator beside a GPU set). Same address contracts,
+which still registers them for the public metric functions on the CPU column.
+`bindings/_mojolearn_score_host.mojo` registered the same four for every
+estimator's `score()` on the CPU column until lane SCR (wave 6, 2026-12-05):
+the scores now call its CPU R^2 table, which runs the same
+metrics/host/r2_entry_host.mojo functions these entries run. Same address contracts,
 same `params` lists, same host bodies (`metrics/host/metrics_oracle.mojo`,
 `metrics/host/r2_entry_host.mojo`). `_want` is the metrics binding's
 (bindings/metrics_params_unpack.mojo); the metrics host keeps its own copy of
