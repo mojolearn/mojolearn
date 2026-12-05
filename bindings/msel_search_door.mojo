@@ -70,7 +70,6 @@ from core.msel_search_run import (
     MSEL_TARGETS_COUNT, MSEL_TARGETS_N, MSEL_TARGETS_SEED, MSEL_TARGETS_ROUTE, MSEL_TARGETS_MEANS,
     MSEL_TARGETS_GROUPS, MSEL_TARGETS_GROUP_KEY, MSEL_TARGETS_GROUP_ORDER, MSEL_TARGETS_GROUP_OFFSETS,
     MSEL_TARGETS_GROUP_INVERSE, MSEL_TARGETS_SPEC, MSEL_TARGETS_SEEDS, MSEL_TARGETS_WORDS, MSEL_TARGETS_Y_PIN,
-    MSEL_TARGETS_Y_KEPT,
 )
 from bindings.member_scope_door import member_pin_take, member_pin_return
 from bindings.msel_estimator_native_door import msel_native_clone
@@ -882,8 +881,8 @@ def msel_permutation_test_score(args: PythonObject, context: PythonObject) raise
             words[MSEL_TARGETS_GROUP_INVERSE] = msel_addr(order.inverse)
     # THE TARGETS' Y PIN (core/msel_search_run.mojo MSEL_TARGETS_Y_PIN; audit A8): one reference, lent to each
     # permuted target's resident y copy for that target's folds (one upload per permutation, as each old
-    # per-permutation carrier pinned its own y) and back after it; returned here unless a failed free left it
-    # with a cache (Y_KEPT). Once per call.
+    # per-permutation carrier pinned its own y) and back after it (the RUN drops every copy, failed free or not:
+    # `arena_scope_release`), so it is returned here once. Once per call.
     var y_lender = Python.list()
     var y_token = 0
     if count > 0:
@@ -895,7 +894,7 @@ def msel_permutation_test_score(args: PythonObject, context: PythonObject) raise
                            Int(words.unsafe_ptr()) if count > 0 else 0, context)
     finally:
         if y_token != 0:
-            member_pin_return(y_token, 1 - words[MSEL_TARGETS_Y_KEPT])
+            member_pin_return(y_token, 1)
     _ = y_lender
     if count == 0 and groups is not None:
         # The old door built the group order after the base search whatever n_permutations was, so a groups

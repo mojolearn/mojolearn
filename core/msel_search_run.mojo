@@ -2417,13 +2417,14 @@ comptime MSEL_TARGETS_SPEC = 10
 comptime MSEL_TARGETS_SEEDS = 11
 #: - Y_PIN (audit A8): a pin token (one reference the caller took, `member_pin_take`) the RUN offers as each
 #:   target's y pin on the RESIDENT route, so a member keeps that target's y resident once for every fold of the
-#:   target, as the old door's per-permutation carrier offered its own y's pin; 0: none (no scope). The RUN frees
-#:   that copy from every cache of the scope when the target's search ends (`arena_scope_release`: the buffer is
-#:   rewritten for the next target), so the reference is back with the caller after each target. Y_KEPT: the RUN
-#:   writes 1 when a free failed and a cache still holds the reference (the caller then does not return it).
+#:   target, as the old door's per-permutation carrier offered its own y's pin; 0: none (no scope). The RUN drops
+#:   that copy from every cache of the scope when the target's search ends, returned or raised
+#:   (`arena_scope_release`, `arena_cache_drop`'s rule: unlinked first and never linked again, since the buffer is
+#:   rewritten for the next target and freed when the RUN returns, and the lent reference does not own it), so the
+#:   reference is back with the caller after each target and the caller returns it once. A free that failed is
+#:   raised after the target's search (audit AM; it was linked again and kept the reference, Y_KEPT).
 comptime MSEL_TARGETS_Y_PIN = 12
-comptime MSEL_TARGETS_Y_KEPT = 13
-comptime MSEL_TARGETS_WORDS = 14
+comptime MSEL_TARGETS_WORDS = 13
 
 
 def _target_rows(route: MselSplitRoute, seed: UInt64, t: Int, n: Int, groups: Int, key: Int, order: Int,
@@ -2482,29 +2483,37 @@ def _gather_rows(src: Int, rows: Int, count: Int, width: Int, dst: Int):
     host_parallelize(_span, tasks)
 
 
-def _target_y_release(scope: Int, y_at: Int, n: Int, kept_at: Int) -> Bool:
-    """THE TARGETS' Y PIN (module note, Y_PIN): free the target's resident y copies (`y_at`, n words, the key every
-    member that caches y uses: core/forest_member_run.mojo `_scope_y_word`, core/member_fold_x.mojo
-    `member_fold_column_open`) from every cache of `scope`. True: none is left. False (a free failed, the entry
-    linked again with the reference): the caller's Y_KEPT word is set and the caller stops offering the pin, so no
-    later target can find that stale copy. Never raises: it runs on the target's every exit."""
+def _target_y_release(scope: Int, y_at: Int, n: Int) -> String:
+    """THE TARGETS' Y PIN (module note, Y_PIN): drop the target's resident y copies (`y_at`, n words, the key every
+    member that caches y uses: core/forest_member_run.mojo `_scope_y_word` (y.rows words), core/member_fold_x.mojo
+    `member_fold_column_open` (rows x cols x 4-byte words: n for the RUN's one-column 4-byte target)) from every
+    cache of `scope`. No entry is left whatever happens (`arena_scope_release` unlinks before it frees); the answer
+    is the first failed free's words (empty: none). The entries' pins are the caller's one lent reference, back with
+    it: nothing to unpin here. Never raises: it runs on the target's every exit."""
     try:
         var released = arena_scope_release(scope, y_at, n)
-        if released.failure.byte_length() == 0:
-            return True
-    except:
-        pass
-    _IntP(unsafe_from_address=kept_at)[0] = 1
-    return False
+        return released.failure
+    except error:
+        return String(error)
 
 
-def _target_search(plan: MselSearchPlan, y_at: Int, n: Int, kept_at: Int) raises -> MselSearchResult:
-    """One target's whole search; its resident y copies freed on every exit (`_target_y_release`)."""
-    try:
+def _target_search(plan: MselSearchPlan, y_at: Int, n: Int) raises -> MselSearchResult:
+    """One target's whole search; its resident y copies dropped on every exit (`_target_y_release`), after every
+    unit of the search has joined (`msel_search_run` returns or raises only then). The search's own error stays in
+    charge; a failed free after a search that returned is raised in the store's words, as a scope close raises it
+    (bindings/arena_cache_release_door.mojo)."""
+    if plan.y_pin == 0:
         return msel_search_run(plan)
-    finally:
-        if plan.y_pin != 0:
-            _ = _target_y_release(plan.scope, y_at, n, kept_at)
+    var failure = String("")
+    try:
+        var res = msel_search_run(plan)
+        failure = _target_y_release(plan.scope, y_at, n)
+        if failure.byte_length() == 0:
+            return res^
+    except error:
+        _ = _target_y_release(plan.scope, y_at, n)  # only the search raises in this block
+        raise error^
+    raise Error(failure)
 
 
 def msel_search_run_targets(mut plan: MselSearchPlan, targets: Int, mut fits: List[Int],
@@ -2569,7 +2578,7 @@ def msel_search_run_targets(mut plan: MselSearchPlan, targets: Int, mut fits: Li
     plan.respond = -1
     plan.refit = False
     # THE TARGETS' Y PIN (Y_PIN): offered only inside a scope with X's pin, as the base target's own pin is
-    # (core/ensemble_member.mojo `_fit_search`); every target's copy is freed when its search ends.
+    # (core/ensemble_member.mojo `_fit_search`); every target's copy is dropped when its search ends.
     plan.y_pin = w[MSEL_TARGETS_Y_PIN] if plan.scope != MEMBER_SCOPE_NONE and plan.pin != 0 else 0
     plan.y_kept_at = 0
     plan.y = y_at
@@ -2618,9 +2627,7 @@ def msel_search_run_targets(mut plan: MselSearchPlan, targets: Int, mut fits: Li
                     plan.fold_test_at.append(Int(te32[f].unsafe_ptr()))
                     plan.fold_test_n.append(len(te32[f]))
                 plan.n_splits = k
-            var res = _target_search(plan, y_at, n, targets + 8 * MSEL_TARGETS_Y_KEPT)
-            if w[MSEL_TARGETS_Y_KEPT] != 0:
-                plan.y_pin = 0  # a copy could not be freed: no later target may find it (`_target_y_release`)
+            var res = _target_search(plan, y_at, n)
             _ = len(tr32)  # keep-alive: the search read this target's folds through their addresses
             _ = len(te32)
             means[t] = res.means[0]
