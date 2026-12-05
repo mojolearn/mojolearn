@@ -22,7 +22,11 @@ from bindings.pharmadev_operation_names import PD_OPN_NCA, PD_OPN_BIOEQUIVALENCE
 from providers.python.estimator_binding_pyapi_door import estimator_binding_device
 from providers.python.function_device_boundary_door import function_device_admit
 from core.function_device import FunctionDevice, function_device_default
-from core.host_parallel import host_parallelize
+from pharmadev.door_run import (
+    pd_broadcast_rows, pd_fill_rows, pd_unit_bioavailability, pd_pack_points, pd_pack_curves, pd_pack_stats, PD_FILL,
+    PD_VOLUMES, PD_FLOWS,
+)
+from pkpd.door_run import pk_subject_changes, pk_pack_records
 from providers.python.neural_descriptor_pyapi_door import (
     NeuralDescriptorProvider, neural_descriptor_entry, neural_descriptor_connect_factory_once,
 )
@@ -32,10 +36,9 @@ from pharmadev.pharmadev_api import PD_ABI, PD_COUNT, PdDriver, PdNcaRequest, Pd
 from pharmadev.codes import (
     PD_AUC_LINEAR, PD_AUC_LINUP_LOGDOWN, PD_AUC_LINLOG, PD_ROUTE_EXTRAVASCULAR, PD_ROUTE_INTRAVASCULAR, PD_NCA_WORDS,
     PD_NCA_INTS, PD_ERR_TIME, PD_ERR_CONC, PD_DRC_LL4, PD_DRC_LL5, PD_DRC_EMAX, PD_DRC_SIGEMAX, PD_DRC_STATS,
-    PD_DRC_INTS, PD_FIT_CONVERGED, PD_FIT_STATIONARY, PB_N, PB_CONC, PB_PHYS, PB_V0, PB_NV, PB_Q0, PB_NQ, PB_KP0,
+    PD_DRC_INTS, PB_N, PB_CONC, PB_PHYS, PB_V0, PB_NV, PB_Q0, PB_NQ, PB_KP0,
     PB_NKP, PB_BP, PB_FU, PB_CLINT, PB_CLR, PB_KA, PB_VMAX, PB_KM, PB_LUMEN, PB_LIVER,
 )
-from pharmadev.pbpk_defaults import pb_default_volume, pb_default_flow
 from pkpd.codes import (
     PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_STAT_WORDS, PK_REC_F, PK_REC_I, PK_TERM_MM, PK_TERM_WORDS,
     PK_TERMS_MAX, PK_ERR_RECORD, PK_ERR_RATE, PK_ERR_MAX_STEPS, PK_ERR_TOO_SMALL, PK_ERR_NONFINITE, PK_ERR_SS,
@@ -46,10 +49,8 @@ from pharmadev.be_bodies import (
 )
 
 comptime _BINDING = "_mojolearn_pharmadev"
-#: Rows per host task of the ID scan.
-comptime _PD_ROW_CHUNK = 16384
-#: Subjects per host task of the per-subject value rows.
-comptime _PD_SUBJECTS_PER_TASK = 512
+# The row and subject chunk sizes moved with the parallel passes (pharmadev/door_run.mojo, pkpd/door_run.mojo; lane
+# FW-FN1, wave 6).
 
 
 @fieldwise_init
@@ -132,41 +133,9 @@ def pd_groups(source: PythonObject, rows: Int, name: String, where: String, cont
         raise Error("ValueError: " + where + ": " + name + " must have one value per row (" + String(rows) + ")")
     var idp = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=idb.addr)
     ids.append(idp[0])
-    var chunk = _PD_ROW_CHUNK
-    var tasks = (rows - 1 + chunk - 1) // chunk if rows > 1 else 0
-    var task_counts = List[Int](length=max(tasks, 1), fill=0)
-    var tcp = task_counts.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-
-    def count_changes(task: Int) {imm idp, imm tcp, imm rows, imm chunk}:
-        var c = 0
-        for r in range(1 + task * chunk, min(rows, 1 + (task + 1) * chunk)):  # the task's rows
-            if idp[r] != idp[r - 1]:
-                c += 1
-        tcp[task] = c
-
-    host_parallelize(count_changes, tasks)
-    var total = 0
-    for t in range(tasks):  # driver-loop: over the tasks' counts (one per chunk of rows), exclusive prefix
-        var c = task_counts[t]
-        task_counts[t] = total
-        total += c
-    offsets.resize(1 + total, Int32(0))
-    ids.resize(1 + total, Int64(0))
-    var op = offsets.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var ip = ids.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-
-    def place_changes(task: Int) {imm idp, imm tcp, imm op, imm ip, imm rows, imm chunk}:
-        var at = 1 + tcp[task]
-        for r in range(1 + task * chunk, min(rows, 1 + (task + 1) * chunk)):  # the task's rows
-            if idp[r] != idp[r - 1]:
-                op[at] = Int32(r)
-                ip[at] = idp[r]
-                at += 1
-
-    host_parallelize(place_changes, tasks)
-    _ = len(task_counts)  # read by every task above
-    _ = len(offsets)  # written by every task above
-    _ = len(ids)
+    # RUN of the scan: pkpd/door_run.mojo `pk_subject_changes` (lane FW-FN1: this file's copy was the same loops and
+    # chunk, 16384 rows per task; moved, one body with the pkpd simulate door)
+    pk_subject_changes(idb.addr, rows, offsets, ids)
     _ = idb^
     offsets.append(Int32(rows))
     return PdGroups(offsets^, ids^)
@@ -294,16 +263,7 @@ def _pd_nca(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var result = Python.dict()
     _pack_rows(table, PD_NCA_WORDS, s, _nca_names(), result, context)
     var npts = admitted_unfilled([s], "<i4", context)
-    var npa = npts.addr
-    var inp = ints.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var per = _PD_SUBJECTS_PER_TASK
-
-    def pack_points(task: Int) {imm npa, imm inp, imm s, imm per}:
-        var np_ptr = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=npa)
-        for i in range(task * per, min(s, (task + 1) * per)):  # the task's subjects
-            np_ptr[i] = inp[i * PD_NCA_INTS + 1]
-
-    host_parallelize(pack_points, (s + per - 1) // per)
+    pd_pack_points(npts.addr, Int(ints.unsafe_ptr()), s)  # lane FW-FN1: moved to pharmadev/door_run.mojo
     py_setitem(result, "lambda_z_n_points", npts.keep)
     py_setitem(result, "subject", _ids_array(groups.ids, context))
     _ = table^
@@ -435,17 +395,7 @@ def pd_unit_rows(source: PythonObject, units: Int, width: Int, name: String, whe
     if each:
         unsafe_memcpy(dest=dst.unsafe_ptr(), src=src, count=units * width)
     else:
-        var dp = dst.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var per = _PD_SUBJECTS_PER_TASK
-        var addr = buf.addr
-
-        def copy_rows(task: Int) {imm dp, imm addr, imm units, imm per, imm width}:
-            var sp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=addr)
-            for i in range(task * per, min(units, (task + 1) * per)):  # the task's units
-                for k in range(width):  # small-loop(the row's words: a model-sized width)
-                    dp[i * width + k] = sp[k]
-
-        host_parallelize(copy_rows, (units + per - 1) // per)
+        pd_broadcast_rows(Int(dst.unsafe_ptr()), buf.addr, units, width)  # lane FW-FN1: pharmadev/door_run.mojo
         _ = len(dst)  # written by every task above
     _ = buf^
     return dst^
@@ -534,34 +484,9 @@ def _pd_drm(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var n_iter = admitted_unfilled([curves], "<i4", context)
     var df = admitted_unfilled([curves], "<i4", context)
     var converged = admitted_unfilled([curves], "<u1", context)
-    var ra = rss.addr
-    var sa = sigma.addr
-    var sta = status.addr
-    var ita = n_iter.addr
-    var dfa = df.addr
-    var cva = converged.addr
-    var stp = stats.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var inp = ints.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var per = _PD_SUBJECTS_PER_TASK
-
-    def pack_curves(task: Int) {imm ra, imm sa, imm sta, imm ita, imm dfa, imm cva, imm stp, imm inp, imm curves,
-                                imm per}:
-        var rp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=ra)
-        var sp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=sa)
-        var cp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=sta)
-        var ip = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ita)
-        var dp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dfa)
-        var vp = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=cva)
-        for c in range(task * per, min(curves, (task + 1) * per)):  # the task's curves
-            rp[c] = stp[c * PD_DRC_STATS]
-            sp[c] = stp[c * PD_DRC_STATS + 1]
-            var code = inp[c * PD_DRC_INTS]
-            cp[c] = code
-            ip[c] = inp[c * PD_DRC_INTS + 1]
-            dp[c] = inp[c * PD_DRC_INTS + 2]
-            vp[c] = UInt8(1) if (Int(code) == PD_FIT_CONVERGED or Int(code) == PD_FIT_STATIONARY) else UInt8(0)
-
-    host_parallelize(pack_curves, (curves + per - 1) // per)
+    # the per-curve pass: pharmadev/door_run.mojo `pd_pack_curves` (lane FW-FN1: moved there unchanged)
+    pd_pack_curves(rss.addr, sigma.addr, status.addr, n_iter.addr, df.addr, converged.addr, Int(stats.unsafe_ptr()),
+                   Int(ints.unsafe_ptr()), curves)
     _ = len(stats)  # read by every task above
     _ = len(ints)
     py_setitem(result, "rss", rss.keep)
@@ -580,9 +505,9 @@ def _pd_drm(args: PythonObject, context: PythonObject) raises -> PythonObject:
 
 
 # ---------------------------------------------------------------- pbpk_simulate
-comptime _FILL = 0      # every word the given fill
-comptime _VOLUMES = 1   # the reference volumes (pharmadev/pbpk_defaults.mojo)
-comptime _FLOWS = 2     # the reference flows
+comptime _FILL = PD_FILL        # every word the given fill
+comptime _VOLUMES = PD_VOLUMES  # the reference volumes (pharmadev/pbpk_defaults.mojo)
+comptime _FLOWS = PD_FLOWS      # the reference flows
 
 
 def _pd_fill_rows(source: PythonObject, s: Int, width: Int, name: String, where: String, mut dst: List[Float32],
@@ -611,28 +536,8 @@ def _pd_fill_rows(source: PythonObject, s: Int, width: Int, name: String, where:
         else:
             raise Error("ValueError: " + where + ": " + name + " must be a number, or have shape (" + String(width)
                         + ",) or (" + String(s) + ", " + String(width) + ")")
-    var src = keep.addr
-    var dp = dst.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var per = _PD_SUBJECTS_PER_TASK
-
-    def rows(task: Int) {imm dp, imm src, imm mode, imm value, imm kind, imm s, imm per, imm width, imm stride,
-                         imm at}:
-        var sp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src)
-        for i in range(task * per, min(s, (task + 1) * per)):  # the task's subjects
-            for k in range(width):  # small-loop(the row's words: a model-sized width)
-                var v = value
-                if mode == 0:
-                    if kind == _VOLUMES:
-                        v = pb_default_volume(k)
-                    elif kind == _FLOWS:
-                        v = pb_default_flow(k)
-                elif mode == 2:
-                    v = sp[k]
-                elif mode == 3:
-                    v = sp[i * width + k]
-                dp[i * stride + at + k] = v
-
-    host_parallelize(rows, (s + per - 1) // per)
+    # RUN of the rows: pharmadev/door_run.mojo `pd_fill_rows` (lane FW-FN1: moved there unchanged)
+    pd_fill_rows(Int(dst.unsafe_ptr()), keep.addr, mode, value, kind, s, width, stride, at)
     _ = len(dst)  # written by every task above
     _ = keep^     # read by every task above
 
@@ -658,43 +563,10 @@ def _pd_records(args: PythonObject, rows: Int, time_addr: Int, where: String,
     var cmt = _icolumn(args[4], rows, "cmt", where, context)
     var ss = _icolumn(args[7], rows, "ss", where, context)
     var addl = _icolumn(args[8], rows, "addl", where, context)
-    var rfp = rf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var rip = ri.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var a_time = time_addr
-    var a_amt = amt.addr
-    var a_rate = rate.addr
-    var a_ii = ii.addr
-    var a_evid = evid.addr
-    var a_cmt = cmt.addr
-    var a_ss = ss.addr
-    var a_addl = addl.addr
-    var chunk = _PD_ROW_CHUNK
-
-    def pack(task: Int) {imm rfp, imm rip, imm a_time, imm a_amt, imm a_rate, imm a_ii, imm a_evid, imm a_cmt,
-                         imm a_ss, imm a_addl, imm rows, imm chunk}:
-        var fp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a_time)
-        for r in range(task * chunk, min(rows, (task + 1) * chunk)):  # the task's rows
-            rfp[r * PK_REC_F] = fp[r]
-            var dose = Float32(0)
-            if a_amt != 0:
-                dose = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a_amt)[r]
-                rfp[r * PK_REC_F + 1] = dose
-            if a_rate != 0:
-                rfp[r * PK_REC_F + 2] = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a_rate)[r]
-            if a_ii != 0:
-                rfp[r * PK_REC_F + 3] = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a_ii)[r]
-            if a_evid != 0:
-                rip[r * PK_REC_I] = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=a_evid)[r]
-            else:
-                rip[r * PK_REC_I] = Int32(1) if dose != Float32(0) else Int32(0)
-            if a_cmt != 0:
-                rip[r * PK_REC_I + 1] = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=a_cmt)[r]
-            if a_ss != 0:
-                rip[r * PK_REC_I + 2] = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=a_ss)[r]
-            if a_addl != 0:
-                rip[r * PK_REC_I + 3] = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=a_addl)[r]
-
-    host_parallelize(pack, (rows + chunk - 1) // chunk)
+    # RUN of the pass: pkpd/door_run.mojo `pk_pack_records` (lane FW-FN1: this file's copy was the same loop and
+    # chunk, 16384 rows per task, as the pkpd simulate door's; moved, one body)
+    pk_pack_records(Int(rf.unsafe_ptr()), Int(ri.unsafe_ptr()), time_addr, amt.addr, rate.addr, ii.addr, evid.addr,
+                    cmt.addr, ss.addr, addl.addr, rows)
     _ = len(rf)  # written by every task above
     _ = len(ri)
     _ = amt^  # read by every task above
@@ -797,15 +669,7 @@ def _pd_pbpk(args: PythonObject, context: PythonObject) raises -> PythonObject:
     _pd_fill_rows(args[18], s, 1, "km", where, phys, PB_PHYS, PB_KM, Float32(1.0), _FILL, b, context)
     # the dose modifiers (bioavailability and lag of the gut lumen; every other compartment F 1, no lag) and x0
     var dmod = List[Float32](length=s * 4 * PB_N, fill=Float32(0))
-    var dp = dmod.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var per = _PD_SUBJECTS_PER_TASK
-
-    def unit_f(task: Int) {imm dp, imm s, imm per}:
-        for i in range(task * per, min(s, (task + 1) * per)):  # the task's subjects
-            for c in range(PB_N):  # small-loop(compartments: F = 1)
-                dp[i * 4 * PB_N + c] = Float32(1.0)
-
-    host_parallelize(unit_f, (s + per - 1) // per)
+    pd_unit_bioavailability(Int(dmod.unsafe_ptr()), s)  # lane FW-FN1: moved to pharmadev/door_run.mojo
     _ = len(dmod)  # written by every task above
     _pd_fill_rows(args[19], s, 1, "bioavailability", where, dmod, 4 * PB_N, PB_LUMEN, Float32(1.0), _FILL, b, context)
     _pd_fill_rows(args[20], s, 1, "lag", where, dmod, 4 * PB_N, PB_N + PB_LUMEN, Float32(0), _FILL, b, context)
@@ -874,15 +738,7 @@ def _pd_pbpk(args: PythonObject, context: PythonObject) raises -> PythonObject:
         var arr = admitted_unfilled([s], "<i4", context)
         counts.append(arr.addr)
         py_setitem(result, PythonObject(names[w]), arr.keep)
-    var cap = counts.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var stp = stats.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-
-    def pack_stats(task: Int) {imm cap, imm stp, imm s, imm per}:
-        for i in range(task * per, min(s, (task + 1) * per)):  # the task's subjects
-            for w in range(4):  # small-loop(statistics: nfev, njev, nlu, nsteps)
-                MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=cap[w])[i] = stp[i * PK_STAT_WORDS + 2 + w]
-
-    host_parallelize(pack_stats, (s + per - 1) // per)
+    pd_pack_stats(Int(counts.unsafe_ptr()), Int(stats.unsafe_ptr()), s)  # lane FW-FN1: pharmadev/door_run.mojo
     _ = len(counts)  # read by every task above
     _ = len(stats)
     py_setitem(result, "subject", _ids_array(groups.ids, context))

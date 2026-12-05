@@ -119,3 +119,92 @@ def msel_pvalue(scores: List[Float64], score: Float64, n_permutations: Int) -> F
         if scores[i] >= score:
             hits += 1
     return (Float64(hits) + 1.0) / Float64(n_permutations + 1)
+
+
+# ---------------------------------------------------------------- learning_curve's train sizes
+# Lane FW-MS (wave 6): moved unchanged out of bindings/msel_search_door.mojo `_train_sizes` (its arithmetic on the
+# requested values: the bounds, the fraction-to-count truncation and clip, the sort and the unique), over the
+# values the door's UNPACK read (Float64 for fractions, Int for counts). The door raises the refusal words (the
+# bounds formatted as Python does) and the duplicates' RuntimeWarning from what this returns.
+
+#: The sizes were translated.
+comptime MSEL_TRAIN_SIZES_OK = 0
+#: Fractions outside (0, 1]: `low` / `high` are the fractions' bounds.
+comptime MSEL_TRAIN_SIZES_FRACTIONS = 1
+#: Counts outside (0, n_max]: `low_count` / `high_count` are the counts' bounds.
+comptime MSEL_TRAIN_SIZES_ABSOLUTE = 2
+
+
+struct MselTrainSizes(Movable):
+    """`msel_train_sizes_run`'s answer: a status word, the bounds a refusal
+    names, and the unique sorted sizes (empty unless OK)."""
+    var status: Int
+    var low: Float64
+    var high: Float64
+    var low_count: Int
+    var high_count: Int
+    var sizes: List[Int]
+
+    def __init__(out self):
+        self.status = MSEL_TRAIN_SIZES_OK
+        self.low = 0.0
+        self.high = 0.0
+        self.low_count = 0
+        self.high_count = 0
+        self.sizes = List[Int]()
+
+
+def msel_train_sizes_run(fractions: Bool, values: List[Float64], counts: List[Int], n_max: Int) -> MselTrainSizes:
+    """scikit-learn 1.9's `_translate_train_sizes(train_sizes, n_max)` over
+    the requested values (at least one): with `fractions` the Float64
+    `values` (every one a fraction once any is a float), else the Int
+    `counts`. The bounds are Python's `min` / `max` (the first value, then
+    each later one that is smaller / larger), checked against (0, 1] or
+    (0, n_max]; then int(fraction * n_max) (truncation) clipped to
+    [1, n_max], or the counts as given; then the sizes sorted and their
+    duplicates dropped (np.unique). A few values: one pass each."""
+    var res = MselTrainSizes()
+    var count = len(values) if fractions else len(counts)
+    var chosen = List[Int](capacity=count)
+    if fractions:
+        var lo = values[0]
+        var hi = values[0]
+        for i in range(1, count):  # driver-loop: over the requested fractions (Python's min / max)
+            if values[i] < lo:
+                lo = values[i]
+            if values[i] > hi:
+                hi = values[i]
+        res.low = lo
+        res.high = hi
+        if lo <= 0.0 or hi > 1.0:
+            res.status = MSEL_TRAIN_SIZES_FRACTIONS
+            return res^
+        for i in range(count):  # driver-loop: over the requested fractions
+            var a = Int(values[i] * Float64(n_max))  # astype(int): truncation
+            chosen.append(min(max(a, 1), n_max))
+    else:
+        var lo = counts[0]
+        var hi = counts[0]
+        for i in range(1, count):  # driver-loop: over the requested sizes (min / max)
+            if counts[i] < lo:
+                lo = counts[i]
+            if counts[i] > hi:
+                hi = counts[i]
+        res.low_count = lo
+        res.high_count = hi
+        if lo <= 0 or hi > n_max:
+            res.status = MSEL_TRAIN_SIZES_ABSOLUTE
+            return res^
+        for i in range(count):  # driver-loop: over the requested sizes
+            chosen.append(counts[i])
+    for i in range(1, count):  # driver-loop: insertion sort of the few requested sizes (np.unique's order)
+        var v = chosen[i]
+        var j = i - 1
+        while j >= 0 and chosen[j] > v:  # driver-loop: shift the larger sizes right
+            chosen[j + 1] = chosen[j]
+            j -= 1
+        chosen[j + 1] = v
+    for i in range(count):  # driver-loop: over the sorted sizes (np.unique)
+        if i == 0 or chosen[i] != chosen[i - 1]:
+            res.sizes.append(chosen[i])
+    return res^

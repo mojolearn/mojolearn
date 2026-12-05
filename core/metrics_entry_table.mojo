@@ -25,11 +25,21 @@ Request layouts (a: addresses, p: Int words; no float words):
   host words at its address uploaded once, slot -1), moved from the score
   binding's by-name `metric_slots` export (Python lists per call); the same
   body and words. A host image has no store and refuses them.
+  MR_ACCURACY          a [y_true i32 (n), y_pred i32 (n), out f64 (1)]       p [n]
+  MR_ACCURACY_WEIGHTED a [y_true i32 (n), y_pred i32 (n), w f32 (n), out f64 (1)] p [n]
+  (lane FW-MS, wave 6) the public accuracy_score's default fraction, unweighted
+  and weighted (bindings/mcls_classify_door.mojo `_accuracy`): the bodies of the
+  Python `accuracy_score` / `accuracy_score_weighted` entries
+  (bindings/score_entries_pack.mojo, score_entries_host_pack.mojo), which now
+  call the same `_accuracy_value` / `_accuracy_weighted_value`; the door read
+  those entries by name with a boxed params list before. Only the out address
+  must be non-null (an empty label pair's buffers may sit at address 0, as the
+  Python entries read them).
 `out` receives `Float64(value)` (the Python entries' return value); the result
 word is 0. Publication and lookup are small metadata operations with no
 independent numerical work to split.
 """
-from core.entry_table import entry_table_publish, entry_table_read
+from core.entry_table import entry_table_publish, entry_table_read, EntryRef, entry_ref_call
 from core.native_descriptor_abi import NativeDescriptorCall
 
 comptime METRICS_R2_ABI = "mojolearn.metrics.r2.v1"
@@ -40,7 +50,10 @@ comptime MR_MAE = 3
 comptime MR_RMSE = 4
 comptime MR_R2_SLOTS = 5
 comptime MR_R2_WEIGHTED_SLOTS = 6
-comptime MR_OP_COUNT = 7
+# lane FW-MS, wave 6: accuracy_score's default fraction (appended; 0 .. 6 unchanged).
+comptime MR_ACCURACY = 7
+comptime MR_ACCURACY_WEIGHTED = 8
+comptime MR_OP_COUNT = 9
 
 
 @fieldwise_init
@@ -76,13 +89,20 @@ def metrics_r2_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, n
     elif operation == MR_R2_WEIGHTED_SLOTS:
         want = 4
         ints = 4
+    elif operation == MR_ACCURACY:
+        want = 3
+    elif operation == MR_ACCURACY_WEIGHTED:
+        want = 4
     if want < 0:
         raise Error("metrics r2: unknown operation " + String(operation))
     if not result or na != want or np != ints or nf != 0 or not aa or not pp:
         raise Error("metrics r2: invalid request spans")
     var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
+    # The accuracy operations read their label buffers as the Python entries did (an empty pair's address may be
+    # 0); only their out address is required.
+    var accuracy = operation == MR_ACCURACY or operation == MR_ACCURACY_WEIGHTED
     for i in range(want):  # small-loop(request addresses, not data)
-        if not a[i]:
+        if not a[i] and (not accuracy or i == want - 1):
             raise Error("metrics r2: null buffer address")
     return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[0]
 
@@ -149,3 +169,22 @@ struct MetricsR2Owner(Defaultable, Movable):
 
     def __init__(out self):
         self.word = 1
+
+
+def metrics_accuracy_run(entry: EntryRef, weighted: Bool, truth: Int, pred: Int, weights: Int, n: Int) raises -> Float64:
+    """THE TYPED RUN of MR_ACCURACY / MR_ACCURACY_WEIGHTED (lane FW-MS, wave 6): one float64 answer (`Float64` of
+    the Float32 the Python `accuracy_score` / `accuracy_score_weighted` entries returned) over n int32 labels of each
+    side and, weighted, n float32 weights the caller keeps alive. `weights` is read only when `weighted`. The caller
+    releases the GIL around it (as the Python entries released it around their work)."""
+    var value: Array[Float64, 1] = [0.0]
+    var p: Array[Int, 1] = [n]
+    var f: Array[Float64, 0] = []
+    if weighted:
+        var a4: Array[Int, 4] = [truth, pred, weights, Int(value.unsafe_ptr())]
+        _ = entry_ref_call(entry, MR_ACCURACY_WEIGHTED, a4, p, f)
+    else:
+        var a3: Array[Int, 3] = [truth, pred, Int(value.unsafe_ptr())]
+        _ = entry_ref_call(entry, MR_ACCURACY, a3, p, f)
+    var answer = value[0]
+    _ = value
+    return answer

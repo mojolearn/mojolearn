@@ -2,39 +2,21 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE RANDOM-STREAMS FAMILY'S GPU BINDING (lane nf-randstreams, 2026-12-01; release family randstreams).
 
-`randstreams_run(words, count)` is RUN of one request on this image's device: the Int64 words at address `words`
-that the family's door (bindings/randstreams_door.mojo, in the host binding `_mojolearn_x_randstreams_host`) wrote and
-keeps alive for the call (randstreams/run.mojo). It runs randstreams/device.mojo with the GIL released and returns
-None, or the error's text; it is the build gate's probe only (bindings/build_x_randstreams.sh). The door reaches the
-same body through `randstreams_native_api_v1` (randstreams/native_entry.mojo, operation 0), the image's typed table,
-with the GIL released. Typed Mojo only: no Python object is read here but the two integers.
+`randstreams_native_api_v1` (randstreams/native_entry.mojo, operation 0), the image's typed table, is RUN of one
+request on this image's device: the Int64 words that the family's door (bindings/randstreams_door.mojo, in the host
+binding `_mojolearn_x_randstreams_host`) wrote and keeps alive for the call (randstreams/run.mojo), run by
+randstreams/device.mojo with the GIL released. (The by-name `randstreams_run` export, which only the build gate
+asserted callable, was deleted by lane FW-FN1, wave 6: the gate asserts the typed table.)
 python/mojolearn/_randstreams_door.py connects this image once, at import, into the family's context
 (`randstreams_gpu_image`). Module state: the DeviceContext slot of randstreams/device.mojo.
 """
 from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import Python, PythonObject
-from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
-from randstreams.device import rs_run_device
 from randstreams.native_entry import RANDSTREAMS_NATIVE_API
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
-
-
-def randstreams_run_binding(words: PythonObject, count: PythonObject) raises -> PythonObject:
-    """RUN: the request of `count` Int64 words at address `words`."""
-    var address = Int(py=words)
-    var n = Int(py=count)
-    var failure = String("")
-    with GILReleased(Python()):
-        try:
-            rs_run_device(address, n)
-        except error:
-            failure = String(error)
-    if failure != "":
-        return PythonObject(failure)
-    return PythonObject(None)
 
 
 def randstreams_native_api_v1_binding() raises -> PythonObject:
@@ -50,7 +32,6 @@ def build__mojolearn_x_randstreams() -> PythonObject:
     comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         var m = PythonModuleBuilder("_mojolearn_x_randstreams")
-        m.def_function[randstreams_run_binding]("randstreams_run")
         m.def_function[randstreams_native_api_v1_binding]("randstreams_native_api_v1")
         m.def_function[entry_numeric_mode]("x_randstreams_numeric_mode")
         m.def_function[entry_vendor]("x_randstreams_vendor")

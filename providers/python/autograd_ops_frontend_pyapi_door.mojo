@@ -11,6 +11,7 @@ from bindings.py_keys import py_op_add, py_op_code
 from core.shared_slot import SharedSlot
 from sequence.ops import FP
 from autograd.ops_api import ops_session, ops_session_registry_token
+from autograd.session_input_run import session_input_tensor
 from providers.python.autograd_program_pyapi_door import program_input, _integer, ops_program_fit_native_py, ops_program_execute_py, fit_stop_options
 from autograd.ops_frontend_impl import session_split, clip_low_unbounded, clip_high_unbounded
 from autograd.ops_block_frontend import (
@@ -51,10 +52,9 @@ from providers.python.batch_source_pyapi_door import batch_source_training_part,
 from autograd.program import OpsProgram
 # nn-blocks-cbw end
 # p090n-gradcheck begin: mojolearn.ops.gradcheck (autograd/nn_gradcheck.mojo)
-from autograd.program import PROGRAM_IN_IDS
 from autograd.ops_api import OpsSession
 from autograd.autograd_ops_frontend_run import _SOP_GRADCHECK
-from autograd.nn_gradcheck import GradcheckResult, gradcheck_session
+from autograd.nn_gradcheck import GradcheckResult, gradcheck_inputs
 from providers.python.autograd_program_pyapi_door import program_inputs
 # p090n-gradcheck end
 
@@ -121,7 +121,7 @@ from autograd.autograd_ops_frontend_run import (
     _SOP_CONV1D, _SOP_CONV3D, _SOP_CONV_TRANSPOSE1D, _SOP_CONV_TRANSPOSE2D,
 )
 from autograd.session_ops_conv import (
-    OPS_CONV1D, OPS_CONV2D_ND, OPS_CONV3D, OPS_CONV_TRANSPOSE1D, OPS_CONV_TRANSPOSE2D,
+    OPS_CONV1D, OPS_CONV2D_ND, OPS_CONV3D, OPS_CONV_TRANSPOSE1D, OPS_CONV_TRANSPOSE2D, session_conv_same_padding,
 )
 from autograd.rankn import ShapeN
 from bindings.native_class_admission_door import static_builtin_type
@@ -455,18 +455,9 @@ def _conv_padding(x: PythonObject, n: Int, what: String, weight: ShapeN, stride:
             return List[Int](length=n, fill=0)
         if word != "same":
             raise Error("ValueError: " + what + ": padding must be an integer, a tuple of integers, 'valid' or 'same'")
-        if weight.ndim != n + 2:
-            raise Error("ValueError: " + what + ": the weight must be a rank-" + String(n + 2) + " tensor")
-        var pads = List[Int](capacity=n)
-        for k in range(n):  # small-loop(n: at most three spatial axes)
-            if stride[k] != 1:
-                raise Error("ValueError: " + what + ": padding='same' needs stride 1 on every axis")
-            var total = dilation[k] * (weight.d[weight.ndim - n + k] - 1)
-            if total % 2 != 0:
-                raise Error("ValueError: " + what + ": padding='same' needs dilation * (kernel_size - 1) even on"
-                            + " every axis (it pads both ends alike); pad the input with Session.pad first")
-            pads.append(total // 2)
-        return pads^
+        # lane typed-core-L11 wave 6 (FW-OPT): the 'same' words from the weight shape, stride and dilation are
+        # computed in autograd/session_ops_conv.mojo `session_conv_same_padding` (moved unchanged).
+        return session_conv_same_padding(n, what, weight, stride, dilation)
     return _conv_axes(x, n, "padding", what, 0)
 
 
@@ -671,16 +662,12 @@ def _gradcheck_py[E: Exec & Movable & Deinitable, KIND: Int](
                     + String(count))
     # each array of its input's kind and captured rank (Program.run's dynamic admission)
     var items = program_inputs(forward, arrays, True)
-    var handles = List[Int](capacity=count)
-    for k in range(count):  # driver-loop: over the forward program's inputs (one upload each)
-        if forward.in_kinds[k] == PROGRAM_IN_IDS:
-            handles.append(s.upload_ids(items[k].src, items[k].shape))
-        else:
-            handles.append(s.upload_nd(items[k].src, items[k].shape, True))
+    # lane typed-core-L11 wave 6 (FW-OPT): the uploads (one per input) and the check are one typed call
+    # (autograd/nn_gradcheck.mojo `gradcheck_inputs`; the upload loop moved unchanged from here).
+    var result = gradcheck_inputs(s, forward^, backward^, saved, n_out, expected^, has_expected, items, eps, atol,
+                                  rtol, seed)
     _ = items^  # keep a sequence input's converted values alive across the uploads
     _ = arrays  # retain the caller's array exporters through the uploads
-    var result = gradcheck_session(s, forward^, backward^, saved, n_out, expected^, has_expected, handles, eps,
-                                   atol, rtol, seed)
     return _gradcheck_pack(result)
 
 
@@ -905,15 +892,13 @@ def ops_session_call_admitted_py[E: Exec & Movable & Deinitable, KIND: Int](
         # _SOP_STATE: args (x, ids); the upload, then declared state
         var as_ids = op == _SOP_IDS or (op == _SOP_STATE and Bool(py=args[1]))
         var input = program_input(args[0], as_ids)
-        var handle: Int
-        if as_ids:
-            handle = s[].upload_ids(input.src, input.shape)
-        elif op == _SOP_STATE:
-            handle = s[].upload_nd(input.src, input.shape, False)
-        else:
-            handle = s[].upload_nd(input.src, input.shape, Bool(py=args[1]))
-        if op == _SOP_STATE:
-            s[].declare_state(handle)
+        # Session.tensor's requires_grad flag, read (after the input's admission, as before) only for that op.
+        var requires_grad = False
+        if op == _SOP_TENSOR:
+            requires_grad = Bool(py=args[1])
+        # lane typed-core-L11 wave 6 (FW-OPT): the upload and the state declaration are one typed call
+        # (autograd/session_input_run.mojo `session_input_tensor`, moved unchanged from here).
+        var handle = session_input_tensor(s[], input, as_ids, op == _SOP_STATE, requires_grad)
         _ = input^  # keep all scalar-list storage alive across the upload
         _ = args  # retain original external array exporters through upload
         return PythonObject(handle)

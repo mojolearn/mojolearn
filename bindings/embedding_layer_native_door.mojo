@@ -22,6 +22,7 @@ from bindings.mode_answer_door import answer_mode_object
 from core.mode_answer import MODE_FAMILY_NEURAL
 from bindings.native_class_admission_door import class_record, class_admit
 from bindings.native_loaded_module_door import NativeModules
+from bindings.native_owner_registry_unpack import registered_native_owner_pins
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr, GILReleased
@@ -530,8 +531,16 @@ struct EmbeddingInput(Movable):
             storage = py_call(getters["_store"], source)
             if storage is None:
                 storage = py_call(getters["_mv"], source)
-                if py_type(storage) is not b.memoryview or storage.obj is None:
+                if py_type(storage) is not b.memoryview:
                     raise Error("TypeError: Embedding Array requires retained native storage")
+                if storage.obj is None:
+                    # A public fitted VIEW (bindings/member_view_array_pack.mojo and its kin, e.g. a classifier's
+                    # labels_ as ids): its words are owned by its `_pin`, an exact registered native owner (the
+                    # estimator's MemberHeldOwner), kept alive here through `self.owner` (the Array). Audit lane ARL,
+                    # wave 6: refused here before; the old doors' Arrays had a `_store`. Refusal path only.
+                    var owner = py_call(getters["_pin"], source)
+                    if owner is None or not registered_native_owner_pins(py_type(owner)):
+                        raise Error("TypeError: Embedding Array requires retained native storage")
         elif sequence:
             var leaves = Python.list()
             var depth = -1

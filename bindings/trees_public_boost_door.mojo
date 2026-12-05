@@ -69,6 +69,7 @@ from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_I32, MEMBER_OP_PRED
 from xtrees.trees_meta_vote_run import (
     VoteMember, VOTE_ALL_ANSWERED, bag_predict_run, bag_oob_run, bag_oob_classifier_finish, bag_oob_r2_run,
     ada_classifier_run, ada_regressor_run, ADA_DECISION, ADA_PROBA, ADA_CODES,
+    bag_oob_accuracy, bag_oob_r2_score, bag_columns_all,
 )
 from std.python._cpython import GILReleased
 # TOMBSTONE: TreesView / _view_of_array / trees_f32 / trees_all_finite / trees_check_sample_weight / trees_vector / trees_empty uses (the trees admission aliases) deleted 2026-11-09 by lane a1b-doors-opt-in-trees-linear; code recoverable at f59d913b0b.
@@ -91,6 +92,7 @@ from xtrees.trees_boost_run import (
     boost_ada_session_choice, boost_bagging_validate, boost_check_n_estimators, boost_check_learning_rate,
     boost_count_fraction_ok, boost_count_check, boost_weight_flags_check,
     rte_fit_run, rte_numbering_run, rte_transform_run,
+    boost_count_resolve, boost_bag_fraction, boost_uniform_weight,
 )
 from providers.python.member_tree_boundary_door import tree_public_fit, tree_args_predict
 from bindings.trees_public_forest_door import (
@@ -496,10 +498,8 @@ def _count(v: PythonObject, total: Int, name: String, context: PythonObject) rai
     var reading = meta_count_reading(v, name, context)
     if reading.every:
         return total
-    var k = reading.count
-    if not reading.integral:
-        k = Int(py=_int(_F(reading.fraction * Float64(total))))
-    return boost_count_check(name, k, total)
+    # RUN `boost_count_resolve` (lane w6-FW-TB): the truncated fraction and the refusal, typed.
+    return boost_count_resolve(name, reading.integral, reading.count, reading.fraction, total)
 
 
 def _bagging_batched_ok(fields: PythonObject, base: PythonObject, n_rows: Int, n: Int, n_feat: Int, d: Int,
@@ -538,7 +538,7 @@ def _bagging_fit_batched(model: PythonObject, fields: PythonObject, xa: PythonOb
     py_setitem(common, "max_features", PythonObject(1.0) if bf["max_features"] is None else bf["max_features"])
     py_setitem(common, "min_impurity_decrease", bf["min_impurity_decrease"])
     py_setitem(common, "bootstrap", PythonObject(bootstrap))
-    py_setitem(common, "max_samples", _F(Float64(n_rows) / Float64(n)) if bootstrap else PythonObject(None))
+    py_setitem(common, "max_samples", _F(boost_bag_fraction(n_rows, n)) if bootstrap else PythonObject(None))
     py_setitem(common, "random_state", _P(seed))
     if classifier:
         py_setitem(common, "n_bins", bf["n_bins"])
@@ -874,18 +874,15 @@ def _bagging_x(fields: PythonObject, X: PythonObject, context: PythonObject) rai
 
 
 def _all_columns(cols: PythonObject, d: Int) raises -> Bool:
-    """`cols.tolist() == list(range(d))`."""
-    if len(cols) != d:
+    """`cols.tolist() == list(range(d))`: UNPACK (the length, the address read
+    once), then the Python-free compare (xtrees/trees_meta_vote_run.mojo
+    `bag_columns_all`, lane w6-FW-TB: the loop that was here, unchanged)."""
+    var count = len(cols)
+    if count != d:
         return False
-    # The address is read once (it was re-read through the Python attribute
-    # for every column).
-    var words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=trees_address(cols))
-    for j in range(d):  # driver-loop: over the member's feature subset (columns-sized)
-        if Int(words[j]) != j:
-            _ = cols  # keep the Python object alive through the reads above
-            return False
+    var every = bag_columns_all(trees_address(cols), count, d)
     _ = cols  # keep the Python object alive through the reads above
-    return True
+    return every
 
 
 def _sub_x(xt: PythonObject, x: AdmittedXView, xa: PythonObject, cols: PythonObject, rows_all: PythonObject,
@@ -1172,6 +1169,13 @@ def _bagging_oob_outputs(xt: PythonObject, fields: PythonObject, x: AdmittedXVie
     return Python.tuple(acc, counts)
 
 
+# NOT ON THE META MEMBER YET (lane w6-FW-TB, 2026-12-04): the META kind (core/ensemble_member.mojo `_fit_bag`) runs
+# this fit's draws, waves and out-of-bag pass in core, but a public fit switched to it would pay more: its PACK lists
+# no unit for THE NESTED ADOPTION (providers/python/member_ensemble_boundary_door.mojo `_unit_pack`, Bagging's
+# `_pack_member(...)` with no index), so on a CPU route every member would import its state again at the first
+# predict (this fit's member sets adopt them: `set.adopt_trees`), and it writes no `fit_loop_`. The draws, the
+# out-of-bag sums and scores and the members' combination are Python-free RUNs (core/bag_draws.mojo,
+# xtrees/trees_meta_vote_run.mojo); this door drives the members.
 def bagging_fit(model: PythonObject, args: PythonObject, classifier: Bool, context: PythonObject) raises -> PythonObject:
     """BaggingClassifier/BaggingRegressor `fit`."""
     var fields = py_fields(model)
@@ -1202,7 +1206,7 @@ def bagging_fit(model: PythonObject, args: PythonObject, classifier: Bool, conte
             _ = pred  # keep the Python object alive through the native call above
             _ = labels  # the encoded-label owner outlives its raw-address read
             py_setitem(fields, "oob_decision_function_", trees_reshape(acc, Python.tuple(n, k), context))
-            py_setitem(fields, "oob_score_", _F(Float64(hits) / Float64(n)))
+            py_setitem(fields, "oob_score_", _F(bag_oob_accuracy(hits, n)))
         return model
     var y32 = admit_f32(args[1], 1, "y", context, finite=False)
     var y_array = _as_array(y32, Python.tuple(y32.rows), context)
@@ -1225,13 +1229,9 @@ def bagging_fit(model: PythonObject, args: PythonObject, classifier: Bool, conte
         _ = pair
         _ = pred  # keep the Python object alive through the native call above
         _ = y_array  # keep the Python object alive through the native call above
-        if not r2.finite:
-            raise Error("BaggingRegressor oob_score: a non-finite target or out-of-bag prediction, "
-                        + "or a sum that overflows float64")
+        # RUN `bag_oob_r2_score`: the non-finite refusal (before any attribute is written, as before) and R2.
+        var score = bag_oob_r2_score(r2)
         py_setitem(fields, "oob_prediction_", pred)
-        var ss_tot = r2.ss_tot
-        var ss_res = r2.ss_res
-        var score = 1.0 - ss_res / ss_tot if ss_tot > 0 else (1.0 if ss_res == 0 else 0.0)
         py_setitem(fields, "oob_score_", _F(score))
     return model
 
@@ -1332,7 +1332,7 @@ def _normalized_weights(xt: PythonObject, sample_weight: PythonObject, n: Int, c
     """`_trees_normalized_weights_native`: uniform 1 / n, or the checked
     weights over their exactly rounded total (`x_trees_exact_sum`)."""
     if sample_weight is None:
-        return _class_major(xt, Python.list(_F(1.0 / Float64(n))), n, context)
+        return _class_major(xt, Python.list(_F(boost_uniform_weight(n))), n, context)
     var sw = admit_weight_words(sample_weight, n, context)
     var out = admitted_vector(n + 1, "<f8", context)
     var flags = admitted_vector(8, "<i4", context)
@@ -1696,6 +1696,12 @@ def _ada_device_rounds(session: Session) -> Bool:
     return session.handle > 0 and (session.caps & XF_CAP_ADA) != 0
 
 
+# NOT ON THE META MEMBER YET (lane w6-FW-TB, 2026-12-04): the META kind (core/ensemble_member.mojo `_fit_ada`) runs
+# the same `ada_fit_run`, but its session rounds import each kept round's export into a new tree member state
+# (`_ada_import_round`) that its PACK then copies into the member's Arrays: one more copy of every round than this
+# door's PACK (`forest_export_handle` copies the export once), and it keeps no `fit_loop_` (the rounds run). The
+# boosting arithmetic is the Python-free RUN `ada_fit_run` (xtrees/trees_ada_fit_run.mojo); this door is UNPACK / RUN
+# / PACK around it.
 def ada_fit(model: PythonObject, args: PythonObject, classifier: Bool, context: PythonObject) raises -> PythonObject:
     """AdaBoostClassifier (SAMME) / AdaBoostRegressor (AdaBoost.R2) `fit`."""
     var fields = py_fields(model)

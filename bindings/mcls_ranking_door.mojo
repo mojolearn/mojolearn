@@ -52,24 +52,20 @@ from std.python._cpython import GILReleased
 from bindings.metrics_program_pack import metric_arena_array, metric_sized_store_f32, metric_prefix_typed
 from bindings.native_array_storage_door import native_array_unfilled
 from bindings.native_buffer_address_unpack import native_buffer_address
-from core.metrics_cluster_table import cluster_ops_entry, cluster_roc_auc_run, cluster_pr_curve_run
-from core.entry_table import EntryRef
+from core.metrics_cluster_table import cluster_roc_auc_run, cluster_pr_curve_run
 from bindings.mcls_ranking_run import (
     _CF_OUT, _CF_CHUNK, _OVO_WORDS, _RANK_ROW_SUM, _RANK_CURVE_SCORE, _RANK_AVERAGE, _RANK_OVO_MASK, _RANK_OVO_PAIR,
     _CO_PR, _CO_EMPTY, _CO_ZERO_CLASS, mc_fold_stages, mc_stage_average, mc_roc_binary_stages, mc_roc_ovr_stages,
     RocOvo, ROC_OVO_OK, ROC_OVO_ROWS, ROC_OVO_LABEL, roc_ovo_run_slot,
 )
-from bindings.mcls_classify_door import mc_targets, mc_pos_label, mc_binary_sets
+from bindings.mcls_classify_door import mc_targets, mc_pos_label, mc_binary_sets, _label_table_entry
 from core.host_finite_scan import host_all_finite_f32
 from checks.numerics import pinned_mul_f64
 
 
-def _ranking_entry(binding: PythonObject) raises -> EntryRef:
-    """UNPACK: the metrics image's label table entry (core/metrics_cluster_table.mojo), from the key the image
-    published (`metrics_cluster_key = (mode, vendor)`), once per call (lane typed-core-L8 wave 4f; as
-    bindings/mcls_cluster_door.mojo `_cluster_entry`)."""
-    var key = binding.metrics_cluster_key
-    return cluster_ops_entry(Int(py=key[0]), Int(py=key[1]))
+# Moved (not an experiment): `_ranking_entry` (the label table entry from `metrics_cluster_key`, once per call; lane
+# typed-core-L8 wave 4f) is bindings/mcls_classify_door.mojo `_label_table_entry` since lane FW-MS wave 6 (the same
+# three lines, one copy for the two doors).
 
 
 comptime _ROC_ONE_CLASS = "Only one class is present in y_true. ROC AUC score is not defined in that case."
@@ -455,7 +451,7 @@ def _roc_auc(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var result = family_array(Python.tuple(1), "<f4", context)
     # UNPACK -> CLUSTER_OP_ROC_AUC of the label table, GIL released (lane typed-core-L8 wave 4f; was the by-name
     # `roc_auc_score` export with a params list)
-    var entry = _ranking_entry(args[0])
+    var entry = _label_table_entry(args[0])
     var fa = Int(py=classical_address(encoded))
     var sa = Int(py=classical_address(scores))
     var ra = Int(py=classical_address(result))
@@ -580,7 +576,7 @@ def _pr_curve(args: PythonObject, context: PythonObject) raises -> PythonObject:
     else:
         # UNPACK -> CLUSTER_OP_PR_CURVE of the label table, GIL released (lane typed-core-L8 wave 4f; was the by-name
         # `precision_recall_curve` export with a params list)
-        var entry = _ranking_entry(args[0])
+        var entry = _label_table_entry(args[0])
         var fa = Int(py=classical_address(encoded))
         var sa = Int(py=classical_address(scores))
         var pa = native_buffer_address(precision)

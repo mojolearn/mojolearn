@@ -23,7 +23,7 @@ from training.training_state_validation import training_byte_shape_validate
 from core.sha256 import sha256_hex_addr
 from bindings.tsa_hw_native_door import tsa_array
 from core.neural_block_public_impl import neural_copy_row_prefixes
-from core.host_helpers_impl import argmax_rows_f32
+from bindings.byte_lm_trainer_native_run import byte_trainer_next_indices
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_entry, neural_descriptor_reuse, neural_descriptor_execute
 from bindings.classical_arrays_door import classical_input, classical_address, classical_cast_kind, classical_wrap_array
 from bindings.classical_attributes_door import classical_connect_numpy
@@ -414,11 +414,10 @@ def byte_lm_host_infer(mut mods: NativeModules, model: PythonObject, operation: 
     _ = tokens
     _ = parameters
     if operation == "next_bytes":
-        var indices = List[Int64](length=batch, fill=0)
-        var source = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=out_address)
-        for row in range(batch):  # driver-loop: over admitted sequences, selecting each native result row
-            argmax_rows_f32(source + (row * length + sizes[row] - 1) * vocab, 1, vocab,
-                MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(indices.unsafe_ptr()) + row * 8))
+        # RUN: bindings/byte_lm_trainer_native_run.mojo `byte_trainer_next_indices` with direct_next False: the
+        # strict first-max argmax of each row's last real step, the same row loop this door ran (moved, lane
+        # FW-LM2 wave 6); PACK: the list of ints
+        var indices = byte_trainer_next_indices(out_address, False, sizes, batch, length, vocab)
         var output = byte_int_list_from_i64(Int(indices.unsafe_ptr()), batch)
         _ = indices^
         _ = out

@@ -12,19 +12,18 @@ from bindings.optimizer_scalar_boundary_unpack import optimizer_integer
 from bindings.optimizer_descriptor_boundary_door import optimizer_provider_entries, optimizer_driver, optimizer_device_available
 from bindings.optimizer_public_words_unpack import optimizer_python_error
 from bindings.native_buffer_owner_pack import native_storage_allocate
-from training.optimizer_input_plan import optimizer_contiguous_address
 from training.optimizer_native_api import OptimizerNativeDriver
 from training.optimizer_device_handle import OptimizerDeviceHandle
 from training.optimizer_device_storage_plan import (
-    optimizer_device_extent, optimizer_device_count as shape_count, optimizer_device_reshape, optimizer_device_upload,
+    optimizer_device_extent, optimizer_device_count as shape_count, optimizer_device_reshape,
     optimizer_device_output,
 )
+from training.optimizer_device_run import optimizer_train_to_device_run, optimizer_device_to_host_run
 from bindings.optimizer_keys_unpack import optimizer_keys, optimizer_keys_in_finalizer
 from bindings.native_loaded_module_door import native_interpreter_finalizing
 from bindings.optimizer_keys_unpack import OPTIMIZER_OPN_DEVICE_CONSTRUCT, OPTIMIZER_OPN_DEVICE_HOST, OPTIMIZER_OPN_DEVICE_NEW, OPTIMIZER_OPN_DEVICE_RESHAPE, OPTIMIZER_OPN_DEVICE_UPLOAD
 from bindings.py_balanced import py_item
-from std.memory import unsafe_memcpy
-from core.train_dev_pool import TRAIN_DEV_F32, TRAIN_DEV_I8, TRAIN_DEV_I32, train_dev_itemsize, train_dev_words
+from core.train_dev_pool import TRAIN_DEV_F32, TRAIN_DEV_I8, TRAIN_DEV_I32, train_dev_itemsize
 # The device array admission, allocation and publication helpers live in bindings/optimizer_device_array_door.mojo
 # (moved byte for byte by lane thin-edges-1, 2026-11-28) and are exported from here under the same names.
 from bindings.optimizer_device_array_door import (
@@ -48,6 +47,18 @@ def _device_fields(owner: PythonObject, context: PythonObject, cleanup: Bool) ra
                 raise Error("TypeError: training device " + (String("cleanup requires") if cleanup else String("owner metadata requires")) + " native string keys")
         dict_keys_admit(fields)
     return fields
+
+
+def device_publish(binding: PythonObject, mut lease: DeviceHandleLease, dims: List[Int],
+                   context: PythonObject) raises -> PythonObject:
+    """PACK one device array a RUN allocated (training/optimizer_device_run.mojo): a new TrainDeviceArray owner
+    with the lease's handle, `dims`, no base and `binding`, its fields written in the order `device_allocate` wrote
+    them (`device_new` then `device_adopt`: h, shape, size, _base, _b). Only the native lease owns the handle until
+    the owner's last field is written; a failed publication frees it there, never twice (the owner's finalizer
+    frees nothing while `_b` is unset). Lane typed-core-L11 wave 6 (FW-OPT)."""
+    var owner = device_new(binding, PythonObject(lease.control.handle), dims, PythonObject(None), context)
+    _ = lease.control.detach()
+    return owner
 
 
 def device_finalize(owner: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -134,18 +145,22 @@ def device_operation(operation: Int, owner: PythonObject, values: PythonObject, 
         var buffer_pins = OptimizerInputOwners()
         if not tensor_view(source, view, buffer_pins):
             raise Error("TypeError: mojolearn.train_to_device: a must be float32")
-        var count = optimizer_device_upload(view)
-        var keep = List[List[Float32]]()
-        var address = 0
+        # lane typed-core-L11 wave 6 (FW-OPT): the admission, the contiguous gather, the allocation and the upload
+        # are one RUN (training/optimizer_device_run.mojo `optimizer_train_to_device_run`), GIL released; was the
+        # float32 check here, the gather and the upload under two GIL releases with the allocation (a third) and its
+        # owner's publication between them. The owner is published after, under a native lease.
+        var provider = optimizer_provider_entries(entries)
+        var driver = optimizer_driver(provider)
+        var handle = -1
         with GILReleased(Python()):
-            address = optimizer_contiguous_address(view, keep)
-        var allocation = _device_allocate(entries, view.shape, context)
-        with GILReleased(Python()):
-            _ = allocation.driver.upload_device(allocation.handle, address, count)
+            handle = optimizer_train_to_device_run(driver, view)
+        var lease = DeviceHandleLease(driver, handle)
+        var published = device_publish(py_item(entries, nk[].k_module), lease, view.shape, context)
+        _ = provider
         _ = buffer_pins
-        _ = keep^
+        _ = view^
         _ = source^
-        return allocation.owner
+        return published
     if py_type(owner) is not py_item(context, nk[].k_device_class):
         raise Error("TypeError: training device operation requires its exact native owner")
     var fields = _device_fields(owner, context, False)
@@ -172,22 +187,18 @@ def device_operation(operation: Int, owner: PythonObject, values: PythonObject, 
         if code is not None and Int(py=code) != TRAIN_DEV_F32:
             var typed = Int(py=code)
             var itemsize = train_dev_itemsize(typed)
-            var words = train_dev_words(count, itemsize)
             var typed_result = new_array(dims, "<i1" if typed == TRAIN_DEV_I8 else ("<i4" if typed == TRAIN_DEV_I32 else "<u2"))
-            var stage = List[Float32](length=words, fill=Float32(0.0))
             var typed_provider = optimizer_provider_entries(entries)
             var typed_driver = optimizer_driver(typed_provider)
             var typed_handle = Int(py=py_item(fields, nk[].k_h))
             var typed_address = Int(py=typed_result._addr)
-            var stage_address = Int(stage.unsafe_ptr())
             # lane vdf-linalg5: no download for zero elements (no zero-span transfer is asked of the driver).
-            with GILReleased(Python()):
-                if count > 0:
-                    _ = typed_driver.download_device(typed_handle, stage_address, words)
-                    unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=typed_address),
-                                  src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=stage_address),
-                                  count=count * itemsize)
-            _ = stage^
+            # lane typed-core-L11 wave 6 (FW-OPT): the stage, its download and the element copy are RUN
+            # (training/optimizer_device_run.mojo `optimizer_device_to_host_run`); for zero elements nothing is
+            # staged and the GIL is kept (was a zero-word stage and an empty GIL release).
+            if count > 0:
+                with GILReleased(Python()):
+                    optimizer_device_to_host_run(typed_driver, typed_handle, typed_address, count, True, itemsize)
             _ = typed_provider
             return typed_result
         # lane unfilled-storage-audit (2026-11-15): new_array is unfilled
@@ -205,7 +216,7 @@ def device_operation(operation: Int, owner: PythonObject, values: PythonObject, 
         # transfer.
         if count > 0:
             with GILReleased(Python()):
-                _ = driver.download_device(handle, address, count)
+                optimizer_device_to_host_run(driver, handle, address, count, False, 4)
         _ = provider
         _ = result
         return result

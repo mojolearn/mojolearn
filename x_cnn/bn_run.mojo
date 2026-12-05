@@ -13,7 +13,7 @@ from core.entry_table import EntryRef
 from core.xcnn_entry_table import (
     XC_BATCHNORM_FORWARD, XC_BATCHNORM_FORWARD_M, XC_BATCHNORM_BACKWARD, XC_BATCHNORM_BACKWARD_M,
 )
-from x_cnn.door_run import xcnn_run_fixed2, XcnnF32P, xcnn_run_fill_f32, xcnn_size
+from x_cnn.door_run import xcnn_run_fixed2, XcnnF32P, xcnn_run_fill_f32, xcnn_run_copy_f32, xcnn_run_upload, xcnn_size
 
 
 @fieldwise_init
@@ -119,6 +119,58 @@ def bn_run_forward_m(entry: EntryRef, x: Int, y: Int, running: Int, aux: Int, de
     _ = xcnn_run_fixed2(entry, XC_BATCHNORM_FORWARD_M, req_addrs, req_words)
 
 
+# ---------------------------------------------------------------- one forward as one call (lane FW-CNN, wave 6)
+# bindings/xcnn_bn_native_door.mojo built the aux block in the door (`_prep`: the eps / factor head, then gamma and
+# beta copied in by `xcnn_put_f32`, then an untracked layer's unit variances), uploaded a host x and the running
+# statistics through the layer's resident-array table (`xcnn_dev_upload`: each its own entry crossing and GIL
+# window), then called the forward entry. The door now admits every operand and allocates every buffer (UNPACK),
+# and these run the same writes, uploads and entry, in the same order, as one call.
+
+@fieldwise_init
+struct BnAuxFill(Copyable, Movable):
+    """The aux block of one forward (UNPACK gives the admitted addresses): the zeroed host block at `aux`
+    (`bn_run_aux_count(c)` words), eps and the momentum factor, the admitted gamma and beta words, and the zeroed
+    running block of an untracked layer to fill with unit variances (`untracked`; 0: none)."""
+    var aux: Int
+    var eps: Float64
+    var factor: Float64
+    var weight: Int
+    var bias: Int
+    var untracked: Int
+    var c: Int
+
+
+def bn_run_aux_fill(fill: BnAuxFill):
+    """`_prep`'s writes, in its order: the head, gamma at word 2 + 5c, beta at word 2 + 6c (the copies
+    `xcnn_put_f32` made), then the untracked running block."""
+    bn_run_aux_head(fill.aux, fill.eps, fill.factor)
+    xcnn_run_copy_f32(fill.aux + 4 * (2 + 5 * fill.c), fill.weight, fill.c)
+    xcnn_run_copy_f32(fill.aux + 4 * (2 + 6 * fill.c), fill.bias, fill.c)
+    if fill.untracked != 0:
+        bn_run_untracked_running(fill.untracked, fill.c)
+
+
+def bn_run_forward_host_filled(entry: EntryRef, fill: BnAuxFill, x: Int, y: Int, running: Int, n: Int, c: Int,
+                               hw: Int, batch_stats: Bool) raises:
+    """The host forward: the aux block filled, then `bn_run_forward`."""
+    bn_run_aux_fill(fill)
+    bn_run_forward(entry, x, y, running, fill.aux, n, c, hw, batch_stats)
+
+
+def bn_run_forward_m_filled(entry: EntryRef, fill: BnAuxFill, x_src: Int, x_count: Int, x: Int, y: Int,
+                            running_src: Int, running_count: Int, running: Int, aux: Int, dev: Int, n: Int, c: Int,
+                            hw: Int, batch_stats: Bool, aux_src: Int) raises:
+    """The mixed-residency forward: the aux block filled, a host x uploaded into resident `x` (`x_src` 0: x is
+    resident already), the running block uploaded into resident `running` (`running_src` 0: none), then
+    `bn_run_forward_m` with the door's residency word `dev` and aux words (`aux`, `aux_src`)."""
+    bn_run_aux_fill(fill)
+    if x_src != 0:
+        xcnn_run_upload(entry, x, x_src, x_count)
+    if running_src != 0:
+        xcnn_run_upload(entry, running, running_src, running_count)
+    bn_run_forward_m(entry, x, y, running, aux, dev, n, c, hw, batch_stats, aux_src)
+
+
 def bn_run_backward(entry: EntryRef, x: Int, g: Int, dx: Int, aux: Int, flags: Int, mixed_call: Bool,
                     shape: List[Int], c: Int, stats: Int) raises:
     """The backward entry: `_m` with residency `flags` when any operand is
@@ -131,6 +183,18 @@ def bn_run_backward(entry: EntryRef, x: Int, g: Int, dx: Int, aux: Int, flags: I
         var req_addrs: Array[Int, 4] = [x, g, dx, aux]
         var req_words: Array[Int, 4] = [shape[0], c, shape[2], stats]
         _ = xcnn_run_fixed2(entry, XC_BATCHNORM_BACKWARD, req_addrs, req_words)
+
+
+def bn_run_backward_routed(entry: EntryRef, x: Int, g: Int, dx: Int, aux: Int, resident_aux: Bool, dev_x: Bool,
+                           dev_g: Bool, dev_dx: Bool, shape: List[Int], c: Int, stats: Int) raises:
+    """The backward's residency words and entry, as the door chose them (lane FW-CNN, wave 6: the words were built
+    in the door): `resident_aux` (the G3 resident aux, x resident) is residency 8 | x | g | dx on the `_m` entry;
+    otherwise the operands' residency, the `_m` entry when any operand is resident."""
+    if resident_aux:
+        bn_run_backward(entry, x, g, dx, aux, 8 | bn_run_flags(True, dev_g, dev_dx), True, shape, c, stats)
+    else:
+        bn_run_backward(entry, x, g, dx, aux, bn_run_flags(dev_x, dev_g, dev_dx), dev_x or dev_g or dev_dx, shape, c,
+                        stats)
 
 
 def bn_run_flags(dev_x: Bool, dev_g: Bool, dev_dx: Bool) -> Int:

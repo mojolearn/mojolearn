@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE RANDOM-STREAMS HOST IMAGE'S TYPED TABLE (lane typed-core-L9, wave 6): one operation, RUN of one request on
-the host column (randstreams/run.mojo `rs_run_host`, split across the host's cores there), the body the host image's
-by-name `randstreams_run` export runs. The host image routes the GPU image's names on a CPU-only installation; a door
+the host column (randstreams/run.mojo `rs_run_host`, split across the host's cores there; the host image's
+by-name `randstreams_run` export of the same body is deleted, lane FW-FN1 wave 6). The host image routes the GPU image's names on a CPU-only installation; a door
 that holds this image as its GPU image reaches it here, with the GIL released. Request: a [words address], p [word
 count]; the entry answers 0. A refusal propagates as the native error: the same words. RUN only: no Python object,
 no Python import. The slot's name is this image's own."""

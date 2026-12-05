@@ -60,6 +60,7 @@ from bindings.optimizer_container_boundary_unpack import OptimizerInputOwners, O
 from bindings.optimizer_container_boundary_pack import optimizer_sequence_items, optimizer_pack_list
 from training.optimizer_input_plan import (
     check_views, _check_view, _addrs_of, optimizer_gradient_count, optimizer_gradient_shape, optimizer_accumulation_shapes, optimizer_contiguous_address,
+    optimizer_microbatch_addresses,
 )
 from bindings.optimizer_keys_unpack import optimizer_keys
 from bindings.py_balanced import py_item
@@ -683,16 +684,11 @@ def door_step(
             var gs = as_seq_views(parts[i], label, owhere, views, buffer_pins)
             check_views(views, label, owhere, req.a_count == 1)
             _check_grads(params, gs, views, owhere, where, pviews, have_pviews, buffer_pins)
+            # lane typed-core-L11 wave 6 (FW-OPT): the per-buffer gather / read-only refusal loop is RUN
+            # (training/optimizer_input_plan.mojo `optimizer_microbatch_addresses`), unchanged, GIL released as before.
+            var accumulated = req.a_count > 1
             with GILReleased(Python()):
-                for k in range(len(views)):  # driver-loop: over parameter buffers
-                    if req.a_count > 1:
-                        # read-only inputs: strided buffers are made contiguous
-                        req.g_addr.append(optimizer_contiguous_address(views[k], keep))
-                    else:
-                        if views[k].readonly:
-                            raise Error("ValueError: mojolearn: tensor is read-only, refusing to write to it")
-                        req.g_addr.append(views[k].addr)
-                    req.g_bytes.append(views[k].nbytes)
+                optimizer_microbatch_addresses(views, accumulated, keep, req.g_addr, req.g_bytes)
     elif p_dev and not (grads is None) and (
         (py_type(grads) is d[].dev_cls) or (
             (py_type(grads) is py_item(d[].context, nk[].k_container_types)[0] or py_type(grads) is py_item(d[].context, nk[].k_container_types)[1]) and len(grads) > 0
@@ -905,30 +901,32 @@ def _sync_host(opt: PythonObject, mut record: OptimizerOwner) raises:
         return
     host_moments(opt)
     var buffer_pins = OptimizerInputOwners()
-    var h = handle
     var nk = optimizer_keys()
     var n = Int(py=py_item(fields, nk[].k_n_total))
     var m = state_address(py_item(fields, nk[].k__m), n, "exp_avg", buffer_pins)
     var v = state_address(py_item(fields, nk[].k__v), n, "exp_avg_sq", buffer_pins)
-    var driver = record.control.driver.value().copy()
-    if driver.host:
-        _ = driver.download(h, m, v, n)
+    # lane typed-core-L11 wave 6 (FW-OPT): the slot-to-mirror transfer and the freshness word are the native
+    # control's (training/optimizer_owner_control.mojo `refresh_host_mirrors`); was a driver copy and the request
+    # here. The GIL choice stays here: kept for a host slot, released for a device one, as before.
+    if record.control.on_host():
+        record.control.refresh_host_mirrors(m, v, n)
     else:
         with GILReleased(Python()):
-            _ = driver.download(h, m, v, n)
+            record.control.refresh_host_mirrors(m, v, n)
     _ = buffer_pins
-    record.control.host_fresh = True
 
 
-def _upload(record: OptimizerOwner, m: Int, v: Int, n: Int) raises:
+def _store_moments(record: OptimizerOwner, m: Int, v: Int, n: Int) raises:
+    # lane typed-core-L11 wave 6 (FW-OPT): the mirror-to-slot transfer is the native control's
+    # (training/optimizer_owner_control.mojo `store_moments`, which does nothing without a slot); was `_upload`,
+    # a driver copy and the request here. The GIL choice stays here, as before.
     if record.control.handle < 0:
         return
-    var driver = record.control.driver.value().copy()
-    if driver.host:
-        _ = driver.upload(record.control.handle, m, v, n)
+    if record.control.on_host():
+        record.control.store_moments(m, v, n)
     else:
         with GILReleased(Python()):
-            _ = driver.upload(record.control.handle, m, v, n)
+            record.control.store_moments(m, v, n)
 
 
 def copy_array(source: PythonObject) raises -> PythonObject:
@@ -1009,9 +1007,9 @@ def door_state_set(module: PythonObject, provider: PythonObject, opt: PythonObje
     var count = Int(py=py_item(py_fields(opt), nk[].k_n_total))
     var a = 0 if value is None else state_address(value, count, name, buffer_pins)
     if which == STATE_EXP_AVG:
-        _upload(record[], a, 0, count)
+        _store_moments(record[], a, 0, count)
     else:
-        _upload(record[], 0, a, count)
+        _store_moments(record[], 0, a, count)
     set_field(opt, String("_m") if which == STATE_EXP_AVG else String("_v"), value)
     record[].control.pristine = False
     _ = buffer_pins
@@ -1062,7 +1060,7 @@ def optimizer_load_buffers(module: PythonObject, provider: PythonObject, opt: Py
         raise Error("TypeError: optimizer checkpoint requires native state buffers")
     optimizer_checkpoint_spans(first_view, second_view, init_view, n_total, len(py_item(py_fields(opt), nk[].k_params)), owhere)
     # A refused native upload must retain the previous public state owners.
-    _upload(record[], first_view.addr, second_view.addr, n_total)
+    _store_moments(record[], first_view.addr, second_view.addr, n_total)
     set_field(opt, "_m", m)
     set_field(opt, "_v", v)
     record[].control.pristine = False

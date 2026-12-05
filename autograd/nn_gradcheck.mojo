@@ -40,6 +40,7 @@ from autograd.special_session import OPS_SPF_RANDN_LIKE
 from autograd.program import OpsProgram, PROGRAM_IN_FLOAT, PROGRAM_IN_IDS, same_shape, shape_text
 from autograd.nn_cbw import OPS_CUSTOM_VJP, _split_nodes
 from autograd.rankn import ShapeN
+from autograd.program_io import ProgramInput
 
 # float32 unit roundoff (2 ** -24): the rounding of one float32 operation
 comptime _GC_FLOAT32_ROUNDOFF = Float64(5.9604644775390625e-08)
@@ -421,3 +422,23 @@ def gradcheck_session[E: Exec & Movable & Deinitable](
         else:
             result.message = _gc_fd_message(result)
     return result^
+
+
+def gradcheck_inputs[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], var forward: OpsProgram, var backward: OpsProgram, saved: List[Int], n_out: Int,
+    var expected: OpsProgram, has_expected: Bool, inputs: List[ProgramInput], eps: Float64, atol: Float64,
+    rtol: Float64, seed: UInt64,
+) raises -> GradcheckResult:
+    """`gradcheck_session` at host inputs: each admitted input (one per forward input, of its kind and captured
+    rank) uploaded into the recording session `s` first, in input order, one upload each (an ids input as ids, a
+    float one with requires_grad, as Session.ids / Session.tensor). The caller keeps `inputs` (and the arrays they
+    address) alive through the call. Moved unchanged out of the ops door
+    (providers/python/autograd_ops_frontend_pyapi_door.mojo `_gradcheck_py`, lane typed-core-L11 wave 6, FW-OPT)."""
+    var handles = List[Int](capacity=len(inputs))
+    for k in range(len(inputs)):  # driver-loop: over the forward program's inputs (one upload each)
+        if forward.in_kinds[k] == PROGRAM_IN_IDS:
+            handles.append(s.upload_ids(inputs[k].src, inputs[k].shape))
+        else:
+            handles.append(s.upload_nd(inputs[k].src, inputs[k].shape, True))
+    return gradcheck_session(s, forward^, backward^, saved, n_out, expected^, has_expected, handles, eps, atol,
+                             rtol, seed)

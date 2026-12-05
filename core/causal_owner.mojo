@@ -24,7 +24,31 @@ from core.causal_layer_run import (
     CAUSAL_LAYER_TRANSFORMER, CAUSAL_LAYER_MAMBA1, CAUSAL_LAYER_MAMBA2, CAUSAL_LAYER_OTHER,
 )
 from core.generation_buffers_impl import generation_shape_size, generation_shape_text
+from core.shared_slot import SharedSlot
 from std.atomic import Atomic, Ordering
+
+
+struct CausalGenerations(Defaultable, Movable):
+    # The process counter of model owner generations (one slot for every
+    # image that holds the causal door). Moved from the door
+    # (bindings/causal_operation_owner_door.mojo, lane FW-LM1): the same
+    # slot name and layout, so every image still shares the one counter.
+    var last: Int
+
+    def __init__(out self):
+        self.last = 0
+
+
+comptime CAUSAL_GENERATIONS = SharedSlot[CausalGenerations, "MojolearnCausalGenerationsV1"]
+
+
+def causal_generation_next() raises -> Int:
+    """The next model owner generation word (from 1; 0 means "not built").
+    Once per model generation, with the GIL held by the caller (the door's
+    owner build), as the door's counter was written."""
+    var counter = CAUSAL_GENERATIONS.get_or_create_ptr()
+    counter[].last += 1
+    return counter[].last
 
 
 struct CausalModelWords(Copyable, Movable):

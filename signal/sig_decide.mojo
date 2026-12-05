@@ -19,11 +19,21 @@ bug fix, `sig_istft_lengths`).
     sig_stft_geometry    stft's boundary extension, padded length and segment count
     sig_istft_lengths    istft's nperseg / nfft / noverlap defaults and refusals (nfft's default fixed here)
     sig_istft_tables     istft's window x scale table and overlap-add norm, the boundary crop and output length
+
+Moved here by lane FW-FN1 (wave 6, 2026-12-04), unchanged, from the door's inline loops (bindings/signal_door.mojo
+`_freq_array`, `_times`, istft's time axis, firwin's cutoffs over fs / 2, cwt's per-scale taps / gain / frequency):
+
+    sig_freq_values      numpy's rfftfreq / fftfreq of nfft points at spacing 1 / fs (the returned f)
+    sig_segment_times    scipy's segment times (first + s step) / fs - shift (the returned t)
+    sig_sample_times     istft's time axis, arange(n) / fs
+    sig_firwin_cut       firwin's cutoffs over the Nyquist frequency fs / 2
+    sig_cwt_plan         cwt's taps per scale (refused in scale order), the float32 gain -sqrt(scale), the frequencies
 """
 from signal.sig_math import m64, sqrt64
 from signal.sig_body import PAD_NONE
 from signal.windows import WinSpec
 from signal.design import firwin_design
+from signal.wavelets import CwtTables, cwt_taps
 
 
 def sig_output_len(len_h: Int, in_len: Int, up: Int, down: Int) -> Int:
@@ -285,3 +295,70 @@ def sig_istft_tables(win: List[Float64], nperseg: Int, nseg: Int, step: Int, bou
                 acc = acc + m64(win[i], win[i])
         t.norm.append(acc if acc > 1e-10 else Float64(1))
     return t^
+
+
+def sig_freq_values(nfft: Int, keep: Int, onesided: Bool, fs: Float64) -> List[Float64]:
+    """numpy's rfftfreq (one-sided) or fftfreq (two-sided) of nfft points at spacing 1 / fs: k val with
+    val = 1 / (nfft (1 / fs)), float64 (moved unchanged from the door's `_freq_array`)."""
+    var freqs = List[Float64]()
+    var val = Float64(1) / (Float64(nfft) * (Float64(1) / fs))
+    var positive = (nfft - 1) // 2 + 1
+    for k in range(keep):  # driver-loop: over the kept frequencies
+        var j = k if (onesided or k < positive) else k - nfft
+        freqs.append(m64(Float64(j), val))
+    return freqs^
+
+
+def sig_segment_times(count: Int, first: Float64, step: Int, shift: Float64, fs: Float64) -> List[Float64]:
+    """scipy's segment times: (first + s step) / fs - shift, s = 0 .. count - 1, float64 (moved unchanged from the
+    door's `_times`)."""
+    var t = List[Float64]()
+    for s in range(count):  # driver-loop: over the segments
+        t.append((first + Float64(s * step)) / fs - shift)
+    return t^
+
+
+def sig_sample_times(count: Int, fs: Float64) -> List[Float64]:
+    """istft's time axis: arange(count) / fs, float64 (moved unchanged from the door's istft)."""
+    var tv = List[Float64]()
+    for i in range(count):  # driver-loop: scipy's time axis, arange(x.shape[0]) / fs
+        tv.append(Float64(i) / fs)
+    return tv^
+
+
+def sig_firwin_cut(cutoff: List[Float64], fs: Float64) -> List[Float64]:
+    """firwin's cutoffs over the Nyquist frequency 0.5 fs (moved unchanged from the door's firwin)."""
+    var nyq = Float64(0.5) * fs
+    var cut = List[Float64]()
+    for i in range(len(cutoff)):  # driver-loop: over the cutoffs
+        cut.append(cutoff[i] / nyq)
+    return cut^
+
+
+struct SigCwt(Movable):
+    """cwt's per-scale words: the taps (float64, rounded once to float32 by the door), the float32 gain
+    -sqrt(scale) of each program, the returned frequencies central / scale / sampling_period."""
+
+    var taps: List[List[Float64]]
+    var gain: List[Float32]
+    var freqs: List[Float64]
+
+    def __init__(out self):
+        self.taps = List[List[Float64]]()
+        self.gain = List[Float32]()
+        self.freqs = List[Float64]()
+
+
+def sig_cwt_plan(tables: CwtTables, scales: List[Float64], period: Float64) raises -> SigCwt:
+    """cwt's plan (moved unchanged from the door's two loops over the scales): every scale's taps first, refused in
+    scale order when fewer than two (pywt's words), then per scale its gain and frequency."""
+    var p = SigCwt()
+    for si in range(len(scales)):  # driver-loop: over the scales
+        var taps = cwt_taps(tables, scales[si])
+        if len(taps) < 2:
+            raise Error("ValueError: Selected scale of " + String(scales[si]) + " too small.")
+        p.taps.append(taps^)
+    for si in range(len(scales)):  # driver-loop: over the scales
+        p.gain.append(Float32(-sqrt64(scales[si])))
+        p.freqs.append(tables.central / scales[si] / period)
+    return p^

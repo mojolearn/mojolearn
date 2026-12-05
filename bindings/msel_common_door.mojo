@@ -666,33 +666,10 @@ struct MselRng(Movable):
         self.draws = rng.draws
         return out
 
-    def permutation_rows(mut self, sizes: List[Int], context: PythonObject) raises -> PythonObject:
-        """One draw per size, in order, as int64 row Arrays (`permutation_rows`)."""
-        var prog = MetricDoorProg()
-        var outs = List[Int]()
-        for i in range(len(sizes)):  # driver-loop: over the requested draws
-            var o = self.permute_stage(prog, sizes[i])
-            var slot = prog.alloc(2 * sizes[i])
-            var w = prog.want(slot, 2 * sizes[i])
-            if sizes[i] > 0:
-                prog.stage("rows64", sizes[i], [o, w])
-            outs.append(w)
-        var result = Python.list()
-        if len(outs) == 0:
-            return result
-        var arena = metric_door_run(prog, PythonObject(None), context)
-        var base = arena.base()
-        for i in range(len(sizes)):  # driver-loop: over the requested draws
-            var rows = msel_new(sizes[i], "<i8", context)
-            if sizes[i] > 0:
-                unsafe_memcpy(dest=msel_p64(rows), src=FAMILY_I64P(unsafe_from_address=base + 4 * outs[i]), count=sizes[i])
-                _ = rows  # keep the Python object alive through the native call above
-            _ = py_call(result.append, rows)
-        # The copied offsets are raw addresses into arena. Retain its storage
-        # through every row allocation/copy, not just through _arena_base.
-        _ = arena^
-        _ = prog^
-        return result
+    # TOMBSTONE: `permutation_rows` (one door program of permute + rows64 stages, read back as int64 row Arrays)
+    # deleted 2026-12-04 by lane FW-MS wave 6, no caller left (whole-repo rg: comments only; its callers moved to
+    # bindings/msel_split_plan_run.mojo `msel_draw_rows` and core/msel_search_run.mojo `_target_rows` in wave 5);
+    # code recoverable at e8c4873f16.
 
     def permutation(mut self, size: Int, context: PythonObject) raises -> PythonObject:
         """`permutation(size)`: one draw read back as a list of ints (the
@@ -809,21 +786,9 @@ def msel_take_labels(values: PythonObject, indices: PythonObject, context: Pytho
     return out
 
 
-def msel_take_any(values: PythonObject, indices: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`_take_any` / `_take_rows`: a list or tuple taken by index (a list),
-    else one device gather out of a `_Resident` used once."""
-    var b = msel_b()
-    msel_admit(values, context)
-    if py_type(values) is b.list or py_type(values) is b.tuple:
-        return msel_take_labels(values, indices, context)
-    var prepared = msel_materialize(values, "split data", context)
-    var res = msel_resident_new(context)
-    var out = PythonObject(None)
-    try:
-        out = msel_resident_take(res, prepared, indices, context)
-    finally:
-        msel_resident_close(res, context)
-    return out
+# TOMBSTONE: `msel_take_any` (a list / tuple taken by index, else one device gather out of a `_Resident` used once)
+# deleted 2026-12-04 by lane FW-MS wave 6, no caller left (whole-repo rg: one comment, bindings/msel_split_door.mojo);
+# code recoverable at e8c4873f16.
 
 
 def msel_lazy(model: PythonObject, op: String, state: PythonObject, count: Int,

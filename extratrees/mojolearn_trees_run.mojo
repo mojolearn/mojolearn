@@ -3,9 +3,9 @@
 fit's slot checks, config and device fit, the forest predict through the
 implemented traversal, and the borrowed-buffer helpers. Typed Mojo values
 and addresses only, no Python import (tools/python_free_dirs.sh). The door
-releases the GIL around each RUN fit call and keeps the export registry
-(ET_EXPORTS: its `ForestExportRegistry` lives in the Python-importing
-bindings/forest_export_binding.mojo) and the PACK. Lane rs-boosting-trees
+releases the GIL around each RUN fit call and keeps the PACK; the image's kept
+fits (ET_EXPORTS, `et_retain_handle`, `et_export_into_native`,
+`et_export_verify_native`) live here since lane w6-FW-TB. Lane rs-boosting-trees
 (2026-11-12): moved word for word; the fit's GIL release is hoisted to the
 door around the whole RUN call (the label copy and the slot checks now run
 with the GIL released too). Same operands in the same order, so the bits
@@ -36,6 +36,10 @@ from core.device_store import DeviceStore
 from core.fold_x_word import fold_x_slot
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.shared_slot import SharedSlot
+from core.forest_fit_request import forest_export_verify_lists
+from ensemble.forest_export_run import ForestExportRegistry
+from ensemble.forest_export_binding_impl import validate_forest_export_destinations
+from xtrees.mojolearn_trees_host_impl import et_export_into, et_forest_lists
 
 
 comptime N_FIT_PARAMS = 22
@@ -138,6 +142,106 @@ def et_legacy_meta(result: FitResult) -> List[Int64]:
         Int64(1 if result.depth_cap_bound else 0), Int64(result.plan.params.max_depth),
         Int64(result.plan.max_features_count), Int64(result.plan.n_sampled_rows)]
     return meta^
+
+
+#: THE IMAGE'S KEPT FITS (lane w6-FW-TB, 2026-12-04: moved here unchanged, name
+#: and layout included, from bindings/_mojolearn_trees.mojo, the image's
+#: Python-importing root, where it was a module slot): every fit of this image
+#: (XF_FIT / XF_FIT_ROWS, and the Python fit entries) is kept here under its export
+#: handle by `et_retain_handle`, read by XF_EXPORT_SIZES / XF_EXPORT_INTO /
+#: XF_EXPORT_VERIFY and the Python entries' PACK (`_kept_forest_out`,
+#: `forest_export_descriptor_py`), and released by XF_EXPORT_RELEASE or the Python
+#: entries' PACK. A SharedSlot is one value per process BY NAME
+#: (core/shared_slot.mojo): the name is the one the root used, so a process keeps
+#: one registry whichever module declares it, with the same process lifetime and
+#: the same release by handle. V2 (lane fx-gil, 2026-11-25): the registry gained its
+#: lock word.
+comptime ET_EXPORTS = SharedSlot[ForestExportRegistry[FitResult], ("MojolearnETFitExportIdenticalV4" if _DEVCTX_MODE == 1 else "MojolearnETFitExportFastV4"), 3]
+
+
+def et_retain_handle(var result: FitResult) raises -> Int:
+    """Keep a fit in ET_EXPORTS; its export handle (moved unchanged from the
+    root's `_retain_et_handle`)."""
+    var trees = len(result.forest.trees)
+    var nodes = 0
+    for t in range(trees):  # small-loop(trees: fitted trees, one node count each): export shape bookkeeping, no row or node data
+        var tree_nodes = result.forest.trees[t].num_nodes()
+        nodes += tree_nodes
+        if len(result.forest.trees[t].vector_leaf) != tree_nodes * Int(result.forest.num_outputs):
+            raise Error("fitted ET leaf storage differs from export dimensions")
+    var meta: List[Int64] = [Int64(result.forest.n_trees), Int64(result.forest.num_outputs),
+        Int64(1 if result.depth_cap_bound else 0), Int64(result.plan.params.max_depth),
+        Int64(result.plan.max_features_count), Int64(result.plan.n_sampled_rows)]
+    var outputs = Int(result.forest.num_outputs)
+    if trees != Int(result.forest.n_trees):
+        raise Error("fitted ET tree metadata differs from export dimensions")
+    return ET_EXPORTS.get_or_create_ptr()[].insert_native(result^, trees, nodes, outputs, meta^)
+
+
+def et_export_into_native(id: Int, dst: List[Int], trees: Int, nodes: Int, outputs: Int) raises:
+    """XF_EXPORT_INTO: the kept fit into the caller's five arrays (moved
+    unchanged from the root's `_et_export_into_native`)."""
+    var registry = ET_EXPORTS.get_or_create_ptr()
+    registry[].validate(id, trees, nodes, outputs)
+    validate_forest_export_destinations(dst[0], dst[1], dst[2], dst[3], dst[4])
+    var op = _i32_ptr(dst[0])
+    var cp = _i32_ptr(dst[1])
+    var tp = _f32_ptr(dst[2])
+    var lp = _i32_ptr(dst[3])
+    var times = StageTimes()
+    var stamp = times.start()
+    # THE LOCK (ensemble/forest_export_run.mojo): the entry is taken out, read with
+    # no lock held and put back on every path.
+    var entry = registry[].take(id)
+    var failed = False
+    var words = String("")
+    try:
+        et_export_into(entry.model, op, cp, tp, lp, dst[4], entry.outputs)
+    except problem:
+        failed = True
+        words = String(problem)
+    registry[].put_back(id, entry^)
+    if failed:
+        raise Error(words)
+    times.stop_host("boundary_export_into", stamp)
+    times.report()
+
+
+def et_export_verify_native(id: Int, dst: List[Int]) raises -> Int:
+    """XF_EXPORT_VERIFY (MOJOLEARN_FOREST_EXPORT=verify): the diagnostic
+    lists `forest_export_legacy` returns, against the exported arrays (moved
+    unchanged from the root's `_et_export_verify_native`)."""
+    var registry = ET_EXPORTS.get_or_create_ptr()
+    # THE LOCK (ensemble/forest_export_run.mojo): the entry is taken out, read with
+    # no lock held and put back on every path.
+    var entry = registry[].take(id)
+    var offsets = List[Int64]()
+    var colid = List[Int64]()
+    var quesval = List[Float64]()
+    var left_child = List[Int64]()
+    var leaves = List[Float64]()
+    var same = True
+    var failed = False
+    var words = String("")
+    try:
+        var legacy = et_legacy_meta(entry.model)
+        if len(legacy) != len(entry.meta):
+            same = False
+        else:
+            for k in range(len(legacy)):  # small-loop(meta: six export metadata words)
+                if legacy[k] != entry.meta[k]:
+                    same = False
+        if same:
+            et_forest_lists(entry.model, offsets, colid, quesval, left_child, leaves)
+    except problem:
+        failed = True
+        words = String(problem)
+    registry[].put_back(id, entry^)
+    if failed:
+        raise Error(words)
+    if not same:
+        return -1
+    return forest_export_verify_lists(offsets, colid, quesval, left_child, leaves, dst)
 
 
 def _f32_ptr(addr: Int) raises -> MutPointer[Float32, MutUntrackedOrigin]:

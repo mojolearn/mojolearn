@@ -21,9 +21,7 @@ from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 
 from bindings.metrics_params_unpack import _want
-from metrics.metrics_loads_run import _load_i32, _load_f32
-from metrics.r2_entry_device import _r2_value, _r2_weighted_value
-from metrics.score_estimator import accuracy_score_host, accuracy_score_weighted_host
+from metrics.r2_entry_device import _r2_value, _r2_weighted_value, _accuracy_value, _accuracy_weighted_value
 
 
 def accuracy_score_binding(
@@ -40,11 +38,12 @@ def accuracy_score_binding(
     """
     _want(String("accuracy_score"), params, 1)
     var n = Int(py=params[0])
-    var yt = _load_i32(Int(py=y_true_addr), n)
-    var yp = _load_i32(Int(py=y_pred_addr), n)
+    var yt_word = Int(py=y_true_addr)
+    var yp_word = Int(py=y_pred_addr)
     var out = Float32(0.0)
     with GILReleased(Python()):
-        out = accuracy_score_host(yt, yp, n)
+        # one body with the R^2 table's MR_ACCURACY (metrics/r2_entry_device.mojo; lane FW-MS, wave 6)
+        out = _accuracy_value(yt_word, yp_word, n)
     return PythonObject(Float64(out))
 
 
@@ -64,12 +63,13 @@ def accuracy_score_weighted_binding(
     """
     _want(String("accuracy_score_weighted"), params, 1)
     var n = Int(py=params[0])
-    var yt = _load_i32(Int(py=y_true_addr), n)
-    var yp = _load_i32(Int(py=y_pred_addr), n)
-    var w = _load_f32(Int(py=w_addr), n)
+    var yt_word = Int(py=y_true_addr)
+    var yp_word = Int(py=y_pred_addr)
+    var w_word = Int(py=w_addr)
     var out = Float32(0.0)
     with GILReleased(Python()):
-        out = accuracy_score_weighted_host(yt, yp, w, n)
+        # one body with the R^2 table's MR_ACCURACY_WEIGHTED (metrics/r2_entry_device.mojo; lane FW-MS, wave 6)
+        out = _accuracy_weighted_value(yt_word, yp_word, w_word, n)
     return PythonObject(Float64(out))
 
 

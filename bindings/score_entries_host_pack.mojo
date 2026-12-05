@@ -19,9 +19,7 @@ from std.python._cpython import GILReleased
 
 from bindings.metrics_params_unpack import _want
 from bindings.host_metrics_index_unpack import _index
-from core.hostptr import f32_ptr, i32_ptr
-from metrics.host.r2_entry_host import _r2_value, _r2_weighted_value
-from metrics.host.metrics_oracle import host_accuracy_score_ptr, host_weighted_accuracy_ptr
+from metrics.host.r2_entry_host import _r2_value, _r2_weighted_value, _accuracy_value, _accuracy_weighted_value
 
 
 def accuracy_score_binding(
@@ -32,11 +30,12 @@ def accuracy_score_binding(
     """`ML::Metrics::accuracy_score_py` on the host. `params`: `0 n`."""
     _want(String("accuracy_score"), params, 1)
     var n = _index(params[0])
-    var yt = i32_ptr(_index(y_true_addr))
-    var yp = i32_ptr(_index(y_pred_addr))
+    var yt_word = _index(y_true_addr)
+    var yp_word = _index(y_pred_addr)
     var out = Float32(0.0)
     with GILReleased(Python()):
-        out = host_accuracy_score_ptr(yt, yp, n)
+        # one body with the R^2 table's MR_ACCURACY (metrics/host/r2_entry_host.mojo; lane FW-MS, wave 6)
+        out = _accuracy_value(yt_word, yp_word, n)
     return PythonObject(Float64(out))
 
 
@@ -49,14 +48,13 @@ def accuracy_score_weighted_binding(
     """Weighted accuracy on the host. `params`: `0 n`."""
     _want(String("accuracy_score_weighted"), params, 1)
     var n = _index(params[0])
-    var yt = i32_ptr(_index(y_true_addr))
-    var yp = i32_ptr(_index(y_pred_addr))
-    var w = f32_ptr(_index(w_addr))
+    var yt_word = _index(y_true_addr)
+    var yp_word = _index(y_pred_addr)
+    var w_word = _index(w_addr)
     var out = Float32(0.0)
     with GILReleased(Python()):
-        if n <= 0:
-            raise Error("metrics: n must be positive, got " + String(n))
-        out = host_weighted_accuracy_ptr(yt, yp, w, n)
+        # one body with the R^2 table's MR_ACCURACY_WEIGHTED (its n <= 0 refusal included; lane FW-MS, wave 6)
+        out = _accuracy_weighted_value(yt_word, yp_word, w_word, n)
     return PythonObject(Float64(out))
 
 
