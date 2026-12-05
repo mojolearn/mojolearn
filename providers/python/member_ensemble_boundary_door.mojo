@@ -92,7 +92,7 @@ from bindings.member_leaf_boundary_door import (
 from bindings.member_owner_unpack import MemberOwner, member_labels_take, member_labels_hold, member_mark, MEMBER_SET_FOREIGN
 from bindings.member_class_weight_unpack import member_cw_fill, member_cw_fill_plan
 from core.member_class_weight import member_cw_pending, member_cw_start
-from core.member_abi import MEMBER_IGNORES_Y, MEMBER_BORROWS_FIT
+from core.member_abi import MEMBER_IGNORES_Y, MEMBER_BORROWS_FIT, MEMBER_CAN_SCOPE
 from bindings.class_weight_boundary_unpack import class_weight_dictionary_values, CLASS_WEIGHT_TREES
 from bindings.meta_plan_capsule_pack import meta_plan_capsule
 from bindings.prep_native_estimator_door import prep_estimator_plan, prep_estimator_clone, prep_estimator_has
@@ -737,21 +737,44 @@ def _admit_outputs(outer_fields: PythonObject, context: PythonObject, b: PythonO
         return
     var base_fields = py_call(plan["fields_get"], base, py_type(base))
     var base_context = plan["context"]
+    # AUDIT L7e (wave 6): each output's base is admitted as the door's set admitted its clone
+    # (`member_set_admit` -> `member_admit_serving_labeled` -> `ensemble_member_admit`: the work-list over its
+    # nested meta-estimators, then the base itself, its labels `labels[j]`, no public fit), and its kind mask is
+    # asked ONCE, of the first output, and read again for the others on the same route (the set's rule: a clone
+    # of the member before it answers as it did). Before, the walk admitted the base as a nested one, which asks
+    # its kind mask (one META state minted and freed) for EVERY output, and recorded a raising mask question as
+    # the base's refusal, where the set fell back to its safe readings.
     for j in range(len(labels)):  # driver-loop: over the outputs (one admission of the base each, as the door's set)
         var one = _Done()
-        _ = _admit_walk(base, base_fields, mark.kind, base_context, labels[j], False, b, one, Python.dict(), 0,
-                        False)
-        var at = one.find(base)
-        if at < 0:
-            var failed = one.failure(base)
-            if failed >= 0:
-                _ = py_call(outputs.failed_objs.append, base)
-                outputs.failed_words.append(one.failed_words[failed])
+        var prepared = Python.dict()  # the base's search candidates, once per admission (as `ensemble_member_admit`)
+        var base_view = _admit_walk(base, base_fields, mark.kind, base_context, labels[j], False, b, one, prepared,
+                                    1, False)
+        var sub = MemberOwner()
+        sub.plan.family = MEMBER_FAMILY_ENSEMBLE
+        sub.plan.kind = mark.kind
+        sub.labels = labels[j]
+        var served = False
+        try:
+            served = _admit_one(base, base_view, mark.kind, base_context, b, sub, one, prepared, labels[j], one)
+        except e:
+            # Its words are the door's at that unit (the set's refusal re-ran this admission, which raised them).
+            _ = py_call(outputs.failed_objs.append, base)
+            outputs.failed_words.append(String(e))
             return
+        if not served:
+            return
+        sub.plan.member = member_resolve_family(MEMBER_FAMILY_ENSEMBLE, sub.plan.route)
+        var mask = 0
+        if (len(outputs.plans) > 0 and outputs.plans[0].route.device == sub.plan.route.device
+                and outputs.plans[0].route.vendor == sub.plan.route.vendor
+                and outputs.plans[0].route.mode == sub.plan.route.mode):
+            mask = outputs.masks[0]
+        else:
+            mask = _multi_unit_mask(sub.plan)
         _ = py_call(outputs.objs.append, base)
-        outputs.plans.append(one.plans[at].copy())
-        outputs.masks.append(one.masks[at])
-        _ = py_call(outputs.pins.append, one.pins[at])
+        outputs.plans.append(sub.plan.copy())
+        outputs.masks.append(mask)
+        _ = py_call(outputs.pins.append, sub.pins)
 
 
 def _admit_one(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
@@ -6364,6 +6387,23 @@ comptime META_PUBLIC_RIDGE = 2
 comptime META_PUBLIC_UNITS_WEIGHTED = 3
 
 
+def _multi_unit_mask(plan: MemberPlan) -> Int:
+    """A public MultiOutputClassifier unit's kind mask, asked once (`member_kind_capabilities`: one state minted,
+    asked, released), as the door's member set asked it of its first clone. No answer: the set's safe readings
+    (bindings/member_set_door.mojo `member_set_admit`: a borrowing kind that tests nothing, fitted with the GIL
+    held), and the resident scope offered as the set offered it there, on the family's union mask
+    (`_resident_last`: `member.can(MEMBER_CAN_SCOPE)`), so the unit's device still takes the scope's rows. AUDIT
+    L7e (wave 6): the no-answer reading dropped the scope bit (core `_scoped` reads the mask), a device route the
+    door kept."""
+    try:
+        return member_kind_capabilities(plan)
+    except:
+        var mask = MEMBER_BORROWS_FIT
+        if plan.member.can(MEMBER_CAN_SCOPE):
+            mask |= MEMBER_CAN_SCOPE
+        return mask
+
+
 def _admit_multi_outputs(fields: PythonObject, context: PythonObject, b: PythonObject, mut owner: MemberOwner,
                          labels: PythonObject, outputs: _Done, weighted: Bool) raises -> Bool:
     """THE OUTPUT LABELS (lane L7d, wave 6): the public MultiOutputClassifier fit's base admitted as the door's
@@ -6401,7 +6441,11 @@ def _admit_multi_outputs(fields: PythonObject, context: PythonObject, b: PythonO
                        words^, List[List[Int32]](), List[List[Int32]]())
     var base_fields = py_call(plan["fields_get"], base, py_type(base))
     var base_context = plan["context"]
-    var leaf = member_leaf_admit_serving(base, base_fields, plan, base_context, b, needs)
+    # The labels the leaf's fit sees: the codes (an EMPTY list, not None), as the door's set admitted each output's
+    # clone (`member_set_admit`: `deferred` an empty list, or the held codes, never the -1 marker). AUDIT L7e (wave
+    # 6): admitted here with None, a LabelPropagation / LabelSpreading base (`_lp_admit` answers False for None
+    # labels) was not served and the fit raised "no native member fit", where the door fitted it on the codes.
+    var leaf = member_leaf_admit_serving_labeled(base, base_fields, plan, base_context, b, needs, Python.list())
     if not leaf.published:
         # A kind whose fit reads no target (MEMBER_IGNORES_Y: NearestNeighbors, OPTICS, ...) is fitted on the
         # codes, as scikit-learn's meta fit hands it y (the door's set, lane mf-member8).
@@ -6418,11 +6462,7 @@ def _admit_multi_outputs(fields: PythonObject, context: PythonObject, b: PythonO
         if not unread:
             return False
         leaf = plain^
-    var mask = MEMBER_BORROWS_FIT  # no answer: the door's safe readings (a borrowing kind, no worker)
-    try:
-        mask = member_kind_capabilities(leaf.plan)
-    except:
-        mask = MEMBER_BORROWS_FIT
+    var mask = _multi_unit_mask(leaf.plan)
     var pending = member_cw_pending(leaf.plan.params, member_cw_start(leaf.plan.family, leaf.plan.kind,
                                                                        leaf.plan.params))
     if not pending:
