@@ -42,7 +42,7 @@ from bindings.msel_member_device_unpack import msel_member_host_folds, msel_para
 # lane calltable-msel: the score-table passes both base bindings exported,
 # linked into this door instead of called through CPython.
 from bindings.msel_search_stats_run import (
-    msel_row_means, msel_pvalue,
+    msel_row_means, msel_pvalue, msel_train_sizes_run, MSEL_TRAIN_SIZES_FRACTIONS, MSEL_TRAIN_SIZES_ABSOLUTE,
 )
 from bindings.family_common_unpack import FAMILY_I32P
 from bindings.msel_member_units_door import msel_member_refit, msel_member_fit_cloned, msel_text_rows
@@ -455,52 +455,45 @@ def _train_sizes(requested: PythonObject, n_max: Int, context: PythonObject) rai
     (0, n_max] or the absolute words with min and max; the unique sizes,
     sorted, with the RuntimeWarning when duplicates were dropped. Lane
     mf-r9b (each value was refused alone in the absolute words before, and
-    an empty list ran no fit)."""
+    an empty list ran no fit).
+
+    UNPACK here (each value admitted, then read as a Float64 fraction or an
+    Int count), the translation in the typed RUN
+    (bindings/msel_search_stats_run.mojo `msel_train_sizes_run`, moved there
+    unchanged by lane FW-MS, wave 6), PACK the refusal words and the warning."""
     var b = msel_b()
     var count = len(requested)
     if count == 0:
         raise Error("ValueError: zero-size array to reduction operation minimum which has no identity")
     var values = Python.list()
     var fractions = False
-    for i in range(count):  # driver-loop: over the requested train sizes (admitted once)
+    for i in range(count):  # small-loop(the requested train sizes, admitted once)
         var s = _search_scalar(requested[i], "train_sizes", context)
         fractions = fractions or py_type(s) is b.float
         _ = py_call(values.append, s)
-    var low = family_call(b.min, values)
-    var high = family_call(b.max, values)
-    var chosen = List[Int](capacity=count)
+    # Each admitted Python number read once into its typed word (any float makes every value a fraction).
+    var floats = List[Float64]()
+    var counts = List[Int]()
     if fractions:
-        var lo = Float64(py=family_call(b.float, low))
-        var hi = Float64(py=family_call(b.float, high))
-        if lo <= 0.0 or hi > 1.0:
-            var fmt = PythonObject("%f")
-            raise Error("ValueError: train_sizes has been interpreted as fractions of the maximum number of training"
-                        + " samples and must be within (0, 1], but is within ["
-                        + String(py=family_call(msel_op("mod"), fmt, PythonObject(lo))) + ", "
-                        + String(py=family_call(msel_op("mod"), fmt, PythonObject(hi))) + "].")
-        for i in range(count):  # driver-loop: over the requested fractions
-            var a = Int(Float64(py=family_call(b.float, values[i])) * Float64(n_max))  # astype(int): truncation
-            chosen.append(min(max(a, 1), n_max))
+        floats = List[Float64](capacity=count)
+        for i in range(count):  # small-loop(the requested train sizes: float())
+            floats.append(Float64(py=family_call(b.float, values[i])))
     else:
-        var lo = msel_int(low)
-        var hi = msel_int(high)
-        if lo <= 0 or hi > n_max:
-            raise Error("ValueError: train_sizes has been interpreted as absolute numbers of training samples and"
-                        + " must be within (0, " + String(n_max) + "], but is within [" + String(lo) + ", "
-                        + String(hi) + "].")
-        for i in range(count):  # driver-loop: over the requested sizes
-            chosen.append(msel_int(values[i]))
-    for i in range(1, count):  # driver-loop: insertion sort of the few requested sizes (np.unique's order)
-        var v = chosen[i]
-        var j = i - 1
-        while j >= 0 and chosen[j] > v:  # driver-loop: shift the larger sizes right
-            chosen[j + 1] = chosen[j]
-            j -= 1
-        chosen[j + 1] = v
-    var sizes = List[Int](capacity=count)
-    for i in range(count):  # driver-loop: over the sorted sizes (np.unique)
-        if i == 0 or chosen[i] != chosen[i - 1]:
-            sizes.append(chosen[i])
+        counts = List[Int](capacity=count)
+        for i in range(count):  # small-loop(the requested train sizes: int())
+            counts.append(msel_int(values[i]))
+    var got = msel_train_sizes_run(fractions, floats, counts, n_max)
+    if got.status == MSEL_TRAIN_SIZES_FRACTIONS:
+        var fmt = PythonObject("%f")
+        raise Error("ValueError: train_sizes has been interpreted as fractions of the maximum number of training"
+                    + " samples and must be within (0, 1], but is within ["
+                    + String(py=family_call(msel_op("mod"), fmt, PythonObject(got.low))) + ", "
+                    + String(py=family_call(msel_op("mod"), fmt, PythonObject(got.high))) + "].")
+    if got.status == MSEL_TRAIN_SIZES_ABSOLUTE:
+        raise Error("ValueError: train_sizes has been interpreted as absolute numbers of training samples and"
+                    + " must be within (0, " + String(n_max) + "], but is within [" + String(got.low_count) + ", "
+                    + String(got.high_count) + "].")
+    var sizes = got.sizes.copy()  # a few words; the field is not moved out of its struct (AGENTS.md part 6)
     if len(sizes) < count:
         msel_warn("Removed duplicate entries from 'train_sizes'. Number of ticks will be less than the size of"
                   + " 'train_sizes': " + String(len(sizes)) + " instead of " + String(count) + ".",

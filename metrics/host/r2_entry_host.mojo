@@ -15,6 +15,9 @@ from core.metrics_entry_table import (
     metrics_r2_publish,
 )
 from core.hostptr import f32_ptr
+from core.hostptr import i32_ptr
+from core.metrics_entry_table import MR_ACCURACY, MR_ACCURACY_WEIGHTED
+from metrics.host.metrics_oracle import host_accuracy_score_ptr, host_weighted_accuracy_ptr
 from metrics.host.metrics_host_entries_impl import regression_inputs_finite
 from metrics.host.classification_oracle import host_regression_error_ptr
 from metrics.host.metrics_oracle import host_r2_score, host_weighted_r2
@@ -48,6 +51,17 @@ def metrics_r2_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         if operation == MR_R2_SLOTS or operation == MR_R2_WEIGHTED_SLOTS:
             # the device-input R^2 (lane SC, wave 6): a host image has no resident store
             raise Error("RuntimeError: metrics r2: the device-input R^2 needs the GPU image's resident store")
+        if operation == MR_ACCURACY or operation == MR_ACCURACY_WEIGHTED:
+            # lane FW-MS, wave 6: the host Python `accuracy_score` / `accuracy_score_weighted` entries' bodies
+            # (the public accuracy_score's default fraction)
+            if operation == MR_ACCURACY:
+                value = _accuracy_value(a[0], a[1], n)
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[2])[] = Float64(value)
+            else:
+                value = _accuracy_weighted_value(a[0], a[1], a[2], n)
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[3])[] = Float64(value)
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
+            return 0
         if operation == MR_R2:
             value = _r2_value(a[0], a[1], n)
             MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[2])[] = Float64(value)
@@ -77,3 +91,22 @@ def publish_metrics_r2_host() raises:
     """Publish the host R^2 entry at module init (vendor word 0)."""
     var owner = METRICS_R2_HOST_OWNER.get_or_create_ptr()
     metrics_r2_publish(MetricsEntryKey(Int(GLOBAL_NUMERIC_MODE), 0), Int(owner), metrics_r2_host_v1)
+
+
+def _accuracy_value(yt_addr: Int, yp_addr: Int, n: Int) raises -> Float32:
+    """`accuracy_score`'s host body over plain addresses (moved unchanged from
+    bindings/score_entries_host_pack.mojo `accuracy_score_binding`, which calls
+    it, lane FW-MS wave 6; the table entry's MR_ACCURACY runs it too)."""
+    return host_accuracy_score_ptr(i32_ptr(yt_addr), i32_ptr(yp_addr), n)
+
+
+def _accuracy_weighted_value(yt_addr: Int, yp_addr: Int, w_addr: Int, n: Int) raises -> Float32:
+    """`accuracy_score_weighted`'s host body over plain addresses (both
+    entries; MR_ACCURACY_WEIGHTED): the three pointers (each refuses a null
+    address) and then the positive-n refusal, in the entry's order."""
+    var yt = i32_ptr(yt_addr)
+    var yp = i32_ptr(yp_addr)
+    var w = f32_ptr(w_addr)
+    if n <= 0:
+        raise Error("metrics: n must be positive, got " + String(n))
+    return host_weighted_accuracy_ptr(yt, yp, w, n)

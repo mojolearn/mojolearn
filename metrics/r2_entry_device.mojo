@@ -14,11 +14,13 @@ from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
 from core.metrics_entry_table import (
     MetricsEntryKey, MetricsR2Owner, MR_R2, MR_R2_WEIGHTED, MR_MSE, MR_MAE, MR_R2_SLOTS, MR_R2_WEIGHTED_SLOTS,
-    metrics_r2_check_spans, metrics_r2_publish, metrics_vendor_word,
+    MR_ACCURACY, MR_ACCURACY_WEIGHTED, metrics_r2_check_spans, metrics_r2_publish, metrics_vendor_word,
 )
 from metrics.r2_slot_device import r2_slot_run
 from metrics.slot_ops import MS_R2, MS_R2_W
 from metrics.score_estimator import r2_score_host, r2_score_weighted_host, regression_error_host
+from metrics.score_estimator import accuracy_score_host, accuracy_score_weighted_host
+from metrics.metrics_loads_run import _load_i32, _load_f32
 
 
 def _r2_value(y_addr: Int, yh_addr: Int, n: Int) raises -> Float32:
@@ -35,6 +37,25 @@ def _r2_weighted_value(y_addr: Int, yh_addr: Int, w_addr: Int, n: Int) raises ->
     var yh = read_f32(yh_addr, max(0, n))
     var w = read_f32(w_addr, max(0, n))
     return r2_score_weighted_host(y, yh, w, n)
+
+
+def _accuracy_value(yt_addr: Int, yp_addr: Int, n: Int) raises -> Float32:
+    """`accuracy_score`'s body over plain addresses (moved unchanged from
+    bindings/score_entries_pack.mojo `accuracy_score_binding`, which calls it,
+    lane FW-MS wave 6): both label vectors copied once (`_load_i32`), the
+    fraction. The table entry's MR_ACCURACY runs it too."""
+    var yt = _load_i32(yt_addr, n)
+    var yp = _load_i32(yp_addr, n)
+    return accuracy_score_host(yt, yp, n)
+
+
+def _accuracy_weighted_value(yt_addr: Int, yp_addr: Int, w_addr: Int, n: Int) raises -> Float32:
+    """`accuracy_score_weighted`'s body over plain addresses (both entries;
+    MR_ACCURACY_WEIGHTED)."""
+    var yt = _load_i32(yt_addr, n)
+    var yp = _load_i32(yp_addr, n)
+    var w = _load_f32(w_addr, n)
+    return accuracy_score_weighted_host(yt, yp, w, n)
 
 
 def metrics_r2_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
@@ -62,7 +83,14 @@ def metrics_r2_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[inputs])[] = answer
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
             return 0
-        if operation == MR_R2:
+        if operation == MR_ACCURACY:
+            # lane FW-MS, wave 6: the Python `accuracy_score` entry's body (the public accuracy_score's default)
+            value = _accuracy_value(a[0], a[1], n)
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[2])[] = Float64(value)
+        elif operation == MR_ACCURACY_WEIGHTED:
+            value = _accuracy_weighted_value(a[0], a[1], a[2], n)
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[3])[] = Float64(value)
+        elif operation == MR_R2:
             value = _r2_value(a[0], a[1], n)
             MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[2])[] = Float64(value)
         elif operation == MR_R2_WEIGHTED:
