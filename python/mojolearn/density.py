@@ -333,7 +333,7 @@ _native_archive_bridge.register(DBSCAN, _DBSCAN_FORMAT, (
     ("array", "labels", "labels_"),
     ("f8", "eps", (("float", "eps"),)),
     ("i8", "meta", (("int", "n_features_in_"), ("int", "n_samples_fit_"), ("int", "min_samples"))),
-), host_archive_dbscan_metrics=tuple(_METRICS))
+), native="dbscan", host_archive_dbscan_metrics=tuple(_METRICS))  # `save`: core `native_archive_dbscan_members`
 # Resident cleanup belongs to DBSCAN's typed native owner.
 
 
@@ -591,7 +591,7 @@ _native_archive_bridge.register(KernelDensity, _KDE_FORMAT, (
     ("f8", "bandwidth", (("float", "bandwidth"),)),
     ("i8", "meta", (("int", "n_features_in_"), ("int", "n_samples_fit_"), ("setflag", "_w"))),
     ("when_set", "_w", (("array", "weights", "_w"),)),
-))
+), native="kde")  # `save` runs core/native_archive_writer.mojo `native_archive_kde_members`
 # Resident teardown belongs to the held density member state (`_release_resident_fit` drops it).
 
 # KernelDensity resolves the import-connected entry inside native execution.

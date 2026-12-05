@@ -306,7 +306,7 @@ _native_archive_bridge.register(HDBSCAN, _HDBSCAN_FORMAT, (
         ("bool", "allow_single_cluster"), ("int", ("_prediction_data", "n_exemplars")),
     )),
     ("f8", "reals", (("float", "alpha"), ("float", "cluster_selection_epsilon"))),
-))
+), native="hdbscan")  # `save` runs core/native_archive_writer.mojo `native_archive_hdbscan_members`
 
 
 

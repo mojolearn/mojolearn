@@ -432,7 +432,7 @@ _native_archive_bridge.register(UMAP, _UMAP_FORMAT, (
                     ("bool_or", "input_copied_", False))),
     ("f4", "controls", (("float", _config(3)), ("float", _config(4)), ("float", _config(5)),
                         ("float", _config(6)), ("float", _config(8)), ("float", _config(9)))),
-), host_archive_umap_metrics=dict(_METRICS))
+), native="umap", host_archive_umap_metrics=dict(_METRICS))  # core `native_archive_umap_members`
 
 # The owner's fixed metric codes; random/PCA initialization uses the retained
 # exact native decomp entries, with native mode selection.

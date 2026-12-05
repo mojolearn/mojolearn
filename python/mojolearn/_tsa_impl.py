@@ -836,4 +836,4 @@ _native_archive_bridge.register(ExponentialSmoothing, _HW_FORMAT, (
     ("i8", "meta", (("int", "n"), ("int", "ts_num"), ("int", "seasonal_periods"),
                     ("int", "start_periods"))),
     ("f8", "eps", (("float", "eps"),)),
-))
+), native="holtwinters")  # `save` runs core/native_archive_writer.mojo `native_archive_holtwinters_members`

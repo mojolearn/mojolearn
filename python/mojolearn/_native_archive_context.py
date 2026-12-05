@@ -67,7 +67,7 @@ def connect():
     # table, the backend's fields and the lazy CPU-image connection.
     from ._device_table import connect_context as _device_connect_context
     _device_connect_context(save)
-    save.update(archive_save_schemas={}, host_archive_context=archive,
+    save.update(archive_save_schemas={}, archive_save_writers={}, host_archive_context=archive,
                 native_table_keys=_native_table_keys,
                 classifier_labels_class=ClassLabels,
                 classifier_labels_namespace=dict(vars(ClassLabels)),

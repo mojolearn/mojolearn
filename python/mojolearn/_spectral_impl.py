@@ -529,7 +529,7 @@ _native_archive_bridge.register(SpectralClustering, _SPECTRAL_FORMAT, (
         ("if_eq", "affinity", "nearest_neighbors", ("int", "n_features_in_"), ("const", 0)),
     )),
     ("when", "affinity", "nearest_neighbors", (("array", "x", "_fit_X"),)),
-), host_archive_spectral_affinities=tuple(_CLUSTER_AFFINITIES))
+), native="spectral", host_archive_spectral_affinities=tuple(_CLUSTER_AFFINITIES))  # core `native_archive_spectral_members`
 
 
 # `_DenseCOO` (the Python wrapper over nonzero_f32_count / nonzero_f32_fill)

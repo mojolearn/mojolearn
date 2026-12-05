@@ -270,7 +270,8 @@ _SAVE_SCHEMA = (
     ("classes", "classes", "classes_"),
     ("forest_engine", _MODEL_FORMAT),
 )
-_native_archive_bridge.register(_RandomForestBase, _MODEL_FORMATS, _SAVE_SCHEMA)
+# `save` runs core/native_archive_writer.mojo `native_archive_forest_members` (the steps above are its record).
+_native_archive_bridge.register(_RandomForestBase, _MODEL_FORMATS, _SAVE_SCHEMA, native="forest")
 # `digest_`: the save schema's members, written once in _digest_fields so the
 # CPU twin HostForest is hashed by the same steps (fx-audit 32).
 from . import _digest_fields  # noqa: E402

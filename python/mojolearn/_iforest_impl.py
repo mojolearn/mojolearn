@@ -307,5 +307,5 @@ _native_archive_bridge.register(IsolationForest, (_IFOREST_FORMAT_FOREST, _IFORE
                     ("int", "n_features_in_"), ("int", "max_samples_"))),
     ("f8", "reals", (("float", "_max_samples_frac"), ("float", "_max_features_frac"),
                      ("float", "_contamination"), ("float", "offset_"))),
-), trees_integral_type=INTEGRAL_TYPES, trees_missing=object(), iforest_trees_context=_TREES_CONTEXT)
+), native="iforest", trees_integral_type=INTEGRAL_TYPES, trees_missing=object(), iforest_trees_context=_TREES_CONTEXT)
 _native_trees_bridge.register(IsolationForest, "iforest")
