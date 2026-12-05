@@ -48,6 +48,7 @@ from bindings.member_held_view_door import (
     MemberHeldView, member_held_route_plan, MEMBER_HELD_NO_ARRAY, member_held_key, member_held_object_keep,
     member_held_view_identify, member_held_object_view, member_held_object_extra,
 )
+from bindings.member_held_owner_unpack import member_held_type_ready
 from bindings.member_owner_unpack import MemberOwner
 from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_fields, py_get
@@ -131,6 +132,21 @@ comptime _KIND_MINIBATCH = 0
 comptime _MB_PACK_FIT = 0
 comptime _MB_PACK_PARTIAL = 1
 comptime _MB_PACK_IMPORT = 2
+
+
+def _held_keep_or_free(model: PythonObject, plan_key: PythonObject, context: PythonObject, pins: PythonObject,
+    plan: MemberPlan, state: Int, var words: List[Float64]) raises -> PythonObject:
+    """`member_held_object_keep` of a NEW `state` (obligation 4 of bindings/member_held_view_door.mojo THE SAFETY
+    RULES; wave 7 round 3, lane R3-CLU): the keep's only raise before it allocates the owner is its type refusal
+    (the owner type is not loaded): the state is then still the caller's and is freed here, never leaked; any
+    later raise is the owner's to free."""
+    try:
+        return member_held_object_keep(model, plan_key, context, pins, plan, state, words^)
+    except error:
+        if not member_held_type_ready():
+            var call = MemberCall(plan.route, state)
+            member_free(plan, call)
+        raise error^
 
 
 def _xc_public_plan(model: PythonObject, binding: PythonObject, context: PythonObject, kind: Int, centroid: Bool,
@@ -240,7 +256,7 @@ def _bisect_pack_views(model: PythonObject, context: PythonObject, plan: MemberP
     # reads, not compared. inertia_ and n_features_in_ are copied attributes no query reads.
     # THE OBJECT KEY (wave 6, audit lane A4; bindings/member_held_view_door.mojo): the three compared arrays keyed
     # on their data address AND the identity of the published view.
-    var owner = member_held_object_keep(model, binding, context, pins, plan, state, List[Float64]())
+    var owner = _held_keep_or_free(model, binding, context, pins, plan, state, List[Float64]())
     # writable: frozen by the first resident centers query (`_xc_query_freeze`), as the old door (lane FZ)
     var centers = member_family_view(owner, centers_address, k, d, "<f4", False, context)
     _set(model, "cluster_centers_", centers)
@@ -526,7 +542,7 @@ def _minibatch_pack_views(model: PythonObject, context: PythonObject, plan: Memb
     # old door did). The scalars and the step words: copied attributes no query reads.
     # THE OBJECT KEY (wave 6, audit lane A4; one pair since wave 6 lane ANB): cluster_centers_ on (address,
     # identity of the published view).
-    var owner = member_held_object_keep(model, binding, context, pins, plan, state, List[Float64]())
+    var owner = _held_keep_or_free(model, binding, context, pins, plan, state, List[Float64]())
     # writable: frozen by the first resident centers query (`_xc_query_freeze`), as the old door (lane FZ)
     var centers = member_family_view(owner, centers_address, k, d, "<f4", False, context)
     _set(model, "cluster_centers_", centers)
@@ -806,7 +822,7 @@ def _meanshift_pack_views(model: PythonObject, context: PythonObject, plan: Memb
     # THE BLOCK LIST: cluster_centers_ -> FAMILY (predict reads it): a view, compared. labels_ -> FAMILY + 1: a
     # view no query reads, not compared. bandwidth_, n_iter_, n_features_in_: copied attributes.
     # THE OBJECT KEY (wave 6, audit lane A4): cluster_centers_ on (address, identity of the published view).
-    var owner = member_held_object_keep(model, binding, context, pins, plan, state, List[Float64]())
+    var owner = _held_keep_or_free(model, binding, context, pins, plan, state, List[Float64]())
     # writable: frozen by the first resident predict (`_xc_query_freeze`), as the old door (lane FZ)
     var centers = member_family_view(owner, centers_address, k, d, "<f4", False, context)
     _set(model, "cluster_centers_", centers)
@@ -968,7 +984,7 @@ def _affinity_pack_views(model: PythonObject, context: PythonObject, plan: Membe
     # Every other array is a view no query reads, not compared; n_iter_, n_features_in_ copied.
     # THE OBJECT KEY (wave 6, audit lane A4): cluster_centers_ on (address, identity of the published view),
     # identified after its publication below; a precomputed fit keeps (MEMBER_HELD_NO_ARRAY, None).
-    var owner = member_held_object_keep(model, binding, context, pins, plan, state, List[Float64]())
+    var owner = _held_keep_or_free(model, binding, context, pins, plan, state, List[Float64]())
     if fit:
         _set(model, "cluster_centers_indices_", member_family_view(owner, exemplars_address, m, 0, "<i4", False,
             context))
@@ -1164,7 +1180,7 @@ def _bgmm_pack_views(model: PythonObject, context: PythonObject, plan: MemberPla
         raise error^
     # THE OBJECT KEY (wave 6, audit lane A4; bindings/member_held_view_door.mojo): the four compared arrays keyed
     # on their data address AND the identity of the published view.
-    var owner = member_held_object_keep(model, binding, context, pins, plan, state, List[Float64]())
+    var owner = _held_keep_or_free(model, binding, context, pins, plan, state, List[Float64]())
     var means = member_family_view(owner, means_address, k, d, "<f4", False, context)
     var pchol = member_family_view_shape(owner, pchol_address, [k, d, d], "<f4", False, context)
     var consts = member_family_view(owner, consts_address, k, 0, "<f4", False, context)
@@ -1427,7 +1443,7 @@ def _gmm_ext_pack_views(model: PythonObject, context: PythonObject, plan: Member
         raise error^
     # THE OBJECT KEY (wave 6, audit lane A4; bindings/member_held_view_door.mojo): the four compared arrays keyed
     # on their data address AND the identity of the published view.
-    var owner = member_held_object_keep(model, binding, context, pins, plan, state, List[Float64]())
+    var owner = _held_keep_or_free(model, binding, context, pins, plan, state, List[Float64]())
     var means = member_family_view(owner, means_address, k, d, "<f4", False, context)
     var pchol = member_family_view_shape(owner, pchol_address, [k, d, d], "<f4", False, context)
     var consts = member_family_view(owner, consts_address, k, 0, "<f4", False, context)
@@ -1672,7 +1688,7 @@ def _gmm_default_pack_views(model: PythonObject, context: PythonObject, plan: Me
         raise error^
     # THE OBJECT KEY (wave 6, audit lane A4; bindings/member_held_view_door.mojo): the five arrays keyed on their
     # data address AND the identity of the published view, in the block order.
-    var owner = member_held_object_keep(model, binding, context, pins, plan, state, List[Float64]())
+    var owner = _held_keep_or_free(model, binding, context, pins, plan, state, List[Float64]())
     var weights = member_family_view(owner, addresses[0], k, 0, "<f4", False, context)
     var means = member_family_view(owner, addresses[1], k, d, "<f4", False, context)
     var covariances = member_family_view_shape(owner, addresses[2], [k, d, d], "<f4", False, context)
