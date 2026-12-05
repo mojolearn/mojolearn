@@ -15,7 +15,6 @@
 # Context: the save context of `_native_archive_bridge.connect()` (ndarrays
 # admitted when NumPy is loaded, as the schema writer does); reads use its
 # `host_archive_context`, which has no NumPy keys, so loads return Arrays.
-from std.builtin.sort import sort
 from std.memory import bitcast
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
@@ -38,6 +37,7 @@ from bindings.classical_archive_read_run import _archive_missing
 from providers.python.array_layout_boundary_pack import native_shape_pack
 from core.native_archive_span import ArchiveSpan
 from core.native_archive_npy import native_npy_layout_collect
+from core.native_archive_npy_header import npy_shape_text, npy_header_v1, npz_member_order
 from core.native_archive_read import NativeArchiveDecoded, native_archive_read_status, native_archive_text_cells
 from core.native_archive_write import NativeArchiveMember, archive_owned, archive_uint, archive_unicode, archive_contiguous_strides
 from core.native_array_layout import NativeArrayLayout, native_array_code
@@ -52,42 +52,9 @@ def _npz_is(value: PythonObject, cls: PythonObject) raises -> Bool:
     return cpython_table()[].PyType_IsSubtype(py_type(value)._obj_ptr, cls._obj_ptr) != 0
 
 
-def _npz_shape_text(shape: List[Int]) -> String:
-    """repr(tuple(shape)): "()", "(3,)", "(3, 2)"."""
-    var text = String("(")
-    for i in range(len(shape)):  # driver-loop: over the member rank (metadata)
-        if i:
-            text += ", "
-        text += String(shape[i])
-    if len(shape) == 1:
-        text += ","
-    return text + ")"
-
-
-def _npz_header(descr: String, fortran: Bool, shape: List[Int]) raises -> List[UInt8]:
-    """The complete NPY v1.0 prefix `_serialize._header` wrote: magic,
-    version, little-endian length, the dict and the 64-byte padding."""
-    var text = ("{'descr': '" + descr + "', 'fortran_order': " + ("True" if fortran else "False")
-                + ", 'shape': " + _npz_shape_text(shape) + ", }")
-    var body = text.as_bytes()
-    var hlen = len(body) + 1
-    var padlen = 64 - ((10 + hlen) % 64)
-    var total = hlen + padlen
-    if total >= 65536:
-        raise Error("ValueError: mojolearn: npy header too long for format 1.0")
-    var header = List[UInt8](capacity=10 + total)
-    header.append(147)
-    for byte in [78, 85, 77, 80, 89]:  # "NUMPY"
-        header.append(UInt8(byte))
-    header.append(1)
-    header.append(0)
-    archive_uint(header, UInt64(total), 2)
-    for byte in body:
-        header.append(byte)
-    for _ in range(padlen):
-        header.append(32)
-    header.append(10)
-    return header^
+# The NPY header bytes and the npz member order are the core codec's
+# (core/native_archive_npy_header.mojo: `npy_shape_text`, `npy_header_v1`,
+# `npz_member_order`, moved there unchanged by lane FS2, wave 6).
 
 
 def _npz_bytes(header: List[UInt8], address: Int, size: Int) raises -> PythonObject:
@@ -197,7 +164,7 @@ def _npz_flatten(value: PythonObject, list_type: PythonObject, tuple_type: Pytho
                                  list_type, tuple_type, leaves)
         if shape != first:
             raise Error("ValueError: mojolearn: nested sequence is not rectangular ("
-                        + _npz_shape_text(shape) + " vs " + _npz_shape_text(first) + ")")
+                        + npy_shape_text(shape) + " vs " + npy_shape_text(first) + ")")
     var result = List[Int](length=1, fill=n)
     for dimension in first:
         result.append(dimension)
@@ -341,7 +308,7 @@ def _npz_encoded(mut value: _NpzValue) raises -> List[UInt8]:
     (member.source, member.size) after this call."""
     if not value.fortran:
         value.member.prepare()
-    return _npz_header(value.member.dtype, value.fortran, value.member.shape)
+    return npy_header_v1(value.member.dtype, value.fortran, value.member.shape)
 
 
 def _npz_encode(value: PythonObject, c_order: Bool, context: PythonObject) raises -> PythonObject:
@@ -378,7 +345,7 @@ def _npz_write(path: PythonObject, arrays: PythonObject, context: PythonObject) 
         if py_type(keys[i]) is not py_type(PythonObject("")):
             raise Error("TypeError: mojolearn: npz member names must be str")
         names.append(String(py=keys[i]))
-    sort(names)
+    npz_member_order(names)
     var pins = List[PythonObject]()
     var members = List[NativeArchiveMember]()
     for name in names:  # driver-loop: over the archive members (model fields)

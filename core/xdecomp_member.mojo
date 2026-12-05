@@ -1121,7 +1121,9 @@ def _fit_nmf_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
             raise Error("ValueError: the output buffer holds n_components values per row of X")
         w_output = call[].dst.data
     else:
-        w_scratch = List[Float32](length=max(n * nc, 1), fill=Float32(0))
+        # the old door's NMFScratch (core/nmf_native_state.mojo at f2ed0dbf1e): unfilled, nmf_run writes every
+        # output word before a successful return and a refusal publishes nothing of it
+        w_scratch = List[Float32](unsafe_uninit_length=max(n * nc, 1))
         w_output = Int(w_scratch.unsafe_ptr())
     _release(slot)
     slot[].clear()
@@ -1655,7 +1657,10 @@ def _four(a: Int, b: Int, c: Int, d: Int) -> List[Float64]:
 
 
 def _kit_take(mut kit: DKit, a: Int) raises -> List[Float32]:
-    var words = List[Float32](length=kit.size(a), fill=Float32(0))
+    # The old PACK's store (bindings/decomp_kit_native_door.mojo `decomp_kit_out_shape`, f2ed0dbf1e): unfilled,
+    # since `copy_out` writes all size(a) words (one download or one memcpy; nothing for size 0). A zero fill
+    # here was one more write pass over every fitted block per fit (fb12-rows removed it from the old PACK).
+    var words = List[Float32](unsafe_uninit_length=kit.size(a))
     if len(words) > 0:
         kit.copy_out(a, Int(words.unsafe_ptr()))
     return words^
