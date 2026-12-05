@@ -2356,7 +2356,9 @@ def _pagerank_public_fit(model: PythonObject, args: PythonObject, context: Pytho
     var dangling = _graph_attr(model, "dangling")
     var nstart = _graph_attr(model, "nstart")
     var pins = PythonObject(None)
-    var plan = _lof_plan_kind(model, binding, context, b, XNEIGHBORS_KIND_PAGERANK, pins)
+    # The held owner keeps the route's pins as they are (`_xn_public_plan`'s form); `_lof_plan_kind` reads them
+    # as (route pins, fit X) and would take the binding alone on a refit (wave 6 audit A4).
+    var plan = _xn_public_plan(model, binding, context, b, XNEIGHBORS_KIND_PAGERANK, pins)
     var driver = XnDriver(plan.route.entry.call)
     var p = PythonObject(None)
     var dw = PythonObject(None)
@@ -2469,7 +2471,7 @@ def _louvain_public_fit(model: PythonObject, args: PythonObject, context: Python
     var by_size = _graph_label_order(model, fields)
     var has_vals = csr.present and csr.vals is not None
     var pins = PythonObject(None)
-    var plan = _lof_plan_kind(model, binding, context, b, XNEIGHBORS_KIND_LOUVAIN, pins)
+    var plan = _xn_public_plan(model, binding, context, b, XNEIGHBORS_KIND_LOUVAIN, pins)  # PageRank's note
     var params: List[Float64] = [Float64(XNEIGHBORS_KIND_LOUVAIN), Float64(Int(py=ml)), resolution, threshold,
         1.0 if by_size else 0.0, 1.0 if csr.present else 0.0,
         Float64(Int(py=classical_address(csr.indptr))) if csr.present else 0.0,
@@ -2580,7 +2582,7 @@ def _leiden_public_fit(model: PythonObject, args: PythonObject, context: PythonO
         a = PythonObject(None)
     var has_vals = csr.present and csr.vals is not None and use_weights
     var pins = PythonObject(None)
-    var plan = _lof_plan_kind(model, binding, context, b, XNEIGHBORS_KIND_LEIDEN, pins)
+    var plan = _xn_public_plan(model, binding, context, b, XNEIGHBORS_KIND_LEIDEN, pins)  # PageRank's note
     var params: List[Float64] = [Float64(XNEIGHBORS_KIND_LEIDEN), Float64(n_iterations), Float64(quality),
         bitcast[DType.float64](Int64(seed)), resolution, 1.0 if by_size else 0.0, 1.0 if csr.present else 0.0,
         Float64(Int(py=classical_address(csr.indptr))) if csr.present else 0.0,
@@ -2689,7 +2691,7 @@ def _paga_public_fit(model: PythonObject, args: PythonObject, context: PythonObj
     var labels = admit_typed(args[2], "<i4", 1, "labels", context).keep
     xn_paga_size_check(n, Int(py=labels.shape[0]))
     var pins = PythonObject(None)
-    var plan = _lof_plan_kind(model, binding, context, b, XNEIGHBORS_KIND_PAGA, pins)
+    var plan = _xn_public_plan(model, binding, context, b, XNEIGHBORS_KIND_PAGA, pins)  # PageRank's note
     var params: List[Float64] = [Float64(XNEIGHBORS_KIND_PAGA), 1.0 if csr.present else 0.0,
         Float64(Int(py=classical_address(csr.indptr))) if csr.present else 0.0,
         Float64(Int(py=classical_address(csr.indices))) if csr.present else 0.0,
@@ -2818,7 +2820,7 @@ def _phenograph_public_fit(model: PythonObject, args: PythonObject, context: Pyt
         k = Int(py=_graph_int(_graph_attr(model, "k")))
         xn_ph_k_check(k, n)
     var pins = PythonObject(None)
-    var plan = _lof_plan_kind(model, binding, context, b, XNEIGHBORS_KIND_PHENOGRAPH, pins)
+    var plan = _xn_public_plan(model, binding, context, b, XNEIGHBORS_KIND_PHENOGRAPH, pins)  # PageRank's note
     var params: List[Float64] = [Float64(XNEIGHBORS_KIND_PHENOGRAPH), Float64(k), 1.0 if csr.present else 0.0,
         Float64(Int(py=classical_address(csr.indptr))) if csr.present else 0.0,
         Float64(Int(py=classical_address(csr.indices))) if csr.present else 0.0, Float64(nnz), Float64(n),
