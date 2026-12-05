@@ -2,9 +2,9 @@
 # Publish a packed, audited Linux wheel through the Trusted Publisher route:
 # manifest, GitHub release, workflow dispatch, watch. One command.
 #
-#   bash tools/release_linux_publish.sh <final .whl> <tag> <none|testpypi|pypi> <workdir> --light-smoke <results.json>
-#   bash tools/release_linux_publish.sh <final .whl> <tag> <none|testpypi|pypi> <workdir> --full
-#   bash tools/release_linux_publish.sh <final .whl> <tag> <none|testpypi|pypi> <workdir> --preverified
+#   bash bindings/pypi/release_linux_publish.sh <final .whl> <tag> <none|testpypi|pypi> <workdir> --light-smoke <results.json>
+#   bash bindings/pypi/release_linux_publish.sh <final .whl> <tag> <none|testpypi|pypi> <workdir> --full
+#   bash bindings/pypi/release_linux_publish.sh <final .whl> <tag> <none|testpypi|pypi> <workdir> --preverified
 #
 # THE LIGHT ROUTE IS THE DEFAULT. --light-smoke takes the
 # tools/qualify_verifier_wheel.py --scope expanded receipt for the exact Linux
@@ -26,7 +26,7 @@
 #
 #   MOJOLEARN_QUAL_SM89=<sm_89 release-build dir> MOJOLEARN_QUAL_SM90A=<sm_90a release-build dir> \
 #   MOJOLEARN_QUAL_GFX942=<gfx942 release-build dir> MOJOLEARN_QUAL_PROOFS=<dir with cuda-sm_89.json cuda-sm_90a.json hip-gfx942.json> \
-#   bash tools/release_linux_publish.sh ...
+#   bash bindings/pypi/release_linux_publish.sh ...
 #
 # With those set, the three columns are staged, the admission checker runs,
 # and the archive is attached to the release and bound in the manifest.
@@ -85,7 +85,8 @@ case "$WHL" in
     LIGHT_PLATFORM=macos ;;
   *) echo "REFUSING: $WHL is neither a repaired manylinux wheel nor a macOS wheel" >&2; exit 2 ;;
 esac
-REPO="${MOJOLEARN_REPO:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+# this script lives in bindings/pypi/ (the Python adapter, lane RELSPLIT); the repository is two levels up
+REPO="${MOJOLEARN_REPO:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 cd "$REPO"
 HEAD_SHA=$(git rev-parse HEAD)
 ARTIFACT_SOURCE_COMMIT="${MOJOLEARN_ARTIFACT_SOURCE_COMMIT:-$HEAD_SHA}"

@@ -597,13 +597,14 @@ def stale(ctx, doc):
 
 
 def _published_tool():
-    sys.path.insert(0, str(ROOT / "tools"))
+    # the published check is the Python adapter's (bindings/pypi/, lane RELSPLIT): its report's failure kinds
+    sys.path.insert(0, str(ROOT / "bindings" / "pypi"))
     import release_published_install
     return release_published_install
 
 
 def published_failure(doc):
-    """The failure kind of the published check's report (tools/release_published_install.py failure_kind), or None."""
+    """The failure kind of the published check's report (bindings/pypi/release_published_install.py failure_kind), or None."""
     return _published_tool().failure_kind(doc)
 
 

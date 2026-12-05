@@ -195,6 +195,6 @@ def test_publish_binds_identity_admits_facts(tmp_path, monkeypatch):
     assert facts["wheels"] == {"linux": "a" * 64, "macos": "b" * 64}
     assert facts["admitted_commit"] == "e" * 40 and facts["source_commit"] == COMMIT
     assert facts["table_sha256"] == "t" * 64 and facts["version"] == "0.8.66"
-    script = (ROOT / "tools" / "release_linux_publish.sh").read_text()
+    script = (ROOT / "bindings" / "pypi" / "release_linux_publish.sh").read_text()
     assert 'if [ -n "${MOJOLEARN_ADMITTED_FACTS:-}" ]' in script
     assert "admitted by identity-admit at" in script

@@ -10,7 +10,7 @@
 #
 # It runs tools/qualify_verifier_wheel.py --scope expanded (the checklist's
 # step 5 smoke) on the box and brings results.json home for
-# `tools/release_linux_publish.sh <wheel> <tag> pypi <work> --light-smoke <out>/results.json`.
+# `bindings/pypi/release_linux_publish.sh <wheel> <tag> pypi <work> --light-smoke <out>/results.json`.
 #
 # WHY A DEDICATED RUNNER. Until 0.8.14 this smoke rode tools/gemm_remote_leg.sh
 # nvidia with a MOJOLEARN_GEMM_LEG_EXTRA body: that leg installs pixi and the

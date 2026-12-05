@@ -3,7 +3,7 @@
 # downloads the `published-check` artifact and judges its report. No GPU, nothing rented: the published bytes are
 # hash-identical to the candidate the gates tested, so a GPU rerun would prove nothing new.
 #
-# tools/release_published_install.py check, in order: every candidate file (core, vendor and macOS wheels) listed
+# bindings/pypi/release_published_install.py check, in order: every candidate file (core, vendor and macOS wheels) listed
 # by PyPI and downloaded as a file by its own platform tags, sha256 equal to the candidate's; `pip install
 # mojolearn==<version>` into a fresh venv; `import mojolearn`; `python -m mojolearn verify --quick`.
 #
@@ -57,7 +57,7 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           printf '%s' "$CANDIDATES" > "$RUNNER_TEMP/candidates.json"
-          python tools/release_published_install.py check --version "$VERSION" \
+          python bindings/pypi/release_published_install.py check --version "$VERSION" \
             --candidates "$RUNNER_TEMP/candidates.json" --python "$(command -v python)" --runner "$RUN_URL" \
             --out "$RUNNER_TEMP/published-check"
       - name: Upload the report

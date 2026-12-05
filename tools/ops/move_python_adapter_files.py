@@ -929,7 +929,10 @@ def plan(map_path, args_allow_split, skip_missing, workers, docs_all=False, reco
 # `cwd=`, a glob).
 
 PACKAGING_MOVES = (("python", ADAPTER, ()), ("packaging", ADAPTER, ("native", "native_only")))
-PUBLISH_SPLIT = ("tools/release.py", "tools/release_testpypi_rehearsal.py")
+# The hand split is done (lane RELSPLIT, 2026-12-05): the publication steps live in bindings/pypi/release_pypi.py with
+# release_testpypi_rehearsal.py, release_published_install.py and release_linux_publish.sh; what this lists in
+# tools/release.py now is its step registration, its --publish flag and its docstring.
+PUBLISH_SPLIT = ("tools/release.py",)
 PUBLISH_RE = re.compile(r"\btwine\b|\bupload\b|trusted.publish|pypi\.org|test\.pypi|\bpublish_", re.I)
 PINNED_RE = re.compile(r"/(?:blob|tree|raw)/[^/\s]+/$")
 PKG_DIRCODE_RE = re.compile("|".join((

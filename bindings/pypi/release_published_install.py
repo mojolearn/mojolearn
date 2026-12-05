@@ -5,7 +5,8 @@
 Andrew, 2026-11-27: after publication no release step rents or runs a GPU. The published files are hash-identical
 to the candidate wheels the gates tested, so a GPU rerun proves nothing new (AGENTS.md "No re-verification of green
 work"). .github/workflows/published-check.yml runs ``check`` on an ubuntu runner (no GPU, nothing rented), and
-tools/release.py step_published dispatches it after publication and judges its report. In order:
+tools/release.py's step_published (bindings/pypi/release_pypi.py, the Python adapter's steps) dispatches it after
+publication and judges its report. In order:
 
   index-resolution           the index lists every candidate file (the PyPI JSON API and the simple page, polled
                              at most --index-wait seconds, a WAIT line every --index-wait-step seconds); then
@@ -18,8 +19,8 @@ tools/release.py step_published dispatches it after publication and judges its r
   import                     `import mojolearn` in that venv reports <version>
   verify-quick               `python -m mojolearn verify --quick` in that venv exits 0
 
-    python3 tools/release_published_install.py check --version 0.9.1 --candidates candidates.json --out NEW_DIR
-    python3 tools/release_published_install.py judge --out DIR
+    python3 bindings/pypi/release_published_install.py check --version 0.9.1 --candidates candidates.json --out NEW_DIR
+    python3 bindings/pypi/release_published_install.py judge --out DIR
 
 candidates.json is {file name: sha256} of every candidate wheel the release published (tools/release.py writes it
 into the workflow's inputs). ``judge`` re-derives the report from the retained request.json and the step exit codes
@@ -33,8 +34,8 @@ verify).
 
 REMOVED 2026-11-27 (Andrew): the per-vendor published-apple / published-nvidia / published-amd producers (a bytes
 check on the Mac with the gate's receipts by reference) and the ``run`` installed smoke on a vendor GPU box; this one
-CPU check replaces them. Recoverable at eec67ac1204b (this file, tools/ops/published_install.py and
-tools/ops/published_install_job.sh).
+CPU check replaces them. Recoverable at eec67ac1204b (this file, at tools/release_published_install.py there,
+tools/ops/published_install.py and tools/ops/published_install_job.sh).
 """
 import argparse
 import atexit
@@ -54,7 +55,9 @@ from html.parser import HTMLParser
 HERE = Path(__file__).resolve().parent
 REPORT = "published-report.json"
 REPORT_SCHEMA = "mojolearn.release-published-check.v3"
-TOOL = "tools/release_published_install.py"
+#: the report's `tool` (judge re-derives it, and the release compares the re-derivation with the runner's report: the
+#: runner and the release tooling must be the same tree, as they are at main)
+TOOL = "bindings/pypi/release_published_install.py"
 COVERAGE_IDS = ("index-resolution", "published-artifact-hashes", "pypi-install", "import", "verify-quick")
 PYPI_INDEX = "https://pypi.org/simple"
 #: the project `pip install` resolves on Linux (the file-free meta wheel: the core and both vendors)

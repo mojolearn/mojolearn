@@ -2,12 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE TESTPYPI REHEARSAL (Andrew, 2026-11-06: everything that can be checked before the real publish is
-checked before it). tools/release.py's `testpypi-rehearsal` step uses these pieces, inside `--publish pypi`,
+checked before it). tools/release.py's `testpypi-rehearsal` step (bindings/pypi/release_pypi.py, the Python
+adapter's steps) uses these pieces, inside `--publish pypi`,
 after every gate and the one verification round have passed and before the first real publish step:
 
 1. UPLOAD. The exact gated wheel files (mojolearn-core, mojolearn-nvidia, mojolearn-amd, the Linux
    `mojolearn`, the macOS `mojolearn`) go to TestPyPI through the same publisher as the real release
-   (tools/release_linux_publish.sh -> .github/workflows/release-provenance.yml, Trusted Publishing into the
+   (bindings/pypi/release_linux_publish.sh -> .github/workflows/release-provenance.yml, Trusted Publishing into the
    `testpypi[-core|-nvidia|-amd]` environments: no API token exists or is read). Before each upload the
    TestPyPI JSON API is read (`testpypi_file_state`): the same file name with the same sha256 is already
    rehearsed and is not uploaded again; the same file name with other bytes FAILS (TestPyPI, like PyPI,
@@ -36,7 +37,7 @@ after every gate and the one verification round have passed and before the first
 4. INSTALL. The macOS `mojolearn` installs into a fresh venv on this Mac from TestPyPI, pinned to the gated
    sha256 (`--require-hashes`), and imports (`import mojolearn`, version checked): no device, no lane.
 
-Nothing in this module uploads, rents or touches a device; the step in tools/release.py drives the upload.
+Nothing in this module uploads, rents or touches a device; the step (release_pypi.py) drives the upload.
 """
 import email.parser
 import http.server

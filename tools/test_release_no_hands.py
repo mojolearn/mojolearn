@@ -603,6 +603,7 @@ def test_boxes_down_never_takes_down_a_box_whose_job_results_are_not_home(tmp_pa
 import hashlib  # noqa: E402
 import json  # noqa: E402
 
+sys.path.insert(0, str(ROOT / "bindings" / "pypi"))   # the published check: the Python adapter's (lane RELSPLIT)
 import release_published_install as RPI  # noqa: E402
 
 
