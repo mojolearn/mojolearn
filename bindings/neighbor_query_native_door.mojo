@@ -25,10 +25,19 @@ from bindings.family_common_pack import family_array, family_call, family_call_k
 from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin, array_shape_once, array_metadata_once, array_python_shape
 from core.cast_in import CAST_KIND_FLOAT, CAST_KIND_SIGNED
 from bindings.neighbors_knn_native_door import knn_door, knn_state_values, knn_state_unchanged
-from bindings.neighbors_ann_native_door import _ivf_metric, ivf_release_held, IVF_QUERY_STATE_SLOT
-from bindings.ivf_ops_native_door import (
-    ivf_ops_key, ivf_door_search, ivf_door_prepare, ivf_door_export, ivf_door_extend,
+from bindings.neighbors_ann_native_door import _ivf_metric, ivf_member_plan, IVF_QUERY_STATE_SLOT
+from bindings.ivf_ops_native_door import ivf_ops_key, ivf_door_search, ivf_door_extend
+# THE IVF STATE (lane IVF, wave 6): the resident index is a neighbors member state, its owner in `_resident`.
+from bindings.ivf_held_door import (
+    ivf_held_drop, ivf_held_export, ivf_held_hit, ivf_held_keep, ivf_held_make, ivf_held_materialize,
+    ivf_held_owner, ivf_held_pair,
 )
+from bindings.neighbors_knn_native_door import _knn_member_context
+from core.member_abi import MemberMatrix, MEMBER_I32, MEMBER_OP_PREDICT, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS
+from core.member_abi import member_call, member_call_of
+from bindings.member_held_owner_unpack import MemberHeldOwner
+from core.neighbors_ivf_words import NB_QUERY_IVF_SEARCH, nb_ivf_key_word
+from std.python._cpython import GILReleased
 from core.ivf_entry_table import IvfEntryKey, IvfIndexSpans, IvfIndexWords
 from ivf.ivf_query_run import IVF_NO_HANDLE, IvfExtendRequest, IvfSearchRequest
 from bindings.neighbors_ann_query_native_door import ann_pq_materialize
@@ -223,13 +232,12 @@ def _admit_state(model: PythonObject, kind: PythonObject, context: PythonObject)
         if value is not None:
             host_inference_scalar(value, context)
     if text == "ivf":
-        # The query leaves `__dict__` unchanged: `_resident` is rewritten only
-        # when the connected binding alias replaced the stored one, and the
-        # admission stamp goes to the native prepared registry (never pickled).
-        var cached = py_get(fields, "_resident")
-        var owner = _resident_owner(cached, context)
-        if owner is not cached:
-            py_setitem(fields, "_resident", owner)
+        # The query leaves `__dict__` unchanged; the admission stamp goes to
+        # the native prepared registry (never pickled). THE IVF STATE (lane
+        # IVF): `_resident` holds the state's owner (bindings/ivf_held_door.mojo),
+        # admitted by its exact type; it names no binding, so nothing is
+        # rewritten (the old tuple's module was replaced by its query alias).
+        var owner = ivf_held_owner(fields)
         var ivf_stamp = knn_state_values(fields, names + scalars) + Python.tuple(owner)
         var ivf_self_reference = False
         for i in range(len(ivf_stamp)):  # driver-loop: over the stamp objects, refusing a self-reference
@@ -252,40 +260,10 @@ def _admit_state(model: PythonObject, kind: PythonObject, context: PythonObject)
     return True
 
 
-def _ivf_key_entry(fields: PythonObject, name: String) raises -> PythonObject:
-    var value = py_get(fields, name)
-    if value is None:
-        return Python.tuple("device")
-    var b = native_loaded_module("builtins")
-    return Python.tuple(py_call(b.id, value), classical_address(value), py_call(b.tuple, value.shape))
-
-
-def _ivf_materialize(fields: PythonObject, context: PythonObject) raises:
-    if not py_contains(fields, "_device_list_data"):
-        return
-    var cached = py_get(fields, "_resident")
-    if cached is None:
-        raise Error("RuntimeError: resident IVF index was released before its list data was read")
-    var key = cached[0]
-    var tuple_type = builtin_types()[].t_tuple
-    if py_type(key) is not tuple_type or len(key) != 7 or py_type(key[0]) is not tuple_type or len(key[0]) != 5:
-        raise Error("TypeError: resident IVF index requires its native storage key")
-    var n = Int(py=fields["n_rows_"])
-    var dim = Int(py=fields["n_features_in_"])
-    var data = family_array(Python.tuple(n, dim), "<f4", context)
-    # The minting image's table (one key read; before: its export read by
-    # name and called with three boxed words). Once per first read of
-    # `list_data_`, never per query.
-    ivf_door_export(ivf_ops_key(cached[2]), Int(py=cached[1]), Int(py=classical_address(data)), n * dim)
-    # The resident handle keeps this data on the device (hazard class A).
-    _ = fitted_freeze(data, context)
-    py_setitem(fields, "list_data_", data)
-    _ = py_call(fields.pop, "_device_list_data")
-    # Export changes only the device-data marker. Preserve every other saved
-    # key so a caller's replaced centers/offsets still invalidate this handle.
-    var arrays = Python.tuple(key[0][0], key[0][1], key[0][2], key[0][3], _ivf_key_entry(fields, "list_data_"))
-    var replacement = Python.tuple(arrays, key[1], key[2], key[3], key[4], key[5], key[6])
-    py_setitem(fields, "_resident", Python.tuple(replacement, cached[1], cached[2]))
+# TOMBSTONE (lane IVF, wave 6): `_ivf_key_entry` and `_ivf_materialize` (the export through the `_resident`
+# tuple's handle, then the tuple's fifth key rewritten) deleted: bindings/ivf_held_door.mojo
+# `ivf_held_materialize` exports through the IVF state and records the export beside the owner's key (the same
+# one export, the same frozen array, the same later hit). Recoverable at d3d5ebf6e1.
 
 
 def _ivf_filter(source: PythonObject, n: Int, context: PythonObject) raises -> PythonObject:
@@ -390,16 +368,38 @@ def _ivf_search(model: PythonObject, kind: PythonObject, args: PythonObject, adm
     # eight-word Python list built and re-read word by word in the export,
     # and a Python call. Nothing is added per query.
     var ops_key = ivf_ops_key(binding)
-    var index_words = IvfIndexWords(n, dim, fitted[2], fitted[3])
-    var handle = _ivf_snapshot_resident(fields, binding, ops_key, index_words, stored_snapshots, stored_pins,
-                                        fitted, context, b)
-    # A resident search reads no stored array; the per-call search (a fitted
-    # array that cannot be frozen) reads and admits the five.
-    var spans = IvfIndexSpans(0, 0, 0, 0, 0) if handle != IVF_NO_HANDLE else _ivf_snapshot_spans(stored_snapshots)
-    ivf_door_search(ops_key, IvfSearchRequest(
-        index_words^, handle, spans^, q.source.addr, Int(py=classical_address(dist)), Int(py=classical_address(ids)),
-        Int(py=classical_address(count)), 0 if keep is None else Int(py=classical_address(keep)),
-        m, k, Int(py=fields["n_probes"]), False))
+    # THE IVF STATE (lane IVF): the estimator's resident index, made at the first search that misses.
+    var owner = _ivf_held(model, kind, fields, binding, ops_key, stored_snapshots, stored_pins, fitted, context)
+    var keep_address = 0 if keep is None else Int(py=classical_address(keep))
+    if owner is None:
+        # The per-call search (a fitted array that cannot be frozen) reads and admits the five; no state.
+        ivf_door_search(ops_key, IvfSearchRequest(
+            IvfIndexWords(n, dim, fitted[2], fitted[3]), IVF_NO_HANDLE, _ivf_snapshot_spans(stored_snapshots),
+            q.source.addr, Int(py=classical_address(dist)), Int(py=classical_address(ids)),
+            Int(py=classical_address(count)), keep_address, m, k, Int(py=fields["n_probes"]), False))
+    else:
+        # A resident search reads no stored array: the state's search (NB_QUERY_IVF_SEARCH), the same table
+        # call with the same words as `ivf_door_search` with the handle, the GIL as that door held it.
+        var native = owner.downcast_value_ptr[MemberHeldOwner]()
+        var call = member_call_of(native[].plan, native[].state)
+        var words: Array[Float64, 2] = [Float64(k), Float64(Int(py=fields["n_probes"]))]
+        call.params = Int(words.unsafe_ptr())
+        call.param_count = 2
+        call.block = NB_QUERY_IVF_SEARCH
+        call.flags = MEMBER_FIT_OPTIONS | MEMBER_FAMILY_QUERY
+        call.x = MemberMatrix(q.source.addr, m, dim)
+        call.dst = MemberMatrix(Int(py=classical_address(dist)), m, k)
+        call.y = MemberMatrix(Int(py=classical_address(ids)), m, k, MEMBER_I32)
+        call.column_index = MemberMatrix(Int(py=classical_address(count)), m, 1, MEMBER_I32)
+        if keep_address != 0:
+            call.row_index = MemberMatrix(keep_address, n, 1, MEMBER_I32)
+        if ops_key.on_device():
+            _ = member_call(native[].plan.member, MEMBER_OP_PREDICT, call)
+        else:
+            with GILReleased(Python()):
+                _ = member_call(native[].plan.member, MEMBER_OP_PREDICT, call)
+        _ = words  # the member read the words by address
+    _ = owner  # a search in flight keeps the state (and its index) alive
     _ = q
     _ = q_pin
     _ = stored_snapshots
@@ -465,69 +465,50 @@ def _ivf_search_snapshots(fields: PythonObject, fitted: List[Int], admitted: Boo
     return snapshots^
 
 
-def _ivf_snapshot_key(fields: PythonObject, binding: PythonObject,
-                      snapshots: List[ArrayMetadata], pins: List[ArrayPin], fitted: List[Int]) raises -> PythonObject:
-    var keys = Python.list()
-    var b = native_loaded_module("builtins")
-    for i in range(len(snapshots)):  # small-loop(five captured fitted buffer keys)
-        _ = py_call(keys.append, Python.tuple(py_call(b.id, pins[i].keep),
-            snapshots[i].source.addr, array_python_shape(snapshots[i])))
-    if len(snapshots) == 4:
-        _ = py_call(keys.append, Python.tuple("device"))
-    return Python.tuple(py_call(b.tuple, keys), fitted[0], fitted[1], fitted[2], fitted[3], False, py_call(b.id, binding))
+# TOMBSTONE (lane IVF, wave 6): `_ivf_snapshot_key` / `_ivf_key_equal` (the `_resident` tuple's Python key:
+# a list of (id, address, shape) tuples, the words, the module id, compared recursively per search) deleted:
+# THE KEY of bindings/ivf_held_door.mojo is 15 integers compared one by one (`_ivf_held_keys`,
+# `ivf_held_hit`). Recoverable at d3d5ebf6e1.
 
 
-def _ivf_key_equal(left: PythonObject, right: PythonObject) raises -> Bool:
-    # Cache metadata is native tuples, scalar words and the device marker.
-    # Exact admission prevents tuple equality from invoking scalar protocols.
-    var kind = py_type(left)
-    if kind is not py_type(right):
-        return False
-    var b = builtin_types()
-    if kind is b[].t_int:
-        return Int(py=left) == Int(py=right)
-    if kind is b[].t_bool:
-        return Bool(py=left) == Bool(py=right)
-    if kind is b[].t_str:
-        return String(left) == String(right)
-    if kind is not b[].t_tuple:
-        raise Error("TypeError: resident IVF key requires exact native tuple/int/bool/string metadata")
-    if len(left) != len(right):
-        return False
-    for i in range(len(left)):  # small-loop(fixed resident IVF key metadata)
-        if not _ivf_key_equal(left[i], right[i]):
-            return False
-    return True
+def _ivf_held_keys(snapshots: List[ArrayMetadata], pins: List[ArrayPin], fitted: List[Int],
+                   key_word: Int) raises -> List[Int]:
+    """THE KEY (bindings/ivf_held_door.mojo) of this search: the captured arrays' (address, identity) pairs,
+    (-1, -1) for list vectors still on the device, the four fitted words, the image's key word."""
+    var keys = List[Int](capacity=15)
+    for i in range(4):  # small-loop(the four small fitted arrays)
+        ivf_held_pair(keys, pins[i].keep, snapshots[i].source.addr)
+    if len(snapshots) == 5:
+        ivf_held_pair(keys, pins[4].keep, snapshots[4].source.addr)
+    else:
+        keys.append(-1)
+        keys.append(-1)
+    for i in range(4):  # small-loop(the four fitted words)
+        keys.append(fitted[i])
+    keys.append(key_word)
+    return keys^
 
 
-def _ivf_snapshot_materialize(fields: PythonObject, mut snapshots: List[ArrayMetadata], mut pins: List[ArrayPin],
-                              fitted: List[Int], context: PythonObject) raises:
+def _ivf_list_export(owner: PythonObject, fields: PythonObject, mut snapshots: List[ArrayMetadata],
+                     mut pins: List[ArrayPin], fitted: List[Int], context: PythonObject) raises:
+    """A search's miss on a device index: its list vectors exported through the state that holds them (on a
+    cross-device twin, its source's), frozen and published, the capture appended. The owner's key is not
+    touched: the owner is dropped next (it may be a twin's source's). Moved from `_ivf_snapshot_materialize`."""
     if not py_contains(fields, "_device_list_data"):
         return
-    var cached = py_get(fields, "_resident")
-    if cached is None:
+    if owner is None:
         raise Error("RuntimeError: resident IVF index was released before its list data was read")
-    var key = cached[0]
-    var b = native_loaded_module("builtins")
-    if py_type(key) is not b.tuple or len(key) != 7 or py_type(key[0]) is not b.tuple or len(key[0]) != 5:
-        raise Error("TypeError: resident IVF index requires its native storage key")
     # Capture only the fresh export output; reuse every fitted input snapshot.
     var n = fitted[0]
     var dim = fitted[1]
     var data = family_array(Python.tuple(n, dim), "<f4", context)
     var output_pin = ArrayPin()
     var output = array_metadata_once(data, [n, dim], "list_data_", context, output_pin)
-    ivf_door_export(ivf_ops_key(cached[2]), Int(py=cached[1]), output.source.addr, n * dim)
-    # The resident handle keeps this data on the device (hazard class A).
+    ivf_held_export(owner, output.source.addr, n, dim)
+    # The resident state keeps this data on the device (hazard class A).
     _ = fitted_freeze(data, context)
     py_setitem(fields, "list_data_", data)
     _ = py_call(fields.pop, "_device_list_data")
-    # Only replace the device marker, preserving stale keys for other arrays
-    # so replacing public fitted storage still invalidates the resident handle.
-    var data_key = Python.tuple(py_call(b.id, data), output.source.addr, array_python_shape(output))
-    var arrays = Python.tuple(key[0][0], key[0][1], key[0][2], key[0][3], data_key)
-    var replacement = Python.tuple(arrays, key[1], key[2], key[3], key[4], key[5], key[6])
-    py_setitem(fields, "_resident", Python.tuple(replacement, cached[1], cached[2]))
     if len(snapshots) == 4:
         snapshots.append(output^)
         pins.append(output_pin^)
@@ -545,53 +526,44 @@ def _ivf_snapshot_spans(snapshots: List[ArrayMetadata]) raises -> IvfIndexSpans:
                          snapshots[3].source.addr, snapshots[4].source.addr)
 
 
-def _ivf_snapshot_resident(fields: PythonObject, binding: PythonObject, ops_key: IvfEntryKey,
-                           index_words: IvfIndexWords,
-                           mut snapshots: List[ArrayMetadata], mut pins: List[ArrayPin], fitted: List[Int],
-                           context: PythonObject, b: PythonObject) raises -> Int:
-    """The resident handle this search runs through, minted on first use, or
-    `IVF_NO_HANDLE` (a caller-assigned array that cannot be frozen keeps the
-    per-call search). Every image that publishes the operations table
-    prepares an index, so the former probe of `ivf_flat_index_prepare` by
-    name (one dictionary read per search) and its "no prepare door" arm are
-    gone."""
-    var key = _ivf_snapshot_key(fields, binding, snapshots, pins, fitted)
-    var cached = py_get(fields, "_resident")
-    if cached is not None:
-        # FIX (lane fb-rest, 2026-11-17; classical2/ivf fit+search 2.7x istella,
-        # 1.35x taxi vs 0.8.55): fit (bindings/neighbors_ann_native_door.mojo
-        # _ivf_fit) keys the resident handle with id() of the compiled module it
-        # built on, while this search's `binding` is that module's import-time
-        # captured route (python/mojolearn/_native_neighbor_queries.py _capture).
-        # The ids never matched, so the first search after every fit exported
-        # the whole list data to the host (n x dim float32), released the
-        # handle and uploaded it all again. `_admit_state` -> `_resident_owner`
-        # already proved `cached[2]` is the connected alias of the minting
-        # module; when it is this route, the handle is this route's, so the
-        # stored module id stands for it. Every other key word is compared.
-        var probe = key
-        var stored = cached[0]
-        if cached[2] is binding and py_type(stored) is b.tuple and len(stored) == 7:
-            probe = Python.tuple(key[0], key[1], key[2], key[3], key[4], key[5], stored[6])
-        if _ivf_key_equal(stored, probe):
-            return Int(py=cached[1])
-    _ivf_snapshot_materialize(fields, snapshots, pins, fitted, context)
-    ivf_release_held(fields, binding, b)
-    # p3-neighbors-cluster (hazard class A): the resident key holds identity,
-    # address and shape, never values, so the fitted arrays are made read-only
-    # when the device copy is taken (bindings/p3nc_fitted_freeze.mojo). A
-    # caller-assigned array that cannot be frozen keeps the per-call search.
+def _ivf_held(model: PythonObject, kind: PythonObject, fields: PythonObject, binding: PythonObject,
+              ops_key: IvfEntryKey, mut snapshots: List[ArrayMetadata], mut pins: List[ArrayPin], fitted: List[Int],
+              context: PythonObject) raises -> PythonObject:
+    """THE IVF STATE this search runs on (its owner), made on first use, or None (a caller-assigned array that
+    cannot be frozen keeps the per-call search). A HIT is one field read, the owner's type, 15 compares (the
+    old door built a Python key of five (id, address, shape) tuples per search and compared it recursively).
+    The key's image word is the IVF table's (`ivf_native_key`), which the minting module and its import-time
+    query alias share, so a fit's state serves the queries (lane fb-rest's fix of 2026-11-17, where the module
+    ids never matched and every first search exported, released and uploaded the index again, holds by
+    construction). A MISS, once per state: the list vectors of a device index exported through the old state
+    (`_ivf_list_export`), the old owner dropped where `ivf_release_held` released its handle, the arrays frozen
+    (p3-neighbors-cluster, hazard class A: the key holds identity and address, never values), and a new state
+    PREPAREs the five arrays (the one upload; `ivf_door_prepare` before, the same table call and GIL)."""
+    var key_word = nb_ivf_key_word(ops_key.mode, ops_key.vendor, ops_key.image)
+    var owner = ivf_held_owner(fields)
+    if owner is not None and ivf_held_hit(owner, _ivf_held_keys(snapshots, pins, fitted, key_word)):
+        return owner
+    _ivf_list_export(owner, fields, snapshots, pins, fitted, context)
+    ivf_held_drop(fields)
+    _ = owner^  # this search's hold on the old state ends here: the drop above may have been its last
     for i in range(len(snapshots)):  # small-loop(five captured fitted arrays)
         if not fitted_is_freezable(pins[i].keep, context):
-            return IVF_NO_HANDLE
+            return PythonObject(None)
     for i in range(len(snapshots)):  # small-loop(five captured fitted arrays)
         _ = fitted_freeze(pins[i].keep, context)
-    # Once per fitted state (the first search after a fit on a CPU image, a
-    # load, an extend or a replaced array), never per query.
-    var handle = ivf_door_prepare(ops_key, _ivf_snapshot_spans(snapshots), index_words, False)
-    py_setitem(fields, "_resident", Python.tuple(_ivf_snapshot_key(fields, binding, snapshots, pins, fitted),
-                                                 PythonObject(handle), binding))
-    return handle
+    var spans = _ivf_snapshot_spans(snapshots)
+    # Once per fitted state (the first search after a fit on a CPU image, a load, an extend or a replaced
+    # array), never per query. The member entry: the estimator's base image's on this device (resolved once
+    # per estimator, THE ROUTE RECORD).
+    var plan = ivf_member_plan(model, _query_route(model, kind, "base", context), context)
+    var state = ivf_held_make(plan, 0, key_word, fitted[2], fitted[3], 0, 0, spans.list_data, fitted[0], fitted[1],
+                              spans.copy(), ops_key.on_device())
+    var held = ivf_held_keep(plan, state, _knn_member_context(context),
+                             Python.tuple(pins[0].keep, pins[1].keep, pins[2].keep, pins[3].keep, pins[4].keep,
+                                          binding),
+                             _ivf_held_keys(snapshots, pins, fitted, key_word))
+    py_setitem(fields, "_resident", held)
+    return held
 
 
 def _ivf_extend(model: PythonObject, kind: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -635,15 +607,11 @@ def _ivf_extend(model: PythonObject, kind: PythonObject, args: PythonObject, con
     var norms = _ivf_stored_snapshot(fields, "center_norms_", [n_lists], CAST_KIND_FLOAT, context, norms_pin, admitted)
     var old_offsets = _ivf_stored_snapshot(fields, "list_offsets_", [n_lists + 1], CAST_KIND_SIGNED, context, old_offsets_pin, admitted)
     var old_indices = _ivf_stored_snapshot(fields, "list_indices_", [n], CAST_KIND_SIGNED, context, old_indices_pin, admitted)
-    var cached = _resident_owner(py_get(fields, "_resident"), context)
-    py_setitem(fields, "_resident", cached)
-    if py_contains(fields, "_device_list_data"):
-        if cached is None:
-            raise Error("RuntimeError: resident IVF index was released before its list data was read")
-        var exported = family_array(Python.tuple(n, dim), "<f4", context)
-        ivf_door_export(ivf_ops_key(cached[2]), Int(py=cached[1]), Int(py=classical_address(exported)), n * dim)
-        py_setitem(fields, "list_data_", exported)
-        _ = py_call(fields.pop, "_device_list_data")
+    # THE IVF STATE (lane IVF): a device index's list vectors exported through the state (the one export the
+    # old door made through the `_resident` tuple's handle; not frozen, as before; the owner is dropped below).
+    # A hand-written `_resident` is refused first, in the words and at the point of the old `_resident_owner`.
+    _ = ivf_held_owner(fields)
+    _ = ivf_held_materialize(fields, False, context)
     # The device export above is a fresh native Array; any other list_data_
     # is the stamped object when `admitted`.
     var old_data = _ivf_stored_snapshot(fields, "list_data_", [n, dim], CAST_KIND_FLOAT, context, old_data_pin, admitted)
@@ -654,7 +622,9 @@ def _ivf_extend(model: PythonObject, kind: PythonObject, args: PythonObject, con
     var indices = family_array(Python.tuple(total), "<i4", context)
     var data = family_array(Python.tuple(total, dim), "<f4", context)
     var labels = family_array(Python.tuple(m), "<i4", context)
-    ivf_release_held(fields, binding, b)
+    # The extended index replaces this one: its state's hold is dropped where the old door released the handle;
+    # the next search prepares the extended arrays once (no rebuild).
+    ivf_held_drop(fields)
     # RUN (ivf/ivf_query_run.mojo `ivf_extend_run`): the image's table entry,
     # the existing compiled IVF algorithm and address order; no arithmetic
     # changes. Before: `ivf_flat_extend` read by name, a ten-address and a
@@ -712,7 +682,7 @@ def _ivf_clone(model: PythonObject, kind: PythonObject, context: PythonObject) r
     var admitted = _admit_state(model, kind, context)
     var device = py_contains(fields, "_device_list_data")
     if device:
-        _ivf_materialize(fields, context)
+        _ = ivf_held_materialize(fields, True, context)
     var b = builtin_types()
     var counts = Python.tuple("n_features_in_", "n_rows_", "n_lists_", "metric_code_")
     for i in range(len(counts)):  # small-loop(four fitted integer parameters)
@@ -767,7 +737,7 @@ def neighbor_query(model: PythonObject, op: String, args: PythonObject, context:
     var admitted = _admit_state(model, kind, context)
     if op == "getstate" and String(kind[0]) == "ivf":
         var fields = py_fields(model)
-        _ivf_materialize(fields, context)
+        _ = ivf_held_materialize(fields, True, context)
         var state = py_call(builtin_types()[].t_dict, fields)
         _ = py_call(state.pop, "_resident", PythonObject(None))
         return state
@@ -858,7 +828,7 @@ def neighbor_query_attribute_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi(
         var fields = py_fields(model) if early else PythonObject(None)
         if family == "ivf" and text == "list_data_":
             _ = _admit_state(model, kind, context)
-            _ivf_materialize(fields, context)
+            _ = ivf_held_materialize(fields, True, context)
         if family == "ann_pq" and text == "codes_":
             _ = ann_pq_materialize(model, context)
         # RadiusNeighborsClassifier.classes_ (smoke2-trees-neighbors, 2026-11-30): its fit stores the k-NN

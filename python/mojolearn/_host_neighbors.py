@@ -91,13 +91,12 @@ _c.publish(_HostKNN=_HostKNN, HostNearestNeighbors=HostNearestNeighbors,
            HostKNeighborsClassifier=HostKNeighborsClassifier, HostKNeighborsRegressor=HostKNeighborsRegressor,
            HostRadiusNeighbors=HostRadiusNeighbors, HostIVFIndex=HostIVFIndex)
 
-# glue: only IVF's CPU inference binding owns a resident registry entry.
-# The other CPU host bindings keep ordinary array references. Device
-# finalizers stay on their original GPU classes.
-_cleanup = {}
+# glue: the IVF search binding is loaded here, as before (its init publishes
+# its IVF table). Its resident index is a neighbors member state released by
+# the state's owner in `_resident` (lane IVF, wave 6), so no class here takes
+# a release entry. Device finalizers stay on their original GPU classes.
 try:
-    _cleanup["IVFIndex"] = getattr(_backend.load_host_module("_mojolearn_ivf_search_host"),
-                                   "ivf_flat_index_release", None)
+    _backend.load_host_module("_mojolearn_ivf_search_host")
 except ImportError:
     pass
 _c.register_formats({
@@ -108,8 +107,7 @@ _c.register_formats({
     },
     _RADIUS_FORMAT: {"RadiusNeighbors": HostRadiusNeighbors},
     _IVF_FORMAT: {"IVFIndex": HostIVFIndex},
-}, _cleanup)
-del _cleanup
+})
 
 # Complete fixed recipes: the fixed whole-prediction KNN operations, run on the
 # core host binding `_host_common` connected.
