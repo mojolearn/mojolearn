@@ -575,6 +575,46 @@ def bag_oob_r2_run(glue: EntryRef, acc: Int, counts: Int, y: Int, pred: Int, n: 
     return got
 
 
+def bag_oob_accuracy(hits: Int, n: Int) -> Float64:
+    """`BaggingClassifier.oob_score_`: the share of rows whose out-of-bag
+    argmax is the true code (`bag_oob_classifier_finish`'s count over the n
+    rows). Lane w6-FW-TB (2026-12-04): moved unchanged from the public door's
+    `bagging_fit` (bindings/trees_public_boost_door.mojo); core/ensemble_member.mojo
+    `_bag_oob` writes the same quotient inline."""
+    return Float64(hits) / Float64(n)
+
+
+def bag_oob_r2_score(r2: BagR2) raises -> Float64:
+    """`BaggingRegressor.oob_score_` from `bag_oob_r2_run`'s sums: refused in
+    the door's words when a target, an out-of-bag prediction or a sum is not
+    finite; else R2 = 1 - ss_res / ss_tot, and for ss_tot == 0 (a constant
+    target) 1.0 when ss_res == 0, else 0.0. Lane w6-FW-TB (2026-12-04): moved
+    unchanged (refusal, words and expression) from the public door's
+    `bagging_fit`; core/ensemble_member.mojo `_bag_oob` writes the same inline."""
+    if not r2.finite:
+        raise Error("BaggingRegressor oob_score: a non-finite target or out-of-bag prediction, "
+                    + "or a sum that overflows float64")
+    var ss_tot = r2.ss_tot
+    var ss_res = r2.ss_res
+    return 1.0 - ss_res / ss_tot if ss_tot > 0 else (1.0 if ss_res == 0 else 0.0)
+
+
+def bag_columns_all(cols: Int, count: Int, d: Int) -> Bool:
+    """`cols.tolist() == list(range(d))` of a Bagging member's feature subset
+    (`count` int32 column numbers at `cols`): True when it takes every one of
+    the `d` columns in order (the member reads the rows themselves). Lane
+    w6-FW-TB (2026-12-04): the compare loop moved unchanged from the public
+    door's `_all_columns` (bindings/trees_public_boost_door.mojo; the caller
+    keeps the array alive and reads its address once)."""
+    if count != d:
+        return False
+    var words = _I32P(unsafe_from_address=cols)
+    for j in range(d):  # driver-loop: over the member's feature subset (columns-sized)
+        if Int(words[j]) != j:
+            return False
+    return True
+
+
 # ---------------------------------------------------------------- Stacking
 # Lane bm-meta-3 (2026-11-23): the members' stacked outputs (`transform`,
 # the predict path, and each cv fold's test outputs inside fit), typed.
