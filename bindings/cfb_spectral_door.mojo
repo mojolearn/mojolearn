@@ -543,7 +543,7 @@ def cfb_diffmap_operation(model: PythonObject, operation: Int, args: PythonObjec
         var words: List[Float64] = [Float64(SPECTRAL_KIND_DIFFMAP), 0.0, Float64(k), 0.0, 0.0, 0.0,
             bitcast[DType.float64](Int64(seed)), 0.0, 0.0, 0.0, 0.0, 0.0]
         plan.params = words^
-        var triples = InlineArray[Int, 4](fill=0)
+        var triples = Array[Int, 4](fill=0)
         triples[0] = coo.row_address()
         triples[1] = coo.column_address()
         triples[2] = coo.value_address()
