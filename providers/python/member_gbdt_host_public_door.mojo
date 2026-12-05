@@ -15,7 +15,7 @@ The parse is made once per state (the door held it in `_arrays`). PACK: the door
 rows or rows x approx_dim; float64 rows x 2), allocated as it allocated them.
 
 THE HOLD: one state per saved model, keyed by the identities of its `model_` str and `category_map_` (both
-pinned by the owner), plan key and context the host tree context (one per process). A HostForest's predicts
+pinned by the owner; THE OBJECT FORM's case (b), address 0 on both sides, wave 5 lane L3d), plan key and context the host tree context (one per process). A HostForest's predicts
 go to the Forest member (providers/python/member_forest_host_public_door.mojo, wave 4h) after the same admission.
 """
 from std.python import Python, PythonObject
@@ -28,7 +28,9 @@ from bindings.host_input_native_door import host_tree_input
 from bindings.host_array_native_pack import host_archive_typed
 from bindings.classical_arrays_door import classical_input, classical_address
 from bindings.gbdt_category_unpack import gbdt_category_block_list, gbdt_category_admit, gbdt_category_apply
-from bindings.member_held_view_door import MemberHeldView, member_held_view, member_held_view_keep
+from bindings.member_held_view_door import (
+    MemberHeldView, member_held_key, member_held_object_keep, member_held_view_identify, member_held_object_view,
+)
 from bindings.member_held_owner_unpack import member_held_type_ready
 from providers.python.member_gbdt_boundary_door import gbdt_member_state, gbdt_host_public_plan
 from gbdt.gbdt_member import GB_FLAG_X_COLUMN_MAJOR, GB_FLAG_X_CODED, GB_FLAG_HOST_ADMITTED
@@ -41,20 +43,24 @@ from core.member_abi import (
 def _host_hold(model: PythonObject, fields: PythonObject, text: PythonObject, category_map: PythonObject,
     host: PythonObject, context: PythonObject) raises -> MemberHeldView:
     """The held kind-5 state of `model`, or one imported once from its fields and kept (module note)."""
-    var views: List[Int] = [Int(text._obj_ptr), Int(category_map._obj_ptr)]
-    var held = member_held_view(model, host, host, views, List[Float64]())
+    # THE OBJECT FORM, case (b) (wave 5 lane L3d): (0, identity) of each pinned object on both sides.
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, text, 0)
+    member_held_key(keys, category_map, 0)
+    var held = member_held_object_view(model, host, host, keys, List[Float64]())
     if held.published:
         return held^
     var owner = gbdt_host_public_plan(model, context, host_tree_key(host))
     var state = gbdt_member_state(model, fields, context, PythonObject(None), owner.plan, predict_only=True)
     var pins = Python.tuple(owner.pins, text, category_map)
     try:
-        held.keeper = member_held_view_keep(model, host, host, pins, owner.plan, state, views^, List[Float64]())
+        held.keeper = member_held_object_keep(model, host, host, pins, owner.plan, state, List[Float64]())
     except error:
         if not member_held_type_ready():
             var call = MemberCall(owner.plan.route, state)
             member_free(owner.plan, call)
         raise error^
+    member_held_view_identify(held.keeper, keys, List[Int]())
     held.plan = owner.plan.copy()
     held.state = state
     held.published = True
