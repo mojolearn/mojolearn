@@ -61,7 +61,8 @@ from providers.python.batch_source_pyapi_door import (
 )
 from providers.python.autograd_program_arrays_pyapi_door import is_integer_input
 from providers.python.xseq_public_lifecycle_pyapi_door import xseq_public_labels, xseq_private_input
-from providers.python.member_sequence_boundary_door import sequence_admit
+from providers.python.member_sequence_boundary_door import sequence_admit_as
+from bindings.classical_attributes_door import classical_connect_numpy
 from core.member_families import MEMBER_FAMILY_SEQUENCE
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
@@ -95,13 +96,15 @@ def _address(value: PythonObject) raises -> Float64:
 
 
 def _rnn_owner(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
-    route: XseqRoute) raises -> MemberOwner:
+    route: XseqRoute, predict_only: Bool) raises -> MemberOwner:
     """UNPACK of a fit or an import: the estimator's admission on the route
     the caller resolved (its NEW words, the reads the door's fit made per
     call) and the member entry: the held state's when made for this route,
-    else resolved once (the estimator's first fit)."""
+    else resolved once (the estimator's first fit). `predict_only`: the
+    predict's import, reading only what the old predict read
+    (`sequence_admit_as`, audit A7 wave 5)."""
     var owner = MemberOwner()
-    sequence_admit(model, fields, kind, context, route, owner, True)
+    sequence_admit_as(model, fields, kind, context, route, owner, True, predict_only)
     owner.plan.family = MEMBER_FAMILY_SEQUENCE
     owner.plan.kind = kind
     var prior = member_held_route_plan(model, route.owner, context)
@@ -168,6 +171,10 @@ def _rnn_publish(model: PythonObject, fields: PythonObject, plan: MemberPlan, pi
         raise error^
     var keeper = _rnn_keep(model, pins, context, plan, state, views.copy(), words^)
     var lifecycle = py_item(context, nk[].k_xseq_lifecycle_context)
+    # The old door's arrays were always ndarrays; `member_view_array` makes one only when NumPy is connected
+    # to the NumPy-free shared lifecycle context (audit A7, wave 5): connect it (one dict probe once done).
+    # Every later view of this fit (`_rnn_block_view`, `_source_state_`) comes after this.
+    classical_connect_numpy(lifecycle)
     py_setitem(fields, nk[].k_params_, xseq_readonly_view(member_view_array(keeper, views[0], count, 0, "<f4",
         lifecycle)))
     return keeper
@@ -291,7 +298,7 @@ def _rnn_public_fit(model: PythonObject, fields: PythonObject, x_source: PythonO
         resume = kept is not None and warm and Int(py=kept.size) == 3 * total + 4
         if resume:
             t0 = Int(xseq_f32p(kept)[3 * total + 3])
-    var owner = _rnn_owner(model, fields, task, context, route)
+    var owner = _rnn_owner(model, fields, task, context, route, False)
     var epochs = 1 if partial else xseq_int(py_item(fields, nk[].k_max_epochs))
     var nv = 0
     var vlengths = PythonObject(None)
@@ -567,7 +574,7 @@ def _rnn_public_fit_source(model: PythonObject, fields: PythonObject, args: Pyth
         var carried = _field(fields, "_stream_monitor_", PythonObject(None))
         if carried is not None and Int(py=carried.size) == RNN_STREAM_MONITOR_WORDS:
             monitor_in = _rnn_f32(carried, "_stream_monitor_", context)
-    var owner = _rnn_owner(model, fields, task, context, route)
+    var owner = _rnn_owner(model, fields, task, context, route, False)
     # the position to train from (partial_fit continuing its saved one; else the handle's, where the owner stands)
     hold.src[].seek(spec.epoch, spec.consumed)
     var source_words = batch_source_fit_words(hold.src, total)
@@ -787,7 +794,7 @@ def _rnn_public_run(model: PythonObject, fields: PythonObject, source: PythonObj
         keeper = held.keeper
     else:
         var task = Int(py=_attr(py_type(model), "_TASK"))
-        var owner = _rnn_owner(model, fields, task, context, route)
+        var owner = _rnn_owner(model, fields, task, context, route, True)
         state = _rnn_state_from(fields, context, owner.plan, fo.dirs)
         keeper = _rnn_publish(model, fields, owner.plan, owner.pins, state, words^, context)
         plan = owner.plan.copy()

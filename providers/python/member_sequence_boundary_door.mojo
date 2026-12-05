@@ -67,7 +67,42 @@ def sequence_admit(model: PythonObject, fields: PythonObject, kind: Int, context
     providers/python/member_rnn_boundary_door.mojo): every recurrent option
     is admitted (the member runs them under MEMBER_FIT_OPTIONS) and no R^2
     entry is read (the public score is the door's own)."""
+    sequence_admit_as(model, fields, kind, context, held, owner, public, False)
+
+
+def sequence_admit_as(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject, held: XseqRoute,
+    mut owner: MemberOwner, public: Bool, predict_only: Bool) raises:
+    """`sequence_admit`; `predict_only` (audit A7, wave 5; with `public`): the public predict's import of a
+    fitted model (a miss), which reads only what the old predict door read (the cell, hidden_size,
+    num_layers, predict_chunk and the route): the schedule, the optimizer and the seed are not read or
+    checked, and the NEW words' fit-only slots hold neutral valid values (batch 1, no epochs, no shuffle,
+    rate 0, optimizer 0, the fresh-seed word, no schedule), which no import or predict reads. Before, a
+    fit-only setting made invalid after fit refused the predict the old door served."""
     var nk = xseq_keys()
+    if predict_only:
+        var p_cell = _rnn_cell(model, fields)
+        var p_model = xseq_neural_provider(held.entries)
+        var p_output = xseq_neural_provider(held.output)
+        var p_model_entry = _entry(p_model)
+        var p_output_entry = _entry(p_output)
+        var p_route = held.owner.downcast_value_ptr[DeviceRouteOwner]()[].route
+        p_route.entry = EntryRef(p_model_entry.call, p_model_entry.workspace)
+        p_route.second = EntryRef(p_output_entry.call, p_output_entry.workspace)
+        p_route.has_second = True
+        p_route.has_third = False
+        seq_rows_admit(p_route)
+        owner.plan.route = p_route
+        var neutral = List[Float64](length=30, fill=0.0)
+        neutral[0] = Float64(kind)
+        neutral[1] = Float64(p_cell)
+        neutral[2] = Float64(xseq_int(py_item(fields, nk[].k_hidden_size)))
+        neutral[3] = Float64(xseq_int(py_item(fields, nk[].k_num_layers)))
+        neutral[4] = 1.0  # batch_size (fit only)
+        neutral[8] = Float64(xseq_int(py_item(fields, nk[].k_predict_chunk)))
+        neutral[19] = 1.0  # the fresh-seed word (fit only)
+        owner.plan.params = neutral^
+        owner.pins = Python.tuple(held.owner, p_model, p_output, held.metrics)
+        return
     # The door's `_rnn_rates` admission of a given schedule, read once.
     var lr_schedule = py_get(fields, nk[].k_lr_schedule)
     var sched_words = List[Float64](length=10, fill=0.0)
