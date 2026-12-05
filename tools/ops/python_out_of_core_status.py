@@ -34,9 +34,21 @@ Coverage of a public name:
                  granularity: one such site marks every function its file
                  serves; the sites themselves are listed (section "by-name
                  crossings");
-  NONE           a function none of the above traces (its native call is not
-                 a literal operation name, or no door dispatches it); a class
-                 that is not a member; n/a for a module.
+  NONE           work owed: a function or class none of the above traces, one
+                 whose traced door holds a BY-NAME crossing (detail "BY-NAME"),
+                 or one carrying a `# py-out-owed: <door>:<line> <reason>`
+                 marker (detail "OWED"; the inventory lane's class C reasons a
+                 pattern cannot show: a door composing public doors through
+                 Python objects, looping over data or computing on values);
+                 n/a for a module.
+  Classes are traced as functions are (lane typed-core-L8 wave 5b): the
+  candidate names of their own and same-module base classes' native calls.
+  Kinds that are no runtime object of the core: EXCEPTION (a class deriving
+  from a builtin exception), HOLDER (a class with no public method: a config,
+  result, state or specification holder), DATA (a constant or a literal
+  alias), ALIAS (another name, a module, or a lazy name of a module
+  `__getattr__`), MODULE, PACKAGE-STATE (a public function with no argument
+  and no native call), VERIFY (verification tooling, `_verify*` modules).
 
 Lane typed-core-L8 wave 5: before, every function that was not on a
 core/*_entry.mojo list counted NONE, so the conversions onto typed tables
@@ -96,14 +108,37 @@ BYNAME_RES = (
     re.compile(r'py_call\(\s*neural_descriptor_entry\(\s*[\w.\[\]()]+\s*,\s*"(?!\w*_(?:vendor|numeric_mode)")\w+"'),
     re.compile(r'neural_descriptor_entry\(\s*[\w.\[\]()]+\s*,\s*"x_(?!\w*_v1")\w+"'
                r'(?!\s*,\s*False\s*\)\s*is\s+(?:not\s+)?None)'),
+    # lane typed-core-L8 wave 5b: the boxed-list call of a connected x_trees export (bindings/trees_public_inputs_door.mojo
+    # `trees_call(entry, Python.list(...))`, its definition excluded) and an export fetched from the table by name and
+    # called (`py_call(_entry(table, "x_..."), ...)`, bindings/trees_explainer_native_door.mojo)
+    re.compile(r'(?<!def )\btrees_call\('),
+    re.compile(r'py_call\(\s*_entry\(\s*\w+\s*,\s*"x_\w+"'),
 )
+#: An attribute of any receiver (a dotted one included) called at once: a BY-NAME crossing when the attribute is a
+#: compiled entry some binding registers (bindings/randstreams_door.mojo `py_attr(image, "randstreams_run")`,
+#: bindings/statespace_door.mojo `py_attr(job.image, "x_statespace_run")`); decided after the scan, against the
+#: registrations (a Python method such as `copy` or `lower` is no registered entry).
+ATTR_CALL_RE = re.compile(r'py_call\(\s*py_attr\(\s*[\w.\[\]]+\s*,\s*"(\w+)"\s*\)')
+#: Work owed that no crossing pattern shows (the door composes public doors through Python objects, loops over data
+#: or computes on values): written at the public definition as `# py-out-owed: <door file>:<line> <reason>` by the
+#: inventory lane (pyout-w5-inventory.tsv, class C), checked here against the door file, and deleted by the lane
+#: that converts the door.
+OWED_RE = re.compile(r"#\s*py-out-owed:\s*(\S+?):(\d+)\s*(.*)")
+#: Special methods that do a public operation's work (`RealSHT.__call__`, `ParameterGrid.__iter__`): a class with one
+#: of them is no plain holder.
+WORK_DUNDERS = {"__call__", "__iter__", "__next__", "__getitem__", "__len__"}
+#: Builtin exception bases: a public class deriving from one is an exception (no runtime object of the core).
+EXCEPTION_BASES = re.compile(r"^(?:Base)?Exception$|Error$|Warning$")
 
 
 #: A binding's compiled entries (`module.def_py_c_function(x_astro_c, "x_astro_call")`, `m.def_function[f]("name")`),
 #: the functions a file defines and the door modules it imports: the trace of an int-coded public function (one
 #: `_DOOR(code, ...)` call into its module's connected entry) to the door files behind that entry.
-REG_RE = re.compile(r'def_py_c_function\(\s*(\w+)\s*,\s*"(\w+)"\s*\)|def_function\[\s*(\w+)[^\]]*\]\(\s*"(\w+)"\s*\)')
-DEF_RE = re.compile(r"^def (\w+)\(", re.M)
+#: (lane typed-core-L8 wave 5b: a parametric entry, `def_py_c_function(checkpoint_c[12], "checkpoint_read")` defined
+#: as `def checkpoint_c[operation: Int](...)`, is read too)
+REG_RE = re.compile(r'def_py_c_function\(\s*(\w+)(?:\[[^\]]*\])?\s*,\s*"(\w+)"\s*\)'
+                    r'|def_function\[\s*(\w+)[^\]]*\]\(\s*"(\w+)"\s*\)')
+DEF_RE = re.compile(r"^def (\w+)[\[(]", re.M)
 DOOR_IMPORT_RE = re.compile(r"^from ((?:bindings|providers\.python)\.\w+) import", re.M)
 
 
@@ -132,8 +167,33 @@ def scan_file(path):
         for rx in BYNAME_RES:
             for m in rx.finditer(text):
                 lines.append(text.count("\n", 0, m.start()) + 1)
-        byname = tuple(sorted(set(lines)))
+        # (line, attribute) of each attribute call; registration decides after the scan (`resolve_attr_calls`)
+        for m in ATTR_CALL_RE.finditer(text):
+            lines.append((text.count("\n", 0, m.start()) + 1, m.group(1)))
+        byname = tuple(lines)
     return path, bool(PY_RE.search(text)), code, fams, mods, ops, byname, links
+
+
+def resolve_attr_calls(rows):
+    """The scan rows with each file's by-name lines final: the pattern lines, plus the attribute calls whose attribute
+    is a compiled entry registered by exactly one function (a read-back registered by many, `numeric_mode` or
+    `vendor`, is not a crossing)."""
+    fns = collections.defaultdict(set)
+    for _, _, _, _, _, _, _, (regs, _, _) in rows:
+        for fn, name in regs:
+            fns[name].add(fn)
+    out = []
+    for path, py, code, fams, mods, ops, byname, links in rows:
+        lines = set()
+        for item in byname:
+            if isinstance(item, tuple):
+                line, name = item
+                if len(fns.get(name, ())) == 1 and not name.endswith(("_vendor", "_numeric_mode")):
+                    lines.add(line)
+            else:
+                lines.add(item)
+        out.append((path, py, code, fams, mods, ops, tuple(sorted(lines)), links))
+    return out
 
 
 def mojo_files(repo):
@@ -239,9 +299,45 @@ def _function_ops(node):
     return found
 
 
-def python_classes(repo, functions=None):
+def _member_ops(node):
+    """The candidate names of a definition's native calls, in the door-call idiom only: the called attribute of a
+    native module or runtime (`RUNTIME.neural_block_forward(...)`, `_NATIVE.model_plan_for(...)`: a registered entry
+    when a binding registers it) and the operation word among a call's first two arguments (a string,
+    `_NATIVE(self, "family_msel_split", ...)`, or an attribute, `_TREES(self, _OP.trees_import_predict, ...)`).
+    `self.<name>` is never one; parameter defaults and other strings are not read. The door tables and the
+    registrations decide which candidates are operations or entries."""
+    found = set()
+    for sub in ast.walk(node):
+        if not isinstance(sub, ast.Call):
+            continue
+        f = sub.func
+        if isinstance(f, ast.Attribute) and OP_NAME_RE.match(f.attr) and not (
+                isinstance(f.value, ast.Name) and f.value.id == "self"):
+            found.add(f.attr)
+        for a in sub.args[:2]:
+            if isinstance(a, ast.Constant) and isinstance(a.value, str) and OP_NAME_RE.match(a.value):
+                found.add(a.value)
+            elif isinstance(a, ast.Attribute) and OP_NAME_RE.match(a.attr) and not (
+                    isinstance(a.value, ast.Name) and a.value.id == "self"):
+                found.add(a.attr)
+    return found
+
+
+def _owed(lines, node):
+    """The `# py-out-owed:` markers inside a definition's source lines: ((door file, line, reason), ...)."""
+    out = []
+    for text in lines[node.lineno - 1:getattr(node, "end_lineno", node.lineno)]:
+        m = OWED_RE.search(text)
+        if m:
+            out.append((m.group(1), int(m.group(2)), m.group(3).strip()))
+    return tuple(out)
+
+
+def python_classes(repo, functions=None, infos=None):
     """{(file, class): (methods, mark, predict_only, bases)} of python/mojolearn; with `functions` (a dict) also
-    {(file, function): candidate operation names} of its module-level functions, from the same parse."""
+    {(file, function): candidate operation names} of its module-level functions, from the same parse; with `infos`
+    (a dict) also {(file, name): (candidate names, owed markers, called module functions, parameter count)} of each
+    class and module-level function (lane typed-core-L8 wave 5b: classes are traced as functions are)."""
     classes, by_name = {}, collections.defaultdict(list)
     pkg = os.path.join(repo, "python/mojolearn")
     for root, _, fs in os.walk(pkg):
@@ -249,14 +345,29 @@ def python_classes(repo, functions=None):
             if not f.endswith(".py"):
                 continue
             path = os.path.relpath(os.path.join(root, f), repo)
+            source = read(os.path.join(repo, path))
             try:
-                tree = ast.parse(read(os.path.join(repo, path)))
+                tree = ast.parse(source)
             except SyntaxError:
                 continue
+            lines = source.splitlines()
             if functions is not None:
                 for node in tree.body:
                     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                         functions[(path, node.name)] = _function_ops(node)
+            if infos is not None:
+                for node in tree.body:
+                    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                        called = {c.func.id for c in ast.walk(node)
+                                  if isinstance(c, ast.Call) and isinstance(c.func, ast.Name)}
+                        nargs = len(node.args.args) + len(node.args.kwonlyargs) + len(node.args.posonlyargs) + (
+                            1 if node.args.vararg else 0) + (1 if node.args.kwarg else 0)
+                        # package modules the function imports in its body (`from .ops import _SESSION_CALL`)
+                        rel = {os.path.join(os.path.dirname(path), i.module.replace(".", "/") + ".py")
+                               for i in ast.walk(node) if isinstance(i, ast.ImportFrom) and i.level == 1 and i.module}
+                        infos[(path, node.name)] = (_member_ops(node), _owed(lines, node), called, nargs, rel)
+                    elif isinstance(node, ast.ClassDef):
+                        infos[(path, node.name)] = (_member_ops(node), _owed(lines, node), set(), -1, set())
             for node in ast.walk(tree):
                 if not isinstance(node, ast.ClassDef):
                     continue
@@ -321,15 +432,21 @@ def entry_doors(rows_scanned, depth=1):
     imports = {}
     defined = {}
     regs = {}
+    fns = collections.defaultdict(list)
     for path, _, _, _, _, _, _, (r, defs, imps) in rows_scanned:
         imports[path] = [m.replace(".", "/") + ".mojo" for m in imps]
         for d in defs:
             defined.setdefault(d, path)
         for fn, name in r:
-            # a family's one public entry is `<family>_call` (x_astro_call, x_bayes_call, ...); read-backs and
-            # exports shared by name across many bindings (numeric_mode, vendor) would link a module to all of them
-            if name.endswith("_call"):
-                regs.setdefault(name, fn)
+            if fn not in fns[name]:
+                fns[name].append(fn)  # in scan order: the first is the root, as before
+    for name in fns:
+        # a family's one public entry is `<family>_call` (x_astro_call, x_bayes_call, ...); any other entry only when
+        # one function registers it (lane typed-core-L8 wave 5b: `ops_import_model`, `neural_block_forward`):
+        # read-backs and exports shared by name across many bindings (numeric_mode, vendor) would link a module to
+        # all of them
+        if name.endswith("_call") or len(fns[name]) == 1:
+            regs.setdefault(name, fns[name][0])
     out = {}
     for name, fn in regs.items():
         root = defined.get(fn)
@@ -377,6 +494,13 @@ def module_entries(repo, path, entries, cache):
                 sibling = os.path.join(os.path.dirname(p), sub.module.replace(".", "/") + ".py")
                 if os.path.exists(os.path.join(repo, sibling)):
                     todo.append(sibling)
+            elif p == path and isinstance(sub, ast.ImportFrom) and sub.level == 1 and not sub.module:
+                # `from . import _stats_door`: a private sibling imported as a module (lane typed-core-L8 wave 5b)
+                for alias in sub.names:
+                    if alias.name.startswith("_"):
+                        sibling = os.path.join(os.path.dirname(p), alias.name + ".py")
+                        if os.path.exists(os.path.join(repo, sibling)):
+                            todo.append(sibling)
     cache[path] = found
     return found
 
@@ -391,6 +515,104 @@ def function_doors(candidates, doors):
     return out
 
 
+def _trace(repo, path, cand, doors, by_entry, module_cache, use_module):
+    """{door file: by-name lines} behind a public definition: the doors dispatching its candidate operation names,
+    the doors behind the registered entries it names; when neither traces, the doors behind the compiled entry its
+    module (or a private sibling) connects (an int-coded call such as `_DOOR(26, ...)` or `_CALL(KM_FIT, ...)`)."""
+    traced = function_doors(cand, doors)
+    for c in cand:
+        if c in by_entry:
+            traced.update(by_entry[c])
+    if not traced and use_module:
+        for entry in module_entries(repo, path, by_entry, module_cache):
+            traced.update(by_entry[entry])
+    return traced
+
+
+def _verdict(traced):
+    """NATIVE-DOOR, or NONE when a traced door file holds a by-name crossing (work owed, listed with its files)."""
+    bad = sorted(f for f, sites in traced.items() if sites)
+    if bad:
+        return "NONE", "BY-NAME " + ",".join(bad)
+    return "NATIVE-DOOR", ",".join(sorted(traced))
+
+
+def _owed_text(repo, owed):
+    """The owed markers as one detail; a marker whose door file or line does not exist is called STALE."""
+    parts = []
+    for door, line, reason in owed:
+        text = read(os.path.join(repo, door))
+        ok = text and line <= text.count("\n") + 1
+        parts.append("%s%s:%d %s" % ("" if ok else "STALE ", door, line, reason))
+    return "OWED " + "; ".join(parts)
+
+
+def class_bases(key, classes, by_name, seen=None):
+    """Every base name of a class, through the package's own classes (builtin bases kept by name)."""
+    seen = seen if seen is not None else set()
+    if key in seen or key not in classes:
+        return set()
+    seen.add(key)
+    out = set()
+    for b in classes[key][3]:
+        out.add(b)
+        cands = by_name.get(b, [])
+        if cands:
+            same = [c for c in cands if c[0] == key[0]]
+            out |= class_bases((same or cands)[0], classes, by_name, seen)
+    return out
+
+
+def class_info(key, classes, by_name, infos, seen=None):
+    """(candidate names, owed markers) of a class and its bases defined in the same module (the family's own base
+    classes; a shared mixin of another module, `ParamsMixin`, would link every class to its doors)."""
+    seen = seen if seen is not None else set()
+    if key in seen or key not in classes:
+        return set(), ()
+    seen.add(key)
+    info = infos.get(key, (set(), ()))
+    cand, owed = set(info[0]), tuple(info[1])
+    for b in classes[key][3]:
+        same = [c for c in by_name.get(b, []) if c[0] == key[0]]
+        if same:
+            c2, o2 = class_info(same[0], classes, by_name, infos, seen)
+            cand |= c2
+            owed += o2
+    return cand, owed
+
+
+def _data_kind(repo, kind, name, path, at, trees):
+    """The coverage of a constant, an alias or a name the endpoint map could not resolve: DATA (a literal value),
+    ALIAS (another name, a module or a lazy name answered by a module `__getattr__`), MODULE, or NONE."""
+    if kind == "constant":
+        return "DATA", "a constant"
+    if kind == "alias":
+        line = int(at.partition(":")[2] or 0)
+        if path not in trees:
+            try:
+                trees[path] = ast.parse(read(os.path.join(repo, path)))
+            except (SyntaxError, ValueError):
+                trees[path] = None
+        tree = trees[path]
+        for node in (tree.body if tree is not None else ()):
+            if isinstance(node, ast.Assign) and node.lineno == line:
+                literal = (ast.Constant, ast.Tuple, ast.List, ast.Dict, ast.Set, ast.JoinedStr)
+                if isinstance(node.value, literal):
+                    return "DATA", "a literal value"
+                return "ALIAS", "of " + ast.unparse(node.value)
+        return "ALIAS", "-"
+    parts = name.split(".")
+    pkg = os.path.join(repo, "python/mojolearn")
+    if len(parts) == 1 and (os.path.exists(os.path.join(pkg, parts[0] + ".py"))
+                            or os.path.isdir(os.path.join(pkg, parts[0]))):
+        return "MODULE", "a submodule"
+    module = os.path.join(pkg, (parts[0] + ".py") if len(parts) > 1 else "__init__.py")
+    text = read(module)
+    if "def __getattr__" in text and ('"%s"' % parts[-1] in text or "'%s'" % parts[-1] in text):
+        return "ALIAS", "a lazy name of %s's module __getattr__" % os.path.relpath(module, repo)
+    return "NONE", "-"
+
+
 def surface(repo, rows_scanned):
     rows = [l.rstrip("\n").split("\t") for l in read(os.path.join(repo, "tools/oracle/endpoint_map.tsv")).splitlines()
             if l and not l.startswith("#")]
@@ -400,10 +622,12 @@ def surface(repo, rows_scanned):
     ops = published_ops(repo, rows_scanned)
     entries = entry_functions(repo)
     functions = {}
-    classes, by_name = python_classes(repo, functions)
+    infos = {}
+    classes, by_name = python_classes(repo, functions, infos)
     doors = door_operations(rows_scanned)
     by_entry = entry_doors(rows_scanned)
     module_cache = {}
+    trees = {}
     out = []
     for r in rows:
         if len(r) < 5:
@@ -415,21 +639,53 @@ def surface(repo, rows_scanned):
         if kind == "function" and short in entries:
             cov, detail = "ENTRY", entries[short]
         elif kind == "function":
-            traced = function_doors(functions.get((path, short), set()), doors)
-            if not traced and (path, short) in functions:
-                # an int-coded call (`_DOOR(1, ...)`): the doors behind the compiled entry its module connects
-                for entry in module_entries(repo, path, by_entry, module_cache):
-                    traced.update(by_entry[entry])
-            if traced:
-                bad = sorted(f for f, sites in traced.items() if sites)
-                if bad:
-                    cov, detail = "BY-NAME", ",".join(bad)
-                else:
-                    cov, detail = "NATIVE-DOOR", ",".join(sorted(traced))
+            cand = set(functions.get((path, short), set()))
+            info = infos.get((path, short))
+            rel = set()
+            if info is not None:
+                # the module functions it calls by name, one level (`gradcheck` -> `_gradcheck_call`), and the
+                # registered entries it names (an attribute call of the native module: `_NATIVE.model_plan_for`)
+                rel |= info[4]
+                for g in info[2]:
+                    cand |= functions.get((path, g), set())
+                    rel |= infos.get((path, g), (None, None, None, None, set()))[4]
+                cand |= {c for c in info[0] if c in by_entry}
+            if info is not None and info[1]:
+                cov, detail = "NONE", _owed_text(repo, info[1])
+            elif os.path.basename(path).startswith("_verify"):
+                cov, detail = "VERIFY", "verification tooling (AGENTS.md: the verify command is protected)"
+            elif info is not None and info[3] == 0 and not cand:
+                cov, detail = "PACKAGE-STATE", "no argument and no native call: the Python package's own state"
+            else:
+                traced = _trace(repo, path, cand, doors, by_entry, module_cache, (path, short) in functions)
+                if not traced:
+                    # its native call is a name imported from a package module in its body (`_gradcheck_call`:
+                    # `from .ops import _SESSION_CALL`): the entries that module connects
+                    for m in sorted(rel):
+                        for entry in module_entries(repo, m, by_entry, module_cache):
+                            traced.update(by_entry[entry])
+                if traced:
+                    cov, detail = _verdict(traced)
+        elif kind in ("constant", "alias", "unresolved"):
+            cov, detail = _data_kind(repo, kind, name, path, at, trees)
         elif kind == "class":
             cands = [k for k in classes if k[0] == path and k[1] == short] or by_name.get(short, [])
             if cands:
                 methods, mark, predict_only = class_view(cands[0], classes, by_name)
+                if not (mark and len(mark) == 2 and isinstance(mark[0], int)):
+                    cand, owed = class_info(cands[0], classes, by_name, infos)
+                    public = [m for m in methods if (not m.startswith("_") and m not in BOILER) or m in WORK_DUNDERS]
+                    if any(EXCEPTION_BASES.search(b) for b in class_bases(cands[0], classes, by_name)):
+                        cov, detail = "EXCEPTION", "an exception class"
+                    elif owed:
+                        cov, detail = "NONE", _owed_text(repo, owed)
+                    elif not public:
+                        cov, detail = "HOLDER", "no public method: a config, result, state or specification holder"
+                    else:
+                        traced = _trace(repo, cands[0][0], cand | {c for c in cand if c in by_entry}, doors,
+                                        by_entry, module_cache, True)
+                        if traced:
+                            cov, detail = _verdict(traced)
                 if mark and len(mark) == 2 and isinstance(mark[0], int):
                     fam = fams.get(mark[0], "?")
                     have = ops.get(fam)
@@ -460,7 +716,7 @@ def main(argv):
     args = ap.parse_args(argv)
     repo = os.path.abspath(args.repo)
     files = mojo_files(repo)
-    rows = scan(repo, files)
+    rows = resolve_attr_calls(scan(repo, files))
     dirs = directory_table(rows)
     names = surface(repo, rows)
 
@@ -477,7 +733,8 @@ def main(argv):
     fam = collections.defaultdict(collections.Counter)
     for _, kind, family, cov, _ in names:
         fam[family][cov] += 1
-    covs = ["MEMBER-FULL", "MEMBER-PARTIAL", "ENTRY", "NATIVE-DOOR", "BY-NAME", "NONE", "n/a"]
+    covs = ["MEMBER-FULL", "MEMBER-PARTIAL", "ENTRY", "NATIVE-DOOR", "NONE", "EXCEPTION", "HOLDER", "DATA", "ALIAS",
+            "MODULE", "PACKAGE-STATE", "VERIFY", "n/a"]
     print("\n## per public family\nfamily\t" + "\t".join(covs) + "\ttotal")
     for f in sorted(fam, key=lambda k: -fam[k]["NONE"]):
         print("%s\t%s\t%d" % (f, "\t".join(str(fam[f][c]) for c in covs), sum(fam[f].values())))

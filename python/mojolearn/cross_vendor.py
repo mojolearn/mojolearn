@@ -94,6 +94,7 @@ class Coordinator:
     agreed step as JSON. Refuses, naming what differs, on a bad split, a
     different starting state or a disagreement after any step."""
 
+    # py-out-owed: bindings/cross_vendor_native_door.mojo:848 protocol loop in the door (Python stream, sockets, JSON)
     def __init__(self, *, port, workers, logical_shards, steps, host="0.0.0.0",
                  on_step=None, timeout=3600.0, accept_timeout=3600.0, max_gradient_bytes=1 << 31,
                  chained=False, log_path=None):
@@ -145,6 +146,7 @@ class Worker:
     on every worker. ``lr_for_step`` is a :class:`LearningRateTable` or None.
     Committed metadata is available through :meth:`drain_events`."""
 
+    # py-out-owed: bindings/cross_vendor_native_door.mojo:990 worker step loop and transport in the door
     def __init__(self, state=None, *, shards, batches, address, name=None, device=0,
                  trainer=None, connect_timeout=600.0, timeout=3600.0, chained=False, lr_for_step=None,
                  on_commit=None, log_path=None, checkpoint_dir=None, checkpoint_steps=(),

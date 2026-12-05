@@ -394,6 +394,7 @@ class NonlinearMixedEffects(_DigestMixin):
     >>> ll = s.fit(ids, time, dv, AMT=amt).loglik_is_
     """
 
+    # py-out-owed: bindings/nlme_native_door.mojo:559 PACK reorders per-record outputs in door loops (_scatter, _rows32)
     def __init__(self, model="one_compartment", *, method="focei", theta=None, omega=None, sigma=None, eta=None,
                  eta_model="exponential", error="proportional", covariates=None, max_iter=200, tol=1e-6,
                  max_inner_iter=50, covariance=True, covariance_matrix="sandwich", device=None, n_burn=5,

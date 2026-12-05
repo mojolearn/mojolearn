@@ -810,6 +810,7 @@ class LabelEncoder(_PrepBase):
     #: estimator on the other device, in this process (`_check_both.on_device`).
     _mojolearn_device = True
 
+    # py-out-owed: bindings/prep_labels_native_door.mojo:622 label gathers and checks loop over rows in the door
     def __init__(self, *, device=None):
         self.device = device
 
@@ -904,6 +905,7 @@ class LabelBinarizer(_PrepBase):
     #: estimator on the other device, in this process (`_check_both.on_device`).
     _mojolearn_device = True
 
+    # py-out-owed: bindings/prep_labels_native_door.mojo:622 label gathers and checks loop over rows in the door
     def __init__(self, *, neg_label=0, pos_label=1, sparse_output=False, device=None):
         self.neg_label = neg_label
         self.pos_label = pos_label
@@ -992,6 +994,7 @@ class MultiLabelBinarizer(_PrepBase):
     #: estimator on the other device, in this process (`_check_both.on_device`).
     _mojolearn_device = True
 
+    # py-out-owed: bindings/prep_labels_native_door.mojo:1324 label rows read and placed by loops in the door
     def __init__(self, *, classes=None, sparse_output=False, device=None):
         self.classes = classes
         self.sparse_output = sparse_output

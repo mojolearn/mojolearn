@@ -98,6 +98,7 @@ class ParallelCausalLM(_CausalLM):
     # The inherited public methods enter the shared native owner; remote
     # layer dispatch is cached as a compiled entry in _native_entries.
 
+    # py-out-owed: bindings/causal_lm_public_door.mojo:2281 per-layer RUN calls compiled entries with boxed lists
     def __init__(self, plan, weights, *, layer_devices, **kwargs):
         return _native_parallel_causal("init", (self, plan, weights, layer_devices, kwargs), _CAUSAL_CONTEXT)
 
