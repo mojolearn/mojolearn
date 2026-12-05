@@ -91,16 +91,9 @@ def metrics_cluster_host_run(operation: Int, yt_addr: Int, yp_addr: Int, n: Int,
     return 1
 
 
-def metrics_silhouette_host_run(x_addr: Int, labels_addr: Int, n_rows: Int, n_cols: Int, n_labels: Int,
-                                chunk: Int, scores_addr: Int) raises -> Float32:
-    """The body of bindings/_mojolearn_metrics_host.mojo's `silhouette`
-    export (moved here unchanged, lane typed-core-L8 wave 4d; the export and
-    the table entry's CLUSTER_OP_SILHOUETTE run it): X and the codes copied
-    once, `silhouette_run` writing the coefficients at `scores_addr`; the
-    mean. Called with the GIL released; no Python."""
-    var x = read_f32(x_addr, n_rows * n_cols)
-    var lab = read_i32(labels_addr, n_rows)
-    return metrics_silhouette_host_loaded(x, lab, n_rows, n_cols, n_labels, chunk, scores_addr)
+# TOMBSTONE: `metrics_silhouette_host_run` (the body of the binding's by-name `silhouette` export, its last caller) deleted
+# 2026-12-05 by lane R2-FUN with that export; code recoverable at 884a71c668. The doors' two-phase form runs
+# `metrics_silhouette_host_loaded` on a CLUSTER_OP_LOAD handle's copies.
 
 
 def metrics_silhouette_host_loaded(x: List[Float32], lab: List[Int32], n_rows: Int, n_cols: Int, n_labels: Int,
