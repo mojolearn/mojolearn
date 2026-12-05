@@ -12,12 +12,11 @@ _SYMBOLS = {
     "sort": ("_mojolearn_x_neighbors", ("x_neighbors_numeric_mode", "x_neighbors_native_api_v1",)),
     # The IVF queries call the image's IVF-Flat operations table (its
     # `ivf_native_key`, captured below), not exports by name. The release and
-    # the list-data export stay captured for the two doors that still read
-    # them by name from the resident tuple's binding, which after a search is
-    # this captured table: the native finalizer
-    # (bindings/host_archive_lifetime_door.mojo) and the archive writer's
-    # device array (bindings/archive_schema_native_door.mojo).
-    "ivf": ("_mojolearn_ivf", ("ivf_numeric_mode", "ivf_flat_index_release", "ivf_flat_index_export")),
+    # the list-data export are no longer captured (audit AIVF, wave 6): the
+    # resident index is a neighbors member state (bindings/ivf_held_door.mojo)
+    # whose FREE releases it and whose export the archive writer calls, so no
+    # door reads them by name from a captured table any more.
+    "ivf": ("_mojolearn_ivf", ("ivf_numeric_mode",)),
 }
 
 
@@ -142,7 +141,10 @@ def connect_host(classes, host_names, host_archive):
         if peer is not None:
             context["host_archive_peer_finalizer_descriptor"] = peer
         kind = context["neighbor_query_classes"][base][0]
-        groups = ("ivf",) if kind == "ivf" else ("base", "sort")
+        # IVF reads "base" too: its resident index is a state of the base host image's neighbors member
+        # (bindings/neighbor_query_native_door.mojo `_ivf_held`; audit AIVF, wave 6: HostIVFIndex's every
+        # search refused with KeyError 'base' without it).
+        groups = ("ivf", "base") if kind == "ivf" else ("base", "sort")
         context["neighbor_query_host_routes"].update(_routes(groups, host_names))
         descriptor = context["classical_attribute_descriptor"]
         host.__getattribute__ = descriptor

@@ -11,6 +11,7 @@ from bindings.native_loaded_module_door import native_loaded_module
 from std.memory import bitcast
 from std.math import isfinite
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_contains, py_setattr
+from bindings.image_identity_entry_unpack import image_identity_entry_words
 from bindings.trees_public_iforest_door import iforest_validate
 from bindings.sequential_description_unpack import sequential_fields
 from bindings.classical_archive_read_door import _archive_read_input, _archive_exact as _raw_archive_exact, _archive_string, _archive_read_repr, _archive_builtin_repr
@@ -21,7 +22,7 @@ from bindings.classical_archive_linear_pack import archive_linear_pack
 from bindings.minmax_archive_native_unpack import minmax_archive_decoded
 from core.native_archive_read import NativeArchiveDecoded, native_archive_read_status
 from core.native_archive_linear import native_archive_string, native_archive_ancestry_matches, native_linear_archive_plan
-from bindings.classical_arrays_door import classical_numpy, classical_i64, classical_f64, classical_wrap_array, classical_array, classical_address, classical_is_array
+from bindings.classical_arrays_door import classical_numpy, classical_wrap_array, classical_array, classical_address, classical_is_array
 from bindings.host_array_native_pack import host_archive_typed
 from core.host_archive_impl import host_archive_copy_f32, host_archive_reorder_f32, host_archive_copy_words, host_archive_svc_gather
 from bindings.standard_archive_native_pack import standard_archive_decoded
@@ -2197,7 +2198,16 @@ def host_archive_public_gbdt(cls: PythonObject, members: List[NativeArchiveDecod
     # calltable-gbdt-forest-dart (core/gbdt_entry_table.mojo, which publishes
     # the model dimension), not on this base. Convert both sites after merge.
     var vendor = py_get(table, nk[].k_gbdt_vendor)
-    var cpu = vendor is not None and String(py_call(b[].t_str, py_call(vendor))) == "cpu"
+    var cpu = False
+    if vendor is not None:
+        # THE IMAGE IDENTITY RECORD (lane AIDR's entry-owner reader; audit AIVF, wave 6): the record of the image
+        # that owns the `gbdt_vendor` entry answers its vendor text; the call only for an entry with no record.
+        var vendor_text = String("")
+        var vendor_mode = -1
+        if image_identity_entry_words(vendor, "gbdt", vendor_text, vendor_mode):
+            cpu = vendor_text == "cpu"
+        else:
+            cpu = String(py_call(b[].t_str, py_call(vendor))) == "cpu"
     var dim = 0
     if ctr and cpu:
         # The native text reader's dimension (the old loader built the whole host state dict for it).

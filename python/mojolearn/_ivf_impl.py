@@ -403,12 +403,19 @@ _native_archive_bridge.register(IVFIndex, _IVF_FORMAT, (
 
 # Import-time connection; native operations select the estimator's device
 # binding. Connected before the query owner below, which gives each connected
-# module its query alias.
-_native_family_bridge.connect_bindings("_mojolearn_ivf")
+# module its query alias. `_mojolearn` (and the "base" query group): the image
+# whose neighbors member holds the resident index as a state (THE IVF STATE,
+# bindings/ivf_held_door.mojo; its member entry is resolved through that
+# image's route, bindings/neighbors_ann_native_door.mojo `ivf_member_plan`).
+# Connected here, at import, so `IVFIndex` alone needs no other module's
+# import (before audit AIVF, wave 6: only neighbors.py connected it, and an
+# IVFIndex fit or first search on a GPU, or any search after `device="cpu"`,
+# refused unless that module had been imported first).
+_native_family_bridge.connect_bindings("_mojolearn_ivf", "_mojolearn")
 
 from ._native_neighbor_queries import connect as _connect_queries
 _NATIVE_QUERY, _QUERY_CONTEXT = _connect_queries(
-    {IVFIndex: "ivf"}, _FAMILY_CONTEXT, _ARCHIVE_CONTEXT, ("ivf",))
+    {IVFIndex: "ivf"}, _FAMILY_CONTEXT, _ARCHIVE_CONTEXT, ("ivf", "base"))
 
 IVFFlat = IVFIndex
 

@@ -58,6 +58,7 @@ from bindings.neighbors_knn_native_door import _knn_member_context, _knn_route, 
 from core.member_abi import MemberPlan
 from core.neighbors_ivf_words import NB_IVF_BUILD, NB_KIND_IVF, nb_ivf_key_word
 from providers.python.estimator_binding_pyapi_door import estimator_binding_routed
+from bindings.image_identity_pack import image_identity_mode_of
 from bindings.native_ops_key_ann_unpack import ann_ops_key, ann_function_ops_words
 from std.python._cpython import GILReleased
 from core.native_descriptor_abi import NativeDescriptorCall
@@ -394,9 +395,15 @@ def _ivf_extension(fields: PythonObject, binding: PythonObject, context: PythonO
     var want = py_get(fields, PythonObject("numeric_mode"), PythonObject(None))
     if want is None or not Bool(py=py_call(b.bool, want)):
         want = context["backend_fields"]["_DEFAULT_MODE"]
-    var getter = family_call(b.getattr, binding, PythonObject("ivf_numeric_mode"), PythonObject(None))
-    if getter is not None:
-        var got = family_call(b.int, family_call(getter))
+    # THE IMAGE IDENTITY RECORD (lane AIDR's reader; audit AIVF, wave 6): the binding's own record answers
+    # `ivf_numeric_mode` (a registered image exports it, so the record answers exactly where the getter
+    # existed); the getattr and the call only for an object with no record (a CPU-only facade, a test double).
+    var recorded = image_identity_mode_of(binding, "ivf")
+    var getter = PythonObject(None)
+    if recorded < 0:
+        getter = family_call(b.getattr, binding, PythonObject("ivf_numeric_mode"), PythonObject(None))
+    if recorded >= 0 or getter is not None:
+        var got = PythonObject(recorded) if recorded >= 0 else family_call(b.int, family_call(getter))
         var wanted = py_get(context["family_xn_ann_ivf_mode_codes"], want, PythonObject(None))
         if Bool(py=family_call(operator.ne, got, wanted)):
             raise Error("RuntimeError: mojolearn IVFIndex: numeric_mode=" + family_repr(want) + " was requested but "

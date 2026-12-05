@@ -140,7 +140,9 @@ def test_native_owner_replaces_lazy_python_getter_and_keeps_host_classes():
     assert "Python.import_module" not in native
     # The IVF queries call the image's operations table through the typed RUN
     # (ivf/ivf_query_run.mojo), never an export by name.
-    for path in ("ivf_door_export", "ivf_door_prepare", "ivf_door_search", "ivf_door_extend", "ivf_ops_key"):
+    # The export and the prepare run through the IVF state (bindings/ivf_held_door.mojo, lane IVF wave 6):
+    # renamed entries `ivf_held_export` / `ivf_held_make` (were `ivf_door_export` / `ivf_door_prepare`).
+    for path in ("ivf_held_export", "ivf_held_make", "ivf_door_search", "ivf_door_extend", "ivf_ops_key"):
         assert path in native
     for forbidden in ('"ivf_flat_index_export"', '"ivf_flat_index_prepare"', '"ivf_flat_index_search"', '"ivf_flat_search"', '"ivf_flat_extend"'):
         assert forbidden not in native
