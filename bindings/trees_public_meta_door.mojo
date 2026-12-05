@@ -88,7 +88,7 @@ from bindings.member_set_door import (
 from bindings.member_given_y_unpack import member_given_y
 from core.member_unit_classes import member_unit_classes, member_unit_recode
 from core.member_abi import (
-    MemberMatrix, MEMBER_F64, MEMBER_I64,
+    MemberMatrix, MEMBER_F64,
     MEMBER_F32, MEMBER_I32, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION,
     MEMBER_CAN_DECISION, MEMBER_CAN_PREDICT_PROBA, member_kind_capabilities,
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE,
@@ -100,12 +100,15 @@ from bindings.member_set_door import (
     member_set_tests, member_held_open, member_held_run, member_held_close, MemberHeldCall,
 )
 from xtrees.trees_meta_vote_run import (
-    VoteMember, VoteRows, VOTE_ALL_ANSWERED, vote_soft_run, vote_codes_run, vote_regress_run, vote_transform_run,
+    VoteMember, VoteRows, VOTE_ALL_ANSWERED,
     ovr_assemble_run, ovr_binary_proba_run, multioutput_codes_run, multioutput_proba_run, stack_place_run,
     STACK_PREDICT, STACK_PROBA, STACK_DECISION,
     # nn-integrate (compile fix): lane bm-meta-3's calibrated predict RUN names, used below and never imported
     CalPair, CalFit, calibrated_proba_run,
 )
+# Lane FW-ENS (wave 6): the door's own arithmetic, moved unchanged into a Python-free run file.
+from core.ensemble_meta_run import meta_vote_dispatch, meta_f64_zero, META_VOTE_REGRESS, meta_given_rows
+from core.ensemble_meta_run import meta_cal_place_scores, meta_cal_apply
 from bindings.prep_native_estimator_door import (
     prep_estimator_admit, prep_estimator_clone, prep_estimator_call, prep_estimator_has,
     prep_estimator_plan, prep_native_context, prep_native_split, prep_estimator_predict_internal,
@@ -121,10 +124,8 @@ from bindings.operation_names_mcls import MCLS_OPN_FAMILY_MCLS_R2
 from bindings.classifier_public_lifecycle_door import classifier_label_list
 from bindings.classical_pandas_door import native_pandas_exact
 from bindings.native_unit_threads_unpack import native_unit_jobs, native_unit_device_workers
-from core.host_parallel import host_parallelize
 from bindings.device_rows_door import DoorRows, door_is_device_rows
 from xtrees.meta_fold_rows import meta_rows_index, meta_rows_compose, meta_rows_take_u32
-from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from std.python._cpython import GILReleased
 from std.ffi import c_int, external_call
 from bindings.native_array_storage_door import native_array_from_values
@@ -166,7 +167,6 @@ from x_prep.transport_abi import XP_TRANSPORT_ABI, XP_OP_COUNT
 from xtrees.glue_calls import (
     xt_accumulate, xt_scatter, xt_device_folds, xt_transpose_f64,
     xt_stack_w64, xt_rows_any_unset, xt_indicator_codes, xt_binary_proba, xt_normalize_rows,
-    xt_platt_apply_strided, xt_isotonic_predict_strided, xt_complement_pairs,
     xt_ovr_assemble, xt_calibrated_proba, xt_scale,
 )
 from bindings.trees_keys_unpack import trees_keys
@@ -564,10 +564,11 @@ def _given_rows(view: MemberMatrix, rows_of: PythonObject, column: Int, unit_n: 
     the `unit_n` rows `rows_of` (int64 or int32 row numbers Array; None: every
     row) of column `column` (-1: a one-column view) of the given `view`, as
     float64 words (exact for float64, int32 and |int64| <= 2^53), the rows
-    split across the host's workers. Empty when the rows do not match."""
+    split across the host's workers. Empty when the rows do not match.
+    UNPACK here (the row-number Array's count, dtype and address); the gather is
+    core/ensemble_meta_run.mojo `meta_given_rows` (lane FW-ENS, wave 6: this
+    function's former body, moved unchanged)."""
     var out = List[Float64]()
-    var src = view.data
-    var dtype = view.dtype
     var width = view.cols
     var col = column if column >= 0 else 0
     if col >= width:
@@ -585,31 +586,8 @@ def _given_rows(view: MemberMatrix, rows_of: PythonObject, column: Int, unit_n: 
         rows_at = trees_address(rows_of)
     elif view.rows != unit_n:
         return out^
-    out = List[Float64](length=max(unit_n, 1), fill=0.0)
-    var dst = Int(out.unsafe_ptr())
-    var tasks = host_predict_task_count_work(unit_n, unit_n)
-    var chunk = host_predict_chunk(unit_n, tasks)
-
-    def task(t: Int) {imm src, imm dtype, imm width, imm col, imm rows_at, imm wide, imm dst, imm chunk, imm unit_n}:
-        var target = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)
-        var begin = t * chunk
-        var end = min(begin + chunk, unit_n)
-        for i in range(begin, end):
-            var r = i
-            if rows_at != 0:
-                r = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=rows_at)[i]) if wide else Int(
-                    MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=rows_at)[i])
-            var at = r * width + col
-            if dtype == MEMBER_I64:
-                target[i] = Float64(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=src)[at])
-            elif dtype == MEMBER_I32:
-                target[i] = Float64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src)[at])
-            else:
-                target[i] = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=src)[at]
-
-    host_parallelize(task, max(tasks, 1))
+    out = meta_given_rows(view.data, view.dtype, width, col, rows_at, wide, unit_n)
     _ = rows_of  # read through its address above
-    out.resize(unit_n, 0.0)
     return out^
 
 
@@ -1817,7 +1795,7 @@ def _meta_adopt(owner: MemberOwner, state: Int, leaves: MetaPackLeaves) raises:
 
 comptime _VOTE_SOFT = 0       # predict_proba columns, placed at the member's classes
 comptime _VOTE_HARD = 1       # int32 class codes
-comptime _VOTE_REGRESS = 2    # one float32 prediction per row
+comptime _VOTE_REGRESS = META_VOTE_REGRESS    # one float32 prediction per row (2; the RUN selector's word)
 comptime _VOTE_BLOCK = 3      # a transform block: float32 (n, c) predictions
 
 
@@ -1971,9 +1949,9 @@ def _vote_run(model: PythonObject, Xa: PythonObject, kind: Int, classifier: Bool
         try:
             if got.native > 0:
                 with GILReleased(Python()):
-                    refused = _vote_dispatch(glue, rows, got.members, kind, soft, k, acc, codes, width)
+                    refused = meta_vote_dispatch(glue, rows, got.members, kind, soft, k, acc, codes, width)
             else:
-                refused = _vote_dispatch(glue, rows, got.members, kind, soft, k, acc, codes, width)
+                refused = meta_vote_dispatch(glue, rows, got.members, kind, soft, k, acc, codes, width)
         except e:
             _vote_close(got)
             raise e^
@@ -1983,7 +1961,7 @@ def _vote_run(model: PythonObject, Xa: PythonObject, kind: Int, classifier: Bool
         got.members[refused] = _vote_door(members[refused], kind, Xa, rows.n, weight, got.keep, context,
                                           PythonObject(None))
         got.native -= 1
-        _vote_zero(acc, rows.n * (width if width > 0 else (1 if kind == _VOTE_REGRESS else k)))
+        meta_f64_zero(acc, rows.n * (width if width > 0 else (1 if kind == _VOTE_REGRESS else k)))
     _vote_close(got)
     _ = Xa  # the rows are read through RUN
     _ = got.keep  # the door blocks are read through RUN
@@ -2133,7 +2111,7 @@ def _vote_run_indexed(model: PythonObject, mx: _MetaX, kind: Int, classifier: Bo
             var refused = VOTE_ALL_ANSWERED
             try:
                 with GILReleased(Python()):
-                    refused = _vote_dispatch(glue, rows, got.members, kind, soft, k, acc, codes, width)
+                    refused = meta_vote_dispatch(glue, rows, got.members, kind, soft, k, acc, codes, width)
             finally:
                 pin.settle()
             answered = refused == VOTE_ALL_ANSWERED
@@ -2145,7 +2123,7 @@ def _vote_run_indexed(model: PythonObject, mx: _MetaX, kind: Int, classifier: Bo
     _ = mx.draw
     _ = got.keep  # the class columns are read through RUN
     if not answered:
-        _vote_zero(acc, mx.n * (width if width > 0 else (1 if kind == _VOTE_REGRESS else k)))
+        meta_f64_zero(acc, mx.n * (width if width > 0 else (1 if kind == _VOTE_REGRESS else k)))
     return answered
 
 
@@ -2168,22 +2146,8 @@ def _vote_run_x(model: PythonObject, X: PythonObject, mx: _MetaX, kind: Int, cla
     _vote_run(model, _x_array(X, context), kind, classifier, soft, k, weights, glue, acc, codes, width, context)
 
 
-def _vote_zero(acc: Int, count: Int):
-    """A refused round may have written part of the scratch: zero it again."""
-    var p = _F64P(unsafe_from_address=acc)
-    for i in range(count):  # small-loop(the refusal path only: one zero pass before the vote runs again)
-        p[i] = 0.0
-
-
-def _vote_dispatch(glue: EntryRef, rows: VoteRows, members: List[VoteMember], kind: Int, soft: Bool, k: Int,
-                   acc: Int, codes: Int, width: Int) raises -> Int:
-    if width > 0:
-        return vote_transform_run(glue, rows, members, k, soft, width, acc)
-    if kind == _VOTE_REGRESS:
-        return vote_regress_run(glue, rows, members, acc)
-    if codes != 0:
-        return vote_codes_run(glue, rows, members, k, soft, acc, codes)
-    return vote_soft_run(glue, rows, members, k, acc)
+# MOVED (lane FW-ENS, wave 6): `_vote_zero` and `_vote_dispatch`, unchanged, to core/ensemble_meta_run.mojo
+# (`meta_f64_zero`, which core `_zero_dst` also calls now; `meta_vote_dispatch`); the door calls them.
 
 
 def _voting_predict_proba(model: PythonObject, X: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -4379,37 +4343,18 @@ def _cal_scores(model: PythonObject, xt: PythonObject, e: PythonObject, Xa: Pyth
     var place = cal_fold_place(k, held, MEMBER_OP_DECISION if decision else MEMBER_OP_PREDICT_PROBA, blk.cols,
                                ensemble, n)
     calibrate = place.calibrate.copy()
+    # The scores' storage is allocated here (PACK: the Array returned); the placement is the typed RUN
+    # core/ensemble_meta_run.mojo `meta_cal_place_scores` (lane FW-ENS, wave 6: this function's arithmetic,
+    # moved unchanged, the same glue ops in the same order).
+    var acc: PythonObject
     if k == 2:
-        var acc = _zeros(n, context)
-        if place.pick == 0 and blk.cols == 1:
-            _ = xt_accumulate(glue, trees_address(acc), blk.address, n, 1.0)
-            _ = acc  # keep the Python object alive through the native call above
-            _ = blk  # keep the Python object alive through the native call above
-        elif place.pick >= 0:
-            var col = _one_col(xt, blk.view(), place.pick, context)
-            _ = xt_accumulate(glue, trees_address(acc), trees_address(col), n, 1.0)
-            _ = col  # keep the Python object alive through the native call above
-            _ = acc  # keep the Python object alive through the native call above
-        # pick -1: zeros (a fold holding only code 0, ensemble=False)
-        _ = blk^
-        return trees_reshape(acc, Python.tuple(n, 1), context)
-    var acc = _class_zero(xt, n * k, context)
-    var acc_at = trees_address(acc)
-    _ = xt_accumulate_cols(glue, acc_at, blk.address, Int(place.place.unsafe_ptr()), n, k, len(place.place), 1.0)
-    if place.fill != 0.0:
-        # `_enforce_prediction_order`'s default of the classes the fold lacks
-        var mark = List[Bool](length=k, fill=True)
-        for i in range(len(place.place)):  # driver-loop: over the placed columns
-            mark[Int(place.place[i])] = False
-        var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=acc_at)
-        for r in range(n):  # native input marshaling: one fill pass over one fold's unplaced columns
-            for c in range(k):
-                if mark[c]:
-                    words[r * k + c] = place.fill
-    _ = len(place.place)  # read through the native call above
+        acc = _zeros(n, context)
+    else:
+        acc = _class_zero(xt, n * k, context)
+    meta_cal_place_scores(glue, place, blk.address, blk.rows, blk.cols, n, k, trees_address(acc))
     _ = acc  # keep the Python object alive through the native calls above
     _ = blk^
-    return trees_reshape(acc, Python.tuple(n, k), context)
+    return trees_reshape(acc, Python.tuple(n, 1 if k == 2 else k), context)
 
 
 def _calibrated_probs(model: PythonObject, xt: PythonObject, e: PythonObject, cals: PythonObject, Xa: PythonObject,
@@ -4425,30 +4370,26 @@ def _calibrated_probs(model: PythonObject, xt: PythonObject, e: PythonObject, ca
     var w = 2 if k == 2 else k
     var acc = admitted_vector(n * w, "<f8", context)
     var glue = _xr(xt)
+    # UNPACK: each calibrator's words (Platt's a, b; isotonic knots, their owners kept in `keep`), as
+    # `calibrated_pair_words` reads them; RUN: core/ensemble_meta_run.mojo `meta_cal_apply` (lane FW-ENS, wave 6:
+    # this function's glue ops, moved unchanged, in the same order).
+    var fits = List[CalFit](capacity=len(cals))
+    var keep = Python.list()
     for j in range(len(cals)):  # driver-loop: over the class columns (one calibrator each)
         var entry = cals[j]
-        var col = 1 if k == 2 else j
         var par = entry[1]
         if String(entry[0]) == "sigmoid":
-            _ = xt_platt_apply_strided(glue, trees_address(S), trees_address(acc), n, Float64(py=par[0]),
-                                       Float64(py=par[1]), n * c, c, j, n * w, w, col)
-            _ = acc  # keep the Python object alive through the native call above
-            _ = S  # keep the Python object alive through the native call above
+            fits.append(CalFit(False, Float64(py=par[0]), Float64(py=par[1]), 0, 0, 0))
         else:
             var knots_x = par[0]
             var knots_y = par[1]
-            _ = xt_isotonic_predict_strided(glue, trees_address(knots_x), trees_address(knots_y), trees_address(S),
-                                            trees_address(acc), Int(py=par[2]), n, n * c, c, j, n * w, w, col)
-            _ = knots_x
-            _ = knots_y
-            _ = acc  # keep the Python object alive through the native call above
-            _ = S  # keep the Python object alive through the native call above
-    if k == 2:
-        _ = xt_complement_pairs(glue, trees_address(acc), n)
-        _ = acc  # keep the Python object alive through the native call above
-        return acc
-    _ = xt_normalize_rows(glue, trees_address(acc), n, k)
-    _ = acc  # keep the Python object alive through the native call above
+            _ = py_call(keep.append, knots_x)
+            _ = py_call(keep.append, knots_y)
+            fits.append(CalFit(True, 0.0, 0.0, trees_address(knots_x), trees_address(knots_y), Int(py=par[2])))
+    meta_cal_apply(glue, trees_address(S), c, trees_address(acc), n, k, fits)
+    _ = keep  # the isotonic knots are read through their addresses above
+    _ = S  # keep the Python object alive through the native calls above
+    _ = acc  # keep the Python object alive through the native calls above
     return acc
 
 

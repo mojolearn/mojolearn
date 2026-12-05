@@ -217,6 +217,7 @@ from std.sys.info import size_of
 from bindings.native_unit_os_threads_run import native_unit_cores
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.ensemble_meta_run import meta_f64_zero
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.device_route import DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_gil_free
@@ -5638,9 +5639,9 @@ def _rows_again(x: Int, base_rows: Int, d: Int, index: Int, n: Int, scope: Int, 
 
 
 def _zero_dst(call: _CallPtr, count: Int):
-    var p = _F64P(unsafe_from_address=call[].dst.data)
-    for i in range(count):  # small-loop(the float64 accumulator the vote RUN sums into, zeroed once per call)
-        p[i] = 0.0
+    """The float64 accumulator the vote RUN sums into, zeroed once per call: ONE body with the public door's
+    refused-round zero pass (core/ensemble_meta_run.mojo `meta_f64_zero`, lane FW-ENS wave 6; the same stores)."""
+    meta_f64_zero(call[].dst.data, count)
 
 
 def _predict_vote(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
