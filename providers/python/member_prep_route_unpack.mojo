@@ -119,9 +119,6 @@ def prep_route_admit(model: PythonObject, entries: PythonObject, context: Python
     # ("this preprocessing image publishes no scaler kernel table entry") where that image is not loaded. Equal
     # words; one table read and one SCALER_OP_DIRECT entry call less per admission. `model`, `context` and
     # `scaler_route` are no longer read (kept: every caller passes them).
-    _ = model
-    _ = context
-    _ = scaler_route
     var caps = held_caps
     if not caps.held:
         caps = xprep_caps(entries)
