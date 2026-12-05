@@ -19,6 +19,7 @@ from bindings.native_array_view_pack import native_array_ndarray_view
 from bindings.dbscan_public_native_pack import cfb_dbscan_operation
 from bindings.kde_public_native_pack import neighbors_kde_operation
 from bindings.kde_public_native_unpack import _kde_release
+from bindings.member_held_view_door import member_held_drop
 from bindings.kde_admission_boundary_unpack import kde_admission_hit, kde_admission_remember, kde_admission_drop
 from bindings.public_lifecycle_owner_door import lifecycle_admit_fields
 from providers.python.host_estimator_binding_pyapi_door import host_estimator_binding
@@ -171,6 +172,9 @@ def density_public_operation(model: PythonObject, operation: Int, args: PythonOb
         var fields = py_fields(model)
         _resident(py_get(fields, nk[].k__resident), False, context)
         _kde_release(fields)
+        # Lane typed-core-L4 wave 5: the resident fit is the held member state's (its first query uploads it):
+        # dropping the record frees it, as the old release dropped `_resident`; the next query re-borrows `_x`.
+        member_held_drop(model)
         return PythonObject(None)
     # Every code left is a fit or a query (the old chain's other names are
     # not in the table and are refused at the family door).

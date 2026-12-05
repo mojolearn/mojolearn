@@ -47,6 +47,18 @@ from bindings.member_held_owner_unpack import MemberHeldOwner
 from bindings.member_held_view_door import (
     MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
 )
+# KernelDensity's public adapter (lane typed-core-L4 wave 5; the section at the end of this file).
+from bindings.member_held_view_door import MEMBER_HELD_NO_ARRAY
+from bindings.kde_public_native_unpack import KDEDense, _kde_dense, _kde_text, _kde_copy, _kde_copy_finite
+from bindings.kde_native_boundary_pack import kde_array
+from bindings.decomp_scalar_compare_unpack import decomp_equal_admitted
+from bindings.host_sparse_native_door import host_sparse_format
+from bindings.family_common_pack import family_field
+from bindings.py_balanced import py_contains, py_type
+from neighbors.neighbors_kde_run import (
+    kde_immutable_capable, kde_resident_capable, kde_refuse_unfitted, kde_refuse_features,
+)
+from core.member_abi import MEMBER_OP_SCORE, MEMBER_OP_SCORE_SAMPLES, MEMBER_X_UNTESTED, MEMBER_WEIGHTS_TESTED
 from bindings.member_family_view_pack import member_family_view
 from core.member_families import MEMBER_FAMILY_DENSITY
 from bindings.classical_arrays_door import classical_address, classical_c_bytes
@@ -106,6 +118,21 @@ def _kde_admit(model: PythonObject, fields: PythonObject, context: PythonObject,
     """`_kde_fit`'s validation, then the words (always True: what the
     validation admits is a member)."""
     _kde_validate(fields, context)
+    var words = _kde_words(fields)
+    # An explicit Host* class (its own host-only word, lane mf-iterimp3b): the host image its own methods
+    # bind (`estimator_member_binding`); any other class: the estimator's binding route, as before.
+    var binding = estimator_member_binding(model, "_mojolearn_density", context)
+    var pins = PythonObject(None)
+    owner.plan.route = _kde_route(binding, True, pins)
+    owner.plan.params = words^
+    owner.pins = pins
+    return True
+
+
+def _kde_words(fields: PythonObject) raises -> List[Float64]:
+    """KernelDensity's NEW words from the estimator's fields (split unchanged out of `_kde_admit`, lane
+    typed-core-L4 wave 5, so the public adapter builds the same words; they are also its hold's words):
+    [0] kind, [1] bandwidth, [2] kernel code, [3] metric code, then a name outside the tables as its text."""
     var kernels: List[String] = ["gaussian", "tophat", "epanechnikov", "exponential", "linear", "cosine"]
     var metrics: List[String] = ["euclidean", "l2", "sqeuclidean", "l1", "cityblock", "manhattan", "chebyshev",
         "cosine", "minkowski"]
@@ -115,9 +142,24 @@ def _kde_admit(model: PythonObject, fields: PythonObject, context: PythonObject,
     var metric = _code(metric_field, metrics)
     var bandwidth = Float64(py=py_call(builtin_types()[].t_float,
         py_get(fields, PythonObject("bandwidth"), PythonObject(None))))
-    # An explicit Host* class (its own host-only word, lane mf-iterimp3b): the host image its own methods
-    # bind (`estimator_member_binding`); any other class: the estimator's binding route, as before.
-    var binding = estimator_member_binding(model, "_mojolearn_density", context)
+    var words: List[Float64] = [Float64(_KIND_KDE), bandwidth, Float64(kernel), Float64(metric)]
+    if kernel < 0 or metric < 0:
+        # Names outside the tables (both are str: `_kde_validate` refused
+        # anything else): their text, as the door's `_kde_text` hands it.
+        var kernel_text = family_str(kernel_field) if kernel < 0 else String("")
+        var metric_text = family_str(metric_field) if metric < 0 else String("")
+        words.append(Float64(kernel_text.byte_length()))
+        words.append(Float64(metric_text.byte_length()))
+        member_words_append_text(words, kernel_text)
+        member_words_append_text(words, metric_text)
+    return words^
+
+
+def _kde_route(binding: PythonObject, store: Bool, mut pins: PythonObject) raises -> DeviceRoute:
+    """KernelDensity's route on `binding` (split unchanged out of `_kde_admit`, lane typed-core-L4 wave 5): its
+    `kde_native_api_v1` entry, mode, vendor and capability word; `store`: the GPU image's resident store in
+    `route.second` (a member set's folds; the public adapter has no scope and takes none, as its old door).
+    `pins`: the binding, its provider and the store's pin."""
     var connection = KDEConnection(binding)
     var mode = connection.driver.metadata(KDE_MODE)
     var vendor = connection.driver.metadata(KDE_VENDOR) - 1
@@ -131,22 +173,12 @@ def _kde_admit(model: PythonObject, fields: PythonObject, context: PythonObject,
     # The GPU image's resident store (lane vdf-scope-cluster2b): its transport entry in `route.second`, so a
     # model-selection fold stays on the device (dbscan/density_member.mojo `_kde_rows`).
     var store_pin = PythonObject(None)
-    if (route.flags & KDE_CAP_DEV_STORE) != 0:
+    if store and (route.flags & KDE_CAP_DEV_STORE) != 0:
         store_pin = family_store_route(binding, "estimators_store_v1", route)
-    owner.plan.route = route
-    var words: List[Float64] = [Float64(_KIND_KDE), bandwidth, Float64(kernel), Float64(metric)]
-    if kernel < 0 or metric < 0:
-        # Names outside the tables (both are str: `_kde_validate` refused
-        # anything else): their text, as the door's `_kde_text` hands it.
-        var kernel_text = family_str(kernel_field) if kernel < 0 else String("")
-        var metric_text = family_str(metric_field) if metric < 0 else String("")
-        words.append(Float64(kernel_text.byte_length()))
-        words.append(Float64(metric_text.byte_length()))
-        member_words_append_text(words, kernel_text)
-        member_words_append_text(words, metric_text)
-    owner.plan.params = words^
-    owner.pins = Python.tuple(binding, connection.provider, store_pin)
-    return True
+    pins = Python.tuple(binding, connection.provider, store_pin)
+    return route^
+
+
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 
 
@@ -626,3 +658,190 @@ def dbscan_public_predict(model: PythonObject, binding: PythonObject, source: Py
     _ = held.keeper
     _ = q^
     return labels
+
+
+# ---------------------------------------------------------------- KernelDensity public adapter
+# Lane typed-core-L4 wave 5: KernelDensity's public fit, score_samples and score are ADAPTERS over the density
+# member, kind 0 (dbscan/density_member.mojo `_kde_fit`, `_kde_scores_rows`: core/kde_native_api.mojo
+# `KDENativeDriver` prepare / query / resident query, the requests of neighbors/neighbors_kde_run.mojo, the
+# entries the deleted door ran). UNPACK is the old door's `_kde_fit` / `_kde_scores` read for read
+# (bindings/kde_public_native_pack.mojo, deleted): the fit keeps its one owned, frozen snapshot `_x` (and `_w`)
+# exactly as before, and the member BORROWS them (no copy); the member tests a host-route query where the door
+# did (MEMBER_X_UNTESTED: one parallel scan) and skips the weights scan the door's admission made
+# (MEMBER_WEIGHTS_TESTED). The plan (route, entry) is resolved once per estimator and held; the resident fit
+# (KDE_CAP_RESIDENT images) is the held state's, uploaded at its first query and released with it.
+# THE VIEW HOLD: key = the density binding the lifecycle hands in. Views: `_x` and `_w` (or MEMBER_HELD_NO_ARRAY)
+# by address, both PINNED by the owner (with the arrays the state borrows) so no freed address can be reused
+# while the record holds the owner. Words: the NEW words (`_kde_words`: bandwidth, the kernel and metric codes,
+# an unknown name's text), read per query as the old door read bandwidth, kernel and metric per query. A miss
+# (load, unpickle, clone, an assigned `_x` / `_w`, a set_params) re-borrows the fields in a new state (FIT: no
+# copy, no scan, as the old door read them by address), after the old door's revalidation on a resident image.
+
+
+def _kde_field_address(value: PythonObject) -> Int:
+    """The data address of a fitted array field, -1 for anything without one: a miss, never a refusal here."""
+    if value is None:
+        return -1
+    try:
+        return Int(py=classical_address(value))
+    except:
+        return -1
+
+
+def _kde_public_plan(model: PythonObject, binding: PythonObject, context: PythonObject,
+    mut pins: PythonObject) raises -> MemberPlan:
+    """The member plan of this estimator's binding: the held one (a refit or a re-borrow resolves nothing), else
+    resolved ONCE here (`_kde_route` with no store, as the old door connected, then the member entry). `pins`:
+    the route's (an owner keeps (route pins, `_x`, x, `_w`, w))."""
+    var prior = member_held_route_plan(model, binding, context)
+    if prior.published:
+        var kept = prior.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins
+        var route_pins = kept[0]  # a local, not a return-position subscript (part 6, the tail-call rule)
+        pins = route_pins
+        return prior.plan.copy()
+    var plan = MemberPlan()
+    plan.family = MEMBER_FAMILY_DENSITY
+    plan.kind = _KIND_KDE
+    plan.route = _kde_route(binding, False, pins)
+    plan.member = member_resolve_family(MEMBER_FAMILY_DENSITY, plan.route)
+    return plan^
+
+
+def _kde_borrow_keep(model: PythonObject, binding: PythonObject, context: PythonObject, pins: PythonObject,
+    plan: MemberPlan, x_field: PythonObject, x: PythonObject, w_field: PythonObject,
+    w: PythonObject) raises -> PythonObject:
+    """NEW + FIT a state that BORROWS the float32 rows `x` and weights `w` (MEMBER_WEIGHTS_TESTED: no second
+    weights scan), then hand it to the held owner (one record write), keyed on the FIELDS `_x` / `_w`. Returns
+    the owner."""
+    var n = Int(py=x.shape[0])
+    var d = Int(py=x.shape[1])
+    var call = member_new(plan)
+    try:
+        call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
+        if w is not None:
+            call.weights = MemberMatrix(Int(py=classical_address(w)), n, 1)
+            call.flags = MEMBER_WEIGHTS_TESTED
+        with GILReleased(Python()):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    var views: List[Int] = [_kde_field_address(x_field),
+        _kde_field_address(w_field) if w_field is not None else MEMBER_HELD_NO_ARRAY]
+    var words = plan.params.copy()
+    var kept = Python.tuple(pins, x_field, x, w_field, w)
+    return member_held_view_keep(model, binding, context, kept, plan, call.state, views^, words^)
+
+
+def kde_public_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises:
+    """`KernelDensity.fit(X, y=None, sample_weight=None)`: the old `_kde_fit` read for read (validation, the
+    release of a resident cache, X's dense admission and `input_copied_`, the route (held, or resolved once
+    where the old door connected), the owned finite snapshot of a borrowed X, `_x` frozen, n_features_in_,
+    n_samples_fit_, the weights' admission and their snapshot, `_w`), then a NEW member state that borrows
+    `_x` and `_w`, held. args: (binding, X, sample_weight)."""
+    classical_connect_numpy(context)
+    var fields = py_fields(model)
+    var binding = args[0]
+    _kde_validate(fields, context)
+    _kde_release(fields)
+    lifecycle_admit_fields(fields)
+    var dense = _kde_dense(args[1], context)
+    var x = dense.array
+    py_setitem(fields, "input_copied_", PythonObject(dense.copied))
+    var pins = PythonObject(None)
+    var plan = _kde_public_plan(model, binding, context, pins)
+    var immutable = kde_immutable_capable(plan.route.flags)
+    if not dense.copied:
+        # The caller's own float32 buffer: the one owned snapshot, with the fit's finite test in the same pass.
+        x = _kde_copy_finite(x, context)
+    if immutable:
+        py_setitem(fields, "input_copied_", PythonObject(True))
+    _ = fitted_freeze(x, context)
+    py_setitem(fields, "_x", x)
+    py_setitem(fields, "n_features_in_", x.shape[1])
+    py_setitem(fields, "n_samples_fit_", x.shape[0])
+    var sample_weight = args[2]
+    var w = PythonObject(None)
+    if sample_weight is not None:
+        # scikit-learn's _check_sample_weight (shape, finite, >= 0, not all zero, its wording).
+        var w_pin = ArrayPin()
+        var w_meta = admit_family_weights(sample_weight, Int(py=x.shape[0]), False, context, w_pin)
+        w = w_pin.keep
+        var bt = builtin_types()
+        var filled = py_type(sample_weight) is bt[].t_int or py_type(sample_weight) is bt[].t_float
+        if not w_meta.copied and not filled:
+            w = _kde_copy(w, context)
+        _ = fitted_freeze(w, context)
+        py_setitem(fields, "_w", w)
+    else:
+        py_setitem(fields, "_w", PythonObject(None))
+    plan.params = _kde_words(fields)
+    _ = _kde_borrow_keep(model, binding, context, pins, plan, x, x, w, w)
+
+
+def _kde_hold(model: PythonObject, fields: PythonObject, binding: PythonObject, context: PythonObject,
+    x_field: PythonObject, w_field: PythonObject, var words: List[Float64]) raises -> MemberHeldView:
+    """THE VIEW HOLD of a query (see the section notes). A miss revalidates on a resident image (the old
+    door's changed-key rule), admits `_x` / `_w` as float32 (no finite test: the old door read them by
+    address), and re-borrows them in a new held state."""
+    var views: List[Int] = [_kde_field_address(x_field),
+        _kde_field_address(w_field) if w_field is not None else MEMBER_HELD_NO_ARRAY]
+    var held = member_held_view(model, binding, context, views, words)
+    if held.published:
+        return held^
+    var pins = PythonObject(None)
+    var plan = _kde_public_plan(model, binding, context, pins)
+    if kde_resident_capable(plan.route.flags):
+        _kde_validate(fields, context)
+    var x = admit_family(x_field, 2, "_x", context).array
+    var w = PythonObject(None)
+    if w_field is not None:
+        w = admit_family(w_field, 1, "_w", context).array
+    plan.params = words^
+    held.keeper = _kde_borrow_keep(model, binding, context, pins, plan, x_field, x, w_field, w)
+    held.state = held.keeper.downcast_value_ptr[MemberHeldOwner]()[].state
+    held.plan = plan^
+    held.published = True
+    return held^
+
+
+def kde_public_scores(model: PythonObject, args: PythonObject, want_total: Bool,
+    context: PythonObject) raises -> PythonObject:
+    """`KernelDensity.score_samples(X)` (float32 log densities) or, with `want_total`, `score(X)` (their sum,
+    folded by the entry): the old `_kde_scores` read for read (fitted check, the sparse query's densification,
+    the width refusal, `_w`, a str bandwidth's revalidation), the hold, one member call with the GIL released
+    (the resident query and its status word, or the host route's query scan and query). args: (binding, X)."""
+    classical_connect_numpy(context)
+    var fields = py_fields(model)
+    lifecycle_admit_fields(fields)
+    var binding = args[0]
+    if not py_contains(fields, PythonObject("_x")):
+        kde_refuse_unfitted()
+    var q = args[1]
+    if host_sparse_format(q).byte_length() > 0:
+        var dense = _kde_dense(q, context)
+        q = dense.array
+    var features = family_field(fields, "n_features_in_")
+    if not decomp_equal_admitted(q.shape[1], features):
+        kde_refuse_features(family_str(q.shape[1]), _kde_text(features, context))
+    var rows = Int(py=q.shape[0])
+    var dst = PythonObject(None)
+    if not want_total:
+        dst = kde_array(List[Int](length=1, fill=rows), context)
+    var w_field = family_field(fields, "_w")
+    # A str bandwidth ('scott') revalidates on every route (the old `_kde_handle`): its refusal, here.
+    if family_is_str(family_field(fields, "bandwidth")):
+        _kde_validate(fields, context)
+    var held = _kde_hold(model, fields, binding, context, family_field(fields, "_x"), w_field, _kde_words(fields))
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(Int(py=classical_address(q)), rows, Int(py=q.shape[1]))
+    call.flags = MEMBER_X_UNTESTED
+    if not want_total:
+        call.dst = MemberMatrix(Int(py=classical_address(dst)), rows, 1)
+    with GILReleased(Python()):
+        _ = member_call(held.plan.member, MEMBER_OP_SCORE if want_total else MEMBER_OP_SCORE_SAMPLES, call)
+    _ = held.keeper  # the held owner (its state, the borrowed rows and the resident fit) through the call above
+    _ = q
+    if want_total:
+        return PythonObject(call.value)
+    return dst

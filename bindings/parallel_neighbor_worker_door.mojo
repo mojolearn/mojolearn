@@ -49,7 +49,9 @@ from neighbors.radius_run import (
     radius_count_run, radius_fill_run, radius_sort_run, radius_widen_run,
 )
 from bindings.admitted_input_unpack import admitted_finite_refuse
-from bindings.kde_public_native_pack import _kde_scores, _kde_release
+from bindings.kde_public_native_unpack import _kde_release
+from providers.python.member_density_boundary_door import kde_public_scores
+from bindings.member_held_view_door import member_held_drop
 from bindings.neighbors_ann_native_door import _ivf_metric, _ann_key_entry
 from bindings.host_inference_scalars_door import host_inference_scalar
 from core.shared_slot import SharedSlot
@@ -461,6 +463,9 @@ def _release(token: PythonObject, tables: PythonObject, context: PythonObject) r
             py_setitem(py_fields(model), nk[].k__resident, PythonObject(None))
     elif cls is py_item(tables, nk[].k_kde_class):
         _kde_release(py_fields(model))
+        # Lane typed-core-L4 wave 5: KernelDensity's resident fit is its held member state's now
+        # (providers/python/member_density_boundary_door.mojo `kde_public_scores`): drop it with the snapshot.
+        member_held_drop(model)
     else:
         knn_release(model)
 
@@ -586,7 +591,8 @@ def parallel_neighbor_worker(operation: Int, args: PythonObject, tables: PythonO
     elif code == NEIGHBOR_METHOD_PREDICT:
         result = _clf_predict(model, binding, args[1], context)
     elif code == NEIGHBOR_METHOD_SCORE_SAMPLES and py_type(model) is py_item(tables, nk[].k_kde_class):
-        result = _kde_scores(model, Python.tuple(neighbor_binding(tables, "neighbor_density"), args[1]), False, context)
+        result = kde_public_scores(model, Python.tuple(neighbor_binding(tables, "neighbor_density"), args[1]), False,
+            context)
     else:
         raise Error("ValueError: unsupported native neighbor query method")
     var diagnostics = Python.dict()
