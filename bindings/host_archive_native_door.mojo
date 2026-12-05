@@ -58,6 +58,7 @@ from core.native_archive_reader import (
     native_archive_mixture_plan, native_archive_kde_plan, native_archive_dbscan_plan,
     native_archive_agglomerative_plan, native_archive_logistic_plan,
     native_archive_knn_plan, native_archive_radius_plan, native_archive_radius_index,
+    native_archive_arima_plan, ARCHIVE_ARIMA_TREND_NONE,
 )
 from core.host_finite_scan import host_finite_status
 from neighbors.neighbors_knn_run import knn_metric_code, knn_rbc_metric_code, knn_rbc_metric_resolve
@@ -709,111 +710,69 @@ def host_archive_logistic(cls: PythonObject, members: List[NativeArchiveDecoded]
     return model
 
 
-def _arima_order(values: PythonObject, label: String) raises:
-    """ARIMA `_as_order`'s refusal of a negative saved order entry."""
-    for i in range(len(values)):  # driver-loop: over the fixed entries of one order tuple
-        if Int(py=values[i]) < 0:
-            raise Error("ValueError: mojolearn ARIMA: " + label + " entries must be non-negative integers, got "
-                        + _archive_builtin_repr(values))
+# _arima_order: moved to core/native_archive_reader.mojo (lane ARCH, wave 6) with its one caller.
 
 
-def host_archive_arima(cls: PythonObject, arrays: PythonObject, exog: Bool, path: PythonObject,
-                       context: PythonObject) raises -> PythonObject:
+def host_archive_arima(cls: PythonObject, members: List[NativeArchiveDecoded], exog: Bool, path: PythonObject,
+                       context: PythonObject, print_mode: Int) raises -> PythonObject:
     var nk = host_tree_archive_keys()
-    # The refusals keep ARIMA.load's wording and order: the meta size and
+    # The refusals keep ARIMA.load's wording and order (the reader's): the meta size and
     # format checks, the constructor's validation, the trend's intercept,
     # the saved mode, then each array's shape.
-    var where = host_archive_where(path, context)
-    var meta = host_archive_meta(arrays, "meta", 13 if exog else 12, path, context)
-    var p = classical_i64(meta, 0)
-    var d = classical_i64(meta, 1)
-    var q = classical_i64(meta, 2)
-    var sp = classical_i64(meta, 3)
-    var sd = classical_i64(meta, 4)
-    var sq = classical_i64(meta, 5)
-    var period = classical_i64(meta, 6)
-    var k = classical_i64(meta, 7)
-    var batch = classical_i64(meta, 8)
-    var n = classical_i64(meta, 9)
-    var nx = classical_i64(meta, 12) if exog else 0
-    if exog and nx < 1:
-        raise Error(where + " is 'mojolearn-arima-2' with n_exog=" + String(nx))
-    if not exog and py_contains(arrays, nk[].k_exog):
-        raise Error(where + " is 'mojolearn-arima-1' and holds an exog member")
-    var trend = _archive_string(arrays, "trend", context)
-    var trend_arg = PythonObject(None) if String(trend) == "none" else trend
-    var method_saved = _archive_string(arrays, "method", context)
-    # The constructor's validation, in its order.
-    var order = Python.tuple(p, d, q)
-    var seasonal_order = Python.tuple(sp, sd, sq, period)
-    _arima_order(order, "order")
-    _arima_order(seasonal_order, "seasonal_order")
-    var expected_k = 0 if d + sd else 1
-    if trend_arg is not None:
-        var lower = String(py=py_call(trend.lower))
-        if lower == "n" or lower == "c":
-            expected_k = 1 if lower == "c" else 0
-        elif lower == "t" or lower == "ct":
-            raise Error("NotImplementedError: mojolearn ARIMA: trend=" + _archive_builtin_repr(trend)
-                        + " is refused. cuML has no time trend (its only switch is fit_intercept), so there is no "
-                        + "reference to hold one to; a time trend is a regressor, so pass the time index as an exog "
-                        + "column to fit, predict and forecast. This class carries trend=None, 'n' and 'c'; 'c' is "
-                        + "cuML's fit_intercept=True")
-        else:
-            raise Error("NotImplementedError: mojolearn ARIMA: trend=" + _archive_builtin_repr(trend)
-                        + " is refused. This class carries None (statsmodels' rule: 'c' when d + D == 0, "
-                        + "otherwise 'n'), 'n' and 'c'. A polynomial trend specification is a list of regressors: "
-                        + "pass them as exog")
-    var method = py_call(method_saved.lower)
-    if String(method) != "ml" and String(method) != "css" and String(method) != "css-ml":
-        raise Error("ValueError: mojolearn ARIMA: unknown method " + _archive_builtin_repr(method_saved)
-                    + "; cuML's three are ['css', 'css-ml', 'ml'] and this implementation offers 'ml'")
-    if k != expected_k:
-        raise Error(where + " records k=" + String(k) + ", its trend " + _archive_builtin_repr(trend)
-                    + " resolves to " + String(expected_k))
-    var model = host_archive_object(cls, arrays, context)
+    var ancestry = host_archive_ancestry(cls)
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_arima_plan(members, classical_numpy(context), print_mode, exog, ancestry)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
+    var p = plan.ints[0]
+    var q = plan.ints[2]
+    var sp = plan.ints[3]
+    var sq = plan.ints[5]
+    var expected_k = plan.ints[len(plan.ints) - 2]
+    var complexity = plan.ints[len(plan.ints) - 1]
+    var trend_arg = PythonObject(None)
+    if (plan.flags & ARCHIVE_ARIMA_TREND_NONE) == 0:
+        trend_arg = host_archive_text_pack(members, "trend", context)
+    var method_code = plan.flags >> 4
+    var model = host_archive_allocate(cls, context)
     var fields = sequential_fields(model)
-    py_setitem(fields, nk[].k_order, order)
-    py_setitem(fields, nk[].k_seasonal_order, seasonal_order)
+    py_setitem(fields, nk[].k_order, Python.tuple(p, plan.ints[1], q))
+    py_setitem(fields, nk[].k_seasonal_order, Python.tuple(sp, plan.ints[4], sq, plan.ints[6]))
     py_setitem(fields, nk[].k_trend, trend_arg)
     py_setitem(fields, nk[].k_k_, expected_k)
-    py_setitem(fields, nk[].k_method, method)
-    py_setitem(fields, nk[].k_maxiter, classical_i64(meta, 10))
+    # `method.lower()`, which the reader admitted as exactly one of the three words.
+    py_setitem(fields, nk[].k_method, PythonObject("ml" if method_code == 1 else ("css" if method_code == 2 else "css-ml")))
+    py_setitem(fields, nk[].k_maxiter, plan.ints[10])
     py_setitem(fields, nk[].k_verbose, False)
     py_setitem(fields, nk[].k_output_type, PythonObject(None))
     py_setitem(fields, nk[].k_n_exog_, 0)
     py_setitem(fields, nk[].k_complexity_, p + q + sp + sq + expected_k + 1)
-    host_archive_mode(arrays, fields, context)
-    var complexity = p + q + sp + sq + expected_k + 1 + nx
-    var loaded = Python.dict()
-    py_setitem(loaded, nk[].k__y, host_archive_series_shape(arrays, "y", "<f4", Python.tuple(batch, n), path, context))
-    var coefficients = Python.tuple("params", "x", "x0")
-    for i in range(len(coefficients)):  # driver-loop: three saved coefficient states
-        var name = String(coefficients[i])
-        py_setitem(loaded, name + "_", host_archive_series_shape(arrays, name, "<f4", Python.tuple(batch, complexity), path, context))
-    py_setitem(loaded, nk[].k_fx_, host_archive_series_shape(arrays, "fx", "<f4", Python.tuple(batch), path, context))
-    py_setitem(loaded, nk[].k_n_iter_, host_archive_series_shape(arrays, "n_iter", "<i4", Python.tuple(batch), path, context))
-    py_setitem(loaded, nk[].k_retcode_, host_archive_series_shape(arrays, "retcode", "<i4", Python.tuple(batch), path, context))
-    var scores = Python.tuple("llf", "aic", "bic")
-    for i in range(len(scores)):  # driver-loop: three saved fit criterion arrays
-        var name = String(scores[i])
-        py_setitem(loaded, name + "_", host_archive_series_shape(arrays, name, "<f8", Python.tuple(batch), path, context))
-    py_setitem(loaded, nk[].k__exog, host_archive_series_shape(arrays, "exog", "<f4", Python.tuple(batch, n, nx), path, context) if exog else PythonObject(None))
-    py_setitem(fields, nk[].k_batch_size_, batch)
-    py_setitem(fields, nk[].k_n_obs_, n)
-    py_setitem(fields, nk[].k_input_copied_, classical_i64(meta, 11) != 0)
-    py_setitem(fields, nk[].k_n_exog_, nx)
+    py_setitem(fields, nk[].k_numeric_mode, host_archive_text_pack(members, "numeric_mode", context))
+    var exog_value = PythonObject(None)
+    if exog:
+        exog_value = host_archive_exact_pack(members[plan.blocks[10]], "<f4", context)
+    py_setitem(fields, nk[].k_batch_size_, plan.ints[8])
+    py_setitem(fields, nk[].k_n_obs_, plan.ints[9])
+    py_setitem(fields, nk[].k_input_copied_, plan.ints[11] != 0)
+    py_setitem(fields, nk[].k_n_exog_, plan.ints[12] if exog else 0)
     py_setitem(fields, nk[].k_complexity_, complexity)
-    var keys = Python.tuple("_exog", "_y", "params_", "x_", "x0_", "fx_", "n_iter_", "retcode_", "llf_", "aic_", "bic_")
-    for i in range(len(keys)):  # driver-loop: eleven saved fitted fields
-        py_setitem(fields, keys[i], loaded[keys[i]])
+    # The eleven fitted fields, in the old loader's order (`_exog` first).
+    py_setitem(fields, nk[].k__exog, exog_value)
+    py_setitem(fields, nk[].k__y, host_archive_exact_pack(members[plan.blocks[0]], "<f4", context))
+    var names = Python.tuple("params_", "x_", "x0_", "fx_", "n_iter_", "retcode_", "llf_", "aic_", "bic_")
+    for i in range(9):  # driver-loop: nine saved fitted arrays after `_y`
+        var dtype = "<i4" if i == 4 or i == 5 else ("<f8" if i >= 6 else "<f4")
+        py_setitem(fields, names[i], host_archive_exact_pack(members[plan.blocks[1 + i]], dtype, context))
     return model
 
 
 def host_archive_series_shape(arrays: PythonObject, name: String, dtype: String, shape: PythonObject,
                               path: PythonObject, context: PythonObject) raises -> PythonObject:
     """An exact-dtype member of `shape`, refused as the series loaders
-    refused it: `{path!r} {name} has shape {shape}, not {expected}`."""
+    refused it: `{path!r} {name} has shape {shape}, not {expected}`. (The
+    ARIMA loader's copy is the reader's `_archive_series`; HoltWinters, not
+    yet on the reader, still reads through this one.)"""
     var value = _archive_exact(arrays, name, dtype, context)
     var got = py_call(builtin_types()[].t_tuple, value.shape)
     if not Bool(py=got == shape):
@@ -2741,6 +2700,9 @@ def host_archive_select_pack(path: PythonObject, context: PythonObject, requeste
     elif fmt == "mojolearn-logistic-1":
         _host_archive_admit(members, context)
         result.value = host_archive_logistic(cls, members, path, context, print_mode)
+    elif fmt == "mojolearn-arima-1" or fmt == "mojolearn-arima-2":
+        _host_archive_admit(members, context)
+        result.value = host_archive_arima(cls, members, fmt == "mojolearn-arima-2", path, context, print_mode)
     elif fmt == "mojolearn-radius-1" and not _host_archive_untyped_tag(fmt, context):
         _host_archive_admit(members, context)
         result.value = host_archive_radius(cls, members, path, context, print_mode)
@@ -2801,8 +2763,6 @@ def host_archive_build(path: PythonObject, context: PythonObject,
         model = decoded.value
     elif fmt == "mojolearn-embedding-1":
         model = host_archive_embedding(cls, arrays, context)
-    elif fmt == "mojolearn-arima-1" or fmt == "mojolearn-arima-2":
-        model = host_archive_arima(cls, arrays, fmt == "mojolearn-arima-2", path, context)
     elif fmt == "mojolearn-holtwinters-1":
         model = host_archive_holtwinters(cls, arrays, path, context)
     elif fmt == "mojolearn-ivf-flat-1":
