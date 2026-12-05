@@ -400,6 +400,11 @@ def _graph_dev(layer: PythonObject, fields: PythonObject, entries: PythonObject,
     var old_t = py_call(table.pop, "csr_t", PythonObject(None))
     attach.old_f = 0 if old_f is None else xcnn_word(old_f[0])
     attach.old_t = 0 if old_t is None else xcnn_word(old_t[0])
+    # audit lane ACNN (wave 6): the tag stops naming the previous graph as its views leave the table (the run frees
+    # them first). A run that raises then leaves no tag, so the next forward attaches again whatever its graph; with
+    # the tag kept, a forward back on the previous graph matched it and read a table with no views (KeyError). Once
+    # per new graph; a success writes the new tag below.
+    py_setitem(fields, nk[].k__gdev_for, PythonObject(None))
     var key = xcnn_ref(entries)
     var hf = 0
     var ht = 0
