@@ -683,7 +683,7 @@ def _construct_imported(fields: PythonObject, args: PythonObject, context: Pytho
     sum_hessian, LightGBM internal_count / leaf_count: what XGBoost's
     pred_contribs and LightGBM's pred_contrib use). The state tuple has the
     layout `trees_explainer_operation` reads: state[0] None marks the
-    imported form; state[7] its values entry, called with the handle."""
+    imported form; the values run through the owner's glue with the handle."""
     var model = args[0]
     var data = args[1]
     var mfields = _fields(model)
@@ -782,8 +782,8 @@ def _construct_gbdt(fields: PythonObject, args: PythonObject, context: PythonObj
     """TreeExplainer(GradientBoosting, data=None | rows). Covers: the
     background rows' counts, or with data=None the leaf weights the model
     text stores (refused by name when it stores none). The state tuple has
-    the imported form's layout (state[0] None; state[7] the values entry,
-    called with the handle), so `shap_values` and `shap_interaction_values`
+    the imported form's layout (state[0] None; the values run through the
+    owner's glue with the handle), so `shap_values` and `shap_interaction_values`
     take the imported paths; the handle's release entry also releases the
     converted forest."""
     var model = args[0]
