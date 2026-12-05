@@ -28,20 +28,27 @@ from bindings.prep_select_run import mi_check_neighbors, mi_check_shape, mi_mask
 # Lane L6g (pyout-w6-FW): the programs run on the Select member (`prep_mutual_info_call`).
 from bindings.prep_encode_cats_unpack import _fast_unique, _cls2_cat
 from bindings.prep_encode_cats_run import CAT_FIT_UNIQUE, CAT_FIT_SCAN, CAT_FIT_PACK_SORT, CAT_FIT_PACK_PRESENT
-from bindings.x_prep_native_owner_door import xprep_storage, xprep_take, xprep_caps
+from bindings.x_prep_native_owner_door import xprep_storage, xprep_take
 from bindings.x_prep_native_owner_run import xprep_r3
 from bindings.member_owner_unpack import MemberOwner
-from core.member_abi import (
-    MemberMatrix, MemberCall, member_new, member_free, member_call, member_resolve_family, MEMBER_OP_FIT,
-    MEMBER_OP_EXPORT, MEMBER_I32,
-)
+from core.member_abi import MemberMatrix, member_new, member_free, MEMBER_OP_FIT, MEMBER_I32
 from core.member_families import MEMBER_FAMILY_SELECT
 from core.select_member import (
     SELECT_KIND_KBEST, SELECT_MI_FUNCTION_HEAD, SELECT_SCORE_MI_CLASSIF, SELECT_SCORE_MI_REGRESSION,
-    SELECT_SCORES_IN_ARENA, SELECT_Y_OF_ROWS, SELECT_BLOCK_SCORES, select_kbest_dst_words,
+    SELECT_SCORES_IN_ARENA, SELECT_Y_OF_ROWS, select_kbest_dst_words,
 )
-from providers.python.member_prep_route_unpack import prep_route_admit
+from providers.python.member_prep_route_unpack import prep_function_route
 from providers.python.prep_binarizer_public_door import prep_record_x, prep_member_call_pinned
+# Audit lane A6g (item 4a): the door's own route where the image publishes no Select member (`_mutual_info_door`,
+# restored unchanged from 669693896f^ with `_mi_gather`), and what it reads.
+from bindings.prep_encode_native_door import EncProg, _fit_categories, _take1, _take2, _cat_block, _record_sizes
+from bindings.prep_encode_cats_unpack import _category_build
+from bindings.prep_encode_words_unpack import IDN_STATS_BLOCKED
+from bindings.prep_encode_cats_run import CatBlock
+from bindings.prep_select_run import (
+    mi_gather_stage, mi_class_count_stage, mi_int_words, mi_class_check, mi_discrete_check, mi_stage, mi_scatter,
+    MiProgram,
+)
 from bindings.prep_keys_unpack import prep_keys, PREP_OPN_MUTUAL_INFO_CLASSIF
 from bindings.py_scalars import builtin_types
 
@@ -122,9 +129,99 @@ def _discrete_mask(df: PythonObject, d: Int, context: PythonObject) raises -> Li
     return mi_mask_of_indices(indices, d)
 
 
-# Lane L6g (pyout-w6-FW): `_mi_gather` (the column gather program) is deleted: its two calls run in the Select
-# member (core/select_member.mojo `_fit_mi_discrete`, `mi_gather_stage` over X as owner 0); whole-repo rg: no other
-# caller. Recoverable at 7ecb14b958.
+# Lane L6g (pyout-w6-FW): the column gathers run in the Select member (core/select_member.mojo `_fit_mi_discrete`,
+# `mi_gather_stage` over X as owner 0). Audit lane A6g (item 4a): `_mi_gather` and the door's body
+# (`_mutual_info_door`) are restored UNCHANGED from 669693896f^ as the route of an image that publishes no Select
+# member (`prep_function_route` False).
+def _mi_gather(values: PythonObject, cols: List[Int], entries: PythonObject, context: PythonObject) raises -> PythonObject:
+    """The columns `cols` of X (`xprep_values` record) as an `xprep_values`
+    record (0, Array, None, n, k): UNPACK of X, the typed gather
+    (bindings/prep_select_run.mojo `mi_gather_stage`), the run, PACK."""
+    var n = Int(py=values[3])
+    var k = len(cols)
+    var p = EncProg()
+    var x = p.own_x(values)
+    var dst = mi_gather_stage(p.prog, x, n, Int(py=values[4]), cols)
+    var ran = p.run(entries, context)
+    return Python.tuple(0, _take2(ran, dst, n, k, context), PythonObject(None), n, k)
+
+
+def _mutual_info_door(discrete_target: Bool, x: PythonObject, y: PythonObject, k: Int, mode: PythonObject,
+                      entries: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`prep_mutual_info_call`'s body at 669693896f^ after its selection, UNCHANGED (audit lane A6g, item 4a): the
+    door's own programs on the encode owner's transport, where the image publishes no Select member."""
+    var nk = prep_keys()
+    var values = xprep_values(x, entries, context)
+    var n = Int(py=values[3])
+    var d = Int(py=values[4])
+    mi_check_shape(n, d)
+    var columns = mi_columns(_discrete_mask(args[2], d, context))
+    var cont = columns[0].copy()
+    var disc = columns[1].copy()
+    var seed = _seed64(args[4])[0] & 0x3FFFFFFF
+    var scratch = Bool(py=py_item(context, nk[].k_select_mi_work)) and String(mode) == "fast"
+    # The image's IDN_STATS_BLOCKED word, read once, where the column
+    # statistics run (a continuous column or a continuous target).
+    var stats_blocked = False
+    if len(cont) > 0 or not discrete_target:
+        stats_blocked = (_fam(mode, entries) & IDN_STATS_BLOCKED) != 0
+    var p = EncProg()
+    var y_owner = -1
+    var y_words = 0
+    var counts = List[Int]()
+    var target = PythonObject(None)
+    if discrete_target:
+        var labels = classical_encode_labels(y, context)
+        if labels.n != n:
+            raise Error("mojolearn: X and y have different numbers of rows")
+        var K = len(labels.classes)
+        y_words = Int(py=labels.codes.size)
+        var pc = EncProg()
+        var held = pc.own(labels.codes, y_words)
+        var tot = mi_class_count_stage(pc.prog, held, y_words, n, K)
+        var counted = pc.run(entries, context)
+        counts = mi_int_words(Int(py=counted[0][1]), tot, K)
+        _ = counted^  # the arena store lives through the reads above
+        mi_class_check(counts, len(cont) > 0)
+        y_owner = p.own(labels.codes, y_words)
+    else:
+        var t = admit_f32(y, 1, "y", context, finite=False)
+        if t.rows != n:
+            raise Error("mojolearn: X and y have different numbers of rows")
+        target = admitted_vector(n, "<f4", context)
+        unsafe_memcpy(dest=_ptr(target), src=F32P(unsafe_from_address=t.address), count=n)
+        _ = target  # keep the Python object alive through the native call above
+        _ = t^
+        y_owner = p.own(target, n)
+    var x_owner = -1
+    if len(cont) > 0:
+        x_owner = p.own_x(_mi_gather(values, cont, entries, context) if len(disc) > 0 else values)
+    var xd_owner = -1
+    var cats = CatBlock(-1, 0, 0, -1, 0)
+    var kx = List[Int]()
+    if len(disc) > 0:
+        var xd = _mi_gather(values, disc, entries, context)
+        var record = _category_build(_fit_categories(xd, mode, entries, context), context)
+        kx = _record_sizes(record)
+        if not discrete_target:
+            mi_discrete_check(kx, disc, n)
+        xd_owner = p.own_x(xd)
+        cats = _cat_block(p, record, True)
+    var staged = mi_stage(p.prog, MiProgram(n, k, seed, discrete_target, scratch, stats_blocked, cont.copy(),
+                                            disc.copy(), x_owner, y_owner, y_words, counts^, xd_owner, cats^, kx^))
+    var ran = p.run(entries, context)
+    _ = target^
+    if len(disc) == 0:
+        var res = _take1(ran, staged.outc, d, context)
+        _ = values^
+        return res
+    # PACK: the scores scattered to their columns, as a float32 Array
+    var out = classical_typed(Python.tuple(d), "<f4", py_item(context, nk[].k_output_context))
+    mi_scatter(Int(py=ran[0][1]), staged, cont, disc, Int(py=classical_address(out)))
+    _ = out  # keep the Python object alive through the native call above
+    _ = ran^  # the arena store lives through the scatter above
+    _ = values^
+    return out
 
 
 def prep_mutual_info_call(op: Int, args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -143,6 +240,13 @@ def prep_mutual_info_call(op: Int, args: PythonObject, context: PythonObject) ra
     mi_check_neighbors(k)
     var mode = _default_mode(context)
     var entries = _entries(mode, context)
+    # Audit lane A6g (item 4a): the route, once per call before any row is read: the Select member of the x_prep
+    # transport's own tier and vendor (no scaler table read), else the door's route where the image publishes none.
+    var owner = MemberOwner()
+    owner.plan.family = MEMBER_FAMILY_SELECT
+    owner.plan.kind = SELECT_KIND_KBEST
+    if not prep_function_route(entries, owner, MEMBER_FAMILY_SELECT):
+        return _mutual_info_door(discrete_target, x, y, k, mode, entries, args, context)
     var values = xprep_values(x, entries, context)
     var n = Int(py=values[3])
     var d = Int(py=values[4])
@@ -202,27 +306,29 @@ def prep_mutual_info_call(op: Int, args: PythonObject, context: PythonObject) ra
         _ = t^
         y_view = MemberMatrix(Int(py=classical_address(target)), n, 1)
         y_owner = target
-    var owner = MemberOwner()
-    owner.plan.family = MEMBER_FAMILY_SELECT
-    owner.plan.kind = SELECT_KIND_KBEST
-    prep_route_admit(PythonObject(None), entries, context, owner, xprep_caps(entries), False)
     owner.plan.params = words^
-    owner.plan.member = member_resolve_family(MEMBER_FAMILY_SELECT, owner.plan.route)
     owner.plan.classes = classes
     var in_arena = len(disc) == 0  # the scoring arena's size is known before the run only with no discrete column
     var arena_words = 1
     var storage = PythonObject(None)
+    var out = PythonObject(None)
     if in_arena:
         arena_words = max(select_kbest_dst_words(n, d, owner.plan.params, classes, owner.plan.route.flags), 1)
         storage = xprep_storage(arena_words, context)
+    else:
+        # The door's result Array of the scattered scores (audit lane A6g, class A: the member scatters them straight
+        # into it, as the door's `mi_scatter` did, under SELECT_SCORES_IN_ARENA; no state copy, no EXPORT, no second
+        # copy). Made here, with the GIL held, before the run.
+        out = classical_typed(Python.tuple(d), "<f4", py_item(context, nk[].k_output_context))
     var call = member_new(owner.plan)
-    var out = PythonObject(None)
     try:
         call.y = y_view
         call.classes = classes
         if in_arena:
             call.dst = MemberMatrix(Int(py=storage[1]), 1, arena_words)
-            call.flags |= SELECT_SCORES_IN_ARENA
+        else:
+            call.dst = MemberMatrix(Int(py=classical_address(out)), 1, d)
+        call.flags |= SELECT_SCORES_IN_ARENA
         if x_rec.row_index.rows > 0:
             call.flags |= SELECT_Y_OF_ROWS  # X is a fold of a device-resident base: y is the fold's own targets
         call.value = -1.0
@@ -232,16 +338,6 @@ def prep_mutual_info_call(op: Int, args: PythonObject, context: PythonObject) ra
         if in_arena:
             # the door's `_take1(ran, staged.outc, d)` of the scoring program's storage
             out = xprep_take(storage[0], Int(call.value), d, 0, py_item(context, nk[].k_output_context))
-        else:
-            # PACK: the scores scattered to their columns (by the member), as a fresh float32 Array
-            var scores = MemberCall(owner.plan.route, call.state)
-            scores.flags = 0
-            scores.block = SELECT_BLOCK_SCORES
-            _ = member_call(owner.plan.member, MEMBER_OP_EXPORT, scores)
-            out = classical_typed(Python.tuple(d), "<f4", py_item(context, nk[].k_output_context))
-            unsafe_memcpy(dest=F32P(unsafe_from_address=Int(py=classical_address(out))),
-                          src=F32P(unsafe_from_address=scores.dst.data), count=d)
-            _ = out  # keep the Python object alive through the native copy above
     finally:
         member_free(owner.plan, call)
     _ = y_owner  # the targets live past the run

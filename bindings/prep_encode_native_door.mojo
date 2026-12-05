@@ -54,13 +54,17 @@ from bindings.prep_encode_cats_run import (
     CAT_FIT_PACK_PRESENT, cat_fit_stage, cat_auto_held)
 # Lane L6g: the public score functions run on the Select member (`prep_encode_scores_call`).
 from bindings.member_owner_unpack import MemberOwner
-from core.member_abi import MemberMatrix, member_new, member_free, member_resolve_family, MEMBER_OP_FIT, MEMBER_I32
+from core.member_abi import MemberMatrix, member_new, member_free, MEMBER_OP_FIT, MEMBER_I32
 from core.member_families import MEMBER_FAMILY_SELECT
 from core.select_member import (
     SELECT_KIND_KBEST, SELECT_KBEST_SCORE_COUNT, SELECT_SCORE_F_CLASSIF, SELECT_SCORE_CHI2, SELECT_SCORE_F_REGRESSION,
     SELECT_SCORE_R_REGRESSION, SELECT_SCORES_IN_ARENA, SELECT_Y_OF_ROWS, select_kbest_dst_words,
 )
-from providers.python.member_prep_route_unpack import prep_route_admit
+# Audit lane A6g (item 4a): where the image publishes no Select member the functions take their door's route
+# (`prep_function_route` decides once per call; `_scores_door`, the category fit restored for mutual_info's).
+from providers.python.member_prep_route_unpack import prep_function_route
+from bindings.prep_encode_select_run import (
+    ScoreClassif, ScorePearson, ScorePlan, score_classif_stage, score_pearson_stage)
 from providers.python.prep_binarizer_public_door import prep_record_x, prep_member_call_pinned
 from bindings.x_prep_native_owner_run import xprep_r3, XprepCaps
 from bindings.public_lifecycle_owner_door import lifecycle_begin, lifecycle_end, lifecycle_complete, lifecycle_result
@@ -282,13 +286,78 @@ def _default_mode(context: PythonObject) raises -> PythonObject:
 
 
 # ---------------------------------------------------------------- categories
-# Lane L6g (pyout-w6-FW): the door's category fit is deleted: `_fit_category_words` (its last caller,
-# LabelEncoder's list fit, runs on the Prep member kind 18: `_fit_label_words` / `_label_cat_try`), and
-# `_fit_categories`, `_fit_categories_caps`, `_cat_fit`, `_cat_fit_try`, `_cat_fit_pack` (their last caller,
-# mutual_info's discrete block, runs on the Select member: core/select_member.mojo `_fit_mi_discrete`, the same
-# route order, `cat_fit_stage`, `cat_auto_held` and `cat_auto_state` over the same words). Whole-repo rg: no other
-# caller (bindings/prep_select_native_door.mojo imported two of these names unused; its import is trimmed).
-# Recoverable at 7ecb14b958.
+# Lane L6g (pyout-w6-FW): `_fit_category_words` is deleted (its last caller, LabelEncoder's list fit, runs on the Prep
+# member kind 18: `_fit_label_words` / `_label_cat_try`). mutual_info's discrete block runs on the Select member
+# (core/select_member.mojo `_fit_mi_discrete`). Audit lane A6g (item 4a): where the image publishes no Select member
+# (`prep_function_route` False) mutual_info takes its door's route again, so the category fit it ran is restored
+# UNCHANGED from 669693896f^ as that route (`_cat_fit_pack`, `_cat_fit_try`, `_cat_fit`, `_fit_categories_caps`,
+# `_fit_categories`, `_cat_block` below); bindings/prep_mutual_info_native_door.mojo `_mutual_info_door` is its one
+# caller.
+def _cat_fit_pack(ran: PythonObject, plan: CatFitPlan, n: Int, d: Int, context: PythonObject) raises -> PythonObject:
+    """PACK of a category fit: the list of the d float32 category Arrays;
+    None when a packed plan did not hold the values (a column that does not
+    suit the presence flags, or more values than the packed region)."""
+    # Lane L6g (pyout-w6-FW): the packed plan's check (its overflow flags, then its counts against the region) is
+    # the one typed body the Prep member's category fit reads (bindings/prep_encode_cats_run.mojo `cat_auto_held`,
+    # the same words in the same order; this door held a copy of it). What is left here is PACK: one float32 Array
+    # per column, sliced from the run's words by its count word.
+    var out = Python.list()
+    if not cat_auto_held(Int(py=ran[0][1]), plan, d):
+        return PythonObject(None)
+    var o = 0
+    for c in range(d):  # list-output: one Array per column of the public category list (feature count)
+        var count = Int(_word(ran, plan.counts + c))
+        _ = py_call(out.append, _take1(ran, (plan.values + o) if plan.packed else (plan.values + c * n), count,
+                                       context))
+        o += count
+    return out
+
+
+def _cat_fit_try(values: PythonObject, words: List[Float64], n: Int, d: Int, route: Int, entries: PythonObject,
+                 caps: XprepCaps, context: PythonObject) raises -> PythonObject:
+    """One category fit program on `route`: X as `xprep_values` converted it
+    (an owner of the program), or, when `values` is None, the n label words
+    `words` as program-owned float32 words (one column)."""
+    # UNPACK
+    var p = EncProg()
+    var x = NONE
+    var held = NONE
+    if values is None:
+        held = p.prog.put_floats(words)
+    else:
+        x = p.own_x(values)
+    # RUN: the typed stages (bindings/prep_encode_cats_run.mojo), then the typed run.
+    var plan = cat_fit_stage(p.prog, CatFit(n, d, x, held, route))
+    var ran = p.run_caps(entries, context, caps)
+    # PACK
+    return _cat_fit_pack(ran, plan, n, d, context)
+
+
+def _cat_fit(values: PythonObject, words: List[Float64], n: Int, d: Int, mode: PythonObject, entries: PythonObject,
+             caps: XprepCaps, context: PythonObject) raises -> PythonObject:
+    # The image's route, read once: the packed program first where the FAST
+    # image has it, then the sort with a run scan or with unique_cols.
+    var fast = _fast_unique(mode, entries)
+    var cls2 = _cls2_cat(mode, entries)
+    if (cls2 & 1) != 0 and fast:
+        var got = _cat_fit_try(values, words, n, d, CAT_FIT_PACK_PRESENT if (cls2 & 2) != 0 else CAT_FIT_PACK_SORT,
+                               entries, caps, context)
+        if got is not None:
+            return got
+    return _cat_fit_try(values, words, n, d, CAT_FIT_SCAN if fast else CAT_FIT_UNIQUE, entries, caps, context)
+
+
+def _fit_categories_caps(values: PythonObject, mode: PythonObject, entries: PythonObject, caps: XprepCaps,
+                         context: PythonObject) raises -> PythonObject:
+    """`_fit_categories`: per column the sorted distinct values (-0.0 folded
+    into 0.0), on the image and capabilities of the estimator's operation."""
+    return _cat_fit(values, List[Float64](), Int(py=values[3]), Int(py=values[4]), mode, entries, caps, context)
+
+
+def _fit_categories(values: PythonObject, mode: PythonObject, entries: PythonObject, context: PythonObject) raises -> PythonObject:
+    # `_fit_categories_caps` for a stateless caller (no estimator route): the
+    # image's capabilities read from `entries` by name.
+    return _fit_categories_caps(values, mode, entries, xprep_caps(entries), context)
 
 
 # Lane pyout-w5-L6: `_f32_array` moved unchanged to bindings/prep_encode_cats_pack.mojo. Wave 5b: its last users
@@ -302,8 +371,15 @@ def _default_mode(context: PythonObject) raises -> PythonObject:
 # `_CAT_SLOT`) moved unchanged, with its rationale, to bindings/prep_encode_cats_unpack.mojo.
 
 
-# Lane L6g: `_cat_block` (a category record's block and size words as owners of a door program) is deleted with its
-# last caller, mutual_info's program (whole-repo rg: the Prep member's `_cat_block` is its own, over a state).
+def _cat_block(mut p: EncProg, record: PythonObject, sizes: Bool) raises -> CatBlock:
+    """UNPACK of a category record (`_category_record`) for a typed stage
+    builder: its (d, kmax) block and, with `sizes`, its per-column size
+    words become owners of this program."""
+    # Audit lane A6g: restored unchanged (669693896f^) for mutual_info's door route (`_mutual_info_door`).
+    var words = Int(py=record[6])
+    var block = p.own(record[2], words)
+    var count = max(len(record[4]), 1)
+    return CatBlock(block, words, Int(py=record[3]), p.own(record[5], count) if sizes else NONE, count if sizes else 0)
 
 
 # Lane pyout-w5-L6: `_group_lists` and `_record_sizes` moved unchanged to bindings/prep_encode_cats_unpack.mojo
@@ -436,10 +512,77 @@ def _target_splitter_folds(model: PythonObject, x: PythonObject, y: PythonObject
 # ---------------------------------------------------------------- SelectKBest
 # Lane pyout-w5-L6: SelectKBest's fit (`_select_fit`, with its `_score_words` and `_topk_from`) moved into the Select
 # member (core/select_member.mojo kind 1: `_fit_kbest`, `_fit_kbest_mi`); its public door is
-# providers/python/select_public_door.mojo `kbest_public_fit`. Lane L6g: `_scores_classif` / `_pearson` (the public
-# score functions' programs) are deleted: `prep_encode_scores_call` runs the same requests on that member (its
-# `_kbest_stage`, SELECT_KBEST_SCORE_COUNT); whole-repo rg: no other caller (checks/native_tests/oracle_prep.mojo
-# calls the typed builders, not these). Recoverable at 7ecb14b958.
+# providers/python/select_public_door.mojo `kbest_public_fit`. Lane L6g: `prep_encode_scores_call` runs the public
+# score functions' requests on that member (its `_kbest_stage`, SELECT_KBEST_SCORE_COUNT). Audit lane A6g (item 4a):
+# where the image publishes no Select member the door's own route runs (`_scores_door`), so `_scores_classif` /
+# `_pearson` are restored UNCHANGED from cb62c49e78^ as that route.
+def _scores_classif(mut p: EncProg, values: PythonObject, y: PythonObject, chi: Bool, mode: PythonObject,
+                    entries: PythonObject, context: PythonObject) raises -> ScorePlan:
+    """`_scores_classif`: UNPACK (the label input step's class codes, the
+    image's family word as three Bool fields, X and the codes as owners),
+    then the typed stages (bindings/prep_encode_select_run.mojo
+    `score_classif_stage`). The plan's `extra`: chi2's negative-minimum count word."""
+    var n = Int(py=values[3])
+    var d = Int(py=values[4])
+    var labels = classical_encode_labels(y, context)
+    if labels.n != n:
+        raise Error("mojolearn: X and y have different numbers of rows")
+    var fam = _fam(mode, entries)
+    var x = p.own_x(values)
+    var count = Int(py=labels.codes.size)
+    var codes = p.own(labels.codes, count)
+    var request = ScoreClassif(n, d, x, codes, count, len(labels.classes), chi, (fam & IDN_STATS_BLOCKED) != 0,
+                               (fam & IDN_CLASS_ONEPASS) != 0, (fam & IDN_SELECT_BLOCKED) != 0)
+    return score_classif_stage(p.prog, request)
+
+
+def _pearson(mut p: EncProg, values: PythonObject, y: PythonObject, mode: PythonObject, entries: PythonObject,
+             context: PythonObject, center: Bool = True, force_finite: Bool = True) raises -> ScorePlan:
+    """`_pearson(X, y, center, force_finite)`: UNPACK (the admitted float32
+    y, the image's family word as a Bool field, X and y as owners), then the
+    typed stages (`score_pearson_stage`). The plan's `extra`: the correlations."""
+    var n = Int(py=values[3])
+    var d = Int(py=values[4])
+    var target = admit_f32(y, 1, "y", context, finite=False)
+    if target.rows != n:
+        raise Error("mojolearn: X and y have different numbers of rows")
+    # fb-boost-copy (2026-11-17): the program reads the admitted C-order
+    # float32 y in place (its owner is held for the run); it was copied
+    # into a zero-filled vector per f_regression call (O(n)).
+    var x = p.own_x(values)
+    var held = p.own(target.array, n)
+    var request = ScorePearson(n, d, x, held, center, force_finite, (_fam(mode, entries) & IDN_SELECT_BLOCKED) != 0)
+    var plan = score_pearson_stage(p.prog, request)
+    _ = target^
+    return plan^
+
+
+def _scores_door(operation: String, args: PythonObject, mode: PythonObject, entries: PythonObject,
+                 context: PythonObject) raises -> PythonObject:
+    """Audit lane A6g (item 4a): `prep_encode_scores_call`'s body at cb62c49e78^ after its selection, UNCHANGED:
+    the route of an image that publishes no Select member (`prep_function_route` False), where the function ran
+    before the member conversion."""
+    var values = xprep_values(args[0], entries, context)
+    var d = Int(py=values[4])
+    var p = EncProg()
+    var result = PythonObject(None)
+    if operation == "f_classif" or operation == "chi2":
+        var chi = operation == "chi2"
+        var plan = _scores_classif(p, values, args[1], chi, mode, entries, context)
+        var ran = p.run(entries, context)
+        if chi and _word(ran, plan.extra) != 0:
+            # the device's count of negative column minima (one word)
+            raise Error("mojolearn: Input X must be non-negative.")
+        result = Python.tuple(_take1(ran, plan.scores, d, context), _take1(ran, plan.pvalues, d, context))
+    else:
+        var plan = _pearson(p, values, args[1], mode, entries, context, _truth(args[2]), _truth(args[3]))
+        var ran = p.run(entries, context)
+        if operation == "r_regression":
+            result = _take1(ran, plan.extra, d, context)
+        else:
+            result = Python.tuple(_take1(ran, plan.scores, d, context), _take1(ran, plan.pvalues, d, context))
+    _ = values^
+    return result
 
 
 def prep_encode_scores_call(operation: String, args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -455,6 +598,13 @@ def prep_encode_scores_call(operation: String, args: PythonObject, context: Pyth
     # p-values) taken from the storage as `_take1` took them. The state is made and freed in this call.
     var mode = _default_mode(context)
     var entries = _entries(mode, context)
+    # Audit lane A6g (item 4a): the route, once per call before any row is read: the Select member of the x_prep
+    # transport's own tier and vendor (no scaler table read), else the door's route where the image publishes none.
+    var owner = MemberOwner()
+    owner.plan.family = MEMBER_FAMILY_SELECT
+    owner.plan.kind = SELECT_KIND_KBEST
+    if not prep_function_route(entries, owner, MEMBER_FAMILY_SELECT):
+        return _scores_door(operation, args, mode, entries, context)
     var values = xprep_values(args[0], entries, context)
     var x = prep_record_x(values)
     var n = x.rows
@@ -487,12 +637,7 @@ def prep_encode_scores_call(operation: String, args: PythonObject, context: Pyth
         y_owner = target.array
     words[3] = Float64(_fam(mode, entries))
     words[4] = 1.0 if xprep_r3("work") else 0.0
-    var owner = MemberOwner()
-    owner.plan.family = MEMBER_FAMILY_SELECT
-    owner.plan.kind = SELECT_KIND_KBEST
-    prep_route_admit(PythonObject(None), entries, context, owner, xprep_caps(entries), False)
     owner.plan.params = words^
-    owner.plan.member = member_resolve_family(MEMBER_FAMILY_SELECT, owner.plan.route)
     owner.plan.classes = classes
     var arena_words = max(select_kbest_dst_words(n, d, owner.plan.params, classes, owner.plan.route.flags), 1)
     var storage = xprep_storage(arena_words, context)
