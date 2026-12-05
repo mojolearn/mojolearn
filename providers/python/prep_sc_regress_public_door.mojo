@@ -183,6 +183,7 @@ def _pack(model: PythonObject, fields: PythonObject, run: PythonObject, plan: Me
     every attribute in the door's order. A miss (`fit` False) re-points the four arrays a transform reads. Without
     the owner type (loose) the blocks are copied and the caller frees `state`; returns the owner or None."""
     var call = MemberCall(plan.route, state)
+    var out = PythonObject(None)
     var d = 0
     var k = 0
     var cm_at = 0
@@ -208,10 +209,10 @@ def _pack(model: PythonObject, fields: PythonObject, run: PythonObject, plan: Me
         call.block = PREP_BLOCK_ANCHOR
         _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
         coef_at = call.dst.data
+        out = py_item(run, "output_context")  # before the keep (THE SAFETY RULES 4, wave 7 round 3, R3-PREP)
     except error:
         member_free(plan, call)
         raise error^
-    var out = py_item(run, "output_context")
     var owner = PythonObject(None)
     var cm = PythonObject(None)
     var cs = PythonObject(None)
@@ -295,7 +296,15 @@ def sc_regress_public_fit(model: PythonObject, csr: Bool, n: Int, d: Int, nnz: I
         member_free(plan, call)
         raise error^
     # PACK, in the door's order: the fitted attributes, then the residuals.
-    var owner = _pack(model, fields, run, plan, call.state, entries, True, mode)
+    var owner = PythonObject(None)
+    try:
+        owner = _pack(model, fields, run, plan, call.state, entries, True, mode)
+    except error:
+        # The copying PACK (no owner type) raised: the state is this fit's to free (THE SAFETY RULES 4, wave 7
+        # round 3, R3-PREP; a raise before the keep was freed in `_pack`, after it the owner frees).
+        if not member_held_type_ready():
+            member_free(plan, call)
+        raise error^
     if owner is None:
         member_free(plan, call)
     var result = model

@@ -116,6 +116,8 @@ def _maxabs_pack_views(model: PythonObject, fields: PythonObject, run: PythonObj
     var max_words = 0
     var d = 0
     var seen = 0
+    var repoint_max = False
+    var repoint_scale = False
     try:
         call.block = MEMBER_BLOCK_SCALARS
         call.flags = 0
@@ -131,13 +133,13 @@ def _maxabs_pack_views(model: PythonObject, fields: PythonObject, run: PythonObj
         _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
         scale_address = call.dst.data
         scale_words = call.dst.cols
+        # The miss import (`prep_maxabs_serving_state`) leaves an unusable max_abs_ out (the transform never reads
+        # it): then the field stays as it was. Read before the keep (THE SAFETY RULES 4, wave 7 round 3, R3-PREP).
+        repoint_max = fit or (py_get(fields, "max_abs_") is not None and max_words == d and d > 0)
+        repoint_scale = fit or py_get(fields, "scale_") is not None
     except error:
         member_free(plan, call)
         raise error^
-    # The miss import (`prep_maxabs_serving_state`) leaves an unusable max_abs_ out (the transform never reads it):
-    # then the field stays as it was.
-    var repoint_max = fit or (py_get(fields, "max_abs_") is not None and max_words == d and d > 0)
-    var repoint_scale = fit or py_get(fields, "scale_") is not None
     # THE OBJECT FORM (wave 6, w5-hold-key-RESULT.md recipe): the held key is the (data address, identity) of the
     # scale_ the next transform reads: the new view, or None (address 0) for a None scale_.
     var words: List[Float64] = [Float64(d)]
@@ -225,7 +227,12 @@ def maxabs_public_fit(model: PythonObject, fields: PythonObject, source: PythonO
         raise error^
     # PACK
     if project:
-        output = xprep_take(dst[0], out_word, x.rows, x.cols, py_item(run, "output_context"))
+        # A raise here frees the new state (wave 7 round 3, R3-PREP; THE SAFETY RULES 4).
+        try:
+            output = xprep_take(dst[0], out_word, x.rows, x.cols, py_item(run, "output_context"))
+        except error:
+            member_free(plan, call)
+            raise error^
     _ = dst
     if member_held_type_ready():
         _ = _maxabs_pack_views(model, fields, run, plan, call.state, entries, True, mode)
