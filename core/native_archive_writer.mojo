@@ -335,6 +335,30 @@ def native_archive_gbdt_members(var admitted: List[NativeArchiveMember], estimat
     return admitted^
 
 
+def native_archive_kmeans_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
+                                  meta: List[Int], reals: List[Float64]) -> List[NativeArchiveMember]:
+    """KMeans save (`mojolearn-kmeans-1`; read by native_archive_kmeans_plan).
+    `admitted` in name order: centers, init (text), labels, metric (text).
+    Typed: head, meta <i8 [k, d, n, n_iter_, metric code, init code,
+    max_iter, n_init, random_state], reals <f8 [inertia_, sum_scale_,
+    weight_scale_, tol, oversampling_factor]."""
+    archive_head_named(admitted, "mojolearn-kmeans-1", estimator, fast)
+    archive_add_named(admitted, archive_i64_words("meta", meta))
+    archive_add_named(admitted, archive_f64_words("reals", reals))
+    return admitted^
+
+
+def native_archive_agglomerative_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
+                                         meta: List[Int]) -> List[NativeArchiveMember]:
+    """AgglomerativeClustering save (`mojolearn-agglomerative-1`; read by
+    native_archive_agglomerative_plan). `admitted` in name order: labels,
+    metric (text), x. Typed: head, meta <i8 [n_clusters_, n_features_in_,
+    n_leaves_]."""
+    archive_head_named(admitted, "mojolearn-agglomerative-1", estimator, fast)
+    archive_add_named(admitted, archive_i64_words("meta", meta))
+    return admitted^
+
+
 comptime ARCHIVE_KDE_FORMAT = "mojolearn-kde-1"
 comptime ARCHIVE_DBSCAN_FORMAT = "mojolearn-dbscan-1"
 comptime ARCHIVE_GMM_FORMAT = "mojolearn-gmm-1"

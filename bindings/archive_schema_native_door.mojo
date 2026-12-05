@@ -192,6 +192,7 @@ from core.native_archive_writer import native_archive_logistic_members, native_a
 from core.native_archive_writer import native_archive_radius_members, native_archive_embedding_members
 from core.native_archive_writer import native_archive_holtwinters_members, native_archive_svr_members
 from core.native_archive_writer import native_archive_hdbscan_members, native_archive_gbdt_members
+from core.native_archive_writer import native_archive_kmeans_members, native_archive_agglomerative_members
 
 
 # ---- from bindings/cholesky_archive_native_unpack.mojo (inlined: its one importer is this file) ----
@@ -1548,6 +1549,10 @@ def _typed_write(word: String, path: PythonObject, names: List[String], values: 
             members = native_archive_hdbscan_members(admitted^, name, fast, ints, reals)
         elif word == "gbdt":
             members = native_archive_gbdt_members(admitted^, name, fast, ints, reals[0])
+        elif word == "kmeans":
+            members = native_archive_kmeans_members(admitted^, name, fast, ints, reals)
+        elif word == "agglomerative":
+            members = native_archive_agglomerative_members(admitted^, name, fast, ints)
         else:
             raise Error("RuntimeError: unknown native save writer " + word)
         _archive_pack_members(io[0], io[1], members)
@@ -1957,9 +1962,101 @@ def _typed_save_gbdt(fields: PythonObject, path: PythonObject, name: String, con
     return _typed_write("gbdt", path, names, values, name, fast, ints, reals, context)
 
 
-def _typed_save(word: String, fields: PythonObject, path: PythonObject, name: String,
-                context: PythonObject) raises -> PythonObject:
+def _typed_step(steps: PythonObject, at: Int, kind: String) raises -> PythonObject:
+    """Entry `at` of the class's registered steps, which must be a `kind` step:
+    the fixed table and refusal words a typed save reads from it (as the
+    interpreter's arm read them)."""
+    var b = builtin_types()
+    if py_type(steps) is not b[].t_tuple or len(steps) <= at:
+        raise Error("RuntimeError: the save schema does not hold the " + kind + " step its writer reads")
+    var step = steps[at]
+    if py_type(step) is not b[].t_tuple or len(step) == 0 or py_type(step[0]) is not b[].t_str or String(step[0]) != kind:
+        raise Error("RuntimeError: the save schema does not hold the " + kind + " step its writer reads")
+    return step
+
+
+def _typed_save_kmeans(admitted: PythonObject, steps: PythonObject, path: PythonObject, name: String,
+                       context: PythonObject) raises -> PythonObject:
+    """KMeans (python/mojolearn/cluster.py): need_set cluster_centers_, the
+    metric and init `choice` steps (their tables and words read from the
+    registered steps 1 and 2, on a shallow copy of the instance dict as
+    before), need labels_, head, metric, init, centers, labels, meta, reals."""
+    var metric_step = _typed_step(steps, 1, "choice")
+    var init_step = _typed_step(steps, 2, "choice")
+    # The interpreter's shallow copy: a `choice` adds its derived field there, never to the model.
+    var fields = py_call(builtin_types()[].t_dict, admitted)
+    _typed_need_set(fields, "cluster_centers_", "RuntimeError", "this estimator is not fitted yet", name)
+    _schema_choice(fields, metric_step, name, context)
+    _schema_choice(fields, init_step, name, context)
+    _typed_need(fields, "labels_", "AttributeError", "'{cls}' object has no attribute 'labels_'", name)
+    var fast = _typed_mode(fields, context)
+    var metric = _schema_text_member(_schema_value(fields, Python.tuple(metric_step[2], 0), name), False)
+    var start = _schema_text_member(_schema_value(fields, Python.tuple(init_step[2], 0), name), False)
+    var centers = _typed_field(fields, "cluster_centers_", name)
+    var labels = _typed_field(fields, "labels_", name)
+    var ints = List[Int]()
+    ints.append(_typed_dim(fields, "cluster_centers_", 0, name, context))
+    ints.append(_typed_dim(fields, "cluster_centers_", 1, name, context))
+    var size = 1
+    for dimension in _schema_shape(_schema_value(fields, PythonObject("labels_"), name), context):  # driver-loop: saved array rank metadata
+        size *= dimension
+    ints.append(size)
+    ints.append(_typed_int(fields, "n_iter_", name, context))
+    var metric_code = Python.tuple(metric_step[2], 1)
+    ints.append(_schema_int(_schema_value(fields, metric_code, name), _schema_label(metric_code), context))
+    var init_code = Python.tuple(init_step[2], 1)
+    ints.append(_schema_int(_schema_value(fields, init_code, name), _schema_label(init_code), context))
+    ints.append(_typed_int(fields, "max_iter", name, context))
+    ints.append(_typed_int(fields, "n_init", name, context))
+    ints.append(_typed_int(fields, "random_state", name, context))
+    var reals = List[Float64]()
+    reals.append(_typed_float(fields, "inertia_", name, context))
+    reals.append(_typed_float(fields, "sum_scale_", name, context))
+    reals.append(_typed_float(fields, "weight_scale_", name, context))
+    reals.append(_typed_float(fields, "tol", name, context))
+    reals.append(_typed_float(fields, "oversampling_factor", name, context))
+    var names: List[String] = ["centers", "init", "labels", "metric"]
+    var values: List[PythonObject] = [centers, start, labels, metric]
+    return _typed_write("kmeans", path, names, values, name, fast, ints, reals, context)
+
+
+def _typed_save_agglomerative(fields: PythonObject, steps: PythonObject, path: PythonObject, name: String,
+                              context: PythonObject) raises -> PythonObject:
+    """AgglomerativeClustering (python/mojolearn/_hierarchy_impl.py):
+    fitted(labels_), need_eq linkage and need_in metric (value, table, words
+    and shown fields read from the registered steps 1 and 2, as the
+    interpreter's arms), need_set _fit_X (step 3), head, metric, x, labels,
+    meta."""
+    var equal_step = _typed_step(steps, 1, "need_eq")
+    var listed_step = _typed_step(steps, 2, "need_in")
+    var stored_step = _typed_step(steps, 3, "need_set")
+    _typed_fitted(fields, "labels_", name)
+    if not _schema_equal(_schema_value(fields, equal_step[1], name), equal_step[2], context):
+        _schema_fail(equal_step[3], _schema_shown(fields, equal_step[4], equal_step[5], name), name)
+    if not py_contains(listed_step[2], _schema_hash_scalar(_schema_value(fields, listed_step[1], name), context)):
+        _schema_fail(listed_step[3], _schema_shown(fields, listed_step[4], listed_step[5], name), name)
+    if not _schema_has(fields, stored_step[1]) or _schema_value(fields, stored_step[1], name) is None:
+        _schema_fail(stored_step[2], stored_step[3], name)
+    var fast = _typed_mode(fields, context)
+    var metric = _typed_text(fields, "metric", name, False)
+    var x = _typed_field(fields, "_fit_X", name)
+    var labels = _typed_field(fields, "labels_", name)
+    var ints = List[Int]()
+    ints.append(_typed_int(fields, "n_clusters_", name, context))
+    ints.append(_typed_int(fields, "n_features_in_", name, context))
+    ints.append(_typed_int(fields, "n_leaves_", name, context))
+    var names: List[String] = ["labels", "metric", "x"]
+    var values: List[PythonObject] = [labels, metric, x]
+    return _typed_write("agglomerative", path, names, values, name, fast, ints, List[Float64](), context)
+
+
+def _typed_save(word: String, model: PythonObject, fields: PythonObject, steps: PythonObject, path: PythonObject,
+                name: String, context: PythonObject) raises -> PythonObject:
     """The core writer the class registered (`native=` word)."""
+    if word == "kmeans":
+        return _typed_save_kmeans(fields, steps, path, name, context)
+    if word == "agglomerative":
+        return _typed_save_agglomerative(fields, steps, path, name, context)
     if word == "logistic":
         return _typed_save_logistic(fields, path, name, context)
     if word == "spectral":
@@ -2014,7 +2111,7 @@ def archive_schema_save(model: PythonObject, path: PythonObject, context: Python
     if writers is not None:
         var word = py_get(writers, owner)
         if word is not None:
-            return _typed_save(String(py=word), admitted, path, String(cls.__name__), context)
+            return _typed_save(String(py=word), model, admitted, steps, path, String(cls.__name__), context)
     # A shallow copy: "choice" steps add derived fields, never to the model.
     var fields = py_call(builtin_types()[].t_dict, admitted)
     _schema_gp_state(fields, steps, context)

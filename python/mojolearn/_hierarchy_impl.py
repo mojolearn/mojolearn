@@ -462,4 +462,4 @@ _native_archive_bridge.register(AgglomerativeClustering, _AGGLOMERATIVE_FORMAT, 
     ("array", "x", "_fit_X"),
     ("array", "labels", "labels_"),
     ("i8", "meta", (("int", "n_clusters_"), ("int", "n_features_in_"), ("int", "n_leaves_"))),
-), host_archive_agglo_metrics=tuple(_ALL_METRICS))
+), native="agglomerative", host_archive_agglo_metrics=tuple(_ALL_METRICS))  # core `native_archive_agglomerative_members`
