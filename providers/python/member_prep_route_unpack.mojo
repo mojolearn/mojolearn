@@ -50,6 +50,7 @@ from core.prep_member import (
     PREP_KIND_ORDINAL, PREP_ORDINAL_PARAM_COUNT, PREP_KIND_ONEHOT, PREP_ONEHOT_PARAM_COUNT, PREP_ONEHOT_ERROR,
     PREP_ONEHOT_IGNORE, PREP_ONEHOT_INFREQUENT, PREP_ONEHOT_WARN, PREP_ENC_TAIL_ORDINAL, PREP_ENC_TAIL_ONEHOT,
     PREP_BLOCK_GROUPS, PREP_BLOCK_INFREQUENT, PREP_KIND_TARGET, PREP_TARGET_PARAM_COUNT, PREP_ENC_TAIL_TARGET,
+    PREP_BLOCK_DROP_IDX,
 )
 from bindings.prep_target_unpack import prep_target_scratch
 from core.prep_member import (
@@ -237,6 +238,120 @@ def prep_sc_scale_state(fields: PythonObject, plan: MemberPlan, d: Int, context:
     _ = mean  # the converted words live past the imports
     _ = std
     _ = spread
+    return call.state
+
+
+def _hvg_raw(value: PythonObject, words: Int) raises -> Int:
+    # The count-data door's `p.own(value, words)` read of a kept-column table (`_hvg_transform`): `words` raw 4-byte
+    # words at the object's address, no conversion (none for 0 words: the stage records nothing). Fewer bytes than
+    # that refuse (the door's run read past them).
+    if words <= 0:
+        return 0
+    var address = Int(py=classical_address(value))
+    if Int(py=value.nbytes) < 4 * words:
+        raise Error("RuntimeError: mojolearn: a fitted attribute does not match the fitted sizes")
+    return address
+
+
+def prep_sc_hvg_state(fields: PythonObject, plan: MemberPlan, d: Int, k: Int, csr: Bool,
+    context: PythonObject) raises -> Int:
+    """HighlyVariableGenes' state imported ONCE (lane pyout-w6-L6d, a transform's MISS): the kept-column table the
+    door's `_hvg_transform` read for this X (`_keep_inv`'s d words for a CSR X, else `_keep_idx`'s k words: raw,
+    `_hvg_raw`, in the door's read), and the other table when it is usable (read by a later transform of the other
+    form; an empty block otherwise, never refused here: the member's transform refuses a table shorter than its
+    read). `k` is the n_highly_variable_ the door read first, `d` X's width (checked by the door). The caller keeps
+    the two field objects pinned by its owner (they stay in the fields: case (b) of the hold recipe), or frees."""
+    var idx_obj = PythonObject(None)
+    var inv_obj = PythonObject(None)
+    var idx_at = 0
+    var inv_at = 0
+    var idx_words = 0
+    var inv_words = 0
+    if csr:
+        inv_obj = fields["_keep_inv"]
+        inv_at = _hvg_raw(inv_obj, d)
+        inv_words = d
+        try:
+            idx_obj = py_get(fields, "_keep_idx")
+            idx_at = _hvg_raw(idx_obj, k)
+            idx_words = k
+        except:
+            idx_at = 0
+            idx_words = 0
+    else:
+        idx_obj = fields["_keep_idx"]
+        idx_at = _hvg_raw(idx_obj, k)
+        idx_words = k
+        try:
+            inv_obj = py_get(fields, "_keep_inv")
+            inv_at = _hvg_raw(inv_obj, d)
+            inv_words = d
+        except:
+            inv_at = 0
+            inv_words = 0
+    var scalars: List[Float64] = [Float64(d), Float64(k)]
+    var call = member_new(plan)
+    try:
+        call.flags = 0
+        call.block = PREP_BLOCK_INFREQUENT
+        call.x = MemberMatrix(idx_at, 1, idx_words)
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        call.block = PREP_BLOCK_DROP_IDX
+        call.x = MemberMatrix(inv_at, 1, inv_words)
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        call.block = MEMBER_BLOCK_SCALARS
+        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
+        call.flags = MEMBER_IMPORT_DONE
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    except error:
+        member_free(plan, call)
+        raise error
+    _ = len(scalars)
+    _ = idx_obj  # the tables' words live past the imports
+    _ = inv_obj
+    return call.state
+
+
+def prep_sc_regress_state(fields: PythonObject, plan: MemberPlan, d: Int, k: Int, context: PythonObject) raises -> Int:
+    """RegressOut's state imported ONCE (lane pyout-w6-L6d, a transform's MISS): covariate_mean_,
+    covariate_scale_, mean_ and `_coef` as the count-data door's `_regress_transform` read them
+    (`prep_fitted_vector`, in that order), their sizes refused in the door's words (k, k, X's width `d`, k x d;
+    `k` the n_covariates_ the door read and matched against the covariates). coef_ is not read by a transform. The
+    caller frees the state, or keeps it."""
+    var cm = prep_fitted_vector(fields["covariate_mean_"], context)
+    var cs = prep_fitted_vector(fields["covariate_scale_"], context)
+    var xm = prep_fitted_vector(fields["mean_"], context)
+    var coef = prep_fitted_vector(fields["_coef"], context)
+    if Int(py=cm.size) != k or Int(py=cs.size) != k or Int(py=xm.size) != d or Int(py=coef.size) != k * d:
+        raise Error("RuntimeError: RegressOut's fitted arrays do not match n_covariates_ and n_features_in_")
+    var scalars: List[Float64] = [Float64(d), Float64(k)]
+    var call = member_new(plan)
+    try:
+        call.flags = 0
+        call.block = PREP_BLOCK_CENTER
+        call.x = MemberMatrix(Int(py=classical_address(cm)), 1, k)
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        call.block = PREP_BLOCK_SCALE
+        call.x = MemberMatrix(Int(py=classical_address(cs)), 1, k)
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        call.block = PREP_BLOCK_EXTRA
+        call.x = MemberMatrix(Int(py=classical_address(xm)), 1, d)
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        call.block = PREP_BLOCK_ANCHOR
+        call.x = MemberMatrix(Int(py=classical_address(coef)), 1, k * d)
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        call.block = MEMBER_BLOCK_SCALARS
+        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
+        call.flags = MEMBER_IMPORT_DONE
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    except error:
+        member_free(plan, call)
+        raise error
+    _ = len(scalars)
+    _ = cm  # the converted words live past the imports
+    _ = cs
+    _ = xm
+    _ = coef
     return call.state
 
 

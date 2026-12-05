@@ -18,7 +18,6 @@ uncentred scale, the column selection); a CSR input is never densified without s
 result is dense by its arithmetic (the centred scale refuses, the regression returns its dense residuals as
 documented).
 """
-from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem, py_contains
@@ -30,30 +29,32 @@ from bindings.admitted_input_unpack import classical_view
 from bindings.family_common_pack import family_array
 from bindings.scaler_door_unpack import _ptr
 from bindings.x_prep_native_owner_door import xprep_values
-from bindings.p3_prep_fitted_unpack import prep_fitted_vector
 from bindings.classical_labels_door import classical_encode_labels
 from bindings.prep_classify_common_door import is_sparse, _i32_vector
 from bindings.admitted_input_unpack import admit_x
-from bindings.prep_encode_native_door import EncProg, _take1, _take2
+from bindings.prep_encode_native_door import EncProg
 # Lane pyout-w5-L6 (wave 5b): the CSR result PACK leaf, and the public adapter of Log1pTransformer /
-# ArcsinhTransformer over the Prep member kind 13.
-from bindings.prep_scprep_pack import _i32_out, _copy_i32, _csr_matrix
+# ArcsinhTransformer over the Prep member kind 13. Lane pyout-w6-L6d: `_take1`, `_take2`, `_copy_i32` and
+# `_csr_matrix` no longer read here (the last readers, HighlyVariableGenes' PACKs, are its adapter's).
+from bindings.prep_scprep_pack import _i32_out
 from bindings.prep_scprep_unpack import _repr, _float
 from providers.python.prep_sc_pointwise_public_door import sc_pointwise_public_fit, sc_pointwise_public_apply
 # Lane pyout-w6-L6c: TotalCountNormalizer is the public adapter over the Prep member kind 14.
 from providers.python.prep_sc_rowtotal_public_door import sc_rowtotal_public_fit, sc_rowtotal_public_transform
 # Lane pyout-w6-L6c: ClippedStandardScaler is the public adapter over the Prep member kind 15.
 from providers.python.prep_sc_scale_public_door import sc_scale_public_fit, sc_scale_public_transform
+# Lane pyout-w6-L6d: RegressOut is the public adapter over the Prep member kind 16 (the regression stages and
+# `prep_fitted_vector`, read only by its fit / transform here, are the member's and the adapter's imports now).
+from providers.python.prep_sc_regress_public_door import sc_regress_public_fit, sc_regress_public_transform
 from core.prep_member import PREP_SC_LOG1P, PREP_SC_ASINH
 from bindings.prep_stateless_route_unpack import stateless_entries
-from bindings.prep_scprep_run import (
-    SpInput, HvgDispersion, HvgV3Loess, HvgV3Select,
-    RegressFit, RegressApply, gene_blocks_begin,
-    col_moments_stage, col_clipped_stage, hvg_dispersion_stage, hvg_v3_loess_stage, hvg_v3_select_stage, keep_stage, select_dense_stage,
-    select_csr_stage, regress_fit_stage, regress_apply_stage, SP_DEFAULT_BINS,
-)
+# Lane pyout-w6-L6d: HighlyVariableGenes is the public adapter over the Prep member kind 17 (its stage builders are
+# the member's imports now; this door keeps `SpInput` for `_SpX.own`, which bindings/prep_markers_native_door.mojo
+# calls).
+from providers.python.prep_sc_hvg_public_door import sc_hvg_public_fit, sc_hvg_public_transform
+from bindings.prep_scprep_run import SpInput
 # Lane pyout-w5-L6 (wave 5b): `log1p_stage` / `asinh_stage` run in the Prep member (kind 13) now.
-from x_prep.sc_prep import SP_PRE_NONE, SP_PRE_EXPM1, SP_SEURAT, SP_CELL_RANGER, SP_SEURAT_V3
+from x_prep.sc_prep import SP_SEURAT, SP_CELL_RANGER, SP_SEURAT_V3
 from std.python._cpython import GILReleased
 from bindings.arena_scope_door import arena_scope_object, arena_scope_publish, arena_scope_word, arena_unpin_all
 from bindings.arena_cache_run import ArenaCacheReleased, arena_scope_new, arena_scope_close
@@ -113,8 +114,8 @@ def _not_fitted(model: PythonObject, fields: PythonObject) raises:
         raise Error("RuntimeError: mojolearn: this " + _name(model) + " instance is not fitted yet")
 
 
-def _region(entries: PythonObject) raises -> Bool:
-    return py_get(entries, "x_prep_run_out") is not None
+# Lane pyout-w6-L6d: `_region` deleted (its last reader, HighlyVariableGenes' dense transform, runs in the Prep
+# member, which reads the route's PREP_ROUTE_OUT; rg: no other caller of this module's `_region`).
 
 
 def _mode(context: PythonObject) raises -> PythonObject:
@@ -220,31 +221,12 @@ def _check_width(model: PythonObject, fields: PythonObject, x: _SpX, b: PythonOb
                     + " was fitted with " + String(py_call(b.str, fitted)))
 
 
-def _arena(ran: PythonObject) raises -> Int:
-    """The address of a run's host arena."""
-    return Int(py=ran[0][1])
-
-
 # Lane pyout-w6-L6c: `_word` deleted (its one reader, TotalCountNormalizer's median, is the Prep member's now; rg:
 # no other reader of this module's `_word`).
-
-
-def _iword(ran: PythonObject, offset: Int) raises -> Int:
-    return Int(_I32P(unsafe_from_address=_arena(ran))[offset])
-
-
-# Lane pyout-w5-L6 (wave 5b): `_i32_out`, `_copy_i32` and `_csr_matrix` moved unchanged to
-# bindings/prep_scprep_pack.mojo (imported back): the pointwise pair's public adapter builds a CSR result with them.
-
-
-def _take_i32(ran: PythonObject, offset: Int, count: Int, context: PythonObject) raises -> PythonObject:
-    """`count` int words of a run's host arena as an int32 Array."""
-    var result = _i32_out(count, context)
-    if count > 0:
-        var dest = _I32P(unsafe_from_address=Int(py=classical_address(result)))
-        unsafe_memcpy(dest=dest, src=_I32P(unsafe_from_address=_arena(ran)) + offset, count=count)
-    _ = ran
-    return result
+# Lane pyout-w6-L6d: `_arena`, `_iword` and `_take_i32` deleted: their last readers (HighlyVariableGenes' fit PACK
+# and CSR transform) are the Prep member's and its adapter's (providers/python/prep_sc_hvg_public_door.mojo
+# `_arena_i32`, the same copy); rg: no other caller. `_i32_out` (bindings/prep_scprep_pack.mojo) stays imported for
+# `_column_indices` and the Scrublet genes.
 
 
 # Lane pyout-w6-L6c: `_csr_same_structure` and `_dense_or_csr` deleted: their readers (TotalCountNormalizer,
@@ -579,89 +561,28 @@ def _hvg_fit(model: PythonObject, args: PythonObject, keep_x: Bool, mut scope: P
             raise Error("ValueError: X has " + String(x.n) + " rows but y (the batches) has " + String(labels.n))
         codes = labels.codes
         batches = Int(py=py_call(b.len, labels.classes))
-    var d = x.d
-    var out_context = context["output_context"]
-    if flavor != SP_SEURAT_V3:
-        var pre = SP_PRE_EXPM1 if flavor == SP_SEURAT else SP_PRE_NONE
-        # one program: X and the batch codes once, the moments of every gene block, the dispersion stages on them
-        var p = EncProg()
-        var xin = x.own(p)
-        var co = p.own(codes, x.n) if codes is not None else -1
-        var blk = gene_blocks_begin(p.prog, xin, co, batches)
-        var mo = col_moments_stage(p.prog, blk, pre, False)
-        var plan = hvg_dispersion_stage(p.prog, HvgDispersion(d, batches, flavor,
-                                                              n_bins if flavor == SP_SEURAT else 20, mo,
-                                                              mo + batches * d, n_top, cuts^))
-        var keep = keep_stage(p.prog, d, plan.hv)
-        var ran = p.run(entries, context, model)
-        py_setitem(fields, "means_", _take1(ran, plan.means, d, context))
-        py_setitem(fields, "dispersions_", _take1(ran, plan.disp, d, context))
-        py_setitem(fields, "dispersions_norm_", _take1(ran, plan.disp_norm, d, context))
-        py_setitem(fields, "highly_variable_", _take_i32(ran, plan.hv, d, context))
-        py_setitem(fields, "highly_variable_nbatches_",
-                   _take_i32(ran, plan.nbatches, d, context) if plan.nbatches >= 0 else PythonObject(None))
-        _keep_fields(fields, ran, keep.idx, keep.inv, keep.count, d, context)
-        _ = p^
-    else:
-        # one program: X and the batch codes once; the moments (the batches, then the whole-data segment), the
-        # loess and the clip values, the clipped sums of every gene block, the selection
-        var p = EncProg()
-        var xin = x.own(p)
-        var co = p.own(codes, x.n) if codes is not None else -1
-        var blk = gene_blocks_begin(p.prog, xin, co, batches)
-        var segments = batches + 1
-        var mo = col_moments_stage(p.prog, blk, SP_PRE_NONE, True)
-        var vo = mo + segments * d
-        var lp = hvg_v3_loess_stage(p.prog, HvgV3Loess(d, batches, mo, vo, blk.start, span))
-        var so = col_clipped_stage(p.prog, blk, lp.clip)
-        var sel = hvg_v3_select_stage(p.prog, HvgV3Select(d, batches, mo, lp.regstd, so, so + batches * d,
-                                                          lp.ncnt, n_top))
-        var keep = keep_stage(p.prog, d, sel.hv)
-        var ran2 = p.run(entries, context, model)
-        # the whole-data moments (the segment after the batches)
-        py_setitem(fields, "means_", _take1(ran2, mo + batches * d, d, context))
-        py_setitem(fields, "variances_", _take1(ran2, vo + batches * d, d, context))
-        py_setitem(fields, "variances_norm_", _take1(ran2, sel.varnorm, d, context))
-        py_setitem(fields, "highly_variable_rank_", _take1(ran2, sel.rank, d, context))
-        py_setitem(fields, "highly_variable_nbatches_", _take_i32(ran2, sel.nbatches, d, context))
-        py_setitem(fields, "highly_variable_", _take_i32(ran2, sel.hv, d, context))
-        _keep_fields(fields, ran2, keep.idx, keep.inv, keep.count, d, context)
-        _ = p^
-    py_setitem(fields, "n_features_in_", d)
-    py_setitem(fields, "numeric_mode_", mode)
+    # Lane pyout-w6-L6d: the flavor's one program (seurat / cell_ranger: the batch moments and the dispersion stages;
+    # seurat_v3: the moments with the whole-data segment, the loess, the clipped sums, the selection; then the
+    # kept-column tables) and the PACK are the Prep member's (kind 17) through the public adapter
+    # (providers/python/prep_sc_hvg_public_door.mojo); the reads and refusals above stay here, in their order.
+    sc_hvg_public_fit(model, flavor, n_top, n_bins, span, cuts, batches, codes, x.csr, x.n, x.d, x.nnz, x.values,
+                      x.indptr, x.indices, x.data, entries, mode, context)
+    _ = codes
     return x^
 
 
-def _keep_fields(fields: PythonObject, ran: PythonObject, idx: Int, inv: Int, count: Int, d: Int,
-                 context: PythonObject) raises:
-    var k = _iword(ran, count)
-    py_setitem(fields, "n_highly_variable_", k)
-    py_setitem(fields, "_keep_idx", _take_i32(ran, idx, max(k, 1), context))
-    py_setitem(fields, "_keep_inv", _take_i32(ran, inv, d, context))
+# Lane pyout-w6-L6d: `_keep_fields` deleted (its PACK of n_highly_variable_ / `_keep_idx` / `_keep_inv` is the
+# HighlyVariableGenes adapter's `_pack_fit`; rg: no other caller).
 
 
 def _hvg_transform(model: PythonObject, x: _SpX, entries: PythonObject, context: PythonObject) raises -> PythonObject:
     var fields = py_fields(model)
     var k = Int(py=fields["n_highly_variable_"])
-    var p = EncProg()
-    var xin = x.own(p)
-    if x.csr:
-        var io = p.own(fields["_keep_inv"], x.d)
-        var plan = select_csr_stage(p.prog, xin, io)
-        var ran = p.run(entries, context, model)
-        var nnz = _iword(ran, plan.indptr + x.n)
-        var data = _take1(ran, plan.data, nnz, context) if nnz > 0 else classical_typed(Python.tuple(0), "<f4",
-                                                                                         context["output_context"])
-        var result = _csr_matrix(x.cls, data, _take_i32(ran, plan.indices, nnz, context),
-                                 _take_i32(ran, plan.indptr, x.n + 1, context), x.n, k)
-        _ = p^
-        return result
-    var io = p.own(fields["_keep_idx"], max(k, 1))
-    var o = select_dense_stage(p.prog, xin, io, k, _region(entries))
-    var ran = p.run(entries, context, model)
-    var result = _take2(ran, o, x.n, k, context)
-    _ = p^
-    return result
+    # Lane pyout-w6-L6d: the Prep member (kind 17) through the public adapter, which reads `_keep_idx` / `_keep_inv`
+    # (the hold's keys; on a miss the table this X reads, as this door's run read the field) and runs
+    # `select_dense_stage` / `select_csr_stage`.
+    return sc_hvg_public_transform(model, k, x.csr, x.n, x.d, x.nnz, x.values, x.indptr, x.indices, x.data, x.cls,
+                                   entries, context)
 
 
 # ---------------------------------------------------------------- RegressOut
@@ -688,30 +609,17 @@ struct _Cov(Movable):
 
 
 def _regress_fit(model: PythonObject, args: PythonObject, residuals: Bool, b: PythonObject, context: PythonObject) raises -> PythonObject:
-    var fields = py_fields(model)
     var mode = _mode(context)
     var entries = stateless_entries(model, mode, context)
     var x = _SpX(args[0], entries, b, context)
     var cov = _Cov(args[1], x.n, entries, b, context)
-    var p = EncProg()
-    var xin = x.own(p)
-    var co = p.own_x(cov.values)
-    var plan = regress_fit_stage(p.prog, RegressFit(xin^, co, cov.k, residuals, _region(entries)))
-    var ran = p.run(entries, context, model)
-    py_setitem(fields, "covariate_mean_", _take1(ran, plan.cmean, cov.k, context))
-    py_setitem(fields, "covariate_scale_", _take1(ran, plan.cstd, cov.k, context))
-    py_setitem(fields, "mean_", _take1(ran, plan.xmean, x.d, context))
-    py_setitem(fields, "coef_", _take2(ran, plan.coef, cov.k, x.d, context))
-    py_setitem(fields, "_coef", _take1(ran, plan.coef, cov.k * x.d, context))
-    py_setitem(fields, "n_covariates_", cov.k)
-    py_setitem(fields, "n_features_in_", x.d)
-    py_setitem(fields, "numeric_mode_", mode)
-    var result = model
-    if residuals:
-        result = _take2(ran, plan.out, x.n, x.d, context)
+    # Lane pyout-w6-L6d: the program (`regress_fit_stage`, the residuals chained for fit_transform) and the PACK are
+    # the Prep member's (kind 16) through the public adapter (providers/python/prep_sc_regress_public_door.mojo), the
+    # covariates record its second gathered input; X's and the covariates' admissions and refusals stay here.
+    var result = sc_regress_public_fit(model, x.csr, x.n, x.d, x.nnz, x.values, x.indptr, x.indices, x.data, x.cls,
+                                       cov.values, cov.k, entries, residuals, mode, context)
     _ = cov^
     _ = x^
-    _ = p^
     return result
 
 
@@ -726,29 +634,13 @@ def _regress_transform(model: PythonObject, args: PythonObject, b: PythonObject,
     if cov.k != k:
         raise Error("ValueError: the covariates have " + String(cov.k) + " columns, RegressOut was fitted with "
                     + String(k))
-    var cm = prep_fitted_vector(fields["covariate_mean_"], context)
-    var cs = prep_fitted_vector(fields["covariate_scale_"], context)
-    var xm = prep_fitted_vector(fields["mean_"], context)
-    var coef = prep_fitted_vector(fields["_coef"], context)
-    if Int(py=cm.size) != k or Int(py=cs.size) != k or Int(py=xm.size) != x.d or Int(py=coef.size) != k * x.d:
-        raise Error("RuntimeError: RegressOut's fitted arrays do not match n_covariates_ and n_features_in_")
-    var p = EncProg()
-    var xin = x.own(p)
-    var co = p.own_x(cov.values)
-    var cmo = p.own(cm, k)
-    var cso = p.own(cs, k)
-    var xmo = p.own(xm, x.d)
-    var cfo = p.own(coef, k * x.d)
-    var request = RegressApply(xin^, co, k, cmo, cso, xmo, cfo, _region(entries))
-    var o = regress_apply_stage(p.prog, request)
-    var ran = p.run(entries, context, model)
-    var result = _take2(ran, o, x.n, x.d, context)
-    _ = cm
-    _ = cs
-    _ = xm
-    _ = coef
+    # Lane pyout-w6-L6d: the Prep member (kind 16) through the public adapter, which reads covariate_mean_,
+    # covariate_scale_, mean_ and `_coef` (the hold's keys; on a miss this door's conversions and size refusal, in
+    # order) and runs `regress_apply_stage` with the covariates record as its second gathered input.
+    var result = sc_regress_public_transform(model, x.csr, x.n, x.d, x.nnz, x.values, x.indptr, x.indices, x.data,
+                                             x.cls, cov.values, k, entries, context)
     _ = cov^
-    _ = p^
+    _ = x^
     return result
 
 

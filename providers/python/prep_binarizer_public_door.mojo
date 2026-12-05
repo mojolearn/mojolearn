@@ -40,11 +40,11 @@ from core.member_abi import (
     member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_SCOPE_NONE, MEMBER_DST_ARENA,
 )
 from core.member_families import MEMBER_FAMILY_PREP
-from core.prep_member import PREP_KIND_BINARIZER, PREP_ROUTE_RANGES, PrepDstArena, prep_dst_arena
+from core.prep_member import PREP_KIND_BINARIZER, PREP_ROUTE_RANGES, PrepDstArena, prep_dst_arena, PREP_CSR_PINS
 from providers.python.member_prep_route_unpack import prep_stateless_admit_on, prep_stateless_state
 from bindings.x_prep_native_owner_door import xprep_values
 from bindings.classical_arrays_door import classical_address
-from core.member_abi import MEMBER_I64
+from core.member_abi import MEMBER_I64, MEMBER_X_CSR
 
 
 struct _BinarizerX(Movable):
@@ -117,6 +117,40 @@ def prep_stateless_member_call(plan: MemberPlan, mut call: MemberCall, operation
     finally:
         if token != 0:
             member_pin_return(token, 1 - member_pin_settle(call))
+
+
+def prep_csr_member_call(plan: MemberPlan, mut call: MemberCall, operation: Int, n: Int, d: Int, nnz: Int,
+    indptr: PythonObject, indices: PythonObject, data: PythonObject, run: PythonObject) raises:
+    """RUN of one count-data Prep member operation over the count-data door's admitted CSR X (lane pyout-w6-L6d)
+    with the GIL released: the request block (core/prep_member.mojo `_ScX`: [indptr, indices, data, nnz], owners
+    1..3, read in place) and, on a range-runner image inside the thread's resident scope, one reference on each of
+    the three buffers' objects (PREP_CSR_PINS: words 4..6; the member writes words 7..9 when its cache kept one), as
+    the door's run kept each buffer resident pinning its object; every reference no cache took is returned after
+    the call, returned or raised. The scope is read once. (It replaced `prep_stateless_member_call` for a CSR X,
+    which pinned `data` as X's `call.pin`: a word no CSR kind reads.)"""
+    var block: List[Int] = [Int(py=classical_address(indptr)), Int(py=classical_address(indices)),
+                            Int(py=classical_address(data)), nnz, 0, 0, 0, 0, 0, 0]
+    call.flags |= MEMBER_X_CSR
+    call.x = MemberMatrix(Int(block.unsafe_ptr()), n, d)
+    call.row_index = MemberMatrix()
+    call.scope = MEMBER_SCOPE_NONE
+    call.pin = 0
+    if (plan.route.flags & PREP_ROUTE_RANGES) != 0:
+        var scope = _scope_word(run)
+        if scope >= 0:
+            call.scope = scope
+            block[4] = member_pin_take(indptr, 1)
+            block[5] = member_pin_take(indices, 1)
+            block[6] = member_pin_take(data, 1)
+            call.flags |= PREP_CSR_PINS
+    try:
+        with GILReleased(Python()):
+            _ = member_call(plan.member, operation, call)
+    finally:
+        for i in range(3):  # small-loop(pins: the CSR buffers' three tokens)
+            if block[4 + i] != 0:
+                member_pin_return(block[4 + i], 0 if block[7 + i] != 0 else 1)
+    _ = len(block)  # the request block lives past the RUN
 
 
 def _threshold(fields: PythonObject) raises -> Float64:

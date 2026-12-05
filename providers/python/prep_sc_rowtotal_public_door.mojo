@@ -59,7 +59,9 @@ from core.prep_member import (
     PREP_BLOCK_CENTER, prep_sc_rowtotal_fit_dst_words, prep_sc_rowtotal_dst_words, prep_sc_pointwise_in_region,
 )
 from providers.python.member_prep_route_unpack import prep_route_admit, prep_sc_rowtotal_state
-from providers.python.prep_binarizer_public_door import prep_record_x, prep_stateless_member_call
+from providers.python.prep_binarizer_public_door import (
+    prep_record_x, prep_stateless_member_call, prep_csr_member_call,
+)
 
 
 def _words(median: Bool, target: Float64, rule: Bool, frac: Float64, form: Int) -> List[Float64]:
@@ -153,15 +155,10 @@ def _empty(csr: Bool, n: Int, d: Int, indptr: PythonObject, indices: PythonObjec
 
 def _run(plan: MemberPlan, mut call: MemberCall, operation: Int, csr: Bool, n: Int, d: Int, nnz: Int,
     values: PythonObject, indptr: PythonObject, indices: PythonObject, data: PythonObject, run: PythonObject) raises:
-    # RUN one member operation over the door's admitted X (the CSR buffers as the four-word request block, read in
-    # place: owners 1..3).
+    # RUN one member operation over the door's admitted X (the CSR buffers as the request block, read in place:
+    # owners 1..3, kept resident in a scope with their pins: `prep_csr_member_call`, lane pyout-w6-L6d).
     if csr:
-        var block: List[Int] = [Int(py=classical_address(indptr)), Int(py=classical_address(indices)),
-                                Int(py=classical_address(data)), nnz]
-        call.flags |= MEMBER_X_CSR
-        prep_stateless_member_call(plan, call, operation, MemberMatrix(Int(block.unsafe_ptr()), n, d), MemberMatrix(),
-                                   data, run)
-        _ = len(block)  # the request block lives past the RUN
+        prep_csr_member_call(plan, call, operation, n, d, nnz, indptr, indices, data, run)
     else:
         var x = prep_record_x(values)
         prep_stateless_member_call(plan, call, operation, x.x, x.row_index, x.record[1], run)
