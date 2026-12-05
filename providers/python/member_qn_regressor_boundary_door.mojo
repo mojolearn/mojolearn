@@ -346,6 +346,14 @@ def qn_public_fit(model: PythonObject, args: PythonObject, context: PythonObject
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (lane R3-LIN): every object named after the window is named on the raise edge too,
+        # so none is released inside it, without the GIL
+        _ = fields
+        _ = routed
+        _ = x
+        _ = view
+        _ = target
+        _ = weights
         member_free(plan, call)
         raise error^
     _ = _qn_pack_views(model, fields, context, plan, call.state, routed.owner, copied, True)
@@ -408,8 +416,15 @@ def qn_public_predict(model: PythonObject, source: PythonObject, context: Python
         call.x = MemberMatrix(Int(py=classical_address(x)), rows, cols)
         call.dst = MemberMatrix(Int(py=classical_address(result)), rows, 1)
         var py = Python()
-        with GILReleased(py):
-            _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+        try:
+            with GILReleased(py):
+                _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+        except error:
+            # THE SAFETY RULES 1 (lane R3-LIN): the keeper and the arrays named past the window on the raise edge too
+            _ = x
+            _ = held.keeper
+            _ = result
+            raise error^
     _ = x
     _ = held.keeper
     return result

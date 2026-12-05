@@ -334,6 +334,12 @@ def xl_cd_public_fit(model: PythonObject, args: PythonObject, entries: XLinearOp
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (lane R3-LIN): every object named after the window is named on the raise edge too,
+        # so none is released inside it, without the GIL
+        _ = x
+        _ = target
+        _ = sw_keep
+        _ = fields
         member_free(plan, call)
         raise error^
     _ = x
@@ -401,8 +407,15 @@ def xl_cd_public_predict(model: PythonObject, source: PythonObject, entries: XLi
     call.dst = MemberMatrix(labels_address(prediction), x.rows, 1)
     call.flags = MEMBER_X_F_ORDER
     var py = Python()
-    with GILReleased(py):
-        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    try:
+        with GILReleased(py):
+            _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    except error:
+        # THE SAFETY RULES 1 (lane R3-LIN): the keeper and every array named past the window on the raise edge too
+        _ = x
+        _ = held.keeper
+        _ = prediction
+        raise error^
     _ = x
     _ = held.keeper
     return prediction
