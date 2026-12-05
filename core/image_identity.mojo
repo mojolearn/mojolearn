@@ -101,6 +101,19 @@ struct ImageIdentity(Copyable, Defaultable, Movable):
         self.providers = List[ImageProvider]()
 
 
+struct ImageIdentityRegistry(Defaultable, Movable):
+    var synchronization: List[Int64]
+    var records: List[ImageIdentity]
+
+    def __init__(out self):
+        # Side-effect free even when the slot's first creation races (core/shared_slot.mojo).
+        self.synchronization = List[Int64](length=1, fill=0)
+        self.records = List[ImageIdentity]()
+
+
+comptime IMAGE_IDENTITY_REGISTRY = SharedSlot[ImageIdentityRegistry, "MojolearnImageIdentityV1", 1]
+
+
 def image_identity_gpu(stems: String) -> ImageIdentity:
     """An image whose vendor exports are `entry_vendor` (COMPILED_VENDOR) and mode exports GLOBAL_NUMERIC_MODE."""
     return ImageIdentity(False, stems)
@@ -244,19 +257,6 @@ def image_identity_provider_words(module: Int, factory: String, abi: String) -> 
 def image_identity_provider_entry(words: ImageProviderWords) -> NativeDescriptorCall:
     """The table entry a found factory's capsule points at (what `PyCapsule_GetPointer` returns, read)."""
     return MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=words.table)[0]
-
-
-struct ImageIdentityRegistry(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var records: List[ImageIdentity]
-
-    def __init__(out self):
-        # Side-effect free even when the slot's first creation races (core/shared_slot.mojo).
-        self.synchronization = List[Int64](length=1, fill=0)
-        self.records = List[ImageIdentity]()
-
-
-comptime IMAGE_IDENTITY_REGISTRY = SharedSlot[ImageIdentityRegistry, "MojolearnImageIdentityV1", 1]
 
 
 def image_identity_publish(var record: ImageIdentity) raises:
