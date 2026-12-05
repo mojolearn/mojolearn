@@ -152,6 +152,10 @@ struct ParallelForestOwner(Movable, Writable):
         self.write_to(writer)
 
 
+# STATE 2026-12-04 (lanes MG, MG2): the cooperative owners that are family operations
+# (`_cooperative_run`) and the direct route now call their owner by a static call of its family's
+# dispatcher (bindings/parallel_owner_door.mojo), not `family_call`; `_run` (owners with their own compiled
+# entry) and the shard route still cross by `family_call`. The member reasoning below is unchanged.
 # THE MEMBER ABI AND THIS DOOR (lane pools-frame, 2026-11-21; MEMBER-ABI-V2
 # "RECIPE FOR A CALLER" and its "Not covered" terms). The three `family_call`
 # sites below (`_run`: `family_par_run`; the direct route: `family_km_par_*`,
@@ -470,7 +474,17 @@ def parallel_public_operation(model: PythonObject, packed: PythonObject, context
     var result = PythonObject(None)
     var route = public_route_code(String(py_item(spec, nk[].k_route)))
     if route == PUBLIC_ROUTE_DIRECT:
-        result = family_call(_entry(py_item(meta, nk[].k_family)), model, owner_op, owner_args, context)
+        # The direct owners (`family_chol_par_*`, `family_km_par_*`: they bind the plan in their own binding) by
+        # the same static call of their family's dispatcher (lane MG2, 2026-12-04). It was a PyObject_Call of
+        # `classical_native_call`, which forwarded the same tuple to the linalg / kernel family entry
+        # (bindings/classical_native_pack.mojo `classical_family_door_call`), whose steps were the operation
+        # lookup, `classical_family_admit` of this same model (already admitted by the entry that reached this
+        # door) and `family_linalg_operation_routed` / `family_operation_routed`, the dispatchers
+        # `family_par_named_owner` picks by the table's door word; an error is mapped by the same
+        # `classical_python_error` over the same context dict. The owners' member packs allocate the held owner
+        # type here as they did there: one type object per interpreter, registered by the runtime classical host
+        # whose `classical_native_call` is the only way into this door (pyout-w6-MG-RESULT.md, O1).
+        result = family_par_named_owner(model, owner_op, owner_args, context)
     elif route == PUBLIC_ROUTE_SHARD:
         result = family_call(_entry(py_item(meta, nk[].k_shard)), owner_op, owner_args)
     else:

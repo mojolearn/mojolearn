@@ -484,7 +484,6 @@ def fit_cholesky(estimator, A, *, devices=(0,)):
     estimator
         The same estimator, fitted, equal to a one-GPU ``estimator.fit(...)``.
     """
-    # py-out-owed: bindings/parallel_public_native_door.mojo:471 the direct route reaches its owner through the family entry by a PyObject_Call (family_call)
     return _FAMILY(estimator, 'family_par_public', ('fit_cholesky', (A, devices)), _FAMILY_CONTEXT)
 
 
@@ -505,7 +504,6 @@ def solve_cholesky(estimator, B, *, devices=(0,)):
     Array
         Equal to ``estimator.solve(B)``.
     """
-    # py-out-owed: bindings/parallel_public_native_door.mojo:471 the direct route reaches its owner through the family entry by a PyObject_Call (family_call)
     return _FAMILY(estimator, 'family_par_public', ('solve_cholesky', (B, devices)), _FAMILY_CONTEXT)
 
 
@@ -530,7 +528,6 @@ def fit_kernel_method(estimator, X, y=None, *, devices=(0,)):
     estimator
         The same estimator, fitted, equal to a one-GPU ``estimator.fit(...)``.
     """
-    # py-out-owed: bindings/parallel_public_native_door.mojo:471 the direct route reaches its owner through the family entry by a PyObject_Call (family_call)
     return _FAMILY(estimator, 'family_par_public', ('fit_kernel_method', (X, y, devices)), _FAMILY_CONTEXT)
 
 
@@ -551,7 +548,6 @@ def apply_kernel_method(estimator, X, *, devices=(0,)):
     Array
         Equal to ``estimator.predict(X)`` or ``estimator.transform(X)``.
     """
-    # py-out-owed: bindings/parallel_public_native_door.mojo:471 the direct route reaches its owner through the family entry by a PyObject_Call (family_call)
     return _FAMILY(estimator, 'family_par_public', ('apply_kernel_method', (X, devices)), _FAMILY_CONTEXT)
 
 
