@@ -92,7 +92,10 @@ from core.prep_member import (
     PREP_KIND_LABEL, PREP_LABEL_PARAM_COUNT, PREP_LABEL_PRESENT, PREP_LABEL_INTS, PREP_LABEL_WORDS, PREP_LABEL_TEXT,
     PREP_LABEL_OBJECT, PREP_LABEL_TABLE_LAYOUT, PREP_BLOCK_CENTER, PREP_BLOCK_SCALE, PREP_BLOCK_EXTRA, PREP_BLOCK_ANCHOR,
     prep_label_fit_layout, prep_label_transform_layout, prep_label_inverse_layout, prep_label_list_layout,
+    PREP_LABEL_BINARIZE, PREP_LABEL_INDICATOR, PREP_LABEL_CODES, PREP_LABEL_UNBINARIZE, PREP_LABEL_GATHER,
+    prep_label_binarize_layout, prep_label_unbinarize_layout,
 )
+from providers.python.prep_binarizer_public_door import prep_record_x
 
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -368,11 +371,8 @@ def _label_classes_of(ran: PythonObject, lb: LabelBuf, u: Int, k: Int, context: 
     return LabelFit(classes, cats, PythonObject(None), array)
 
 
-def _fit_array(fit: LabelFit, context: PythonObject) raises -> PythonObject:
-    # `classes_`: the device route's native array, else `_classes_array`.
-    if fit.array is not None:
-        return fit.array
-    return _classes_array(fit.classes, context)
+# Lane L6f: `_fit_array` deleted with its last caller (LabelBinarizer's fit now runs `_le_fit_state`); recoverable
+# at 774fab9e82.
 
 
 def _label_present_enabled(mode: PythonObject, entries: PythonObject) raises -> Bool:
@@ -724,26 +724,8 @@ def _text_labels(y: PythonObject, context: PythonObject, mut table: StrTable) ra
     return True
 
 
-def _text_fit(table: StrTable, context: PythonObject) raises -> LabelFit:
-    """`_label_classes` of a 'U' label vector and its codes: the ORDER RULE
-    for str labels (the distinct values in code-point order), ONE str per
-    distinct class, each label's int32 code written natively. The labels are
-    hashed across the host pool and only the distinct classes are sorted
-    (bindings/str_labels_native.mojo `str_unique_into`); the former route
-    merge-sorted all n labels on one thread."""
-    var n = len(table.starts)
-    # lane fix-output-zero-fill (2026-11-14): unfilled; str_unique_into writes every label's code.
-    var codes = classical_wrap_array(native_array_unfilled("i", n), Python.tuple(n), "<i4", "C", _out(context))
-    var firsts = str_unique_into(table, n, Int(py=classical_address(codes)))
-    var k = len(firsts)
-    _ = codes  # keep the Python object alive through the native writes above
-    var classes = Python.list()
-    var base = Int(table.points.unsafe_ptr())
-    for c in range(k):  # driver-loop: over the distinct classes (one str each)
-        var first = firsts[c]
-        _ = py_call(classes.append, pack_ucs4_str(base + table.starts[first] * 4, table.lengths[first]))
-    _ = table  # the code points are read by the packs above
-    return LabelFit(classes, PythonObject(None), codes, PythonObject(None))
+# Lane L6f: `_text_fit` deleted with its last caller (`_fit_labels`); its native work runs in kind 18's TEXT fit
+# (core/prep_member.mojo `_fit_label_text`); recoverable at 774fab9e82.
 
 
 def _text_codes(classes: PythonObject, table: StrTable, as_float: Bool, context: PythonObject) raises -> PythonObject:
@@ -909,24 +891,8 @@ def _set_fit(fields: PythonObject, fit: LabelFit, context: PythonObject) raises:
     py_setitem(fields, nk[].k__cats, fit.cats)
 
 
-def _fit_labels(model: PythonObject, fields: PythonObject, mode: PythonObject, y: PythonObject, context: PythonObject) raises -> LabelFit:
-    # `_label_fit_device` of a numeric buffer, else `_label_classes(flatten_labels(y))`.
-    # Returns the fit set on `fields` (its `classes_` by `_fit_array`).
-    var lb = _label_buffer(y, context)
-    if lb:
-        var got = _label_fit_device(model, mode, lb.value(), False, context)
-        if got:
-            var fit = got.value().copy()
-            _set_fit(fields, fit, context)
-            return fit^
-    var text = StrTable()
-    if _text_labels(y, context, text):
-        var fit = _text_fit(text, context)
-        _set_fit(fields, fit, context)
-        return fit^
-    var fit = _label_classes(model, mode, _flatten_labels(y, context), context)
-    _set_fit(fields, fit, context)
-    return fit^
+# Lane L6f: `_fit_labels` deleted with its last caller (LabelBinarizer's fit, now `_le_fit_state` on kind 18; rg:
+# no other caller); recoverable at 774fab9e82.
 
 
 # ---------------------------------------------------------------- LabelEncoder on the Prep member (kind 18)
@@ -1541,46 +1507,70 @@ def _lb_fit(model: PythonObject, y: PythonObject, context: PythonObject) raises 
         py_setitem(fields, nk[].k_classes_, _classes_array(columns, context))
         py_setitem(fields, nk[].k_y_type_, PythonObject(MULTILABEL))
         return model
-    var fit = _fit_labels(model, fields, mode, y, context)
-    var classes = fit.classes
-    py_setitem(fields, nk[].k_classes_, _fit_array(fit, context))
+    # The door's `_fit_labels` then classes_ (lane L6f: LabelEncoder's fit on kind 18, `_le_fit_state`: `_classes`,
+    # `_cats`, classes_ in that order, and the hold). A multilabel fit (above) makes no state: the first transform's
+    # hold builds it once (`_le_state`), as for a reloaded model.
+    _ = _le_fit_state(model, fields, mode, y, False, context)
+    var classes = py_item(fields, nk[].k__classes)
     py_setitem(fields, nk[].k_y_type_, PythonObject("binary" if len(classes) <= 2 else "multiclass"))
     return model
 
 
-def _lb_transform_indicator(model: PythonObject, mode: PythonObject, arr: PythonObject, classes: PythonObject, neg: Int, pos: Int,
-                            context: PythonObject) raises -> PythonObject:
-    # A multilabel indicator: each nonzero entry pos_label, each zero neg_label.
-    var n = Int(py=arr.shape[0])
-    var K = Int(py=arr.shape[1])
-    if K != len(classes):
-        raise Error("mojolearn: classes " + _text(classes) + " mismatch with the " + String(K) + " label columns in y")
-    # UNPACK
-    var entries = scaler_entries(model, mode, context)
-    var caps = enc_caps(model, entries)
-    var p = EncProg()
-    var owner = p.own(arr, n * K)
-    # RUN
-    var out = lab_indicator_stage(p.prog, owner, n * K, neg, pos, caps.has_out)
-    var ran = p.run_caps(entries, context, caps)
-    # PACK
-    return _take_i32(ran, out, n, K, context)
+# Lane L6f: LabelBinarizer's fit, transform and inverse_transform run on the Prep member kind 18 (core/prep_member.mojo
+# `_binarize_label`, `_unbinarize_label`; its fit is LabelEncoder's `_le_fit_state`), held by THE HOLD of the
+# LabelEncoder section (`_le_hold`: the same fitted fields `_cats`, `_classes`). Routes, door (774fab9e82) beside
+# member: `_lb_transform_indicator` :1526 -> PREP_LABEL_INDICATOR; `_lb_transform_device` :1545 -> the buffer form;
+# `_text_codes(as_float)` + `_lb_binarize_run` :1598 -> PREP_LABEL_TEXT over the held table; `_list_codes` :546 ->
+# WORDS (lookup), CODES (`_str_codes`' buffer) or CODES + WORDS (`_object_code_words`); `_lb_inverse` :1628 ->
+# PREP_LABEL_UNBINARIZE. The Python reads (`_multilabel_indicator`, `_text_labels`, `_flatten_labels`,
+# `_numeric_label_words`, `_str_codes`, `_object_code_words`), refusals and PACK stay here in the door's order.
 
 
-def _lb_transform_device(model: PythonObject, mode: PythonObject, lb: LabelBuf, cats: PythonObject, K: Int, W: Int, neg: Int, pos: Int,
-                         context: PythonObject) raises -> PythonObject:
-    # A numeric label buffer: the codes and the dense output in one program.
-    # UNPACK
-    var entries = scaler_entries(model, mode, context)
-    var caps = enc_caps(model, entries)
-    var p = EncProg()
-    var w = _own_labels(p, lb)
-    var known = _own_cats(p, cats, context)
-    # RUN
-    var out = lab_binarize_buffer_stage(p.prog, w, known, K, W, neg, pos, caps.has_out)
-    var ran = p.run_caps(entries, context, caps)
-    # PACK
-    return _take_i32(ran, out, lb.n, W, context)
+def _lb_bin_run(held: LeHeld, form: Int, x: MemberMatrix, n: Int, per: Int, kc: Int, K: Int, W: Int, neg: Int,
+    pos: Int, pin_object: PythonObject, context: PythonObject) raises -> PythonObject:
+    """One LabelBinarizer transform program on kind 18 (`form`, the caller's `x`), in this door's arena or, with
+    the output in the image's output region, its output store (as `_le_buffer_run`): the (n, W) int32 output the
+    door's `_take_i32` took, or None (the 'U' route with classes not all str: the door's fall-through)."""
+    var lay = prep_label_binarize_layout(form, n, per, kc, K, W, held.plan.params[1] != 0.0, held.plan.route.flags)
+    var words = held.plan.params.copy()
+    words.append(Float64(K))
+    words.append(Float64(W))
+    words.append(Float64(neg))
+    words.append(Float64(pos))
+    var call = member_call_of(held.plan, held.state)
+    call.params = Int(words.unsafe_ptr())
+    call.param_count = len(words)
+    call.x = x
+    call.value = Float64(form)
+    var arena = PythonObject(None)
+    var store = PythonObject(None)
+    if lay[1] > 0:
+        store = xprep_storage(lay[1], context)
+        call.dst = MemberMatrix(Int(py=store[1]), 1, lay[1])
+        call.flags = 0
+    else:
+        arena = xprep_storage(lay[0], context)
+        call.dst = MemberMatrix(Int(py=arena[1]), 1, lay[0])
+        call.flags = MEMBER_DST_ARENA
+    _le_run(held.plan, call, MEMBER_OP_TRANSFORM, pin_object, context)
+    _ = len(words)  # read by the member's RUN above
+    if call.value == _LE_NONE:
+        return PythonObject(None)
+    return _take_i32(_le_ran(arena, store), Int(call.value), n, W, context)
+
+
+def _lb_held_bin(model: PythonObject, fields: PythonObject, mode: PythonObject, cats: PythonObject,
+    classes: PythonObject, form: Int, x: MemberMatrix, n: Int, per: Int, K: Int, W: Int, neg: Int, pos: Int,
+    pin_object: PythonObject, context: PythonObject) raises -> PythonObject:
+    # THE HOLD, then one `_lb_bin_run`, a loose state freed after it.
+    var held = _le_hold(model, fields, mode, cats, classes, context)
+    var done = PythonObject(None)
+    try:
+        done = _lb_bin_run(held, form, x, n, per, Int(py=cats.size) if cats is not None else 0, K, W, neg, pos,
+                           pin_object, context)
+    finally:
+        _le_free(held)
+    return done
 
 
 def _lb_transform(model: PythonObject, y: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -1601,44 +1591,70 @@ def _lb_transform(model: PythonObject, y: PythonObject, context: PythonObject) r
             raise Error("mojolearn: The object was not fitted with multilabel input.")
         if not ind:
             raise Error("mojolearn: y is not a multilabel indicator; the binarizer was fitted with one")
-        return _lb_transform_indicator(model, mode, ind.value(), classes, neg, pos, context)
+        # A multilabel indicator (the door's `_lb_transform_indicator` :1526): each nonzero entry pos_label.
+        var arr = ind.value()
+        var rows = Int(py=arr.shape[0])
+        var cols = Int(py=arr.shape[1])
+        if cols != len(classes):
+            raise Error("mojolearn: classes " + _text(classes) + " mismatch with the " + String(cols)
+                        + " label columns in y")
+        var matrix = MemberMatrix(Int(py=classical_address(arr)), rows, cols)
+        var got = _lb_held_bin(model, fields, mode, cats, classes, PREP_LABEL_INDICATOR, matrix, rows, cols, cols, cols,
+                               neg, pos, arr, context)
+        _ = arr  # read by the RUN above
+        return got
     var K = len(classes)
     var binary = K <= 2
     var W = 1 if binary else K
     if cats is not None and K > 1:
         var lb = _label_buffer(y, context)
         if lb:
-            # the raw words up, the codes and the dense output on the device
-            return _lb_transform_device(model, mode, lb.value(), cats, K, W, neg, pos, context)
-    # str, object or list labels: their float codes are read here (UNPACK),
-    # the dense output is one typed program. The capabilities come from the
-    # estimator's route (this run read them from the image by name before).
-    var entries = scaler_entries(model, mode, context)
-    var caps = enc_caps(model, entries)
-    var p = EncProg()
+            # the door's `_lb_transform_device` :1545: the raw words up, the codes and the dense output on the device
+            var b = lb.value().copy()
+            var per = b.nw // b.n
+            var got = _lb_held_bin(model, fields, mode, cats, classes, PREP_LABEL_BINARIZE + b.kind,
+                                   MemberMatrix(Int(py=classical_address(b.words)), b.n, per), b.n, per, K, W, neg,
+                                   pos, b.words, context)
+            _ = b.words  # read by the RUN above
+            return got
+    # str, object or list labels: their float codes made here or by the member (the door's :1588-1607 order).
     if cats is None:
         var text = StrTable()
         if _text_labels(y, context, text):
-            # A 'U' label vector: one buffer read, the float codes natively.
-            var looked = _text_codes(classes, text, True, context)
-            if looked is not None:
-                var tn = len(text.starts)
-                var owner = p.own(looked[0], tn)
-                var codes = LabelCodes(LAB_CODES_BUFFER, tn, owner, List[Float64](), _no_cats())
-                return _lb_binarize_run(p, codes, K, W, neg, pos, entries, caps, context)
+            # A 'U' label vector: the float codes over the held class table (the door's `_text_codes`, as_float).
+            var tn = len(text.starts)
+            var got = _lb_held_bin(model, fields, mode, cats, classes, PREP_LABEL_BINARIZE + PREP_LABEL_TEXT,
+                                   MemberMatrix(Int(UnsafePointer(to=text)), tn, _LE_TABLE_LAYOUT), tn, 1, K, W, neg,
+                                   pos, PythonObject(None), context)
+            _ = text.points  # read by the RUN above
+            if got is not None:
+                return got
     var values = _flatten_labels(y, context)
     var n = len(values)
-    var source = _list_codes(p, classes, cats, values, n, context)
-    return _lb_binarize_run(p, source, K, W, neg, pos, entries, caps, context)
-
-
-def _lb_binarize_run(mut p: EncProg, source: LabelCodes, K: Int, W: Int, neg: Int, pos: Int, entries: PythonObject,
-                     caps: XprepCaps, context: PythonObject) raises -> PythonObject:
-    # RUN and PACK of the dense label_binarize output of the float codes
-    # `source` (one class: every code absent).
-    var out = lab_binarize_codes_stage(p.prog, source, K, W, neg, pos, caps.has_out)
-    var ran = p.run_caps(entries, context, caps)
-    return _take_i32(ran, out, source.n, W, context)
+    # the door's `_list_codes` :546, in its order
+    var words = List[Float64]()
+    var unused_ints = False
+    if cats is not None and _numeric_label_words(values, words, unused_ints, False, context):
+        var got = _lb_held_bin(model, fields, mode, cats, classes, PREP_LABEL_BINARIZE + PREP_LABEL_WORDS,
+                               MemberMatrix(Int(words.unsafe_ptr()), n, 1, MEMBER_F64), n, 1, K, W, neg, pos,
+                               PythonObject(None), context)
+        _ = words^  # read in place by the member
+        return got
+    var native = _str_codes(classes, values, True, context) if n > 0 else PythonObject(None)
+    if native is not None:
+        var codes = native[0]
+        var got = _lb_held_bin(model, fields, mode, cats, classes, PREP_LABEL_BINARIZE + PREP_LABEL_CODES,
+                               MemberMatrix(Int(py=classical_address(codes)), n, 1), n, 1, K, W, neg, pos, codes,
+                               context)
+        _ = codes  # read by the RUN above
+        return got
+    var object_words = _object_code_words(classes, values)
+    var got = _lb_held_bin(model, fields, mode, cats, classes,
+                           PREP_LABEL_BINARIZE + PREP_LABEL_CODES + PREP_LABEL_WORDS,
+                           MemberMatrix(Int(object_words.unsafe_ptr()), n, 1, MEMBER_F64), n, 1, K, W, neg, pos,
+                           PythonObject(None), context)
+    _ = object_words^  # read in place by the member
+    return got
 
 
 def _threshold(fields: PythonObject, threshold: PythonObject) raises -> Float64:
@@ -1659,7 +1675,6 @@ def _lb_inverse(model: PythonObject, y: PythonObject, threshold: PythonObject, c
     var classes = py_item(fields, nk[].k__classes)
     var cats = py_item(fields, nk[].k__cats)
     var entries = scaler_entries(model, py_item(fields, nk[].k_numeric_mode_), context)
-    var caps = enc_caps(model, entries)
     var values = xprep_values(y, entries, context)
     var n = Int(py=values[3])
     var W = Int(py=values[4])
@@ -1681,37 +1696,45 @@ def _lb_inverse(model: PythonObject, y: PythonObject, threshold: PythonObject, c
             raise Error("mojolearn: output_type='binary', but y.shape = (" + String(n) + ", " + String(W) + ")")
         # the last column against the threshold, one code per row (c2_bin_code)
         t = _threshold(fields, threshold)
-    var p = EncProg()
-    # numeric classes: each code's class gathered on the device; one class: both codes name it
+    # numeric classes: each code's class gathered on the device (kind 18 doubles the class words for one class, as
+    # this door's table did); lane L6f: the program runs on the held state (`_unbinarize_label`).
     var gather = target != LAB_Y_MULTILABEL and cats is not None
     var ints = False
-    var known = _no_cats()
     if gather:
         ints = labels_label_kind(classes, context) == "int"
-        var table = cats
-        if K <= 1:
-            var both = List[Float64]()
-            var source = F32P(unsafe_from_address=Int(py=classical_address(cats)))
-            _ = cats  # keep the Python object alive through the native call above
-            for _ in range(2):  # driver-loop: over the two codes that name the one class
-                for i in range(Int(py=cats.size)):  # driver-loop: over the fitted category words
-                    both.append(Float64(source[i]))
-                    _ = cats  # keep the Python object alive through the native call above
-            # lane fix-output-zero-fill (2026-11-14): unfilled; the loop below writes all len(both) words.
-            table = classical_wrap_array(native_array_unfilled("f", len(both)), Python.tuple(len(both)), "<f4", "C", _out(context))
-            var dest = F32P(unsafe_from_address=Int(py=classical_address(table)))
-            _ = table  # keep the Python object alive through the native call above
-            for i in range(len(both)):  # driver-loop: over the doubled category words
-                dest[i] = Float32(both[i])
-                _ = table  # keep the Python object alive through the native call above
-        known = _own_cats(p, table, context)
-    var x = p.own_x(values)
-    # RUN: the typed stages, then the typed run.
-    var plan = lab_unbinarize_stage(p.prog, LabelUnbinarize(target, n, W, K, x, t, gather, known^, ints))
-    var ran = p.run_caps(entries, context, caps)
+    var held = _le_hold(model, fields, py_item(fields, nk[].k_numeric_mode_), cats, classes, context)
+    var ran = PythonObject(None)
+    var result_word = 0
+    var x = prep_record_x(values)
+    try:
+        var kc = Int(py=cats.size) if gather else 0  # the class words the door's table held (`_own_cats`)
+        var host = prep_label_unbinarize_layout(target, n, W, K, kc, gather, ints, held.plan.params[1] != 0.0,
+                                                held.plan.route.flags)
+        var words = held.plan.params.copy()
+        words.append(Float64(target))
+        words.append(Float64(K))
+        words.append(Float64(W))
+        words.append(t)
+        var call = member_call_of(held.plan, held.state)
+        call.params = Int(words.unsafe_ptr())
+        call.param_count = len(words)
+        call.x = x.x
+        call.row_index = x.row_index
+        call.value = Float64(PREP_LABEL_UNBINARIZE + (PREP_LABEL_GATHER if gather else 0)
+                             + (PREP_LABEL_INTS if ints else 0))
+        var arena = xprep_storage(host, context)
+        call.dst = MemberMatrix(Int(py=arena[1]), 1, host)
+        call.flags = MEMBER_DST_ARENA
+        _le_run(held.plan, call, MEMBER_OP_INVERSE_TRANSFORM, x.record[1], context)
+        _ = len(words)  # read by the member's RUN above
+        result_word = Int(call.value)
+        ran = _le_ran(arena, PythonObject(None))
+    finally:
+        _le_free(held)
+    _ = x^  # X's record (its words and fold rows) lives past the RUN
     # PACK
     if target == LAB_Y_MULTILABEL:
-        return _take_i32(ran, plan.words, n, W, context)
+        return _take_i32(ran, result_word, n, W, context)
     if not gather:
         # str classes: the codes come back for the explicit object-label
         # decode. The code words read natively from the program's float32
@@ -1720,10 +1743,10 @@ def _lb_inverse(model: PythonObject, y: PythonObject, threshold: PythonObject, c
         if K != 1:
             var words = F32P(unsafe_from_address=Int(py=ran[0][1]))
             for i in range(n):  # native data loop (not a driver loop): native read of one code per row (no CPython call)
-                idx[i] = Int(words[plan.codes + i])
+                idx[i] = Int(words[result_word + i])
             _ = ran  # keep the result alive through the native reads above
         return _class_list(classes, idx, context)
-    return _class_words(ran, plan.words, n, ints, context)
+    return _class_words(ran, result_word, n, ints, context)
 
 
 # ---------------------------------------------------------------- MultiLabelBinarizer
