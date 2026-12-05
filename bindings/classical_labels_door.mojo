@@ -97,6 +97,8 @@ from bindings.p3_labels_metrics_native_door import (
     _p3_text_codes_source, _p3_text_classes_source)
 from bindings.classical_keys_unpack import classical_keys
 from bindings.py_balanced import py_item
+from bindings.metrics_r2_key_unpack import metrics_r2_key_entry, metrics_r2_default_run
+from core.metrics_entry_table import MR_R2, MR_R2_WEIGHTED
 
 
 # ---- from bindings/label_snapshot_native_pack.mojo (inlined: its one importer is this file) ----
@@ -1341,23 +1343,29 @@ def labels_r2(y_true: PythonObject, prediction: PythonObject, sample_weight: Pyt
                 raise Error("RuntimeError: mojolearn metrics: requested " + selected + ", binary reports "
                             + actual + "; rebuild it")
         py_setitem(context, nk[].k_metrics_mode_verified, metrics)
-    var result = PythonObject(None)
+    # ONE typed call of the score image's R^2 table (lane SCR, wave 6): MR_R2 / MR_R2_WEIGHTED, reached from the key
+    # that image published (bindings/metrics_r2_key_unpack.mojo), GIL released as the by-name entries released it.
+    # Was `r2_score` / `r2_score_weighted` called by name with boxed addresses and a params list; those entries and
+    # these operations run the same bodies (metrics/r2_entry_device.mojo, metrics/host/r2_entry_host.mojo
+    # `_r2_value`, `_r2_weighted_value`), and a GPU build with no vendor word is served through its recorded entry.
+    var ya = y.address
+    var ha = yh.address
+    var n = y.rows
+    var value = Float64(0.0)
     if sample_weight is not None:
-        var w = labels_sample_weight_f32(sample_weight, y.rows, "r2_score", context)
-        result = py_call_typed(py_item(metrics, nk[].k_r2_score_weighted), PythonObject(y.address), PythonObject(yh.address),
-                               PythonObject(w.address), Python.list(PythonObject(y.rows)))
-        _ = yh  # keep the Python object alive through the native call above
-        _ = y  # keep the Python object alive through the native call above
-        _ = w  # keep the Python object alive through the native call above
-        _ = w^
+        var w = labels_sample_weight_f32(sample_weight, n, "r2_score", context)
+        var wa = w.address
+        var entry = metrics_r2_key_entry(py_item(metrics, nk[].k_metrics_r2_key))
+        with GILReleased(Python()):
+            value = metrics_r2_default_run(entry, MR_R2_WEIGHTED, ya, ha, wa, n)
+        _ = w^  # keep the weights alive through the native call above
     else:
-        result = py_call_typed(py_item(metrics, nk[].k_r2_score), PythonObject(y.address), PythonObject(yh.address),
-                               Python.list(PythonObject(y.rows)))
-        _ = yh  # keep the Python object alive through the native call above
-        _ = y  # keep the Python object alive through the native call above
-    _ = y^
+        var entry = metrics_r2_key_entry(py_item(metrics, nk[].k_metrics_r2_key))
+        with GILReleased(Python()):
+            value = metrics_r2_default_run(entry, MR_R2, ya, ha, 0, n)
+    _ = y^  # keep the inputs alive through the native call above
     _ = yh^
-    return Float64(py=py_call(labels_builtins().float, result))
+    return value
 
 
 # ------------------------------------------------------------ accuracy

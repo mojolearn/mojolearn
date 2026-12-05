@@ -34,6 +34,7 @@ SERIAL BY NATURE: one member's admission or publication (record reads and
 one copy per fitted block); a caller runs its members in parallel.
 """
 from std.python import Python, PythonObject
+from bindings.image_identity_pack import image_identity_words_of
 from bindings.py_scalars import builtin_types
 from bindings.admitted_input_unpack import admit_x
 from bindings.classical_arrays_door import classical_address
@@ -154,7 +155,12 @@ def kernel_svm_member_route(binding: PythonObject, classifier: Bool, gamma_kind:
     var mode = drivers.mode()
     # The binary's own compiled vendor word (read from its exact module
     # dictionary: 'cpu' for the host image, else 'metal' / 'cuda' / 'hip').
-    var vendor = xd_vendor_code(String(py_call(neural_descriptor_entry(binding, "svm_vendor"))))
+    # Lane IDR (wave 6): from the binding's identity record (core/image_identity.mojo) when it published one.
+    var vendor_text = String()
+    var image_mode = 0
+    if not image_identity_words_of(binding, "svm", vendor_text, image_mode):
+        vendor_text = String(py_call(neural_descriptor_entry(binding, "svm_vendor")))
+    var vendor = xd_vendor_code(vendor_text)
     var route = DeviceRoute(DEVICE_CPU if vendor == 0 else DEVICE_GPU)
     route.mode = mode
     route.vendor = vendor

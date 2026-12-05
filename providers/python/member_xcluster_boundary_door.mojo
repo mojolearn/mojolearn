@@ -45,6 +45,7 @@ reads and block copies); a caller runs its members in parallel.
 """
 from std.memory import bitcast, unsafe_memcpy
 from std.python import Python, PythonObject
+from bindings.image_identity_pack import image_identity_words_of
 from bindings.py_scalars import builtin_types
 from bindings.admitted_family_door import admit_family
 from bindings.classical_arrays_door import classical_address, classical_c_bytes, classical_wrap_array
@@ -114,7 +115,12 @@ def _variants_route_bound(binding: PythonObject, mut owner: MemberOwner, centroi
     already resolved (`estimator_binding(model, "_mojolearn_x_cluster")`)."""
     var connection = variants_connection(binding)
     var mode = connection.driver.metadata(VARIANTS_MODE)
-    var vendor = device_vendor_code(String(py_call(binding.x_cluster_vendor)))
+    # Lane IDR (wave 6): from the binding's identity record (core/image_identity.mojo) when it published one.
+    var vendor_text = String()
+    var image_mode = 0
+    if not image_identity_words_of(binding, "x_cluster", vendor_text, image_mode):
+        vendor_text = String(py_call(binding.x_cluster_vendor))
+    var vendor = device_vendor_code(vendor_text)
     if vendor < 0:
         raise Error("ImportError: mojolearn: the x_cluster binding names no vendor")
     var route = DeviceRoute(DEVICE_CPU if vendor == 0 else DEVICE_GPU)

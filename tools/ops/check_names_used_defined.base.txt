@@ -1,0 +1,18 @@
+# Base of tools/ops/check_names_used_defined.py (kinds a, c, d, e): the findings of the last compiled commit,
+# f2ed0dbf1e, every one a real defect of a file or function no build elaborates (lane UN, wave 6).
+# Lines compare without their line number. Kind b (unused imports) is never in the base and never fails.
+# Why each compiled at f2ed0dbf1e:
+#  seq_speed_main, I22/check, I22/reuse_check, gp_check, spectral_check, tree_boost_public_compile: no build
+#    compiles the file (not reached from any bindings/_mojolearn_*.mojo or native-check file).
+#  msel_cv_door MselScores: in msel_scores_dict, which 537ca78bf0 meant to delete with MselScores and left;
+#    nothing calls it, and Mojo does not elaborate an uncalled function.
+#  kmeans_incr_init_check: inside its main(); checks/fixture_rng_gate.mojo imports only _mix from it.
+bench/speed/seq_speed_main.mojo:903: d llama_attention_forward parameter materialize not given (13 positional, keywords -) (def in transformer/impl/llama/modeling_llama.mojo) [no build compiles this file]
+bindings/msel_cv_door.mojo:641: a MselScores used, not defined or imported
+cluster/checks/kmeans_incr_init_check.mojo:95: d _assign_to_candidates_fast parameter cand_count not given (14 positional, keywords -) (def in cluster/impl/detail/kmeans.mojo)
+experiments/performance_ideas/I22/check.mojo:37: d ts_apply_host parameter k not given (5 positional, keywords -) (def in x_decomp/tsqr_host.mojo) [no build compiles this file]
+experiments/performance_ideas/I22/check.mojo:38: d ts_apply_device parameter k not given (5 positional, keywords -) (def in x_decomp/tsqr_device.mojo) [no build compiles this file]
+experiments/performance_ideas/I22/reuse_check.mojo:38: d ts_apply_host parameter k not given (5 positional, keywords -) (def in x_decomp/tsqr_host.mojo) [no build compiles this file]
+gaussian_process/checks/gp_check.mojo:796: d gpr_sample_y_host parameter seed not given (4 positional, keywords -) (def in gaussian_process/estimator.mojo) [no build compiles this file]
+spectral/checks/spectral_check.mojo:1302: a IDN_SPMV_LANES used, not defined or imported [no build compiles this file]
+tests/boundary/tree_boost_public_compile.mojo:23: d _plan parameter context not given (2 positional, keywords -) (def in bindings/public_attributes_native_door.mojo) [no build compiles this file]

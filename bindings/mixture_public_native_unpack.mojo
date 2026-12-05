@@ -11,6 +11,7 @@
 # bindings/mixture_public_native_pack.mojo.
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
+from bindings.image_identity_pack import image_identity_mode_of
 from bindings.py_scalars import builtin_types
 from bindings.admitted_family_door import admit_family, admit_family_refuse_empty
 from bindings.admitted_input_unpack import classical_view
@@ -307,14 +308,18 @@ def _check_mode(binding: PythonObject, model: PythonObject, context: PythonObjec
     var nk = svm_keys()
     if not read_bool(want):
         want = py_item(py_item(context, nk[].k_backend_fields), nk[].k__DEFAULT_MODE)
-    var getter = neural_descriptor_entry(binding, "mixture_numeric_mode", False)
-    if getter is None:
-        return
-    # Perf (lane perf2-cluster): the compiled mode word is a constant of the
-    # loaded binary, read once per (module, getter) for the process
-    # (`_estimator_mode_word`, as estimator_checked_mode reads it), not
-    # called on every fit and query.
-    var got = _estimator_mode_word(binding, getter)
+    # Lane IDR (wave 6): the binding's identity record (core/image_identity.mojo) answers
+    # `mixture_numeric_mode` when the module object published one; else the optional export by name.
+    var got = image_identity_mode_of(binding, "mixture")
+    if got < 0:
+        var getter = neural_descriptor_entry(binding, "mixture_numeric_mode", False)
+        if getter is None:
+            return
+        # Perf (lane perf2-cluster): the compiled mode word is a constant of the
+        # loaded binary, read once per (module, getter) for the process
+        # (`_estimator_mode_word`, as estimator_checked_mode reads it), not
+        # called on every fit and query.
+        got = _estimator_mode_word(binding, getter)
     var wanted = py_get(py_item(context, nk[].k_family_gmm_mode_codes), want, PythonObject(None))
     if wanted is None or Int(py=wanted) != got:
         if fast_answers_compiled_code(want, py_item(context, nk[].k_family_gmm_mode_codes), got, MODE_FAMILY_MIXTURE):

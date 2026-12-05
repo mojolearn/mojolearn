@@ -28,7 +28,12 @@ from bindings.native_prepared_owner_unpack import prepared_namespace_admitted, p
 from bindings.py_balanced import py_call, py_contains, py_fields, py_get, py_item, py_setattr, py_setitem, py_type
 from checks.numerics import NUMERIC_IDENTICAL
 from core.native_descriptor_abi import TRANSFORMER_BLOCK_ABI_NAME, PRIMITIVE_ABI_NAME, MAMBA_STATE_ABI_NAME
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_reuse
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_reuse, neural_descriptor_image_provider
+from bindings.image_identity_pack import image_identity_of
+from core.image_identity import (
+    ImageIdentity, image_identity_answers, image_identity_has, IMAGE_FACT_MAMBA1_PROFILE,
+    IMAGE_FACT_TRANSFORMER_PROFILE, IMAGE_FACT_TRANSFORMER_PROFILE_CHANGED,
+)
 from providers.python.transformer_block_session_pyapi_door import (
     transformer_block_session_open, transformer_block_session_entry, transformer_block_session_handle,
     transformer_block_session_run_words,
@@ -357,14 +362,35 @@ def causal_lm_admit(mut mods: NativeModules, mut admission: CausalAdmission,
     var kind = admission.kind.copy()
     var block_prefix = ("transformer" if kind == "transformer" else "mamba") if requested_gpu else "neural_host"
     var primitive_prefix = "training" if requested_gpu else "neural_host"
-    var vendor = String(_native_function(mods, block_binding, block_prefix + "_vendor")())
-    mods.released()
-    var primitive_vendor = String(_native_function(mods, primitives, primitive_prefix + "_vendor")())
-    mods.released()
-    var mode = Int(py=_native_function(mods, block_binding, block_prefix + "_numeric_mode")())
-    mods.released()
-    var primitive_mode = Int(py=_native_function(mods, primitives, primitive_prefix + "_numeric_mode")())
-    mods.released()
+    # Who the images are (lane IDR, wave 6): each image's identity record
+    # (core/image_identity.mojo), found by the address of the module object
+    # this admission holds, read once per model construction. It answers
+    # exactly what `<prefix>_vendor` / `<prefix>_numeric_mode`, the profile
+    # exports and the capsule factories answer. An object with no record (a
+    # namespace, a module that did not register, an older image), or whose
+    # record does not answer the prefix, is asked by name exactly as before.
+    var block_image = ImageIdentity()
+    var block_found = image_identity_of(block_binding, block_image)
+    var block_known = block_found and image_identity_answers(block_image, block_prefix)
+    var primitive_image = ImageIdentity()
+    var primitive_found = image_identity_of(primitives, primitive_image)
+    var primitive_known = primitive_found and image_identity_answers(primitive_image, primitive_prefix)
+    var vendor = block_image.vendor.copy()
+    if not block_known:
+        vendor = String(_native_function(mods, block_binding, block_prefix + "_vendor")())
+        mods.released()
+    var primitive_vendor = primitive_image.vendor.copy()
+    if not primitive_known:
+        primitive_vendor = String(_native_function(mods, primitives, primitive_prefix + "_vendor")())
+        mods.released()
+    var mode = block_image.mode
+    if not block_known:
+        mode = Int(py=_native_function(mods, block_binding, block_prefix + "_numeric_mode")())
+        mods.released()
+    var primitive_mode = primitive_image.mode
+    if not primitive_known:
+        primitive_mode = Int(py=_native_function(mods, primitives, primitive_prefix + "_numeric_mode")())
+        mods.released()
     if requested_gpu:
         if vendor != "metal" and vendor != "cuda" and vendor != "hip":
             raise Error("CausalLM: requested GPU execution but native block reports " + vendor)
@@ -373,10 +399,15 @@ def causal_lm_admit(mut mods: NativeModules, mut admission: CausalAdmission,
     if primitive_vendor != vendor or primitive_mode != mode:
         raise Error("CausalLM: native block and model primitives differ in vendor or numeric mode")
     if int15_binding is not None:
-        var packed_vendor = String(_native_function(mods, int15_binding, "linalg_vendor")())
-        mods.released()
-        var packed_mode = Int(py=_native_function(mods, int15_binding, "linalg_numeric_mode")())
-        mods.released()
+        var packed_image = ImageIdentity()
+        var packed_known = image_identity_of(int15_binding, packed_image) and image_identity_answers(packed_image, "linalg")
+        var packed_vendor = packed_image.vendor.copy()
+        var packed_mode = packed_image.mode
+        if not packed_known:
+            packed_vendor = String(_native_function(mods, int15_binding, "linalg_vendor")())
+            mods.released()
+            packed_mode = Int(py=_native_function(mods, int15_binding, "linalg_numeric_mode")())
+            mods.released()
         if packed_vendor != vendor or packed_mode != mode:
             raise Error("CausalLM: native packed arithmetic differs in vendor or numeric mode")
     admission.vendor = vendor.copy()
@@ -431,17 +462,28 @@ def causal_lm_admit(mut mods: NativeModules, mut admission: CausalAdmission,
             # ALM, wave 6). Before, the export function objects were kept and
             # `_resident_profiles_ok` called both by name, boxed, at every
             # resident route check (per public forward). Same exports, same
-            # presence test per name, same answers.
-            if _native_has_entry(mods, block_binding, CAUSAL_ENTRY_PROFILE):
-                py_setitem(entries, CAUSAL_ENTRY_PROFILE, _native_function(mods, block_binding, CAUSAL_ENTRY_PROFILE)())
-                mods.released()
-            if _native_has_entry(mods, block_binding, CAUSAL_ENTRY_PROFILE_CHANGED):
-                var changed = Bool(py=_native_function(mods, block_binding, CAUSAL_ENTRY_PROFILE_CHANGED)())
-                mods.released()
-                py_setitem(entries, CAUSAL_ENTRY_PROFILE_CHANGED, PythonObject(changed))
+            # presence test per name, same answers. Lane IDR: from the block
+            # image's record when it has one (its facts say which of the two
+            # exports the image registers; the values are theirs).
+            if block_found:
+                if image_identity_has(block_image, IMAGE_FACT_TRANSFORMER_PROFILE):
+                    py_setitem(entries, CAUSAL_ENTRY_PROFILE, PythonObject(block_image.transformer_profile))
+                if image_identity_has(block_image, IMAGE_FACT_TRANSFORMER_PROFILE_CHANGED):
+                    py_setitem(entries, CAUSAL_ENTRY_PROFILE_CHANGED, PythonObject(block_image.transformer_profile_changed))
+            else:
+                if _native_has_entry(mods, block_binding, CAUSAL_ENTRY_PROFILE):
+                    py_setitem(entries, CAUSAL_ENTRY_PROFILE, _native_function(mods, block_binding, CAUSAL_ENTRY_PROFILE)())
+                    mods.released()
+                if _native_has_entry(mods, block_binding, CAUSAL_ENTRY_PROFILE_CHANGED):
+                    var changed = Bool(py=_native_function(mods, block_binding, CAUSAL_ENTRY_PROFILE_CHANGED)())
+                    mods.released()
+                    py_setitem(entries, CAUSAL_ENTRY_PROFILE_CHANGED, PythonObject(changed))
     elif kind == "mamba1":
         var profile = 1
-        if _native_has_entry(mods, block_binding, "mamba1_profile"):
+        if block_found:
+            if image_identity_has(block_image, IMAGE_FACT_MAMBA1_PROFILE):
+                profile = block_image.mamba1_profile
+        elif _native_has_entry(mods, block_binding, "mamba1_profile"):
             profile = Int(py=_native_function(mods, block_binding, "mamba1_profile")())
             mods.released()
         py_setitem(entries, CAUSAL_ENTRY_MAMBA1_PROFILE, PythonObject(profile))
@@ -467,21 +509,43 @@ def causal_lm_admit(mut mods: NativeModules, mut admission: CausalAdmission,
     # transformer_session_forward_native body with the same words.
     if mode == NUMERIC_IDENTICAL:
         var owner_fields = neural_block_fields(mods, admission.first_block, admission.context)
-        var primitive_provider = neural_descriptor_reuse(py_get(owner_fields, "_native_primitives_provider_cache"),
-            _native_function(mods, primitives, "neural_primitives_api_v1"), String(PRIMITIVE_ABI_NAME), 29)
-        mods.released()
+        # Lane IDR: each provider is built from the image's record (the same
+        # table entry and capsule addresses its factory returns, reused under
+        # neural_descriptor_reuse's conditions) when the record names the
+        # factory; else the factory is called by name, as before.
+        var kept_primitives = py_get(owner_fields, "_native_primitives_provider_cache")
+        var primitive_provider = PythonObject(None)
+        if primitive_found:
+            primitive_provider = neural_descriptor_image_provider(kept_primitives, primitives,
+                "neural_primitives_api_v1", String(PRIMITIVE_ABI_NAME), 29)
+        if primitive_provider is None:
+            primitive_provider = neural_descriptor_reuse(kept_primitives,
+                _native_function(mods, primitives, "neural_primitives_api_v1"), String(PRIMITIVE_ABI_NAME), 29)
+            mods.released()
         py_setitem(owner_fields, "_native_primitives_provider_cache", primitive_provider)
         py_setitem(entries, "native_primitives", primitive_provider)
         if kind == "transformer":
-            var block_provider = neural_descriptor_reuse(py_get(owner_fields, "_native_block_provider_cache"),
-                _native_function(mods, block_binding, "transformer_block_api_v1"), String(TRANSFORMER_BLOCK_ABI_NAME), 36)
-            mods.released()
+            var kept_block = py_get(owner_fields, "_native_block_provider_cache")
+            var block_provider = PythonObject(None)
+            if block_found:
+                block_provider = neural_descriptor_image_provider(kept_block, block_binding,
+                    "transformer_block_api_v1", String(TRANSFORMER_BLOCK_ABI_NAME), 36)
+            if block_provider is None:
+                block_provider = neural_descriptor_reuse(kept_block,
+                    _native_function(mods, block_binding, "transformer_block_api_v1"), String(TRANSFORMER_BLOCK_ABI_NAME), 36)
+                mods.released()
             py_setitem(owner_fields, "_native_block_provider_cache", block_provider)
             py_setitem(entries, "native_block_operations", block_provider)
         if kind == "mamba1" or kind == "mamba2":
-            var mamba_provider = neural_descriptor_reuse(py_get(owner_fields, "_native_mamba_provider_cache"),
-                _native_function(mods, block_binding, "mamba_state_api_v1"), String(MAMBA_STATE_ABI_NAME))
-            mods.released()
+            var kept_mamba = py_get(owner_fields, "_native_mamba_provider_cache")
+            var mamba_provider = PythonObject(None)
+            if block_found:
+                mamba_provider = neural_descriptor_image_provider(kept_mamba, block_binding,
+                    "mamba_state_api_v1", String(MAMBA_STATE_ABI_NAME))
+            if mamba_provider is None:
+                mamba_provider = neural_descriptor_reuse(kept_mamba,
+                    _native_function(mods, block_binding, "mamba_state_api_v1"), String(MAMBA_STATE_ABI_NAME))
+                mods.released()
             py_setitem(owner_fields, "_native_mamba_provider_cache", mamba_provider)
             py_setitem(entries, "native_mamba", mamba_provider)
     admission.entries = entries

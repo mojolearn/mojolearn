@@ -34,6 +34,7 @@ x_cluster binding (`_mojolearn_x_cluster` or its host image).
 """
 from std.memory import bitcast
 from std.python import Python, PythonObject
+from bindings.image_identity_pack import image_identity_words_of, image_identity_mode_of
 from std.python._cpython import GILReleased
 from bindings.classical_arrays_door import classical_address
 from bindings.cluster_fit_public_native_unpack import _attr, _int, _float, _eq, _one_of, _seed, _set, _f32, _weights
@@ -1586,7 +1587,12 @@ def _gmm_default_plan(model: PythonObject, binding: PythonObject, context: Pytho
         return prior.plan.copy()
     var connection = _gmm_connection(binding)
     var mode = connection.driver.metadata(MIXTURE_NATIVE_MODE)
-    var vendor = device_vendor_code(String(py_call(binding.mixture_vendor)))
+    # Lane IDR (wave 6): `mixture_vendor` from the binding's identity record when it published one; else by name.
+    var vendor_text = String()
+    var image_mode = 0
+    if not image_identity_words_of(binding, "mixture", vendor_text, image_mode):
+        vendor_text = String(py_call(binding.mixture_vendor))
+    var vendor = device_vendor_code(vendor_text)
     if vendor < 0:
         raise Error("ImportError: mojolearn: the mixture binding names no vendor")
     var owner = MemberOwner()
@@ -1900,9 +1906,13 @@ def gmm_default_public_sample(model: PythonObject, binding: PythonObject, n_samp
     var want = py_get(fields, nk[].k_numeric_mode, PythonObject(None))
     if want is None or not Bool(py=py_call(bt[].t_bool, want)):
         want = py_item(py_item(context, nk[].k_backend_fields), nk[].k__DEFAULT_MODE)
-    var getter = neural_descriptor_entry(binding, "mixture_numeric_mode", False)
-    if getter is not None:
-        var got = Int(py=family_call(bt[].t_int, family_call(getter)))
+    # Lane IDR (wave 6): `mixture_numeric_mode` from the binding's identity record when it published one (the
+    # record answers the stem only when the image registers the export); else the optional export by name.
+    var image_mode = image_identity_mode_of(binding, "mixture")
+    var recorded = image_mode >= 0
+    var getter = PythonObject(None) if recorded else neural_descriptor_entry(binding, "mixture_numeric_mode", False)
+    if recorded or getter is not None:
+        var got = image_mode if recorded else Int(py=family_call(bt[].t_int, family_call(getter)))
         var wanted = py_get(py_item(context, nk[].k_family_gmm_mode_codes), want, PythonObject(None))
         if (wanted is None or Int(py=wanted) != got) and not fast_answers_compiled_code(
                 want, py_item(context, nk[].k_family_gmm_mode_codes), got, MODE_FAMILY_MIXTURE):

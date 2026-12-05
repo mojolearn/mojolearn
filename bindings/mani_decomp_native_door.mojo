@@ -22,6 +22,7 @@
     # TOMBSTONE: MOJOLEARN_LLE_FAST_DEV_LU (the w4 bit 1 device-LU arm) deleted 2026-11-08 by ed9ba6e7a1; code recoverable at 41ffcec665.
     # Restore: git apply experiments/removed/MOJOLEARN_LLE_FAST_DEV_LU.patch
 from std.python import Python, PythonObject
+from bindings.image_identity_pack import image_identity_words_of, image_identity_mode_of
 from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_contains, py_type
@@ -282,6 +283,11 @@ def mani_decomp_vendor_used(model: PythonObject, settings: ManifoldSettings,
     Selected by the fitted mode when there is one, else the request."""
     var mode = settings.fitted if settings.fitted is not None else settings.mode
     var binding = estimator_binding_routed(model, mode, "_mojolearn_x_decomp", mani_route_context(context))
+    # Lane IDR (wave 6): from the image's identity record (core/image_identity.mojo) when it published one.
+    var vendor_text = String()
+    var image_mode = 0
+    if image_identity_words_of(binding, "x_decomp", vendor_text, image_mode):
+        return PythonObject(vendor_text)
     return py_call(binding.x_decomp_vendor)
 
 
@@ -293,4 +299,8 @@ def mani_decomp_numeric_mode_used(model: PythonObject, settings: ManifoldSetting
     `x_decomp_numeric_mode`: 1 identical, 0 fast). Metadata, in no loop."""
     var mode = settings.fitted if settings.fitted is not None else settings.mode
     var binding = estimator_binding_routed(model, mode, "_mojolearn_x_decomp", mani_route_context(context))
+    # Lane IDR (wave 6): from the image's identity record when it published one; else by name.
+    var image_mode = image_identity_mode_of(binding, "x_decomp")
+    if image_mode >= 0:
+        return PythonObject(device_mode_word(image_mode))
     return PythonObject(device_mode_word(Int(py=py_call(binding.x_decomp_numeric_mode))))

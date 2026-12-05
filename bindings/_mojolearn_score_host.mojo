@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """CPU binding for the `_mojolearn_score` family: the estimators' `score()`
-R^2 and accuracy entries and the native R^2 table on the host column (release
-family shared).
+R^2 and accuracy, the native R^2 table on the host column (release family
+shared). Its by-name `r2_score` / `r2_score_weighted` / `accuracy_score` /
+`accuracy_score_weighted` entries went 2026-12-05 (lane SCR, wave 6): every
+score calls the table (MR_R2, MR_R2_WEIGHTED, MR_ACCURACY, MR_ACCURACY_WEIGHTED).
 
 HOST ONLY. No DeviceContext, no kernel launch, no GPU. Moved out of
 `bindings/_mojolearn_metrics_host.mojo` (lane metrics-split-1, 2026-11-28),
@@ -34,9 +36,11 @@ from metrics.host.metrics_oracle import METRICS_ORACLE_HOST_SABOTAGE
 from metrics.host.r2_entry_host import publish_metrics_r2_host
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from bindings.py_balanced import py_setattr
-from bindings.score_entries_host_pack import (
-    accuracy_score_binding, accuracy_score_weighted_binding, r2_score_binding, r2_score_weighted_binding,
-)
+# TOMBSTONE: this binding's `accuracy_score`, `accuracy_score_weighted`, `r2_score`, `r2_score_weighted` entries
+# (bindings/score_entries_host_pack.mojo, called by name with boxed addresses and a params list) deleted 2026-12-05
+# by lane SCR (wave 6): their callers (labels_r2, trees_r2, gbdt_adapter_score) call the CPU R^2 table's MR_R2 /
+# MR_R2_WEIGHTED / MR_ACCURACY / MR_ACCURACY_WEIGHTED (metrics/host/r2_entry_host.mojo, the same functions); the
+# metrics host binding keeps its own registrations of the same entries. Code recoverable at 94deea5fee.
 
 
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_score_host.mojo
@@ -55,14 +59,11 @@ def build__mojolearn_score_host() -> PythonObject:
         module.def_function[entry_flag[METRICS_ORACLE_HOST_SABOTAGE]]("score_host_sabotage")
         module.def_function[entry_host_vendor]("score_vendor")
         module.def_function[entry_numeric_mode]("score_numeric_mode")
-        module.def_function[accuracy_score_binding]("accuracy_score")
-        module.def_function[accuracy_score_weighted_binding]("accuracy_score_weighted")
-        module.def_function[r2_score_binding]("r2_score")
-        module.def_function[r2_score_weighted_binding]("r2_score_weighted")
         var published_module = module.finalize()
-        # The R^2 table's key (core/metrics_entry_table.mojo, published above at vendor 0): the score door's
+        # The R^2 table's key (core/metrics_entry_table.mojo, published above at vendor 0): the score doors'
         # UNPACK reads it once per call and calls the typed entry with the GIL released (lane typed-core-L8
-        # wave 4g; was the by-name `r2_score` / `r2_score_weighted` entries with a params list).
+        # wave 4g; lane SCR wave 6 for the label and tree scores, which record it in their tables at import;
+        # was the by-name `r2_score` / `r2_score_weighted` / `accuracy_score(_weighted)` entries with a params list).
         py_setattr(published_module, "metrics_r2_key",
                    Python.tuple(PythonObject(Int(GLOBAL_NUMERIC_MODE)), PythonObject(0)))
         return published_module

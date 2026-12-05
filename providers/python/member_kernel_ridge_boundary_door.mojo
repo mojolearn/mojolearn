@@ -26,6 +26,7 @@ one copy per fitted block); a caller runs its members in parallel.
 """
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
+from bindings.image_identity_pack import image_identity_words_of
 from std.python._cpython import GILReleased
 from bindings.admitted_family_door import admit_family_meta
 from bindings.admitted_input_unpack import admit_rows_host_unchecked
@@ -103,7 +104,12 @@ def kernel_ridge_member_admit(model: PythonObject, fields: PythonObject, kind: I
     var mode = kernel_method_metadata(route.native, 13)
     # The binary's own compiled vendor word ('cpu' for the host image, else
     # 'metal' / 'cuda' / 'hip').
-    var vendor = xd_vendor_code(String(py_call(neural_descriptor_entry(binding, "kernel_methods_vendor"))))
+    # Lane IDR (wave 6): from the binding's identity record (core/image_identity.mojo) when it published one.
+    var vendor_text = String()
+    var image_mode = 0
+    if not image_identity_words_of(binding, "kernel_methods", vendor_text, image_mode):
+        vendor_text = String(py_call(neural_descriptor_entry(binding, "kernel_methods_vendor")))
+    var vendor = xd_vendor_code(vendor_text)
     var entry = route.native.downcast_value_ptr[NeuralDescriptorProvider]()[].record[0].entry
     var device_route = DeviceRoute(DEVICE_CPU if vendor == 0 else DEVICE_GPU)
     device_route.mode = mode

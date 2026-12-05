@@ -864,7 +864,7 @@ def _rnn_public_run(model: PythonObject, fields: PythonObject, source: PythonObj
         plan = owner.plan.copy()
     # The eleven option words on the stack (lane L10, wave 6; they were a heap list per call): the old door's
     # `XseqRnnPredictOptions` was a stack record too. Same words, same order.
-    var predict_words = InlineArray[Float64, _RNN_PREDICT_WORDS](fill=0.0)
+    var predict_words = Array[Float64, _RNN_PREDICT_WORDS](fill=0.0)
     predict_words[0] = Float64(fo.dirs)
     predict_words[1] = _flag(seq_out)
     predict_words[2] = _flag(options)

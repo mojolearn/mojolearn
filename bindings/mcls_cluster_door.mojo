@@ -41,8 +41,9 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from bindings.py_balanced import py_type as _unkeyed_type, py_get as _unkeyed_get, py_fields as _unkeyed_fields
 from bindings.py_scalars import builtin_types as _unkeyed_builtins
 from core.metrics_entry_table import (
-    MetricsEntryKey, metrics_r2_entry, MR_R2, MR_R2_WEIGHTED, MR_MSE, MR_MAE, MR_RMSE, MR_R2_SLOTS, MR_R2_WEIGHTED_SLOTS,
+    MR_R2, MR_R2_WEIGHTED, MR_MSE, MR_MAE, MR_RMSE, MR_R2_SLOTS, MR_R2_WEIGHTED_SLOTS,
 )
+from bindings.metrics_r2_key_unpack import metrics_r2_key_entry, metrics_r2_default_run as _reg_default_run
 from core.metrics_cluster_table import (
     CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_HOMOGENEITY,
     CLUSTER_OP_COMPLETENESS, CLUSTER_OP_V_MEASURE, CLUSTER_OP_FOWLKES_MALLOWS, CLUSTER_OP_HCV,
@@ -469,34 +470,10 @@ def _reg_default_entry(binding: PythonObject) raises -> EntryRef:
     """UNPACK: the regression default table (core/metrics_entry_table.mojo `METRICS_R2_ABI`: r2, weighted r2, mse,
     mae, rmse; the score image of the same tier and vendor publishes it at import), resolved from the key the image
     published (`metrics_r2_key = (mode, vendor)`, or `(mode, -1, entry address)` from a build with no GPU vendor),
-    once per call (lane typed-core-L8 wave 4g, 4h)."""
-    var key = binding.metrics_r2_key
-    var mode = Int(py=key[0])
-    var vendor = Int(py=key[1])
-    if vendor < 0:
-        # A GPU build with no vendor word (wave 4h): the image published (mode, -1, address of its image-lifetime
-        # entry, metrics/r2_entry_device.mojo `metrics_r2_key_words`); the same bodies its by-name entries ran
-        # before 4g, one pointer read.
-        var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=Int(py=key[2]))[0]
-        return EntryRef(call, 0)
-    return EntryRef(metrics_r2_entry(MetricsEntryKey(mode, vendor)), 0)
-
-
-def _reg_default_run(entry: EntryRef, operation: Int, first: Int, second: Int, weights: Int, n: Int) raises -> Float64:
-    """THE TYPED RUN of the regression default table: one float64 answer (`Float64` of the Float32 the by-name
-    entries returned). `weights` is read for MR_R2_WEIGHTED only. Called with the GIL released."""
-    var value: Array[Float64, 1] = [0.0]
-    var p: Array[Int, 1] = [n]
-    var f: Array[Float64, 0] = []
-    if operation == MR_R2_WEIGHTED:
-        var a4: Array[Int, 4] = [first, second, weights, Int(value.unsafe_ptr())]
-        _ = entry_ref_call(entry, operation, a4, p, f)
-    else:
-        var a3: Array[Int, 3] = [first, second, Int(value.unsafe_ptr())]
-        _ = entry_ref_call(entry, operation, a3, p, f)
-    var answer = value[0]
-    _ = value
-    return answer
+    once per call (lane typed-core-L8 wave 4g, 4h). The key's resolution and the typed run
+    (`_reg_default_run`) live in bindings/metrics_r2_key_unpack.mojo, one copy with the label and tree doors' R^2
+    (lane SCR, wave 6: moved unchanged)."""
+    return metrics_r2_key_entry(binding.metrics_r2_key)
 
 
 def _r2_slots(binding: PythonObject, operation: Int, values: List[PythonObject], args: PythonObject, src: UInt64,
