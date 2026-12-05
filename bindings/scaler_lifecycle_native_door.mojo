@@ -320,6 +320,13 @@ def scaler_lifecycle_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> 
                 # fit_transform entry, so the door ran fit then transform too).
                 _ = standard_public_fit(model,args[0],weights,context,input_cache,False)
                 result = scaler_transform(model,args[0],False,PythonObject(None),context,input_cache)
+            elif len(options) != 0 and weights is None:
+                # Round 2 (R2-PREP): `sample_weight=None` spelled out. The door took its combined call only when
+                # fit_transform had no keyword at all (`len(options) == 0`, f2ed0dbf1e scaler_fit_transform), else
+                # `scaler_fit` then `scaler_transform` on the operation's input cache, whose transform froze mean_ /
+                # scale_; the member would take the combined call for a None weight. The door's two steps.
+                _ = standard_public_fit(model,args[0],weights,context,input_cache,False)
+                result = standard_public_transform(model,args[0],False,PythonObject(None),context,input_cache)
             else:
                 result = standard_public_fit(model,args[0],weights,context,input_cache,True)
             result = _public_result(result,context,input_cache)

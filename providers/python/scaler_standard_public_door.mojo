@@ -265,14 +265,24 @@ def standard_public_fit(model: PythonObject, source: PythonObject, weight_source
         # The door published a fit before its combined transform's overflow refusal: a fitted state is packed,
         # then the refusal is raised; any other failure frees the state.
         if project and _state_fitted(plan, call.state):
+            var frozen = call.value != 0.0
             _pack_fit(model, fields, run, plan, call, entries, mode)
+            if frozen:
+                _rows_read_only(py_item(fields, nk[].k_mean_), py_item(fields, nk[].k_scale_), True)
         else:
             member_free(plan, call)
         raise error^
     _ = x
     _ = weight
+    # Round 2 (R2-PREP; as MinMaxScaler's adapter): the member ran the door's two-step fit_transform (fit, then
+    # `scaler_transform`: NaN in X, sample weights, no combined entry) and built valid derived rows, so the door's
+    # transform froze mean_ / scale_ there (its registry put); the combined call froze nothing. Read before the
+    # PACK, which may free the state (the word lives in `call`).
+    var frozen = project and call.value != 0.0
     # PACK
     _pack_fit(model, fields, run, plan, call, entries, mode)
+    if frozen:
+        _rows_read_only(py_item(fields, nk[].k_mean_), py_item(fields, nk[].k_scale_), True)
     _ = entries
     if project:
         return _write_back(source, x, output, copy, run, batch.snapshot)
@@ -467,7 +477,16 @@ def standard_public_transform(model: PythonObject, source: PythonObject, inverse
         call.x = MemberMatrix(Int(py=classical_address(values)), n, d)
         call.dst = MemberMatrix(Int(py=classical_address(output)), n, d)
         # RUN: the member's statistic refusals, kernel, NaN fill and restore, overflow refusal.
-        _run(plan, call, MEMBER_OP_INVERSE_TRANSFORM if inverse else MEMBER_OP_TRANSFORM)
+        try:
+            _run(plan, call, MEMBER_OP_INVERSE_TRANSFORM if inverse else MEMBER_OP_TRANSFORM)
+        except error:
+            # Failure path only (round 2, R2-PREP; as MinMaxScaler's adapter). The door froze mean_ / scale_ as soon
+            # as their derived rows were valid, BEFORE its kernel ran (old scaler_lifecycle_native_door.mojo
+            # `scaler_transform`: the registry put, then `scaler_transform_core`), so its overflow refusal (raised
+            # only on valid rows) left both read-only; the statistic refusals did not.
+            if "overflowed in Float32" in String(error):
+                _rows_read_only(held.mean, held.scale, True)
+            raise error^
         _ = values
         _ = output
         # The member built (or holds) the derived rows of mean_ / scale_: the door made both read-only here.
