@@ -71,7 +71,7 @@ from core.kde_native_api import KDE_MODE, KDE_VENDOR, KDE_NATIVE_COUNT, KDE_CAP_
 from providers.python.family_store_route_door import family_store_route
 from bindings.kde_native_boundary_unpack import KDEConnection
 from bindings.kde_public_native_unpack import _kde_validate
-from bindings.kde_public_native_pack import _kde_release
+from bindings.kde_public_native_unpack import _kde_release
 from bindings.family_common_unpack import family_is_str, family_str
 from bindings.py_balanced import py_call
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
