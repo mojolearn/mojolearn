@@ -39,23 +39,43 @@ def test_existing_provider_is_admitted_outside_packed_operation_loops():
     execute = text[text.index('def xn_execute'):]
     assert 'neural_descriptor_connect' not in execute and 'xn_admit(' not in execute
     assert 'neural_descriptor_execute(snapshot[].provider, xn_operation_id(name), a, p, f)' in execute
-    for filename in ('neighbors_local_native_door','neighbors_semi_native_door','neighbors_graph_native_door'):
+    for filename in ('neighbors_graph_native_door',):
         source = (ROOT / 'bindings' / (filename+'.mojo')).read_text()
-        if filename == 'neighbors_graph_native_door':
-            # lane perf-fix-12a: the graph route dispatches first and admits once inside each
-            # operation's branch (the 0f0842675b operations before the single-cell ones).
-            route = source[source.index('def _neighbors_graph_operation_route'):]
-            route = route[:route.index('# an unknown operation')]
-            branches = route.split('    if operation == ')[1:]
-            assert branches and all(b.count('xn_admit_arguments(') == 1 for b in branches), filename
-        else:
-            assert source.count('args = xn_admit_arguments(args, context)') == 1
+        # lane perf-fix-12a: the graph route dispatches first and admits once inside each
+        # operation's branch (the 0f0842675b operations before the single-cell ones).
+        route = source[source.index('def _neighbors_graph_operation_route'):]
+        route = route[:route.index('# an unknown operation')]
+        branches = route.split('    if operation == ')[1:]
+        assert branches and all(b.count('xn_admit_arguments(') == 1 for b in branches), filename
         # Every step of these doors runs on one typed connection (the image's native descriptor
         # entry) inside a single GIL release; no door packs Python lists for a named xn_* export.
         assert 'xn_execute(' not in source and 'Python.list(classical_address' not in source, filename
-        # LocalOutlierFactor and KNNImputer left the local door for the XNEIGHBORS member (wave 4i): its
-        # NearestCentroid steps run on NcConnection.
         assert ('LofConnection(' in source or 'NcConnection(' in source) and 'with GILReleased(Python()):' in source, filename
+    # The local (LocalOutlierFactor, KNNImputer, NearestCentroid) and semi-supervised (the chi2 samplers,
+    # LabelPropagation, LabelSpreading) operations left their doors for the XNEIGHBORS member adapter
+    # (providers/python/xneighbors_public_door.mojo; lane typed-core-L4 waves 4i and 5). The same properties
+    # on the code that carries them now: the binding is admitted once per public operation (the local door's
+    # `neighbors_local_admit`, called once by the local route; `xn_admit_arguments` once in the semi route),
+    # no Python list is packed for a named xn_* export, and every step of a fit or query is ONE member call
+    # (the member runs its kernels on the image's typed native descriptor entry) inside a single GIL release.
+    local = (ROOT / 'bindings/neighbors_local_native_door.mojo').read_text()
+    assert local.count('args = xn_admit_arguments(args, context)') == 1
+    adapter = (ROOT / 'providers/python/xneighbors_public_door.mojo').read_text()
+    for source, label in ((local, 'local door'), (adapter, 'adapter')):
+        assert 'xn_execute(' not in source and 'Python.list(classical_address' not in source, label
+
+    def body(name):
+        start = adapter.index('def ' + name + '(')
+        end = adapter.find('\ndef ', start + 1)
+        return adapter[start:end if end >= 0 else len(adapter)]
+
+    assert body('_lof_public_route').count('neighbors_local_admit(') == 1
+    assert body('_xn_public_route').count('args = xn_admit_arguments(args, context)') == 1
+    for name in ('_nc_public_fit', '_nc_public_predict', '_nc_public_scored', '_lp_public_fit', '_lp_public_query'):
+        steps = body(name)
+        assert steps.count('member_call(') == 1, name
+        assert 'with GILReleased(Python()):' in steps, name
+        assert steps.index('with GILReleased(Python()):') < steps.index('member_call('), name
     # OneClassSVM admits its binding once per public operation and runs every step on one typed
     # connection (OcConnection: the native driver), never a named per-step provider lookup.
     # Wave 4i: the door is the XNEIGHBORS member adapter (providers/python/xneighbors_public_door.mojo).

@@ -83,13 +83,20 @@ def test_fused_doors_keep_the_op_chain_fallback():
     run = local.split('def nc_labels_run(', 1)[1].split('\ndef ', 1)[0]
     assert run.index('if fused:') < run.index('plan.distance_labels(driver, dst, request.euclidean)')
     assert run.rindex('if fused:') < run.index('plan.score_labels(driver, dst)')
-    semi = _read('bindings/neighbors_semi_native_door.mojo')
     # LabelPropagation: the fused query when the image carries it, the operation chain otherwise
     # (typed RUN, neighbors/label_propagation_run.mojo). The query's one UNPACK picks it
     # (cbf7d7d06e moved the image check into bindings/neighbors_lp_query_unpack.mojo `lp_query_unpack`).
     unpack = _read('bindings/neighbors_lp_query_unpack.mojo')
     assert 'var fused = not knn and lp_dense_available(binding)' in unpack
-    assert 'lp_query_run(connection.driver, unpacked.request)' in semi
+    # Wave 5 (lane typed-core-L4): the public query runs in the XNEIGHBORS member. The adapter's UNPACK
+    # reads the image's dense-proba operation into the state's word [12] (fit and the hold's import),
+    # and the member's query request carries it to the same typed RUN on the connected entry.
+    adapter = _read('providers/python/xneighbors_public_door.mojo')
+    assert adapter.count('var dense = (not knn) and lp_dense_available(binding)') == 2
+    member = _read('core/xneighbors_member.mojo')
+    assert 'slot[].lp_fused = words[12] != 0.0' in member
+    assert 'var fused = (not knn) and slot[].lp_fused' in member
+    assert member.count('lp_query_run(XnDriver(call[].route.entry.call), request)') == 2
     chain = _read('neighbors/label_propagation_run.mojo')
     assert 'if lp_query_fused(request):' in chain and 'xn_semi_row_normalize_request(' in chain
     cluster = _read('bindings/mcls_cluster_door.mojo')
