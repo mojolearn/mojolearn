@@ -768,12 +768,17 @@ def msel_lpo_at(state: PythonObject, context: PythonObject) raises -> PythonObje
     var n = Int(w[0])
     var k = Int(w[1])
     _lazy_step(at, k, n)
+    # This split's k rows, copied out of the cursor under the GIL (audit A8): `msel_split_finish` fills with the
+    # GIL released, and another thread's `next` on the same iterator steps the cursor in place; the old items were
+    # each split's own `array('q', combo)`. O(k) words, as that array was.
+    var rows = List[Int64](capacity=k)
+    for i in range(k):  # small-loop(one combination's k positions)
+        rows.append(w[3 + i])
+    _ = state  # the cursor's owner, read above
     var pin = msel_split_route(context, False)
-    var plan = msel_plan_indexed(n, at + 24, k)
+    var plan = msel_plan_indexed(n, Int(rows.unsafe_ptr()), k)
     var pairs = msel_split_finish(pin, plan, context)
-    # The integer address does not retain its array owner. Keep the cursor
-    # alive until the native mask and both row arrays are built.
-    _ = state
+    _ = len(rows)  # keep-alive: the fill read the rows through their address
     return _only_pair(pairs)
 
 

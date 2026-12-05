@@ -759,19 +759,23 @@ struct _GroupOrder(Movable):
         var w_inv32 = prog.want(inv_slot, n)
         var arena = metric_door_run(prog, PythonObject(None), context)
         var base = arena.base()
-        self.order = msel_new(n, "<i4", context)
-        self.inverse = msel_new(n, "<i4", context)
-        self.offsets = msel_new(m + 1, "<i4", context)
-        unsafe_memcpy(dest=FAMILY_I32P(unsafe_from_address=msel_addr(self.order)),
+        # Locals first, the fields last (no field of `self` is read before every field is set).
+        var order = msel_new(n, "<i4", context)
+        var inverse = msel_new(n, "<i4", context)
+        var offsets = msel_new(m + 1, "<i4", context)
+        unsafe_memcpy(dest=FAMILY_I32P(unsafe_from_address=msel_addr(order)),
                       src=FAMILY_I32P(unsafe_from_address=base + 4 * w_ord32), count=n)
-        unsafe_memcpy(dest=FAMILY_I32P(unsafe_from_address=msel_addr(self.inverse)),
+        unsafe_memcpy(dest=FAMILY_I32P(unsafe_from_address=msel_addr(inverse)),
                       src=FAMILY_I32P(unsafe_from_address=base + 4 * w_inv32), count=n)
-        unsafe_memcpy(dest=FAMILY_I32P(unsafe_from_address=msel_addr(self.offsets)),
+        unsafe_memcpy(dest=FAMILY_I32P(unsafe_from_address=msel_addr(offsets)),
                       src=FAMILY_I32P(unsafe_from_address=base + 4 * off), count=m + 1)
         # The raw source addresses point into this arena: keep it through the copies above.
         _ = arena^
         _ = prog^
         self.codes = gc.codes
+        self.order = order
+        self.offsets = offsets
+        self.inverse = inverse
         self.m = m
 
 
@@ -876,6 +880,11 @@ def msel_permutation_test_score(args: PythonObject, context: PythonObject) raise
             words[MSEL_TARGETS_GROUP_INVERSE] = msel_addr(order.inverse)
     var score = _mean_test(estimator, x, base.value(), folds0, sc, jobs,
                            Int(words.unsafe_ptr()) if count > 0 else 0, context)
+    if count == 0 and groups is not None:
+        # The old door built the group order after the base search whatever n_permutations was, so a groups
+        # argument its codes refuse was refused with no permutation too (audit A8: nothing it refused is
+        # accepted). The admission alone, no program: nothing reads the order.
+        _ = MselGroups(groups, n, "groups", context)
     # keep-alive: the RUN read these through the descriptor's addresses
     _ = len(words)
     _ = len(seeds)

@@ -38,7 +38,7 @@ from bayes.diagnostics import (
 
 #: the diagnostics run on the host cores and on the device (one body; lane cov-nf-c-gpu-bayesbe, 2026-12-01)
 comptime _DIAG_HAS_GPU = True
-#: the words of one device request (bindings/_mojolearn_x_bayes.mojo `x_bayes_diag_binding` reads them in order)
+#: the words of one device request (bayes/native_entry.mojo `_bayes_diag_words` reads them in order)
 comptime _DIAG_WORDS = 8
 
 
