@@ -124,7 +124,7 @@ from core.pcs_native_api import PCSFitPlan, pcs_feature_width
 from core.xneighbors_member import XNEIGHBORS_KIND_PCS, PC_BLOCK_INDEX_HASH, PC_BLOCK_BIT_HASH
 from core.xneighbors_member import (
     XNEIGHBORS_KIND_LOF, LOF_BLOCK_ROWS, LOF_BLOCK_DISTANCES, LOF_BLOCK_DENSITIES, LOF_BLOCK_SCORES,
-    LOF_BLOCK_OFFSET,
+    LOF_BLOCK_OFFSET, XN_LOF_OFFSET_GIVEN,
 )
 from core.xneighbors_member import (
     XNEIGHBORS_KIND_NEAREST_CENTROID, NC_BLOCK_CENTROIDS, NC_BLOCK_STD, NC_BLOCK_DEVIATIONS, NC_BLOCK_PRIOR,
@@ -583,14 +583,12 @@ def _lof_plan_kind(model: PythonObject, binding: PythonObject, context: PythonOb
 
 
 def _lof_offset_word(fields: PythonObject, strict: Bool) raises -> Float64:
-    """offset_ as the state's word (the member negates it: the old door's
-    shift). `strict` (decision_function, predict): the old door's reads and
-    refusals (an exact float read directly, else float(-offset_)).
-    score_samples never read offset_: an unreadable value is a NaN word (the
-    hold's word compare takes NaN as equal to NaN, so the score_samples hold
-    keeps matching; the import takes NaN too, `_lof_state`, so a decision
-    whose strict read gives a NaN offset_ and hits that state computes with
-    the same NaN the old door read)."""
+    """offset_ as this call's word (the member negates it: the old door's
+    shift; passed per call under XN_LOF_OFFSET_GIVEN, never a hold key word:
+    wave 7 round 3, lane R3-NEI). `strict` (decision_function, predict): the
+    old door's reads and refusals (an exact float read directly, else
+    float(-offset_)). score_samples never read offset_: an unreadable value is
+    a NaN word, which no score reads."""
     if strict:
         return _lof_offset_value(fields)
     try:
@@ -617,8 +615,10 @@ def _lof_pack_views(model: PythonObject, fields: PythonObject, binding: PythonOb
     publish `_fit_dist`, `_lrd`, `negative_outlier_factor_` as views of its
     blocks. `fit`: `_fit_X` is `fit_x` (borrowed, pinned) and the scalars are
     written, in the old `_lof_fit_pack` order, `words` filled here (novelty in
-    words[3] from the caller); else (the re-point after an import) `_fit_X`
-    is a view of the imported rows block and `words` are the caller's."""
+    words[2] from the caller); else (the re-point after an import) `_fit_X`
+    is a view of the imported rows block and `words` are the caller's. THE
+    HOLD WORDS (n_neighbors_, n_samples_fit_, novelty): offset_ is not one (a
+    hand-set offset_ is read per call, `_lof_public_query`)."""
     var call = MemberCall(plan.route, state)
     var rows_address = 0
     var rows = 0
@@ -659,8 +659,8 @@ def _lof_pack_views(model: PythonObject, fields: PythonObject, binding: PythonOb
         member_free(plan, call)
         raise error^
     if fit:
-        var novelty = words[3]
-        words = [Float64(k), Float64(rows), offset, novelty]
+        var novelty = words[2]
+        words = [Float64(k), Float64(rows), novelty]
     var kept = Python.tuple(pins, fit_x if fit else PythonObject(None))
     # THE OBJECT KEY (wave 6, audit lane A4; bindings/member_held_view_door.mojo): `_fit_X` (the borrowed X the
     # owner pins, or a view of the imported rows), `_fit_dist` and `_lrd` keyed on their data address AND the
@@ -740,7 +740,7 @@ def _lof_public_fit(model: PythonObject, args: PythonObject, context: PythonObje
         member_free(plan, call)
         var failure = _lof_refuse(error, name)
         raise failure^
-    var words: List[Float64] = [0.0, 0.0, 0.0, novelty]
+    var words: List[Float64] = [0.0, 0.0, novelty]
     _ = _lof_pack_views(model, fields, binding, context, pins, plan, call.state, x, words^, True)
     _ = x  # pinned by the owner from here on
     if labels:
@@ -752,9 +752,10 @@ def _lof_hold(model: PythonObject, fields: PythonObject, binding: PythonObject, 
     fit_x: PythonObject, fit_dist: PythonObject, fit_lrd: PythonObject, words: List[Float64]) raises -> MemberHeldView:
     """THE VIEW HOLD of a query: the held state while `_fit_X`, `_fit_dist`
     and `_lrd` are its blocks and `words` (n_neighbors_, n_samples_fit_,
-    offset_, novelty) the ones it was kept with; else the fields imported
-    ONCE (the member's float32 import), kept with these words, and the four
-    arrays re-pointed."""
+    novelty) the ones it was kept with; else the fields imported ONCE (the
+    member's float32 import), kept with these words, and the four arrays
+    re-pointed. offset_ is no hold word (wave 7 round 3, lane R3-NEI): a
+    hand-set offset_ hits, and `_fit_X` stays the user's array."""
     var keys = List[Int](capacity=6)
     member_held_key(keys, fit_x, _field_address(fit_x))
     member_held_key(keys, fit_dist, _field_address(fit_dist))
@@ -766,7 +767,7 @@ def _lof_hold(model: PythonObject, fields: PythonObject, binding: PythonObject, 
     var pins = PythonObject(None)
     var plan = _lof_plan(model, binding, context, b, pins)
     # Fit-only words ([3], [4]: contamination) are not read by a query.
-    var params: List[Float64] = [Float64(XNEIGHBORS_KIND_LOF), words[0], words[3], 1.0, 0.0,
+    var params: List[Float64] = [Float64(XNEIGHBORS_KIND_LOF), words[0], words[2], 1.0, 0.0,
         1.0 if _loc_flag(context, "unfused_knn") else 0.0, 0.0]
     plan.params = params^
     var state = _lof_state(fields, context, b, plan, False)
@@ -802,18 +803,26 @@ def _lof_public_query(model: PythonObject, args: PythonObject, context: PythonOb
     var offset = _lof_offset_word(fields, kind != LOF_RESULT_SCORES)
     var labels = kind == LOF_RESULT_LABELS
     var dst = admitted_storage_native([nq], "<i8" if labels else "<f4", context, as_array=True)
-    var words: List[Float64] = [Float64(k), Float64(nf), offset, 1.0 if novelty else 0.0]
+    var words: List[Float64] = [Float64(k), Float64(nf), 1.0 if novelty else 0.0]
     var held = _lof_hold(model, fields, binding, context, fit_x, fit_dist, fit_lrd, words)
     var call = MemberCall(held.plan.route, held.state)
     call.x = MemberMatrix(Int(py=classical_address(q)), nq, d)
     call.dst = MemberMatrix(Int(py=classical_address(dst)), nq, 1, MEMBER_I64 if labels else MEMBER_F32)
+    # This call's offset_ (the old door read it per call): one word by address, never a hold word.
+    var given: Array[Float64, 1] = [offset]
+    if kind != LOF_RESULT_SCORES:
+        call.params = Int(given.unsafe_ptr())
+        call.param_count = 1
+        call.flags = XN_LOF_OFFSET_GIVEN
     try:
         with GILReleased(Python()):
             _ = member_call(held.plan.member, operation, call)
     except error:
+        _ = held.keeper  # obligation 1: the owner outlives the window on the raise edge too
         var failure = _lof_refuse(error, name)
         raise failure^
     _ = held.keeper  # the held owner (its state, blocks and pinned rows) through the member call above
+    _ = given  # the member read the offset word by address
     _ = q
     return dst
 
@@ -2149,6 +2158,7 @@ def _lp_public_query(model: PythonObject, binding: PythonObject, source: PythonO
         with GILReleased(Python()):
             _ = member_call(held.plan.member, MEMBER_OP_PREDICT if want_labels else MEMBER_OP_PREDICT_PROBA, call)
     except error:
+        _ = held.keeper  # obligation 1: the owner outlives the window on the raise edge too
         var failure = _lp_refuse(error, model)
         raise failure^
     _ = held.keeper  # the held owner (its state and pinned rows) through the member call above

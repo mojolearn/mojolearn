@@ -16,7 +16,7 @@ from core.metrics_entry_table import (
     MetricsEntryKey, MetricsR2Owner, MR_R2, MR_R2_WEIGHTED, MR_MSE, MR_MAE, MR_R2_SLOTS, MR_R2_WEIGHTED_SLOTS,
     MR_ACCURACY, MR_ACCURACY_WEIGHTED, metrics_r2_check_spans, metrics_r2_publish, metrics_vendor_word,
     MR_RMSE, MR_LOAD, MR_ON_LOADED, MR_FREE, MetricsLoaded, metrics_loaded_keep, metrics_loaded_at,
-    metrics_loaded_free,
+    metrics_loaded_free, MR_ACC_LOAD,
 )
 from metrics.r2_slot_device import r2_slot_run
 from metrics.slot_ops import MS_R2, MS_R2_W
@@ -64,6 +64,12 @@ def _regression_target(target: Int) raises:
     """MR_LOAD / MR_ON_LOADED: the target must be one of the three regression errors (lane XG-A, wave 7b)."""
     if target != MR_MSE and target != MR_MAE and target != MR_RMSE:
         raise Error("metrics r2: operation " + String(target) + " has no two-phase form")
+
+
+def _accuracy_target(target: Int) raises:
+    """MR_ACC_LOAD: the target must be one of the two accuracy operations (lane R3-FUN, wave 7 round 3)."""
+    if target != MR_ACCURACY and target != MR_ACCURACY_WEIGHTED:
+        raise Error("metrics r2: operation " + String(target) + " has no two-phase accuracy form")
 
 
 def _regression_error_value(operation: Int, y: List[Float32], yh: List[Float32], n: Int) raises -> Float32:
@@ -123,12 +129,33 @@ def metrics_r2_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             var yh = read_f32(a[1], max(0, n))
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[2])[] = metrics_loaded_keep(
                 MetricsLoaded(y^, yh^))
-        elif operation == MR_ON_LOADED:
-            # lane XG-A, wave 7b: the reduction over the handle's copies (GIL released by the caller).
+        elif operation == MR_ACC_LOAD:
+            # lane R3-FUN, wave 7 round 3: `_accuracy_value` / `_accuracy_weighted_value`'s copies (`_load_i32`
+            # y_true, y_pred, then `_load_f32` the weights), in their order, made with the caller's GIL held as the
+            # by-name exports made them, into a handle; the target checked before any copy.
             var target = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[1]
-            _regression_target(target)
-            var held = metrics_loaded_at(a[0])
-            value = _regression_error_value(target, held[].first, held[].second, n)
+            _accuracy_target(target)
+            var yt = _load_i32(a[0], n)
+            var yp = _load_i32(a[1], n)
+            var w = List[Float32]()
+            if target == MR_ACCURACY_WEIGHTED:
+                w = _load_f32(a[2], n)
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[3])[] = metrics_loaded_keep(
+                MetricsLoaded(yt^, yp^, w^))
+        elif operation == MR_ON_LOADED:
+            # lane XG-A, wave 7b: the reduction over the handle's copies (GIL released by the caller). Lane R3-FUN:
+            # an accuracy target (MR_ACC_LOAD's handle) runs `accuracy_score_host` / `_weighted_host` on its copies.
+            var target = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[1]
+            if target == MR_ACCURACY or target == MR_ACCURACY_WEIGHTED:
+                var held = metrics_loaded_at(a[0])
+                if target == MR_ACCURACY:
+                    value = accuracy_score_host(held[].first_i32, held[].second_i32, n)
+                else:
+                    value = accuracy_score_weighted_host(held[].first_i32, held[].second_i32, held[].third, n)
+            else:
+                _regression_target(target)
+                var held = metrics_loaded_at(a[0])
+                value = _regression_error_value(target, held[].first, held[].second, n)
             MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[3])[] = Float64(value)
         elif operation == MR_FREE:
             metrics_loaded_free(a[0])
