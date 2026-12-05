@@ -59,7 +59,7 @@ from providers.python.hierarchy_connectivity_pyapi_door import hierarchy_connect
 from providers.python.x_neighbors_descriptor_pyapi_door import xn_admit
 from x_neighbors.descriptor_schema import XN_OPERATION_COUNT
 from bindings.cfb_agglo_validate_unpack import _agglo_validate, _fast_mst
-from bindings.classical_arrays_door import classical_address, classical_c_bytes
+from bindings.classical_arrays_door import classical_address, classical_c_bytes, classical_is_array
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.cluster_fit_public_native_unpack import _attr
 from bindings.dbscan_native_boundary_unpack import DBSCANConnection
@@ -455,7 +455,9 @@ def _hierarchy_state(model: PythonObject, fields: PythonObject, context: PythonO
     try:
         call.block = MEMBER_BLOCK_FAMILY + 2
         call.x = MemberMatrix(Int(py=classical_address(refs)) if n * d > 0 else 0, n, d)
-        var lending = lend and n * d > 0
+        # Lent only when `_fit_X` is an exact mojolearn Array that is no held owner's view (`_pin` None: a loaded,
+        # unpickled or cast Array): a previous state's view stays copied, so its owner is not kept alive.
+        var lending = lend and n * d > 0 and classical_is_array(refs, context) and refs._pin is None
         call.flags = MEMBER_REFS_LENT if lending else 0
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
         call.flags = 0
