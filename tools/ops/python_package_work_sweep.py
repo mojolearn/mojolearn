@@ -87,7 +87,7 @@ from concurrent.futures import ProcessPoolExecutor
 PKG = "python/mojolearn"
 
 VERIFY_RE = re.compile(r"^(?:_verify\w*|_verification\w*|_identity|_check_both|_conformance|_gpu_witness"
-                       r"|_causal_lm_fixtures)\.py$|^verify_reference/")
+                       r"|_causal_lm_fixtures|_tokenizer_synthetic)\.py$|^verify_reference/")
 TOOL_RE = re.compile(r"^__main__\.py$")
 RUNTIME_FILES = {"_backend.py", "_merged.py", "_rocm_runtime.py", "_allocation.py", "_host_guard.py", "gpu_plugins.py",
                  "_native_loaded_modules.py", "_families.py", "_optional.py", "_optional_numpy.py", "_version.py",
@@ -110,7 +110,10 @@ NP_ADAPTER = {"asarray", "ascontiguousarray", "asfortranarray", "asanyarray", "a
               "longlong", "ubyte", "ushort", "uintc", "ulonglong", "dtypes", "promote_types", "min_scalar_type",
               "memmap", "shares_memory", "may_share_memory", "zeros", "ones", "full", "zeros_like", "ones_like",
               "full_like", "copy", "atleast_1d", "atleast_2d", "reshape", "ravel", "squeeze", "expand_dims",
-              "transpose", "broadcast_to", "isfortran", "size", "set_printoptions", "get_printoptions"}
+              "transpose", "broadcast_to", "isfortran", "size", "set_printoptions", "get_printoptions",
+              # layout and interchange (round 1: a gather / tile / stack of results computes no value)
+              "from_dlpack", "tile", "repeat", "take", "concatenate", "stack", "hstack", "vstack", "column_stack",
+              "rec", "arange", "split", "array_split", "moveaxis", "swapaxes", "ascontiguous"}
 ARRAY_REDUCE_METHODS = {"sum", "mean", "std", "var", "argmin", "argmax", "argsort", "cumsum", "cumprod", "prod",
                         "dot", "round", "clip", "nonzero", "searchsorted", "ptp", "trace", "max", "min", "any",
                         "all", "argpartition", "partition", "sort"}
@@ -129,7 +132,7 @@ RANDOM_METHODS = {"permutation", "shuffle", "choice", "integers", "randint", "no
 RANDOM_CALLS = {"default_rng", "SeedSequence", "RandomState", "PCG64", "Philox", "Generator", "check_random_state"}
 SEED_RE = re.compile(r"(?:^|_)(?:seed|seeds|random_state|rng_state)$")
 FMT_PARSE = {("struct", "*"), ("zipfile", "*"), ("tarfile", "*"), ("zlib", "*"), ("gzip", "*"), ("lzma", "*"),
-             ("bz2", "*"), ("mmap", "*"), ("hashlib", "*"), ("int", "from_bytes"), ("pickle", "loads"),
+             ("bz2", "*"), ("hashlib", "*"), ("int", "from_bytes"), ("pickle", "loads"),
              ("pickle", "load"), ("pickle", "dump"), ("pickle", "dumps"), ("base64", "*"), ("csv", "*")}
 NP_FMT = {"load", "save", "savez", "savez_compressed", "loadtxt", "savetxt", "genfromtxt", "fromfile", "tofile"}
 FMT_IO_CALLS = {("json", "load"), ("json", "loads"), ("json", "dump"), ("json", "dumps")}
@@ -149,12 +152,15 @@ DATA_DUNDERS = {"__call__", "__iter__", "__next__", "__getitem__", "__len__", "_
                 "__array_function__", "__buffer__", "__init__"}
 
 DATA_PARAM = re.compile(
-    r"^_?(?:X|x|Y|y|xs|ys|X_\w+|x_\w+|y_\w+|Xt|data|values|arrays?|arr|a|b|labels|groups|tokens|ids|token_ids|"
-    r"input_ids|text|texts|documents?|corpus|batch|inputs|input|targets?|times|events|durations|T|E|adata|mdata|"
-    r"image|images|volume|signal|series|counts|matrix|A|B|M|K|points|coords|positions|observations|obs|scores|"
-    r"logits|sample_weight|sample_weights|weights|probas?|pred|preds|samples|rows|seq|sequence|sequences|frames|"
-    r"pixels|endog|exog|returns|prices|dose|doses|conc|concentrations|z|Z|u|v|w|q|k_values|distances|dist|"
-    r"embedding|embeddings|hidden|state|states|grad|grads|params_values|idx|indices|mask|masks|lengths)$")
+    r"^_?(?:X|x|Y|y|xs|ys|X_\w+|x_\w+|y_\w+|Xt|data|values|arrays?|arr|labels|groups|tokens|ids|token_ids|"
+    r"input_ids|text|texts|documents?|corpus|batch|inputs|targets?|times|events|durations|adata|mdata|"
+    r"images|volume|signal|series|counts|matrix|points|coords|positions|observations|scores|"
+    r"logits|sample_weight|sample_weights|weights|probas?|pred|preds|samples|sequences|frames|"
+    r"pixels|endog|exog|returns|prices|doses|concentrations|distances|embeddings|grads|lengths)$")
+#: Data parameters that are COLLECTIONS of objects (files, documents, arrays, modalities): a loop over one is a loop
+#: over a data collection (loop_tglue / loop_value), not over elements (round 1: read_pairs looped over image files).
+DATA_COLLECTION = re.compile(r"^_?(?:arrays|groups|texts|documents?|corpus|inputs|images|series|sequences|frames|"
+                             r"adata|mdata|rows|targets?|events)$")
 DATA_ITER = re.compile(
     r"^_?(?:X|x|Y|y|xs|ys|rows?|samples?|data|values?|vals|tokens?|token_ids|ids|input_ids|texts?|documents?|docs?|"
     r"sentences?|words?|lines?|records?|labels?|y_true|y_pred|y_score|y_prob|scores|probs?|probas?|preds?|"
@@ -349,12 +355,14 @@ def _ordered_nodes(stmts):
 
 # ---------------------------------------------------------------- per-function scan
 class Unit:
-    __slots__ = ("qual", "node", "stmts", "cls", "lineno", "end", "signals", "decorators")
+    __slots__ = ("qual", "node", "stmts", "cls", "lineno", "end", "signals", "decorators", "natives", "self_calls",
+                 "func_calls")
 
     def __init__(self, qual, node, stmts, cls, lineno, end, decorators=()):
         self.qual, self.node, self.stmts, self.cls = qual, node, stmts, cls
         self.lineno, self.end, self.decorators = lineno, end, decorators
         self.signals = collections.OrderedDict()
+        self.natives, self.self_calls, self.func_calls = set(), set(), set()
 
 
 class Scanner:
@@ -379,6 +387,10 @@ class Scanner:
             return True
         if fname and len(node.args) >= 3 and str(_ids(node.args[-1]) or "").endswith("_CONTEXT"):
             return True  # X(obj, "entry" | _OP.entry, (args), <family>_CONTEXT): the door idiom, wherever X is bound
+        if fname and fname.lstrip("_").isupper() and len(node.args) >= 2 and (
+                isinstance(node.args[1], ast.Constant) and isinstance(node.args[1].value, str)
+                or isinstance(node.args[1], ast.Attribute)):
+            return True  # _SESSION_CALL(self, "op", (args)): a module-level door callable (round 2: ops.Session)
         return False
 
     def is_binding_call(self, node):
@@ -401,6 +413,14 @@ class Scanner:
             return True
         # bindvar.entry(...) where bindvar holds a loaded binding
         if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id in self.bindvars:
+            return True
+        # self.<binding>.entry(...) / self._bind().entry(...) (round 1: _Dev.get calls self.b.x_cnn_res_alloc)
+        if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Attribute) and \
+                isinstance(f.value.value, ast.Name) and f.value.value.id == "self" and \
+                re.match(r"^_?(?:b|binding|bind|mod|module|lib|native|ext|_b)$", f.value.attr):
+            return True
+        if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Call) and \
+                _dotted(f.value.func)[1] in ("_bind", "bind", "_module", "_extension"):
             return True
         return False
 
@@ -447,6 +467,10 @@ class Scanner:
                 return True
             if name in ("tolist", "ravel", "flatten") and isinstance(e.func, ast.Attribute):
                 return True
+            if self.reads_files and (name in ("read", "read_bytes", "read_text", "readlines") and isinstance(
+                    e.func, ast.Attribute) or (root, name) in (("json", "load"), ("json", "loads")) or (
+                    root in NP_NAMES and name in ("load", "loadtxt", "fromfile", "genfromtxt"))):
+                return True  # file contents read by a product function: the data a format parser works on
             if isinstance(e.func, ast.Attribute) and name in ESTIMATOR_METHODS:
                 return True
             args = list(e.args) + [k.value for k in e.keywords]
@@ -492,8 +516,11 @@ class Scanner:
 
     def flow(self, unit):
         self.taint, self.sizes, self.bindvars, self.natives = set(), set(), set(), set()
+        # Import-time connection code runs once over metadata: its parameters are never data, and the files it
+        # reads are manifests (round 1: connect functions whose `rows` / `groups` / `sequence` read as data).
+        self.reads_files = not self.connect and self.scope != "RUNTIME"
         node = unit.node
-        if node is not None:
+        if node is not None and not self.connect:
             a = node.args
             for arg in list(a.posonlyargs) + list(a.args) + list(a.kwonlyargs):
                 if DATA_PARAM.match(arg.arg):
@@ -609,6 +636,9 @@ class Scanner:
         self.leaf(node, kinds)
         if "text" in kinds:
             return "text"
+        if all(isinstance(sub, (ast.Constant, ast.BinOp, ast.UnaryOp, ast.operator, ast.unaryop))
+               for sub in ast.walk(node)):
+            return "struct"  # a constant expression (round 2: `2.0 ** -20`)
         if "container" in kinds and "value" not in kinds:
             return "container"
         if "value" in kinds:
@@ -622,8 +652,12 @@ class Scanner:
         return "other"
 
     # --- the walk
-    def scan_unit(self, unit):
+    def scan_unit(self, unit, connect, scope):
         self.unit = unit
+        self.connect = connect
+        self.scope = scope
+        self.nest = 0
+        self.in_raise = False
         self.globals_ = set()
         for stmt in unit.stmts:
             for node in ast.walk(stmt):
@@ -633,8 +667,26 @@ class Scanner:
         for stmt in unit.stmts:
             self.visit(stmt, None)
         self.natives.discard(None)
-        if len(self.natives) >= 2:
-            unit.signals["multi_native"] = [len(self.natives), unit.lineno]
+        unit.natives = set(self.natives)
+        unit.self_calls, unit.func_calls = set(), set()
+        local = set()  # names the unit binds itself shadow the module's functions (round 2: fsum imports _native)
+        for stmt in unit.stmts:
+            for sub in ast.walk(stmt):
+                if isinstance(sub, (ast.Import, ast.ImportFrom)):
+                    local.update((a.asname or a.name).split(".")[0] for a in sub.names)
+                elif isinstance(sub, (ast.Assign, ast.AnnAssign)):
+                    for t in (sub.targets if isinstance(sub, ast.Assign) else [sub.target]):
+                        local.update(_targets(t))
+        for stmt in unit.stmts:
+            for sub in ast.walk(stmt):
+                if isinstance(sub, ast.Call) and isinstance(sub.func, ast.Name) and sub.func.id in local:
+                    continue
+                if isinstance(sub, ast.Call):
+                    f = sub.func
+                    if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id == "self":
+                        unit.self_calls.add(f.attr)
+                    elif isinstance(f, ast.Name):
+                        unit.func_calls.add(f.id)
         if unit.qual == "<module>":
             # numeric tables held in Python (coefficients, thresholds): data of the product a door reads from here
             for stmt in unit.stmts:
@@ -680,7 +732,9 @@ class Scanner:
             self.arith(node, node.operand, ctx)
         elif isinstance(node, ast.AugAssign):
             tgt = node.target
-            if isinstance(tgt, ast.Attribute) and isinstance(tgt.value, ast.Name) and tgt.value.id == "self":
+            if self.connect:
+                pass  # an import-time registry append is the connection's own record (round 1: connect_module)
+            elif isinstance(tgt, ast.Attribute) and isinstance(tgt.value, ast.Name) and tgt.value.id == "self":
                 self.sig("py_counter", node.lineno)
             elif isinstance(tgt, ast.Name) and tgt.id in self.globals_:
                 self.sig("py_counter", node.lineno)
@@ -698,6 +752,18 @@ class Scanner:
                 ctx["value"] = True
         elif isinstance(node, ast.Raise):
             self.sig("raises", node.lineno)
+            self.in_raise = True
+            for child in ast.iter_child_nodes(node):
+                self.visit(child, ctx)
+            self.in_raise = False
+            return
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            # a nested function's native call is its own one call (round 2: _training_field's three properties)
+            self.nest += 1
+            for child in ast.iter_child_nodes(node):
+                self.visit(child, ctx)
+            self.nest -= 1
+            return
         for child in ast.iter_child_nodes(node):
             self.visit(child, ctx)
 
@@ -745,11 +811,23 @@ class Scanner:
 
     def assign_target(self, tgt, node):
         qual = self.unit.qual
+        if self.connect:
+            return  # import-time records are the connection's own
         if isinstance(tgt, ast.Subscript) and isinstance(tgt.value, ast.Name) and tgt.value.id in self.module_dicts:
-            if qual != "<module>":
+            key = tgt.slice
+            # a record keyed by a class is Python class metadata (round 1: _sk_validate._x_words)
+            if qual != "<module>" and not (isinstance(key, ast.Name) and key.id in ("cls", "klass", "owner", "base")) and \
+                    not (isinstance(key, ast.Call) and _dotted(key.func)[1] == "type"):
                 self.sig("py_cache", node.lineno)
+        elif isinstance(tgt, ast.Subscript) and isinstance(tgt.value, ast.Attribute) and \
+                isinstance(tgt.value.value, ast.Name) and tgt.value.value.id == "self" and \
+                not qual.endswith("__init__") and not tgt.value.attr.startswith("__"):
+            # a dict or list held on the instance and filled at call time (round 1: _Dev.get's resource handles)
+            self.sig("py_cache", node.lineno)
         elif isinstance(tgt, ast.Attribute) and isinstance(tgt.value, ast.Name) and tgt.value.id == "self":
-            if re.search(r"cache|memo|history|schedule|counter|n_calls", tgt.attr) and not qual.endswith("__init__"):
+            # whole words only (round 2: `lbfgs_memory` matched `memo`)
+            if re.search(r"(?:^|_)(?:cache|cached|memo|history|schedule|counter|n_calls)(?:_|$)", tgt.attr) and \
+                    not qual.endswith("__init__"):
                 self.sig("py_cache", node.lineno)
         elif isinstance(tgt, ast.Name) and tgt.id in self.globals_ and qual != "<module>":
             if re.search(r"cache|memo|count|counter|history|seen|calls", tgt.id, re.I):
@@ -783,9 +861,9 @@ class Scanner:
         if isinstance(it, ast.Attribute) and it.attr == "flat" and self.carries(it.value):
             return "data"
         if isinstance(it, ast.Name) and it.id in self.data_params:
-            return "data"
+            return "tdata" if DATA_COLLECTION.match(it.id) else "data"
         if isinstance(it, ast.Subscript) and isinstance(it.value, ast.Name) and it.value.id in self.data_params:
-            return "data"
+            return "tdata" if DATA_COLLECTION.match(it.value.id) else "data"
         if self.carries(it):
             return "tdata"
         return iter_kind(it)
@@ -808,8 +886,12 @@ class Scanner:
         elif kind in ("model", "unknown", "tdata") and ctx["compose"] and not inside:
             self.sig("compose_loop", line)
             ctx["counted"] = True
-        elif kind == "tdata" and not inside:
+        elif kind == "tdata" and not inside and self.calls_per_item(body):
+            # per item of a data collection, a call (a crossing or a conversion); a body of plain assignments
+            # copying fields is PACK glue (round 2: _mojolearn_device_state)
             self.sig("loop_tglue", line)
+        elif kind == "tdata" and not inside:
+            self.sig("loop_glue", line)
         elif kind != "handful":
             self.sig("loop_glue", line)
         else:
@@ -817,6 +899,27 @@ class Scanner:
         if outer is not None:
             outer["value"] = outer["value"] or ctx["value"]
             outer["compose"] = outer["compose"] or ctx["compose"]
+
+    @staticmethod
+    def byname_entry(func):
+        """`getattr(<binding-like>, <non-literal name>)` as a call's callee."""
+        if not (isinstance(func, ast.Call) and _dotted(func.func) == ("", "getattr") and len(func.args) >= 2):
+            return False
+        tgt = func.args[0]
+        if isinstance(func.args[1], ast.Constant):
+            return False  # getattr(b, "x") is b.x (round 1: _fast_defines)
+        return bool(BINDING_HINT.search(_ids(tgt) or "") or (isinstance(tgt, ast.Call) and _dotted(tgt.func)[1] in (
+            "binding", "_binding", "load_host_module", "exact_host_module", "load_door_host", "_bind", "bind",
+            "_load", "_extension")))
+
+    @staticmethod
+    def calls_per_item(body):
+        for stmt in body:
+            for sub in ast.walk(stmt):
+                if isinstance(sub, ast.Call) and _dotted(sub.func) not in (
+                        ("", "isinstance"), ("", "len"), ("", "type"), ("", "str"), ("", "repr")):
+                    return True
+        return False
 
     def call(self, node, ctx):
         mod, name = _dotted(node.func)
@@ -829,11 +932,15 @@ class Scanner:
 
         if self.is_door_call(node):
             self.sig("door", line)
-            self.natives.add(self.native_key(node))
+            if not self.nest:
+                self.natives.add(self.native_key(node))
             return
         if self.is_binding_call(node):
             self.sig("binding", line)
-            if not (root in ("_backend", "_merged")):
+            # a native ENTRY called with values counts toward multi_native; loading a binding (`_binding()`,
+            # `_backend.*`) and a zero-argument probe of its tier or vendor do not (round 2: connection code)
+            loader = root in ("_backend", "_merged") or (mod == "" and name in ("_binding", "binding"))
+            if not loader and (node.args or node.keywords) and not self.nest:
                 self.natives.add(self.native_key(node))
             f = node.func
             if isinstance(f, ast.Call) and f.args and isinstance(f.args[0], ast.Constant):
@@ -844,7 +951,9 @@ class Scanner:
                 self.sig("random", line)
                 value_hit()
             elif name in NP_FMT and sub == "":
-                self.sig("fmt_parse", line)
+                self.sig("fmt_parse" if self.reads_files else "fmt_meta", line)
+            elif sub in ("rec", "char", "dtypes", "lib"):
+                pass  # record / string arrays built from results (round 2: _rank_genes' np.rec.fromarrays)
             elif name not in NP_ADAPTER or sub in ("linalg", "fft", "polynomial", "emath"):
                 self.sig("np_math", line)
                 value_hit()
@@ -873,25 +982,29 @@ class Scanner:
             value_hit()
             return
         if (root, name) in FMT_PARSE or (root, "*") in FMT_PARSE:
-            self.sig("fmt_parse", line)
+            # a format on data or file contents; a constant probe, a manifest digest or a buffer-to-scalars
+            # conversion is not (round 1: connect's half-float probe, _ptx_base's digests, _to_py_values)
+            args = list(node.args) + [k.value for k in node.keywords]
+            on_data = any(self.carries(a) for a in args)
+            self.sig("fmt_parse" if on_data else "fmt_meta", line)
+            if on_data:
+                value_hit()
             return
         if (root, name) in FMT_IO_CALLS or (mod == "" and name == "open") or (
                 isinstance(node.func, ast.Attribute) and name in FMT_IO_METHODS):
             self.sig("fmt_io", line)
             return
-        if mod == "" and name == "getattr" and node.args:
-            tgt = node.args[0]
-            ident = _ids(tgt) or ""
-            if BINDING_HINT.search(ident) or (isinstance(tgt, ast.Call) and _dotted(tgt.func)[1] in (
-                    "import_module", "binding", "_binding", "load_host_module", "exact_host_module",
-                    "load_door_host")):
-                self.sig("byname", line)
-        if name in ("import_module", "__import__"):
+        if self.byname_entry(node.func):
+            # getattr(<binding>, <computed name>)(values): an entry reached by name and called with boxed values
+            # here. Fetching entries into a table without calling them is connection (round 2: cpu_prog_context).
             self.sig("byname", line)
-        if isinstance(node.func, ast.Subscript):
+            if not self.nest and (node.args or node.keywords):
+                self.natives.add("byname:" + (ast.unparse(node.func.args[1]) if hasattr(ast, "unparse") else "?"))
+        # importing a Python module by name is Python's own mechanics, not a binding reach (round 2: import_attr)
+        if isinstance(node.func, ast.Subscript) and not self.in_raise:
             sl = node.func.slice
             if not (isinstance(sl, ast.Constant) and isinstance(sl.value, int)):
-                self.sig("byname", line)
+                self.sig("byname", line)  # a refusal class looked up in a table is not (round 2: _user_objects)
         if isinstance(node.func, ast.Attribute) and name in ESTIMATOR_METHODS:
             recv = node.func.value
             rid = _root(recv)
@@ -908,7 +1021,11 @@ class Scanner:
             self.sig("np_math", line)
             value_hit()
         if mod == "" and name in REDUCE_BUILTINS and node.args:
-            if len(node.args) == 1 and self.carries(node.args[0]):
+            arg0 = node.args[0]
+            type_scan = name in ("any", "all") and isinstance(arg0, ast.GeneratorExp) and any(
+                isinstance(sub, ast.Call) and _dotted(sub.func) in (("", "isinstance"), ("", "type"))
+                for sub in ast.walk(arg0.elt))  # a type check over a list is admission (round 2)
+            if len(node.args) == 1 and self.carries(arg0) and not type_scan:
                 self.sig("reduce", line)
                 value_hit()
             elif name in ("min", "max") and len(node.args) >= 2:
@@ -1014,12 +1131,71 @@ CONNECT_RE = re.compile(r"^_?(?:connect|install|register|load|bind|capture|entri
                         r"^_?\w*_(?:connect|connection|entries|install|bindings?|cells|load|loader)$")
 
 
-def classify(unit, module_called=frozenset()):
-    """(class, rule terms) of one unit. `module_called`: names the module's import-time code calls."""
+def connect_units(units):
+    """Quals of the import-time connection units: the module code, the top-level functions it calls or whose name
+    says connection (CONNECT_RE), and the private top-level functions those call (round 1: `_routes`, `_hw_cells`,
+    `_native_key` run only under a connect function)."""
+    tops = {u.qual: u for u in units if u.cls is None and u.qual != "<module>"}
+    calls = {}
+    for u in units:
+        names = set()
+        for stmt in u.stmts:
+            for sub in ast.walk(stmt):
+                if isinstance(sub, ast.Call) and isinstance(sub.func, ast.Name):
+                    names.add(sub.func.id)
+        calls[u.qual] = names
+    connect = {"<module>"} | {q for q in tops if CONNECT_RE.match(q) or q in calls.get("<module>", ())}
+    frontier = list(connect)
+    while frontier:  # driver-loop: over the module's own functions, a fixed point
+        q = frontier.pop()
+        for callee in calls.get(q, ()):
+            if callee in tops and callee not in connect and callee.startswith("_") and q != "<module>":
+                connect.add(callee)
+                frontier.append(callee)
+    return connect
+
+
+def native_closure(units, connect):
+    """Set the `multi_native` signal: distinct native entries a unit reaches itself plus the same-module functions
+    and same-class methods it calls that reach one (round 1: ragged_forward composes three native passes through
+    module helpers; _XNeighbors._knn chains two primitive-op methods)."""
+    by_qual = {u.qual: u for u in units}
+    native = {u.qual for u in units if u.natives and u.qual not in connect}
+    changed = True
+    while changed:  # driver-loop: fixed point over the module's units
+        changed = False
+        for u in units:
+            if u.qual in native or u.qual in connect:
+                continue
+            if any(c in native for c in _callees(u, by_qual)):
+                native.add(u.qual)
+                changed = True
+    for u in units:
+        if u.qual in connect:
+            continue
+        reached = set(u.natives) | {"call:" + c for c in _callees(u, by_qual) if c in native and c != u.qual}
+        if len(reached) >= 2:
+            u.signals["multi_native"] = [len(reached), u.lineno]
+
+
+def _callees(u, by_qual):
+    out = [c for c in u.func_calls if c in by_qual and by_qual[c].cls is None]
+    if u.cls is not None:
+        prefix = u.qual.rsplit(".", 1)[0] + "."
+        out += [prefix + m for m in u.self_calls if prefix + m in by_qual]
+    return out
+
+
+#: scikit-learn compatibility and Python mechanics (round 2): its validation for application subclasses, tags,
+#: caller-frame tests.
+PY_ONLY_FILES = {"_sk_validate.py", "_sklearn_modules.py", "exceptions.py"}
+PY_ONLY_NAME_RE = re.compile(r"sklearn|_tags?$|^_?caller_|^_?frame")
+
+
+def classify(unit, connect=False, rel=""):
+    """(class, rule terms) of one unit; `connect`: it is import-time connection code (connect_units)."""
     s = {k: v[0] for k, v in unit.signals.items()}
     g = s.get
-    top = unit.qual.split(".")[0]
-    connect = unit.qual == "<module>" or (unit.cls is None and (top in module_called or CONNECT_RE.match(top)))
     terms = [t for t in WORK_TERMS if g(t, 0) >= 1]
     if g("value_arith", 0) >= 2:
         terms.append("value_arith>=2")
@@ -1027,8 +1203,19 @@ def classify(unit, module_called=frozenset()):
         terms.append("compose>=2")
     elif g("compose", 0) >= 1 and g("value_arith", 0) >= 1:
         terms.append("compose+arith")
+    if g("multi_native", 0) >= 2 and not connect:
+        terms.append("multi_native")
     if terms:
         return "WORK", terms
+    name = unit.qual.rsplit(".", 1)[-1]
+    if name in PY_ONLY_NAMES or (name.startswith("set_") and name.endswith("_request")) or (
+            name.startswith("__") and name.endswith("__") and name not in DATA_DUNDERS):
+        return "PYTHON-ONLY", ["protocol"]  # round 1: a module __getattr__ (lazy import) was UNSURE
+    if (rel in PY_ONLY_FILES or PY_ONLY_NAME_RE.search(name)) and unit.qual != "<module>":
+        return "PYTHON-ONLY", ["sklearn-compat"]
+    # an entry or binding resolved once and kept (_buffer._native): a cache next to a binding reach, no value signal
+    lazy_connection = g("py_cache", 0) and (g("byname", 0) or g("binding", 0)) and not (
+        g("value_arith", 0) or g("param_arith", 0) or g("loop_tglue", 0))
     unsure = []
     if g("value_arith", 0) == 1:
         unsure.append("value_arith==1")
@@ -1036,18 +1223,14 @@ def classify(unit, module_called=frozenset()):
         unsure.append("param_arith")
     if g("compose", 0) == 1:
         unsure.append("compose==1")
-    for t in ("loop_tglue", "byname", "py_cache", "fmt_io", "multi_native", "num_table"):
+    for t in ("loop_tglue", "byname", "py_cache", "num_table"):  # fmt_io is information (round 2: _canonical)
         if g(t, 0) >= 1:
-            if connect and t in ("byname", "py_cache", "multi_native"):
-                continue  # import-time connection: entries fetched and kept once, the adapter's own wiring
+            if (connect or lazy_connection) and t in ("byname", "py_cache"):
+                continue  # import-time / lazy connection: entries fetched and kept once, the adapter's own wiring
             unsure.append(t)
     if unsure:
         return "UNSURE", unsure
-    name = unit.qual.rsplit(".", 1)[-1]
     door = g("door", 0) + g("binding", 0)
-    if name in PY_ONLY_NAMES or (name.startswith("set_") and name.endswith("_request")) or (
-            name.startswith("__") and name.endswith("__") and name not in DATA_DUNDERS):
-        return "PYTHON-ONLY", ["protocol"]
     if name == "__init__" and door == 0:
         return "PYTHON-ONLY", ["init-params"]
     if door == 0 and unit.qual != "<module>" and (g("raises", 0) or g("warns", 0)) and not (
@@ -1082,21 +1265,17 @@ def scan_file(args):
     rows = []
     scope = scope_of(rel)
     units = collect_units(tree)
-    module_called = set()
+    connect = connect_units(units)
     for unit in units:
-        if unit.qual == "<module>":
-            for stmt in unit.stmts:
-                for sub in ast.walk(stmt):
-                    if isinstance(sub, ast.Call) and isinstance(sub.func, ast.Name):
-                        module_called.add(sub.func.id)
+        sc.scan_unit(unit, unit.qual in connect, scope)
+    native_closure(units, connect)
     for unit in units:
-        sc.scan_unit(unit)
         if unit.node is None:
             n = sum(code_lines(lines, getattr(s, "lineno", 1), getattr(s, "end_lineno", 1), None)
                     for s in unit.stmts)
         else:
             n = code_lines(lines, unit.lineno, unit.end, _doc_range(unit.node))
-        cls, terms = classify(unit, module_called)
+        cls, terms = classify(unit, unit.qual in connect, rel)
         rows.append((rel, unit.qual, unit.lineno, unit.end, n, cls, terms,
                      {k: tuple(v) for k, v in unit.signals.items()}, scope))
     return rows
