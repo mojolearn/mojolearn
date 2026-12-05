@@ -9,6 +9,7 @@ from core.gp_native_api import (
     GPRCovarianceRequest, GPRSampleRequest, GPRGradientRequest, GPROptimizeRequest,
     GPCFitRequest, GPCFitAllRequest, GPCQueryRequest, GPCQueryAllRequest,
     GPCCombineRequest, GPThetaRequest, GPCholFactorRequest, GPCholSolveRequest, GP_CAP_FIT, GP_CAP_COVARIANCE,
+    GPCholLoadRequest,
     GP_CAP_SAMPLE, GP_CAP_GRADIENT, GP_CAP_OPTIMIZE, GP_CAP_THETA,
     GP_CAP_POINTER, GP_CAP_OVR, GP_CAP_RESIDENT,
     GP_ROUTE_LIST, GP_ROUTE_POINTER, GP_ROUTE_RESIDENT,
@@ -200,3 +201,16 @@ struct GPHostInferenceKernels(GPNativeKernels):
     @staticmethod
     def chol_jitter() raises -> Float64:
         raise Error("GP native inference image: the Cholesky profile is unavailable")
+
+    # lane XG-A, wave 7b: the two-phase Cholesky operations, refused as the one-call ones are.
+    @staticmethod
+    def chol_load(r: GPCholLoadRequest) raises -> Int:
+        raise Error("GP native inference image: the Cholesky factor is unavailable")
+
+    @staticmethod
+    def chol_factor_loaded(handle: Int, r: GPCholFactorRequest) raises -> Int:
+        raise Error("GP native inference image: the Cholesky factor is unavailable")
+
+    @staticmethod
+    def chol_solve_loaded(handle: Int, r: GPCholSolveRequest) raises -> Int:
+        raise Error("GP native inference image: the Cholesky solve is unavailable")

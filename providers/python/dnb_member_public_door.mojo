@@ -362,7 +362,8 @@ def dnb_public_partial_fit(model: PythonObject, fields: PythonObject, kind_word:
         var held = member_held_object_view(model, context, context, _dnb_field_keys(fields, kind),
                                            _dnb_key_words(mode, kind, fields))
         if held.published and _gnb_same_words(held.plan.params, words):
-            plan = held.plan.copy()
+            plan = MemberPlan()
+            swap(plan, held.plan)  # moved out of the view: no second copy (SHR-B)
             state = held.state
             keeper = held.keeper
             fresh = False

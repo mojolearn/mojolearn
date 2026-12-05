@@ -35,10 +35,11 @@ from bindings.member_held_view_door import member_held_scalars_keep, member_held
 from bindings.member_scope_door import member_pin_take, member_pin_return
 from bindings.prep_stateless_route_unpack import stateless_entries
 from bindings.x_prep_native_owner_door import xprep_storage, xprep_take, _scope_word
+from providers.python.member_prep_route_unpack import prep_member_resolve
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_new, member_free, member_pin_settle,
     member_y_pin_settle, member_weights_pin_settle,
-    member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_SCOPE_NONE, MEMBER_DST_ARENA,
+    MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_SCOPE_NONE, MEMBER_DST_ARENA,
 )
 from core.member_families import MEMBER_FAMILY_PREP
 from core.prep_member import PREP_KIND_BINARIZER, PrepDstArena, prep_dst_arena, PREP_CSR_PINS
@@ -208,13 +209,15 @@ def _plan(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
     context (a refit resolves nothing), else admitted and resolved ONCE here."""
     var prior = member_held_route_plan(model, entries, run)
     if prior.published:
-        return prior.plan.copy()
+        var moved = MemberPlan()
+        swap(moved, prior.plan)  # moved out of the view: no second copy (SHR-B)
+        return moved^
     var owner = MemberOwner()
     owner.serving = serving
     owner.plan.family = MEMBER_FAMILY_PREP
     owner.plan.kind = PREP_KIND_BINARIZER
     prep_stateless_admit_on(model, fields, PREP_KIND_BINARIZER, entries, run, owner)
-    owner.plan.member = member_resolve_family(MEMBER_FAMILY_PREP, owner.plan.route)
+    owner.plan.member = prep_member_resolve(MEMBER_FAMILY_PREP, owner.plan.route)
     owner.published = True
     return owner.plan.copy()
 
@@ -323,7 +326,8 @@ def binarizer_public_transform(model: PythonObject, source: PythonObject, run: P
                     + String(py_call(bt[].t_str, fitted)))
     var words: List[Float64] = [Float64(x.cols)]
     var held = member_held_scalars(model, entries, run, words)
-    var plan = held.plan.copy()
+    var plan = MemberPlan()
+    swap(plan, held.plan)  # moved out of the view: no second copy (SHR-B)
     var state = held.state
     var keeper = held.keeper
     var loose = False

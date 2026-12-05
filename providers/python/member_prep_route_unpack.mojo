@@ -9,7 +9,6 @@ from std.python import PythonObject
 from bindings.py_scalars import builtin_types
 from bindings.member_owner_unpack import MemberOwner
 from bindings.py_balanced import py_get, py_type, py_contains
-from bindings.scaler_door_unpack import scaler_door_calls
 from bindings.prep_stateless_route_unpack import stateless_entries, stateless_caps
 from bindings.prep_normalizer_lifecycle_unpack import _normalizer_norm as normalizer_norm
 from bindings.x_prep_native_owner_run import XprepCaps
@@ -67,30 +66,66 @@ from core.prep_x_record import (
 )
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, MEMBER_OP_IMPORT, MEMBER_BLOCK_SCALARS,
-    MEMBER_IMPORT_DONE, MEMBER_F64, member_resolve_family, MemberRef,
+    MEMBER_IMPORT_DONE, MEMBER_F64, member_resolve_family, MemberRef, MEMBER_OP_CAPABILITIES,
 )
-from core.entry_table import entry_ref_unresolved
-from core.shared_slot import SharedSlot
+from core.member_families import MEMBER_FAMILY_PREP, MEMBER_FAMILY_SELECT, MEMBER_OPERATION_COUNT
+from core.entry_table import EntryRef, entry_ref_word
+from core.native_descriptor_abi import NativeDescriptorCall
+from core.prep_member import prep_member_v2
+from core.select_member import select_member_v2
+
+
+def prep_member_resolve(family: Int, route: DeviceRoute) raises -> MemberRef:
+    """Wave 7b PREP-IMG (doubt 1, option (b)): the Prep or Select member entry of `route` for a public class's door.
+    The member table first (`member_resolve_family`, unchanged: on a hit this is that call and nothing else). Where
+    the table has no entry for the route's tier and vendor (`provider is not published`: the preprocessing image of
+    that tier is not loaded in this process, `device='cpu'` beside a GPU set, or a set that ships none), the member
+    compiled into THIS image (core/prep_member.mojo `prep_member_v2`, core/select_member.mojo `select_member_v2`):
+    the same source, the same programs, run over the route's x_prep transport entry (`route.second`), so the class
+    runs where its old door (f2ed0dbf1e) ran on the x_prep image alone. Its state lives in the family's one store per
+    process (`MojolearnPrepMemberStoreV5` / `MojolearnSelectMemberStoreV2`, named SharedSlots), so either binary's
+    entry serves a state the other minted. Every other refusal of the table (an ABI or key mismatch) raises as
+    before, and any other family is the table's alone. Once per estimator (the callers keep the plan)."""
+    try:
+        return member_resolve_family(family, route)
+    except error:
+        if (family != MEMBER_FAMILY_PREP and family != MEMBER_FAMILY_SELECT) or (
+                String(error).find("provider is not published") < 0):
+            raise error^
+    # The capability probe `member_resolve_family` makes, through this image's entry.
+    var probe = MemberCall(route)
+    var member = MemberRef(prep_member_local(family, route), 0)
+    member.capabilities = member_call(member, MEMBER_OP_CAPABILITIES, probe)
+    return member
+
+
+def prep_member_local(family: Int, route: DeviceRoute) -> EntryRef:
+    """The Prep (`MEMBER_FAMILY_PREP`) or else the Select member entry compiled into THIS image, with the layout word
+    the member table gives a published entry of `route`'s tier and vendor (`entry_ref_word`, core/member_families.mojo
+    `_member_slot`). No table read."""
+    var local: NativeDescriptorCall = select_member_v2
+    if family == MEMBER_FAMILY_PREP:
+        local = prep_member_v2
+    return EntryRef(local, entry_ref_word(route.mode, route.vendor, MEMBER_OPERATION_COUNT))
 
 
 def prep_route_admit(model: PythonObject, entries: PythonObject, context: PythonObject, mut owner: MemberOwner,
     held_caps: XprepCaps, scaler_route: Bool) raises:
     # The x_prep transport entry and its capability bits (the route's held
-    # selection, else read by name) and the preprocessing image's words.
-    # `scaler_route`: the estimator holds a scaler device route (the scalers);
-    # the stateless classes read the table from their entries.
+    # selection, else read by name) and the route's tier and vendor words.
+    # Wave 7b PREP-IMG: the words are the transport entry's own (`caps.key`, resolved from the same
+    # `x_prep_numeric_mode` / `x_prep_vendor` words the scaler table's key was), not the PREPROCESSING image's scaler
+    # table entry: these classes' doors ran on the x_prep image alone, and the table read refused
+    # ("this preprocessing image publishes no scaler kernel table entry") where that image is not loaded. Equal
+    # words; one table read and one SCALER_OP_DIRECT entry call less per admission. `model`, `context` and
+    # `scaler_route` are no longer read (kept: every caller passes them).
     var caps = held_caps
     if not caps.held:
         caps = xprep_caps(entries)
     var flags = prep_route_flags(entries, caps)
-    # The image words of the preprocessing route (the scaler member's): the
-    # member table key this family is published under.
-    var calls = scaler_door_calls(model, entries, context) if scaler_route else scaler_door_calls(entries)
-    if not calls.has_table:
-        raise Error("ImportError: mojolearn: this preprocessing image publishes no scaler kernel table entry")
-    var vendor = entry_ref_vendor(calls.table.scaler)
+    var vendor = entry_ref_vendor(caps.key)
     var route = DeviceRoute(DEVICE_CPU if vendor == 0 else DEVICE_GPU)
-    route.mode = entry_ref_mode(calls.table.scaler)
+    route.mode = entry_ref_mode(caps.key)
     route.vendor = vendor
     route.second = caps.key
     route.has_second = True
@@ -120,17 +155,17 @@ def prep_route_flags(entries: PythonObject, caps: XprepCaps) raises -> Int:
     return flags
 
 
-def prep_function_route(entries: PythonObject, mut owner: MemberOwner, family: Int) raises -> Bool:
-    """Audit lane A6g (item 4a): the route of a public preprocessing FUNCTION (f_classif, chi2, f_regression,
-    r_regression, mutual_info_classif, mutual_info_regression) on the member `family`, decided once per call before
-    any row is read. Those functions' doors needed only the x_prep transport of `entries` (`xprep_caps`); the
-    member is published by the PREPROCESSING image of the same tier and vendor (`select_member_publish`, beside the
-    scaler table), which a process may not have loaded (a function called before any scaler, `device='cpu'` beside a
-    GPU set) or a tier set may not ship. So the route is the transport's own: its tier and vendor words, its entry
-    and the PREP_ROUTE_* words `prep_route_admit` derives (no scaler table read), then the member resolved. False,
-    raising nothing, when any of that refuses: the caller then runs the door's own route, which refuses (or serves)
-    exactly where and as it did. Per call: the `xprep_caps` reads the door's run made and, once the member is held
-    (`_prep_function_member`), five word compares (a miss: one member table read and one capability call)."""
+def prep_function_route(entries: PythonObject, mut owner: MemberOwner, family: Int) raises -> String:
+    """The route of a public preprocessing FUNCTION (f_classif, chi2, f_regression, r_regression,
+    mutual_info_classif, mutual_info_regression) on the member `family`, decided once per call before any row is read
+    (audit lane A6g item 4a; wave 7b PREP-IMG). Those functions' doors needed only the x_prep transport of `entries`
+    (`xprep_caps`), so the route is the transport's own: its tier and vendor words, its entry and the PREP_ROUTE_*
+    words `prep_route_admit` derives. The member is the one compiled into THIS image (`prep_member_local`): the
+    function makes and frees its state inside the call, so nothing is shared with another binary, no member table is
+    read and no capability is asked (the doors never read one). Per call: the `xprep_caps` reads the door's run made.
+    Returns the empty String when routed; else the text of the transport's refusal (an image that publishes no
+    x_prep transport), which the caller raises where its door's run raised it (`EncProg.run`'s `xprep_caps`: after
+    X, the targets and their checks), so the refusal, its words and its order are the door's."""
     try:
         var caps = xprep_caps(entries)
         var vendor = entry_ref_vendor(caps.key)
@@ -142,56 +177,10 @@ def prep_function_route(entries: PythonObject, mut owner: MemberOwner, family: I
         route.flags = prep_route_flags(entries, caps)
         owner.plan.route = route
         owner.pins = entries
-        owner.plan.member = _prep_function_member(family, owner.plan.route)
-    except:
-        return False
-    return True
-
-
-struct _PrepFunctionMemberHeld(Defaultable, Movable):
-    """The member a public preprocessing function last resolved (lane R1-FUN, wave 7): the words it was resolved
-    for and the ref with its capability mask."""
-    var ready: Bool
-    var family: Int
-    var mode: Int
-    var vendor: Int
-    var flags: Int
-    var member: MemberRef
-
-    def __init__(out self):
-        self.ready = False
-        self.family = -1
-        self.mode = -1
-        self.vendor = -1
-        self.flags = -1
-        self.member = MemberRef(entry_ref_unresolved(), 0)
-
-
-comptime _PREP_FUNCTION_MEMBER_HELD = SharedSlot[_PrepFunctionMemberHeld, "MojolearnPrepFunctionMemberHeldV1"]
-
-
-def _prep_function_member(family: Int, route: DeviceRoute) raises -> MemberRef:
-    """`member_resolve_family(family, route)` held per process (lane R1-FUN, wave 7: the function forms paid a
-    member table resolve and a CAPABILITIES call on every call, which the old doors, running their programs on the
-    transport, never paid). THE KEY: (family, mode, vendor, route flags), plain words, no address: the member table
-    entry is the one an image published for (family, mode, vendor) for the process's life (the slot
-    `member_table_resolve` reads; an extension is never unloaded), and the capability mask is a function of the
-    route's flags only (core/select_member.mojo `_select_member` MEMBER_OP_CAPABILITIES reads `route.flags`), so a
-    second call with the same words gets the same ref and mask, and a call with different words resolves again and
-    replaces the record. The caller holds the GIL (a door's UNPACK, before any release), which serializes the
-    fill. A refusal is not held: the next call resolves and refuses again with the same text."""
-    var held = _PREP_FUNCTION_MEMBER_HELD.get_or_create_ptr()
-    if (held[].ready and held[].family == family and held[].mode == route.mode and held[].vendor == route.vendor
-            and held[].flags == route.flags):
-        return held[].member
-    var member = member_resolve_family(family, route)
-    held[].member = member
-    held[].family = family
-    held[].mode = route.mode
-    held[].vendor = route.vendor
-    held[].flags = route.flags
-    held[].ready = True
-    return member
+    except error:
+        return String(error)
+    owner.plan.member = MemberRef(prep_member_local(family, owner.plan.route), 0)
+    return String()
 
 
 def prep_stateless_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,

@@ -144,7 +144,9 @@ def _xc_public_plan(model: PythonObject, binding: PythonObject, context: PythonO
     var prior = member_held_route_plan(model, binding, context)
     if prior.published:
         pins = prior.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins
-        return prior.plan.copy()
+        var moved = MemberPlan()
+        swap(moved, prior.plan)  # moved out of the view: no second copy (SHR-B)
+        return moved^
     var owner = MemberOwner()
     _variants_route_bound(binding, owner, centroid)
     if mixture:
@@ -1618,7 +1620,9 @@ def _gmm_default_plan(model: PythonObject, binding: PythonObject, context: Pytho
     var prior = member_held_route_plan(model, binding, context)
     if prior.published and prior.plan.family == MEMBER_FAMILY_MIXTURE:
         pins = prior.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins
-        return prior.plan.copy()
+        var moved = MemberPlan()
+        swap(moved, prior.plan)  # moved out of the view: no second copy (SHR-B)
+        return moved^
     var connection = _gmm_connection(binding)
     var mode = connection.driver.metadata(MIXTURE_NATIVE_MODE)
     # Lane IDR (wave 6): `mixture_vendor` from the binding's identity record when it published one; else by name.

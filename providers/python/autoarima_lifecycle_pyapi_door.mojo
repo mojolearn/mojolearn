@@ -260,7 +260,8 @@ def autoarima_forecast(model: PythonObject, args: PythonObject, context: PythonO
         var handle: Int
         var keeper: PythonObject
         if held.published:
-            plan = held.plan.copy()
+            plan = MemberPlan()
+            swap(plan, held.plan)  # moved out of the view: no second copy (SHR-B)
             handle = held.state
             keeper = held.keeper
         else:

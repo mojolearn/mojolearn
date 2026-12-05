@@ -184,6 +184,15 @@ comptime SELECT_Y_OF_ROWS = 562949953421312
 # under the flag (its caller frees it at once); with mutual_info's discrete columns `call.dst` is the caller's 1 x d
 # float32 result instead, into which the scores are scattered (`_fit_mi_discrete`).
 comptime SELECT_SCORES_IN_ARENA = 1125899906842624
+# Call flag (FIT of SelectKBest under SELECT_SCORES_IN_ARENA; wave 7b PREP-IMG, 2^51 as a Select-family word, default
+# off): THE PROGRAM GIVEN. `call.block` holds the address of a `KbestBuilt` the caller made with `select_kbest_build`
+# for this call (the same words, rows, columns and class count), the build its arena was sized from; the FIT runs that
+# program instead of building it a second time (the old door built its scoring program once per call). A discrete
+# target's class counts, known only after the member's class-count run, are written into the given program's count
+# words (`_kbest_counts_into`: the words `mi_stage` puts first). Only a caller in THIS image may set it: the struct's
+# layout is this build's (the public score functions and mutual_info_*, which run the member compiled into their own
+# image: providers/python/member_prep_route_unpack.mojo `prep_function_route`). Without it the FIT builds as before.
+comptime SELECT_PROGRAM_GIVEN = 2251799813685248
 
 
 @fieldwise_init
@@ -242,15 +251,70 @@ def _kbest_stage(mut prog: EncProgram, n: Int, d: Int, words: List[Float64], cla
     return out
 
 
-def select_kbest_dst_words(n: Int, d: Int, words: List[Float64], classes: Int, route_flags: Int) raises -> Int:
-    """The arena SELECT_SCORES_IN_ARENA runs SelectKBest's scoring program in (the encode door's `run_caps` storage:
-    its host words and, unless the route keeps scratch on the device, its scratch): built from the same builder
-    (one build per fit, no run). 0: past the Int32 bound (the member refuses in the door's words first)."""
+struct KbestBuilt(Movable):
+    """SelectKBest's scoring program built once by the caller (`select_kbest_build`): the program, its staged
+    offsets, the call it was built for (rows, columns, class count) and its arena words (0: past the Int32 bound).
+    Under SELECT_PROGRAM_GIVEN the FIT runs this program (wave 7b PREP-IMG)."""
+    var prog: EncProgram
+    var staged: KbestStaged
+    var n: Int
+    var d: Int
+    var classes: Int
+    var words: Int
+
+    def __init__(out self, var prog: EncProgram, staged: KbestStaged, n: Int, d: Int, classes: Int, words: Int):
+        self.prog = prog^
+        self.staged = staged
+        self.n = n
+        self.d = d
+        self.classes = classes
+        self.words = words
+
+
+def select_kbest_build(n: Int, d: Int, words: List[Float64], classes: Int, route_flags: Int) raises -> KbestBuilt:
+    """SelectKBest's scoring program for the call (`_kbest_stage`, a discrete target's class counts as zero words of
+    the right number: only their number shapes the program) and the arena SELECT_SCORES_IN_ARENA runs it in (the
+    encode door's `run_caps` storage: its host words and, unless the route keeps scratch on the device, its scratch).
+    One build, no run. A caller of this image hands it to the FIT (SELECT_PROGRAM_GIVEN): one build per call, as the
+    door's."""
     var prog = EncProgram(words[4] != 0.0)
-    _ = _kbest_stage(prog, n, d, words, classes, List[Int](length=max(classes, 0), fill=0))
-    if prog.host + prog.scratch_size > _INT32_BOUND:
+    var staged = _kbest_stage(prog, n, d, words, classes, List[Int](length=max(classes, 0), fill=0))
+    var arena = 0
+    if prog.host + prog.scratch_size <= _INT32_BOUND:
+        arena = prep_enc_arena_words(prog, route_flags)
+    return KbestBuilt(prog^, staged, n, d, classes, arena)
+
+
+def select_kbest_dst_words(n: Int, d: Int, words: List[Float64], classes: Int, route_flags: Int) raises -> Int:
+    """The arena words of `select_kbest_build` (0: past the Int32 bound; the member refuses in the door's words
+    first), for a caller whose member may be another image's (SelectKBest's fit): the FIT then builds again."""
+    return select_kbest_build(n, d, words, classes, route_flags).words
+
+
+comptime _BuiltP = MutPointer[KbestBuilt, MutUntrackedOrigin]
+
+
+def _kbest_given(call: _Call, n: Int, d: Int) raises -> Int:
+    # SELECT_PROGRAM_GIVEN: the caller's `KbestBuilt` (its address), checked to be this call's; 0 without the flag.
+    if (call[].flags & SELECT_PROGRAM_GIVEN) == 0:
         return 0
-    return prep_enc_arena_words(prog, route_flags)
+    var given = _BuiltP(unsafe_from_address=call[].block)
+    if ((call[].flags & SELECT_SCORES_IN_ARENA) == 0 or call[].block == 0 or given[].n != n or given[].d != d
+            or given[].classes != call[].classes):
+        raise Error("member ABI: SELECT_PROGRAM_GIVEN takes call.block as this call's select_kbest_build "
+                    + "(SELECT_SCORES_IN_ARENA, the same rows, columns and class count)")
+    return call[].block
+
+
+def _kbest_counts_into(mut prog: EncProgram, counts: List[Int]) raises:
+    """A discrete target's class counts into a given program's count words: `mi_stage`'s
+    `put_floats(enc_floats_of(counts))`, the program's first parameter list (`_kbest_stage` stages the mutual
+    information program on a fresh program: `cat_i2f_stage` puts no parameter list before it), with the same
+    rounding (Int -> Float64 -> Float32), so the program is word for word the one built with these counts."""
+    if len(prog.consts_f) == 0 or len(prog.consts_f[0]) != max(len(counts), 1):
+        raise Error("member ABI: SELECT_PROGRAM_GIVEN: the given program's class count words do not match")
+    for c in range(len(counts)):  # driver-loop: over the classes (a few)
+        prog.consts_f[0][c] = Float32(Float64(counts[c]))
 
 
 def _kbest_arena_at(call: _Call, prog: EncProgram) raises -> Int:
@@ -605,15 +669,28 @@ def _fit_kbest(slot: _Slot, call: _Call) raises:
         _fit_kbest_mi(slot, call, n, d, k, keep_all, k_ok, y_at, scoped)
         _ = len(fold_y)  # the fold's target words live past the runs
         return
-    var prog = EncProgram(slot[].words[4] != 0.0)
-    var plan = _kbest_stage(prog, n, d, slot[].words, call[].classes, List[Int]())
+    # SELECT_PROGRAM_GIVEN (wave 7b PREP-IMG): the caller's one build, else built here as before.
+    var given = _kbest_given(call, n, d)
+    if given != 0:
+        var built = _BuiltP(unsafe_from_address=given)
+        _kbest_scores_run(slot, call, built[].prog, built[].staged, d, score, k, keep_all, k_ok, y_at, scoped)
+    else:
+        var prog = EncProgram(slot[].words[4] != 0.0)
+        var plan = _kbest_stage(prog, n, d, slot[].words, call[].classes, List[Int]())
+        _kbest_scores_run(slot, call, prog, plan, d, score, k, keep_all, k_ok, y_at, scoped)
+    _ = len(fold_y)  # the fold's target words live past the run
+
+
+def _kbest_scores_run(slot: _Slot, call: _Call, mut prog: EncProgram, plan: KbestStaged, d: Int, score: Int, k: Int,
+    keep_all: Bool, k_ok: Bool, y_at: Int, scoped: Bool) raises:
+    """`_fit_kbest` after its build (moved unchanged, wave 7b PREP-IMG, so that a given program runs the same way):
+    the scoring run, chi2's refusal, the kept words, the k range refusal, the support."""
     var score_at = plan.scores
     var mo = plan.mask
     var at = _kbest_arena_at(call, prog)
     var seconds: List[Int] = [y_at]
     var arena = prep_enc_run(call, prog, seconds, 0, scoped, at)
     _ = len(prog.consts_f)  # the program's own input words live past the run
-    _ = len(fold_y)  # the fold's target words live past the run
     var ap = _F32P(unsafe_from_address=at if at != 0 else Int(arena.unsafe_ptr()))
     if at != 0:
         call[].value = Float64(score_at)
@@ -684,8 +761,24 @@ def _fit_kbest_mi(slot: _Slot, call: _Call, n: Int, d: Int, k: Int, keep_all: Bo
     if discrete > 0:
         _fit_mi_discrete(slot, call, n, d, counts^, y_at, scoped)
         return
+    # SELECT_PROGRAM_GIVEN (wave 7b PREP-IMG): the caller's one build (a discrete target's counts written into its
+    # count words), else built here with the counts as before.
+    var given = _kbest_given(call, n, d)
+    if given != 0:
+        var built = _BuiltP(unsafe_from_address=given)
+        if discrete_target:
+            _kbest_counts_into(built[].prog, counts)
+        _kbest_mi_run(slot, call, built[].prog, built[].staged, d, k, keep_all, k_ok, y_at, scoped, mi_words)
+        return
     var prog = EncProgram(r3)
     var staged = _kbest_stage(prog, n, d, slot[].words, call[].classes, counts^)
+    _kbest_mi_run(slot, call, prog, staged, d, k, keep_all, k_ok, y_at, scoped, mi_words)
+
+
+def _kbest_mi_run(slot: _Slot, call: _Call, mut prog: EncProgram, staged: KbestStaged, d: Int, k: Int, keep_all: Bool,
+    k_ok: Bool, y_at: Int, scoped: Bool, mi_words: Bool) raises:
+    """`_fit_kbest_mi` after its build (moved unchanged, wave 7b PREP-IMG, so that a given program runs the same
+    way): the scoring run, the kept scores, the k range refusal, the support."""
     var mo = staged.mask
     var at = _kbest_arena_at(call, prog)
     var seconds: List[Int] = [y_at]

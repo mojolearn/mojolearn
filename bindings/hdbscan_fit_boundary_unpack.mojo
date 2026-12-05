@@ -206,7 +206,7 @@ def hdbscan_member_plan(model: PythonObject, binding: PythonObject, context: Pyt
     var plan = MemberPlan()
     var held = member_route_plan(model, binding, context)
     if held.published:
-        plan = held.plan.copy()
+        swap(plan, held.plan)  # moved out of the view: no second copy (SHR-B)
     else:
         # Lane IDR (wave 6): both words from the binding's identity record when it published one; else by name.
         var word = String()

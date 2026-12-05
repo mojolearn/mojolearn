@@ -61,8 +61,9 @@ from bindings.prep_encode_target_run import TE_FOLDS_NONE, TE_FOLDS_STAGED, TE_F
 from bindings.prep_target_unpack import TargetInfo, TargetY, TARGET_Y_READY, target_y_admit, target_y_finish
 from providers.python.member_held_field_unpack import held_field_address
 from core.hostptr import f32_ptr
+from providers.python.member_prep_route_unpack import prep_member_resolve
 from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call_of, member_new, member_free, member_resolve_family,
+    MemberPlan, MemberCall, MemberMatrix, member_call_of, member_new, member_free,
     MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_BLOCK_SCALARS, MEMBER_DST_ARENA, MEMBER_F32, MEMBER_F64, MEMBER_I32,
     MEMBER_I64,
 )
@@ -102,10 +103,11 @@ def _plan(model: PythonObject, fields: PythonObject, mode: PythonObject, entries
     prep_target_admit_on(model, fields, mode, entries, run, owner, staged, cv, seed_lo, seed_hi, shuffle)
     var prior = member_held_route_plan(model, entries, run)
     if prior.published:
-        var plan = prior.plan.copy()
+        var plan = MemberPlan()
+        swap(plan, prior.plan)  # moved out of the view: no second copy (SHR-B)
         plan.params = owner.plan.params.copy()
         return plan^
-    owner.plan.member = member_resolve_family(MEMBER_FAMILY_PREP, owner.plan.route)
+    owner.plan.member = prep_member_resolve(MEMBER_FAMILY_PREP, owner.plan.route)
     owner.published = True
     return owner.plan.copy()
 
@@ -117,7 +119,8 @@ def _serving_plan(model: PythonObject, fields: PythonObject, entries: PythonObje
     var words = prep_target_serving_words(fields["numeric_mode_"], entries)
     var prior = member_held_route_plan(model, entries, run)
     if prior.published:
-        var plan = prior.plan.copy()
+        var plan = MemberPlan()
+        swap(plan, prior.plan)  # moved out of the view: no second copy (SHR-B)
         plan.params = words^
         return plan^
     var owner = MemberOwner()
@@ -126,7 +129,7 @@ def _serving_plan(model: PythonObject, fields: PythonObject, entries: PythonObje
     owner.plan.kind = PREP_KIND_TARGET
     prep_route_admit(model, entries, run, owner, enc_caps(model, entries), False)
     owner.plan.params = words^
-    owner.plan.member = member_resolve_family(MEMBER_FAMILY_PREP, owner.plan.route)
+    owner.plan.member = prep_member_resolve(MEMBER_FAMILY_PREP, owner.plan.route)
     owner.published = True
     return owner.plan.copy()
 

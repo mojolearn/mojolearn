@@ -52,6 +52,8 @@ from bindings.optimizer_device_array_door import DeviceOutputLeases, shape_count
 from bindings.optimizer_descriptor_boundary_door import optimizer_provider_entries, optimizer_driver
 from bindings.optimizer_keys_unpack import optimizer_keys
 from bindings.linalg_ops_lowbit_run import LIN_OP_SVDVALS_DEV, LIN_OP_QR_R_DEV, LIN_OP_SVDVALS, LIN_OP_QR_R
+from bindings.linalg_ops_lowbit_run import LIN_OP_LOAD, LIN_OP_ON_LOADED, LIN_OP_FREE
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_execute
 from core.train_dev_pool import TRAIN_DEV_F32
 
 
@@ -506,7 +508,26 @@ def _lin_qr(args: PythonObject, device: FunctionDevice, context: PythonObject) r
     # lane typed-core-L8 wave 4e: LIN_OP_QR_R on the typed table, GIL released (the operand copy too); was the
     # by-name `qr_r` entry with boxed words.
     _ = _lin_door(device, context)  # publishes the tier's table provider into `context`'s state
-    _ = lin_call(context, LIN_OP_QR_R, [a.addr, out.addr], [rows, cols])
+    # lane XG-A, wave 7b (the GIL-window decision, option (a)): in two phases, so the CPU image copies `a` with the
+    # GIL held (LIN_OP_LOAD), as its by-name `qr_r` export did, and factors released on the copy (LIN_OP_ON_LOADED);
+    # the device image's load copies nothing (handle 0: its export copied released, and its on-loaded runs qr_r
+    # whole, released, as before). The handle is freed on every path.
+    var provider = lin_provider(context)
+    var word: List[Int] = [0]
+    var no_floats = List[Float64]()
+    _ = neural_descriptor_execute(provider, LIN_OP_LOAD, [a.addr, 0, Int(word.unsafe_ptr())], [LIN_OP_QR_R, rows, cols],
+                                  no_floats, False)
+    var handle = word[0]
+    _ = word^
+    try:
+        _ = neural_descriptor_execute(provider, LIN_OP_ON_LOADED, [handle, a.addr, out.addr], [LIN_OP_QR_R, rows, cols],
+                                      no_floats)
+    except error:
+        if handle != 0:
+            _ = neural_descriptor_execute(provider, LIN_OP_FREE, [handle], List[Int](), no_floats, False)
+        raise error^
+    if handle != 0:
+        _ = neural_descriptor_execute(provider, LIN_OP_FREE, [handle], List[Int](), no_floats, False)
     _ = out  # keep the Python object alive through the native call above
     _ = a^
     return out.keep

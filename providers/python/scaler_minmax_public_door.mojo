@@ -93,7 +93,10 @@ def _minmax_plan(model: PythonObject, entries: PythonObject, run: PythonObject, 
     and context (a refit resolves nothing; the parameter words are the operation's), else resolved ONCE here."""
     var prior = member_held_route_plan(model, entries, run)
     if prior.published:
-        var plan = prior.plan.copy()
+        # The hold's copy of the plan, moved out of the local view (round 1 COST F1 option (b), lane SHR-B): no
+        # second copy.
+        var plan = MemberPlan()
+        swap(plan, prior.plan)
         plan.params = words^
         return plan^
     var owner = MemberOwner()
@@ -305,7 +308,11 @@ def _held(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
                 or not member_held_object_extra(held, 1, high, held_field_address(high))):
             held.published = False
     if held.published:
-        return _Held(held.plan.copy(), held.state, held.keeper, False, min_value, scale_value)
+        # The hold's copy of the plan, moved out of the local view (round 1 COST F1 option (b), lane SHR-B): no
+        # second copy per transform.
+        var plan = MemberPlan()
+        swap(plan, held.plan)
+        return _Held(plan^, held.state, held.keeper, False, min_value, scale_value)
     # A MISS: the door's refusals of the rows it read, then a serving plan on the fitted mode's image and words.
     _ = _statistic(min_value, d, "min_", run)
     _ = _statistic(scale_value, d, "scale_", run)
@@ -349,7 +356,8 @@ def minmax_public_partial_fit(model: PythonObject, source: PythonObject, run: Py
     var entries = _minmax_entries(model, fitted_mode, run)
     _training_refuse(entries)
     var held = _held(model, fields, entries, run, d, True)
-    var plan = held.plan.copy()
+    var plan = MemberPlan()
+    swap(plan, held.plan)  # moved out of `_held`'s result (lane SHR-B): no third copy; `held.plan` is not read after
     var state = held.state
     var keeper = held.keeper
     var loose = held.loose
@@ -410,7 +418,8 @@ def minmax_public_transform(model: PythonObject, source: PythonObject, inverse: 
                   else Python.tuple(configuration[1], configuration[2]))
     var clip = _flag(py_item(fields, nk[].k_clip_), "clip_", run) if configuration is None else Bool(py=configuration[4])
     var held = _held(model, fields, entries, run, fitted_d, False)
-    var plan = held.plan.copy()
+    var plan = MemberPlan()
+    swap(plan, held.plan)  # moved out of `_held`'s result (lane SHR-B): no third copy; `held.plan` is not read after
     var state = held.state
     var keeper = held.keeper
     var loose = held.loose

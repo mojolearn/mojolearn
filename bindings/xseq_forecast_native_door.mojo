@@ -201,7 +201,7 @@ def _forecast_plan(model: PythonObject, route_owner: PythonObject, context: Pyth
     var plan = MemberPlan()
     var prior = member_held_route_plan(model, route_owner, context)
     if prior.published:
-        plan = prior.plan.copy()
+        swap(plan, prior.plan)  # moved out of the view: no second copy (SHR-B)
     else:
         plan.family = MEMBER_FAMILY_FORECAST_SEQ
         plan.kind = kind

@@ -1421,7 +1421,7 @@ def _xl_public_plan(model: PythonObject, entries: XLinearOps, context: PythonObj
     var plan = MemberPlan()
     var prior = member_held_route_plan(model, entries.owner, context)
     if prior.published:
-        plan = prior.plan.copy()
+        swap(plan, prior.plan)  # moved out of the view: no second copy (SHR-B)
         return plan^
     var mark = classical_getattribute(model, PythonObject("_mojolearn_member"), context)
     # the Sgd family's classes (lane typed-core-L1 wave 4g) run on their own

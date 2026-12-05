@@ -1182,13 +1182,22 @@ SIDE_RECORD_RE = re.compile(
     # resident object, given a value (`py_setitem(settings.fields, nk[].k__umap_graph_record, graph_record)`:
     # UMAP's fit keeps its config and a copy of the target outside the member for `graph_`; a resident device
     # object or session); storing None only forgets one
+    # (lane TOOL3, wave 7b) the None test is a lookahead over the spaces: `,\s*(?!PythonObject\(None\))` let `\s*`
+    # give back the space after the comma, so `, PythonObject(None))` matched (UMAP's fit clearing its graph cache,
+    # providers/python/member_manifold_boundary_door.mojo `_umap_public_fit`)
     r"|\bpy_setitem\([^,\n]+,\s*\w+\[\]\.k__(?:\w*(?:record|cache)|resident|resident_sessions?)\s*,"
-    r"\s*(?!PythonObject\(None\))")
+    r"(?!\s*PythonObject\(None\))")
 #: What makes a model's record FITTED STATE (the standard's "fitted-state stamps, a device handle, a cache"), not a
 #: hoisted admission of constructor parameters or a re-entrancy flag (AGENTS.md "hoist invariant admission"): the
 #: recording function names a fitted attribute (a string or key ending in `_`: "classes_", `nk[].k_classes_`),
 #: a private fitted buffer the neighbors doors stamp ("_index", "_y_cols"), or a resident (device) object.
 FITTED_STATE_RE = re.compile(r'"[A-Za-z]\w*_"|\bk_\w+_\b|"_(?:index|y_cols|fp_index)"|\bresident')
+#: (lane TOOL3, wave 7b) THE PACKED PUBLIC VALUE: a private cache key given a value the same function built with a
+#: `*_pack(` call (`var graph = umap_graph_pack(g_stores, ...)` then `py_setitem(settings.fields,
+#: nk[].k__umap_graph_cache, graph)`, providers/python/member_manifold_boundary_door.mojo `_umap_public_fit_graph`:
+#: the public `graph_` of this fit, packed from the stores the member's FIT wrote, as `embedding_` is) is PACK of
+#: a published attribute, which no member operation reads back: not a record. Group 1: the stored name.
+PACKED_STORE_RE = re.compile(r"\bpy_setitem\([^,\n]+,\s*\w+\[\]\.k__\w*cache\s*,\s*(\w+)\s*\)\s*$")
 #: The sanctioned records (no record outside the member in the standard's sense): the shared view hold and the
 #: record slot it uses (the owner of a member handle between calls, pyout-w4.md "the ownership scheme"), and the
 #: one shared device-route owner (providers/python/device_route_boundary_door.mojo: the estimator's device and
@@ -1790,6 +1799,9 @@ def _model_record_once(text, name=""):
             m = IDENTITY_KEY_RE.search(line)
             if m and (m.group(1) or m.group(2)) in stamp_keys:
                 continue  # building that stamp's key
+            p = PACKED_STORE_RE.search(line)
+            if p and re.search(r"\bvar\s+%s\s*=\s*\w+_pack\(" % re.escape(p.group(1)), text):
+                continue  # THE PACKED PUBLIC VALUE
             return True
     return False
 
@@ -2130,6 +2142,11 @@ def _composition(repo, path, body):
                 texts.append(b)
                 nxt.append((r[1], b))
         frontier = nxt
+    # (lane TOOL3, wave 7b) the last level's bodies are in `texts` (read for untyped work) but the loop above tests
+    # only the bodies it expands: an estimator call MEMBER_DEPTH calls down (RFE's clone of its estimator,
+    # `_msel_set_params_one`'s `msel_estimator_call(model, "set_params", ...)`) went unseen while the same depth's
+    # typed run counted; the docstring's "within MEMBER_DEPTH calls" is every body in `texts`
+    driven = driven or any(ESTIMATOR_CALL_RE.search(t) for _, t in frontier)
     if not driven:
         return None
     for t in texts:

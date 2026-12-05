@@ -47,8 +47,9 @@ from core.device_route import DeviceRoute, DEVICE_CPU
 from core.mode_answer import MODE_FAMILY_LINALG
 from bindings.gp_native_boundary_door import gp_entry_key
 from core.gp_entry_table import gp_table_resolve
-from core.gp_native_api import GPDriver
+from core.gp_native_api import GPDriver, GPCholLoadRequest, GP_CHOL_FACTOR, GP_CHOL_SOLVE
 from bindings.linalg_ops_lowbit_run import LIN_OP_CHOL_FACTOR, LIN_OP_CHOL_SOLVE, LIN_OP_CHOL_JITTER, LIN_OPERATION_COUNT
+from bindings.linalg_ops_lowbit_run import LIN_OP_LOAD, LIN_OP_FREE
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from std.python._cpython import GILReleased
 from std.memory import bitcast
@@ -57,7 +58,7 @@ from bindings.member_held_view_door import (
 )
 from bindings.member_view_array_pack import member_view_native_array
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_provider_id
-from core.neural_descriptor_run import neural_descriptor_record_admit
+from core.neural_descriptor_run import neural_descriptor_record_admit, neural_descriptor_record_call
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
     MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_BLOCK_SCALARS, MEMBER_IMPORT_DONE,
@@ -67,7 +68,7 @@ from core.member_families import MEMBER_FAMILY_CHOLESKY
 from core.device_route import DEVICE_GPU
 from cholesky.cholesky_member import (
     CHOLESKY_KIND, CHOLESKY_PARAM_COUNT, CHOLESKY_IMAGE_WORD, CHOLESKY_RECORD_WORD, CHOLESKY_JITTER_WORD,
-    CHOLESKY_SCALAR_COUNT, CHOLESKY_BLOCK_FACTOR,
+    CHOLESKY_SCALAR_COUNT, CHOLESKY_BLOCK_FACTOR, CHOLESKY_X_LOADED,
 )
 from bindings.operation_names_chol import (
     CHOL_OPN_FAMILY_CHOL_INITIALIZE, CHOL_OPN_FAMILY_CHOL_LOGDET, CHOL_OPN_FAMILY_CHOL_BINDING,
@@ -408,6 +409,41 @@ def _chol_member_call(plan: MemberPlan, operation: Int, lin_operation: Int, mut 
         _ = member_call(plan.member, operation, call)
 
 
+# THE TWO PHASES (lane XG-A, wave 7b; the GIL-window decision, option (a)). The by-name exports of f2ed0dbf1e copied
+# A (the GP images' factor) and L, B (every image's solve) with the GIL HELD and computed released; the member's
+# one-call table entries make those copies inside the release. So the door makes the same copies first, with the GIL
+# held, on the plan's table (GP_CHOL_LOAD, or the linalg CPU table's LIN_OP_LOAD for the solve: its factor export
+# copied released already, so the linalg factor stays one call), hands the handle to the member
+# (CHOLESKY_X_LOADED, `call.block`), and frees it after the call and on every refusal. A handle 0 (the GP device
+# factor under CHOL_FAST_DEVIO reads A in place, as its export did) leaves the one-call entry.
+
+
+def _chol_load(plan: MemberPlan, target: Int, first: Int, second: Int, n: Int, nrhs: Int) raises -> Int:
+    """The copies of `target` (GP_CHOL_FACTOR: A; GP_CHOL_SOLVE: L and B) made on the plan's table with the GIL
+    held; the handle (0: that table's body copies nothing)."""
+    if plan.params[CHOLESKY_IMAGE_WORD] != 0.0:
+        return GPDriver(plan.route.entry.call).chol_load(GPCholLoadRequest(target, first, second, n, nrhs))
+    # the linalg CPU table: only the solve is loaded (op 33's range refusal, then its two copies)
+    var word: List[Int] = [0]
+    _ = neural_descriptor_record_call(Int(plan.params[CHOLESKY_RECORD_WORD]), LIN_OP_LOAD,
+                                      [first, second, Int(word.unsafe_ptr())], [LIN_OP_CHOL_SOLVE, n, nrhs],
+                                      List[Float64]())
+    var handle = word[0]
+    _ = word^
+    return handle
+
+
+def _chol_free(plan: MemberPlan, handle: Int) raises:
+    """The handle `_chol_load` answered, released on its table (0: nothing)."""
+    if handle == 0:
+        return
+    if plan.params[CHOLESKY_IMAGE_WORD] != 0.0:
+        GPDriver(plan.route.entry.call).chol_free(handle)
+        return
+    _ = neural_descriptor_record_call(Int(plan.params[CHOLESKY_RECORD_WORD]), LIN_OP_FREE, [handle], List[Int](),
+                                      List[Float64]())
+
+
 def _chol_export(plan: MemberPlan, mut call: MemberCall, block: Int) raises -> MemberMatrix:
     call.block = block
     call.flags = 0
@@ -460,12 +496,22 @@ def _chol_fit(model: PythonObject, args: PythonObject, context: PythonObject) ra
     var pins = PythonObject(None)
     var plan = _chol_member_plan(model, image, jitter, context, pins)
     var call = member_new(plan)
-    call.x = MemberMatrix(Int(py=classical_address(a)), n, n)
+    var a_addr = Int(py=classical_address(a))
+    call.x = MemberMatrix(a_addr, n, n)
+    var handle = 0
     try:
+        if plan.params[CHOLESKY_IMAGE_WORD] != 0.0:
+            # THE TWO PHASES: A copied with the GIL held on the GP table (handle 0 under CHOL_FAST_DEVIO)
+            handle = _chol_load(plan, GP_CHOL_FACTOR, a_addr, 0, n, 0)
+            if handle != 0:
+                call.flags = call.flags | CHOLESKY_X_LOADED
+                call.block = handle
         _chol_member_call(plan, MEMBER_OP_FIT, LIN_OP_CHOL_FACTOR, call)
     except error:
+        _chol_free(plan, handle)
         member_free(plan, call)
         raise error^
+    _chol_free(plan, handle)
     _ = a  # keep the Python object alive through the native call above
     _ = a^
     var words = List[Float64]()
@@ -524,6 +570,8 @@ def _chol_solve(model: PythonObject, args: PythonObject, context: PythonObject) 
     var plan = MemberPlan()
     var state = 0
     var keeper = PythonObject(None)
+    # the held state's factor: on a hit the admitted L_ is its view (the key's address); a miss re-points it below
+    var factor_addr = l_addr
     if held.published:
         plan = held.plan.copy()
         state = held.state
@@ -551,11 +599,22 @@ def _chol_solve(model: PythonObject, args: PythonObject, context: PythonObject) 
         var imported = List[Float64]()
         var kept = _chol_keep(model, image, context, plan, state, pins, imported)
         keeper = kept[0]
+        factor_addr = Int(py=classical_address(kept[1]))
         py_setitem(fields, nk[].k_L_, kept[1])
     var call = MemberCall(plan.route, state)
-    call.x = MemberMatrix(Int(py=classical_address(b)), n, nrhs)
+    var b_addr = Int(py=classical_address(b))
+    call.x = MemberMatrix(b_addr, n, nrhs)
     call.dst = MemberMatrix(Int(py=classical_address(x_out)), n, nrhs)
-    _chol_member_call(plan, MEMBER_OP_PREDICT, LIN_OP_CHOL_SOLVE, call)
+    # THE TWO PHASES: L (the held state's factor, `factor_addr`) and B copied with the GIL held
+    var handle = _chol_load(plan, GP_CHOL_SOLVE, factor_addr, b_addr, n, nrhs)
+    call.flags = call.flags | CHOLESKY_X_LOADED
+    call.block = handle
+    try:
+        _chol_member_call(plan, MEMBER_OP_PREDICT, LIN_OP_CHOL_SOLVE, call)
+    except error:
+        _chol_free(plan, handle)
+        raise error^
+    _chol_free(plan, handle)
     _ = keeper  # the held owner keeps the state alive through the call above
     _ = x_out  # keep the Python object alive through the native call above
     _ = l^

@@ -933,7 +933,9 @@ def _pca_public_plan(model: PythonObject, route: DecompRoute, connection: Int, p
     resolved once here."""
     var prior = member_held_route_plan(model, provider, context)
     if prior.published:
-        return prior.plan.copy()
+        var moved = MemberPlan()
+        swap(moved, prior.plan)  # moved out of the view: no second copy (SHR-B)
+        return moved^
     return _pca_new_plan(route, connection, context)
 
 
@@ -1103,7 +1105,8 @@ def _pca_hold(model: PythonObject, fields: PythonObject, connection: Int, whiten
     var plan: MemberPlan
     var prior = member_held_route_plan(model, provider, context)
     if prior.published:
-        plan = prior.plan.copy()
+        plan = MemberPlan()
+        swap(plan, prior.plan)  # moved out of the view: no second copy (SHR-B)
     else:
         var mode = py_get(fields, nk[].k_numeric_mode)
         if mode is None:
@@ -1238,7 +1241,8 @@ def _tsvd_public_plan(model: PythonObject, held: DecompRoute, provider: PythonOb
     var prior = member_held_route_plan(model, provider, context)
     if not prior.published:
         return _tsvd_new_plan(held, held.extra, randomized, context)
-    var plan = prior.plan.copy()
+    var plan = MemberPlan()
+    swap(plan, prior.plan)  # moved out of the view: no second copy (SHR-B)
     if (randomized and (plan.route.flags & DECOMP_ROUTE_RANDOMIZED) != 0
             and (plan.route.flags & DECOMP_ROUTE_XD_STORE) == 0):
         _xd_store_route(context, "tsvd_decomp_store", plan.route)
@@ -1467,7 +1471,8 @@ def _tsvd_hold(model: PythonObject, fields: PythonObject, held: DecompRoute, fea
     var plan: MemberPlan
     var prior = member_held_route_plan(model, provider, context)
     if prior.published:
-        plan = prior.plan.copy()
+        plan = MemberPlan()
+        swap(plan, prior.plan)  # moved out of the view: no second copy (SHR-B)
     else:
         plan = _tsvd_new_plan(held, held.extra, False, context)
     var params = List[Float64](length=DECOMP_PARAM_COUNT, fill=0.0)

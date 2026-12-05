@@ -2396,7 +2396,9 @@ def _table_public_plan(model: PythonObject, kind: Int, count: Int, entries: Pyth
     reads no parameter word; word [5] -1 so a FactorAnalysis NEW counts no noise_variance_init words)."""
     var prior = member_held_route_plan(model, entries, context)
     if prior.published:
-        return prior.plan.copy()
+        var moved = MemberPlan()
+        swap(moved, prior.plan)  # moved out of the view: no second copy (SHR-B)
+        return moved^
     var owner = MemberOwner()
     _table_route_of(model, entries, mode, context, owner, False)
     var plan = owner.plan.copy()
@@ -3074,7 +3076,9 @@ def _nmf_public_plan(model: PythonObject, connection: Int, provider: PythonObjec
     nothing), else built ONCE here from the connection (`_nmf_member_route`, the device of its kept route)."""
     var prior = member_held_route_plan(model, provider, context)
     if prior.published:
-        return prior.plan.copy()
+        var moved = MemberPlan()
+        swap(moved, prior.plan)  # moved out of the view: no second copy (SHR-B)
+        return moved^
     var hit = decomp_route_hit(model, mode, context)
     var owner = MemberOwner()
     owner.plan.route = _nmf_member_route(connection, hit.route.device if hit.found else 0)
@@ -3808,7 +3812,8 @@ def lda_public_partial_fit(model: PythonObject, source: PythonObject, context: P
         var held = _lda_hold(model, fields, entries, mode, context)
         words[18] = Float64(held.state)
         prior = held.keeper  # the previous state stays alive through the partial fit
-        plan = held.plan.copy()  # the same route: no second record read
+        plan = MemberPlan()
+        swap(plan, held.plan)  # moved out of the view: no second copy (SHR-B); the same route: no second record read
     else:
         plan = _table_public_plan(model, XDECOMP_KIND_LDA, XDECOMP_LDA_PARAM_COUNT, entries, mode, context)
     var params = List[Float64](length=XDECOMP_LDA_PARAM_COUNT, fill=0.0)
@@ -3875,7 +3880,9 @@ def _ipca_public_plan(model: PythonObject, fields: PythonObject, connection: Int
     """The member plan of the estimator's connection: the held state's (a refit resolves nothing), else built once."""
     var prior = member_held_route_plan(model, provider, context)
     if prior.published and prior.plan.kind == XDECOMP_KIND_IPCA:
-        return prior.plan.copy()
+        var moved = MemberPlan()
+        swap(moved, prior.plan)  # moved out of the view: no second copy (SHR-B)
+        return moved^
     var plan = MemberPlan()
     plan.route = _ipca_route_of(model, fields, connection, context)
     plan.family = MEMBER_FAMILY_XDECOMP
@@ -4201,7 +4208,9 @@ def _kit_public_plan(model: PythonObject, kind: Int, count: Int, entries: Python
     `_kit_route`). `params`: `count` words holding the kind alone."""
     var prior = member_held_route_plan(model, entries, context)
     if prior.published and prior.plan.kind == kind:
-        return prior.plan.copy()
+        var moved = MemberPlan()
+        swap(moved, prior.plan)  # moved out of the view: no second copy (SHR-B)
+        return moved^
     var owner = MemberOwner()
     _table_route_of(model, entries, mode, context, owner, False)
     var kit = decomp_kit_unpack(entries)
@@ -4765,7 +4774,9 @@ def _mani_public_plan(model: PythonObject, settings: ManifoldSettings, binding: 
         var route_pins = held_pins[0]
         if helper_word < 0 or not (py_type(route_pins[2]) is builtin_types()[].t_tuple):
             pins = route_pins
-            return prior.plan.copy()
+            var moved = MemberPlan()
+            swap(moved, prior.plan)  # moved out of the view: no second copy (SHR-B)
+            return moved^
     var owner = MemberOwner()
     var words = List[Float64](length=count, fill=0.0)
     words[0] = Float64(kind)

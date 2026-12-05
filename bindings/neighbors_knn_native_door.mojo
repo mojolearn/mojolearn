@@ -543,7 +543,9 @@ def _knn_route(model: PythonObject, binding: PythonObject, key: NeighborsEntryKe
     resolved once per estimator and table (THE ROUTE RECORD) and read back by every later miss."""
     var kept = member_route_plan(model, scope, scope)
     if kept.published and kept.plan.route.mode == key.mode and kept.plan.route.vendor == key.vendor:
-        return kept.plan.copy()
+        var moved = MemberPlan()
+        swap(moved, kept.plan)  # moved out of the view: no second copy (SHR-B)
+        return moved^
     var route = DeviceRoute(DEVICE_CPU if key.vendor == 0 else DEVICE_GPU)
     route.mode = key.mode
     route.vendor = key.vendor

@@ -48,8 +48,25 @@ CLUSTER_OP_PRF (lane FW-MS, wave 6: precision / recall / f1's default, unweighte
   by-name `precision_recall_fscore` export): a [y_true codes, y_pred codes, out (3 * width + 3 float32)],
   p [n, k, average (0 None, 1 binary, 2 micro, 3 macro, 4 weighted), positive index, zero_division, selected];
   answers the float32 words written (width = selected for average 0, else 1).
+
+Two-phase operations (lane XG-A, wave 7b; w6-audit-gil-window-RESULT.md "MOVED not fixed", option (a)). The
+by-name exports these five operations replaced copied their inputs (`_load_f32` / `read_f32`, `_load_i32` /
+`read_i32`) with the GIL HELD and computed with it released; a one-call operation makes those copies inside the
+caller's release, so a borrowed input (the caller's own float32 array) was read released. The doors now call:
+CLUSTER_OP_LOAD with the GIL held: a [first input, second input, handle out (one Int word)], p [target (SILHOUETTE,
+  KL_DIVERGENCE, TRUSTWORTHINESS, ROC_AUC or PR_CURVE), then the target's own p words, padded with 0 to 5]; the
+  image's body makes exactly the copies (and, before them, the checks) the target's body makes, in its order, into
+  a `ClusterLoaded` it allocates, and writes that handle's address; answers 1. A refusal allocates nothing.
+CLUSTER_OP_ON_LOADED with the GIL released: a [handle, out0, out1, out2], p [unread]: the rest of the target's
+  body over the handle's copies, the target's outputs at out0 .. out2 (SILHOUETTE: scores, mean; KL_DIVERGENCE,
+  TRUSTWORTHINESS, ROC_AUC: result; PR_CURVE: precision, recall, thresholds; an unused word 0); answers what the
+  target answers. The handle is not freed here.
+CLUSTER_OP_FREE: a [handle, 0, 0], p [0, 0, 0]: the handle's copies and the handle released; handle 0 is a no-op;
+  answers 0. The door calls it after ON_LOADED, and on every refusal after LOAD answered.
+The one-call operations 8 and 10 .. 13 run the same two steps in one call (load, then the loaded body), so one body
+serves both forms.
 """
-from std.memory import unsafe_memcpy
+from std.memory import unsafe_memcpy, alloc
 from core.entry_table import EntryRef, entry_table_publish, entry_table_resolve, entry_ref_call
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.labels_score_encode import score_encode_signed
@@ -76,7 +93,12 @@ comptime CLUSTER_OP_PR_CURVE = 13
 # by-name exports, deleted; appended, 0 .. 13 unchanged).
 comptime CLUSTER_OP_CONFUSION = 14
 comptime CLUSTER_OP_PRF = 15
-comptime CLUSTER_OPERATION_COUNT = 16
+# lane XG-A, wave 7b (the GIL-window decision, option (a)): the two-phase form of SILHOUETTE, KL_DIVERGENCE,
+# TRUSTWORTHINESS, ROC_AUC and PR_CURVE (appended, 0 .. 15 unchanged; module note "Two-phase operations").
+comptime CLUSTER_OP_LOAD = 16
+comptime CLUSTER_OP_ON_LOADED = 17
+comptime CLUSTER_OP_FREE = 18
+comptime CLUSTER_OPERATION_COUNT = 19
 
 comptime ClusterWordPtr = MutPointer[Int, MutUntrackedOrigin]
 comptime ClusterFloatPtr = MutPointer[Float64, MutUntrackedOrigin]
@@ -96,8 +118,79 @@ def cluster_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
         ints = 6
     if operation == CLUSTER_OP_PR_CURVE:
         spans = 5
+    if operation == CLUSTER_OP_LOAD:
+        ints = 6
+    if operation == CLUSTER_OP_ON_LOADED:
+        spans = 4
+        ints = 1
     if na != spans or np != ints or nf != 1 or not aa or not pp or not ff:
         raise Error("metrics cluster ops: request spans differ from operation " + String(operation))
+
+
+# ---------------------------------------------------------------- two-phase handle (lane XG-A, wave 7b)
+
+
+struct ClusterLoaded(Movable):
+    """The copies of one two-phase call (module note "Two-phase operations"): the target operation, its p words,
+    and the inputs its body copied, each as the body copied it (float32 or int32; the other List stays empty,
+    which allocates nothing). Allocated by the image's CLUSTER_OP_LOAD, released by its CLUSTER_OP_FREE."""
+
+    var target: Int
+    var words: List[Int]
+    var first_f32: List[Float32]
+    var first_i32: List[Int32]
+    var second_f32: List[Float32]
+    var second_i32: List[Int32]
+
+    def __init__(out self, target: Int, var words: List[Int]):
+        self.target = target
+        self.words = words^
+        self.first_f32 = List[Float32]()
+        self.first_i32 = List[Int32]()
+        self.second_f32 = List[Float32]()
+        self.second_i32 = List[Int32]()
+
+
+comptime ClusterLoadedPtr = MutPointer[ClusterLoaded, MutUntrackedOrigin]
+
+
+def cluster_loaded_words(target: Int, p: ClusterWordPtr) raises -> List[Int]:
+    """The target's own p words (SILHOUETTE 4, TRUSTWORTHINESS 5, KL_DIVERGENCE / ROC_AUC / PR_CURVE 3), copied
+    from `p`; any other target is refused before any input is read."""
+    var count = 3
+    if target == CLUSTER_OP_SILHOUETTE:
+        count = 4
+    elif target == CLUSTER_OP_TRUSTWORTHINESS:
+        count = 5
+    elif target != CLUSTER_OP_KL_DIVERGENCE and target != CLUSTER_OP_ROC_AUC and target != CLUSTER_OP_PR_CURVE:
+        raise Error("metrics cluster ops: operation " + String(target) + " has no two-phase form")
+    var words = List[Int](capacity=count)
+    for i in range(count):  # small-loop(words: the target's p words, at most 5)
+        words.append(p[i])
+    return words^
+
+
+def cluster_loaded_keep(var loaded: ClusterLoaded) -> Int:
+    """CLUSTER_OP_LOAD's last step: the copies moved into a handle this image allocates; its address."""
+    var slot = alloc[ClusterLoaded](1)
+    slot.unsafe_write(loaded^)
+    return Int(slot)
+
+
+def cluster_loaded_at(handle: Int) raises -> ClusterLoadedPtr:
+    """CLUSTER_OP_ON_LOADED: the handle CLUSTER_OP_LOAD wrote (refused when null)."""
+    if handle == 0:
+        raise Error("metrics cluster ops: null load handle")
+    return ClusterLoadedPtr(unsafe_from_address=handle)
+
+
+def cluster_loaded_free(handle: Int):
+    """CLUSTER_OP_FREE: the handle's copies and the handle released (0: nothing)."""
+    if handle == 0:
+        return
+    var slot = ClusterLoadedPtr(unsafe_from_address=handle)
+    slot.unsafe_deinit_pointee()
+    slot.free()
 
 
 def cluster_ops_publish(mode: Int, vendor: Int, publisher: Int, entry: NativeDescriptorCall) raises:
@@ -221,22 +314,6 @@ def cluster_hcv_run(entry: EntryRef, truth: Int, pred: Int, n: Int, beta: Float6
     return (out[0], out[1], out[2])
 
 
-def cluster_silhouette_run(entry: EntryRef, x: Int, codes: Int, rows: Int, cols: Int, k: Int, chunk: Int,
-                           scores: Int) raises -> Float64:
-    """THE TYPED RUN of silhouette (CLUSTER_OP_SILHOUETTE): the image's body
-    over a host X (rows x cols float32) and its class codes in [0, k) the
-    caller keeps alive; the rows' float32 coefficients at `scores`, their
-    mean returned (the binding's `silhouette` export, one call)."""
-    var mean: Array[Float64, 1] = [0.0]
-    var a: Array[Int, 4] = [x, codes, scores, Int(mean.unsafe_ptr())]
-    var p: Array[Int, 4] = [rows, cols, k, chunk]
-    var f: Array[Float64, 1] = [0.0]
-    _ = entry_ref_call(entry, CLUSTER_OP_SILHOUETTE, a, p, f)
-    var value = mean[0]
-    _ = mean
-    return value
-
-
 def cluster_scalar_run(entry: EntryRef, operation: Int, first: Int, second: Int, n: Int, lower: Int,
                        upper: Int) raises -> Float64:
     """THE TYPED RUN of CLUSTER_OP_ENTROPY (first = labels, second = 0, lower / upper the class range) and
@@ -252,37 +329,63 @@ def cluster_scalar_run(entry: EntryRef, operation: Int, first: Int, second: Int,
     return answer
 
 
-def cluster_trustworthiness_run(entry: EntryRef, x: Int, embedded: Int, n: Int, m: Int, d: Int, n_neighbors: Int,
-                                batch_size: Int) raises -> Float64:
-    """THE TYPED RUN of CLUSTER_OP_TRUSTWORTHINESS (lane typed-core-L8 wave 4f; the bindings' by-name
-    `trustworthiness` export, one call)."""
-    var value: Array[Float64, 1] = [0.0]
-    var a: Array[Int, 3] = [x, embedded, Int(value.unsafe_ptr())]
-    var p: Array[Int, 5] = [n, m, d, n_neighbors, batch_size]
+# lane XG-A, wave 7b: the one-call typed runs `cluster_silhouette_run`, `cluster_trustworthiness_run`,
+# `cluster_roc_auc_run` and `cluster_pr_curve_run` deleted with their last callers (the doors call the two-phase
+# runs below); the one-call operations stay in the table. Code recoverable at d549796112.
+
+
+def cluster_load_run(entry: EntryRef, target: Int, first: Int, second: Int, w0: Int, w1: Int, w2: Int, w3: Int,
+                     w4: Int) raises -> Int:
+    """THE TYPED LOAD of a two-phase call (CLUSTER_OP_LOAD; lane XG-A, wave 7b): called with the GIL HELD, as the
+    by-name exports made these copies. `w0 .. w4` are the target's p words (padded with 0). Answers the handle;
+    a refusal raises and leaves nothing allocated. The caller owes one `cluster_free_run` per handle."""
+    var handle: Array[Int, 1] = [0]
+    var a: Array[Int, 3] = [first, second, Int(handle.unsafe_ptr())]
+    var p: Array[Int, 6] = [target, w0, w1, w2, w3, w4]
     var f: Array[Float64, 1] = [0.0]
-    _ = entry_ref_call(entry, CLUSTER_OP_TRUSTWORTHINESS, a, p, f)
+    _ = entry_ref_call(entry, CLUSTER_OP_LOAD, a, p, f)
+    var word = handle[0]
+    _ = handle
+    return word
+
+
+def cluster_loaded_run(entry: EntryRef, handle: Int, out0: Int, out1: Int, out2: Int) raises -> Int:
+    """THE TYPED RUN on a handle (CLUSTER_OP_ON_LOADED): the target's computation over the handle's copies, called
+    with the GIL released; its outputs at out0 .. out2 (module note); answers what the target answers. The
+    handle stays allocated (freed by `cluster_free_run`)."""
+    var a: Array[Int, 4] = [handle, out0, out1, out2]
+    var p: Array[Int, 1] = [0]
+    var f: Array[Float64, 1] = [0.0]
+    return entry_ref_call(entry, CLUSTER_OP_ON_LOADED, a, p, f)
+
+
+def cluster_value_loaded_run(entry: EntryRef, handle: Int) raises -> Float64:
+    """`cluster_loaded_run` for KL_DIVERGENCE and TRUSTWORTHINESS: the one float64 answer, as
+    `cluster_scalar_run` and the one-call TRUSTWORTHINESS answer it. GIL released by the caller."""
+    var value: Array[Float64, 1] = [0.0]
+    _ = cluster_loaded_run(entry, handle, Int(value.unsafe_ptr()), 0, 0)
     var answer = value[0]
     _ = value
     return answer
 
 
-def cluster_roc_auc_run(entry: EntryRef, flags: Int, scores: Int, n: Int, dst: Int) raises:
-    """THE TYPED RUN of CLUSTER_OP_ROC_AUC: the float32 AUC at `dst` (lane typed-core-L8 wave 4f; the bindings'
-    by-name `roc_auc_score` export)."""
-    var a: Array[Int, 3] = [flags, scores, dst]
-    var p: Array[Int, 3] = [n, 0, 0]
-    var f: Array[Float64, 1] = [0.0]
-    _ = entry_ref_call(entry, CLUSTER_OP_ROC_AUC, a, p, f)
+def cluster_silhouette_loaded_run(entry: EntryRef, handle: Int, scores: Int) raises -> Float64:
+    """`cluster_loaded_run` for SILHOUETTE: the rows' float32 coefficients at `scores`, their mean answered, as
+    the one-call SILHOUETTE answers it. GIL released by the caller."""
+    var mean: Array[Float64, 1] = [0.0]
+    _ = cluster_loaded_run(entry, handle, scores, Int(mean.unsafe_ptr()), 0)
+    var value = mean[0]
+    _ = mean
+    return value
 
 
-def cluster_pr_curve_run(entry: EntryRef, flags: Int, scores: Int, n: Int, precision: Int, recall: Int,
-                         thresholds: Int) raises -> Int:
-    """THE TYPED RUN of CLUSTER_OP_PR_CURVE: m, the threshold count (lane typed-core-L8 wave 4f; the bindings'
-    by-name `precision_recall_curve` export)."""
-    var a: Array[Int, 5] = [flags, scores, precision, recall, thresholds]
-    var p: Array[Int, 3] = [n, 0, 0]
+def cluster_free_run(entry: EntryRef, handle: Int) raises:
+    """CLUSTER_OP_FREE: the handle `cluster_load_run` answered, released (after the run, and on every refusal
+    between the load and the run's end)."""
+    var a: Array[Int, 3] = [handle, 0, 0]
+    var p: Array[Int, 3] = [0, 0, 0]
     var f: Array[Float64, 1] = [0.0]
-    return entry_ref_call(entry, CLUSTER_OP_PR_CURVE, a, p, f)
+    _ = entry_ref_call(entry, CLUSTER_OP_FREE, a, p, f)
 
 
 def cluster_confusion_run(entry: EntryRef, truth: Int, pred: Int, n: Int, k: Int, normalization: Int,

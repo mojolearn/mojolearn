@@ -20,7 +20,6 @@ comptime XCNN_OPN_TENSOR_NDIM = 7
 comptime XCNN_OPN_TENSOR_NUMPY = 8
 comptime XCNN_OPN_TENSOR_ARRAY = 9
 comptime XCNN_OPN_TENSOR_RESHAPE = 10
-comptime XCNN_OPN_DEV_FINALIZE = 11
 comptime XCNN_OPN_BLOCK_INIT = 12
 comptime XCNN_OPN_BLOCK_TRAIN = 13
 comptime XCNN_OPN_BLOCK_BACKWARD = 14
@@ -123,7 +122,6 @@ struct XcnnKeys(Defaultable, Movable):
     var k___mro__: PythonObject
     var k___name__: PythonObject
     var k__aux: PythonObject
-    var k__aux_dev: PythonObject
     var k__aux_k: PythonObject
     var k__blocks: PythonObject
     var k__chain: PythonObject
@@ -132,27 +130,21 @@ struct XcnnKeys(Defaultable, Movable):
     var k__explicit: PythonObject
     var k__flat: PythonObject
     var k__g: PythonObject
-    var k__g_dev: PythonObject
     var k__gcache: PythonObject
     var k__gdev_for: PythonObject
     var k__gdev_g: PythonObject
     var k__gw_1d: PythonObject
-    var k__gw_dev: PythonObject
-    var k__idx_dev: PythonObject
     var k__idx_host: PythonObject
     var k__idx_shape: PythonObject
     var k__layer: PythonObject
-    var k__mask_dev: PythonObject
     var k__mask_host: PythonObject
     var k__mask_shape: PythonObject
     var k__max: PythonObject
     var k__mode: PythonObject
     var k__pads: PythonObject
     var k__pin_src: PythonObject
-    var k__pins: PythonObject
     var k__relu_p: PythonObject
     var k__sage_saved: PythonObject
-    var k__run_dev: PythonObject
     var k__run_stale: PythonObject
     var k__shape: PythonObject
     var k__vals: PythonObject
@@ -261,7 +253,6 @@ struct XcnnKeys(Defaultable, Movable):
     var k_xcnn_bn_class: PythonObject
     var k_xcnn_conv1d_class: PythonObject
     var k_xcnn_conv2d_class: PythonObject
-    var k_xcnn_dev_class: PythonObject
     var k_xcnn_linear_class: PythonObject
     var k_xcnn_maxpool_class: PythonObject
     var k_xcnn_numpy_import_tried: PythonObject
@@ -281,7 +272,6 @@ struct XcnnKeys(Defaultable, Movable):
         self.k___mro__ = PythonObject(None)
         self.k___name__ = PythonObject(None)
         self.k__aux = PythonObject(None)
-        self.k__aux_dev = PythonObject(None)
         self.k__aux_k = PythonObject(None)
         self.k__blocks = PythonObject(None)
         self.k__chain = PythonObject(None)
@@ -290,27 +280,21 @@ struct XcnnKeys(Defaultable, Movable):
         self.k__explicit = PythonObject(None)
         self.k__flat = PythonObject(None)
         self.k__g = PythonObject(None)
-        self.k__g_dev = PythonObject(None)
         self.k__gcache = PythonObject(None)
         self.k__gdev_for = PythonObject(None)
         self.k__gdev_g = PythonObject(None)
         self.k__gw_1d = PythonObject(None)
-        self.k__gw_dev = PythonObject(None)
-        self.k__idx_dev = PythonObject(None)
         self.k__idx_host = PythonObject(None)
         self.k__idx_shape = PythonObject(None)
         self.k__layer = PythonObject(None)
-        self.k__mask_dev = PythonObject(None)
         self.k__mask_host = PythonObject(None)
         self.k__mask_shape = PythonObject(None)
         self.k__max = PythonObject(None)
         self.k__mode = PythonObject(None)
         self.k__pads = PythonObject(None)
         self.k__pin_src = PythonObject(None)
-        self.k__pins = PythonObject(None)
         self.k__relu_p = PythonObject(None)
         self.k__sage_saved = PythonObject(None)
-        self.k__run_dev = PythonObject(None)
         self.k__run_stale = PythonObject(None)
         self.k__shape = PythonObject(None)
         self.k__vals = PythonObject(None)
@@ -419,7 +403,6 @@ struct XcnnKeys(Defaultable, Movable):
         self.k_xcnn_bn_class = PythonObject(None)
         self.k_xcnn_conv1d_class = PythonObject(None)
         self.k_xcnn_conv2d_class = PythonObject(None)
-        self.k_xcnn_dev_class = PythonObject(None)
         self.k_xcnn_linear_class = PythonObject(None)
         self.k_xcnn_maxpool_class = PythonObject(None)
         self.k_xcnn_numpy_import_tried = PythonObject(None)
@@ -431,7 +414,10 @@ struct XcnnKeys(Defaultable, Movable):
         self.k_xt = PythonObject(None)
 
 
-comptime _XCNN_KEYS = SharedSlot[XcnnKeys, "MojolearnXcnnKeysV1"]
+# V2 (lane TOOL3, wave 7b): the keys of the fields lane XCS deleted (`xcnn_dev_class`, `_run_dev`, `_g_dev`,
+# `_aux_dev`, `_pins`, `_gw_dev`, `_gb_dev`, `_idx_dev`, `_mask_dev`) and the op `dev_finalize` (code 11, no arm
+# anywhere; the code is not reused) are removed: the layout changed.
+comptime _XCNN_KEYS = SharedSlot[XcnnKeys, "MojolearnXcnnKeysV2", 2]
 
 
 def _xcnn_keys_fill(nk: UnsafePointer[XcnnKeys, MutUntrackedOrigin]) raises:
@@ -443,7 +429,6 @@ def _xcnn_keys_fill(nk: UnsafePointer[XcnnKeys, MutUntrackedOrigin]) raises:
     nk[].k___mro__ = py_key("__mro__")
     nk[].k___name__ = py_key("__name__")
     nk[].k__aux = py_key("_aux")
-    nk[].k__aux_dev = py_key("_aux_dev")
     nk[].k__aux_k = py_key("_aux_k")
     nk[].k__blocks = py_key("_blocks")
     nk[].k__chain = py_key("_chain")
@@ -452,27 +437,21 @@ def _xcnn_keys_fill(nk: UnsafePointer[XcnnKeys, MutUntrackedOrigin]) raises:
     nk[].k__explicit = py_key("_explicit")
     nk[].k__flat = py_key("_flat")
     nk[].k__g = py_key("_g")
-    nk[].k__g_dev = py_key("_g_dev")
     nk[].k__gcache = py_key("_gcache")
     nk[].k__gdev_for = py_key("_gdev_for")
     nk[].k__gdev_g = py_key("_gdev_g")
     nk[].k__gw_1d = py_key("_gw_1d")
-    nk[].k__gw_dev = py_key("_gw_dev")
-    nk[].k__idx_dev = py_key("_idx_dev")
     nk[].k__idx_host = py_key("_idx_host")
     nk[].k__idx_shape = py_key("_idx_shape")
     nk[].k__layer = py_key("_layer")
-    nk[].k__mask_dev = py_key("_mask_dev")
     nk[].k__mask_host = py_key("_mask_host")
     nk[].k__mask_shape = py_key("_mask_shape")
     nk[].k__max = py_key("_max")
     nk[].k__mode = py_key("_mode")
     nk[].k__pads = py_key("_pads")
     nk[].k__pin_src = py_key("_pin_src")
-    nk[].k__pins = py_key("_pins")
     nk[].k__relu_p = py_key("_relu_p")
     nk[].k__sage_saved = py_key("_sage_saved")
-    nk[].k__run_dev = py_key("_run_dev")
     nk[].k__run_stale = py_key("_run_stale")
     nk[].k__shape = py_key("_shape")
     nk[].k__vals = py_key("_vals")
@@ -581,7 +560,6 @@ def _xcnn_keys_fill(nk: UnsafePointer[XcnnKeys, MutUntrackedOrigin]) raises:
     nk[].k_xcnn_bn_class = py_key("xcnn_bn_class")
     nk[].k_xcnn_conv1d_class = py_key("xcnn_conv1d_class")
     nk[].k_xcnn_conv2d_class = py_key("xcnn_conv2d_class")
-    nk[].k_xcnn_dev_class = py_key("xcnn_dev_class")
     nk[].k_xcnn_linear_class = py_key("xcnn_linear_class")
     nk[].k_xcnn_maxpool_class = py_key("xcnn_maxpool_class")
     nk[].k_xcnn_numpy_import_tried = py_key("xcnn_numpy_import_tried")
@@ -603,7 +581,6 @@ def _xcnn_keys_fill(nk: UnsafePointer[XcnnKeys, MutUntrackedOrigin]) raises:
     py_op_add(ops, "tensor_numpy", XCNN_OPN_TENSOR_NUMPY)
     py_op_add(ops, "tensor_array", XCNN_OPN_TENSOR_ARRAY)
     py_op_add(ops, "tensor_reshape", XCNN_OPN_TENSOR_RESHAPE)
-    py_op_add(ops, "dev_finalize", XCNN_OPN_DEV_FINALIZE)
     py_op_add(ops, "block_init", XCNN_OPN_BLOCK_INIT)
     py_op_add(ops, "block_train", XCNN_OPN_BLOCK_TRAIN)
     py_op_add(ops, "block_backward", XCNN_OPN_BLOCK_BACKWARD)

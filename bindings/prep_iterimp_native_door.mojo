@@ -362,7 +362,7 @@ def _iterimp_route(model: PythonObject, entries: PythonObject, context: PythonOb
     var prior = member_route_plan(model, entries, context)
     if prior.published:
         out_route.published = True
-        out_route.plan = prior.plan.copy()
+        swap(out_route.plan, prior.plan)  # moved out of the view: no second copy (SHR-B)
         out_route.keeper = prior.keeper
         return out_route^
     var owner = MemberOwner()
@@ -981,7 +981,8 @@ def _fit_transform(model: PythonObject, x: PythonObject, context: PythonObject) 
     # RUN: NEW + FIT of the META_ITERIMP member (core/meta_iterimp_run.mojo) with the GIL released: its x_prep
     # programs (the door's runner released the GIL around each) and the member calls of a kind with
     # MEMBER_GIL_FREE or MEMBER_GIL_DOOR (the door's runner released it around each); nothing else runs in it
-    var plan = route.plan.copy()
+    var plan = MemberPlan()
+    swap(plan, route.plan)  # moved out of the view: no second copy (SHR-B)
     var box = MetaIterImpFitBox(request^, run^, has_member, admitted, MEMBER_GIL_DOOR)
     var call = member_new(plan)
     try:
@@ -1308,13 +1309,18 @@ def _held_steps(sequence: PythonObject, step_classes: PythonObject, posterior: B
             if not held.published:
                 raise Error(_unheld(s, est, "with no fitted member state"))
             # held first, so a refusal below releases it with the others
-            out.steps.append(IterImpHeldStep(Int(py=step[0]), _nbl_of(step[1]), held.plan.copy(), held.state))
+            # The hold's plan moved into the step (lane SHR-B, F1 option b: no second copy per step per transform);
+            # read from the step below.
+            var step_plan = MemberPlan()
+            swap(step_plan, held.plan)
+            out.steps.append(IterImpHeldStep(Int(py=step[0]), _nbl_of(step[1]), step_plan^, held.state))
             out.loose.append(held.loose)
             _ = py_call(out.keepers.append, held.keeper)
-            var ask = MemberCall(held.plan.route, held.state)
-            var mask = member_call(held.plan.member, MEMBER_OP_CAPABILITIES, ask)
+            var at = len(out.steps) - 1
+            var ask = MemberCall(out.steps[at].plan.route, held.state)
+            var mask = member_call(out.steps[at].plan.member, MEMBER_OP_CAPABILITIES, ask)
             var classifier = (mask & MEMBER_CAN_CLASSIFIER) != 0
-            if posterior and (classifier or not _posterior_family(held.plan.family)):
+            if posterior and (classifier or not _posterior_family(out.steps[at].plan.family)):
                 raise Error(_POSTERIOR_WORDS)
             if (mask & needs) != needs:
                 raise Error(_unheld(s, est, "whose member does not predict"))
@@ -1331,8 +1337,8 @@ def _held_steps(sequence: PythonObject, step_classes: PythonObject, posterior: B
                 for c in range(len(values)):  # driver-loop: over one step's classes
                     out.steps[last].classes.append(Float32(values[c]))
                 if code_dtype < 0:
-                    code_dtype = member_output_dtype(held.plan, MEMBER_OP_PREDICT, max(len(out.steps[last].nbl), 1),
-                                                     1, MEMBER_I32)
+                    code_dtype = member_output_dtype(out.steps[last].plan, MEMBER_OP_PREDICT,
+                                                     max(len(out.steps[last].nbl), 1), 1, MEMBER_I32)
                 out.steps[last].code_dtype = code_dtype
             release = release and (mask & (MEMBER_GIL_FREE | MEMBER_GIL_DOOR)) != 0
         out.release = release

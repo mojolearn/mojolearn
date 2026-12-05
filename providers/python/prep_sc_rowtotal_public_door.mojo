@@ -48,9 +48,10 @@ from bindings.prep_scprep_pack import _copy_i32, _csr_matrix
 from bindings.prep_scprep_unpack import _float
 from bindings.prep_scprep_run import SpInput
 from providers.python.member_held_field_unpack import held_field_address
+from providers.python.member_prep_route_unpack import prep_member_resolve
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_new, member_free,
-    member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_DST_ARENA, MEMBER_X_CSR,
+    MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_DST_ARENA, MEMBER_X_CSR,
     MEMBER_BLOCK_SCALARS, MEMBER_F32, MEMBER_I32,
 )
 from core.member_families import MEMBER_FAMILY_PREP
@@ -85,7 +86,8 @@ def _plan(model: PythonObject, entries: PythonObject, run: PythonObject, var wor
     capabilities, as its `EncProg.run` read them) resolved once here."""
     var prior = member_held_route_plan(model, entries, run)
     if prior.published:
-        var plan = prior.plan.copy()
+        var plan = MemberPlan()
+        swap(plan, prior.plan)  # moved out of the view: no second copy (SHR-B)
         plan.params = words^
         return plan^
     var owner = MemberOwner()
@@ -94,7 +96,7 @@ def _plan(model: PythonObject, entries: PythonObject, run: PythonObject, var wor
     owner.plan.kind = PREP_KIND_SC_ROWTOTAL
     prep_route_admit(model, entries, run, owner, stateless_caps(model, entries), False)
     owner.plan.params = words^
-    owner.plan.member = member_resolve_family(MEMBER_FAMILY_PREP, owner.plan.route)
+    owner.plan.member = prep_member_resolve(MEMBER_FAMILY_PREP, owner.plan.route)
     owner.published = True
     return owner.plan.copy()
 
@@ -281,7 +283,8 @@ def sc_rowtotal_public_transform(model: PythonObject, csr: Bool, n: Int, d: Int,
         # an empty vector in these words (bindings/scaler_native_door.mojo `_input`); a miss refuses there too
         # (`prep_sc_rowtotal_state`). Lane pyout-w6-L6e audit, class B: the hit served it.
         raise Error("Scaler requires a nonempty two-dimensional input")
-    var plan = held.plan.copy()
+    var plan = MemberPlan()
+    swap(plan, held.plan)  # moved out of the view: no second copy (SHR-B)
     var state = held.state
     var keeper = held.keeper
     var loose = False

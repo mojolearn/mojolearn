@@ -52,9 +52,10 @@ from bindings.x_prep_native_owner_run import xprep_r3
 from bindings.classical_arrays_door import classical_address, classical_typed, classical_wrap_array
 from providers.python.member_held_field_unpack import held_field_address
 from core.hostptr import f32_ptr
+from providers.python.member_prep_route_unpack import prep_member_resolve
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_new, member_free,
-    member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_EXPORT,
+    MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_EXPORT,
     MEMBER_BLOCK_SCALARS,
 )
 from core.member_families import MEMBER_FAMILY_PREP
@@ -87,7 +88,8 @@ def _plan(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
         words[0] = Float64(PREP_KIND_KBINS)
         words[7] = 1.0 if xprep_r3("work") else 0.0
         if prior_serving.published:
-            var plan = prior_serving.plan.copy()
+            var plan = MemberPlan()
+            swap(plan, prior_serving.plan)  # moved out of the view: no second copy (SHR-B)
             plan.params = words^
             return plan^
         prep_route_admit(model, entries, run, owner, enc_caps(model, entries), False)
@@ -96,10 +98,11 @@ def _plan(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
         _ = prep_kbins_admit(model, fields, run, owner)
         var prior = member_held_route_plan(model, entries, run)
         if prior.published:
-            var plan = prior.plan.copy()
+            var plan = MemberPlan()
+            swap(plan, prior.plan)  # moved out of the view: no second copy (SHR-B)
             plan.params = owner.plan.params.copy()
             return plan^
-    owner.plan.member = member_resolve_family(MEMBER_FAMILY_PREP, owner.plan.route)
+    owner.plan.member = prep_member_resolve(MEMBER_FAMILY_PREP, owner.plan.route)
     owner.published = True
     return owner.plan.copy()
 
@@ -251,7 +254,8 @@ def kbins_public_transform(model: PythonObject, values: PythonObject, run: Pytho
     var held = member_held_object_view(model, entries, run, keys, words)
     _ = edges_field
     _ = counts_field
-    var plan = held.plan.copy()
+    var plan = MemberPlan()
+    swap(plan, held.plan)  # moved out of the view: no second copy (SHR-B)
     var state = held.state
     var keeper = held.keeper
     var loose = False
@@ -350,7 +354,8 @@ def kbins_public_inverse(model: PythonObject, values: PythonObject, run: PythonO
     var held = member_held_object_view(model, entries, run, keys, words)
     _ = edges_field
     _ = counts_field
-    var plan = held.plan.copy()
+    var plan = MemberPlan()
+    swap(plan, held.plan)  # moved out of the view: no second copy (SHR-B)
     var state = held.state
     var keeper = held.keeper
     var loose = False

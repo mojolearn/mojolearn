@@ -17,7 +17,7 @@ from core.hostptr import f32_ptr, read_f32
 from decomposition.linalg_door_impl import qr_r_device_into, svdvals_device_at_into
 
 comptime LINALG_NATIVE_ABI_NAME = "mojolearn.linalg.v1"
-comptime LINALG_NATIVE_OPERATION_COUNT = 35  # lane typed-core-L8 wave 4e: 30 svdvals, 31 qr_r (host addresses); wave 4f: 32-34 Cholesky (host image)
+comptime LINALG_NATIVE_OPERATION_COUNT = 38  # lane typed-core-L8 wave 4e: 30 svdvals, 31 qr_r (host addresses); wave 4f: 32-34 Cholesky (host image); lane XG-A wave 7b: 35-37 two-phase load / on loaded / free
 
 
 def linalg_native_operation(op: Int, a: List[Int], p: List[Int]) raises -> Int:
@@ -149,7 +149,36 @@ def linalg_native_operation(op: Int, a: List[Int], p: List[Int]) raises -> Int:
         # (`_mojolearn_linalg_host`); a device route runs the GP image's GP_CHOL_* (this image never exported
         # `cholesky_*`).
         raise Error("RuntimeError: mojolearn Cholesky: the device linalg image has no Cholesky entries")
+    if op >= 35 and op <= 37:
+        return linalg_loaded_device_address(op, a, p)
     raise Error("linalg native ABI: unknown operation")
+
+
+def linalg_loaded_device_address(op: Int, a: List[Int], p: List[Int]) raises -> Int:
+    """Ops 35 load, 36 on loaded, 37 free (lane XG-A, wave 7b; the host image's `linalg_loaded_host_address` has
+    the layouts). This image's qr(mode='r') export made its operand copy with the GIL released already, so its load
+    copies nothing: 35 writes handle 0, 36 runs op 31 itself over the caller's addresses (the copy inside the
+    caller's release, as before), 37 has nothing to free. The Cholesky solve (33) is refused as ops 32-34 are."""
+    if op == 37:
+        if len(a) != 1 or len(p) != 0:
+            raise Error("linalg native ABI: invalid free address count")
+        return 0
+    if len(p) < 1 or (p[0] != 31 and p[0] != 33):
+        raise Error("linalg native ABI: the two-phase operations take qr_r (31) or cholesky_solve (33)")
+    if p[0] == 33:
+        raise Error("RuntimeError: mojolearn Cholesky: the device linalg image has no Cholesky entries")
+    var words = List[Int](capacity=len(p))
+    for i in range(1, len(p)):  # small-loop(qr_r's two parameter words)
+        words.append(p[i])
+    if op == 35:
+        if len(a) != 3 or a[2] == 0:
+            raise Error("linalg native ABI: invalid load address count")
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[2])[] = 0
+        return 0
+    if len(a) != 3:
+        raise Error("linalg native ABI: invalid qr_r address count")
+    var addresses: List[Int] = [a[1], a[2]]
+    return linalg_decomp_host_address(31, addresses, words)
 
 
 def linalg_decomp_host_address(op: Int, a: List[Int], p: List[Int]) raises -> Int:
