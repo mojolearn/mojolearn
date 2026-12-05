@@ -43,7 +43,9 @@ from bindings.family_common_unpack import family_repr
 from bindings.kmeans_variants_boundary_door import variants_span
 from bindings.member_family_view_pack import member_family_view
 from bindings.member_held_owner_unpack import MemberHeldOwner
-from bindings.member_held_view_door import MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan
+from bindings.member_held_view_door import (
+    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan, MEMBER_HELD_NO_ARRAY,
+)
 from bindings.member_owner_unpack import MemberOwner
 from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_fields, py_get
@@ -857,9 +859,12 @@ def _affinity_pack_views(model: PythonObject, context: PythonObject, plan: Membe
     except error:
         member_free(plan, call)
         raise error^
-    # THE BLOCK LIST: cluster_centers_ -> FAMILY (predict reads it): a view, compared (-1: a precomputed fit
-    # publishes none). Every other array is a view no query reads, not compared; n_iter_, n_features_in_ copied.
-    var views: List[Int] = [-1 if precomputed else centers_address]
+    # THE BLOCK LIST: cluster_centers_ -> FAMILY (predict reads it): a view, compared. A precomputed fit
+    # publishes none: its view word is MEMBER_HELD_NO_ARRAY, never a data address and never the -1 that
+    # `_xc_field_address` answers for an absent or unreadable field, so no field can hit that state (a
+    # predict after `affinity` was set back imports what the field holds, or refuses as the import does).
+    # Every other array is a view no query reads, not compared; n_iter_, n_features_in_ copied.
+    var views: List[Int] = [MEMBER_HELD_NO_ARRAY if precomputed else centers_address]
     var owner = member_held_view_keep(model, binding, context, pins, plan, state, views^, List[Float64]())
     if fit:
         _set(model, "cluster_centers_indices_", member_family_view(owner, exemplars_address, m, 0, "<i4", False,

@@ -25,6 +25,10 @@ from neighbors.neighbors_kde_run import (
 )
 from bindings.py_balanced import py_call, py_get, py_contains, py_setitem, py_fields, py_type
 from bindings.classical_arrays_door import classical_address
+# The moved fit-snapshot and release helpers (end of file).
+from bindings.kde_native_boundary_unpack import kde_owner_admit
+from bindings.kde_native_boundary_pack import kde_array
+from bindings.admitted_input_unpack import admitted_finite_refuse
 from bindings.classical_attributes_door import classical_connect_numpy, classical_check_layout
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.host_inference_scalars_door import host_inference_scalar
@@ -189,3 +193,48 @@ def _kde_text(value: PythonObject, context: PythonObject) raises -> String:
         # process-wide Python NumPy formatter on its diagnostic route.
         return decomp_scalar_repr(value, context)
     return family_str(value)
+
+
+# ---- moved unchanged from bindings/kde_public_native_pack.mojo (lane typed-core-L4 wave 5, move only: the
+# KernelDensity member adapter, providers/python/member_density_boundary_door.mojo, reads them from this leaf).
+
+
+def _kde_copy(value: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`value.copy()` of a C-order float32 array: a new mojolearn Array."""
+    var shape = List[Int]()
+    for axis in range(len(value.shape)):  # driver-loop: admitted array rank
+        shape.append(Int(py=value.shape[axis]))
+    var result = kde_array(shape, context)
+    kde_copy_f32(Int(py=classical_address(result)), Int(py=classical_address(value)), Int(py=value.size))
+    _ = result  # keep the Python object alive through the native call above
+    _ = value  # keep the Python object alive through the native call above
+    return result
+
+
+def _kde_copy_finite(value: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`_kde_copy` of a borrowed fit set with the finite test in the same
+    pass (lane a7b-device-x-neighbors: was a serial scan and then a memcpy):
+    one parallel row-task copy (core/admitted_input.mojo admitted_cast_f32,
+    float32 to float32: the same bits) whose verdict refuses a NaN or an
+    infinity in `admitted_finite_refuse`'s wording."""
+    var shape = List[Int]()
+    for axis in range(len(value.shape)):  # driver-loop: admitted array rank
+        shape.append(Int(py=value.shape[axis]))
+    var result = kde_array(shape, context)
+    var rows = Int(py=value.shape[0])
+    var cols = Int(py=value.shape[1])
+    var ok = kde_copy_finite_f32(Int(py=classical_address(value)), Int(py=classical_address(result)), rows, cols)
+    _ = value  # keep the Python object alive through the native call above
+    admitted_finite_refuse(0 if ok else 1, "KernelDensity")
+    return result
+
+
+def _kde_release(fields: PythonObject) raises:
+    lifecycle_admit_fields(fields)
+    var cached = py_get(fields, "_resident")
+    kde_owner_admit(cached)
+    if cached is not None:
+        # Dropping the last pin invokes the minting driver's quiet release.
+        # In-flight queries retain their own pin until native work completes.
+        py_setitem(fields, "_resident", PythonObject(None))
+    _ = cached

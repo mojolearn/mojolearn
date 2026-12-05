@@ -453,6 +453,10 @@ comptime MEMBER_CONN_BORROWED = 524288
 #: held owner pins it). The export answers the borrowed rows as the view;
 #: the state copies nothing. 0 (the default): the state copies the borrowed
 #: rows once into words it owns (`_fit_copy` of a caller-owned X).
+#: The same meaning on MEMBER_OP_EXPORT of the Spectral member's training-
+#: rows block (kind 0, `MEMBER_BLOCK_FAMILY + 6`; lane typed-core-L4 wave 5):
+#: the caller's admission cast X (`cfb_borrow_copy` kept the cast buffer as
+#: `_fit_X`) is answered as the view, pinned by the caller's held owner.
 comptime MEMBER_REFS_LENT = 536870912
 #: `call.flags` of MEMBER_OP_FIT to a MeanShift member (x_cluster kind 2)
 #: whose NEW words carry no seeds block: the caller's UNPACK admitted the
@@ -601,6 +605,15 @@ comptime MEMBER_FIT_CHECKPOINT = 67108864
 comptime MEMBER_FIT_OPTIONS = 134217728
 #: public door). Bit 2^56 likewise: core/xdecomp_member.mojo `XDECOMP_ISO_RECON` (Isomap
 #: reconstruction_error, wave 4i). Next free: 2^57.
+#: `call.flags` of MEMBER_OP_FIT (lane typed-core-L4, wave 5; bit 2^58, the value reserved to that lane):
+#: X GIVEN AS COO TRIPLES. `call.x.data` is the address of four host Int words [rows, columns, values,
+#: count]: the addresses of the caller's int32 row indices, int32 column indices and float32 values
+#: (`count` entries each), as the estimator's public door read them from an exact sparse container's
+#: stored buffers; `call.x.rows` x `call.x.cols` is the matrix's shape. Borrowed for the fit only: the
+#: state keeps no address of them. A kind documents which of its fits read it (the Spectral member,
+#: kind 0: an affinity read as an n x n matrix, 'precomputed' and 'precomputed_nearest_neighbors').
+#: 0 (the default, every existing caller): X is a dense view.
+comptime MEMBER_X_COO = 288230376151711744
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
