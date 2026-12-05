@@ -2248,6 +2248,10 @@ def xl_regressor_public_predict(model: PythonObject, fields: PythonObject, sourc
         with GILReleased(py):
             _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
     except error:
+        # THE SAFETY RULES 1 (lane R3-LIN): the keeper and every array named past the window on the raise edge too
+        _ = x
+        _ = held.keeper
+        _ = prediction
         _xl_refuse_as_model(error^, model)
     _ = x
     _ = held.keeper
@@ -2398,6 +2402,11 @@ def xl_bayes_public_predict_std(model: PythonObject, fields: PythonObject, sourc
         with GILReleased(py):
             _ = member_call(held.plan.member, MEMBER_OP_PREDICT_STD, call)
     except error:
+        # THE SAFETY RULES 1 (lane R3-LIN): the keeper and every array named past the window on the raise edge too
+        _ = x
+        _ = held.keeper
+        _ = mean
+        _ = std
         _xl_posterior_refuse(error^, model, fields, ard, s_source, offset_source, x.cols)
     _ = x
     _ = held.keeper
@@ -2577,6 +2586,13 @@ def xl_ridge_classifier_public_fit(model: PythonObject, args: PythonObject, entr
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (lane R3-LIN): every object named after the window is named on the raise edge too,
+        # so none is released inside it, without the GIL
+        _ = x
+        _ = w_keep
+        _ = table
+        _ = labels
+        _ = fields
         member_free(plan, call)
         _xl_refuse_as_model(error^, model)
     _ = x
@@ -2657,6 +2673,10 @@ def xl_classifier_public_query(model: PythonObject, fields: PythonObject, source
             with GILReleased(py):
                 _ = member_call(held.plan.member, operation, call)
         except error:
+            # THE SAFETY RULES 1 (lane R3-LIN): the keeper and every array named past the window on the raise edge
+            _ = x
+            _ = held.keeper
+            _ = result
             _xl_refuse_as_model(error^, model)
     _ = x
     _ = held.keeper
@@ -2846,6 +2866,14 @@ def xl_sgd_public_fit(model: PythonObject, args: PythonObject, kind: Int, entrie
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (lane R3-LIN): every object named after the window is named on the raise edge too,
+        # so none is released inside it, without the GIL
+        _ = x
+        _ = y_keep
+        _ = w_keep
+        _ = table
+        _ = classes
+        _ = fields
         member_free(plan, call)
         _xl_refuse_as_model(error^, model)
     _ = x
@@ -3067,6 +3095,7 @@ def _xl_isotonic_query(model: PythonObject, held: MemberHeldView, t: AdmittedX,
             with GILReleased(py):
                 _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
         except error:
+            _ = result  # THE SAFETY RULES 1 (lane R3-LIN): named past the window on the raise edge too
             _xl_refuse_as_model(error^, model)
     return result
 
@@ -3102,6 +3131,12 @@ def xl_isotonic_public_fit(model: PythonObject, args: PythonObject, transform: B
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (lane R3-LIN): every object named after the window is named on the raise edge too,
+        # so none is released inside it, without the GIL
+        _ = x
+        _ = y
+        _ = w_keep
+        _ = fields
         member_free(plan, call)
         _xl_refuse_as_model(error^, model)
     var owner = _xl_isotonic_pack_views(model, fields, context, plan, call.state, entries.owner, True)
@@ -3226,6 +3261,14 @@ def xl_logistic_cv_public_fit(model: PythonObject, args: PythonObject, entries: 
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (lane R3-LIN): every object named after the window is named on the raise edge too,
+        # so none is released inside it, without the GIL
+        _ = splits
+        _ = x
+        _ = w_keep
+        _ = table
+        _ = labels
+        _ = fields
         member_free(plan, call)
         _xl_refuse_as_model(error^, model)
     _ = len(ids)  # the FIT read the fold words through their addresses
@@ -3277,6 +3320,10 @@ def xl_logistic_cv_public_proba(model: PythonObject, source: PythonObject, entri
             with GILReleased(py):
                 _ = member_call(held.plan.member, MEMBER_OP_PREDICT_PROBA, query)
         except error:
+            # THE SAFETY RULES 1 (lane R3-LIN): the keeper and every array named past the window on the raise edge
+            _ = x
+            _ = held.keeper
+            _ = result
             _xl_refuse_as_model(error^, model)
     _ = x
     _ = held.keeper
