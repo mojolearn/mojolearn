@@ -1020,6 +1020,12 @@ def spectral_public_fit(model: PythonObject, source: PythonObject, context: Pyth
         with GILReleased(Python()):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = fields
+        _ = binding
+        _ = held_x
+        _ = lent
+        _ = kept
         member_free(plan, call)
         raise error^
     # The admitted X, the k-NN admission's arrays and the COO triples stay alive through the fit above.
@@ -1183,8 +1189,16 @@ def spectral_public_predict(model: PythonObject, binding: PythonObject, source: 
         call.block = _SC_EMBEDDING
         call.y = MemberMatrix(Int(py=classical_address(extended)), nq, k)
     _sc_query_freeze(fields, held.plan.route.flags, code == _AFF_NN, context)
-    with GILReleased(Python()):
-        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    try:
+        with GILReleased(Python()):
+            _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = q
+        _ = labels
+        _ = extended
+        _ = held.keeper
+        raise released_error^
     # In-flight queries pin the held owner (its state and resident prediction state) and the admitted X.
     _ = held.keeper
     _ = q
@@ -1379,6 +1393,10 @@ def se_public_fit(model: PythonObject, routes: SpectralRoutePins, source: Python
         with GILReleased(Python()):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = fields
+        _ = pins
+        _ = held
         member_free(plan, call)
         raise error^
     # The admitted X, the k-NN admission's arrays and the COO triples stay alive through the fit above.
@@ -1481,8 +1499,15 @@ def se_public_function(config: SpectralEmbeddingConfig, drop_first: Bool, norm_l
             call.flags = MEMBER_X_COO
         call.fit_output = MEMBER_OP_TRANSFORM
         call.dst = MemberMatrix(Int(py=classical_address(embedding)), rows, k)
-        with GILReleased(Python()):
-            _ = member_call(owner.plan.member, MEMBER_OP_FIT, call)
+        try:
+            with GILReleased(Python()):
+                _ = member_call(owner.plan.member, MEMBER_OP_FIT, call)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = owner
+            _ = held
+            _ = embedding
+            raise released_error^
     finally:
         member_free(owner.plan, call)
     _ = held

@@ -93,8 +93,13 @@ def call_binding(
     var ints = py_ints(ip)
     var floats = py_floats(fp)
     var result = ClusterOut()
-    with GILReleased(Python()):
-        result = cluster_host_execute(w, source, nx, auxiliary, na, ints, floats)
+    try:
+        with GILReleased(Python()):
+            result = cluster_host_execute(w, source, nx, auxiliary, na, ints, floats)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = ints
+        raise released_error^
     _ = ints^
     _ = floats^
     return cluster_out_to_py(result)

@@ -564,8 +564,17 @@ def cfb_diffmap_operation(model: PythonObject, operation: Int, args: PythonObjec
             call.flags = MEMBER_X_COO
             call.dst = MemberMatrix(Int(py=classical_address(embedding)), n, k)
             call.y = MemberMatrix(Int(py=classical_address(eigenvalues)), 1, k)
-            with GILReleased(Python()):
-                _ = member_call(plan.member, MEMBER_OP_FIT, call)
+            try:
+                with GILReleased(Python()):
+                    _ = member_call(plan.member, MEMBER_OP_FIT, call)
+            except released_error:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = fields
+                _ = source
+                _ = embedding
+                _ = coo
+                _ = eigenvalues
+                raise released_error^
         finally:
             member_free(plan, call)
             _ = connection.provider

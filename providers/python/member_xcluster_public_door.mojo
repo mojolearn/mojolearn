@@ -348,6 +348,11 @@ def bisect_public_fit(model: PythonObject, binding: PythonObject, source: Python
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = x
+        _ = w
+        _ = pins
+        _ = distances
         member_free(plan, call)
         raise error^
     # The borrowed X and weights stay alive through the fit above.
@@ -488,8 +493,15 @@ def bisect_public_query(model: PythonObject, binding: PythonObject, source: Pyth
         # a centers query (not the tree descent, which reads no resident copy): the old door's freeze point
         _xc_query_freeze(model, held.plan, d, context)
     var py = Python()
-    with GILReleased(py):
-        _ = member_call(held.plan.member, operation, call)
+    try:
+        with GILReleased(py):
+            _ = member_call(held.plan.member, operation, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = x
+        _ = held.keeper
+        _ = destination
+        raise released_error^
     # In-flight queries pin the held owner (its state, resident centers and pins) and the admitted words.
     _ = held.keeper
     _ = x
@@ -669,6 +681,13 @@ def minibatch_public_fit(model: PythonObject, binding: PythonObject, source: Pyt
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = pins
+        _ = x
+        _ = weights
+        _ = init_arr
+        _ = auxiliary
+        _ = distances
         member_free(plan, call)
         raise error^
     # The borrowed X, weights, starting centers and auxiliary words stay alive through the fit above.
@@ -794,6 +813,10 @@ def minibatch_public_partial_fit(model: PythonObject, binding: PythonObject, sou
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_PARTIAL_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = x
+        _ = auxiliary
+        _ = pins
         member_free(plan, call)
         raise error^
     # The borrowed X, auxiliary words, their arrays and the step words stay alive through the step above.
@@ -902,6 +925,10 @@ def meanshift_public_fit(model: PythonObject, binding: PythonObject, source: Pyt
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = x
+        _ = seeds
+        _ = pins
         member_free(plan, call)
         raise error^
     # The borrowed X and seeds stay alive through the fit above.
@@ -947,8 +974,15 @@ def meanshift_public_predict(model: PythonObject, binding: PythonObject, source:
     call.dst = MemberMatrix(Int(py=classical_address(destination)), n, 1, MEMBER_I32)
     _xc_query_freeze(model, held.plan, d, context)
     var py = Python()
-    with GILReleased(py):
-        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    try:
+        with GILReleased(py):
+            _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = x
+        _ = held.keeper
+        _ = destination
+        raise released_error^
     _ = held.keeper
     _ = x
     return destination
@@ -1086,6 +1120,9 @@ def affinity_public_fit(model: PythonObject, binding: PythonObject, source: Pyth
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = x
+        _ = pins
         member_free(plan, call)
         raise error^
     # The borrowed X and preference words stay alive through the fit above.
@@ -1140,8 +1177,16 @@ def affinity_public_predict(model: PythonObject, binding: PythonObject, source: 
     call.dst = MemberMatrix(Int(py=classical_address(destination)), n, 1, MEMBER_I32)
     _xc_query_freeze(model, held.plan, d, context)
     var py = Python()
-    with GILReleased(py):
-        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    try:
+        with GILReleased(py):
+            _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = x
+        _ = centers
+        _ = destination
+        _ = held.keeper
+        raise released_error^
     _ = held.keeper
     _ = x
     _ = centers
@@ -1407,8 +1452,15 @@ def bgmm_public_query(model: PythonObject, binding: PythonObject, source: Python
         destination = family_array(Python.tuple(n), "<f4", context)
         call.dst = MemberMatrix(Int(py=classical_address(destination)), n, 1)
     var py = Python()
-    with GILReleased(py):
-        _ = member_call(held.plan.member, operation, call)
+    try:
+        with GILReleased(py):
+            _ = member_call(held.plan.member, operation, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = held.keeper
+        _ = destination
+        _ = x
+        raise released_error^
     # In-flight queries pin the held owner (its state and pins) and the admitted words.
     _ = held.keeper
     _ = x
@@ -1602,8 +1654,14 @@ def _gmm_ext_run(model: PythonObject, binding: PythonObject, x: PythonObject, op
         destination = family_array(Python.tuple(n), "<f4", context)
         call.dst = MemberMatrix(Int(py=classical_address(destination)), n, 1)
     var py = Python()
-    with GILReleased(py):
-        _ = member_call(held.plan.member, operation, call)
+    try:
+        with GILReleased(py):
+            _ = member_call(held.plan.member, operation, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = held.keeper
+        _ = destination
+        raise released_error^
     # In-flight queries pin the held owner (its state and pins) and the admitted words.
     _ = held.keeper
     _ = x
@@ -1785,6 +1843,10 @@ def gmm_default_public_fit(model: PythonObject, binding: PythonObject, source: P
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = x
+        _ = pins
+        _ = labels
         member_free(plan, call)
         raise error^
     # The borrowed X and the labels stay alive through the fit above.
@@ -1906,8 +1968,14 @@ def _gmm_default_run(model: PythonObject, binding: PythonObject, x: PythonObject
         call.block = _GMM_SCORE_WORDS
         call.dst = MemberMatrix(words, 1, 3, MEMBER_F64)
     var py = Python()
-    with GILReleased(py):
-        _ = member_call(held.plan.member, operation, call)
+    try:
+        with GILReleased(py):
+            _ = member_call(held.plan.member, operation, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = held.keeper
+        _ = destination
+        raise released_error^
     # In-flight queries pin the held owner (its state and pins) and the admitted X.
     _ = held.keeper
     _ = x
@@ -2016,8 +2084,16 @@ def gmm_default_public_sample(model: PythonObject, binding: PythonObject, n_samp
     call.dst = MemberMatrix(Int(py=classical_address(x)), rows, d)
     call.y = MemberMatrix(Int(py=classical_address(y)), rows, 1, MEMBER_I32)
     var py = Python()
-    with GILReleased(py):
-        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    try:
+        with GILReleased(py):
+            _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = x
+        _ = y
+        _ = held.keeper
+        _ = words
+        raise released_error^
     # The held owner (its state and pins), the words and both outputs stay alive through the call above.
     _ = held.keeper
     _ = len(words)

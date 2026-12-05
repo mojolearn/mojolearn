@@ -67,8 +67,14 @@ def optics_fit(model: PythonObject, binding: PythonObject, source: PythonObject,
     var call = member_new(owner.plan)
     try:
         call.x = MemberMatrix(Int(py=classical_address(x)), Int(py=x.shape[0]), Int(py=x.shape[1]))
-        with GILReleased(Python()):
-            _ = member_call(owner.plan.member, MEMBER_OP_FIT, call)
+        try:
+            with GILReleased(Python()):
+                _ = member_call(owner.plan.member, MEMBER_OP_FIT, call)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = owner
+            _ = x
+            raise released_error^
         _ = x  # the borrowed X stays alive through the fit above
         # The OPTICS pack reads neither the fields table nor a builtins module
         # (both are for the kinds that read one): no lookup of either here

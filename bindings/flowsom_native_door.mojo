@@ -265,8 +265,15 @@ def som_fit(model: PythonObject, binding: PythonObject, source: PythonObject, co
     var d = u.request.d
     var m = u.request.m
     # RUN
-    with GILReleased(Python()):
-        connection.driver.run(FLOWSOM_SOM, u.request, result)
+    try:
+        with GILReleased(Python()):
+            connection.driver.run(FLOWSOM_SOM, u.request, result)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = mods
+        _ = u
+        _ = connection
+        raise released_error^
     _ = connection.provider  # the provider pin outlives the released call (its last use is never inside it)
     _ = u.x
     _ = u.codes
@@ -316,8 +323,15 @@ def flowsom_fit(model: PythonObject, binding: PythonObject, source: PythonObject
     var n = u.request.n
     var d = u.request.d
     # RUN
-    with GILReleased(Python()):
-        connection.driver.run(FLOWSOM_FIT, u.request, result)
+    try:
+        with GILReleased(Python()):
+            connection.driver.run(FLOWSOM_FIT, u.request, result)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = mods
+        _ = u
+        _ = connection
+        raise released_error^
     _ = connection.provider  # the provider pin outlives the released call (its last use is never inside it)
     _ = u.x
     _ = u.codes
@@ -377,8 +391,17 @@ def _predict_run(model: PythonObject, binding: PythonObject, source: PythonObjec
     var connection = flowsom_connection(binding)
     var result = FlowsomResultSlot()
     # RUN
-    with GILReleased(Python()):
-        connection.driver.run(FLOWSOM_MAP, request, result)
+    try:
+        with GILReleased(Python()):
+            connection.driver.run(FLOWSOM_MAP, request, result)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = mods
+        _ = x
+        _ = codes
+        _ = imp_keep
+        _ = connection
+        raise released_error^
     _ = connection.provider  # the provider pin outlives the released call (its last use is never inside it)
     _ = x^
     _ = codes^

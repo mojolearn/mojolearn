@@ -149,6 +149,12 @@ def host_kde_inference(model: PythonObject, fields: PythonObject, source: Python
         with GILReleased(Python()):
             scored = driver.query(request)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = query
+        _ = train
+        _ = out
+        _ = entry
+        _ = provider
         # The public validation wrapper normalizes only plain native
         # nonfinite errors; other CPU kernel failures remain builtin Exception.
         var text = String(error)
