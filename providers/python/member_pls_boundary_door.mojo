@@ -27,7 +27,8 @@ from std.python._cpython import GILReleased
 from bindings.admitted_input_unpack import admit_f32
 from bindings.classical_arrays_door import classical_address, classical_wrap_layout
 from bindings.member_held_view_door import (
-    MemberHeldView, member_held_route_plan, member_held_view, member_held_view_keep,
+    MemberHeldView, member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
+    member_held_object_view,
 )
 from bindings.member_view_array_pack import member_view_array
 from bindings.p3nc_fitted_freeze_unpack import fitted_freeze_foreign
@@ -398,10 +399,9 @@ def _pls_pack_views(model: PythonObject, fields: PythonObject, state: PythonObje
     plan.params.append(Float64(q))
     plan.params.append(Float64(cols[9]))
     plan.params.append(1.0 if one_d else 0.0)
-    var views = List[Int]()
-    for k in range(_VIEW_COUNT):  # small-loop(the nine compared blocks)
-        views.append(addresses[_view_block(k)])
-    var owner = member_held_view_keep(model, entries, context, Python.tuple(entries), plan, member_state, views^,
+    # THE OBJECT FORM (bindings/member_held_view_door.mojo): the owner first, the views, then the keys of the
+    # nine compared fields (data address and identity of each published view, the root of its base chain).
+    var owner = member_held_object_keep(model, entries, context, Python.tuple(entries), plan, member_state,
         List[Float64]())
     var output = py_item(context, nk[].k_output_context)
     # On a resident GPU image the member keeps a device copy of each block it
@@ -416,6 +416,10 @@ def _pls_pack_views(model: PythonObject, fields: PythonObject, state: PythonObje
         if frozen:
             _freeze_view(view)
         py_setitem(published, _block_field(j), view)
+    var keys = List[Int](capacity=2 * _VIEW_COUNT)
+    for k in range(_VIEW_COUNT):  # small-loop(the nine compared blocks)
+        member_held_key(keys, py_item(published, _block_field(_view_block(k))), addresses[_view_block(k)])
+    member_held_view_identify(owner, keys, List[Int]())
     if not fit:
         for k in range(_VIEW_COUNT):  # small-loop(the nine compared fields)
             var name = _block_field(_view_block(k))
@@ -498,10 +502,11 @@ def _pls_hold(model: PythonObject, fields: PythonObject, state: PythonObject, co
     reads are still its blocks; else (unpickle, clone, an assigned array) the
     fitted fields imported ONCE (`pls_member_state`), kept, and those nine
     re-pointed to the new state's views."""
-    var views = List[Int]()
+    var keys = List[Int](capacity=2 * _VIEW_COUNT)
     for k in range(_VIEW_COUNT):  # small-loop(the nine compared fields)
-        views.append(_field_address(py_get(fields, _block_field(_view_block(k)))))
-    var held = member_held_view(model, entries, context, views, List[Float64]())
+        var value = py_get(fields, _block_field(_view_block(k)))
+        member_held_key(keys, value, _field_address(value))
+    var held = member_held_object_view(model, entries, context, keys, List[Float64]())
     if held.published:
         return held^
     # A query reads no fit setting: the kind is the only NEW word it uses.

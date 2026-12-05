@@ -45,7 +45,8 @@ from bindings.classical_arrays_door import classical_address, classical_typed
 from bindings.classical_labels_door import classical_decode_labels, classical_score_from_codes
 from bindings.member_held_owner_unpack import MemberHeldOwner
 from bindings.member_held_view_door import (
-    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
+    MemberHeldView, member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
+    member_held_object_view,
 )
 from bindings.member_owner_unpack import MemberOwner
 from bindings.member_scope_door import member_pin_take, member_pin_return
@@ -112,18 +113,26 @@ def _gnb_address(value: PythonObject) -> Int:
         return -1
 
 
-def _gnb_field_views(fields: PythonObject) raises -> List[Int]:
-    """THE VIEW HOLD's block words: the six fitted fields' addresses, in the
-    state's block order."""
+def nb_field_key(mut keys: List[Int], fields: PythonObject, name: PythonObject) raises:
+    """THE OBJECT FORM's key of one fitted field (bindings/member_held_view_door.mojo `member_held_key`): its data
+    address (-1 without one: a miss) and the identity of the object read; the naive Bayes and discriminant
+    adapters' one key reader."""
+    var value = py_get(fields, name)
+    member_held_key(keys, value, _gnb_address(value))
+
+
+def _gnb_field_keys(fields: PythonObject) raises -> List[Int]:
+    """THE VIEW HOLD's key (THE OBJECT FORM): the six fitted fields' data
+    addresses and identities, in the state's block order."""
     var nk = prep_keys()
-    var views = List[Int](capacity=6)
-    views.append(_gnb_address(py_get(fields, nk[].k_gnb_theta_)))
-    views.append(_gnb_address(py_get(fields, nk[].k_gnb_var_)))
-    views.append(_gnb_address(py_get(fields, nk[].k_gnb__const)))
-    views.append(_gnb_address(py_get(fields, nk[].k_gnb_class_count_)))
-    views.append(_gnb_address(py_get(fields, nk[].k_gnb_class_prior_)))
-    views.append(_gnb_address(py_get(fields, nk[].k_gnb__raw_var)))
-    return views^
+    var keys = List[Int](capacity=12)
+    nb_field_key(keys, fields, nk[].k_gnb_theta_)
+    nb_field_key(keys, fields, nk[].k_gnb_var_)
+    nb_field_key(keys, fields, nk[].k_gnb__const)
+    nb_field_key(keys, fields, nk[].k_gnb_class_count_)
+    nb_field_key(keys, fields, nk[].k_gnb_class_prior_)
+    nb_field_key(keys, fields, nk[].k_gnb__raw_var)
+    return keys^
 
 
 def _mode_words(mode: PythonObject) -> List[Float64]:
@@ -293,21 +302,37 @@ def _gnb_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
         var free = MemberCall(plan.route, state)
         member_free(plan, free)
         raise error^
-    var owner = member_held_view_keep(model, context, context, Python.tuple(route_pins, mode), plan, state,
-        views.copy(), _mode_words(mode))
+    # THE OBJECT FORM (bindings/member_held_view_door.mojo): the owner first, the views, then their keys (data
+    # address and identity of each published view, the root of its base chain), in the block order.
+    var owner = member_held_object_keep(model, context, context, Python.tuple(route_pins, mode), plan, state,
+        _mode_words(mode))
     # The array context the old door's ClsProg.get published through: the bridge's
     # `_numpy_free_context()` (python/mojolearn/_native_prep_classify_bridge.py:54) holds
     # array_class, array_storage_slots and modules and no ndarray key, so the views are
     # mojolearn Arrays as the old fields were.
     var oc = py_item(context, nk[].k_output_context)
-    py_setitem(fields, nk[].k_gnb_theta_, member_view_array(owner, views[0], K, d, "<f4", oc))
-    py_setitem(fields, nk[].k_gnb_var_, member_view_array(owner, views[1], K, d, "<f4", oc))
-    py_setitem(fields, nk[].k_gnb_class_count_, member_view_array(owner, views[3], K, 0, "<f4", oc))
-    py_setitem(fields, nk[].k_gnb_class_prior_, member_view_array(owner, views[4], K, 0, "<f4", oc))
+    var theta = member_view_array(owner, views[0], K, d, "<f4", oc)
+    var var_ = member_view_array(owner, views[1], K, d, "<f4", oc)
+    var count = member_view_array(owner, views[3], K, 0, "<f4", oc)
+    var prior = member_view_array(owner, views[4], K, 0, "<f4", oc)
+    py_setitem(fields, nk[].k_gnb_theta_, theta)
+    py_setitem(fields, nk[].k_gnb_var_, var_)
+    py_setitem(fields, nk[].k_gnb_class_count_, count)
+    py_setitem(fields, nk[].k_gnb_class_prior_, prior)
     if publish:
         py_setitem(fields, nk[].k_gnb_epsilon_, PythonObject(epsilon))
-    py_setitem(fields, nk[].k_gnb__const, member_view_array(owner, views[2], K, 0, "<f4", oc))
-    py_setitem(fields, nk[].k_gnb__raw_var, member_view_array(owner, views[5], K, d, "<f4", oc))
+    var constant = member_view_array(owner, views[2], K, 0, "<f4", oc)
+    var raw_var = member_view_array(owner, views[5], K, d, "<f4", oc)
+    py_setitem(fields, nk[].k_gnb__const, constant)
+    py_setitem(fields, nk[].k_gnb__raw_var, raw_var)
+    var keys = List[Int](capacity=12)
+    member_held_key(keys, theta, views[0])
+    member_held_key(keys, var_, views[1])
+    member_held_key(keys, constant, views[2])
+    member_held_key(keys, count, views[3])
+    member_held_key(keys, prior, views[4])
+    member_held_key(keys, raw_var, views[5])
+    member_held_view_identify(owner, keys, List[Int]())
     if publish:
         py_setitem(fields, nk[].k_numeric_mode_, mode)
         py_setitem(fields, nk[].k_n_features_in_, PythonObject(d))
@@ -329,7 +354,7 @@ def _gnb_hold(model: PythonObject, fields: PythonObject, mode: PythonObject,
     (unpickle, clone, an assigned array or mode) the fitted fields imported
     ONCE with the image of `mode`, kept, and the model's fields re-pointed to
     the new state's views."""
-    var held = member_held_view(model, context, context, _gnb_field_views(fields), _mode_words(mode))
+    var held = member_held_object_view(model, context, context, _gnb_field_keys(fields), _mode_words(mode))
     if held.published:
         return held^
     var route_pins = PythonObject(None)
@@ -406,7 +431,7 @@ def gnb_public_partial_fit(model: PythonObject, fields: PythonObject, args: Pyth
         var made = member_new(plan)
         state = made.state
     else:
-        var held = member_held_view(model, context, context, _gnb_field_views(fields), _mode_words(mode))
+        var held = member_held_object_view(model, context, context, _gnb_field_keys(fields), _mode_words(mode))
         if held.published and _gnb_same_words(held.plan.params, words):
             plan = held.plan.copy()
             state = held.state

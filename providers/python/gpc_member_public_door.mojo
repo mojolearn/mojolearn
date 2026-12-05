@@ -52,7 +52,7 @@ from bindings.host_inference_scalars_door import host_inference_scalar
 from bindings.mcls_common_unpack import mc_shape_of
 from bindings.member_held_owner_unpack import MemberHeldOwner
 from bindings.member_held_view_door import (
-    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
+    MemberHeldView, member_held_route_plan, member_held_key, member_held_object_keep, member_held_object_view,
 )
 from bindings.member_view_array_pack import member_view_array
 from bindings.mode_metadata_native_door import _fields
@@ -73,7 +73,7 @@ from core.member_abi import (
 from core.member_families import MEMBER_FAMILY_GP
 from core.native_label_codes import NativeLabelCodes
 from providers.python.gpr_member_public_door import (
-    gp_member_route_of, _freeze_view, _field_address, gp_kernel_word, gp_hold_key_keep,
+    gp_member_route_of, _freeze_view, _field_address, gp_kernel_key, gp_hold_key_keep,
 )
 
 comptime _NAME = "mojolearn GaussianProcessClassifier"
@@ -291,16 +291,14 @@ def _gpc_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
     except error:
         member_free(plan, call)
         raise error^
-    var views = List[Int]()
-    views.append(x_address)
-    for i in range(m):  # driver-loop: four fitted blocks per binary fit
-        views.append(targets.data + 4 * i * n)
-        views.append(factors.data + 4 * i * n * n)
-        views.append(pis.data + 4 * i * n)
-        views.append(wsrs.data + 4 * i * n)
-    var owner = member_held_view_keep(model, binding, context, Python.tuple(route_pins, x_keep), plan, state,
-        views^, List[Float64]())
+    # THE OBJECT FORM (bindings/member_held_view_door.mojo): the owner first, the views, then the keys (data
+    # address and identity of X_train_ (the view, or the admission's own copy the owner pins) and of each
+    # binary fit's four views of its slices, then the kernel's: `gp_hold_key_keep`).
+    var owner = member_held_object_keep(model, binding, context, Python.tuple(route_pins, x_keep), plan, state,
+        List[Float64]())
     var xt = x_keep if x_keep is not None else member_view_array(owner, x_address, n, d, "<f4", context)
+    var keys = List[Int](capacity=2 + 8 * m + 2)
+    member_held_key(keys, xt, x_address)
     # The one-vs-rest resident entry keeps device copies of X_train_ and the
     # fits' words from its first query (the door's resident lease).
     var frozen = (plan.route.flags & GP_CAP_OVR) == GP_CAP_OVR and (plan.route.flags & GP_CAP_RESIDENT) == GP_CAP_RESIDENT
@@ -313,6 +311,10 @@ def _gpc_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
         var lf = member_view_array(owner, factors.data + 4 * i * n * n, n, n, "<f4", context)
         var pi = member_view_array(owner, pis.data + 4 * i * n, n, 0, "<f4", context)
         var wsr = member_view_array(owner, wsrs.data + 4 * i * n, n, 0, "<f4", context)
+        member_held_key(keys, y01, targets.data + 4 * i * n)
+        member_held_key(keys, lf, factors.data + 4 * i * n * n)
+        member_held_key(keys, pi, pis.data + 4 * i * n)
+        member_held_key(keys, wsr, wsrs.data + 4 * i * n)
         if frozen:
             _freeze_view(y01)
             _freeze_view(lf)
@@ -340,7 +342,7 @@ def _gpc_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
     # The fitted kernel's identity completes the key (no fitted scalar is
     # read by a query): a user's replacement of `kernel_` is a hold miss.
     var kernel = gp_model_kernel(fields)
-    gp_hold_key_keep(owner, kernel, Python.tuple(route_pins, x_keep, kernel), List[Float64]())
+    gp_hold_key_keep(owner, keys^, kernel, Python.tuple(route_pins, x_keep, kernel), List[Float64]())
     return owner
 
 
@@ -405,18 +407,23 @@ def _gpc_hold(model: PythonObject, fields: PythonObject, binding: PythonObject,
     kept, and the fields re-pointed to the new state's views."""
     var nk = gp_keys()
     var b_mod = builtin_types()
-    var views = List[Int]()
-    views.append(_field_address(py_get(fields, nk[].k_X_train_)))
+    var keys = List[Int]()
+    var x_train = py_get(fields, nk[].k_X_train_)
+    member_held_key(keys, x_train, _field_address(x_train))
     var fits = py_get(fields, nk[].k_estimators_)
     if py_type(fits) is b_mod[].t_list or py_type(fits) is b_mod[].t_tuple:
         for i in range(len(fits)):  # driver-loop: four fitted arrays per binary fit
             var own = py_fields(fits[i])
-            views.append(_field_address(py_get(own, nk[].k_y_train_)))
-            views.append(_field_address(py_get(own, nk[].k_L_)))
-            views.append(_field_address(py_get(own, nk[].k_pi_)))
-            views.append(_field_address(py_get(own, nk[].k_W_sr_)))
-    views.append(gp_kernel_word(gp_model_kernel(fields)))
-    var held = member_held_view(model, binding, context, views, List[Float64]())
+            var y01 = py_get(own, nk[].k_y_train_)
+            member_held_key(keys, y01, _field_address(y01))
+            var lf = py_get(own, nk[].k_L_)
+            member_held_key(keys, lf, _field_address(lf))
+            var pi = py_get(own, nk[].k_pi_)
+            member_held_key(keys, pi, _field_address(pi))
+            var wsr = py_get(own, nk[].k_W_sr_)
+            member_held_key(keys, wsr, _field_address(wsr))
+    gp_kernel_key(keys, gp_model_kernel(fields))
+    var held = member_held_object_view(model, binding, context, keys, List[Float64]())
     if held.published:
         return held^
     # The import's words: the fitted kernel and the Newton cap the fit used

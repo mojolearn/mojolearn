@@ -34,7 +34,9 @@ from std.python import Python, PythonObject
 from bindings.classical_arrays_door import classical_address, classical_typed
 from bindings.classical_labels_door import classical_decode_labels, classical_score_from_codes
 from bindings.member_held_owner_unpack import MemberHeldOwner
-from bindings.member_held_view_door import MemberHeldView, member_held_view, member_held_view_keep
+from bindings.member_held_view_door import (
+    MemberHeldView, member_held_object_keep, member_held_view_identify, member_held_object_view,
+)
 from bindings.member_view_array_pack import member_view_array
 from bindings.prep_classify_common_door import (
     check_fitted, check_width, cls_x2d, cls_mode, encode_y, partial_codes, partial_walk,
@@ -53,7 +55,7 @@ from core.naive_bayes_member import (
 )
 from providers.python.gnb_member_public_door import (
     GNB_PREDICT, GNB_PROBA, GNB_LOG_PROBA, GNB_JOINT, GNB_SCORE, nb_weights, _gnb_address, _mode_words,
-    _gnb_plan, _gnb_x, _gnb_run, _gnb_export, _gnb_same_words,
+    _gnb_plan, _gnb_x, _gnb_run, _gnb_export, _gnb_same_words, nb_field_key,
 )
 from providers.python.dnb_member_public_door import _dnb_import_words
 from providers.python.member_naive_bayes_boundary_door import (
@@ -64,23 +66,26 @@ comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 
 
-def _cat_field_views(fields: PythonObject) raises -> List[Int]:
-    """THE VIEW HOLD's block words: the fields the scoring program reads
-    (`_flp`, class_log_prior_) and the merge reads (`_cc`, class_count_), in
-    the state's block order (`_cat_blocks_of`). Not compared: a user write of
-    n_categories_ or `_cmax` alone (the member refuses over its own counts)."""
+def _cat_field_keys(fields: PythonObject) raises -> List[Int]:
+    """THE VIEW HOLD's key (THE OBJECT FORM: each field's data address and
+    identity): the fields the scoring program reads (`_flp`,
+    class_log_prior_) and the merge reads (`_cc`, class_count_), in the
+    state's block order (`_cat_blocks_of`). Not compared: a user write of
+    n_categories_ or `_cmax` alone (the member refuses over its own counts).
+    At PACK it is read from the fields as `_cat_set` published them (the
+    views themselves, each the root of its base chain)."""
     var nk = prep_keys()
-    var views = List[Int](capacity=4)
-    views.append(_gnb_address(py_get(fields, nk[].k_nb__flp)))
-    views.append(_gnb_address(py_get(fields, nk[].k_class_log_prior_)))
-    views.append(_gnb_address(py_get(fields, nk[].k_nb__cc)))
-    views.append(_gnb_address(py_get(fields, nk[].k_gnb_class_count_)))
-    return views^
+    var keys = List[Int](capacity=8)
+    nb_field_key(keys, fields, nk[].k_nb__flp)
+    nb_field_key(keys, fields, nk[].k_class_log_prior_)
+    nb_field_key(keys, fields, nk[].k_nb__cc)
+    nb_field_key(keys, fields, nk[].k_gnb_class_count_)
+    return keys^
 
 
 struct _CatOut(Movable):
     """One state's exported words: the scalars, n_categories_ and the four
-    block addresses in `_cat_field_views` order."""
+    block addresses in `_cat_field_keys` order."""
     var d: Int
     var K: Int
     var cmax: Int
@@ -169,9 +174,11 @@ def _cat_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
         var free = MemberCall(plan.route, state)
         member_free(plan, free)
         raise error^
-    var owner = member_held_view_keep(model, context, context, Python.tuple(route_pins, mode), plan, state,
-        out.views.copy(), _mode_words(mode))
+    # THE OBJECT FORM (bindings/member_held_view_door.mojo): the owner first, the views, then their keys.
+    var owner = member_held_object_keep(model, context, context, Python.tuple(route_pins, mode), plan, state,
+        _mode_words(mode))
     _cat_set(fields, owner, out, mode, True, True, publish, context)
+    member_held_view_identify(owner, _cat_field_keys(fields), List[Int]())
     return owner
 
 
@@ -182,7 +189,7 @@ def _cat_hold(model: PythonObject, fields: PythonObject, mode: PythonObject,
     the fitted fields imported ONCE with the image of `mode`, kept, and
     re-pointed."""
     var key = _mode_words(mode)
-    var held = member_held_view(model, context, context, _cat_field_views(fields), key)
+    var held = member_held_object_view(model, context, context, _cat_field_keys(fields), key)
     if held.published:
         return held^
     var route_pins = PythonObject(None)
@@ -255,7 +262,7 @@ def cat_public_partial_fit(model: PythonObject, fields: PythonObject, args: Pyth
         var made = member_new(plan)
         state = made.state
     else:
-        var held = member_held_view(model, context, context, _cat_field_views(fields), _mode_words(mode))
+        var held = member_held_object_view(model, context, context, _cat_field_keys(fields), _mode_words(mode))
         if held.published and _gnb_same_words(held.plan.params, words):
             plan = held.plan.copy()
             state = held.state
@@ -297,15 +304,17 @@ def cat_public_partial_fit(model: PythonObject, fields: PythonObject, args: Pyth
         return model
     # The held state merged in place. A grown category count gave `_cc` /
     # `_flp` new blocks (the old ones retired in the state): re-point the two
-    # fields and the owner's view words; the copies and words as the old
-    # door published them per call.
+    # fields and give the owner their new keys; the copies and words as the
+    # old door published them per call. The owner's key list in THE OBJECT
+    # FORM is [count, then an (address, identity) pair per field in
+    # `_cat_field_keys` order]: `_flp`'s address at 1, `_cc`'s at 5 (the hit
+    # above matched all four pairs, so both exist).
     var out = _cat_out(plan, state, True)
     var native = keeper.downcast_value_ptr[MemberHeldOwner]()
-    var moved = native[].views[0] != out.views[0] or native[].views[2] != out.views[2]
-    if moved:
-        native[].views[0] = out.views[0]
-        native[].views[2] = out.views[2]
+    var moved = native[].views[1] != out.views[0] or native[].views[5] != out.views[2]
     _cat_set(fields, keeper, out, mode, moved, False, True, context)
+    if moved:
+        member_held_view_identify(keeper, _cat_field_keys(fields), List[Int]())
     _ = keeper  # the owner holds the state through the calls above
     return model
 

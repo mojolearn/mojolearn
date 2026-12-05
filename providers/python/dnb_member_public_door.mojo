@@ -35,7 +35,9 @@ from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from bindings.classical_arrays_door import classical_address, classical_typed
 from bindings.classical_labels_door import classical_decode_labels, classical_score_from_codes
-from bindings.member_held_view_door import MemberHeldView, member_held_view, member_held_view_keep
+from bindings.member_held_view_door import (
+    MemberHeldView, member_held_key, member_held_object_keep, member_held_view_identify, member_held_object_view,
+)
 from bindings.member_view_array_pack import member_view_array
 from bindings.prep_classify_common_door import (
     check_fitted, check_width, cls_x2d, cls_mode, cls_float, encode_y, partial_codes, partial_walk, csr_input,
@@ -56,7 +58,7 @@ from core.naive_bayes_member import (
 )
 from providers.python.gnb_member_public_door import (
     GNB_PREDICT, GNB_PROBA, GNB_LOG_PROBA, GNB_JOINT, GNB_SCORE, nb_weights, _gnb_address, _mode_words,
-    _gnb_plan, _gnb_x, _gnb_run, _gnb_export, _gnb_same_words,
+    _gnb_plan, _gnb_x, _gnb_run, _gnb_export, _gnb_same_words, nb_field_key,
 )
 from providers.python.member_naive_bayes_boundary_door import naive_bayes_discrete_words, naive_bayes_member_state
 
@@ -72,19 +74,19 @@ def dnb_kind(kind: String) -> Int:
     return NB_KIND_COMPLEMENT
 
 
-def _dnb_field_views(fields: PythonObject, kind: Int) raises -> List[Int]:
-    """THE VIEW HOLD's block words: the fitted fields' addresses in the
-    state's block order (`_dnb_blocks`)."""
+def _dnb_field_keys(fields: PythonObject, kind: Int) raises -> List[Int]:
+    """THE VIEW HOLD's key (THE OBJECT FORM): the fitted fields' data
+    addresses and identities in the state's block order (`_dnb_blocks`)."""
     var nk = prep_keys()
-    var views = List[Int](capacity=6)
-    views.append(_gnb_address(py_get(fields, nk[].k_feature_log_prob_)))
-    views.append(_gnb_address(py_get(fields, nk[].k_class_log_prior_)))
-    views.append(_gnb_address(py_get(fields, nk[].k_nb_feature_count_)))
-    views.append(_gnb_address(py_get(fields, nk[].k_gnb_class_count_)))
+    var keys = List[Int](capacity=12)
+    nb_field_key(keys, fields, nk[].k_feature_log_prob_)
+    nb_field_key(keys, fields, nk[].k_class_log_prior_)
+    nb_field_key(keys, fields, nk[].k_nb_feature_count_)
+    nb_field_key(keys, fields, nk[].k_gnb_class_count_)
     if kind == NB_KIND_BERNOULLI:
-        views.append(_gnb_address(py_get(fields, nk[].k_nb__w)))
-        views.append(_gnb_address(py_get(fields, nk[].k_nb__bias)))
-    return views^
+        nb_field_key(keys, fields, nk[].k_nb__w)
+        nb_field_key(keys, fields, nk[].k_nb__bias)
+    return keys^
 
 
 def _dnb_key_words(mode: PythonObject, kind: Int, fields: PythonObject) raises -> List[Float64]:
@@ -140,17 +142,33 @@ def _dnb_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
         var free = MemberCall(plan.route, state)
         member_free(plan, free)
         raise error^
-    var owner = member_held_view_keep(model, context, context, Python.tuple(route_pins, mode), plan, state,
-        views.copy(), _dnb_key_words(mode, kind, fields))
+    # THE OBJECT FORM (bindings/member_held_view_door.mojo): the owner first, the views, then their keys (data
+    # address and identity of each published view, the root of its base chain), in the block order.
+    var owner = member_held_object_keep(model, context, context, Python.tuple(route_pins, mode), plan, state,
+        _dnb_key_words(mode, kind, fields))
     # The array context the old door's ClsProg.get published through (mojolearn Arrays).
     var oc = py_item(context, nk[].k_output_context)
-    py_setitem(fields, nk[].k_feature_log_prob_, member_view_array(owner, views[0], K, d, "<f4", oc))
-    py_setitem(fields, nk[].k_class_log_prior_, member_view_array(owner, views[1], K, 0, "<f4", oc))
-    py_setitem(fields, nk[].k_nb_feature_count_, member_view_array(owner, views[2], K, d, "<f4", oc))
-    py_setitem(fields, nk[].k_gnb_class_count_, member_view_array(owner, views[3], K, 0, "<f4", oc))
+    var keys = List[Int](capacity=12)
+    var log_prob = member_view_array(owner, views[0], K, d, "<f4", oc)
+    var log_prior = member_view_array(owner, views[1], K, 0, "<f4", oc)
+    var feature_count = member_view_array(owner, views[2], K, d, "<f4", oc)
+    var class_count = member_view_array(owner, views[3], K, 0, "<f4", oc)
+    py_setitem(fields, nk[].k_feature_log_prob_, log_prob)
+    py_setitem(fields, nk[].k_class_log_prior_, log_prior)
+    py_setitem(fields, nk[].k_nb_feature_count_, feature_count)
+    py_setitem(fields, nk[].k_gnb_class_count_, class_count)
+    member_held_key(keys, log_prob, views[0])
+    member_held_key(keys, log_prior, views[1])
+    member_held_key(keys, feature_count, views[2])
+    member_held_key(keys, class_count, views[3])
     if kind == NB_KIND_BERNOULLI:
-        py_setitem(fields, nk[].k_nb__w, member_view_array(owner, views[4], K, d, "<f4", oc))
-        py_setitem(fields, nk[].k_nb__bias, member_view_array(owner, views[5], K, 0, "<f4", oc))
+        var w = member_view_array(owner, views[4], K, d, "<f4", oc)
+        var bias = member_view_array(owner, views[5], K, 0, "<f4", oc)
+        py_setitem(fields, nk[].k_nb__w, w)
+        py_setitem(fields, nk[].k_nb__bias, bias)
+        member_held_key(keys, w, views[4])
+        member_held_key(keys, bias, views[5])
+    member_held_view_identify(owner, keys, List[Int]())
     if publish:
         py_setitem(fields, nk[].k_numeric_mode_, mode)
         py_setitem(fields, nk[].k_n_features_in_, PythonObject(d))
@@ -163,7 +181,7 @@ def _dnb_hold(model: PythonObject, fields: PythonObject, kind: Int, mode: Python
     still its blocks and the key words the call's; else the fitted fields
     imported ONCE with the image of `mode`, kept, and re-pointed."""
     var key = _dnb_key_words(mode, kind, fields)
-    var held = member_held_view(model, context, context, _dnb_field_views(fields, kind), key)
+    var held = member_held_object_view(model, context, context, _dnb_field_keys(fields, kind), key)
     if held.published:
         return held^
     var route_pins = PythonObject(None)
@@ -303,8 +321,8 @@ def dnb_public_partial_fit(model: PythonObject, fields: PythonObject, kind_word:
         var made = member_new(plan)
         state = made.state
     else:
-        var held = member_held_view(model, context, context, _dnb_field_views(fields, kind),
-                                    _dnb_key_words(mode, kind, fields))
+        var held = member_held_object_view(model, context, context, _dnb_field_keys(fields, kind),
+                                           _dnb_key_words(mode, kind, fields))
         if held.published and _gnb_same_words(held.plan.params, words):
             plan = held.plan.copy()
             state = held.state

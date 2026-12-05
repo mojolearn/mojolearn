@@ -31,21 +31,25 @@ support_vectors_ (not for a fingerprint fit: its support_vectors_ are the finger
 rows, `svm_fp_publish`), intercept_, and for more than two classes n_support_, n_iter_
 and each `_pairs` entry's dual, sv and support. Copies, as before: probA_, probB_
 (float64 from the interleaved sigmoid block), `_prob_ab`, the pair and binary scalars.
-An empty block is a fresh empty Array, as the old PACK built it. On a GPU route whose
-member keeps device copies (the lease), the arrays the old lease froze (the binary
-machine's or each pair's dual and support rows; SVR's dual_coef_ and
-support_vectors_) are read-only from PACK (the old lease froze them at the first
-query).
+An empty block is a fresh empty Array, as the old PACK built it. Every view is writable
+from PACK, as the old fresh arrays were; on a GPU route whose member keeps device copies
+(the lease), the query that opens the state's lease (the member says so in
+`call.value`) makes the arrays the old lease froze read-only (the binary machine's or
+each pair's dual and support rows; SVR's dual_coef_ and support_vectors_:
+`_ksvm_freeze`), as the old lease froze them at the first query.
 
-THE HOLD KEY (`_ksvm_key`): views = the arrays the old queries read per call (binary
-and SVR: dual_coef_, support_vectors_ or, for a precomputed kernel, support_; more
-classes: each pair's dual and sv, or support); `_fp_kernel_rows` for a precomputed
-kernel; words = the scalars they read per call (binary SVC: intercept_[0], _label0,
-_label1, n_support_; SVR: intercept_[0], n_support_; each pair: b, i, j; _gamma; the
-identity of `_prob_ab`). A hit needs the same binding (plan key) and context. A
-state's block address cannot be another array's while the owner lives (the owner
-frees the state); `_prob_ab` and the fingerprint rows are pinned by the owner, so
-their identities cannot be reused while held.
+THE HOLD KEY (`_ksvm_key`, THE OBJECT FORM of bindings/member_held_view_door.mojo:
+each array by its data address AND its identity): the arrays the old queries read per
+call (binary and SVR: dual_coef_, support_vectors_ or, for a precomputed kernel,
+support_; more classes: each pair's dual and sv, or support); `_fp_kernel_rows` for a
+precomputed kernel; words = the scalars they read per call (binary SVC: intercept_[0],
+_label0, _label1, n_support_; SVR: intercept_[0], n_support_; each pair: b, i, j;
+_gamma; the identity of `_prob_ab`). A hit needs the same binding (plan key) and
+context. Every published array is a `member_view_native_array` Array (the root of its
+base chain) or a fresh empty Array, so an array starting at a held block's first byte
+is the published object or keeps it alive: its identity is not reused while it exists;
+`_prob_ab` and the fingerprint rows are pinned by the owner. A miss resolves the route
+first, admits X, then imports (the old door admitted X before it read the machines).
 
 SERIAL BY NATURE: one public call drives one member operation; the member runs the
 machines, the epilogues and the casts across the cores / on the GPU.
@@ -64,8 +68,16 @@ from bindings.label_admission_native_unpack import labels_primitive_kind
 from bindings.labels_descriptor_boundary_door import labels_scope
 from bindings.member_class_weight_unpack import member_cw_fill_plan, member_cw_kind_accepted
 from bindings.member_held_owner_unpack import MemberHeldOwner
-from bindings.member_held_view_door import MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan
+from bindings.member_held_view_door import (
+    MemberHeldView, member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
+    member_held_object_view,
+)
 from bindings.member_view_array_pack import member_view_native_array
+from bindings.p3nc_fitted_freeze_unpack import fitted_freeze_any
+from bindings.classical_pandas_door import classical_admit_value
+from core.admitted_input import admitted_f64_overflow_refuse
+from core.neighbors_native_driver import XnDriver
+from neighbors.fp_run import FpRows, fp_admit_run
 from bindings.py_balanced import py_call, py_contains, py_fields, py_get, py_item, py_setitem, py_type
 from bindings.py_scalars import builtin_types
 from bindings.family_common_pack import family_call
@@ -83,7 +95,7 @@ from bindings.svm_fp_kernel_door import (
 from bindings.svm_keys_unpack import svm_keys
 from bindings.fingerprint_input_unpack import FpInput
 from bindings.admitted_input_unpack import AdmittedBuf
-from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin
+from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin, array_shape_once, array_metadata_once
 from providers.python.member_kernel_svm_boundary_door import (
     kernel_svm_member_route, kernel_svm_member_words, kernel_svm_member_state,
 )
@@ -117,6 +129,7 @@ comptime _B_MACHINE0 = MEMBER_BLOCK_FAMILY + 16
 comptime _FIT_LABEL_PAIR = 1        # KSVM_FIT_LABEL_PAIR
 comptime _FIT_FP_TANIMOTO = 2       # KSVM_FIT_FP_TANIMOTO
 comptime _FIT_FP_MINMAX = 4         # KSVM_FIT_FP_MINMAX
+comptime _FIT_FP_ADMITTED = 8       # KSVM_FIT_FP_ADMITTED
 comptime _QUERY_WORDS = -1          # KSVM_QUERY_WORDS
 comptime _Q_OVO = 1                 # KSVM_Q_OVO
 comptime _Q_TIES = 2                # KSVM_Q_TIES
@@ -129,6 +142,10 @@ comptime SVC_QUERY_PROBA = 2
 comptime SVC_QUERY_LOG_PROBA = 3
 
 comptime _DEV636_Y = "mojolearn SVC: y contains a non-finite value (DEVIATION 636: a NaN or inf cannot be fitted; a computed NaN carries a vendor-specific payload and cannot sit in a hashed stage)"
+# The member's label-pair refusals (svm/kernel_svm_member.mojo `_fit_svc`), which the adapter words as the old door
+# did (bindings/svc_kernel_fit_unpack.mojo `svc_fit_refused`: the values' Python reprs, the classes' reprs).
+comptime _PAIR_BINARY = "RuntimeError: mojolearn SVC: the solver's label pair ("
+comptime _PAIR_CODES = "RuntimeError: mojolearn SVC: the solver's label pair for class codes ("
 
 
 # ---------------------------------------------------------------- the route, the words, the views
@@ -217,17 +234,21 @@ def _address(value: PythonObject) -> Int:
         return -1
 
 
-def _ksvm_key(fields: PythonObject, classifier: Bool, precomputed: Bool, mut views: List[Int],
+def _ksvm_key(fields: PythonObject, classifier: Bool, precomputed: Bool, mut keys: List[Int],
               mut words: List[Float64]) raises:
-    """THE HOLD KEY (module docstring) of the fields as they are now. A field
-    that cannot be read leaves the one view -1 (a miss: the import then
-    raises the fields' own refusal)."""
+    """THE HOLD KEY (module docstring) of the fields as they are now, in THE
+    OBJECT FORM (bindings/member_held_view_door.mojo `member_held_key`): each
+    compared array by its data address AND its identity (the field object the
+    address is read from). A field that cannot be read leaves no key (a miss:
+    the import then raises the fields' own refusal)."""
     var nk = svm_keys()
     try:
         var pairs = py_get(fields, nk[].k__pairs) if classifier else PythonObject(None)
         if pairs is None:
-            views.append(_address(py_get(fields, nk[].k_dual_coef_)))
-            views.append(_address(py_get(fields, nk[].k_support_ if precomputed else nk[].k_support_vectors_)))
+            var dual = py_get(fields, nk[].k_dual_coef_)
+            member_held_key(keys, dual, _address(dual))
+            var rows = py_get(fields, nk[].k_support_ if precomputed else nk[].k_support_vectors_)
+            member_held_key(keys, rows, _address(rows))
             words.append(svc_read_f32(py_get(fields, nk[].k_intercept_), 0))
             if classifier:
                 words.append(svc_float(py_get(fields, nk[].k__label0)))
@@ -236,8 +257,10 @@ def _ksvm_key(fields: PythonObject, classifier: Bool, precomputed: Bool, mut vie
         else:
             for q in range(len(pairs)):  # driver-loop: over the class pairs (the fields the old query read)
                 var pair = pairs[q]
-                views.append(_address(py_get(pair, nk[].k_dual)))
-                views.append(_address(py_get(pair, nk[].k_support if precomputed else nk[].k_sv)))
+                var dual = py_get(pair, nk[].k_dual)
+                member_held_key(keys, dual, _address(dual))
+                var rows = py_get(pair, nk[].k_support if precomputed else nk[].k_sv)
+                member_held_key(keys, rows, _address(rows))
                 words.append(svc_float(py_item(pair, nk[].k_b)))
                 words.append(Float64(Int(py=py_item(pair, nk[].k_i))))
                 words.append(Float64(Int(py=py_item(pair, nk[].k_j))))
@@ -246,23 +269,27 @@ def _ksvm_key(fields: PythonObject, classifier: Bool, precomputed: Bool, mut vie
             var ab = py_get(fields, nk[].k__prob_ab)
             words.append(Float64(0.0) if ab is None else Float64(Int(ab._obj_ptr)))
         if precomputed:
-            views.append(_address(py_get(fields, PythonObject("_fp_kernel_rows"))))
+            # The fingerprint rows: the owner pins them (case (b) of THE OBJECT FORM), None for 'precomputed'.
+            var fp_rows = py_get(fields, PythonObject("_fp_kernel_rows"))
+            member_held_key(keys, fp_rows, _address(fp_rows))
     except:
-        views = [-1]
+        keys = List[Int]()
         words = List[Float64]()
 
 
 def _ksvm_key_keep(owner: PythonObject, fields: PythonObject, classifier: Bool, precomputed: Bool,
                    pins: PythonObject) raises:
-    """Complete the held owner's key once the fitted fields are published (fit
-    or import, never per query): the key of the fields as published, and
-    `pins` (the route's at entry 0; `_prob_ab` and the fingerprint rows the
-    key names by identity)."""
-    var views = List[Int]()
+    """STEP 2 of THE OBJECT FORM, once the fitted fields are published (fit or
+    import, never per query): the key of the fields as published (each
+    published array is a `member_view_native_array` Array, the root of its
+    base chain, or a fresh empty Array; the fingerprint rows and `_prob_ab`
+    are pinned), its scalar words, and `pins` (the route's at entry 0;
+    `_prob_ab` and the fingerprint rows the key names by identity)."""
+    var keys = List[Int]()
     var words = List[Float64]()
-    _ksvm_key(fields, classifier, precomputed, views, words)
+    _ksvm_key(fields, classifier, precomputed, keys, words)
+    member_held_view_identify(owner, keys, List[Int]())
     var native = owner.downcast_value_ptr[MemberHeldOwner]()
-    native[].views = views^
     native[].words = words^
     native[].pins = pins
 
@@ -355,17 +382,17 @@ def _ksvm_pack(model: PythonObject, fields: PythonObject, context: PythonObject,
     except error:
         member_free(plan, call)
         raise error^
-    var owner = member_held_view_keep(model, binding, context, route_pins, plan, state, List[Int](),
-                                      List[Float64]())
-    # The arrays the old resident lease froze, on a route whose member keeps device copies of them.
-    var frozen = plan.route.has_second and plan.route.has_third and not precomputed
+    # STEP 1 of THE OBJECT FORM: the owner, no key yet (`_ksvm_key_keep` keys it once the fields are published).
+    var owner = member_held_object_keep(model, binding, context, route_pins, plan, state, List[Float64]())
+    # Every view is writable here, as the old PACK's fresh arrays were: the arrays the old resident lease froze
+    # are made read-only by the query that opens the state's device lease (`_ksvm_freeze`), as the old lease did.
     var multi = classifier and k > 2
     # Every public array is built before the first field is written (the old PACK's rule).
     var support_a = _view(owner, support.data, total, 0, "<i4", False, context)
     var vectors_a = PythonObject(None)
     if not finger:
-        vectors_a = _view2(owner, vectors.data, total, cols, "<f4", frozen and not multi, context)
-    var dual_a = _view2(owner, dual.data, (k - 1) if multi else 1, total, "<f4", frozen and not multi, context)
+        vectors_a = _view2(owner, vectors.data, total, cols, "<f4", False, context)
+    var dual_a = _view2(owner, dual.data, (k - 1) if multi else 1, total, "<f4", False, context)
     var intercept_a = _view(owner, intercept.data, machines, 0, "<f4", False, context)
     var pair_arrays = Python.list()
     if multi:
@@ -375,8 +402,8 @@ def _ksvm_pack(model: PythonObject, fields: PythonObject, context: PythonObject,
             var v = parts[3 * q + 1]
             var u = parts[3 * q + 2]
             _ = py_call(pair_arrays.append, Python.tuple(
-                _view2(owner, d.data, 1, n_sv, "<f4", frozen, context),
-                _view2(owner, v.data, n_sv, v.cols, "<f4", frozen, context),
+                _view2(owner, d.data, 1, n_sv, "<f4", False, context),
+                _view2(owner, v.data, n_sv, v.cols, "<f4", False, context),
                 _view(owner, u.data, n_sv, 0, "<i4", False, context)))
     if not fit:
         # THE IMPORT: re-point the array fields to the new state's views (the L1 recipe).
@@ -482,35 +509,59 @@ def _ksvm_pack(model: PythonObject, fields: PythonObject, context: PythonObject,
     return owner
 
 
-def _ksvm_hold(model: PythonObject, fields: PythonObject, binding: PythonObject, kind: Int, precomputed: Bool,
-    context: PythonObject) raises -> MemberHeldView:
-    """UNPACK of THE VIEW HOLD: the held state while the fields the old
-    queries read are still its own (THE HOLD KEY); else (unpickle, load,
-    clone, an assigned array or scalar) the fitted fields imported ONCE
-    (`kernel_svm_member_state`), kept, and the array fields re-pointed to the
-    new state's views."""
-    var classifier = kind == _KIND_SVC
-    var views = List[Int]()
+def _ksvm_lookup(model: PythonObject, fields: PythonObject, binding: PythonObject, kind: Int, precomputed: Bool,
+    fp: Bool, context: PythonObject, mut route_pins: PythonObject) raises -> MemberHeldView:
+    """UNPACK of THE VIEW HOLD, first half (no refusal of a field here): the
+    held state while the fields the old queries read are still its own (THE
+    HOLD KEY: one record read and its compares). On a miss (unpickle, load,
+    clone, an assigned array or scalar) `published` is False and `plan` is
+    the estimator's route plan (`_ksvm_plan`: the held route, else resolved
+    once; `fp` adds the x_neighbors table), so the query admits X on the
+    route's rules BEFORE `_ksvm_import` reads the fitted fields: the old
+    door admitted X before it read the machines' fields."""
+    var keys = List[Int]()
     var words = List[Float64]()
-    _ksvm_key(fields, classifier, precomputed, views, words)
-    var held = member_held_view(model, binding, context, views, words)
-    if held.published:
-        return held^
-    var fitted = SvmFpFitted()
-    if precomputed:
-        fitted = svm_fp_fitted(fields, context)
-    var route_pins = PythonObject(None)
-    var plan = _ksvm_plan(model, binding, kind, fitted.metric >= 0, context, route_pins)
-    plan.params = _ksvm_import_words(fields, kind, context)
-    var state = kernel_svm_member_state(model, fields, context, svc_builtins(), plan)
-    var owner = _ksvm_pack(model, fields, context, binding, plan, state, route_pins, fitted.owner, False, False,
+    _ksvm_key(fields, kind == _KIND_SVC, precomputed, keys, words)
+    var held = member_held_object_view(model, binding, context, keys, words)
+    if not held.published:
+        held.plan = _ksvm_plan(model, binding, kind, fp, context, route_pins)
+    return held^
+
+
+def _ksvm_import(model: PythonObject, fields: PythonObject, binding: PythonObject, kind: Int,
+    fitted: SvmFpFitted, route_pins: PythonObject, context: PythonObject, mut held: MemberHeldView) raises:
+    """UNPACK of THE VIEW HOLD, second half, on a miss of `_ksvm_lookup`: the
+    fitted fields imported ONCE (`kernel_svm_member_state`) into a state of
+    `held.plan`, kept, and the array fields re-pointed to the new state's
+    views (`_ksvm_pack`)."""
+    held.plan.params = _ksvm_import_words(fields, kind, context)
+    var state = kernel_svm_member_state(model, fields, context, svc_builtins(), held.plan)
+    var owner = _ksvm_pack(model, fields, context, binding, held.plan, state, route_pins, fitted.owner, False, False,
                            PythonObject(None), SvmFpFit())
-    held.plan = plan^
     held.state = state
     held.keeper = owner
     held.published = True
-    _ = fitted^
-    return held^
+
+
+def _ksvm_freeze(fields: PythonObject, classifier: Bool) raises:
+    """THE OLD LEASE'S READ-ONLY RULE (bindings/fitted_resident_door.mojo at
+    f2ed0dbf1e, `fitted_resident_lease`): the query that opened the state's
+    device lease (the member says so in `call.value`, once per state) makes
+    the arrays the lease mirrors read-only, as the old door froze them at
+    its first resident query: the binary machine's (and SVR's) dual_coef_
+    and support_vectors_, or each `_pairs` entry's dual and sv. After a hit
+    or an import they are this state's own views (or the fresh empty Arrays
+    of an empty machine, which the old lease froze too)."""
+    var nk = svm_keys()
+    var pairs = py_get(fields, nk[].k__pairs) if classifier else PythonObject(None)
+    if pairs is None:
+        _ = fitted_freeze_any(py_get(fields, nk[].k_dual_coef_))
+        _ = fitted_freeze_any(py_get(fields, nk[].k_support_vectors_))
+        return
+    for q in range(len(pairs)):  # driver-loop: over the class pairs (once per state: the lease's mirrors)
+        var pair = pairs[q]
+        _ = fitted_freeze_any(py_get(pair, nk[].k_dual))
+        _ = fitted_freeze_any(py_get(pair, nk[].k_sv))
 
 
 # ---------------------------------------------------------------- fit
@@ -569,9 +620,32 @@ def _svc_labels(y: PythonObject, context: PythonObject) raises -> _SvcLabelsUnpa
     var p1 = svc_float(classes[1])
     var w0 = Float64(Float32(p0))
     var w1 = Float64(Float32(p1))
+    # The old cast's verdict, in its order (core/admitted_input.mojo `admitted_cast_f32`): a finite class value
+    # whose float32 word is an infinity (only a float64 y holds one) is the overflow refusal of y's one column;
+    # then a non-finite word is DEVIATION 636.
+    if (isinf(w0) and not isinf(p0)) or (isinf(w1) and not isinf(p1)):
+        admitted_f64_overflow_refuse(0)
     if isinf(w0) or isnan(w0) or isinf(w1) or isnan(w1):
         raise Error(_DEV636_Y)
     return _SvcLabelsUnpacked(classes, codes, p0, p1)
+
+
+def _ksvm_pair_words(text: String, labels: _SvcLabelsUnpacked, pair: List[Float64]) raises -> String:
+    """A refused SVC fit's words (refusal path only): the member's label-pair
+    refusals in the old door's words (bindings/svc_kernel_fit_unpack.mojo
+    `svc_fit_refused`): two classes, the solver's pair (the member wrote it
+    into `pair`) and the host's (p0, p1) by their Python reprs; more classes,
+    the two classes (the member wrote their codes into `pair`) by their
+    reprs. Any other refusal is returned as it is."""
+    if text.startswith(_PAIR_BINARY):
+        return (String(_PAIR_BINARY) + family_repr(PythonObject(pair[0])) + ", " + family_repr(PythonObject(pair[1]))
+                + ") does not match the host's sorted unique (" + family_repr(PythonObject(labels.p0)) + ", "
+                + family_repr(PythonObject(labels.p1)) + "); the class mapping cannot be trusted")
+    if text.startswith(_PAIR_CODES):
+        return ("RuntimeError: mojolearn SVC: the solver's label pair for classes ("
+                + family_repr(labels.classes[Int(pair[0])]) + ", " + family_repr(labels.classes[Int(pair[1])])
+                + ") is not (0.0, 1.0); the class mapping cannot be trusted")
+    return text
 
 
 def _fit_x(mut call: MemberCall, fp: SvmFpFit, fold: DoorRowsStore, x_meta: ArrayMetadata, rows: Int, cols: Int):
@@ -580,7 +654,7 @@ def _fit_x(mut call: MemberCall, fp: SvmFpFit, fold: DoorRowsStore, x_meta: Arra
     float32 C-order words."""
     if fp.metric >= 0:
         call.x = MemberMatrix(fp.address, fp.rows, fp.width, MEMBER_F32 if fp.metric == FP_MINMAX else MEMBER_U8)
-        call.block |= _FIT_FP_MINMAX if fp.metric == FP_MINMAX else _FIT_FP_TANIMOTO
+        call.block |= (_FIT_FP_MINMAX if fp.metric == FP_MINMAX else _FIT_FP_TANIMOTO) | _FIT_FP_ADMITTED
     elif fold.active():
         var base = MemberMatrix(fold.base_id, fold.base_rows, cols)
         base.home = MEMBER_HOME_DEVICE
@@ -630,6 +704,13 @@ def ksvm_public_fit(model: PythonObject, args: PythonObject, kind: Int, context:
     var x_meta: ArrayMetadata
     if fingerprint:
         _ksvm_fp_route(model, context, plan, route_pins)
+        # The rows' own admission where the old door's Gram launch made it (`fp_pairs_run`'s `fp_admit_run`: the
+        # MinMax counts checked once, before X, the labels and the weights), the GIL released as there; the
+        # member then makes the Gram matrix without checking them again (KSVM_FIT_FP_ADMITTED).
+        var counts = FpRows(fp.address, fp.address, fp.rows, fp.rows, fp.width, fp.metric)
+        var xn = XnDriver(plan.route.fourth.call)
+        with GILReleased(Python()):
+            fp_admit_run(xn, counts, name)
         # The Gram matrix's shape record (n x n; the member makes its words).
         x_meta = admit_family_fold_meta(fp.rows, fp.rows)
     else:
@@ -700,12 +781,19 @@ def ksvm_public_fit(model: PythonObject, args: PythonObject, kind: Int, context:
         call.classes = k
         if k == 2:
             call.block |= _FIT_LABEL_PAIR
-            call.dst = MemberMatrix(Int(pair.unsafe_ptr()), 1, 2, MEMBER_F64)
+        # Two classes: the label pair; on a label-pair refusal the member writes there what the old door's words
+        # name (the solver's pair, or for more classes the two class codes).
+        call.dst = MemberMatrix(Int(pair.unsafe_ptr()), 1, 2, MEMBER_F64)
     else:
         call.y = MemberMatrix(Int(py=classical_address(targets)), n_rows, 1)
     if sw_address != 0:
         call.weights = MemberMatrix(sw_address, n_rows, 1, MEMBER_F64)
-    _fit_state(plan, call)
+    try:
+        _fit_state(plan, call)
+    except error:
+        if classifier:
+            raise Error(_ksvm_pair_words(String(error), labels, pair))
+        raise error^
     # X (its pin or fold), the codes or targets, the weights and the pair are read by the fit only.
     _ = x_pin
     _ = sw_pin
@@ -816,10 +904,13 @@ def ksvm_public_query(model: PythonObject, args: PythonObject, kind: Int, contex
     var fitted = SvmFpFitted()
     if precomputed:
         fitted = svm_fp_fitted(fields, context)
-    var held = _ksvm_hold(model, fields, binding, _KIND_SVC, precomputed, context)
+    var route_pins = PythonObject(None)
+    var held = _ksvm_lookup(model, fields, binding, _KIND_SVC, precomputed, fitted.metric >= 0, context, route_pins)
     # The device entry (a GPU binding's device table) runs every machine and tests the query.
     var resident = held.plan.route.has_second and n_machines > 0
     var x = _ksvm_query_x(fields, args[1], "SVC", fitted, svm_device_ok(resident, kernel, supports), context)
+    if not held.published:
+        _ksvm_import(model, fields, binding, _KIND_SVC, fitted, route_pins, context, held)
     var n_rows = x.rows()
     var operation = MEMBER_OP_PREDICT
     var w = 0
@@ -857,6 +948,9 @@ def ksvm_public_query(model: PythonObject, args: PythonObject, kind: Int, contex
     call.dst = dst
     with GILReleased(Python()):
         _ = member_call(held.plan.member, operation, call)
+    if call.value != 0.0:
+        # This query opened the state's device lease (once per state): the old lease's read-only rule.
+        _ksvm_freeze(fields, True)
     # The owners of X, the fitted state and the result outlive the RUN.
     _ = x^
     _ = held.keeper
@@ -879,10 +973,13 @@ def ksvm_public_svr_predict(model: PythonObject, args: PythonObject, context: Py
     var fitted = SvmFpFitted()
     if precomputed:
         fitted = svm_fp_fitted(fields, context)
-    var held = _ksvm_hold(model, fields, binding, _KIND_SVR, precomputed, context)
+    var route_pins = PythonObject(None)
+    var held = _ksvm_lookup(model, fields, binding, _KIND_SVR, precomputed, fitted.metric >= 0, context, route_pins)
     var resident = held.plan.route.has_second
     var x = _ksvm_query_x(fields, args[1], "SVR", fitted, svm_device_ok(resident, 4 if precomputed else 0, [n_support]),
                           context)
+    if not held.published:
+        _ksvm_import(model, fields, binding, _KIND_SVR, fitted, route_pins, context, held)
     var n_rows = x.rows()
     var result = family_array(Python.tuple(PythonObject(n_rows)), "<f4", context)
     var call = MemberCall(held.plan.route, held.state)
@@ -891,10 +988,28 @@ def ksvm_public_svr_predict(model: PythonObject, args: PythonObject, context: Py
     call.dst = MemberMatrix(Int(py=classical_address(result)), n_rows, 1)
     with GILReleased(Python()):
         _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    if call.value != 0.0:
+        # This query opened the state's device lease (once per state): the old lease's read-only rule.
+        _ksvm_freeze(fields, False)
     _ = x^
     _ = held.keeper
     _ = fitted^
     return result
+
+
+def _ksvm_coef_snapshot(value: PythonObject, name: String, context: PythonObject,
+                        mut pin: ArrayPin) raises -> ArrayMetadata:
+    """The old coef_ capture's checks of one fitted array (bindings/svc_kernel_query_unpack.mojo `_coef_snapshot`
+    at f2ed0dbf1e, word for word), made on a hold miss only."""
+    var nk = svm_keys()
+    if py_type(value) is not py_item(context, nk[].k_array_class) and py_type(value) is not py_get(context, nk[].k_ndarray):
+        raise Error("TypeError: " + name + " requires an admitted native array")
+    classical_admit_value(value, context)
+    var shape = array_shape_once(value, context)
+    var captured = array_metadata_once(value, shape^, name, context, pin)
+    if len(captured.shape) != 2 or not captured.f32_c() or not captured.native_byte_order:
+        raise Error("TypeError: " + name + " requires a contiguous native float32 matrix")
+    return captured^
 
 
 def ksvm_public_coef(model: PythonObject, binding: PythonObject, classifier: Bool,
@@ -922,6 +1037,9 @@ def ksvm_public_coef(model: PythonObject, binding: PythonObject, classifier: Boo
     if pairs is not None and py_type(pairs) is not b[].t_list and py_type(pairs) is not b[].t_tuple:
         raise Error("TypeError: SVM pair state requires an exact list or tuple")
     var count = len(pairs) if pairs is not None else 1
+    var kind = _KIND_SVC if classifier else _KIND_SVR
+    var route_pins = PythonObject(None)
+    var held = _ksvm_lookup(model, fields, binding, kind, False, False, context, route_pins)
     for row in range(count):  # driver-loop: the old capture's refusals of each fitted machine's state
         var pair = pairs[row] if pairs is not None else fields
         if py_type(pair) is not b[].t_dict:
@@ -930,7 +1048,19 @@ def ksvm_public_coef(model: PythonObject, binding: PythonObject, classifier: Boo
         for i in range(len(keys)):  # driver-loop: reject key equality/hash hooks before field lookups
             if py_type(keys[i]) is not b[].t_str:
                 raise Error("TypeError: SVM fitted state requires exact string keys")
-    var held = _ksvm_hold(model, fields, binding, _KIND_SVC if classifier else _KIND_SVR, False, context)
+        if not held.published:
+            # A miss only (the fields are not the held state's views): the old capture's checks of the machine's
+            # two arrays, in its order and words, before the import reads them.
+            var dual_pin = ArrayPin()
+            var sv_pin = ArrayPin()
+            var dual = _ksvm_coef_snapshot(pair["dual" if pairs is not None else "dual_coef_"], "dual_coef_", context,
+                                           dual_pin)
+            var sv = _ksvm_coef_snapshot(pair["sv" if pairs is not None else "support_vectors_"], "support_vectors_",
+                                         context, sv_pin)
+            if dual.shape[0] != 1 or dual.shape[1] != sv.shape[0] or sv.shape[1] != d:
+                raise Error("ValueError: SVM coefficient and support-vector shapes disagree")
+    if not held.published:
+        _ksvm_import(model, fields, binding, kind, SvmFpFitted(), route_pins, context, held)
     var result = family_array(Python.tuple(count, d), "<f4", context)
     var call = MemberCall(held.plan.route, held.state)
     call.flags = MEMBER_FAMILY_QUERY
