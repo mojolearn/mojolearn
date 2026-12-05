@@ -52,7 +52,7 @@ from xtrees.glue_abi import (
 )
 from xtrees.glue_calls import (
     xt_ref, xt_spread_leaves, xt_tree_shap_prepare, xt_tree_shap_values, xt_shap_handle_values, xt_handle_release,
-    xt_import_load, xt_import_shap_prepare,
+    xt_import_load_utf8, xt_import_shap_prepare,
 )
 
 comptime _I32 = MutPointer[Int32, MutUntrackedOrigin]
@@ -821,7 +821,7 @@ def _construct_gbdt(fields: PythonObject, args: PythonObject, context: PythonObj
         cpy[].PyErr_Clear()
         _ = String(py=text)
         raise Error("TypeError: TreeExplainer: the GradientBoosting model text (model_) must be a str")
-    var handle = xt_import_load(glue, text_address, text_bytes, False, Int(IMP_FORMAT_GBDT), trees_address(lmeta))
+    var handle = xt_import_load_utf8(glue, text_address, text_bytes, False, Int(IMP_FORMAT_GBDT), trees_address(lmeta))
     _ = text  # its UTF-8 bytes were read by address inside the call above
     if handle < 1:
         raise Error("ValueError: TreeExplainer model handle must be positive")

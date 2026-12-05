@@ -527,8 +527,8 @@ def xt_import_shap_release(glue: EntryRef, handle: Int) raises:
 def xt_import_load_utf8(glue: EntryRef, text: Int, nbytes: Int, is_path: Bool, format: Int, meta: Int) raises -> Int:
     """XT_IMPORT_LOAD over borrowed bytes (ImportedTreeModel's construction, lane typed-core-L9 wave 6): the model
     text (or its path) as `nbytes` UTF-8 bytes at `text` (a str's own buffer, no copy in the door), its meta words
-    into `meta` (Int32 IMP_META_WORDS); returns the model's handle. `xt_import_load` below is the same operation over
-    a String."""
+    into `meta` (Int32 IMP_META_WORDS); returns the model's handle. The GradientBoosting TreeExplainer loads through it
+    too (audit lane A3e: its String-taking twin `xt_import_load` copied the model text a second time; deleted)."""
     var addrs: List[Int] = [text, meta]
     var params: List[Int] = [nbytes, 1 if is_path else 0, format]
     return _xt_ints(glue, XT_IMPORT_LOAD, addrs, params)
@@ -589,15 +589,6 @@ def xt_handle_release(glue: EntryRef, op: Int, handle: Int) raises:
     """One of XT_TREE_SHAP_CACHE_RELEASE / XT_IMPORT_SHAP_RELEASE / _RELEASE_MODEL / XT_IMPORT_RELEASE."""
     var params: List[Int] = [handle]
     _ = _xt_ints(glue, op, List[Int](), params)
-
-
-def xt_import_load(glue: EntryRef, text: Int, nbytes: Int, is_path: Bool, format: Int, meta: Int) raises -> Int:
-    """A model text (or path), `nbytes` UTF-8 bytes at `text` (the caller keeps them alive across the call), parsed
-    under a new imported-model handle; meta int32 words written. The run copies the bytes once, as the former
-    by-name export's `String(py=source)` did (audit lane A3e: a String built by the caller was a second copy)."""
-    var addrs: List[Int] = [text, meta]
-    var params: List[Int] = [nbytes, 1 if is_path else 0, format]
-    return _xt_ints(glue, XT_IMPORT_LOAD, addrs, params)
 
 
 def xt_pshap_values_model(glue: EntryRef, x: Int, phi: Int, params: List[Int]) raises -> Int:
