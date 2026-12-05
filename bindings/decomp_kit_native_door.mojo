@@ -3,9 +3,9 @@
 # entangled-decompkit, 2026-11-12): the admission helpers (decomp_input,
 # decomp_shape, decomp_seed, decomp_entries, ...), the door's typed-kit
 # construction (decomp_kit_unpack: the image's dispatch and optional entries
-# read once), the borrowed inputs and resident fitted operands a door adds
-# (DecompDoor, decomp_door_*), PACK's copies into public Arrays
-# (decomp_kit_publish / decomp_kit_out_shape) and the model's resident records.
+# read once), the borrowed inputs a door adds (DecompDoor, decomp_door_*),
+# PACK's fresh public Arrays (decomp_kit_publish / decomp_kit_out_shape; the
+# copy itself is the kit's `DKit.copy_out`) and the read-only rule.
 # The RUN half, python/mojolearn/_expansion_decomp.py's `_Kit` / `_M` with no
 # Python, is bindings/decomp_kit_run.mojo (DKit).
 from core.mode_answer import MODE_FAMILY_DECOMP_KIT, answer_mode_word
@@ -17,16 +17,12 @@ from bindings.decomp_device_route_door import (
     decomp_device_admit, decomp_route_clear, decomp_route_mode,
 )
 from core.device_route import device_vendor_word, device_mode_word
-from core.resident_upload_count import RUC_DECOMP_KIT, resident_upload_note
 from bindings.py_cpython_table import cpython_table
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
-from bindings.native_prepared_owner_unpack import prepared_get, prepared_put, prepared_drop
-from bindings.native_resident_capsule_pack import resident_capsule
-from bindings.py_model_records import records_open, model_generation
+from bindings.native_prepared_owner_unpack import prepared_drop
 from bindings.p3nc_fitted_freeze_unpack import fitted_is_freezable_any, fitted_freeze_any
-from std.memory import unsafe_memcpy
 from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin
-from bindings.py_balanced import py_call, py_get, py_type, py_contains, py_setitem, py_setattr, py_fields
+from bindings.py_balanced import py_call, py_get, py_type, py_contains, py_setattr, py_fields
 from bindings.classical_arrays_door import classical_typed, classical_address, classical_kind
 from bindings.classical_arrays_door import classical_wrap_layout
 from bindings.native_array_storage_door import native_array_unfilled
@@ -307,17 +303,10 @@ def decomp_freeze_array(array: PythonObject) raises:
         py_setattr(array, "_readonly", PythonObject(True))
 
 
-# Device-resident fitted operands of a query model (lane perf2-pca-decomp):
-# one prepared-registry record per model (a dict: operand name -> (stored
-# source, alloc entry, free entry, rows, cols, handle, owning capsule)). The
-# record lives outside the model's __dict__ and is dropped with the model.
+# The prepared-registry slot of the old door-side resident record (dropped at
+# a fit by `decomp_resident_drop`; no live code writes it since wave 6, see
+# the TOMBSTONE-NOTE below).
 comptime _DK_RESIDENT_SLOT = "decomp_resident_operands_v1"
-
-
-# The capsule that returns a resident device buffer to its minting binding
-# when the record holding it is dropped lives in
-# bindings/native_resident_capsule.mojo (shared with the TSA and projection
-# owners, lane ne1-a-decomp-tsa).
 
 
 # TOMBSTONE: DecompMatrix and the Python-holding DecompKit (its entries dict, output context,
@@ -330,40 +319,21 @@ comptime _DK_RESIDENT_SLOT = "decomp_resident_operands_v1"
 # ---------------------------------------------------------------------------
 # Device-resident fitted operands of the decomposition owners (lane
 # perf2-pca-decomp; shared with IncrementalPCA, AlternatingLeastSquares and
-# the random projections by lane ne1-a-decomp-resident, workstream A of
-# plan NATIVE_ENTRY_POINTS_AFTER_0866 (git history)). One prepared-registry
-# record per model (`_DK_RESIDENT_SLOT`, outside its __dict__, dropped with
-# the model by the native_prepared_owner weakref): a dict, operand name ->
-#   (source, alloc entry, free entry, rows, cols, pool id, capsule,
-#    own words, generation)
-# `source` is the fitted Array the copy was taken from (kept alive, so its
-# address is never recycled under the entry), `alloc` / `free` the minting
-# binding's entries, the capsule (bindings/native_resident_capsule.mojo)
-# returns the pool buffer when the entry is replaced or dropped, `own words`
-# is True when the buffer holds the source's own words (False: words a
-# query derived from them), and `generation` the model's generation word
-# (bindings/py_model_records.mojo) when the entry was taken. The key is
-# so (model identity, generation, source identity): no content hash. The
-# read-only rule (bindings/p3nc_fitted_freeze.mojo) makes the source
-# read-only before an entry is taken. No byte cap here: an entry is one
-# copy of a fitted array the model holds anyway.
+# the random projections by lane ne1-a-decomp-resident). The device copies a
+# query keeps now live in the member states (core/xdecomp_member.mojo
+# `_kit_operand` / `_kit_keep_gram`, x_decomp/pls_member.mojo), each with its
+# own lifetime; what stays here is the read-only rule the member doors apply
+# before a state is built over a fitted array (`decomp_resident_freeze`), the
+# GPU-binding test (`decomp_resident_binding`) and the drop of a model's old
+# prepared-registry record at a fit (`decomp_resident_drop`).
 # ---------------------------------------------------------------------------
-
-
-def decomp_resident_generation(owner: PythonObject) raises -> Int:
-    """`owner`'s generation word, its record entry opened first (a first
-    entry taken at word 0 would otherwise miss once when another door
-    opens the entry)."""
-    _ = records_open(owner)
-    return model_generation(owner)
-
-
-def decomp_resident_frozen(source: PythonObject) raises -> Bool:
-    """An exact mojolearn Array that is read-only at the buffer level (its
-    flag and its memoryview)."""
-    if not fitted_is_freezable_any(source):
-        return False
-    return Bool(py=source._readonly) and Bool(py=source._mv.readonly)
+# TOMBSTONE-NOTE (lane typed-core-L1, wave 6 FW-MISC): the door-side resident record (`decomp_resident_generation`,
+# `decomp_resident_frozen`, `decomp_resident_find`, `decomp_resident_hold`, `decomp_door_resident_hit`,
+# `decomp_door_resident_input`, `decomp_door_resident_derived`, `decomp_door_resident_keep`: a device alloc, upload
+# and free plus a Python dict of capsules per model) had no caller left: every query that kept a fitted operand on the
+# device moved onto a member, which keeps it in its state (core/xdecomp_member.mojo:1557 `_kit_operand`, :1575
+# `_kit_keep_gram`, :3389). Only import lines named them (bindings/dict_learning_native_pack.mojo,
+# dict_learning_native_unpack.mojo). Recoverable at the parent of this commit.
 
 
 def decomp_resident_freeze(source: PythonObject) raises -> Bool:
@@ -381,81 +351,12 @@ def decomp_resident_freeze(source: PythonObject) raises -> Bool:
     return True
 
 
-def decomp_resident_find(owner: PythonObject, alloc: PythonObject, free: PythonObject, source: PythonObject,
-                         name: String, own_words: Bool, check_generation: Bool = True) raises -> PythonObject:
-    """`owner`'s entry `name` when it was taken from exactly this `source`
-    object, still read-only, on the binding whose `alloc` / `free` entries
-    minted it, at `owner`'s current generation (and, with `own_words`,
-    holding the source's own words); else None.
-
-    An entry a fitting call adopted (`decomp_resident_adopt`: generation
-    word -1, pending) is stamped with the generation of its first query:
-    the fit's own bookkeeping writes the instance dictionary after the
-    state is published, so the word at adoption would never match. The
-    source's identity and read-only flag prove the words until then.
-    `check_generation` False: a fitting call reading the state it extends
-    (its lifecycle already wrote the dictionary in this call), proven by
-    the same identity and read-only rule."""
-    if owner is None:
-        return PythonObject(None)
-    var mods = NativeModules()
-    var record = prepared_get(mods, _DK_RESIDENT_SLOT, owner)
-    if record is None:
-        return PythonObject(None)
-    var key = PythonObject(name)
-    var held = py_get(record, key)
-    if held is None:
-        return PythonObject(None)
-    if (held[0] is not source or held[1] is not alloc or held[2] is not free
-            or not decomp_resident_frozen(source)):
-        # A replaced array or another binding: the stale copy goes now, not
-        # at the model's death (the entry also kept the old array alive).
-        _ = py_call(record.pop, key, PythonObject(None))
-        return PythonObject(None)
-    if own_words and not Bool(py=held[7]):
-        return PythonObject(None)
-    if not check_generation:
-        return held
-    var generation = decomp_resident_generation(owner)
-    var taken = Int(py=held[8])
-    if taken == -1:
-        var stamped = Python.tuple(held[0], held[1], held[2], held[3], held[4], held[5], held[6], held[7],
-                                   PythonObject(generation))
-        py_setitem(record, key, stamped)
-        return stamped
-    if taken != generation:
-        _ = py_call(record.pop, key, PythonObject(None))
-        return PythonObject(None)
-    return held
-
-
-def decomp_resident_hold(owner: PythonObject, alloc: PythonObject, free: PythonObject, source: PythonObject,
-                         name: String, rows: Int, cols: Int, handle: Int, own_words: Bool,
-                         pending: Bool = False) raises -> PythonObject:
-    """Give the pool buffer `handle` (rows x cols words, already written) to
-    `owner`'s record under `name` and return the entry; the previous entry
-    of that name (and so its buffer) goes. The caller keeps the entry alive
-    through its call: where `owner` takes no weak reference no record is
-    kept and the entry's capsule frees the buffer when the caller drops it.
-    On a failure the buffer is returned at once. `pending`: the generation
-    is stamped by the first query (see `decomp_resident_find`)."""
-    var capsule = resident_capsule(free, handle)
-    var generation = -1 if pending else decomp_resident_generation(owner)
-    var held = Python.tuple(source, alloc, free, PythonObject(rows), PythonObject(cols), PythonObject(handle),
-                            capsule, PythonObject(own_words), PythonObject(generation))
-    var mods = NativeModules()
-    var record = prepared_get(mods, _DK_RESIDENT_SLOT, owner)
-    if record is None:
-        record = Python.dict()
-        prepared_put(mods, _DK_RESIDENT_SLOT, owner, record)
-    py_setitem(record, PythonObject(name), held)
-    return held
-
-
 def decomp_resident_drop(owner: PythonObject) raises:
-    """Drop every resident entry of `owner` (a fit is about to publish new
-    fitted arrays): the device buffers go back to their bindings now
-    rather than at the next query."""
+    """Drop the model's old door-side resident record (a fit is about to
+    publish new fitted arrays). No live code writes that record since wave 6
+    (the member states keep their device copies), so this finds none; its
+    three callers (providers/python/member_xdecomp_boundary_door.mojo) are
+    the family's to remove."""
     var mods = NativeModules()
     prepared_drop(mods, _DK_RESIDENT_SLOT, owner)
 
@@ -497,27 +398,25 @@ def decomp_resident_binding(entries: PythonObject) raises -> Bool:
 # ---------------------------------------------------------------------------
 # The typed kit's door half (lane entangled-decompkit, 2026-11-12). A public
 # operation of a decomposition owner is UNPACK (read the Python arrays,
-# options, the image and the model's resident records into a `DKit` and
-# plain words), RUN (bindings/<estimator>_run.mojo over the `DKit`, the GIL
-# released, no Python) and PACK (fresh public Arrays, fitted fields
-# published once, resident records written). `DecompDoor` is what UNPACK
-# and PACK hold that the RUN must not: the connected entries dict (the
-# resident records name their binding by its pool entries), the output
-# context, the query model, and every Python owner a borrowed matrix reads,
-# kept alive until the door is dropped (after RUN and `kit.close()`).
+# options and the image into a `DKit` and plain words), RUN
+# (bindings/<estimator>_run.mojo over the `DKit`, the GIL released, no
+# Python) and PACK (fresh public Arrays through the kit's typed copy,
+# `DKit.copy_out`). `DecompDoor` is what UNPACK and PACK hold that the RUN
+# must not: the connected entries dict, the output context, and every
+# Python owner a borrowed matrix reads, kept alive until the door is
+# dropped (after RUN and `kit.close()`).
 # ---------------------------------------------------------------------------
 
 
 struct DecompDoor(Movable):
     var entries: PythonObject
     var output: PythonObject    # the NumPy-free output context: every buffer is an Array
-    var owner: PythonObject     # the fitted model of a query, or None
+    # (`owner`, the query model the door-side resident record was keyed on, went with that record: wave 6 FW-MISC.)
     var keeps: List[PythonObject]
 
     def __init__(out self, entries: PythonObject, output: PythonObject):
         self.entries = entries
         self.output = output
-        self.owner = PythonObject(None)
         self.keeps = List[PythonObject]()
 
     def keep(mut self, value: PythonObject):
@@ -592,113 +491,6 @@ def decomp_door_tested(mut door: DecompDoor, mut kit: DKit, snapshot: ArrayMetad
     return index
 
 
-def decomp_door_resident_hit(mut door: DecompDoor, mut kit: DKit, source: PythonObject, name: String) raises -> Int:
-    """UNPACK `resident_hit`: a fitted operand already resident on this
-    image (the stored `source` is the same frozen Array whose own words were
-    uploaded), served before the per-call admission. -1 on any miss."""
-    if door.owner is None or not kit.resident:
-        return -1
-    var held = decomp_resident_find(door.owner, door.entries["x_decomp_dev_alloc"],
-                                    door.entries["x_decomp_dev_free"], source, name, True)
-    if held is None:
-        return -1
-    door.keep(held)
-    door.keep(source)
-    return kit.add_resident(Int(py=source._addr), Int(py=held[5]), Int(py=held[3]), Int(py=held[4]))
-
-
-def decomp_door_resident_input(mut door: DecompDoor, mut kit: DKit, source: PythonObject, name: String,
-                               host: PythonObject, address: Int, keep: PythonObject, rows: Int,
-                               cols: Int) raises -> Int:
-    """UNPACK `resident_input`: a fitted operand of the query model whose
-    device copy is kept across calls in the model's record (uploaded at the
-    first query after a fit, reused while the stored `source` is the same
-    frozen object of the same shape on the minting binding at the model's
-    generation). -1 when nothing is kept (a host image, no query model, an
-    empty operand, storage that cannot be frozen): the caller borrows the
-    operand as before. Same words, same routes (a host matrix at first)."""
-    var n = rows * cols
-    if door.owner is None or not kit.resident or n < 1:
-        return -1
-    # Hazard class A: a device copy is served only while the host words
-    # cannot change under it (the read-only rule, decomp_resident_freeze).
-    if not decomp_resident_freeze(source):
-        return -1
-    var alloc = door.entries["x_decomp_dev_alloc"]
-    var free = door.entries["x_decomp_dev_free"]
-    var held = decomp_resident_find(door.owner, alloc, free, source, name, False)
-    if held is not None and (Int(py=held[3]) != rows or Int(py=held[4]) != cols):
-        held = PythonObject(None)
-    if held is None:
-        var handle = kit.dev_alloc(n)
-        try:
-            var py = Python()
-            with GILReleased(py):
-                kit.dev_upload(handle, address, n)
-            resident_upload_note(RUC_DECOMP_KIT, n)  # check-only count (compiles to nothing by default)
-        except error:
-            kit.dev_free(handle)
-            raise error^
-        _ = keep  # keep the host owner alive through the upload above
-        # From here the record's capsule owns the device buffer. Word 7:
-        # the uploaded words are the frozen source's own (no cast copy).
-        # Lane fx-rows-rest (2026-11-18): "own" is decided by the address
-        # of the uploaded words, not by `host is source` alone. With NumPy
-        # installed the doors admit a fitted Array through an ndarray VIEW
-        # of it (classical_input -> sequential_input), so `host` was never
-        # `source`, word 7 was always False, and `decomp_door_resident_hit`
-        # (own words only) missed on every query: each fitted operand was
-        # re-admitted, re-captured and re-frozen per call although its
-        # device copy was served (PLS/CCA transform: six operands, about
-        # 1.5 ms of a 6 ms call, call profile nvc-prof-20261118T182616Z-11b404;
-        # the same for ALS, MinCovDet and dictionary-learning queries). A
-        # cast or C-order copy has another address and stays False, as
-        # before. `source` is an exact frozen Array here (the freeze above),
-        # so its `_addr` slot is the address of its own words.
-        var own = host is source or address == Int(py=source._addr)
-        held = decomp_resident_hold(door.owner, alloc, free, source, name, rows, cols, handle, own)
-    door.keep(held)
-    door.keep(keep)
-    door.keep(host)
-    return kit.add_resident(address, Int(py=held[5]), rows, cols)
-
-
-def decomp_door_resident_derived(mut door: DecompDoor, mut kit: DKit, source: PythonObject,
-                                 name: String) raises -> Int:
-    """UNPACK `resident_derived`: a device matrix an earlier query computed
-    from the fitted operand `source` and kept, served while `source` is the
-    same frozen Array at the same generation (the words this call would
-    compute again), added as that call left it. -1 on any miss."""
-    if door.owner is None or not kit.resident:
-        return -1
-    var held = decomp_resident_find(door.owner, door.entries["x_decomp_dev_alloc"],
-                                    door.entries["x_decomp_dev_free"], source, name, False)
-    if held is None or Bool(py=held[7]):
-        return -1
-    door.keep(held)
-    return kit.add_device(Int(py=held[5]), Int(py=held[3]), Int(py=held[4]))
-
-
-def decomp_door_resident_keep(mut door: DecompDoor, mut kit: DKit, source: PythonObject, name: String,
-                              a: Int) raises -> Bool:
-    """PACK `resident_keep`: matrix `a`, computed by RUN from the frozen
-    fitted operand `source` and left on the device, goes to the model's
-    record for later queries (its pool buffer leaves the kit's ledger for a
-    record capsule). False (nothing kept) for a host image, no query model,
-    an unfrozen source, or a buffer the kit does not own."""
-    if door.owner is None or not kit.resident:
-        return False
-    if not decomp_resident_frozen(source):
-        return False
-    var handle = kit.release_device(a)
-    if handle < 0:
-        return False
-    var held = decomp_resident_hold(door.owner, door.entries["x_decomp_dev_alloc"], door.entries["x_decomp_dev_free"],
-                                    source, name, kit.nrows(a), kit.ncols(a), handle, False)
-    door.keep(held)
-    return True
-
-
 def decomp_kit_out_shape(mut door: DecompDoor, mut kit: DKit, a: Int, shape: PythonObject) raises -> PythonObject:
     """PACK `_M.out(shape)`: a fresh float32 Array of matrix a's words (a
     device matrix comes down once, the GIL released)."""
@@ -712,26 +504,14 @@ def decomp_kit_out_shape(mut door: DecompDoor, mut kit: DKit, a: Int, shape: Pyt
                                        NativeArrayLayout(native_shape_unpack(shape), 4), "<f4", door.output)
     if n:
         var dst = Int(py=classical_address(result))
+        # The words go into the fresh store through the kit's own Python-free
+        # copy (bindings/decomp_kit_run.mojo `DKit.copy_out`: a device-only
+        # matrix comes down once straight into it, else one memcpy), with the
+        # GIL released around the whole copy (wave 6 FW-MISC: it was held
+        # for the host memcpy; nothing there touches Python).
         var py = Python()
-        if kit.matrices[a].device >= 0 and not kit._has_host(a):
-            # A device-only result comes down ONCE, straight into the
-            # output's words (lane fb2-neighbors: it came down into a fresh
-            # zero-filled kit store first, then one serial memcpy of every
-            # word into the output: two extra passes over n words per
-            # public decomp output). The kit closes after this PACK, so no
-            # later step reads a host copy of matrix a.
-            # If a caller keeps using the kit, matrix a counts as a host
-            # matrix after this PACK, as `kit.at` leaves it (routes read
-            # on_device); a later host read downloads it then.
-            with GILReleased(py):
-                kit.dev_download(kit.matrices[a].device, dst, n)
-            kit.matrices[a].on_device = False
-        else:
-            var src = 0
-            with GILReleased(py):
-                src = kit.at(a)
-            unsafe_memcpy(dest=DecompF32(unsafe_from_address=dst),
-                          src=DecompF32(unsafe_from_address=src), count=n)
+        with GILReleased(py):
+            kit.copy_out(a, dst)
         _ = result  # keep the Python object alive through the copy above
     return result
 

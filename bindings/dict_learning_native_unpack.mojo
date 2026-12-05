@@ -28,8 +28,7 @@ from bindings.admitted_input_unpack import admit_x
 from bindings.decomp_kit_native_door import (
     DecompDoor, DecompF32, _repr, decomp_int, decomp_float, decomp_seed, decomp_seed_word, decomp_mode,
     decomp_entries, decomp_entries_routed, decomp_input, decomp_shape, XD_SPARSE_ALGOS, decomp_kit_unpack, decomp_kit_publish,
-    decomp_kit_out_shape, decomp_door_borrow, decomp_door_input, decomp_door_resident_hit,
-    decomp_door_resident_input, decomp_door_resident_derived, decomp_door_resident_keep,
+    decomp_kit_out_shape, decomp_door_borrow, decomp_door_input,
 )
 from bindings.decomp_kit_run import DKit
 from bindings.dict_learning_run import (

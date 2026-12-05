@@ -386,6 +386,26 @@ struct DKit(Movable):
     def ptr(mut self, a: Int) raises -> DKitF32:
         return DKitF32(unsafe_from_address=self.at(a))
 
+    def copy_out(mut self, a: Int, dst: Int) raises:
+        """PACK's copy (the door's `decomp_kit_out_shape`, moved here
+        unchanged by lane typed-core-L1, wave 6 FW-MISC): matrix a's words
+        into the caller's `dst` (size(a) float32 words, kept alive by the
+        caller). A device-only result comes down ONCE, straight into `dst`
+        (lane fb2-neighbors: it came down into a fresh zero-filled kit store
+        first, then one serial memcpy of every word: two extra passes over
+        n words per public decomp output); the matrix then counts as a host
+        matrix, as `at` leaves it (routes read on_device), and a later host
+        read downloads it then. Else one memcpy from its host words."""
+        var n = self.size(a)
+        if n < 1:
+            return
+        if self.matrices[a].device >= 0 and not self._has_host(a):
+            self.dev_download(self.matrices[a].device, dst, n)
+            self.matrices[a].on_device = False
+        else:
+            var src = self.at(a)
+            unsafe_memcpy(dest=DKitF32(unsafe_from_address=dst), src=DKitF32(unsafe_from_address=src), count=n)
+
     def device(mut self, a: Int) raises -> Int:
         # `_Kit._did`: a host matrix goes up once.
         if self.matrices[a].device < 0:
