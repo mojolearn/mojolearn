@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Native `get_feature_names_out` for the neighbors lane's transformers
-# (python/mojolearn/_expansion_neighbors.py): KernelPCA, AdditiveChi2Sampler,
+# (bindings/mojolearn/_expansion_neighbors.py): KernelPCA, AdditiveChi2Sampler,
 # SkewedChi2Sampler and KNNImputer. Each public method is one native call;
 # the names, the fitted-state reads and the input-name admission run here.
 # Input names are admitted without invoking element or container protocols:

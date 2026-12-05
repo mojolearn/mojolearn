@@ -40,10 +40,10 @@ class CompositionDoors(unittest.TestCase):
         # Execute the actual class-definition hooks with inert installers, then
         # the actual two public class definitions. No mojolearn import occurs.
         # CheckMixin: PublicOutputsMixin's base (the `check(X)` method, 2026-11-20).
-        classes_from(ROOT / 'python/mojolearn/_mode.py',
+        classes_from(ROOT / 'bindings/mojolearn/_mode.py',
                      {'CheckMixin', 'PublicOutputsMixin', 'SklearnTagsMixin'}, ns, {'__init_subclass__', 'check'})
         ns['_PrepBase'] = ns['_SelectorMixin'] = ns['SklearnTagsMixin']
-        classes_from(ROOT / 'python/mojolearn/_prep_encode.py', {'RFE', 'IterativeImputer'}, ns)
+        classes_from(ROOT / 'bindings/mojolearn/_prep_encode.py', {'RFE', 'IterativeImputer'}, ns)
         self.models = dict(RFE=ns['RFE'](object()), IterativeImputer=ns['IterativeImputer']())
         self.owner_classes = {type(model) for model in self.models.values()}
 

@@ -19,7 +19,7 @@ from unittest import mock
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "tools" / "tests"))
-sys.path.insert(0, str(ROOT / "packaging" / "linux"))
+sys.path.insert(0, str(ROOT / "bindings" / "linux"))
 import release_reuse as rr  # noqa: E402
 from test_release_reuse import tiny_repo, sha  # noqa: E402
 
@@ -116,7 +116,7 @@ class CandidateSelectionTests(unittest.TestCase):
             for b in rr.bindings(target):
                 p = self.repo / "bindings" / b.script
                 if not p.exists():
-                    p.write_text(f"mojo build k.mojo -o python/mojolearn/x/{b.name}.so\n")
+                    p.write_text(f"mojo build k.mojo -o bindings/mojolearn/x/{b.name}.so\n")
         subprocess.run(["git", "-C", str(self.repo), "add", "-A"], check=True, env=self.env)
         subprocess.run(["git", "-C", str(self.repo), "commit", "-q", "-m", "all scripts"], check=True, env=self.env)
         self.cur = subprocess.run(["git", "-C", str(self.repo), "rev-parse", "HEAD"], capture_output=True,

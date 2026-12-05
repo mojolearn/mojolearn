@@ -226,7 +226,7 @@ sees it -- see DEVIATION 407 at `_check_criterion` below.
 # `-max()` for every candidate, so a regression enumerator handed to the
 # classifier (or vice versa) fits a forest of STUMPS without a word.
 # OURS: the wrapper maps sklearn-shaped names onto the same enumerators
-# (`python/mojolearn/randomforest.py::_CLS_CRITERIA` / `_REG_CRITERIA`)
+# (`bindings/mojolearn/randomforest.py::_CLS_CRITERIA` / `_REG_CRITERIA`)
 # and each fit binding REFUSES BY NAME an enumerator its objective has no
 # arm for -- a silent stump is the "reached but inert" failure class
 # `ensemble/checks/criteria_check.mojo` arm A/B exists to catch, and

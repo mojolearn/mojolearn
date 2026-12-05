@@ -3,7 +3,7 @@
 
 The proving suite exercises an INSTALLED Mojolearn wheel at its Python boundary: lifetimes, threads, sessions,
 digests, resident scopes and the model-selection member routes the 2026-11-21 plan wave changed. It never imports
-the source tree's `python/` directory. Everything here is test tooling, not product execution.
+the source tree's `bindings/` directory. Everything here is test tooling, not product execution.
 """
 import importlib.util
 import inspect
@@ -70,7 +70,7 @@ def make(name, device="cpu", **params):
 def member(name, **params):
     """A member estimator for an ensemble (Bagging, AdaBoost): its `device` left None, because the members run on
     the ensemble's device and a member with another explicit device is refused in words (BaggingClassifier's
-    `device` docstring, python/mojolearn/_expansion_trees.py; bindings/trees_public_boost_door.mojo
+    `device` docstring, bindings/mojolearn/_expansion_trees.py; bindings/trees_public_boost_door.mojo
     `boost_member_device`). Give the device to the ensemble with `make`."""
     return make(name, "gpu", **params)
 
@@ -194,13 +194,13 @@ def _copy_tests(namespace, module, only=None):
 
 
 def _mount_source_tests():
-    """Mount the source tree's python/mojolearn/tests as `mojolearn.tests` over the INSTALLED runtime, as
+    """Mount the source tree's bindings/mojolearn/tests as `mojolearn.tests` over the INSTALLED runtime, as
     tools/run_python_tests.py INSTALLED_BOOTSTRAP does (the wheel does not ship the tests package)."""
     if "mojolearn.tests" in sys.modules:
         return
-    root = os.path.join(REPO, "python", "mojolearn", "tests")
+    root = os.path.join(REPO, "bindings", "mojolearn", "tests")
     runtime = os.path.realpath(mojolearn.__file__)
-    if runtime.startswith(os.path.realpath(os.path.join(REPO, "python")) + os.sep):
+    if runtime.startswith(os.path.realpath(os.path.join(REPO, "bindings")) + os.sep):
         # a development tree (the source runtime with its built bindings): its
         # own tests package is `mojolearn.tests` already, nothing to mount
         # (w3-integrate-9: a proving subprocess on the CPU box's development
@@ -229,13 +229,13 @@ def reexport_installed(namespace, module_name, only=None):
 
 def _load_allocation():
     spec = importlib.util.spec_from_file_location("mojolearn_allocation_by_path",
-                                                  os.path.join(REPO, "python", "mojolearn", "_allocation.py"))
+                                                  os.path.join(REPO, "bindings", "mojolearn", "_allocation.py"))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-#: the one allocation function (python/mojolearn/_allocation.py, rel-fix-3): cores (the job's MOJOLEARN_ALLOC_CORES,
+#: the one allocation function (bindings/mojolearn/_allocation.py, rel-fix-3): cores (the job's MOJOLEARN_ALLOC_CORES,
 #: else affinity capped by the cgroup v2 or v1 quota), memory and the cgroup's remaining tasks
 ALLOCATION = _load_allocation()
 

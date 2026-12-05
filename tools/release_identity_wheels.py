@@ -55,7 +55,7 @@ ADMIT_TOOLING = ("tools/admit_identity_columns.sh", "tools/identity_columns.py",
                  # commit); the frozen copy predates them (0.9.0 resume 2026-12-02 refused on the light reference)
                  "tools/identity_at_freeze.py",
                  # the identity ledger and training-column writer the script runs after the table is published (lane
-                 # verify-ships, 2026-12-02); it reads the tree's python/mojolearn/_verify_ledger.py
+                 # verify-ships, 2026-12-02); it reads the tree's bindings/mojolearn/_verify_ledger.py
                  "tools/identity_ledger.py")
 #: the default NVIDIA columns: what main records today (the native sm_89 column and the PTX column)
 DEFAULT_NVIDIA_COLUMNS = ("nvidia", "ptx")
@@ -106,7 +106,7 @@ class StepFailed(RuntimeError):
 def write_json(path, doc):
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     Path(path).write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n")
-TABLE = "python/mojolearn/verify_reference/table.json"
+TABLE = "bindings/mojolearn/verify_reference/table.json"
 
 
 def sha256(path):
@@ -1836,10 +1836,10 @@ class IdentityOnWheels:
         # tools/identity_ledger.py, admit_public): the built wheels carry the freeze's copies under the same names
         import identity_ledger
         record = Path(identity_ledger.COLUMNS_DIR).name
-        members = {rel: "mojolearn/" + rel.split("python/mojolearn/", 1)[1] for rel in (
-            "python/mojolearn/_verification_light_reference.py", "python/mojolearn/_verification_api_reference.py",
+        members = {rel: "mojolearn/" + rel.split("bindings/mojolearn/", 1)[1] for rel in (
+            "bindings/mojolearn/_verification_light_reference.py", "bindings/mojolearn/_verification_api_reference.py",
             *identity_at_freeze.VERIFY_FIXTURES, str(identity_ledger.LEDGER),
-            "python/mojolearn/reference_cards/kmeans.identical.fp32.v1.card")}
+            "bindings/mojolearn/reference_cards/kmeans.identical.fp32.v1.card")}
         for cls in identity_ledger.GPU_CLASSES:
             members[str(identity_ledger.COLUMNS_DIR / (cls + ".json"))] = "mojolearn/identity_columns/%s/%s.json" % (
                 record, cls)

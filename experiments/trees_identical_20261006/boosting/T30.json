@@ -20,7 +20,7 @@
         "xtrees/ops_device_boost.mojo",
         "xtrees/ops.mojo",
         "xtrees/api.mojo",
-        "python/mojolearn/_expansion_trees.py"
+        "bindings/mojolearn/_expansion_trees.py"
       ],
       "default": false,
       "status": "NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY NOT VERIFIED — NOT MEASURED",
@@ -46,7 +46,7 @@
         "xtrees/ops_device_boost.mojo",
         "xtrees/ops.mojo",
         "xtrees/api.mojo",
-        "python/mojolearn/_expansion_trees.py"
+        "bindings/mojolearn/_expansion_trees.py"
       ],
       "default": false,
       "status": "NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY NOT VERIFIED — NOT MEASURED",
@@ -75,7 +75,7 @@
     "xtrees/ops_device_boost.mojo",
     "xtrees/ops.mojo",
     "xtrees/api.mojo",
-    "python/mojolearn/_expansion_trees.py"
+    "bindings/mojolearn/_expansion_trees.py"
   ],
   "implementation": "DART stores exact unscaled per-tree row predictions in its fit session during the existing add pass; later dropout folds read them in original tree order. AdaBoost subarm caches exact SAMME miss flags/R2 loss values within a round on host and GPU.",
   "overlap_ids": [],

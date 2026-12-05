@@ -53,7 +53,7 @@ PATH="$HOME/.pixi/bin:$PATH"
 export PATH
 export MOJOLEARN_NUMERIC_MODE=identical
 export MOJOLEARN_TARGET_COLUMN="${MOJOLEARN_TARGET_COLUMN:-nvidia}"
-export PYTHONPATH="$ROOT/python:$ROOT"
+export PYTHONPATH="$ROOT/bindings:$ROOT"
 BUDGET="${MOJOLEARN_LM_PROBE_BUDGET:-300}"
 STEPS="${MOJOLEARN_LM_PROBE_STEPS:-3}"
 
@@ -84,7 +84,7 @@ echo "gpu_archs=$MOJOLEARN_GPU_ARCHS column=$MOJOLEARN_TARGET_COLUMN" >> "$ST"
 # The NumPy-free Python layer needs the IDENTICAL base binding for its host
 # helpers (all_finite_f32, converters); build it first (first H100 run,
 # 2026-09-11 03:06Z, failed at import without it).
-rm -f python/mojolearn/identical/_mojolearn.so python/mojolearn/identical/_mojolearn_byte_lm.so
+rm -f bindings/mojolearn/identical/_mojolearn.so bindings/mojolearn/identical/_mojolearn_byte_lm.so
 _t0=$(date +%s)
 MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_SKIP_BUILD_GATE=1 sh bindings/build.sh > "$OUT/build_base.log" 2>&1
 _rc=$?

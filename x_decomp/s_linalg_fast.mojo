@@ -89,7 +89,7 @@ comptime DECOMP_FAST_ORTH_WS = XD_FAST_APPLE
 
 #: What: `lu_factor` + `lu_solve` (the lu-factor / lu-solve rows, 8192 x 8192,
 #: LU_QFIX's refinement on) move the 268 MB matrix through the host again
-#: and again (python/mojolearn/_expansion_decomp.py): `_M.from_input(a)`
+#: and again (bindings/mojolearn/_expansion_decomp.py): `_M.from_input(a)`
 #: (a host copy + the host finiteness loop), `Kit.lu`'s `A.copy()`, an upload
 #: into a fresh device buffer, the factor's download, `lu.out()`'s copies;
 #: then `lu_solve`'s `_M.from_input(lu)` (a copy + the host loop), an upload

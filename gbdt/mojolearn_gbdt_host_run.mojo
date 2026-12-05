@@ -207,7 +207,7 @@ def _fit_model(mut fit: GbdtHostFitWithEval) -> GbdtHostModel:
 # lane gbdt-cpu-rest-4-simple (2026-11-23): `_refuse`, the by-name
 # refusal ("no CPU implementation of _mojolearn_gbdt.gbdt_fit for ..."), is
 # deleted with its last caller: every combination it named is trained or
-# refused on both columns in the device's words (python/mojolearn/
+# refused on both columns in the device's words (bindings/mojolearn/
 # host_surface.py `NO_CPU_PATH` is deleted).
 
 
@@ -502,7 +502,7 @@ def _gbdt_fit_pointwise_arm(
         )
     # lane gbdt-rest-3 (2026-11-23): the four score functions the public
     # API admits (SolarL2, LOOL2 and SatL2 are refused by the public API
-    # itself, python/mojolearn/ensemble.py `_UNSUPPORTED_SCORE_FUNCTIONS`),
+    # itself, bindings/mojolearn/ensemble.py `_UNSUPPORTED_SCORE_FUNCTIONS`),
     # Gradient leaves, every bootstrap the device's pointwise arm draws and
     # any random_strength (gbdt_oracle_pointwise.mojo)
     var pw_second_order = (

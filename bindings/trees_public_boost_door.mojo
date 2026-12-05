@@ -2,7 +2,7 @@
 # The boosted and bagged tree ensembles' public operations in one native
 # call each: BaggingClassifier/BaggingRegressor, AdaBoostClassifier/
 # AdaBoostRegressor, DARTRegressor/DARTClassifier and RandomTreesEmbedding
-# (python/mojolearn/_expansion_trees.py). This is the Python orchestration
+# (bindings/mojolearn/_expansion_trees.py). This is the Python orchestration
 # those methods ran, step for step: the parameter checks with their wording,
 # the member draws, the member trees assembled with their constructors'
 # stored state and fitted by the forest owner (bindings/trees_public_forest_door.mojo:

@@ -123,7 +123,7 @@ def _python_sources(tree):
     # Package imports can connect classes and metadata across modules. Keep
     # these conservative transitive Python inputs, excluding unrelated test
     # suites, publication/version facts and verification-only controllers.
-    return {p for p in tree if p.startswith("python/mojolearn/") and p.endswith(".py")
+    return {p for p in tree if p.startswith("bindings/mojolearn/") and p.endswith(".py")
             and "/tests/" not in p and Path(p).name != "_version.py"
             and (not Path(p).name.startswith("_verify") or Path(p).name == "_verify_native_runtime.py")}
 
@@ -232,7 +232,7 @@ def inspect(root, suites):
                 require(isinstance(timestamp, str), "original execution timestamp is absent")
                 datetime.fromisoformat(timestamp); timestamps.append(timestamp)
             for row in manifest["files"]:
-                path = "python/mojolearn/tests/" + row["file"]
+                path = "bindings/mojolearn/tests/" + row["file"]
                 require(path in tree and blob_hashes.sha(tree[path]) == row["sha256"], "selected test bytes differ from executed source")
                 sources.add(path)
             by_file = Counter(row["file"] for row in collection)
@@ -292,14 +292,14 @@ def inspect(root, suites):
                             recipes[path] = hashlib.sha256(recipe_text(script).encode()).hexdigest()
                         require(recipes[path] == sha, "compiled builder recipe differs")
                         sources.add(path)
-                    binary = Path(fields["repo"]) / "python/mojolearn" / row["mode"] / ".development" / row["key"] / (row["stem"] + ".so")
+                    binary = Path(fields["repo"]) / "bindings/mojolearn" / row["mode"] / ".development" / row["key"] / (row["stem"] + ".so")
                     identity = row["mode"] + "/" + row["stem"]
                 else:
                     require(fields.get("platform") == "darwin", "support artifact is not Apple")
                     for path, sha in fields["inputs"].items():
                         require(path in tree and blob_hashes.sha(tree[path]) == sha, "support source bytes differ")
                         sources.add(path)
-                    binary = Path(build["plan"]["repo"]) / "python/mojolearn" / row["install"]
+                    binary = Path(build["plan"]["repo"]) / "bindings/mojolearn" / row["install"]
                     identity = "support/" + row["name"]
                 actual_hash = evidence.sha256(binary)
                 require(actual_hash == receipt.get("sha256"), "executed native binary differs from its build receipt")

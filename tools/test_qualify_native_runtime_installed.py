@@ -154,31 +154,31 @@ class InstalledNativeAudit(unittest.TestCase):
 
     def test_archived_freeze_uses_real_git_objects_and_refuses_changed_source(self):
         repo = self.root / "repo";repo.mkdir()
-        source_file = repo / "python/mojolearn/__init__.py"
+        source_file = repo / "bindings/mojolearn/__init__.py"
         source_file.parent.mkdir(parents=True);source_file.write_text("source\n")
         for args in (["init", "-q"], ["add", "."],
                      ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.test", "commit", "-qm", "fixture"]):
             subprocess.run(["git", "-C", str(repo)] + list(args), check=True, capture_output=True)
         commit = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
-        frozen = self.root / "frozen";shutil.copytree(repo / "python", frozen / "python")
+        frozen = self.root / "frozen";shutil.copytree(repo / "bindings", frozen / "bindings")
         artifact = self.root / "witness.whl";witness = "mojolearn/identity_columns/COMMIT"
         with zipfile.ZipFile(artifact, "w") as archive:archive.writestr(witness, commit + "\n")
         payload = {witness:dict(wheel=str(artifact)),
                    "mojolearn/__init__.py":dict(sha256=q.digest(source_file))}
         self.assertEqual(len(q.source_match(frozen, commit, [artifact], payload, repo)), 1)
-        (frozen / "python/mojolearn/__init__.py").write_text("changed\n")
+        (frozen / "bindings/mojolearn/__init__.py").write_text("changed\n")
         with self.assertRaisesRegex(ValueError, "wheel/source Python mismatch"):
             q.source_match(frozen, commit, [artifact], payload, repo)
 
     def test_candidate_version_member_is_proved_from_the_committed_blob(self):
         repo = self.root / "repo";repo.mkdir()
-        version_file = repo / "python/mojolearn/_version.py"
+        version_file = repo / "bindings/mojolearn/_version.py"
         version_file.parent.mkdir(parents=True);version_file.write_text('# kept\n__version__ = "0.9.0"\n')
         for args in (["init", "-q"], ["add", "."],
                      ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.test", "commit", "-qm", "fixture"]):
             subprocess.run(["git", "-C", str(repo)] + list(args), check=True, capture_output=True)
         commit = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
-        frozen = self.root / "frozen";shutil.copytree(repo / "python", frozen / "python")
+        frozen = self.root / "frozen";shutil.copytree(repo / "bindings", frozen / "bindings")
         witness = "mojolearn/identity_columns/COMMIT"
 
         def wheel(name, shipped):
@@ -203,7 +203,7 @@ class InstalledNativeAudit(unittest.TestCase):
 
     def generated_fixture(self):
         repo = self.root / "repo";repo.mkdir()
-        files = {"python/mojolearn/__init__.py": "source\n", "tools/identity_break.py": "harness\n",
+        files = {"bindings/mojolearn/__init__.py": "source\n", "tools/identity_break.py": "harness\n",
                  "tools/identity_lanes/neighbors.py": "lane\n"}
         for rel, text in files.items():
             (repo / rel).parent.mkdir(parents=True, exist_ok=True);(repo / rel).write_text(text)
@@ -211,11 +211,11 @@ class InstalledNativeAudit(unittest.TestCase):
                      ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.test", "commit", "-qm", "fixture"]):
             subprocess.run(["git", "-C", str(repo)] + list(args), check=True, capture_output=True)
         commit = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
-        frozen = self.root / "frozen";shutil.copytree(repo / "python", frozen / "python")
+        frozen = self.root / "frozen";shutil.copytree(repo / "bindings", frozen / "bindings")
         artifact = self.root / "witness.whl";witness = "mojolearn/identity_columns/COMMIT"
         with zipfile.ZipFile(artifact, "w") as archive:archive.writestr(witness, commit + "\n")
         payload = {witness:dict(wheel=str(artifact)),
-                   "mojolearn/__init__.py":dict(sha256=q.digest(repo / "python/mojolearn/__init__.py")),
+                   "mojolearn/__init__.py":dict(sha256=q.digest(repo / "bindings/mojolearn/__init__.py")),
                    "mojolearn/_identity_break.py":dict(sha256=q.digest(repo / "tools/identity_break.py")),
                    "mojolearn/_identity_lane_neighbors.py":dict(
                        sha256=q.digest(repo / "tools/identity_lanes/neighbors.py"))}
@@ -227,8 +227,8 @@ class InstalledNativeAudit(unittest.TestCase):
         # (b) a clean source tree: the build's copies are absent.
         self.assertEqual(q.source_match(frozen, commit, [artifact], payload, repo), expected)
         # (a) the build left untracked (and even stale) copies under python/.
-        (frozen / "python/mojolearn/_identity_break.py").write_text("harness\n")
-        (frozen / "python/mojolearn/_identity_lane_neighbors.py").write_text("stale copy\n")
+        (frozen / "bindings/mojolearn/_identity_break.py").write_text("harness\n")
+        (frozen / "bindings/mojolearn/_identity_lane_neighbors.py").write_text("stale copy\n")
         self.assertEqual(q.source_match(frozen, commit, [artifact], payload, repo), expected)
 
     def test_generated_member_differing_from_its_source_refuses(self):
@@ -245,14 +245,14 @@ class InstalledNativeAudit(unittest.TestCase):
 
     def test_unknown_untracked_member_refuses_by_name(self):
         repo, commit, frozen, artifact, payload = self.generated_fixture()
-        stray = frozen / "python/mojolearn/_stray.py";stray.write_text("stray\n")
+        stray = frozen / "bindings/mojolearn/_stray.py";stray.write_text("stray\n")
         for on_disk in (True, False):
             with self.subTest(on_disk=on_disk):
                 if not on_disk:
                     stray.unlink()
                 payload["mojolearn/_stray.py"] = dict(sha256=q.digest(repo / "tools/identity_break.py"))
                 with self.assertRaisesRegex(ValueError, "wheel Python member mojolearn/_stray.py is neither tracked "
-                                            "under python/ at " + commit + " nor a generated member"):
+                                            "under bindings/ at " + commit + " nor a generated member"):
                     q.source_match(frozen, commit, [artifact], payload, repo)
 
     def test_original_failure_and_skip_are_kept_distinct(self):
@@ -410,7 +410,7 @@ class InstalledNativeAudit(unittest.TestCase):
             scopes = q.test_applicability(names, vendor)
             for name in names:
                 self.assertIn(name, q.PUBLIC_TESTS)
-                self.assertTrue((q.ROOT / "python/mojolearn/tests" / name).is_file())
+                self.assertTrue((q.ROOT / "bindings/mojolearn/tests" / name).is_file())
                 self.assertEqual(scopes[name]["cpu_not_applicable_cases"], {})
                 self.assertIn("numpy", q.test_dependencies([name]))
             self.assertIn("private PCA", scopes[names[0]]["coverage_limit"])
@@ -547,7 +547,7 @@ class InstalledNativeAudit(unittest.TestCase):
     def test_public_training_scalar_buffer_scope_is_version_and_operation_bounded(self):
         name = "test_training_scalar_buffer_native.py"
         self.assertIn(name, q.PUBLIC_TESTS)
-        self.assertTrue((q.ROOT / "python/mojolearn/tests" / name).is_file())
+        self.assertTrue((q.ROOT / "bindings/mojolearn/tests" / name).is_file())
         self.assertEqual(q.test_dependencies([name]), ["numpy", "pytest"])
         for vendor in ("cpu", "metal", "cuda", "hip"):
             scope = q.test_applicability([name], vendor)[name]
@@ -598,7 +598,7 @@ class InstalledNativeAudit(unittest.TestCase):
                  "test_host_logistic_native.py", "test_host_svr_native.py", "test_host_svc_native.py", "test_host_kde_native.py", "test_host_iforest_native.py")
         for name in names:
             self.assertIn(name, q.PUBLIC_TESTS)
-            self.assertTrue((q.ROOT / "python/mojolearn/tests" / name).is_file())
+            self.assertTrue((q.ROOT / "bindings/mojolearn/tests" / name).is_file())
         for name in ("test_sequence_array_native_candidate.py", "test_sequence_array_native_guards.py", "test_scaler_native_descriptor_lifetime.py"):
             self.assertNotIn(name, q.PUBLIC_TESTS)
         scope = q.test_applicability(names, "cuda")
@@ -817,14 +817,14 @@ class InstalledNativeAudit(unittest.TestCase):
 
     def test_worker_qualifies_after_release_tooling_is_imported_in_the_same_process(self):
         # Regression: importing tools/release.py (as the release tests do in
-        # the same pytest run) loaded packaging/linux/pack_wheel.py, which
+        # the same pytest run) loaded bindings/linux/pack_wheel.py, which
         # registered the source-tree host_surface.py as sys.modules
         # ["mojolearn_host_surface"]; the worker's inventory then refused it
         # as product imported outside the installed environment.
         tools = str(Path(__file__).resolve().parent)
         with patch.object(q.sys, "path", [tools] + q.sys.path):
             importlib.import_module("release")
-        source = Path(__file__).resolve().parent.parent / "python"
+        source = Path(__file__).resolve().parent.parent / "bindings"
         leaked = [name for name, module in list(q.sys.modules.items())
                   if isinstance(module, types.ModuleType)
                   and not (name == "mojolearn" or name.startswith("mojolearn."))
@@ -924,7 +924,7 @@ def test_cpu_not_applicable_declarations_name_live_test_cases():
     incomplete (0.9.1.dev0+669a8529a4d4, GitHub run 46795664938: test_maxabs/robust_scaler_native_transport,
     test_native_owner_qualification; test_samba_inference_native had no declaration)."""
     import ast
-    tests = Path(__file__).resolve().parents[1] / "python" / "mojolearn" / "tests"
+    tests = Path(__file__).resolve().parents[1] / "bindings" / "mojolearn" / "tests"
     stale = []
     for file, cases in q.CPU_NOT_APPLICABLE.items():
         tree = ast.parse((tests / file).read_text())

@@ -126,7 +126,7 @@ class IndexTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
         root = Path(self.dir.name)
-        (root / "python" / "mojolearn").mkdir(parents=True)
+        (root / "bindings" / "mojolearn").mkdir(parents=True)
         self.index = mds.DoorIndex(root, files={"bindings/door.mojo": DOOR, "bindings/helper.mojo": HELPER},
                                    workers=1, python_tables={})
 

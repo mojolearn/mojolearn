@@ -5,7 +5,7 @@ ROOT=Path(__file__).resolve().parents[1]
 
 
 def test_transformer_session_public_methods_are_single_native_connections():
-    tree=ast.parse((ROOT/'python/mojolearn/_transformer_impl.py').read_text())
+    tree=ast.parse((ROOT/'bindings/mojolearn/_transformer_impl.py').read_text())
     cls=next(node for node in tree.body if isinstance(node,ast.ClassDef) and node.name=='TransformerDecodeSession')
     methods={node.name:node for node in cls.body if isinstance(node,ast.FunctionDef)}
     for name in ('__init__','step','forward','sync_state','load_state','close','discard','state','is_open','__enter__','__exit__','__repr__','__del__'):
@@ -34,7 +34,7 @@ def test_native_session_owner_preserves_cpu_copies_gpu_provider_and_cleanup():
     # split; the tokenizer host keeps a native refusal under the name.
     assert 'transformer_decode_native_c, "transformer_decode_native_call"' in (ROOT/'bindings/_mojolearn_runtime_neural_host.mojo').read_text()
     assert 'runtime_classical_unavailable_c, "transformer_decode_native_call"' in (ROOT/'bindings/_mojolearn_tokenizer_host.mojo').read_text()
-    assert '"transformer_session_class": TransformerDecodeSession' in (ROOT/'python/mojolearn/models/causal_lm.py').read_text()
+    assert '"transformer_session_class": TransformerDecodeSession' in (ROOT/'bindings/mojolearn/models/causal_lm.py').read_text()
 
 
 def test_resident_whole_model_uses_original_run_and_atomic_group_reservation():

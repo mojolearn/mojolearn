@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def discover():
-    return [p.stem for p in inventory(ROOT / 'python/mojolearn/tests')['gates']]
+    return [p.stem for p in inventory(ROOT / 'bindings/mojolearn/tests')['gates']]
 
 
 
@@ -27,7 +27,7 @@ BACKENDS = frozenset(('cpu', 'metal', 'cuda', 'hip'))
 
 def gate_backends(name):
     """Read literal scope without importing a test or initializing a device."""
-    path = ROOT / 'python/mojolearn/tests' / (name + '.py')
+    path = ROOT / 'bindings/mojolearn/tests' / (name + '.py')
     tree = ast.parse(path.read_text())
     declarations = [node.value for node in tree.body if isinstance(node, ast.Assign)
                     and any(isinstance(t, ast.Name) and t.id == 'GATE_BACKENDS' for t in node.targets)]
@@ -96,12 +96,12 @@ def main(argv=None):
     print(f'Gate logs and summary: {out}', flush=True)
     env = dict(os.environ, MOJOLEARN_NUMERIC_MODE='identical', MOJOLEARN_LINALG_GATE_FULL='1')
     if not args.installed:
-        env['PYTHONPATH'] = str(ROOT / 'python') + os.pathsep + env.get('PYTHONPATH', '')
+        env['PYTHONPATH'] = str(ROOT / 'bindings') + os.pathsep + env.get('PYTHONPATH', '')
     elif args.backend == 'cpu':
         ap.error('--installed currently requires a device backend; CPU package staging is separate')
     if args.backend == 'cpu':
         try:
-            package, host = identity_iterate.cpu_package(out, args.host_dir or env.get('MOJOLEARN_HOST_DIR') or ROOT / 'python/mojolearn/host')
+            package, host = identity_iterate.cpu_package(out, args.host_dir or env.get('MOJOLEARN_HOST_DIR') or ROOT / 'bindings/mojolearn/host')
         except ValueError as exc:
             ap.error(str(exc))
         env['PYTHONPATH'] = str(package) + os.pathsep + env['PYTHONPATH']
@@ -140,7 +140,7 @@ def main(argv=None):
     if args.installed:
         attach = (
             'import importlib.util,pathlib,sys,mojolearn\n'
-            f'root=pathlib.Path({str(ROOT / "python/mojolearn/tests")!r})\n'
+            f'root=pathlib.Path({str(ROOT / "bindings/mojolearn/tests")!r})\n'
             'runtime=pathlib.Path(mojolearn.__file__).resolve()\n'
             'if root.parent.resolve() in runtime.parents: raise SystemExit("refusing source runtime")\n'
             'print("Installed runtime:", runtime, flush=True)\n'

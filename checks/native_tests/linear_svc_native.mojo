@@ -249,7 +249,7 @@ def test_fixtures() raises:
 
 
 # ---- class_weight x sample_weight (lane py2mojo-D6, 2026-11-22) ----
-# Ported from python/mojolearn/tests/test_linear_svc_native_boundary.py
+# Ported from bindings/mojolearn/tests/test_linear_svc_native_boundary.py
 # `test_sample_and_dictionary_weights_keep_existing_multiply_objective`: LinearSVC(C=2, class_weight={-5: 1, 9: 3},
 # tol=1e-6, max_iter=200), penalty_normalized False, on the eight unit points with sample_weight 2. The row weights
 # are composed as the door composes them (bindings/svc_linear_boundary_unpack.mojo `_qn_row_weights`: the class-weight

@@ -271,7 +271,7 @@ SEED = 7
 ADAMW = {"lr": 1e-3, "betas": (0.9, 0.999), "eps": 1e-8, "weight_decay": 0.01}
 #: The AdamW flags that change the update and that ours' trainers fix by implementation (preflight-smoke,
 #: 2026-10-14). Ours' record carries them; the torch arm passes the same values explicitly and its read-back
-#: is compared. Source-reviewed: python/mojolearn/_training_impl.py AdamW (_KIND_ADAMW: decoupled decay
+#: is compared. Source-reviewed: bindings/mojolearn/_training_impl.py AdamW (_KIND_ADAMW: decoupled decay
 #: p*(1-lr*wd); amsgrad unsupported, raises TypeError; maximize default False, and the trainers
 #: (LanguageModelTrainer) never pass it).
 OURS_ADAMW_SEMANTICS = {"amsgrad": False, "maximize": False, "decoupled_weight_decay": True}
@@ -1226,7 +1226,7 @@ def byte_stream():
     if not roots:
         # Opponent-only environments need the byte fixture, not our GPU binding.
         # Use this checkout's frozen sources and retain their hash/provenance.
-        checkout = os.path.join(REPO, "python", "mojolearn")
+        checkout = os.path.join(REPO, "bindings", "mojolearn")
         if not os.path.isfile(os.path.join(checkout, "__init__.py")):
             raise SystemExit("bench_board_neural: no installed or checkout mojolearn byte corpus in %s" % sys.executable)
         roots = [checkout]
@@ -1998,7 +1998,7 @@ def arch_readback(model, values):
 def ours_lm_arch(config, profile):
     """Ours' LM architecture from the ByteLanguageModelConfig fields the trainer holds (`config`, a
     ByteLanguageModelConfig.to_dict()) and its native profile name. Ours' parameter registry holds a separate
-    lm_head (untied; python/mojolearn/_byte_lm_config.py parameter_names) and the profile names its parameter
+    lm_head (untied; bindings/mojolearn/_byte_lm_config.py parameter_names) and the profile names its parameter
     precision."""
     # smoke-fixes (2026-10-14; neural/lm-forward, lm-train-step: "config_readback is '{"d_model": null, ...}'"):
     # run_metadata()['config'] is the OPTIMIZER configuration (kind, lr, beta1, ...; _byte_lm_impl.py
@@ -2015,7 +2015,7 @@ def ours_lm_arch(config, profile):
 
 def ours_lm_held_shape(trainer):
     """The model dimensions a LanguageModelTrainer actually holds, decoded by the library's own
-    `state_shape` (python/mojolearn/_byte_lm_config.py state_shape: the state's 'model_shape', or the
+    `state_shape` (bindings/mojolearn/_byte_lm_config.py state_shape: the state's 'model_shape', or the
     default ByteLanguageModelConfig when the state carries none; the same decoder its state validation
     uses, _byte_lm_impl.py _validate_state). Reads host metadata only: no device download."""
     import importlib
@@ -2548,7 +2548,7 @@ def _ours_sequential(ml, lane):
     ag-board-twins (2026-10-19): the earlier helper (lane ag-bench, written while the class was absent)
     called add("linear", fan_in, fan_out), which Sequential.add reads as units=fan_in, bias=fan_out, and
     compile(betas=...), which Sequential.compile does not take (beta1, beta2): tape-user-model refused on
-    every box. This one speaks the class's own signatures (python/mojolearn/_x_sequence_model.py)."""
+    every box. This one speaks the class's own signatures (bindings/mojolearn/_x_sequence_model.py)."""
     Seq = getattr(ml, "Sequential", None)
     if Seq is None:
         raise ImportError("REFUSED: %s races mojolearn.Sequential, the model-description API over the autograd "
@@ -5872,7 +5872,7 @@ def _worker_env(arm):
         # ours-fast fast; ours the board's mode (identical, or fast on a fast-only board off Apple)
         env["MOJOLEARN_NUMERIC_MODE"] = ctd.ours_arm_mode(arm)
         if os.environ.get("MOJOLEARN_BENCH_INSTALLED", "0").strip() in ("", "0"):
-            tree = os.path.join(REPO, "python")
+            tree = os.path.join(REPO, "bindings")
             env["PYTHONPATH"] = tree + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
     return env
 

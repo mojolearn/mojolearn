@@ -15,7 +15,7 @@ unset MACOSX_DEPLOYMENT_TARGET
 # TWO TIERS: IDENTICAL (the default, bitwise across vendors) or FAST (per-vendor speed, same quality, no bit promise).
 mode=${MOJOLEARN_NUMERIC_MODE:-identical}
 mode_flags=""
-outdir=python/mojolearn
+outdir=bindings/mojolearn
 case "$mode" in
     fast) expected=0 ;;
     identical) expected=1; mode_flags="-D MOJOLEARN_NUMERIC_IDENTICAL=1"; outdir=$outdir/identical ;;

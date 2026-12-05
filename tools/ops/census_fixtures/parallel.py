@@ -4,7 +4,7 @@ parallel_gaussian_process, parallel_graph, parallel_model_selection, parallel_pr
 parallel_neighbors_reference, parallel_ivf).
 
 Testing tools, never product (tools/ops/python_frames_census.py, fixture units). The shapes follow
-python/mojolearn/tests/test_parallel_public_drivers.py, cut to a few dozen rows. Devices are (0, 1): two workers.
+bindings/mojolearn/tests/test_parallel_public_drivers.py, cut to a few dozen rows. Devices are (0, 1): two workers.
 
 Two routes exist on a CPU-only wheel (bindings/parallel_public_native_door.mojo, bindings/parallel_plan_door.mojo):
   * shard / forecast / fold-process routes (fit_forest, transform_rbf_sampler, the forecasting drivers, the GP

@@ -250,7 +250,7 @@ def test_tampered_or_failed_cache_entry_is_never_reused(repo, tmp_path):
 
 def test_partial_selection_never_replaces_complete_index(repo, tmp_path):
     value = plan(repo, tmp_path, selection=["trees"])
-    index = write(repo, "python/mojolearn/identical/_mojolearn_merged.json", '{"files":{"old.so":[]}}')
+    index = write(repo, "bindings/mojolearn/identical/_mojolearn_merged.json", '{"files":{"old.so":[]}}')
     original = index.read_bytes()
     cache_row(tmp_path / "cache", value["groups"][0])
     result = dev.activate(value, repo, tmp_path / "cache")
@@ -263,7 +263,7 @@ def test_partial_selection_never_replaces_complete_index(repo, tmp_path):
 def test_activation_stages_complete_immutable_set_and_keeps_release_bytes(repo, tmp_path):
     value = plan(repo, tmp_path)
     cache_plan(tmp_path / "cache", value)
-    release = write(repo, "python/mojolearn/identical/_mojolearn_native.so", "old-release-bytes")
+    release = write(repo, "bindings/mojolearn/identical/_mojolearn_native.so", "old-release-bytes")
     result = dev.activate(value, repo, tmp_path / "cache")
     assert result["state"] == "activated"
     directory = release.parent
@@ -283,10 +283,10 @@ def test_activation_stages_complete_immutable_set_and_keeps_release_bytes(repo, 
 def test_member_override_refused_before_index_publication(repo, tmp_path):
     value = plan(repo, tmp_path)
     cache_plan(tmp_path / "cache", value)
-    write(repo, f"python/mojolearn/identical/{A}.so", "override")
+    write(repo, f"bindings/mojolearn/identical/{A}.so", "override")
     with pytest.raises(dev.BuildError, match="shadow"):
         dev.activate(value, repo, tmp_path / "cache")
-    assert not (repo / "python/mojolearn/identical/_mojolearn_merged.json").exists()
+    assert not (repo / "bindings/mojolearn/identical/_mojolearn_merged.json").exists()
 
 
 def test_compile_failure_and_source_change_do_not_enter_cache(repo, tmp_path, monkeypatch):
@@ -327,7 +327,7 @@ def test_unrelated_writes_during_compile_do_not_trip_the_input_guard(repo, tmp_p
         write(repo, "tokenizer/tools/generate.py.swp", "editor swap")
         write(repo, "tokenizer/tools/.DS_Store", "finder")
         write(repo, "notes/README.txt", "not an input")
-        write(repo, "python/mojolearn/identical/_mojolearn_merged.json", "{}")
+        write(repo, "bindings/mojolearn/identical/_mojolearn_merged.json", "{}")
         write(repo, "unrelated/never_imported.mojo", "comptime other = 2\n")
         (evidence / "sibling-receipt.json").write_text("{}")
         shared = repo / "core/shared.mojo"
@@ -605,7 +605,7 @@ def test_main_cancellation_scope_covers_workers_and_preserves_indexes(repo, tmp_
     monkeypatch.setattr(dev.build_process, "cancellation_scope", scope)
     monkeypatch.setattr(dev.build_process, "cancel_active", lambda: cancelled.append(True))
     monkeypatch.setattr(dev, "compile_group", interrupted)
-    index = write(repo, "python/mojolearn/identical/_mojolearn_merged.json", "previous-index")
+    index = write(repo, "bindings/mojolearn/identical/_mojolearn_merged.json", "previous-index")
     evidence = tmp_path / "evidence"
     assert dev.main(["build", "--sets", "identical", "--cache", str(tmp_path / "cache"),
                      "--evidence", str(evidence)]) == 130
@@ -624,7 +624,7 @@ def test_main_passes_measured_guard_budget_and_retains_compile_attempt_count(rep
         return 124
 
     monkeypatch.setattr(dev, "run_logged", guarded_failure)
-    index = write(repo, "python/mojolearn/identical/_mojolearn_merged.json", "previous-index")
+    index = write(repo, "bindings/mojolearn/identical/_mojolearn_merged.json", "previous-index")
     evidence = tmp_path / "evidence"
     assert dev.main(["build", "--sets", "identical", "--cache", str(tmp_path / "cache"),
                      "--evidence", str(evidence), "--jobs", "2", "--memory-per-job-gib", "30",
@@ -656,7 +656,7 @@ def test_main_refuses_unbounded_controls_before_starting_compiler(repo, tmp_path
 def test_activation_waits_for_all_existing_index_locks_before_writing(repo, tmp_path, monkeypatch):
     value = dev.make_plan(repo, tmp_path / "cache", ["identical", "host"], ENV, facts=FACTS, plat="linux")
     cache_plan(tmp_path / "cache", value)
-    indexes = [write(repo, f"python/mojolearn/{mode}/_mojolearn_merged.json", "previous-index")
+    indexes = [write(repo, f"bindings/mojolearn/{mode}/_mojolearn_merged.json", "previous-index")
                for mode in ("identical", "host")]
     seen = []
 
@@ -788,7 +788,7 @@ def test_return_to_release_index_removes_development_metadata(repo, tmp_path):
 def fake_c_compiler(calls, data=b"\x7fELF portable math"):
     def compiler(command, root, env, log):
         calls.append(command)
-        assert "stage.build" in command[3]  # packaging/portable_math/stage.py build()
+        assert "stage.build" in command[3]  # bindings/portable_math/stage.py build()
         Path(command[-2]).write_bytes(data)
         return 0
     return compiler
@@ -807,7 +807,7 @@ def test_portable_math_is_keyed_built_once_and_reused(repo, tmp_path, monkeypatc
     assert plan(repo, tmp_path)["support"][0]["action"] == "reuse"
     # Its inputs are the C source, the constants, stage.py and the C compiler;
     # none of them is a group input, and no group input moves it.
-    write(repo, "packaging/portable_math/portable_math.c", "/* repaired */\n")
+    write(repo, "bindings/portable_math/portable_math.c", "/* repaired */\n")
     edited = plan(repo, tmp_path)
     assert edited["support"][0]["key"] != row["key"] and changed(first, edited) == set()
     monkeypatch.setattr(dev, "c_toolchain_facts", lambda *_: dict(C_FACTS, sha256="other-cc"))
@@ -822,7 +822,7 @@ def test_portable_math_source_edit_during_build_is_refused(repo, tmp_path, monke
     calls = []
     def editing(command, *rest):
         fake_c_compiler(calls)(command, *rest)
-        write(repo, "packaging/portable_math/powers_of_ten.h", "/* edited */\n")
+        write(repo, "bindings/portable_math/powers_of_ten.h", "/* edited */\n")
         return 0
     monkeypatch.setattr(dev, "run_logged", editing)
     result = dev.build_support(row, repo, tmp_path / "cache", ENV, tmp_path / "evidence")
@@ -835,11 +835,11 @@ def test_activation_refuses_without_portable_math_and_installs_it(repo, tmp_path
     value = plan(repo, tmp_path)
     for row in value["groups"]:
         cache_row(tmp_path / "cache", row)
-    index = write(repo, "python/mojolearn/identical/_mojolearn_merged.json", "previous-index")
+    index = write(repo, "bindings/mojolearn/identical/_mojolearn_merged.json", "previous-index")
     result = dev.activate(value, repo, tmp_path / "cache")
     assert result["state"] == "incomplete" and result["missing"] == ["support:portable_math"]
     assert index.read_text() == "previous-index"
-    library = repo / "python/mojolearn/.libs/libMojolearnMath.so"
+    library = repo / "bindings/mojolearn/.libs/libMojolearnMath.so"
     assert not library.exists()
     cache_row(tmp_path / "cache", value["support"][0], b"portable-math-bytes")
     result = dev.activate(value, repo, tmp_path / "cache")
@@ -873,7 +873,7 @@ def test_main_builds_portable_math_after_groups_and_activates_host(repo, tmp_pat
                      "--evidence", str(evidence)]) == 0
     report = json.loads((evidence / "result.json").read_text())
     assert report["state"] == "activated" and report["compile_attempts"] == 1 and len(calls) == 1
-    assert (repo / "python/mojolearn/.libs/libMojolearnMath.so").is_file()
+    assert (repo / "bindings/mojolearn/.libs/libMojolearnMath.so").is_file()
 
 
 GIB = 2 ** 30
@@ -1327,7 +1327,7 @@ def release_plan(repo, tmp_path, env=None, **kwargs):
 
 
 def wheel_key(repo, tmp_path, mode, stem, **release_env):
-    """The key packaging/macos/build_release_wheel.sh computes for one group under
+    """The key bindings/macos/build_release_wheel.sh computes for one group under
     tools/release.py step_macos_build and tools/mac_slot.py run, spelled out here
     independently of bincache.macos_merged_group."""
     env = dict({"MOJOLEARN_BINCACHE_DIR": str(tmp_path / "release/macos-bincache"),
@@ -1337,13 +1337,13 @@ def wheel_key(repo, tmp_path, mode, stem, **release_env):
                 "MOJOLEARN_MERGED_KEY": "f" * 64, "MOJOLEARN_SLOT_TOKEN": "slot-token",
                 "MOJOLEARN_BINCACHE_SEED_DIRS": str(tmp_path / "mac")}, **release_env)
     if mode == "host":
-        kind, output = "host", f"python/mojolearn/host/{stem}.so"
+        kind, output = "host", f"bindings/mojolearn/host/{stem}.so"
         env.pop("MOJOLEARN_GPU_ARCHS", None)
         env.pop("MOJOLEARN_HOST_OUTDIR", None)
         env.pop("MOJOLEARN_APPLE_ACCELERATOR", None)
         env.update(MOJOLEARN_NUMERIC_MODE="identical", MOJOLEARN_TARGET_COLUMN="cpu")
     else:
-        kind, output = "gpu", f"python/mojolearn/{mode}/{stem}.so"
+        kind, output = "gpu", f"bindings/mojolearn/{mode}/{stem}.so"
         env["MOJOLEARN_NUMERIC_MODE"] = mode
     env.update(MOJOLEARN_BINCACHE_OUTPUTS=output, MOJOLEARN_BINCACHE_SHELL="sh")
     return bincache.key_of(bincache.local_fields(repo, repo / "bindings/merged_build.sh",
@@ -1414,18 +1414,18 @@ def test_cached_release_groups_plan_as_reuse_and_activation_indexes_each_set(mac
     assert again["counts"]["reuse"] == 3
     for row in again["support"]:
         cache_row(tmp_path / "cache", row)
-    stale = write(mac, "python/mojolearn/identical/_mojolearn_native.so", "other bytes")
+    stale = write(mac, "bindings/mojolearn/identical/_mojolearn_native.so", "other bytes")
     assert dev.activate_release(again, mac, tmp_path / "cache")["missing"] == ["identical:_mojolearn_native"]
     release_outputs(mac, value)
     assert stale.read_text() == "release-bytes_mojolearn_native"
     result = dev.activate_release(again, mac, tmp_path / "cache")
     assert result["state"] == "activated" and result["activated"] == ["host", "identical"]
-    index = json.loads((mac / "python/mojolearn/identical/_mojolearn_merged.json").read_text())
+    index = json.loads((mac / "bindings/mojolearn/identical/_mojolearn_merged.json").read_text())
     assert index == {"format": merged.INDEX_FORMAT,
                      "files": {"_mojolearn_native.so": [A, BYTE], "_mojolearn_native_m1.so": [B]}}
-    host = json.loads((mac / "python/mojolearn/host/_mojolearn_merged.json").read_text())
+    host = json.loads((mac / "bindings/mojolearn/host/_mojolearn_merged.json").read_text())
     assert host["files"] == {"_mojolearn_native_host.so": [HOST]}
-    write(mac, f"python/mojolearn/identical/{A}.so", "a shadowing per-binding file")
+    write(mac, f"bindings/mojolearn/identical/{A}.so", "a shadowing per-binding file")
     with pytest.raises(dev.BuildError, match="shadow"):
         dev.activate_release(again, mac, tmp_path / "cache")
 

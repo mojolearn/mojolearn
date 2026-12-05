@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-# UNPACK part of the GaussianMixture (python/mojolearn/mixture.py) and
-# BayesianGaussianMixture (python/mojolearn/_expansion_cluster.py) door: the
+# UNPACK part of the GaussianMixture (bindings/mojolearn/mixture.py) and
+# BayesianGaussianMixture (bindings/mojolearn/_expansion_cluster.py) door: the
 # Python reads. Model settings and fitted state are read here, once per
 # operation and in the order the Python methods refused them, into typed
 # values (`GmmFitSettings`, `BgmmEntryFit`, the scoring requests); the public

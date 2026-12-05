@@ -112,12 +112,12 @@ build() {  # <script> <so>
 }
 build build.sh _mojolearn.so
 build build_gbdt.sh _mojolearn_gbdt.so
-ls -la python/mojolearn/identical/ > "$OUT/builds.txt" 2>&1
+ls -la bindings/mojolearn/identical/ > "$OUT/builds.txt" 2>&1
 
 # The mode/vendor readback the harness itself refuses without, checked here so
 # a failure is one line rather than a dead cell.
 imp() {
-    MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$ROOT/python" timeout -k 10 300 $PY -c \
+    MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$ROOT/bindings" timeout -k 10 300 $PY -c \
 "import mojolearn
 m = mojolearn.GradientBoosting()
 b = m._bind('_mojolearn_gbdt')
@@ -156,7 +156,7 @@ fi
 # process is a known way to lose a box. Before every timed cell.
 probe() {  # <stage>
     MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_STAGE_TIMES=1 \
-        PYTHONPATH="$ROOT/python" timeout -k 30 1800 $PY -u tools/criteo_reach_probe.py \
+        PYTHONPATH="$ROOT/bindings" timeout -k 30 1800 $PY -u tools/criteo_reach_probe.py \
         --stage "$1" > "$OUT/probe/$1.log" 2>&1
     status "probe.$1" $?
     grep -E '^PROBE' "$OUT/probe/$1.log" | head -40
@@ -176,7 +176,7 @@ cell() {  # <lane>
     MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_SPEED_EXPECTED_VENDOR=cuda \
         MOJOLEARN_SPEED_SIZE=shipped MOJOLEARN_SPEED_ROUNDS=3 \
         MOJOLEARN_SPEED_BUDGET_S=1500 MOJOLEARN_SPEED_DEADLINE_S=3300 \
-        PYTHONPATH="$ROOT/python" \
+        PYTHONPATH="$ROOT/bindings" \
         timeout -k 30 3600 $PY -u bench/speed/forest_speed_arm.py \
         --lane "$_lane" --dataset criteo --rows 1000000 \
         > "$OUT/speed/$_lane.log" 2>&1
@@ -192,7 +192,7 @@ cell gbdt-lossguide
 # declared and withheld, alternating in one process. This is the 2634 question
 # on the only dataset that can ask it.
 MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_SPEED_EXPECTED_VENDOR=cuda \
-    PYTHONPATH="$ROOT/python" timeout -k 30 3000 $PY -u tools/criteo_ours_cat_ab.py \
+    PYTHONPATH="$ROOT/bindings" timeout -k 30 3000 $PY -u tools/criteo_ours_cat_ab.py \
     > "$OUT/ours_cat_ab.log" 2>&1
 status ours_cat_ab $?
 grep -E '^CATAB' "$OUT/ours_cat_ab.log"

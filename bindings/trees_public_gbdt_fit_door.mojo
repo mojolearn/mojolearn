@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# `GradientBoosting.fit` in one native call (python/mojolearn/ensemble.py):
+# `GradientBoosting.fit` in one native call (bindings/mojolearn/ensemble.py):
 # the input layout choice (row-major for a FAST Apple binding with the device
 # quantizer, else column-major), the target and class checks with their
 # wording, the feature flags, the sample weights, the eval set, the

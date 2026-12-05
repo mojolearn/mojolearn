@@ -42,7 +42,7 @@
 #
 # --parallel default: every core, lowered to 0.8 * MemAvailable / BISECT_GIB_PER_COMPILE (default 3; one compile of
 # the group peaks near 2.5 GiB), at most the candidate count. The chosen count and its reason go to <out>/summary.txt.
-# <out>/load.tsv: one sample per minute (the allocation's busy cores from python/mojolearn/_allocation.py usage, cores, MemAvailable, candidates running).
+# <out>/load.tsv: one sample per minute (the allocation's busy cores from bindings/mojolearn/_allocation.py usage, cores, MemAvailable, candidates running).
 #
 # HISTORY MODE (--history <dir>): one candidate per first-parent commit C from --base (index 0) to --head. The tree
 # is this checkout (it must be --head's tree) with every path of `git diff --name-only <base> <head>` that matches
@@ -310,7 +310,7 @@ else {
 } > "$PLAN"; fi
 NCAND=$(wc -l < "$PLAN" | tr -d ' ')
 
-CORES=$(python3 -I "$ROOT/python/mojolearn/_allocation.py" cores 2> /dev/null || nproc 2> /dev/null || sysctl -n hw.ncpu)   # the allocation (rel-fix-3)
+CORES=$(python3 -I "$ROOT/bindings/mojolearn/_allocation.py" cores 2> /dev/null || nproc 2> /dev/null || sysctl -n hw.ncpu)   # the allocation (rel-fix-3)
 GIB=${BISECT_GIB_PER_COMPILE:-3}
 if [ -z "$PARALLEL" ]; then
     PARALLEL=$CORES REASON="every core ($CORES)"
@@ -406,10 +406,10 @@ elif [ ! -f "$BASED/.ready" ]; then
 fi
 
 # the busy-cores sampler, one sample per minute: the allocation's own CPU time per wall second
-# (python/mojolearn/_allocation.py `usage`: the cgroup v2/v1 counter, else /proc/stat on a bare host; rel-fix-3, it
+# (bindings/mojolearn/_allocation.py `usage`: the cgroup v2/v1 counter, else /proc/stat on a bare host; rel-fix-3, it
 # was the host's /proc/stat busy share times $CORES)
 sample_load() {
-    local ap="$ROOT/python/mojolearn/_allocation.py" a b
+    local ap="$ROOT/bindings/mojolearn/_allocation.py" a b
     [ -f "$OUT/load.tsv" ] || printf 'utc\tbusy_cores\tcores\tmem_available_kib\trunning\n' > "$OUT/load.tsv"
     a=$(python3 -I "$ap" usage 2> /dev/null)
     while :; do
@@ -506,7 +506,7 @@ run_candidate() {  # $1 id, $2 label, $3 revert set
         label="$label [patches $(awk -F'\t' 'NR > 1 && $4 == "applied" { a++ } NR > 1 { n++ } END { printf "%d/%d", a, n }' "$OUT/cand/$id.patches.tsv")]"
     fi
     t0=$(date +%s)
-    ( cd "$wt" && MOJOLEARN_COMPILE_JOBS=1 PYTHONPATH="$wt/python" "$PY" tools/development_build.py build \
+    ( cd "$wt" && MOJOLEARN_COMPILE_JOBS=1 PYTHONPATH="$wt/bindings" "$PY" tools/development_build.py build \
         --sets "$SET" --group "$GROUP" --parallel 1 --stall-seconds "$STALL" --group-seconds "$DEADLINE" \
         --cache "$WORK/cache/$id" --evidence "$ev" --json "$OUT/cand/$id.json" --layout development ) >> "$OUT/cand/$id.log" 2>&1
     rc=$?

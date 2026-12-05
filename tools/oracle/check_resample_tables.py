@@ -4,7 +4,7 @@
 names the native entry accepts to the codes the native statistics and intervals use. The tables are the public
 spelling of the native constants (`bootstrap(statistic='bca')` reaches the kernel as the code), so a table entry
 whose code is another constant's, a missing name or an extra one is a wrong statistic or a refusal everywhere. Read
-statically (`ast` over python/mojolearn/resample.py, a regular expression over the Mojo `comptime` lines; nothing is
+statically (`ast` over bindings/mojolearn/resample.py, a regular expression over the Mojo `comptime` lines; nothing is
 imported); exit 1 on a mismatch.
 
     python3 -I tools/oracle/check_resample_tables.py
@@ -36,7 +36,7 @@ TABLES = {
 
 
 def python_tables():
-    tree = ast.parse((ROOT / "python/mojolearn/resample.py").read_text())
+    tree = ast.parse((ROOT / "bindings/mojolearn/resample.py").read_text())
     out = {}
     for node in tree.body:
         if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
@@ -60,7 +60,7 @@ def main():
     bad = []
     for name, (path, prefix, count_name) in TABLES.items():
         if name not in tables:
-            bad.append(f"{name}: not assigned at module level in python/mojolearn/resample.py")
+            bad.append(f"{name}: not assigned at module level in bindings/mojolearn/resample.py")
             continue
         consts = mojo_constants(path, prefix)
         count = consts.pop(count_name, None) if count_name else None

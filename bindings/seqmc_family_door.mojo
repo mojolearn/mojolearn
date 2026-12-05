@@ -15,7 +15,7 @@ from bindings.seqmc_hmm_door import seqmc_hmm_fit, seqmc_hmm_infer
 from bindings.seqmc_pf_door import seqmc_pf_filter
 from bindings.family_python_error_pack import family_python_error as seqmc_python_error  # the one body
 
-#: The operation words of `x_seqmc_call(op, args, context)`; python/mojolearn/_seqmc_door.py spells the same numbers.
+#: The operation words of `x_seqmc_call(op, args, context)`; bindings/mojolearn/_seqmc_door.py spells the same numbers.
 comptime SEQ_OP_HMM_FIT = 0
 comptime SEQ_OP_HMM_INFER = 1
 comptime SEQ_OP_PF_FILTER = 2

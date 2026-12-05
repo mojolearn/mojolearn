@@ -28,9 +28,9 @@ THE IDENTITY OF A BINDING is everything that can reach its bytes:
   * the build flags the release scripts export for that binding (numeric
     mode, accelerator target, kernel column, CPU baseline, compiler workers);
   * the builder scripts that drive the compile and stage the result
-    (packaging/linux/build_sets.sh, stage_libs.py, tools/release061_remote_build.sh,
+    (bindings/linux/build_sets.sh, stage_libs.py, tools/release061_remote_build.sh,
     tools/linux_surface_qualification.sh; on macOS build_release_wheel.sh,
-    stage_dylibs.py and python/setup.py), each read through THIS binding's
+    stage_dylibs.py and bindings/setup.py), each read through THIS binding's
     view (BUILDER_RULE below: the binding lists reduced to this binding's
     own membership, comments out where unambiguous, every other byte kept),
     so another binding joining a list does not rebuild this one;
@@ -95,7 +95,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
-sys.path.insert(0, str(ROOT / "packaging" / "linux"))
+sys.path.insert(0, str(ROOT / "bindings" / "linux"))
 import bincache  # noqa: E402
 import fast_only_modules  # noqa: E402
 import stage_libs  # noqa: E402
@@ -122,7 +122,7 @@ REUSE_SCHEMA = "mojolearn.linux.reused-bindings.v1"
 LINUX = "linux-64"
 MACOS = "osx-arm64"
 #: The Linux release sets: native sm_89, the PTX slot sm_80 (Andrew 2026-10-10: PTX is a
-#: normal target; no flag) and gfx942 (python/mojolearn/gpu_plugins.py; sm_90a out from 0.8.38: PyPI 100 MiB limit).
+#: normal target; no flag) and gfx942 (bindings/mojolearn/gpu_plugins.py; sm_90a out from 0.8.38: PyPI 100 MiB limit).
 #: PTX ships in its own exactly pinned wheel, under the per-file upload limit.
 LINUX_SETS = (("cuda", "sm_89"), ("cuda", "sm_80"), ("hip", "gfx942"))
 #: THE PTX SET REUSES PER BINDING LIKE EVERY OTHER SET (lane ptx-reuse, 2026-11-01).
@@ -131,7 +131,7 @@ LINUX_SETS = (("cuda", "sm_89"), ("cuda", "sm_80"), ("hip", "gfx942"))
 #: PTX_BASELINE.json cover the set (a reused merged file must reproduce, as on
 #: sm_89). When NO PTX binding builds, no leg runs and the set is the published
 #: one, whose PTX_BASELINE.json binds the old source commit; it is rebound for
-#: this release (packaging/linux/ptx_reuse.rebind_manifest) from the ORIGINAL
+#: this release (bindings/linux/ptx_reuse.rebind_manifest) from the ORIGINAL
 #: build proof, PTX_BASELINE.json and stage manifest of the leg that built the
 #: published bytes. The plan reuses the set that way only when that proof is
 #: retained (ptx_proof_source: the release record's ptx-proof/, written by every
@@ -154,11 +154,11 @@ HOST_LEG = ("cuda", "sm_89")
 ALL_LINUX_SETS = LINUX_SETS
 #: OPT-IN LINUX SETS (lane amd-gfx950-1, 2026-11-28): built only when a measurement build names them in --targets
 #: (scope_linux_sets), never by default, never by a release (Release refuses a scoped LINUX_SETS). hip/gfx950 is
-#: the MI350X/MI355X: a registered optional mojolearn-amd architecture (python/mojolearn/gpu_plugins.py), packed in
+#: the MI350X/MI355X: a registered optional mojolearn-amd architecture (bindings/mojolearn/gpu_plugins.py), packed in
 #: the same wheel beside gfx942 (whose slot it needs: a vendor is built whole). No gfx950 device has run a set yet,
 #: so no default includes it; it becomes a default only after an installed run and the verify on an MI350.
 OPTIONAL_LINUX_SETS = (("hip", "gfx950"),)
-#: The vendor wheel each vendor's sets pack into (python/mojolearn/gpu_plugins.py PLUGINS).
+#: The vendor wheel each vendor's sets pack into (bindings/mojolearn/gpu_plugins.py PLUGINS).
 SET_WHEELS = {"cuda": "nvidia", "hip": "amd"}
 
 
@@ -169,7 +169,7 @@ def scope_linux_sets(targets):
     another vendor is packed. Empty TARGETS keeps every set. Returns the scoped tuple.
 
     A vendor is built whole or not at all: the nvidia wheel refuses to import, on an sm_89 device too, without its
-    PTX slot (python/mojolearn/_backend.py "is missing its PTX set" / "PTX slot metadata"), so sm_89,sm_80 is the
+    PTX slot (bindings/mojolearn/_backend.py "is missing its PTX set" / "PTX slot metadata"), so sm_89,sm_80 is the
     smallest NVIDIA set. The host-owner leg (HOST_LEG) is always in: it builds the core's host bindings.
     An OPTIONAL_LINUX_SETS arch (gfx950) is accepted only by name and needs its vendor's whole required set
     (gfx942): `--targets sm_89,sm_80,gfx942,gfx950`; it is placed after the required sets.
@@ -190,7 +190,7 @@ def scope_linux_sets(targets):
             raise SystemExit(
                 f"--targets {targets}: the {SET_WHEELS[vendor]} wheel needs every {vendor} set "
                 f"({','.join(a for _, a in sorted(whole))}); it refuses to import without its PTX slot "
-                f"(python/mojolearn/_backend.py), so the smallest NVIDIA set is sm_89,sm_80")
+                f"(bindings/mojolearn/_backend.py), so the smallest NVIDIA set is sm_89,sm_80")
     if HOST_LEG not in chosen:
         raise SystemExit(f"--targets {targets}: the host-owner set {HOST_LEG[1]} builds the core's host bindings "
                          "and must be in")
@@ -201,15 +201,15 @@ def scope_linux_sets(targets):
 def scoped_wheels():
     """The vendor wheels ('nvidia', 'amd') the current LINUX_SETS pack."""
     return [w for v, w in SET_WHEELS.items() if any(s[0] == v for s in LINUX_SETS)]
-LINUX_BUILDERS = ("packaging/native_library_sources.py", "packaging/linux/build_sets.sh", "packaging/linux/stage_libs.py",
+LINUX_BUILDERS = ("bindings/native_library_sources.py", "bindings/linux/build_sets.sh", "bindings/linux/stage_libs.py",
                   "tools/release061_remote_build.sh", "tools/linux_surface_qualification.sh",
-                  "packaging/linux/binding_timeout.sh", "packaging/linux/ptx_contract.py",
-                  "packaging/linux/cubin_contract.py", "tools/release_modes.py")
-MACOS_BUILDERS = ("packaging/native_library_sources.py", "packaging/macos/build_release_wheel.sh", "packaging/macos/stage_dylibs.py",
-                  "python/setup.py", "tools/release_modes.py")
-PORTABLE_MATH = "packaging/portable_math"
+                  "bindings/linux/binding_timeout.sh", "bindings/linux/ptx_contract.py",
+                  "bindings/linux/cubin_contract.py", "tools/release_modes.py")
+MACOS_BUILDERS = ("bindings/native_library_sources.py", "bindings/macos/build_release_wheel.sh", "bindings/macos/stage_dylibs.py",
+                  "bindings/setup.py", "tools/release_modes.py")
+PORTABLE_MATH = "bindings/portable_math"
 # Absent only in historical source trees; current staging imports this helper.
-OPTIONAL_BUILD_HELPERS = ("packaging/native_library_sources.py",)
+OPTIONAL_BUILD_HELPERS = ("bindings/native_library_sources.py",)
 GENERATORS = "tokenizer/tools"
 NVIDIA_IMAGE_RE = re.compile(r'LEG_IMAGE_NVIDIA="\$\{MOJOLEARN_GEMM_LEG_IMAGE_NVIDIA:-([^}]+)\}"')
 AMD_IMAGE_RE = re.compile(r"^IMAGE=(\S+)", re.M)
@@ -233,7 +233,7 @@ def digest_of(identity):
 
 
 def amd_compile_jobs(root=ROOT):
-    """The gfx sets' compiler workers, as packaging/linux/build_sets.sh picks
+    """The gfx sets' compiler workers, as bindings/linux/build_sets.sh picks
     them: MOJOLEARN_AMD_COMPILE_JOBS, else its AMD_COMPILE_JOBS_DEFAULT line
     (lane/amd-compile-speed, 2026-10-20). At the old value 1 every recorded
     identity is unchanged; another value is a new identity, so a release
@@ -242,7 +242,7 @@ def amd_compile_jobs(root=ROOT):
     if env:
         return env
     try:
-        text = (Path(root) / "packaging/linux/build_sets.sh").read_text()
+        text = (Path(root) / "bindings/linux/build_sets.sh").read_text()
     except OSError:
         return "1"
     m = re.search(r"^AMD_COMPILE_JOBS_DEFAULT=([0-9]+)$", text, re.M)
@@ -510,12 +510,12 @@ def builder_view(rel, data, members):
 # only compilation reuse, never reuse of differently processed CUDA bytes.
 CUDA_PHASE_START = '# ------------------------------------------- IDENTICAL PTX, ROUNDING PINNED\n'
 CUDA_PHASE_END = '# ------------------------------------------------- CPU ISA BASELINE\n'
-CUDA_PHASE_HELPERS = ('packaging/linux/ptx_contract.py', 'packaging/linux/cubin_contract.py')
+CUDA_PHASE_HELPERS = ('bindings/linux/ptx_contract.py', 'bindings/linux/cubin_contract.py')
 
 
 def linux_phase_builders(tree, identities):
     tree = Path(tree)
-    rel = 'packaging/linux/build_sets.sh'
+    rel = 'bindings/linux/build_sets.sh'
     text = (tree / rel).read_text()
     if text.count(CUDA_PHASE_START) != 1 or text.count(CUDA_PHASE_END) != 1:
         raise ValueError('unrecognized CUDA post-compilation boundary')
@@ -575,7 +575,7 @@ class Binding:
     @property
     def package_rel(self):
         """Where the macOS build script writes it (repo-relative)."""
-        return "python/" + self.archive_path
+        return "bindings/" + self.archive_path
 
     @property
     def set_key(self):
@@ -583,7 +583,7 @@ class Binding:
 
     def flags(self):
         """Exactly what tools/release061_remote_build.sh and
-        packaging/linux/build_sets.sh (Linux) or build_release_wheel.sh
+        bindings/linux/build_sets.sh (Linux) or build_release_wheel.sh
         (macOS) export around this binding's compile."""
         if self.target == LINUX:
             if self.host:
@@ -625,7 +625,7 @@ def wanted(name):
     return (name.endswith((".mojo", ".mojopkg")) or name.startswith(("bindings/", "tokenizer/", "packaging/"))
             or (name.startswith("tools/") and name.endswith(".sh"))
             or name in LINUX_BUILDERS + MACOS_BUILDERS
-            or name in ("pixi.toml", "pixi.lock", "python/setup.py",
+            or name in ("pixi.toml", "pixi.lock", "bindings/setup.py",
                         "tools/gen_archive_unicode.py", "tools/generated_sources.py"))
 
 
@@ -993,10 +993,10 @@ def previous_release(root=ROOT):
         return None
     rec = dict(version=linux["version"], record_dir=str(d), source_commit=(linux.get("light_smoke", {}).get("source_commit")
                                                   or linux.get("qualification_reuse", {}).get("source_commit")))
-    # "nvidia" and "amd": the split Linux plugins (python/mojolearn/gpu_plugins.py),
+    # "nvidia" and "amd": the split Linux plugins (bindings/mojolearn/gpu_plugins.py),
     # recorded beside the core's alpha-manifest-linux.json by a split release
     import runpy
-    registry = runpy.run_path(str(ROOT / "python/mojolearn/gpu_plugins.py"))
+    registry = runpy.run_path(str(ROOT / "bindings/mojolearn/gpu_plugins.py"))
     # "nvidia-ptx": the PTX wheel releases up to 0.8.65 published (read only; 2026-11-05 folded it into nvidia)
     for platform in ("linux", "macos", *(row["profile"] for row in registry["distribution_rows"]()), "nvidia-ptx"):
         try:
@@ -1039,7 +1039,7 @@ def version_tuple(v):
 
 def _platforms():
     import runpy
-    registry = runpy.run_path(str(ROOT / "python/mojolearn/gpu_plugins.py"))
+    registry = runpy.run_path(str(ROOT / "bindings/mojolearn/gpu_plugins.py"))
     # "nvidia-ptx": read only, from candidates up to 0.8.65 that published the PTX wheel (2026-11-05)
     return ("linux", "macos", *(row["profile"] for row in registry["distribution_rows"]()), "nvidia-ptx")
 
@@ -1456,7 +1456,7 @@ def apply_defines(rows, current, facts, readers, names, timed=None):
 
     TIMED SETS (`timed`, a set of (vendor, arch); tools/release.py candidate --timed-on, lane fx-build-tools
     2026-11-18): a B arm timed on some sets only (the NVIDIA L40S loads the native sm_89 set and never the PTX
-    slot sm_80, python/mojolearn/_backend.py "THE PTX SLOT") moves only the device rows of those sets; the device
+    slot sm_80, bindings/mojolearn/_backend.py "THE PTX SLOT") moves only the device rows of those sets; the device
     rows of every other set stay REUSE and ship the base's bytes, compiled without the define, so no leg runs
     for them (49 of the 112 d652a4b0a1 arm legs were sm_80 builds no A/B executed). Host rows always move: the
     host owner's host bindings ship in every set. The row's reason says it, and the plan records `timed_sets`.
@@ -1718,7 +1718,7 @@ def make_plan(commit, cache_dir, root=ROOT, host_toolchain=None, prev=None, buil
         view = dict(rows=rows, runtime=runtime)
         fam_map = release_families.load_at(commit, root)
         # THE PYTHON GLUE IS IN A FAMILY'S IDENTITY (lane family-groups-1, 2026-11-28): no binding identity reads a
-        # file under python/mojolearn, so a family whose glue changed since the source of the reused bytes keeps its
+        # file under bindings/mojolearn, so a family whose glue changed since the source of the reused bytes keeps its
         # binaries and records its lanes (release_families.python_glue; two `git ls-tree`, no file is read).
         glue = release_families.python_glue(fam_map, commit, (prev or {}).get("source_commit"), root)
         fam_plan = release_families.apply(view, fam=fam_map, rebuild_all=rebuild_all, python=glue)
@@ -2200,7 +2200,7 @@ def place_merged(z, members, payload, sdir, key, vendor, rows_here, group, reuse
         # 0.8.63 identity; the guard cannot tell that from build-CPU variance (docs/MODULAR_ASKS.md:207).
         # Either way the leg's build is the frozen source's: pack it, never the stale published copy. For a
         # host file this also keeps every set's host bytes equal to the host owner's build proof
-        # (packaging/linux/ptx_reuse.py); 0.8.64's sm_89 and sm_80 legs both rebuilt neural_host as b02d72c83e8e.
+        # (bindings/linux/ptx_reuse.py); 0.8.64's sm_89 and sm_80 legs both rebuilt neural_host as b02d72c83e8e.
         target.write_bytes(rebuilt_bytes)
         say(f"  NOTE {key} {target.name}: the leg's rebuild {rebuilt[:12]} differs from the published {got[:12]}; "
             "the leg's bytes (the frozen source) are packed")
@@ -2485,7 +2485,7 @@ def assemble_linux(plan, whl, legs, dest, say=print, leg_reuse=None, host_owner=
 
 def assemble_macos(plan, whl, dest, say=print):
     """The reused macOS bindings extracted from the published wheel into
-    dest/python/mojolearn/..., verified against the wheel's RECORD, and
+    dest/bindings/mojolearn/..., verified against the wheel's RECORD, and
     dest/macos-plan.json for build_release_wheel.sh: repo-relative output
     path -> {sha256, archive_path, release}."""
     prev = plan["previous"]
@@ -2514,9 +2514,9 @@ def assemble_macos(plan, whl, dest, say=print):
                                      "the macOS wheel in the merged layout (the default) or without a reuse plan")
                 raise SystemExit(f"release_reuse: {r['archive_path']} is not in the published macOS wheel's RECORD")
             # a plan row carries archive_path, not package_rel (Binding.package_rel
-            # is "python/" + archive_path, where build_release_wheel.sh writes it);
+            # is "bindings/" + archive_path, where build_release_wheel.sh writes it);
             # 0.8.19 was the first release to reuse a macOS binding and hit this
-            package_rel = r.get("package_rel") or "python/" + r["archive_path"]
+            package_rel = r.get("package_rel") or "bindings/" + r["archive_path"]
             got = extract_member(z, r["archive_path"], dest / package_rel, want)
             files[package_rel] = dict(sha256=got, archive_path=r["archive_path"], identity_digest=r.get("identity_digest"))
     doc = dict(schema="mojolearn.macos.reused-bindings.v1", from_release=dict(

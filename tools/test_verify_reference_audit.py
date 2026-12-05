@@ -59,7 +59,7 @@ def test_a_current_wheel_passes(tmp_path):
 
 
 def test_a_placeholder_card_is_refused(tmp_path):
-    placeholder = (ROOT / "python" / "mojolearn" / "reference_cards" / "kmeans.identical.fp32.v1.card").read_bytes()
+    placeholder = (ROOT / "bindings" / "mojolearn" / "reference_cards" / "kmeans.identical.fp32.v1.card").read_bytes()
     problems = A.audit(wheel(tmp_path, members(**{A.CARD: placeholder})))
     assert any("is the placeholder" in p for p in problems), problems
     problems = A.audit(wheel(tmp_path, members(**{A.CARD + ".PLACEHOLDER": b"# FILL-IN\n"})))

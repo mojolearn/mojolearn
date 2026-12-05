@@ -379,7 +379,7 @@ def neural_numerical_profile_binding() raises -> PythonObject:
 # lane calltable-xcnn (2026-11-11): UNPACK only. Each entry turns its Python
 # arguments into the plain words of `core/xcnn_entry_table.mojo` and runs
 # `x_cnn_run` (the body moved to x_cnn/entry_runs.mojo) with the GIL
-# released. They stay for the binding's Python surface (python/mojolearn/
+# released. They stay for the binding's Python surface (bindings/mojolearn/
 # _surface_cnn.py, the tools and tests that call them by name); the CNN layer
 # doors call the published native entry instead.
 

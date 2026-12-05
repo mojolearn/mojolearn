@@ -203,7 +203,7 @@ ALIASES = {
         "bandwidth": "bandwidth", "linkage": "linkage", "affinity": "affinity",
         "covariance_type": "covariance_type", "reg_covar": "reg_covar",
         "n_iter": "n_iter", "perplexity": "perplexity", "early_exaggeration": "early_exaggeration",
-        # release-0845: ours' TSNE option (python/mojolearn/_expansion_ann.py TSNE) is the factor
+        # release-0845: ours' TSNE option (bindings/mojolearn/_expansion_ann.py TSNE) is the factor
         # compared as post_exaggeration_rate_factor (cuML's is derived in _read_params_object)
         "post_exaggeration_learning_rate_factor": "post_exaggeration_rate_factor",
         "betas": "betas", "weight_decay": "weight_decay", "momentum": "momentum",
@@ -746,10 +746,10 @@ def _read_params_object(obj):
         if lib == "mojolearn" and type(obj).__name__ in ("DecisionTreeClassifier", "DecisionTreeRegressor"):
             # smoke-fixes (2026-10-14; decision-tree-clf/-reg: "n_estimators, bootstrap, max_samples,
             # oob_score, n_streams, max_batch_size missing from ours read-back"): ours' DecisionTree*
-            # is its forest builder with settings fixed in __init__ (python/mojolearn/_expansion_trees.py:
+            # is its forest builder with settings fixed in __init__ (bindings/mojolearn/_expansion_trees.py:
             # n_estimators=1, bootstrap=False, n_streams=1; max_samples, oob_score and max_batch_size the
             # forest defaults) that get_params does not list. The object holds them in `_cfg`, the dict
-            # its fit hands the binding (python/mojolearn/randomforest.py _RandomForestBase._fit_params);
+            # its fit hands the binding (bindings/mojolearn/randomforest.py _RandomForestBase._fit_params);
             # read them from there. An absent key stays absent.
             cfg = getattr(obj, "_cfg", None) or {}
             if not cfg and hasattr(obj, "_validate_params") and hasattr(obj, "get_params"):
@@ -775,7 +775,7 @@ def _read_params_object(obj):
         if (lib == "mojolearn" and type(obj).__name__ == "TSNE" and "exaggeration_iter" not in got
                 and isinstance(getattr(obj, "_EXPLORATION_MAX_ITER", None), int)):
             # smoke-fixes (2026-10-14; algos/tsne: "exaggeration_iter missing from ours read-back"):
-            # ours' TSNE fixes its early-exaggeration phase in the class (python/mojolearn/
+            # ours' TSNE fixes its early-exaggeration phase in the class (bindings/mojolearn/
             # _expansion_ann.py TSNE._EXPLORATION_MAX_ITER = 250; fit runs min(it, max_iter) steps
             # with the exaggeration, as cuML clips exaggeration_iter to max_iter, t_sne.pyx:173).
             # get_params does not list it; read the object's own constant.
@@ -783,7 +783,7 @@ def _read_params_object(obj):
                 got, exaggeration_iter=obj._EXPLORATION_MAX_ITER)
         if lib == "mojolearn" and type(obj).__name__ == "LogisticRegression":
             # smoke-fixes (2026-10-14; logreg: "lbfgs_memory, penalty_normalized missing from ours
-            # read-back"): ours' LogisticRegression fixes both in __init__ (python/mojolearn/
+            # read-back"): ours' LogisticRegression fixes both in __init__ (bindings/mojolearn/
             # linear_model.py:1445-1447, lbfgs_memory=5, penalty_normalized=True) and hands them to
             # the QN binding on every fit (linear_model.py:1530-1531), but get_params does not list
             # them. Read the object's values; an absent attribute stays absent.
@@ -797,7 +797,7 @@ def _read_params_object(obj):
             # smoke-fixes (2026-10-14; rf: "conflicting aliases for max_leaves: max_leaf_nodes and
             # max_leaves", which left "no parameter records"): ours' forests carry cuML's leaf cap
             # as max_leaves and keep scikit-learn's max_leaf_nodes only to refuse it: any value but
-            # None raises (python/mojolearn/randomforest.py _RandomForestBase.__init__,
+            # None raises (bindings/mojolearn/randomforest.py _RandomForestBase.__init__,
             # _MAX_LEAF_NODES_WHY), so None is no setting and the cap is max_leaves alone (compared).
             got = dict(got)
             del got["max_leaf_nodes"]
@@ -836,14 +836,14 @@ def _recurrent_effective_options(obj, lib, got):
 
     smoke-fixes (2026-10-14; algos/lstm-*/gru-*/rnn-*: "betas, eps, weight_decay missing from ours
     (ours-fast) read-back"): ours' recurrent models hand the trainer the optimizer's PyTorch
-    defaults updated by optimizer_options (python/mojolearn/_x_sequence_rnn.py optimizer_arguments:
+    defaults updated by optimizer_options (bindings/mojolearn/_x_sequence_rnn.py optimizer_arguments:
     o = dict(_OPT_DEFAULTS[name]); o.update(options); _RecurrentBase._fit passes its slots, the
     values the Mojo trainer receives, to rnn_fit). Read those effective values from the model's own
     module; optimizer_options stays as given. An unknown optimizer or option adds nothing (the
     trainer itself raises on them).
     smoke-mappings (2026-10-15; 12 smoke lines algos/{rnn,lstm,gru}-{clf,reg}: "betas missing from
     ours read-back", the same for eps): the recurrent models get get_params from ParamsMixin
-    (python/mojolearn/_mode.py), so read_params took the get_params branch and returned before the
+    (bindings/mojolearn/_mode.py), so read_params took the get_params branch and returned before the
     attribute fallback that held this read-back. Both branches now call this helper."""
     if lib != "mojolearn" or type(obj).__name__ not in _OURS_RECURRENT or "optimizer" not in got:
         return None
@@ -859,7 +859,7 @@ def _recurrent_effective_options(obj, lib, got):
     return "effective optimizer options " + ",".join(recovered), got
 
 
-#: ours' recurrent estimators (python/mojolearn/_x_sequence_rnn.py), read by read_params above
+#: ours' recurrent estimators (bindings/mojolearn/_x_sequence_rnn.py), read by read_params above
 _OURS_RECURRENT = frozenset({"%s%s" % (c, t) for c in ("LSTM", "GRU", "RNN") for t in ("Classifier", "Regressor")})
 
 
@@ -1020,7 +1020,7 @@ def _semantic_r4(lane, param, arm, ours, theirs, library):
     # smoke-fixes (2026-10-14; algos/tsne: "<14 settings> missing from ours read-back"). Sources:
     # cuML 26.08 python/cuml/cuml/manifold/t_sne.pyx (TSNEParams fields :34-59, _init_params
     # :144-232), cpp/src/tsne/tsne_runner.cuh (k-NN, squaring, perplexity search :195-260),
-    # cpp/src/tsne/exact_tsne.cuh (the EXACT loop :83-157); ours python/mojolearn/_expansion_ann.py
+    # cpp/src/tsne/exact_tsne.cuh (the EXACT loop :83-157); ours bindings/mojolearn/_expansion_ann.py
     # TSNE (takes n_components, perplexity, early_exaggeration, learning_rate, max_iter, init,
     # random_state), x_ann/tsne_core.mojo (:12-27 design; ts_knn_cell :104 squared distances;
     # bisection :156, 100 steps), x_ann/tsne_device.mojo (:869-870 exaggeration 1.0 and momentum
@@ -1084,13 +1084,13 @@ def _semantic_r4(lane, param, arm, ours, theirs, library):
 # smoke-fixes (2026-10-14; batch 3 sub-lane r5): NVIDIA classical ols, svc and classical2 agglomerative, arima,
 # ets, spectral-embedding, spectral, tsvd, umap. Every mapping names its lane (bare, as the classical drivers
 # pass it), arm and library, and fires only on the values that prove the same work. Sources: cuML v26.08.00
-# (python/cuml/cuml/..., cpp/src/...; cuVS v26.08.00 for the spectral eigensolver) and python/mojolearn/.
+# (python/cuml/cuml/..., cpp/src/...; cuVS v26.08.00 for the spectral eigensolver) and bindings/mojolearn/.
 def _semantic_r5(lane, param, arm, ours, theirs, library):
     """Source-reviewed, value-conditional mappings for the r5 recipes (see the comment above)."""
     # smoke-fixes (2026-10-14; ols: "torch-gpu: driver missing from ours read-back"): the torch arm
     # runs torch.linalg.lstsq(driver='gels'), QR without pivoting of the centered design
     # (tools/classical_two_datasets.py TorchOLS); ours' tall-design fit is the blocked TSQR of the
-    # centered [X | y] (python/mojolearn/linear_model.py:474-478 _ols_tsqr_on, :527-551 _ols_tsqr;
+    # centered [X | y] (bindings/mojolearn/linear_model.py:474-478 _ols_tsqr_on, :527-551 _ols_tsqr;
     # FAST-only normal equations at :719-722 never run in identical mode). Both factor X = QR.
     if lane == "ols" and arm == "torch-gpu" and library == "torch":
         if param == "driver" and param not in ours and theirs.get(param) == "gels" \
@@ -1116,7 +1116,7 @@ def _semantic_r5(lane, param, arm, ours, theirs, library):
     # cuML 26.08 svm/svc.py has neither option: no Platt scaling (_params_from_cpu refuses
     # probability=True, lines 169-170; _get_param_names lines 157-163) and multiclass through
     # sklearn's OneVsOne/OneVsRest wrappers chosen by decision_function_shape (lines 291-310). Ours
-    # python/mojolearn/_svm_impl.py: probability=False skips _fit_probability (line 1041);
+    # bindings/mojolearn/_svm_impl.py: probability=False skips _fit_probability (line 1041);
     # break_ties is refused with 'ovo' (lines 910-915), so False is the only 'ovo' value.
     if lane == "svc" and param not in theirs:
         if param == "probability" and ours.get(param) is False:
@@ -1129,7 +1129,7 @@ def _semantic_r5(lane, param, arm, ours, theirs, library):
     # memory, prediction_data missing from cuml-gpu read-back"). cuML 26.08 cluster/agglomerative.pyx:
     # only n_clusters, metric, linkage, connectivity and c (lines 108-135); single_linkage builds the
     # whole dendrogram, children_ of shape (n_samples - 1, 2) (line 100), and cuts it at n_clusters
-    # (lines 168-195); no merge distances, cache or predict. Ours python/mojolearn/_hierarchy_impl.py:
+    # (lines 168-195); no merge distances, cache or predict. Ours bindings/mojolearn/_hierarchy_impl.py:
     # with a string connectivity the full tree is always built (lines 485-492), cut at n_clusters when
     # distance_threshold is None (lines 499-500, 522-523); distances_ only with compute_distances or a
     # threshold (lines 518-521); memory must be None (lines 262-266); prediction_data keeps a row copy
@@ -1154,7 +1154,7 @@ def _semantic_r5(lane, param, arm, ours, theirs, library):
     # get_params raises NotImplementedError (lines 596-603); the driver now records the constructed
     # object's order struct (p, d, q, P, D, Q, s, k, n_exog, lines 365-372), simple_differencing (line
     # 374) and the fit keywords it passes (method, maxiter, lines 860-866) (tools/bench_board_more.py,
-    # arima cuml-gpu). Ours python/mojolearn/_arima_impl.py: trend is cuML's fit_intercept (DEVIATION
+    # arima cuml-gpu). Ours bindings/mojolearn/_arima_impl.py: trend is cuML's fit_intercept (DEVIATION
     # 993, lines 371-384: 'c' -> k = 1, 'n' -> k = 0); simple_differencing only the True arm (lines
     # 345-348); fit(y) takes exog only when given (the driver passes none).
     if lane == "arima":
@@ -1173,7 +1173,7 @@ def _semantic_r5(lane, param, arm, ours, theirs, library):
     # smoke-fixes (2026-10-14; ets: "initialization_method missing from cuml-gpu read-back"). cuML 26.08
     # tsa/holtwinters.pyx has one initialization: the moving-average decomposition of the first
     # start_periods seasons, then the optimizer over alpha/beta/gamma only (lines 137-140, 265-300).
-    # Ours python/mojolearn/_tsa_impl.py: 'heuristic' (alias 'cuml') is that fit (lines 113-116,
+    # Ours bindings/mojolearn/_tsa_impl.py: 'heuristic' (alias 'cuml') is that fit (lines 113-116,
     # 421-440); 'estimated' also estimates the initial states (different work), so it never maps.
     if lane == "ets":
         if param == "initialization_method" and param not in theirs and ours.get(param) in ("heuristic", "cuml") \
@@ -1185,7 +1185,7 @@ def _semantic_r5(lane, param, arm, ours, theirs, library):
     # norm_laplacian, drop_first and seed (lines 31-35, cpp/src/spectral/spectral_embedding.hpp:14-25),
     # so cuVS v26.08.00 runs RAFT's Lanczos (src/preprocessing/spectral/detail/spectral_embedding.cuh:
     # 62-77) at its default tolerance 1e-5 (include/cuvs/preprocessing/spectral_embedding.hpp:59) on the
-    # kNN affinity. Ours python/mojolearn/_spectral_impl.py SpectralEmbedding: eigen_solver None is the
+    # kNN affinity. Ours bindings/mojolearn/_spectral_impl.py SpectralEmbedding: eigen_solver None is the
     # only value, RAFT's thick-restart Lanczos (lines 1164-1168); gamma only for affinity='rbf'
     # (lines 1157-1162).
     if lane == "spectral-embedding" and param not in theirs:
@@ -1201,7 +1201,7 @@ def _semantic_r5(lane, param, arm, ours, theirs, library):
     # read-back"). cuML 26.08 cluster/spectral_clustering.pyx: "Kmeans is used for assigning labels"
     # (line 137; _params_to_cpu reports assign_labels='kmeans', line 188; other values refused, lines
     # 165-168); affinity only nearest_neighbors/precomputed (lines 161-164); no predict. Ours
-    # python/mojolearn/_spectral_impl.py SpectralClustering: assign_labels (lines 359-363), gamma read
+    # bindings/mojolearn/_spectral_impl.py SpectralClustering: assign_labels (lines 359-363), gamma read
     # only for affinity='rbf' (lines 375-378, 461), prediction_data keeps Nystrom data for predict only.
     if lane == "spectral" and param not in theirs:
         if param == "assign_labels" and ours.get(param) == "kmeans":
@@ -1214,7 +1214,7 @@ def _semantic_r5(lane, param, arm, ours, theirs, library):
         # smoke-mappings (2026-10-15; classical2/spectral/{istella,taxi}: "eigen_solver missing from cuml-gpu
         # read-back"). Full pass over the lane's read-backs: cuML 26.08 SpectralClustering get_params carries
         # affinity, eigen_tol, n_clusters, n_components, n_init, n_neighbors, random_state (all compared) and
-        # output_type, verbose (IGNORE). Ours python/mojolearn/_spectral_impl.py SpectralClustering adds
+        # output_type, verbose (IGNORE). Ours bindings/mojolearn/_spectral_impl.py SpectralClustering adds
         # assign_labels, gamma, prediction_data (mapped above), degree, coef0, kernel_params (below), n_jobs,
         # verbose (IGNORE) and eigen_solver: ours accepts only None, its one Lanczos solver (docstring
         # "Only None is accepted"); cuML's spectral clustering runs cuVS/RAFT Lanczos and takes no
@@ -1224,7 +1224,7 @@ def _semantic_r5(lane, param, arm, ours, theirs, library):
             return "Lanczos on both: ours eigen_solver=None (its only solver); cuML/cuVS has no other; eigen_tol compared"
         # smoke-mappings (2026-10-15; classical2/spectral/{istella,taxi}: "coef0 missing from cuml-gpu
         # read-back", the same for degree). degree, coef0 and kernel_params parameterize only scikit-learn's
-        # polynomial/sigmoid/callable kernel affinities. Ours python/mojolearn/_spectral_impl.py
+        # polynomial/sigmoid/callable kernel affinities. Ours bindings/mojolearn/_spectral_impl.py
         # SpectralClustering refuses any value but None for all three (lines 414-425: "it parameterizes an
         # RBF or polynomial affinity"); cuML 26.08 cluster/spectral_clustering.pyx takes none of them and
         # builds only the nearest_neighbors/precomputed affinity (lines 161-164). Fires only when ours holds
@@ -1236,14 +1236,14 @@ def _semantic_r5(lane, param, arm, ours, theirs, library):
                     "affinity" % param)
         return None
     # smoke-fixes (2026-10-14; tsvd: "n_oversamples, power_iteration_normalizer missing from cuml-gpu
-    # read-back"). Ours python/mojolearn/decomposition.py:785-796 reads both only when
+    # read-back"). Ours bindings/mojolearn/decomposition.py:785-796 reads both only when
     # algorithm='randomized'; cuML 26.08 decomposition/tsvd.pyx 'full' is a full eigendecomposition
     # (lines 80-81) and has no randomized solver (lines 141-156).
     if lane == "tsvd" and param in ("n_oversamples", "power_iteration_normalizer") and param not in theirs \
             and ours.get("algorithm") == "covariance_eigh" and theirs.get("algorithm") == "full":
         return "randomized-solver controls are inactive: ours covariance_eigh and cuML 'full' are eigendecompositions"
     # smoke-fixes (2026-10-14; umap). cuML 26.08 manifold/umap/umap.pyx against
-    # python/mojolearn/_umap_impl.py and umap/.
+    # bindings/mojolearn/_umap_impl.py and umap/.
     if lane == "umap":
         # "a, b unset on ours and unset on cuml-gpu": None fits umap-learn's curve 1/(1 + a x^(2b)) to
         # the offset exponential on the same 300-point grid of [0, 3 spread] from the compared spread and
@@ -1316,7 +1316,7 @@ def _semantic_r6(lane, param, arm, ours, theirs, library):
     on NVIDIA: "<knob> missing from catboost-gpu read-back", "<knob> missing from xgboost-gpu
     read-back", "<knob> missing from ours read-back").
 
-    Ours is python/mojolearn/ensemble.py GradientBoosting (get_params lists every constructor
+    Ours is bindings/mojolearn/ensemble.py GradientBoosting (get_params lists every constructor
     argument); CatBoost 1.2.10's get_params lists only what the driver set (read_params above), and
     XGBoost 3.2.0's lists its scikit-learn names, None for "native default" (core.py:2357
     Booster.set_param drops None, so the native default runs). The driver (tools/speed_gbdt_arm.py
@@ -1604,7 +1604,7 @@ def _semantic_lgbm_lossguide(lane, param, arm, ours, theirs, library):
     nvlg.tgz, trees/gbdt-lossguide/taxi: "<knob> missing from lightgbm-cuda read-back", "<knob> missing from
     ours read-back"). LightGBM on gbdt-lossguide, compared with `ours-gain0` only (tools/board_pairing.py).
 
-    Ours is python/mojolearn/ensemble.py GradientBoosting (get_params lists every constructor argument).
+    Ours is bindings/mojolearn/ensemble.py GradientBoosting (get_params lists every constructor argument).
     LightGBM 4.7.0's LGBMClassifier.get_params lists its scikit-learn names plus every keyword the driver
     passed (read_params merges `kwargs`); the driver (tools/speed_gbdt_arm.py lightgbm_arms) passes the
     LightGBM-only knobs that change the work explicitly, so each is read back and mapped here at the value
@@ -1818,7 +1818,7 @@ def _semantic_r7(lane, param, arm, ours, theirs, library):
     fields only, each conditional on the values that make it the same work. Sources: CatBoost
     v1.2.10 catboost/private/libs/options/*.cpp and catboost/cuda/{train_lib,methods,data}
     (github.com/catboost/catboost/tree/v1.2.10); cuML v26.08.00
-    python/cuml/cuml/ensemble/randomforest_common.pyx; ours python/mojolearn/ensemble.py and
+    python/cuml/cuml/ensemble/randomforest_common.pyx; ours bindings/mojolearn/ensemble.py and
     randomforest.py."""
     if lane == "rf" and library == "cuml" and param in ours and param not in theirs:
         # smoke-fixes (2026-10-14; rf: the scikit-learn tree options ours' forest exposes and
@@ -1940,7 +1940,7 @@ _R8_SEQ_LANES = frozenset("algos/%s-%s" % (c, t) for c in ("lstm", "gru", "rnn")
 def _semantic_r8(lane, param, arm, ours, theirs, library):
     """smoke-fixes (2026-10-14) sub-lane r8: algos/lstm-*, gru-*, rnn-* and cnn-clf against torch,
     absent API fields only, each conditional on the values that make it the same work. Sources:
-    python/mojolearn/_x_sequence_rnn.py, python/mojolearn/_expansion_cnn.py, the torch arms in
+    bindings/mojolearn/_x_sequence_rnn.py, bindings/mojolearn/_expansion_cnn.py, the torch arms in
     tools/bench_board_algos.py (_build_seqmodel, _build_cnnclf) and torch/nn/modules/rnn.py,
     torch/optim/sgd.py."""
     if library != "torch" or not arm.startswith("torch-"):
@@ -1979,7 +1979,7 @@ def _semantic_r11(lane, param, arm, ours, theirs, library):
     """smoke-fixes (2026-10-14, batch 4, r11; NVIDIA algos/kbins, robust-scaler, sparse-rp,
     label-encoder, onehot vs cuML 26.08). Each row fires only for the named lane, the cuml-gpu arm
     and only at the values that make the absent setting inactive or equal. cuML sources read at
-    github.com/rapidsai/cuml v26.08.00 python/cuml/cuml/ (paths below); ours python/mojolearn/."""
+    github.com/rapidsai/cuml v26.08.00 python/cuml/cuml/ (paths below); ours bindings/mojolearn/."""
     if library != "cuml" or arm != "cuml-gpu" or not lane.startswith("algos/"):
         return None
     algo = lane.removeprefix("algos/")
@@ -2071,7 +2071,7 @@ def _semantic_r18(lane, param, arm, ours, theirs, library):
     learner (arm catboost-gpu only), absent API fields only, each conditional on the values that
     make it the same work. Sources: CatBoost v1.2.10 catboost/private/libs/options/*.cpp,
     catboost/cuda/{train_lib,methods,data,gpu_data} (github.com/catboost/catboost/tree/v1.2.10,
-    cached in ~/mojolearn-evidence/smoke-fixes/r7-src/); ours python/mojolearn/ensemble.py,
+    cached in ~/mojolearn-evidence/smoke-fixes/r7-src/); ours bindings/mojolearn/ensemble.py,
     gbdt/train.mojo, gbdt/ctrs/ctr_order.mojo. boost_from_average on the ranking lanes is pinned
     False on both arms instead (speed_gbdt_arm.boost_from_average_for)."""
     if lane not in _R18_CATBOOST_LANES or library != "catboost" or arm != "catboost-gpu":
@@ -2245,7 +2245,7 @@ def semantic_exception(lane, param, arm, ours, theirs, library):
     # read-back"). Source: cuML 26.08 python/cuml/cuml/naive_bayes/naive_bayes.py
     # (_update_class_log_prior, lines 591-608; partial_fit alpha check, line 661;
     # _update_feature_log_prob adds self.alpha unclipped, lines 876, 1018, 1146, 1388) against
-    # python/mojolearn/_prep_classify.py (_DiscreteNB._prior_stages; CategoricalNB;
+    # bindings/mojolearn/_prep_classify.py (_DiscreteNB._prior_stages; CategoricalNB;
     # _check_alpha: alpha used as given, force_alpha only stored).
     if algo in ("bernoulli-nb", "categorical-nb", "multinomial-nb", "complement-nb"):
         if (param == "class_prior" and param in ours and param in theirs and ours[param] is None

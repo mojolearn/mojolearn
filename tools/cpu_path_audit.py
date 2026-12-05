@@ -501,7 +501,7 @@ def gpu_env():
 
 def record(args):
     env = cpu_env() if args.cpu else gpu_env()
-    env.setdefault("PYTHONPATH", str(ROOT / "python"))
+    env.setdefault("PYTHONPATH", str(ROOT / "bindings"))
     if args.names:
         names = args.names.split(",")
     else:
@@ -635,7 +635,7 @@ def _stage_text(rec):
 def table(args):
     """The markdown audit table: one row per public name, from the two probe
     records, the selector's lane -> names map and the host manifest."""
-    sys.path.insert(0, str(ROOT / "python" / "mojolearn"))
+    sys.path.insert(0, str(ROOT / "bindings" / "mojolearn"))
     import host_surface as hs
     g, c = load(args.gpu), load(args.cpu)
     lane_names = json.loads(Path(args.lane_names).read_text())

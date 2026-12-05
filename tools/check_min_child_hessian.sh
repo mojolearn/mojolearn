@@ -22,7 +22,7 @@ for mode in fast identical; do
     "build/min_child_hessian/$mode" > "$out/$mode.run.log" 2>&1
     echo "PASS native $mode"
     MOJOLEARN_NUMERIC_MODE=$mode sh bindings/build_gbdt.sh > "$out/binding-$mode.build.log" 2>&1
-    PYTHONPATH=python "$MOJOLEARN_PYTHON" checks/min_child_hessian_binding.py --mode "$mode" > "$out/binding-$mode.run.log" 2>&1
+    PYTHONPATH=bindings "$MOJOLEARN_PYTHON" checks/min_child_hessian_binding.py --mode "$mode" > "$out/binding-$mode.run.log" 2>&1
     echo "PASS public $mode"
 done
 }

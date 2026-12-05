@@ -37,7 +37,7 @@ comparator for the FOREST pairs below.
 | `lgbm-et-cpu` | LightGBM `boosting_type='rf'` + `extra_trees=true` (ADDED) | |
 | `lgbm-rf-cpu` | LightGBM `boosting_type='rf'` (ADDED) | |
 
-`mojolearn-rf-gpu` landed 2026-08-22: `python/mojolearn/randomforest.py`
+`mojolearn-rf-gpu` landed 2026-08-22: `bindings/mojolearn/randomforest.py`
 over the NEW `_mojolearn_rf` extension (`bindings/_mojolearn_rf.mojo`,
 built by `bindings/build_rf.sh`), the first Python caller of `ensemble/`'s
 with-replacement `RowSampler`. Every difference between a mojolearn arm and

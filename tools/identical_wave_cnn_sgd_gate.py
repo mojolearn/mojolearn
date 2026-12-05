@@ -49,10 +49,10 @@ def main():
     if harness != committed_harness:
         raise RuntimeError('gate harness differs from recorded harness commit')
     args.out.mkdir(parents=True, exist_ok=False)
-    sys.path.insert(0, str(root/'python'))
+    sys.path.insert(0, str(root/'bindings'))
     import numpy as np
     import mojolearn as ml
-    if not Path(ml.__file__).resolve().is_relative_to(root/'python/mojolearn'):
+    if not Path(ml.__file__).resolve().is_relative_to(root/'bindings/mojolearn'):
         raise RuntimeError('non-source package refused')
     if ml.vendor() != args.vendor: raise RuntimeError('selected vendor differs from requested vendor')
     report = {'schema': 1, 'status': 'INCOMPLETE', 'sha': args.sha, 'vendor': args.vendor,
@@ -72,7 +72,7 @@ def main():
         else:
             native = module
         path = Path(vars(native).get('__file__') or native.__spec__.origin).resolve()
-        if not path.is_relative_to(root/'python/mojolearn') or path.suffix != '.so':
+        if not path.is_relative_to(root/'bindings/mojolearn') or path.suffix != '.so':
             raise RuntimeError('source-built binding provenance absent: '+str(path))
         report['bindings'][prefix] = {'path': str(path), 'sha256': hashlib.sha256(path.read_bytes()).hexdigest(),
                                       'numeric_mode': 1, 'vendor': args.vendor}

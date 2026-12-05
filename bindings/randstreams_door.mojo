@@ -35,7 +35,7 @@ from randstreams.stream import RS_MAX_RANGE, RS_MAX_PERMUTATION
 from randstreams.run import RsRequest, RS_RUN_DRAW, RS_RUN_INT, RS_RUN_PERM, RS_RUN_QMC, rs_run_host
 from randstreams.qmc import QmcTable, sobol_table, halton_table, QMC_SOBOL, QMC_HALTON
 
-#: The operation words of `randstreams_call(op, args, context)`; python/mojolearn/_randstreams_door.py spells the
+#: The operation words of `randstreams_call(op, args, context)`; bindings/mojolearn/_randstreams_door.py spells the
 #: same numbers.
 comptime RS_OP_STREAM_INIT = 0
 comptime RS_OP_DRAW = 1

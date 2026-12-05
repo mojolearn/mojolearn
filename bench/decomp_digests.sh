@@ -15,7 +15,7 @@ case "$(uname)" in Darwin) gpu=metal ;; *) if command -v rocm-smi >/dev/null 2>&
 for col in ${COLUMNS:-gpu cpu}; do
     if [ "$col" = cpu ]; then flags="--require-cpu --require-backend cpu"; else flags="--require-backend $gpu"; fi
     # shellcheck disable=SC2086
-    MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=python pixi run -e default python -u tools/identity_break.py \
+    MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=bindings pixi run -e default python -u tools/identity_break.py \
         --lanes "$LANES" --repeats 1 --fail-on-refused --json "$OUT/$col.json" $flags > "$OUT/$col.log" 2>&1
     echo "column $col exit $?"
     tail -3 "$OUT/$col.log"

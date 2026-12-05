@@ -17,14 +17,14 @@ edit to an existing file is below, as exact lines or as a patch that `git apply`
 
 ## 2. Public names
 
-- `python/mojolearn/bayes.py`: after the `_bayes_door` import add
+- `bindings/mojolearn/bayes.py`: after the `_bayes_door` import add
   `from ._bayes_usermodel import UserModel  # lane nf-usermodels (2026-12-01): a log density stated as a program`
   and `"UserModel"` in `__all__` after `"HierarchicalNormalModel"`.
-- `python/mojolearn/optimize.py`: `from ._optimize_usermodel import UserObjective  # lane nf-usermodels
+- `bindings/mojolearn/optimize.py`: `from ._optimize_usermodel import UserObjective  # lane nf-usermodels
   (2026-12-01): an objective stated as a program` and `"UserObjective"` in its `__all__` (or its public-name list).
-- `python/mojolearn/_verify_device.py` `NON_COMPUTING`: add `"UserModel", "UserObjective",` with the comment
+- `bindings/mojolearn/_verify_device.py` `NON_COMPUTING`: add `"UserModel", "UserObjective",` with the comment
   `# user-model specifications (nf-usermodels, 2026-12-01): bayes.MCMC and optimize.minimize carry the side`.
-- `python/mojolearn/_surface_bayes.py` `classes`: add `"bayes.UserModel"`; `host_modules`: add
+- `bindings/mojolearn/_surface_bayes.py` `classes`: add `"bayes.UserModel"`; `host_modules`: add
   `"usermodel/arith.mojo", "usermodel/words.mojo", "usermodel/eval.mojo", "usermodel/lower.mojo",
   "bayes/usermodel_body.mojo", "bayes/usermodel_view.mojo", "bindings/usermodel_unpack.mojo",
   "bindings/bayes_usermodel_door.mojo"`; `training_lanes`: add `"usermodel-bayes"`; `TRAINING_LANE_NAMES`:

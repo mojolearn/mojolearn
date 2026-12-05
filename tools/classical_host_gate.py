@@ -566,7 +566,7 @@ def identity_tool():
 
 def package_root(args):
     if args.package_root is None:
-        sys.path.insert(0, str(ROOT / 'python'))
+        sys.path.insert(0, str(ROOT / 'bindings'))
     elif args.package_root:
         sys.path.insert(0, os.path.abspath(args.package_root))
 
@@ -589,7 +589,7 @@ LANE_PROBE_ROWS = {'iforest': None, 'iforest-tuned': None,
 #: ITS OWN inference lanes, the same shapes as the tables above. It runs in a
 #: copy of this module's namespace, so its probes may call the helpers above;
 #: a name any table already carries is refused by name, and every lane it adds
-#: must carry a PROBE_NAMES entry. python/mojolearn/tests/test_host_surface.py
+#: must carry a PROBE_NAMES entry. bindings/mojolearn/tests/test_host_surface.py
 #: still holds LANES to the manifest's inference_lanes, fragments included.
 def _merge_gate_fragments():
     global KIND_PROBES

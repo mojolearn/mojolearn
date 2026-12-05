@@ -45,7 +45,7 @@ def _(ml, X, yc, yr, Xh=None):
 def _(ml, X, yc, yr, Xh=None):
     """linalg.matmul_bf16: float32 times bf16 bits, and bf16 bits times bf16 bits (both NT).
 
-    The documented operands (python/mojolearn/_linalg_impl.py matmul_bf16): `b` is bf16 BITS (uint16 from to_bf16),
+    The documented operands (bindings/mojolearn/_linalg_impl.py matmul_bf16): `b` is bf16 BITS (uint16 from to_bf16),
     `a` is float32 or bf16 bits. The earlier second part passed a float32 `b`, which the product refuses by design
     ("b has dtype float32; the bf16 profile takes bf16 BITS", bindings/linalg_ops_lowbit_door.mojo), so the lane was
     REFUSED on every side. Fixture defect; the second part now covers the bits-times-bits form instead

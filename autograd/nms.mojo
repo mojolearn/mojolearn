@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # NON-MAXIMUM SUPPRESSION ON THE TAPE (lane onnx-ops-4, 2026-11-29): ONNX NonMaxSuppression in a fixed shape.
 #
-# Session codes (autograd/ops_api.mojo, tested after every older code; python/mojolearn/ops.py
+# Session codes (autograd/ops_api.mojo, tested after every older code; bindings/mojolearn/ops.py
 # Session.non_max_suppression, the ONNX importer's NonMaxSuppression node):
 #   250 [boxes (B, N, 4), scores (B, C, N)], ints [max_output_boxes_per_class, center_point_box, 1 when a
 #       score_threshold is given], floats [iou_threshold, score_threshold]: the selected indices, an (R, 3) tensor

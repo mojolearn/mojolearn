@@ -102,7 +102,7 @@ def scaler_member_admit(model: PythonObject, fields: PythonObject, kind: Int, co
     from the unfitted estimator."""
     var nk = scaler_keys()
     # A host scaler class, by its context or (lane mf-iterimp3b) by its own host-only word: its plan is the
-    # public class's (python/mojolearn/_native_msel_more.py `_connect_host_members`), whose context binds the
+    # public class's (bindings/mojolearn/_native_msel_more.py `_connect_host_members`), whose context binds the
     # device route, so the word is read first; the refusal is the one a host scaler always had.
     if member_host_only(model) or Bool(py=py_get(context, nk[].k_scaler_explicit_host, False)):
         raise Error("TypeError: mojolearn: a host scaler class does not run as a member")

@@ -202,7 +202,7 @@ comptime DEC_TILE = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GP
 # (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
 comptime RR_EIGH = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_RR_EIGH
 #: eigh q[5] != 0 keeps that stage on `eigh_unit`'s cyclic path under RR_EIGH.
-#: IterativeImputer sets it (python/mojolearn/_expansion_prep.py, one small
+#: IterativeImputer sets it (bindings/mojolearn/_expansion_prep.py, one small
 #: eigh per feature per round): M3, iterative-imputer istella, main b2dd5dfe5,
 #: RR_EIGH off 4,593 ms vs on 8,821 ms, masked_rmse unchanged. LDA / QDA leave
 #: it 0 and keep the round-robin path.

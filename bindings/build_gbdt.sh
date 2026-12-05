@@ -1,7 +1,7 @@
 #!/bin/sh
 . "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/build_defines.sh"  # MOJOLEARN_BUILD_DEFINES -> $MOJOLEARN_BUILD_DEFINE_FLAGS (compile line)
 . "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/compile_jobs.sh"  # MOJOLEARN_COMPILE_JOBS or the host's cores -> $MOJOLEARN_COMPILE_JOBS_RESOLVED (compile line -j)
-# Build the GBDT CPython extension into python/mojolearn/_mojolearn_gbdt.so.
+# Build the GBDT CPython extension into bindings/mojolearn/_mojolearn_gbdt.so.
 # Run from anywhere; requires pixi.
 #
 # WHY GBDT HAS ITS OWN EXTENSION
@@ -19,7 +19,7 @@ set -eu
 here=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$here"
 
-mkdir -p python/mojolearn
+mkdir -p bindings/mojolearn
 
 # ============================================================================
 # MACOSX_DEPLOYMENT_TARGET IN THE ENVIRONMENT SUPPRESSES AHEAD-OF-TIME METAL
@@ -106,7 +106,7 @@ mkdir -p python/mojolearn
 #
 # Keep the linker floor aligned with bindings/build.sh. The wheel platform
 # separately includes every shipped native/Metal deployment minimum and the
-# supported Mojo runtime floor; packaging/macos/compatibility.py checks it.
+# supported Mojo runtime floor; bindings/macos/compatibility.py checks it.
 MACOS_FLOOR="11.0"
 
 # NOT EXPORTED, DELIBERATELY -- see above. Unset it if the caller had it set,
@@ -159,7 +159,7 @@ LINK_FLAGS="-Xlinker -platform_version -Xlinker macos -Xlinker $MACOS_FLOOR -Xli
 # device.
 #
 # macOS has pinned `--target-cpu apple-m1` since 0.1.0 AND gates the result
-# with `packaging/isa_baseline.py`. Linux had NEITHER. That is the whole bug.
+# with `bindings/isa_baseline.py`. Linux had NEITHER. That is the whole bug.
 #
 # x86-64-v3 is AVX2, FMA, BMI2 and SSE4.2, so Haswell 2013 and Zen 1 2017
 # onward, and it EXCLUDES AVX-512. Anything modern enough to hold a supported
@@ -180,7 +180,7 @@ fi
 # architecture and every other binding for the build box's own device (the
 # A40 leg's 27-sm_86 read-back, bench/results/wheels/LEGS_2026-08-30.md).
 # The compiler takes EXACTLY ONE name (a comma list is rejected);
-# packaging/linux/build_sets.sh reads the architecture back out of every
+# bindings/linux/build_sets.sh reads the architecture back out of every
 # binary and refuses a set that disagrees with what was asked.
 if [ -n "${MOJOLEARN_GPU_ARCHS:-}" ] && [ "$(uname)" != "Darwin" ]; then
     case "$MOJOLEARN_GPU_ARCHS" in *,*)
@@ -196,17 +196,17 @@ COLUMN_DEFINE=""
 # THE NUMERIC MODE IS A BUILD DEFINE, NOT A SOURCE FLIP (2026-08-23).
 # MOJOLEARN_NUMERIC_MODE=identical compiles with -D MOJOLEARN_NUMERIC_IDENTICAL=1
 # (checks/numerics.mojo reads it through is_defined, the same shape as
-# the column define) and lands the binary under python/mojolearn/identical/,
-# where python/mojolearn/_backend.py picks it up when the env var
+# the column define) and lands the binary under bindings/mojolearn/identical/,
+# where bindings/mojolearn/_backend.py picks it up when the env var
 # MOJOLEARN_NUMERIC_MODE=identical is set at import. Default is identical and the
 # default location. The build-time smoke gates import the FAST package, so
 # they are skipped for an identical build; tools/e2_matrix_fit.py is that
 # build's gate.
 MODE_DEFINE=""
-OUTDIR="python/mojolearn"
+OUTDIR="bindings/mojolearn"
 if [ "${MOJOLEARN_NUMERIC_MODE:-identical}" = "identical" ]; then
     MODE_DEFINE="-D MOJOLEARN_NUMERIC_IDENTICAL=1"
-    OUTDIR="python/mojolearn/identical"
+    OUTDIR="bindings/mojolearn/identical"
     mkdir -p "$OUTDIR"
     export MOJOLEARN_SKIP_BUILD_GATE=1
 elif [ "${MOJOLEARN_NUMERIC_MODE:-identical}" != "fast" ]; then
@@ -235,7 +235,7 @@ out="$tmpdir/_mojolearn_gbdt.so"
 #
 # The numeric mode and the column already have their own variables above
 # because they are CONTRACT axes: each one lands its binary in its own
-# directory and `python/mojolearn/_backend.py` picks it up by name. A
+# directory and `bindings/mojolearn/_backend.py` picks it up by name. A
 # per-deviation diagnostic define is neither -- it produces a FAST binary
 # that belongs in the FAST directory and differs from the shipped one only
 # in the arm one comptime row selects -- so it gets a pass-through rather
@@ -333,7 +333,7 @@ run_smoke() {
 import os, shutil, sys, tempfile
 tmp = tempfile.mkdtemp()
 pkg = os.path.join(tmp, "mojolearn")
-shutil.copytree("python/mojolearn", pkg,
+shutil.copytree("bindings/mojolearn", pkg,
                 ignore=shutil.ignore_patterns("__pycache__"))
 shutil.copyfile(os.environ["MOJOLEARN_SMOKE_SO"],
                 os.path.join(pkg, "_mojolearn_gbdt.so"))

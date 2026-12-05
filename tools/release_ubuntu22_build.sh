@@ -16,7 +16,7 @@ case ${1:-} in
     *) echo 'Expected prepare or run hip gfx942 NEW_OUT' >&2; exit 2 ;;
 esac
 [[ $# = 3 && $1 = hip && $2 = gfx942 && $3 = /root/* ]] || exit 2
-# The same parallel build as the NVIDIA legs (packaging/linux/build_sets.sh):
+# The same parallel build as the NVIDIA legs (bindings/linux/build_sets.sh):
 # MOJOLEARN_BUILD_JOBS extensions at a time, each capped at two compiler
 # workers (one for gfx942), so the container gets 2 x jobs cores and 16 GiB
 # per job (at most three quarters of the box's memory). `auto` (the default)

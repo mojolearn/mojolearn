@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """`estimator.check(X)`: the GPU-versus-CPU check as a method, at the Python boundary.
 
-No binding and no GPU. The real `CheckMixin` class statement is taken from `python/mojolearn/_mode.py` and run in a
+No binding and no GPU. The real `CheckMixin` class statement is taken from `bindings/mojolearn/_mode.py` and run in a
 namespace that stands for `mojolearn._mode`, under the stub `mojolearn` package of test_check_public.py (its
 `__path__` is the source tree), so calling `check` imports the real `_verify_check.py` and `_check_both.py` the way an
 installed package does. What is held here: every estimator reaches the method by inheritance (read from the class
@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-PKG = ROOT / "python/mojolearn"
+PKG = ROOT / "bindings/mojolearn"
 MODE = PKG / "_mode.py"
 
 _spec = importlib.util.spec_from_file_location("check_public_cases", Path(__file__).with_name("test_check_public.py"))

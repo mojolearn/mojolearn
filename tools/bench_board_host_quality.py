@@ -38,7 +38,7 @@ def compare(actual, reference):
 
 
 # The two refusals a host reference prints when the race job built no host twin for a binding it loads
-# (python/mojolearn/_backend.py load_host_module: "<dir>/_mojolearn_<x>_host.so is not built. Build it with
+# (bindings/mojolearn/_backend.py load_host_module: "<dir>/_mojolearn_<x>_host.so is not built. Build it with
 # bindings/build_<x>_host.sh"; _no_cpu_implementation: "no host binding covers _mojolearn_<x>").
 # The base binding `_mojolearn` is covered too ("no host binding covers _mojolearn;"): a layer constructor draws its
 # init through `_buffer.InitStream` -> `_mojolearn.uniform_init_f32`, which the CPU vendor serves from
@@ -47,11 +47,11 @@ def compare(actual, reference):
 # (nv2 v0140, amd a1721: "Own host reference failed (... no GPU set is loaded, on request (flat layout))").
 _NOT_BUILT_RE = re.compile(r'(_mojolearn_[A-Za-z0-9_]+?_host)\.so is not built')
 _NO_COVER_RE = re.compile(r'no host binding covers (_mojolearn(?:_[A-Za-z0-9_]+)?)\b')
-_HOST_SURFACE = Path(__file__).resolve().parent.parent / 'python' / 'mojolearn' / 'host_surface.py'
+_HOST_SURFACE = Path(__file__).resolve().parent.parent / 'bindings' / 'mojolearn' / 'host_surface.py'
 
 
 def _routed_host_bindings():
-    """Device binding name -> host twin basename (python/mojolearn/host_surface.py routed_modules, loaded by path:
+    """Device binding name -> host twin basename (bindings/mojolearn/host_surface.py routed_modules, loaded by path:
     the table `_backend._HOST_MODULES` routes a CPU-only install through). Empty when the file cannot be loaded."""
     try:
         import importlib.util
@@ -83,7 +83,7 @@ def missing_host_bindings(log_path):
     """Host binding basenames (`_mojolearn_<x>_host`) a failed reference could not load, in log order.
 
     Text matching on our own refusal messages only; no data is read. The race prints one
-    `needs python/mojolearn/host/<basename>.so` line per name, the line the lq box job's retry loop
+    `needs bindings/mojolearn/host/<basename>.so` line per name, the line the lq box job's retry loop
     (overlay_race_job2.sh) reads to build `bindings/build_<x>_host.sh` and race again."""
     try:
         text = Path(log_path).read_text(errors='replace')

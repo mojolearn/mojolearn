@@ -51,7 +51,7 @@ from geostat.door_run import (
     geo_exec_check_local_status, geo_factor_rhs, geo_exec_check_factor,
 )
 
-#: The operation words of `x_geostat_call(op, args, context)`; python/mojolearn/_geostat_door.py spells the same.
+#: The operation words of `x_geostat_call(op, args, context)`; bindings/mojolearn/_geostat_door.py spells the same.
 comptime GEO_OP_VARIO = 0
 comptime GEO_OP_STANDARD_BINS = 1
 comptime GEO_OP_MODEL_FIT = 2
@@ -644,7 +644,7 @@ def geo_krige_init(args: PythonObject, context: PythonObject) raises -> PythonOb
                                               scaling.cast[DType.float64](), angle.cast[DType.float64](), Int(aniso)))
     py_setattr(obj, "_geo_factor", PythonObject(None))
     # fitted from construction (PyKrige fits in the constructor): `digest_` hashes the fields above
-    # (python/mojolearn/_digest_rows_geostat.py); lane cov-nf-d, 2026-12-01
+    # (bindings/mojolearn/_digest_rows_geostat.py); lane cov-nf-d, 2026-12-01
     py_setattr(obj, "_mojolearn_fitted", PythonObject(True))
     _ = za
     return PythonObject(None)

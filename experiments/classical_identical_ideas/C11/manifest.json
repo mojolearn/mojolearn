@@ -13,7 +13,7 @@
   "implementation_paths": [
     "resample/gather_fast.mojo",
     "resample/estimator.mojo",
-    "python/mojolearn/resample.py"
+    "bindings/mojolearn/resample.py"
   ],
   "validation_paths": [],
   "candidate_defines": [

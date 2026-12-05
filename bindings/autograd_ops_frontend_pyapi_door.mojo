@@ -339,7 +339,7 @@ def _seed_words(x: PythonObject) raises -> List[Int]:
 
 
 # fft-2 begin: UNPACK of the spectral family (session codes 260..264, autograd/spectral_session.mojo), in the Python
-# methods' argument order (python/mojolearn/ops.py, the fft-2 group): torch.fft's names
+# methods' argument order (bindings/mojolearn/ops.py, the fft-2 group): torch.fft's names
 def _spx_norm(x: PythonObject) raises -> Int:
     """None or "backward" / "ortho" / "forward" (torch.fft's words)."""
     if _nil(x):
@@ -401,7 +401,7 @@ def _spx_unpack(op: Int, args: PythonObject, mut hs: List[Int], mut ints: List[I
 
 
 # scvi-1 begin: UNPACK of the special-function family (session codes 240..245, autograd/special_session.mojo), in
-# the Python methods' argument order (python/mojolearn/ops.py, the scvi-1 group)
+# the Python methods' argument order (bindings/mojolearn/ops.py, the scvi-1 group)
 def _spf_unpack(op: Int, args: PythonObject, mut hs: List[Int], mut ints: List[Int], mut fs: List[Float32]) raises -> Int:
     """The session code of frontend code `op` (1240..1245) and its operands, integers and floats."""
     var code = op - 1000
@@ -1248,7 +1248,7 @@ def ops_session_call_admitted_py[E: Exec & Movable & Deinitable, KIND: Int](
             return PythonObject(outs[0])
         return _tuple_ints(outs)
     # nn-blocks-cbw end
-    # p090n-gradcheck begin: mojolearn.ops.gradcheck, the one call of python/mojolearn/_gradcheck.py
+    # p090n-gradcheck begin: mojolearn.ops.gradcheck, the one call of bindings/mojolearn/_gradcheck.py
     if op == _SOP_GRADCHECK:
         return _gradcheck_py[E, KIND](s[], args)
     # p090n-gradcheck end

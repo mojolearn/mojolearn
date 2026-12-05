@@ -34,7 +34,7 @@ comptime _ROWS = 90
 comptime _D = 3
 comptime _C = 3
 comptime _MARKER = 3
-comptime _RBF = 2   # python/mojolearn/_expansion_neighbors.py `_KERNELS["rbf"]`
+comptime _RBF = 2   # bindings/mojolearn/_expansion_neighbors.py `_KERNELS["rbf"]`
 
 
 def _next(mut state: UInt64) -> UInt64:

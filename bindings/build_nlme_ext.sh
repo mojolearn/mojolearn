@@ -3,7 +3,7 @@
 . "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/compile_jobs.sh"  # MOJOLEARN_COMPILE_JOBS or the host's cores -> $MOJOLEARN_COMPILE_JOBS_RESOLVED (compile line -j)
 # Compile the KX unit of the nonlinear mixed-effects family (the extended width MKX: FO / FOCE / FOCEI / SAEM fits,
 # predict, simulate; lane nlme-light-1, nlme/unit_abi.mojo). IDENTICAL only: any other MOJOLEARN_NUMERIC_MODE exits
-# 2 (python/mojolearn/_backend.py `_IDENTICAL_ONLY`). The flags are bindings/build_nlme.sh's.
+# 2 (bindings/mojolearn/_backend.py `_IDENTICAL_ONLY`). The flags are bindings/build_nlme.sh's.
 set -eu
 MACOS_FLOOR="11.0"
 cd "$(dirname "$0")/.."
@@ -14,7 +14,7 @@ fi
 unset MACOSX_DEPLOYMENT_TARGET
 mode=${MOJOLEARN_NUMERIC_MODE:-identical}
 case "$mode" in
-    identical) mode_flags="-D MOJOLEARN_NUMERIC_IDENTICAL=1"; outdir=python/mojolearn/identical ;;
+    identical) mode_flags="-D MOJOLEARN_NUMERIC_IDENTICAL=1"; outdir=bindings/mojolearn/identical ;;
     *) echo "the nlme ext binding builds IDENTICAL only, not: $mode" >&2; exit 2 ;;
 esac
 link_flags=""

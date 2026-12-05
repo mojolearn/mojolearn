@@ -128,7 +128,7 @@ comptime XTREES_DEVICE_OPS = TARGET_COLUMN != COLUMN_CPU
 # adapter bindings/xtrees_api_pyapi_door.mojo, whose `fast_switches_binding` imports it back; the tombstones
 # of the switches' deleted arms stay there). Answered to native callers by XT_FAST_SWITCHES (`fast_switches_run`).
 #: lane/apple-fast-trees-ensembles (2026-10-02): the build-time FAST switches
-#: of python/mojolearn/_expansion_trees.py as a bit set, filled only in the
+#: of bindings/mojolearn/_expansion_trees.py as a bit set, filled only in the
 #: FAST + Apple build; 0 in every other build, so IDENTICAL and the other
 #: vendors never see a switch. Default ON in FAST + Apple since the M3 A/B
 #: (lane/apple-fast-trees-ensembles 09a978f4c, n=1, quality identical in every

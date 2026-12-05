@@ -51,14 +51,14 @@ BINCACHE="sh"
 if command -v python3 > /dev/null 2>&1 && [ -f tools/bincache.py ]; then
     BINCACHE="python3 tools/bincache.py build"
 fi
-run portable_math env PYTHONPATH=/root/mojolearn/packaging/portable_math \
-    pixi run python -c "import pathlib, stage; stage.build(pathlib.Path('/root/mojolearn/python/mojolearn/.libs/libMojolearnMath.so'))"
+run portable_math env PYTHONPATH=/root/mojolearn/bindings/portable_math \
+    pixi run python -c "import pathlib, stage; stage.build(pathlib.Path('/root/mojolearn/bindings/mojolearn/.libs/libMojolearnMath.so'))"
 for b in build build_byte_lm; do
     # shellcheck disable=SC2086  # $BINCACHE is one word or three, split on purpose
     run "$b" env MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_SKIP_BUILD_GATE=1 \
         MOJOLEARN_COMPILE_JOBS="${MOJOLEARN_COMPILE_JOBS:-8}" $BINCACHE "bindings/$b.sh"
 done
-sha256sum python/mojolearn/identical/_mojolearn_byte_lm.so >> "$G" 2>&1
+sha256sum bindings/mojolearn/identical/_mojolearn_byte_lm.so >> "$G" 2>&1
 pixi run python -c 'import numpy' > /dev/null 2>&1 || pixi run python -m pip install numpy > "$OUT/logs/numpy.log" 2>&1
 
 # The build is done: say so where the Mac can see it, then wait for the shards.
@@ -74,7 +74,7 @@ if [ -z "$SHARDS" ]; then
     exit 3
 fi
 say "shards=$SHARDS"
-run worker env MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=/root/mojolearn/python \
+run worker env MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=/root/mojolearn/bindings \
     pixi run python tools/live_xvendor.py worker --address 127.0.0.1:7777 --shards "$SHARDS" \
     --name "$TAG" --connect-timeout 600
 tail -5 "$OUT/logs/worker.log" >> "$G"

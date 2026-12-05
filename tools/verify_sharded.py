@@ -136,7 +136,7 @@ def main(argv=None):
         # THE SELF-TEST IS ONE QUESTION, NOT N. Shard 0 carries it.
         if i != 0:
             cmd.append("--no-models")
-        procs.append((i, subprocess.Popen(cmd, cwd=ROOT / "python", env=env,
+        procs.append((i, subprocess.Popen(cmd, cwd=ROOT / "bindings", env=env,
                                           stdout=(out / f"shard{i}.log").open("w"),
                                           stderr=subprocess.STDOUT)))
     bad = []

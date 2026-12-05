@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def connection(monkeypatch, tmp_path):
     package = ModuleType('alias_test_package')
-    package.__path__ = [str(ROOT / 'python/mojolearn')]
+    package.__path__ = [str(ROOT / 'bindings/mojolearn')]
     # The connector reads the manifest's generated route table (lane host-surface-1).
     manifest = ModuleType('alias_test_package._host_routes')
     manifest.HOST_IMPORT_ALIASES = {'legacy': ({
@@ -37,7 +37,7 @@ def connection(monkeypatch, tmp_path):
         monkeypatch.setitem(sys.modules, module.__name__, module)
     package._host_routes, package._backend = manifest, backend
     spec = importlib.util.spec_from_file_location('alias_test_package._host_import_aliases',
-                                                 ROOT / 'python/mojolearn/_host_import_aliases.py')
+                                                 ROOT / 'bindings/mojolearn/_host_import_aliases.py')
     bridge = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(bridge)
     return bridge, legacy, owner, artifact, loads

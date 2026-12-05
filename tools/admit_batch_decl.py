@@ -3,7 +3,7 @@
 
 A lane with no batch declaration in the harness (tools/identity_break.py BATCH) records its batch part as
 `n/a:UNDECLARED` on every column, and the verifier's table build takes that value as no value at all
-(python/mojolearn/_verify_reference.py `_SKIPPED_NA`), so the scoped admission refused the lane:
+(bindings/mojolearn/_verify_reference.py `_SKIPPED_NA`), so the scoped admission refused the lane:
 `REFUSED: fn-rankdata/base: missing parts ['batch']` (15 lanes of 87d64a5ac85b had none). Declaring the lane's batch
 as an `n/a:<reason>` sentence computes nothing (recording the lane again would write that sentence and nothing else),
 so the admission takes the recorded `n/a:UNDECLARED` as the lane's CURRENT declaration when, and only when:

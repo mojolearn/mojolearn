@@ -3,7 +3,7 @@
 #
 # THE CHANGED LANES, CHECKED WHERE THE BINDINGS WERE JUST BUILT (Andrew, 2026-10-13: fold light
 # verification of what changed into compiling). Runs in a BUILT tree (the bindings of <column> built in
-# python/mojolearn/), once: `python -m mojolearn verify --lanes <changed lanes> --json` on <column>, the
+# bindings/mojolearn/), once: `python -m mojolearn verify --lanes <changed lanes> --json` on <column>, the
 # default fixture, one run, against the table committed in this tree, then one line per lane
 # (tools/changed_lanes_summary.py): VERIFIED, DIVERGENT with the first differing cell's hashes, or
 # NO-REFERENCE. ONE PROCESS, BOTH SIDES (2026-11-24): verify runs each lane through device="gpu" and
@@ -92,7 +92,7 @@ echo "# changed lanes on $COL$([ "$COL" = cpu ] || echo ' and cpu'): $n in one v
 rc=0
 
 # --- verify against the committed table: one process, both sides through device= --------
-venv=(env MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$ROOT/python")
+venv=(env MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$ROOT/bindings")
 "${venv[@]}" "${PY[@]}" -m mojolearn verify --lanes "$ALL" --json --cpu-threads "$T" \
     > "$OUT/verify-$COL.json" 2> "$OUT/verify-$COL.log"
 vrc=$?

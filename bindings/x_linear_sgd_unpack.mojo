@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # UNPACK of the online fits (SGDRegressor, PassiveAggressiveRegressor,
 # SGDClassifier, Perceptron, PassiveAggressiveClassifier, SGDOneClassSVM)
-# (python/mojolearn/_linear_sgd.py): the
+# (bindings/mojolearn/_linear_sgd.py): the
 # refusals in the order and words the Python made them, X through the one
 # admission, the targets or the encoded class codes, the checked weights,
 # and the typed fit request (x_linear/door_run.mojo `XlFitRequest`), one

@@ -64,7 +64,7 @@ def make_wheel(path, extra=None):
 def test_repack_replaces_only_a_listed_verify_fixture_and_keeps_the_table(tmp_path):
     wheel = make_wheel(tmp_path / "in" / "mojolearn_core-0.9.0-py3-none-x.whl")
     new = tmp_path / "fixture.py"
-    new.write_bytes((ROOT / "python" / FIXTURE).read_bytes())
+    new.write_bytes((ROOT / "bindings" / FIXTURE).read_bytes())
     doc = W.repack(wheel, None, tmp_path / "out", {FIXTURE: str(new)})
     out = Path(doc["output"]["path"])
     before, after = W.members(wheel), W.members(out)
@@ -96,7 +96,7 @@ def test_a_listed_fixture_that_reaches_a_private_product_module_is_refused(tmp_p
 
 
 def test_one_list_of_verify_fixtures():
-    assert tuple("python/" + m for m in W.VERIFY_FIXTURE_MODULES) == F.VERIFY_FIXTURES
+    assert tuple("bindings/" + m for m in W.VERIFY_FIXTURE_MODULES) == F.VERIFY_FIXTURES
     for rel in F.VERIFY_FIXTURES:
         assert not F.is_record_output(rel)   # a lane record made at another commit still owes a change here
 
@@ -118,11 +118,11 @@ def test_the_admission_may_differ_from_its_freeze_in_the_listed_fixtures_only(tm
     repo = tmp_path / "src"
     repo.mkdir()
     git(repo, "init", "-q")
-    freeze = commit(repo, {F.VERIFY_FIXTURES[0]: "a = 1\n", "python/mojolearn/_verify_api_neural.py": "n = 1\n"})
+    freeze = commit(repo, {F.VERIFY_FIXTURES[0]: "a = 1\n", "bindings/mojolearn/_verify_api_neural.py": "n = 1\n"})
     admitted = commit(repo, {F.VERIFY_FIXTURES[0]: "a = 2\n", F.TABLE_PATH: "{}"})
     assert F.source_equal(repo, freeze, admitted, admission=True)
     assert not F.source_equal(repo, freeze, admitted)   # a lane record's staleness check still sees it
-    other = commit(repo, {"python/mojolearn/_verify_api_neural.py": "n = 2\n"})
+    other = commit(repo, {"bindings/mojolearn/_verify_api_neural.py": "n = 2\n"})
     assert not F.source_equal(repo, freeze, other, admission=True)
 
 

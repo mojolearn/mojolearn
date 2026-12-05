@@ -199,9 +199,9 @@ fi
 
 # ---------------------------------------------------------------- 2b portable math library (outside the checkout)
 MATH=$RUN/math/libMojolearnMath.so
-say "2b math: packaging/portable_math -> $MATH (python/mojolearn/.libs would dirty the freeze)"
+say "2b math: bindings/portable_math -> $MATH (bindings/mojolearn/.libs would dirty the freeze)"
 if [ -f "$MATH" ]; then say "  present"; else
-  cmd "$LOGS/math.log" env PYTHONPATH="$REPO/packaging/portable_math" "$REPO/.pixi/envs/default/bin/python" -c \
+  cmd "$LOGS/math.log" env PYTHONPATH="$REPO/bindings/portable_math" "$REPO/.pixi/envs/default/bin/python" -c \
     "import pathlib, stage; pathlib.Path('$RUN/math').mkdir(parents=True, exist_ok=True); stage.build(pathlib.Path('$MATH'))" \
     || { problem "portable math build failed; see $LOGS/math.log"; exit 1; }
 fi

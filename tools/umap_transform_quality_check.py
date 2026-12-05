@@ -44,7 +44,7 @@ SOURCE_FILES = (
     "neighbors/checks/pinned_distance_tile.mojo",
     "neighbors/checks/select_radix_identical.mojo", "core/row_norms.mojo",
     "checks/numerics.mojo", "bindings/_mojolearn_umap.mojo",
-    "python/mojolearn/_umap_impl.py",
+    "bindings/mojolearn/_umap_impl.py",
 )
 
 

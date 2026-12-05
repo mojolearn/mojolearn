@@ -17,7 +17,7 @@ COMMAND_TIMEOUT_SECONDS = 180  # Keep this standalone shipped runner dependency-
 
 
 #: wheel-name prefix -> distribution of the split Linux GPU plugins
-#: (python/mojolearn/gpu_plugins.py; spelled here because this driver ships
+#: (bindings/mojolearn/gpu_plugins.py; spelled here because this driver ships
 #: alone to the box, stdlib only, with no checkout beside it).
 PLUGIN_DISTRIBUTIONS = {name.replace("-", "_"): name for name in (
     "mojolearn-nvidia", "mojolearn-amd")}  # the NVIDIA wheel carries its PTX set (2026-11-05)
@@ -446,7 +446,7 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--python", default="python3.12")
     parser.add_argument("--wheelhouse", type=Path)
-    # THE SPLIT LINUX PACKAGES (python/mojolearn/gpu_plugins.py): the positional
+    # THE SPLIT LINUX PACKAGES (bindings/mojolearn/gpu_plugins.py): the positional
     # wheel is the core `mojolearn_core-*`, and each --plugin (mojolearn_nvidia-*.whl,
     # mojolearn_amd-*.whl of the same version) is installed beside it in the
     # same pip command. The receipt names every plugin by name and sha256, so

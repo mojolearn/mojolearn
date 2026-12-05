@@ -15,7 +15,7 @@ OUT=${MOJOLEARN_TRAIN_VALIDATION_OUT:?new absolute artifact directory required}
 [[ "$OUT" = /* && ! -e "$OUT" ]] || { echo 'Output must be a new absolute path' >&2; exit 2; }
 mkdir -p "$OUT"
 PY=${MOJOLEARN_PYTHON:-python3}
-export PYTHONPATH="$ROOT/python:$ROOT"
+export PYTHONPATH="$ROOT/bindings:$ROOT"
 export OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2
 export NUMEXPR_NUM_THREADS=2 NUMBA_NUM_THREADS=2 MAX_JOBS=2
 export CMAKE_BUILD_PARALLEL_LEVEL=2 MOJOLEARN_COMPILE_JOBS=2 MOJOLEARN_CPU_THREADS=2
@@ -69,6 +69,6 @@ run mlp-numerical-edges 600 pixi run check-native-gpu training_small_mlp
 # TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net): the SmallMLPTrainer
 # surface test and the continuous / head / resume / compare captures (tools/small_mlp_training_capture.py) left with it.
 mkdir "$OUT/bindings"
-run retain-training 30 cp python/mojolearn/identical/_mojolearn_training.so "$OUT/bindings/"
-run retain-linalg 30 cp python/mojolearn/identical/_mojolearn_linalg.so "$OUT/bindings/"
+run retain-training 30 cp bindings/mojolearn/identical/_mojolearn_training.so "$OUT/bindings/"
+run retain-linalg 30 cp bindings/mojolearn/identical/_mojolearn_linalg.so "$OUT/bindings/"
 echo 'Integration jobs finished. Raw multi-step/vendor-resume qualification is separate.'

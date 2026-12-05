@@ -4427,7 +4427,7 @@
      "caller_paths": [
       "x_decomp/device.mojo",
       "x_decomp/kit_device.mojo",
-      "python/mojolearn/linalg_fast.py"
+      "bindings/mojolearn/linalg_fast.py"
      ],
      "affected_callers": [
       "QR through DevExec.geqrf/orgqr",
@@ -13561,7 +13561,7 @@
       "x_linear/device.mojo"
      ],
      "caller_paths": [
-      "python/mojolearn/_expansion_linear.py",
+      "bindings/mojolearn/_expansion_linear.py",
       "x_linear/device.mojo",
       "x_linear/sgd.mojo"
      ],

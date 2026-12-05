@@ -234,7 +234,7 @@ FILES = {
 
 
 def build(root):
-    base = root / "python" / "mojolearn"
+    base = root / "bindings" / "mojolearn"
     base.mkdir(parents=True)
     for name, text in FILES.items():
         (base / name).write_text(textwrap.dedent(text).lstrip())
@@ -307,7 +307,7 @@ def test_door_tsv():
 def test_returned_framework_callable_is_audited_without_an_export():
     with tempfile.TemporaryDirectory() as tmp:
         root = build(Path(tmp))
-        folder = root / "python/mojolearn/importers"
+        folder = root / "bindings/mojolearn/importers"
         folder.mkdir()
         (folder / "__init__.py").write_text("")
         path = folder / "_program.py"
@@ -341,7 +341,7 @@ def test_summary_counts_families():
 def test_endpoint_ledger_includes_lifecycle_descriptors_aliases_and_refusals():
     with tempfile.TemporaryDirectory() as tmp:
         root = build(Path(tmp))
-        base = root / "python/mojolearn"
+        base = root / "bindings/mojolearn"
         (base / "__init__.py").write_text("from .lifecycle import Child, Child as Alias\n__all__ = ['Child', 'Alias']\n")
         (base / "lifecycle.py").write_text(textwrap.dedent('''
             raise RuntimeError("inventory must never import this module")
@@ -384,7 +384,7 @@ def test_endpoint_ledger_includes_lifecycle_descriptors_aliases_and_refusals():
 
 
 def endpoint_fixture(root, source, exports=("Estimator",)):
-    base = root / "python/mojolearn"
+    base = root / "bindings/mojolearn"
     base.mkdir(parents=True)
     (base / "__init__.py").write_text("from .est import " + ", ".join(exports) + "\n__all__ = " + repr(list(exports)) + "\n")
     (base / "_backend.py").write_text("def binding(name): return __import__(name)\n")

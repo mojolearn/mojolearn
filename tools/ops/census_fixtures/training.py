@@ -2,8 +2,8 @@
 """Census fixtures: optimizers, training utilities, ops.Session/Program, Embedding, Array, lowbit weights.
 
 Testing tools for tools/ops/python_frames_census.py (fb4-census, 2026-11-17), never product: the smallest working
-call of each public member verify's own fixtures do not reach. Shapes are verify's (python/mojolearn/_verify_api_*.py,
-_verify_light.py) and the tests' (python/mojolearn/tests). Loading this module imports only the standard library;
+call of each public member verify's own fixtures do not reach. Shapes are verify's (bindings/mojolearn/_verify_api_*.py,
+_verify_light.py) and the tests' (bindings/mojolearn/tests). Loading this module imports only the standard library;
 each fixture takes `ml` (the installed mojolearn) and `cx` (python_frames_census.FixtureContext).
 """
 

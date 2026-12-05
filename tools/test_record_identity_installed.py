@@ -39,7 +39,7 @@ def test_installed_mode_never_falls_back_to_the_source_tree(tmp_path):
     wheels.write_text("mojolearn_core-0.8.66-py3-none-any.whl " + "a" * 64 + "\n")
     # PYTHONPATH pointing at the source package is dropped: the import finds no installed mojolearn (or one
     # that is not this commit's) and the preflight refuses before any fit
-    p = run(tmp_path, PYTHON=sys.executable, INSTALLED_WHEELS=str(wheels), PYTHONPATH=str(ROOT / "python"))
+    p = run(tmp_path, PYTHON=sys.executable, INSTALLED_WHEELS=str(wheels), PYTHONPATH=str(ROOT / "bindings"))
     assert p.returncode == 2 and "preflight (RECORD_FROM_INSTALLED=1)" in p.stderr
     assert not list((tmp_path / "out").glob("*.identical.json"))
 

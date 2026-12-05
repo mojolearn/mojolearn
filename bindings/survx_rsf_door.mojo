@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# THE DOOR OF python/mojolearn/_survx_rsf.py (lane nf-portfolio-rsf, 2026-12-01): RandomSurvivalForest.fit, its
+# THE DOOR OF bindings/mojolearn/_survx_rsf.py (lane nf-portfolio-rsf, 2026-12-01): RandomSurvivalForest.fit, its
 # three predictions, get_params and set_params, ONE native call each: `x_survx_rsf_call(op, args, context)`, compiled
 # into both random survival forest bindings (`_mojolearn_x_survx_rsf`, `_mojolearn_x_survx_rsf_host`). The operation
 # codes are `RSF_DOOR_*` below (literals in _survx_rsf.py).

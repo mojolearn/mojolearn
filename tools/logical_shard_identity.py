@@ -88,7 +88,7 @@ MAX_LANES = 16
 #                K(X, X) (gaussian_process/gpr_resident.mojo `gp_kernel_matrix(..., "gp.kernel")`, distribute defaults
 #                to True) and predict's K(X, X*) ("gp.kcross") both shard, gated on the plan's GP bit
 #                (kernels.mojo `device_plan_setting("MOJOLEARN_GP_DEVICE_COUNT")`): rows >= 3. The defaults are
-#                optimizer=None and a fixed ConstantKernel * RBF kernel (python/mojolearn/_gp_impl.py), so no
+#                optimizer=None and a fixed ConstantKernel * RBF kernel (bindings/mojolearn/_gp_impl.py), so no
 #                hyperparameter search runs; the n x n Cholesky stays on the root, so 512 rows keeps it small.
 #   lasso-cd     row leaves of 128 (bench/gemm_shapes.mojo contract_leaf_size), k <= 128 stays single
 #                (solver/multi_gpu.mojo:63): rows >= 2*128 + 1; only the column mean / norm passes before the

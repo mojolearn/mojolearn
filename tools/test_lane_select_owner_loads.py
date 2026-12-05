@@ -12,7 +12,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lane_select as ls                                        # noqa: E402
 
-PKG = os.path.join("python", "mojolearn")
+PKG = os.path.join("bindings", "mojolearn")
 DOORS = {"_mojolearn_runtime_trees_host", "_mojolearn_runtime_composition_host", "_mojolearn_runtime_family_host",
          "_mojolearn_runtime_cluster_host", "_mojolearn_runtime_metrics_host", "_mojolearn_runtime_linalg_host",
          "_mojolearn_runtime_parallel_host"}

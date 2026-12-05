@@ -16,16 +16,16 @@ class WheelPayloadTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
         for name, content in {
-            'python/mojolearn/__init__.py': '__all__ = []\n',
-            'python/mojolearn/new_algorithm.py': 'def predict(): return 1\n',
-            'python/mojolearn/new_package/__init__.py': '__all__ = []\n',
-            'python/mojolearn/new_package/inference.py': 'def decode(): return 2\n',
-            'python/mojolearn/tests/test_not_shipped.py': 'raise AssertionError\n',
-            'python/mojolearn/verify_reference/table.json': '{"current": true}',
-            'python/mojolearn/verify_reference/models/models.json': '{"models": []}',
-            'python/mojolearn/verify_reference/models/kernel.base.npz': 'saved-model-bytes',
+            'bindings/mojolearn/__init__.py': '__all__ = []\n',
+            'bindings/mojolearn/new_algorithm.py': 'def predict(): return 1\n',
+            'bindings/mojolearn/new_package/__init__.py': '__all__ = []\n',
+            'bindings/mojolearn/new_package/inference.py': 'def decode(): return 2\n',
+            'bindings/mojolearn/tests/test_not_shipped.py': 'raise AssertionError\n',
+            'bindings/mojolearn/verify_reference/table.json': '{"current": true}',
+            'bindings/mojolearn/verify_reference/models/models.json': '{"models": []}',
+            'bindings/mojolearn/verify_reference/models/kernel.base.npz': 'saved-model-bytes',
             'tools/identity_lanes/linear.py': 'CURRENT_LINEAR_FIXTURE = True\n',
-            'python/mojolearn/verify_reference/ctr_models/ctr.npz': 'ctr-model-bytes',
+            'bindings/mojolearn/verify_reference/ctr_models/ctr.npz': 'ctr-model-bytes',
             'tools/identity_break.py': 'CURRENT_HARNESS = True\n',
             'tools/identity_trace_diff.py': 'CURRENT_COMPARATOR = True\n',
         }.items():
@@ -83,10 +83,10 @@ class WheelPayloadTests(unittest.TestCase):
     def test_explicit_source_root_qualifies_frozen_payload_not_newer_tooling(self):
         import shutil
         tooling = self.root / 'newer-tooling'
-        shutil.copytree(self.root / 'python', tooling / 'python')
+        shutil.copytree(self.root / 'bindings', tooling / 'bindings')
         shutil.copytree(self.root / 'tools', tooling / 'tools')
         (tooling / 'tools/identity_break.py').write_text('NEWER_HARNESS = True\n')
-        (tooling / 'python/mojolearn/verify_reference/table.json').write_text('{"newer": true}')
+        (tooling / 'bindings/mojolearn/verify_reference/table.json').write_text('{"newer": true}')
         wheel = self.wheel()
         with patch.object(audit.matrix, 'ROOT', str(tooling)):
             old_default = audit.audit([wheel])['wheels'][0]

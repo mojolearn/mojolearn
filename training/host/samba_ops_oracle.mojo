@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# SHIPS: compiled into a CPU host binding (python/mojolearn/host_surface.py names which); product, not only a check.
+# SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
 """The Samba stack's host-pointer operations and the gradient accumulate on
 the host (the training-primitives and optim-adam-clip lanes of
 tools/identity_break.py; lane/cpu-training-misc, 2026-09-15):

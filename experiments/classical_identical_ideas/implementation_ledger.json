@@ -75,7 +75,7 @@
         "glm/estimator.mojo",
         "bindings/_mojolearn_estimators.mojo",
         "bindings/_mojolearn_estimators_host.mojo",
-        "python/mojolearn/linear_model.py",
+        "bindings/mojolearn/linear_model.py",
         "x_decomp/device.mojo"
       ],
       "production_callers": [
@@ -178,7 +178,7 @@
         "x_prep/units.mojo",
         "bindings/_mojolearn_x_prep.mojo",
         "bindings/_mojolearn_x_prep_host.mojo",
-        "python/mojolearn/_expansion_prep.py",
+        "bindings/mojolearn/_expansion_prep.py",
         "experiments/classical_identical_ideas/metric_workloads.py"
       ],
       "production_callers": [
@@ -393,7 +393,7 @@
       "runtime_reach": "NOT DEMONSTRATED",
       "manifest": "experiments/classical_identical_ideas/C08/manifest.json",
       "production_paths": [
-        "python/mojolearn/_expansion_prep.py",
+        "bindings/mojolearn/_expansion_prep.py",
         "x_prep/prims.mojo",
         "x_prep/units.mojo",
         "bindings/_mojolearn_x_prep.mojo",
@@ -454,8 +454,8 @@
       "runtime_reach": "NOT DEMONSTRATED",
       "manifest": "experiments/classical_identical_ideas/C09/manifest.json",
       "production_paths": [
-        "python/mojolearn/_expansion_metrics.py",
-        "python/mojolearn/_metrics_impl.py",
+        "bindings/mojolearn/_expansion_metrics.py",
+        "bindings/mojolearn/_metrics_impl.py",
         "x_metrics/regression.mojo",
         "x_metrics/plan.mojo",
         "x_metrics/units.mojo",
@@ -502,8 +502,8 @@
       "runtime_reach": "NOT DEMONSTRATED",
       "manifest": "experiments/classical_identical_ideas/C10/manifest.json",
       "production_paths": [
-        "python/mojolearn/_expansion_metrics.py",
-        "python/mojolearn/_metrics_impl.py",
+        "bindings/mojolearn/_expansion_metrics.py",
+        "bindings/mojolearn/_metrics_impl.py",
         "x_metrics/ranking.mojo",
         "x_metrics/plan.mojo",
         "x_metrics/units.mojo",
@@ -550,7 +550,7 @@
       "production_paths": [
         "resample/gather_fast.mojo",
         "resample/estimator.mojo",
-        "python/mojolearn/resample.py"
+        "bindings/mojolearn/resample.py"
       ],
       "production_callers": [
         "mojolearn.resample.resample -> _gpu_gather -> binding resample_gather_gpu -> classical_draw_gather_kernel"
@@ -720,7 +720,7 @@
         "x_decomp repeated LU/triangular solve callers",
         "_ridge_solve_best",
         "t_ridge_solve_best",
-        "python/mojolearn/_expansion_linear.py::_ridge_run",
+        "bindings/mojolearn/_expansion_linear.py::_ridge_run",
         "RidgeClassifier.fit",
         "RidgeCV refit"
       ],
@@ -2170,7 +2170,7 @@
         "x_neighbors/lp_knn.mojo",
         "x_neighbors/iter_device.mojo",
         "x_neighbors/iter_host.mojo",
-        "python/mojolearn/_expansion_neighbors.py",
+        "bindings/mojolearn/_expansion_neighbors.py",
         "x_neighbors/classical_graph.mojo",
         "bindings/_mojolearn_x_neighbors.mojo",
         "bindings/_mojolearn_x_neighbors_host.mojo"
@@ -2593,7 +2593,7 @@
       "production_paths": [
         "x_prep/prims.mojo",
         "x_prep/host/program.mojo",
-        "python/mojolearn/_expansion_prep.py",
+        "bindings/mojolearn/_expansion_prep.py",
         "bindings/_mojolearn_x_prep.mojo",
         "bindings/_mojolearn_x_prep_host.mojo"
       ],
@@ -2646,7 +2646,7 @@
         "core/classical_identical_controls/shared_controls.mojo",
         "bindings/_mojolearn_x_prep.mojo",
         "bindings/_mojolearn_x_prep_host.mojo",
-        "python/mojolearn/_expansion_prep.py",
+        "bindings/mojolearn/_expansion_prep.py",
         "experiments/classical_identical_ideas/metric_workloads.py",
         "naive_bayes/da.mojo"
       ],

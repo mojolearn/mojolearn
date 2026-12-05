@@ -3,7 +3,7 @@
 # bindings/_mojolearn_tokenizer_host.mojo (2026-11-07 host split, docs/build/HOT_GROUPS.md section 6) so it
 # compiles as its own merged group: the same compiled functions, registered under the same names.
 # bindings/_mojolearn_tokenizer_host.mojo keeps a native refusal under each name, and import setup replaces it
-# with this module's entry (python/mojolearn/host_surface.py HOST_IMPORT_ALIASES). The Python types these
+# with this module's entry (bindings/mojolearn/host_surface.py HOST_IMPORT_ALIASES). The Python types these
 # entries allocate stay registered by their existing owner, which import setup loads first; the two
 # exceptions are SAGEConv's saved-state owner and the graph layers' cached-graph owner, registered here (the only
 # image whose door allocates them).

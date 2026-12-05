@@ -32,7 +32,7 @@ def write(path,obj):
 
 def binary_inventory(source):
     return {str(path.relative_to(source)):hashlib.sha256(path.read_bytes()).hexdigest()
-            for path in (source/'python/mojolearn').rglob('*.so')}
+            for path in (source/'bindings/mojolearn').rglob('*.so')}
 
 
 def verify_products(source, recorded):
@@ -217,7 +217,7 @@ def main():
     write(a.out/(stem+'.json'),report)
     for arm in ('on',):
         source=a.out/arm/'source'; folder=a.out/arm/stem
-        env=dict(envbase,PYTHONPATH=str(source/'python'))
+        env=dict(envbase,PYTHONPATH=str(source/'bindings'))
         flags=''
         env['MOJOLEARN_MOJO_BUILD_FLAGS']=flags
         steps=ProgressSteps(lambda:write(a.out/(stem+'.json'),report)); report['arms'][arm]=steps
@@ -237,8 +237,8 @@ def main():
                 reused.update(validated['builders'])
                 steps.append({'id':'native-receipt-import','rc':0,'provenance':validated})
             # Portable math belongs to our source too. Never copy a published wheel.
-            code="import pathlib,sys;sys.path.insert(0,'packaging/portable_math');import stage;stage.build(pathlib.Path('python/mojolearn/.libs/libMojolearnMath.so'))"
-            (source/'python/mojolearn/.libs').mkdir(parents=True,exist_ok=True)
+            code="import pathlib,sys;sys.path.insert(0,'bindings/portable_math');import stage;stage.build(pathlib.Path('bindings/mojolearn/.libs/libMojolearnMath.so'))"
+            (source/'bindings/mojolearn/.libs').mkdir(parents=True,exist_ok=True)
             rc=0 if reused else run([str(a.python),'-c',code],source,env,folder/'portable-math.log',600)
             steps.append({'id':'portable-math','rc':rc,'reused':bool(reused)})
             if rc: break

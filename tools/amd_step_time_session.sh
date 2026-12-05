@@ -24,7 +24,7 @@ cd "$ROOT" || exit 9
 PATH="$HOME/.pixi/bin:$PATH"; export PATH
 export MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_TARGET_COLUMN=amd
 : "${MOJOLEARN_GPU_ARCHS:=gfx942}"; export MOJOLEARN_GPU_ARCHS
-export PYTHONPATH="$ROOT/python:$ROOT"
+export PYTHONPATH="$ROOT/bindings:$ROOT"
 ST="$OUT/session.txt"
 say() { echo "$(date -u +%H:%M:%S) $*" | tee -a "$ST"; }
 defs() { for d in "$@"; do printf ' -D %s' "$d"; done; }
@@ -52,14 +52,14 @@ asm)
     say "asm $tag done in $(( $(date +%s) - t0 )) s"; cat "$OUT/asm/$tag/census.txt"; cat "$OUT/asm/$tag/resources.txt" ;;
 bind)
     tag=$1; shift
-    rm -f python/mojolearn/identical/_mojolearn_byte_lm.so
+    rm -f bindings/mojolearn/identical/_mojolearn_byte_lm.so
     t0=$(date +%s)
     MOJOLEARN_BUILD_EXTRA_DEFINES="$(defs "$@")" sh bindings/build_byte_lm.sh > "$OUT/build_byte_lm.$tag.log" 2>&1; rc=$?
-    [ "$rc" -eq 0 ] && cp python/mojolearn/identical/_mojolearn_byte_lm.so "$BIN/byte_lm.$tag.so"
+    [ "$rc" -eq 0 ] && cp bindings/mojolearn/identical/_mojolearn_byte_lm.so "$BIN/byte_lm.$tag.so"
     say "bind $tag defines=[$*] exit=$rc secs=$(( $(date +%s) - t0 ))" ;;
 use)
     tag=$1
-    cp "$BIN/byte_lm.$tag.so" python/mojolearn/identical/_mojolearn_byte_lm.so && say "binding now $tag" ;;
+    cp "$BIN/byte_lm.$tag.so" bindings/mojolearn/identical/_mojolearn_byte_lm.so && say "binding now $tag" ;;
 ab)
     tag=$1; shift
     mkdir -p "$OUT/ab"

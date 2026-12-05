@@ -46,7 +46,7 @@ def test_merged_and_development_artifacts_are_read_from_their_stores(tmp_path):
     arc.parent.mkdir()
     with tarfile.open(arc, "w:gz") as tf:
         data = blob(3000)
-        info = tarfile.TarInfo("python/mojolearn/identical/_g.so")
+        info = tarfile.TarInfo("bindings/mojolearn/identical/_g.so")
         info.size = len(data)
         tf.addfile(info, io.BytesIO(data))
     assert ol.merged_artifacts(arc.parent)["_g"]["bytes"] == 3000

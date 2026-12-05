@@ -559,7 +559,7 @@ _batch_decl(_sequence_batch_optimizer("NAdam", (("default", {}), ("decay", dict(
 # Python only passes buffers. Sizes: the autograd smoke's MLP case (64 rows,
 # 6 features, 8 hidden units): a correctness check that runs
 # in seconds, so the routine `verify` scope carries it
-# (python/mojolearn/_verification_profiles.py ROUTINE_TAPE).
+# (bindings/mojolearn/_verification_profiles.py ROUTINE_TAPE).
 
 def _sequence_tape_binding(ml):
     return ml._backend.binding("_mojolearn_x_sequence", "identical")

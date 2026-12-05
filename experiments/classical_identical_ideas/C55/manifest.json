@@ -13,7 +13,7 @@
   "implementation_paths": [
     "x_prep/prims.mojo",
     "x_prep/host/program.mojo",
-    "python/mojolearn/_expansion_prep.py",
+    "bindings/mojolearn/_expansion_prep.py",
     "bindings/_mojolearn_x_prep.mojo",
     "bindings/_mojolearn_x_prep_host.mojo"
   ],

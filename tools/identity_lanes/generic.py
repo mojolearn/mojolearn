@@ -123,7 +123,7 @@ _generic_NOT_ARITHMETIC = (r"time|elapsed|duration|seconds|vendor|thread|backend
 #: SIDE WORDS (lane diverge-recipes-1, 2026-12-01). `device` and `resident` joined the words above: the release's
 #: comparison holds every column's lane value equal to the CPU column's (tools/identity_admission_guard.py
 #: `_cpu_problem`), and these lanes hashed the side itself. The optimizers' `resident_` property ("True once the
-#: optimizer state lives on the device", python/mojolearn/_training_impl.py `_Optimizer.resident_`, and
+#: optimizer state lives on the device", bindings/mojolearn/_training_impl.py `_Optimizer.resident_`, and
 #: _x_sequence_optim.py) read True on a GPU column and False on the CPU column in generic-attrs-sequence
 #: (Adafactor ... SGD, 10 classes, sides-diverge-1), and a `device` attribute or key names the side by definition.
 #: Neither is arithmetic: the model's answers are hashed through every other name. Bits change (RECORD OWED).
@@ -141,14 +141,14 @@ _generic_SIDE_PARAMS = ("device",)
 #: Public records of WHICH ROUTE ran, not of the model: `n_boruvka_rounds_` (AgglomerativeClustering, HDBSCAN) is the
 #: GPU linkage's Boruvka round count and -1 on the host route (hierarchy/linkage_fit_host_impl.mojo; the host takes
 #: Prim's walk to the same tree), so generic-attrs-other differed GPU against CPU on both vendors (sides-diverge-1).
-#: python/mojolearn/_digest_fields.py lists it in NOT_STATE (neither digest hashes it) for the same reason.
+#: bindings/mojolearn/_digest_fields.py lists it in NOT_STATE (neither digest hashes it) for the same reason.
 _generic_ROUTE_RECORDS = ("n_boruvka_rounds_",)
 _generic_DEVICE_HELD_ATTRIBUTES = {"IVFIndex": ("list_data_",), "IVFFlat": ("list_data_",),
                                    "IVFPQIndex": ("codes_",)}
 #: fitted records whose name does not say they hold a time but whose value carries one: name -> how many leading
 #: members are arithmetic. `fit_loop_` is `(executed iterations, loop wall time in ms)` on every family that stores
 #: it (KMeans, MiniBatchKMeans, the forests and boosters, the decompositions, label propagation, the linear, recurrent
-#: and convolutional fits; python/mojolearn/_digest_fields.py leaves it out of digest_ for the same reason). Its count
+#: and convolutional fits; bindings/mojolearn/_digest_fields.py leaves it out of digest_ for the same reason). Its count
 #: is digested, its milliseconds never: they differ on every run, so generic-attrs read the clean and the restored run
 #: of one source as different (w3-fix-10-s4, sab2b-mul_add-generic-cpu "restoration changed the clean result").
 _generic_TIMED_RECORDS = {"fit_loop_": 1}
@@ -162,7 +162,7 @@ _generic_TIMED_RECORDS = {"fit_loop_": 1}
 #: not hash. Before this, `resident_` was skipped by name and its ten optimizer endpoints ran in no lane.
 _generic_SIDE_RECORDS = {
     "resident_": ("bool", False, "True once the optimizer state lives on the device "
-                                 "(python/mojolearn/_training_impl.py `_Optimizer.resident_`, _x_sequence_optim.py)"),
+                                 "(bindings/mojolearn/_training_impl.py `_Optimizer.resident_`, _x_sequence_optim.py)"),
 }
 _generic_MISSING = object()
 #: THE TREES GROUP'S ENSEMBLE BOUND (lane slow-lanes-1, 2026-11-26). The four fitting trees lanes (generic-attrs-,
@@ -572,7 +572,7 @@ def _generic_more_recipes(Xp, ycp, yrp):
         "PredefinedSplit": lambda: {"params": {"test_fold": np.arange(rows, dtype=np.int64) % 4 - 1}},
     })
     # THE STANDALONE LAYERS (lane covn-digest, 2026-12-01). LayerNorm, MoEBlock and the CNN layers gained `digest_`
-    # (python/mojolearn/_digest_rows_neural.py); every one but Dropout2d and the adaptive pools requires a size, so
+    # (bindings/mojolearn/_digest_rows_neural.py); every one but Dropout2d and the adaptive pools requires a size, so
     # without a recipe the generic lanes read "n/a: its constructor requires ..." and no lane read the new digests.
     # Each is built at the smallest size from the fixture's own rows (a (16, 1, 4, 4) image stack, a (8, 2, 16) signal
     # stack, the 64 x 4 rows themselves) and answers with `forward`; the layers whose forward updates their state in
@@ -614,7 +614,7 @@ def _generic_more_recipes(Xp, ycp, yrp):
         "LanguageModelInference": lambda: {"make": inference, "use": [], "answer": ("loss_bits", lm_ids(32, 1)[0])},
     })
     # `_generic_run` looks a recipe up by the class's own `__name__`, and `mojolearn.LanguageModelTrainer` is
-    # `SmallByteLanguageModelTrainer` (python/mojolearn/language_model.py: `LanguageModelTrainer =
+    # `SmallByteLanguageModelTrainer` (bindings/mojolearn/language_model.py: `LanguageModelTrainer =
     # SmallByteLanguageModelTrainer`), so the recipe above never applied: generic-attrs-other and generic-pickle-other
     # read "its constructor requires parameters=" on the r13 smoke and its step_ and data_schedule ran in no lane
     # (lane arms-all-api-4).
@@ -634,7 +634,7 @@ def _generic_more_recipes(Xp, ycp, yrp):
 #: Found by grepping every `function_device_admit` / `function_device_decide` whose has_gpu is False and
 #: every `_one_sided(missing="gpu")` lane: the only public CLASS that takes device= with no GPU implementation is
 #: KaplanMeierFitter (bindings/survival_unpack.mojo `_SURV_HAS_GPU = False`, `_device`); the other host-only names are
-#: functions (no generic lane walks them) or take no device at all (NON_COMPUTING in python/mojolearn/_verify_device.py:
+#: functions (no generic lane walks them) or take no device at all (NON_COMPUTING in bindings/mojolearn/_verify_device.py:
 #: the view passes them through unchanged, the same on both sides). KaplanMeierFitter has no `check`, so no
 #: check-generic lane walks it. A class added here has its own one-sided lane.
 #: lane gpu-owed (2026-12-02): KaplanMeierFitter left this table (it runs on the GPU set: survival/km_device.mojo), so
@@ -775,7 +775,7 @@ def _generic_same(a, b):
     if a is b:
         return True
     try:
-        # A Mojolearn Array (python/mojolearn/_array.py: `__array_interface__`, no `__eq__`) is an array too: compared
+        # A Mojolearn Array (bindings/mojolearn/_array.py: `__array_interface__`, no `__eq__`) is an array too: compared
         # with `==` it was equal only to itself, so Embedding's `weight` set to its own value read back as "Array where
         # Array was set" (L40S smoke of round 12, generic-params-sequence; lane smoke4-recipes-1, 2026-12-01).
         if any(isinstance(v, np.ndarray) or hasattr(v, "__array_interface__") for v in (a, b)):
@@ -823,7 +823,7 @@ def _generic_group(cls):
 
 #: THE WALK LOADS ONLY ITS OWN GROUP (lane post090-vsplit-F, 2026-12-01; docs/plans/VERIFY_FAMILY_SPLIT_2026-12-01.md).
 #: The walk read every name of every namespace (`getattr` on each), and a lazy name's first read imports its door
-#: and connects that family's bindings (python/mojolearn/_families.py), so every generic lane's process loaded every
+#: and connects that family's bindings (bindings/mojolearn/_families.py), so every generic lane's process loaded every
 #: family and could never be declared to one (bindings/lane_tests/cross_family.json; tools/release_families.py
 #: `record_problems`). Now a lane imports only what its group holds, decided WITHOUT importing:
 #:   * a top-level lazy name (`mojolearn._LAZY_NAMES`) is in the group of its DOOR module (the module the package
@@ -913,7 +913,7 @@ def _generic_required(fn):
 #: members are unchanged (a LogisticRegression or Ridge first, a depth-2 tree second), so bits are unchanged. The trees
 #: group keeps its linear members: its meta-estimators' DEFAULT members are linear models (CalibratedClassifierCV:
 #: LinearSVC; Stacking's final_estimator: LogisticRegression or Ridge) and their meta schemas connect the estimators
-#: binding (python/mojolearn/_native_trees_bridge.py `register_meta`), so the trees lanes test linear by design.
+#: binding (bindings/mojolearn/_native_trees_bridge.py `register_meta`), so the trees lanes test linear by design.
 def _generic_members(ml, kind, count=2):
     """`count` member estimators of the declared type, built through the view (so on the running side): a
     LogisticRegression or Ridge, then a depth-2 tree."""

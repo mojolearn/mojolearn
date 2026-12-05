@@ -59,7 +59,7 @@ def by_id(rows):
 # ---------------------------------------------------------------- row 1: docs/version/changelog only
 def test_metadata_only_change_runs_metadata_and_package_checks_and_reruns_nothing_numerical():
     # a metadata-only change moves no binding identity, so no family records (tools/release_families.py)
-    plan = rp.decide(facts(["CHANGELOG.md", "python/mojolearn/_version.py", "docs/release/NOTES.md",
+    plan = rp.decide(facts(["CHANGELOG.md", "bindings/mojolearn/_version.py", "docs/release/NOTES.md",
                             "tools/release.py"], lanes=lanes(gbdt_owed=False)))
     assert plan["change_class"] == "metadata"
     assert {r["action"] for r in plan["compile"]} == {"hit"}
@@ -85,7 +85,7 @@ def test_a_lane_whose_family_records_is_recorded_whatever_the_change_class():
 
 # ---------------------------------------------------------------- row 2: unchanged binaries repackaged
 def test_repackage_runs_artifact_byte_checks_and_the_changed_loading_boundary_only():
-    plan = rp.decide(facts(["packaging/linux/pack_wheel.py", "python/mojolearn/_merged.py"], lanes=lanes(gbdt_owed=False),
+    plan = rp.decide(facts(["bindings/linux/pack_wheel.py", "bindings/mojolearn/_merged.py"], lanes=lanes(gbdt_owed=False),
                            gates=gates(**{"linux-builds": dict(kind="artifact", state="owed")})))
     assert plan["change_class"] == "repackage"
     assert {r["action"] for r in plan["compile"]} == {"hit"}
@@ -206,9 +206,9 @@ def test_waste_counts_and_the_delta_against_the_previous_release(tmp_path):
 
 
 def test_kinds_and_the_identity_rows_carry_the_family_reason():
-    assert rp.kind("python/mojolearn/_version.py") == "metadata"
-    assert rp.kind("gbdt/boost.mojo") == "native" and rp.kind("python/mojolearn/linear.py") == "python"
-    assert rp.kind("packaging/linux/pack_wheel.py") == "packaging" and rp.kind("tools/x.py") == "tooling"
+    assert rp.kind("bindings/mojolearn/_version.py") == "metadata"
+    assert rp.kind("gbdt/boost.mojo") == "native" and rp.kind("bindings/mojolearn/linear.py") == "python"
+    assert rp.kind("bindings/linux/pack_wheel.py") == "packaging" and rp.kind("tools/x.py") == "tooling"
     assert not hasattr(rp, "lane_facts")   # the per-lane selector's facts are gone (tools/release_families.py)
     rows = by_id(rp.identity_rows("algorithm", lanes(), PREV))
     assert rows["nvidia/gbdt-fit"]["action"] == "record" and "family trees records" in rows["nvidia/gbdt-fit"]["reason"]

@@ -9,8 +9,8 @@ import shutil
 
 def model_entries(root):
     root = Path(root)
-    manifest = runpy.run_path(str(root / 'python/mojolearn/host_surface.py'))
-    expected = runpy.run_path(str(root / 'python/mojolearn/_verification_ctr_models.py'))['MODEL_SHA256']
+    manifest = runpy.run_path(str(root / 'bindings/mojolearn/host_surface.py'))
+    expected = runpy.run_path(str(root / 'bindings/mojolearn/_verification_ctr_models.py'))['MODEL_SHA256']
     models = root / manifest['GBDT_CTR_MODELS_DIR']
     result = {}
     for name, digest in expected.items():

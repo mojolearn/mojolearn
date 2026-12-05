@@ -8,8 +8,8 @@
 # `bindings/build_<family>_host.sh` is a two-line shim that names its family
 # and execs this file, so the workflows, the release legs and a developer
 # keep calling the per-family script they always did; the flags live here
-# once. The families are declared in python/mojolearn/host_surface.py, and
-# python/mojolearn/tests/test_host_surface.py holds the shims to this file.
+# once. The families are declared in bindings/mojolearn/host_surface.py, and
+# bindings/mojolearn/tests/test_host_surface.py holds the shims to this file.
 #
 #     sh bindings/build_host_family.sh <family>
 #
@@ -32,10 +32,10 @@
 #   MOJOLEARN_<FAMILY>_HOST_OUTDIR  output directory for this family, else
 #   MOJOLEARN_HOST_OUTDIR           the shared one (the gate builds the whole
 #                                   sabotage set into one directory), else
-#                                   python/mojolearn/host. The byte LM and forest
+#                                   bindings/mojolearn/host. The byte LM and forest
 #                                   builds read their OWN variable only, as they
-#                                   always did: packaging/linux/build_sets.sh and
-#                                   packaging/macos/build_release_wheel.sh unset
+#                                   always did: bindings/linux/build_sets.sh and
+#                                   bindings/macos/build_release_wheel.sh unset
 #                                   only MOJOLEARN_BYTE_LM_HOST_OUTDIR before the
 #                                   wheel build, and the .so must land in the
 #                                   package tree whatever else a leg exports.
@@ -87,8 +87,8 @@ fi
 # built from the family; an unset variable reads as empty under `set -u`.
 family_outdir=$(eval "printf '%s' \"\${MOJOLEARN_${FAMILY}_HOST_OUTDIR:-}\"")
 case "$family" in
-    byte_lm|forest) host_outdir=${family_outdir:-python/mojolearn/host} ;;
-    *) host_outdir=${family_outdir:-${MOJOLEARN_HOST_OUTDIR:-python/mojolearn/host}} ;;
+    byte_lm|forest) host_outdir=${family_outdir:-bindings/mojolearn/host} ;;
+    *) host_outdir=${family_outdir:-${MOJOLEARN_HOST_OUTDIR:-bindings/mojolearn/host}} ;;
 esac
 mkdir -p "$host_outdir"
 host_destination="$host_outdir/_mojolearn_${family}_host.so"

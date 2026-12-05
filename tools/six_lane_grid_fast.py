@@ -68,7 +68,7 @@ VENDORS = {
 LANE_BINDING = {
     'rf': 'rf', 'et': 'trees', 'iforest': 'svm',
     # From the lane's public route (R7 follow-up, 2026-10-07): PCA._BINDING = "_mojolearn_estimators"
-    # (python/mojolearn/decomposition.py:119); LinearRegression binds _mojolearn_estimators (linear_model.py:655).
+    # (bindings/mojolearn/decomposition.py:119); LinearRegression binds _mojolearn_estimators (linear_model.py:655).
     'pca': 'estimators', 'ols': 'estimators',
     'adaboost-clf': 'x_trees', 'adaboost-reg': 'x_trees', 'adafactor': 'x_sequence', 'adagrad': 'x_sequence', 
     'adamax': 'x_sequence', 'additive-chi2': 'x_neighbors', 'affinity-prop': 'x_cluster', 'ard': 'x_linear', 
@@ -93,7 +93,7 @@ LANE_BINDING = {
     'x_neighbors', 'sparse-pca': 'x_decomp', 'sparse-rp': 'x_neighbors', 'stacking-clf': 'x_trees', 'stacking-reg': 
     'x_trees', 'stl': 'x_sequence', 'svgp': 'x_neighbors', 'theta': 'x_sequence', 'tsne': 'x_ann', 'var': 
     'x_sequence', }
-# Lane -> the bindings its Python estimator module imports (python/mojolearn, 2026-10-07), used only to
+# Lane -> the bindings its Python estimator module imports (bindings/mojolearn, 2026-10-07), used only to
 # pick among card bindings that all import the card's source. Evidence per entry is the module named.
 _TREES_PY = ('x_trees', 'rf', 'estimators')  # _expansion_trees.py
 LANE_PY_BINDINGS = {
@@ -130,7 +130,7 @@ def binding_file(b):
 
 
 def so_path(b):
-    return 'python/mojolearn/' + ('_mojolearn.so' if b == 'base' else '_mojolearn_' + b + '.so')
+    return 'bindings/mojolearn/' + ('_mojolearn.so' if b == 'base' else '_mojolearn_' + b + '.so')
 
 
 def build_script(b):

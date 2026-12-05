@@ -14,7 +14,7 @@ import zlib
 
 from light_verifier_reference import load, ROOT
 
-OUTPUT = ROOT/'python/mojolearn/_verification_endpoint_data.py'
+OUTPUT = ROOT/'bindings/mojolearn/_verification_endpoint_data.py'
 
 
 # These endpoints return configuration, ownership or container metadata. Their
@@ -129,7 +129,7 @@ def build():
     # Load test controllers without importing an unbuilt product package.
     import importlib, sys, types
     package = types.ModuleType('_endpoint_fixture_sources')
-    package.__path__ = [str(ROOT/'python/mojolearn')]
+    package.__path__ = [str(ROOT/'bindings/mojolearn')]
     sys.modules[package.__name__] = package
     runner = importlib.import_module(package.__name__+'._verify_api_runner')
     availability = importlib.import_module(package.__name__+'._verify_api_availability')
@@ -152,8 +152,8 @@ def build():
     fault_counts = endpoint_fault_scope(rows, faults, scope)
     source = load('_verification_sources')
     return dict(format='mojolearn.endpoint-coverage.v1', execution='not run',
-                sources=source.public_sources(ROOT/'python/mojolearn'),
-                supplemental_sources=source.supplemental_sources(ROOT/'python/mojolearn'),
+                sources=source.public_sources(ROOT/'bindings/mojolearn'),
+                supplemental_sources=source.supplemental_sources(ROOT/'bindings/mojolearn'),
                 harness_sources=source.harness_sources(lanes.identity_break()),
                 native_fault_arms=faults, endpoint_native_fault_counts=fault_counts,
                 endpoints=rows, counts=dict(Counter(row['status'] for row in rows)),

@@ -55,7 +55,7 @@ from autograd.model_blocks import LAYER_LM_HEAD
 from autograd.model_descriptor import MODEL_PREDICT, model_descriptor_words
 from bindings.neural_descriptor_pyapi_door import neural_descriptor_execute
 
-# LanguageModel's argument tuple, as python/mojolearn/_x_sequence_language_model.py passes it
+# LanguageModel's argument tuple, as bindings/mojolearn/_x_sequence_language_model.py passes it
 comptime LM_ARG_CONFIG = 0
 comptime LM_ARG_PARAMETERS = 1
 comptime LM_ARG_LR = 2
@@ -67,7 +67,7 @@ comptime LM_ARG_DEVICE = 7
 comptime LM_ARG_IGNORE_INDEX = 8  # lane p090n-sambafix: compile's ignore_index for token_cross_entropy (None: none)
 comptime LM_ARGS = 9
 
-#: the key of the language model's config class in its call context (python/mojolearn/_x_sequence_language_model.py
+#: the key of the language model's config class in its call context (bindings/mojolearn/_x_sequence_language_model.py
 #: copies the Sequential context and adds it; bindings/sequential_admission_door.mojo admits the config by it)
 comptime LM_CONFIG_CLASS_KEY = "language_model_config_class"
 

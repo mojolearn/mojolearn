@@ -41,7 +41,7 @@ from autograd.nn_losses3_ops import NN_IGNORE_INDEX_DEFAULT, NN_MARGIN_P_DEFAULT
 
 comptime NN_COMPILE_OPTIONS = 45
 
-# lane p090n-optim: compile's fourth options tuple (python/mojolearn/_x_sequence_model.py), the arguments of this
+# lane p090n-optim: compile's fourth options tuple (bindings/mojolearn/_x_sequence_model.py), the arguments of this
 # lane's optimizers, schedules, training words and losses
 comptime NN_COMPILE_EXTRA = 21
 comptime _X_START_FACTOR = 0

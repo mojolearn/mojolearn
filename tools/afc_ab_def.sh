@@ -9,7 +9,7 @@
 # that arm's .so installed, one afc_ab.sh call (1 rep, <rounds> rounds) per
 # arm and rep. binding: base (bindings/build.sh, _mojolearn.so) or the
 # suffix of bindings/build_<binding>.sh (x_sequence, kernel_methods,
-# estimators, x_linear, ...; python/mojolearn/_mojolearn_<binding>.so), or
+# estimators, x_linear, ...; bindings/mojolearn/_mojolearn_<binding>.so), or
 # auto for a trees lane (gbdt-* -> gbdt, rf -> rf, et -> trees, iforest -> svm).
 # Env as afc_ab.sh (AFC_FAMILY, AFC_ARM); <dataset> may be a synthetic shape
 # s-r<rows>-f<features> as in afc_ab.sh. Builds under ~/afc-def/<tag>/
@@ -29,8 +29,8 @@ if [ "$BIND" = auto ]; then
   case $LANE in gbdt*) BIND=gbdt;; rf) BIND=rf;; et) BIND=trees;; iforest) BIND=svm;;
     *) echo "AFC-DEF $TAG bind=auto has no binding for lane=$LANE"; exit 1;; esac
 fi
-so=python/mojolearn/_mojolearn_$BIND.so; script=bindings/build_$BIND.sh
-[ "$BIND" = base ] && { so=python/mojolearn/_mojolearn.so; script=bindings/build.sh; }
+so=bindings/mojolearn/_mojolearn_$BIND.so; script=bindings/build_$BIND.sh
+[ "$BIND" = base ] && { so=bindings/mojolearn/_mojolearn.so; script=bindings/build.sh; }
 # AFC_DEF_BUILD_TAG: share one pair of builds across several tags (a shape
 # sweep, tools/afc_shape_sweep.py): an arm's .so under ~/afc-def/<build tag>/
 # is reused when its stamp (head, binding, defines) matches, else rebuilt.

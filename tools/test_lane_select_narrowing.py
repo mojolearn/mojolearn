@@ -130,7 +130,7 @@ def test_cpu_only_route_tables_have_no_reader_but_the_cpu_only_selector():
     assert readers.get("ADAPTED_MODULES") == {"_cpu_only_binding"}, readers
     body = open(os.path.join(ls.ROOT, ls.BACKEND)).read()
     assert "_CPU_ONLY = reason" in body
-    pkg = os.path.join(ls.ROOT, "python", "mojolearn")
+    pkg = os.path.join(ls.ROOT, "bindings", "mojolearn")
     for rel in os.listdir(pkg):
         if rel.endswith(".py") and rel != "_backend.py":
             other = ast.parse(open(os.path.join(pkg, rel)).read())
@@ -146,7 +146,7 @@ def test_device_loaded_bindings_follows_import_aliases_not_cpu_routes():
 
 
 # ------------------------------------------------------- the Linux set builder
-_BUILDER = "packaging/linux/build_sets.sh"
+_BUILDER = "bindings/linux/build_sets.sh"
 _OLD_BUILDER = _d('''
     #!/bin/bash
     cat <<EOF > notes.txt
@@ -172,7 +172,7 @@ def test_rootdir_only_builder_edit_refuses_any_other_change():
                 _OLD_BUILDER.replace('--group $group"', '--group $group --rootdir /x" ; rm -rf /y')):
         with _Seeded({_BUILDER: (_OLD_BUILDER, new)}):
             assert ls.rootdir_only_builder_edit(REF, _BUILDER) is None, new
-    other = "packaging/linux/audit.sh"
+    other = "bindings/linux/audit.sh"
     with _Seeded({other: (_OLD_BUILDER, _OLD_BUILDER.replace('$group"', '$group --rootdir /x"'))}):
         assert ls.rootdir_only_builder_edit(REF, other) is None   # not a set builder
 
@@ -189,7 +189,7 @@ def test_rootdir_rule_refuses_when_merged_build_reads_the_root_otherwise():
 
 
 # --------------------------------------------------- a native input's audit
-_WHEEL = "packaging/portable_math/wheel.py"
+_WHEEL = "bindings/portable_math/wheel.py"
 _OLD_WHEEL = _d('''
     import json
     from stage import stage
@@ -1086,7 +1086,7 @@ def test_set_output_is_a_token_only_where_the_harness_names_it():
             assert (ls._pandas_free_python(probe, ls._FRAME_FREE_TOKENS_RE) is not None) is bad, text
             assert ls._pandas_free_python(probe) is not None, text
             assert ls._names_set_output(probe)
-    assert os.path.join("python", "mojolearn", "_frame_output.py") in ls._FRAME_OUTPUT_FILES
+    assert os.path.join("bindings", "mojolearn", "_frame_output.py") in ls._FRAME_OUTPUT_FILES
     assert os.path.join("bindings", "frame_output_pack.mojo") in ls._FRAME_OUTPUT_FILES
     assert not ls._names_set_output(ls.HARNESS)
 
@@ -1376,7 +1376,7 @@ def test_a_name_followed_through_a_door_answers_only_the_two_tests_the_doors_mak
 
 
 def test_import_time_called_names_are_calls_not_stored_entries():
-    files = {"python/mojolearn/_door_probe.py": ("", _d('''
+    files = {"bindings/mojolearn/_door_probe.py": ("", _d('''
         _DOORS = (("classical_trees_door", "trees_native_call"),)
 
         def _doors(binding):
@@ -1395,17 +1395,17 @@ def test_import_time_called_names_are_calls_not_stored_entries():
         READY = entry(None, "x", (), {})
         '''))}
     with _Seeded(files):
-        got = ls._import_time_called("python/mojolearn/_door_probe.py")
+        got = ls._import_time_called("bindings/mojolearn/_door_probe.py")
     assert {"classical_native_call", "labels_native_call"} <= got
     assert "trees_native_call" not in got            # stored in a table, never called at import
     assert "family_native_call" not in got           # in a function import-time code does not run
-    opaque = {"python/mojolearn/_door_probe.py": ("", _d('''
+    opaque = {"bindings/mojolearn/_door_probe.py": ("", _d('''
         _DOORS = ("trees_native_call",)
         for _name in _DOORS:
             getattr(_module, _name)()
         '''))}
     with _Seeded(opaque):
-        assert "trees_native_call" in ls._import_time_called("python/mojolearn/_door_probe.py")
+        assert "trees_native_call" in ls._import_time_called("bindings/mojolearn/_door_probe.py")
 
 
 if __name__ == "__main__":

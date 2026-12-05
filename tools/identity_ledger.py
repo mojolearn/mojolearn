@@ -8,9 +8,9 @@ inside of mojolearn?").
     python3 tools/identity_ledger.py write --tree TREE [--admission DIR] [--facts FACTS.json]
     python3 tools/identity_ledger.py check --tree TREE
 
-`write` reads TREE's admitted table (python/mojolearn/verify_reference/table.json) and writes, into TREE:
+`write` reads TREE's admitted table (bindings/mojolearn/verify_reference/table.json) and writes, into TREE:
 
-  python/mojolearn/verify_reference/ledger.json
+  bindings/mojolearn/verify_reference/ledger.json
       one compact row per record of the table (column, class, commit, file, sha256, the lanes whose cells it backs,
       admitted_by run | content-key | kept), the table's sha256, the admission receipt digests (the files of
       --admission, bench/results/reference_admissions/<date>-<tag>/: README.md, admission-summary.json,
@@ -18,7 +18,7 @@ inside of mojolearn?").
       repack's output digests are in its own receipt, which names this ledger's digest: the ledger cannot carry the
       digest of the wheel it is inside) and where the full records and the identity-run logs are. `verify` refuses
       the shipped table unless this ledger names every record a cell points at with the same sha256
-      (python/mojolearn/_verify_ledger.py, the one reader; this tool loads it by path).
+      (bindings/mojolearn/_verify_ledger.py, the one reader; this tool loads it by path).
   verification/training_columns/{apple,nvidia,amd}.json (outside the record trees: no record index reads them)
       the training GPU columns of THIS release (host_surface.TRAINING_GPU_COLUMNS names them; the wheel ships them
       under mojolearn/identity_columns/training_columns/), composed from the admitted table: per GPU class every cell
@@ -45,8 +45,8 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parent.parent
-TABLE = Path("python/mojolearn/verify_reference/table.json")
-LEDGER = Path("python/mojolearn/verify_reference/ledger.json")
+TABLE = Path("bindings/mojolearn/verify_reference/table.json")
+LEDGER = Path("bindings/mojolearn/verify_reference/ledger.json")
 COLUMNS_DIR = Path("verification/training_columns")
 GPU_CLASSES = ("apple", "nvidia", "amd")
 OPTIONAL = ("infer", "model", "batch", "stepfull", "batchgrad", "batchscale", "ragged", "rlpair")
@@ -55,15 +55,15 @@ HEX16 = re.compile(r"[0-9a-f]{16}")
 
 
 def reader(tree):
-    """python/mojolearn/_verify_ledger.py of TREE (else of this checkout), loaded by path: no package import."""
+    """bindings/mojolearn/_verify_ledger.py of TREE (else of this checkout), loaded by path: no package import."""
     for base in (Path(tree), ROOT):
-        path = base / "python" / "mojolearn" / "_verify_ledger.py"
+        path = base / "bindings" / "mojolearn" / "_verify_ledger.py"
         if path.is_file():
             spec = importlib.util.spec_from_file_location("_identity_ledger_reader", str(path))
             mod = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(mod)
             return mod
-    raise SystemExit("identity_ledger: no python/mojolearn/_verify_ledger.py")
+    raise SystemExit("identity_ledger: no bindings/mojolearn/_verify_ledger.py")
 
 
 def sha256(data):
@@ -71,7 +71,7 @@ def sha256(data):
 
 
 def tree_version(tree):
-    text = (Path(tree) / "python" / "mojolearn" / "_version.py").read_text()
+    text = (Path(tree) / "bindings" / "mojolearn" / "_version.py").read_text()
     m = re.search(r"__version__\s*=\s*['\"]([^'\"]+)['\"]", text)
     return m.group(1) if m else None
 

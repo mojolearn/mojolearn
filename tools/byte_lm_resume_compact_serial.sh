@@ -26,7 +26,7 @@ fi
 seconds=${MOJOLEARN_BYTE_LM_RESUME_SECONDS:-2100}
 [[ "$seconds" =~ ^[0-9]+$ ]] && ((seconds >= 120 && seconds <= 2400)) || exit 2
 export MOJOLEARN_NUMERIC_MODE=identical CUBLAS_WORKSPACE_CONFIG=:4096:8
-export PYTHONPATH="$ROOT/python:$ROOT" OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2
+export PYTHONPATH="$ROOT/bindings:$ROOT" OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2
 export NUMEXPR_NUM_THREADS=2 NUMBA_NUM_THREADS=2 MAX_JOBS=2 MOJOLEARN_CPU_THREADS=2
 export CMAKE_BUILD_PARALLEL_LEVEL=2 MOJOLEARN_COMPILE_JOBS=2
 umask 077
@@ -93,7 +93,7 @@ reference = base['data']
 require(sha(read(repo / 'tools/byte_lm_resume_handoff.py')) == reference['author_source_sha256'],
         'local handoff helper differs from root authoring source')
 require(source_inventory() == reference['source'], 'numerical source differs from compact baseline')
-binary = read(repo / 'python/mojolearn/identical/_mojolearn_byte_lm.so')
+binary = read(repo / 'bindings/mojolearn/identical/_mojolearn_byte_lm.so')
 require(binary == read(base['directory'] / reference['binding_file']) and
         sha(binary) == reference['binding_sha256'], 'installed binding differs from retained baseline bytes')
 head = None

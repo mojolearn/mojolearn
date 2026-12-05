@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def fixture():
     package, mode, ns, context, modules, original = public_fixture.PublicAttributeConnection().fixture()
-    mode_tree = ast.parse((ROOT / 'python/mojolearn/_mode.py').read_text())
+    mode_tree = ast.parse((ROOT / 'bindings/mojolearn/_mode.py').read_text())
     declaration = next(node for node in mode_tree.body if isinstance(node, ast.ClassDef)
                        and node.name == 'available_if')
     mode.functools = functools
@@ -31,7 +31,7 @@ def fixture():
              '_prep_robust', '_prep_encode')
     owned = {}
     for stem in stems:
-        tree = ast.parse((ROOT / 'python/mojolearn' / (stem + '.py')).read_text())
+        tree = ast.parse((ROOT / 'bindings/mojolearn' / (stem + '.py')).read_text())
         declarations, public = [], ()
         for node in tree.body:
             if isinstance(node, ast.ClassDef):
@@ -73,7 +73,7 @@ def test_all_24_declared_prep_slots_connect_with_exact_availability_plans():
         ns['connect_classes'](package)
     assert len(selected) == 24
     assert set(cls.__name__ for cls in selected) == set(ast.literal_eval(next(
-        node.value for node in ast.parse((ROOT / 'python/mojolearn/tests/test_native_prep_params.py').read_text()).body
+        node.value for node in ast.parse((ROOT / 'bindings/mojolearn/tests/test_native_prep_params.py').read_text()).body
         if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == 'CLASSES' for t in node.targets))))
     for cls in selected:
         assert vars(cls)['__getattribute__'] is context['descriptor']

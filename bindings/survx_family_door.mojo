@@ -21,7 +21,7 @@ from bindings.survx_cr_door import survx_fg_fit, survx_fg_predict, survx_cs_fit,
 from bindings.survx_aft_door import survx_aft_fit, survx_aft_predict
 from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_IMPORT, ERR_NOT_IMPLEMENTED, ERR_PENDING, ERR_RUNTIME, ERR_TYPE
 
-#: The operation words of `x_survx_call(op, args, context)`; python/mojolearn/_survx_door.py spells the same numbers.
+#: The operation words of `x_survx_call(op, args, context)`; bindings/mojolearn/_survx_door.py spells the same numbers.
 comptime SURVX_OP_AJ_FIT = 0
 comptime SURVX_OP_AJ_AT = 1
 comptime SURVX_OP_FG_FIT = 2

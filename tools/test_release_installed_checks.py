@@ -22,7 +22,7 @@ class InstalledSupplementTests(unittest.TestCase):
             out = root / 'output'
             venv = out / 'venv/bin'
             venv.mkdir(parents=True)
-            python = venv / 'python'
+            python = venv / 'bindings'
             python.write_text('#!' + sys.executable + '\n' + '''
 import json, os, sys
 args = sys.argv[1:]

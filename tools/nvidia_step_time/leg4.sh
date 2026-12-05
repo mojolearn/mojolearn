@@ -25,7 +25,7 @@ cd "$ROOT" || exit 9
 PATH="$HOME/.pixi/bin:/usr/local/cuda/bin:$PATH"; export PATH
 export MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_TARGET_COLUMN=nvidia
 : "${MOJOLEARN_GPU_ARCHS:=sm_90a}"; export MOJOLEARN_GPU_ARCHS
-export PYTHONPATH="$ROOT/python:$ROOT"
+export PYTHONPATH="$ROOT/bindings:$ROOT"
 S="sh tools/nvidia_step_time/session.sh"
 ST="$OUT/session.txt"
 BIN=/root/nv_bin; mkdir -p "$BIN"
@@ -53,7 +53,7 @@ done
 ( $S bind head ) & ( $S bind ref MOJOLEARN_GEMM_NO_WINDOW_ADMIT=1 MOJOLEARN_GEMM_NO_KPACK_NARROW=1 MOJOLEARN_ATTN_NO_LAUNCH_BOUND=1 ) &
 ( $S bind timers MOJOLEARN_STEP_PHASE_TIMERS=1 MOJOLEARN_ATTN_PHASE_TIMERS=1 ) &
 wait
-cp "$BIN/byte_lm.head.so" python/mojolearn/identical/_mojolearn_byte_lm.so
+cp "$BIN/byte_lm.head.so" bindings/mojolearn/identical/_mojolearn_byte_lm.so
 
 AB_REF=ref $S ab ref MOJOLEARN_GEMM_NO_WINDOW_ADMIT=1 MOJOLEARN_GEMM_NO_KPACK_NARROW=1
 AB_REF=ref $S ab head
@@ -80,7 +80,7 @@ $S replay head ckpt_00001998.blm A-2.chain.jsonl 2
 $S item timers
 $S nsys head
 
-cp "$BIN/byte_lm.head.so" python/mojolearn/identical/_mojolearn_byte_lm.so
+cp "$BIN/byte_lm.head.so" bindings/mojolearn/identical/_mojolearn_byte_lm.so
 sh tools/nvidia_step_time/verify_lanes.sh > "$OUT/verify_run.log" 2>&1
 say "verify: $(tail -1 "$OUT/verify/summary.txt" 2>/dev/null)"
 

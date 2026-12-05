@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # The cluster, divergence, silhouette, trustworthiness and regression
-# metrics of python/mojolearn/_metrics_impl.py, one native call each (lane
+# metrics of bindings/mojolearn/_metrics_impl.py, one native call each (lane
 # mcb2-mcls): the Python loaders' refusals in their order and wording
 # (bindings/mcls_common.mojo), then the SAME cuML-backed entry of the
 # metrics binding the shell resolved (`_get_binding(numeric_mode)`) with the

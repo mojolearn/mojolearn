@@ -130,7 +130,7 @@ def _index(value: PythonObject) raises -> Int:
 # to the GPU of the machine that ran the build, so the 0.8.5 CPU training
 # binding built on the NVIDIA legs carried the string "nvidia" and the copy
 # from the AMD leg "amd" (43 bytes apart: that string, its length, its symbol
-# name and the build id) and packaging/linux/pack_wheel.py refused the wheel.
+# name and the build id) and bindings/linux/pack_wheel.py refused the wheel.
 # A vendor-neutral binary must not depend on the builder's accelerator; the
 # comptime assert above is the load-bearing check and needs no such witness.
 
@@ -146,7 +146,7 @@ def _words(values: PythonObject) raises -> List[Int]:
 # The bodies of the entries below are the typed runs of
 # ensemble/host_entry_table_forest.mojo, which the native forest host entry
 # (published at module init) runs too. These Python exports only unpack and
-# pack; they remain for the Python callers (python/mojolearn/host_surface.py,
+# pack; they remain for the Python callers (bindings/mojolearn/host_surface.py,
 # the legacy reference tests and the identity tools). The saved-model owner
 # (bindings/host_tree_native.mojo) calls the native entry instead.
 

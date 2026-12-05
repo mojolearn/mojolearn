@@ -55,7 +55,7 @@ def default_data():
 
 def dump(path, dataset, data):
     assert os.environ.get("MOJOLEARN_NUMERIC_MODE") == "fast", "MOJOLEARN_NUMERIC_MODE=fast required"
-    sys.path.insert(0, str(ROOT / "python"))
+    sys.path.insert(0, str(ROOT / "bindings"))
     bba = _board()
     B, _rec = bba._load_block("svgp", dataset, data)
     D = bba.lane_arrays("svgp", B)

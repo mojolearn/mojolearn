@@ -267,7 +267,7 @@ PY
   # the other direction, run HERE: box models predicted on this Mac, IDENTICAL
   out="$REF/cross_infer_$(label_of "$d" | tr 'A-Z' 'a-z')_models_on_mac.json"
   if [ ! -f "$out" ]; then
-    MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=python pixi run -e gbmbench python3 tools/e1_cross_infer.py "$d" "$out" > /tmp/e3_xi.log 2>&1 \
+    MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=bindings pixi run -e gbmbench python3 tools/e1_cross_infer.py "$d" "$out" > /tmp/e3_xi.log 2>&1 \
       || { echo "  $(label_of "$d") models on Mac: cross-infer FAILED (/tmp/e3_xi.log)"; RC=1; }
   fi
   [ -f "$out" ] && python3 - "$out" "$(label_of "$d")" <<'PY'

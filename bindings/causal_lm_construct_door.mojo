@@ -1206,7 +1206,7 @@ def causal_model_load_binding(mut mods: NativeModules, cls: PythonObject, path_v
 
 
 def causal_model_twin_binding(mut mods: NativeModules, model: PythonObject, device: PythonObject, context: PythonObject) raises -> PythonObject:
-    # `model.check` (python/mojolearn/_check_both.py `on_device`, the class
+    # `model.check` (bindings/mojolearn/_check_both.py `on_device`, the class
     # hook `_mojolearn_device_twin`): the same CausalLM on `device`, built in
     # this process from this model's own tensors. A CausalLM keeps neither its
     # constructor's weight record nor a checkpoint path, so the record is put

@@ -5,7 +5,7 @@ survival family's entry in the same file (search `x_survival` / `survival` there
 
 ## 1. Files the lane could not create (outside its paths): create them with this content
 
-### `python/mojolearn/_surface_bayes.py` (the expansion lane's host surface fragment)
+### `bindings/mojolearn/_surface_bayes.py` (the expansion lane's host surface fragment)
 
 ```python
 """THE BAYES LANE'S HOST SURFACE FRAGMENT (lane nf-mcmc, 2026-12-01).
@@ -13,7 +13,7 @@ survival family's entry in the same file (search `x_survival` / `survival` there
 Owned by the `bayes` expansion lane and merged by host_surface.py at import (`EXPANSION_LANES`). Literal data only:
 no imports, no calls but dict(...). The Bayesian sampling family (release family `bayes`): random-walk Metropolis,
 HMC and NUTS with Stan's windowed warmup, four built-in targets, and ArviZ's convergence diagnostics; one host
-binding `_mojolearn_x_bayes_host` loaded by the glue itself (python/mojolearn/_bayes_door.py). The GPU binding
+binding `_mojolearn_x_bayes_host` loaded by the glue itself (bindings/mojolearn/_bayes_door.py). The GPU binding
 `_mojolearn_x_bayes` (bindings/build_x_bayes.sh) runs the samplers on the device from the same bodies (one thread per
 chain); the host binding exports the same RUN entry (the host column) so it routes the GPU name on a CPU-only
 installation. The diagnostics stay on the host.
@@ -24,7 +24,7 @@ FAMILIES = (
         family="x_bayes",
         binding="_mojolearn_x_bayes_host",
         routes="_mojolearn_x_bayes",
-        loaded_by="python/mojolearn/_bayes_door.py",
+        loaded_by="bindings/mojolearn/_bayes_door.py",
         sabotage_define="MOJOLEARN_HOST_SABOTAGE",
         training_lanes=(
             # lane nf-mcmc (2026-12-01)
@@ -72,7 +72,7 @@ PUBLIC_PENDING_LANES = {
 }
 ```
 
-### `python/mojolearn/_expansion_bayes.py` (every expansion lane has a door; the names live in `mojolearn.bayes`)
+### `bindings/mojolearn/_expansion_bayes.py` (every expansion lane has a door; the names live in `mojolearn.bayes`)
 
 ```python
 # SPDX-License-Identifier: Apache-2.0
@@ -101,15 +101,15 @@ other families' entries are under `checks/native_tests/`): either move it to
 
 ## 2. Edits to shared files (exact lines)
 
-- `python/mojolearn/host_surface.py` `EXPANSION_LANES`: append after `"stats"`:
-  `# lane nf-mcmc (2026-12-01): mojolearn.bayes (python/mojolearn/_surface_bayes.py)` then `"bayes"`.
-- `python/mojolearn/__init__.py` `_LAZY_NAMES`: `# lane nf-mcmc (2026-12-01): Bayesian sampling and diagnostics
+- `bindings/mojolearn/host_surface.py` `EXPANSION_LANES`: append after `"stats"`:
+  `# lane nf-mcmc (2026-12-01): mojolearn.bayes (bindings/mojolearn/_surface_bayes.py)` then `"bayes"`.
+- `bindings/mojolearn/__init__.py` `_LAZY_NAMES`: `# lane nf-mcmc (2026-12-01): Bayesian sampling and diagnostics
   (NumPyro / ArviZ names), loaded on first touch` then `"bayes": None,` (beside `"fft": None,`); and `"bayes",` in
   the module-name list after `"pharmacometrics",`.
-- `python/mojolearn/_host_routes.py`: regenerate (`python3 tools/host_routes_table.py --write`): it adds
+- `bindings/mojolearn/_host_routes.py`: regenerate (`python3 tools/host_routes_table.py --write`): it adds
   `'_mojolearn_x_bayes'` to the GPU-binding tuples and `'_mojolearn_x_bayes': '_mojolearn_x_bayes_host'` to the
   route maps.
-- `python/mojolearn/_verify_device.py` `NON_COMPUTING`: the sampler and model specs carry no side (the `MCMC` that
+- `bindings/mojolearn/_verify_device.py` `NON_COMPUTING`: the sampler and model specs carry no side (the `MCMC` that
   reads them does, as the Gaussian-process kernel specs): add
   `"NUTS", "HMC", "RandomWalkMetropolis", "MultivariateNormalModel", "LinearRegressionModel",
   "LogisticRegressionModel", "HierarchicalNormalModel",` with the comment
@@ -138,7 +138,7 @@ other families' entries are under `checks/native_tests/`): either move it to
   no RECORDED_UNIT_PEAK_GIB row yet.`
 - `tools/bench_board_families.py`: no row (no board recipe; measurement is ad hoc).
 - Packaging / smoke lists and `_backend` module lists: every list that names `_mojolearn_x_survival` or
-  `_mojolearn_x_survival_host` (packaging/linux, packaging/macos, the smoke lists, `_backend._MODULES` and the
+  `_mojolearn_x_survival_host` (bindings/linux, bindings/macos, the smoke lists, `_backend._MODULES` and the
   classical FAST set if survival is in it) gets `_mojolearn_x_bayes` / `_mojolearn_x_bayes_host` beside it. The
   binding builds IDENTICAL and FAST like survival (bindings/build_x_bayes.sh reads MOJOLEARN_NUMERIC_MODE).
 - `tools/identity_lanes/coverage_sabotage.tsv` (TAB separated: arm, patch, bindings, side, lanes, why):
@@ -157,7 +157,7 @@ coverage-bayes-diagnostics	bayes/sabotage/diag_ess.patch	build_x_bayes_host	cpu	
 - `tools/fixture_floors.py`: the floors of the three lanes, if the file lists per-lane floors: bayes-nuts 4 chains,
   40 warmup, 24 draws; bayes-hmc-rwm 48 rows, 40 warmup, 16 draws; bayes-diagnostics 4 x 50 x 3 and 3 x 21.
 - `docs-site/user_guide/bayes.md` (new page; and `bayes` in `docs-site/user_guide/index.md` after `pharmacometrics`):
-  the module docstring of python/mojolearn/bayes.py is its text (what it does, the sampler and model tables of
+  the module docstring of bindings/mojolearn/bayes.py is its text (what it does, the sampler and model tables of
   docs/families/bayes.md without the hazard rows and lane notes, the example). Nothing to add to
   `docs-site/api_exclude.txt` unless the first compile or run finds a defect.
 - `README.md` table, after the pharmacometrics row:
@@ -178,7 +178,7 @@ coverage-bayes-diagnostics	bayes/sabotage/diag_ess.patch	build_x_bayes_host	cpu	
   `bindings/build_x_bayes_host.sh` (host family `x_bayes`), after the registry lines above.
 - Native check: `bayes/checks/bayes_check.mojo` on the CPU build and on a GPU build (the GPU build compares the device
   column with the host column word for word for every sampler and model).
-- Python: `python/mojolearn/tests/test_bayes_mcmc.py`, `python/mojolearn/tests/test_bayes_diagnostics.py`.
+- Python: `bindings/mojolearn/tests/test_bayes_mcmc.py`, `bindings/mojolearn/tests/test_bayes_diagnostics.py`.
 - Sabotage patch check (static): `git apply --check bayes/sabotage/*.patch`.
 - Verify lanes `bayes-nuts`, `bayes-hmc-rwm`, `bayes-diagnostics`: recorded at the release.
 

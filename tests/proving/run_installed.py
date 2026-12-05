@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Run named pytest files of python/mojolearn/tests (and tests/api, tools/) against the INSTALLED wheel.
+"""Run named pytest files of bindings/mojolearn/tests (and tests/api, tools/) against the INSTALLED wheel.
 
     python tests/proving/run_installed.py [--workers N] FILE [FILE ...] [-- PYTEST ARGS]
 
@@ -45,7 +45,7 @@ def main(argv):
         return 2
     logs = Path("proving-installed-logs")
     logs.mkdir(exist_ok=True)
-    root = REPO / "python" / "mojolearn" / "tests"
+    root = REPO / "bindings" / "mojolearn" / "tests"
 
     def one(path):
         log = logs / (Path(path).name + ".log")

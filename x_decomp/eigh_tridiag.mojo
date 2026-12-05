@@ -141,7 +141,7 @@ comptime EIGH_FAST_TRIDIAG = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS
 #: 2026-10-13 (x_decomp/eigh_tridiag_host.mojo, `HostExec.eigh`; lane
 #: apple-neighbors-gpu-cpu): before, it kept the Jacobi, so every eigh from
 #: n = TD_MIN_N differed between the GPU and CPU columns (KernelPCA's dense
-#: solve in python/mojolearn/tests/test_x_neighbors_repeat.py). The
+#: solve in bindings/mojolearn/tests/test_x_neighbors_repeat.py). The
 #: definitions EIGH_TD_IDN, TD_* and the df64 helpers live in
 #: x_decomp/eigh_tridiag_cells.mojo. The FAST Apple route is untouched in structure
 #: (`td_syr2k_kernel`, `td_bt_*_kernel`).

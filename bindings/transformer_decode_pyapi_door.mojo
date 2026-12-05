@@ -68,7 +68,7 @@ from core.causal_lm_entry_table_sessions import (
 #: Lane fix-transformer-decode-step-admission (2026-11-13, owed row
 #: fix-transformer-decode-step-admission; best-ever history audit row 3):
 #: what a GPU step admits per token. Default (A), the 0.8.55 shape
-#: (python/mojolearn/_transformer_impl.py at 0e4de0f46e:1788-1813: one
+#: (bindings/mojolearn/_transformer_impl.py at 0e4de0f46e:1788-1813: one
 #: binding call per token, no per-token admission): when the session's
 #: `_state` is the state object admitted at init and the handle holds its
 #: registry word, a step / decode / forward reads the handle, admits only x,

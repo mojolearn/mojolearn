@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # UNPACK of the cross-validated fits (RidgeCV, LassoCV, ElasticNetCV,
-# LogisticRegressionCV; python/mojolearn/_expansion_linear.py): the refusals
+# LogisticRegressionCV; bindings/mojolearn/_expansion_linear.py): the refusals
 # in the order and words the Python made them, X and y through the one
 # admission, the folds, the checked weights and the typed requests, one
 # function per public operation. RUN (x_linear/door_run.mojo `xl_fit_run`,

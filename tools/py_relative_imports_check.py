@@ -1,4 +1,4 @@
-"""Static gate for the Python package: every relative `from .mod import name` under python/mojolearn names a module
+"""Static gate for the Python package: every relative `from .mod import name` under bindings/mojolearn names a module
 file (or package) that exists, and every name imported from a sibling .py module is defined or imported there.
 No import is executed (no compiled binding is needed), so it runs anywhere in seconds:
 `python3 tools/py_relative_imports_check.py` -> exit 1 and one line per broken import.

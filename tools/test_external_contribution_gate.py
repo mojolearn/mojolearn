@@ -29,7 +29,7 @@ class AdmissionTests(unittest.TestCase):
     def test_policy_tests_dependencies_contracts_and_new_files_require_review(self):
         for path in ("tools/external_contribution_gate.py", ".github/workflows/external-performance.yml",
                      "pixi.lock", "umap/params.mojo", "umap/checks/transform_check.mojo",
-                     "mamba/IDENTICAL_MAMBA_CONTRACT.md", "python/mojolearn/_umap_impl.py"):
+                     "mamba/IDENTICAL_MAMBA_CONTRACT.md", "bindings/mojolearn/_umap_impl.py"):
             with self.subTest(path=path):
                 self.files[0]["filename"] = path
                 result = self.plan()

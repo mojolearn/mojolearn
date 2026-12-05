@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Source-derive the field-only constructor schemas of the declared-setter
 families (the prep `_PrepBase` and decomp `_Base` classes whose `set_params`
-is the shallow declared assignment, python/mojolearn/_native_declared_params.py).
+is the shallow declared assignment, bindings/mojolearn/_native_declared_params.py).
 
 Static analysis only: nothing is imported. A constructor qualifies when its
 resolved `__init__` body is a docstring plus assignments whose targets are

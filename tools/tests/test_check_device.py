@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The check of an estimator that takes `device=` (python/mojolearn/_check_both.py), at the Python boundary.
+"""The check of an estimator that takes `device=` (bindings/mojolearn/_check_both.py), at the Python boundary.
 
 No binding and no GPU: the module is loaded by path and `mojolearn` is a stub. The estimator is a stub that takes
 `device=` the way Ridge, LinearRegression and LogisticRegression do (`_mojolearn_device`, `get_params`, `vendor_used`;
@@ -15,7 +15,7 @@ from types import SimpleNamespace
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
-PKG = ROOT / "python/mojolearn"
+PKG = ROOT / "bindings/mojolearn"
 
 _spec = importlib.util.spec_from_file_location("check_both_device_under_test", PKG / "_check_both.py")
 cb = importlib.util.module_from_spec(_spec)

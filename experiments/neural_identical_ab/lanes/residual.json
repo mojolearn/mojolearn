@@ -15,10 +15,10 @@
         "bindings/residual_dropout_common.mojo",
         "bindings/residual_dropout_boundary.mojo",
         "bindings/residual_dropout_boundary_host.mojo",
-        "python/mojolearn/_residual_dropout_impl.py",
+        "bindings/mojolearn/_residual_dropout_impl.py",
         "bindings/_mojolearn_training.mojo",
         "bindings/_mojolearn_training_host.mojo",
-        "python/mojolearn/training.py"
+        "bindings/mojolearn/training.py"
       ],
       "candidate_defines": [
         "MOJOLEARN_NUMERIC_IDENTICAL=1",
@@ -78,10 +78,10 @@
         "bindings/residual_dropout_common.mojo",
         "bindings/residual_dropout_boundary.mojo",
         "bindings/residual_dropout_boundary_host.mojo",
-        "python/mojolearn/_residual_dropout_impl.py",
+        "bindings/mojolearn/_residual_dropout_impl.py",
         "bindings/_mojolearn_training.mojo",
         "bindings/_mojolearn_training_host.mojo",
-        "python/mojolearn/training.py"
+        "bindings/mojolearn/training.py"
       ],
       "candidate_defines": [
         "MOJOLEARN_NUMERIC_IDENTICAL=1",

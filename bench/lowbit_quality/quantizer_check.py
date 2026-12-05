@@ -5,7 +5,7 @@
 
 Lane lane/lowbit-quality, 2026-09-29. Runs on the pod.
 
-    MOJOLEARN_HOST_DIR=<dir holding _mojolearn_linalg_host.so> PYTHONPATH=python \\
+    MOJOLEARN_HOST_DIR=<dir holding _mojolearn_linalg_host.so> PYTHONPATH=bindings \\
         python3 bench/lowbit_quality/quantizer_check.py --model <dir> --corpus <enwik8> --out <dir>
 
 WHAT IS COMPARED, bit for bit, on REAL tensors of SmolLM2-360M (weights as

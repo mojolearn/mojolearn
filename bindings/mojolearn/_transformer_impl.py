@@ -1,0 +1,916 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The transformer (Llama-shaped decoder) block on the GPU, for a Python
+caller.
+
+PRIVATE MODULE. `TransformerBlock` and `TransformerState` are re-exported
+from `mojolearn/__init__.py` and from `mojolearn.transformer`.
+
+WRITTEN 2026-09-02, giving profile
+`mojolearn.identical.transformer.fp32.v1` its first Python symbol --
+until this file, the certified block (forward clauses (a) and (d)
+recorded on THREE columns 2026-08-28, the same 30-record card bytes on
+Apple, NVIDIA and AMD; `transformer/README.md`'s status block is the
+authority and its OWED list is real) exported nothing an outside
+consumer could import. The contract
+(`transformer/IDENTICAL_TRANSFORMER_CONTRACT.md`) is the scope
+authority: its section 11 NOT-CLAIMED list is not here, each item for
+the reason written there.
+
+THE BINDING THIS FILE CALLS IS `_mojolearn_transformer` (the
+FIFTEENTH), and its ABI is the two-list fold (DEVIATION 791, adopted):
+each entry point takes `addrs` (every buffer address, order written in
+the binding docstring and at the call site below in the same words) and
+`params` (the scalars). EVERY ARRAY WHOSE ADDRESS GOES INTO `addrs` IS
+BOUND TO A LOCAL for the duration of the call: an address inside a list
+keeps nothing alive (`_buffer.py`).
+
+WHAT A BLOCK IS HERE. ONE Llama-shaped decoder layer -- input norm,
+eager self-attention with RoPE and a KV cache, residual, post-attention
+norm, SiLU-gated MLP, residual (contract section 2) -- taking
+`(B, L, d_model)` float32 in and handing `(B, L, d_model)` float32
+back, with the recurrent state EXPLICIT and CALLER-OWNED (DEVIATION
+792's rule; DEVIATION 795(ii) for this lane's twist): a
+`TransformerState` is the KV cache -- two flat float32 capacity buffers
+plus `cached_tokens` -- that a consumer can serialize, inspect and
+round-trip byte for byte. Prefill, chunked-prefill continuation and
+single-token decode are ALL the same certified entry point on the Mojo
+side (`llama_decoder_layer_forward` at `pos0 = cached_tokens`; contract
+section 7.2's ONE SPELLING); `step` exists as a name because a decode
+step is what a reader expects, and it forwards to the same spelling at
+L = 1.
+
+THE CACHE IS PACKED AT THE USED STRIDE, AND THE STATE'S SHAPE SAYS SO
+(DEVIATION 795(ii)). `LlamaKVCache` packs `[B, n_kv, S, head_dim]` at
+stride S = cached_tokens, NOT at the capacity (the stage card records
+the packed used region; modeling_llama.mojo DEVIATION 1022). So
+`TransformerState.k_cache` / `.v_cache` are deliberately FLAT 1-D
+buffers of `B * n_kv_heads * max_tokens * head_dim` floats -- a 4-D
+capacity shape would place the used elements at the WRONG indices --
+and `state.keys()` / `state.values()` hand back the packed used region
+as `(B, n_kv_heads, cached_tokens, head_dim)` views.
+
+FLOAT32 ONLY, AND LOUDLY (DEVIATION 793's split, applied). This surface
+REFUSES any non-float32 dtype BY NAME -- bfloat16 and float16 because
+the reference's reduced-precision runs are a MIXTURE of cast boundaries
+that is not this profile (contract section 11: not BF16, FP16, FP8,
+TF32), and float64 because a silent downcast would make the bits that
+ran bits you did not make. Non-finite VALUES are not judged here -- they
+are refused BY NAME on the device path (`llama_refuse_bad_call` per
+call for x/rope/cache; the weights once at upload, DEVIATION 1875) --
+and a Python-side copy would make those refusals unreachable.
+
+THE ARRAYS ARE BUFFERS, NOT NUMPY (numpy-free-0.7, DEVIATIONS 2411-2414).
+`x`, every weight and both cache buffers are read through the buffer
+protocol (`_buffer.view`): a NumPy array, an `array.array('f')`, a
+`mojolearn.Array` or any other float32 exporter is accepted and NumPy is
+not imported. What this module ALLOCATES -- `allocate_state`'s two cache
+buffers and the block output -- is a `mojolearn.Array`, on which
+`numpy.asarray` is zero-copy. The cache is updated IN PLACE through its
+own address, exactly as before, whatever object the caller allocated it
+as. ONE VISIBLE CHANGE: `TransformerState.keys()` / `.values()` hand
+back a COPY of the packed used region rather than a view into the cache
+(DEVIATION 2413), because the `Array` contract has no strided views.
+
+FAST AND IDENTICAL (lane neural, 2026-09-27). `numeric_mode=` accepts
+'identical' (the default) or 'fast'; FAST runs the same kernels with the
+pins on the free schedule and promises quality, never bits. The history:
+from 2026-09-10 to 2026-09-27 this lane was IDENTICAL-only. It used to build all three
+tiers, and the lane's own record is the argument against that: clause (d)
+FAILED under FAST by construction and this was documented as correct
+(transformer/README.md), while `attention_path_choice` returned the EAGER
+kernels for any build below identical -- so the tier sold as "fast" was
+the unfused, slower one. What remains is identical (also the same bits across vendors where the lane's
+record says so: the FORWARD card is byte-identical on Apple, NVIDIA and
+AMD as of 2026-08-28 -- clauses (b), (c), (e) and the sabotage ladder
+remain OWED there and this class claims nothing wider) -- and
+`_extension()` cross-checks the binary's own compile-time answer
+against the tier the package resolved, `_gp_impl.py`'s pattern, so a
+wrong-arm measurement cannot be correctly labelled by accident.
+
+SLIDING WINDOW AND BACKWARD (2026-09-09). `TransformerBlock(window=W)`
+runs sliding-window causal attention with the KV cache as a RING of
+W slots (`TransformerState` says how the buffers are laid out);
+`window=0` is the full causal block above, bit for bit.
+`TransformerBlock.backward(x, grad_output)` is the zero-state prefill
+VJP under the IDENTICAL tier, from the lane's own backward chains.
+
+ON A CPU-ONLY INSTALL (2026-09-15). `_backend._HOST_MODULES` routes
+`_mojolearn_transformer` to `_mojolearn_transformer_host` when that host
+binding is built (`bindings/build_transformer_host.sh`), which exports
+the same four entries under the same address and params contract over
+the lane's host oracles (`transformer/host/transformer_block_host.mojo`),
+so this class runs unchanged there. The `transformer` and
+`transformer-window` lanes of `tools/identity_break.py` are covered CPU
+training lanes (`bindings/mojolearn/host_surface.py`): the CPU identity
+gate diffs their forward, prefill, step, backward, held-out and batch
+cells against the Apple, NVIDIA and AMD columns.
+
+RUN LEDGER. THIS PATH RAN 2026-09-02, the day the binding first
+compiled (rc 0 on the first attempt, 15 AIR blobs, transformer 7 and
+gemm 8). `bindings/mojolearn/tests/test_transformer_surface.py` printed
+green in EVERY TIER, 44 checks 0 failed each, with the binding
+rebuilt for every tier -- fast (bitwise rows REPORTED), identical (decode, resumption and
+determinism all bitwise ASSERTED). ONE BOX, ONE VENDOR -- an Apple M4;
+no NVIDIA or AMD box has built or run this path and both columns are
+OWED. Still owed with it: the corpus cross-check, because
+`transformer/corpus/` holds a generator and no case data, so the gate's
+float64 reference is its own transcription of the contract rather than
+an independent artifact. The build is `bash bindings/build_transformer.sh`
+per tier, REBUILT before any run is believed.
+"""
+
+import os
+import threading
+
+from . import _buffer as _buffers, _bufcheck as _checks
+from ._array import Array as _Array
+from . import _backend
+from . import lowbit as _lowbit
+from . import _numeric_profile
+from ._array import Array
+from ._buffer import addr, addr_ro, empty, zeros
+from ._bufcheck import memcopy
+from ._mode import NumericModeMixin
+from . import _ragged
+
+#: `checks/numerics.mojo` codes, duplicated from `_backend._MODE_CODE` on
+#: purpose, for `_arima_impl.py`'s reason: the read-back must not share a
+#: table with the thing it checks.
+_MODE_CODE = {"fast": 0, "identical": 1}
+
+#: The absolute-position ceiling, mirrored from the contract (section 3 /
+#: modeling_llama.mojo's MAX_ABS_POSITION; DEVIATION 812: the Cody-Waite
+#: domain of _cephes_sincosf_core). NOT a parameter -- documented here,
+#: REFUSED BY NAME in Mojo (LlamaKVCache), where the authority stays.
+_MAX_ABS_POSITION = 8192
+
+# lane/block-options (2026-09-17): the block options record, mirrored from
+# `transformer/block_options.mojo` (the order's authority) and from the
+# bindings' tail sections, word for word. A default block sends NEITHER
+# tail and reaches the old lists and the old code path; a non-default block
+# appends both.
+#
+#   params tail, 17 ints (floats as IEEE-754 float32 bit patterns):
+#     +0  rope_theta_bits  +1 rope_scaling (0 none, 1 linear, 2 llama3)
+#     +2  rope_factor_bits +3 rope_low_freq_factor_bits
+#     +4  rope_high_freq_factor_bits  +5 rope_original_max_positions
+#     +6  rope_dim (0 = head_dim)     +7 max_positions
+#     +8  qkv_bias         +9 o_bias
+#     +10 norm_kind (0 rmsnorm, 1 layernorm, 2 rmsnorm_offset)
+#     +11 norm_eps_bits    +12 norm_bias
+#     +13 mlp_kind (0 swiglu, 1 gelu, 2 gelu_tanh, 3 geglu, 4 geglu_tanh)
+#     +14 mlp_bias         +15 qk_norm      +16 attn_softcap_bits (0 = none)
+#   addrs tail, 11 addresses (0 = absent), the names in `_OPT_NAMES` order.
+_OPT_NAMES = (
+    "q_proj.bias", "k_proj.bias", "v_proj.bias", "o_proj.bias",
+    "input_layernorm.bias", "post_attention_layernorm.bias",
+    "up_proj.bias", "down_proj.bias", "gate_proj.bias",
+    "q_norm.weight", "k_norm.weight",
+)
+_ROPE_THETA_BITS = 0x461C4000  # 10000.0, contract section 3
+_NORM_EPS_BITS = 0x358637BD  # 1e-6, LlamaConfig.rms_norm_eps: TODAY's eps
+_DEFAULT_TAIL_LEN = 17
+
+
+def _default_tail():
+    tail = [0] * _DEFAULT_TAIL_LEN
+    tail[0] = _ROPE_THETA_BITS
+    # float32 bit patterns of the default rope_factor 1.0, low_freq_factor
+    # 1.0 and high_freq_factor 4.0 (constants, so no Python float rounding;
+    # the per-value refusal of a user's factor runs in Mojo).
+    tail[2] = 0x3F800000
+    tail[3] = 0x3F800000
+    tail[4] = 0x40800000
+    tail[5] = _MAX_ABS_POSITION
+    tail[7] = _MAX_ABS_POSITION
+    tail[11] = _NORM_EPS_BITS
+    return tail
+
+
+# Contract section 7.2 (transformer/IDENTICAL_TRANSFORMER_CONTRACT.md): caller-owned
+# state (DEVIATION 792), packed at stride cached_tokens (DEVIATION 795(ii)); flat on
+# purpose, a 4-D capacity shape would put the used elements at the wrong indices
+# (modeling_llama.mojo DEVIATION 1022). Cache slot j is absolute position j (DEVIATION 1028).
+class TransformerState:
+    """KV cache of a `TransformerBlock`, owned by the caller.
+
+    Made by `TransformerBlock.allocate_state`. With B = batch_size, KV = n_kv_heads,
+    SMAX = max_tokens and HD = head_dim it holds:
+
+    - `k_cache`: flat float32 buffer of B * KV * SMAX * HD values. The first
+      B * KV * cached_tokens * HD values are the ``[B, KV, cached_tokens, HD]`` key
+      cache; the rest is spare capacity. It is flat because the packing stride is the
+      used length, not SMAX.
+    - `v_cache`: the value cache, same shape and packing.
+    - `cached_tokens`: number of positions the cache holds, in [0, max_tokens].
+      Slot j is absolute position j; the next call continues at position
+      `cached_tokens`.
+
+    A new state is all zeros. `forward` and `step` read both buffers and write them
+    back whole, and update `cached_tokens`. The buffers are plain float32 data, so you
+    can serialize them any way you like and they round-trip exactly.
+
+    With a sliding window (``TransformerBlock(window=W)``, W > 0) each buffer is a ring
+    of W slots per (batch, kv head): B * KV * W * HD floats, slot = position % W, and
+    `cached_tokens` keeps counting past W.
+
+    Parameters
+    ----------
+    batch_size : int
+        Number of sequences.
+    n_kv_heads : int
+        Number of key/value heads.
+    head_dim : int
+        Head dimension.
+    max_tokens : int
+        Maximum total positions per sequence (prefill plus decode).
+    k_cache, v_cache : buffer of float32
+        Key and value cache buffers.
+    cached_tokens : int, default 0
+        Positions already held.
+    window : int, default 0
+        Sliding-window size; 0 means full causal attention.
+    """
+
+    def __init__(self, batch_size, n_kv_heads, head_dim, max_tokens,
+                 k_cache, v_cache, cached_tokens=0, window=0):
+        return _native_neural_bridge.RUNTIME.transformer_public_call(
+            "state_init", (self, (batch_size, n_kv_heads, head_dim, max_tokens,
+                                  cached_tokens, window, k_cache, v_cache)),
+            _TRANSFORMER_PUBLIC_CONTEXT, _native_neural_bridge.CONTEXT)
+
+    @property
+    def capacity(self):
+        """Slots per (batch, kv head) in each buffer: `max_tokens`, or `window` under a sliding window."""
+        return _native_neural_bridge.RUNTIME.transformer_public_call(
+            "state_capacity", (self,), _TRANSFORMER_PUBLIC_CONTEXT,
+            _native_neural_bridge.CONTEXT)
+
+    def keys(self):
+        """The used part of the key cache as a ``(B, n_kv_heads, cached_tokens, head_dim)`` array.
+
+        Without a window this is a view into `k_cache`, valid until the next call updates
+        the state. With a window it is a copy of the ``min(cached_tokens, window)`` most
+        recent positions, in ascending position order.
+        """
+        return _native_neural_bridge.RUNTIME.transformer_public_call(
+            "state_keys", (self,), _TRANSFORMER_PUBLIC_CONTEXT,
+            _native_neural_bridge.CONTEXT)
+
+    def values(self):
+        """The used part of the value cache, in the shape returned by `keys()` and with the same view/copy rule."""
+        return _native_neural_bridge.RUNTIME.transformer_public_call(
+            "state_values", (self,), _TRANSFORMER_PUBLIC_CONTEXT,
+            _native_neural_bridge.CONTEXT)
+
+
+# TOMBSTONE: TRANSFORMER_FORWARD_TAPE_API (DELETED: superseded by the attention step op and the tape rule, lane x6) deleted 2026-11-09 by e49d0ee90d; code recoverable at 4f41e3d67d.
+# Restore: git apply experiments/removed/TRANSFORMER_FORWARD_TAPE_API.patch
+# (`TransformerForwardTape`, the opaque single-use forward ticket.)
+
+
+# Profile mojolearn.identical.transformer.fp32.v1 (transformer/IDENTICAL_TRANSFORMER_CONTRACT.md),
+# reference LlamaDecoderLayer.forward, transformers modeling_llama.py:295-324 at d56c55b.
+# No initializer by design: bit-reproducing torch's RNG is a refused validation target; a
+# cross-check hands both sides the same weights. GQA admitted (DEVIATION 813: repeat_kv is
+# an index map, head h reads kv head h // n_rep). n_kv_heads/head_dim are arguments because
+# they cannot be read off the weight shapes. Divisibility checks: LlamaDims.validate refuses
+# each by name; this side repeats only d_model == n_heads*head_dim (needed to size buffers).
+# Absolute positions under 8192 (DEVIATION 812, refused by name in Mojo); the rotary
+# reduction's angle domain of 8192.0 is refused in Mojo whatever max_positions says.
+# norm_eps 1e-6 (0x358637BD) and rope_theta 10000.0 (0x461C4000) are the frozen defaults;
+# other values are DEVIATIONS 2937 / 2930. Attention is the eager path only (contract
+# section 6); masks beyond causal/window refused by absence (section 11). Non-finite inputs
+# refused in Mojo: weights at upload (DEVIATION 1875), x, rotary table and carried cache on
+# every call (llama_refuse_bad_call). decode == prefill is section 7.2's construction; the
+# lane's clause (d) verifies it bitwise under IDENTICAL and FAST fails it by design.
+# backward: autograd/kernels/transformer.mojo chains, default options only.
+class TransformerBlock(NumericModeMixin, _native_constructor=True):
+    """One Llama-shaped transformer decoder block, float32.
+
+    Computes Hugging Face's `LlamaDecoderLayer.forward`: input RMSNorm, causal
+    self-attention with RoPE, grouped-query attention and a KV cache, residual,
+    post-attention RMSNorm, SiLU-gated MLP, residual. Options cover common Llama-family
+    variants (LayerNorm, Gemma's ``1 + w`` RMSNorm, GELU/GeGLU MLPs, Qwen2 q/k/v biases,
+    Qwen3 q/k norms, Gemma2 attention softcap, sliding-window attention, linear and
+    Llama 3 RoPE scaling, partial rotary). Attention is the eager formulation; there is
+    no FlashAttention, SDPA, paged attention, attention dropout or mask other than
+    causal / sliding window.
+
+    There is no initializer: you pass the weights, as a dict keyed by Hugging Face
+    parameter names. With QW = n_heads * head_dim (= d_model), KW = n_kv_heads *
+    head_dim and IT = intermediate size (read from ``gate_proj.weight``), the required
+    weights are, in torch's ``[out, in]`` layout:
+
+    ====================================  ===============
+    ``input_layernorm.weight``            (d_model,)
+    ``post_attention_layernorm.weight``   (d_model,)
+    ``q_proj.weight``                     (QW, d_model)
+    ``k_proj.weight``                     (KW, d_model)
+    ``v_proj.weight``                     (KW, d_model)
+    ``o_proj.weight``                     (d_model, QW)
+    ``gate_proj.weight``                  (IT, d_model)
+    ``up_proj.weight``                    (IT, d_model)
+    ``down_proj.weight``                  (d_model, IT)
+    ====================================  ===============
+
+    Ungated MLPs (``mlp='gelu'`` or ``'gelu_tanh'``) have no ``gate_proj.weight``.
+    Optional tensors, when their option is on: ``q_proj.bias``, ``k_proj.bias``,
+    ``v_proj.bias`` (`qkv_bias`), ``o_proj.bias`` (`o_bias`), ``input_layernorm.bias``
+    and ``post_attention_layernorm.bias`` (`norm_bias`), ``up_proj.bias``,
+    ``down_proj.bias`` and, when gated, ``gate_proj.bias`` (`mlp_bias`),
+    ``q_norm.weight`` and ``k_norm.weight`` of shape (head_dim,) (`qk_norm`). Weights
+    are converted to float32 once, and each shape is checked.
+
+    Shapes must satisfy ``d_model == n_heads * head_dim``, ``n_heads % n_kv_heads == 0``
+    and an even `head_dim`; absolute positions must stay below `max_positions`. Inputs
+    must be float32: bfloat16, float16 and float64 raise errors, and non-finite weights,
+    inputs or cache values raise an error before any computation.
+
+    The KV cache is explicit (`TransformerState`): `allocate_state` makes a zero cache,
+    and `forward` and `step` update it. In the identical mode, decoding token by token
+    gives the same bits as one prefill over the whole sequence.
+
+    Parameters
+    ----------
+    weights : dict
+        float32 buffers (NumPy arrays, `array.array`, memoryviews, ...) keyed by the
+        parameter names above.
+    n_heads : int
+        Number of attention heads. Required, keyword-only.
+    n_kv_heads : int or None, default None
+        Number of key/value heads (grouped-query attention); None means `n_heads`.
+    head_dim : int or None, default None
+        Head dimension; None means ``d_model // n_heads``.
+    window : int, default 0
+        0 is full causal attention; W > 0 is sliding-window attention, where position p
+        attends to positions ``[max(0, p - W + 1), p]`` and the KV cache is a ring of W slots.
+    rope_theta : float, default 10000.0
+        RoPE base.
+    rope_scaling : dict or None, default None
+        None, ``{"type": "linear", "factor": f}`` or ``{"type": "llama3", "factor": ...,
+        "low_freq_factor": ..., "high_freq_factor": ..., "original_max_position_embeddings": ...}``.
+    rope_dim : int or None, default None
+        Number of rotary dimensions (partial rotary); None means `head_dim`.
+    max_positions : int, default 8192
+        Ceiling on absolute positions.
+    qkv_bias : bool, default False
+        Use q/k/v projection biases (Qwen2).
+    o_bias : bool, default False
+        Use an output projection bias.
+    norm : {'rmsnorm', 'layernorm', 'rmsnorm_offset'}, default 'rmsnorm'
+        Normalization; 'rmsnorm_offset' scales by ``1 + w`` (Gemma).
+    norm_eps : float, default 1e-6
+        Normalization epsilon.
+    norm_bias : bool, default False
+        Use LayerNorm biases (with ``norm='layernorm'``).
+    mlp : {'swiglu', 'gelu', 'gelu_tanh', 'geglu', 'geglu_tanh'}, default 'swiglu'
+        MLP type.
+    mlp_bias : bool, default False
+        Use MLP biases.
+    qk_norm : bool, default False
+        RMS-normalize queries and keys over head_dim before RoPE (Qwen3).
+    attn_softcap : float or None, default None
+        Tanh softcap of the attention scores (Gemma2).
+    numeric_profile : {'fp32_v1', 'fixed15_v1'} or None, default None
+        Arithmetic profile. None and 'fp32_v1' are float32. 'fixed15_v1' quantizes the
+        projection weights once to 15-bit fixed point and is inference only.
+    numeric_mode : {'identical', 'fast'} or None, default None
+        Numeric mode. None uses the library default.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> rng = np.random.default_rng(0)
+    >>> d, it = 64, 128
+    >>> shapes = {"input_layernorm.weight": (d,), "post_attention_layernorm.weight": (d,),
+    ...           "q_proj.weight": (d, d), "k_proj.weight": (d, d), "v_proj.weight": (d, d),
+    ...           "o_proj.weight": (d, d), "gate_proj.weight": (it, d), "up_proj.weight": (it, d),
+    ...           "down_proj.weight": (d, it)}
+    >>> weights = {k: rng.standard_normal(s, dtype=np.float32) * 0.02 for k, s in shapes.items()}
+    >>> blk = mojolearn.TransformerBlock(weights, n_heads=4)
+    >>> x = rng.standard_normal((2, 16, d), dtype=np.float32)
+    >>> y = np.asarray(blk.forward(x))
+    """
+
+    _BINDING = "_mojolearn_transformer"
+
+    #: The block takes `device=`; its check runs the same block on the other
+    #: device, in this process (`_check_both.on_device`).
+    _mojolearn_device = True
+    #: No fitted state to hand to the twin: the weights are constructor data,
+    #: so the twin `check` builds from the parameters is the whole block.
+    _mojolearn_device_state = None
+    _mojolearn_readback_plan = False  # vendor_used / numeric_mode_used answer from the block's device route (_native_mode_metadata.connect_classes builds no plan)
+
+    def vendor_used(self):
+        """The backend this block runs on.
+
+        Returns
+        -------
+        str
+            ``'metal'``, ``'cuda'`` or ``'hip'``, or ``'cpu'`` for a block that
+            runs on the CPU, read from the compiled binary the block uses.
+        """
+        return _native_neural_bridge.RUNTIME.neural_block_vendor_used(self, _native_neural_bridge.CONTEXT)
+
+    def numeric_mode_used(self):
+        """The numeric mode this block runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled
+            binary the block uses.
+        """
+        return _native_neural_bridge.RUNTIME.neural_block_numeric_mode_used(self, _native_neural_bridge.CONTEXT)
+
+    # Final slot from class creation; native public operations own field admission.
+    __getattribute__ = object.__getattribute__
+
+    _W_NAMES = (
+        "input_layernorm.weight", "post_attention_layernorm.weight",
+        "q_proj.weight", "k_proj.weight", "v_proj.weight", "o_proj.weight",
+        "gate_proj.weight", "up_proj.weight", "down_proj.weight",
+    )
+
+    def __init__(self, weights, *, n_heads, n_kv_heads=None, head_dim=None,
+                 window=0, rope_theta=10000.0, rope_scaling=None,
+                 rope_dim=None, max_positions=8192, qkv_bias=False,
+                 o_bias=False, norm="rmsnorm", norm_eps=1e-6,
+                 norm_bias=False, mlp="swiglu", mlp_bias=False,
+                 qk_norm=False, attn_softcap=None, numeric_profile=None, numeric_mode=None,
+                 device=None):
+        return _native_neural_bridge.RUNTIME.neural_block_init(
+            self, weights, "transformer",
+            (device, numeric_mode, numeric_profile, n_heads, n_kv_heads, head_dim,
+             window, rope_theta, rope_scaling, rope_dim, max_positions,
+             qkv_bias, o_bias, norm, norm_eps, norm_bias, mlp, mlp_bias,
+             qk_norm, attn_softcap), _native_neural_bridge.CONTEXT)
+
+    def set_params(self, **params):
+        """Update constructor parameters and rebuild the block.
+
+        Parameters
+        ----------
+        **params
+            Constructor parameter names and their new values.
+
+        Returns
+        -------
+        self
+            The updated block.
+
+        Examples
+        --------
+        >>> block.set_params(weights=weights)
+        """
+        return _native_neural_bridge.RUNTIME.neural_block_set_params(self, params, _native_neural_bridge.CONTEXT)
+
+    def state_dict(self):
+        """The block's weights as a dictionary, as in PyTorch.
+
+        Returns
+        -------
+        dict
+            ``{name: array}`` under the constructor's weight names, a new
+            dictionary over the same arrays.
+
+        Examples
+        --------
+        >>> weights = block.state_dict()
+        """
+        return _native_neural_bridge.RUNTIME.neural_block_state_dict(self, _native_neural_bridge.CONTEXT)
+
+    def load_state_dict(self, state_dict, strict=True):
+        """Rebuild the block from a complete dictionary of weights.
+
+        Every name and shape is checked before the block changes. The whole
+        set of weights is required (``strict=True``).
+
+        Parameters
+        ----------
+        state_dict : dict
+            ``{name: float32 array}`` with the names of :meth:`state_dict`.
+        strict : bool, default True
+            Must be True.
+
+        Returns
+        -------
+        self
+            The rebuilt block.
+
+        Examples
+        --------
+        >>> block = block.load_state_dict(block.state_dict())
+        """
+        return _native_neural_bridge.RUNTIME.neural_block_load_state_dict(self, state_dict, strict, _native_neural_bridge.CONTEXT)
+
+    def parameters(self):
+        """An iterator over the weight arrays, in :meth:`state_dict` order.
+
+        Returns
+        -------
+        iterator of array
+
+        Examples
+        --------
+        >>> n = sum(p.size for p in block.parameters())
+        """
+        return _native_neural_bridge.RUNTIME.neural_block_parameters(self, _native_neural_bridge.CONTEXT)
+
+    def named_parameters(self):
+        """An iterator over the weights as ``(name, array)`` pairs, in :meth:`state_dict` order.
+
+        Returns
+        -------
+        iterator of (str, array)
+
+        Examples
+        --------
+        >>> names = [name for name, _ in block.named_parameters()]
+        """
+        return _native_neural_bridge.RUNTIME.neural_block_named_parameters(self, _native_neural_bridge.CONTEXT)
+
+    def to(self, *args, **kwargs):
+        """Move the block to a device, as ``torch.nn.Module.to`` does.
+
+        ``to("gpu")``, ``to("cpu")`` or ``to(device=...)`` (the device is
+        ``"gpu"`` or ``"cpu"``, as the constructor takes it)
+        rebuild the block on that device, as ``set_params(device=...)`` does.
+        A dtype (``torch.float32`` or ``"float32"``) is accepted; the blocks
+        run in float32 only, so any other dtype raises ``ValueError``.
+
+        Returns
+        -------
+        self
+            The block.
+
+        Examples
+        --------
+        >>> block = block.to("cpu")
+        """
+        return _native_neural_bridge.RUNTIME.neural_block_to(self, args, kwargs, _native_neural_bridge.CONTEXT)
+
+    def _tail_addrs(self):
+        """The eleven optional addresses in `_OPT_NAMES` order, 0 where
+        absent -- the addrs tail, sent only when `_extended`."""
+        return [0 if a is None else _buffers.addr_ro(a, name="input buffer") for a in self._wopt]  # glue: one address per weight tensor
+
+    def _with_tails(self, addrs, params):
+        """The two lists as the binding wants them: the old lists for a
+        default block (the old code path exactly), the tails appended
+        otherwise."""
+        if not self._extended:
+            return addrs, params
+        return addrs + self._tail_addrs(), params + list(self._opts_tail)
+
+    def __getstate__(self):
+        return _native_neural_bridge.RUNTIME.neural_block_getstate(
+            self, _native_neural_bridge.CONTEXT)
+
+    def __setstate__(self, state):
+        return _native_neural_bridge.RUNTIME.neural_block_setstate(
+            self, state, _native_neural_bridge.CONTEXT)
+
+    def allocate_state(self, batch_size, max_tokens):
+        """A zero `TransformerState` for `batch_size` sequences of up to `max_tokens` positions each.
+
+        `max_tokens` counts the prefill plus every later decode step; the capacity is fixed
+        at allocation. Positions beyond `max_positions` are refused at the first call that
+        reaches them. Under a sliding window the buffers are a ring of `window` slots and
+        `max_tokens` only bounds positions.
+
+        Parameters
+        ----------
+        batch_size : int
+            Number of sequences.
+        max_tokens : int
+            Maximum total positions per sequence.
+
+        Returns
+        -------
+        TransformerState
+        """
+        return _native_neural_bridge.RUNTIME.neural_block_allocate(
+            self, batch_size, max_tokens, _native_neural_bridge.CONTEXT)
+
+    # TOMBSTONE: TransformerBlock._call_impl (with _call, _call_fresh, _call_fresh_session, _call_int15; dead: no caller, forward/step run the native neural_block door) deleted 2026-11-09 by lane x4-transformer-on-executor; code recoverable at f59d913b0b.
+    # Restore: git apply experiments/removed/TRANSFORMER_BLOCK_PY_CALL_PATHS.patch
+    def _extension(self):
+        """The `_mojolearn_transformer` binding for THIS block's tier,
+        with the binary's own compile-time answer cross-checked against
+        it -- `_gp_impl.py`'s pattern, for its reason: a wrong-arm
+        measurement that is correctly labelled by accident is the
+        failure the three-tier design exists to prevent."""
+        mod = self._bind()
+        want = (getattr(self, "numeric_mode", None)
+                or _backend.default_mode())
+        fn = getattr(mod, "transformer_numeric_mode", None)
+        if fn is not None:
+            got = int(fn())
+            if got != _MODE_CODE.get(want):
+                raise RuntimeError(
+                    f"mojolearn {type(self).__name__}: numeric_mode="
+                    f"{want!r} was requested but {mod.__name__} reports "
+                    f"compile-time mode code {got}; the binary and the "
+                    "directory it sits in disagree, rebuild it with "
+                    "bash bindings/build_transformer.sh"
+                )
+        saved = getattr(self, "_arithmetic_profile", None)
+        saved_mode = getattr(self, "_arithmetic_profile_mode", "identical" if saved else None)
+        if _exports(mod, "transformer_arithmetic_profile"):
+            profile = str(mod.transformer_arithmetic_profile())
+            if saved is not None and saved_mode == want and saved != profile:
+                raise ValueError(
+                    f"mojolearn {type(self).__name__}: saved arithmetic profile {saved!r} "
+                    f"does not match binding profile {profile!r}; explicitly construct a new "
+                    "block from the weights to migrate versions"
+                )
+            # A caller may explicitly change numeric_mode. Tag the new mode
+            # so its KV state cannot later masquerade as the old mode's bits.
+            self._arithmetic_profile = profile
+            self._arithmetic_profile_mode = want
+            self._arithmetic_profile_changed = bool(mod.transformer_arithmetic_profile_changed())
+        elif saved is not None:
+            raise ValueError(
+                f"mojolearn {type(self).__name__}: a tagged model requires a binding "
+                "that reports its arithmetic profile; this binary cannot admit the saved version"
+            )
+        return mod
+
+    def forward(self, x, state=None, *, lengths=None):
+        """Run the block on ``(B, L, d_model)`` float32 input and return the output, same shape.
+
+        With ``state=None`` it runs a self-contained prefill from a zero cache and discards
+        the final cache. Pass a `TransformerState` to carry the cache: it is read at entry
+        and updated, so a later `forward` or `step` on that state continues the sequence.
+        In the identical mode the result is bit-for-bit the same as one prefill over the
+        whole sequence.
+
+        Parameters
+        ----------
+        x : buffer of float32, shape (B, L, d_model)
+            Input activations.
+        state : TransformerState or None, default None
+            KV cache to read and update.
+        lengths : sequence of int or None, default None
+            Makes the batch ragged: B lengths in [1, L]; row i is real at positions
+            ``[0, lengths[i])`` and padding after. Each real position's output equals the
+            row run alone at its own length, and padding positions output exactly +0.0.
+            Not allowed together with `state`.
+
+        Returns
+        -------
+        mojolearn.Array of float32, shape (B, L, d_model)
+        """
+        return _native_neural_bridge.RUNTIME.neural_block_forward(
+            self, x, state, False, lengths, _native_neural_bridge.CONTEXT)
+
+    def step(self, x, state):
+        """Decode one token per sequence, continuing the cache in `state`.
+
+        The same computation as `forward` with L = 1, at position `state.cached_tokens`.
+
+        Parameters
+        ----------
+        x : buffer of float32, shape (B, 1, d_model) or (B, d_model)
+            The new token's activations.
+        state : TransformerState
+            Required KV cache, updated in place.
+
+        Returns
+        -------
+        mojolearn.Array of float32, shape (B, 1, d_model)
+        """
+        return _native_neural_bridge.RUNTIME.neural_block_forward(
+            self, x, state, True, None, _native_neural_bridge.CONTEXT)
+
+    # TOMBSTONE: TRANSFORMER_FORWARD_TAPE_API (DELETED: superseded by the attention step op and the tape rule, lane x6) deleted 2026-11-09 by e49d0ee90d; code recoverable at 4f41e3d67d.
+    # Restore: git apply experiments/removed/TRANSFORMER_FORWARD_TAPE_API.patch
+    # (`TransformerBlock.forward_with_tape` / `backward_from_tape`; `backward` is the
+    # training path.)
+    def backward(self, x, grad_output):
+        """Gradients of a zero-state prefill with respect to the input and the weights.
+
+        Recomputes the forward from a zero cache at positions ``[0, L)`` (honoring
+        `window`) and backpropagates `grad_output`. Each weight gradient is summed over the
+        B * L tokens. Identical mode and the default block options only; other settings
+        raise errors. There is no gradient for an incoming cache.
+
+        Parameters
+        ----------
+        x : buffer of float32, shape (B, L, d_model)
+            Input activations.
+        grad_output : buffer of float32, shape (B, L, d_model)
+            Gradient of the loss with respect to the block output.
+
+        Returns
+        -------
+        dict
+            float32 gradients keyed ``"x"`` plus the nine weight names, each in its
+            tensor's shape.
+        """
+        return _native_neural_bridge.RUNTIME.neural_block_backward(
+            self, x, grad_output, _native_neural_bridge.CONTEXT)
+
+    # DEVIATION 2940 (lane/infer-speed-neural). On the CPU host route
+    # (bindings/_mojolearn_transformer_host.mojo exports no transformer_decode_session_*) the
+    # session owns its own copies of the weights and KV cache and calls the per-call
+    # transformer_decode_step / transformer_forward entries (decode: the N-token
+    # transformer_decode_steps). On a GPU the session runs on the attention step op
+    # (lane x4). Distinct from the block's retained per-model context (_native_session,
+    # transformer_session_*), which the per-call forward/step use; the two coexist.
+    def decode_session(self, state):
+        """Open a `TransformerDecodeSession` on this block and `state`.
+
+        On a GPU, the session keeps the weights, the KV cache and the decode buffers on the
+        device between steps, so each token costs one input upload and one output download.
+        Its outputs are byte for byte those of `step` and `forward` on the same block and
+        state.
+
+        The session copies the weights and the cache when it opens. Until `close()` (or
+        `sync_state()`), the state's `k_cache` and `v_cache` are stale, and `forward` or
+        `step` on this block refuse that state; `cached_tokens` stays current. Later edits
+        to the weights are not seen: close and open a new session. Later edits to the cache
+        buffers are not seen either: call `load_state()`.
+
+        Parameters
+        ----------
+        state : TransformerState
+            The KV cache to decode from.
+
+        Returns
+        -------
+        TransformerDecodeSession
+        """
+        return _native_neural_bridge.RUNTIME.transformer_decode_native_call(
+            "new", (self, state), _native_neural_bridge.CONTEXT)
+
+    __call__ = forward
+
+
+def _exports(ext, name):
+    """Whether the loaded binding exports `name`. On a CPU-only install the
+    stand-in for a GPU binding RAISES ImportError by name from `__getattr__`
+    (`_backend.py::_HostBinding`), and `hasattr` swallows only
+    AttributeError, so a bare `hasattr` probe took the whole CPU host route
+    down (seen 2026-09-17 on the merged tree: every transformer and samba
+    CPU cell REFUSED at `transformer_session_forward`). A probe is not a
+    use; the repo's own guard in `_backend.py` does the same."""
+    try:
+        return hasattr(ext, name)
+    except (ImportError, AttributeError):
+        return False
+
+
+
+
+# Two arms, one set of bytes: a binding exporting transformer_decode_session_create keeps
+# weights, KV cache, rotary table and L = 1 stages resident; the host route owns its copies
+# here and calls transformer_decode_step / transformer_forward with the same addresses in
+# the same order. The transformer-decode-session lane hashes this byte-for-byte claim.
+class TransformerDecodeSession:
+    """Decode session on one `TransformerBlock` and one `TransformerState`.
+
+    Made by `TransformerBlock.decode_session(state)`; see there for ownership rules. On
+    a GPU the weights and KV cache stay on the device across steps. Every output is
+    byte for byte the block's own `step` or `forward` on the same state. A session is
+    not thread-safe and refuses re-entrant use. It is a context manager: leaving the
+    ``with`` block calls `close()`.
+
+    Examples
+    --------
+    >>> st = blk.allocate_state(batch_size=1, max_tokens=128)
+    >>> with blk.decode_session(st) as sess:
+    ...     y = sess.forward(prompt)        # (1, L, d_model)
+    ...     y_t = sess.step(x_t)            # (1, 1, d_model)
+    """
+
+    @property
+    def _native(self):
+        return _native_neural_bridge.RUNTIME.transformer_decode_native_call(
+            "native", (self,), _native_neural_bridge.CONTEXT)
+
+    @property
+    def _open(self):
+        return _native_neural_bridge.RUNTIME.transformer_decode_native_call(
+            "is_open", (self,), _native_neural_bridge.CONTEXT)
+
+    def __init__(self, block, state):
+        return _native_neural_bridge.RUNTIME.transformer_decode_native_call(
+            "init", (self, block, state), _native_neural_bridge.CONTEXT)
+
+
+    @property
+    def state(self):
+        """The `TransformerState` this session decodes."""
+        return _native_neural_bridge.RUNTIME.transformer_decode_native_call(
+            "state", (self,), _native_neural_bridge.CONTEXT)
+
+    @property
+    def is_open(self):
+        """Whether the session is still open."""
+        return _native_neural_bridge.RUNTIME.transformer_decode_native_call(
+            "is_open", (self,), _native_neural_bridge.CONTEXT)
+
+
+    def step(self, x):
+        """Decode one token per row.
+
+        `x` is ``(B, 1, d_model)`` or ``(B, d_model)`` float32; returns ``(B, 1, d_model)``
+        and advances `state.cached_tokens`. Raises `ValueError` if the session is closed or
+        B differs from the state's batch size.
+        """
+        return _native_neural_bridge.RUNTIME.transformer_decode_native_call(
+            "step", (self, x), _native_neural_bridge.CONTEXT)
+
+    def forward(self, x):
+        """Run L tokens per row on the session's cache (a prefill or a chunked continuation).
+
+        `x` is ``(B, L, d_model)`` float32; returns the same shape. Raises `ValueError` if
+        the session is closed or B differs from the state's batch size.
+        """
+        return _native_neural_bridge.RUNTIME.transformer_decode_native_call(
+            "forward", (self, x), _native_neural_bridge.CONTEXT)
+
+    def decode(self, x):
+        """Decode `N` tokens per row in one call.
+
+        `x` is ``(B, N, d_model)`` float32; returns the same shape and advances
+        `state.cached_tokens` by `N`. The output is byte for byte what `N` calls to
+        `step` give, token by token. On a GPU the tokens run on the device with one
+        upload and one download. Raises `ValueError` if the session is closed or B
+        differs from the state's batch size.
+
+        Examples
+        --------
+        >>> with blk.decode_session(st) as sess:
+        ...     y = sess.decode(x)              # (1, N, d_model)
+        """
+        return _native_neural_bridge.RUNTIME.transformer_decode_native_call(
+            "decode", (self, x), _native_neural_bridge.CONTEXT)
+
+    def sync_state(self):
+        """Copy the session's cache into the state's buffers; the session stays open and keeps owning the state."""
+        return _native_neural_bridge.RUNTIME.transformer_decode_native_call(
+            "sync", (self,), _native_neural_bridge.CONTEXT)
+
+    def load_state(self):
+        """Reload the session's cache from the state's buffers and `cached_tokens`, after you edit them."""
+        return _native_neural_bridge.RUNTIME.transformer_decode_native_call(
+            "load", (self,), _native_neural_bridge.CONTEXT)
+
+
+    def close(self):
+        """Copy the cache back into the state, release the session's buffers and hand the state back.
+
+        Calling it on a closed session does nothing.
+        """
+        return _native_neural_bridge.RUNTIME.transformer_decode_native_call(
+            "close", (self,), _native_neural_bridge.CONTEXT)
+
+    def discard(self):
+        """Close without copying the cache back into the state.
+
+        Use it when you throw the state away, or after a failed call.
+        """
+        return _native_neural_bridge.RUNTIME.transformer_decode_native_call(
+            "discard", (self,), _native_neural_bridge.CONTEXT)
+
+    def __enter__(self):
+        return _native_neural_bridge.RUNTIME.transformer_decode_native_call(
+            "enter", (self,), _native_neural_bridge.CONTEXT)
+
+    def __exit__(self, *exc):
+        return _native_neural_bridge.RUNTIME.transformer_decode_native_call(
+            "exit", (self,), _native_neural_bridge.CONTEXT)
+
+    def __del__(self):
+        return _native_neural_bridge.RUNTIME.transformer_decode_native_call(
+            "drop", (self,), _native_neural_bridge.CONTEXT)
+
+    def __repr__(self):
+        return _native_neural_bridge.RUNTIME.transformer_decode_native_call(
+            "repr", (self,), _native_neural_bridge.CONTEXT)
+
+
+# Compiled public constructors and forward/state operations need no Python
+# mode wrapper. Numeric mode is an explicit native-admitted argument.
+from . import _native_neural_bridge
+# The causal native connection that sets _native_neural_bridge.RUNTIME/CONTEXT runs at the
+# first read of either slot (_native_neural_bridge.__getattr__), not by importing models here:
+# that import closed a cycle when neural_inference imported first (lane lazy-import-fix).
+
+
+# Import-time native owner connection. Runtime checks compare these pinned
+# classes and slot descriptors before reading mutable fields or buffer metadata.
+_TRANSFORMER_PUBLIC_CONTEXT = {
+    "state_class": TransformerState,
+    "state_fields": ("batch_size", "n_kv_heads", "head_dim", "max_tokens",
+                     "cached_tokens", "window", "k_cache", "v_cache"),
+    "weight_names": TransformerBlock._W_NAMES,
+    "array_class": _Array,
+    "array_slots": {name: vars(_Array)[name] for name in _Array.__slots__},
+}

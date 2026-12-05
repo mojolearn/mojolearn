@@ -18,7 +18,7 @@ def test_registry_covers_public_training_and_all_tape_integrations():
         "mamba/checks/mamba_tape_backward_check.mojo",
     } <= sources
     tests = {e["pytest"] for e in entries if "pytest" in e}
-    assert {"python/mojolearn/tests/" + t for t in (
+    assert {"bindings/mojolearn/tests/" + t for t in (
         # test_dropout_trains moved to the native check training_autograd_model (aaa6bdc46c)
         "test_autograd_usability.py",
         "test_ops_program.py", "test_ops_rankn.py", "test_ops_optimizer.py", "test_ops_higher.py",

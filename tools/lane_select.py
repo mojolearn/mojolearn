@@ -27,7 +27,7 @@ declaration that something else already enforces:
   the lane body     the lane function's own code object: the names it touches
                     (`ml.RandomForestClassifier`, `ml.linalg`, the module's
                     own helpers, transitively) are in `co_names`.
-  the Python door   `python/mojolearn/*.py`, indexed by the classes and
+  the Python door   `bindings/mojolearn/*.py`, indexed by the classes and
                     functions each file defines, then closed over the
                     package's own imports.
   the binding       the `_mojolearn_*` names those Python files name, which
@@ -102,7 +102,7 @@ import fast_only_modules as _fast_only_modules  # noqa: E402  modules no identic
 from pathlib import Path  # noqa: E402
 from mojo_registrations import registered_functions as _registered_functions_uncached, sole_registration
 from import_metadata_effects import metadata_only_call
-PKG = os.path.join("python", "mojolearn")
+PKG = os.path.join("bindings", "mojolearn")
 HARNESS = os.path.join("tools", "identity_break.py")
 MANIFEST = os.path.join(PKG, "host_surface.py")
 
@@ -116,8 +116,8 @@ INERT_PREFIXES = (
     # A/B records and build outputs (2026-10-12: five such paths made ONLY_CHANGED re-record all 439 lanes
     # for 0.8.39 and 0.8.42): the grid_controls JSON is read by the A/B planners (tools/six_lane_ab.py,
     # six_lane_grid.py), never by a build; .libs/ and .dylibs/ hold the packed runtime libraries whose SOURCE
-    # (packaging/portable_math) stays attributed on its own.
-    "experiments/six_lane_integration/grid_controls/", "python/mojolearn/.libs/", "python/mojolearn/.dylibs/",
+    # (bindings/portable_math) stays attributed on its own.
+    "experiments/six_lane_integration/grid_controls/", "bindings/mojolearn/.libs/", "bindings/mojolearn/.dylibs/",
     # The public docs site (2026-10-13): reStructuredText, the Sphinx conf.py and its exclude list build
     # docs.mojolearn.org and nothing a lane imports. Its .rst pages were UNATTRIBUTED, which made the 0.8.44
     # ONLY_CHANGED re-record select all 439 lanes (cpu-rerecord-0844/changed.err).
@@ -968,7 +968,7 @@ def _builtin_text(node, rebound=frozenset()):
 
     AN ATTRIBUTE OF A BUILTIN STRING IS NOT A PACKAGE NAME (lane-loads-1, 2026-11-28). The harness
     hashes with `m.update(str(a.dtype).encode())` (`_h`) and `"|".join(...).encode()`, which leaves
-    `encode` in `co_names`; python/mojolearn/_verify_api.py defines a top-level `encode`, so 956 of
+    `encode` in `co_names`; bindings/mojolearn/_verify_api.py defines a top-level `encode`, so 956 of
     1,022 lanes seeded that module, a seed is walked whole, and its `resolve` and `package` import
     `_verify_device` and the package: every one of those lanes was handed the tokenizer, the scalers
     and the metrics (tools/release_families.py derive: `_mojolearn_x_tokenizer` 956 lanes,
@@ -1037,7 +1037,7 @@ def _seed_names(fn, module_globals):
 
     A NAME ON A FOREIGN OBJECT IS NOT A PACKAGE NAME (2026-09-23). `co_names`
     holds `digest` for `hashlib.sha256(raw).digest()` in the harness's
-    `_hashed_uniform`, and python/mojolearn/_verify_causal_lm.py defines a
+    `_hashed_uniform`, and bindings/mojolearn/_verify_causal_lm.py defines a
     top-level `digest`, so 43 lanes with no language model in them (gbdt,
     byte-lm, kde, ols) seeded the causal LM verifier. While its imports of the
     `models/` subpackage did not resolve that cost one file; once they did
@@ -1060,7 +1060,7 @@ def _builtin_only_names(names, funcs, module_globals):
     """The names of `names` that can only be Python builtins.
 
     A BUILTIN IS NOT A PACKAGE NAME (2026-10-26). The kmeans spec calls
-    `max(...)`, and once python/mojolearn/adapters/max.py existed its module
+    `max(...)`, and once bindings/mojolearn/adapters/max.py existed its module
     stem indexed `max` (`_python_symbols`), so every lane whose spec or
     helpers call the builtin `max` seeded the MAX adapter and through it the
     neural, forest and mamba trees: neural_inference.py selected 542 of 571
@@ -1106,12 +1106,12 @@ def _python_files():
     """Every Python file of the package, SUBPACKAGES INCLUDED, excluding its
     test modules (a test cannot change a lane's bits).
 
-    RECURSIVE SINCE 2026-09-23. This listed the top level of python/mojolearn
+    RECURSIVE SINCE 2026-09-23. This listed the top level of bindings/mojolearn
     only (`os.listdir`), so the whole `models/` subpackage was outside the
     corpus: `models/safetensors.py`, which every checkpoint-loading lane runs,
     was in no lane's map, and the 0.8.16 release check (the safetensors fix
     for Python 3.10 and 3.11) refused with UNATTRIBUTED PATH on the one file
-    the release existed to ship. `python/mojolearn/tests/` stays out.
+    the release existed to ship. `bindings/mojolearn/tests/` stays out.
 
     MEMOIZED: `_python_imports` asks for this listing once per package file to
     tell a module name from a class name, and the walk behind it is the whole
@@ -1137,7 +1137,7 @@ def _python_files():
 def _ignored_package_files():
     """The git-IGNORED files under the package: generated copies a release or
     wheel build stages there (`_identity_break.py` and `_identity_lane_*.py`,
-    copies of the harness, python/.gitignore:51-52). No diff can name them and
+    copies of the harness, bindings/.gitignore:51-52). No diff can name them and
     no checkout has them, yet the walk above read them as package modules: in
     a checkout that had built a wheel, the harness copy imports `_buffer` and
     names every helper and estimator, so a helper added to `_buffer.py` or a
@@ -1154,7 +1154,7 @@ def _ignored_package_files():
 
 
 def _module_paths(dotted, listing):
-    """The package files a dotted path UNDER python/mojolearn names: the leaf
+    """The package files a dotted path UNDER bindings/mojolearn names: the leaf
     module or the subpackage's `__init__.py`, plus the `__init__.py` of every
     subpackage on the way (Python executes each of them when the leaf is
     imported). Empty when nothing in the listing matches. `dotted` is
@@ -1517,7 +1517,7 @@ def _region_import_edges(rel, wanted, narrow_unused=True):
     return out
 
 
-#: The package's cross-family join table (python/mojolearn/_families.py `DEPENDS`).
+#: The package's cross-family join table (bindings/mojolearn/_families.py `DEPENDS`).
 FAMILIES_FILE = os.path.join(PKG, "_families.py")
 _DEPENDS_TABLE = {}
 _CACHES.append(_DEPENDS_TABLE)
@@ -1609,7 +1609,7 @@ def _dynamic_import_dotted(rel, call):
     return ".".join(p for p in (prefix, arg.right.value[1:]) if p)
 
 
-HUB_PART_HELPER = "_hub_parts"   # python/mojolearn/_hub_parts.py
+HUB_PART_HELPER = "_hub_parts"   # bindings/mojolearn/_hub_parts.py
 HUB_PART_LOAD = "load"
 
 
@@ -1618,7 +1618,7 @@ def _hub_part_table(rel, call):
 
     HUB PART LOAD (lane py-algo-a2, 2026-11-28). A family door that holds the public names of classes defined
     one module per algorithm writes, at its top level, `_hub_parts.load(__name__, {"Name": "_module", ...})`
-    with the table as a literal of string constants (python/mojolearn/_hub_parts.py). The call imports every
+    with the table as a literal of string constants (bindings/mojolearn/_hub_parts.py). The call imports every
     listed module and binds each name in the door. The rule, read here and nowhere else:
       * a name a lane asks of the door, or that the door's own region evaluates, is charged to the module the
         table maps it to, for that name (`_region_import_edges`);
@@ -2277,11 +2277,11 @@ def _resolve_python_import(rel, node, listing):
 
 
 def _public_rebindings(files):
-    """name -> the package module `python/mojolearn/__init__.py` binds it FROM.
+    """name -> the package module `bindings/mojolearn/__init__.py` binds it FROM.
 
     A lane body writes `ml.UMAP`, and that attribute is bound by
     `__init__.py:147`, `from .umap import UMAP`, which executes
-    python/mojolearn/umap.py, which is `from ._umap_impl import UMAP` and
+    bindings/mojolearn/umap.py, which is `from ._umap_impl import UMAP` and
     nothing else. Seeding only the file that DEFINES a class walks straight
     past that door: `umap.py`, `neural_network.py` and `language_model.py`
     were in no lane's map, and a change to one of them rebinds the public name
@@ -2351,7 +2351,7 @@ def _public_rebindings(files):
     return out
 
 
-#: The table a lazy door's `__getattr__` reads (python/mojolearn/_expansion_prep.py and its siblings):
+#: The table a lazy door's `__getattr__` reads (bindings/mojolearn/_expansion_prep.py and its siblings):
 #: name -> the module beside the door that it imports for that name.
 LAZY_EXPORT_TABLE = "_EXPORTS"
 
@@ -2412,7 +2412,7 @@ def _python_symbols(files):
         stem = os.path.basename(rel)[:-3]
         if stem == "__init__" and os.path.dirname(rel) != PKG:
             # A SUBPACKAGE IS NAMED BY ITS DIRECTORY: `ml.models` is
-            # python/mojolearn/models/__init__.py, not a module called __init__.
+            # bindings/mojolearn/models/__init__.py, not a module called __init__.
             stem = os.path.basename(os.path.dirname(rel))
         index.setdefault(stem.lstrip("_"), set()).add(rel)
         index.setdefault(stem, set()).add(rel)
@@ -2423,7 +2423,7 @@ def _python_symbols(files):
                 # THE OPTIONAL-NUMPY GUARD BINDS NUMPY, NOT A PACKAGE SYMBOL
                 # (lane/lazy-imports, 2026-10-10). Fourteen `_x_sequence_*.py`
                 # files say `np = require_numpy(...)` at module level, the one
-                # form packaging/portable_math/wheel.py allows for importing
+                # form bindings/portable_math/wheel.py allows for importing
                 # NumPy. Indexed as a definition, the name `np`, which nearly
                 # every lane's spec in tools/identity_break.py uses, seeded all
                 # fourteen into every lane, and through them `_arima_impl`,
@@ -2449,8 +2449,8 @@ def _python_imports(rel):
     # AGAINST THE LISTING, NEVER `os.path.exists`. This asks whether a name a
     # file imports is itself a package module, and an imported name is often a
     # CLASS. On the macOS checkout the filesystem is case-insensitive, so
-    # `from ._umap_impl import UMAP` answered yes to python/mojolearn/UMAP.py
-    # and `from ._hdbscan_impl import HDBSCAN` to python/mojolearn/HDBSCAN.py.
+    # `from ._umap_impl import UMAP` answered yes to bindings/mojolearn/UMAP.py
+    # and `from ._hdbscan_impl import HDBSCAN` to bindings/mojolearn/HDBSCAN.py.
     # Neither path is tracked. The map carried two files that exist only on
     # this laptop, HDBSCAN.py holding 24 lanes, while the real hdbscan.py and
     # umap.py, which are the public doors `__init__.py` binds those names
@@ -2461,7 +2461,7 @@ def _python_imports(rel):
     # inside models/causal_lm.py means models/safetensors.py, and `from
     # .models.safetensors import INDEX_NAME, SINGLE_NAME` at the top level means the
     # models package and that module. Resolving every import name to
-    # python/mojolearn/<name>.py alone made both edges vanish, and with them
+    # bindings/mojolearn/<name>.py alone made both edges vanish, and with them
     # every file of models/ (see `_python_files`). Function-local imports
     # count like module-level ones: they run when the function does.
     listing = set(_python_files())
@@ -2579,7 +2579,7 @@ def extenders():
                 raw[rel] = targets
         # A BASE EVERYTHING INHERITS IS NOT EVIDENCE ABOUT ONE LANE, the same
         # argument that makes a whole-surface registry a sink. Measured on this
-        # tree 2026-09-16: `python/mojolearn/_mode.py` is extended by 23
+        # tree 2026-09-16: `bindings/mojolearn/_mode.py` is extended by 23
         # package files and the next most-extended is extended by 2, so every
         # lane reached _mode.py, pulled in all 23, and the median file went
         # from 32 lanes to 197. Nothing is lost by dropping it: a change to
@@ -5634,7 +5634,7 @@ def host_class_routes():
     `_probe_fit_host` in the harness saves any lane's estimator and predicts
     through `host_model(path)`, which picks the `Host<Class>` for the file's
     family: `class HostStandardScaler(_HostScaler, StandardScaler)` in
-    python/mojolearn/_classical_host.py with `_BINDING = "_mojolearn_preprocessing"`
+    bindings/mojolearn/_classical_host.py with `_BINDING = "_mojolearn_preprocessing"`
     inherited from `_HostScaler`, resolved through the module's
     `_HOST_BASENAMES` table to `_mojolearn_estimators_host`. So a lane that
     fits a `StandardScaler` reaches the estimators host binding, and the
@@ -5820,7 +5820,7 @@ DEVICE_BACKENDS = ("cuda", "hip", "metal")
 
 
 #: The call a family's glue makes at import to connect its own runtime owner
-#: (python/mojolearn/_host_import_aliases.py), under the two names the package
+#: (bindings/mojolearn/_host_import_aliases.py), under the two names the package
 #: imports it by.
 OWNER_CONNECT_CALLS = frozenset({"connect_owners", "_connect_owners"})
 
@@ -5912,7 +5912,7 @@ def owner_evidence(rel, late):
     return _OWNER_EVIDENCE[key][1]
 
 
-#: The door connection of a family's glue (python/mojolearn/_native_classical_bridge.py
+#: The door connection of a family's glue (bindings/mojolearn/_native_classical_bridge.py
 #: `connect_doors`, lane family-door-1, 2026-11-28): `connect_doors("<glue family>", ...)`
 #: at the family module's import connects the owners behind that family's doors,
 #: whose set is the product's native table (core/native_operation_codes.mojo
@@ -5922,9 +5922,9 @@ def owner_evidence(rel, late):
 DOOR_CONNECT_CALLS = frozenset({"connect_doors"})
 #: The file holding the door table (`_DOOR_ENTRIES`, in `OP_DOOR_*` order) and
 #: `connect_doors`, which forwards the owners it resolves to `connect_owners`.
-DOOR_CONNECTOR = os.path.join("python", "mojolearn", "_native_classical_bridge.py")
+DOOR_CONNECTOR = os.path.join("bindings", "mojolearn", "_native_classical_bridge.py")
 #: The family bridge: its `connect(*families)` forwards to `connect_doors`.
-FAMILY_BRIDGE = os.path.join("python", "mojolearn", "_native_family_bridge.py")
+FAMILY_BRIDGE = os.path.join("bindings", "mojolearn", "_native_family_bridge.py")
 #: Files whose non-literal connect calls forward names their callers spell
 #: (read at the callers), never the safe-side "every owner".
 DOOR_FORWARDERS = frozenset({DOOR_CONNECTOR, FAMILY_BRIDGE})
@@ -6018,14 +6018,14 @@ def door_owner_evidence(families, late):
 
 #: The file that defines the connection itself: its own `connect_owners`
 #: takes the names as parameters and is no family's glue.
-OWNER_CONNECTOR = os.path.join("python", "mojolearn", "_host_import_aliases.py")
+OWNER_CONNECTOR = os.path.join("bindings", "mojolearn", "_host_import_aliases.py")
 #: The manifest that lists every owner's entries (`HOST_IMPORT_ALIASES`): the
 #: table is data, read by the connector, and names every entry of every owner.
-OWNER_MANIFEST = os.path.join("python", "mojolearn", "host_surface.py")
+OWNER_MANIFEST = os.path.join("bindings", "mojolearn", "host_surface.py")
 #: The runtime's generated copy of that table (lane host-surface-1, 2026-11-28:
-#: python/mojolearn/_host_routes.py, written by tools/host_routes_table.py),
+#: bindings/mojolearn/_host_routes.py, written by tools/host_routes_table.py),
 #: read by the connector the same way; it is data, not a family's glue.
-OWNER_TABLE = os.path.join("python", "mojolearn", "_host_routes.py")
+OWNER_TABLE = os.path.join("bindings", "mojolearn", "_host_routes.py")
 
 
 def lane_unloaded_owners(files, hs=None):
@@ -6241,7 +6241,7 @@ def lane_called_bindings():
     WHY (lane lane-loads-2, 2026-11-28). `why[lane]["bindings"]` and `["declared"]` are the bindings a lane's Python
     NAMES. A runtime owner (`_mojolearn_runtime_trees_host`, `_mojolearn_runtime_prep_host`, ...) is named by no
     door: its functions are connected into the shared host owner at import
-    (python/mojolearn/host_surface.py HOST_IMPORT_ALIASES) and a lane runs them by calling `trees_native_call`,
+    (bindings/mojolearn/host_surface.py HOST_IMPORT_ALIASES) and a lane runs them by calling `trees_native_call`,
     `labels_native_call`, `family_native_call` on that owner. tools/release_families.py derive read the names
     alone and saw no lane load nine of the twelve runtime owners (`loaders`: 0 lanes), so a lane whose label
     encoding runs in the prep owner had `prep` in its set only by the accident of another name. A release that
@@ -7600,7 +7600,7 @@ def _hands_paths_to_a_native_hash(rel, keys):
 def source_hashed_files():
     """Files whose BYTES are read back and hashed while the library runs, so a
     change to a COMMENT in them moves a recorded value even though it moves no
-    arithmetic. `python/mojolearn/_byte_lm_impl.py` publishes `source_sha256`
+    arithmetic. `bindings/mojolearn/_byte_lm_impl.py` publishes `source_sha256`
     over six named sources and over itself.
 
     These are the one exception to the docstring rule below, and they are
@@ -7626,7 +7626,7 @@ def source_hashed_files():
 
 
 def release_label_only(ref, path):
-    """A reason when `path` is `python/mojolearn/_version.py` and its diff
+    """A reason when `path` is `bindings/mojolearn/_version.py` and its diff
     against `ref` is only the release `__version__` literal, read by the SAME
     rule the release ledger admits identity units with
     (`release_requirement_dependencies.version_literal_unconsumed`: the
@@ -7719,7 +7719,7 @@ _IMPORT_OF = r"(?:^|\n)[^\S\n]*(?:from[^\S\n]+[.\w]*\b{0}\b|import[^\S\n]+[.\w]*
 def test_module_inert(path):
     """Why this test module cannot move a lane's bits, or None.
 
-    `_python_files()` already leaves `python/mojolearn/tests/` out of the map,
+    `_python_files()` already leaves `bindings/mojolearn/tests/` out of the map,
     on the stated ground that a test cannot change what a lane computes. The
     selector never acted on that, so every file under it read NOT ATTRIBUTABLE
     and sent its lane to the full sweep: lane/kmeans-save ended at 212 partly
@@ -7732,8 +7732,8 @@ def test_module_inert(path):
     both are inert by the same argument.
 
     This is deliberately NOT routed through `unreachable`, which asks a
-    different question and answers it conservatively: `python/mojolearn/` turns
-    up inside an f-string in `_backend.py` (`' needs python/mojolearn/'`
+    different question and answers it conservatively: `bindings/mojolearn/` turns
+    up inside an f-string in `_backend.py` (`' needs bindings/mojolearn/'`
     followed by a computed name), which is exactly the constructed-path shape
     that rule must refuse."""
     if not path.startswith(TESTS) or not path.endswith(".py"):
@@ -8119,8 +8119,8 @@ def _module_patterns(stem, dotted=()):
     `import` and `from` followed by the dotted name count. What does NOT
     count is the stem inside a longer word or a sentence: `stage` in "no stage
     the card records", `setup` in "trainer_setup", `wheel` in an error message.
-    Those were the hits that kept packaging/portable_math/stage.py and
-    python/setup.py in every release's full sweep."""
+    Those were the hits that kept bindings/portable_math/stage.py and
+    bindings/setup.py in every release's full sweep."""
     word = re.escape(stem)
     # A Python corpus file is read as its AST DUMP, where a def or a keyword
     # argument named like the module is `FunctionDef(name='release'` or
@@ -8494,13 +8494,13 @@ def import_time_code_changed(ref, path):
 
 
 def _package_file_unreachable(path):
-    """A file inside python/mojolearn/ that no lane can load.
+    """A file inside bindings/mojolearn/ that no lane can load.
 
     The package used to be refused outright because its modules are resolved
     by name at load time. That stays true for everything the rule below does
     not prove, and it proves little:
 
-      * a TOP-LEVEL MODULE (python/mojolearn/X.py) is unreachable when no
+      * a TOP-LEVEL MODULE (bindings/mojolearn/X.py) is unreachable when no
         lane's closure has it, the corpus cannot import it even through the
         registries (`_package_import_closure`), and no corpus file names it
         where a loader would (`_module_patterns`). `__main__.py` is searched
@@ -9758,9 +9758,9 @@ def _metadata_registry_guard(rel, name, mutators):
     hashes below have been stale since 2026-10-24,
     tools/test_import_metadata_effects.py.)
     """
-    if rel in ('python/mojolearn/_classical_host.py', 'python/mojolearn/_host_common.py') and name == '_FORMATS':
+    if rel in ('bindings/mojolearn/_classical_host.py', 'bindings/mojolearn/_host_common.py') and name == '_FORMATS':
         return False
-    if rel != 'python/mojolearn/_classical_host.py' or name != '_FORMATS' or len(mutators) != 1:
+    if rel != 'bindings/mojolearn/_classical_host.py' or name != '_FORMATS' or len(mutators) != 1:
         return False
     expected = '''def _merge_expansion_doors():
     import importlib
@@ -9779,7 +9779,7 @@ def _metadata_registry_guard(rel, name, mutators):
     '''
     if ast.dump(_strip_docstrings(mutators[0])) != ast.dump(ast.parse(expected).body[0]):
         return False
-    surface = _parse('python/mojolearn/host_surface.py')
+    surface = _parse('bindings/mojolearn/host_surface.py')
     rows = [node.value for node in surface.body if isinstance(node, ast.Assign)
             and any(isinstance(target, ast.Name) and target.id == 'EXPANSION_LANES' for target in node.targets)]
     if len(rows) != 1:
@@ -9804,11 +9804,11 @@ def _metadata_registry_guard(rel, name, mutators):
         '_native_robust_bridge': '84d93b34a016b6c50edb1e0ba930b8cc14ffcf62be3aed420c28fed3057e5689',
     }
     for bridge_name, expected_bridge in reviewed_bridges.items():
-        bridge = _parse('python/mojolearn/' + bridge_name + '.py')
+        bridge = _parse('bindings/mojolearn/' + bridge_name + '.py')
         if bridge is None or hashlib.sha256(ast.dump(_strip_docstrings(bridge)).encode()).hexdigest() != expected_bridge:
             return False
     for lane in lanes:
-        door_path = 'python/mojolearn/_expansion_' + lane + '.py'
+        door_path = 'bindings/mojolearn/_expansion_' + lane + '.py'
         tree = _parse(door_path)
         if tree is None:
             return False
@@ -9923,7 +9923,7 @@ def _native_metadata_factory(rel, call, function):
     from import_metadata_effects import Source
     source = Source(_parse, lambda *args: False)
     target = source.target(rel, value.value.func, function.body)
-    if not target or target[0] != 'python/mojolearn/_native_host_owner.py' or getattr(target[1], 'name', None) != '_binding':
+    if not target or target[0] != 'bindings/mojolearn/_native_host_owner.py' or getattr(target[1], 'name', None) != '_binding':
         return False
     src = 'bindings/_mojolearn_tokenizer_host.mojo'
     implementation = _binding_exports(src).get(call.attr)
@@ -11318,18 +11318,18 @@ def gate_lanes(ref, path=CLASSICAL_GATE, every=None):
 #: lane's identity lanes, never every lane:
 #:   tools/identity_lanes/<id>.py            its identity lanes, executed by the
 #:                                           harness in its own namespace
-#:   python/mojolearn/_surface_<id>.py       its host family, merged by the manifest
+#:   bindings/mojolearn/_surface_<id>.py       its host family, merged by the manifest
 #:   tools/classical_host_lanes/<id>.py      its classical gate probes
 #:   tools/identity_lanes/<id>.checks        its seam check drivers (tools/algos_lane_check.py)
 #: That is sound because the loaders refuse a fragment that touches anything
 #: but its own names (identity_break._load_lane_fragments,
 #: host_surface._read_expansion_fragment, classical_host_gate._merge_gate_fragments).
-#: The door, python/mojolearn/_expansion_<id>.py, is an ordinary package module
+#: The door, bindings/mojolearn/_expansion_<id>.py, is an ordinary package module
 #: and is attributed like one.
 IDENTITY_FRAGMENTS = os.path.join("tools", "identity_lanes")
-SURFACE_FRAGMENT_RE = re.compile(r"^python/mojolearn/_surface_([a-z]+)\.py$")
+SURFACE_FRAGMENT_RE = re.compile(r"^bindings/mojolearn/_surface_([a-z]+)\.py$")
 GATE_FRAGMENTS = os.path.join("tools", "classical_host_lanes")
-EXPANSION_DOOR_RE = re.compile(r"^python/mojolearn/_expansion_([a-z]+)\.py$")
+EXPANSION_DOOR_RE = re.compile(r"^bindings/mojolearn/_expansion_([a-z]+)\.py$")
 _FRAGMENT_LANE_RE = re.compile(r'''(?:^@lane|\blane)\(\s*["']([a-z0-9][a-z0-9-]*)["']\s*\)''', re.M)
 
 
@@ -11797,9 +11797,9 @@ def build_script_roots(path, seen=None):
     return roots or None
 
 
-#: NATIVE CODE THE PACKAGE LOADS BY PATH. packaging/portable_math/ builds
+#: NATIVE CODE THE PACKAGE LOADS BY PATH. bindings/portable_math/ builds
 #: libMojolearnMath (stage.py compiles portable_math.c with its own flags) and
-#: python/mojolearn/_portable_math.py loads it with ctypes. A change to any of
+#: bindings/mojolearn/_portable_math.py loads it with ctypes. A change to any of
 #: the three reaches exactly the lanes that reach the loader. The pairing is
 #: CHECKED, not trusted: the loader and the builder must both still name the
 #: library, or the rule is off and the path selects every lane.
@@ -11992,7 +11992,7 @@ def _reach_avoiding(model, roots, sinks):
 #: and then runs `audit_tree`, whose result either raises (no wheel) or is
 #: written to `<dist-info>/portable-math.json`. Value: the audit function and
 #: the report file. `audit_only_native_edit` checks both facts in code.
-NATIVE_AUDITS = {"packaging/portable_math/wheel.py": ("audit_tree", "portable-math.json")}
+NATIVE_AUDITS = {"bindings/portable_math/wheel.py": ("audit_tree", "portable-math.json")}
 
 
 def audit_only_native_edit(ref, path):
@@ -12260,12 +12260,12 @@ def _calls_named(name, module):
 
 
 NATIVE_INPUTS = {
-    "packaging/portable_math/portable_math.c": "python/mojolearn/_portable_math.py",
-    "packaging/portable_math/powers_of_ten.h": "python/mojolearn/_portable_math.py",
-    "packaging/portable_math/stage.py": "python/mojolearn/_portable_math.py",
+    "bindings/portable_math/portable_math.c": "bindings/mojolearn/_portable_math.py",
+    "bindings/portable_math/powers_of_ten.h": "bindings/mojolearn/_portable_math.py",
+    "bindings/portable_math/stage.py": "bindings/mojolearn/_portable_math.py",
     # wheel.py finalizes every wheel through stage.py (the import rewrite) and
     # audits it; it shapes the same shipped bytes stage.py does.
-    "packaging/portable_math/wheel.py": "python/mojolearn/_portable_math.py",
+    "bindings/portable_math/wheel.py": "bindings/mojolearn/_portable_math.py",
 }
 NATIVE_LIBRARY = "libMojolearnMath"
 
@@ -12276,7 +12276,7 @@ def native_input_lanes(path, rev):
         return None
     try:
         if NATIVE_LIBRARY not in _read(loader) or \
-                NATIVE_LIBRARY not in _read("packaging/portable_math/stage.py"):
+                NATIVE_LIBRARY not in _read("bindings/portable_math/stage.py"):
             return None
     except OSError:
         return None
@@ -12314,7 +12314,7 @@ def changed_paths(ref):
 #: input cannot reach a binary built on the Mac, nor a macOS one a Linux set,
 #: so for a `backend` given to `select`, the OTHER platform's packaging tree
 #: is inert. Without a backend nothing changes: it widens as before.
-PLATFORM_BUILD_TREES = {"linux": "packaging/linux/", "macos": "packaging/macos/"}
+PLATFORM_BUILD_TREES = {"linux": "bindings/linux/", "macos": "bindings/macos/"}
 
 
 #: FILES THAT ONLY ROUTE THE CPU (HOST) BINDINGS. A device column (cuda, hip)
@@ -12322,7 +12322,7 @@ PLATFORM_BUILD_TREES = {"linux": "packaging/linux/", "macos": "packaging/macos/"
 #: they are inert. Every other selection (no backend, cpu, metal) keeps the
 #: ordinary rules. Value: who loads the file, checked by grep of its importers.
 HOST_BINDING_ONLY = {
-    os.path.join("python", "mojolearn", "_classical_host.py"):
+    os.path.join("bindings", "mojolearn", "_classical_host.py"):
         "imported only by _forest_host.py (the host model loader) and the expansion doors' host "
         "subclasses, all of which bind *_host binaries",
 }
@@ -12332,7 +12332,7 @@ HOST_BINDING_ONLY = {
 # their registration, and binds *_host binaries; `_host_common.py` holds their base, the saved-model
 # contexts and the `host_model` loaders. (`_classical_owner.py` is NOT one: `linear_model.py` imports it.)
 HOST_BINDING_ONLY.update({
-    os.path.join("python", "mojolearn", name + ".py"):
+    os.path.join("bindings", "mojolearn", name + ".py"):
         "the CPU saved-model classes of one family (moved whole from _classical_host.py): loaded by the "
         "host model loaders and by code that names a Host* class, all of which bind *_host binaries"
     for name in ("_host_common", "_host_linear", "_host_solver", "_host_decomp", "_host_cluster", "_host_kernel",
@@ -12364,24 +12364,24 @@ TOOLCHAIN_PATHS = ("pixi.lock", "pixi.toml")
 #: these build and stage (every binding of a set, with its RUNPATHs), so for
 #: those columns, and for a selection that names no backend, a change selects
 #: every lane by rule. On the Mac passes they are the other platform's tree
-#: (`_other_platform_tree`) and are inert. The rest of packaging/linux/ packs,
+#: (`_other_platform_tree`) and are inert. The rest of bindings/linux/ packs,
 #: audits and publishes a wheel no column runs from.
 #: ptx_contract.py rewrites every IDENTICAL CUDA binary of a set in place
 #: (build_sets.sh runs it before the manifest hashes the set), and
 #: cubin_contract.py then replaces their PTX with fatbins, in place too.
-LINUX_SET_BUILDERS = ("packaging/linux/build_sets.sh", "packaging/linux/stage_libs.py",
+LINUX_SET_BUILDERS = ("bindings/linux/build_sets.sh", "bindings/linux/stage_libs.py",
                       # sourced by build_sets.sh: the per-binding time bound
-                      "packaging/linux/binding_timeout.sh",
-                      "packaging/linux/ptx_contract.py",
+                      "bindings/linux/binding_timeout.sh",
+                      "bindings/linux/ptx_contract.py",
                       # compiles the same IDENTICAL binaries to fatbins in place
-                      "packaging/linux/cubin_contract.py")
+                      "bindings/linux/cubin_contract.py")
 
 #: THE LINUX WHEEL AUDIT. `auditwheel repair` rewrites the packed wheel the
 #: NVIDIA and AMD columns install, and whatever its --exclude list leaves out
 #: it grafts beside the bindings and patches their RPATH, so a change to it can
 #: move how every binding of a set loads: every lane by rule for those columns
 #: (on the Mac passes it is the other platform's tree and inert).
-LINUX_WHEEL_AUDIT = ("packaging/linux/audit.sh",)
+LINUX_WHEEL_AUDIT = ("bindings/linux/audit.sh",)
 
 #: What a caller must print for every unattributed path, and then stop.
 UNATTRIBUTED_HINT = ("no lane's derived source set contains it and no rule in tools/lane_select.py places "

@@ -6,7 +6,7 @@
       "estimator": "RidgeCV",
       "contract": "mojolearn.reviewed-fitted-storage/RidgeCV-1",
       "source": {
-        "path": "python/mojolearn/_expansion_linear.py",
+        "path": "bindings/mojolearn/_expansion_linear.py",
         "sha256": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957"
       },
       "class_line": 1069,
@@ -29,7 +29,7 @@
       "estimator": "LassoCV",
       "contract": "mojolearn.reviewed-fitted-storage/LassoCV-1",
       "source": {
-        "path": "python/mojolearn/_expansion_linear.py",
+        "path": "bindings/mojolearn/_expansion_linear.py",
         "sha256": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957"
       },
       "class_line": 1203,
@@ -52,7 +52,7 @@
       "estimator": "ElasticNetCV",
       "contract": "mojolearn.reviewed-fitted-storage/ElasticNetCV-1",
       "source": {
-        "path": "python/mojolearn/_expansion_linear.py",
+        "path": "bindings/mojolearn/_expansion_linear.py",
         "sha256": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957"
       },
       "class_line": 1222,
@@ -76,7 +76,7 @@
       "estimator": "GaussianNB",
       "contract": "mojolearn.reviewed-fitted-storage/GaussianNB-1",
       "source": {
-        "path": "python/mojolearn/_expansion_prep.py",
+        "path": "bindings/mojolearn/_expansion_prep.py",
         "sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "class_line": 2759,
@@ -102,7 +102,7 @@
       "estimator": "LinearDiscriminantAnalysis",
       "contract": "mojolearn.reviewed-fitted-storage/LinearDiscriminantAnalysis-1",
       "source": {
-        "path": "python/mojolearn/_expansion_prep.py",
+        "path": "bindings/mojolearn/_expansion_prep.py",
         "sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "class_line": 3303,
@@ -135,7 +135,7 @@
       "estimator": "QuadraticDiscriminantAnalysis",
       "contract": "mojolearn.reviewed-fitted-storage/QuadraticDiscriminantAnalysis-1",
       "source": {
-        "path": "python/mojolearn/_expansion_prep.py",
+        "path": "bindings/mojolearn/_expansion_prep.py",
         "sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "class_line": 3538,
@@ -162,7 +162,7 @@
       "estimator": "MultinomialNB",
       "contract": "mojolearn.reviewed-fitted-storage/MultinomialNB-1",
       "source": {
-        "path": "python/mojolearn/_expansion_prep.py",
+        "path": "bindings/mojolearn/_expansion_prep.py",
         "sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "class_line": 3126,
@@ -185,7 +185,7 @@
       "estimator": "ComplementNB",
       "contract": "mojolearn.reviewed-fitted-storage/ComplementNB-1",
       "source": {
-        "path": "python/mojolearn/_expansion_prep.py",
+        "path": "bindings/mojolearn/_expansion_prep.py",
         "sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "class_line": 5959,
@@ -208,7 +208,7 @@
       "estimator": "BernoulliNB",
       "contract": "mojolearn.reviewed-fitted-storage/BernoulliNB-1",
       "source": {
-        "path": "python/mojolearn/_expansion_prep.py",
+        "path": "bindings/mojolearn/_expansion_prep.py",
         "sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "class_line": 3156,
@@ -233,7 +233,7 @@
       "estimator": "CategoricalNB",
       "contract": "mojolearn.reviewed-fitted-storage/CategoricalNB-1",
       "source": {
-        "path": "python/mojolearn/_expansion_prep.py",
+        "path": "bindings/mojolearn/_expansion_prep.py",
         "sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "class_line": 5996,
@@ -260,7 +260,7 @@
       "estimator": "VarianceThreshold",
       "contract": "mojolearn.reviewed-fitted-storage/VarianceThreshold-1",
       "source": {
-        "path": "python/mojolearn/_expansion_prep.py",
+        "path": "bindings/mojolearn/_expansion_prep.py",
         "sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "class_line": 5530,
@@ -280,7 +280,7 @@
       "estimator": "SelectKBest",
       "contract": "mojolearn.reviewed-fitted-storage/SelectKBest-1",
       "source": {
-        "path": "python/mojolearn/_expansion_prep.py",
+        "path": "bindings/mojolearn/_expansion_prep.py",
         "sha256": "57e0e4ee3fd025ece2366d33d8faf70ecbbd996a2da771d1e8e7fba749259c6e"
       },
       "class_line": 5651,

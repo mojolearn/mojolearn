@@ -5,7 +5,7 @@ step, then PYPROF_STEPS steps under cProfile: wall per step, the loss per step
 (the bit check across commits), and the top functions by own and cumulative
 time. Measurement only; changes nothing in the library.
 
-    PYTHONPATH=python python tools/apple_speed_neural/pyprof.py
+    PYTHONPATH=bindings python tools/apple_speed_neural/pyprof.py
 """
 import cProfile
 import hashlib

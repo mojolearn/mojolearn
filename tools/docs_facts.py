@@ -31,12 +31,12 @@ GitHub and PyPI included.
 
 ## The facts, and where each one actually lives
 
-    version         python/mojolearn/_version.py   __version__
+    version         bindings/mojolearn/_version.py   __version__
     version_date    CHANGELOG.md                   newest "## X (published D)"
-    default_mode    python/mojolearn/_backend.py   requested_mode()'s fallback
+    default_mode    bindings/mojolearn/_backend.py   requested_mode()'s fallback
     doi             CITATION.cff                   doi:
     host_training_lanes, host_inference_surfaces, host_surface_table
-                    python/mojolearn/host_surface.py   the CPU surface manifest
+                    bindings/mojolearn/host_surface.py   the CPU surface manifest
                     (the host surface manifest lane, 2026-09-14): what trains
                     on a CPU, what predicts on a CPU from a saved model, and
                     the whole surface as one table. The
@@ -46,9 +46,9 @@ GitHub and PyPI included.
 ## What --check settles
 
   1. The three places that carry the version agree: `_version.py`,
-     `python/pyproject.toml` and the newest published CHANGELOG heading.
+     `bindings/pyproject.toml` and the newest published CHANGELOG heading.
      `_version.py` is the one that wins; it says so itself. CITATION.cff
-     carries no version (it cites the paper; `packaging/wheel_ci.py versions`
+     carries no version (it cites the paper; `bindings/wheel_ci.py versions`
      fails if one comes back).
   2. Every marked span in a doc matches the fact it names.
   3. Every `mojolearn==<version>` pin in a tracked doc is the current version.
@@ -69,7 +69,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 #: Docs whose marked spans are rewritten and whose pins are checked.
 #: `python/README.md` is absent deliberately: it is gitignored and
-#: `packaging/macos/build_release_wheel.sh` overwrites it with this README at
+#: `bindings/macos/build_release_wheel.sh` overwrites it with this README at
 #: wheel-build time, so it is an artifact, not a source.
 #: SUPPORT_MATRIX.md carries the CPU surface table (`host_surface_table`) and
 #: is held to the same marker check.
@@ -80,7 +80,7 @@ DOCS = ("README.md", "CONTRIBUTING.md", "docs/RELEASE_CHECKLIST.md",
 def _host_surface():
     """The CPU surface manifest, loaded by path so this tool needs no
     package import (and no built binding) to run."""
-    path = ROOT / "python" / "mojolearn" / "host_surface.py"
+    path = ROOT / "bindings" / "mojolearn" / "host_surface.py"
     spec = importlib.util.spec_from_file_location("mojolearn_host_surface", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -101,9 +101,9 @@ def facts():
     """Every fact, read from the one file that owns it."""
     out = {}
 
-    m = re.search(r'^__version__\s*=\s*"([^"]+)"', _read("python/mojolearn/_version.py"), re.M)
+    m = re.search(r'^__version__\s*=\s*"([^"]+)"', _read("bindings/mojolearn/_version.py"), re.M)
     if not m:
-        raise SystemExit("docs_facts: no __version__ in python/mojolearn/_version.py")
+        raise SystemExit("docs_facts: no __version__ in bindings/mojolearn/_version.py")
     out["version"] = m.group(1)
 
     m = re.search(r"^## (\d+\.\d+\.\d+(?:\.\d+)?) \((?:published|unreleased) (\d{4}-\d{2}-\d{2})\)", _read("CHANGELOG.md"), re.M)
@@ -115,7 +115,7 @@ def facts():
 
     m = re.search(
         r'os\.environ\.get\(\s*"MOJOLEARN_NUMERIC_MODE"\s*,\s*"([a-z]+)"',
-        _read("python/mojolearn/_backend.py"),
+        _read("bindings/mojolearn/_backend.py"),
     )
     if not m:
         raise SystemExit("docs_facts: cannot find the MOJOLEARN_NUMERIC_MODE fallback in _backend.py")
@@ -127,7 +127,7 @@ def facts():
     # preferred-citation (paper) DOI. Docs may cite either, nothing else.
     out["dois"] = re.findall(r"^\s*doi:\s*(\S+)", _read("CITATION.cff"), re.M)
 
-    m = re.search(r'^version\s*=\s*"([^"]+)"', _read("python/pyproject.toml"), re.M)
+    m = re.search(r'^version\s*=\s*"([^"]+)"', _read("bindings/pyproject.toml"), re.M)
     out["pyproject_version"] = m.group(1) if m else ""
 
     hs = _host_surface()
@@ -143,11 +143,11 @@ def _sources_agree(f):
     bad = []
     v = f["version"]
     for label, got in (
-        ("python/pyproject.toml", f["pyproject_version"]),
+        ("bindings/pyproject.toml", f["pyproject_version"]),
         ("CHANGELOG.md newest release heading", f["changelog_version"]),
     ):
         if got and got != v:
-            bad.append(f"  {label} says {got}; python/mojolearn/_version.py says {v}")
+            bad.append(f"  {label} says {got}; bindings/mojolearn/_version.py says {v}")
     return bad
 
 

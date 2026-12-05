@@ -163,9 +163,9 @@ class Admission(unittest.TestCase):
         self.refused()
 
     def test_python_overlay_delta_is_exact_and_native_changes_refused(self):
-        before=[['python/mojolearn/api.py','a'*64],['core.mojo','b'*64]]
-        after=[['python/mojolearn/api.py','c'*64],['core.mojo','b'*64]]
-        self.assertEqual(a.inventory_delta(before,after),[dict(path='python/mojolearn/api.py',original_sha256='a'*64,admitted_sha256='c'*64)])
+        before=[['bindings/mojolearn/api.py','a'*64],['core.mojo','b'*64]]
+        after=[['bindings/mojolearn/api.py','c'*64],['core.mojo','b'*64]]
+        self.assertEqual(a.inventory_delta(before,after),[dict(path='bindings/mojolearn/api.py',original_sha256='a'*64,admitted_sha256='c'*64)])
         for name in ['core.mojo','pixi.lock','bindings/build.sh']:
             with self.assertRaisesRegex(ValueError,'native/build/toolchain'):
                 a.inventory_delta([[name,'a'*64]],[[name,'b'*64]])
@@ -176,9 +176,9 @@ class Admission(unittest.TestCase):
         self.proof['stage_manifest_witness']=w(m);self.refused()
         m=a.decoded(fixture()['stage_manifest_witness'])
         with tempfile.TemporaryDirectory() as d:
-            root=Path(d);(root/'packaging/portable_math').mkdir(parents=True)
-            (root/'packaging/portable_math/portable_math.c').write_bytes(b'C')
-            (root/'packaging/portable_math/powers_of_ten.h').write_bytes(b'constants')
+            root=Path(d);(root/'bindings/portable_math').mkdir(parents=True)
+            (root/'bindings/portable_math/portable_math.c').write_bytes(b'C')
+            (root/'bindings/portable_math/powers_of_ten.h').write_bytes(b'constants')
             m['portable_math']['build']['source_sha256']=a.sha(b'C')
             with self.assertRaisesRegex(ValueError,'constants changed'):
                 a.math_source_receipt(m,root)

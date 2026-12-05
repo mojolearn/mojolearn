@@ -194,7 +194,7 @@ def test_new_property_axes_reach_outputs_and_fail_sabotage(harness, name):
 
 def test_new_batch_revisions_do_not_invalidate_training_evidence(tmp_path):
     import json
-    source = Path(__file__).resolve().parents[1] / "python/mojolearn/_verify_reference.py"
+    source = Path(__file__).resolve().parents[1] / "bindings/mojolearn/_verify_reference.py"
     spec = importlib.util.spec_from_file_location("batch_reference_admission", source)
     reference = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(reference)
@@ -238,10 +238,10 @@ def test_installed_comparison_rejects_only_revised_batch_references():
     import ast
     import re
     root = Path(__file__).resolve().parents[1]
-    source = root / "python/mojolearn/_verify_all.py"
+    source = root / "bindings/mojolearn/_verify_all.py"
     nodes = [node for node in ast.parse(source.read_text()).body
              if isinstance(node, ast.FunctionDef) and node.name in ("judge_rows", "comparison_context_problems")]
-    spec = importlib.util.spec_from_file_location("batch_reference_judging", root / "python/mojolearn/_verify_reference.py")
+    spec = importlib.util.spec_from_file_location("batch_reference_judging", root / "bindings/mojolearn/_verify_reference.py")
     reference = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(reference)
     namespace = dict(vref=reference, _HASH_RE=re.compile(r"[a-f0-9]{16}"))

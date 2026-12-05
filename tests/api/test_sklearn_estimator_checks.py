@@ -8,7 +8,7 @@ The classes are the twins of the generated table docs/api/sklearn_twins.json
 same names; `test_the_table_and_the_checked_classes_agree` fails when they
 drift. The instances, the expected failures (check name and reason, every
 entry explicit) and the per-check instances are the ones
-python/mojolearn/tests/test_sklearn_compat.py defines, imported from there so
+bindings/mojolearn/tests/test_sklearn_compat.py defines, imported from there so
 that there is one list: `_make` (scikit-learn's own small test parameters),
 `_expected_failed_checks` and `_instance_for_check`. The classes this file
 cannot check are listed in NOT_CHECKED with their reason.

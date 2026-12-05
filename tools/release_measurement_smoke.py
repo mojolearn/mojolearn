@@ -253,10 +253,10 @@ def line(rid, verdict, reason):
 
 # --------------------------------------------------------------------------------------------- the box
 def _allocation():
-    """python/mojolearn/_allocation.py of this tree (the one allocation function, rel-fix-3), loaded by path."""
+    """bindings/mojolearn/_allocation.py of this tree (the one allocation function, rel-fix-3), loaded by path."""
     import importlib.util
     spec = importlib.util.spec_from_file_location("mojolearn_allocation_by_path",
-                                                  ROOT / "python" / "mojolearn" / "_allocation.py")
+                                                  ROOT / "bindings" / "mojolearn" / "_allocation.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -266,7 +266,7 @@ ALLOCATION = _allocation()
 
 
 def box_cores():
-    """The allocation's cores (python/mojolearn/_allocation.py `cores`; rel-fix-3: this copy read cgroup v2 only, so a
+    """The allocation's cores (bindings/mojolearn/_allocation.py `cores`; rel-fix-3: this copy read cgroup v2 only, so a
     RunPod pod's v1 quota counted as its host's visible CPUs)."""
     return ALLOCATION.cores()[0]
 

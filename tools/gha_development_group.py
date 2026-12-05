@@ -63,7 +63,7 @@ def selected_result(result, group, cache):
 
 
 def retain_bootstrap(root, out):
-    helper = root/'python/mojolearn/.libs/libMojolearnMath.so'
+    helper = root/'bindings/mojolearn/.libs/libMojolearnMath.so'
     require(helper.is_file(), 'bootstrap portable-math binary is missing')
     target = out/'bootstrap-runtime'/helper.name
     target.parent.mkdir(parents=True, exist_ok=True)

@@ -203,11 +203,11 @@ fi
 # same PhaseClock through MOJOLEARN_STAGE_TIMES=1, when phase 9 (or a build
 # script) has left the FAST trees binding on the box. This is the program the
 # speed arm timed; fit_once is its inner call.
-if ls python/mojolearn/_mojolearn_trees*.so >/dev/null 2>&1; then
+if ls bindings/mojolearn/_mojolearn_trees*.so >/dev/null 2>&1; then
   for rows in $ROWS $ROWS2; do
     [ "$rows" -gt 0 ] || continue
     echo "--- ET-PROFILE-BINDING dataset=$NAME rows=$rows trees=$TREES depth=$DEPTH (MOJOLEARN_STAGE_TIMES=1) $(date +%T)"
-    MOJOLEARN_STAGE_TIMES=1 PYTHONPATH="$REPO/python" TO "${ET_PROFILE_ARM_TIMEOUT:-600}" \
+    MOJOLEARN_STAGE_TIMES=1 PYTHONPATH="$REPO/bindings" TO "${ET_PROFILE_ARM_TIMEOUT:-600}" \
       "$PY" - "$DATA" "$NAME" "$rows" "$NFEAT" "$TOTAL_ROWS" "$TREES" "$DEPTH" <<'PY' 2>&1 | tee "$OUT/binding_${NAME}_${rows}.txt"
 import sys, time, numpy as np
 d, name, rows, nfeat, total, trees, depth = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5]), int(sys.argv[6]), int(sys.argv[7])
@@ -224,9 +224,9 @@ PY
 fi
 
 # ---- identical-tier reach, when phase 9 has built the identical trees .so --
-if [ "${ET_PROFILE_SKIP_BREAK:-0}" != 1 ] && ls python/mojolearn/identical/_mojolearn_trees*.so >/dev/null 2>&1; then
+if [ "${ET_PROFILE_SKIP_BREAK:-0}" != 1 ] && ls bindings/mojolearn/identical/_mojolearn_trees*.so >/dev/null 2>&1; then
   echo "--- identity_break et-clf,et-reg (identical) $(date +%T)"
-  MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$REPO/python" \
+  MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$REPO/bindings" \
     TO 900 pixi run -e gbmbench python3 -u tools/identity_break.py \
       --lanes et-clf,et-reg --vendor "${MOJOLEARN_P9_VENDOR:-$(hostname)}" \
       --json "$OUT/identity_break.et.identical.json" \

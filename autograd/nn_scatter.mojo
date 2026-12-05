@@ -64,7 +64,7 @@ from autograd.embedding_ops import embedding_first_bad
 from autograd.import_ops import OP_IMP_FLAT_IDS
 from embedding.checks.embedding_oracle import EMB_MAX_POSITIONS
 
-#: Session codes (autograd/ops_api.mojo, python/mojolearn/ops.py).
+#: Session codes (autograd/ops_api.mojo, bindings/mojolearn/ops.py).
 comptime OPS_SCATTER_ADD = 113
 comptime OPS_SEGMENT_SUM = 114
 comptime OPS_SEGMENT_MEAN = 115

@@ -476,7 +476,7 @@ def sequence_layer_norm(operation: Int, owner: PythonObject, values: PythonObjec
         # blocks are (neural_block_public_door.mojo). LayerNorm has no public
         # fitted field, so without the flag `digest_` refused on every layer
         # (lane covn-digest, 2026-12-01; rows in
-        # python/mojolearn/_digest_rows_neural.py).
+        # bindings/mojolearn/_digest_rows_neural.py).
         py_setitem(fields, "_mojolearn_fitted", PythonObject(True))
         return PythonObject(None)
     if operation == OPTIMIZER_OPN_SEQLN_DEVICE_IO:

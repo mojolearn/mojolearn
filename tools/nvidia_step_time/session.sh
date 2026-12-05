@@ -4,7 +4,7 @@
 # NVIDIA sibling of tools/amd_step_time_session.sh):
 #
 #   bind   <tag> [defines...]          byte LM binding (sm_90a, IDENTICAL, column nvidia) -> $BIN/byte_lm.<tag>.so
-#   use    <tag>                       install that binding into python/mojolearn/identical/
+#   use    <tag>                       install that binding into bindings/mojolearn/identical/
 #   ab     <tag> [defines...]          bench/gemm_excp_ab_main.mojo build + run -> ab/<tag>.{log,hashes}
 #   ptx    <tag> [defines...]          GEMM kernels' PTX + ptxas -v resources -> ptx/<tag>/
 #   fetch                              tokens, recipe, checkpoints (URLs in /root/urls/*)
@@ -26,7 +26,7 @@ cd "$ROOT" || exit 9
 PATH="$HOME/.pixi/bin:/usr/local/cuda/bin:$PATH"; export PATH
 export MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_TARGET_COLUMN=nvidia
 : "${MOJOLEARN_GPU_ARCHS:=sm_90a}"; export MOJOLEARN_GPU_ARCHS
-export PYTHONPATH="$ROOT/python:$ROOT"
+export PYTHONPATH="$ROOT/bindings:$ROOT"
 SHAPE="4 2048 768 12 12 64 2048 12 50257"
 ST="$OUT/session.txt"
 say() { echo "$(date -u +%H:%M:%S) $*" | tee -a "$ST"; }
@@ -44,7 +44,7 @@ bind)
     say "bind $tag defines=[$*] exit=$rc secs=$(( $(date +%s) - t0 ))" ;;
 use)
     tag=$1
-    cp "$BIN/byte_lm.$tag.so" python/mojolearn/identical/_mojolearn_byte_lm.so && say "binding now $tag" ;;
+    cp "$BIN/byte_lm.$tag.so" bindings/mojolearn/identical/_mojolearn_byte_lm.so && say "binding now $tag" ;;
 ab)
     tag=$1; shift
     mkdir -p "$OUT/ab"

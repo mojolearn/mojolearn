@@ -315,7 +315,7 @@ Finding on this leg: with cuML in the process our RF arm was REFUSED
 ("expected LP__PyBuffer instance instead of pointer to _PyBuffer",
 `baseline.rf.istella.r1000000.full.pass0.log`, cuML rows only) because
 `treelite.model` assigns its own `argtypes` on the cached
-`ctypes.pythonapi.PyObject_GetBuffer`; `python/mojolearn/_buffer.py` now
+`ctypes.pythonapi.PyObject_GetBuffer`; `bindings/mojolearn/_buffer.py` now
 takes private function pointers through `PyDLL.__getitem__`.
 
 Classical, cuML 26.8.0 / cuVS, FAST arm, `e1g/2026-08-28_040832-nvidia-speed-classical`

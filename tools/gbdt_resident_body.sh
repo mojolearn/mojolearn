@@ -58,10 +58,10 @@ build_gpu() {
         step "${_l}_build_base" bash bindings/build.sh
         step "${_l}_build_metrics" bash bindings/build_metrics.sh
     else
-        rm -f python/mojolearn/identical/_mojolearn_gbdt.so
+        rm -f bindings/mojolearn/identical/_mojolearn_gbdt.so
     fi
     MOJOLEARN_EXTRA_DEFINES="$_d" step "${_l}_build_gbdt" bash bindings/build_gbdt.sh
-    sha256sum python/mojolearn/identical/*.so > "$OUT/${_l}_so_sha256.txt" 2>&1
+    sha256sum bindings/mojolearn/identical/*.so > "$OUT/${_l}_so_sha256.txt" 2>&1
 }
 
 build_host() {
@@ -70,7 +70,7 @@ build_host() {
     for fam in core forest rf trees gbdt metrics; do
         step "${_l}_host_$fam" sh bindings/build_host_family.sh "$fam"
     done
-    sha256sum python/mojolearn/host/*.so > "$OUT/${_l}_host_so_sha256.txt" 2>&1
+    sha256sum bindings/mojolearn/host/*.so > "$OUT/${_l}_host_so_sha256.txt" 2>&1
 }
 
 phase_setup() {
@@ -99,12 +99,12 @@ phase_setup() {
     for pair in "$R:$R-cpu" "$B:$B-cpu"; do
         src=${pair%%:*}; dst=${pair##*:}
         [ -d "$src" ] || continue
-        rsync -a --exclude .pixi --exclude 'python/mojolearn/identical' "$src/" "$dst/"
+        rsync -a --exclude .pixi --exclude 'bindings/mojolearn/identical' "$src/" "$dst/"
         ln -sfn "$R/.pixi" "$dst/.pixi"
-        (cd "$dst" && PYTHONPATH=python pixi run python3 -c "import mojolearn; print('$dst vendor', mojolearn.vendor())") > "$OUT/cpu_probe_$(basename "$dst").log" 2>&1
+        (cd "$dst" && PYTHONPATH=bindings pixi run python3 -c "import mojolearn; print('$dst vendor', mojolearn.vendor())") > "$OUT/cpu_probe_$(basename "$dst").log" 2>&1
     done
-    (cd "$R" && PYTHONPATH=python pixi run python3 -c "import mojolearn; m = mojolearn.GradientBoosting(); b = m._bind('_mojolearn_gbdt'); print('after import', mojolearn.vendor(), m.numeric_mode_used(), m.vendor_used(), 'resident door', hasattr(b, 'gbdt_resident_prepare'))") > "$OUT/after_import.log" 2>&1
-    (cd "$B" && PYTHONPATH=python pixi run python3 -c "import mojolearn; m = mojolearn.GradientBoosting(); b = m._bind('_mojolearn_gbdt'); print('before import', mojolearn.vendor(), m.numeric_mode_used(), m.vendor_used(), 'resident door', hasattr(b, 'gbdt_resident_prepare'))") > "$OUT/before_import.log" 2>&1
+    (cd "$R" && PYTHONPATH=bindings pixi run python3 -c "import mojolearn; m = mojolearn.GradientBoosting(); b = m._bind('_mojolearn_gbdt'); print('after import', mojolearn.vendor(), m.numeric_mode_used(), m.vendor_used(), 'resident door', hasattr(b, 'gbdt_resident_prepare'))") > "$OUT/after_import.log" 2>&1
+    (cd "$B" && PYTHONPATH=bindings pixi run python3 -c "import mojolearn; m = mojolearn.GradientBoosting(); b = m._bind('_mojolearn_gbdt'); print('before import', mojolearn.vendor(), m.numeric_mode_used(), m.vendor_used(), 'resident door', hasattr(b, 'gbdt_resident_prepare'))") > "$OUT/before_import.log" 2>&1
     cat "$OUT"/cpu_probe_*.log "$OUT/after_import.log" "$OUT/before_import.log"
     cd "$R"
     (pixi run python3 -m pip install --quiet catboost || (pixi run python3 -m ensurepip && pixi run python3 -m pip install --quiet catboost)) > "$OUT/pip_catboost.log" 2>&1
@@ -116,11 +116,11 @@ phase_setup() {
 phase_build_after() {
     cd "$R"
     MOJOLEARN_EXTRA_DEFINES="" step after_build_gbdt bash bindings/build_gbdt.sh
-    sha256sum python/mojolearn/identical/*.so > "$OUT/after_so_sha256.txt" 2>&1
-    rsync -a --exclude .pixi --exclude 'python/mojolearn/identical' --exclude 'python/mojolearn/host' "$R/" "$R-sab/"
-    rsync -a --exclude .pixi --exclude 'python/mojolearn/identical' --exclude 'python/mojolearn/host' "$R/" "$R-cpu/"
+    sha256sum bindings/mojolearn/identical/*.so > "$OUT/after_so_sha256.txt" 2>&1
+    rsync -a --exclude .pixi --exclude 'bindings/mojolearn/identical' --exclude 'bindings/mojolearn/host' "$R/" "$R-sab/"
+    rsync -a --exclude .pixi --exclude 'bindings/mojolearn/identical' --exclude 'bindings/mojolearn/host' "$R/" "$R-cpu/"
     build_gpu "$R-sab" sab "$SAB_DEFINE"
-    (cd "$R" && PYTHONPATH=python pixi run python3 -c "import mojolearn; m = mojolearn.GradientBoosting(); b = m._bind('_mojolearn_gbdt'); print('after import', mojolearn.vendor(), m.numeric_mode_used(), m.vendor_used(), 'resident door', hasattr(b, 'gbdt_resident_prepare'))") > "$OUT/after_import.log" 2>&1
+    (cd "$R" && PYTHONPATH=bindings pixi run python3 -c "import mojolearn; m = mojolearn.GradientBoosting(); b = m._bind('_mojolearn_gbdt'); print('after import', mojolearn.vendor(), m.numeric_mode_used(), m.vendor_used(), 'resident door', hasattr(b, 'gbdt_resident_prepare'))") > "$OUT/after_import.log" 2>&1
     cat "$OUT/after_import.log"
 }
 
@@ -129,7 +129,7 @@ identity_column() {
     _t=$1; _l=$2; _c=$3; shift 3
     cd "$_t" || return 1
     say "identity $_l in $_t"
-    env MOJOLEARN_COMMIT="$_c" PYTHONPATH=python "$@" pixi run python3 tools/identity_break.py \
+    env MOJOLEARN_COMMIT="$_c" PYTHONPATH=bindings "$@" pixi run python3 tools/identity_break.py \
         --lanes "$LANES" --fixtures "$FIXTURES" --repeats 2 --vendor "$_l" \
         --json "$OUT/identity/$_l.json" > "$OUT/identity/$_l.log" 2>&1
     _rc=$?
@@ -142,7 +142,7 @@ identity_diffs() {
     for pair in "before-cuda after-cuda" "after-cuda sabotage-cuda" "before-cpu after-cpu" "after-cuda after-cpu" "before-cuda before-cpu"; do
         set -- $pair
         [ -f "$OUT/identity/$1.json" ] && [ -f "$OUT/identity/$2.json" ] || continue
-        PYTHONPATH=python pixi run python3 tools/identity_break.py --diff "$OUT/identity/$1.json" "$OUT/identity/$2.json" \
+        PYTHONPATH=bindings pixi run python3 tools/identity_break.py --diff "$OUT/identity/$1.json" "$OUT/identity/$2.json" \
             > "$OUT/identity/diff.$1.vs.$2.txt" 2>&1
         say "diff $1 vs $2: $(grep '^summary' "$OUT/identity/diff.$1.vs.$2.txt" | tr '\n' ' ')"
     done
@@ -181,24 +181,24 @@ time_one() {
     # $1 model key, $2 path, $3 calls, $4 order, $5 index, $6 arms (default both, interleaved)
     _m=$1; _p=$2; _c=$3; _o=$4; _i=$5; _a=${6:-resident,percall}
     cd "$R" || return 1
-    _x=$(PYTHONPATH=python pixi run python3 -c "import json; m = json.load(open('$AB/manifest.json'))['models']['$_m']; print(m['x'])")
-    _y=$(PYTHONPATH=python pixi run python3 -c "import json; m = json.load(open('$AB/manifest.json'))['models']['$_m']; print(m['y'])")
+    _x=$(PYTHONPATH=bindings pixi run python3 -c "import json; m = json.load(open('$AB/manifest.json'))['models']['$_m']; print(m['x'])")
+    _y=$(PYTHONPATH=bindings pixi run python3 -c "import json; m = json.load(open('$AB/manifest.json'))['models']['$_m']; print(m['y'])")
     _tag=""
     [ "$_a" = "resident,percall" ] || _tag=".$(echo "$_a" | tr ',' '-')"
-    PYTHONPATH=python pixi run python3 bench/speed/gbdt_resident_ab.py time \
+    PYTHONPATH=bindings pixi run python3 bench/speed/gbdt_resident_ab.py time \
         --model "$AB/$_m.npz" --x "$_x" --y "$_y" --path "$_p" --rounds "$AB_ROUNDS" --calls "$_c" --order "$_o" \
         --arms "$_a" --label "after$_tag" --json "$OUT/$SPEED_DIR/$_m.$_p.c$_c.$_o$_tag.$_i.json" 2>&1 | tail -1
 }
 
 model_keys() {
-    cd "$R" && PYTHONPATH=python pixi run python3 -c "import json; print(' '.join(sorted(json.load(open('$AB/manifest.json'))['models'])))"
+    cd "$R" && PYTHONPATH=bindings pixi run python3 -c "import json; print(' '.join(sorted(json.load(open('$AB/manifest.json'))['models'])))"
 }
 
 phase_speed() {
     mkdir -p "$OUT/$SPEED_DIR"
     cd "$R"
     if [ ! -f "$AB/manifest.json" ]; then
-        step prepare env PYTHONPATH=python pixi run python3 bench/speed/gbdt_resident_ab.py prepare \
+        step prepare env PYTHONPATH=bindings pixi run python3 bench/speed/gbdt_resident_ab.py prepare \
             --out "$AB" --rows "${AB_ROWS:-1000000}" --train-rows "${AB_TRAIN_ROWS:-1000000}" \
             --gbdt-iterations "${AB_GBDT_ITERS:-100,1000}" --datasets "$DATASETS" --catboost
         cp "$AB/manifest.json" "$OUT/$SPEED_DIR/manifest.json"
@@ -225,14 +225,14 @@ phase_catboost() {
     mkdir -p "$OUT/$SPEED_DIR"
     cd "$R"
     for key in $(model_keys); do
-        _cb=$(PYTHONPATH=python pixi run python3 -c "import json; m = json.load(open('$AB/manifest.json'))['models']['$key']; print(m.get('catboost', {}).get('path', ''))")
+        _cb=$(PYTHONPATH=bindings pixi run python3 -c "import json; m = json.load(open('$AB/manifest.json'))['models']['$key']; print(m.get('catboost', {}).get('path', ''))")
         [ -n "$_cb" ] || { say "no catboost model for $key"; continue; }
-        _x=$(PYTHONPATH=python pixi run python3 -c "import json; m = json.load(open('$AB/manifest.json'))['models']['$key']; print(m['x'])")
-        _y=$(PYTHONPATH=python pixi run python3 -c "import json; m = json.load(open('$AB/manifest.json'))['models']['$key']; print(m['y'])")
+        _x=$(PYTHONPATH=bindings pixi run python3 -c "import json; m = json.load(open('$AB/manifest.json'))['models']['$key']; print(m['x'])")
+        _y=$(PYTHONPATH=bindings pixi run python3 -c "import json; m = json.load(open('$AB/manifest.json'))['models']['$key']; print(m['y'])")
         case "$key" in *rmse*) paths="predict" ;; *) paths="predict proba" ;; esac
         for p in $paths; do
             for c in 1 8; do
-                PYTHONPATH=python pixi run python3 bench/speed/gbdt_resident_ab.py catboost \
+                PYTHONPATH=bindings pixi run python3 bench/speed/gbdt_resident_ab.py catboost \
                     --model "$_cb" --x "$_x" --y "$_y" --path "$p" --rounds "$AB_ROUNDS" --calls "$c" \
                     --devices "${CB_DEVICES:-gpu,cpu,cpu1}" --label catboost \
                     --json "$OUT/$SPEED_DIR/catboost-$key.$p.c$c.json" > "$OUT/$SPEED_DIR/catboost-$key.$p.c$c.log" 2>&1
@@ -245,7 +245,7 @@ phase_catboost() {
 
 phase_summarize() {
     cd "$R"
-    PYTHONPATH=python pixi run python3 bench/speed/gbdt_resident_ab.py summarize "$OUT/$SPEED_DIR"/*.json \
+    PYTHONPATH=bindings pixi run python3 bench/speed/gbdt_resident_ab.py summarize "$OUT/$SPEED_DIR"/*.json \
         --out "$OUT/$SPEED_DIR/summary.json" > "$OUT/$SPEED_DIR/summary.txt" 2>&1
     tail -3 "$OUT/$SPEED_DIR/summary.txt"
 }

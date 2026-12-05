@@ -43,7 +43,7 @@
 # the native generation engine (host op 34, the linalg head). A part is the tokens and every layer's k/v caches of the
 # stream's state; the flags hold the stream's tokens equal to `generate`'s continuation.
 #
-# Every reference is OWED (python/mojolearn/host_surface.py PUBLIC_PENDING_LANES: "no reference"): the release's one
+# Every reference is OWED (bindings/mojolearn/host_surface.py PUBLIC_PENDING_LANES: "no reference"): the release's one
 # verification records them. A fragment of tools/identity_break.py (loaded by `_load_lane_fragments`); np, os,
 # tempfile, _h, _fit, _ids, _seq, _block_weights, _hf_refused, _one_sided, lane and HF_LM_* are that namespace's.
 

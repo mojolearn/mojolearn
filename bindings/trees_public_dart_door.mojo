@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # DARTRegressor / DARTClassifier's UNPACK / PACK helpers and RandomTreesEmbedding's public operations
-# (python/mojolearn/_expansion_trees.py), one native call each. Moved WHOLE, text unchanged, out of
+# (bindings/mojolearn/_expansion_trees.py), one native call each. Moved WHOLE, text unchanged, out of
 # bindings/trees_public_boost_door.mojo (lane family-host-split-1, 2026-11-28).
 # DART's public fit / predict / decision_function / predict_proba are the Dart member's adapter since lane
 # typed-core-L3 (wave 4, 2026-12-04): bindings/member_dart_boundary_door.mojo `dart_public_*`, over the

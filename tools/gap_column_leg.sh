@@ -82,7 +82,7 @@
 #    bindings/build_host_family.sh, which REFUSES when MOJOLEARN_GPU_ARCHS is
 #    set -- which this file exports -- so they cannot simply be swept into the
 #    loop above. They are derived instead from the ONE table that already
-#    answers "which host family serves this lane", python/mojolearn/
+#    answers "which host family serves this lane", bindings/mojolearn/
 #    host_surface.py's FAMILIES, read at run time with the lane list in hand.
 #    Not typed out here: a list of families in a leg script is the same second
 #    answer that defect 2 is about, wearing host clothes.
@@ -111,7 +111,7 @@
 # home in the operator's own words rather than in mine.
 #
 # THE COLUMN MUST BE ADMISSIBLE OR IT IS NOT EVIDENCE.
-# python/mojolearn/_verify_reference.admit wants identical mode, a 40-hex
+# bindings/mojolearn/_verify_reference.admit wants identical mode, a 40-hex
 # commit, the default fixture set at the default size, one device,
 # heldout_seed 1, no `*_sabotage` flag, and a PATH carrying none of
 # "partial", "probe", "unfixed", "post-merge-smoke" and no basename carrying
@@ -210,7 +210,7 @@ say "commit=$(head -1 /root/mojolearn/commit.txt 2>/dev/null)"
 
 # ------------------------------------------------------------ the box itself
 # The ONLY vendor branch in this file. device_class() in
-# python/mojolearn/_verify_reference.py reads the class out of the label, so
+# bindings/mojolearn/_verify_reference.py reads the class out of the label, so
 # the label must start with "nvidia" or "amd" and below it does.
 if command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi -L >/dev/null 2>&1; then
     VENDOR=nvidia
@@ -340,37 +340,37 @@ build_host() {
 # f7qt7xpx8f6raq (AMD): the identity phase died ONE SECOND in, before any GPU
 # work, at
 #
-#   OSError: python/mojolearn/.libs/libMojolearnMath.so: cannot open shared
+#   OSError: bindings/mojolearn/.libs/libMojolearnMath.so: cannot open shared
 #   object file: No such file or directory
 #
 # with every binding built and NOT ONE CELL recorded.
 #
-# `python/mojolearn/_portable_math.py` dlopens that library, and
+# `bindings/mojolearn/_portable_math.py` dlopens that library, and
 # `_training_impl.py:1844`'s `def kaiming_uniform(self, shape, fan_in,
 # a=math.sqrt(5.0))` evaluates it as a DEFAULT ARGUMENT at class definition
 # time, so `import mojolearn` needs it unconditionally. It is not lazy and no
-# lane can avoid it. Nothing under bindings/ builds it, `python/mojolearn/.libs/`
+# lane can avoid it. Nothing under bindings/ builds it, `bindings/mojolearn/.libs/`
 # is gitignored so `git archive` ships nothing, and the only thing in the tree
-# that compiles it is `packaging/macos/build_release_wheel.sh`, which does not
+# that compiles it is `bindings/macos/build_release_wheel.sh`, which does not
 # run on Linux. A developer Mac has it sitting in the checkout from some past
 # wheel build and never notices; a freshly rented box cannot import the
 # package at all.
 #
-# This calls the tree's OWN recipe, `packaging/portable_math/stage.py`'s
+# This calls the tree's OWN recipe, `bindings/portable_math/stage.py`'s
 # build(), rather than retyping its compiler flags here -- those flags
 # (-ffp-contract=off, -fno-fast-math, -march=x86-64-v3, -nostdlib) are the
 # arithmetic contract, and a second copy of them is a second answer to it.
-run portable_math timeout "$(cap 300)" env PYTHONPATH=/root/mojolearn/packaging/portable_math \
-    pixi run python -c "import pathlib, stage; stage.build(pathlib.Path('/root/mojolearn/python/mojolearn/.libs/libMojolearnMath.so'))"
+run portable_math timeout "$(cap 300)" env PYTHONPATH=/root/mojolearn/bindings/portable_math \
+    pixi run python -c "import pathlib, stage; stage.build(pathlib.Path('/root/mojolearn/bindings/mojolearn/.libs/libMojolearnMath.so'))"
 say "portable_math_exit=$(awk -F'	' '$1=="portable_math"{print $2}' "$OUT/status.tsv")"
-ls -l python/mojolearn/.libs/ >> "$G" 2>&1
+ls -l bindings/mojolearn/.libs/ >> "$G" 2>&1
 
 # -------------------------------------------------- WHAT THIS LANE LIST DECLARES
 # Two derivations, both read out of the tree with the lane list in hand, both
 # printed so a wrong one is visible in the gate file rather than in a refusal
 # nine minutes later. `routes` is the GPU family a host family routes to;
 # `training_lanes`/`inference_lanes` is which lanes it serves. This is the
-# same table python/mojolearn/host_surface.py's own gate reads.
+# same table bindings/mojolearn/host_surface.py's own gate reads.
 #
 # AND IT LOADS host_surface.py BY FILE PATH, NOT AS `mojolearn.host_surface`.
 # MEASURED ON BOTH PODS, 2026-09-19 (xu7xs1a76fo6d2 and 2gwy35qui0kwvu): the
@@ -386,7 +386,7 @@ ls -l python/mojolearn/.libs/ >> "$G" 2>&1
 DECL=$(timeout "$(cap 120)" pixi run python - "$LANES" <<'PY' 2>> "$OUT/logs/declared.log"
 import importlib.util, sys
 spec = importlib.util.spec_from_file_location(
-    "_gap_host_surface", "/root/mojolearn/python/mojolearn/host_surface.py")
+    "_gap_host_surface", "/root/mojolearn/bindings/mojolearn/host_surface.py")
 hs = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(hs)
 want = {s for s in sys.argv[1].split(",") if s}
@@ -423,7 +423,7 @@ say "declared_gpu_families=${DECL_GPU:-NONE-DERIVED}"
 # column refuses with its own cure in every cell:
 #
 #   ImportError: numeric_mode='identical' needs
-#   python/mojolearn/identical/_mojolearn_gbdt.so, which is not built
+#   bindings/mojolearn/identical/_mojolearn_gbdt.so, which is not built
 #
 # That leg then spent 1130 s in the insurance pass building the very family
 # the column had just named, reached the backstop rerun with 275 s of budget
@@ -465,7 +465,7 @@ say "declared_families_built=$built failed=${failed:-none}"
 # THE IMPORT CHECK, AFTER THE BUILDS. Under identical mode this refuses
 # outright until at least one binding exists, which is why both of
 # 2026-09-19's morning legs got a guaranteed failure out of the same two lines.
-run import_check timeout "$(cap 300)" env MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=/root/mojolearn/python \
+run import_check timeout "$(cap 300)" env MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=/root/mojolearn/bindings \
     pixi run python -c "import mojolearn; print('IMPORT_OK', mojolearn.vendor(), mojolearn.__version__)"
 say "import_check=$(tail -1 "$OUT/logs/import_check.log" 2>/dev/null)"
 
@@ -493,7 +493,7 @@ say "import_check=$(tail -1 "$OUT/logs/import_check.log" 2>/dev/null)"
 PARTS_FLAGS="${MOJOLEARN_GAP_PARTS:-}"
 say "extra_part_flags=${PARTS_FLAGS:-none (train,infer,model,batch,rlpair only)}"
 column() {
-    run "$1" timeout "$(cap 1200)" env MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=/root/mojolearn/python \
+    run "$1" timeout "$(cap 1200)" env MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=/root/mojolearn/bindings \
         pixi run python tools/identity_break.py --lanes "$LANES" --repeats "${MOJOLEARN_GAP_REPEATS:-1}" \
         $PARTS_FLAGS \
         --vendor "$LABEL" --json "$JSON"
@@ -521,7 +521,7 @@ for s in bindings/build*.sh; do
     esac
 done
 say "all_families_failed=${failed:-none}"
-sha256sum python/mojolearn/identical/*.so python/mojolearn/host/*.so >> "$G" 2>/dev/null
+sha256sum bindings/mojolearn/identical/*.so bindings/mojolearn/host/*.so >> "$G" 2>/dev/null
 say "elapsed_after_all_families=$(( $(date +%s) - T0 ))"
 
 # ------------------------------------------------------- THE BACKSTOP, AND WHY
@@ -543,7 +543,7 @@ if [ -n "$MISSING" ]; then
             *)      build "$b" ;;
         esac
     done
-    sha256sum python/mojolearn/identical/*.so python/mojolearn/host/*.so >> "$G" 2>/dev/null
+    sha256sum bindings/mojolearn/identical/*.so bindings/mojolearn/host/*.so >> "$G" 2>/dev/null
     column column-after-backstop
 fi
 
@@ -580,7 +580,7 @@ if [ "${MOJOLEARN_GAP_TWO_DEVICE:-0}" = 1 ]; then
         say "TWO-DEVICE PHASE REFUSED: $_notpar lane(s) in the list do not start 'par-'. Only a par-* lane may be credited from a par_axis column."
     else
         run column-two timeout "$(cap 1200)" env MOJOLEARN_NUMERIC_MODE=identical \
-            MOJOLEARN_PAR_DEVICES=0,1 PYTHONPATH=/root/mojolearn/python \
+            MOJOLEARN_PAR_DEVICES=0,1 PYTHONPATH=/root/mojolearn/bindings \
             pixi run python tools/identity_break.py --lanes "$LANES" --repeats "${MOJOLEARN_GAP_REPEATS:-1}" \
             $PARTS_FLAGS \
             --vendor "$LABEL" --json "$TWO"
@@ -594,7 +594,7 @@ if [ "${MOJOLEARN_GAP_TWO_DEVICE:-0}" = 1 ]; then
     # time -- before anybody at home calls it real.
     if [ -s "$JSON" ] && [ -s "$TWO" ]; then
         run par_diff timeout "$(cap 300)" env MOJOLEARN_NUMERIC_MODE=identical \
-            PYTHONPATH=/root/mojolearn/python \
+            PYTHONPATH=/root/mojolearn/bindings \
             pixi run python tools/identity_break.py --diff "$JSON" "$TWO"
         say "par_diff_exit=$(awk -F'	' '$1=="par_diff"{print $2}' "$OUT/status.tsv")"
         grep -E 'summary|DIVERGENT|MOVED|REFUSED|NOT-COMPARED' "$OUT/logs/par_diff.log" | head -40 >> "$G"
@@ -642,12 +642,12 @@ if [ "${MOJOLEARN_GAP_TWO_DEVICE:-0}" = 1 ]; then
         if [ -n "$_bad" ]; then
             say "DISAGREEING LANES: $_bad -- re-running each arm SOLO before this is reported"
             run solo_one timeout "$(cap 600)" env MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_PAR_DEVICES=0 \
-                PYTHONPATH=/root/mojolearn/python pixi run python tools/identity_break.py \
+                PYTHONPATH=/root/mojolearn/bindings pixi run python tools/identity_break.py \
                 --lanes "$_bad" --repeats "${MOJOLEARN_GAP_REPEATS:-1}" --vendor "$LABEL" --json "$OUT/solo-one-rerun.json"
             run solo_two timeout "$(cap 600)" env MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_PAR_DEVICES=0,1 \
-                PYTHONPATH=/root/mojolearn/python pixi run python tools/identity_break.py \
+                PYTHONPATH=/root/mojolearn/bindings pixi run python tools/identity_break.py \
                 --lanes "$_bad" --repeats "${MOJOLEARN_GAP_REPEATS:-1}" --vendor "$LABEL" --json "$OUT/solo-two-rerun.json"
-            run solo_diff timeout "$(cap 300)" env MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=/root/mojolearn/python \
+            run solo_diff timeout "$(cap 300)" env MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=/root/mojolearn/bindings \
                 pixi run python tools/identity_break.py --diff "$OUT/solo-one-rerun.json" "$OUT/solo-two-rerun.json"
             say "solo_diff_exit=$(awk -F'	' '$1=="solo_diff"{print $2}' "$OUT/status.tsv")"
             grep -E 'summary|DIVERGENT|MOVED' "$OUT/logs/solo_diff.log" | head -40 >> "$G"
@@ -672,7 +672,7 @@ fi
 COMMIT_DIR="${MOJOLEARN_GAP_COMMIT_DIR:-verification/records/identity/$SLUG/}"
 say "admit_commit_dir=$COMMIT_DIR"
 run admit_check timeout "$(cap 180)" env MOJOLEARN_NUMERIC_MODE=identical \
-    PYTHONPATH=/root/mojolearn/python pixi run python -c "
+    PYTHONPATH=/root/mojolearn/bindings pixi run python -c "
 import glob, json, os, sys
 from mojolearn import _verify_reference as vr
 for p in sorted(glob.glob('$OUT/*.json')):
@@ -703,7 +703,7 @@ cp "$OUT/logs/admit_check.log" "$OUT/admit_check.log" 2>/dev/null
 if [ -n "$DEGENERATE" ]; then
     _col="$VENDOR-1gpu"
     # shellcheck disable=SC2046
-    run degenerate_check timeout "$(cap 120)" env PYTHONPATH=/root/mojolearn/python \
+    run degenerate_check timeout "$(cap 120)" env PYTHONPATH=/root/mojolearn/bindings \
         pixi run python tools/lane_applicability.py --check --column "$_col" \
         --lanes $(printf '%s' "$DEGENERATE" | tr ',' ' ')
     say "--- the refusal, verbatim, from $_col ---"

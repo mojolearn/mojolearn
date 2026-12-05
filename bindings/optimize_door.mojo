@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# THE DOOR OF python/mojolearn/optimize.py (lane nf-lpqp, 2026-12-01): solve_qp, linprog and minimize, ONE native
+# THE DOOR OF bindings/mojolearn/optimize.py (lane nf-lpqp, 2026-12-01): solve_qp, linprog and minimize, ONE native
 # call each:
 # `x_optimize_call(op, args, context)`, compiled into both optimize bindings (`_mojolearn_x_optimize`,
 # `_mojolearn_x_optimize_host`; the form of bindings/x_image_door.mojo). optimize.py connects the entry once, at
@@ -20,7 +20,7 @@
 # problems (stride 0, optimize/words.mojo). With no batched argument the call is one problem and the results carry
 # no batch axis (the references' shapes).
 #
-# Reference semantics (the docstrings of python/mojolearn/optimize.py say the same to users):
+# Reference semantics (the docstrings of bindings/mojolearn/optimize.py say the same to users):
 #   solve_qp  osqp.OSQP().setup(P, q, A, l, u, **settings).solve(): OSQP's settings and defaults (rho 0.1, sigma
 #       1e-6, alpha 1.6, eps_abs / eps_rel 1e-3, eps_prim_inf / eps_dual_inf 1e-4, max_iter 4000, scaling 10,
 #       adaptive_rho True, adaptive_rho_tolerance 5, check_termination 25); adaptive_rho_interval defaults to 25
@@ -76,7 +76,7 @@ from optimize.opt_run import (
     opt_min_info, opt_min_info_row, opt_min_message,
 )
 
-# The operation codes python/mojolearn/optimize.py passes (literals there, in this order).
+# The operation codes bindings/mojolearn/optimize.py passes (literals there, in this order).
 comptime OPT_DOOR_QP = 1
 comptime OPT_DOOR_LINPROG = 2
 comptime OPT_DOOR_MINIMIZE = 3

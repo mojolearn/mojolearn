@@ -15,7 +15,7 @@ def test_moe_tie_lane_respects_real_readonly_weight_setter():
     # built bindings. This source test checks the lane's side of the
     # contract on the real class body: the initial weights are read-only, so
     # the tie must copy the router and assign it through the public setter.
-    model_tree = ast.parse((ROOT / 'python/mojolearn/_x_sequence_moe.py').read_text())
+    model_tree = ast.parse((ROOT / 'bindings/mojolearn/_x_sequence_moe.py').read_text())
     model_class = next(n for n in model_tree.body if isinstance(n, ast.ClassDef) and n.name == 'MoEBlock')
     assignments = []
 

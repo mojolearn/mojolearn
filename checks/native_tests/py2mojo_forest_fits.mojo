@@ -35,7 +35,7 @@ from xtrees.ops import tree_shape
 from checks.native_tests.testsuite_cases import require
 
 comptime INT32_MAX = 2147483647
-#: the RF criterion codes (python/mojolearn/randomforest.py, ensemble/host/rf_oracle.mojo RF_*)
+#: the RF criterion codes (bindings/mojolearn/randomforest.py, ensemble/host/rf_oracle.mojo RF_*)
 comptime RF_GINI = 0
 comptime RF_ENTROPY = 1
 comptime RF_SQUARED = 2

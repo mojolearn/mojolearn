@@ -4,11 +4,11 @@
   "scope": "Future measurement capture only. No product API/runtime changes, model executions, builds, numerical verification, or retrospective receipt upgrades.",
   "sources": [
     {
-      "path": "python/mojolearn/_expansion_linear.py",
+      "path": "bindings/mojolearn/_expansion_linear.py",
       "sha256": "06d0f8d75d727afcaa3fa7d820741c9c23ab6fd3a2ccc59290303d5f14f30957"
     },
     {
-      "path": "python/mojolearn/_array.py",
+      "path": "bindings/mojolearn/_array.py",
       "sha256": "c51f4d86b0341e52a9fabc296e7589e51753732ab4b81fca0d10502f82a4267e"
     },
     {

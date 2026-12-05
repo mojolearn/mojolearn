@@ -49,7 +49,7 @@ from neuralops.no_plan import (
     no_build_deeponet, no_build_deeponet_backward, no_gcn_loops, no_gcn_fill, no_gat_loops, no_gin_one_eps,
 )
 
-#: The binding name the image of a call is selected under (python/mojolearn/neuralops.py connects it at import).
+#: The binding name the image of a call is selected under (bindings/mojolearn/neuralops.py connects it at import).
 comptime _NO_BINDING = "_mojolearn_x_neuralops"
 
 comptime _OWN_MODE = "identical" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "fast"

@@ -5,7 +5,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_state_restore_has_one_native_frontdoor():
-    tree = ast.parse((ROOT / 'python/mojolearn/_byte_lm_impl.py').read_text())
+    tree = ast.parse((ROOT / 'bindings/mojolearn/_byte_lm_impl.py').read_text())
     cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'SmallByteLanguageModelTrainer')
     method = next(n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == 'load_state_dict')
     body = method.body[1:]
@@ -38,7 +38,7 @@ def test_buffer_copy_and_state_value_checks_are_native():
 
 
 def test_binary_checkpoint_public_methods_have_one_native_frontdoor():
-    tree = ast.parse((ROOT / 'python/mojolearn/_byte_lm_impl.py').read_text())
+    tree = ast.parse((ROOT / 'bindings/mojolearn/_byte_lm_impl.py').read_text())
     cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'SmallByteLanguageModelTrainer')
     for name in ('save_checkpoint', 'export_checkpoint', 'from_checkpoint', 'from_checkpoint_bytes',
                  'export_checkpoint_binary', 'from_checkpoint_binary'):
@@ -68,7 +68,7 @@ def test_attention_report_uses_one_native_status_snapshot():
     binding = (ROOT / 'bindings/_mojolearn_byte_lm.mojo').read_text()
     legacy = binding.split('def byte_lm_session_info_binding(')[1].split('def _byte_config(')[0]
     assert 'byte_lm_status(owner[])' in legacy
-    tree = ast.parse((ROOT / 'python/mojolearn/_byte_lm_impl.py').read_text())
+    tree = ast.parse((ROOT / 'bindings/mojolearn/_byte_lm_impl.py').read_text())
     cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'SmallByteLanguageModelTrainer')
     method = next(n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == 'attention_stage_report')
     assert len(method.body) == 2 and method.body[1].value.func.id == '_LM_TRAINER'

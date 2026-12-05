@@ -22,7 +22,7 @@ from nlme.saem_types import SaemSettings, SaemFitResult
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
-#: SAEM's constructor parameters, after the family's 15 (python/mojolearn/_pmx_estimator.py, in this order; lane nlme-2's
+#: SAEM's constructor parameters, after the family's 15 (bindings/mojolearn/_pmx_estimator.py, in this order; lane nlme-2's
 #: covariance_matrix and device come before them, merge-wave-5).
 comptime SAEM_PARAMETERS = 19
 

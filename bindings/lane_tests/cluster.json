@@ -5,7 +5,7 @@
   "family's lanes (home cluster by fragment, symbol or declared host family) that derived two to seven families.",
   "Each set is what the lane's estimators connect at their import, read from the product glue, not the static",
   "reach: the cluster images (x_neighbors, x_cluster, x_ann, ivf, density, linkage, spectral, mixture), plus",
-  "metrics for every k-NN and x_neighbors lane (python/mojolearn/neighbors.py and _expansion_neighbors.py",
+  "metrics for every k-NN and x_neighbors lane (bindings/mojolearn/neighbors.py and _expansion_neighbors.py",
   "connect_bindings(..., '_mojolearn_metrics') at import), kernel where an SVM, kernel ridge, kernel",
   "approximation or one-class SVM runs (the kernel door and _mojolearn_svm / _mojolearn_kernel_methods), and",
   "decomp where SpectralClustering, TSNE, PCA, KernelPCA or knn_graph runs (x_decomp, decomp, umap). The",

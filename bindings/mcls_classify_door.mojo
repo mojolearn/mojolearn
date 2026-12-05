@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # accuracy_score, confusion_matrix, precision_score / recall_score /
-# f1_score and log_loss of python/mojolearn/_metrics_impl.py, one native
+# f1_score and log_loss of bindings/mojolearn/_metrics_impl.py, one native
 # call each (lane mcb2-mcls).
 #
 # The default calls run the bodies of the metrics binding's former by-name

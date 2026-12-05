@@ -1148,7 +1148,7 @@ All names below are defined in [tools/neural_experiments.py](../../tools/neural_
 | `s16_smem48` | MOJOLEARN_MAMBA3_S16_QK_ARM=smem48 | [mamba/impl/modules/mamba3_backward.mojo](../../mamba/impl/modules/mamba3_backward.mojo) |
 | `s16_regs2h` | MOJOLEARN_MAMBA3_S16_QK_ARM=regs2h | [mamba/impl/modules/mamba3_backward.mojo](../../mamba/impl/modules/mamba3_backward.mojo) |
 | `s16_regsh` | MOJOLEARN_MAMBA3_S16_QK_ARM=regsh | [mamba/impl/modules/mamba3_backward.mojo](../../mamba/impl/modules/mamba3_backward.mojo) |
-| `opt_host` | MOJOLEARN_OPTIMIZER_RESIDENT=0; historical host-state control, not a new runtime-policy endorsement. | [python/mojolearn/_training_impl.py](../../python/mojolearn/_training_impl.py) |
+| `opt_host` | MOJOLEARN_OPTIMIZER_RESIDENT=0; historical host-state control, not a new runtime-policy endorsement. | [bindings/mojolearn/_training_impl.py](../../bindings/mojolearn/_training_impl.py) |
 | `all_on` | MOJOLEARN_ATTN_SPECULATIVE=1; MOJOLEARN_SWIGLU_FUSED=1; MOJOLEARN_BYTE_LM_LAYER_SYNC=0; MOJOLEARN_TRANSFORMER_STAGE_RESET=0 | [tools/neural_experiments.py](../../tools/neural_experiments.py) |
 | `--gemm-arms` | MOJOLEARN_GEMM_ARM per requested arm (documented examples: shipped, tuned128, half, quarter, kpack); requires the corresponding supported trial configuration. | [tools/neural_experiments.py](../../tools/neural_experiments.py)<br>[gemm/checks/gemm_identical.mojo](../../gemm/checks/gemm_identical.mojo) |
 

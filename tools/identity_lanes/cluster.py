@@ -21,7 +21,7 @@
 
 @lane("x-cluster-minibatch-kmeans")
 def _(ml, X, yc, yr, Xh=None):
-    """MiniBatchKMeans (python/mojolearn/_expansion_cluster.py): 3000 x 8
+    """MiniBatchKMeans (bindings/mojolearn/_expansion_cluster.py): 3000 x 8
     rows, batch 256 so the fit takes many steps, reassignment and the
     early stop reachable."""
     m = ml.MiniBatchKMeans(n_clusters=6, batch_size=256, max_iter=5, random_state=3).fit(X[:3000, :8])
@@ -36,7 +36,7 @@ _batch_decl(_rows_calls("predict", "transform", sl=np.s_[:256, :8]), "x-cluster-
 
 @lane("x-cluster-bisecting-kmeans")
 def _(ml, X, yc, yr, Xh=None):
-    """BisectingKMeans (python/mojolearn/_expansion_cluster.py): 2000 x 6
+    """BisectingKMeans (bindings/mojolearn/_expansion_cluster.py): 2000 x 6
     rows, five leaves by biggest inertia, two restarts per split; infer is
     the tree descent and the distances to the leaf centers."""
     m = ml.BisectingKMeans(n_clusters=5, n_init=2, random_state=3).fit(X[:2000, :6])
@@ -50,7 +50,7 @@ _batch_decl(_rows_calls("predict", "transform", sl=np.s_[:256, :6]), "x-cluster-
 
 @lane("x-cluster-meanshift")
 def _(ml, X, yc, yr, Xh=None):
-    """MeanShift (python/mojolearn/_expansion_cluster.py): 1200 rows of columns 1-3 (two of them subnormal on the denormal fixtures),
+    """MeanShift (bindings/mojolearn/_expansion_cluster.py): 1200 rows of columns 1-3 (two of them subnormal on the denormal fixtures),
     the estimated bandwidth (the device's row order statistic), every row a
     seed, cluster_all off so the -1 arm is reached; infer is predict."""
     m = ml.MeanShift(cluster_all=False).fit(X[:1200, 1:4])
@@ -68,7 +68,7 @@ _batch_decl(_rows_calls("predict", sl=np.s_[:256, 1:4]), "x-cluster-meanshift")
 
 @lane("x-cluster-optics")
 def _(ml, X, yc, yr, Xh=None):
-    """OPTICS (python/mojolearn/_expansion_cluster.py): 1500 rows of
+    """OPTICS (bindings/mojolearn/_expansion_cluster.py): 1500 rows of
     columns 1-4, xi extraction with predecessor correction, then the same
     graph cut by the dbscan extraction at a finite max_eps (the inf branches
     and the eps cut both reached). Transductive: no infer."""
@@ -86,7 +86,7 @@ _batch_decl("n/a:transductive (OPTICS labels the fitted rows only)", "x-cluster-
 
 @lane("x-cluster-affinity-propagation")
 def _(ml, X, yc, yr, Xh=None):
-    """AffinityPropagation (python/mojolearn/_expansion_cluster.py): 400
+    """AffinityPropagation (bindings/mojolearn/_expansion_cluster.py): 400
     rows of columns 1-4, the median preference (the device order statistic),
     the seeded tie noise, damping 0.7; infer is predict."""
     m = ml.AffinityPropagation(damping=0.7, random_state=3).fit(X[:400, 1:5])
@@ -100,7 +100,7 @@ _batch_decl(_rows_calls("predict", sl=np.s_[:256, 1:5]), "x-cluster-affinity-pro
 
 @lane("x-cluster-bgmm")
 def _(ml, X, yc, yr, Xh=None):
-    """BayesianGaussianMixture (python/mojolearn/_expansion_cluster.py):
+    """BayesianGaussianMixture (bindings/mojolearn/_expansion_cluster.py):
     2000 rows of columns 1-4, five components under the Dirichlet-process
     prior (k-means start, 30 iterations), then a Dirichlet-distribution fit
     from the random start; infer is score_samples, predict and
@@ -485,7 +485,7 @@ _batch_decl("n/a:transductive (AgglomerativeClustering labels the fitted rows on
 
 @lane("x-cluster-spectral-affinities")
 def _(ml, X, yc, yr, Xh=None):
-    """SpectralClustering option parity (python/mojolearn/_spectral_impl.py):
+    """SpectralClustering option parity (bindings/mojolearn/_spectral_impl.py):
     scikit-learn's default affinity='rbf' (the x_decomp identical cells, then
     the precomputed route) at the default gamma and at 0.5, and
     'precomputed_nearest_neighbors' on a distance matrix built from the rbf

@@ -126,7 +126,7 @@ def split_fixture(wheel, version):
             installed = plugins.installed_member(name)
             # the PTX set ships in mojolearn-nvidia beside the native sets (one NVIDIA wheel, 2026-11-05)
             parts.setdefault(plugins.member_vendor(name), {})[installed] = data
-    # the PTX set's manifest (gpu_plugins.validate_baseline_manifest, as packaging/linux/ptx_baseline.py writes it); the
+    # the PTX set's manifest (gpu_plugins.validate_baseline_manifest, as bindings/linux/ptx_baseline.py writes it); the
     # NVIDIA marker binds its digest
     ptx_bundle = None
     prefix = 'mojolearn/' + plugins.PTX_DIRECTORY + '/' + plugins.PTX_ARCH + '/'
@@ -236,12 +236,12 @@ def fixture(root, split=False, merged=False):
         indexes[member] = dict(sha256=hashlib.sha256(files[member]).hexdigest(), files=plan)
         return member
 
-    wrapper = root / 'python/mojolearn/__init__.py'
+    wrapper = root / 'bindings/mojolearn/__init__.py'
     wrapper.parent.mkdir(parents=True)
     wrapper.write_bytes(b'# inert wrapper fixture\n')
     # DEVIATION 2290: the fixture's own _version.py is the only version source;
-    # it is packaged like every other python/mojolearn/*.py (flat_python check).
-    version_file = root / 'python/mojolearn/_version.py'
+    # it is packaged like every other bindings/mojolearn/*.py (flat_python check).
+    version_file = root / 'bindings/mojolearn/_version.py'
     version_file.write_bytes(b'__version__ = "9.9.9"\n')
     version = gate.surface.release_version(root)
     snapshot = {}
@@ -453,7 +453,7 @@ class EndToEndRelease061(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             wheel, qualification = fixture(root)
-            (root / 'python/mojolearn/_version.py').write_bytes(b'__version__ = "9.9.10"\n')
+            (root / 'bindings/mojolearn/_version.py').write_bytes(b'__version__ = "9.9.10"\n')
             with patch.object(gate.compare_ordered_python, 'compare', return_value={'status': 'PASSED'}), \
                     self.assertRaises((ValueError, OSError, KeyError)):
                 gate.check_release061(wheel, qualification, root)
@@ -604,7 +604,7 @@ class SplitSet(unittest.TestCase):
 
 
 class OptionalSets(unittest.TestCase):
-    """The contract is python/mojolearn/gpu_plugins.py: the required sets
+    """The contract is bindings/mojolearn/gpu_plugins.py: the required sets
     (native sm_89, the PTX set sm_80, gfx942) must all be carried; Hopper and
     Blackwell are registered but optional, and a carried one is qualified like
     any set. DEVIATION 2293: a slot may be spelled sm_N or sm_Na, never both."""

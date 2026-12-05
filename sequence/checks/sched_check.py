@@ -25,7 +25,7 @@ from fractions import Fraction
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "python"))
+sys.path.insert(0, str(ROOT / "bindings"))
 
 from mojolearn._x_sequence_sched import ExponentialLR, OneCycleLR, StepLR  # noqa: E402
 

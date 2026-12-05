@@ -5,7 +5,7 @@
 # 4 log(n_samples) / (eps^2 / 2 - eps^3 / 3) with the same binary64
 # operations: eps^2 and eps^3 correctly rounded (`_portable_math.powi`,
 # DEVIATION 6900: an exact integer power rounded once to nearest-even) and
-# the pinned log (`_portable_math.log`, packaging/portable_math/portable_math.c
+# the pinned log (`_portable_math.log`, bindings/portable_math/portable_math.c
 # `mojolearn_log`, x_metrics/epilogue.mojo `portable_log_c`). So the same
 # bits as the shell; CPython publishes the completed truncated integer.
 from std.python import Python, PythonObject

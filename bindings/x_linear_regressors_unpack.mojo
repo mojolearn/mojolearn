@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # UNPACK of the plain regressors' fits (PoissonRegressor, GammaRegressor,
 # TweedieRegressor, HuberRegressor, BayesianRidge, ARDRegression, Lars,
-# LassoLars, QuantileRegressor; python/mojolearn/_expansion_linear.py): the
+# LassoLars, QuantileRegressor; bindings/mojolearn/_expansion_linear.py): the
 # refusals in the order and words the Python made them, X and y through
 # the one admission, the checked weights, and the typed fit request
 # (x_linear/door_run.mojo `XlFitRequest`: the route, the integer and float

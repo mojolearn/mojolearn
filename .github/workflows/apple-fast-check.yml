@@ -25,10 +25,10 @@ name: Apple fast check
 #   every file's errors are collected. The same parse runs with no Mac at all as
 #   `native-checks.yml -f suite=apple-parse` (cross-elaborated on Linux runners).
 # step=build: every merged file of fast, identical and host through the real Apple build path, the command
-#   packaging/macos/build_release_wheel.sh runs for that file (MOJOLEARN_NUMERIC_MODE=<set> sh
+#   bindings/macos/build_release_wheel.sh runs for that file (MOJOLEARN_NUMERIC_MODE=<set> sh
 #   bindings/merged_build.sh gpu|host --group <stem>), one runner per file, MOJOLEARN_COMPILE_JOBS = its cores. Each
 #   file's .so is kept as an artifact for three days, with the release's own static check of whether it holds
-#   compiled Metal kernels (packaging/macos/check_gpu_embedded.py), REPORTED, not a gate.
+#   compiled Metal kernels (bindings/macos/check_gpu_embedded.py), REPORTED, not a gate.
 # step=smoke: the build, then one runner places the built files in the package tree, stages the runtime libraries
 #   with the release's stagers, packs a wheel (`python -m build`; NOT the release packer: no gates, no signing
 #   audit), installs it in a clean venv and runs tiny fits with numeric_mode='fast' and 'identical' (a forest, a

@@ -149,7 +149,7 @@ def plan(idea, variant=None, root=ROOT):
         route["recipe_source"] = (
             "tools/afn_custom_time.py" if route["lane"] == "custom"
             else "tools/bench_board_neural.py" if route["lane"]
-            else "python/mojolearn/_mlp_impl.py"
+            else "bindings/mojolearn/_mlp_impl.py"
         )
         # not tested: this is a prospective legacy command, not permission,
         # coverage evidence, or a source-frozen multi-binding execution plan.

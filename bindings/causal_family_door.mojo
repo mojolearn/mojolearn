@@ -18,7 +18,7 @@ from bindings.causal_match_door import causal_match
 from bindings.causal_uplift_door import causal_meta_fit, causal_meta_effect, causal_uplift_curve, causal_uplift_score
 from bindings.family_python_error_pack import family_python_error as causal_python_error  # the one body
 
-#: The operation words of `x_causal_call(op, args, context)`; python/mojolearn/_causal_door.py spells the same
+#: The operation words of `x_causal_call(op, args, context)`; bindings/mojolearn/_causal_door.py spells the same
 #: numbers.
 comptime CAUSAL_OP_PROPENSITY_FIT = 0
 comptime CAUSAL_OP_PROPENSITY_PREDICT = 1

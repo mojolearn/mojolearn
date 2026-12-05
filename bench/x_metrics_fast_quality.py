@@ -6,7 +6,7 @@ against scikit-learn in float64 on the same float32 inputs. Writes one JSON
 of relative errors; `--compare old.json new.json` is the paired verdict:
 a case is WORSE when its new error exceeds max(old error * 1.01, 1e-7).
 
-    MOJOLEARN_NUMERIC_MODE=fast PYTHONPATH=python:/root/skl \\
+    MOJOLEARN_NUMERIC_MODE=fast PYTHONPATH=bindings:/root/skl \\
         python bench/x_metrics_fast_quality.py --out new.json
     python bench/x_metrics_fast_quality.py --compare old.json new.json
 """

@@ -10,7 +10,7 @@ import sys
 
 
 def child(root, out, vendor, gate):
-    sys.path.insert(0, str(root / 'python'))
+    sys.path.insert(0, str(root / 'bindings'))
     from identical_wave_worker import source_provenance
     import numpy as np
     import mojolearn as ml
@@ -106,9 +106,9 @@ def main():
     for vendor in (a.vendor, 'cpu'):
         env = {k: v for k, v in os.environ.items() if not k.startswith(('MOJOLEARN_', 'MODULAR_MOJO_'))}
         env.update(MOJOLEARN_VENDOR=vendor, MOJOLEARN_NUMERIC_MODE='identical',
-                   PYTHONPATH=str(root / 'python'), OMP_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1',
+                   PYTHONPATH=str(root / 'bindings'), OMP_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1',
                    MKL_NUM_THREADS='1', PYTHONUNBUFFERED='1',
-                   LD_LIBRARY_PATH=str(root / 'python/mojolearn/.libs') + ':' + env.get('LD_LIBRARY_PATH', ''))
+                   LD_LIBRARY_PATH=str(root / 'bindings/mojolearn/.libs') + ':' + env.get('LD_LIBRARY_PATH', ''))
         with (a.out / (vendor + '.log')).open('w') as log:
             proc = subprocess.run([sys.executable, str(Path(__file__).resolve()), '--child',
                 '--source', str(root), '--out', str(a.out), '--vendor', vendor, '--gate', a.gate],

@@ -35,7 +35,7 @@
 #   --lease MIN      on-pod self-delete (default 120; merged 75 + 45 per set, at most 180)
 #
 # THE BINDING LAYOUT SIZES THE POD (2026-10-21). The layout is the source
-# commit's (its packaging/linux/merged_layout.py enabled, under this shell's
+# commit's (its bindings/linux/merged_layout.py enabled, under this shell's
 # MOJOLEARN_MERGED_BINDINGS, which the box is given when it is set). The
 # per-binding layout keeps the defaults above. The merged layout compiles ONE
 # file per tier, measured on the DO MI325X 2026-10-20 at two compiler workers:
@@ -134,7 +134,7 @@ OVERLAY="tools/release061_remote_build.sh tools/cpu_build_guard.py tools/release
 ( cd "$ROOT" && tar czf "$TMPF/overlay.tgz" $OVERLAY ) || die "overlay tarball"
 # None of these may be in the build's source inventory (linux_surface_qualification.sh's walk).
 for f in $OVERLAY; do
-    case "$f" in *.mojo|bindings/*|packaging/linux/*|python/mojolearn/*|tokenizer/tools/*|tools/linux_surface_qualification.sh)
+    case "$f" in *.mojo|bindings/*|bindings/linux/*|bindings/mojolearn/*|tokenizer/tools/*|tools/linux_surface_qualification.sh)
         die "overlay file $f is in the source inventory" ;; esac
 done
 B64=$(base64 < "$TMPF/overlay.tgz" | tr -d '\n')
@@ -205,4 +205,4 @@ for a in $ARCHS; do
     case "$a" in sm_*) v=cuda ;; *) v=hip ;; esac
     S="$S --set $OUT/$v-$a/release-build/build/sets/$v"; P="$P --build-proof $OUT/$v-$a/release-build/build/build-provenance.json"
 done
-echo "  python3 packaging/linux/pack_wheel.py --profile release-linux3$S$P --out <dist>"
+echo "  python3 bindings/linux/pack_wheel.py --profile release-linux3$S$P --out <dist>"

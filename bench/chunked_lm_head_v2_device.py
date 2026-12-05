@@ -12,7 +12,7 @@ import numpy as np
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SO = ROOT / "python/mojolearn/identical/_mojolearn_training.so"
+SO = ROOT / "bindings/mojolearn/identical/_mojolearn_training.so"
 
 
 def main():

@@ -2,7 +2,7 @@
 . "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/build_defines.sh"  # MOJOLEARN_BUILD_DEFINES -> $MOJOLEARN_BUILD_DEFINE_FLAGS (compile line)
 . "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/compile_jobs.sh"  # MOJOLEARN_COMPILE_JOBS or the host's cores -> $MOJOLEARN_COMPILE_JOBS_RESOLVED (compile line -j)
 # Build the batched ARIMA CPython extension into
-# python/mojolearn/_mojolearn_arima.so. Run from anywhere; requires pixi.
+# bindings/mojolearn/_mojolearn_arima.so. Run from anywhere; requires pixi.
 #
 # THIS EXTENSION IS arima/ AND NOTHING ELSE. It is separate from
 # `bindings/build_tsa.sh` (Holt-Winters, KPSS, select_d), which is the other
@@ -51,13 +51,13 @@
 #
 # Keep the linker floor aligned with bindings/build.sh. The wheel platform
 # separately includes every shipped native/Metal deployment minimum and the
-# supported Mojo runtime floor; packaging/macos/compatibility.py checks it.
+# supported Mojo runtime floor; bindings/macos/compatibility.py checks it.
 set -eu
 
 here=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$here"
 
-mkdir -p python/mojolearn
+mkdir -p bindings/mojolearn
 
 MACOS_FLOOR="11.0"
 
@@ -89,7 +89,7 @@ LINK_FLAGS="-Xlinker -platform_version -Xlinker macos -Xlinker $MACOS_FLOOR -Xli
 # device.
 #
 # macOS has pinned `--target-cpu apple-m1` since 0.1.0 AND gates the result
-# with `packaging/isa_baseline.py`. Linux had NEITHER. That is the whole bug.
+# with `bindings/isa_baseline.py`. Linux had NEITHER. That is the whole bug.
 #
 # x86-64-v3 is AVX2, FMA, BMI2 and SSE4.2, so Haswell 2013 and Zen 1 2017
 # onward, and it EXCLUDES AVX-512. Anything modern enough to hold a supported
@@ -110,7 +110,7 @@ fi
 # architecture and every other binding for the build box's own device (the
 # A40 leg's 27-sm_86 read-back, bench/results/wheels/LEGS_2026-08-30.md).
 # The compiler takes EXACTLY ONE name (a comma list is rejected);
-# packaging/linux/build_sets.sh reads the architecture back out of every
+# bindings/linux/build_sets.sh reads the architecture back out of every
 # binary and refuses a set that disagrees with what was asked.
 if [ -n "${MOJOLEARN_GPU_ARCHS:-}" ] && [ "$(uname)" != "Darwin" ]; then
     case "$MOJOLEARN_GPU_ARCHS" in *,*)
@@ -127,11 +127,11 @@ COLUMN_DEFINE=""
 # THE NUMERIC MODE IS A BUILD DEFINE, NOT A SOURCE FLIP.
 # MOJOLEARN_NUMERIC_MODE=identical compiles with -D MOJOLEARN_NUMERIC_IDENTICAL=1
 # (checks/numerics.mojo reads it through is_defined) and lands the binary
-# under python/mojolearn/identical/. The build-time smoke gate imports the
+# under bindings/mojolearn/identical/. The build-time smoke gate imports the
 # FAST package, so it is skipped for an identical build.
 #
 # NOTE FOR THE OPERATOR: `_mojolearn_arima` IS listed in
-# python/mojolearn/_backend.py's `_MODULES` and in its `_build_script` dict,
+# bindings/mojolearn/_backend.py's `_MODULES` and in its `_build_script` dict,
 # both, from the day this script was written (DEVIATION 869 is what happens
 # when only one of the two is filled in). `_arima_impl.py` therefore does
 # NOT carry a private mode-aware loader; it uses `NumericModeMixin._bind`
@@ -141,10 +141,10 @@ COLUMN_DEFINE=""
 # binding builds IDENTICAL (the default, bitwise across vendors) or FAST
 # (per-vendor speed, same quality, no bit promise).
 MODE_DEFINE=""
-OUTDIR="python/mojolearn"
+OUTDIR="bindings/mojolearn"
 if [ "${MOJOLEARN_NUMERIC_MODE:-identical}" = "identical" ]; then
     MODE_DEFINE="-D MOJOLEARN_NUMERIC_IDENTICAL=1"
-    OUTDIR="python/mojolearn/identical"
+    OUTDIR="bindings/mojolearn/identical"
     mkdir -p "$OUTDIR"
     export MOJOLEARN_SKIP_BUILD_GATE=1
 elif [ "${MOJOLEARN_NUMERIC_MODE:-identical}" != "fast" ]; then
@@ -328,7 +328,7 @@ if [ "$(uname)" = "Darwin" ]; then
     # every build, a fit is hundreds of Kalman passes, and the GPU is shared.
     # The recovery assertion here is DELIBERATELY LOOSE (0.35 on a planted 0.6
     # at n = 96) and is a smoke test, not the gate:
-    # python/mojolearn/tests/test_arima_surface.py is where recovery is asserted
+    # bindings/mojolearn/tests/test_arima_surface.py is where recovery is asserted
     # against a stated multiple of the standard error at the length the lane's
     # own fixtures use.
 fi
@@ -343,7 +343,7 @@ MOJOLEARN_SMOKE_SO="$out" python3 - <<'PY'
 import os, shutil, sys, tempfile
 tmp = tempfile.mkdtemp()
 pkg = os.path.join(tmp, "mojolearn")
-shutil.copytree("python/mojolearn", pkg,
+shutil.copytree("bindings/mojolearn", pkg,
                 ignore=shutil.ignore_patterns("__pycache__"))
 shutil.copyfile(os.environ["MOJOLEARN_SMOKE_SO"],
                 os.path.join(pkg, "_mojolearn_arima.so"))

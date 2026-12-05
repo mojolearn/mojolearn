@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# THE DOOR OF python/mojolearn/medimg.py (lane nf-medimg, 2026-12-01): every public function is ONE native call,
+# THE DOOR OF bindings/mojolearn/medimg.py (lane nf-medimg, 2026-12-01): every public function is ONE native call,
 # `x_medimg_call(op, args, context)`, compiled into both medimg bindings (`_mojolearn_x_medimg`,
 # `_mojolearn_x_medimg_host`; the form of bindings/x_image_door.mojo). medimg.py connects the entry once, at import,
 # and passes an operation code (`MI_DOOR_*` below, literals there). The codes belong to this door alone.
@@ -13,7 +13,7 @@
 # here on the counts RUN wrote; the result is a new float32 `mojolearn.Array` (PACK). No Python callback, no Python
 # arithmetic on data.
 #
-# Reference semantics (the docstrings of python/mojolearn/medimg.py say the same to users):
+# Reference semantics (the docstrings of bindings/mojolearn/medimg.py say the same to users):
 #   compute_dice, compute_iou, get_confusion_matrix, compute_confusion_matrix_metric,
 #   compute_hausdorff_distance, compute_average_surface_distance: MONAI (monai.metrics) on binarized one-hot
 #   (B, C, *spatial) arrays, 1 to 3 spatial axes; include_background, ignore_empty, percentile, directed,
@@ -66,7 +66,7 @@ from medimg.finish import (
 #: The classes x_medimg_c's ladder raised before the B3 conversion (bindings/py_error_raise.mojo); else ValueError.
 comptime _MEDIMG_ERRORS = ERR_TYPE | ERR_RUNTIME | ERR_IMPORT | ERR_NOT_IMPLEMENTED
 
-# The operation codes python/mojolearn/medimg.py passes (literals there, in this order).
+# The operation codes bindings/mojolearn/medimg.py passes (literals there, in this order).
 comptime MI_DOOR_DICE = 1
 comptime MI_DOOR_IOU = 2
 comptime MI_DOOR_CONFUSION = 3

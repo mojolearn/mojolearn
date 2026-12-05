@@ -19,8 +19,8 @@ PARTS="${CAB_PARTS:-speed}"
 MODE=${MOJOLEARN_NUMERIC_MODE:-identical}
 sub=identical
 [ "$MODE" = fast ] && sub=.
-so=python/mojolearn/$sub/_mojolearn_x_cnn.so
-[ "$MODE" = fast ] && so=python/mojolearn/_mojolearn_x_cnn.so
+so=bindings/mojolearn/$sub/_mojolearn_x_cnn.so
+[ "$MODE" = fast ] && so=bindings/mojolearn/_mojolearn_x_cnn.so
 keep=$(mktemp -d "${TMPDIR:-/tmp}/cnn-ab.XXXXXX")
 echo "CABRUN commit=$(git rev-parse --short HEAD) host=$(sysctl -n machdep.cpu.brand_string 2>/dev/null) mode=$MODE rounds=$ROUNDS arms=$ARMS"
 oldifs=$IFS; IFS=';'

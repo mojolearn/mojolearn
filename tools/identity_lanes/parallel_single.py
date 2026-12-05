@@ -562,7 +562,7 @@ def _(ml, X, yc, yr, Xh=None):
     shards = [ids[0:2], ids[2:4]]
     # pool_optimizer=False on both: the split-step entries require complete optimizer replicas
     # (core/parallel_byte_native_run.mojo parallel_session_require_split; the replica schedule's default is a
-    # pooled optimizer, python/mojolearn/parallel_training.py), and the reference train_step runs the same layout.
+    # pooled optimizer, bindings/mojolearn/parallel_training.py), and the reference train_step runs the same layout.
     # Harness fix, lane gs-fix: the lane was refused "shard_gradient requires devices=(d,) and pool_optimizer=False".
     with P(state0, devices=dev, logical_shards=2, pool_optimizer=False) as tr, \
             P(state0, devices=dev, logical_shards=2, pool_optimizer=False) as w:
@@ -570,7 +570,7 @@ def _(ml, X, yc, yr, Xh=None):
         l0, g0 = w.shard_gradient(shards[0])
         l1, g1 = w.shard_gradient(shards[1])
         # The byte-LM worker fold is `cross_vendor.ordered_fold` over the flat float32[n_total] shard gradients
-        # (python/mojolearn/parallel_training.py `apply_gradient`); `ordered_sum_gradients` takes one LIST of
+        # (bindings/mojolearn/parallel_training.py `apply_gradient`); `ordered_sum_gradients` takes one LIST of
         # tensors per shard (the MLP/Samba form) and refused the flat arrays (lane gs-fix-2: wrong test).
         summed = ordered_fold([g0, g1])
         # ordered_fold returns the folded float32 BYTES (bindings/cross_vendor_native_door.mojo:222 `store.tobytes()`),

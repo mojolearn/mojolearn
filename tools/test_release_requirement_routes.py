@@ -9,7 +9,7 @@ from test_release_requirement_dependencies import binding, snapshot
 
 
 def fixture(tmp_path):
-    package = tmp_path / 'python/mojolearn'
+    package = tmp_path / 'bindings/mojolearn'
     package.mkdir(parents=True)
     backend = ('_HOST_MODULES = host_surface.routed_modules()\n'
                '_HOST_INFERENCE_MODULES = host_surface.inference_routes()\n'

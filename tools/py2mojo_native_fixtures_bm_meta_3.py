@@ -4,7 +4,7 @@
 Same storage as `tools/py2mojo_native_fixtures.py` (raw little-endian words, matrices row-major); every array is
 the one the original test built (same seed, draw order and dtype). The originating test is named beside each set.
 
-    checks/native_tests/fixtures/meta_runs/   trees_meta_runs.mojo (python/mojolearn/tests/test_meta_members_native.py
+    checks/native_tests/fixtures/meta_runs/   trees_meta_runs.mojo (bindings/mojolearn/tests/test_meta_members_native.py
                                               test_roc_auc_ovr_micro_is_the_raveled_binary_auc: y, s, w and
                                               scikit-learn's raveled binary roc_auc_score, unweighted and weighted,
                                               as the independent oracle)

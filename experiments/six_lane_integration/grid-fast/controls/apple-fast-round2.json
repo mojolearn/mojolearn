@@ -12,7 +12,7 @@
    "branch": "lane/apple-fast-round2", "quality": "board sgd-reg / sgd-clf metric",
    "note": "R8: reaches fast sgd-reg / sgd-clf (batch 4096) on Apple"},
   "X_PREP_FAST_FIT_TRANSFORM_FUSED": {"define": "MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED", "kind": "switch", "arms": {"off": [], "on": ["MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED"]}, "default": "off",
-   "source": ["preprocessing/estimator.mojo:344", "bindings/_mojolearn_preprocessing.mojo:191", "python/mojolearn/preprocessing.py:658"], "paths": ["preprocessing/estimator.mojo"], "binding": "preprocessing", "status": "new (R8), unmeasured",
+   "source": ["preprocessing/estimator.mojo:344", "bindings/_mojolearn_preprocessing.mojo:191", "bindings/mojolearn/preprocessing.py:658"], "paths": ["preprocessing/estimator.mojo"], "binding": "preprocessing", "status": "new (R8), unmeasured",
    "branch": "lane/apple-fast-round2",
    "exclude": "R8: the board standard-scaler row times fit(X) then transform(Xq) on different arrays, so the fused path is not reached on the board; reached by StandardScaler.fit_transform (owed off-board A/B below)"}
  },

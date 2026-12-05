@@ -32,7 +32,7 @@ import re
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parent.parent / "packaging" / "linux" / "build_sets.sh"
+SCRIPT = Path(__file__).resolve().parent.parent / "bindings" / "linux" / "build_sets.sh"
 READ_BACK_FILES = ('"$ARCHBACK"', '"$READBACK"')
 HOST_EXCLUSION = '$1!="host"'
 

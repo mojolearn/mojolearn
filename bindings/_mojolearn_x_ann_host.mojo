@@ -131,7 +131,7 @@ def refine_binding(addrs: PythonObject, params: PythonObject) raises -> PythonOb
     # UNPACK and PACK only (lane typed-core-L8 wave 5): the body, its finite
     # status scan included, is x_ann/ops_entry_host.mojo `ann_refine_host_run`,
     # which the ANN operations table (ANN_OP_REFINE, the public `refine` door)
-    # also calls. The export remains for python/mojolearn/_surface_ann.py.
+    # also calls. The export remains for bindings/mojolearn/_surface_ann.py.
     var a = py_int_list(addrs)
     var p = py_int_list(params)
     var m = 0
@@ -178,7 +178,7 @@ def _publish_ann_ops(module: PythonObject) raises:
     # (core/neighbors_entry_table_ann.mojo): the ANN search and TSNE owners
     # call this entry with plain values and read the key from the module
     # attribute `x_ann_native_key`. The Python exports remain for
-    # python/mojolearn/_expansion_ann.py.
+    # bindings/mojolearn/_expansion_ann.py.
     var api = ANN_OPS_HOST_API.get_or_create_ptr()
     ann_ops_publish(NeighborsEntryKey(Int(GLOBAL_NUMERIC_MODE), 0), Int(api[].entries.unsafe_ptr()),
                     ann_ops_host_v1)

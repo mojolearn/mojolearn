@@ -6,14 +6,14 @@
 # code the members share (sequence ops, linalg, common kernels, the Mojo stdlib)
 # is compiled and embedded ONCE instead of once per binding.
 #
-#   MOJOLEARN_NUMERIC_MODE=fast      sh bindings/merged_build.sh gpu    -> python/mojolearn/
-#   MOJOLEARN_NUMERIC_MODE=identical sh bindings/merged_build.sh gpu    -> python/mojolearn/identical/
-#                                    sh bindings/merged_build.sh host   -> python/mojolearn/host/
+#   MOJOLEARN_NUMERIC_MODE=fast      sh bindings/merged_build.sh gpu    -> bindings/mojolearn/
+#   MOJOLEARN_NUMERIC_MODE=identical sh bindings/merged_build.sh gpu    -> bindings/mojolearn/identical/
+#                                    sh bindings/merged_build.sh host   -> bindings/mojolearn/host/
 #
 # Options: --group <stem> builds one file of the plan (to run the files of one
 # directory in parallel); --outdir <dir> writes elsewhere. Each file lands as
 # <outdir>/<stem>.so and is recorded in <outdir>/_mojolearn_merged.json, which
-# python/mojolearn/_merged.py reads to load each member under its own module
+# bindings/mojolearn/_merged.py reads to load each member under its own module
 # name. `python3 tools/merged_bindings.py plan --dir <dir>` prints the plan.
 # `tools/development_build.py` uses --layout development and --rootdir for
 # incremental group builds. Release callers omit them and keep the original
@@ -171,7 +171,7 @@ if [ "$kind" = host ]; then
     dir=host
     mode_flags="-D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_CPU"
     extra_flags=${MOJOLEARN_BUILD_EXTRA_DEFINES:-}
-    default_outdir=${MOJOLEARN_HOST_OUTDIR:-python/mojolearn/host}
+    default_outdir=${MOJOLEARN_HOST_OUTDIR:-bindings/mojolearn/host}
 else
     dir=$mode
     mode_flags=""
@@ -187,7 +187,7 @@ else
         esac
         base_flags="$base_flags --target-accelerator $MOJOLEARN_GPU_ARCHS"
     fi
-    if [ "$mode" = identical ]; then default_outdir=python/mojolearn/identical; else default_outdir=python/mojolearn; fi
+    if [ "$mode" = identical ]; then default_outdir=bindings/mojolearn/identical; else default_outdir=bindings/mojolearn; fi
 fi
 outdir=${outdir:-$default_outdir}
 mkdir -p "$outdir"

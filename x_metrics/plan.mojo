@@ -35,7 +35,7 @@ comptime OP_COL_SORT = 4
 comptime OP_WPERCENTILE = 5
 comptime OP_BIN_CURVE = 7
 comptime OP_PERMUTE = 10
-#: ops a caller may name (python/mojolearn/_expansion_metrics.py `_OPS`)
+#: ops a caller may name (bindings/mojolearn/_expansion_metrics.py `_OPS`)
 comptime N_USER_OPS = 11
 comptime OP_CS_HIST = 11
 comptime OP_CS_SCAN_ROWS = 12

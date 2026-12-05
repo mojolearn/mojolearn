@@ -1,5 +1,5 @@
 """CPU-only checks of the per-binding build bound
-(packaging/linux/binding_timeout.sh, sourced by packaging/linux/build_sets.sh).
+(bindings/linux/binding_timeout.sh, sourced by bindings/linux/build_sets.sh).
 Runs small shell stand-ins for a build; no compiler, no GPU."""
 import os
 from pathlib import Path
@@ -9,7 +9,7 @@ import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-LIB = ROOT / 'packaging/linux/binding_timeout.sh'
+LIB = ROOT / 'bindings/linux/binding_timeout.sh'
 
 
 def bash(script, env=None, timeout=60):
@@ -148,8 +148,8 @@ class BindingTimeout(unittest.TestCase):
                     os.kill(int(pidfile.read_text()), 9)
 
     def test_build_sets_uses_the_bound_for_every_binding(self):
-        s = (ROOT / 'packaging/linux/build_sets.sh').read_text()
-        self.assertIn('. "$REPO/packaging/linux/binding_timeout.sh"', s)
+        s = (ROOT / 'bindings/linux/build_sets.sh').read_text()
+        self.assertIn('. "$REPO/bindings/linux/binding_timeout.sh"', s)
         self.assertEqual(s.count('with_binding_timeout "$BINDING_TIMEOUT" "$log"'), 2)
         self.assertIn('TIMED OUT after ${bound}s', s)  # bound: BINDING_TIMEOUT, or the merged bound
         self.assertIn('if [[ "$rc" = 125 ]]; then', s)  # STALLED is named as its own FINDING

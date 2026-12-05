@@ -4,7 +4,7 @@
 """DID THE ARM ACTUALLY RECEIVE THE CATEGORICAL COLUMNS? Reach, not speed.
 
     MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_STAGE_TIMES=1 \
-      PYTHONPATH=python python3 tools/criteo_reach_probe.py --stage ours
+      PYTHONPATH=bindings python3 tools/criteo_reach_probe.py --stage ours
 
 WHY THIS EXISTS SEPARATELY FROM THE TIMING
 -------------------------------------------
@@ -59,7 +59,7 @@ import numpy as np
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.abspath(os.path.join(_HERE, ".."))
-for _p in (os.path.join(_ROOT, "tools"), os.path.join(_ROOT, "python")):
+for _p in (os.path.join(_ROOT, "tools"), os.path.join(_ROOT, "bindings")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 

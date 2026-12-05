@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # KernelRidge `fit`/`predict`/`score`, Nystroem and RBFSampler
-# `fit`/`transform`/`fit_transform` (python/mojolearn/kernel_methods.py), in
+# `fit`/`transform`/`fit_transform` (bindings/mojolearn/kernel_methods.py), in
 # three parts:
 #   UNPACK  bindings/kernel_methods_boundary_unpack.mojo: the binding route
 #           of the call, the public methods' refusals in their wording and

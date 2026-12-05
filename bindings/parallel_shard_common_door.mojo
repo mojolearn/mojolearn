@@ -160,7 +160,7 @@ struct ShardTrace(Defaultable, Movable):
 #: Every pool the sharded drivers started in this process since the last
 #: `shard_trace_take`: its devices and its workers' own driver inventories
 #: (the record the verifier's two-device witness reads,
-#: python/mojolearn/_verify_par.py). Bounded: the oldest records go first.
+#: bindings/mojolearn/_verify_par.py). Bounded: the oldest records go first.
 comptime SHARD_TRACE = SharedSlot[ShardTrace, "MojolearnParallelShardTraceV5", 5]
 
 

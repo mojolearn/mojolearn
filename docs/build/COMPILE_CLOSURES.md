@@ -125,7 +125,7 @@ first build under the new rule misses once everywhere (a new key for every group
   seeded from every earlier release's `macos-bincache` (`MOJOLEARN_BINCACHE_SEED_DIRS`; a verified
   archive is copied in, so the release keeps its own complete provenance), and the step prints the
   per-group plan before `build_release_wheel.sh` starts.
-- **Linux legs** (`packaging/linux/build_sets.sh` through `tools/bincache.py`, the R2 partition per
+- **Linux legs** (`bindings/linux/build_sets.sh` through `tools/bincache.py`, the R2 partition per
   arch and image): closure-v2 keys repeat across releases for unchanged groups, and the three
   legs share the host groups. `tools/release.py step_linux_builds` prints the static per-group
   plan against the previous release commit first.
@@ -369,7 +369,7 @@ closure-v2 compiles everything once.
 | `core/device_plan.mojo` | Mac release | 13 of 13 | 12 of 13 | 20 of 32 | 513 of 513 lanes |
 | | each verifier box | 9 of 9 | 9 of 9 | 16 of 27 | |
 | | Linux legs (3) | 27 | 17 (4 per leg, the 5 host groups once) | 21 + 9 host once = 30 compiles of smaller groups | |
-| a Python route (`python/mojolearn/_expansion_decomp.py`) | Mac release | 13 of 13 | 0 of 13 | 0 | 427 of 513 lanes (418 of them only through unresolved native dispatch, a lane_select precision limit) |
+| a Python route (`bindings/mojolearn/_expansion_decomp.py`) | Mac release | 13 of 13 | 0 of 13 | 0 | 427 of 513 lanes (418 of them only through unresolved native dispatch, a lane_select precision limit) |
 | | each verifier box | 9 of 9 | 0 of 9 | 0 | |
 | | Linux legs (3) | 0 when R2 held the archives (a v1 Linux key never read Python), else 27 | 0 | 0 | |
 
@@ -404,16 +404,16 @@ measured rows. The full regroup proposal below remains a proposal.
 
 Changing `bindings/merged_groups.json` changes the `.so` names shipped in the wheel. These
 consumers are driven from the manifest: the loader index `_mojolearn_merged.json` (written from the
-plan by `tools/merged_bindings.py index`, read by `python/mojolearn/_merged.py`),
-`bindings/merged_build.sh`, `packaging/linux/build_sets.sh` (pool jobs, `reindex_merged`),
-`packaging/macos/build_release_wheel.sh` (`merged_plan`), `tools/release_reuse.py` (`MERGED_INDEX`
+plan by `tools/merged_bindings.py index`, read by `bindings/mojolearn/_merged.py`),
+`bindings/merged_build.sh`, `bindings/linux/build_sets.sh` (pool jobs, `reindex_merged`),
+`bindings/macos/build_release_wheel.sh` (`merged_plan`), `tools/release_reuse.py` (`MERGED_INDEX`
 per set), `tools/release_host_composition.py` (per-file maps keyed by the manifest's files),
 `tools/development_build.py` and this report. These name groups explicitly and would have to change
 with it, so the regrouping is not implemented here:
 
 - `tools/release_github_build.py` `UNIT_PEAK_GIB`: the measured peak per (tier, group, vendor)
   that sizes each GitHub shard; a new group has no measured peak until it is built once.
-- `python/mojolearn/_verification_light_reference.py`: the shipped light-verification reference
+- `bindings/mojolearn/_verification_light_reference.py`: the shipped light-verification reference
   lists witnesses by group file name.
 - `tools/qualify_release_host_boundary.py` and `tools/release_incremental_gate.py`: name
   `_mojolearn_native_tokenizer_host`.

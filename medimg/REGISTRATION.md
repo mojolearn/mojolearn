@@ -7,7 +7,7 @@ family is `medimg` (release family), its expansion lane `medimg`, its bindings `
 ## New files that sit outside `medimg/` (named by the tree's conventions for a family's own binding)
 
 `bindings/_mojolearn_x_medimg.mojo`, `bindings/_mojolearn_x_medimg_host.mojo`, `bindings/build_x_medimg.sh`,
-`bindings/build_x_medimg_host.sh`, `python/mojolearn/_expansion_medimg.py`, `python/mojolearn/_surface_medimg.py`.
+`bindings/build_x_medimg_host.sh`, `bindings/mojolearn/_expansion_medimg.py`, `bindings/mojolearn/_surface_medimg.py`.
 They are new and owned by this family only (the loaders find them by these names). If the integrator wants the
 lane's literal path rule kept, they move as they are; nothing else names them.
 
@@ -49,18 +49,18 @@ Host groups (beside `"x_image": ["_mojolearn_x_image_host"]`): `"x_medimg": ["_m
   `image/host/resample_host.mojo`); a change there rebuilds medimg too (decided by `tools/release_reuse.py` from the
   closure, nothing to declare).
 
-## python/mojolearn/__init__.py
+## bindings/mojolearn/__init__.py
 
 The lazy public module `medimg` beside `image` (the same mechanism and spelling as the `"image": None` entry):
 `"medimg": None,` in the lazy-module table and `"medimg",` in the names list, with the comment
 `# lane nf-medimg (2026-12-01): medical imaging (mojolearn.medimg)`.
 
-## python/mojolearn/_host_routes.py
+## bindings/mojolearn/_host_routes.py
 
 - In both GPU route tuples (after `'_mojolearn_x_image',`): `'_mojolearn_x_medimg',`
 - In both `_HOST_MODULES` maps: `'_mojolearn_x_medimg': '_mojolearn_x_medimg_host',`
 
-## python/mojolearn/host_surface.py
+## bindings/mojolearn/host_surface.py
 
 `EXPANSION_LANES`, after `"image",`:
 

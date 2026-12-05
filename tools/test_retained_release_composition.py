@@ -207,7 +207,7 @@ def test_new_schema_dispatch_does_not_admit_a_claimed_build(fixture, tmp_path):
 
 def test_packer_reports_original_sources_and_zero_new_compilations(fixture, tmp_path, monkeypatch):
     source, _, _, _, _ = fixture
-    version = source / 'python/mojolearn/_version.py'
+    version = source / 'bindings/mojolearn/_version.py'
     version.parent.mkdir(parents=True)
     version.write_text('__version__ = "0.8.57"\n')
     monkeypatch.setenv('MOJOLEARN_RELEASE_MODES', 'identical')
@@ -265,7 +265,7 @@ def test_linux_builder_phase_projection_is_narrow_and_fail_closed(tmp_path):
     for rel in rr.LINUX_BUILDERS:
         path = tmp_path/rel; path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text('pass\n' if rel.endswith('.py') else 'echo original\n')
-    path = tmp_path/'packaging/linux/build_sets.sh'
+    path = tmp_path/'bindings/linux/build_sets.sh'
     def recipe(compile='echo mojo', phase='echo packaging'):
         return compile+'\n'+rr.CUDA_PHASE_START+'if [[ "$VENDOR" = cuda ]]; then\n'+phase+'\nfi\n'+rr.CUDA_PHASE_END+'echo isa\n'
     path.write_text(recipe())
@@ -277,7 +277,7 @@ def test_linux_builder_phase_projection_is_narrow_and_fail_closed(tmp_path):
     assert before['cuda_postcompile']!=after['cuda_postcompile']
     path.write_text(recipe(compile='echo different-compiler-flags'))
     assert before['bindings']!=rr.linux_phase_builders(tmp_path, identities)['bindings']
-    path.write_text(recipe(compile='python3 packaging/linux/ptx_contract.py patch unexpected.so'))
+    path.write_text(recipe(compile='python3 bindings/linux/ptx_contract.py patch unexpected.so'))
     with pytest.raises(ValueError, match='outside'):
         rr.linux_phase_builders(tmp_path, identities)
     path.write_text('unknown format\n')

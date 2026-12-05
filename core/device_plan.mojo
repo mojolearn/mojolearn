@@ -150,7 +150,7 @@ struct _DevicePlanTable(Defaultable, Movable):
     var ids: List[Int64]
     var active: List[Int64]
     # The placement log the verifier's two-device witness reads
-    # (`device_plan_log_take`, python/mojolearn/_verify_par.py): every bound
+    # (`device_plan_log_take`, bindings/mojolearn/_verify_par.py): every bound
     # plan's [count, id0, id1, ...], appended under `log_lock`, until full.
     var log: List[Int64]
     var log_used: List[Int64]

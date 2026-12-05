@@ -1,0 +1,133 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""Public CPU neural inference (lane/inference-tokenizer-neural, 2026-09-15):
+the shipped `_mojolearn_neural_host` binding under the Transformer and Mamba
+blocks with ``device="cpu"`` (the `*BlockInference` twins were removed
+2026-11-22: same kernels, same bits; `MLPInference` left with SmallMLPTrainer
+on 2026-12-01).
+
+What this file holds, on the host it runs on:
+  - the CPU blocks read back a CPU, IDENTICAL, CPU-column binding;
+  - (the Mamba blocks' decode == prefill is the mamba1, mamba2,
+    mamba2-dtlimit and mamba3 lanes' stepfull part; the block shapes,
+    ragged rows and refusals are in test_neural_block_device_boundary.py);
+  - when the source reference bindings are also present (a CPU identity
+    column, never a wheel), the CPU block equals
+    `TransformerBlock.forward` byte for byte.
+Cross-vendor identity is not asserted here: `tools/identity_break.py`'s
+transformer and transformer-window lanes diff these classes' held-out
+and batch cells against the committed Apple, NVIDIA and AMD columns.
+
+    cd bindings && python3 -m pytest -q mojolearn/tests/test_neural_inference.py
+
+Without the binding built (`bindings/build_neural_host.sh`) pytest skips with
+the load error; a skip is not a pass. A binding built with
+`-D MOJOLEARN_HOST_SABOTAGE=1` is refused without
+MOJOLEARN_HOST_ALLOW_SABOTAGE=1, and with it the reference comparisons fail.
+"""
+import os
+
+import pytest
+
+np = pytest.importorskip("numpy")
+
+import mojolearn as ml
+from mojolearn import _backend
+
+_T_NAMES = ("input_layernorm.weight", "post_attention_layernorm.weight", "q_proj.weight",
+            "k_proj.weight", "v_proj.weight", "o_proj.weight", "gate_proj.weight",
+            "up_proj.weight", "down_proj.weight")
+
+
+@pytest.fixture(scope="module")
+def binding():
+    try:
+        return _backend.load_host_module("_mojolearn_neural_host")
+    except ImportError as exc:
+        pytest.skip(f"neural host binding not built: {exc}")
+
+
+def _block_weights(dm=32, nh=2, nkv=1, it=64, seed=1):
+    hd = dm // nh
+    shapes = ((dm,), (dm,), (nh * hd, dm), (nkv * hd, dm), (nkv * hd, dm), (dm, nh * hd), (it, dm), (it, dm), (dm, it))
+    rng = np.random.default_rng(seed)
+    return {n: (rng.standard_normal(s) * 0.1).astype(np.float32) for n, s in zip(_T_NAMES, shapes)}
+
+
+def _reference_present():
+    try:
+        _backend.load_host_module("_mojolearn_training_host")
+        _backend.load_host_module("_mojolearn_transformer_host")
+    except ImportError:
+        return False
+    return _backend._CPU_ONLY is not None
+
+
+def test_binding_reads_back_cpu_identical(binding):
+    assert str(binding.neural_host_vendor()) == "cpu"
+    assert int(binding.neural_host_numeric_mode()) == 1
+    assert str(binding.neural_host_column()) == "cpu"
+    assert bool(binding.neural_host_sabotage()) is False or os.environ.get("MOJOLEARN_HOST_ALLOW_SABOTAGE") == "1"
+
+
+def test_equals_the_reference_path_when_present(binding):
+    """A CPU identity column only: the source reference bindings are there."""
+    if not _reference_present():
+        pytest.skip("the source reference training and transformer host bindings are not built here (a wheel has neither)")
+    tw = _block_weights(seed=11)
+    x = np.random.default_rng(11).standard_normal((2, 16, 32)).astype(np.float32)
+    for window in (0, 8):
+        a = np.asarray(ml.TransformerBlock(tw, n_heads=2, n_kv_heads=1, window=window).forward(x))
+        b = np.asarray(ml.TransformerBlock(tw, n_heads=2, n_kv_heads=1, window=window, device="cpu").forward(x))
+        assert a.tobytes() == b.tobytes(), window
+
+
+# ---------------------------------------------------------------- Mamba (lane/inference-neural-forward)
+
+def _mamba_weights(kind, dm=32, seed=21):
+    di = 2 * dm
+    rng = np.random.default_rng(seed)
+    if kind == "mamba1":
+        r = -(-dm // 16)
+        shapes = {"norm.weight": (dm,), "in_proj.weight": (2 * di, dm), "conv1d.weight": (di, 1, 4),
+                  "conv1d.bias": (di,), "x_proj.weight": (r + 32, di), "dt_proj.weight": (di, r),
+                  "dt_proj.bias": (di,), "A_log": (di, 16), "D": (di,), "out_proj.weight": (dm, di)}
+        ones = ("norm.weight",)
+    elif kind == "mamba2":
+        nh = di // 64
+        cd, dip = di + 256, 2 * di + 256 + nh
+        shapes = {"block_norm.weight": (dm,), "in_proj.weight": (dip, dm), "conv1d.weight": (cd, 1, 4),
+                  "conv1d.bias": (cd,), "dt_bias": (nh,), "A_log": (nh,), "D": (nh,), "norm.weight": (di,),
+                  "out_proj.weight": (dm, di)}
+        ones = ("block_norm.weight", "norm.weight")
+    else:
+        nh = di // 64
+        shapes = {"block_norm.weight": (dm,), "in_proj.weight": (2 * di + 256 + 3 * nh + 32, dm),
+                  "dt_bias": (nh,), "B_norm.weight": (128,), "C_norm.weight": (128,), "B_bias": (nh, 128),
+                  "C_bias": (nh, 128), "D": (nh,), "out_proj.weight": (dm, di)}
+        ones = ("block_norm.weight", "B_norm.weight", "C_norm.weight")
+    return {n: (np.ones(s, np.float32) if n in ones else (rng.standard_normal(s) * 0.1).astype(np.float32))
+            for n, s in shapes.items()}
+
+
+_MAMBA = (("mamba1", "Mamba1Block", {"device": "cpu"}), ("mamba2", "Mamba2Block", {"device": "cpu"}),
+          ("mamba2", "Mamba2Block", {"dt_limit": (0.01, 0.1), "device": "cpu"}),
+          ("mamba3", "Mamba3Block", {"device": "cpu"}))
+
+
+def test_mamba_blocks_equal_the_reference_path_when_present(binding):
+    """A CPU identity column only: the source reference mamba, transformer
+    and training host bindings are there, and the byte LM host binding."""
+    try:
+        _backend.load_host_module("_mojolearn_mamba_host")
+    except ImportError:
+        pytest.skip("the source reference mamba host binding is not built here (a wheel has none)")
+    if not _reference_present():
+        pytest.skip("the source reference training and transformer host bindings are not built here")
+    x = np.random.default_rng(13).standard_normal((2, 16, 32)).astype(np.float32)
+    for kind, cls, kw in _MAMBA:
+        w = _mamba_weights(kind, seed=17)
+        default_kw = {k: v for k, v in kw.items() if k != "device"}
+        a = np.asarray(getattr(ml, cls)(w, **default_kw).forward(x))
+        b = np.asarray(getattr(ml, cls)(w, **kw).forward(x))
+        assert a.tobytes() == b.tobytes(), (kind, kw)

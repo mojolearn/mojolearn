@@ -16,7 +16,7 @@ def git(root, *args):
 
 
 def seed_repo(root):
-    pkg = root / "python/mojolearn"
+    pkg = root / "bindings/mojolearn"
     pkg.mkdir(parents=True, exist_ok=True)
     (pkg / "verify_reference").mkdir(exist_ok=True)
     col = root / V.RECORDS / "fixture/column.json"
@@ -75,7 +75,7 @@ class RepositoryVerification(unittest.TestCase):
             V.validate(self.root)
 
     def test_missing_committed_model_is_refused(self):
-        model = self.root / "python/mojolearn/verify_reference/models/known.npz"
+        model = self.root / "bindings/mojolearn/verify_reference/models/known.npz"
         model.parent.mkdir()
         model.write_bytes(b"known fixture")
         self.commit()
@@ -86,25 +86,25 @@ class RepositoryVerification(unittest.TestCase):
     def test_staged_harness_and_extra_resources_checked(self):
         entries = V.validate_payload(self.root)
         for member, source in entries.items():
-            target = self.root / "python" / member
+            target = self.root / "bindings" / member
             if target.resolve() != source.resolve():
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(source, target)
         V.check_staged(self.root, entries)
-        witness = self.root / "python/mojolearn/identity_columns/COMMIT"
+        witness = self.root / "bindings/mojolearn/identity_columns/COMMIT"
         witness.parent.mkdir(parents=True)
         witness.write_text("outdated\n")
         with self.assertRaisesRegex(ValueError, "commit witness"):
             V.check_staged(self.root, entries, git(self.root, "rev-parse", "HEAD"))
         witness.write_text(git(self.root, "rev-parse", "HEAD") + "\n")
         V.check_staged(self.root, entries, git(self.root, "rev-parse", "HEAD"))
-        extra = self.root / "python/mojolearn/identity_columns/old/stale.json"
+        extra = self.root / "bindings/mojolearn/identity_columns/old/stale.json"
         extra.parent.mkdir(parents=True)
         extra.write_text("{}")
         with self.assertRaisesRegex(ValueError, "unlisted"):
             V.check_staged(self.root, entries)
         extra.unlink()
-        (self.root / "python/mojolearn/_identity_break.py").write_text("# modified")
+        (self.root / "bindings/mojolearn/_identity_break.py").write_text("# modified")
         with self.assertRaisesRegex(ValueError, "differs"):
             V.check_staged(self.root, entries)
 
@@ -127,14 +127,14 @@ class RepositoryVerification(unittest.TestCase):
             V.validate(self.root)
 
     def test_untracked_model_refused(self):
-        p = self.root / "python/mojolearn/verify_reference/models/stale.npz"
+        p = self.root / "bindings/mojolearn/verify_reference/models/stale.npz"
         p.parent.mkdir()
         p.write_bytes(b"old fixture")
         with self.assertRaisesRegex(ValueError, "source commit"):
             V.validate(self.root)
 
     def generator(self):
-        path = Path(__file__).resolve().parents[1] / "python/mojolearn/_verify_reference.py"
+        path = Path(__file__).resolve().parents[1] / "bindings/mojolearn/_verify_reference.py"
         spec = importlib.util.spec_from_file_location("vref", path)
         ref = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(ref)

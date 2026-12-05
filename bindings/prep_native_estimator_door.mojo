@@ -3,14 +3,14 @@
 # TargetEncoder's splitter, without a Python frame.
 #
 # A wrapped estimator is reached through its fixed native ABI plan, the one
-# native cross-validation uses (python/mojolearn/_native_msel_dispatch.py
+# native cross-validation uses (bindings/mojolearn/_native_msel_dispatch.py
 # `register`, bindings/msel_estimator_native.mojo): the model-selection
 # owner's compiled entry clones it from its constructor schema
 # (`family_msel_estimator_clone`) and runs its fit / predict / score as the
 # compiled operation its plan names (`family_msel_estimator_call`). The
 # estimator's Python `fit`, `predict`, `get_params` or `__init__` is never
 # called. The entry and its context are connected at package import
-# (python/mojolearn/__init__.py) as `native_estimator_entry` and
+# (bindings/mojolearn/__init__.py) as `native_estimator_entry` and
 # `native_estimator_context` of the encode owner's context.
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
@@ -49,7 +49,7 @@ def prep_native_context(context: PythonObject) raises -> PythonObject:
     var found = py_get(context, nk[].k_native_estimator_context)
     if found is None:
         # Model selection's own context (a search's plan context, handed down a META work-list: lane w3f2-rfe,
-        # failures row C) IS the plan table; it holds no reference to itself (python/mojolearn/_families.py).
+        # failures row C) IS the plan table; it holds no reference to itself (bindings/mojolearn/_families.py).
         # Read only when the key is absent, never on a connected owner's call.
         if py_get(context, nk[].k_family_msel_estimators) is not None:
             return context

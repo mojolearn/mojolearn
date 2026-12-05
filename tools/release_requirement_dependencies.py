@@ -119,7 +119,7 @@ def _worker_snapshot(root, request):
                 # (owner, 2026-10-31); no registered lane claims two devices.
                 separate_requirements=[])
         paths = ["tools/lane_applicability.py", "tools/lane_select.py", "tools/verify_lanes.py",
-                 "tools/identity_break.py", "python/mojolearn/host_surface.py"]
+                 "tools/identity_break.py", "bindings/mojolearn/host_surface.py"]
         paths += [str(p.relative_to(root)) for p in (root / "tools/identity_lanes").glob("*.py")]
         proof = dict(schema="mojolearn.release-identity-applicability.v1", source_revision=result["revision"],
                      columns=columns, lanes=scoped, sources={p: _file_hash(root, p) for p in sorted(paths)})
@@ -237,7 +237,7 @@ def _reference_closures(root, ls, spec):
 #: checkout at the frozen commit may carry a later tooling fix in these paths (0.8.65: the assemble patch
 #: in tools/release.py); the frozen view then takes their bytes from the frozen commit's Git objects, so
 #: the analysis is still exactly the frozen tree, and the source checkout is not refused for them.
-#: Everything else (bindings/, core/ and every kernel tree, python/mojolearn, packaging/, bench/ evidence,
+#: Everything else (bindings/, core/ and every kernel tree, bindings/mojolearn, packaging/, bench/ evidence,
 #: pixi and build files) is still byte-checked against the frozen commit. The identity harness inside
 #: tools/ decides fixtures and so evidence: it stays checked.
 TOOLING_PREFIXES = ("tools/", "docs/", "docs-site/", ".github/", "experiments/")
@@ -1320,11 +1320,11 @@ def evidence_restoration(evidence):
 # unconsumed .verify.json install metadata. The export lane hashes model.ckpt
 # and predictions, not that sidecar. Keep exact reviewed consumers/fixture bytes:
 # new use of version in computation or a consumed checkpoint requires review.
-VERSION_PATH = "python/mojolearn/_version.py"
+VERSION_PATH = "bindings/mojolearn/_version.py"
 # Reviewed 2026-11-01 (orchestrator): __version__ reaches the sequential binding context only as
 # context["version"], written into the model-verify sidecar's install record next to the platform
 # (bindings/sequential_checkpoint_door.mojo:59); no fitted or predicted value reads it.
-VERSION_LABEL_ANCHORS = {'python/mojolearn/_x_sequence_model.py': 'b09cd035b7fa4a326487698e5f1bb39d7dca4a1a12f4a47e2550c82603415b07', 'bindings/sequential_checkpoint_door.mojo': 'c6ee2b88d4351713378afea4395cdc6dfe9edf7e385e6ad74617ffde68a0e0bf', 'tools/identity_lanes/coverage.py': 'db8d3ae94a2a635cb169d97dfd1267267f4a830afe5cae5e53047ff67a4e191d'}
+VERSION_LABEL_ANCHORS = {'bindings/mojolearn/_x_sequence_model.py': 'b09cd035b7fa4a326487698e5f1bb39d7dca4a1a12f4a47e2550c82603415b07', 'bindings/sequential_checkpoint_door.mojo': 'c6ee2b88d4351713378afea4395cdc6dfe9edf7e385e6ad74617ffde68a0e0bf', 'tools/identity_lanes/coverage.py': 'db8d3ae94a2a635cb169d97dfd1267267f4a830afe5cae5e53047ff67a4e191d'}
 VERSION_LABEL_LANES = frozenset("""public-theta-variants sequence-adamax sequence-croston
 sequence-ets sequence-export-roundtrip sequence-garch sequence-gru sequence-lion
 sequence-lr-schedulers sequence-lstm sequence-mlp sequence-nadam sequence-prophet
@@ -1354,7 +1354,7 @@ def _version_literal_view(data):
 
 def version_literal_unconsumed(read_old, read_new):
     """THE RELEASE-LABEL RULE, shared by the ledger (`version_label_proof`) and
-    tools/lane_select.py: True when `python/mojolearn/_version.py` differs
+    tools/lane_select.py: True when `bindings/mojolearn/_version.py` differs
     only in its `__version__` literal (`_version_literal_view`) and every
     reviewed consumer of that literal (`VERSION_LABEL_ANCHORS`) has its
     reviewed bytes on both sides. `read_old(path)` / `read_new(path)` return

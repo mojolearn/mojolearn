@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # `mojolearn.linalg.qr`, `eigh`, `svdvals` and `svd`, one native call each
-# (`family_lin_qr` ...): python/mojolearn/_linalg_impl.py's routes (the blocked
+# (`family_lin_qr` ...): bindings/mojolearn/_linalg_impl.py's routes (the blocked
 # TSQR, geqrf + orgqr, the round-robin Jacobi eigh, the QR + one-sided Jacobi
 # SVD and `_svd_tall`'s U) driven here on the same x_decomp cells and linalg
 # binding entries, with the same operands in the same order

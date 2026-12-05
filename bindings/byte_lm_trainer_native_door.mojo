@@ -200,7 +200,7 @@ def _mode(mut mods: NativeModules, context: PythonObject) raises -> PythonObject
 # (bindings/device_route_boundary_door.mojo) with the rule and words
 # of core/device_route.mojo. The owner pins `images` = the mode -> image table
 # of the route's device (the process set, or the CPU identical image loaded
-# beside a GPU set at import: python/mojolearn/_byte_lm_impl.py
+# beside a GPU set at import: bindings/mojolearn/_byte_lm_impl.py
 # `_connect_trainer`) and `scope` = the vendor names an image of that device
 # may report. No operation reads or compares the device: a hit is the mode
 # read, one record read and three pointer compares.
@@ -1806,7 +1806,7 @@ def _session_info(mut mods: NativeModules, s: ByteLmTrainerState) raises -> Pyth
 # walk (bindings/fitted_digest_door.mojo) cannot read, so the trainer and LanguageModelInference
 # (bindings/byte_lm_host_trainer_native_door.mojo) have this one walk of their own, hashed by the shared format
 # (core/fitted_digest.mojo `fitted_digest_hex`: chunks across the host cores, the interpreter lock released).
-# python/mojolearn/_digest_rows_neural.py OWN_WALK_BY_NAME names what it hashes.
+# bindings/mojolearn/_digest_rows_neural.py OWN_WALK_BY_NAME names what it hashes.
 #   digest_:          `parameters` (the flat float32 vector) and `shape` (the nine model dimensions and the
 #                     chunked-head word), under one class word for both classes: the trainer and the CPU inference
 #                     of the same parameters answer `logits` / `evaluate` with the same bits, so they have one digest.

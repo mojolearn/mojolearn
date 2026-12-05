@@ -38,7 +38,7 @@ def environment(vendor, arch, source, arm):
     env['PATH'] = '/root/.pixi/bin:/opt/rocm/bin:' + env.get('PATH', '')
     # Frozen tools/ second: a repaired harness gate script still imports its unchanged
     # frozen helper modules (e.g. bench_board_probe) from the frozen tree.
-    env['PYTHONPATH'] = str(source / 'python') + os.pathsep + str(source / 'tools')
+    env['PYTHONPATH'] = str(source / 'bindings') + os.pathsep + str(source / 'tools')
     env['MOJOLEARN_MOJO_BUILD_FLAGS'] = ''  # the only arm is on (IDN_ALL_OFF deleted 2026-11-15)
     return env
 

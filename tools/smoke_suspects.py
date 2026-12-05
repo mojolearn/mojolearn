@@ -87,7 +87,7 @@ def families_for_changes(changed, root=ROOT):
         if ignored(path):
             skipped[path] = "test, doc or result file"
             continue
-        if path.startswith(("python/", "bindings/")) or path.endswith(".mojo") or os.path.basename(path) in (
+        if path.startswith(("bindings/", "bindings/")) or path.endswith(".mojo") or os.path.basename(path) in (
                 "pixi.toml", "pixi.lock", "pyproject.toml", "setup.py"):
             return "library or environment changed: %s" % path, {}, skipped
         if not path.endswith(".py"):

@@ -20,15 +20,15 @@ import sys
 
 # Paths that cannot change a record's bits.
 INERT = ("bench/results/", "verification/records/", "docs/", "docs-site/", "release/", "tools/", "experiments/", "paper/",
-         "archive/", "parked/", "CHANGELOG.md", "python/pyproject.toml", "pyproject.toml", ".github/",
+         "archive/", "parked/", "CHANGELOG.md", "bindings/pyproject.toml", "pyproject.toml", ".github/",
          # The version string (2026-12-01, AGENTS.md part 4 "every check runs once per content"): freeze-version
          # writes it and nothing else; a column recorded in advance at the commit before the freeze is the same bits
-         "python/mojolearn/_version.py",
+         "bindings/mojolearn/_version.py",
          # Wheel assembly and artifact checks (2026-10-13, 0844b admit: 8f9ef96d6 stopped shipping the paper
-         # PDF): they pick which files go into a wheel, never compile or run a kernel. packaging/portable_math
+         # PDF): they pick which files go into a wheel, never compile or run a kernel. bindings/portable_math
          # and the build scripts stay code.
-         "packaging/alpha_overlay.py", "packaging/linux/pack_wheel.py", "packaging/verify_alpha_artifacts.py",
-         "python/mojolearn/Hendel_2026_bitwise_identical_gpu_ml_preprint.pdf",
+         "bindings/alpha_overlay.py", "bindings/linux/pack_wheel.py", "bindings/verify_alpha_artifacts.py",
+         "bindings/mojolearn/Hendel_2026_bitwise_identical_gpu_ml_preprint.pdf",
          # The Torch/MAX adapters (2026-10-24): front-ends over the same kernels, built beside the bindings but
          # never part of an identity record; their packaging (pins, fetch, manifest) picks files, not bits.
          "adapters/", "packaging/adapters/")
@@ -56,7 +56,7 @@ def differing_files(a, b):
     names = subprocess.check_output(["git", "diff", "--name-only", a, b, "--"]).decode().split("\n")
     out = []
     for path in names:
-        # A test program never runs in a record (2026-10-24: packaging/linux/test_split_wheels.py differed
+        # A test program never runs in a record (2026-10-24: bindings/linux/test_split_wheels.py differed
         # between the par-kernel-ridge re-records and main).
         if not path or path.startswith(INERT) or path.endswith(".md") or path.rsplit("/", 1)[-1].startswith("test_"):
             continue

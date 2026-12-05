@@ -13,7 +13,7 @@ skips it). Builds were lost on 2026-11-15 to defects these catch:
               out: the entries pack_wheel.py takes (python_package_entries, mojolearn_diagnostics.py and
               tools/verification_repository.py validate_payload, which also refuses verification inputs that are
               missing or differ from the commit), the platform-math/NumPy/dependency audit of
-              packaging/portable_math/wheel.py (audit_tree python_only) and the source/API payload audit
+              bindings/portable_math/wheel.py (audit_tree python_only) and the source/API payload audit
               (tools/wheel_api_audit.py audit, `source_payload_complete`, the refusal pack_wheel raises). Every rule
               is the COMMIT's own file, loaded from an export of the commit; nothing is copied here. Seconds.
               Then the commit's tools/mojo_lastuse_audit.py and tools/identity_math_lint.py (raw stdlib math where
@@ -119,7 +119,7 @@ def export_tree(commit, dest, repo=ROOT):
             tar.extractall(dest, filter="data")
 
     extract(EXPORT_PATHS)
-    manifest = runpy.run_path(str(dest / "python/mojolearn/host_surface.py"))
+    manifest = runpy.run_path(str(dest / "bindings/mojolearn/host_surface.py"))
     extract(list(manifest.get("TRAINING_GPU_COLUMNS", ())) + [manifest.get("GBDT_CTR_MODELS_DIR", "")])
     return dest
 
@@ -138,9 +138,9 @@ def wheel_entries(tree, commit, git_root=ROOT):
     tools/ copies, reference cards, the reference table, the training columns, the CTR models), which refuses an
     input missing or differing from the commit. Run in a fresh process: it loads the commit's modules by name."""
     tree = Path(tree)
-    pack = load_module(tree / "packaging/linux/pack_wheel.py", "prebuild_pack_wheel")   # puts tree/tools on sys.path
-    entries = {"mojolearn_diagnostics.py": tree / "python" / "mojolearn_diagnostics.py"}
-    entries.update(pack.python_package_entries(tree / "python"))
+    pack = load_module(tree / "bindings/linux/pack_wheel.py", "prebuild_pack_wheel")   # puts tree/tools on sys.path
+    entries = {"mojolearn_diagnostics.py": tree / "bindings" / "mojolearn_diagnostics.py"}
+    entries.update(pack.python_package_entries(tree / "bindings"))
     sys.path.insert(0, str(tree / "tools"))
     from verification_repository import validate_payload
     entries.update(validate_payload(tree, commit, git_root=git_root))
@@ -165,11 +165,11 @@ def audit_stage(tree, stage, workdir):
 
 
 def math_errors(tree, stage):
-    """[error lines] of TREE's packaging/portable_math/wheel.py audit_tree(STAGE, python_only=True): the NumPy,
+    """[error lines] of TREE's bindings/portable_math/wheel.py audit_tree(STAGE, python_only=True): the NumPy,
     dependency and Python-math rules the pack's finalize step applies to every shipped file."""
     tree = Path(tree)
-    sys.path.insert(0, str(tree / "packaging/portable_math"))
-    math_audit = load_module(tree / "packaging/portable_math/wheel.py", "prebuild_portable_math_wheel")
+    sys.path.insert(0, str(tree / "bindings/portable_math"))
+    math_audit = load_module(tree / "bindings/portable_math/wheel.py", "prebuild_portable_math_wheel")
     try:
         math_audit.audit_tree(Path(stage), python_only=True)
     except ValueError as exc:

@@ -18,15 +18,15 @@ set -u
 OUT=${1:?outdir}
 BK=${2:-metal}
 mkdir -p "$OUT"
-export MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$PWD/python"
-HOSTD="$PWD/python/mojolearn/host"
+export MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$PWD/bindings"
+HOSTD="$PWD/bindings/mojolearn/host"
 if [ "${3:-}" = build ]; then
     pixi run -e default sh bindings/build.sh > "$OUT/build_base.log" 2>&1 || { echo "base build failed"; tail -40 "$OUT/build_base.log"; exit 1; }
     pixi run -e default sh bindings/build_gbdt.sh > "$OUT/build.log" 2>&1 || { echo "build failed"; tail -40 "$OUT/build.log"; exit 1; }
 fi
 if [ "${3:-}" = build ] || [ "${3:-}" = hostbuild ]; then
     # the metrics binding gbdt-adapter-score-weighted's score() reaches
-    [ -f python/mojolearn/identical/_mojolearn_metrics.so ] || pixi run -e default sh bindings/build_metrics.sh > "$OUT/build_metrics.log" 2>&1 || echo "metrics build failed (gbdt-adapter-score-weighted will refuse)"
+    [ -f bindings/mojolearn/identical/_mojolearn_metrics.so ] || pixi run -e default sh bindings/build_metrics.sh > "$OUT/build_metrics.log" 2>&1 || echo "metrics build failed (gbdt-adapter-score-weighted will refuse)"
 fi
 if [ "${3:-}" = build ] || [ "${3:-}" = hostbuild ]; then
     # the host builds never overwrite: this tree's stale host objects go first
@@ -41,8 +41,8 @@ R="pixi run -e default python -u"
 # libMojolearnMath, which `_portable_math` dlopens on the CPU arm (the
 # Bayesian bootstrap of gbdt-multiclass-defaults reaches it): the tree's own
 # recipe, as tools/algos_lane_check.py ensure_portable_math builds it
-case "$(uname)" in Darwin) PM=python/mojolearn/.dylibs/libMojolearnMath.dylib ;; *) PM=python/mojolearn/.libs/libMojolearnMath.so ;; esac
-[ -f "$PM" ] || PYTHONPATH=packaging/portable_math $R -c "import pathlib, stage; stage.build(pathlib.Path('$PM'))" > "$OUT/portable_math.log" 2>&1 || { echo "portable math build failed"; tail -20 "$OUT/portable_math.log"; }
+case "$(uname)" in Darwin) PM=bindings/mojolearn/.dylibs/libMojolearnMath.dylib ;; *) PM=bindings/mojolearn/.libs/libMojolearnMath.so ;; esac
+[ -f "$PM" ] || PYTHONPATH=bindings/portable_math $R -c "import pathlib, stage; stage.build(pathlib.Path('$PM'))" > "$OUT/portable_math.log" 2>&1 || { echo "portable math build failed"; tail -20 "$OUT/portable_math.log"; }
 L=gbdt-symmetric,gbdt-symmetric-eval,gbdt-depthwise,gbdt-lossguide,gbdt-class-weights,gbdt-multiclass-offgrid,gbdt-rmse,gbdt-ordered,gbdt-ordered-bayesian-noise,gbdt-binary-columns,gbdt-catboost-defaults,gbdt-stochastic-arms,gbdt-bfa-quantile,gbdt-border-types,gbdt-ordered-rmse,gbdt-feature-freq,gbdt-multiclass,gbdt-onevsall,gbdt-multiclass-defaults,gbdt-parametric-losses,gbdt-lossguide-newtoncosine,gbdt-pointwise-l2-bayesian-eval,gbdt-exact-mae,gbdt-categorical-ctr,gbdt-categorical-ctr-tables,gbdt-tensor-ctr-tables,gbdt-nan-modes,gbdt-adapter-clf,gbdt-adapter-reg,gbdt-ranking-defaults,gbdt-query-rmse,gbdt-pair-logit,gbdt-yeti-rank,gbdt-adapter-score-weighted
 HOST="$HOSTD"
 rc=0

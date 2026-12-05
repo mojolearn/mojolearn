@@ -11,7 +11,7 @@
 # object, for the estimator's `device` (None: this installation's device;
 # "cpu" on a GPU installation: the CPU identical module of
 # `family_binding_connections_cpu`, connected at import by
-# python/mojolearn/_native_family_bridge.py `connect_bindings`). A later call
+# bindings/mojolearn/_native_family_bridge.py `connect_bindings`). A later call
 # is one record read and pointer compares: it reads no registry dictionary,
 # builds no mode String and asks no device question. A call without an
 # estimator (`estimator_binding_mode(requested, ...)`) keeps the per-call
@@ -90,7 +90,7 @@ def _estimator_binding_resolve(bi: PythonObject, sys_module: PythonObject, model
     # The one read of `device`; then the module of that device, admitted
     # exactly as the per-call selection admitted it, and kept on the route.
     if selected_mode != "identical" and requested is not None and _host_inference_class(bi, model):
-        # A saved Host* model (python/mojolearn/_host_common.py `_HostBound`)
+        # A saved Host* model (bindings/mojolearn/_host_common.py `_HostBound`)
         # whose file names a mode other than identical: the refusal its own
         # `_bind` raised before any device question (lane fast-tier-fix-1,
         # 2026-11-29: with a fast tier in the wheel the GPU fast module was
@@ -113,7 +113,7 @@ def _estimator_binding_resolve(bi: PythonObject, sys_module: PythonObject, model
 
 def _host_inference_class(bi: PythonObject, model: PythonObject) raises -> Bool:
     # The model's class or an ancestor declares `_HOST_INFERENCE_ONLY`
-    # (python/mojolearn/_host_common.py `_HostBound`), read through type's
+    # (bindings/mojolearn/_host_common.py `_HostBound`), read through type's
     # own `__mro__` and `__dict__` descriptors, never a class lookup protocol
     # (the form of bindings/tsa_arima_route_unpack.mojo `_arima_host_only`).
     # Asked on a non-identical route miss only.
@@ -160,7 +160,7 @@ def estimator_binding_host(model: PythonObject, name: String, context: PythonObj
     # The HOST image of binding `name` for an explicit Host* class (lane
     # mf-cal3b, 2026-11-23; bindings/member_owner_unpack.mojo
     # `member_host_only`): what its own `_HostBound._bind` loads
-    # (python/mojolearn/_classical_host.py), whatever its `device`. Its
+    # (bindings/mojolearn/_classical_host.py), whatever its `device`. Its
     # refusal first, in its words: a named mode other than identical. Then the
     # CPU identical module of `name` connected at import beside the device one
     # (`family_binding_connections_cpu`: `_mojolearn_svm` -> `_mojolearn_svm_host`,

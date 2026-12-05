@@ -308,7 +308,7 @@ def package_root(args):
     imports the GPU build beside this worktree), `--package-root ''` for an
     installed wheel."""
     if args.package_root is None:
-        sys.path.insert(0, str(ROOT / 'python'))
+        sys.path.insert(0, str(ROOT / 'bindings'))
     elif args.package_root:
         sys.path.insert(0, os.path.abspath(args.package_root))
 

@@ -6,7 +6,7 @@ cd "$ROOT"
 OUT=${MOJOLEARN_CAMPAIGN_OUT:?artifact directory required}
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
-export PYTHONPATH="$ROOT/python"
+export PYTHONPATH="$ROOT/bindings"
 export OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMEXPR_NUM_THREADS=2 NUMBA_NUM_THREADS=2
 export MOJOLEARN_CPU_THREADS=2 MAX_JOBS=2 CMAKE_BUILD_PARALLEL_LEVEL=2
 export CUBLAS_WORKSPACE_CONFIG=:4096:8
@@ -48,8 +48,8 @@ for mode in identical fast; do
     export MOJOLEARN_NUMERIC_MODE=$mode
     run "build-metrics-$mode" 600 bash bindings/build_umap.sh || continue
     run "umap-api-$mode" 240 "$PY" -m unittest mojolearn.tests.test_umap_surface mojolearn.tests.test_umap_transform
-    binding="$ROOT/python/mojolearn/_mojolearn_umap.so"
-    [[ "$mode" != identical ]] || binding="$ROOT/python/mojolearn/identical/_mojolearn_umap.so"
+    binding="$ROOT/bindings/mojolearn/_mojolearn_umap.so"
+    [[ "$mode" != identical ]] || binding="$ROOT/bindings/mojolearn/identical/_mojolearn_umap.so"
     run "retain-metrics-$mode" 30 cp "$binding" "$OUT/bindings/metrics-$mode.so"
 done
 run compare-umap 600 "$PY" tools/nvidia_public_compare.py --lane umap --umap-rows 1024 --umap-epochs 50 --out "$OUT/umap-three-arm"

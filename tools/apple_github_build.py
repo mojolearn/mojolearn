@@ -30,12 +30,12 @@ WHAT RUNS WHERE (.github/workflows/apple-release-build.yml, workflow_dispatch on
   plan    (ubuntu) the Darwin merged plan of the release modes and the host set (tools/merged_bindings.py plan
           --platform darwin --byte-lm 1): one row per merged file;
   group   (macOS, one job per merged file, all at once: the account's macOS concurrency, 5 on the free plan, is the
-          only bound) packaging/macos/build_release_wheel.sh itself with MOJOLEARN_RELEASE_MACOS_GROUPS="<dir>:<stem>"
+          only bound) bindings/macos/build_release_wheel.sh itself with MOJOLEARN_RELEASE_MACOS_GROUPS="<dir>:<stem>"
           and the release build's cache route (MOJOLEARN_BINCACHE_DIR), so the group's environment, key and bytes
           are the full build's; MOJOLEARN_COMPILE_JOBS = the runner's cores. Before it compiles, the group's key
           (tools/bincache.py explain with the build's own environment, bincache.macos_merged_group) is looked up in
           R2 (partition PARTITION) and a verified archive is placed instead. A GPU file whose bytes hold no Metal
-          kernels (packaging/macos/check_gpu_embedded.py: a hosted runner once emitted none, TestPyPI 0.1.0a2) fails
+          kernels (bindings/macos/check_gpu_embedded.py: a hosted runner once emitted none, TestPyPI 0.1.0a2) fails
           the job and is never uploaded;
   pack    (macOS) every group's archive in one cache, every group checked to be a HIT under the pack's environment
           (a miss compiles here, serially, and is named: APPLE PACK MISS), then build_release_wheel.sh --build-only
@@ -66,7 +66,7 @@ bindings/merged_build.sh, keyed). The laptop's release build sets the same value
 build_release_wheel.sh's default), so a runner wheel and a laptop wheel are one build line; the switch cost one
 full rebuild of every Darwin GPU group in both caches.
 
-AIR CONTRACT ON A RUNNER. The pack's IDENTICAL AIR gate (packaging/macos/air_contract.py) needs an LLVM `llvm-dis`;
+AIR CONTRACT ON A RUNNER. The pack's IDENTICAL AIR gate (bindings/macos/air_contract.py) needs an LLVM `llvm-dis`;
 the macos-15 image has none on the paths it searches, so the pack job installs Homebrew's `llvm` first.
 
 Stdlib only on the runner's system python3, plus tools/bincache.py and tools/release_github_build.py on the Mac.
@@ -105,7 +105,7 @@ MAP_PREFIX = "bincache/gha-maps"
 DEFAULT_LANES = ("fn-msel-cross-val-predict", "x-metrics-permutation-test-score")
 #: Files whose committed bytes the runners use; a dirty one refuses the dispatch.
 ROUTE_FILES = ("tools/apple_github_build.py", ".github/workflows/" + WORKFLOW,
-               "packaging/macos/build_release_wheel.sh", "tools/bincache.py", "tools/wheel_self_test.py")
+               "bindings/macos/build_release_wheel.sh", "tools/bincache.py", "tools/wheel_self_test.py")
 SCRIPT = "./bindings/merged_build.sh"
 
 
@@ -167,7 +167,7 @@ def changed_rows(repo, rows, since):
         info = bincache.source_closure(repo, Path(repo) / "bindings" / "merged_build.sh",
                                        [kind, "--group", r["stem"]], env, plat="darwin")
         reads = set(info["closure"]) | set(info["inputs"]["files"]) | {"bindings/merged_groups.json",
-                                                                         "packaging/macos/build_release_wheel.sh"}
+                                                                         "bindings/macos/build_release_wheel.sh"}
         hit = sorted(changed & reads)
         if hit:
             out.append(dict(r, why=", ".join(hit[:3]) + (f" (+{len(hit) - 3})" if len(hit) > 3 else "")))
@@ -267,13 +267,13 @@ def provenance_rows(cache):
 
 
 def output_of(d, stem):
-    return f"python/mojolearn/host/{stem}.so" if d == "host" else (
-        f"python/mojolearn/{stem}.so" if d == "fast" else f"python/mojolearn/{d}/{stem}.so")
+    return f"bindings/mojolearn/host/{stem}.so" if d == "host" else (
+        f"bindings/mojolearn/{stem}.so" if d == "fast" else f"bindings/mojolearn/{d}/{stem}.so")
 
 
 def gpu_embedded(repo, so):
-    """(ok, line) of packaging/macos/check_gpu_embedded.py on one GPU file (the release gate, here per file)."""
-    r = subprocess.run(["pixi", "run", "-e", "pkg", "python", "packaging/macos/check_gpu_embedded.py", so], cwd=repo,
+    """(ok, line) of bindings/macos/check_gpu_embedded.py on one GPU file (the release gate, here per file)."""
+    r = subprocess.run(["pixi", "run", "-e", "pkg", "python", "bindings/macos/check_gpu_embedded.py", so], cwd=repo,
                        capture_output=True, text=True)
     text = (r.stdout + r.stderr).strip().splitlines()
     return r.returncode == 0, (text[-1] if text else f"rc={r.returncode}")
@@ -309,7 +309,7 @@ def cmd_group(a):
     cache = Path(a.cache).resolve()
     for p in (out, cache):
         p.mkdir(parents=True, exist_ok=True)
-    if "MOJOLEARN_RELEASE_MACOS_GROUPS" not in (repo / "packaging/macos/build_release_wheel.sh").read_text():
+    if "MOJOLEARN_RELEASE_MACOS_GROUPS" not in (repo / "bindings/macos/build_release_wheel.sh").read_text():
         # an older source would ignore the variable and build every group in this one job
         print("APPLE GROUP REFUSED: this source's build_release_wheel.sh has no MOJOLEARN_RELEASE_MACOS_GROUPS "
               "(it predates lane mac-speed-1); build it with --macos-build-backend laptop")
@@ -339,7 +339,7 @@ def cmd_group(a):
     log = out / f"build-{a.dir}-{a.stem}.log"
     genv = dict(env, MOJOLEARN_RELEASE_MACOS_GROUPS=f"{a.dir}:{a.stem}")
     with open(log, "w") as fh:
-        rc = subprocess.run(["sh", "packaging/macos/build_release_wheel.sh", "--build-only"], cwd=repo, env=genv,
+        rc = subprocess.run(["sh", "bindings/macos/build_release_wheel.sh", "--build-only"], cwd=repo, env=genv,
                             stdout=fh, stderr=subprocess.STDOUT).returncode
     result.update(rc=rc, seconds=round(time.time() - t0, 1))
     rows = [r for r in provenance_rows(cache) if r[0].endswith("merged_build.sh")]
@@ -394,13 +394,13 @@ def cmd_pack(a):
         print("APPLE PACK MISS (compiled here) " + m)
     log = out / "macos-build.log"
     with open(log, "w") as fh:
-        rc = subprocess.run(["sh", "packaging/macos/build_release_wheel.sh", "--build-only"], cwd=repo, env=env,
+        rc = subprocess.run(["sh", "bindings/macos/build_release_wheel.sh", "--build-only"], cwd=repo, env=env,
                             stdout=fh, stderr=subprocess.STDOUT).returncode
     compiled = [x for x in log.read_text(errors="replace").splitlines() if x.startswith("BINCACHE miss")]
     (out / "pack-compiled.txt").write_text("".join(x + "\n" for x in compiled))
     if compiled:
         print(f"APPLE PACK COMPILED {len(compiled)} group(s) itself (no group-job archive): {compiled[0]}")
-    wheels = sorted((repo / "python" / "dist").glob("mojolearn-*-macosx_*.whl"))
+    wheels = sorted((repo / "bindings" / "dist").glob("mojolearn-*-macosx_*.whl"))
     if rc == 0 and len(wheels) == 1:
         (out / "wheel").mkdir(exist_ok=True)
         shutil.copy2(wheels[0], out / "wheel" / wheels[0].name)

@@ -39,7 +39,7 @@ print("OK", module.__name__)
 
 
 def _allocation():
-    """python/mojolearn/_allocation.py of this tree (the one allocation function, rel-fix-3), loaded by path."""
+    """bindings/mojolearn/_allocation.py of this tree (the one allocation function, rel-fix-3), loaded by path."""
     import importlib.util
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "python", "mojolearn", "_allocation.py")
     spec = importlib.util.spec_from_file_location("mojolearn_allocation_by_path", path)
@@ -49,7 +49,7 @@ def _allocation():
 
 
 def cores():
-    """The allocation's cores (python/mojolearn/_allocation.py `cores`): affinity alone missed the cgroup quota."""
+    """The allocation's cores (bindings/mojolearn/_allocation.py `cores`): affinity alone missed the cgroup quota."""
     return _allocation().cores()[0]
 
 

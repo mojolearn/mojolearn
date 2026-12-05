@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# TSNE's public methods, one native call each (python/mojolearn/_expansion_ann.py:
+# TSNE's public methods, one native call each (bindings/mojolearn/_expansion_ann.py:
 # `fit`, `fit_transform`). The shell hands over input/settings; this native
 # owner selects x_ann and estimators bindings from one captured numeric mode;
 # this owner makes the Python method's refusals (same wording, same order).

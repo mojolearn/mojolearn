@@ -24,7 +24,7 @@ THE ALLOW LIST (tools/metal_float64_lint_allow.txt): `<path>:<function>  # <CLAS
 SAFE-NOT-APPLE (the function is never compiled into an Apple binding), SAFE-CONST (a Float64 compile-time constant
 converted at compile time: no float64 value reaches the kernel's IR), SAFE-HOST (the Float64 is on a host-only
 path the name graph cannot separate), SAFE-NOT-SHIPPED. Unlisted sites fail; a line that matches nothing is STALE
-and fails. The compiled-kernel audit (packaging/macos/air_contract.py) stays the after-build proof; this is the
+and fails. The compiled-kernel audit (bindings/macos/air_contract.py) stays the after-build proof; this is the
 before-build screen, and the Apple parse of the cross-compile check (cross-compile-check.yml) is the compiler's.
 
 PARALLEL: files are parsed across --jobs worker processes (default the host's cores; the graph walk is one

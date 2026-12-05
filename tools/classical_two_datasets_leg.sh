@@ -414,8 +414,8 @@ PYV
         run "build-${b%.sh}" env MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_SKIP_BUILD_GATE=1 \
             MOJOLEARN_COMPILE_JOBS="$JOBS" timeout -k 30 1500 sh "bindings/$b"
     done
-    ls -la python/mojolearn/identical > "$OUT/identical_bindings.txt" 2>&1
-    for so in python/mojolearn/identical/*.so; do
+    ls -la bindings/mojolearn/identical > "$OUT/identical_bindings.txt" 2>&1
+    for so in bindings/mojolearn/identical/*.so; do
         [ -f "$so" ] || continue
         printf '%s sha256=%s sm_90a=%s gfx942=%s %s=%s\n' "$so" "$(sha256sum "$so" | cut -c1-16)" \
             "$(strings "$so" 2>/dev/null | grep -c sm_90a)" "$(strings "$so" 2>/dev/null | grep -c gfx942)" \
@@ -429,7 +429,7 @@ PYV
         sleep 10
         kill -0 "$PID_BG" 2>/dev/null || break
     done
-    run ours-import env PYTHONPATH="$ROOT/python" MOJOLEARN_NUMERIC_MODE=identical timeout -k 10 300 \
+    run ours-import env PYTHONPATH="$ROOT/bindings" MOJOLEARN_NUMERIC_MODE=identical timeout -k 10 300 \
         $OURS_PY -c 'import mojolearn; km = mojolearn.KMeans(n_clusters=2); print("mojolearn", mojolearn.__version__, km.numeric_mode_used(), km.vendor_used())'
     while [ ! -f "$OUT/taxi.done" ]; do
         sleep 10

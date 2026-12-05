@@ -912,12 +912,12 @@ Not re-fixtured for the arm: the family checks whose PREMISES are stated at
 `training/checks/optimizer_*`, `transformer/checks/*`, `embedding/checks/embedding_check.mojo`,
 `mamba/checks/*`, `solver/checks/cd_check.mojo`, `checks/batch_invariance_check.mojo`,
 `gemm/checks/gemm_backward_check.mojo`), the Python gate
-`python/mojolearn/tests/test_linalg_identity.py` (asserts the v1 name and version 1) and the
+`bindings/mojolearn/tests/test_linalg_identity.py` (asserts the v1 name and version 1) and the
 fixture sizes of `tools/identity_break.py` and `tools/logical_shard_identity.py` (rows chosen
 for three leaves of 128). Their device-against-host comparisons stay valid; their
 "this k has P = 3" assertions do not.
 
 Stored references are not touched while this is an arm. On promotion the release's one
-verification re-records every lane (`python/mojolearn/verify_reference/`, the light and API
+verification re-records every lane (`bindings/mojolearn/verify_reference/`, the light and API
 reference modules, the reference cards), since nearly every lane holds a fold longer than
 128.

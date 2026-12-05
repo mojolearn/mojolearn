@@ -263,7 +263,7 @@ def _(ml, X, yc, yr, Xh=None):
     m = _m_predict_est(_base_fit("holtwinters", ml, X, yc, yr, Xh), "ExponentialSmoothing")
     # The lazy components as attributes, read BEFORE get_level and its kin (lane arms-all-api-4, 2026-12-01):
     # `level_`, `trend_` and `season_` are not stored by the fit; `ExponentialSmoothing.__getattr__` serves them
-    # (python/mojolearn/_tsa_impl.py `_LAZY_COMPONENTS`, bindings/tsa_public_native_door.mojo hw_attribute), and
+    # (bindings/mojolearn/_tsa_impl.py `_LAZY_COMPONENTS`, bindings/tsa_public_native_door.mojo hw_attribute), and
     # only the generic attrs lane ran that path, on a fit no fault arm reaches on the GPU side.
     lazy = _m_predict_h(*(np.asarray(getattr(m, name)) for name in ("level_", "trend_", "season_")))
     return _fit(dict(lazy=lazy, score=_m_predict_h(m.score()), level=_m_predict_h(m.get_level()),

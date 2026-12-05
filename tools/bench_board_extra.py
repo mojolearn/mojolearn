@@ -71,7 +71,7 @@ REFINE_K, REFINE_CANDIDATES = 10, 100   # ann-refine: the ANN lanes' k = 10, 10x
 # smoke-fixes (2026-10-14; algos/qn-reg: "delta, warm_start missing from ours read-back"): both
 # pinned on ours and cuML. delta: the objective-change stop; None meant tol * 0.01 on both (cuML
 # 26.08 python/cuml/cuml/solvers/qn.pyx:113 change_tol = delta if not None else tol * 0.01; ours
-# python/mojolearn/linear_model.py QNRegressor.fit, the same rule), now that value explicitly.
+# bindings/mojolearn/linear_model.py QNRegressor.fit, the same rule), now that value explicitly.
 # warm_start=False: cuML starts from zero unless warm_start and a prior coef_ (qn.pyx:552); ours
 # takes only False (QNRegressor.__init__).
 QN = dict(loss="squared_error", fit_intercept=True, l1_strength=0.0, l2_strength=0.0,
@@ -271,7 +271,7 @@ def register(add):
         fit_text="svdvals(X) of the reg block's fit rows, host in, host out",
         notes=["the svd lane's input (bench_board_algos svd: the reg block's fit rows); torch: "
                "torch.linalg.svdvals(x.to(device)).cpu()"],
-        mism=["ours: the singular values of R from a Householder QR (python/mojolearn/_linalg_impl.py "
+        mism=["ours: the singular values of R from a Householder QR (bindings/mojolearn/_linalg_impl.py "
               "svdvals); torch: its LAPACK/cuSOLVER/rocSOLVER gesvd of X; quality is against float64 numpy"])
     # measure-coverage (2026-10-24): the standalone ANN refine (cuVS's neighbors.refine contract) against cuVS on
     # NVIDIA and hipVS (AMD's cuVS port, the same `cuvs` API) on AMD, on the reg block: dataset = its fit rows,

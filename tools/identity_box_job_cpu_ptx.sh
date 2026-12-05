@@ -4,8 +4,8 @@
 #   tools/nvidia_central.sh sync identity <worktree holding this script>   (after the identity job ends)
 #   tools/nvidia_central.sh submit identity --cap 240 tools/identity_box_job_cpu_ptx.sh
 # The tree is the one `tools/identity_box_job.sh nvidia` (tools/box_merged_verify.sh nvidia) leaves
-# behind: python/mojolearn/identical (the native merged set), python/mojolearn/host (the host set) and
-# python/mojolearn/.libs/libMojolearnMath.so, activated at the tree's HEAD. This job compiles nothing.
+# behind: bindings/mojolearn/identical (the native merged set), bindings/mojolearn/host (the host set) and
+# bindings/mojolearn/.libs/libMojolearnMath.so, activated at the tree's HEAD. This job compiles nothing.
 #
 #   cpu  CPU_THREADS=3 REPEATS=1 REBUILD_ALL=1 tools/record_identity_column.sh cpu <out>/cpu: every lane
 #        (REBUILD_ALL=1: the recorder's default is the release families that record since 2026-11-28,
@@ -15,7 +15,7 @@
 #        with PTX_SET_SHA256 (its sha256) and PTX_SET_COMMIT (the commit the set was built from; it
 #        must be HEAD or code-equal to HEAD by tools/identity_code_equal.py). The box_merged_verify
 #        tree carries no PTX set: it builds only the native set for the box's own architecture. The
-#        set is unpacked into python/mojolearn/cuda/sm_80 AFTER the cpu record (a cuda/ directory
+#        set is unpacked into bindings/mojolearn/cuda/sm_80 AFTER the cpu record (a cuda/ directory
 #        with binaries switches the loader to the wheel layout), the column is recorded as
 #        nvidia-ptx-<gpu>-sm80, and the set is moved out of the tree again on exit.
 #
@@ -38,8 +38,8 @@ st() { echo "$(date -u +%H:%M:%SZ) $*" | tee -a "$O/status.txt"; }
 PTX_ASIDE=''
 cleanup() {
     # put the tree back as box_merged_verify left it: no cuda/ directory
-    if [ -n "$PTX_ASIDE" ] && [ -d python/mojolearn/cuda ]; then
-        mv python/mojolearn/cuda "$PTX_ASIDE" && st "PTX set moved out of the tree to $PTX_ASIDE"
+    if [ -n "$PTX_ASIDE" ] && [ -d bindings/mojolearn/cuda ]; then
+        mv bindings/mojolearn/cuda "$PTX_ASIDE" && st "PTX set moved out of the tree to $PTX_ASIDE"
     fi
     kill "${MIRROR:-}" 2>/dev/null
     mirror
@@ -59,11 +59,11 @@ st "START cpu+ptx at $HEAD in $ROOT; outputs $O"
 exec 9> "$(git rev-parse --git-path box-merged-verify.lock)" || { st "REFUSED cannot open the checkout lock"; exit 3; }
 flock -n 9 || { st "REFUSED another qualification runner holds this checkout"; exit 3; }
 has_so() { [ -d "$1" ] && [ -n "$(find "$1" -name '*.so' -print -quit)" ]; }
-for d in python/mojolearn/identical python/mojolearn/host; do
+for d in bindings/mojolearn/identical bindings/mojolearn/host; do
     has_so "$d" || { st "REFUSED $d has no binaries: run tools/identity_box_job.sh nvidia in this tree first"; exit 3; }
 done
-[ -f python/mojolearn/.libs/libMojolearnMath.so ] || { st "REFUSED no host math helper (python/mojolearn/.libs/libMojolearnMath.so)"; exit 3; }
-! has_so python/mojolearn/cuda || { st "REFUSED python/mojolearn/cuda already holds binaries; a native or PTX set there would shadow the built tree"; exit 3; }
+[ -f bindings/mojolearn/.libs/libMojolearnMath.so ] || { st "REFUSED no host math helper (bindings/mojolearn/.libs/libMojolearnMath.so)"; exit 3; }
+! has_so bindings/mojolearn/cuda || { st "REFUSED bindings/mojolearn/cuda already holds binaries; a native or PTX set there would shadow the built tree"; exit 3; }
 command -v pixi > /dev/null || { st "REFUSED pixi missing"; exit 3; }
 SCOPE=${ID_SCOPE:-routine}; export SCOPE
 unset FULL
@@ -93,7 +93,7 @@ else
         st "REFUSED ptx: the tarball holds entries outside cuda/sm_80/"
     else
         PTX_ASIDE=$O/ptx-set
-        if tar -xzf "$PTX_SET_TGZ" -C python/mojolearn; then
+        if tar -xzf "$PTX_SET_TGZ" -C bindings/mojolearn; then
             CC=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader | head -1 | tr -d '. ')
             GPU=$(nvidia-smi --query-gpu=name --format=csv,noheader | head -1 | sed -E 's/^NVIDIA //; s/^(GeForce|RTX|Tesla) //g' | awk '{print tolower($1)}')
             LABEL=nvidia-ptx-${GPU:-gpu}-sm80

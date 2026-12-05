@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# KMeans' public methods, one native call each (python/mojolearn/cluster.py:
+# KMeans' public methods, one native call each (bindings/mojolearn/cluster.py:
 # `fit`, `predict`, `transform`, `fit_predict`, `fit_transform`, `score`).
 # The shell hands over the binding `_bind` resolved for the model's numeric
 # mode; the public lifecycle runs around each operation here, and the

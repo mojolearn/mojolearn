@@ -11,7 +11,7 @@ at the same seeds give the paired numbers:
   * t-SNE: trustworthiness@10 (scikit-learn's formula) and the final KL, the
     initial embedding drawn with random_state = seed.
 
-    MOJOLEARN_NUMERIC_MODE=fast PYTHONPATH=python pixi run python \
+    MOJOLEARN_NUMERIC_MODE=fast PYTHONPATH=bindings pixi run python \
       bench/speed/ann_fast_quality.py --data higgs.npz,taxi.npz --seeds 0,1,2,3,4
 
 Rows: the first --n rows (standardized per column, float32) index, the next

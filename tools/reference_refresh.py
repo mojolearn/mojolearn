@@ -85,7 +85,7 @@ SELECTION = dict(nvidia=("table", "cuda"), amd=("table", "hip"), cpu=("class", "
 #: routine lanes + the neural-training lanes). These narrower scopes need a --reason.
 SURFACE_SCOPE = "all"
 NARROW_SCOPES = ("routine", "neural-training")
-TABLE = "python/mojolearn/verify_reference/table.json"
+TABLE = "bindings/mojolearn/verify_reference/table.json"
 ADMISSIONS = "bench/results/reference_admissions/"
 #: The env a PTX record needs (tools/identity_box_job_cpu_ptx.sh): REFRESH_<name> on the Mac -> <name> on the pod.
 PTX_ENV = ("PTX_SET_TGZ", "PTX_SET_SHA256", "PTX_SET_COMMIT")

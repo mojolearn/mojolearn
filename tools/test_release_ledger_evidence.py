@@ -151,7 +151,7 @@ class PythonOnlyRefreeze(Base):
                 p.stop()
 
     def test_audit_only_portable_math_change_takes_the_leg_and_launches_no_build(self):
-        out, launched = self.run_builds(["packaging/portable_math/wheel.py", "packaging/portable_math/test_wheel.py"])
+        out, launched = self.run_builds(["bindings/portable_math/wheel.py", "bindings/portable_math/test_wheel.py"])
         self.assertEqual(launched, [])
         self.assertIn("taken from an earlier freeze: cuda-sm_89", out)
         doc = json.loads((self.tmp / "state" / NEW[:12] / "legs" / "cuda-sm_89.admission.json").read_text()) \
@@ -160,12 +160,12 @@ class PythonOnlyRefreeze(Base):
             self.assertIn("no byte is built", doc["because"])
 
     def test_a_compiled_portable_math_input_change_builds(self):
-        _, launched = self.run_builds(["packaging/portable_math/portable_math.c"])
+        _, launched = self.run_builds(["bindings/portable_math/portable_math.c"])
         self.assertEqual([leg.name for leg in launched], ["cuda-sm_89"])
 
     def test_a_binding_identity_change_is_never_neutral(self):
         r = self.release()
-        for p in self.leg_fixture(r, ["packaging/portable_math/wheel.py"]):
+        for p in self.leg_fixture(r, ["bindings/portable_math/wheel.py"]):
             p.start()
         try:
             prior = r.leg_candidates(0, 0, 0, 0)[0][1]["set_identity"]

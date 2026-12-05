@@ -18,7 +18,7 @@ def _mod(name):
 
 
 def _tiny_lm(ml, vocab_size=4, data_schedule=None):
-    """verify's tiny_lm (python/mojolearn/_verify_api_training.py) with a chosen vocabulary: (trainer, shape, ids)."""
+    """verify's tiny_lm (bindings/mojolearn/_verify_api_training.py) with a chosen vocabulary: (trainer, shape, ids)."""
     import numpy as np
     shape = ml.LanguageModelConfig(batch=1, length=2, d_model=4, n_heads=1, n_kv=1, head_dim=4, intermediate=4,
                                    n_layers=1, vocab_size=vocab_size)
@@ -143,7 +143,7 @@ def safetensors_checkpoint(ml, cx):
 
 def parallel_causal_lm(ml, cx):
     """models.ParallelCausalLM(plan, weights, layer_devices=...): the two-layer llama fixture, one owner per layer
-    (two CPU worker owners, as python/mojolearn/tests/test_parallel_causal_lm.py runs it on the CPU)."""
+    (two CPU worker owners, as bindings/mojolearn/tests/test_parallel_causal_lm.py runs it on the CPU)."""
     from mojolearn._causal_lm_fixtures import family_fixture
     cfg, tensors = family_fixture("llama", False)
     models = _mod("models")

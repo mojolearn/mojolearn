@@ -11,7 +11,7 @@ with every difference as a row and each difference's reason.
 
 OUR side is read from the package SOURCE with `ast` (no import, no binary;
 pattern: tools/device_class_table.py): the public names of
-python/mojolearn/__init__.py, each class's `__init__` (through its bases,
+bindings/mojolearn/__init__.py, each class's `__init__` (through its bases,
 resolved per module), the public methods in the class bodies, and the fitted
 attributes listed in the class docstring's ``Attributes`` section (the native
 PACK stores them; the docstring is their documented contract).
@@ -38,7 +38,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, ".."))
-ROOT = os.path.join(REPO, "python", "mojolearn")
+ROOT = os.path.join(REPO, "bindings", "mojolearn")
 DOCS = os.path.join(REPO, "docs", "api")
 SNAPSHOT = os.path.join(DOCS, "sklearn_snapshot.json")
 REASONS = os.path.join(DOCS, "sklearn_twin_reasons.json")

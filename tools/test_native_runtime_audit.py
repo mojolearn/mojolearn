@@ -13,7 +13,7 @@ import unittest
 from unittest.mock import patch
 
 
-PATH = Path(__file__).resolve().parents[1] / "python/mojolearn/_verify_native_runtime.py"
+PATH = Path(__file__).resolve().parents[1] / "bindings/mojolearn/_verify_native_runtime.py"
 SPEC = importlib.util.spec_from_file_location("native_runtime_audit_under_test", PATH)
 AUDIT = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(AUDIT)

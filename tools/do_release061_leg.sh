@@ -81,7 +81,7 @@ fi
 #                                   release-build directory or its OUT dir.
 #   MOJOLEARN_EXPECT_CORE_HOST_SHA256=<64 hex>
 #                                   by hand. It MUST be the staged set copy:
-#                                   on 0.8.14 the unstaged python/mojolearn/
+#                                   on 0.8.14 the unstaged bindings/mojolearn/
 #                                   host/ copy on the pod (a different digest)
 #                                   was used and an MI325X rental was wasted.
 CORE_HOST_SHA=${MOJOLEARN_EXPECT_CORE_HOST_SHA256:-}
@@ -221,14 +221,14 @@ git -C "$REPO" archive --format=tar "$COMMIT" -- . ':!bench/results' ':!verifica
   | gzip > "$TMPD/src.tgz" || die "git archive failed"
 ARCHIVE_BYTES=$(wc -c < "$TMPD/src.tgz" | tr -d ' ')
 # The cap keeps the upload short on the home uplink. 0.8.14's archive was
-# 14.46 MB against the old 15 MiB cap, most of it python/mojolearn, which the
+# 14.46 MB against the old 15 MiB cap, most of it bindings/mojolearn, which the
 # build needs; one leg moved 9.6 MB in 4 s (2026-09-11), so 24 MiB is still
 # well under a minute.
 # 2026-10-08 (0.8.37 rehearsal): the source archive measured 30.5 MB gzipped against the 24 MiB cap after the measurement records were
 # export-ignored. The remaining growth since 0.8.36 is spread over 441 source files (tools +0.8 MB, docs, python, gbdt, core); the cap
 # exists to catch an accidentally archived broad path (tens of MB at once), so it moves to 40 MiB.
 # 2026-11-17 (lane fb14-tool-tests): the archive measured 51.0 MB gzipped (organic growth: experiments/removed
-# tombstone patches 25 MB raw, docs, python/mojolearn); the cap still catches an accidental broad path, so it moves
+# tombstone patches 25 MB raw, docs, bindings/mojolearn); the cap still catches an accidental broad path, so it moves
 # to 64 MiB (about 25 s on the home uplink at the measured 2.4 MB/s).
 [ "$ARCHIVE_BYTES" -lt $((64 * 1024 * 1024)) ] || die "archive is $ARCHIVE_BYTES bytes gzipped, cap 64 MiB"
 ARCHIVE_SHA=$(sha256_of "$TMPD/src.tgz")
@@ -593,8 +593,8 @@ fi
 # The staged AMD copy, recorded for the pack-time compare (pack_wheel.py
 # refuses a host binding that differs across legs; this line says so early).
 # The file serving _mojolearn_core_host: its own file, or the merged host file
-# the set's index names (packaging/linux/merged_layout.py).
-AMD_CORE_HOST=$(python3 "$REPO/packaging/linux/merged_layout.py" member \
+# the set's index names (bindings/linux/merged_layout.py).
+AMD_CORE_HOST=$(python3 "$REPO/bindings/linux/merged_layout.py" member \
   "$OUT/release-build/build/sets/$LEG_VENDOR/$LEG_ARCH/host" _mojolearn_core_host 2>/dev/null) \
   || AMD_CORE_HOST="$OUT/release-build/build/sets/$LEG_VENDOR/$LEG_ARCH/host/_mojolearn_core_host.so"
 if [ "$LEG_MODE" = build ] && [ -f "$AMD_CORE_HOST" ]; then

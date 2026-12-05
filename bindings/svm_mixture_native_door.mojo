@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # LinearSVC `decision_function` and LinearSVR `predict`, one native call
-# each (python/mojolearn/svm.py). (GaussianMixture `sample` left this door,
+# each (bindings/mojolearn/svm.py). (GaussianMixture `sample` left this door,
 # lane typed-core-L4 wave 5b: see the tombstone below.)
 from std.python import Python, PythonObject
 from bindings.admitted_family_door import admit_family

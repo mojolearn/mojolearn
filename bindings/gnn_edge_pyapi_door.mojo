@@ -3,7 +3,7 @@
 # UNPACK of the Session operations of lane gnn-edge-1 (2026-11-29): nn_conv, dmpnn, mesh_block (frontend codes
 # 1300..1302, session codes 300..302; autograd/gnn_edge.mojo). Every argument is read here once, from the caller's
 # own objects, into the session call's handles, integers and floats, in the Python methods' argument order
-# (python/mojolearn/ops.py, the gnn-edge-1 group); the operation itself runs in Mojo (OpsSession._gnn_op). Options
+# (bindings/mojolearn/ops.py, the gnn-edge-1 group); the operation itself runs in Mojo (OpsSession._gnn_op). Options
 # that cannot be honoured are refused by name. Reached only on the ops door's no-match path.
 from std.python import PythonObject
 from bindings.py_scalars import builtin_types

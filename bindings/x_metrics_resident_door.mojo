@@ -89,7 +89,7 @@ def metric_scope_word(context: PythonObject) raises -> Int:
     # The thread's active scope (bindings/arena_scope_door.mojo): the
     # thread-local's dictionary, one slot read, one downcast. A program
     # context connected without the scope keys (none today: every x_metrics
-    # runner context comes from python/mojolearn/_native_arena_prog.py
+    # runner context comes from bindings/mojolearn/_native_arena_prog.py
     # `connect`, or a copy of it) keeps nothing resident.
     var local = py_get(context, "arena_local")
     if local is None:

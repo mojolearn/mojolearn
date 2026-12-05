@@ -19,7 +19,7 @@ X_NEW = data(rows=40, seed=7)[0]
 FAMILIES = [
     ("GradientBoostingRegressor", dict(n_estimators=8, max_depth=3, random_state=0), "r"),
     # GradientBoostingClassifier is binary only ("Exactly two classes are required", its docstring in
-    # python/mojolearn/_gbdt_adapters.py): the two-class target "b".
+    # bindings/mojolearn/_gbdt_adapters.py): the two-class target "b".
     ("GradientBoostingClassifier", dict(n_estimators=8, max_depth=3, random_state=0), "b"),
     ("RandomForestRegressor", dict(n_estimators=6, random_state=0), "r"),
     ("RandomForestClassifier", dict(n_estimators=6, random_state=0), "c"),

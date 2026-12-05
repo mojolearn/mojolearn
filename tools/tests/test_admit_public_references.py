@@ -13,12 +13,12 @@ sys.path.insert(0, str(ROOT / "tools"))
 import wheel_table_repack as W  # noqa: E402
 
 TOOL = ROOT / "tools" / "admit_public_references.py"
-PKG = ROOT / "python" / "mojolearn"
+PKG = ROOT / "bindings" / "mojolearn"
 
 
 def tree(tmp_path):
     """A tree holding just the verifier modules the admission loads (a copy: the tool writes into it)."""
-    dst = tmp_path / "tree" / "python" / "mojolearn"
+    dst = tmp_path / "tree" / "bindings" / "mojolearn"
     dst.mkdir(parents=True)
     for f in list(PKG.glob("_verify*.py")) + list(PKG.glob("_verification*.py")):
         shutil.copy2(f, dst / f.name)
@@ -52,12 +52,12 @@ def run(t, *roots):
 
 def test_nothing_captured_is_owed_and_writes_nothing(tmp_path):
     t = tree(tmp_path)
-    before = (t / "python/mojolearn/_verification_light_reference.py").read_bytes()
+    before = (t / "bindings/mojolearn/_verification_light_reference.py").read_bytes()
     (tmp_path / "caps").mkdir()
     p = run(t, tmp_path / "caps")
     assert p.returncode == 3, p.stderr
     assert "ADMIT-PUBLIC-OWED tape" in p.stdout and "ADMIT-PUBLIC-OWED endpoints" in p.stdout
-    assert (t / "python/mojolearn/_verification_light_reference.py").read_bytes() == before
+    assert (t / "bindings/mojolearn/_verification_light_reference.py").read_bytes() == before
 
 
 def test_stale_fixtures_are_refused(tmp_path):
@@ -82,8 +82,8 @@ def test_three_equal_witnesses_are_admitted_and_a_differing_cpu_side_refused(tmp
     put(caps, "nvidia", "tape-cpu", data["witnesses"]["metal"])
     p = run(t, caps)
     assert p.returncode == 3, p.stderr   # the endpoints are still owed
-    assert "python/mojolearn/_verification_light_reference.py" in p.stdout
-    written = (t / "python/mojolearn/_verification_light_reference.py").read_bytes()
+    assert "bindings/mojolearn/_verification_light_reference.py" in p.stdout
+    written = (t / "bindings/mojolearn/_verification_light_reference.py").read_bytes()
     assert W.reference_module_data("mojolearn/_verification_light_reference.py", written)["witnesses"]
     # one bit moved on the CPU side: refused, nothing written
     bad = json.loads(json.dumps(data["witnesses"]["metal"]))
@@ -96,15 +96,15 @@ def test_three_equal_witnesses_are_admitted_and_a_differing_cpu_side_refused(tmp
     out["sha256"] = hashlib.sha256(bytes(raw)).hexdigest()
     put(caps, "amd", "tape-cpu", bad)
     t2 = tree(tmp_path / "second")
-    before = (t2 / "python/mojolearn/_verification_light_reference.py").read_bytes()
+    before = (t2 / "bindings/mojolearn/_verification_light_reference.py").read_bytes()
     p = run(t2, caps)
     assert p.returncode == 1 and "CPU side" in p.stderr
-    assert (t2 / "python/mojolearn/_verification_light_reference.py").read_bytes() == before
+    assert (t2 / "bindings/mojolearn/_verification_light_reference.py").read_bytes() == before
 
 
 def test_repack_takes_only_data_modules():
     for name in W.REFERENCE_MODULES:
-        assert isinstance(W.reference_module_data(name, (ROOT / "python" / name).read_bytes()), dict)
+        assert isinstance(W.reference_module_data(name, (ROOT / "bindings" / name).read_bytes()), dict)
     with pytest.raises(W.RepackError):
         W.reference_module_data(W.REFERENCE_MODULES[0], b"import os\nDATA = {}\n")
     with pytest.raises(W.RepackError):
@@ -112,7 +112,7 @@ def test_repack_takes_only_data_modules():
 
 
 # THE K-MEANS CARD (lane verify-ships, 2026-12-02): admitted from the apple, nvidia and amd captures, fail closed.
-CARD = "python/mojolearn/reference_cards/kmeans.identical.fp32.v1.card"
+CARD = "bindings/mojolearn/reference_cards/kmeans.identical.fp32.v1.card"
 
 
 def card_tree(tmp_path):

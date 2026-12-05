@@ -3305,7 +3305,7 @@ def op_nc_stats(x: Int, lab: Int, nk: Int, cent: Int, std: Int, dsc: Int, n: Int
 #: default; every vendor and tier since 2026-11-09): LabelPropagation /
 #: LabelSpreading's fit loop over the compact kNN graph as ONE resident op.
 #: Cause: with kernel='knn' `_LabelPropagationBase.fit`
-#: (python/mojolearn/_expansion_neighbors.py) runs the loop in Python, three
+#: (bindings/mojolearn/_expansion_neighbors.py) runs the loop in Python, three
 #: binding calls per iteration: `absdiff_sum` (a one-item serial fold over
 #: n x C on the host), `lp_knn_product` (uploads cols, vals and the
 #: distributions, downloads the product) and `lp_clamp` / `ls_clamp` (upload,

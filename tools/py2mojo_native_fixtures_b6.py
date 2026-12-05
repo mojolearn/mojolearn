@@ -6,13 +6,13 @@ Same scheme as `tools/py2mojo_native_fixtures.py` (its `_put`): raw little-endia
 every array the original test built (same seed, draw order and dtype), every reference the NumPy call it made.
 
     checks/native_tests/fixtures/linalg_numpy/  linalg_numerical.mojo `test_numpy_contract`
-                                                (python/mojolearn/tests/test_linalg_decompositions.py)
+                                                (bindings/mojolearn/tests/test_linalg_decompositions.py)
     checks/native_tests/fixtures/pca_random/    pca_native.mojo `test_pca_randomized_options`
-                                                (python/mojolearn/tests/test_pca_exact_native_owner.py)
+                                                (bindings/mojolearn/tests/test_pca_exact_native_owner.py)
     checks/native_tests/fixtures/xn_svgp/       neighbors_svgp.mojo `test_svgp`
-                                                (python/mojolearn/tests/test_x_neighbors_sanity.py)
+                                                (bindings/mojolearn/tests/test_x_neighbors_sanity.py)
     checks/native_tests/fixtures/xn_louvain/    x_neighbors_graph_check.mojo `test_louvain`
-                                                (python/mojolearn/tests/test_x_neighbors_sanity.py)
+                                                (bindings/mojolearn/tests/test_x_neighbors_sanity.py)
 
 The post-release linear_public_coefficients fixture used NumPy 2.4.4.
 The original sets were generated with numpy 2.5.5 and networkx 3.7 (2026-11-22). Regenerate and repack:

@@ -3,7 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn
 """A MEASUREMENT BUILD'S PACK ON GITHUB (lane fx-pack-offload, 2026-11-19; Andrew: offload the laptop, 16 GB shared
 with other projects). The end of `tools/release.py candidate` (linux-wait's tree checks, linux-assemble and linux-pack:
-packaging/linux/pack_wheel.py --local-version, audit.sh, the directory-entry strip, split_audit) ran on the Mac for the
+bindings/linux/pack_wheel.py --local-version, audit.sh, the directory-entry strip, split_audit) ran on the Mac for the
 base build and every B arm: each set pulled 3.9 GB of leg trees to the laptop, and on 2026-11-19 Docker Desktop died
 under audit.sh ("audit.sh mojolearn-core exited 125", a 502 from the Docker socket). It now runs on a free
 ubuntu-24.04 runner (.github/workflows/candidate-pack.yml), and the Mac downloads only linux/final (130-170 MB a set).

@@ -32,7 +32,7 @@ from core.neighbors_entry_table import (
 )
 
 #: cuVS `DistanceType` values the refusals and the input checks read
-#: (python/mojolearn/neighbors.py `_DIST_LP_UNEXPANDED`, `_DIST_JENSEN_SHANNON`).
+#: (bindings/mojolearn/neighbors.py `_DIST_LP_UNEXPANDED`, `_DIST_JENSEN_SHANNON`).
 comptime KNN_DIST_LP = 9
 comptime KNN_DIST_JS = 15
 #: cuVS `DistanceType.CosineExpanded`: its zero-row refusal reads host query rows.
@@ -104,7 +104,7 @@ def knn_refuse_algorithm(algorithm_repr: String) raises:
 
 #: cuVS `DistanceType` values (`cuvs/distance/distance.h:22-69`), mirrored
 #: from `neighbors/impl/distance/detail/distance_ops.mojo`. The value gaps
-#: are theirs. (Moved from python/mojolearn/neighbors.py `_DIST_*`, lane
+#: are theirs. (Moved from bindings/mojolearn/neighbors.py `_DIST_*`, lane
 #: py-neighbors 2026-11-14: the tables below are the only copy.)
 comptime KNN_DIST_L2_EXPANDED = 0
 comptime KNN_DIST_L2_SQRT_EXPANDED = 1

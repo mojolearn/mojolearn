@@ -249,7 +249,7 @@ def operation_names_msel(mut names: List[String], mut leaves: List[Int]):
 # matched it against a chain of exact and prefix tests, then
 # bindings/family_native.mojo ran about 32 more prefix tests before the
 # family owner. Now a shell reads this table once at import
-# (python/mojolearn/_native_ops.py, door operation "operation_codes") and
+# (bindings/mojolearn/_native_ops.py, door operation "operation_codes") and
 # passes the integer code; the door reads the route, the family route and
 # the name from the table (filled once per process) and calls the owner
 # directly.
@@ -390,24 +390,24 @@ comptime OP_DOOR_COUNT = 7
 
 # THE DOOR SETS OF THE GLUE FAMILIES (lane family-door-1, 2026-11-28; docs/build/HOT_GROUPS.md section 9). The host
 # binding behind each door is connected by the glue of the families whose operations go through that door, at that
-# family's import (python/mojolearn/_native_classical_bridge.py `connect_doors`, one call per family module with the
+# family's import (bindings/mojolearn/_native_classical_bridge.py `connect_doors`, one call per family module with the
 # family's name as a literal), never on a call. Until this lane the first connection context of ANY family connected
 # all seven doors, so every classical lane loaded seven host binaries and tools/lane_select.py charged all seven to
 # every lane. A glue family's set is the doors of the operations its modules pass to `classical_native_call` (the
 # `doors` column above, by name prefix):
 #   "trees"       OP_DOOR_TREES and OP_DOOR_COMPOSITION: the tree-ensemble connection context
-#                 (python/mojolearn/_native_trees_bridge.py) serves the tree ensembles, whose operations are the tree
+#                 (bindings/mojolearn/_native_trees_bridge.py) serves the tree ensembles, whose operations are the tree
 #                 door's, and the estimators that hold a member (Bagging*, AdaBoost*, DART*, Voting*, ...), whose
 #                 operations are the composition door's
 #   "composition" OP_DOOR_COMPOSITION: `load(path)` of every public estimator (`host_archive_load`,
-#                 python/mojolearn/_native_archive_bridge.py), the composition estimators' own modules, and the
-#                 explicit CPU host models and saved-model inference (python/mojolearn/_host_common.py: the host
+#                 bindings/mojolearn/_native_archive_bridge.py), the composition estimators' own modules, and the
+#                 explicit CPU host models and saved-model inference (bindings/mojolearn/_host_common.py: the host
 #                 saved-model block, `host_infer_*`, `archive_infer_*`, `archive_knn_*`, the density operations and
 #                 the archive readers `host_archive_*`). TOMBSTONE (lane untangle-loads-2, 2026-12-02): the glue
 #                 family "host" (OP_DOOR_TREES and OP_DOOR_COMPOSITION) is retired: the host saved-model block left the
 #                 tree door for the composition door, so its set was "composition"'s, and the tree door it added put
 #                 `_mojolearn_runtime_trees_host` into the host model of every family. The tree twins (`host_tree_*`,
-#                 python/mojolearn/_forest_host.py) connect "trees" themselves. Code recoverable at 55f7b25ed1.
+#                 bindings/mojolearn/_forest_host.py) connect "trees" themselves. Code recoverable at 55f7b25ed1.
 #   "kernel"      OP_DOOR_FAMILY: `family_km_*`, `family_svm_*`, `family_svc_*`, `family_gp_*` (and the two context
 #                 forwards `family_msel_*`, `family_mani_*`, which no package module passes through this entry today:
 #                 model selection and manifold call their own hosts' entries)
@@ -417,7 +417,7 @@ comptime OP_DOOR_COUNT = 7
 #   "linalg"      OP_DOOR_LINALG: `family_chol_*`, `family_low_*`, `family_lin_*`, `family_rs_*`, `family_pg_*`
 #   "parallel"    OP_DOOR_PARALLEL: `family_par_public`, `family_par_run` (the drivers run every family's owner
 #                 statically, inside the parallel host)
-#   "family"      every door of a `family_*` operation: what python/mojolearn/_native_family_bridge.py `connect()`
+#   "family"      every door of a `family_*` operation: what bindings/mojolearn/_native_family_bridge.py `connect()`
 #                 connects when its caller names no family (the doors that shared context's operations can reach)
 # A NESTED MEMBER (a meta-estimator, a search, a parallel driver holding an estimator of another family) needs no
 # door of its own in the meta-estimator's set: its operations run natively inside the meta-estimator's host or are

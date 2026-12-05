@@ -47,7 +47,7 @@ def cpu_package(out, host_dir, source=None):
     No product code or installed binaries are edited. A stable directory keeps
     resume provenance stable. Native host files stay at their recorded paths.
     """
-    source = source or ROOT / "python" / "mojolearn"
+    source = source or ROOT / "bindings" / "mojolearn"
     host_dir = Path(host_dir).resolve()
     host_files = list(host_dir.glob("_mojolearn_*_host.so"))
     index = host_dir / "_mojolearn_merged.json"
@@ -225,9 +225,9 @@ def main(argv=None):
     (args.out / "selection.json").write_text(json.dumps(selected, indent=2) + "\n")
     env = dict(os.environ, MOJOLEARN_NUMERIC_MODE="identical")
     # Run this checkout's routing code, even when the interpreter has a wheel.
-    env["PYTHONPATH"] = str(ROOT / "python") + os.pathsep + env.get("PYTHONPATH", "")
+    env["PYTHONPATH"] = str(ROOT / "bindings") + os.pathsep + env.get("PYTHONPATH", "")
     if args.mode == "cpu":
-        host = args.host_dir or os.environ.get("MOJOLEARN_HOST_DIR") or ROOT / "python" / "mojolearn" / "host"
+        host = args.host_dir or os.environ.get("MOJOLEARN_HOST_DIR") or ROOT / "bindings" / "mojolearn" / "host"
         try:
             package_root, host = cpu_package(args.out, host)
         except ValueError as exc:

@@ -3,7 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Lane kmeans-linear-speed (2026-09-17): where the PUBLIC fit's wall time goes.
 
-    PYTHONPATH=<tree>/python python3 tools/kmeans_linear_profile.py \\
+    PYTHONPATH=<tree>/bindings python3 tools/kmeans_linear_profile.py \\
         --data /root/ctd-data --datasets taxi,istella --lanes kmeans,ols,pca --reps 5
 
 Not a timing row. For each (lane, dataset) it runs the public estimator the

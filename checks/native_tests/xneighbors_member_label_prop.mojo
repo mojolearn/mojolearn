@@ -53,7 +53,7 @@ comptime _N = 60
 comptime _D = 3
 comptime _C = 3
 comptime _Q = 17
-comptime _RBF = 2   # python/mojolearn/_expansion_neighbors.py `_KERNELS["rbf"]`
+comptime _RBF = 2   # bindings/mojolearn/_expansion_neighbors.py `_KERNELS["rbf"]`
 
 
 def _route() -> DeviceRoute:

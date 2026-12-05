@@ -80,7 +80,7 @@
 #                        tools/release.py passes the Apple (Metal) column of the
 #                        release, and the CPU column too when it ran one.
 #   --cpu-column FILE    the same as --ref-column FILE (kept for old command lines).
-#   --plugin WHEEL       THE SPLIT LINUX PACKAGES (python/mojolearn/gpu_plugins.py):
+#   --plugin WHEEL       THE SPLIT LINUX PACKAGES (bindings/mojolearn/gpu_plugins.py):
 #                        <wheel> is then the core `mojolearn_core-*` and WHEEL a plugin of
 #                        the same version (mojolearn_nvidia-* or mojolearn_amd-*).
 #                        REPEATABLE, one per plugin, and one of them must be the

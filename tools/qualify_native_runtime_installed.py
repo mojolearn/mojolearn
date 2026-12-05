@@ -121,7 +121,7 @@ TEST_DEPENDENCIES = {
 }
 CPU_RESIDENT_SKIP = "the CPU binding has no resident tensor pool"
 #: The skip reason of the x_prep word-store tests (`_real()` of
-#: python/mojolearn/tests/test_device_cache_native_state.py).
+#: bindings/mojolearn/tests/test_device_cache_native_state.py).
 CPU_WORD_STORE_SKIP = "real word-store slots require a GPU package; explicitly excluded from CPU selection"
 #: Whole files whose every case needs the x_prep word store (arena unit E,
 #: 2026-11-21): on CPU each case must skip with exactly this reason.
@@ -496,7 +496,7 @@ def source_match(source, commit, wheels, payload, git_root=None):
     # (tools/generated_wheel_members.py); anything else refuses by name.
     tracked = set(filter(None, subprocess.check_output(
         ["git", "-C", str(git_root), "ls-tree", "-r", "-z", "--full-tree", "--name-only",
-         commit, "--", "python/mojolearn"]).decode().split("\0")))
+         commit, "--", "bindings/mojolearn"]).decode().split("\0")))
     generated = _generated_wheel_members()
     matched = {}
     for member, row in payload.items():
@@ -516,17 +516,17 @@ def source_match(source, commit, wheels, payload, git_root=None):
                     + member + " (" + origin + ")")
             matched[member] = row["sha256"]
             continue
-        require("python/" + member in tracked,
-                "wheel Python member " + member + " is neither tracked under python/ at " + commit
+        require("bindings/" + member in tracked,
+                "wheel Python member " + member + " is neither tracked under bindings/ at " + commit
                 + " nor a generated member in tools/generated_wheel_members.py")
         if member == VERSION_MEMBER:
-            blob = subprocess.check_output(["git", "-C", str(git_root), "show", commit + ":python/" + member])
+            blob = subprocess.check_output(["git", "-C", str(git_root), "show", commit + ":bindings/" + member])
             with zipfile.ZipFile(row["wheel"]) as archive:
                 shipped = archive.read(member)
             if hashlib.sha256(shipped).hexdigest() != hashlib.sha256(blob).hexdigest():
                 # gate-soft-1 (2026-12-01): a measurement build (tools/release.py candidate) ships _version.py
                 # with only its __version__ line set to the local <X.Y.Z>.devN+<commit12> version
-                # (packaging/linux/pack_wheel.py candidate_version_py); every unit failed "wheel/source Python
+                # (bindings/linux/pack_wheel.py candidate_version_py); every unit failed "wheel/source Python
                 # mismatch: mojolearn/_version.py" on f2929bd12ddd (AMD gate, CPU GitHub checks). That member
                 # is proved by rebuilding it from the committed blob with the wheel's version, nothing looser.
                 expected = candidate_version_member(blob, shipped, commit)
@@ -535,24 +535,24 @@ def source_match(source, commit, wheels, payload, git_root=None):
             require(hashlib.sha256(shipped).hexdigest() == row["sha256"], "wheel/source Python mismatch: " + member)
             matched[member] = row["sha256"]
             continue
-        path = source / "python" / member
+        path = source / "bindings" / member
         if path.is_file():
             require(digest(path) == row["sha256"], "wheel/source Python mismatch: " + member)
-        blob = subprocess.check_output(["git", "-C", str(git_root), "show", commit + ":python/" + member])
+        blob = subprocess.check_output(["git", "-C", str(git_root), "show", commit + ":bindings/" + member])
         require(hashlib.sha256(blob).hexdigest() == row["sha256"], "uncommitted package source: " + member)
         matched[member] = row["sha256"]
     return matched
 
 
 VERSION_MEMBER = "mojolearn/_version.py"
-#: packaging/linux/pack_wheel.py LOCAL_VERSION_RE: the candidate's local version (PyPI refuses it).
+#: bindings/linux/pack_wheel.py LOCAL_VERSION_RE: the candidate's local version (PyPI refuses it).
 CANDIDATE_VERSION_RE = re.compile(r"\d+\.\d+\.\d+\.dev\d+\+([0-9a-f]{12})(\.[a-z0-9]+)*")
 VERSION_LINE_RE = re.compile(r'^__version__ = "([^"]*)"$', re.M)
 
 
 def candidate_version_member(committed_blob, shipped, commit):
     """The committed _version.py with its one __version__ line set to the shipped local version, exactly as
-    packaging/linux/pack_wheel.py candidate_version_py writes it; the local version must name `commit`."""
+    bindings/linux/pack_wheel.py candidate_version_py writes it; the local version must name `commit`."""
     text, shipped_text = committed_blob.decode(), shipped.decode()
     committed, local = VERSION_LINE_RE.findall(text), VERSION_LINE_RE.findall(shipped_text)
     require(len(committed) == 1 and len(local) == 1, "_version.py must hold one __version__ line")
@@ -1312,7 +1312,7 @@ def unit_workers(count, *, jobs=None, env=None, cores=None, free=None, per_unit=
 
 def busy_cores_sample(window=5.0):
     """Busy cores of this allocation now: its CPU time over WINDOW seconds (release_measurement_smoke.cpu_jiffies,
-    the pod's own cgroup counter through python/mojolearn/_allocation.py; rel-fix-3: it was the host's /proc/stat);
+    the pod's own cgroup counter through bindings/mojolearn/_allocation.py; rel-fix-3: it was the host's /proc/stat);
     elsewhere (macOS) the summed %CPU of every process from ps. None when neither can be read."""
     import release_measurement_smoke as smoke
     before = smoke.cpu_jiffies()
@@ -1617,8 +1617,8 @@ def freeze_committed_tests(git_root, revision, destination):
                                       revision + '^{commit}'], text=True).strip()
     require(actual == revision, 'test source does not name that commit')
     tree = subprocess.check_output(['git', '-C', str(git_root), 'ls-tree', '-r', '-z',
-                                    revision, '--', 'python/mojolearn/tests'])
-    prefix = 'python/mojolearn/tests/'
+                                    revision, '--', 'bindings/mojolearn/tests'])
+    prefix = 'bindings/mojolearn/tests/'
     rows = []
     for record in tree.split(b'\0'):
         if not record:
@@ -1718,7 +1718,7 @@ def main():
             wheels = [retained / path.name for path in wheels]
         if args.installed_site:
             require(sys.platform.startswith("linux"), "qualification assembly is Linux only; supply existing Mac wheels")
-            command = [args.python, str(source / "packaging/linux/qualification_wheels.py"),
+            command = [args.python, str(source / "bindings/linux/qualification_wheels.py"),
                        "--source-root", str(source), "--source-commit", args.source_commit,
                        "--installed-site", str(args.installed_site.resolve()), "--out", str(out / "wheels")]
             if args.native_overlay:

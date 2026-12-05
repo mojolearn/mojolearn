@@ -5,7 +5,7 @@ for a reason. `bench/results/` holds boards and measurements only.
 
 | What | Where | Who reads or writes it |
 |---|---|---|
-| What `python -m mojolearn verify` ships | `python/mojolearn/verify_reference/` (unchanged) | the wheel packers copy it; verify opens it from the installed package |
+| What `python -m mojolearn verify` ships | `bindings/mojolearn/verify_reference/` (unchanged) | the wheel packers copy it; verify opens it from the installed package |
 | The recorded identity columns (the verify table's inputs, `INDEX.tsv` beside them) | `verification/records/identity/` | read: `_verify_reference.repository_record_paths` (`verify --all --emit-reference`, maintainer path), `tools/identity_columns.py`, `verify_surface_index.py`, `part_set_census.py`, the release identity tools; written: `tools/admit_identity_columns.sh`, `tools/retain_run_summary.py`, `tools/gap_column_leg.sh`; the wheel packers copy `host_surface.TRAINING_GPU_COLUMNS` and `GBDT_CTR_MODELS_DIR` from here |
 | Recorded classical host columns and saved models | `verification/records/classical_host/` | `tools/classical_host_gate.py` (`host_surface.CLASSICAL_GPU_COLUMNS`), `cpu-identity-gate.yml`, `test_host_surface.py`; two files are rows of `verification/records/CELLS_INDEX.tsv` |
 | Recorded forest / GBDT host fixtures | `verification/records/forest_host/` | `tools/forest_host_gate.py`, `forest-host-gate.yml`, `cpu-identity-gate.yml` (`host_surface.FOREST_RECORDED_ROOT`) |

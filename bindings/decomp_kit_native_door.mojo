@@ -6,7 +6,7 @@
 # read once), the borrowed inputs a door adds (DecompDoor, decomp_door_*),
 # PACK's fresh public Arrays (decomp_kit_publish / decomp_kit_out_shape; the
 # copy itself is the kit's `DKit.copy_out`) and the read-only rule.
-# The RUN half, python/mojolearn/_expansion_decomp.py's `_Kit` / `_M` with no
+# The RUN half, bindings/mojolearn/_expansion_decomp.py's `_Kit` / `_M` with no
 # Python, is core/decomp_kit_run.mojo (DKit).
 from core.mode_answer import MODE_FAMILY_DECOMP_KIT, answer_mode_word
 from std.python import Python, PythonObject
@@ -169,7 +169,7 @@ def decomp_entries_routed(model: PythonObject, fields: PythonObject, mode_value:
     var entries = PythonObject(None)
     if decomp_route_on_cpu_image(device, context):
         # The CPU image beside the device set
-        # (python/mojolearn/_native_decomp_kit_bridge.py `_connect_cpu_image`).
+        # (bindings/mojolearn/_native_decomp_kit_bridge.py `_connect_cpu_image`).
         # Connected at the first device="cpu" admission (lane fx-leftovers
         # item 4: no longer at import); an estimator restored without
         # construction connects it here, once, at its first route.

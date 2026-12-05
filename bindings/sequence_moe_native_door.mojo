@@ -315,7 +315,7 @@ def _initialize(fields: PythonObject, values: PythonObject, mode: PythonObject, 
     # are (neural_block_public_door.mojo). Before, its only public fitted
     # fields were a backward's gradients, so `digest_` refused until a
     # backward ran (lane covn-digest, 2026-12-01; rows in
-    # python/mojolearn/_digest_rows_neural.py).
+    # bindings/mojolearn/_digest_rows_neural.py).
     py_setitem(fresh, "_mojolearn_fitted", PythonObject(True))
     _ = py_call(fields.update, fresh)
     return PythonObject(None)

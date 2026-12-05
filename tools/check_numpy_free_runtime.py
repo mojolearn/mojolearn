@@ -2,7 +2,7 @@
 """Run GPU RF/ET, linear, scoring and scaler smoke checks with NumPy imports blocked.
 
 Run with an installed package (no PYTHONPATH) for wheel qualification, or
-PYTHONPATH=python for a source-tree correctness check. Requires a GPU and
+PYTHONPATH=bindings for a source-tree correctness check. Requires a GPU and
 current native bindings. This is deliberately not a performance benchmark.
 """
 import argparse, importlib.abc, importlib.metadata, pathlib, sys, json, re

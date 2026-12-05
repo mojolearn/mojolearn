@@ -4,7 +4,7 @@
 Same storage as `tools/py2mojo_native_fixtures.py` (raw little-endian words, matrices row-major); every array is
 the one the original test built (same seed, draw order and dtype). The originating test is named beside each set.
 
-    checks/native_tests/fixtures/meta_vote/   trees_meta_vote.mojo  (python/mojolearn/tests/test_meta_members_native.py
+    checks/native_tests/fixtures/meta_vote/   trees_meta_vote.mojo  (bindings/mojolearn/tests/test_meta_members_native.py
                                               `_clf`: test_hard_vote_of_forest_members_matches_their_predictions,
                                               test_soft_vote_is_the_weighted_mean_of_member_probabilities;
                                               lane bm-meta-2: sk-scores.f64, test_x_trees_sanity.py

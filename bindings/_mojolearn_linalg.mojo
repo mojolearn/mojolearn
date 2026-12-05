@@ -507,7 +507,7 @@ def from_f16_binding(
 # THE ADDRESS AND PARAM CONTRACTS BELOW ARE THE HOST BINDING'S, WORD FOR
 # WORD. `bindings/_mojolearn_linalg_host.mojo` carries the same three names
 # over `decomposition/host/linalg_public.mojo`, and
-# `python/mojolearn/_linalg_impl.py` calls whichever of the two this install
+# `bindings/mojolearn/_linalg_impl.py` calls whichever of the two this install
 # has: the device binding on a GPU box, the host binding on a CPU-only one,
 # through ONE `_door()` and under ONE set of public names. The two
 # signatures must therefore stay identical -- a caller cannot see which

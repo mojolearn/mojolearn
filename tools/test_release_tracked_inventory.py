@@ -2,8 +2,8 @@
 
 A throwaway git repository stands in for the Mac checkout. Ignored generated
 files (portable-math-build.json, the ignored identity copies under
-python/mojolearn/, tokenizer/impl/unicode_table_generated.mojo) and a change
-under python/mojolearn/tests/ must not refuse a launch or a pack; an
+bindings/mojolearn/, tokenizer/impl/unicode_table_generated.mojo) and a change
+under bindings/mojolearn/tests/ must not refuse a launch or a pack; an
 uncommitted edit to a tracked, shipped file must. File-only, no build.
 """
 import importlib.util
@@ -15,7 +15,7 @@ import unittest
 import check_linux_release_qualification as gate
 
 ROOT = Path(__file__).resolve().parent.parent
-_spec = importlib.util.spec_from_file_location('pack_wheel_tracked', ROOT / 'packaging/linux/pack_wheel.py')
+_spec = importlib.util.spec_from_file_location('pack_wheel_tracked', ROOT / 'bindings/linux/pack_wheel.py')
 packer = importlib.util.module_from_spec(_spec)
 try:
     _spec.loader.exec_module(packer)
@@ -28,8 +28,8 @@ except SystemExit as exc:
 
 IGNORED = {
     'portable-math-build.json': '{"local": true}\n',
-    'python/mojolearn/_identity_break.py': 'ignored copy\n',
-    'python/mojolearn/_identity_trace_diff.py': 'ignored copy\n',
+    'bindings/mojolearn/_identity_break.py': 'ignored copy\n',
+    'bindings/mojolearn/_identity_trace_diff.py': 'ignored copy\n',
     'tokenizer/impl/unicode_table_generated.mojo': '# generated\n',
 }
 
@@ -54,8 +54,8 @@ class TrackedReleaseInventory(unittest.TestCase):
         files = {
             'bindings/build_x.sh': 'echo build\n',
             'kernels/k.mojo': 'fn f(): pass\n',
-            'python/mojolearn/api.py': 'VALUE = 1\n',
-            'python/mojolearn/tests/test_api.py': 'assert True\n',
+            'bindings/mojolearn/api.py': 'VALUE = 1\n',
+            'bindings/mojolearn/tests/test_api.py': 'assert True\n',
             'pixi.toml': '[project]\n',
             '.gitignore': '\n'.join(IGNORED) + '\n',
         }
@@ -81,14 +81,14 @@ class TrackedReleaseInventory(unittest.TestCase):
 
     def test_tests_are_not_build_input(self):
         listed = {rel for rel, _ in self.proof_inventory}
-        self.assertIn('python/mojolearn/api.py', listed)
-        self.assertNotIn('python/mojolearn/tests/test_api.py', listed)
+        self.assertIn('bindings/mojolearn/api.py', listed)
+        self.assertNotIn('bindings/mojolearn/tests/test_api.py', listed)
 
     def test_ignored_files_and_test_edits_do_not_refuse(self):
         self.assertEqual(git(self.repo, 'status', '--porcelain', '--untracked-files=no'), '')
         # The old whole-tree walk counted the ignored files; that was the trip.
         self.assertNotEqual(gate.native_inventory(self.repo), self.proof_inventory)
-        (self.repo / 'python/mojolearn/tests/test_api.py').write_text('assert 1 == 1\n')
+        (self.repo / 'bindings/mojolearn/tests/test_api.py').write_text('assert 1 == 1\n')
         self.assertTrue(launch_gate(self.archive, self.repo))
         self.assertEqual(gate.tracked_native_inventory(self.repo), self.proof_inventory)
         # The packer's check: every proof entry against the current checkout.
@@ -96,7 +96,7 @@ class TrackedReleaseInventory(unittest.TestCase):
             self.assertEqual(gate.digest_file(self.repo / rel), digest)
 
     def test_edit_to_tracked_shipped_file_refuses(self):
-        (self.repo / 'python/mojolearn/api.py').write_text('VALUE = 2\n')
+        (self.repo / 'bindings/mojolearn/api.py').write_text('VALUE = 2\n')
         self.assertFalse(launch_gate(self.archive, self.repo))
         self.assertNotEqual(gate.tracked_native_inventory(self.repo), self.proof_inventory)
 
@@ -110,21 +110,21 @@ class TrackedReleaseInventory(unittest.TestCase):
         self.assertFalse(launch_gate(self.archive, self.repo))
 
     def test_packer_binds_shipped_python_to_the_commit(self):
-        entries = {'mojolearn/api.py': self.repo / 'python/mojolearn/api.py',
+        entries = {'mojolearn/api.py': self.repo / 'bindings/mojolearn/api.py',
                    'mojolearn/data.json': self.repo / 'portable-math-build.json'}
         packer.require_shipped_python_at_commit(entries, self.commit, self.repo)
-        (self.repo / 'python/mojolearn/api.py').write_text('VALUE = 3\n')
+        (self.repo / 'bindings/mojolearn/api.py').write_text('VALUE = 3\n')
         with self.assertRaises(SystemExit):
             packer.require_shipped_python_at_commit(entries, self.commit, self.repo)
-        git(self.repo, 'checkout', '--', 'python/mojolearn/api.py')
+        git(self.repo, 'checkout', '--', 'bindings/mojolearn/api.py')
         # An ignored module in a packaged directory would ship; it is refused.
-        entries['mojolearn/_identity_break.py'] = self.repo / 'python/mojolearn/_identity_break.py'
+        entries['mojolearn/_identity_break.py'] = self.repo / 'bindings/mojolearn/_identity_break.py'
         with self.assertRaises(SystemExit):
             packer.require_shipped_python_at_commit(entries, self.commit, self.repo)
 
     def test_shell_copy_of_the_snapshot_excludes_tests(self):
         text = (ROOT / 'tools/linux_surface_qualification.sh').read_text()
-        self.assertIn("if rel.startswith('python/mojolearn/tests/'):", text)
+        self.assertIn("if rel.startswith('bindings/mojolearn/tests/'):", text)
 
 
 if __name__ == '__main__':

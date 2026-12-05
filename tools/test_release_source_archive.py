@@ -15,12 +15,12 @@ class ReleaseSourceArchiveTest(unittest.TestCase):
         script = (ROOT / 'tools/gemm_remote_leg.sh').read_text()
         function = script.split('leg_git_archive() {', 1)[1].split('\nleg_public_source_fetch()', 1)[0]
         shell = 'NVIDIA_CAMPAIGN=7\nPAYLOAD=mamba\nleg_git_archive() {' + function + '\nleg_git_archive HEAD\n'
-        wanted = {'packaging/portable_math/stage.py',
-                  'packaging/portable_math/portable_math.c',
-                  'packaging/portable_math/powers_of_ten.h',
-                  'packaging/linux/stage_libs.py', 'core/kernel.mojo'}
-        excluded = {'packaging/portable_math/results/old.c',
-                    'packaging/portable_math/helper.so', 'bench/results/large.bin'}
+        wanted = {'bindings/portable_math/stage.py',
+                  'bindings/portable_math/portable_math.c',
+                  'bindings/portable_math/powers_of_ten.h',
+                  'bindings/linux/stage_libs.py', 'core/kernel.mojo'}
+        excluded = {'bindings/portable_math/results/old.c',
+                    'bindings/portable_math/helper.so', 'bench/results/large.bin'}
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             subprocess.run(['git', 'init', '-q', str(root)], check=True)

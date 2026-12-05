@@ -259,7 +259,7 @@ def identity_companions(path, record):
 
 def index_identity(root, paths):
     """Give retained columns their rows in the record index the verify table
-    reads (verification/records/identity/INDEX.tsv; python/mojolearn/
+    reads (verification/records/identity/INDEX.tsv; bindings/mojolearn/
     _verify_reference.py repository_record_paths reads ONLY listed files,
     2026-11-21 lane tree-readers). Idempotent; a file that is not
     column-shaped gets no row. A checkout with no index is given one only when
@@ -267,9 +267,9 @@ def index_identity(root, paths):
     one-row table."""
     import importlib.util
     root = Path(root)
-    source = root / 'python/mojolearn/_verify_reference.py'
+    source = root / 'bindings/mojolearn/_verify_reference.py'
     if not source.is_file():
-        source = ROOT / 'python/mojolearn/_verify_reference.py'
+        source = ROOT / 'bindings/mojolearn/_verify_reference.py'
     spec = importlib.util.spec_from_file_location('_retain_vref', source)
     v = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(v)

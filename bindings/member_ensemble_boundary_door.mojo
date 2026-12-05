@@ -5355,7 +5355,7 @@ def _metrics_prog_context(context: PythonObject) raises -> PythonObject:
     var prog_context = py_get(context, nk[].k_family_metrics_prog_context)
     if prog_context is None:
         # Lane w3f3-a: no import here. Model selection's import connects the metrics runner
-        # (python/mojolearn/_families.py DEPENDS["model_selection"] -> `_expansion_metrics`); the
+        # (bindings/mojolearn/_families.py DEPENDS["model_selection"] -> `_expansion_metrics`); the
         # importlib call that stood here could never run (no importlib connection existed).
         raise Error("ImportError: mojolearn: the metrics runner is not connected to model selection "
                     + "(family_metrics_prog_context); import mojolearn.metrics first")

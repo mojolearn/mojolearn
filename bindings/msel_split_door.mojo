@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# The splitters of python/mojolearn/model_selection.py, natively (lane
+# The splitters of bindings/mojolearn/model_selection.py, natively (lane
 # mcb2-msel): the default folds (`_native_default_folds`), every
 # splitter's `split` and `get_n_splits`, `check_cv` and
 # `train_test_split`. Each split makes the same helper calls the Python
@@ -324,7 +324,7 @@ def msel_splitter_initialize(model: PythonObject, args: PythonObject,
     # words whatever the other arguments are (PredefinedSplit(None,
     # device="tpu") refused the fold labels first). Stored always, None
     # included, as the estimators store it: get_params returns it, clone and
-    # pickle carry it (python/mojolearn/tests/test_device_parameter.py, the
+    # pickle carry it (bindings/mojolearn/tests/test_device_parameter.py, the
     # shared contract of b9795dbe2d). Before: stored only when given.
     var device = PythonObject(None)
     if kind != "iterable":

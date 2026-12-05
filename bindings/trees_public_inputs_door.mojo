@@ -12,7 +12,7 @@
 # No Python function runs here: inputs are read through the buffer protocol
 # and the Array slots, outputs are mojolearn Arrays assembled from their
 # slots (classical_wrap_array), and the only callables invoked are compiled
-# entry points connected at import (python/mojolearn/_native_trees_bridge.py)
+# entry points connected at import (bindings/mojolearn/_native_trees_bridge.py)
 # and C builtins.
 from std.ffi import c_int
 from std.memory import bitcast

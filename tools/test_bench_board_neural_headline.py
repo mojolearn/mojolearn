@@ -110,7 +110,7 @@ def test_stored_hash_rule_leaves_numeric_quality_and_unequal_hashes():
 
 def test_missing_host_bindings_reads_both_refusals(tmp_path):
     log = tmp_path / "host.log"
-    log.write_text("Traceback ...\nImportError: mojolearn: /root/t/python/mojolearn/host/_mojolearn_x_cnn_host.so "
+    log.write_text("Traceback ...\nImportError: mojolearn: /root/t/bindings/mojolearn/host/_mojolearn_x_cnn_host.so "
                    "is not built. Build it with bindings/build_x_cnn_host.sh\n"
                    "ImportError: mojolearn: no CPU implementation of _mojolearn_linalg.matmul yet; see "
                    "SUPPORT_MATRIX.md (no host binding covers _mojolearn_linalg; host bindings built here: none)\n")

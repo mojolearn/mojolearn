@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class ModeMetadataConnection(unittest.TestCase):
     def test_repaired_entrypoints_are_one_native_call(self):
-        tree = ast.parse((ROOT / 'python/mojolearn/_mode.py').read_text())
+        tree = ast.parse((ROOT / 'bindings/mojolearn/_mode.py').read_text())
         methods = {}
         for node in ast.walk(tree):
             if isinstance(node, ast.FunctionDef) and node.name in ('is_fitted', '__sklearn_is_fitted__', 'numeric_mode_used', 'vendor_used'):
@@ -25,12 +25,12 @@ class ModeMetadataConnection(unittest.TestCase):
             self.assertEqual(ast.unparse(body[0].value.func), '_MODE_METADATA')
 
     def test_registered_route_classes_exist_in_their_source_modules(self):
-        tree = ast.parse((ROOT / 'python/mojolearn/_native_mode_metadata.py').read_text())
+        tree = ast.parse((ROOT / 'bindings/mojolearn/_native_mode_metadata.py').read_text())
         known = next(n.value for n in ast.walk(tree) if isinstance(n, ast.Assign)
                      and any(isinstance(t, ast.Name) and t.id == 'known' for t in n.targets))
         for key in known.keys:
             module, name, method = ast.unparse(key).split('.')
-            source = ast.parse((ROOT / 'python/mojolearn' / (module + '.py')).read_text())
+            source = ast.parse((ROOT / 'bindings/mojolearn' / (module + '.py')).read_text())
             cls = next((n for n in source.body if isinstance(n, ast.ClassDef) and n.name == name), None)
             self.assertIsNotNone(cls, (module, name))
             self.assertTrue(any(isinstance(n, ast.FunctionDef) and n.name == method for n in cls.body))
@@ -73,7 +73,7 @@ class ModeMetadataConnection(unittest.TestCase):
         package._backend.binding = lambda name, mode: binary
         package._backend._vendor_fn = lambda name: 'metrics_vendor'
         namespace = {'__name__': package.__name__ + '._native_mode_metadata', '__package__': package.__name__}
-        exec(compile((ROOT / 'python/mojolearn/_native_mode_metadata.py').read_text(), 'connector', 'exec'), namespace)
+        exec(compile((ROOT / 'bindings/mojolearn/_native_mode_metadata.py').read_text(), 'connector', 'exec'), namespace)
         with patch.dict(sys.modules, modules):
             for getter in ('metrics_numeric_mode', 'umap_numeric_mode'):
                 with self.subTest(getter=getter):

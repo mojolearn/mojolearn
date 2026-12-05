@@ -12,7 +12,7 @@ import argparse, hashlib, os, sys, time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "python"))
+sys.path.insert(0, str(ROOT / "bindings"))
 import numpy as np  # noqa: E402
 import mojolearn as ml  # noqa: E402
 from mojolearn import model_selection as ms  # noqa: E402

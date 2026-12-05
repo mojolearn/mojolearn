@@ -73,7 +73,7 @@ from autograd.nn_optim_ops import (
 from checks.numerics import identical_pow64
 
 # ---------------------------------------------------------------- codes (this lane's group)
-#: Sequential optimizer codes (python/mojolearn/_x_sequence_model.py _OPT): rmsprop and adagrad are
+#: Sequential optimizer codes (bindings/mojolearn/_x_sequence_model.py _OPT): rmsprop and adagrad are
 #: op_opt's own kinds; lamb runs lamb_core (no op_opt kind; 10 is clear of sequence/ops.mojo OPT_* 0..9)
 comptime NN_OPT_RMSPROP = OPT_RMSPROP
 comptime NN_OPT_ADAGRAD = OPT_ADAGRAD

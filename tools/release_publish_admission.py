@@ -145,7 +145,7 @@ def wheel_identity(path, version, source, configuration):
             actual = {r for r in requires if "extra==" not in r}
             if actual != expected:
                 raise ValueError("file-free mojolearn must pin exactly the qualified core and both vendors")
-            # Extras only forward to the core (packaging/linux/pack_wheel.py meta_project).
+            # Extras only forward to the core (bindings/linux/pack_wheel.py meta_project).
             extras = set(metadata.get_all("Provides-Extra", []))
             forwarded = {r for r in requires if "extra==" in r}
             if (extras - {"numpy", "verify", "torch", "anndata", "medimage"}

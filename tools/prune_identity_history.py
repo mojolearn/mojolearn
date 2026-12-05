@@ -17,7 +17,7 @@ A dated directory (a top-level entry of identity_break whose name starts with
 YYYY-MM-DD) is KEPT when any of these holds; otherwise it is PRUNE:
 
   table     a record of the admitted table (the shipped
-            python/mojolearn/verify_reference/table.json, and any table-shaped
+            bindings/mojolearn/verify_reference/table.json, and any table-shaped
             JSON under bench/results/release_evidence/) cites a file in it;
             the table regeneration (admit_identity_columns.sh) reads these;
   evidence  a file under bench/results/release_evidence/ names it;
@@ -55,7 +55,7 @@ HERE = Path(__file__).resolve().parent
 DEFAULT_ROOT = HERE.parent
 REL_BREAK = "verification/records/identity"
 REL_EVIDENCE = "bench/results/release_evidence"
-REL_TABLE = "python/mojolearn/verify_reference/table.json"
+REL_TABLE = "bindings/mojolearn/verify_reference/table.json"
 REL_DOCS_TSV = "docs/identity_history_pruned.tsv"
 DATED = re.compile(r"^\d{4}-\d{2}-\d{2}")
 # A token that may be a dated directory name; trailing dots are trimmed.
@@ -89,7 +89,7 @@ def _fallback_device_class(vendor, filename):
 
 def class_function(root):
     """The tree's own record_device_class (pure stdlib module), else the fallback."""
-    path = Path(root) / "python" / "mojolearn" / "_verify_reference.py"
+    path = Path(root) / "bindings" / "mojolearn" / "_verify_reference.py"
     if path.is_file():
         try:
             spec = importlib.util.spec_from_file_location("_prune_verify_reference", path)
@@ -378,9 +378,9 @@ def apply(root, today):
     # The tree's own index reader; a tree without one (an older checkout, the
     # test fixture) is read with this checkout's, as tools/retain_run_summary.py
     # does. Loading a missing file failed the whole prune after `git rm`.
-    vref_source = root / "python/mojolearn/_verify_reference.py"
+    vref_source = root / "bindings/mojolearn/_verify_reference.py"
     if not vref_source.is_file():
-        vref_source = Path(__file__).resolve().parents[1] / "python/mojolearn/_verify_reference.py"
+        vref_source = Path(__file__).resolve().parents[1] / "bindings/mojolearn/_verify_reference.py"
     spec = importlib.util.spec_from_file_location("_prune_vref", vref_source)
     vref = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(vref)

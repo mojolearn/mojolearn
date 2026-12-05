@@ -35,7 +35,7 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, "..", "..", "python"))
+sys.path.insert(0, os.path.join(HERE, "..", "..", "bindings"))
 sys.path.insert(0, os.path.join(HERE, "..", "lowbit_blocks"))
 
 WANT_FIXED15 = "d37c2ea81d13743a"

@@ -39,9 +39,9 @@ core/archive_unicode_names_generated.mojo
 
 # the upper tiers' binary sets (MOJOLEARN_NUMERIC_MODE=<tier> bash bindings/build_*.sh);
 # built per machine, never committed.
-python/mojolearn/identical/
+bindings/mojolearn/identical/
 # Immutable development host groups; never part of release package-data globs.
-python/mojolearn/host/.development/
+bindings/mojolearn/host/.development/
 
 # E1/E2/E3 leg artifacts: the saved models are reproducible from the cells (tools/e1_traced_fit.py, e2_matrix_fit.py) and are not committed
 bench/results/e1/*/*.model.npz
@@ -57,7 +57,7 @@ catboost_info/
 # Dry-run leg output is not a record.
 bench/results/e1g/*-dryrun/
 
-# the Linux wheel legs' fetched binary sets (packaging/linux/leg.sh). The
+# the Linux wheel legs' fetched binary sets (bindings/linux/leg.sh). The
 # manifests, sizes, gate JSON and logs beside them ARE committed; the
 # binaries and the packed wheels are build outputs of a rented box.
 bench/results/wheels/*/wheels/sets/*/
@@ -148,7 +148,7 @@ bench/results/e1g/*/remote/tools-venv/
 /bench/results/resume/2026-09-07-root-mlp-amd/run1/remote/training-validation/train-gradient-capture
 
 # Which sources each built binding came from (tools/binding_stamps.py)
-python/.binding-stamps/
+bindings/.binding-stamps/
 
 # Working notes stay local: lane progress, handoffs, takeovers, plans and
 # session diaries are never part of the public repository.

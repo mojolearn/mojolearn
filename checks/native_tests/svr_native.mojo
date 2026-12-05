@@ -226,7 +226,7 @@ def test_svr_native() raises:
 
 
 # ---- refit (lane py2mojo-D6, 2026-11-22) ----
-# Ported from python/mojolearn/tests/test_svr_native_transport_boundary.py
+# Ported from bindings/mojolearn/tests/test_svr_native_transport_boundary.py
 # `test_svr_refit_drops_previous_prepared_generation`: SVR(kernel='linear', C=2, epsilon=0.1, tol=1e-6,
 # max_iter=10000) fitted on [[-1, 0], [1, 0]] with y [-1, 1], then refitted in the SAME fit plan (the estimator's
 # storage) with y [-2, 2]: the second predictions are the second fit's, [-1.9, 1.9], never the first's [-0.9, 0.9]

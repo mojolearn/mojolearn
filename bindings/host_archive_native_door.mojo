@@ -2466,7 +2466,7 @@ def host_archive_select_pack(path: PythonObject, context: PythonObject, requeste
     var classes = py_get(formats, fmt)
     if classes is None:
         # No registered schema. The public loaders load every family's host
-        # module before their first call (python/mojolearn/_host_common.py
+        # module before their first call (bindings/mojolearn/_host_common.py
         # `__getattr__`, lane vsmoke-fix-b 2026-11-28), so this is a tag no
         # family registers; a class's own `load` reaches it for a file of an
         # unloaded family. Nothing is decided in Python from this refusal.

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# THE DOOR OF python/mojolearn/portfolio.py (lane nf-portfolio-rsf, 2026-12-01): min_variance, mean_variance,
+# THE DOOR OF bindings/mojolearn/portfolio.py (lane nf-portfolio-rsf, 2026-12-01): min_variance, mean_variance,
 # max_sharpe and risk_parity, ONE native call each: `x_portfolio_call(op, args, context)`, compiled into both
 # portfolio bindings (`_mojolearn_x_portfolio`, `_mojolearn_x_portfolio_host`). portfolio.py connects the entry once,
 # at import, and passes an operation code (`PF_DOOR_*` below, literals there). The codes belong to this door alone.
@@ -52,7 +52,7 @@ from portfolio.door_run import (
     pf_status_text, pf_info_code, pf_info_iters, pf_info_word, pf_info_row,
 )
 
-# The operation codes python/mojolearn/portfolio.py passes (literals there, in this order).
+# The operation codes bindings/mojolearn/portfolio.py passes (literals there, in this order).
 comptime PF_DOOR_MIN_VARIANCE = 1
 comptime PF_DOOR_MEAN_VARIANCE = 2
 comptime PF_DOOR_MAX_SHARPE = 3

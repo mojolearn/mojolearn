@@ -44,23 +44,23 @@ WASTE_SCHEMA = "mojolearn.release-waste.v1"
 ROOT = Path(__file__).resolve().parent.parent
 
 #: Path kinds, first match wins. `metadata` never reaches a compile or a lane (0.8.65: the version bump in
-#: python/mojolearn/_version.py "reached" five hf lanes and blocked them); `tooling` builds or checks but
+#: bindings/mojolearn/_version.py "reached" five hf lanes and blocked them); `tooling` builds or checks but
 #: ships no product byte; `packaging` and `loader` change how unchanged binaries are packed or loaded;
 #: `toolchain` changes what every compile reads; `native` and `python` are product source.
 KINDS = (
     ("metadata", ("docs/*", "docs-site/*", "*.md", "CHANGELOG*", "LICENSE*", "AUTHORS*", "CITATION*",
-                  "python/mojolearn/_version.py", "docs/release/*-waiver.json", ".github/ISSUE_TEMPLATE/*")),
+                  "bindings/mojolearn/_version.py", "docs/release/*-waiver.json", ".github/ISSUE_TEMPLATE/*")),
     # pixi.toml/pixi.lock pin the compiler; the build scripts and the group manifest decide every group's
     # recipe (a comment-only script edit is caught per group by `inputs_changed`, the closure-v2 rule).
     ("toolchain", ("pixi.toml", "pixi.lock", "bindings/build_defines.sh", "bindings/compile_jobs.sh", "bindings/merged_build.sh",
                    "bindings/merged_groups.json")),
-    ("loader", ("python/mojolearn/_merged.py", "python/mojolearn/_backend.py", "python/mojolearn/gpu_plugins.py",
-                "python/mojolearn/_native*.py", "python/mojolearn/__init__.py")),
-    ("packaging", ("packaging/*", "python/pyproject.toml", "python/setup.py", "python/MANIFEST.in")),
+    ("loader", ("bindings/mojolearn/_merged.py", "bindings/mojolearn/_backend.py", "bindings/mojolearn/gpu_plugins.py",
+                "bindings/mojolearn/_native*.py", "bindings/mojolearn/__init__.py")),
+    ("packaging", ("packaging/*", "bindings/pyproject.toml", "bindings/setup.py", "python/MANIFEST.in")),
     ("tooling", ("tools/*", "bench/*", ".github/*", "tests/*", "*/tests/*", "*/test_*.py", "test_*.py",
                  "experiments/tombstones/*")),
     ("native", ("*.mojo", "bindings/*")),
-    ("python", ("python/mojolearn/*",)),
+    ("python", ("bindings/mojolearn/*",)),
 )
 PRODUCT = ("native", "python")
 #: gate/producer kinds: which decision-table classes run them
@@ -77,7 +77,7 @@ def kind(path):
     for name, pats in KINDS:
         if any(fnmatch.fnmatch(path, p) for p in pats):
             return name
-    return "python" if path.startswith("python/") else "tooling"
+    return "python" if path.startswith("bindings/") else "tooling"
 
 
 def classify(changes, groups):

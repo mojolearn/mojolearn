@@ -424,7 +424,7 @@ def ce_loss_binding(
 # THE SAMBA STACK'S OPS: embedding, RMSNorm, LM head, accumulate, RNG.
 # Every one takes (addresses, params) as two Python lists, the byte-LM
 # binding's shape, and the order of each list is written out once here and
-# once in python/mojolearn/_training_impl.py in the same words.
+# once in bindings/mojolearn/_training_impl.py in the same words.
 # ===========================================================================
 
 

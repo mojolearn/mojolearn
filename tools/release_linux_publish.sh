@@ -37,7 +37,7 @@
 # tag, so HEAD must be the commit the wheel was built from or one whose
 # native inventory is unchanged. The inventory (native_inventory in
 # tools/check_linux_release_qualification.py) is every .mojo file, the .py
-# and .sh files under bindings/, packaging/linux/ and python/mojolearn/,
+# and .sh files under bindings/, bindings/linux/ and bindings/mojolearn/,
 # pixi.toml, pixi.lock and tools/linux_surface_qualification.sh. Docs,
 # other tools/*.sh and tools/*.py do not count; tools/*.py join the
 # qualification-sources set only when installed qualification is attached.
@@ -174,11 +174,11 @@ open(out, "w").write(json.dumps(doc, indent=2, sort_keys=True) + "\n")
 EOF
 MSHA=$(shasum -a 256 "$ART/alpha-manifest.json" | cut -d' ' -f1)
 if [ -n "$TAR" ]; then
-  python3 packaging/verify_alpha_artifacts.py "$ART" --manifest-sha256 "$MSHA" --qualification-archive "$TAR" --source-root "$REPO" | tee "$WORK/file-admission.json"
+  python3 bindings/verify_alpha_artifacts.py "$ART" --manifest-sha256 "$MSHA" --qualification-archive "$TAR" --source-root "$REPO" | tee "$WORK/file-admission.json"
 elif [ -n "$PREVERIFIED" ]; then
-  python3 packaging/verify_alpha_artifacts.py "$ART" --manifest-sha256 "$MSHA" --preverified-source "$ARTIFACT_SOURCE_COMMIT" | tee "$WORK/file-admission.json"
+  python3 bindings/verify_alpha_artifacts.py "$ART" --manifest-sha256 "$MSHA" --preverified-source "$ARTIFACT_SOURCE_COMMIT" | tee "$WORK/file-admission.json"
 else
-  python3 packaging/verify_alpha_artifacts.py "$ART" --manifest-sha256 "$MSHA" | tee "$WORK/file-admission.json"
+  python3 bindings/verify_alpha_artifacts.py "$ART" --manifest-sha256 "$MSHA" | tee "$WORK/file-admission.json"
 fi
 
 if [ -n "$LIGHT_ASSET" ]; then
@@ -199,7 +199,7 @@ if ! gh release view "$TAG" >/dev/null 2>&1; then
   NOTES="Linux x86-64 wheel with CUDA sm_89, CUDA sm_90a and HIP gfx942 sets in fast and identical modes, built from $ARTIFACT_SOURCE_COMMIT; packaging/publishing tools at $HEAD_SHA. See CHANGELOG.md."
   [ -n "$TAR" ] && NOTES="$NOTES linux-qualification.tar.gz is the install-and-test record on each architecture." \
                 || NOTES="$NOTES Installed per-architecture qualification was not run for this release."
-  # THE SPLIT LINUX PACKAGES (python/mojolearn/gpu_plugins.py): one package per release.
+  # THE SPLIT LINUX PACKAGES (bindings/mojolearn/gpu_plugins.py): one package per release.
   case "$(basename "$WHL")" in
     mojolearn_nvidia-*) NOTES="mojolearn-nvidia: the NVIDIA (CUDA) sets (native sm_89 and PTX sm_80) of mojolearn $VERSION for Linux x86-64; pip install mojolearn-nvidia installs it with mojolearn-core (published after the core); built from $ARTIFACT_SOURCE_COMMIT; packaging/publishing tools at $HEAD_SHA. See CHANGELOG.md." ;;
     mojolearn_amd-*) NOTES="mojolearn-amd: the AMD (ROCm/HIP) sets of mojolearn $VERSION for Linux x86-64; pip install mojolearn-amd installs it with mojolearn-core $VERSION (published after the core); built from $ARTIFACT_SOURCE_COMMIT; packaging/publishing tools at $HEAD_SHA. See CHANGELOG.md." ;;

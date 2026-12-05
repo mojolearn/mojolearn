@@ -170,7 +170,7 @@ def sd_names(sd, w):
 
 def mamba_shapes(arch, dm):
     """The block's weight shapes at d_model dm (expand 2, d_state 16 / 128, head dim 64, conv 4; as
-    python/mojolearn/_verify_api_metadata.py block_weights, at the board's d_model)."""
+    bindings/mojolearn/_verify_api_metadata.py block_weights, at the board's d_model)."""
     di = 2 * dm
     nh = max(1, di // 64)
     if arch == "mamba1":

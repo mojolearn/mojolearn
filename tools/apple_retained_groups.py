@@ -125,7 +125,7 @@ def original(run):
             before_key=witness.witness(base/'before-build-key.json');key_record=witness.decoded(before_key)
             fields=key_record['fields'];key=key_record['key']
             raw=base/(stem+'.so')
-            relative='python/mojolearn/identical/'+stem+'.so'
+            relative='bindings/mojolearn/identical/'+stem+'.so'
             require(result.get('schema')=='mojolearn.apple.device-subset-result.v1'
                     and result.get('source_commit')==revision and result.get('group')==stem
                     and result.get('complete') is True
@@ -269,7 +269,7 @@ def try_place(repo,script,args,environ,outputs,fields,key,rec,started):
     original_fields=witness.decoded(original_group['before_build_key'])['fields']
     require(comparable_fields(fields)==comparable_fields(original_fields),
             'actual compiler flags/target/environment differ from original device invocation')
-    relative='python/mojolearn/identical/'+stem+'.so'
+    relative='bindings/mojolearn/identical/'+stem+'.so'
     require(outputs==[relative] and not (repo/relative).exists(),'wrong declared or existing device output')
     original_file=read_ref(original_group['artifact'])
     destination=repo/relative;destination.parent.mkdir(parents=True,exist_ok=True)
@@ -307,7 +307,7 @@ def pack(admission,root,out,cache):
         MOJOLEARN_PACKAGE_BYTE_LM='1',MOJOLEARN_MERGED_BINDINGS='1',MOJOLEARN_BINCACHE_DIR=str(Path(cache).resolve()),
         MOJOLEARN_BINCACHE_OUT=str(out/'cache-provenance'))
     env[SWITCH]=str(Path(admission).resolve());env[PLACEMENTS]=str(out/'placements')
-    argv=['sh','packaging/macos/build_release_wheel.sh','--build-only']
+    argv=['sh','bindings/macos/build_release_wheel.sh','--build-only']
     launch=dict(schema='mojolearn.apple.retained-pack-launch.v1',source_commit=document['admitted_source_commit'],
         command=argv,admission=witness.witness(admission),compiler_sha256=document['compiler_sha256'],created_ns=time.time_ns())
     write(out/'launch.json',launch)
@@ -317,7 +317,7 @@ def pack(admission,root,out,cache):
     require(result.returncode==0,'production pack failed; see '+str(out/'pack.log'))
     validate_admission(document,root)
     placements={stem:witness.witness(out/'placements'/(stem+'.json')) for stem in GROUPS}
-    wheels=list((root/'python/dist').glob('mojolearn-*-macosx_*.whl'))
+    wheels=list((root/'bindings/dist').glob('mojolearn-*-macosx_*.whl'))
     require(len(wheels)==1,'expected exactly one final Mac wheel')
     wheel=wheels[0];artifacts={}
     with zipfile.ZipFile(wheel) as archive:
@@ -332,7 +332,7 @@ def pack(admission,root,out,cache):
             artifacts[member]=dict(origin='retained-admitted',original_source_commit=receipt['original_source_commit'],
                 admitted_source_commit=document['admitted_source_commit'],original_key=receipt['original_key'],
                 original_receipt_sha256=receipt['original_receipt_sha256'],raw_compiler_sha256=receipt['sha256'],
-                staged_tree_sha256=witness.file_sha(root/'python'/member),
+                staged_tree_sha256=witness.file_sha(root/'bindings'/member),
                 wheel_sha256=hashlib.sha256(archive.read(member)).hexdigest())
     shutil.copy2(wheel,out/wheel.name)
     report=dict(schema=PACK_SCHEMA,action='assemble-and-stage-retained-devices',complete=True,pack_exit=0,

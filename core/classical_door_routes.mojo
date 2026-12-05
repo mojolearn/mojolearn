@@ -101,7 +101,7 @@ def classical_composition_trees_leaf(leaf: Int) -> Bool:
 # the density constructor/save/digest, the generic host-model digest, the saved-model inference `archive_infer_*`
 # and `archive_knn_*`, the `host_infer_*` names and the five archive readers) were the tree door's, so
 # `_mojolearn_runtime_trees_host` compiled every family's host inference (kernel, projection, logistic, KDE,
-# k-NN) and python/mojolearn/_host_common.py, imported by the explicit CPU model of EVERY family, connected the
+# k-NN) and bindings/mojolearn/_host_common.py, imported by the explicit CPU model of EVERY family, connected the
 # tree door: about 500 lanes of every family loaded the trees host (derive). They are served by
 # bindings/classical_composition_door.mojo `_composition_leaf` in the shared composition host, which every
 # such lane already loaded (the archive readers); the branches moved unchanged. The tree door keeps the

@@ -2,7 +2,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # MESSAGE PASSING WITH EDGE FEATURES AS SESSION OPERATIONS (lane gnn-edge-1, 2026-11-29).
 #
-# Session codes 300..309 (python/mojolearn/ops.py, the ops door; 303..309 reserved for this family), tested by
+# Session codes 300..309 (bindings/mojolearn/ops.py, the ops door; 303..309 reserved for this family), tested by
 # OpsSession._op_run_tensors (autograd/ops_api.mojo) on its no-match path, after every other operation's test, so
 # no existing operation pays a compare. Frontend codes are 1000 + the session code
 # (autograd/autograd_ops_frontend_run.mojo), unpacked by bindings/autograd_ops_frontend_pyapi_door.mojo only

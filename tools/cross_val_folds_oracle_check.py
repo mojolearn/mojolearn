@@ -37,7 +37,7 @@ THE TWO ORACLES HERE, AND WHY BOTH
       wrong assignment. It rebuilds both branches from their definition by a
       different route from ours:
 
-      ours (`python/mojolearn/tests/_fold_reference.py::default_folds`)
+      ours (`bindings/mojolearn/tests/_fold_reference.py::default_folds`)
         the stratified branch never constructs the sorted encoded label
         vector. It counts each residue modulo `n_splits` in closed form,
         `first = (fold - offset) % n_splits` and
@@ -106,7 +106,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "python"))
+sys.path.insert(0, str(ROOT / "bindings"))
 
 N_ROWS = 2048                 # the lane's row count, and the lane's fixture
 SPLITS = (2, 3, 5, 7)         # the lane hashes 3 and 5; 2 and 7 reach the

@@ -286,7 +286,7 @@ def _rf_fit_colmajor[CLASSIFIER: Bool](
 # THE DATA SESSION, on the host (lane/fix-dart-host, 2026-10-02). The GPU
 # binding's `rf_data_session_open` (bindings/_mojolearn_rf.mojo, trees-apple3)
 # stages X once for the member fits of one boosted ensemble; DART opens it by
-# default since e3372c826 (python/mojolearn/_expansion_trees.py `_DARTBase`).
+# default since e3372c826 (bindings/mojolearn/_expansion_trees.py `_DARTBase`).
 # Its member fits are the plain fit on the staged bytes, so a member's forest
 # is the forest `rf_*_fit_export` returns. Here the session holds the
 # COLUMN-major X `_read_x_col_major` reads, and every member fit is

@@ -20,7 +20,7 @@ def test_native_owner_dependencies_resolve():
     assert 'native_descriptor_report(problem, context, sink)' in source
 
 def test_public_frontdoors_only_enter_native_owner():
-    module = ast.parse(read('python/mojolearn/kernel_methods.py'))
+    module = ast.parse(read('bindings/mojolearn/kernel_methods.py'))
     expected = {'KernelRidge': {'fit', 'predict'}, 'Nystroem': {'fit', 'transform', 'fit_transform'},
                 'RBFSampler': {'fit', 'transform', 'fit_transform'}}
     for cls in (node for node in module.body if isinstance(node, ast.ClassDef) and node.name in expected):

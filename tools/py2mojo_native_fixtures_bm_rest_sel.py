@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Write the inputs and scikit-learn reference values of the mutual-information and RFE Mojo checks (lane
-bm-rest-sel, 2026-11-23; ported from python/mojolearn/tests/test_x_prep_selection.py `test_mutual_info`,
+bm-rest-sel, 2026-11-23; ported from bindings/mojolearn/tests/test_x_prep_selection.py `test_mutual_info`,
 `test_mutual_info_discrete`, `test_rfe` and the RFE-getter half of `test_score_edges_and_rfe_getter`).
 
 Every array is the one the original test built (same seed, draw order and dtype) and every reference is the

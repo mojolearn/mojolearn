@@ -1,8 +1,8 @@
 # causal: the shared-file edits the integrator makes (lane nf-causal, 2026-12-01)
 
 The lane created only its own files (`causal/`, `bindings/causal_*`, `bindings/_mojolearn_x_causal_host.mojo`,
-`bindings/build_x_causal_host.sh`, `bindings/lane_tests/causal.json`, `python/mojolearn/causal.py`,
-`python/mojolearn/_causal_door.py`, `python/mojolearn/tests/test_causal_*.py`, `tools/identity_lanes/causal.py`,
+`bindings/build_x_causal_host.sh`, `bindings/lane_tests/causal.json`, `bindings/mojolearn/causal.py`,
+`bindings/mojolearn/_causal_door.py`, `bindings/mojolearn/tests/test_causal_*.py`, `tools/identity_lanes/causal.py`,
 `docs/families/causal.md`). The binding module and its build shim are named `_mojolearn_x_causal_host.mojo` and
 `build_x_causal_host.sh` because `bindings/build_host_family.sh x_causal` builds `bindings/_mojolearn_x_causal_host.mojo`
 (the survival and statistics families' convention). Everything below is an edit to a shared file, as exact lines.
@@ -45,11 +45,11 @@ lines as `entry__mojolearn_x_survival_host.mojo`, names changed).
   `#: Lane nf-causal (2026-12-01) adds one host compile (the causal host).` (recount the spare with the other nf lanes
   of the same wave).
 
-## 6. python/mojolearn: the surface fragment, the door and the lazy names
+## 6. bindings/mojolearn: the surface fragment, the door and the lazy names
 
 The lane may not create `_surface_causal.py` or `_expansion_causal.py`; their full text follows.
 
-`python/mojolearn/_surface_causal.py`:
+`bindings/mojolearn/_surface_causal.py`:
 
 ```python
 """THE CAUSAL LANE'S HOST SURFACE FRAGMENT (lane nf-causal, 2026-12-01).
@@ -60,7 +60,7 @@ The causal family (release family `causal`, bindings/release_families.json):
 propensity scores, trimming, overlap, inverse probability weighting, the
 cross-fitted doubly robust learner, propensity-score matching, the S-, T- and
 X-learner and the uplift curves; one host binding `_mojolearn_x_causal_host`
-loaded by the glue itself (python/mojolearn/_causal_door.py). No GPU binding.
+loaded by the glue itself (bindings/mojolearn/_causal_door.py). No GPU binding.
 """
 GPU_BINDINGS = ()
 FAMILIES = (
@@ -68,7 +68,7 @@ FAMILIES = (
         family="x_causal",
         binding="_mojolearn_x_causal_host",
         routes="_mojolearn_x_causal_host",
-        loaded_by="python/mojolearn/_causal_door.py",
+        loaded_by="bindings/mojolearn/_causal_door.py",
         sabotage_define="MOJOLEARN_HOST_SABOTAGE",
         training_lanes=("fn-causal-ipw", "fn-causal-dr", "fn-causal-match", "fn-causal-uplift"),
         inference_lanes=(),
@@ -105,7 +105,7 @@ PUBLIC_PENDING_LANES = {
 }
 ```
 
-`python/mojolearn/_expansion_causal.py` (the survival door's shape: names resolved lazily from `causal.py`):
+`bindings/mojolearn/_expansion_causal.py` (the survival door's shape: names resolved lazily from `causal.py`):
 
 ```python
 """THE CAUSAL LANE'S DOOR (lane nf-causal, 2026-12-01).
@@ -139,16 +139,16 @@ def __dir__():
     return sorted(_DIR)  # glue: module attribute names for dir
 ```
 
-`python/mojolearn/host_surface.py` `EXPANSION_LANES`: append
-`# lane nf-causal (2026-12-01): the causal family (python/mojolearn/_surface_causal.py)` and `"causal"`.
+`bindings/mojolearn/host_surface.py` `EXPANSION_LANES`: append
+`# lane nf-causal (2026-12-01): the causal family (bindings/mojolearn/_surface_causal.py)` and `"causal"`.
 
-`python/mojolearn/_families.py`:
+`bindings/mojolearn/_families.py`:
 - the load-all module tuple: `# lane nf-causal: the causal door and the module its names live in` then
   `"_expansion_causal", "causal",`
 - `EXPANSION_DOORS`: `"_expansion_causal",  # lane nf-causal`
 - `SPLIT_DOORS`: add `"._expansion_causal"`.
 
-`python/mojolearn/__init__.py` `_LAZY_NAMES` (beside the survival block):
+`bindings/mojolearn/__init__.py` `_LAZY_NAMES` (beside the survival block):
 `# _expansion_causal (lane nf-causal: the causal inference and uplift family)` and, for each of the 17 names of
 `_expansion_causal.__all__`, `"<name>": "._expansion_causal",`. Also the module itself: `"causal": None,` as
 `"fft": None` is listed (so `mojolearn.causal` resolves lazily), if the package lists submodules there.
@@ -229,7 +229,7 @@ coverage-causal-perfect-qini	causal/sabotage/perfect_qini_end.patch	build_x_caus
 Lane cov-nf-c-gpu-causal (branch `lane/cov-nf-c-gpu-causal`). The causal family
 gets a device column: a NEW GPU binding `_mojolearn_x_causal` (bindings/_mojolearn_x_causal.mojo, entry
 `x_causal_run(words, count)`, causal/device.mojo + causal/device_match.mojo + causal/device_fold.mojo) beside the host
-binding, connected at import by python/mojolearn/_causal_door.py into the context as `causal_gpu_image`, exactly as
+binding, connected at import by bindings/mojolearn/_causal_door.py into the context as `causal_gpu_image`, exactly as
 `mojolearn.bayes` connects `_mojolearn_x_bayes`. Every step is one `@always_inline` body of causal/bodies.mojo (UInt64
 words of core/d64_words.mojo) called by the host loop and by the kernel.
 
@@ -259,8 +259,8 @@ _FAMILY; bindings/member_logistic_boundary_door.mojo `logistic_member_admit`;
 bindings/member_linear_boundary_door.mojo `linear_member_admit`; the member tables published by the
 estimators images (identical and fast, every vendor).
 
-### python/mojolearn/_families.py `DEPENDS` (shared)
-Add `"causal": ("model_selection", "linear_model"),` (python/mojolearn/_causal_door.py enters `_connect_members` in the
+### bindings/mojolearn/_families.py `DEPENDS` (shared)
+Add `"causal": ("model_selection", "linear_model"),` (bindings/mojolearn/_causal_door.py enters `_connect_members` in the
 estimator hub's pass: it needs the linear model family's members and the hub's plan table connected).
 
 ### Bits
@@ -288,19 +288,19 @@ estimator hub's pass: it needs the linear model family's members and the hub's p
 ### bindings/release_families.json
 - `families`: `"causal": ["_mojolearn_x_causal", "_mojolearn_x_causal_host"]` (replaces the host-only entry).
 
-### python/mojolearn/_surface_causal.py (the family's fragment; edit in place)
+### bindings/mojolearn/_surface_causal.py (the family's fragment; edit in place)
 - `GPU_BINDINGS = ("_mojolearn_x_causal",)`; in the family dict `routes="_mojolearn_x_causal",` (replacing
   `routes=None` and its comment); `exports` gains `"x_causal_run", "x_causal_numeric_mode", "x_causal_vendor",`;
   `host_modules` gains `"causal/bodies.mojo", "causal/request.mojo"`; `wheel_note`: "Ships: the causal family (host
   cores, every installation) and its GPU binding (scores, trimming, overlap, IPW, matching, uplift curves)."
-- `python/mojolearn/_host_routes.py`: regenerate (`python3 tools/host_routes_table.py --write`).
+- `bindings/mojolearn/_host_routes.py`: regenerate (`python3 tools/host_routes_table.py --write`).
 
 ### Generated entry
 the per-binding build (`tools/merged_bindings.py entry`) writes `build/entry/entry__mojolearn_x_causal.mojo` (module body
 `build__mojolearn_x_causal`).
 
 ### Packaging, smoke and `_backend` lists
-Every list naming `_mojolearn_x_bayes` gets `_mojolearn_x_causal` beside it (packaging/linux, packaging/macos, the
+Every list naming `_mojolearn_x_bayes` gets `_mojolearn_x_causal` beside it (bindings/linux, bindings/macos, the
 smoke lists, `_backend._MODULES`, the FAST set if bayes is in it). Builds IDENTICAL and FAST like bayes.
 
 ### tools/release_github_build.py

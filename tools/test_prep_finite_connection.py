@@ -64,7 +64,7 @@ class PrepFiniteConnection(unittest.TestCase):
         module("._native_prep_device", _FAST_ON_CPU="fast is for Apple GPUs")
         door = SimpleNamespace(_module=SimpleNamespace(prep_encode_native_call=repr))
         module(".tokenizer", _binding=lambda: door)
-        path = ROOT / "python/mojolearn/_native_prep_encode_bridge.py"
+        path = ROOT / "bindings/mojolearn/_native_prep_encode_bridge.py"
         spec = importlib.util.spec_from_file_location(package + ".connector", path)
         connector = importlib.util.module_from_spec(spec)
         with patch.dict(sys.modules, modules):

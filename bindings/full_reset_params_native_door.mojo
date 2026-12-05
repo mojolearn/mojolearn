@@ -192,7 +192,7 @@ def _merge(model: PythonObject, params: PythonObject, values: PythonObject,
         var name = parts[0]
         if not py_contains(values, name):
             # Another library's name for one of this class's parameters (lane
-            # api-boost; the gradient-boosting table, python/mojolearn/
+            # api-boost; the gradient-boosting table, bindings/mojolearn/
             # _boosting_param_names.py): read only when a name is not a
             # parameter. The whole update is resolved onto canonical names (or
             # refused in the table's words) and validated again from the
@@ -392,7 +392,7 @@ def _generic_reset(model: PythonObject, params: PythonObject, context: PythonObj
     var replacement: PythonObject
     # A class whose public __init__ is a one-line Python body around its native
     # constructor registers that constructor at import
-    # (python/mojolearn/_mode.py `_connect_native_init`): the rebuild calls it
+    # (bindings/mojolearn/_mode.py `_connect_native_init`): the rebuild calls it
     # directly, with no Python frame. Census d95f805cce: the seven set_params
     # members that re-entered a Python __init__ (DART, explainers, OrderedRMSE,
     # ExperimentalTwoLevelFeatureFreq). Same native constructor and checks as

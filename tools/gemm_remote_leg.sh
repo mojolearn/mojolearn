@@ -613,10 +613,10 @@ P9_LANES="${MOJOLEARN_GEMM_LEG_P9_LANES:-}"
 P9_TIERS="${MOJOLEARN_GEMM_LEG_P9_TIERS:-}"
 P9_BREAK="${MOJOLEARN_GEMM_LEG_P9_BREAK:-0}"
 P9_DIAG="${MOJOLEARN_GEMM_LEG_P9_DIAG:-}"
-# THE LINUX WHEEL LEGS (2026-08-29, packaging/linux/leg.sh). P9_ONLY_DIAG=1
+# THE LINUX WHEEL LEGS (2026-08-29, bindings/linux/leg.sh). P9_ONLY_DIAG=1
 # makes phase 9 run NOTHING but the diag script, P9_DIAG_TIMEOUT bounds it
 # (the bootstrap's default of 2400 s is too short for thirty builds plus the
-# gates), and the two WHEEL_* values reach packaging/linux/leg_diag_install.sh
+# gates), and the two WHEEL_* values reach bindings/linux/leg_diag_install.sh
 # so the install-smoke leg knows which version to pip install from which
 # index. All four are exported on the box, all four are recorded in leg.txt.
 P9_ONLY_DIAG="${MOJOLEARN_GEMM_LEG_P9_ONLY_DIAG:-0}"
@@ -1420,7 +1420,7 @@ LEG_SOURCE_PATHS="gemm/original bench/gemm_card_main.mojo bench/gemm_shapes.mojo
 # the injector and the build lock, and each lane's source. Four sessions
 # share this checkout, so it WILL block sometimes. That is the check working:
 # commit or stash, then rent.
-LEG_SOURCE_PATHS_PHASE8="tools/e1_bootstrap.sh tools/repeat_run_stability.py tools/with_identical_mode.sh tools/with_build_lock.sh tools/gemm_card.sh bench/gemm_card_main.mojo bench/gemm_shapes.mojo gemm/original solver kde hierarchy svm metrics mamba original bindings python/mojolearn pixi.toml pixi.lock"
+LEG_SOURCE_PATHS_PHASE8="tools/e1_bootstrap.sh tools/repeat_run_stability.py tools/with_identical_mode.sh tools/with_build_lock.sh tools/gemm_card.sh bench/gemm_card_main.mojo bench/gemm_shapes.mojo gemm/original solver kde hierarchy svm metrics mamba original bindings bindings/mojolearn pixi.toml pixi.lock"
 
 # THE SPEED PAYLOAD'S SOURCE FOOTPRINT. Wider than either of the others,
 # because it compiles a driver per family and every lane those drivers call.
@@ -1428,7 +1428,7 @@ LEG_SOURCE_PATHS_PHASE8="tools/e1_bootstrap.sh tools/repeat_run_stability.py too
 # thing being measured is the device, and documentation cannot reach a
 # millisecond. But a benchmark driver, a lane it imports, or a vendor arm
 # script CAN, so all three are in here.
-LEG_SOURCE_PATHS_SPEED="bench/speed tools/speed_gemm_arm.py tools/speed_cuml_arm.py tools/speed_torch_seq.py tools/speed_gbdt_arm.py tools/vendor_gemm_price.py tools/fast_speed_table.py tools/leg_status.py bench/gemm_shapes.mojo core gemm original bindings python/mojolearn pixi.toml pixi.lock"
+LEG_SOURCE_PATHS_SPEED="bench/speed tools/speed_gemm_arm.py tools/speed_cuml_arm.py tools/speed_torch_seq.py tools/speed_gbdt_arm.py tools/vendor_gemm_price.py tools/fast_speed_table.py tools/leg_status.py bench/gemm_shapes.mojo core gemm original bindings bindings/mojolearn pixi.toml pixi.lock"
 LEG_SOURCE_PATHS_MAMBA=".gitattributes tools/mamba_backward_certify.sh tools/mamba_backward_identity.py tools/mamba_gradient_oracle.py tools/with_identical_mode.sh tools/with_build_lock.sh mamba/__init__.mojo mamba/checks mamba/impl checks/native_tests/fixtures/mamba/gen_corpus.py checks/__init__.mojo checks/numerics.mojo checks/kernel_matrix.mojo checks/kernel_matrix_gemm.mojo core/__init__.mojo core/identity_trace.mojo gemm/__init__.mojo gemm/checks pixi.toml pixi.lock umap neighbors spectral core checks/hardware_matrix.mojo tools/umap_identity_compare.py tools/umap_mamba_followup.sh tools/umap_quality_check.py tools/umap_transform_quality_check.py bench/__init__.mojo bench/knn_smallk_dispatch_check.mojo bench/knn_smallk_dispatch_price.mojo bench/knn_smallk_dispatch_fixture.mojo bench/knn_smallk_price_fixture.mojo tools/knn_smallk_dispatch_price.sh bindings python metrics checks/vendor.mojo cluster checks gbdt tools/continued_cert_checks.sh bench/knn_layout_adversarial_check.mojo tools/mamba3_backward_arithmetic.py tools/mamba3_join_diagnostics.py"
 # The certificate needs the Mamba implementation plus three small shared
 # numerical modules. The Python oracle imports the forward definitions from
@@ -1461,7 +1461,7 @@ if [ "$NVIDIA_CAMPAIGN" = 3 ]; then
     LEG_ARCHIVE_PATHS_MAMBA="$LEG_ARCHIVE_PATHS_MAMBA $_umap_finish_paths"
 fi
 if [ "$NVIDIA_CAMPAIGN" = 4 ]; then
-    _training_validation_paths="training embedding gemm transformer/__init__.mojo transformer/checks transformer/impl tools/training_validation_serial.sh tools/training_validation_admit.py tools/transformer_training_gradient_oracle.py tools/nvidia_serial_guard.py tools/amd_serial_guard.py tools/test_nvidia_serial_guard.py tools/test_amd_serial_guard.py python/mojolearn/neural_network.py"
+    _training_validation_paths="training embedding gemm transformer/__init__.mojo transformer/checks transformer/impl tools/training_validation_serial.sh tools/training_validation_admit.py tools/transformer_training_gradient_oracle.py tools/nvidia_serial_guard.py tools/amd_serial_guard.py tools/test_nvidia_serial_guard.py tools/test_amd_serial_guard.py bindings/mojolearn/neural_network.py"
     LEG_SOURCE_PATHS_MAMBA="$LEG_SOURCE_PATHS_MAMBA $_training_validation_paths"
     LEG_ARCHIVE_PATHS_MAMBA="$LEG_ARCHIVE_PATHS_MAMBA $_training_validation_paths"
 fi
@@ -1489,12 +1489,12 @@ excluded={".git", ".pixi", ".venv", "__pycache__", "results", "dist", "archive",
 for line in sys.stdin:
     name=line.rstrip("\n"); p=pathlib.PurePosixPath(name)
     if any(d in excluded or d.startswith(".") for d in p.parts[:-1]): continue
-    native=name.endswith(".mojo") or (name.startswith(("bindings/", "packaging/linux/", "python/mojolearn/", "tokenizer/tools/")) and name.endswith((".py", ".sh")))
+    native=name.endswith(".mojo") or (name.startswith(("bindings/", "bindings/linux/", "bindings/mojolearn/", "tokenizer/tools/")) and name.endswith((".py", ".sh")))
     tooling=name.startswith("tools/") and name.endswith((".py", ".sh"))
     # stage_libs imports this helper and compiles its owned C/header sources.
-    portable_math=name.startswith("packaging/portable_math/") and name.endswith((".py", ".c", ".h"))
+    portable_math=name.startswith("bindings/portable_math/") and name.endswith((".py", ".c", ".h"))
     # bindings/merged_groups.json: the merged bindings manifest bindings/merged_build.sh compiles from.
-    metadata=name in {".gitattributes", "pixi.toml", "pixi.lock", "bindings/merged_groups.json", "python/pyproject.toml", "python/mojolearn_diagnostics.py", "python/mojolearn/ALPHA_API.md", "README.md", "CITATION.cff", "LICENSE", "NOTICE"}
+    metadata=name in {".gitattributes", "pixi.toml", "pixi.lock", "bindings/merged_groups.json", "bindings/pyproject.toml", "bindings/mojolearn_diagnostics.py", "bindings/mojolearn/ALPHA_API.md", "README.md", "CITATION.cff", "LICENSE", "NOTICE"}
     if native or tooling or metadata or portable_math:
         if any(c.isspace() for c in name): raise SystemExit("Whitespace source paths unsupported")
         print(name)
@@ -2275,7 +2275,7 @@ leg_phase9_artifacts() {
 
 leg_archive_required() {
     if [ "$NVIDIA_CAMPAIGN" = 7 ]; then
-        echo 'pixi.toml pixi.lock tools/release061_remote_build.sh tools/byte_lm_installed_step.py tools/linux_surface_qualification.sh tools/test_linux_surface_resource_caps.py tools/nvidia_serial_guard.py tools/amd_serial_guard.py tools/check_linux_release_qualification.py tools/verify_linux_surface_qualification.py tools/compare_ordered_python.py packaging/linux/build_sets.sh packaging/linux/stage_libs.py python/mojolearn/_backend.py'
+        echo 'pixi.toml pixi.lock tools/release061_remote_build.sh tools/byte_lm_installed_step.py tools/linux_surface_qualification.sh tools/test_linux_surface_resource_caps.py tools/nvidia_serial_guard.py tools/amd_serial_guard.py tools/check_linux_release_qualification.py tools/verify_linux_surface_qualification.py tools/compare_ordered_python.py bindings/linux/build_sets.sh bindings/linux/stage_libs.py bindings/mojolearn/_backend.py'
         return
     fi
     if [ "$NVIDIA_CAMPAIGN" = 6 ]; then echo "$_compact_paths"; fi
@@ -2320,10 +2320,10 @@ leg_archive_required() {
             echo "tools/nvidia_umap_finish.sh tools/nvidia_umap_finish_validate.py tools/umap_real_dataset_quality.py tools/amd_serial_guard.py tools/test_amd_serial_guard.py tools/test_nvidia_serial_guard.py tools/test_nvidia_feature_finish_validate.py tools/test_nvidia_umap_finish_validate.py"
         fi
         if [ "$NVIDIA_CAMPAIGN" = 4 ]; then
-            echo "training/__init__.mojo training/estimator.mojo training/checks/train_loop.mojo training/checks/train_gradient_capture.mojo training/checks/optimizer.mojo training/checks/loss.mojo embedding/checks/embedding_identical.mojo gemm/host_entry.mojo tools/training_validation_serial.sh tools/training_validation_admit.py tools/transformer_training_gradient_oracle.py tools/nvidia_serial_guard.py tools/amd_serial_guard.py tools/test_nvidia_serial_guard.py tools/test_amd_serial_guard.py python/mojolearn/neural_network.py"
+            echo "training/__init__.mojo training/estimator.mojo training/checks/train_loop.mojo training/checks/train_gradient_capture.mojo training/checks/optimizer.mojo training/checks/loss.mojo embedding/checks/embedding_identical.mojo gemm/host_entry.mojo tools/training_validation_serial.sh tools/training_validation_admit.py tools/transformer_training_gradient_oracle.py tools/nvidia_serial_guard.py tools/amd_serial_guard.py tools/test_nvidia_serial_guard.py tools/test_amd_serial_guard.py bindings/mojolearn/neural_network.py"
         fi
         if [ "$NVIDIA_CAMPAIGN" = 5 ] || [ "$NVIDIA_CAMPAIGN" = 6 ]; then
-            echo "training/byte_lm.mojo training/corpus/tinyshakespeare/input.txt training/corpus/tinyshakespeare/manifest.json training/corpus/tinyshakespeare/manifest-b4-l32.json embedding/checks/embedding_identical.mojo gemm/host_entry.mojo bindings/_mojolearn_byte_lm.mojo bindings/build_byte_lm.sh bindings/_mojolearn_byte_lm_host.mojo bindings/build_byte_lm_host.sh python/mojolearn/language_model.py python/mojolearn/_byte_lm_impl.py python/mojolearn/tests/test_byte_lm_surface.py tools/training_validation_admit.py tools/byte_lm_validation_serial.sh tools/byte_lm_validation_admit.py tools/root_job_receipt.py tools/byte_lm_shape.py tools/byte_lm_real_text_capture.py tools/byte_lm_gradient_oracle.py tools/byte_lm_state_compare.py tools/tests/test_byte_lm_state_compare.py tools/nvidia_serial_guard.py tools/amd_serial_guard.py tools/test_nvidia_serial_guard.py tools/test_amd_serial_guard.py"
+            echo "training/byte_lm.mojo training/corpus/tinyshakespeare/input.txt training/corpus/tinyshakespeare/manifest.json training/corpus/tinyshakespeare/manifest-b4-l32.json embedding/checks/embedding_identical.mojo gemm/host_entry.mojo bindings/_mojolearn_byte_lm.mojo bindings/build_byte_lm.sh bindings/_mojolearn_byte_lm_host.mojo bindings/build_byte_lm_host.sh bindings/mojolearn/language_model.py bindings/mojolearn/_byte_lm_impl.py bindings/mojolearn/tests/test_byte_lm_surface.py tools/training_validation_admit.py tools/byte_lm_validation_serial.sh tools/byte_lm_validation_admit.py tools/root_job_receipt.py tools/byte_lm_shape.py tools/byte_lm_real_text_capture.py tools/byte_lm_gradient_oracle.py tools/byte_lm_state_compare.py tools/tests/test_byte_lm_state_compare.py tools/nvidia_serial_guard.py tools/amd_serial_guard.py tools/test_nvidia_serial_guard.py tools/test_amd_serial_guard.py"
         fi
     else
         echo "gemm/checks/gemm_identical.mojo"
@@ -3705,7 +3705,7 @@ REMOTE_BODY_P8
 #
 # THE VENDOR ARMS RUN ON THE IMAGE'S SYSTEM PYTHON AND NOT UNDER PIXI, and
 # that is deliberate rather than lazy. `[feature.gbmbench.dependencies]` pins
-# python 3.14 because the prebuilt `python/mojolearn/*.so` were built against
+# python 3.14 because the prebuilt `bindings/mojolearn/*.so` were built against
 # it, and RAPIDS ships for 3.10 through 3.13. Those two cannot share an
 # interpreter, so putting cuML into the pixi environment would fail to
 # resolve and take the Mojo half of the leg down with it. The RunPod pytorch
@@ -4186,7 +4186,7 @@ classical)
 forest)
     # THE BINDINGS HAVE TO BE BUILT HERE AND THEY NEVER HAVE BEEN.
     #
-    # `python/mojolearn/*.so` are NOT committed (`git ls-files` finds zero),
+    # `bindings/mojolearn/*.so` are NOT committed (`git ls-files` finds zero),
     # and this leg ships `git archive` at a pinned sha, so the box receives
     # no binaries at all. The ones on the Mac would be useless anyway: they
     # are Apple objects. Every one of these is therefore a FIRST-EVER CUDA
@@ -4206,7 +4206,7 @@ forest)
     # CatBoost want 3.10 to 3.13 and the gbmbench feature pins 3.14 -- so
     # both sides of this family have to meet on the image's python.
     # THE BASE EXTENSION IS FIRST AND ITS SCRIPT IS NOT NAMED LIKE THE
-    # OTHERS. `bindings/build.sh` emits `python/mojolearn/_mojolearn.so`;
+    # OTHERS. `bindings/build.sh` emits `bindings/mojolearn/_mojolearn.so`;
     # every other script is `build_<name>.sh`. Leaving it out of the loop is
     # what broke the 2026-08-25 trees leg, and the failure did not look like
     # a missing dependency at all:
@@ -4215,7 +4215,7 @@ forest)
     #   initialized module 'mojolearn' ... (circular import)
     #
     # THREE OF FIVE BUILDS "FAILED" AND NOT ONE OF THEM WAS A COMPILE ERROR.
-    # Each script's smoke test copies `python/mojolearn/` into a temp
+    # Each script's smoke test copies `bindings/mojolearn/` into a temp
     # directory and drops in the ONE .so it just built. On this Mac that
     # directory already holds `_mojolearn.so` from some earlier build, so the
     # package imports and the smoke passes. On the box it holds only .py
@@ -4230,7 +4230,7 @@ forest)
     # warm. It is invisible on any machine that has ever built the package.
     # DEVIATION 1880 -- TWO PASSES, AND NO ORDERING CAN REPLACE THEM.
     #
-    # Every build_*.sh ends in a smoke test that copies `python/mojolearn/`
+    # Every build_*.sh ends in a smoke test that copies `bindings/mojolearn/`
     # into a temp directory, drops in the ONE .so it just built, and imports
     # the package. `__init__.py` pulls in several submodules, so that import
     # needs EVERY sibling extension present -- and each script installs its
@@ -4308,19 +4308,19 @@ forest)
     # gate above is per-extension; this is the thing the arms themselves do.
     # Recorded rather than fatal: if it fails the lanes will refuse by name
     # anyway, and this line says WHY in one place instead of six times.
-    # FROM `python/`, WHICH IS WHERE THE PACKAGE LIVES. The first version of
+    # FROM `bindings/`, WHICH IS WHERE THE PACKAGE LIVES. The first version of
     # this check ran from the repo root and reported
     # `ModuleNotFoundError: No module named 'mojolearn'` while all ten
     # extensions were built, installed and importable -- a red light on a
     # healthy build, which is the worst kind of check to have. The arms get
-    # this right on their own (`forest_speed_arm.py` puts `python/` on
+    # this right on their own (`forest_speed_arm.py` puts `bindings/` on
     # sys.path), so the check has to do what the arms do rather than
     # something adjacent to it.
-    ( cd python && python3 -c "import mojolearn; print('mojolearn imports OK', mojolearn.__file__)" ) \
+    ( cd bindings && python3 -c "import mojolearn; print('mojolearn imports OK', mojolearn.__file__)" ) \
         > "$LOGS/import_mojolearn.log" 2>&1
     echo "import_mojolearn_exit=$?" >> "$OUT/leg.txt"
     tail -3 "$LOGS/import_mojolearn.log" >> "$OUT/console.log" 2>&1 || true
-    ls -la python/mojolearn/*.so > "$OUT/bindings_listing.txt" 2>&1 \
+    ls -la bindings/mojolearn/*.so > "$OUT/bindings_listing.txt" 2>&1 \
         || echo "NO .so BUILT AT ALL" > "$OUT/bindings_listing.txt"
 
     # THE OPPONENT WHEELS, ONLY WHEN A ROW IS OWED, AND FROM R2 WHEN THEY ARE.
@@ -5143,7 +5143,7 @@ leg_fetch() {
     # lane/r2-binding-cache: the Mac copies what the box uploaded to its
     # content address; the box never holds a credential that could.
     #
-    # THE RELEASE BUILD RECORDS ITS UPLOADS ELSEWHERE. packaging/linux/
+    # THE RELEASE BUILD RECORDS ITS UPLOADS ELSEWHERE. bindings/linux/
     # build_sets.sh writes them under <release-build>/build/bincache (its
     # MOJOLEARN_BINCACHE_OUT), not /root/gemm_leg_out/bincache, and this step
     # only ever looked at the latter: every campaign-7 leg from 0.8.16 to

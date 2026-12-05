@@ -38,7 +38,7 @@ WHAT IT BUILDS. The bindings whose identity inputs changed between --ref and
 closure of the file each build script compiles, plus the script and
 pixi.toml/pixi.lock (`bincache.source_digest` over `git archive` of each
 commit). Each changed binding is compiled once per requested accelerator and
-per tier it ships in on Linux (packaging/linux/pack_wheel.py `tier_names`),
+per tier it ships in on Linux (bindings/linux/pack_wheel.py `tier_names`),
 with the flags the release build sets for that tier and column: the tier
 define and `-D MOJOLEARN_COLUMN_NVIDIA|AMD`, `--target-accelerator <arch>`,
 `-j 1`, `--emit shared-lib`, from the WORKING TREE. Host bindings are not a
@@ -282,7 +282,7 @@ def retained_build_command(root, script, name, tier, arch):
     if tier == "identical":
         overrides["MOJOLEARN_BUILD_DEFINES"] = ",".join(
             os.environ.get("MOJOLEARN_XCC_EXTRA_DEFINES", "").split())
-    output = root / "python/mojolearn" / ("" if tier == "fast" else tier) / (name + ".so")
+    output = root / "bindings/mojolearn" / ("" if tier == "fast" else tier) / (name + ".so")
     return ["bash", "-x", str(root / "bindings" / script)], output, overrides
 
 

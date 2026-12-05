@@ -20,7 +20,7 @@ the CPython module init that calls it:
 The merged file also exports PyInit_<stem>, a module whose `merged_members()`
 names its members, so a tool that loads every .so by its stem still loads it.
 `index` writes <dir>/_mojolearn_merged.json (stem.so -> members), which
-python/mojolearn/_merged.py reads to load a member from the merged file when
+bindings/mojolearn/_merged.py reads to load a member from the merged file when
 the member's own .so is absent.
 
 This is build tooling: it never runs in the library.

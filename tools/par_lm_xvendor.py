@@ -10,7 +10,7 @@
 EVIDENCE, NOT A VERIFIER LANE. Nothing here is imported by `mojolearn verify`.
 
 HOW THE MULTI-GPU PATH CLAIMS BITWISE IDENTITY
-(`python/mojolearn/parallel_training.py`, `training/byte_lm_parallel.mojo`).
+(`bindings/mojolearn/parallel_training.py`, `training/byte_lm_parallel.mojo`).
 Each step's batch is cut into K LOGICAL shards, K fixed by the caller and
 independent of how many GPUs exist. Each shard's gradient is a mean cross
 entropy computed by the same IDENTICAL kernels a one-GPU step uses, so a

@@ -64,7 +64,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-PKG = ROOT / "python" / "mojolearn"
+PKG = ROOT / "bindings" / "mojolearn"
 HOST_DIR = PKG / "host"
 HARNESS = ROOT / "tools" / "identity_break.py"
 #: The parts of a cell that are compared beside the train hash.
@@ -192,7 +192,7 @@ def needed_bindings(lanes):
         host = [b for b in declared if b.endswith("_host")]
         if not host:
             raise Fail(f"{lane}: NO CPU ARM. No host binding is declared for it (its GPU bindings: "
-                       f"{', '.join(gpu) or 'none'}); declare the family in python/mojolearn/_surface_<lane>.py "
+                       f"{', '.join(gpu) or 'none'}); declare the family in bindings/mojolearn/_surface_<lane>.py "
                        "with routes= its GPU binding")
         if not gpu:
             raise Fail(f"{lane}: NO GPU ARM. It resolves no GPU binding, so a GPU column would be the CPU "
@@ -246,13 +246,13 @@ def build(binding, log):
     say(f"built {binding} in {time.time() - started:.0f}s")
 
 
-PORTABLE_MATH = ROOT / "packaging" / "portable_math"
+PORTABLE_MATH = ROOT / "bindings" / "portable_math"
 
 
 def ensure_portable_math(log):
-    """python/mojolearn/.libs/libMojolearnMath.so (.dylibs/...dylib on macOS),
+    """bindings/mojolearn/.libs/libMojolearnMath.so (.dylibs/...dylib on macOS),
     which `_portable_math` dlopens on the CPU arm: built by the tree's own
-    recipe (packaging/portable_math/stage.py, whose flags are the arithmetic
+    recipe (bindings/portable_math/stage.py, whose flags are the arithmetic
     contract) when missing or when its sources changed since the last build."""
     import hashlib
     out = PKG / (".dylibs/libMojolearnMath.dylib" if sys.platform == "darwin" else ".libs/libMojolearnMath.so")
@@ -262,7 +262,7 @@ def ensure_portable_math(log):
     stamp = out.with_name(out.name + ".lanecheck-stamp")
     if out.is_file() and stamp.is_file() and stamp.read_text().strip() == h.hexdigest():
         return
-    say(f"build {out.relative_to(ROOT)} (packaging/portable_math/stage.py)")
+    say(f"build {out.relative_to(ROOT)} (bindings/portable_math/stage.py)")
     code = f"import pathlib, stage; stage.build(pathlib.Path({str(out)!r}))"
     with open(log, "a") as fh:
         fh.write(f"\n$ python -c {code!r}\n")
@@ -321,7 +321,7 @@ def arm_env():
     public `device=` parameter (2026-11-24): no MOJOLEARN_VENDOR, and no host
     binary overrides (the CPU side loads this install's host set, the
     loaders' default, from the same process)."""
-    env = dict(os.environ, PYTHONPATH=str(ROOT / "python"), MOJOLEARN_NUMERIC_MODE="identical")
+    env = dict(os.environ, PYTHONPATH=str(ROOT / "bindings"), MOJOLEARN_NUMERIC_MODE="identical")
     for k in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS",
               "VECLIB_MAXIMUM_THREADS"):
         env[k] = "1"
@@ -656,7 +656,7 @@ def main(argv=None):
         say(f"sabotage applied: {', '.join(touched)}")
         moved = [b for b in sorted(set().union(*[needed[l] for l in lanes]))
                  if stale(b)]
-        python_touched = [p for p in touched if p.startswith("python/") and p.endswith(".py")]
+        python_touched = [p for p in touched if p.startswith("bindings/") and p.endswith(".py")]
         if not moved and not python_touched:
             raise Fail("the sabotage patch changes no source of any binding these lanes run and no package "
                        "Python file, so it cannot be seen; edit a kernel or oracle these lanes reach")

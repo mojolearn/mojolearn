@@ -8,7 +8,7 @@ log has not grown. The 0.8.19 svm hang was exactly this: 30 s of CPU, then the m
 for the rest of the leg's bound. Two callers share it:
 
 - tools/cross_compile_check.py run_one (the per-binding check; its compiler runs in its own process group);
-- packaging/linux/binding_timeout.sh with_binding_timeout (every release build leg, on GitHub and on a box),
+- bindings/linux/binding_timeout.sh with_binding_timeout (every release build leg, on GitHub and on a box),
   through `compile_watch.py watch` below. That watchdog keeps the build in the caller's process group (the job
   guards measure RSS over it), so the CPU is summed over the build's process tree using Linux /proc or the macOS process table.
 
@@ -264,7 +264,7 @@ def watch(pid, log, stall, marker, poll=5.0, clock=time.monotonic, sleep=time.sl
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    w = sub.add_parser("watch", help="mark one compile STALLED (packaging/linux/binding_timeout.sh)")
+    w = sub.add_parser("watch", help="mark one compile STALLED (bindings/linux/binding_timeout.sh)")
     w.add_argument("--pid", type=int, required=True)
     w.add_argument("--log", required=True)
     w.add_argument("--stall", type=float, required=True, help="seconds of flat CPU and no output")

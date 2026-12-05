@@ -24,7 +24,7 @@ a pure-Python deterministic fixture is used and the record says so, in which
 case hashes compare across cases of the same run but not against the
 retained RTX 4090 captures.
 
-    MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=python \\
+    MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=bindings \\
         python3 tools/byte_lm_lifetime_diag.py --out /path/to/new/dir
 
 DEVIATION 2513 adds three CONTROL cases that never touch the byte LM
@@ -151,7 +151,7 @@ FIRST_STEP_GROUP = ('stateless_x1', 'stateless_x2', 'stateless_then_resident',
 
 def _fixture_bytes(shape_kwargs):
     """(parameter bytes '<f4', id bytes '<i4', description). NumPy when
-    importable reproduces packaging/language_model_smoke.py and the WP67
+    importable reproduces bindings/language_model_smoke.py and the WP67
     surface driver exactly; the fallback is deterministic but different."""
     from mojolearn import LanguageModelConfig
     shape = LanguageModelConfig(**shape_kwargs)
@@ -325,7 +325,7 @@ def case_stateless_x2(rec):
 
 
 def case_stateless_then_resident(rec):
-    # packaging/language_model_smoke.py's order: the stateless trainer steps,
+    # bindings/language_model_smoke.py's order: the stateless trainer steps,
     # then a SECOND trainer (resident) steps from the same initialization.
     shape, parameters, tokens, _ = _make_inputs(FIXTURE)
     stateless = _trainer(shape, parameters, False)

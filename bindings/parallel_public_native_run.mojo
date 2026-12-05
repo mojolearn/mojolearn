@@ -9,7 +9,7 @@ nothing to split across cores."""
 
 comptime PUBLIC_PREDICTOR_MAX_DEVICES = 64
 
-# A plan's `check` word (python/mojolearn/_native_parallel_public.py plans).
+# A plan's `check` word (bindings/mojolearn/_native_parallel_public.py plans).
 comptime PUBLIC_CHECK_NONE = 0
 comptime PUBLIC_CHECK_GRAM = 1
 comptime PUBLIC_CHECK_MATRIX = 2

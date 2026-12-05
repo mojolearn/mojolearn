@@ -107,7 +107,7 @@ def oci_nu_lo(nu: Float64) -> Float32:
 #: lane/fam2-neighbors (2026-10-04), IDENTICAL, default ON: PageRank's
 #: caller vectors (personalization, nstart, dangling) divided by their sum on
 #: the device: the sum is stages 0 and 1 above (nu = 1), then one item per
-#: element. Before, python/mojolearn/_expansion_neighbors.py `PageRank._unit`
+#: element. Before, bindings/mojolearn/_expansion_neighbors.py `PageRank._unit`
 #: walked the n values in Python (fsum, the sign test, n divisions).
 #: Bits: an element can move in its last float32 bit (float-float quotient
 #: vs the binary64 one), device and host column together.

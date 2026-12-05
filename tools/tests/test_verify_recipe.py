@@ -24,7 +24,7 @@ import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-PKG = ROOT / "python/mojolearn"
+PKG = ROOT / "bindings/mojolearn"
 
 
 class Toy:

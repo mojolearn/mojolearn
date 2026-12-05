@@ -39,17 +39,17 @@ class SourceReceiptTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.path = Path(self.temp.name) / "endpoints.json"
         self.inputs = dict(contract=dict(id="runtime-source", kind="source"), configuration=dict(release_modes=["identical"]),
-                           product_api={"python/mojolearn/example.py": "a" * 40})
+                           product_api={"bindings/mojolearn/example.py": "a" * 40})
         self.wanted = dict(kind="source", source_revision="a" * 40,
                            fingerprint=R.hashlib.sha256(json.dumps(self.inputs, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
                            coverage=list(R.SOURCE_COVERAGE), inputs=self.inputs)
         self.report = dict(schema=2, scope=R.SOURCE_SCOPE,
             endpoints=[dict(endpoint="mojolearn.Model.predict", public="mojolearn.Model", method="predict", kind="method",
                             runtime_status="native_boundary", static_verdict="native", native_entries=["native_predict"],
-                            definition="python/mojolearn/example.py:1", source_ast_sha256="a" * 64),
+                            definition="bindings/mojolearn/example.py:1", source_ast_sha256="a" * 64),
                        dict(endpoint="mojolearn.Model.__sklearn_tags__", public="mojolearn.Model", method="__sklearn_tags__",
                             kind="method", runtime_status="allowed_tag_metadata", static_verdict="python", native_entries=[],
-                            definition="python/mojolearn/example.py:3", source_ast_sha256="b" * 64)],
+                            definition="bindings/mojolearn/example.py:3", source_ast_sha256="b" * 64)],
             summary=dict(endpoints=2, by_kind={"method": 2}, by_status={"native_boundary": 1, "allowed_tag_metadata": 1}),
             gate=dict(status="source-classification-passed", prohibited_or_unresolved=0, problems=[], runtime_proof_required=True))
 

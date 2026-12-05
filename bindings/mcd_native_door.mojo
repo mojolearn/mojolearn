@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# The native owner of python/mojolearn/_expansion_decomp.py's MinCovDet and
+# The native owner of bindings/mojolearn/_expansion_decomp.py's MinCovDet and
 # EllipticEnvelope: fit, score, mahalanobis, get_precision, score_samples,
 # decision_function, predict and fit_predict are each one call into mcd_c.
 # The owner runs the steps the Python shells ran (fast_mcd's one-feature
@@ -109,7 +109,7 @@ def elliptic_score(model: PythonObject, args: PythonObject, envelope: Bool, cont
     # The accuracy step runs on the estimator's device: the entries its route
     # names (the predict above resolved them; this is a route hit) hold the
     # CPU metrics image when they are the CPU image beside a device set
-    # (python/mojolearn/_native_decomp_kit_bridge.py `x_metrics_entries`);
+    # (bindings/mojolearn/_native_decomp_kit_bridge.py `x_metrics_entries`);
     # the device image's entries hold none and the process's metrics image of
     # the fitted mode runs. No device read, no vendor compare.
     var fields = py_fields(model)

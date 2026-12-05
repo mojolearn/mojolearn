@@ -858,7 +858,7 @@ def modes_for(vendor, requested=None):
     """Apple: fast AND identical by default. NVIDIA and AMD: identical by default.
     `requested` narrows that set, or names `fast` on NVIDIA and AMD: `fast` is
     reopened there (AGENTS.md part 2, Andrew 2026-11-22) and their wheels carry
-    a fast set (packaging/linux/build_sets.sh builds the tiers `fast identical`),
+    a fast set (bindings/linux/build_sets.sh builds the tiers `fast identical`),
     so a fast measurement (tools/ops/paper_compare_job.sh PC_NUMERIC_MODE=fast,
     lane fast-measure-prep 2026-12-03) asks for it by name."""
     default = ("fast", "identical") if vendor == "apple" else ("identical",)
@@ -2739,7 +2739,7 @@ def measurement_completion(rec):
 def _from_wheel(path, ctx):
     if not path:
         return "UNKNOWN(no binding path)"
-    repo_py = os.path.join(REPO, "python") + os.sep
+    repo_py = os.path.join(REPO, "bindings") + os.sep
     if os.path.abspath(path).startswith(repo_py):
         return "NOT-FROM-WHEEL(%s)" % path
     return "wheel" if "site-packages" in path or "dist-packages" in path else "UNKNOWN(%s)" % path

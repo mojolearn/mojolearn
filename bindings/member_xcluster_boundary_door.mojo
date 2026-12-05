@@ -679,7 +679,7 @@ def xcluster_member_admit(model: PythonObject, fields: PythonObject, kind: Int, 
         classical_connect_numpy(context)
         return _bgmm_admit(model, context, owner)
     if kind != _KIND_BISECT:
-        # Kinds 0 to 5 are marked (python/mojolearn/_expansion_cluster.py);
+        # Kinds 0 to 5 are marked (bindings/mojolearn/_expansion_cluster.py);
         # any other mark is the member's own NEW refusal, raised here (lane mf-clu6).
         raise Error("member ABI: x_cluster member kind " + String(kind) + " is not published")
     classical_connect_numpy(context)

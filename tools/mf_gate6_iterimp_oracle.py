@@ -27,7 +27,7 @@ continuous fixture, every integer fixture equal). Not the imputer and not split 
     (x_prep/iterimp_run.mojo `_member_step`: `member_new(member.plan)`), the clone's random_state is never redrawn,
     and the imputer's stream reaches only the posterior draws and the neighbour draws (`_member_put`, `plan.draws`).
   * Our DecisionTreeRegressor searches splits over per-feature quantile bins (cuML's rule, n_bins=None -> 128; its
-    public docstring in python/mojolearn/_expansion_trees.py: "thresholds can differ from scikit-learn's";
+    public docstring in bindings/mojolearn/_expansion_trees.py: "thresholds can differ from scikit-learn's";
     ensemble/decisiontree/batched_levelalgo/quantiles.mojo: sample_count = min(rows, 4 * n_bins), bin edge
     idx = round((bin + 1) * sample_count / n_bins) - 1, deduplicated). A step's training block has about 340 rows
     of continuous values (400 rows, 15 percent missing), so about 340 distinct values per feature against 128 edges:
@@ -67,7 +67,7 @@ Per case one line: `<case> equal` (bit-equal fit_transform, n_iter_, n_features_
 `<case> differs cells=<k>/<n> max_abs=<x> n_iter=<ours>/<sklearn> missing=<ours>/<sklearn> order=<same|differs>`,
 or `<case> error ...`.
 
-    PYTHONPATH=<repo>/python python3 tools/mf_gate6_iterimp_oracle.py > oracle.txt
+    PYTHONPATH=<repo>/bindings python3 tools/mf_gate6_iterimp_oracle.py > oracle.txt
 
 Parallel plan: the cases are independent fits, one per worker process (at most the allocated cores).
 """

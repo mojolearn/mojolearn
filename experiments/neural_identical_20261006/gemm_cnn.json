@@ -1085,10 +1085,10 @@
         "gemm/checks/gemm_identical.mojo",
         "bindings/_mojolearn_linalg.mojo",
         "bindings/_mojolearn_linalg_host.mojo",
-        "python/mojolearn/_linalg_impl.py",
+        "bindings/mojolearn/_linalg_impl.py",
         "bindings/_mojolearn_x_cnn.mojo",
         "bindings/_mojolearn_x_cnn_host.mojo",
-        "python/mojolearn/_expansion_cnn.py"
+        "bindings/mojolearn/_expansion_cnn.py"
       ],
       "candidate_defines": [
         "MOJOLEARN_NI08_GEMM_LEAF_256=1"
@@ -1431,7 +1431,7 @@
         "x_cnn/host/ops_host.mojo",
         "bindings/_mojolearn_x_cnn.mojo",
         "bindings/_mojolearn_x_cnn_host.mojo",
-        "python/mojolearn/_expansion_cnn.py"
+        "bindings/mojolearn/_expansion_cnn.py"
       ],
       "candidate_defines": [
         "MOJOLEARN_NI10_BUDGETED_CNN_TAPE=1"
@@ -1805,7 +1805,7 @@
         "x_cnn/host/ops_host.mojo",
         "bindings/_mojolearn_x_cnn.mojo",
         "bindings/_mojolearn_x_cnn_host.mojo",
-        "python/mojolearn/_expansion_cnn.py"
+        "bindings/mojolearn/_expansion_cnn.py"
       ],
       "candidate_defines": [
         "MOJOLEARN_NI17_BALANCED_NORM=1"

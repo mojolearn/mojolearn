@@ -20,7 +20,7 @@
   "MERGED FILES (2026-11-28, lane family-groups-1). No merged file of bindings/merged_groups.json holds bindings of two families,",
   "on any directory set or macOS <stem>_m1 file; `check` refuses one that does. A family's build then rebuilds only its own files.",
   "`_mojolearn_tokenizer_host` is `shared`, not tokenizer: it is the host owner every runtime owner binding is connected into",
-  "(python/mojolearn/host_surface.py HOST_IMPORT_ALIASES) and it registers the attribute, parameter, constructor, array, optimizer",
+  "(bindings/mojolearn/host_surface.py HOST_IMPORT_ALIASES) and it registers the attribute, parameter, constructor, array, optimizer",
   "and embedding-layer entries every family's estimators call, so every lane loads it. `_mojolearn_runtime_family_host` (kernel)",
   "held the family owners of five families until lane family-host-split-1 (2026-11-28): the clustering, mixture, density and",
   "neighbor owners are `_mojolearn_runtime_cluster_host` (cluster), the metric functions `_mojolearn_runtime_metrics_host`",
@@ -5103,7 +5103,7 @@
  },
  "lane_rules": [],
  "python": {
-  "root": "python/mojolearn",
+  "root": "bindings/mojolearn",
   "rules": [
    [
     "tests/*",

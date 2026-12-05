@@ -18,7 +18,7 @@
 # and the Array slots, outputs are mojolearn Arrays assembled from their
 # slots (classical_wrap_array), and the only callables invoked are compiled
 # entry points and C builtins connected at import
-# (python/mojolearn/_native_labels_bridge.py `label_context`).
+# (bindings/mojolearn/_native_labels_bridge.py `label_context`).
 from core.mode_answer import MODE_FAMILY_LINEAR, answer_mode_word
 from bindings.native_array_storage_door import native_array_from_bytes, native_array_from_values, native_array_zeros, native_array_empty, native_scratch_bytes, native_scratch_address
 from bindings.native_loaded_module_door import native_loaded_module
@@ -1560,7 +1560,7 @@ def _refuse_multilabel(y: PythonObject, name: String, caller: String, context: P
 def _accuracy_context(context: PythonObject) raises -> PythonObject:
     # UNPACK the connected runner context once. All stage/offset state is
     # already native; the existing runner retains resident/range behavior.
-    # The score tables' module (python/mojolearn/_metrics_common.py), which the
+    # The score tables' module (bindings/mojolearn/_metrics_common.py), which the
     # estimator hub imports; `_expansion_metrics` holds the same object but
     # loads the metric functions and their door (lane hub-reach-2).
     var sys = native_loaded_module("sys")

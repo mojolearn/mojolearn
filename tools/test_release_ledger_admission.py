@@ -35,7 +35,7 @@ def git(root, *args):
 
 CATALOG = {
     'schema': 'fixture',
-    'source_inputs': {'public_runtime': ['python/mojolearn/*.py']},
+    'source_inputs': {'public_runtime': ['bindings/mojolearn/*.py']},
     'source_exclude': [],
     'requirements': [
         {'id': 'adapters-nvidia', 'kind': 'adapters', 'stage': 'pre',
@@ -70,7 +70,7 @@ def repo(tmp_path):
     git(root, 'config', 'user.name', 'Fixture')
     put(root / 'tools/release_requirements.json', CATALOG)
     put(root / 'tools/adapter_wheel_smoke.py', 'harness = 1\n')
-    put(root / 'python/mojolearn/__init__.py', 'api = 1\n')
+    put(root / 'bindings/mojolearn/__init__.py', 'api = 1\n')
     put(root / 'tools/verify_coverage_audit.py', CHECKER)
     put(root / 'tools/mojo_registrations.py', '')
     put(root / 'tools/verify_reference_evidence.py', '')
@@ -276,7 +276,7 @@ def development(tmp_path, repo, monkeypatch):
                                    MODULAR_HOME=str(build / '.pixi/envs/default/share/max'),
                                    MOJOLEARN_RUNPOD_KEY_FILE='/secret'))
     key = devb.digest(fields)
-    binary = put(build / 'python/mojolearn/host/.development' / key / (stem + '.so'), 'compiled bytes\n')
+    binary = put(build / 'bindings/mojolearn/host/.development' / key / (stem + '.so'), 'compiled bytes\n')
     put(cache / 'artifacts' / key / 'receipt.json', dict(key=key, fields=fields, exit_code=0, sha256=sha(binary)))
     result = put(tmp_path / 'build-evidence/result.json', dict(
         schema=compiled.DEV_SCHEMA, state='activated', missing=[], activated=['host'], source_commit=revision,
@@ -292,7 +292,7 @@ def development(tmp_path, repo, monkeypatch):
                     generators=None, toolchain=TOOLCHAIN, host_toolchain=APPLE,
                     flags=flags or dict(numeric_mode='identical', target_column='cpu', gpu_archs=None,
                                         compile_jobs='1', package_byte_lm='1'),
-                    builders={'packaging/macos/build_release_wheel.sh': 'f' * 64},
+                    builders={'bindings/macos/build_release_wheel.sh': 'f' * 64},
                     builder_rule='builder-view.v1'), rels
 
     def row(spec, **changes):

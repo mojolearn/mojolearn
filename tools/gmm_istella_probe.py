@@ -90,7 +90,7 @@ def main():
     # ours first, then scikit-learn (imported only after ours ran, so an
     # interpreter without it still reports ours)
     if args.repo_python:
-        sys.path.insert(0, os.path.join(REPO, "python"))
+        sys.path.insert(0, os.path.join(REPO, "bindings"))
     try:
         import mojolearn as ml
         say("OURS-MODULE", path=ml.__file__, version=getattr(ml, "__version__", None))

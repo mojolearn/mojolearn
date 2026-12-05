@@ -42,7 +42,7 @@ ro_prepare() {
     [ -n "$RO_FILES" ] || { echo "route overlay: empty"; return 1; }
     for f in $RO_FILES; do
         case "$f" in
-            *.mojo|*.mojopkg|bindings/*|packaging/*|python/*|tokenizer/*|pixi.toml|pixi.lock|tools/linux_surface_qualification.sh|/*|*..*)
+            *.mojo|*.mojopkg|bindings/*|packaging/*|bindings/*|tokenizer/*|pixi.toml|pixi.lock|tools/linux_surface_qualification.sh|/*|*..*)
                 echo "route overlay: REFUSING $f, it is in the build's source inventory"; return 1 ;;
         esac
     done

@@ -54,7 +54,7 @@ def _fakes(tmp: Path, silent_arm: str = "") -> dict:
         "  chmod +x \"$out\"; exit 0; fi\n"
         "exec \"$@\"\n")
     pixi.chmod(0o755)
-    py = tmp / "python"
+    py = tmp / "bindings"
     py.write_text(
         "#!/bin/sh\ncase \"$*\" in\n"
         "  *vendor*) echo cuda;;\n"

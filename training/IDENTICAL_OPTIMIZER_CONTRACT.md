@@ -631,7 +631,7 @@ Which tensors then equal the unsplit step is a property of each tensor's
 own contraction: the LM head and the final-norm weight gradients contract
 over tokens through the v1 GEMM and DO; the embedding's run-sorted fold and
 the Mamba-3 block's per-head reductions are reported, not claimed
-(`python/mojolearn/tests/test_samba_surface.py`, arm STACK-ACCUM).
+(`bindings/mojolearn/tests/test_samba_surface.py`, arm STACK-ACCUM).
 
 **CLAUSE 9.4, the learning rate as a function of the step.** Clause 7.1's
 host scalar `lr` may now come from a schedule

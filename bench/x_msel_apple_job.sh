@@ -25,7 +25,7 @@ for m in $modes; do
         fi
     done
 done
-(cd python/mojolearn && ls -l *.so identical/*.so 2>/dev/null | awk '{print "XMSELJOB so", $5, $6, $7, $8, $9}')
+(cd bindings/mojolearn && ls -l *.so identical/*.so 2>/dev/null | awk '{print "XMSELJOB so", $5, $6, $7, $8, $9}')
 oflag=""; [ -n "$only" ] && oflag="--only $only"
 for m in $modes; do
     # shellcheck disable=SC2086
@@ -36,9 +36,9 @@ if [ "$extras" = 1 ]; then
     for m in $modes; do
         MOJOLEARN_NUMERIC_MODE=$m pixi run -e default python -u bench/x_metrics_speed.py --reps 2 2>&1 \
             | sed "s/^/BOARD head-$m /"
-        MOJOLEARN_NUMERIC_MODE=$m PYTHONPATH=python pixi run -e default python -u tools/py_misc/metrics_time.py gpu 2>&1 \
+        MOJOLEARN_NUMERIC_MODE=$m PYTHONPATH=bindings pixi run -e default python -u tools/py_misc/metrics_time.py gpu 2>&1 \
             | sed "s/^/EPI head-$m /"
-        MOJOLEARN_NUMERIC_MODE=$m PYTHONPATH=python pixi run -e default python -u tools/py_misc_msel/check.py time 2>&1 \
+        MOJOLEARN_NUMERIC_MODE=$m PYTHONPATH=bindings pixi run -e default python -u tools/py_misc_msel/check.py time 2>&1 \
             | sed "s/^/MSEL head-$m /"
     done
 fi

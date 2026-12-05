@@ -11,7 +11,7 @@
 WHY THIS EXISTS. There are two mechanisms that are supposed to account for a
 lane, and on 2026-09-20 three lanes were sitting between them:
 
-  * the SHIPPED REFERENCE TABLE, python/mojolearn/verify_reference/table.json,
+  * the SHIPPED REFERENCE TABLE, bindings/mojolearn/verify_reference/table.json,
     which is what `python -m mojolearn verify --all` on an installed wheel
     compares against. A lane with a cell there has a number to check.
   * `host_surface.PUBLIC_PENDING_LANES`, which holds a lane back from the
@@ -104,9 +104,9 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HARNESS = os.path.join(ROOT, "tools", "identity_break.py")
-SURFACE = os.path.join(ROOT, "python", "mojolearn", "host_surface.py")
-TABLE = os.path.join(ROOT, "python", "mojolearn", "verify_reference", "table.json")
-VERIFY_REFERENCE = os.path.join(ROOT, "python", "mojolearn", "_verify_reference.py")
+SURFACE = os.path.join(ROOT, "bindings", "mojolearn", "host_surface.py")
+TABLE = os.path.join(ROOT, "bindings", "mojolearn", "verify_reference", "table.json")
+VERIFY_REFERENCE = os.path.join(ROOT, "bindings", "mojolearn", "_verify_reference.py")
 
 #: PUBLIC ALGORITHMS WITH NO IDENTITY LANE, each with what is owed.
 #:

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""tools/identity_ledger.py and python/mojolearn/_verify_ledger.py (lane verify-ships, 2026-12-02): the ledger the
+"""tools/identity_ledger.py and bindings/mojolearn/_verify_ledger.py (lane verify-ships, 2026-12-02): the ledger the
 release writes beside the admitted table, and the refusal `verify` applies before it compares anything. Temporary
 trees only; nothing imports the package (the reader is loaded by path, as verify's own helpers do)."""
 import importlib.util
@@ -14,7 +14,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import identity_ledger as I  # noqa: E402
 
-spec = importlib.util.spec_from_file_location("_verify_ledger_t", str(ROOT / "python" / "mojolearn" / "_verify_ledger.py"))
+spec = importlib.util.spec_from_file_location("_verify_ledger_t", str(ROOT / "bindings" / "mojolearn" / "_verify_ledger.py"))
 L = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(L)
 
@@ -41,9 +41,9 @@ def table():
 
 def tree(tmp_path, doc=None):
     t = tmp_path / "tree"
-    (t / "python" / "mojolearn" / "verify_reference").mkdir(parents=True)
-    shutil.copy2(ROOT / "python" / "mojolearn" / "_verify_ledger.py", t / "python" / "mojolearn")
-    (t / "python" / "mojolearn" / "_version.py").write_text("__version__ = '9.9.9'\n")
+    (t / "bindings" / "mojolearn" / "verify_reference").mkdir(parents=True)
+    shutil.copy2(ROOT / "bindings" / "mojolearn" / "_verify_ledger.py", t / "bindings" / "mojolearn")
+    (t / "bindings" / "mojolearn" / "_version.py").write_text("__version__ = '9.9.9'\n")
     (t / I.TABLE).write_text(json.dumps(doc or table()))
     adm = t / "bench" / "results" / "reference_admissions" / "x"
     adm.mkdir(parents=True)

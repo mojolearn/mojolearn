@@ -51,7 +51,7 @@ def patched_members(wheel):
     with zipfile.ZipFile(wheel) as z:
         names = set(z.namelist())
         for member in W.VERIFY_FIXTURE_MODULES:
-            src = ROOT / "python" / member
+            src = ROOT / "bindings" / member
             if member in names and z.read(member) != src.read_bytes():
                 out[member] = str(src)
     return out

@@ -4,7 +4,7 @@
 """tools/ops/nlme_side_diff.py -- the NonlinearMixedEffects device column against the host column, word by word.
 
 Run on the box from the INSTALLED wheel (public API only; the model and design builders are those of
-python/mojolearn/tests/test_nlme_boundary.py):
+bindings/mojolearn/tests/test_nlme_boundary.py):
 
     python tools/ops/nlme_side_diff.py [--workers N] > nlme_side_diff.txt; echo rc=$?
 
@@ -42,7 +42,7 @@ KNOBS = (("min", 1, 1), ("inner2", 1, 2), ("default", 200, 50))
 
 
 def _design(np, n_sub):
-    # python/mojolearn/tests/test_nlme_boundary.py `_design`
+    # bindings/mojolearn/tests/test_nlme_boundary.py `_design`
     ids = np.repeat(np.arange(1, n_sub + 1), 5).astype(np.float32)
     t = np.tile(np.array([0, 1, 2, 4, 8], np.float32), n_sub)
     amt = np.where(t == 0, 100, 0).astype(np.float32)
@@ -50,7 +50,7 @@ def _design(np, n_sub):
 
 
 def _model(ml, **kw):
-    # python/mojolearn/tests/test_nlme_boundary.py `_model` (theta, omega, sigma); covariance off: the covariance
+    # bindings/mojolearn/tests/test_nlme_boundary.py `_model` (theta, omega, sigma); covariance off: the covariance
     # step moves no estimate and doubles the fit time
     args = dict(theta=[2.0, 20.0], omega=[0.09, 0.04], sigma=[0.01], max_iter=5, covariance=False)
     args.update(kw)

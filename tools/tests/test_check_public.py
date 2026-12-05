@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """`mojolearn.check(estimator, X)`: the GPU-versus-CPU check under its public name, at the Python boundary.
 
-No binding and no GPU. The package's own `__getattr__` and `_LAZY_NAMES` are taken from `python/mojolearn/__init__.py`
+No binding and no GPU. The package's own `__getattr__` and `_LAZY_NAMES` are taken from `bindings/mojolearn/__init__.py`
 and run on a stub `mojolearn` module (the stub install of test_check_both.py) whose `__path__` is the source tree, so
 touching `mojolearn.check` imports the real `_verify_check.py` and `_check_both.py` the way an installed package does.
 What is held here: the name is exported and routed lazily (importing the package imports neither module), it is the
@@ -19,7 +19,7 @@ import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-PKG = ROOT / "python/mojolearn"
+PKG = ROOT / "bindings/mojolearn"
 INIT = PKG / "__init__.py"
 
 _spec = importlib.util.spec_from_file_location("check_both_cases", Path(__file__).with_name("test_check_both.py"))

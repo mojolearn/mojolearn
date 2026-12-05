@@ -19,9 +19,9 @@ class PublishCommandTests(unittest.TestCase):
                meta=False, ledger=True, admission_failed=False):
         with tempfile.TemporaryDirectory(prefix='release publish ') as directory:
             root = Path(directory)
-            for name in ('bin', 'python/mojolearn', 'tools', 'packaging'):
+            for name in ('bin', 'bindings/mojolearn', 'tools', 'packaging'):
                 (root / name).mkdir(parents=True)
-            (root / 'python/mojolearn/_version.py').write_text('__version__ = "0.8.9"\n')
+            (root / 'bindings/mojolearn/_version.py').write_text('__version__ = "0.8.9"\n')
             for script in ('check_light_release.py', 'qualify_verifier_wheel.py'):
                 shutil.copy(ROOT / 'tools' / script, root / 'tools')
             # Route/staging tests mock only the admission subprocess. The real
@@ -34,9 +34,9 @@ class PublishCommandTests(unittest.TestCase):
                   '    Path(sys.argv[sys.argv.index("--output")+1]).write_bytes(b"test private bundle")\n'
                   '    print(json.dumps({"version":"0.8.9"}))\n')
             (root / 'requirements.json').write_text('{}')
-            shutil.copy(ROOT / 'python/mojolearn/gpu_plugins.py', root / 'python/mojolearn')
+            shutil.copy(ROOT / 'bindings/mojolearn/gpu_plugins.py', root / 'bindings/mojolearn')
             # This is a staging/dispatch test, not native artifact admission.
-            (root / 'packaging/verify_alpha_artifacts.py').write_text('print("{}")\n')
+            (root / 'bindings/verify_alpha_artifacts.py').write_text('print("{}")\n')
             source = 'a' * 40
             # Linux: the core is mojolearn_core-* (2026-10-20); macOS: the one complete mojolearn-*
             wheel = root / ('mojolearn_core-0.8.9-py3-none-manylinux_2_35_x86_64.whl' if platform == 'linux'

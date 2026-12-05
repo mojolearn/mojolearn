@@ -28,7 +28,7 @@ cd "$ROOT" || exit 9
 PATH="$HOME/.pixi/bin:$PATH"; export PATH
 export MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_TARGET_COLUMN=amd
 : "${MOJOLEARN_GPU_ARCHS:=gfx942}"; export MOJOLEARN_GPU_ARCHS
-export PYTHONPATH="$ROOT/python:$ROOT"
+export PYTHONPATH="$ROOT/bindings:$ROOT"
 BIN=/root/amd_bin; mkdir -p "$BIN"
 S="sh tools/amd_step_time_session.sh"
 ST="$OUT/session.txt"

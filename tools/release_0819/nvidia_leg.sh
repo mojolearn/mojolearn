@@ -24,7 +24,7 @@ cd "$ROOT" || exit 9
 PATH="$HOME/.pixi/bin:/usr/local/cuda/bin:$PATH"; export PATH
 export MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_TARGET_COLUMN=nvidia
 : "${MOJOLEARN_GPU_ARCHS:=sm_90a}"; export MOJOLEARN_GPU_ARCHS
-export PYTHONPATH="$ROOT/python:$ROOT"
+export PYTHONPATH="$ROOT/bindings:$ROOT"
 S="sh tools/nvidia_step_time/session.sh"
 ST="$OUT/session.txt"
 BIN=/root/nv_bin; mkdir -p "$BIN"
@@ -47,7 +47,7 @@ for f in estimators linalg training transformer embedding kernel_methods gp svm 
 done
 ( $S bind merged ) &
 wait
-cp "$BIN/byte_lm.merged.so" python/mojolearn/identical/_mojolearn_byte_lm.so
+cp "$BIN/byte_lm.merged.so" bindings/mojolearn/identical/_mojolearn_byte_lm.so
 
 AB_REF=ref $S ab ref MOJOLEARN_GEMM_NO_WINDOW_ADMIT=1 MOJOLEARN_GEMM_NO_KPACK_NARROW=1
 AB_REF=ref $S ab merged
@@ -76,7 +76,7 @@ print('EQUAL' if p==['5516ffe5f550','77477af42588','4e439a8a9751'] and l==['6762
 $S replay merged ckpt_00000100.blm A-1.chain.partial.jsonl 3
 $S replay merged ckpt_00001998.blm A-2.chain.jsonl 2
 
-cp "$BIN/byte_lm.merged.so" python/mojolearn/identical/_mojolearn_byte_lm.so
+cp "$BIN/byte_lm.merged.so" bindings/mojolearn/identical/_mojolearn_byte_lm.so
 sh tools/nvidia_step_time/verify_lanes.sh > "$OUT/verify_run.log" 2>&1
 say "verify: $(tail -1 "$OUT/verify/summary.txt" 2>/dev/null)"
 

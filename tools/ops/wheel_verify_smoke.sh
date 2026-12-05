@@ -33,7 +33,7 @@
 #   frames     (e) the Python frames census (tools/ops/python_frames_census.py): the Python that runs inside every
 #              public call, with verify's own fixtures, one process per public class and per CPU lane;
 #              OUT/python-frames/census.tsv and the totals in SUMMARY.txt. Reports; gates nothing (always rc=0)
-#   tests      (d) the pytest files of SOURCE_ROOT/python/mojolearn/tests against the installed runtime
+#   tests      (d) the pytest files of SOURCE_ROOT/bindings/mojolearn/tests against the installed runtime
 #              (tools/run_python_tests.py INSTALLED_BOOTSTRAP), one process per file (one per test for a file
 #              longer than an even share of the pool); GPU and optional-dependency tests skip with their reason
 #              and a file of skips only is listed as `env` (tests/ENV.txt), never as passed
@@ -102,7 +102,7 @@ else
   STEPS=${STEPS:-install,imports,selftest,lanes,frames,test-deps,tests,adapters}
   GPU_FLAG=
 fi
-#: the pandas and torch boundary tests and the torch adapter tests (python/mojolearn/tests: 20 files importorskip
+#: the pandas and torch boundary tests and the torch adapter tests (bindings/mojolearn/tests: 20 files importorskip
 #: pandas, 14 torch, 2 onnx); torch is the CPU build of the pin packaging/adapters/pins.json names (2.13)
 SMOKE_EXTRAS=${SMOKE_EXTRAS:-"torch==2.13.0+cpu onnx==1.18.0 onnxscript==0.5.6 pandas==2.2.3"}
 TORCH_CPU_INDEX=https://download.pytorch.org/whl/cpu
@@ -149,7 +149,7 @@ elif [ -n "${SOURCE_COMMIT:-}" ] && git -C "$SOURCE_ROOT" rev-parse --git-dir >/
     "$SOURCE_COMMIT"*) ;;
     *) echo "source rc=1 SOURCE_ROOT $SOURCE_ROOT is at $src_head, not the wheel's commit $SOURCE_COMMIT" >> "$OUT/SUMMARY.txt"; exit 1 ;;
   esac
-  src_dirty=$(git -C "$SOURCE_ROOT" status --porcelain -- python/mojolearn/tests tools/identity_lanes 2>/dev/null | head -n 5)
+  src_dirty=$(git -C "$SOURCE_ROOT" status --porcelain -- bindings/mojolearn/tests tools/identity_lanes 2>/dev/null | head -n 5)
   if [ -n "$src_dirty" ]; then
     echo "source rc=1 SOURCE_ROOT $SOURCE_ROOT has test files that differ from $SOURCE_COMMIT: $(echo "$src_dirty" | tr '\n' ' ')" >> "$OUT/SUMMARY.txt"
     exit 1
@@ -227,11 +227,11 @@ want test-deps && $HELPER step --out "$OUT" --name test-deps -- "$VPY" -m pip in
   --no-input -q --no-cache-dir --find-links "$EXTRAS_DIR" --extra-index-url "$TORCH_CPU_INDEX" \
   pytest==8.3.5 scipy scikit-learn $SMOKE_EXTRAS
 # shellcheck disable=SC2046,SC2086
-want tests && $HELPER tests --python "$VPY" --out "$OUT" --tests-root "$SOURCE_ROOT/python/mojolearn/tests" $GPU_FLAG $(mem tests)
+want tests && $HELPER tests --python "$VPY" --out "$OUT" --tests-root "$SOURCE_ROOT/bindings/mojolearn/tests" $GPU_FLAG $(mem tests)
 [ -n "$adapters_pid" ] && wait "$adapters_pid"
 # shellcheck disable=SC2086
 want adapters && [ -e "$WHEEL" ] && $HELPER adapters "${ADAPTER_ARGS[@]}" \
-  --tests-root "$SOURCE_ROOT/python/mojolearn/tests" ${MEMORY_FROM:+--memory-dir "$MEMORY_FROM"} $GPU_FLAG
+  --tests-root "$SOURCE_ROOT/bindings/mojolearn/tests" ${MEMORY_FROM:+--memory-dir "$MEMORY_FROM"} $GPU_FLAG
 
 # the verdict: every step named in STEPS must have a line, and every line rc=0
 failed=""

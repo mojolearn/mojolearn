@@ -9,8 +9,8 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import algos_lane_check
 
-PACKAGE = Path(__file__).resolve().parents[2] / 'python/mojolearn'
-# packaging/portable_math/stage.py build() writes it here (the CPU runner and
+PACKAGE = Path(__file__).resolve().parents[2] / 'bindings/mojolearn'
+# bindings/portable_math/stage.py build() writes it here (the CPU runner and
 # the wheel stage it before any test runs)
 MATH_LIBRARY = PACKAGE / ('.dylibs/libMojolearnMath.dylib' if sys.platform == 'darwin'
                           else '.libs/libMojolearnMath.so')
@@ -20,7 +20,7 @@ class GlmTargetFixtureTests(unittest.TestCase):
     def test_base_target_words_match_arm_and_x86_witness(self):
         if not MATH_LIBRARY.is_file():
             self.skipTest(f'portable math library not present: {MATH_LIBRARY} '
-                          '(packaging/portable_math/stage.py build())')
+                          '(bindings/portable_math/stage.py build())')
         harness = algos_lane_check.load_harness()
         X, _, y = harness.fixture('base')
         # The target needs only mojolearn._portable_math, not a built binding

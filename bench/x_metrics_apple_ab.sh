@@ -65,10 +65,10 @@ git worktree add -q --detach "$bdir" "$base" || exit 3
 cleanup() { cd "$wt" && git worktree remove --force "$bdir" >/dev/null 2>&1; rm -rf "$tmp"; }
 trap cleanup EXIT INT TERM
 ln -s "$wt/.pixi" "$bdir/.pixi"
-if [ ! -f python/mojolearn/.dylibs/libMojolearnMath.dylib ] && [ "$(uname)" = Darwin ]; then
-    # packaging/portable_math (what mojolearn._portable_math dlopens); a fresh worktree has none
-    PYTHONPATH=packaging/portable_math $B pixi run -e default python -c \
-        "import pathlib, stage; stage.build(pathlib.Path('python/mojolearn/.dylibs/libMojolearnMath.dylib'))" \
+if [ ! -f bindings/mojolearn/.dylibs/libMojolearnMath.dylib ] && [ "$(uname)" = Darwin ]; then
+    # bindings/portable_math (what mojolearn._portable_math dlopens); a fresh worktree has none
+    PYTHONPATH=bindings/portable_math $B pixi run -e default python -c \
+        "import pathlib, stage; stage.build(pathlib.Path('bindings/mojolearn/.dylibs/libMojolearnMath.dylib'))" \
         >"$tmp/math.log" 2>&1 || { echo "XMAB MATH BUILD_FAIL"; tail -10 "$tmp/math.log"; }
 fi
 for m in identical fast; do
@@ -82,9 +82,9 @@ for m in identical fast; do
         fi
     done
 done
-(cd python/mojolearn && find . \( -name '*.so' -o -name '*.dylib' \) ! -name '_mojolearn_x_metrics.so') | while read -r f; do
-    mkdir -p "$bdir/python/mojolearn/$(dirname "$f")"
-    cp "python/mojolearn/$f" "$bdir/python/mojolearn/$f"
+(cd bindings/mojolearn && find . \( -name '*.so' -o -name '*.dylib' \) ! -name '_mojolearn_x_metrics.so') | while read -r f; do
+    mkdir -p "$bdir/bindings/mojolearn/$(dirname "$f")"
+    cp "bindings/mojolearn/$f" "$bdir/bindings/mojolearn/$f"
 done
 headfail=0
 for t in base head; do
@@ -95,7 +95,7 @@ for t in base head; do
             [ "$t" = head ] && [ "${XMAB_KEEP_GOING:-0}" = 1 ] || exit 4
             headfail=1
             sub=""; [ "$m" = identical ] && sub=identical/
-            cp "$bdir/python/mojolearn/${sub}_mojolearn_x_metrics.so" "$wt/python/mojolearn/${sub}_mojolearn_x_metrics.so"
+            cp "$bdir/bindings/mojolearn/${sub}_mojolearn_x_metrics.so" "$wt/bindings/mojolearn/${sub}_mojolearn_x_metrics.so"
             echo "XMAB head $m runs on the BASE x_metrics binary"
             continue
         fi
@@ -201,7 +201,7 @@ if [ "${XMAB_MSEL:-0}" = 1 ]; then
 fi
 if [ "${XMAB_EXTRAS:-0}" = 1 ]; then
     for m in fast identical; do
-        (cd "$wt" && MOJOLEARN_NUMERIC_MODE=$m PYTHONPATH=python $G pixi run -e default python -u tools/py_misc/metrics_time.py gpu 2>&1) \
+        (cd "$wt" && MOJOLEARN_NUMERIC_MODE=$m PYTHONPATH=bindings $G pixi run -e default python -u tools/py_misc/metrics_time.py gpu 2>&1) \
             | sed "s/^/EPI head-$m /"
         for r in 0 1; do
             # shellcheck disable=SC2086
@@ -209,9 +209,9 @@ if [ "${XMAB_EXTRAS:-0}" = 1 ]; then
                 bench/x_metrics_speed.py --reps "$reps" $oflag 2>&1) | sed "s/^/ARM ranges$r-$m-1 /"
         done
     done
-    (cd "$wt" && MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=python $G pixi run -e default python -u tools/py_misc_msel/check.py equal 2>&1) \
+    (cd "$wt" && MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=bindings $G pixi run -e default python -u tools/py_misc_msel/check.py equal 2>&1) \
         | tail -5 | sed "s/^/MSELCHK equal /"
-    (cd "$wt" && MOJOLEARN_NUMERIC_MODE=fast PYTHONPATH=python $G pixi run -e default python -u tools/py_misc_msel/check.py time 2>&1) \
+    (cd "$wt" && MOJOLEARN_NUMERIC_MODE=fast PYTHONPATH=bindings $G pixi run -e default python -u tools/py_misc_msel/check.py time 2>&1) \
         | tail -24 | sed "s/^/MSELCHK time /"
 fi
 echo "XMAB headfail $headfail"

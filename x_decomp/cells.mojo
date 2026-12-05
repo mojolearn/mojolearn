@@ -111,7 +111,7 @@ def sym_from_triangle_cell(a: F32Ptr, n: Int, t: Int, uplo: Int):
         a.unsafe_store(t, a.unsafe_load(j * n + i))
 comptime I32Ptr = MutPointer[Int32, MutAnyOrigin]
 
-# elementwise op codes (python/mojolearn/_expansion_decomp.py `_OP`)
+# elementwise op codes (bindings/mojolearn/_expansion_decomp.py `_OP`)
 comptime OP_ADD = 0
 comptime OP_SUB = 1
 comptime OP_MUL = 2

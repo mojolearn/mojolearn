@@ -29,9 +29,9 @@ def digest(path):
     return h.hexdigest()
 
 
-#: THE SPLIT LINUX PACKAGES (python/mojolearn/gpu_plugins.py): wheel-name
+#: THE SPLIT LINUX PACKAGES (bindings/mojolearn/gpu_plugins.py): wheel-name
 #: prefix of each GPU plugin -> the runtime vendor its receipt must report.
-_registry = Path(__file__).resolve().parents[1] / "python/mojolearn/gpu_plugins.py"
+_registry = Path(__file__).resolve().parents[1] / "bindings/mojolearn/gpu_plugins.py"
 _spec = importlib.util.spec_from_file_location("light_gpu_packages", _registry)
 _GPU_PACKAGES = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_GPU_PACKAGES)

@@ -19,7 +19,7 @@ from release_requirements import RequirementsLedger, producer_admission_availabl
 VERSION = '0.9.1'
 TOOLS = Path(__file__).resolve().parent
 CATALOG = {
-    'schema': 'fixture', 'source_inputs': {'public_runtime': ['python/mojolearn/*.py']}, 'source_exclude': [],
+    'schema': 'fixture', 'source_inputs': {'public_runtime': ['bindings/mojolearn/*.py']}, 'source_exclude': [],
     'requirements': [
         {'id': 'runtime-nvidia', 'kind': 'runtime', 'stage': 'pre',
          'scope': 'Public operations and transitive callback refusals on nvidia', 'coverage': list(runtime.COVERAGE_IDS),
@@ -52,7 +52,7 @@ def repo(tmp_path):
     git(root, 'config', 'user.name', 'Fixture')
     put(root / 'tools/release_requirements.json', CATALOG)
     put(root / 'tools/release_runtime_installed.py', 'producer = 1\n')
-    put(root / 'python/mojolearn/__init__.py', 'api = 1\n')
+    put(root / 'bindings/mojolearn/__init__.py', 'api = 1\n')
     git(root, 'add', '.')
     git(root, 'commit', '-qm', 'fixture source')
     return root
@@ -127,7 +127,7 @@ def test_coverage_map_assigns_every_registered_public_test_once():
     assert sorted(files) == sorted(q.PUBLIC_TESTS) and len(files) == len(set(files))
     assert all(mapping[name] for name in runtime.COVERAGE_IDS)
     for name in files:
-        assert (TOOLS.parent / 'python/mojolearn/tests' / name).is_file(), name
+        assert (TOOLS.parent / 'bindings/mojolearn/tests' / name).is_file(), name
     broken = json.loads(runtime.COVERAGE_PATH.read_text())
     broken['coverage']['constructors'] = broken['coverage']['constructors'][1:]
     with pytest.raises(ValueError, match='differs from the public test registry'):

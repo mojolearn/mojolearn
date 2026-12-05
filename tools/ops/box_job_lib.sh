@@ -106,7 +106,7 @@ disk_gate() {   # <what> <races> <board processes> <MB per race>
 }
 
 # busy cores of total every 60 s (job/cores.log) and a BUSY line in job.log every 5 minutes.
-# rel-fix-3: cpu_sample now reads box_cores_lib.sh cpu_usage (python/mojolearn/_allocation.py cpu_usage_seconds), the
+# rel-fix-3: cpu_sample now reads box_cores_lib.sh cpu_usage (bindings/mojolearn/_allocation.py cpu_usage_seconds), the
 # one counter every sampler uses; the history below is the reason it is the cgroup's.
 # BUSY-NEGATIVE FIX (2026-11-14, L40S pod nvc1: `busy=-18.3 total=128`): the old sampler took (all - idle - iowait)
 # over the /proc/stat deltas and scaled by nproc. iowait is not monotonic (the kernel documents that it can go down),
@@ -117,7 +117,7 @@ disk_gate() {   # <what> <races> <board processes> <MB per race>
 # by the cpu lines /proc/stat lists. A delta that goes backwards (counter reset) is not a sample: it is logged as
 # `busy=NA` and the next sample starts from it; a value outside 0..total is clamped and marked `clamped`.
 # alloc_cores, alloc_reason, export_alloc: the one allocation function (tools/ops/box_cores_lib.sh, which runs
-# python/mojolearn/_allocation.py; rel-fix-3 removed the copy that was here).
+# bindings/mojolearn/_allocation.py; rel-fix-3 removed the copy that was here).
 . "$(dirname "${BASH_SOURCE[0]}")/box_cores_lib.sh"
 cpu_sample() {   # "<wall_usec> <cpu_usec> cgroup": the allocation's own counter (box_cores_lib.sh cpu_usage, rel-fix-3)
     local u

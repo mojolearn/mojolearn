@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def _policy():
-    path = ROOT / 'python/mojolearn/_runtime_fallbacks.py'
+    path = ROOT / 'bindings/mojolearn/_runtime_fallbacks.py'
     spec = importlib.util.spec_from_file_location('_fallback_fixture_runtime_fallbacks', path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -22,7 +22,7 @@ def test_fallback_list_is_empty():
 
 def test_array_length_is_not_a_python_frame():
     # Array.__len__ is a property over functools.partial, not a def.
-    tree = ast.parse((ROOT / 'python/mojolearn/_array.py').read_text())
+    tree = ast.parse((ROOT / 'bindings/mojolearn/_array.py').read_text())
     cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'Array')
     defined = {n.name for n in cls.body if isinstance(n, ast.FunctionDef)}
     assert not defined & {'__len__', '__getitem__', '__eq__', '__ne__', '__repr__', '__bool__',
@@ -30,7 +30,7 @@ def test_array_length_is_not_a_python_frame():
 
 
 def test_exception_registry_is_imported_only_by_verification():
-    package = ROOT / 'python/mojolearn'
+    package = ROOT / 'bindings/mojolearn'
     importers = set()
     for path in package.rglob('*.py'):
         if 'tests' in path.relative_to(package).parts:

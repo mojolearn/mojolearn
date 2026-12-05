@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_layernorm_public_operations_enter_native_before_validation():
-    tree = ast.parse((ROOT/'python/mojolearn/_x_sequence_norm.py').read_text())
+    tree = ast.parse((ROOT/'bindings/mojolearn/_x_sequence_norm.py').read_text())
     cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'LayerNorm')
     for name in ('__init__', 'to_device', 'forward', 'backward', '_device_io'):
         method = next(n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == name)

@@ -49,7 +49,7 @@ from statespace.request import (
 )
 from statespace.structural import uc_states, uc_params, UC_EXTRA
 
-# The operation codes python/mojolearn/statespace.py passes (literals there, in this order).
+# The operation codes bindings/mojolearn/statespace.py passes (literals there, in this order).
 comptime SSD_KF_FILTER = 1
 comptime SSD_KF_SMOOTH = 2
 comptime SSD_KF_LOGLIK = 3
@@ -58,7 +58,7 @@ comptime SSD_NL_FILTER = 5
 comptime SSD_NL_LOGLIK = 6
 comptime SSD_UC_FIT = 7
 
-#: The binding name the image of a call is selected under (python/mojolearn/statespace.py connects it at import).
+#: The binding name the image of a call is selected under (bindings/mojolearn/statespace.py connects it at import).
 comptime _SS_BINDING = "_mojolearn_x_statespace"
 comptime _OWN_MODE = "identical" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "fast"  # as x_fft_door.mojo
 
@@ -909,7 +909,7 @@ def _uc_finish(job: SsJob, context: PythonObject) raises -> PythonObject:
     py_setattr(res, "smoothed_state", job.out_mean.value().keep)
     py_setattr(res, "smoothed_state_cov", job.out_cov.value().keep)
     # The fitted flag of the shared `is_fitted` rule (bindings/mode_metadata_native_door.mojo `_fitted`): the
-    # results carry statsmodels' names, none ending in "_", so `digest_` (python/mojolearn/_digest_rows_statespace.py)
+    # results carry statsmodels' names, none ending in "_", so `digest_` (bindings/mojolearn/_digest_rows_statespace.py)
     # needs the flag to read them. One attribute per fit (lane cov-nf-a, 2026-12-01).
     py_setattr(res, "_mojolearn_fitted", PythonObject(True))
     return res

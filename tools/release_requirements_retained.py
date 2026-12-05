@@ -49,7 +49,7 @@ RECORD_RE = re.compile(r"`((?:verification/records/identity|bench/results/identi
 LEGACY_IDENTITY_BREAK = "bench/results/identity_break"
 HEX40 = re.compile(r"[0-9a-f]{40}")
 IDENTITY_SPECS = ("identity-apple", "identity-nvidia", "identity-amd", "identity-cpu")
-TABLE = "python/mojolearn/verify_reference/table.json"
+TABLE = "bindings/mojolearn/verify_reference/table.json"
 IDENTITY_BREAK = "verification/records/identity"
 _TABLES = {}
 

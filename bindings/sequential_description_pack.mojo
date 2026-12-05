@@ -1424,7 +1424,7 @@ def _gated(mut mods: NativeModules, model: PythonObject, gate: PythonObject, up:
 def sequential_compile(mut mods: NativeModules, model: PythonObject, parts: PythonObject, context: PythonObject) raises -> PythonObject:
     var nk = sequential_keys()
     var b = mods.module("builtins")
-    # compile's 45 options arrive as two tuples (python/mojolearn/_x_sequence_model.py: options 0..19, 20..44;
+    # compile's 45 options arrive as two tuples (bindings/mojolearn/_x_sequence_model.py: options 0..19, 20..44;
     # a literal tuple of more than 30 values is built through a list in the wrapper), joined once here
     # (nn-blocks-pgseq: a third tuple holds param_groups and no_decay)
     # lane p090n-optim: a fourth tuple holds this lane's optimizer, schedule, training and loss arguments

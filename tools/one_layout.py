@@ -19,7 +19,7 @@ Static, from retained evidence only; it never compiles, installs or uploads:
 - the import closures of both layouts (`tools/compile_closures.py`, `tools/merged_bindings.py
   plan --layout release|development`): groups, full-build files, commit-weighted closure files
   compiled per changed file;
-- the per-project PyPI limits (packaging/pypi_limits.json) and, when given, each project's bytes
+- the per-project PyPI limits (bindings/pypi_limits.json) and, when given, each project's bytes
   already on PyPI (`--pypi-usage`, {distribution: bytes}).
 
 A development set whose artifacts are not all in the cache is estimated two ways: `central`
@@ -42,7 +42,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(ROOT / "packaging"))
+sys.path.insert(0, str(ROOT / "bindings"))
 import pypi_limits  # noqa: E402
 
 SCHEMA = "mojolearn.one-layout.v1"

@@ -10,7 +10,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-sys.path.insert(0, str(ROOT / "packaging/linux"))
+sys.path.insert(0, str(ROOT / "bindings/linux"))
 import release_modes as modes
 import release_reuse as reuse
 import release

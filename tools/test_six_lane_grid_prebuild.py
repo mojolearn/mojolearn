@@ -24,7 +24,7 @@ FAKE_BUILD = r'''#!/bin/sh
 . "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/build_defines.sh"
 set -eu
 cd "$(dirname "$0")/.."
-mode_flags="-D MOJOLEARN_NUMERIC_IDENTICAL=1"; outdir=python/mojolearn/identical
+mode_flags="-D MOJOLEARN_NUMERIC_IDENTICAL=1"; outdir=bindings/mojolearn/identical
 target_flags="--target-cpu x86-64-v3 --target-accelerator ${MOJOLEARN_GPU_ARCHS}"
 [ "$(uname)" = Darwin ] && target_flags="--target-cpu apple-m1 --target-accelerator metal:1"
 column_flags="-D MOJOLEARN_COLUMN_$(printf %s "$MOJOLEARN_TARGET_COLUMN" | tr '[:lower:]' '[:upper:]')"
@@ -175,7 +175,7 @@ class BuildAndInstallTests(unittest.TestCase):
         self.assertEqual(rec['argv_substitutions'], [])
         self.assertNotIn('MOJOLEARN_B=2', rec['argv'])  # B does not reach x_a
         self.assertEqual(rec['argv'][rec['argv'].index('-j') + 1], '1')
-        self.assertEqual(rec['dest'], 'python/mojolearn/identical/_mojolearn_x_a.so')
+        self.assertEqual(rec['dest'], 'bindings/mojolearn/identical/_mojolearn_x_a.so')
         self.assertEqual(rec['dest_source'], 'dry-run')
         self.assertEqual(rec['source_sha'], self.head)
         self.assertTrue(rec['script_sha256'] and rec['build_defines_sha256'])
@@ -183,7 +183,7 @@ class BuildAndInstallTests(unittest.TestCase):
         self.assertEqual(hashlib.sha256(so.read_bytes()).hexdigest(), rec['artifact_sha256'])
         self.assertIn('MOJOLEARN_A=1', so.read_text())
         # the dry run left nothing in the tree
-        self.assertFalse((self.root / 'python' / 'mojolearn' / 'identical' / '_mojolearn_x_a.so').exists())
+        self.assertFalse((self.root / 'bindings' / 'mojolearn' / 'identical' / '_mojolearn_x_a.so').exists())
         self.assertEqual(subprocess.check_output(['git', '-C', str(self.root), 'status', '--porcelain'], text=True), '')
         # lookup rows: one per (binding, full set served); 4 sets x their bindings: {A,B}:3, {A}:2, {}:2, {C}:2 = 9
         rows = [ln.split('\t') for ln in (self.out / 'nvidia' / 'lookup.tsv').read_text().splitlines() if not ln.startswith('#')]
@@ -217,10 +217,10 @@ class BuildAndInstallTests(unittest.TestCase):
         rc, out = run('MOJOLEARN_B=2,MOJOLEARN_A=1', 'build,build_x_a')
         self.assertEqual(rc, 0, out)
         self.assertIn('PREBUILT ok nvidia n=2', out)
-        so = tree / 'python' / 'mojolearn' / 'identical' / '_mojolearn_x_a.so'
+        so = tree / 'bindings' / 'mojolearn' / 'identical' / '_mojolearn_x_a.so'
         self.assertIn('MOJOLEARN_A=1', so.read_text())
         self.assertNotIn('MOJOLEARN_B=2', so.read_text())
-        self.assertNotIn('MOJOLEARN_B=2', (tree / 'python' / 'mojolearn' / 'identical' / '_mojolearn.so').read_text())
+        self.assertNotIn('MOJOLEARN_B=2', (tree / 'bindings' / 'mojolearn' / 'identical' / '_mojolearn.so').read_text())
         # arm B line (no defines) and "-"
         self.assertEqual(run('', 'build,build_x_a')[0], 0)
         self.assertEqual(run('', 'build,build_x_b')[0], 2)  # no rendered line pairs x_b with the empty set
@@ -239,7 +239,7 @@ class BuildAndInstallTests(unittest.TestCase):
         rc, out = run('MOJOLEARN_C=1', 'build_x_b')  # {C} narrows to the empty set for x_b
         self.assertEqual(rc, 2, out)
         self.assertIn('sha mismatch', out)
-        self.assertFalse(list((tree / 'python' / 'mojolearn' / 'identical').glob('*.tmp')))
+        self.assertFalse(list((tree / 'bindings' / 'mojolearn' / 'identical').glob('*.tmp')))
         # a tree at another commit -> 2
         (tree / 'core' / 'k.mojo').write_text('fn run(): pass\n')
         subprocess.run(['git', '-C', str(tree), '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-am', 'z'], check=True)

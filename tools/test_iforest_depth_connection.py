@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class DepthConnectionTests(unittest.TestCase):
     def connect(self):
-        source = ROOT / "python/mojolearn/_mode.py"
+        source = ROOT / "bindings/mojolearn/_mode.py"
         tree = ast.parse(source.read_text())
         node = next(item for item in tree.body
                     if isinstance(item, ast.FunctionDef) and item.name == "_track_fit")
@@ -22,7 +22,7 @@ class DepthConnectionTests(unittest.TestCase):
         package = types.ModuleType("_depth_test")
         package._mode = mode
         spec = importlib.util.spec_from_file_location(
-            "_depth_test._native_iforest_depth", ROOT / "python/mojolearn/_native_iforest_depth.py")
+            "_depth_test._native_iforest_depth", ROOT / "bindings/mojolearn/_native_iforest_depth.py")
         bridge = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(bridge)
         sentinel = object()

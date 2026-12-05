@@ -19,7 +19,7 @@ from geostat.fit import (
 from geostat.run import standard_bin_count
 from checks.numerics import identical_cos, identical_sin
 
-#: the kriging kinds of GEO_OP_KRIGE_INIT (python/mojolearn/_geostat_door.py spells the same)
+#: the kriging kinds of GEO_OP_KRIGE_INIT (bindings/mojolearn/_geostat_door.py spells the same)
 comptime GEO_SIMPLE = 0
 comptime GEO_ORDINARY = 1
 comptime GEO_UNIVERSAL = 2

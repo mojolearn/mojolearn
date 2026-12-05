@@ -6,7 +6,7 @@
   "the bagged, boosted and DART ensembles, GradientBoosting, IsolationForest, the tree meta-estimators over tree",
   "members, the tree explainers and the imported tree models. What their processes load beside the tree images:",
   "the shared owners (classical, composition, core host, score, tokenizer hub). Two product loads were removed for",
-  "this (python/mojolearn/_native_trees_bridge.py): every tree import connected the cluster family's x_neighbors",
+  "this (bindings/mojolearn/_native_trees_bridge.py): every tree import connected the cluster family's x_neighbors",
   "image, read by no tree code, and every meta-estimator class connected the linear family's estimators image,",
   "read only by MultiOutputRegressor's one-program ridge. trees-multioutput still loads that image at",
   "MultiOutputRegressor's import, so it declares linear too. The smoke's lane-loads check proves each set."

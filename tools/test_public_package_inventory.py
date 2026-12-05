@@ -22,16 +22,16 @@ class PublicPackageInventoryTests(unittest.TestCase):
         self.assertIn("models", modules)
         self.assertNotIn("models", surface)
         self.assertEqual(surface["models.CausalLM"],
-                         ("class", "python/mojolearn/models/causal_lm.py", "CausalLM"))
+                         ("class", "bindings/mojolearn/models/causal_lm.py", "CausalLM"))
         self.assertEqual(surface["models.Tokenizer"],
-                         ("class", "python/mojolearn/models/tokenizer.py", "Tokenizer"))
+                         ("class", "bindings/mojolearn/models/tokenizer.py", "Tokenizer"))
         self.assertIn("models.tokenizer.pretokenize", surface)
         self.assertIn("models.safetensors.Checkpoint", surface)
 
     def test_exports_are_read_without_executing_package_code(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            pkg = root / "python/mojolearn"
+            pkg = root / "bindings/mojolearn"
             child = pkg / "example"
             child.mkdir(parents=True)
             (pkg / "__init__.py").write_text("__all__ = ['example']\n")
@@ -42,7 +42,7 @@ class PublicPackageInventoryTests(unittest.TestCase):
             with patch.object(matrix, "ROOT", tmp), patch.object(matrix, "EXTRA_PUBLIC_MODULES", ()):
                 surface, _ = matrix.public_surface()
             self.assertEqual(surface['example.Exported'],
-                             ('class', 'python/mojolearn/example/impl.py', 'Actual'))
+                             ('class', 'bindings/mojolearn/example/impl.py', 'Actual'))
 
     def test_alias_cycles_terminate(self):
         with tempfile.TemporaryDirectory() as tmp:

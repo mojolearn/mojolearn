@@ -22,7 +22,7 @@ from extratrees.mojolearn_et_host_run import (
 )
 from checks.native_tests.py2mojo_forest_fits import Forest
 
-#: python/mojolearn/extratrees.py `_MF_*` and `_CRITERION_*`
+#: bindings/mojolearn/extratrees.py `_MF_*` and `_CRITERION_*`
 comptime MF_SQRT = -1
 comptime MF_ALL = -3
 comptime ET_GINI = 0

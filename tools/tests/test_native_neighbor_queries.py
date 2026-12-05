@@ -6,7 +6,7 @@ from types import ModuleType
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-PACKAGE = ROOT / "python/mojolearn"
+PACKAGE = ROOT / "bindings/mojolearn"
 QUERIES = (
     ("neighbors.py", "NearestNeighbors", "kneighbors", 3),
     ("neighbors.py", "RadiusNeighbors", "radius_neighbors", 4),

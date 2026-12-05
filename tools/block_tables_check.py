@@ -34,17 +34,17 @@ the check proves it still does (a literal code list there is how 42 to 46 went m
     _CODE_* / _emit           containers: the codes whose reference is renumbered equal model.mojo's and include
                               every code block_reads names
     sequential_layers         `model.layers`: reads the layer-name tuple below (generic)
-  python/mojolearn/_x_sequence_model.py
+  bindings/mojolearn/_x_sequence_model.py
     _LAYER                    name -> code, the table add() and recipes resolve a name through; every code named
     layer_names               code -> the name `model.layers` reports; one non-empty, unique name per code
     Sequential.<name>         a public method per name
     Sequential.add docstring  every name listed
-  python/mojolearn/_verify_api_neural.py
+  bindings/mojolearn/_verify_api_neural.py
     SEQUENTIAL_LAYER_FIXTURES verify's endpoint fixture per layer method, and the constructor table of the boundary
-                              test python/mojolearn/tests/test_sequential_layers_boundary.py (fit one step,
+                              test bindings/mojolearn/tests/test_sequential_layers_boundary.py (fit one step,
                               state_dict -> load_state_dict, save_checkpoint -> from_checkpoint, export -> load):
                               every code needs one, except the parameter-free core codes CORE_NO_FIXTURE
-  Generic, nothing per code: python/mojolearn/_digest_fields.py (digest_ reads `_layers`, the codes), the checkpoint
+  Generic, nothing per code: bindings/mojolearn/_digest_fields.py (digest_ reads `_layers`, the codes), the checkpoint
   and export files (they store codes), recipe serialisation (names through add() and _LAYER).
 
 For model_blocks.mojo, per code: the number of tensors in block_param_sizes, block_param_names and block_init_bounds
@@ -69,8 +69,8 @@ CHECKPOINT = "autograd/model_checkpoint.mojo"
 IMPORT = "autograd/weight_import.mojo"
 WEIGHTS = "bindings/sequential_weights_pack.mojo"
 DESCRIPTION = "bindings/sequential_description_pack.mojo"
-PYMODEL = "python/mojolearn/_x_sequence_model.py"
-FIXTURES = "python/mojolearn/_verify_api_neural.py"
+PYMODEL = "bindings/mojolearn/_x_sequence_model.py"
+FIXTURES = "bindings/mojolearn/_verify_api_neural.py"
 TABLES = ("block_param_sizes", "block_param_names", "block_init_bounds", "block_tensor_dims")
 NAMED = ("block_shape", "block_forward")
 #: (file, function, the calls it must make): the generic consumers of the block tables
@@ -528,7 +528,7 @@ def check_files(read):
                     problems.append(f"{where}: compares a code with the literal {v}; read block codes through "
                                     f"is_block and the model_blocks tables")
 
-    # python/mojolearn/_x_sequence_model.py
+    # bindings/mojolearn/_x_sequence_model.py
     layer, layer_names, methods, add_doc = _python_tables(texts[PYMODEL])
     named_codes = {}
     for name, v in layer.items():
@@ -590,7 +590,7 @@ def check_files(read):
                 problems.append(f"{DESCRIPTION} _emit: {cname} reads an earlier layer but its reference is not "
                                 f"renumbered in a container")
 
-    # python/mojolearn/_verify_api_neural.py: the constructor table of the boundary test
+    # bindings/mojolearn/_verify_api_neural.py: the constructor table of the boundary test
     fixtures = _fixture_names(texts[FIXTURES]) if texts.get(FIXTURES) is not None else None
     if fixtures is None:
         problems.append(f"{FIXTURES}: no SEQUENTIAL_LAYER_FIXTURES")

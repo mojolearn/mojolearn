@@ -116,7 +116,7 @@ def input_bytes(tmp_path):
     out.mkdir();(root/'tokenizer/impl').mkdir(parents=True)
     generated=root/'tokenizer/impl/unicode_table_generated.mojo'
     generated.write_text('generated pinned Unicode bytes\n')
-    helper=root/'python/mojolearn/.libs/libMojolearnMath.so'
+    helper=root/'bindings/mojolearn/.libs/libMojolearnMath.so'
     helper.parent.mkdir(parents=True);helper.write_bytes(b'actual runtime bytes')
     key='b'*64;roots=cache/'work'/key/'roots';roots.mkdir(parents=True)
     (roots/'group.mojo').write_text('actual generated entry\n')
@@ -156,7 +156,7 @@ def test_failed_group_keeps_completed_support_and_entry_bytes_on_output_mount(tm
     root=tmp_path/'source';out=tmp_path/'mounted-output'
     (root/'tools').mkdir(parents=True)
     (root/'tools/development_build.py').write_text('frozen producer')
-    helper=root/'python/mojolearn/.libs/libMojolearnMath.so'
+    helper=root/'bindings/mojolearn/.libs/libMojolearnMath.so'
     helper.parent.mkdir(parents=True);helper.write_bytes(b'bootstrap runtime')
     commit='c'*40
     monkeypatch.setitem(sys.modules,'build_sizing',types.SimpleNamespace(box_resources=lambda:(4,16<<30)))

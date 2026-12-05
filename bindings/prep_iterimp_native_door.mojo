@@ -34,7 +34,7 @@
 # with no observed value is marked not missing as scikit-learn marks it
 # (`_empty_kept`; every route). Lane mf-iterimp3b: every explicit Host*
 # class whose public class has a member mark carries its own
-# (python/mojolearn/_classical_host.py), so HostLinearRegression / HostRidge
+# (bindings/mojolearn/_classical_host.py), so HostLinearRegression / HostRidge
 # run as linear members on their CPU context.
 # Lane mf-iterimp7 (2026-11-23): the member rounds are the ONLY rounds of a
 # supplied estimator. The door rounds (a clone, a fit and a predict of the

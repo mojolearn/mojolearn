@@ -5,7 +5,7 @@
 
     python3 -I tools/oracle/check_linalg_surface.py
 
-1. The profile constants of `mojolearn.linalg` (python/mojolearn/_linalg_impl.py) are the names and numbers the
+1. The profile constants of `mojolearn.linalg` (bindings/mojolearn/_linalg_impl.py) are the names and numbers the
    compiled contract carries (gemm/contract.mojo), which the binary reads back and `profile()` reports; a constant
    that drifted from the contract would make `require_identical` / the profile admission refuse or, worse, quote a
    profile the binary does not compute:
@@ -29,7 +29,7 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-PKG = ROOT / "python" / "mojolearn"
+PKG = ROOT / "bindings" / "mojolearn"
 
 
 def _py_constants(path):

@@ -127,7 +127,7 @@ prebuild = "python3 tools/prebuild_changed.py plan"
 # pixi.lock for every environment -- the exact hazard [feature.skgpu]'s
 # comment was written about. A second reason stood here and is RETRACTED:
 # that they "cannot share an interpreter" with the prebuilt
-# python/mojolearn/*.so. The version claim under it -- "built
+# bindings/mojolearn/*.so. The version claim under it -- "built
 # against 3.14 while RAPIDS ships for 3.10 through 3.13" -- is WRONG and was
 # measured wrong on 2026-09-03: the default environment is Python 3.13.15,
 # and the built `_mojolearn_gbdt.so` imports cleanly under BOTH 3.13 and the
@@ -770,8 +770,8 @@ check-embedding-plan-sort = "bash tools/check_embedding_plan_sort.sh /tmp/mojole
 # (tools/e2u_README.md); append the out dir:
 #   pixi run e2u-matrix bench/results/e2u/<stamp>/fast1
 #   pixi run e2u-diff <dir1>:A <dir2>:B --write     (run-to-run control)
-e2u-matrix = "PYTHONPATH=python python3 tools/e2u_matrix_fit.py"
-e2u-matrix-identical = "MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=python python3 tools/e2u_matrix_fit.py"
+e2u-matrix = "PYTHONPATH=bindings python3 tools/e2u_matrix_fit.py"
+e2u-matrix-identical = "MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=bindings python3 tools/e2u_matrix_fit.py"
 e2u-diff = "python3 tools/e2_matrix_diff.py"
 
 # The DEVICE FeatureFreq calcer -- TWeightedBinFreqCalcerGpu and its
@@ -1101,26 +1101,26 @@ check-kde = "mojo run -I . kde/checks/kde_check.mojo"
 # THE TOKENIZER LANE, 2026-09-12. Byte-level BPE in the GPT-2 format
 # (`tokenizer/`). mojolearn ships no vocabulary (2026-09-15): the task writes
 # the Unicode class module from unicodedata and a synthetic vocabulary with
-# its cases (python/mojolearn/_tokenizer_synthetic.py) under build/, then
+# its cases (bindings/mojolearn/_tokenizer_synthetic.py) under build/, then
 # asserts EXACT id-sequence equality with that module's Python encoder and a
 # byte-exact decode round trip, plus the pattern/table/bijection
 # preconditions and the pre-tokenizer reach arms. Host integers and tables
 # only -- no device, no float, so there is no IDENTICAL arm to run.
-check-tokenizer = "sh tokenizer/tools/gen_unicode_table.sh && python3 python/mojolearn/_tokenizer_synthetic.py build/tokenizer_synthetic && mojo run -I . tokenizer/checks/tokenizer_check.mojo"
+check-tokenizer = "sh tokenizer/tools/gen_unicode_table.sh && python3 bindings/mojolearn/_tokenizer_synthetic.py build/tokenizer_synthetic && mojo run -I . tokenizer/checks/tokenizer_check.mojo"
 # THE VOCABULARY TRAINER GATE (the BPE trainer lane, 2026-09-16). The Mojo
 # trainer (tokenizer/train/bpe_train.mojo) against an independent Python
-# implementation of the same stated algorithm (python/mojolearn/
+# implementation of the same stated algorithm (bindings/mojolearn/
 # _bpe_trainer.py), FILE BYTE FOR FILE BYTE, in both output formats: ours
 # (rank<TAB>hex) and the ecosystem's (tokenizer.json). Host integers only --
 # vocabulary training has no GPU path anywhere, so there is no vendor column;
 # the property is that the same corpus and config give the same vocabulary
 # bytes on any machine. The gate also asserts the tie-break was REACHED
 # (n_ties_broken > 0), without which the sabotage arm below is inert.
-check-bpe-trainer = "sh tokenizer/tools/gen_unicode_table.sh && python3 python/mojolearn/tests/_bpe_trainer.py build/bpe_trainer && mojo run -I . tokenizer/checks/trainer_check.mojo"
+check-bpe-trainer = "sh tokenizer/tools/gen_unicode_table.sh && python3 bindings/mojolearn/tests/_bpe_trainer.py build/bpe_trainer && mojo run -I . tokenizer/checks/trainer_check.mojo"
 # THE NEGATIVE CONTROL, which must be SEEN TO FAIL. Reverses ONLY the
 # tie-break, so a fixture that never reaches a tie leaves it INERT and the
 # run reports that rather than passing quietly.
-check-bpe-trainer-sabotage = "sh tokenizer/tools/gen_unicode_table.sh && python3 python/mojolearn/tests/_bpe_trainer.py build/bpe_trainer && mojo run -D MOJOLEARN_BPE_TRAINER_SABOTAGE=1 -I . tokenizer/checks/trainer_check.mojo"
+check-bpe-trainer-sabotage = "sh tokenizer/tools/gen_unicode_table.sh && python3 bindings/mojolearn/tests/_bpe_trainer.py build/bpe_trainer && mojo run -D MOJOLEARN_BPE_TRAINER_SABOTAGE=1 -I . tokenizer/checks/trainer_check.mojo"
 # THE FOUR-LANE ORACLES (lane/four-lane-oracles, 2026-09-16). The oracle and
 # applicability audit found four lanes a release record runs whose passing cell is a hash compared
 # only against a previous hash of the SAME CODE. These four checks give each of
@@ -1371,14 +1371,14 @@ check-mamba3-corpus = "python tools/mamba_corpus_check.py checks/native_tests/fi
 check-arima = "mojo run -I . arima/checks/arima_check.mojo"
 arima-card = "mojo run -I . arima/arima_main.mojo"
 # The PYTHON surface gate for `mojolearn.ARIMA` (fit/predict/forecast,
-# `python/mojolearn/tests/test_arima_surface.py`). DEVIATION 796
+# `bindings/mojolearn/tests/test_arima_surface.py`). DEVIATION 796
 # (arima/README.md, "Public estimator surface"): ONE TIER PER PROCESS --
 # the Python side freezes its numeric tier at import, so unlike
 # `check-arima` this task cannot cover both tiers in one run. Run it once
 # plain (FAST: bitwise arms RECORDED, not asserted) and once under
 # `MOJOLEARN_NUMERIC_MODE=identical` (bitwise arms ASSERTED), after
 # `bash bindings/build_arima.sh` in each mode. RUN 2026-09-02 AND GREEN IN
-# BOTH TIERS ON ONE APPLE M4, the task's own command line from `python/`,
+# BOTH TIERS ON ONE APPLE M4, the task's own command line from `bindings/`,
 # one process per tier -- 88 checks and 0 failed in each. The identical run
 # printed the GREEN verdict (planted coefficients recovered, the canonical
 # NaN before d, the AR(1) closed-form forecast, and one series the same
@@ -1386,7 +1386,7 @@ arima-card = "mojo run -I . arima/arima_main.mojo"
 # passed, AND NO BIT WAS CHECKED", which is what a FAST run is worth.
 # APPLE ONLY -- a second and third vendor through this surface is still
 # OPEN. The ordered ledger is in arima/README.md.
-check-arima-surface = "cd python && python3 -m mojolearn.tests.test_arima_surface"
+check-arima-surface = "cd bindings && python3 -m mojolearn.tests.test_arima_surface"
 # EVERY gate-style python test, which until 2026-09-13 nothing ran. The line
 # above was the ONLY pixi task invoking any of the 13, and no CI workflow
 # invoked one. They define no test functions, so `test-python` (pytest)
@@ -1582,7 +1582,7 @@ mamba-backward-cert-apple = "MOJOLEARN_MAMBA_CERT_VENDOR=apple bash tools/mamba_
 mamba-backward-cert-amd = "MOJOLEARN_MAMBA_CERT_VENDOR=amd bash tools/mamba_backward_certify.sh"
 
 # Wheel building only. setuptools 77 is the floor for the PEP 639 `license`
-# expression in python/pyproject.toml; `build` is the PEP 517 frontend.
+# expression in bindings/pyproject.toml; `build` is the PEP 517 frontend.
 # Separate from `bench` so a wheel build cannot perturb the environment every
 # recorded timing was taken under.
 [feature.pkg.dependencies]
@@ -1595,20 +1595,20 @@ twine = "*"
 [feature.pkg.pypi-dependencies]
 lief = "==1.0.0"
 
-# The Linux pack step needs lief (packaging/portable_math), which lives in this
+# The Linux pack step needs lief (bindings/portable_math), which lives in this
 # environment only; under the system python3 it used to fail after writing the
 # wheel (0.8.14). pack_wheel.py now re-executes itself here, but this is the
 # spelling the checklist uses:
 #   pixi run -e pkg pack-linux-wheel --profile release-linux3 --set ... --out <dist>
 [feature.pkg.tasks]
-pack-linux-wheel = "python packaging/linux/pack_wheel.py"
+pack-linux-wheel = "python bindings/linux/pack_wheel.py"
 
 # NVIDIA's gbm-bench harness (bench/external/), which needs pandas and
 # LightGBM on top of what `bench` has. A SEPARATE feature, not additions to
 # `bench`, for the same reason `skgpu` is: adding dependencies to `bench`
 # would re-solve the environment every recorded timing was taken under.
 # python is pinned to 3.14 because the prebuilt extension modules under
-# python/mojolearn/ were built against it (verified importing under 3.14.7).
+# bindings/mojolearn/ were built against it (verified importing under 3.14.7).
 [feature.gbmbench.dependencies]
 python = "3.14.*"
 numpy = "*"
@@ -1619,7 +1619,7 @@ lightgbm = "*"
 tqdm = ">=4.70.0,<5"
 
 # THE PYTHON TEST SUITE, declared 2026-09-13. 37 of the 58 files under
-# python/mojolearn/tests/ import pytest -- parametrize in 35, raises in 34,
+# bindings/mojolearn/tests/ import pytest -- parametrize in 35, raises in 34,
 # fixtures in 9, importorskip in 5, and NOT ONE of them imports it without
 # using its API -- yet pytest was declared NOWHERE: not here, not in any
 # environment, and this repository has no pyproject.toml. CI installed it ad
@@ -1635,14 +1635,14 @@ tqdm = ">=4.70.0,<5"
 # re-solve the environment every recorded timing was taken under.
 #
 # python is pinned to 3.14 to match the prebuilt extension modules under
-# python/mojolearn/, the same pin `pkg` and `gbmbench` carry.
+# bindings/mojolearn/, the same pin `pkg` and `gbmbench` carry.
 [feature.test.dependencies]
 python = "3.14.*"
 numpy = "*"
 pytest = ">=8"
 # 2026-11-06 (Andrew): the suite runs on every core; tools/run_python_tests.py passes -n <cores> by default.
 pytest-xdist = ">=3.6"
-# packaging/linux/test_ptx_dependency.py runs `python -m pip download`; no environment declared pip, so
+# bindings/linux/test_ptx_dependency.py runs `python -m pip download`; no environment declared pip, so
 # those five tests failed wherever the suite ran (found on a RunPod CPU pod, 2026-11-05).
 pip = "*"
 # lane/lowbit-default (2026-09-29): the whole suite imports both. Without
@@ -1685,7 +1685,7 @@ release-check = "python3 tools/release_check.py"
 # collected here. The GATE-STYLE files (test_linalg_identity,
 # test_samba_surface, test_transformer_hd128, test_rf_leaf_budget and the
 # rest) define no test functions at all: they run as MODULES and print their
-# own verdicts, `cd python && python3 -m mojolearn.tests.<name>`. pytest
+# own verdicts, `cd bindings && python3 -m mojolearn.tests.<name>`. pytest
 # collects nothing from them, which is correct, not a skip -- running them is
 # a separate step and several require MOJOLEARN_NUMERIC_MODE=identical.
 test-python = "python3 tools/run_python_tests.py"

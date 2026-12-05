@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # LANE nn-layers-3d's IDENTITY LANES (2026-11-29): the 3-D decoder layers (autograd/nn_layers3d.mojo codes 79, 80)
-# and the Sequential layer objects (python/mojolearn/_x_sequence_layers.py), one seeded training step each through
+# and the Sequential layer objects (bindings/mojolearn/_x_sequence_layers.py), one seeded training step each through
 # the tape (tools/identity_lanes/sequence.py `_composed`: 16 seeded rows, mse, sgd, one full unshuffled batch), and
 # the 3-D UNet under dice_ce; loss, parameters and predictions digested. Loaded by tools/identity_break.py
 # `_load_lane_fragments` like tools/identity_lanes/nn_conv3d.py.

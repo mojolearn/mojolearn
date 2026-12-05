@@ -14,7 +14,7 @@ verification/latest/<column>/record/). This tool admits them:
 For each profile: every column's capture must have passed its own checks, and every column must equal the first
 (the CPU column when there is one; the host column the GPU columns are held to) under the command's own comparison
 (`_verify_graph.compare_reports`, `_verify_*_program.compare`). Then the reference is written into
-TREE/python/mojolearn/verify_reference/extended/<profile>.json (schema mojolearn.verify-extended-reference.v1,
+TREE/bindings/mojolearn/verify_reference/extended/<profile>.json (schema mojolearn.verify-extended-reference.v1,
 admitted, the column it came from, every column that matched). A failed capture or two columns that differ is a bug
 to fix in code: the admission refuses and writes nothing. Called by tools/release_identity_wheels.py identity-admit
 right beside the lane-table admission, in the same commit; the repack ships the admitted files
@@ -99,7 +99,7 @@ def _differ(module, profile, reference, report):
 def admit(dirs, tree=ROOT, commit=None, say=print):
     """Write the admitted reference of every captured profile into TREE; returns the written paths (relative)."""
     tree = Path(tree)
-    package = tree / "python" / "mojolearn"
+    package = tree / "bindings" / "mojolearn"
     written = []
     for profile, rows in sorted(all_captures(dirs).items()):
         by_column = {c: r[0][1] for c, r in rows.items()}

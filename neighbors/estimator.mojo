@@ -1919,7 +1919,7 @@ def _knn_search_on_device_index(
 # `ML::knn_class_proba`, `ML::knn_regress`). cuML's Python does exactly this
 # composition -- `kneighbors(X, return_distance=False)` then `knn_classify(...)`
 # on the indices (`kneighbors_classifier.pyx:245-285`) -- and the only reason
-# it is done in Mojo here rather than in `python/mojolearn/neighbors.py` is
+# it is done in Mojo here rather than in `bindings/mojolearn/neighbors.py` is
 # the IDENTITY TRACE: one card, one `seq` sequence, so the vote's stages sit
 # after the search's stages in the same file. See `knn_search`'s docstring.
 # THAT IS DEVIATION 544: their Python makes two calls (kneighbors, then

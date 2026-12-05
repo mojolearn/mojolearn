@@ -15,8 +15,8 @@ def _package_source(filename):
     """One package file's syntax tree; the cluster door's classes are defined one module per algorithm
     (`_cluster_common.py` and `_cluster_<algorithm>.py`, lane py-algo-a) and are read as one body."""
     if filename != '_expansion_cluster.py':
-        return ast.parse((ROOT / 'python/mojolearn' / filename).read_text())
-    paths = sorted((ROOT / 'python/mojolearn').glob('_cluster_*.py'))
+        return ast.parse((ROOT / 'bindings/mojolearn' / filename).read_text())
+    paths = sorted((ROOT / 'bindings/mojolearn').glob('_cluster_*.py'))
     return ast.Module(body=[node for path in paths for node in ast.parse(path.read_text()).body], type_ignores=[])
 
 def _cluster_lifecycle():
@@ -103,7 +103,7 @@ def test_import_connection_unwraps_host_proxy_without_attribute_callback(monkeyp
     backend.binding=binding
     monkeypatch.setitem(sys.modules,package.__name__,package)
     monkeypatch.setitem(sys.modules,backend.__name__,backend)
-    spec=importlib.util.spec_from_file_location('_provider_fixture.bridge',ROOT/'python/mojolearn/_native_family_bridge.py')
+    spec=importlib.util.spec_from_file_location('_provider_fixture.bridge',ROOT/'bindings/mojolearn/_native_family_bridge.py')
     bridge=importlib.util.module_from_spec(spec);spec.loader.exec_module(bridge)
     context={};bridge.shared_context=lambda:context
     bridge.connect_bindings('_mojolearn_x_neighbors')

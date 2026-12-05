@@ -105,7 +105,7 @@ def byte_lm_host_native_api_binding() raises -> PythonObject:
 # to the GPU of the machine that ran the build, so the 0.8.5 CPU training
 # binding built on the NVIDIA legs carried the string "nvidia" and the copy
 # from the AMD leg "amd" (43 bytes apart: that string, its length, its symbol
-# name and the build id) and packaging/linux/pack_wheel.py refused the wheel.
+# name and the build id) and bindings/linux/pack_wheel.py refused the wheel.
 # A vendor-neutral binary must not depend on the builder's accelerator; the
 # comptime assert above is the load-bearing check and needs no such witness.
 
@@ -188,7 +188,7 @@ def byte_lm_host_loss_binding(addresses: PythonObject, shape: PythonObject,
 
 
 # ===========================================================================
-# DEVIATION 2614. The three host helpers `python/mojolearn/_buffer.py::_native`
+# DEVIATION 2614. The three host helpers `bindings/mojolearn/_buffer.py::_native`
 # resolves, mirrored from `bindings/_mojolearn.mojo` (`cast_f64_to_f32_binding`
 # :659, `all_finite_f32_binding` :904, `all_finite_f64_binding` :933), so the
 # Python layer works on a box where the GPU base binding is not built. Native

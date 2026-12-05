@@ -63,7 +63,7 @@ struct ParallelMlpBoundary(Defaultable, Movable):
     # gradient sum then runs its CPU fold (core/ordered_gradient_sum_host.mojo)
     # for device=None, and an explicit device="gpu" is refused in words.
     var host_process: Bool
-    # The optimizer owner's admission context (python/mojolearn/_training_impl.py
+    # The optimizer owner's admission context (bindings/mojolearn/_training_impl.py
     # `_OPT_CONTEXT`), connected at initialize: the public ordered sum admits its
     # shards by the optimizer's rules (bindings/optimizer_admission_door.mojo).
     var admission: PythonObject

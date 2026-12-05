@@ -117,7 +117,7 @@ class InstanceHeldNativeMethodTest(unittest.TestCase):
 
 class CensusSkipRuleTest(unittest.TestCase):
     def test_decision(self):
-        inputs = {"python/mojolearn": "t1", "tools/ops/python_frames_census.py": "b1"}
+        inputs = {"bindings/mojolearn": "t1", "tools/ops/python_frames_census.py": "b1"}
         with tempfile.TemporaryDirectory() as tmp:
             rec = Path(tmp) / "records.json"
             self.assertTrue(dispatch.census_decision("br", inputs, None, rec)[0])   # nothing recorded: runs
@@ -126,18 +126,18 @@ class CensusSkipRuleTest(unittest.TestCase):
             run, line = dispatch.census_decision("br", dict(inputs), None, rec)
             self.assertFalse(run)
             self.assertIn("w.whl (aaaaaaaaaaaa", line)
-            self.assertTrue(dispatch.census_decision("br", dict(inputs, **{"python/mojolearn": "t2"}), None, rec)[0])
+            self.assertTrue(dispatch.census_decision("br", dict(inputs, **{"bindings/mojolearn": "t2"}), None, rec)[0])
             self.assertTrue(dispatch.census_decision("other", inputs, None, rec)[0])
             self.assertTrue(dispatch.census_decision("br", inputs, True, rec)[0])     # --census
             self.assertFalse(dispatch.census_decision("br", dict(inputs, x="y"), False, rec)[0])   # --no-census
             # an input missing at its revision never counts as unchanged
-            missing = {"python/mojolearn": ""}
+            missing = {"bindings/mojolearn": ""}
             dispatch.record_census("m", dict(commit="b" * 40, wheel="w", inputs=missing), rec)
             self.assertTrue(dispatch.census_decision("m", missing, None, rec)[0])
 
     def test_inputs_of_head(self):
         inputs = dispatch.census_inputs("HEAD", "HEAD")
-        self.assertEqual(set(inputs), {"python/mojolearn", *dispatch.CENSUS_FILES})
+        self.assertEqual(set(inputs), {"bindings/mojolearn", *dispatch.CENSUS_FILES})
         self.assertTrue(all(inputs.values()), inputs)
 
 

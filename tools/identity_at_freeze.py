@@ -40,7 +40,7 @@ import subprocess
 import sys
 
 SCHEMA = "mojolearn.identity-at-freeze.v1"
-TABLE_PATH = "python/mojolearn/verify_reference/table.json"
+TABLE_PATH = "bindings/mojolearn/verify_reference/table.json"
 #: Paths a reference refresh writes (tools/reference_refresh.py RECORD_OUTPUT_PATHS + TABLE): the admitted
 #: table, the column records and the admission READMEs. They are what an identity run PRODUCES, never an
 #: input of a lane, so a diff made only of them leaves every lane's bits where the records found them.
@@ -54,14 +54,14 @@ RECORD_OUTPUTS = (TABLE_PATH, "verification/records/identity/", "bench/results/i
                   # single-device ones (tools/admit_extended_references.py) and the public tape and endpoint ones
                   # (tools/admit_public_references.py). Recorded outputs, never a lane input; without them here the
                   # admission commit was never source-equal to its freeze (release_identity_wheels identity-admit)
-                  "python/mojolearn/verify_reference/extended/",
-                  "python/mojolearn/_verification_light_reference.py",
-                  "python/mojolearn/_verification_api_reference.py",
+                  "bindings/mojolearn/verify_reference/extended/",
+                  "bindings/mojolearn/_verification_light_reference.py",
+                  "bindings/mojolearn/_verification_api_reference.py",
                   # the identity ledger and the release's training GPU columns (lane verify-ships, 2026-12-02:
                   # tools/identity_ledger.py writes them from the admitted table) and the k-means reference card the
                   # admission fills from the release's captures (tools/admit_public_references.py)
-                  "python/mojolearn/verify_reference/ledger.json", "verification/training_columns/",
-                  "python/mojolearn/reference_cards/kmeans.identical.fp32.v1.card")
+                  "bindings/mojolearn/verify_reference/ledger.json", "verification/training_columns/",
+                  "bindings/mojolearn/reference_cards/kmeans.identical.fp32.v1.card")
 #: THE VERIFY FIXTURE MODULES PATCHED AFTER A FREEZE (lane verify-getstate-timing, 2026-12-02; Andrew: patch verify,
 #: repack, no refreeze): pure-Python `verify` fixtures the identity-admit step copies from the tooling into the
 #: admission commit (release_identity_wheels.admit_records) and repacks into the core and macOS wheels
@@ -69,7 +69,7 @@ RECORD_OUTPUTS = (TABLE_PATH, "verification/records/identity/", "bench/results/i
 #: ONLY where an admission commit is compared with its freeze (source_equal(..., admission=True)), never as a record
 #: output: a lane record made at another commit still owes a change here (an identity lane imports
 #: _verify_api_misc, which imports _verify_api_estimators.dataset).
-VERIFY_FIXTURES = ("python/mojolearn/_verify_api_estimators.py", "python/mojolearn/_verify_api_runner.py")
+VERIFY_FIXTURES = ("bindings/mojolearn/_verify_api_estimators.py", "bindings/mojolearn/_verify_api_runner.py")
 #: The harness every column runs: a change here invalidates the table rows of every lane (their
 #: lane_admission harness_sha256 no longer matches), so every lane of the column is owed.
 HARNESS_PATHS = ("tools/identity_break.py", "tools/identity_lanes/")

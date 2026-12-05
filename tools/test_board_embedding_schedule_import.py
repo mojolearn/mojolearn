@@ -13,7 +13,7 @@ class SmokeImportMetadata(unittest.TestCase):
         pkg=types.ModuleType("schedule_import_test");pkg.__path__=[]
         train=types.ModuleType(pkg.__name__+"._training_impl")
         name=pkg.__name__+"._x_sequence_sched"
-        path=pathlib.Path(__file__).resolve().parents[1]/"python/mojolearn/_x_sequence_sched.py"
+        path=pathlib.Path(__file__).resolve().parents[1]/"bindings/mojolearn/_x_sequence_sched.py"
         # every name the module takes from _training_impl (d4f94196e added _OPT_NATIVE and _OPT_CONTEXT)
         wanted={a.name for node in ast.walk(ast.parse(path.read_text())) if isinstance(node,ast.ImportFrom)
                 and node.level==1 and node.module=="_training_impl" for a in node.names}

@@ -83,7 +83,7 @@ say "byte-lm-lifetime: GPU arch $ARCH"
 # bindings/build_byte_lm.sh refuses an existing destination. A leg archive
 # carries no built .so, but a reused box might; move any prior file aside
 # and record its hash so the run cannot silently test an older binary.
-DEST_DIR="$ROOT/python/mojolearn/identical"
+DEST_DIR="$ROOT/bindings/mojolearn/identical"
 DEST="$DEST_DIR/_mojolearn_byte_lm.so"
 mkdir -p "$DEST_DIR"
 if [ -e "$DEST" ] || [ -L "$DEST" ]; then
@@ -97,32 +97,32 @@ build_started=$(date +%s)
 # the buffer converters) from the IDENTICAL base binding, so that binding
 # is built first; without it every case fails at input validation in 0.3 s
 # (first L40S run, 2026-09-11 03:06Z).
-rm -f python/mojolearn/identical/_mojolearn.so
+rm -f bindings/mojolearn/identical/_mojolearn.so
 MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_GPU_ARCHS="$ARCH" MOJOLEARN_SKIP_BUILD_GATE=1 \
     timeout -k 30 1500 sh bindings/build.sh > "$OUT/build_base.log" 2>&1
 base_rc=$?
 echo "build_base_exit=$base_rc" >> "$OUT/status.txt"
-if [ "$base_rc" != 0 ] || [ ! -f python/mojolearn/identical/_mojolearn.so ]; then
+if [ "$base_rc" != 0 ] || [ ! -f bindings/mojolearn/identical/_mojolearn.so ]; then
     say "byte-lm-lifetime: BASE BUILD FAILED; see $OUT/build_base.log"
     echo "finished=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$OUT/status.txt"
     exit 1
 fi
-sha256sum python/mojolearn/identical/_mojolearn.so > "$OUT/binding_base_sha256.txt" 2>&1
+sha256sum bindings/mojolearn/identical/_mojolearn.so > "$OUT/binding_base_sha256.txt" 2>&1
 # DEVIATION 2513: the ExtraTrees control (control_extratrees_x2) goes
 # through the trees binding; same rm-then-build pattern, IDENTICAL tier
-# (bindings/build_trees.sh lands it under python/mojolearn/identical/ and
+# (bindings/build_trees.sh lands it under bindings/mojolearn/identical/ and
 # skips its own gate for that tier). A failed trees build is recorded and
 # only the ET control fails; the KMeans controls and the keeper cases still
 # run through the base and byte LM bindings.
-rm -f python/mojolearn/identical/_mojolearn_trees.so
+rm -f bindings/mojolearn/identical/_mojolearn_trees.so
 MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_GPU_ARCHS="$ARCH" MOJOLEARN_SKIP_BUILD_GATE=1 \
     timeout -k 30 1500 sh bindings/build_trees.sh > "$OUT/build_trees.log" 2>&1
 trees_rc=$?
 echo "build_trees_exit=$trees_rc" >> "$OUT/status.txt"
-if [ "$trees_rc" != 0 ] || [ ! -f python/mojolearn/identical/_mojolearn_trees.so ]; then
+if [ "$trees_rc" != 0 ] || [ ! -f bindings/mojolearn/identical/_mojolearn_trees.so ]; then
     say "byte-lm-lifetime: TREES BUILD FAILED (exit $trees_rc); control_extratrees_x2 will fail at import; see $OUT/build_trees.log"
 else
-    sha256sum python/mojolearn/identical/_mojolearn_trees.so > "$OUT/binding_trees_sha256.txt" 2>&1
+    sha256sum bindings/mojolearn/identical/_mojolearn_trees.so > "$OUT/binding_trees_sha256.txt" 2>&1
 fi
 MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_GPU_ARCHS="$ARCH" \
 MOJOLEARN_BYTE_LM_OUTDIR="$DEST_DIR" \
@@ -137,7 +137,7 @@ if [ "$build_rc" != 0 ] || [ ! -f "$DEST" ]; then
 fi
 sha256sum "$DEST" > "$OUT/binding_sha256.txt" 2>&1
 # Read the mode/vendor/profile BACK from the binary, never from the command.
-MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$ROOT/python" pixi run python3 - > "$OUT/binding_readback.txt" 2>&1 <<'PYEOF'
+MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$ROOT/bindings" pixi run python3 - > "$OUT/binding_readback.txt" 2>&1 <<'PYEOF'
 from mojolearn import _backend
 b = _backend.binding('_mojolearn_byte_lm', 'identical')
 print('numeric_mode', int(b.byte_lm_numeric_mode()))
@@ -197,7 +197,7 @@ else
     fi
 fi
 run_started=$(date +%s)
-MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$ROOT/python" PYTHONUNBUFFERED=1 \
+MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$ROOT/bindings" PYTHONUNBUFFERED=1 \
     timeout -k 30 3000 pixi run python3 tools/byte_lm_lifetime_diag.py \
         --out "$OUT/cases" --deadline "$DEADLINE" $cases_arg $stack_arg > "$OUT/harness.log" 2>&1
 run_rc=$?

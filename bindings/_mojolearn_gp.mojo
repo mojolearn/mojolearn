@@ -583,7 +583,7 @@ def gpr_predict_cov_binding(
 # compiled; a second binding would be a second copy of the same kernels.
 # The ABI is the GP's: two lists, an address list and a params list, each
 # length-checked, orders written out here and mirrored in
-# python/mojolearn/_cholesky_impl.py.
+# bindings/mojolearn/_cholesky_impl.py.
 # ===========================================================================
 
 
@@ -598,7 +598,7 @@ def gpr_predict_cov_binding(
 # ===========================================================================
 # GAUSSIAN PROCESS CLASSIFICATION (lane/gaussian-process-classifier,
 # 2026-09-15). One BINARY Laplace fit per call; the one-vs-rest loop past
-# two classes is python/mojolearn/_gpc_impl.py's (DEVIATION 2833). The ABI is
+# two classes is bindings/mojolearn/_gpc_impl.py's (DEVIATION 2833). The ABI is
 # the GP's: an address list and a params list, each length-checked, orders
 # written out here and mirrored at the _gpc_impl.py call sites and in
 # bindings/_mojolearn_gp_host.mojo.
@@ -1310,7 +1310,7 @@ comptime GP_DEVICE_NATIVE_API = SharedSlot[GPProviderAPI[GPDeviceKernels], ("Moj
 
 
 # The capsule factory stays only for the Python import prerequisites that
-# name it (python/mojolearn/_native_parallel_shard.py, host_surface.py); no
+# name it (bindings/mojolearn/_native_parallel_shard.py, host_surface.py); no
 # native caller connects through it (the GP owners and the shard worker read
 # the table below, core/gp_entry_table.mojo).
 def gp_native_api_v1_binding() raises -> PythonObject:

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# The two `score` metrics of the SVM family (python/mojolearn/_svm_impl.py,
+# The two `score` metrics of the SVM family (bindings/mojolearn/_svm_impl.py,
 # svm.py): the x_metrics programs of `_r2_sums` and `accuracy_fraction`,
 # rebuilt here stage for stage (the `_Prog` of bindings/metrics_reg_door.mojo,
 # run by the shared runner). The family's shared reads are

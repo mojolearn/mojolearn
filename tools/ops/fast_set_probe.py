@@ -7,7 +7,7 @@ arm's venv python, after tg-install and before any timing.)
 
     <venv>/bin/python tools/ops/fast_set_probe.py --arm NAME
 
-A Linux install with no fast set answers the name `fast` with its identical set (python/mojolearn/_backend.py
+A Linux install with no fast set answers the name `fast` with its identical set (bindings/mojolearn/_backend.py
 fast_answer: 'identical'): a fast measurement of such a wheel would time identical and label it fast. The probe
 imports mojolearn under MOJOLEARN_NUMERIC_MODE=fast and prints one line
 

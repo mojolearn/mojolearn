@@ -350,7 +350,7 @@ def package_template(repo, out, math_lib=None):
         return dest
     if dest.exists():
         shutil.rmtree(dest)
-    src = Path(repo) / 'python' / 'mojolearn'
+    src = Path(repo) / 'bindings' / 'mojolearn'
 
     def ignore(directory, names):
         skip = {n for n in names if n == '__pycache__' or n.endswith('.pyc')}
@@ -841,7 +841,7 @@ def main(argv=None):
         sub.add_argument('--data-dir', action='append', help='where full inputs live when not at their original paths')
         sub.add_argument('--authorize', default='', help='authorization text recorded in every queue and worker')
         sub.add_argument('--cell-timeout', type=int, default=3600)
-        sub.add_argument('--math-lib', help='libMojolearnMath.so built outside the checkout (packaging/portable_math)')
+        sub.add_argument('--math-lib', help='libMojolearnMath.so built outside the checkout (bindings/portable_math)')
         sub.add_argument('--limit', type=int, help='stage only the first N configurations')
         sub.add_argument('--dry-run', action='store_true', help='check admissibility only; write nothing')
     r = s.add_parser('run', help='(box) run staged cells one pair at a time')

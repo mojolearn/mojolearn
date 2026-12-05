@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # THE VERIFIER COVERAGE AUDIT'S LANES (lane verify-coverage-audit, 2026-10-21).
-# No lane for the adapters: the Torch and MAX adapters (adapters/, python/mojolearn/adapters/, the
+# No lane for the adapters: the Torch and MAX adapters (adapters/, bindings/mojolearn/adapters/, the
 # wheels' _adapters/) are the SAME API in another format: front-ends over the kernels the Python API
 # calls, computing nothing of their own. They get NO identity lanes, NO verifier rows and NO
 # sabotage arms (Andrew, 2026-10-24; AGENTS.md "Framework adapters are the same API in another
@@ -1110,7 +1110,7 @@ def _(ml, X, yc, yr, Xh=None):
     the top-level weights read, both models' logits and the flags. The
     loader internals (`SafetensorsFile._map`, `Checkpoint._file` and its
     one-handle-per-shard cache, `CausalLM._read_weights`) stay private and
-    are held by python/mojolearn/tests/test_models_loader.py."""
+    are held by bindings/mojolearn/tests/test_models_loader.py."""
     from mojolearn import _causal_lm_fixtures as fx
     d = _coverage_digester(ml)
     M = ml.models

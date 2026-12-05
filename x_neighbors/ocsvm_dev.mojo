@@ -57,7 +57,7 @@ comptime OCSVM_CHUNK = 64
 #   MOJOLEARN_XN_FAST_CLS2_OCSVM_RES: the 10,000 x 10,000 Gram never leaves
 #     the device. Main forms it with `xn_kernel` (x_neighbors/device_ops.mojo
 #     op_kernel), DOWNLOADS its 400 MB into a fresh host array
-#     (python/mojolearn/_expansion_neighbors.py OneClassSVM.fit `_kernel`),
+#     (bindings/mojolearn/_expansion_neighbors.py OneClassSVM.fit `_kernel`),
 #     and `op_ocsvm` UPLOADS it back (`_buf(ctx, q, n * n, True)`).
 #     `op_ocsvm_x` takes X, forms the same Gram with the same kernel into the
 #     device buffer the solve reads: the same Q words, the same solve.

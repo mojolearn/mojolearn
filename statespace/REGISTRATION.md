@@ -10,7 +10,7 @@ f9cefdb1bd) and `survival`'s. Names: lane / release family `statespace`, host fa
   (`bindings/build_host_family.sh` requires `bindings/_mojolearn_<family>_host.mojo`).
 - `bindings/build_x_statespace.sh` (copy of `build_x_survival.sh`), `bindings/build_x_statespace_host.sh` (the
   two-line shim to `build_host_family.sh x_statespace`).
-- `python/mojolearn/_surface_statespace.py`, `python/mojolearn/_expansion_statespace.py`: host_surface.py reads
+- `bindings/mojolearn/_surface_statespace.py`, `bindings/mojolearn/_expansion_statespace.py`: host_surface.py reads
   `_surface_<lane>.py` and the smoke imports `_expansion_<lane>` by these names.
 - The native-check wrappers live in `statespace/checks/native/`; the runner reads only `checks/native_tests/`:
   `git mv statespace/checks/native/statespace_kalman.mojo checks/native_tests/statespace_kalman.mojo` and
@@ -47,24 +47,24 @@ f9cefdb1bd) and `survival`'s. Names: lane / release family `statespace`, host fa
   `["_expansion_statespace.py", "statespace"]`.
 - then `tools/release_families.py derive` (above).
 
-## python/mojolearn/__init__.py
+## bindings/mojolearn/__init__.py
 
 - the lazy table (beside `"fft": None,`):
   `# lane nf-kalman (2026-12-01): Kalman filters, smoothers and structural models, loaded on first touch` /
   `"statespace": None,`
 - `__all__` (beside `"fft",`): `"statespace",`
 
-## python/mojolearn/_families.py
+## bindings/mojolearn/_families.py
 
 - beside `"fft",`: `# lane nf-kalman (2026-12-01): mojolearn.statespace is lazy; load_all() (verify) loads it` /
   `"statespace",`
 
-## python/mojolearn/host_surface.py
+## bindings/mojolearn/host_surface.py
 
 - `EXPANSION_LANES`: append `# lane nf-kalman (2026-12-01): mojolearn.statespace, _surface_statespace.py` /
   `"statespace",`
 
-## python/mojolearn/_host_routes.py
+## bindings/mojolearn/_host_routes.py
 
 - both binding-name tuples (beside `'_mojolearn_x_fft',`): `'_mojolearn_x_statespace',`
 - both GPU -> host maps (beside `'_mojolearn_x_fft': '_mojolearn_x_fft_host',`):
@@ -130,13 +130,13 @@ family's batched GPU factorization (different shape: one tiny matrix per thread)
 
 1. `-O0` check: the two bindings (`build_x_statespace_host.sh`, then `build_x_statespace.sh` on the GPU targets).
 2. Native checks: `checks/native_tests/statespace_kalman.mojo` (cpu) and `statespace_device.mojo` (gpu).
-3. `pytest python/mojolearn/tests/test_statespace_kalman.py`.
+3. `pytest bindings/mojolearn/tests/test_statespace_kalman.py`.
 4. GPU smoke: the three lanes once on each side. Sabotage patches: `git apply --check` each (static).
 
 
 ## Coverage round (2026-12-01)
 
-Lane cov-nf-a. Four arms on bodies that had none (the time update, the smoother, the extended filter's turn Jacobian, the structural fit's simplex). Digest: `UnobservedComponentsResults` gains `digest_` and `training_digest_` (python/mojolearn/_digest_rows_statespace.py; the door sets the fitted flag, bindings/statespace_door.mojo `_uc_finish`); KalmanFilter, ExtendedKalmanFilter and UnscentedKalmanFilter refuse `digest_` in words (no fitted state). The lane `fn-statespace-uc` gains both digests in its parts.
+Lane cov-nf-a. Four arms on bodies that had none (the time update, the smoother, the extended filter's turn Jacobian, the structural fit's simplex). Digest: `UnobservedComponentsResults` gains `digest_` and `training_digest_` (bindings/mojolearn/_digest_rows_statespace.py; the door sets the fitted flag, bindings/statespace_door.mojo `_uc_finish`); KalmanFilter, ExtendedKalmanFilter and UnscentedKalmanFilter refuse `digest_` in words (no fitted state). The lane `fn-statespace-uc` gains both digests in its parts.
 
 ### tools/identity_lanes/coverage_sabotage.tsv
 

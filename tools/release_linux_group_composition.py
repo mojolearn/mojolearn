@@ -124,7 +124,7 @@ def rows_at(evidence, path):
 
 
 def device_recipe(fields, recipe, stem, root=None, revision=None):
-    rel = 'python/mojolearn/identical/' + stem + '.so'
+    rel = 'bindings/mojolearn/identical/' + stem + '.so'
     if fields.get('key_rule') == bincache.KEY_RULE:
         # closure-v2 (tools/bincache.py): the group's own closure, inputs,
         # membership and read variables at the original revision.
@@ -180,7 +180,7 @@ def device_groups(rows, root, site, compiler, patchelf, evidence, overrides=()):
         archive = evidence.file(spec['archive'])
         with tarfile.open(archive) as retained:
             manifest = json.load(retained.extractfile('manifest.json'))
-            rel = 'python/mojolearn/identical/' + stem + '.so'
+            rel = 'bindings/mojolearn/identical/' + stem + '.so'
             data = retained.extractfile('files/' + rel).read()
         fields = manifest['fields']
         key = bincache.key_of(fields)

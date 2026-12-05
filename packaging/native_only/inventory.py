@@ -30,7 +30,7 @@ def explicit_exports(path):
 
 def origins(root):
     """Resolve only statically proven aliases; never equate names by spelling."""
-    base = root / "python/mojolearn"
+    base = root / "bindings/mojolearn"
 
     def module_file(module):
         relative = module.removeprefix("mojolearn").lstrip(".")
@@ -86,7 +86,7 @@ def origins(root):
                         target_module, attribute = mapping[name]
                         return resolve("mojolearn." + target_module, attribute, depth + 1)
             if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):
-                # The declared hub part load (python/mojolearn/_hub_parts.py):
+                # The declared hub part load (bindings/mojolearn/_hub_parts.py):
                 # a door's `_hub_parts.load(__name__, {name: '_module'})`, a
                 # literal; the name is the package module's own.
                 call, func = node.value, node.value.func
@@ -104,7 +104,7 @@ def canonicalize(root, manifest):
     rows = manifest["inventory"]
     resolve, module_of = origins(root)
     layout_rows = {}
-    layout_path = root / "python/mojolearn/_sklearn_modules.py"
+    layout_path = root / "bindings/mojolearn/_sklearn_modules.py"
     for node in ast.parse(layout_path.read_text()).body:
         if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "LAYOUT" for t in node.targets):
             for module, names in literal(node.value).items():

@@ -31,7 +31,7 @@ from survx.rsf_words import FI_NODES, rsf_node_bound, RSF_OUT_RISK, RSF_OUT_CHF,
 comptime RSF_WHO = "mojolearn.survx.RandomSurvivalForest"
 
 comptime RSF_MAX_WORD = 2147483647
-#: The forest builder's defaults the estimator does not expose (python/mojolearn/randomforest.py: cuML's
+#: The forest builder's defaults the estimator does not expose (bindings/mojolearn/randomforest.py: cuML's
 #: n_streams=4, max_batch_size=4096).
 comptime RSF_STREAMS = 4
 comptime RSF_BATCH = 4096

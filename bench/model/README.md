@@ -7,7 +7,7 @@ directory moves a bit.
 ## The question
 
 Does one Llama-architecture checkpoint, loaded by mojolearn in each of its
-three weight formats (`python/mojolearn/lowbit.py`: `float32`, `bfloat16`,
+three weight formats (`bindings/mojolearn/lowbit.py`: `float32`, `bfloat16`,
 `int8`), generate THE SAME BITS on an Apple M4 (Metal), an NVIDIA H100, an
 AMD MI325X and a CPU, and what does our identical mode cost against the
 incumbent's fast default on the same box?
@@ -301,7 +301,7 @@ passes `device="cpu"`.
 
 Not a quality claim about the model, not a claim that a bf16 or int8 column
 equals the float32 column (they are different weights by construction,
-`python/mojolearn/lowbit.py`), and not a throughput claim. The 60-minute lease may cut a column short
+`bindings/mojolearn/lowbit.py`), and not a throughput claim. The 60-minute lease may cut a column short
 (`complete` false, the cells it has are kept and the missing ones are absent,
 not clean); `MOJOLEARN_MODEL_LEG_FORMATS` and `MOJOLEARN_MODEL_LEG_RUNS`
 narrow a second leg to what is owed.

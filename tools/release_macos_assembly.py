@@ -24,10 +24,10 @@ import zipfile
 SCHEMA = "mojolearn.macos.development-assembly.v1"
 INDEX = "_mojolearn_merged.json"
 MODES = ("host", "identical")
-STAGING_TOOLS = ("packaging/macos/stage_dylibs.py", "packaging/macos/compatibility.py",
-                 "packaging/macos/check_gpu_embedded.py", "packaging/isa_baseline.py",
-                 "packaging/portable_math/stage.py", "packaging/portable_math/portable_math.c",
-                 "packaging/portable_math/powers_of_ten.h")
+STAGING_TOOLS = ("bindings/macos/stage_dylibs.py", "bindings/macos/compatibility.py",
+                 "bindings/macos/check_gpu_embedded.py", "bindings/isa_baseline.py",
+                 "bindings/portable_math/stage.py", "bindings/portable_math/portable_math.c",
+                 "bindings/portable_math/powers_of_ten.h")
 
 
 def require(condition, message):
@@ -112,7 +112,7 @@ root, cache, output = map(pathlib.Path, sys.argv[1:])
 sys.path.insert(0, str(root / 'tools'))
 import binding_stamps as stamps
 import development_build as dev
-pkg = root / 'python/mojolearn'
+pkg = root / 'bindings/mojolearn'
 active, ignored = stamps.development_bindings(pkg, root, cache)
 if not active:
     raise ValueError('no admitted development groups')
@@ -266,11 +266,11 @@ def prepare(root, cache, output, python):
         document["source_archive"] = reference(archive)
         with tarfile.open(archive) as source:
             source.extractall(stage, filter="data")
-        pkg = stage / "python/mojolearn"
+        pkg = stage / "bindings/mojolearn"
         require(not list(pkg.rglob("*.so")), "source export contains unadmitted native binaries")
         rows, indexes = [], {}
         for mode in MODES:
-            original = root / "python/mojolearn" / mode / INDEX
+            original = root / "bindings/mojolearn" / mode / INDEX
             index = json.loads(original.read_text())
             require(index == admission["indexes"][mode], "active index changed during admission")
             flat, pairs = flatten_index(index)
@@ -324,9 +324,9 @@ def prepare(root, cache, output, python):
 
 
 def payload(stage, commit, runner, python, env):
-    pkg = stage / "python/mojolearn"
+    pkg = stage / "bindings/mojolearn"
     for name in ("LICENSE", "NOTICE", "README.md"):
-        shutil.copy2(stage / name, stage / "python" / name)
+        shutil.copy2(stage / name, stage / "bindings" / name)
     shutil.copy2(stage / "CITATION.cff", pkg / "CITATION.cff")
     for name in ("identity_trace_diff.py", "identity_break.py"):
         shutil.copy2(stage / "tools" / name, pkg / ("_" + name))
@@ -387,7 +387,7 @@ def refresh_source(output, document, runner, source_ref=None):
     for ref in document["dependency_inputs"].values():
         verified(ref)
     verified(document["portable_math"]["source"])
-    pkg = stage / "python/mojolearn"
+    pkg = stage / "bindings/mojolearn"
     for name, value in document["staged_files"].items():
         require(sha(pkg / name) == value, "staged bytes changed: " + name)
     fresh = output / "frozen-source"
@@ -407,7 +407,7 @@ def refresh_source(output, document, runner, source_ref=None):
     with tarfile.open(generated_archive, "w") as retained:
         for name in equality.get("retained_generated_inputs", {}):
             retained.add(fresh / name, arcname=name)
-    fresh_pkg = fresh / "python/mojolearn"
+    fresh_pkg = fresh / "bindings/mojolearn"
     require(not list(fresh_pkg.rglob("*.so")), "frozen source contains unadmitted extensions")
     # Copy just admitted staged artifacts/indexes, never the old package's
     # Python files. Deleted or renamed modules cannot survive the refresh.
@@ -433,7 +433,7 @@ def pack(output, stage_only=False, source_ref=None):
     require(not stage_only or document["state"] == "prepared", "assembly has already been staged")
     runner = Runner(output, document)
     root, stage = Path(document["source_root"]), output / "source"
-    pkg, python = stage / "python/mojolearn", document["python"]
+    pkg, python = stage / "bindings/mojolearn", document["python"]
     try:
         helper = verified(document["portable_math"]["retained"])
         env = dict(os.environ, MOJOLEARN_RELEASE_MODES="identical",
@@ -450,16 +450,16 @@ def pack(output, stage_only=False, source_ref=None):
             gpu = [pkg / row["staged"] for row in document["groups"] if row["mode"] == "identical"]
             document["state"] = "staging"
             document["staging_tools"] = {name: sha(stage / name) for name in STAGING_TOOLS}
-            runner.run("stage-dylibs", [python, stage / "packaging/macos/stage_dylibs.py", *all_native,
+            runner.run("stage-dylibs", [python, stage / "bindings/macos/stage_dylibs.py", *all_native,
                        root / ".pixi/envs/default/lib"], cwd=stage, env=env)
             document["dependency_inputs"] = {p.name: reference(root / ".pixi/envs/default/lib" / p.name)
                                              for p in (pkg / ".dylibs").iterdir() if p.is_file()}
-            runner.run("stage-portable-math", [python, stage / "packaging/portable_math/stage.py", pkg / ".dylibs",
+            runner.run("stage-portable-math", [python, stage / "bindings/portable_math/stage.py", pkg / ".dylibs",
                        "--helper", helper, "--receipt", output / "portable-math-stage.json"], cwd=stage, env=env)
             document["staged_native"] = {str(p.relative_to(pkg)): sha(p) for p in all_native}
-            runner.run("compatibility", [python, stage / "packaging/macos/compatibility.py", "--package", pkg], env=env)
-            runner.run("isa-baseline", [python, stage / "packaging/isa_baseline.py", *all_native], env=env)
-            runner.run("metal-embedded", [python, stage / "packaging/macos/check_gpu_embedded.py", *gpu], env=env)
+            runner.run("compatibility", [python, stage / "bindings/macos/compatibility.py", "--package", pkg], env=env)
+            runner.run("isa-baseline", [python, stage / "bindings/isa_baseline.py", *all_native], env=env)
+            runner.run("metal-embedded", [python, stage / "bindings/macos/check_gpu_embedded.py", *gpu], env=env)
             retained = list(all_native)
             retained += list((pkg / ".dylibs").iterdir()) + [pkg / mode / INDEX for mode in MODES]
             document["staged_files"] = {str(p.relative_to(pkg)): sha(p) for p in retained if p.is_file()}
@@ -476,13 +476,13 @@ def pack(output, stage_only=False, source_ref=None):
         payload(stage, document["source_commit"], runner, python, env)
         wheel_env = dict(env, MOJOLEARN_VERIFICATION_GIT_ROOT=str(root),
                          MOJOLEARN_VERIFICATION_SOURCE_COMMIT=document["source_commit"])
-        runner.run("wheel-build", [python, "-m", "build", "--wheel", "--no-isolation"], cwd=stage / "python", env=wheel_env)
-        wheels = list((stage / "python/dist").glob("*.whl"))
+        runner.run("wheel-build", [python, "-m", "build", "--wheel", "--no-isolation"], cwd=stage / "bindings", env=wheel_env)
+        wheels = list((stage / "bindings/dist").glob("*.whl"))
         require(len(wheels) == 1, "expected exactly one assembled wheel")
         wheel = wheels[0]
-        runner.run("wheel-shrink", [python, stage / "packaging/macos/shrink_wheel.py", wheel], env=env)
+        runner.run("wheel-shrink", [python, stage / "bindings/macos/shrink_wheel.py", wheel], env=env)
         document["wheel_native"] = verify_wheel(wheel, pkg, document)
-        runner.run("wheel-compatibility", [python, stage / "packaging/macos/compatibility.py", "--wheel", wheel], env=env)
+        runner.run("wheel-compatibility", [python, stage / "bindings/macos/compatibility.py", "--wheel", wheel], env=env)
         runner.run("wheel-api", [python, stage / "tools/wheel_api_audit.py", "--require-complete",
                    "--output", output / "wheel-api.json", wheel], env=env)
         # Original inputs must survive signing/stripping unchanged.

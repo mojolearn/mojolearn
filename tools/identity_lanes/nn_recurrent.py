@@ -4,8 +4,8 @@
 #
 # Loaded by tools/identity_break.py `_load_lane_fragments` like tools/identity_lanes/sequence.py, into the same
 # namespace; it reuses that fragment's seeded-step helpers (`_sequence_blocks_data`, `_sequence_blocks_step`),
-# which every fragment can call once all are loaded. Registered in python/mojolearn/_surface_sequence.py
-# (training_lanes, names, unwatched) and the routine profile (python/mojolearn/_verification_profiles.py).
+# which every fragment can call once all are loaded. Registered in bindings/mojolearn/_surface_sequence.py
+# (training_lanes, names, unwatched) and the routine profile (bindings/mojolearn/_verification_profiles.py).
 
 
 @lane("sequence-blocks-bigru-lengths")

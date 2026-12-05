@@ -32,7 +32,7 @@ done
 for rep in $(seq 1 "${AB_REPS:-3}"); do
     for label in $labels; do
         for l in $AB_LANES; do
-            MOJOLEARN_BENCH_INSTALLED=1 PYTHONPATH="$OUT/wt-$label/python" pixi run -e skgpu python tools/bench_board_neural.py race \
+            MOJOLEARN_BENCH_INSTALLED=1 PYTHONPATH="$OUT/wt-$label/bindings" pixi run -e skgpu python tools/bench_board_neural.py race \
                 --lane "$l" --shape full --arms ours --ours-python "$OURS_PY" --rounds "${AB_ROUNDS:-5}" \
                 --out "$OUT/race-$label-$rep" --work "$OUT/work" > "$OUT/race-$label-$rep-$l.log" 2>&1
             m=$(grep -E '^NEURAL lane=' "$OUT/race-$label-$rep-$l.log" | sed 's/.*median_ms=\([0-9.]*\).*/\1/')
@@ -48,7 +48,7 @@ done
 # the final witness / loss digests.
 if [ -n "${AB_STEP_SHAPE:-}" ]; then
     for label in $labels; do
-        rm -f "$OUT/wt-$label/python/mojolearn/identical/_mojolearn_byte_lm.so"
+        rm -f "$OUT/wt-$label/bindings/mojolearn/identical/_mojolearn_byte_lm.so"
         (cd "$OUT/wt-$label" && MOJOLEARN_NUMERIC_MODE=identical pixi run -e default sh bindings/build_byte_lm.sh) > "$OUT/bytelm-$label.log" 2>&1 || echo "AB $label BYTE-LM BUILD FAILED"
     done
     # AB_STEP_SHAPE may name several shapes separated by ';'.
@@ -62,7 +62,7 @@ if [ -n "${AB_STEP_SHAPE:-}" ]; then
         for label in $labels; do
             d="$OUT/step$si-$label-$rep"
             # shellcheck disable=SC2086
-            (cd "$OUT/wt-$label" && PYTHONPATH="$OUT/wt-$label/python" pixi run -e default python tools/lm_step_memory_probe.py --out "$d" \
+            (cd "$OUT/wt-$label" && PYTHONPATH="$OUT/wt-$label/bindings" pixi run -e default python tools/lm_step_memory_probe.py --out "$d" \
                 --shape $shp --steps "${AB_STEP_STEPS:-4}" --resident-lean --budget-seconds 3000) > "$d.log" 2>&1 < /dev/null
             pixi run -e default python - "$d/result.json" "$label" "$rep.s$si" <<'PY'
 import json, sys
@@ -86,7 +86,7 @@ fi
 if [ "${AB_PYPROF:-0}" = 1 ]; then
     for rep in $(seq 1 "${AB_REPS:-3}"); do
         for label in $labels; do
-            PYPROF_STEPS=${AB_PYPROF_STEPS:-3} PYTHONPATH="$OUT/wt-$label/python" pixi run -e default python tools/apple_speed_neural/pyprof.py > "$OUT/pyprof-$label-$rep.log" 2>&1 < /dev/null
+            PYPROF_STEPS=${AB_PYPROF_STEPS:-3} PYTHONPATH="$OUT/wt-$label/bindings" pixi run -e default python tools/apple_speed_neural/pyprof.py > "$OUT/pyprof-$label-$rep.log" 2>&1 < /dev/null
             grep -E "^PYPROF samba (step|params)" "$OUT/pyprof-$label-$rep.log" | sed "s/^/AB-PYPROF rep=$rep variant=$label /"
             grep -qE "^PYPROF samba params" "$OUT/pyprof-$label-$rep.log" || { echo "AB-PYPROF rep=$rep variant=$label FAILED:"; tail -5 "$OUT/pyprof-$label-$rep.log"; }
         done

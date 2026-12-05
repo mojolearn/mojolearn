@@ -3,7 +3,7 @@
 
 Andrew, 2026-11-25: "what is reading all of this stuff and why? maybe the
 reader needs to be fixed." Three readers used to take whatever was on disk:
-the verify table builder (`python/mojolearn/_verify_reference.py`
+the verify table builder (`bindings/mojolearn/_verify_reference.py`
 `repository_record_paths` walked every `*.json` under identity_break), and
 `tools/verify_surface_index.py` and `tools/part_set_census.py` (globbed
 `bench/results/**/*.json` and took every JSON with a `cells` dict). They now
@@ -41,7 +41,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def vref(root=ROOT):
-    path = os.path.join(root, "python", "mojolearn", "_verify_reference.py")
+    path = os.path.join(root, "bindings", "mojolearn", "_verify_reference.py")
     spec = importlib.util.spec_from_file_location("_record_index_vref", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

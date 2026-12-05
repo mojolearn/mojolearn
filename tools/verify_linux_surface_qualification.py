@@ -9,14 +9,14 @@ import re
 import struct
 import subprocess
 import sys
-# The release rehearsal (packaging/check_ext_lists.py) executes this file by path to compare
+# The release rehearsal (bindings/check_ext_lists.py) executes this file by path to compare
 # CLASSICAL_FAST; tools/ is then not on sys.path, so the sibling import needs it (2026-10-24).
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from release_modes import record_modes  # noqa: E402
 
 MODES = {'fast': 0, 'identical': 1}
 # Every binding of _backend._MODULES except the byte LM, which expected_bindings
-# adds when packaged. packaging/check_ext_lists.py holds this set to _MODULES.
+# adds when packaged. bindings/check_ext_lists.py holds this set to _MODULES.
 BINDINGS = {'_mojolearn' + suffix for suffix in ('', '_pkpd', '_gbdt', '_estimators', '_decomp', '_density','_rf', '_trees',
             '_svm', '_iforest', '_dart', '_solver', '_linkage', '_metrics', '_spectral', '_umap', '_score', '_preprocessing', '_tsa', '_linalg', '_arima', '_training', '_gp',
             '_mamba', '_transformer', '_kernel_methods', '_mixture', '_hdbscan', '_resample', '_ivf',
@@ -39,13 +39,13 @@ FIXTURES = {
 BYTE_LM_PROFILE = 'mojolearn.byte-lm.b2-l32-d32-h4-kv2-ff64-v256-blocks2.fp32.v1'
 
 # THE HOST (CPU) BINDINGS A WHEEL CARRIES, read from the one declaration of
-# the CPU surface (python/mojolearn/host_surface.py, the packaging lane
+# the CPU surface (bindings/mojolearn/host_surface.py, the packaging lane
 # 2026-09-14) BY PATH: that file imports nothing from the package, so this
 # module stays the read-only admission side and never imports mojolearn. It
 # is read from THIS checkout, beside the BINDINGS constant above, never from
 # a fixture root. Until 0.8.5 the byte LM's was the only host binding and it
 # was spelled by name in seven files.
-_HOST_SURFACE = Path(__file__).resolve().parent.parent / 'python/mojolearn/host_surface.py'
+_HOST_SURFACE = Path(__file__).resolve().parent.parent / 'bindings/mojolearn/host_surface.py'
 
 
 def wheel_host_bindings():
@@ -75,15 +75,15 @@ def expansion_gpu_bindings(tier):
 
 # THE LINUX GPU PLUGIN PACKAGES (2026-09-25): mojolearn-nvidia carries
 # mojolearn/cuda/..., mojolearn-amd carries mojolearn/hip/..., the core
-# carries neither. The one table is python/mojolearn/gpu_plugins.py, read BY
+# carries neither. The one table is bindings/mojolearn/gpu_plugins.py, read BY
 # PATH like the host manifest above, so this module still never imports the
 # package; the packer, the wheel audit and check_ext_lists read it here.
-_GPU_PLUGINS = Path(__file__).resolve().parent.parent / 'python/mojolearn/gpu_plugins.py'
+_GPU_PLUGINS = Path(__file__).resolve().parent.parent / 'bindings/mojolearn/gpu_plugins.py'
 _GPU_PLUGINS_MODULE = None
 
 
 def load_gpu_plugins():
-    """python/mojolearn/gpu_plugins.py, loaded by path once."""
+    """bindings/mojolearn/gpu_plugins.py, loaded by path once."""
     global _GPU_PLUGINS_MODULE
     if _GPU_PLUGINS_MODULE is None:
         spec = importlib.util.spec_from_file_location('mojolearn_gpu_plugins_admission', _GPU_PLUGINS)
@@ -99,13 +99,13 @@ BYTE_FILES = {'byte-lm-identical.json', 'byte-lm-before.json', 'byte-lm-after.js
 # the retained 2026-09-07 preparation evidence and the older documents still
 # parse. Everything emitted says RELEASE_PROFILE. The version the profile ships
 # is never a literal on the release path: release_version() below is the ONE
-# reader of python/mojolearn/_version.py, shared by the packer, the release
+# reader of bindings/mojolearn/_version.py, shared by the packer, the release
 # qualification checker and the alpha artifact verifier.
 RELEASE_PROFILE = 'release-linux3'
 RELEASE_PROFILES = frozenset({RELEASE_PROFILE, 'release-0.6.1'})
 
 # THE RELEASE CONTRACT IS THE REGISTRY (2026-10-20). Which architecture sets a
-# Linux release carries is python/mojolearn/gpu_plugins.py, the table the
+# Linux release carries is bindings/mojolearn/gpu_plugins.py, the table the
 # loader and the packer read, never a second spelling here:
 #
 # - REQUIRED: gpu_plugins.required_sets(vendor) -- every native slot's first
@@ -174,9 +174,9 @@ VERSION_PATTERN = re.compile(r'''^__version__\s*=\s*(['"])([^'"]+)\1\s*$''', re.
 
 
 def release_version(root):
-    """The release version: `__version__` in ROOT/python/mojolearn/_version.py."""
-    match = VERSION_PATTERN.search((Path(root) / 'python/mojolearn/_version.py').read_text())
-    require(match is not None, 'No __version__ in python/mojolearn/_version.py')
+    """The release version: `__version__` in ROOT/bindings/mojolearn/_version.py."""
+    match = VERSION_PATTERN.search((Path(root) / 'bindings/mojolearn/_version.py').read_text())
+    require(match is not None, 'No __version__ in bindings/mojolearn/_version.py')
     return match[2]
 
 
@@ -199,12 +199,12 @@ def expected_jobs(audit):
 # DEVIATION 2490 (2026-09-10): only the three tree bindings ship every tier.
 # Every other binding is IDENTICAL only, so the fast set holds
 # TIERED plus CLASSICAL_FAST and the identical set holds all of BINDINGS (plus the byte LM
-# when packaged). packaging/check_ext_lists.py holds this set to
+# when packaged). bindings/check_ext_lists.py holds this set to
 # mojolearn._backend._TIERED; it is spelled here because this module is the
 # read-only admission side and never imports the package.
 TIERED = frozenset({'_mojolearn_gbdt', '_mojolearn_rf', '_mojolearn_trees'})
 # Classical ML ships the fast tier too (2026-09-25).
-# packaging/check_ext_lists.py holds this to _backend._CLASSICAL_FAST.
+# bindings/check_ext_lists.py holds this to _backend._CLASSICAL_FAST.
 CLASSICAL_FAST = frozenset({'_mojolearn' + suffix for suffix in (
     '', '_estimators', '_decomp', '_density','_svm', '_iforest', '_dart', '_solver', '_linkage', '_metrics', '_spectral', '_umap', '_score', '_preprocessing', '_tsa',
     '_linalg', '_arima', '_gp', '_kernel_methods', '_mixture', '_hdbscan',
@@ -216,7 +216,7 @@ CLASSICAL_FAST = frozenset({'_mojolearn' + suffix for suffix in (
     # the neural blocks (lane neural, 2026-09-27)
     '_training', '_mamba', '_transformer', '_embedding')})
 # The expansion lanes' GPU bindings, appended and never spelled here:
-# packaging/check_ext_lists.py holds the literal sets above to _backend's
+# bindings/check_ext_lists.py holds the literal sets above to _backend's
 # literals and this reader to the manifest (lane/algos-prep, 2026-09-27).
 BINDINGS = BINDINGS | set(expansion_gpu_bindings('all'))
 CLASSICAL_FAST = CLASSICAL_FAST | frozenset(expansion_gpu_bindings('classical'))
@@ -236,7 +236,7 @@ def expected_bindings(mode, byte_lm=False):
 # bindings/merged_groups.json plus the index _mojolearn_merged.json that names
 # each file's members ('merged'). The layout is read from the directory (an
 # index present means merged), never from MOJOLEARN_MERGED_BINDINGS. The one
-# reader is packaging/linux/merged_layout.py, loaded here by path so this
+# reader is bindings/linux/merged_layout.py, loaded here by path so this
 # module still never imports the package. Inventories keyed on .so keep the
 # binaries in `extensions` / `host_extension`; the indexes, shipped and hashed
 # like a binary, ride beside them in `merged_indexes`
@@ -244,12 +244,12 @@ def expected_bindings(mode, byte_lm=False):
 MERGED_INDEX = '_mojolearn_merged.json'
 LAYOUTS = ('merged', 'per-binding')
 HOST_GLOB = '_mojolearn_*_host.so'
-_MERGED_LAYOUT = Path(__file__).resolve().parent.parent / 'packaging/linux/merged_layout.py'
+_MERGED_LAYOUT = Path(__file__).resolve().parent.parent / 'bindings/linux/merged_layout.py'
 _MERGED_LAYOUT_MODULE = None
 
 
 def merged_layout():
-    """packaging/linux/merged_layout.py, loaded by path once."""
+    """bindings/linux/merged_layout.py, loaded by path once."""
     global _MERGED_LAYOUT_MODULE
     if _MERGED_LAYOUT_MODULE is None:
         spec = importlib.util.spec_from_file_location('mojolearn_merged_layout_admission', _MERGED_LAYOUT)
@@ -265,7 +265,7 @@ def expected_set_files(dir_key, byte_lm=False, layout='merged'):
     `dir_key` is a numeric mode ('fast', 'identical') or 'host'. per-binding:
     one file per binding; merged: the bindings/merged_groups.json plan (its
     members are exactly the per-binding names; the plan and the binding
-    lists are held equal by packaging/linux/build_sets.sh's manifest check)."""
+    lists are held equal by bindings/linux/build_sets.sh's manifest check)."""
     require(layout in LAYOUTS, 'Unknown binding layout: ' + str(layout))
     names = sorted(wheel_host_bindings()) if dir_key == 'host' else sorted(expected_bindings(dir_key, byte_lm))
     if layout == 'per-binding':
@@ -472,8 +472,8 @@ def sha(path):
 
 
 def sources(root):
-    paths = set((root / 'python/mojolearn').rglob('*.py'))
-    paths.update((root / 'packaging/linux').glob('*.py'))
+    paths = set((root / 'bindings/mojolearn').rglob('*.py'))
+    paths.update((root / 'bindings/linux').glob('*.py'))
     paths.update((root / 'tools').glob('*.py'))
     paths.add(root / 'tools/linux_surface_qualification.sh')
     # Installed qualification scripts are witnessed separately from native builds.

@@ -33,7 +33,7 @@ and exit 0 only for a verified tree. A failure names the job.
 
 THE MERGED LAYOUT, ONE COMPILE PER JOB (2026-10-26; Andrew: compiling never
 uses paid rentals, GitHub's free runners build programmatically). A source
-whose packaging/linux/merged_layout.py says merged builds ONE compile per
+whose bindings/linux/merged_layout.py says merged builds ONE compile per
 merged group of bindings/merged_groups.json (each directory set -- the
 identical tier, the host set, the fast tier when the release modes name it --
 holds several groups since 0.8.59, so each compile fits a free runner). A
@@ -503,7 +503,7 @@ RECORDED_UNIT_PEAK_GIB = {
 }
 #: MERGED UNITS SIDE BY SIDE ON ONE RUNNER: a merged compile runs 2 compiler workers (MOJOLEARN_COMPILE_JOBS=2,
 #: tools/gha_release_box.sh) and the free runner has 4 vCPU, so two fill its cores; the workflow's `jobs` input
-#: (default 2) runs them at once (packaging/linux/build_sets.sh pool). One job of fixed cost (free disk, image,
+#: (default 2) runs them at once (bindings/linux/build_sets.sh pool). One job of fixed cost (free disk, image,
 #: checkouts: 5.2 of a 13.4 minute shard, the 15:58Z arm batch of 2026-11-18) then carries two compiles.
 UNITS_PER_JOB = 2
 #: A per-binding build: two at a time fit a free runner (0.8.24..0.8.52 runs).
@@ -583,13 +583,13 @@ def unit_slug(entry):
 
 
 def layout_merged(text, environ):
-    """Whether a source's packaging/linux/merged_layout.py (its TEXT, None when
+    """Whether a source's bindings/linux/merged_layout.py (its TEXT, None when
     the source predates it) says the merged layout under `environ`: its own
     enabled(), so the default is the source's, never retyped here."""
     if text is None:
         return False
-    ns = {"__name__": "source_merged_layout", "__file__": "/source/packaging/linux/merged_layout.py"}
-    exec(compile(text, "packaging/linux/merged_layout.py", "exec"), ns)
+    ns = {"__name__": "source_merged_layout", "__file__": "/source/bindings/linux/merged_layout.py"}
+    exec(compile(text, "bindings/linux/merged_layout.py", "exec"), ns)
     try:
         return bool(ns["enabled"](environ))
     except ValueError as exc:
@@ -606,15 +606,15 @@ def planner_env():
 
 def source_merged(src):
     """Whether build_sets.sh in SRC builds the merged layout under the planner's env."""
-    p = Path(src) / "packaging/linux/merged_layout.py"
+    p = Path(src) / "bindings/linux/merged_layout.py"
     return layout_merged(p.read_text() if p.is_file() else None, planner_env())
 
 
 def commit_merged(commit, environ=None, root=ROOT):
     """Whether COMMIT's tree builds the merged layout under `environ` (default:
-    the planner's), read from its packaging/linux/merged_layout.py by git
+    the planner's), read from its bindings/linux/merged_layout.py by git
     without a checkout; a commit without that file is per-binding."""
-    r = subprocess.run(["git", "-C", str(root), "show", f"{commit}:packaging/linux/merged_layout.py"],
+    r = subprocess.run(["git", "-C", str(root), "show", f"{commit}:bindings/linux/merged_layout.py"],
                        capture_output=True, text=True)
     return layout_merged(r.stdout if r.returncode == 0 else None, planner_env() if environ is None else environ)
 
@@ -631,10 +631,10 @@ def plan_set(src, modes=None):
     bindings/merged_groups.json, the host groups riding the identical pass; a
     merged build's weight is its members' per-binding weights and its share
     the fraction of its directory's members it compiles."""
-    text = (Path(src) / "packaging/linux/build_sets.sh").read_text()
+    text = (Path(src) / "bindings/linux/build_sets.sh").read_text()
     m = re.search(r"^SCRIPTS=.*?^host_so\(\)", text, re.M | re.S)
     if not m:
-        raise SystemExit("plan: packaging/linux/build_sets.sh has no SCRIPTS= ... host_so() block")
+        raise SystemExit("plan: bindings/linux/build_sets.sh has no SCRIPTS= ... host_so() block")
     block = text[m.start():m.end() - len("host_so()")]
     tiers = "fast identical"
     t = re.search(r'^TIERS="\$\{MOJOLEARN_BUILD_TIERS:-([a-z ]+)\}"', text, re.M)
@@ -1531,7 +1531,7 @@ def download(run_id, name, out, failed, conclusion=None):
             shutil.move(str(p), str(dest))
 
 
-#: a binding log under build_logs/ (packaging/linux/build_sets.sh build_one): <tier>_merged_<group>.log in the
+#: a binding log under build_logs/ (bindings/linux/build_sets.sh build_one): <tier>_merged_<group>.log in the
 #: merged layout, <tier>_<script stem>.log per binding, adapters.log
 _BUILD_LOG = re.compile(r"^(?P<tier>[a-z0-9]+)_(?:(?P<merged>merged)_)?(?P<unit>.+)$")
 #: BUILD FAILED lines kept per leg (GHA/build-failures.json) and per unit in a stop message

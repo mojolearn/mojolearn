@@ -13,12 +13,12 @@ class SourceIdentityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             for name in PROFILE_FILES:
-                path = root / 'python/mojolearn' / name
+                path = root / 'bindings/mojolearn' / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text('actual source')
             with patch.dict(os.environ, {'MOJOLEARN_COMMIT': 'a' * 40}):
                 before = source_identity(root)
-                (root / 'python/mojolearn/_gpu_witness.py').write_text('different source')
+                (root / 'bindings/mojolearn/_gpu_witness.py').write_text('different source')
                 after = source_identity(root)
             self.assertEqual(before['kind'], 'guarded-source-archive')
             self.assertNotEqual(before['source_sha256'], after['source_sha256'])

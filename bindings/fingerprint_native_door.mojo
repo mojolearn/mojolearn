@@ -110,7 +110,7 @@ def _fp_kneighbors(args: PythonObject, context: PythonObject) raises -> PythonOb
     var dist = family_array(Python.tuple(rows.n, k), "<f4", context)
     var idx = family_array(Python.tuple(rows.n, k), "<i4", context)
     # lane chem-graph-2: the public indices are int64, as NearestNeighbors.kneighbors
-    # returns them (python/mojolearn/neighbors.py); the kernels write int32 words.
+    # returns them (bindings/mojolearn/neighbors.py); the kernels write int32 words.
     var wide = family_array(Python.tuple(rows.n, k), "<i8", context)
     var connection = LofConnection(args[0])
     var dist_addr = _addr(dist)  # read while the GIL is held

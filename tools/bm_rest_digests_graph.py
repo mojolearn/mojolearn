@@ -9,7 +9,7 @@ or `<name> error <type>: <first line>` (a refusal is digested by its words).
 Run it on two host builds of the CPU column (before and after the change) and
 diff the files: equal lines mean equal bits.
 
-    PYTHONPATH=<repo>/python python3 tools/bm_rest_digests_graph.py > out.txt
+    PYTHONPATH=<repo>/bindings python3 tools/bm_rest_digests_graph.py > out.txt
 
 SAGE configurations: every aggregation (mean, sum, max) x normalize x
 root_weight x bias x project (48), each a forward, a backward and the

@@ -113,10 +113,10 @@ def _vref():
         import types
         if "mojolearn" not in sys.modules:
             pkg = types.ModuleType("mojolearn")
-            pkg.__path__ = [str(ROOT / "python" / "mojolearn")]
+            pkg.__path__ = [str(ROOT / "bindings" / "mojolearn")]
             sys.modules["mojolearn"] = pkg
         spec = importlib.util.spec_from_file_location(
-            "identity_ledger_vref", ROOT / "python" / "mojolearn" / "_verify_reference.py")
+            "identity_ledger_vref", ROOT / "bindings" / "mojolearn" / "_verify_reference.py")
         module = importlib.util.module_from_spec(spec)
         sys.modules["identity_ledger_vref"] = module
         spec.loader.exec_module(module)

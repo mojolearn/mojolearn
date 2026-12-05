@@ -8,7 +8,7 @@ from types import ModuleType, SimpleNamespace
 
 import pytest
 
-PKG = Path(__file__).resolve().parents[1] / 'python/mojolearn'
+PKG = Path(__file__).resolve().parents[1] / 'bindings/mojolearn'
 
 
 @pytest.fixture

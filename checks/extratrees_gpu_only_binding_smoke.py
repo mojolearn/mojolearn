@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Run after rebuilding ET: invalid devices must fail before null data pointers.
 
-PYTHONPATH=python python checks/extratrees_gpu_only_binding_smoke.py
+PYTHONPATH=bindings python checks/extratrees_gpu_only_binding_smoke.py
 No training or GPU kernels are launched by this refusal check.
 """
 from mojolearn import ExtraTreesClassifier, ExtraTreesRegressor

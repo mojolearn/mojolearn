@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Sum a test run's per-test durations: where the suite's time goes.
 
-Reads the JSON files python/mojolearn/tests/conftest.py writes when
+Reads the JSON files bindings/mojolearn/tests/conftest.py writes when
 MOJOLEARN_TEST_DURATIONS_DIR is set (one per pytest process; the xdist
 controller's holds every worker's tests), and prints:
 

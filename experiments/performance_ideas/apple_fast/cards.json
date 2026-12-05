@@ -1568,7 +1568,7 @@
      "mode": "fast",
      "vendor": "apple",
      "source_guard_paths": [
-      "python/mojolearn/_training_impl.py"
+      "bindings/mojolearn/_training_impl.py"
      ],
      "guard_audit": "New mechanisms require their opt-in defines and FAST Apple admission; no new production default is enabled.",
      "existing_default_exception": "Runtime/API comparison only; no new compiler mechanism or production default.",
@@ -3318,7 +3318,7 @@
      "status": "source_ready",
      "implementation_paths": [
       "kde/resident_fit.mojo",
-      "python/mojolearn/density.py",
+      "bindings/mojolearn/density.py",
       "bindings/_mojolearn_estimators.mojo",
       "experiments/performance_ideas/apple_fast/callers/F18_caller.py"
      ],
@@ -3479,7 +3479,7 @@
       "experiments/performance_ideas/apple_fast/callers/F19_caller.py",
       "experiments/performance_ideas/apple_fast/callers/F04_caller.py",
       "bindings/_mojolearn_resample.mojo",
-      "python/mojolearn/resample.py"
+      "bindings/mojolearn/resample.py"
      ],
      "candidate_defines": [
       "MOJOLEARN_RESAMPLE_FAST_GATHER",

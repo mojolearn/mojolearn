@@ -29,7 +29,7 @@ Through the Python bindings, because that is how `gbdt/`, `ensemble/`,
 Mojo: `bindings/_mojolearn_gbdt.mojo`, `_mojolearn_rf.mojo`,
 `_mojolearn_trees.mojo` and `_mojolearn_svm.mojo` (which carries the
 isolation forest) are built into extensions by `bindings/build_*.sh`, and
-`python/mojolearn/` is the surface every existing comparison already uses --
+`bindings/mojolearn/` is the surface every existing comparison already uses --
 `bench/external/gbm_bench/mojolearn_algorithm.py` calls exactly these
 classes. Shelling a Mojo entry point instead would time a different program
 than the one a user runs and would have no accuracy column at all.
@@ -95,20 +95,20 @@ import numpy as np
 
 # `tools/` is not a package and never has been, so the spec is imported by
 # path rather than by name. The repository root is two levels up from this
-# file (bench/speed/ -> bench/ -> root), and `python/` goes on the path too
+# file (bench/speed/ -> bench/ -> root), and `bindings/` goes on the path too
 # so an in-repo, not-yet-installed `mojolearn` is importable exactly the way
 # `bench/external/run_gbm_bench.sh` arranges it.
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.abspath(os.path.join(_HERE, "..", ".."))
 #
-# MOJOLEARN_BENCH_INSTALLED=1 (tools/bench_board.py) keeps `python/` OFF the
+# MOJOLEARN_BENCH_INSTALLED=1 (tools/bench_board.py) keeps `bindings/` OFF the
 # path, so `import mojolearn` resolves to the INSTALLED wheel. The shipped
-# tree carries `python/mojolearn/` without compiled bindings, so on a box that
+# tree carries `bindings/mojolearn/` without compiled bindings, so on a box that
 # measures the PyPI wheel the in-repo copy would shadow the wheel and then
 # refuse for a missing .so (or, worse, time a stale local build).
 _PATHS = [os.path.join(_ROOT, "tools")]
 if os.environ.get("MOJOLEARN_BENCH_INSTALLED", "0").strip() in ("", "0"):
-    _PATHS.append(os.path.join(_ROOT, "python"))
+    _PATHS.append(os.path.join(_ROOT, "bindings"))
 for _p in _PATHS:
     if _p not in sys.path:
         sys.path.insert(0, _p)
@@ -188,7 +188,7 @@ class _LoopRead(object):
         return swallowed
 
 
-#: What each lane calls in `python/mojolearn/`, for the report and for the
+#: What each lane calls in `bindings/mojolearn/`, for the report and for the
 #: `--list-arms` output. `training/` is absent on purpose: it is the neural
 #: training-step lane and it has no boosting or forest estimator, so there is
 #: no entry point here to time.

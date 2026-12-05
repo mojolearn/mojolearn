@@ -199,9 +199,9 @@ class GitResolver:
         return self.cache[sha]
 
     def version(self, full):
-        """'mojolearn <version> (source build, main@<sha9>)': python/mojolearn/_version.py at that commit."""
+        """'mojolearn <version> (source build, main@<sha9>)': bindings/mojolearn/_version.py at that commit."""
         if full not in self.ver:
-            p = subprocess.run(["git", "-C", self.repo, "show", "%s:python/mojolearn/_version.py" % full],
+            p = subprocess.run(["git", "-C", self.repo, "show", "%s:bindings/mojolearn/_version.py" % full],
                                capture_output=True, text=True)
             m = re.search(r"__version__\s*=\s*[\"']([^\"']+)", p.stdout) if p.returncode == 0 else None
             self.ver[full] = "mojolearn %s (source build, main@%s)" % (

@@ -2,7 +2,7 @@
 """File a GPT-3 Small run's evidence from the driver's out directory into
 bench/results, small files only.
 
-    PYTHONPATH=python python tools/lm_file_evidence.py \
+    PYTHONPATH=bindings python tools/lm_file_evidence.py \
         --spec ~/mojolearn-evidence/gpt3-run/t3_spec.json \
         --out ~/mojolearn-evidence/gpt3-run/t3 \
         --dest bench/results/lm_t3_2026-09-23

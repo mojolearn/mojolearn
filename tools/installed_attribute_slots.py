@@ -55,13 +55,13 @@ def git(root, *args):
 def source_snapshot(root):
     """Pin all package Python bytes and the admission/producer implementation."""
     root = Path(root).resolve()
-    tracked = set(git(root, "ls-files", "python/mojolearn", *POLICY).splitlines())
+    tracked = set(git(root, "ls-files", "bindings/mojolearn", *POLICY).splitlines())
     paths = {p for p in tracked if p.endswith(".py")} | set(POLICY)
     require(set(POLICY) <= tracked, "installed-slot producer policy is not committed")
     require(not git(root, "diff", "HEAD", "--name-only", "--", *sorted(paths)),
             "installed-slot source has uncommitted byte changes")
     # An untracked importable module can shadow the committed package too.
-    actual = {str(p.relative_to(root)) for p in (root / "python/mojolearn").rglob("*.py")
+    actual = {str(p.relative_to(root)) for p in (root / "bindings/mojolearn").rglob("*.py")
               if "__pycache__" not in p.parts}
     require(actual <= tracked, "untracked package Python source cannot be witnessed")
     files = {p: sha256(root / p) for p in sorted(paths)}
@@ -105,7 +105,7 @@ def owner_members(root):
     Read the frozen registry without importing product code. Unsupported dynamic
     registry construction refuses instead of guessing where a pointer belongs.
     """
-    tree = ast.parse((Path(root) / "python/mojolearn/host_surface.py").read_text())
+    tree = ast.parse((Path(root) / "bindings/mojolearn/host_surface.py").read_text())
     values = [node.value for node in tree.body if isinstance(node, ast.Assign)
               and any(isinstance(target, ast.Name) and target.id == "HOST_IMPORT_ALIASES"
                       for target in node.targets)]

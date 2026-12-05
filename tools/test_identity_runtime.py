@@ -32,7 +32,7 @@ def run_fixture(monkeypatch, tmp_path):
     # identity_break reads the running side through mojolearn._verify_device (stdlib only): the real module
     import importlib.util
     spec = importlib.util.spec_from_file_location(
-        "mojolearn._verify_device", Path(__file__).resolve().parents[1] / "python/mojolearn/_verify_device.py")
+        "mojolearn._verify_device", Path(__file__).resolve().parents[1] / "bindings/mojolearn/_verify_device.py")
     vd = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(vd)
     monkeypatch.setitem(sys.modules, "mojolearn._verify_device", vd)

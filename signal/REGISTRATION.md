@@ -11,14 +11,14 @@ These are new files (no existing file changed), outside the brief's name list be
 `bindings/_mojolearn_x_signal.mojo`, `bindings/_mojolearn_x_signal_host.mojo` (bindings/build_host_family.sh reads
 `bindings/_mojolearn_<family>_host.mojo`), `bindings/build_x_signal.sh`, `bindings/build_x_signal_host.sh`,
 `build/entry/entry__mojolearn_x_signal.mojo`, `build/entry/entry__mojolearn_x_signal_host.mojo` (the text
-`tools/merged_bindings.py entry, at build time` writes; regenerate to confirm), `python/mojolearn/_surface_signal.py`,
-`python/mojolearn/_expansion_signal.py` (host_surface's `_surface_<lane>` / `_expansion_<lane>` convention). The door
+`tools/merged_bindings.py entry, at build time` writes; regenerate to confirm), `bindings/mojolearn/_surface_signal.py`,
+`bindings/mojolearn/_expansion_signal.py` (host_surface's `_surface_<lane>` / `_expansion_<lane>` convention). The door
 is `bindings/signal_door.mojo`.
 
-## The public module's file: `python/mojolearn/_signal_api.py`, exposed as `mojolearn.signal`
+## The public module's file: `bindings/mojolearn/_signal_api.py`, exposed as `mojolearn.signal`
 
 No `signal.py` sits in the package directory. A file of that name would shadow the standard library's `signal` for any
-interpreter whose `sys.path[0]` is `python/mojolearn/` (a script or a REPL started there; in an installed wheel,
+interpreter whose `sys.path[0]` is `bindings/mojolearn/` (a script or a REPL started there; in an installed wheel,
 `site-packages/mojolearn/`), and `subprocess`, `asyncio` and others import `signal`. So the file is `_signal_api.py`,
 and the package binds the public name lazily; the module sets `signal = <itself>` (the attribute the lazy lookup
 reads) and aliases `sys.modules["mojolearn.signal"]` when it loads, so `from mojolearn import signal`,
@@ -50,15 +50,15 @@ reads) and aliases `sys.modules["mojolearn.signal"]` when it loads, so `from moj
 
 ## Python registries
 
-- `python/mojolearn/_host_routes.py`: `'_mojolearn_x_signal'` after `'_mojolearn_x_fft'` in both tuples;
+- `bindings/mojolearn/_host_routes.py`: `'_mojolearn_x_signal'` after `'_mojolearn_x_fft'` in both tuples;
   `'_mojolearn_x_signal': '_mojolearn_x_signal_host'` after the fft pair in both dicts.
-- `python/mojolearn/host_surface.py`: `EXPANSION_LANES` gains `# lane nf-signal (2026-12-01): mojolearn.signal,
+- `bindings/mojolearn/host_surface.py`: `EXPANSION_LANES` gains `# lane nf-signal (2026-12-01): mojolearn.signal,
   _surface_signal.py` / `"signal"`.
-- `python/mojolearn/__init__.py`: the lazy name `"signal": "._signal_api",` beside `"fft": None,` (comment: lane
+- `bindings/mojolearn/__init__.py`: the lazy name `"signal": "._signal_api",` beside `"fft": None,` (comment: lane
   nf-signal, 2026-12-01, scipy.signal / pywt / ruptures names, loaded on first touch; the file is `_signal_api.py`
   so no `signal.py` shadows the standard library) and `"signal",` in the list beside `"fft",` (line ~515).
-- `python/mojolearn/_families.py`: `"_signal_api",` beside `"fft",` (the module `load_all()` imports).
-- `python/mojolearn/tests/test_tier_coexistence.py`: nothing (the signal bindings register no type of their own; the
+- `bindings/mojolearn/_families.py`: `"_signal_api",` beside `"fft",` (the module `load_all()` imports).
+- `bindings/mojolearn/tests/test_tier_coexistence.py`: nothing (the signal bindings register no type of their own; the
   admitted buffer pin is the shared one).
 
 ## Verify registries
@@ -159,7 +159,7 @@ another context's stream. The spherical store and the FFT context slot are never
 1. Laptop `-O0` check: `bindings/build_x_signal_host.sh` and the GPU binding's host side, plus the native check
    `checks/native_tests/signal_check.mojo` (after the move) on the CPU column.
 2. GitHub build: `build_x_signal` (sm_80, sm_89, gfx942, metal:1 on the laptop) and `build_x_signal_host`.
-3. Tests: `pytest python/mojolearn/tests/test_signal_filters.py`; native check `signal_check` on both columns
+3. Tests: `pytest bindings/mojolearn/tests/test_signal_filters.py`; native check `signal_check` on both columns
    (the GPU column compares every filter's device words with the host column's).
 4. GPU smoke: the nine fn-signal-* lanes once on the GPU (fn-signal-changepoint: n/a by declaration).
 5. Release only: record the nine lanes; the seventeen sabotage arms.
@@ -167,7 +167,7 @@ another context's stream. The spherical store and the FFT context slot are never
 
 ## Coverage round (2026-12-01)
 
-Lane cov-nf-a. Eight arms on bodies that had none (the Welch trend and windowing kernels, csd, PELT's cost, firwin, lfilter_zi / sosfilt_zi, zpk2sos's pole order, the Kaiser window). Digest: WaveletPacket and a fitted Pelt gain `digest_` (python/mojolearn/_digest_rows_signal.py). The wavelet lane reads `wp[path]` and both digests are parts of their lanes (read before and after the answer calls).
+Lane cov-nf-a. Eight arms on bodies that had none (the Welch trend and windowing kernels, csd, PELT's cost, firwin, lfilter_zi / sosfilt_zi, zpk2sos's pole order, the Kaiser window). Digest: WaveletPacket and a fitted Pelt gain `digest_` (bindings/mojolearn/_digest_rows_signal.py). The wavelet lane reads `wp[path]` and both digests are parts of their lanes (read before and after the answer calls).
 
 ### tools/identity_lanes/coverage_sabotage.tsv
 

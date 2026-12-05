@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Write the inputs and reference values of lane bm-trees' Mojo checks that replaced numeric Python tests.
 
-Lane bm-trees (2026-11-22, python/mojolearn/tests/test_x_trees_sanity.py). Same storage as
+Lane bm-trees (2026-11-22, bindings/mojolearn/tests/test_x_trees_sanity.py). Same storage as
 `tools/py2mojo_native_fixtures.py` (raw little-endian words; matrices row-major); every array is the one the original
 test built (the `_clf()` / `_reg()` splits are already in `trees_sk/`, written by `tools/py2mojo_native_fixtures_b3.py`)
 and every reference is the scikit-learn call it made.

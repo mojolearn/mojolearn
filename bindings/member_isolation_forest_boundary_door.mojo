@@ -510,7 +510,7 @@ def _public_fit(model: PythonObject, X: PythonObject, want: Int, context: Python
     # Lane restore-iforest-kde (2026-11-13, history audit row 3): on a
     # binary that keeps the forest resident (`iforest_resident` 1) the fit
     # borrows a float32 C-order X again, as 0.8.55 did
-    # (`git show 0e4de0f46e:python/mojolearn/_iforest_impl.py` 463-506:
+    # (`git show 0e4de0f46e:bindings/mojolearn/_iforest_impl.py` 463-506:
     # `self._x = x` from as_f32_c, no copy). The resident forest is built
     # from X inside this fit and every later score_samples / decision_function
     # / predict scores that forest with no refit, so the caller's buffer is

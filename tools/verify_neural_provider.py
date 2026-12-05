@@ -213,7 +213,7 @@ def worker(config_path):
         if Path(mojolearn.__file__).resolve() != (package / '__init__.py').resolve():
             raise RuntimeError('loaded mojolearn package is not the supplied candidate')
         tests = types.ModuleType('mojolearn.tests')
-        tests.__path__ = [str(Path(config['root']) / 'python/mojolearn/tests')]
+        tests.__path__ = [str(Path(config['root']) / 'bindings/mojolearn/tests')]
         sys.modules['mojolearn.tests'] = tests
         mojolearn.tests = tests
         if config['kind'] == 'pytest':
@@ -343,9 +343,9 @@ def verify(args):
                 env.pop(retired, None)
             env.update(MOJOLEARN_GENERATION_DEVICE='gpu', MOJOLEARN_CAUSAL_LM_RESIDENT_FORWARD='0')
             env.pop('MOJOLEARN_TRANSFORMER_LEGACY_SETUP', None)
-            for index, relative in enumerate(tuple('python/mojolearn/tests/' + name for name in RUNTIME_SUITES) + RUNTIME_PROBES):
+            for index, relative in enumerate(tuple('bindings/mojolearn/tests/' + name for name in RUNTIME_SUITES) + RUNTIME_PROBES):
                 name = f'runtime-{index}-{Path(relative).stem}'
-                config = dict(config_base, kind='pytest' if relative.startswith('python/') else 'probe',
+                config = dict(config_base, kind='pytest' if relative.startswith('bindings/') else 'probe',
                               path=str(root / relative), result=str(out / (name + '.json')),
                               junit=str(out / (name + '.xml')))
                 config_path = out / (name + '-config.json')

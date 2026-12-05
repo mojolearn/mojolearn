@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Actual GPU public regression-error oracle; requires all three metrics artifacts.
 
-Run with PYTHONPATH=python and the repository's GPU-capable Python launcher.
+Run with PYTHONPATH=bindings and the repository's GPU-capable Python launcher.
 Host validation coverage is in tests/test_regression_metrics.py. This program
 never substitutes a host metric when a compiled mode is unavailable.
 """

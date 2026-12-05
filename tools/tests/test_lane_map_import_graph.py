@@ -190,16 +190,16 @@ def test_check_stamps_agrees_with_a_stamp_the_build_wrote(tmp_path, monkeypatch)
     import binding_stamps
     repo = tmp_path
     (repo / "bindings").mkdir()
-    (repo / "python" / "mojolearn").mkdir(parents=True)
+    (repo / "bindings" / "mojolearn").mkdir(parents=True)
     (repo / "k.mojo").write_text("fn f() -> Int:\n    return 1\n")
     (repo / "bindings" / "_mojolearn_k.mojo").write_text("from k import f\n")
     (repo / "bindings" / "build_k.sh").write_text(
-        "pixi run mojo build -I . -I bindings bindings/_mojolearn_k.mojo -o python/mojolearn/_mojolearn_k.so\n")
-    so = repo / "python" / "mojolearn" / "_mojolearn_k.so"
+        "pixi run mojo build -I . -I bindings bindings/_mojolearn_k.mojo -o bindings/mojolearn/_mojolearn_k.so\n")
+    so = repo / "bindings" / "mojolearn" / "_mojolearn_k.so"
     so.write_bytes(b"\0")
     subprocess.run(["git", "init", "-q", str(repo)])
-    stamps = repo / "python" / ".binding-stamps"
-    rec = binding_stamps.cmd_write("build_k.sh", so, stamps, repo / "python" / "mojolearn", repo)
+    stamps = repo / "bindings" / ".binding-stamps"
+    rec = binding_stamps.cmd_write("build_k.sh", so, stamps, repo / "bindings" / "mojolearn", repo)
     assert set(rec["sources"]) >= {"k.mojo", "bindings/_mojolearn_k.mojo", "bindings/build_k.sh"}, rec["sources"]
     monkeypatch.setattr(graph, "ROOT", str(repo))
     monkeypatch.setattr(binding_stamps, "STAMPS", stamps)

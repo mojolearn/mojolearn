@@ -173,7 +173,7 @@ class Provenance(unittest.TestCase):
 
     def test_source_native_requires_clean_exact_checkout_and_rejects_ptx(self):
         import subprocess
-        repo=self.root/'repo';package=repo/'python/mojolearn';package.mkdir(parents=True)
+        repo=self.root/'repo';package=repo/'bindings/mojolearn';package.mkdir(parents=True)
         (package/'__init__.py').write_text('# frozen source\n')
         subprocess.run(['git','init','-q',str(repo)],check=True)
         subprocess.run(['git','-C',str(repo),'add','.'],check=True)

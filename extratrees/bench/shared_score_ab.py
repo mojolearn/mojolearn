@@ -118,7 +118,7 @@ def real_worker(config_path, arm, result_path):
     spec.loader.exec_module(native)
     witness = verify_binding(native, config['mode'], config['vendor'],
                              0 if arm == 'baseline' else 15)
-    sys.path.insert(0, str(ROOT / 'python'))
+    sys.path.insert(0, str(ROOT / 'bindings'))
     from mojolearn.extratrees import ExtraTreesClassifier, _ExtraTreesBase
 
     def exact_binding(self, name=None):
@@ -222,8 +222,8 @@ def source_provenance():
         result['git_unavailable'] = True
     result['source_hashes'] = {
         str(path): file_hash(ROOT / path) for path in (
-            Path('tools/speed_gbdt_arm.py'), Path('python/mojolearn/extratrees.py'),
-            Path('python/mojolearn/_forest_protocol.py'), Path('bindings/_mojolearn_trees.mojo'),
+            Path('tools/speed_gbdt_arm.py'), Path('bindings/mojolearn/extratrees.py'),
+            Path('bindings/mojolearn/_forest_protocol.py'), Path('bindings/_mojolearn_trees.mojo'),
             Path('extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo'))
     }
     return result

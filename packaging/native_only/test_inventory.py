@@ -17,7 +17,7 @@ def manifest():
 
 def test_all_explicit_root_and_expansion_exports_remain_visible():
     expected = set()
-    paths = [ROOT / "python/mojolearn/__init__.py", *sorted((ROOT / "python/mojolearn").glob("_expansion_*.py"))]
+    paths = [ROOT / "bindings/mojolearn/__init__.py", *sorted((ROOT / "bindings/mojolearn").glob("_expansion_*.py"))]
     for path in paths:
         expected.update("mojolearn." + name for name in INVENTORY.explicit_exports(path))
     rows = {row["algorithm"] for row in manifest()["inventory"]}
@@ -104,7 +104,7 @@ def test_sequence_optimizer_engine_witness_does_not_admit_public_or_uncovered_ow
 
 
 def test_model_inventory_matches_the_current_branch_exports():
-    path = "python/mojolearn/models/__init__.py"
+    path = "bindings/mojolearn/models/__init__.py"
     actual = set(INVENTORY.explicit_exports(ROOT / path))
     assert set(manifest()["inventory_sources"][path]) == actual
 

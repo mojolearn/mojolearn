@@ -17,7 +17,7 @@ import pytest
 import real_model_import as runner
 
 ROOT = Path(__file__).resolve().parents[1]
-HELPER = ROOT / "python/mojolearn/tests/_package_evidence.py"
+HELPER = ROOT / "bindings/mojolearn/tests/_package_evidence.py"
 evidence = runpy.run_path(str(HELPER))["package_evidence"]
 
 
@@ -57,7 +57,7 @@ def test_installed_package_and_core_distribution_are_supported(installed, monkey
 
 def test_checkout_shadow_cannot_pass(installed, tmp_path):
     ml, _, _ = installed
-    ml.__file__ = str(tmp_path / "checkout/python/mojolearn/__init__.py")
+    ml.__file__ = str(tmp_path / "checkout/bindings/mojolearn/__init__.py")
     with pytest.raises(RuntimeError, match="shadowing"):
         evidence(ml, require_installed=True)
 
@@ -126,7 +126,7 @@ def test_real_model_children_ignore_pythonpath_poison(isolated_install, tmp_path
 
 def test_resume_child_uses_parent_install_instead_of_test_checkout(isolated_install, tmp_path, monkeypatch):
     python, package = isolated_install
-    source = ROOT / "python/mojolearn/tests/test_autograd_save_resume.py"
+    source = ROOT / "bindings/mojolearn/tests/test_autograd_save_resume.py"
     tree = ast.parse(source.read_text())
     child_assignment = next(n for n in tree.body if isinstance(n, ast.Assign)
                             and any(isinstance(t, ast.Name) and t.id == "_CHILD" for t in n.targets))
@@ -140,7 +140,7 @@ def test_resume_child_uses_parent_install_instead_of_test_checkout(isolated_inst
               _PACKAGE_EVIDENCE=HELPER, _REQUIRE_INSTALLED=True,
               ml=types.SimpleNamespace(__file__=str(package / "__init__.py"), vendor=lambda: "cpu"))
     exec(compile(ast.Module(body=[function], type_ignores=[]), str(source), "exec"), ns)
-    monkeypatch.setenv("PYTHONPATH", str(ROOT / "python"))
+    monkeypatch.setenv("PYTHONPATH", str(ROOT / "bindings"))
     assert ns["_run"]("cpu", "save", tmp_path / "checkpoint") == {"straight": ("selected",)}
 
 

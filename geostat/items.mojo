@@ -42,7 +42,7 @@ comptime FP = MutPointer[Float32, MutAnyOrigin]
 comptime IP = MutPointer[Int32, MutAnyOrigin]
 comptime LP = MutPointer[Int64, MutAnyOrigin]
 
-#: the variogram models (python/mojolearn/geostat.py spells the same names)
+#: the variogram models (bindings/mojolearn/geostat.py spells the same names)
 comptime MODEL_NUGGET = 0
 comptime MODEL_SPHERICAL = 1
 comptime MODEL_EXPONENTIAL = 2

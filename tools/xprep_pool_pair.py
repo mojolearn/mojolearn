@@ -51,7 +51,7 @@ def main():
     os.chdir(root)
     assert subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip() == args.source
     # Refuse uncommitted source/checker changes that a source SHA cannot attest.
-    subprocess.run(['git', 'diff', '--quiet', 'HEAD', '--', 'x_prep/', 'bindings/', 'python/',
+    subprocess.run(['git', 'diff', '--quiet', 'HEAD', '--', 'x_prep/', 'bindings/',
                     'tools/xprep_pool_quality.py', 'tools/xprep_pool_pair.py'], check=True)
     home = Path.home()
     arms = home / 'mq/verified-arms' / args.source / 'x_prep'
@@ -80,9 +80,9 @@ def main():
     assert args.timing_tag is None and args.lane is None and args.dataset is None
     out.mkdir(parents=True, exist_ok=False)  # never silently reuse partial captures
     os.environ.update(MOJOLEARN_NUMERIC_MODE='fast', MOJOLEARN_VENDOR='apple',
-                      MOJOLEARN_BENCH_INSTALLED='0', PYTHONPATH=str(root / 'python'),
+                      MOJOLEARN_BENCH_INSTALLED='0', PYTHONPATH=str(root / 'bindings'),
                       OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1')
-    installed = root / 'python/mojolearn/_mojolearn_x_prep.so'
+    installed = root / 'bindings/mojolearn/_mojolearn_x_prep.so'
     shutil.copy2(installed, out / 'original.so')
     try:
         for arm in ('A', 'B'):

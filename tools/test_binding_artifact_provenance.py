@@ -24,7 +24,7 @@ def inventory(modules):
     # the functions live in `_verify_provenance` (lane post090-verify-split-1); `_verify` re-exports them
     ns = dict(__name__="mojolearn._verify_provenance", sys=SimpleNamespace(modules=modules),
               os=os, time=time, hashlib=hashlib, _SHA256_MEMO={})
-    return source_functions("python/mojolearn/_verify_provenance.py", ("binding_artifacts", "_sha256"),
+    return source_functions("bindings/mojolearn/_verify_provenance.py", ("binding_artifacts", "_sha256"),
                             ns)["binding_artifacts"]
 
 
@@ -81,7 +81,7 @@ def test_installed_but_unloaded_files_never_enter_the_inventory(tmp_path):
     ({"bindings": [{}]}, False),
     ({"bindings": [dict(module="native", file="native.so", sha256="a" * 64, size=1)]}, True)])
 def test_report_cannot_claim_complete_with_unresolved_native_bytes(report, complete):
-    fn = source_functions("python/mojolearn/_verify_all.py", ("_native_provenance_complete",), {})["_native_provenance_complete"]
+    fn = source_functions("bindings/mojolearn/_verify_all.py", ("_native_provenance_complete",), {})["_native_provenance_complete"]
     assert fn(report) is complete
     assert report["native_provenance_complete"] is complete
 
@@ -90,7 +90,7 @@ def test_report_cannot_claim_complete_with_unresolved_native_bytes(report, compl
     ({"module": "native", "file": "native.so", "sha256": "x" * 64, "size": 1}, None),
     ({"module": "native", "file": "native.so", "sha256": "a" * 64, "size": 1}, "unresolved")])
 def test_new_protocol_reference_rejects_missing_or_bad_native_receipts(binding, error):
-    spec = importlib.util.spec_from_file_location("owner_reference_admit", ROOT / "python/mojolearn/_verify_reference.py")
+    spec = importlib.util.spec_from_file_location("owner_reference_admit", ROOT / "bindings/mojolearn/_verify_reference.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     record = dict(cells={"ols/base": {"verdict": "STABLE", "hashes": ["a" * 16]}},

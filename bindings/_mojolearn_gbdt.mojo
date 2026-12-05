@@ -488,7 +488,7 @@ struct _GbdtMemberGpuImage(GbdtMemberImage):
         _gbdt_registry_release(handle)
 
 # of the Python entries above, which remain for the unconverted Python
-# callers (python/mojolearn/ensemble*.py) and only UNPACK and PACK.
+# callers (bindings/mojolearn/ensemble*.py) and only UNPACK and PACK.
 struct _GbdtGpuImage(GbdtImage):
     @staticmethod
     def fit(row_major: Bool, args: GbdtFitArgs) raises -> GbdtFitOutcome:

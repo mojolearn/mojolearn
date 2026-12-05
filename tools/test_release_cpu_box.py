@@ -40,7 +40,7 @@ class CpuBox(unittest.TestCase):
         src = (Path(__file__).resolve().parent / "release.py").read_text()
         self.assertIn('ap.add_argument("--build-backend", default=None', src)
         self.assertEqual(rel.default_build_backend(rel.git("rev-parse", "HEAD")), "github")
-        # a commit without packaging/linux/merged_layout.py is per-binding: GitHub too
+        # a commit without bindings/linux/merged_layout.py is per-binding: GitHub too
         self.assertEqual(rel.default_build_backend(C), "github")
 
     def test_merged_pod_and_per_binding_pod(self):

@@ -2,7 +2,7 @@
 # The meta-estimators' public operations in one native call each:
 # VotingClassifier/VotingRegressor, StackingClassifier/StackingRegressor,
 # MultiOutputRegressor/MultiOutputClassifier, OneVsRestClassifier and
-# CalibratedClassifierCV (python/mojolearn/_expansion_trees.py). This is the
+# CalibratedClassifierCV (bindings/mojolearn/_expansion_trees.py). This is the
 # Python orchestration those methods ran, step for step: the parameter checks
 # with their wording, the member clones, the cv folds, the x_trees glue
 # kernels in the same order with the same arguments, and the fitted state.

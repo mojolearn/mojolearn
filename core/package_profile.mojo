@@ -25,7 +25,7 @@ comptime NATIVE_PACKAGE = False
 # MOJOLEARN_MODE_FAST_ROWS,<row define>`; the build scripts add
 # NUMERIC_IDENTICAL for that tier and bindings/build_defines.sh adds the
 # rest). The selector answers the name `fast` with that set
-# (python/mojolearn/_backend.py, `_FAST_ANSWER`), the default name runs it
+# (bindings/mojolearn/_backend.py, `_FAST_ANSWER`), the default name runs it
 # too, and `python -m mojolearn verify` refuses to label it identical when a
 # row is on (the exported mode policy mask). It is raced against the plain
 # wheel of the same commit as an ordinary B arm.

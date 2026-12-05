@@ -51,8 +51,8 @@ def sha(p):
 
 
 def built(module):
-    c = [p for p in (root / 'python/mojolearn/identical' / ('_mojolearn_%s.so' % module),
-                     root / 'python/mojolearn' / ('_mojolearn_%s.so' % module)) if p.exists()]
+    c = [p for p in (root / 'bindings/mojolearn/identical' / ('_mojolearn_%s.so' % module),
+                     root / 'bindings/mojolearn' / ('_mojolearn_%s.so' % module)) if p.exists()]
     if not c:
         raise RuntimeError('no built _mojolearn_%s.so' % module)
     return max(c, key=lambda p: p.stat().st_mtime)
@@ -88,20 +88,20 @@ try:
     run([py, '-m', 'pip', 'freeze'], 'packages.txt')
     native = out / 'native'; native.mkdir(exist_ok=True)
     phase = 'build-linalg-int8-reference'
-    for stale in (root / 'python/mojolearn/identical/_mojolearn_linalg.so', root / 'python/mojolearn/_mojolearn_linalg.so'):
+    for stale in (root / 'bindings/mojolearn/identical/_mojolearn_linalg.so', root / 'bindings/mojolearn/_mojolearn_linalg.so'):
         stale.unlink(missing_ok=True)
     run(['bash', 'bindings/build_linalg.sh'], phase + '.log', extra={'MOJOLEARN_MOJO_BUILD_FLAGS': '-D MOJOLEARN_INT8_MMA_REFERENCE=1'})
     lin_ref = native / '_mojolearn_linalg.int8-reference.so'; shutil.move(str(built('linalg')), lin_ref)
     for m in MODULES:
         phase = 'build-' + m
-        for stale in (root / 'python/mojolearn/identical' / ('_mojolearn_%s.so' % m), root / 'python/mojolearn' / ('_mojolearn_%s.so' % m)):
+        for stale in (root / 'bindings/mojolearn/identical' / ('_mojolearn_%s.so' % m), root / 'bindings/mojolearn' / ('_mojolearn_%s.so' % m)):
             stale.unlink(missing_ok=True)   # build_byte_lm.sh refuses an existing output
         run(['bash', 'bindings/build_%s.sh' % m], phase + '.log')
         shutil.copy2(built(m), native / ('_mojolearn_%s.so' % m))
     site = P(subprocess.check_output([str(py), '-c', 'import sysconfig;print(sysconfig.get_paths()["purelib"])'],
                                      text=True).strip()) / 'mojolearn'
-    for src in (root / 'python/mojolearn').rglob('*.py'):
-        dst = site / src.relative_to(root / 'python/mojolearn'); dst.parent.mkdir(parents=True, exist_ok=True)
+    for src in (root / 'bindings/mojolearn').rglob('*.py'):
+        dst = site / src.relative_to(root / 'bindings/mojolearn'); dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dst)
     for cache in site.rglob('__pycache__'):
         shutil.rmtree(cache)

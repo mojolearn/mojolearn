@@ -50,7 +50,7 @@ def repo(tmp_path):
 
 def recorded_then_admitted(repo, column="nvidia"):
     """X: the source a refresh recorded; M: X plus the admission (table, records, README) only."""
-    x = commit(repo, {"python/mojolearn/a.py": "x = 1\n", "tools/identity_break.py": "# harness\n"}, "source")
+    x = commit(repo, {"bindings/mojolearn/a.py": "x = 1\n", "tools/identity_break.py": "# harness\n"}, "source")
     t = table([(column, x), ("ptx", x)])
     m = commit(repo, {F.TABLE_PATH: json.dumps(t), "verification/records/identity/r0.json": "{}",
                       "bench/results/reference_admissions/2026-11-05-ref-x/README.md": "GAPS: none.\n"}, "admit")
@@ -65,7 +65,7 @@ def test_record_outputs_are_the_only_paths_dropped():
     assert F.is_record_output(F.TABLE_PATH)
     assert F.is_record_output("verification/records/identity/retained/x/y.json")
     assert F.is_record_output("bench/results/reference_admissions/2026-11-05-ref-x/README.md")
-    for path in ("python/mojolearn/verify_reference/other.json", "bench/results/identity_breakage.json",
+    for path in ("bindings/mojolearn/verify_reference/other.json", "bench/results/identity_breakage.json",
                  "tools/identity_break.py", "bindings/x.mojo", "docs/release/x.md"):
         assert not F.is_record_output(path), path
     assert F.source_paths(["bindings/x.mojo", F.TABLE_PATH, ""]) == ["bindings/x.mojo"]
@@ -84,7 +84,7 @@ def test_a_refresh_at_the_frozen_source_is_adopted_by_commit_equality(repo):
 
 
 def test_a_record_at_exactly_the_freeze_says_so(repo):
-    x = commit(repo, {"python/mojolearn/a.py": "x = 1\n"}, "source")
+    x = commit(repo, {"bindings/mojolearn/a.py": "x = 1\n"}, "source")
     t = table([("amd", x)])
     report = F.judge(repo, x, t, select=no_selector)
     assert report["columns"]["amd"]["state"] == "adopted"
@@ -196,7 +196,7 @@ def test_the_ledger_reference_adopts_a_source_equal_record_without_a_selection(r
 def test_the_admission_verify_patch_is_not_a_lane_change_only_when_the_record_holds_the_freeze_bytes(repo):
     """The reuse check drops a VERIFY_FIXTURES path whose bytes at the record's commit equal the freeze (HEAD): its
     only change is the admission's uncommitted patch. A fixture changed between the record and the freeze stays."""
-    fx, other = F.VERIFY_FIXTURES[0], "python/mojolearn/a.py"
+    fx, other = F.VERIFY_FIXTURES[0], "bindings/mojolearn/a.py"
     old = commit(repo, {fx: "def dataset():\n    return 1\n", other: "x = 1\n"}, "record")
     commit(repo, {other: "x = 2\n"}, "freeze")
     (repo / fx).write_text("def dataset():\n    return 1\n\ndef state_output(s):\n    return s\n")  # the patch

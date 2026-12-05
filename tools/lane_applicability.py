@@ -84,7 +84,7 @@ something else already enforces:
                  already held two objects to each other were reported as cells
                  that cannot fail, and four lanes that ask one object twice
                  were reported as independent.
-  the CPU route  `python/mojolearn/host_surface.py`'s own covered-lane
+  the CPU route  `bindings/mojolearn/host_surface.py`'s own covered-lane
                  answer, and the binding names each public class's door file
                  mentions: a class whose door names only `*_host` bindings
                  computes on the CPU wherever it runs.
@@ -121,7 +121,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PKG = os.path.join(ROOT, "python", "mojolearn")
+PKG = os.path.join(ROOT, "bindings", "mojolearn")
 HARNESS = os.path.join(ROOT, "tools", "identity_break.py")
 MANIFEST = os.path.join(PKG, "host_surface.py")
 
@@ -190,8 +190,8 @@ def identity_break():
     grep of `@lane(` sees the 23 lanes that register by call."""
     global _IB
     if _IB is None:
-        if os.path.join(ROOT, "python") not in sys.path:
-            sys.path.insert(0, os.path.join(ROOT, "python"))
+        if os.path.join(ROOT, "bindings") not in sys.path:
+            sys.path.insert(0, os.path.join(ROOT, "bindings"))
         _IB = _load("_applicability_identity_break", HARNESS)
     return _IB
 
@@ -797,7 +797,7 @@ def _pure_python(ml_attrs, has_cpu_route):
 
     THE HOLE THIS CLOSES (2026-09-19). `cross-val-folds` hashes
     `model_selection._default_folds`, integer index bookkeeping in Python, and
-    `python/mojolearn/model_selection.py` names no binding at all. No host
+    `bindings/mojolearn/model_selection.py` names no binding at all. No host
     FAMILY can declare a lane it builds no binding for, so `covered_lanes()`
     does not hold it, and the rule below read that absence as "the CPU column
     has no arithmetic to run and the cell REFUSES". It does not refuse: it is

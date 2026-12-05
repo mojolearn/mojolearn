@@ -49,10 +49,10 @@ pixi run mojo --version > "$OUT/mojo_version.txt" 2>&1
 # lane actually times.
 timeout -k 30 1500 bash bindings/build.sh > "$L/build_base.log" 2>&1; note build_base=$?
 timeout -k 30 1500 bash bindings/build_gbdt.sh > "$L/build_gbdt.log" 2>&1; note build_gbdt=$?
-ls -la python/mojolearn/identical/ > "$OUT/bindings_listing.txt" 2>&1
-sha256sum python/mojolearn/identical/*.so > "$OUT/so_sha256.txt" 2>&1
+ls -la bindings/mojolearn/identical/ > "$OUT/bindings_listing.txt" 2>&1
+sha256sum bindings/mojolearn/identical/*.so > "$OUT/so_sha256.txt" 2>&1
 
-MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$R/python" timeout -k 10 300 python3 -c \
+MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$R/bindings" timeout -k 10 300 python3 -c \
   "import mojolearn; m = mojolearn.GradientBoosting(); b = m._bind('_mojolearn_gbdt'); print('import OK', m.numeric_mode_used(), m.vendor_used(), b.gbdt_per_round_paths())" \
   > "$L/import_identical.log" 2>&1
 note import_identical=$?

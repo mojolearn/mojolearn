@@ -18,10 +18,10 @@ def revisions(tmp_path):
     root = tmp_path / 'repo'
     root.mkdir()
     git(root, 'init', '-q')
-    tests = root / 'python/mojolearn/tests'
+    tests = root / 'bindings/mojolearn/tests'
     tests.mkdir(parents=True)
     (root / 'product.mojo').write_text('unchanged product\n')
-    (root / '.gitattributes').write_text('python/mojolearn/tests export-ignore\n')
+    (root / '.gitattributes').write_text('bindings/mojolearn/tests export-ignore\n')
     (tests / 'test_one.py').write_text('original committed test\n')
     (tests / 'helper.py').write_text('shared helper\n')
     (tests / 'data').mkdir()
@@ -50,7 +50,7 @@ def test_freeze_uses_exact_commit_even_with_dirty_checkout_and_export_ignore(rev
         assert set(hashes) == {'test_one.py', 'helper.py', 'data/binary'}
         assert not (dest / 'product.mojo').exists()
     assert (root / 'product.mojo').read_bytes() == before
-    assert (root / 'python/mojolearn/tests/test_one.py').read_text().startswith('uncommitted')
+    assert (root / 'bindings/mojolearn/tests/test_one.py').read_text().startswith('uncommitted')
 
 
 @pytest.mark.parametrize('revision', ['HEAD', 'a' * 12, '../outside', 'G' * 40])
@@ -61,7 +61,7 @@ def test_only_full_commit_identifiers_are_accepted(revisions, tmp_path, revision
 
 def test_symlink_cannot_escape_frozen_test_tree(revisions, tmp_path):
     root, _, _ = revisions
-    (root / 'python/mojolearn/tests/escape.py').symlink_to('../../../product.mojo')
+    (root / 'bindings/mojolearn/tests/escape.py').symlink_to('../../../product.mojo')
     git(root, 'add', '.')
     git(root, 'commit', '-qm', 'symlink fixture')
     with pytest.raises(ValueError, match='regular files'):

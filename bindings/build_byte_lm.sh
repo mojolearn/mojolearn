@@ -5,7 +5,7 @@
 # Invoke through the corresponding NVIDIA/AMD/macOS serial guard.
 # MOJOLEARN_NUMERIC_MODE=identical (default) or fast; Linux needs one GPU target.
 # MOJOLEARN_BYTE_LM_OUTDIR overrides the output directory (default
-# python/mojolearn/identical for identical, python/mojolearn for fast).
+# bindings/mojolearn/identical for identical, bindings/mojolearn for fast).
 # MOJOLEARN_SKIP_BUILD_GATE=1 is accepted: this script never runs, imports or
 # smokes the binding, so there is no gate to skip; it is honored for callers
 # (tools/afn_ab.sh) that set it on every binding build.
@@ -15,12 +15,12 @@ byte_lm_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$byte_lm_root"
 # FAST AND IDENTICAL (afn-lm, 2026-10-03), the same shape as
 # build_transformer.sh: identical compiles with -D MOJOLEARN_NUMERIC_IDENTICAL=1
-# and lands under python/mojolearn/identical/; fast compiles with no mode
+# and lands under bindings/mojolearn/identical/; fast compiles with no mode
 # define (checks/numerics.mojo then resolves NUMERIC_FAST), lands flat in
-# python/mojolearn/, and promises quality, never bits.
+# bindings/mojolearn/, and promises quality, never bits.
 case "${MOJOLEARN_NUMERIC_MODE:-identical}" in
-    identical) byte_lm_mode_define="-D MOJOLEARN_NUMERIC_IDENTICAL=1"; byte_lm_default_outdir=python/mojolearn/identical ;;
-    fast) byte_lm_mode_define=""; byte_lm_default_outdir=python/mojolearn ;;
+    identical) byte_lm_mode_define="-D MOJOLEARN_NUMERIC_IDENTICAL=1"; byte_lm_default_outdir=bindings/mojolearn/identical ;;
+    fast) byte_lm_mode_define=""; byte_lm_default_outdir=bindings/mojolearn ;;
     *) echo "byte LM supports MOJOLEARN_NUMERIC_MODE=identical (default) or fast (got '${MOJOLEARN_NUMERIC_MODE}')" >&2; exit 2 ;;
 esac
 byte_lm_system=$(uname -s)

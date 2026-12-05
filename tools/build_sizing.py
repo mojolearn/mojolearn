@@ -2,7 +2,7 @@
 """How many release bindings a build box compiles at once, and the RSS cap.
 
 THE RULE (rented hosts are paid for whole, Andrew 2026-11-05; first
-written by lane/build-parallelism, 2026-09-25). packaging/linux/build_sets.sh
+written by lane/build-parallelism, 2026-09-25). bindings/linux/build_sets.sh
 runs MOJOLEARN_BUILD_JOBS build scripts at a time, each with WORKERS_PER_JOB
 (two) compiler workers (MOJOLEARN_COMPILE_JOBS=2). On a Linux build box every
 core works and only the memory the jobs measurably need lowers the count:
@@ -70,7 +70,7 @@ MARGIN_GIB = 2
 GUARD_FLOOR_GIB = 2
 RESERVE_GIB = MARGIN_GIB + GUARD_FLOOR_GIB
 # One build job = two compiler workers (MOJOLEARN_COMPILE_JOBS=2 in
-# release061_remote_build.sh and packaging/linux/build_sets.sh).
+# release061_remote_build.sh and bindings/linux/build_sets.sh).
 WORKERS_PER_JOB = 2
 # Sanity ceiling only (the shell scripts and the guards accept up to it).
 MAX_JOBS = 128

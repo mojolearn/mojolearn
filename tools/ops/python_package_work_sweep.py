@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Python out of the core, the PYTHON-SIDE sweep: what the .py files of `python/mojolearn/` compute on data.
+"""Python out of the core, the PYTHON-SIDE sweep: what the .py files of `bindings/mojolearn/` compute on data.
 
 Read-only over source text (`ast`; no import of mojolearn, no compile, no network). The two earlier passes counted
 work by public name (tools/ops/python_out_of_core_status.py) and by Mojo file (tools/ops/python_adapter_file_sweep.py);
@@ -7,7 +7,7 @@ neither reads the Python package. The end state is that Python is ONE adapter, s
 another language's adapter would have to write again. Lane PS of wave 6 (pyout-w6-sweep-python.md).
 
 One TSV row per function or method (and one `<module>` row per file for import-time code) of every .py file under
-`python/mojolearn/` except `tests/`. A nested function, lambda or class inside a function belongs to it. Columns: scope,
+`bindings/mojolearn/` except `tests/`. A nested function, lambda or class inside a function belongs to it. Columns: scope,
 module, qualified name, first and last line, code lines (non-blank, non-comment, docstring excluded), class, the rule
 terms that decided it, the public name and family it serves (tools/oracle/endpoint_map.tsv `defined_at`; else the
 module's majority family), the signals (count@first line), and with --lanes / --core the briefs that name it and the
@@ -106,7 +106,7 @@ import re
 import sys
 from concurrent.futures import ProcessPoolExecutor
 
-PKG = "python/mojolearn"
+PKG = "bindings/mojolearn"
 
 VERIFY_RE = re.compile(r"^(?:_verify\w*|_verification\w*|_identity|_check_both|_conformance|_gpu_witness"
                        r"|_causal_lm_fixtures|_tokenizer_synthetic)\.py$|^verify_reference/")

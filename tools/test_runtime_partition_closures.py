@@ -332,7 +332,7 @@ NEW_SINCE_SPLIT = {'linear_entry_connection_v1'}
 def test_classical_legacy_exports_are_declared_native_aliases_with_one_type_registration():
     import ast
     import re
-    manifest = ast.parse((ROOT/'python/mojolearn/host_surface.py').read_text())
+    manifest = ast.parse((ROOT/'bindings/mojolearn/host_surface.py').read_text())
     aliases = next(ast.literal_eval(node.value) for node in manifest.body
                    if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name)
                        and t.id == 'HOST_IMPORT_ALIASES' for t in node.targets))

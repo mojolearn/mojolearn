@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The shared GPU/CPU check (python/mojolearn/_check_both.py) and its two callers, at the Python boundary.
+"""The shared GPU/CPU check (bindings/mojolearn/_check_both.py) and its two callers, at the Python boundary.
 
 No binding and no GPU: the module is loaded by path, `mojolearn` is a stub whose "GPU" estimator and "CPU" model are
 two Python objects that share saved state, and verify's `cross_check` / `format_cross_check` and the `verify --check`
@@ -22,7 +22,7 @@ import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-PKG = ROOT / "python/mojolearn"
+PKG = ROOT / "bindings/mojolearn"
 
 _spec = importlib.util.spec_from_file_location("check_both_under_test", PKG / "_check_both.py")
 cb = importlib.util.module_from_spec(_spec)

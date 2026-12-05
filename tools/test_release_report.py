@@ -200,7 +200,7 @@ SELECTOR = '''
 import importlib.util, json, re, subprocess
 from pathlib import Path
 ROOT = str(Path(__file__).resolve().parent.parent)
-VERSION = "python/mojolearn/_version.py"
+VERSION = "bindings/mojolearn/_version.py"
 
 def identity_break():
     spec = importlib.util.spec_from_file_location("fake_harness", ROOT + "/tools/identity_break.py")
@@ -274,10 +274,10 @@ def build_0865_like_repo(tmp_path, units):
     """A frozen tree shaped like 0.8.65: per-lane closures, column records at the four record commits the
     fixture names (apple 0412c8ee2f/4f7cdf9c2f/ba151faf37, nvidia/amd/cpu 4f7cdf9c2f, hf lanes ccc8c26dfc),
     tooling and docs commits after them, four column admissions (one README each), then the version bump
-    (the hf lanes read python/mojolearn/_version.py) as the freeze."""
+    (the hf lanes read bindings/mojolearn/_version.py) as the freeze."""
     repo = Repo(tmp_path / "repo")
     lanes = sorted({lane for _, lane in units})
-    files = {lane: [f"core/{lane}.mojo"] + (["python/mojolearn/_version.py"] if lane.startswith("hf-") else [])
+    files = {lane: [f"core/{lane}.mojo"] + (["bindings/mojolearn/_version.py"] if lane.startswith("hf-") else [])
              for lane in lanes}
     repo.write("tools/fake_lane_files.json", json.dumps(files, sort_keys=True))
     repo.write("tools/lane_select.py", SELECTOR)
@@ -287,7 +287,7 @@ def build_0865_like_repo(tmp_path, units):
         repo.write("tools/" + name, "from pathlib import Path\nROOT=Path(__file__).resolve().parent.parent\n")
     for lane in lanes:
         repo.write(f"core/{lane}.mojo", f"fn {lane.replace('-', '_')}(): pass\n")
-    repo.write("python/mojolearn/_version.py", '__version__ = "0.8.64"\n')
+    repo.write("bindings/mojolearn/_version.py", '__version__ = "0.8.64"\n')
     commits = {}
     for short in ("4f7cdf9c2f", "0412c8ee2f", "ccc8c26dfc", "ba151faf37"):
         repo.write(f"docs/notes/{short}.md", "record commit stand-in\n")
@@ -322,7 +322,7 @@ def build_0865_like_repo(tmp_path, units):
     for vendor, lines in readmes.items():   # one admission per column, as 2026-11-04-* did
         repo.write(f"bench/results/reference_admissions/2026-11-04-{vendor}/README.md", "".join(lines))
     repo.commit("admit the four identity columns")
-    repo.write("python/mojolearn/_version.py", '__version__ = "0.8.65"\n')
+    repo.write("bindings/mojolearn/_version.py", '__version__ = "0.8.65"\n')
     repo.write("CHANGELOG.md", "## 0.8.65\n")
     return repo, repo.commit("Release 0.8.65"), commits
 

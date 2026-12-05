@@ -31,7 +31,7 @@ def retained(tmp_path, monkeypatch):
     spec = runtime.profile()
     monkeypatch.setattr(runtime, 'profile', lambda: spec)
     paths = {node.split('::')[0] for cases in spec['suites'].values() for node in cases}
-    paths |= {'python/mojolearn/_array.py', 'bindings/native.mojo', 'bindings/merged_build.sh', 'packaging/support.c'}
+    paths |= {'bindings/mojolearn/_array.py', 'bindings/native.mojo', 'bindings/merged_build.sh', 'packaging/support.c'}
     for name in paths:
         path = root / name; path.parent.mkdir(parents=True, exist_ok=True); path.write_text('fixture\n')
     git(root, 'add', '.'); git(root, 'commit', '-qm', 'fixture source')
@@ -44,13 +44,13 @@ def retained(tmp_path, monkeypatch):
             builders=dict(scripts={'bindings/merged_build.sh': runtime.evidence.sha256(root/'bindings/merged_build.sh')}))
         row = dict(key=key, fields=fields, mode='host' if index else 'identical', stem=stem)
         groups.append(row)
-        binary = root/'python/mojolearn'/row['mode']/'.development'/key/(stem+'.so')
+        binary = root/'bindings/mojolearn'/row['mode']/'.development'/key/(stem+'.so')
         binary.parent.mkdir(parents=True, exist_ok=True); binary.write_bytes(f'fixture binary {index}'.encode())
         binaries[str(binary)] = runtime.evidence.sha256(binary)
         put(cache/'artifacts'/key/'receipt.json', dict(key=key, fields=fields, exit_code=0, sha256=binaries[str(binary)]))
     support = dict(key='support', name='portable_math', install='.dylibs/libfixture.dylib',
         fields=dict(platform='darwin', inputs={'packaging/support.c': runtime.evidence.sha256(root/'packaging/support.c')}))
-    binary = root/'python/mojolearn'/support['install']; binary.parent.mkdir(); binary.write_bytes(b'support fixture')
+    binary = root/'bindings/mojolearn'/support['install']; binary.parent.mkdir(); binary.write_bytes(b'support fixture')
     binaries[str(binary)] = runtime.evidence.sha256(binary)
     put(cache/'artifacts/support/receipt.json', dict(key='support', fields=support['fields'], exit_code=0, sha256=binaries[str(binary)]))
     build = tmp_path/'build.json'
@@ -64,7 +64,7 @@ def retained(tmp_path, monkeypatch):
         manifest_counts = dict(counts)
         if label == 'existing': manifest_counts['test_native_params_metadata.py'] += 1
         manifest = dict(source_commit=revision, expected_cases=len(nodes), total=168 if label=='existing' else 58,
-            files=[dict(file=file, cases=count, sha256=runtime.evidence.sha256(root/'python/mojolearn/tests'/file))
+            files=[dict(file=file, cases=count, sha256=runtime.evidence.sha256(root/'bindings/mojolearn/tests'/file))
                 for file,count in sorted(manifest_counts.items())])
         put(directory/'collection-manifest.json', manifest)
         put(directory/'run/collection.json', collection)
@@ -182,7 +182,7 @@ def test_admission_is_retrospective_optional_idempotent_and_syncable(retained):
     later=git(root,'rev-parse','HEAD');manifest=requirements(root,later,'0.8.57',catalog,doc['configuration'])
     status=ledger.sync(manifest)
     assert status[name]['action']=='reuse' and status[name]['tested_revision']==retained['revision']
-    (root/'python/mojolearn/_array.py').write_text('changed product\n');git(root,'add','.');git(root,'commit','-qm','product')
+    (root/'bindings/mojolearn/_array.py').write_text('changed product\n');git(root,'add','.');git(root,'commit','-qm','product')
     status=ledger.sync(requirements(root,git(root,'rev-parse','HEAD'),'0.8.57',catalog,doc['configuration']))
     assert status[name]['status']=='untested' and any('_array.py' in reason for reason in status[name]['reasons'])
 

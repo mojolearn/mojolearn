@@ -60,7 +60,7 @@
    if [ $V = nvidia ]; then AR=sm_89; else AR=gfx942; fi
    export PATH=/root/.pixi/bin:/opt/rocm/bin:$PATH MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_COMPILE_JOBS=4 MOJOLEARN_TARGET_COLUMN=$V MOJOLEARN_GPU_ARCHS=$AR PYTHONUNBUFFERED=1
    cd $T && pixi install > $O/pixi.log 2>&1
-   mkdir -p python/mojolearn/.libs; PYTHONPATH=$T/packaging/portable_math pixi run python -c "import pathlib, stage; stage.build(pathlib.Path('$T/python/mojolearn/.libs/libMojolearnMath.so'))" > $O/math.log 2>&1; echo "libMojolearnMath rc=$?" >> $O/rc.txt
+   mkdir -p bindings/mojolearn/.libs; PYTHONPATH=$T/bindings/portable_math pixi run python -c "import pathlib, stage; stage.build(pathlib.Path('$T/bindings/mojolearn/.libs/libMojolearnMath.so'))" > $O/math.log 2>&1; echo "libMojolearnMath rc=$?" >> $O/rc.txt
 +  # prebuilt store (LQ_PREBUILT): install this define set's bindings instead of building; exit 2 = the store cannot serve the
 +  # line (other commit, host binding, unknown set, corrupt file) and every binding is built as before
 +  if [ -n "${LQ_PREBUILT:-}" ] && [ -f tools/six_lane_grid_install_prebuilt.sh ]; then

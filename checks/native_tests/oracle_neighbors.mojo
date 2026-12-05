@@ -50,7 +50,7 @@ from x_neighbors.native_descriptor_host import xn_native_v1
 
 #: One file per endpoint (gen_neighbors.py BUILDERS).
 comptime NEIGHBORS_ORACLE_FILES = 11
-#: The RBF kernel word of python/mojolearn/_expansion_neighbors.py `_KERNELS["rbf"]` (the door's
+#: The RBF kernel word of bindings/mojolearn/_expansion_neighbors.py `_KERNELS["rbf"]` (the door's
 #: `family_svc_xn_kernels["rbf"]`).
 comptime _RBF = 2
 

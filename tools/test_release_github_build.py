@@ -136,8 +136,8 @@ echo SHOULD NOT RUN
 class Plan(unittest.TestCase):
     def test_the_sources_own_lists_split_once_each(self):
         src = Path(tempfile.mkdtemp())
-        (src / "packaging/linux").mkdir(parents=True)
-        (src / "packaging/linux/build_sets.sh").write_text(BUILD_SETS)
+        (src / "bindings/linux").mkdir(parents=True)
+        (src / "bindings/linux/build_sets.sh").write_text(BUILD_SETS)
         builds = rgb.set_builds(src)
         names = sorted(e for e, _ in builds)
         self.assertEqual(names, sorted([
@@ -156,12 +156,12 @@ class Plan(unittest.TestCase):
 
 #: The same lists with build_sets.sh's merged switch and THIS checkout's pool
 #: (MOJOLEARN_MERGED_BINDINGS, lane/merged-bindings; one job per merged group since 0.8.59).
-REAL_POOL_JOBS = re.search(r"^pool_jobs\(\) \{.*?^\}\n", (ROOT / "packaging/linux/build_sets.sh").read_text(),
+REAL_POOL_JOBS = re.search(r"^pool_jobs\(\) \{.*?^\}\n", (ROOT / "bindings/linux/build_sets.sh").read_text(),
                            re.M | re.S).group(0)
 MERGED_BUILD_SETS = BUILD_SETS.replace("host_so() { printf 'x'; }", "host_so() { printf 'x'; }\nrunning=0\n"
                                        + REAL_POOL_JOBS + "echo SHOULD NOT RUN EITHER\n").replace(
     'PACKAGE_BYTE_LM=${MOJOLEARN_PACKAGE_BYTE_LM:-0}',
-    'PACKAGE_BYTE_LM=${MOJOLEARN_PACKAGE_BYTE_LM:-0}\nMERGED=$(python3 packaging/linux/merged_layout.py enabled) || exit 2'
+    'PACKAGE_BYTE_LM=${MOJOLEARN_PACKAGE_BYTE_LM:-0}\nMERGED=$(python3 bindings/linux/merged_layout.py enabled) || exit 2'
     '\nADAPTERS=0')
 #: The fixture's merged groups: two device groups per tier (the byte LM joins
 #: the identical sequence group) and two host groups.
@@ -188,14 +188,14 @@ HOST = ["host:merged_build.sh:_mojolearn_native_forest_host", "host:merged_build
 
 def merged_source(default="1"):
     src = Path(tempfile.mkdtemp())
-    (src / "packaging/linux").mkdir(parents=True)
+    (src / "bindings/linux").mkdir(parents=True)
     (src / "tools").mkdir()
     (src / "bindings").mkdir()
-    (src / "packaging/linux/build_sets.sh").write_text(MERGED_BUILD_SETS)
-    layout = (ROOT / "packaging/linux/merged_layout.py").read_text()
+    (src / "bindings/linux/build_sets.sh").write_text(MERGED_BUILD_SETS)
+    layout = (ROOT / "bindings/linux/merged_layout.py").read_text()
     if default != "1":
         layout = layout.replace('get(SWITCH, "1")', 'get(SWITCH, "%s")' % default)
-    (src / "packaging/linux/merged_layout.py").write_text(layout)
+    (src / "bindings/linux/merged_layout.py").write_text(layout)
     (src / "tools/merged_bindings.py").write_text((ROOT / "tools/merged_bindings.py").read_text())
     (src / "bindings/merged_groups.json").write_text(json.dumps(FIXTURE_GROUPS))
     return src
@@ -500,7 +500,7 @@ class Shard(unittest.TestCase):
 
     def test_the_merged_host_build_is_its_own_shard_entry(self):
         # bindings/merged_build.sh host runs under MOJOLEARN_NUMERIC_MODE=identical, like the identical tier;
-        # a merged build is one group (--group <stem>, packaging/linux/build_sets.sh pool_jobs)
+        # a merged build is one group (--group <stem>, bindings/linux/build_sets.sh pool_jobs)
         self.assertEqual(bincache.shard_entry("identical", "bindings/merged_build.sh", ["host"]), "host:merged_build.sh")
         self.assertEqual(bincache.shard_entry("identical", "bindings/merged_build.sh", ["gpu"]),
                          "identical:merged_build.sh")

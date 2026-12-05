@@ -36,7 +36,7 @@ comptime SEQUENTIAL_OPN_UNET = 19
 # lane small-fixes-1 (2026-11-28): a segmentation model's per-pixel labels (medimage.predict_labels)
 comptime SEQUENTIAL_OPN_PREDICT_SEG_LABELS = 20
 # lane nn-layers-3d (2026-11-29): a Sequential layer object's construction (Conv3d, ConvTranspose2d, ConvTranspose3d,
-# Upsample; python/mojolearn/_x_sequence_layers.py): its arguments admitted and recorded for Sequential.add
+# Upsample; bindings/mojolearn/_x_sequence_layers.py): its arguments admitted and recorded for Sequential.add
 comptime SEQUENTIAL_OPN_LAYER_SPEC = 21
 # lane fp16-infer-1 (2026-11-29) took 22 for Sequential.predict_autocast; lane fp16-infer-2 removed that method (never
 # released): half precision is the dtype= keyword of predict, predict_proba and the label predict. 22 is free.

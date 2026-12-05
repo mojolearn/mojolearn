@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Write the inputs of lane bm-rest-shap's Mojo checks that replaced numeric Python tests.
 
-Lane bm-rest-shap (2026-11-23, python/mojolearn/tests/test_x_trees_sanity.py `test_kernel_explainer`,
+Lane bm-rest-shap (2026-11-23, bindings/mojolearn/tests/test_x_trees_sanity.py `test_kernel_explainer`,
 `test_permutation_explainer`, `test_kernel_explainer_logit`). Same storage as `tools/py2mojo_native_fixtures.py`
 (raw little-endian words; matrices row-major). The `_reg()` and three-class `_clf()` splits the first two tests use
 are already in `trees_sk/` (`tools/py2mojo_native_fixtures_b3.py`); this file writes the binary split

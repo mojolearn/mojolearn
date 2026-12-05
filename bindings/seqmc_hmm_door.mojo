@@ -28,7 +28,7 @@ from seqmc.hmm_run import (
 )
 from seqmc.hmm_em import HMM_P_START, HMM_P_TRANS, HMM_P_EMIT, HMM_P_COVARS
 
-#: the `what` words of SEQ_OP_HMM_INFER (python/mojolearn/_seqmc_hmm.py spells the same numbers)
+#: the `what` words of SEQ_OP_HMM_INFER (bindings/mojolearn/_seqmc_hmm.py spells the same numbers)
 comptime HMM_SCORE = 0
 comptime HMM_SCORE_SAMPLES = 1
 comptime HMM_PREDICT_PROBA = 2

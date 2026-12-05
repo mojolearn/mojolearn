@@ -5,7 +5,7 @@
 #
 # Andrew, 2026-12-02: every exposed API endpoint new since 0.8.66 is verified on its CPU, GPU and digest paths, each
 # with a fault-injection arm that verify catches. The five copulas of mojolearn.mcrisk have `digest_` (lane cov-nf-b:
-# the parameters that decide rvs, pdf, logpdf and cdf; python/mojolearn/_digest_rows_mcrisk.py), but no lane read it.
+# the parameters that decide rvs, pdf, logpdf and cdf; bindings/mojolearn/_digest_rows_mcrisk.py), but no lane read it.
 # This lane reads it: digest_ twice and again after rvs and logpdf (it must not move), and `mojolearn.digest(copula)`,
 # which must be `digest_`; then the copula built from the parameter fit_corr_param returns on its own draws, whose
 # digest_ moves with every fault in the draws or the fit.

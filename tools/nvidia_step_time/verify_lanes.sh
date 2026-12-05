@@ -7,7 +7,7 @@ set -u
 cd /root/mojolearn || exit 9
 PATH="$HOME/.pixi/bin:/usr/local/cuda/bin:$PATH"; export PATH
 export MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_TARGET_COLUMN=nvidia MOJOLEARN_GPU_ARCHS=sm_90a
-export PYTHONPATH=/root/mojolearn/python:/root/mojolearn
+export PYTHONPATH=/root/mojolearn/bindings:/root/mojolearn
 OUT=/root/gemm_leg_out/nv-step-time/verify${1:-}
 mkdir -p "$OUT"
 LANES=tools/nvidia_step_time/lanes_gemm_nonpar.txt

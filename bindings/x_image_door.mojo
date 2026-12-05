@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# THE DOOR OF python/mojolearn/image.py (lane image-resample, 2026-11-29): resize, rescale, zoom, map_coordinates,
+# THE DOOR OF bindings/mojolearn/image.py (lane image-resample, 2026-11-29): resize, rescale, zoom, map_coordinates,
 # spline_filter, spline_filter1d and resample_to_spacing, ONE native call each: `x_image_call(op, args, context)`,
 # compiled into both image bindings (`_mojolearn_x_image`, `_mojolearn_x_image_host`; the form of lane fft-1's
 # bindings/x_fft_door.mojo). image.py connects the entry once, at import, and passes an operation code
@@ -14,7 +14,7 @@
 # GIL released (RUN holds no Python object). The result is a new float32 `mojolearn.Array` the kernels fill in full
 # (PACK). No Python callback, no Python arithmetic on data.
 #
-# Reference semantics (the docstrings of python/mojolearn/image.py say the same to users):
+# Reference semantics (the docstrings of bindings/mojolearn/image.py say the same to users):
 #   resize / rescale, convention 'skimage'  skimage.transform.resize / rescale: order (None: 0 for bool, else 1),
 #       mode ('constant', 'edge', 'symmetric', 'reflect', 'wrap', translated to scipy's grid modes), cval, clip
 #       (the input's range, widened to cval under 'constant'), preserve_range (integers to [0, 1] / [-1, 1] when
@@ -67,7 +67,7 @@ from image.image_plan import (
     img_spacing_length, img_separate_z,
 )
 
-# The operation codes python/mojolearn/image.py passes (literals there, in this order).
+# The operation codes bindings/mojolearn/image.py passes (literals there, in this order).
 comptime IMG_DOOR_RESIZE = 1
 comptime IMG_DOOR_RESCALE = 2
 comptime IMG_DOOR_ZOOM = 3

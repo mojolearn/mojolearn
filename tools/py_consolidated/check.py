@@ -36,7 +36,7 @@ def single_device_plan(tree, lanes):
     import importlib.util
     if not lanes or len(lanes) != len(set(lanes)):
         raise ValueError("empty or duplicate requested lanes")
-    spec = importlib.util.spec_from_file_location("py_job_host_surface", Path(tree) / "python/mojolearn/host_surface.py")
+    spec = importlib.util.spec_from_file_location("py_job_host_surface", Path(tree) / "bindings/mojolearn/host_surface.py")
     surface = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(surface)
     excluded = {lane: row["reason"] for lane, row in surface.lane_exposure(lanes, "cpu").items()

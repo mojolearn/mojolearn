@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# SHIPS: compiled into a CPU host binding (python/mojolearn/host_surface.py names which); product, not only a check.
+# SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
 """Holt-Winters prediction from the fitted state alone (lane/inference-holtwinters,
 2026-09-15): the forecast and the in-sample one-step predictions, with no fit,
 no decomposition and no line search in reach.

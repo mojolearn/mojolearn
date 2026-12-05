@@ -99,7 +99,7 @@ def _query_route(model: PythonObject, kind: PythonObject, group: String, context
         # compares, then the import-time alias of that module (the captured
         # export table the query entries are read from, connected for the
         # device module and for the CPU module of `device="cpu"` by
-        # python/mojolearn/_native_neighbor_queries.py `_connect_devices`).
+        # bindings/mojolearn/_native_neighbor_queries.py `_connect_devices`).
         # Before: the PROCESS set, selected on every query from
         # `neighbor_query_routes[group][mode]` (two dictionary reads, an
         # `id()` call, a tuple build and a third read of the checked-route

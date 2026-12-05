@@ -235,7 +235,7 @@ def test_macos_build_moves_the_stale_artifacts_before_the_build_starts(tmp_path,
     seen = []
 
     def runner(cmd, env, log, detach=False):
-        if "./packaging/macos/build_release_wheel.sh" in [str(c) for c in cmd]:
+        if "./bindings/macos/build_release_wheel.sh" in [str(c) for c in cmd]:
             seen.append([rel for rel in STALE if (src / stale.PKG / rel).exists()])
         return 0
     r = release_on(tmp_path, src, monkeypatch, runner=runner)
@@ -266,7 +266,7 @@ def test_macos_build_seeds_from_the_one_mac_cache_and_copies_its_archives_back(t
     seen = {}
 
     def runner(cmd, env, log, detach=False):
-        if "./packaging/macos/build_release_wheel.sh" in [str(c) for c in cmd]:
+        if "./bindings/macos/build_release_wheel.sh" in [str(c) for c in cmd]:
             seen.update(env)
             built = pathlib.Path(env["MOJOLEARN_BINCACHE_DIR"])
             built.mkdir(parents=True, exist_ok=True)

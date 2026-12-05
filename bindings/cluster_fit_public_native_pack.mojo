@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # PACK part and operator of the x_cluster fit door: the compiled owner of the
 # fits of MiniBatchKMeans (fit, partial_fit), BisectingKMeans, MeanShift,
-# OPTICS and AffinityPropagation (python/mojolearn/_expansion_cluster.py, with
+# OPTICS and AffinityPropagation (bindings/mojolearn/_expansion_cluster.py, with
 # the centers' fit_predict and fit_transform), one native call per public
 # method, reached from bindings/family_native_door.mojo for every
 # `family_cfa_*` operation. Each fit is UNPACK

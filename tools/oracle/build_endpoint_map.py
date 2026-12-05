@@ -17,7 +17,7 @@ How a row is filled (static: the package is read with `ast`, never imported):
   file that defines it).
 - native_entry: the door callees in its body (a call whose callee is an upper-case name such as `_DOOR` / `CALL` /
   `_ENCODE_CALL`, or an attribute ending in `_call`, with its literal operation code), joined with the verification
-  census's `native_entries` (python/mojolearn/_verification_endpoint_data.py) for the endpoints of the name.
+  census's `native_entries` (bindings/mojolearn/_verification_endpoint_data.py) for the endpoints of the name.
 - reference: the fixture's own reference where an oracle exists (checks/oracle_fixtures/<family>/*.oracle); else a
   library named in the docstring (scipy..., sklearn..., statsmodels, lifelines, scanpy, torch, ...); else a
   same-named scikit-learn estimator or function, a same-named SciPy function of the matching module, a same-named
@@ -25,7 +25,7 @@ How a row is filled (static: the package is read with `ast`, never imported):
 - oracle: `done` (a fixture file and a Mojo oracle check exist), `owed` (a reference exists, no fixture yet),
   `invariant` (no reference: the invariant column says what to check instead), `invariant-done` (a check names the
   endpoint on a `# oracle-invariant: mojolearn.<name>` line: a native check checks/native_tests/*.mojo,
-  tools/oracle/check_*.py or a boundary test python/mojolearn/tests/test_*.py; a submodule row once every name of
+  tools/oracle/check_*.py or a boundary test bindings/mojolearn/tests/test_*.py; a submodule row once every name of
   the submodule is done or invariant-done).
 - lane_group: the follow-up lanes' split, families packed into N groups (default 7) balanced by owed names; once the
   lanes are running (LANE_GROUPS, frozen 2026-12-04) a family keeps its group as its rows get done.
@@ -44,7 +44,7 @@ import sys
 from concurrent.futures import ProcessPoolExecutor
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-PKG = ROOT / "python" / "mojolearn"
+PKG = ROOT / "bindings" / "mojolearn"
 SNAPSHOT = ROOT / "tools" / "oracle" / "public_api_0.9.1.json"
 OUT = ROOT / "tools" / "oracle" / "endpoint_map.tsv"
 FIXTURES = ROOT / "checks" / "oracle_fixtures"
@@ -313,7 +313,7 @@ def invariant_marks():
     files = sorted((ROOT / "checks" / "native_tests").glob("*.mojo"))
     files += sorted((ROOT / "tools" / "oracle").glob("check_*.py"))
     # a public boundary test (a constructor's structure, the API of a builder function)
-    files += sorted((ROOT / "python" / "mojolearn" / "tests").glob("test_*.py"))
+    files += sorted((ROOT / "bindings" / "mojolearn" / "tests").glob("test_*.py"))
     for path in files:
         for line in path.read_text().splitlines():
             line = line.strip()
@@ -427,15 +427,15 @@ def build(n_groups, jobs):
         # where it is defined
         defined, info = "", None
         if e["module"] == "submodule":
-            for cand in (f"python/mojolearn/{name}.py", f"python/mojolearn/{name}/__init__.py"):
+            for cand in (f"bindings/mojolearn/{name}.py", f"bindings/mojolearn/{name}/__init__.py"):
                 if cand in scanned:
                     defined, info = cand + ":1", ("module", 1, scanned[cand]["__module_doc__"][2], [])
         else:
             prefer = []
             if sub:
-                prefer = [f"python/mojolearn/{sub}.py", f"python/mojolearn/{sub}/__init__.py"]
+                prefer = [f"bindings/mojolearn/{sub}.py", f"bindings/mojolearn/{sub}/__init__.py"]
             elif e["module"].startswith("."):
-                prefer = [f"python/mojolearn/{e['module'][1:]}.py"]
+                prefer = [f"bindings/mojolearn/{e['module'][1:]}.py"]
             cands = by_name.get(name, [])
             pick = [c for c in cands if c[0] in prefer and c[1][0] != "alias"]
             pick = pick or [c for c in cands if c[1][0] in ("function", "class", "constant")

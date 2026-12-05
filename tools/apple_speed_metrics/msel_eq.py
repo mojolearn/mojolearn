@@ -19,7 +19,7 @@ import numpy as np
 _tree = sys.argv[sys.argv.index("--tree") + 1] if "--tree" in sys.argv else \
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 _big = "--big" not in sys.argv or sys.argv[sys.argv.index("--big") + 1] != "0"
-sys.path.insert(0, os.path.join(_tree, "python"))
+sys.path.insert(0, os.path.join(_tree, "bindings"))
 
 
 def dig(v):

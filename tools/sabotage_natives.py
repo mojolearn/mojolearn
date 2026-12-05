@@ -9,7 +9,7 @@ import zipfile
 
 
 PACKAGE_DIRS = ("mojolearn", "mojolearn.libs")
-NATIVE_DIRS = tuple("python/" + name for name in PACKAGE_DIRS)
+NATIVE_DIRS = tuple("bindings/" + name for name in PACKAGE_DIRS)
 EXTENSION = re.compile(r"\.so(?:\.[0-9]+)*\Z|\.dylib\Z")
 
 
@@ -55,7 +55,7 @@ def stage_wheels(root, wheels):
                     continue
                 if ".." in path.parts:
                     raise ValueError(f"invalid wheel path {member.filename!r}")
-                extracted = archive.extract(member, root / "python")
+                extracted = archive.extract(member, root / "bindings")
                 mode = (member.external_attr >> 16) & 0o777
                 if mode:
                     os.chmod(extracted, mode)

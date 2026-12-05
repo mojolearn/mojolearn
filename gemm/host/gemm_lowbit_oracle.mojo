@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # SHIPS: compiled into the CPU host bindings that serve a low-bit weight
-# format (python/mojolearn/host_surface.py names which); product, not only
+# format (bindings/mojolearn/host_surface.py names which); product, not only
 # a check.
 """THE NORMATIVE ANSWERS of the two low-bit profiles, on the host.
 

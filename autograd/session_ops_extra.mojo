@@ -54,7 +54,7 @@ from autograd.session_ops_extra_sabotage import (
 )
 from autograd.import_ops import IMP_LE
 
-#: Session codes (python/mojolearn/ops.py, the ops door); 186..189 are reserved for this family.
+#: Session codes (bindings/mojolearn/ops.py, the ops door); 186..189 are reserved for this family.
 comptime OPS_SEQUENCE_MASK = 180
 comptime OPS_TOPK_INDICES = 181
 comptime OPS_GATHER_AXIS = 182

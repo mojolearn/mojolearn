@@ -6,7 +6,7 @@ from types import ModuleType
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / 'python/mojolearn/_forest_protocol.py'
+SOURCE = ROOT / 'bindings/mojolearn/_forest_protocol.py'
 
 
 def methods():
@@ -37,12 +37,12 @@ def test_all_six_registered_forest_classes_inherit_the_three_public_doors():
     classes = {}
     aliases = {}
     for file in ('_forest_protocol', 'randomforest', 'extratrees', '_expansion_trees'):
-        tree = ast.parse((ROOT / ('python/mojolearn/' + file + '.py')).read_text())
+        tree = ast.parse((ROOT / ('bindings/mojolearn/' + file + '.py')).read_text())
         classes.update({node.name: node for node in tree.body if isinstance(node, ast.ClassDef)})
         # 82306fc0bd: package-internal bases are imported under private aliases (ForestProtocol as _ForestProtocol)
         aliases.update({alias.asname: alias.name for node in tree.body if isinstance(node, ast.ImportFrom)
                         for alias in node.names if alias.asname})
-    test_source = ast.parse((ROOT / 'python/mojolearn/tests/test_native_forest_auxiliary.py').read_text())
+    test_source = ast.parse((ROOT / 'bindings/mojolearn/tests/test_native_forest_auxiliary.py').read_text())
     owners = next(ast.literal_eval(node.value) for node in test_source.body if isinstance(node, ast.Assign)
                   and any(isinstance(target, ast.Name) and target.id == 'OWNERS' for target in node.targets))
 
@@ -65,7 +65,7 @@ def test_all_six_registered_forest_classes_inherit_the_three_public_doors():
 
 
 def test_existing_import_connector_retains_only_compiled_auxiliary_entry():
-    source = ROOT / 'python/mojolearn/_native_trees_bridge.py'
+    source = ROOT / 'bindings/mojolearn/_native_trees_bridge.py'
     function = next(node for node in ast.parse(source.read_text()).body
                     if isinstance(node, ast.FunctionDef) and node.name == '_entries')
     package = ModuleType('_forest_aux_fixture')

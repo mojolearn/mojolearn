@@ -11,12 +11,12 @@ from unittest.mock import patch
 
 
 SPEC = importlib.util.spec_from_file_location(
-    "mojolearn_diagnostics", Path(__file__).resolve().parents[1] / "python/mojolearn_diagnostics.py"
+    "mojolearn_diagnostics", Path(__file__).resolve().parents[1] / "bindings/mojolearn_diagnostics.py"
 )
 diagnostics = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(diagnostics)
 LAYOUT_SPEC = importlib.util.spec_from_file_location(
-    "merged_layout", Path(__file__).resolve().parents[1] / "packaging/linux/merged_layout.py"
+    "merged_layout", Path(__file__).resolve().parents[1] / "bindings/linux/merged_layout.py"
 )
 merged_layout = importlib.util.module_from_spec(LAYOUT_SPEC)
 LAYOUT_SPEC.loader.exec_module(merged_layout)
@@ -24,7 +24,7 @@ LAYOUT_SPEC.loader.exec_module(merged_layout)
 
 def _installed_layout(root, sets):
     """Write a wheel install under `root` from the REAL merged-group tables
-    (bindings/merged_groups.json through packaging/linux/merged_layout.plan):
+    (bindings/merged_groups.json through bindings/linux/merged_layout.plan):
     `sets` is {distribution: [(directory, plan_key, platform, byte_lm)]}.
     Returns the distribution() stand-in reading its RECORD-style file list."""
     members = {}

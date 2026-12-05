@@ -99,7 +99,7 @@ def framework_env(vendor, venv, base=None):
     """The environment a process that imports torch from VENV runs with (BASE, default os.environ, is copied, never
     changed). On AMD, LD_LIBRARY_PATH is set to torch/lib FIRST, then the venv's */lib64 and exactly ONE ROCm lib
     dir (2026-10-26, amd-torch-interop): whichever of torch and mojolearn is imported first, the MAX runtime's
-    bare-name dlopen then reaches torch's HIP/HSA copies instead of mapping second ones (python/mojolearn/
+    bare-name dlopen then reaches torch's HIP/HSA copies instead of mapping second ones (bindings/mojolearn/
     _rocm_runtime.py; two HSA runtimes in one process fail with "Failed to initialize HSA runtime"). torch/lib
     exists only once torch is installed, so a caller that hands the environment on computes it after the
     install. Other vendors: BASE unchanged."""

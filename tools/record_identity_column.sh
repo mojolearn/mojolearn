@@ -2,7 +2,7 @@
 # record_identity_column.sh <vendor-label> <outdir> [--models]
 #
 # ONE ADMISSIBLE COLUMN RECORD for the verifier's reference table
-# (python/mojolearn/verify_reference/table.json), written the way
+# (bindings/mojolearn/verify_reference/table.json), written the way
 # _verify_reference.admit() and docs/VERIFY.md "Regenerating the reference
 # table" require: tools/identity_break.py --json in the identical tier, a
 # commit witness, the default fixture size, one device (par_devices 0), no
@@ -20,7 +20,7 @@
 #                                           (MOJOLEARN_GPU_ARCH=sm_80): THE PTX COLUMN,
 #                                           Andrew 2026-10-10: PTX is a normal target; no
 #                                           flag. Recorded ONCE on any NVIDIA box; the tree
-#                                           must carry the PTX set at python/mojolearn/cuda/sm_80
+#                                           must carry the PTX set at bindings/mojolearn/cuda/sm_80
 #                                           (the cuda-sm_80 leg's sets/cuda/sm_80). The
 #                                           admission refuses a PTX digest that differs
 #                                           from the NVIDIA == AMD reference
@@ -268,7 +268,7 @@ fi
 if [ "$BACKEND" = cuda ]; then
     set_got=$("${PY[@]}" -c 'import mojolearn as m, mojolearn._backend as b; print(b.gpu_arch(), "ptx" if b.baseline_selection_receipt() else "native")' 2>&1 | tail -1)
     if [ "$PTX" = 1 ]; then
-        [ "$set_got" = "sm_80 ptx" ] || die "preflight: a PTX column needs the PTX set loaded (sm_80 ptx), loaded '$set_got' (is the cuda-sm_80 leg's set at python/mojolearn/cuda/sm_80?)"
+        [ "$set_got" = "sm_80 ptx" ] || die "preflight: a PTX column needs the PTX set loaded (sm_80 ptx), loaded '$set_got' (is the cuda-sm_80 leg's set at bindings/mojolearn/cuda/sm_80?)"
     else
         case "$set_got" in *" native") ;; *) die "preflight: a native NVIDIA column loaded '$set_got'; label a PTX record nvidia-ptx-<gpu>-sm80" ;; esac
     fi
@@ -281,7 +281,7 @@ if [ "$MODE" = --models ]; then
     rc=$?
     {
         echo "commit=$COMMIT"; echo "label=$LABEL"; echo "backend=$BACKEND"; echo "date=$(date -u +%FT%TZ)"
-        echo "table_sha256=$(shasum -a 256 python/mojolearn/verify_reference/table.json | cut -d' ' -f1)"
+        echo "table_sha256=$(shasum -a 256 bindings/mojolearn/verify_reference/table.json | cut -d' ' -f1)"
     } > "$M/provenance.txt" 2>/dev/null
     n=$(grep -c '"model_hash"' "$M/models.json" 2>/dev/null || echo 0)
     echo "MODELS $LABEL commit=${COMMIT:0:12} rc=$rc saved=$n dir=$M (problems: grep -A3 problems $OUT/models.log)"

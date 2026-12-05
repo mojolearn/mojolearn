@@ -55,7 +55,7 @@ def test_public_handle_is_checked_against_native_owner_before_execution():
 
 
 def test_public_probe_has_cleanup_poisoned_entry_and_owner_checks():
-    source = (ROOT / 'python/mojolearn/tests/test_session_native_provider.py').read_text()
+    source = (ROOT / 'bindings/mojolearn/tests/test_session_native_provider.py').read_text()
     ast.parse(source)
     for token in ('assert_native()', 'numeric_mode', 'entry.open', 'weakref.ref', 'ops_shape', '_lifetime', '__setattr__'):
         assert token in source
@@ -63,7 +63,7 @@ def test_public_probe_has_cleanup_poisoned_entry_and_owner_checks():
 
 
 def test_imported_constructor_shares_public_session_connection_and_owner():
-    bridge = (ROOT / 'python/mojolearn/importers/_native_import_bridge.py').read_text()
+    bridge = (ROOT / 'bindings/mojolearn/importers/_native_import_bridge.py').read_text()
     native = plain('bindings/autograd_import_frontend_pyapi_door.mojo',
                    (ROOT / 'bindings/autograd_import_frontend_pyapi_door.mojo').read_text())
     assert 'connections=ops._SESSION_CONNECTIONS' in bridge

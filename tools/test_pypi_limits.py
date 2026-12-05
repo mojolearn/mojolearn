@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""packaging/pypi_limits.json and its loader: the per-project PyPI limits."""
+"""bindings/pypi_limits.json and its loader: the per-project PyPI limits."""
 import json
 import sys
 import zipfile
@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "packaging"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bindings"))
 import pypi_limits  # noqa: E402
 
 MiB = 2 ** 20

@@ -21,7 +21,7 @@ def load(relative):
 @pytest.fixture(params=['linux', 'macos'])
 def platform_stager(request, monkeypatch):
     family = request.param
-    module = load('packaging/' + family + ('/stage_libs.py' if family == 'linux' else '/stage_dylibs.py'))
+    module = load('bindings/' + family + ('/stage_libs.py' if family == 'linux' else '/stage_dylibs.py'))
     monkeypatch.setattr(module, 'workers', lambda count: max(1, min(count, 2)))
     return family, module
 
@@ -123,7 +123,7 @@ def test_actual_shared_dependency_conflict_is_refused(platform_stager, tmp_path,
 
 def test_library_source_helper_changes_identity_only_when_present():
     import release_reuse as reuse
-    helper = 'packaging/native_library_sources.py'
+    helper = 'bindings/native_library_sources.py'
     old = {'builders': {}, 'builder_views': {}}
     assert reuse.builder_digests(old, [helper], reuse.RUNTIME_VIEW) == {}
     new = {'builders': {helper: 'source'}, 'builder_views': {helper: {reuse.RUNTIME_VIEW: 'view'}}}

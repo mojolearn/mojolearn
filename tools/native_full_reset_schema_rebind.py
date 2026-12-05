@@ -3,11 +3,11 @@
 """Rebind tools/native_full_reset_constructor_schemas.json to the current source.
 
 The proof pins, by AST digest (docstring and positions excluded), the
-NumericModeMixin class hook and its helpers in python/mojolearn/_mode.py, and
+NumericModeMixin class hook and its helpers in bindings/mojolearn/_mode.py, and
 each schema class's constructor functions. This tool recomputes the hook and
 helper digests from the source and writes them, and records the one write the
 installer adds to every class of the door (`device`, last, default None:
-python/mojolearn/_native_full_reset_params.py `_install`). It REFUSES to
+bindings/mojolearn/_native_full_reset_params.py `_install`). It REFUSES to
 rebind a class constructor: a changed constructor body changes the audited
 write events, which a person reads and re-derives.
 
@@ -273,7 +273,7 @@ def main(argv):
             if function["ast_sha256"] not in digests:
                 changed.append(row["declared_class"] + ":" + function["path"] + ":" + function["name"])
     device = {"field": "device", "value": {"parameter": "device"}, "position": "last", "default": None,
-              "source": "python/mojolearn/_native_full_reset_params.py _install (every class whose own "
+              "source": "bindings/mojolearn/_native_full_reset_params.py _install (every class whose own "
                         "constructor does not name device)",
               "check": "bindings/device_route_boundary_door.mojo device_admit_class"}
     if "--check" in argv:

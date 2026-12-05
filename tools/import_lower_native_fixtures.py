@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Write the model files and weights of checks/native_tests/core_import_lower.mojo.
 
-The check replaced functions of python/mojolearn/tests/test_import_lower.py
+The check replaced functions of bindings/mojolearn/tests/test_import_lower.py
 that import an ONNX model and compare its program with the eager session
-composition. The models are written by python/mojolearn/tests/_onnx_fixture.py
+composition. The models are written by bindings/mojolearn/tests/_onnx_fixture.py
 (pure Python: a protobuf encoder and fixed-seed weights, no ``onnx``, no
 ``torch``, no compiled Mojolearn binding; it is loaded here by path so that
 ``import mojolearn`` never runs). For each model this stores, under
@@ -26,7 +26,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "checks" / "native_tests" / "fixtures" / "import_lower"
-_FX_PATH = ROOT / "python" / "mojolearn" / "tests" / "_onnx_fixture.py"
+_FX_PATH = ROOT / "bindings" / "mojolearn" / "tests" / "_onnx_fixture.py"
 
 
 def _fx():

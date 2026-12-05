@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# roc_auc_score and precision_recall_curve of python/mojolearn/_metrics_impl.py,
+# roc_auc_score and precision_recall_curve of bindings/mojolearn/_metrics_impl.py,
 # one native call each (lane mcb2-mcls).
 #
 # The binary unweighted full-AUC call and the default precision-recall curve

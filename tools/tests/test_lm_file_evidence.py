@@ -79,7 +79,7 @@ def run(tmp_path):
 
 
 def _file(run, dest, *extra):
-    env = dict(os.environ, PYTHONPATH=str(REPO / "python"))
+    env = dict(os.environ, PYTHONPATH=str(REPO / "bindings"))
     r = subprocess.run([PY, str(TOOL), "--spec", str(run["spec"]), "--out", str(run["out"]), "--dest", str(dest),
                         "--cap", "4000", *extra], capture_output=True, text=True, env=env, cwd=REPO)
     assert r.returncode == 0, r.stdout + r.stderr

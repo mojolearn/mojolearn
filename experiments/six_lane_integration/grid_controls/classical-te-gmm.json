@@ -7,7 +7,7 @@
  "algorithms": {
   "expanded:target-encoder": {
    "binding": "_mojolearn_x_prep",
-   "route": "fit: python/mojolearn/_expansion_prep.py:1753 TargetEncoder._run -> bindings/_mojolearn_x_prep.mojo x_prep_run -> x_prep/device.mojo run_program_device_ptr; stages te_global (op 20) and te_enc (op 21, BK>0) -> x_prep/idn_blocked.mojo te_blocked_stage (part + fold kernels per fold) when on, else x_prep/idn_tree.mojo lane-tree kernels",
+   "route": "fit: bindings/mojolearn/_expansion_prep.py:1753 TargetEncoder._run -> bindings/_mojolearn_x_prep.mojo x_prep_run -> x_prep/device.mojo run_program_device_ptr; stages te_global (op 20) and te_enc (op 21, BK>0) -> x_prep/idn_blocked.mojo te_blocked_stage (part + fold kernels per fold) when on, else x_prep/idn_tree.mojo lane-tree kernels",
    "controls": [],
    "interaction_groups": [
     [

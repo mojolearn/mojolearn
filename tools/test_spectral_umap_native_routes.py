@@ -9,7 +9,7 @@ from types import ModuleType
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-SURFACE = ROOT / "python/mojolearn"
+SURFACE = ROOT / "bindings/mojolearn"
 
 
 @pytest.fixture

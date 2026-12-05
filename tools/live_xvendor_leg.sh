@@ -86,7 +86,7 @@ fi
 if [ "$WORKERS" = 3 ]; then NV_SHARDS=2; AMD_SHARDS=3; else NV_SHARDS=2,3; AMD_SHARDS=2,3; fi
 
 # Coordinator first, so every worker has something to reach.
-MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$REPO/python" "$PY" tools/live_xvendor.py coordinator \
+MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$REPO/bindings" "$PY" tools/live_xvendor.py coordinator \
     --port "$PORT" --workers "$WORKERS" --out "$OUT/rows.json" --expect "$EXPECT" > "$OUT/coordinator.log" 2>&1 &
 COORD_PID=$!
 sleep 2
@@ -102,7 +102,7 @@ open_box() {  # $1 target  $2 shards
 [ "$AMD_READY" = 1 ] && { open_box "$(amd_target)" "$AMD_SHARDS"; say "amd shards $AMD_SHARDS, tunnel up"; }
 
 say "apple worker shards 0,1"
-MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$REPO/python" "$PY" tools/mac_slot.py --timeout 3000 metal \
+MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$REPO/bindings" "$PY" tools/mac_slot.py --timeout 3000 metal \
     "$PY" tools/live_xvendor.py worker --address "127.0.0.1:$PORT" --shards 0,1 --name apple-m4 \
     > "$OUT/apple-worker.log" 2>&1
 say "apple worker exit=$?"

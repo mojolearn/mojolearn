@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-_PATH = Path(__file__).parents[1] / "python" / "mojolearn" / "_verify_graph.py"
+_PATH = Path(__file__).parents[1] / "bindings" / "mojolearn" / "_verify_graph.py"
 _SPEC = importlib.util.spec_from_file_location("graph_verifier_under_test", _PATH)
 graph = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(graph)

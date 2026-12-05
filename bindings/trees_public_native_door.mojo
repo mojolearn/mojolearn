@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # The tree-ensemble owner's operations (`classical_native_call` operations
-# `trees_*`, connected by python/mojolearn/_native_trees_bridge.py). Each
+# `trees_*`, connected by bindings/mojolearn/_native_trees_bridge.py). Each
 # public method of a connected tree class is one call here.
 from std.python import Python, PythonObject
 from bindings.py_balanced import py_get

@@ -44,7 +44,7 @@ def device_entries(binding: PythonObject, context: PythonObject) raises -> Pytho
             if not optimizer_device_available(provider):
                 if String(mode) == "fast":
                     # The fast binary: the family's by-name sentence
-                    # (python/mojolearn/_backend.py `no_fast_kernels`; lane fast-tier-fix-1).
+                    # (bindings/mojolearn/_backend.py `no_fast_kernels`; lane fast-tier-fix-1).
                     raise Error("RuntimeError: this build has no fast kernels for training device arrays; "
                                 + "use numeric_mode='identical'")
                 raise Error("RuntimeError: this build has no training device arrays (identical GPU builds only)")

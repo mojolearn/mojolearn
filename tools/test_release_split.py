@@ -20,7 +20,7 @@ from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-sys.path.insert(0, str(ROOT / "packaging" / "linux"))
+sys.path.insert(0, str(ROOT / "bindings" / "linux"))
 import release  # noqa: E402
 import test_release_severable as sev  # noqa: E402
 
@@ -217,7 +217,7 @@ class Pack(SplitBase):
                 out = cmd[cmd.index("--out") + 1]
                 args = [a for s in set_dirs for a in ("--set", s)]
                 return tsw.pw.main(args + ["--out", out], _gates=False)
-            if cmd[:2] == ["bash", "packaging/linux/audit.sh"]:
+            if cmd[:2] == ["bash", "bindings/linux/audit.sh"]:
                 whl = pathlib.Path(cmd[2])
                 (whl.parent / "audit" / "repaired").mkdir(parents=True, exist_ok=True)
                 shutil.copy2(whl, whl.parent / "audit" / "repaired" / whl.name)
@@ -238,7 +238,7 @@ class Pack(SplitBase):
         self.assertEqual(calls[0][1:5], [str(ROOT / "tools" / "generated_sources.py"), "prepare", "--repo", str(ROOT)])
         self.assertIn("--profile", calls[1])
         self.assertEqual(calls[1][calls[1].index("--profile") + 1], "release-split")
-        audits = [pathlib.Path(c[2]).name.split("-")[0] for c in calls if c[:2] == ["bash", "packaging/linux/audit.sh"]]
+        audits = [pathlib.Path(c[2]).name.split("-")[0] for c in calls if c[:2] == ["bash", "bindings/linux/audit.sh"]]
         # the core first; the plugins and the file-free Linux mojolearn then audit at once off the Mac (lane
         # fx-pack-offload: each reads only the core beside it), so their order is not fixed
         self.assertEqual(audits[0], "mojolearn_core", "the core first")

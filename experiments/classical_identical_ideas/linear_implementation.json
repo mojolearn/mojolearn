@@ -167,7 +167,7 @@
         "x_decomp repeated LU/triangular solve callers",
         "_ridge_solve_best",
         "t_ridge_solve_best",
-        "python/mojolearn/_expansion_linear.py::_ridge_run",
+        "bindings/mojolearn/_expansion_linear.py::_ridge_run",
         "RidgeClassifier.fit",
         "RidgeCV refit"
       ],

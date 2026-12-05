@@ -191,7 +191,7 @@ def _dev_group(row, repo, cache, tree, *, binary_path=None, cpu_contract=False):
     require(receipt.get("key") == row["key"] and receipt.get("fields") == fields
             and type(receipt.get("exit_code")) is int and receipt["exit_code"] == 0
             and HEX64.fullmatch(str(receipt.get("sha256"))), "development compile receipt differs: " + row["stem"])
-    binary = binary_path or repo / "python/mojolearn" / row["mode"] / ".development" / row["key"] / (row["stem"] + ".so")
+    binary = binary_path or repo / "bindings/mojolearn" / row["mode"] / ".development" / row["key"] / (row["stem"] + ".so")
     binary_ref = reference(binary)
     require(binary_ref["sha256"] == receipt["sha256"], "compiled binary differs from its receipt: " + row["stem"])
     for path, sha in source["files"].items():

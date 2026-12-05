@@ -99,7 +99,7 @@ comptime MANI_CONCURRENT = 6
 # the door's iterative-LLE gate (bindings/mani_decomp_native_door.mojo)
 comptime _LLE_ITER_MIN_N = 200
 comptime _LLE_ITER_MAX_K = 10
-# the public LocallyLinearEmbedding defaults (python/mojolearn/_expansion_decomp.py)
+# the public LocallyLinearEmbedding defaults (bindings/mojolearn/_expansion_decomp.py)
 comptime _LLE_REG = 1e-3
 comptime _LLE_MAX_ITER = 100
 

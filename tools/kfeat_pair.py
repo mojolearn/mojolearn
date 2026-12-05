@@ -106,7 +106,7 @@ def main():
     os.chdir(root)
     assert subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip() == args.source
     subprocess.run(["git", "diff", "--quiet", "HEAD", "--", "kernel_methods/", "x_neighbors/", "x_decomp/",
-                    "bindings/", "python/", "tools/kfeat_quality.py", "tools/kfeat_pair.py"], check=True)
+                    "bindings/", "tools/kfeat_quality.py", "tools/kfeat_pair.py"], check=True)
     home = Path.home()
     arms = home / "mq/verified-arms" / args.source / binding
     manifest = json.loads((arms / "manifest.json").read_text())
@@ -128,9 +128,9 @@ def main():
                  "bash", "tools/afc_ab_def.sh", timing_tag, binding, algo, dataset, "1", "1", "", defines_b])
     out.mkdir(parents=True, exist_ok=False)  # never silently reuse partial captures
     os.environ.update(MOJOLEARN_NUMERIC_MODE="fast", MOJOLEARN_VENDOR="apple",
-                      MOJOLEARN_BENCH_INSTALLED="0", PYTHONPATH=str(root / "python"),
+                      MOJOLEARN_BENCH_INSTALLED="0", PYTHONPATH=str(root / "bindings"),
                       OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1")
-    installed = root / ("python/mojolearn/_mojolearn_%s.so" % binding)
+    installed = root / ("bindings/mojolearn/_mojolearn_%s.so" % binding)
     shutil.copy2(installed, out / "original.so")
     try:
         for arm in ("A", "B"):

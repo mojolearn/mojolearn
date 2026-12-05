@@ -61,7 +61,7 @@ import numpy as np
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.dirname(_HERE)
-for _p in (_HERE, os.path.join(_ROOT, "python")):
+for _p in (_HERE, os.path.join(_ROOT, "bindings")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 

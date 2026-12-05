@@ -416,7 +416,7 @@ CONFIG = {
             "seed: no arm has a seed argument (closed-form fit)",
             "solver (no parameter on ours): ours' IDENTICAL fit centers X and y and runs a blocked "
             "Householder TSQR of [X | y], then the SVD of its small R with a pseudo-inverse "
-            "cutoff (python/mojolearn/linear_model.py _ols_tsqr_centered; tall designs, at most "
+            "cutoff (bindings/mojolearn/linear_model.py _ols_tsqr_centered; tall designs, at most "
             "511 columns; the condition number is not squared); its FAST fit (Apple) solves the "
             "equilibrated normal equations. cuML algorithm='qr' (geqrf, R x = Q^T y: the same "
             "QR of the tall design, no rank cutoff); scikit-learn scipy lstsq gelsd (SVD)",
@@ -2464,7 +2464,7 @@ BUILDERS = {
     ("svc", "ours"): OursSVC, ("svc", "sklearn-cpu"): SkSVC, ("svc", "cuml-gpu"): CumlSVC,
 }
 # `ours-base`: OUR SAME estimator from a second Python tree
-# (MOJOLEARN_CTD_BASE_PY, a copy of `python/` holding the BEFORE bindings), so
+# (MOJOLEARN_CTD_BASE_PY, a copy of `bindings/` holding the BEFORE bindings), so
 # a before/after A/B interleaves round by round in one race instead of two
 # races minutes apart (lane linear-cluster-speed f3de0b36, 2026-09-11; taken
 # here for the SVC before/after as well). It is never an opponent: ratios
@@ -3057,7 +3057,7 @@ def _worker_env(arm, root):
     apply_cpu_quota(env)
     if arm in ("ours", "ours-base", "ours-fast"):
         env["MOJOLEARN_NUMERIC_MODE"] = ours_arm_mode(arm)
-        tree = os.path.join(root, "python")
+        tree = os.path.join(root, "bindings")
         if arm == "ours-base":
             tree = os.environ.get("MOJOLEARN_CTD_BASE_PY", "")
             if not tree or not os.path.isdir(tree):

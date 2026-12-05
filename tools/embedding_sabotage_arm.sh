@@ -47,7 +47,7 @@ out=$(cd "$out" && pwd)
 mojo_bin=${MOJO:-mojo}
 jobs=${MOJOLEARN_COMPILE_JOBS:-2}
 
-# One line, on purpose: python/mojolearn/tests/test_expose_d_manifest.py
+# One line, on purpose: bindings/mojolearn/tests/test_expose_d_manifest.py
 # reads this string and holds it equal to the is_defined names in
 # embedding/checks/embedding_identical.mojo.
 ALL_ARMS="FOLD_DESCENDING FOLD_BALANCED_TREE SEED_SEEDLESS SINGLE_RUN_BYPASS EMPTY_ROW_SKIPPED EMPTY_ROW_NEG_ZERO FOLD_READS_LAUNCH RANK_BY_ARRIVAL SORT_TIE_REVERSED PAD_ROW_CONTRIBUTES PAD_ROW_NEG_ZERO NO_FLUSH_ACC GATHER_NO_FLUSH GATHER_CLAMP_OOR ACCUM_BY_ADD ACCUM_REFILLS FOLD_VIA_GEMM_ONEHOT SORT_KEY_ID_ONLY_UNSTABLE"

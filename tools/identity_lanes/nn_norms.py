@@ -8,8 +8,8 @@
 # epoch of one full unshuffled batch on 32 fixture sequences (SGD with momentum: the momentum buffer is the
 # gradient) and digests the epoch loss, the gradient, the updated parameters (tracked running statistics
 # included) and the probabilities on the training and held-out sequences. Registered in
-# python/mojolearn/_surface_sequence.py (x_sequence training lanes) and the routine profile
-# (python/mojolearn/_verification_profiles.py ROUTINE_TAPE).
+# bindings/mojolearn/_surface_sequence.py (x_sequence training lanes) and the routine profile
+# (bindings/mojolearn/_verification_profiles.py ROUTINE_TAPE).
 
 
 def _nn_norms_data(X, yc, Xh):

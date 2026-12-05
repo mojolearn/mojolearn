@@ -1,8 +1,8 @@
 # mcrisk: the edits to shared files the integrator makes (lane nf-montecarlo, 2026-12-01)
 
 This lane created files only under `mcrisk/`, `bindings/mcrisk_*`, `bindings/_mojolearn_mcrisk*.mojo`,
-`bindings/build_mcrisk*.sh`, `bindings/lane_tests/mcrisk.json`, `python/mojolearn/mcrisk.py`,
-`python/mojolearn/tests/test_mcrisk_*.py`, `tools/identity_lanes/mcrisk.py` and `docs/families/mcrisk.md`. It edited
+`bindings/build_mcrisk*.sh`, `bindings/lane_tests/mcrisk.json`, `bindings/mojolearn/mcrisk.py`,
+`bindings/mojolearn/tests/test_mcrisk_*.py`, `tools/identity_lanes/mcrisk.py` and `docs/families/mcrisk.md`. It edited
 no existing file. Every line below is an edit of a shared file, written out exactly; the pattern followed is the pkpd
 family (lane pk-ode-1), whose rows sit beside each insertion point.
 
@@ -18,8 +18,8 @@ did not change. The mcrisk build therefore depends on `randstreams/stream.mojo`.
 
 | from | to |
 |---|---|
-| `mcrisk/registration/_surface_mcrisk.py` | `python/mojolearn/_surface_mcrisk.py` |
-| `mcrisk/registration/_expansion_mcrisk.py` | `python/mojolearn/_expansion_mcrisk.py` |
+| `mcrisk/registration/_surface_mcrisk.py` | `bindings/mojolearn/_surface_mcrisk.py` |
+| `mcrisk/registration/_expansion_mcrisk.py` | `bindings/mojolearn/_expansion_mcrisk.py` |
 | `mcrisk/checks/*_main.mojo` (optional) | `checks/native_tests/mcrisk_*.mojo` if the native-check runner only scans that directory |
 
 ## Generated files
@@ -30,7 +30,7 @@ did not change. The mcrisk build therefore depends on `randstreams/stream.mojo`.
 - `bindings/release_families.json` `lanes` / `lane_shared`: `python3 tools/release_families.py derive --write` after
   the family entry and python rules below.
 
-## python/mojolearn/__init__.py
+## bindings/mojolearn/__init__.py
 
 In `_LAZY_NAMES`, after the `"pharmacometrics": None,` entry:
 
@@ -45,13 +45,13 @@ In `__all__`, after `"pharmacometrics",`:
     "mcrisk",
 ```
 
-## python/mojolearn/host_surface.py
+## bindings/mojolearn/host_surface.py
 
 `EXPANSION_LANES`: append `"mcrisk"` (comment: `# lane nf-montecarlo (2026-12-01): mojolearn.mcrisk, _surface_mcrisk.py`).
 The fragment carries GPU_BINDINGS, FAMILIES, TRAINING_LANE_NAMES and PUBLIC_PENDING_LANES ("no
 reference" for every lane).
 
-## python/mojolearn/_backend.py
+## bindings/mojolearn/_backend.py
 
 The tier tuple that holds `"_mojolearn_pkpd",  # lane pk-ode-1 (2026-11-29) ...` (line ~316) and the classical-fast
 set that holds `"_mojolearn_pkpd",  # lane pk-ode-1` (line ~399): add after each
@@ -61,7 +61,7 @@ set that holds `"_mojolearn_pkpd",  # lane pk-ode-1` (line ~399): add after each
     "_mojolearn_mcrisk",
 ```
 
-## python/mojolearn/_host_routes.py
+## bindings/mojolearn/_host_routes.py
 
 Both route tables, after `'_mojolearn_pkpd': '_mojolearn_pkpd_host',`:
 
@@ -119,15 +119,15 @@ door):
 
 ## Packaging
 
-- `packaging/linux/smoke.py`: both lists that hold `"_mojolearn_pkpd",  # lane pk-ode-1`: add
+- `bindings/linux/smoke.py`: both lists that hold `"_mojolearn_pkpd",  # lane pk-ode-1`: add
   `"_mojolearn_mcrisk",  # lane nf-montecarlo (2026-12-01)`.
-- `packaging/linux/pack_wheel.py`: the list that holds `"_mojolearn_pkpd",  # lane pk-ode-1 (2026-11-29)`: add
+- `bindings/linux/pack_wheel.py`: the list that holds `"_mojolearn_pkpd",  # lane pk-ode-1 (2026-11-29)`: add
   `"_mojolearn_mcrisk",  # lane nf-montecarlo (2026-12-01)`.
-- `packaging/linux/build_sets.sh`: append ` build_mcrisk.sh` to `FAST_CLASSICAL_SCRIPTS` and ` _mojolearn_mcrisk` to
+- `bindings/linux/build_sets.sh`: append ` build_mcrisk.sh` to `FAST_CLASSICAL_SCRIPTS` and ` _mojolearn_mcrisk` to
   `FAST_CLASSICAL_NAMES`.
-- `packaging/macos/build_release_wheel.sh`: the same two appends (the macOS lists end at `build_embedding.sh` /
+- `bindings/macos/build_release_wheel.sh`: the same two appends (the macOS lists end at `build_embedding.sh` /
   `_mojolearn_pkpd`; append after them).
-- `packaging/macos/smoke.py`: a smoke function and its row after `("_mojolearn_pkpd", _pkpd),  # lane pk-ode-1`:
+- `bindings/macos/smoke.py`: a smoke function and its row after `("_mojolearn_pkpd", _pkpd),  # lane pk-ode-1`:
 
 ```python
 def _mcrisk():                                           # _mojolearn_mcrisk
@@ -162,7 +162,7 @@ floor is required by tools/fixture_floors.py. Every lane is two-sided (GPU and C
 | fn-mcrisk-mcvar | monte_carlo_var: normal and Student t scenarios, the simulated P&L |
 | fn-mcrisk-copula | the five copulas: rvs, logpdf / pdf, cdf, fit_corr_param |
 
-`python/mojolearn/host_surface.py` needs nothing else: the lanes' names and pending rows are in the fragment
+`bindings/mojolearn/host_surface.py` needs nothing else: the lanes' names and pending rows are in the fragment
 (`_surface_mcrisk.py`). `bindings/lane_tests/mcrisk.json` declares all eight as testing `mcrisk` only.
 
 ## Sabotage rows (tools/identity_lanes/coverage_sabotage.tsv, TAB separated)
@@ -194,7 +194,7 @@ there as `checks/native_tests/mcrisk_<name>.mojo`.
 
 ## Python boundary tests
 
-`python/mojolearn/tests/test_mcrisk_bs.py`, `test_mcrisk_paths.py`, `test_mcrisk_risk.py`, `test_mcrisk_copula.py`.
+`bindings/mojolearn/tests/test_mcrisk_bs.py`, `test_mcrisk_paths.py`, `test_mcrisk_risk.py`, `test_mcrisk_copula.py`.
 
 ## docs-site and README
 
@@ -262,9 +262,9 @@ coverage-mcrisk-tau-b	mcrisk/sabotage/tau_b.patch	build_mcrisk,build_mcrisk_host
 coverage-mcrisk-debye	mcrisk/sabotage/debye.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-copula	mcrisk/copula.mojo _debye1 weights the odd Simpson nodes 3 for 4 (host words both columns publish, lane cov-nf-b): the Frank root and the fit in part frank of fn-mcrisk-copula move on both sides.
 ```
 
-### python/mojolearn/_digest_fields.py (owner: lane cov-audit-all)
+### bindings/mojolearn/_digest_fields.py (owner: lane cov-audit-all)
 
-Nothing. The copulas' rows live in the family's own `python/mojolearn/_digest_rows_mcrisk.py` (EXTRA_BY_NAME
+Nothing. The copulas' rows live in the family's own `bindings/mojolearn/_digest_rows_mcrisk.py` (EXTRA_BY_NAME
 `_Copula`: `k_dim`, `corr`, `theta`, `df`), entered by `_digest_fields.rows` at the import of `mcrisk`.
 
 ### bindings/release_families.json python rules

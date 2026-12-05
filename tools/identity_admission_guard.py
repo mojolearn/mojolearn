@@ -19,7 +19,7 @@ REQUIRED_PARTS = frozenset(("train", "infer", "model", "batch"))
 #: below; a differing cpu value is a bug to fix, never a superseded column.
 CPU_CLASS = "cpu"
 #: The CPU column of a model part that loads the GPU column's saved file and
-#: writes none (python/mojolearn/_verify_reference.py `entry`).
+#: writes none (bindings/mojolearn/_verify_reference.py `entry`).
 CPU_MODEL_NA = "n/a:gpu-saved-file"
 HERE = Path(__file__).resolve().parent
 
@@ -41,7 +41,7 @@ def declared_gpu_missing(tools_dir=HERE):
     tools/identity_break.py and the lane modules under tools/identity_lanes/ (read from the SOURCE, never imported).
 
     Lane columns-diverge-1 (2026-12-01): such a lane runs only on the host, and its GPU columns carry nothing but the
-    one-sided n/a (python/mojolearn/_verify_reference.py `_ONE_SIDED_NA`), so the cpu column decides it alone, as
+    one-sided n/a (bindings/mojolearn/_verify_reference.py `_ONE_SIDED_NA`), so the cpu column decides it alone, as
     for the applicability-derived host-only lanes. Nine of them (fn-stats-fdr, fn-survival-km, saved-model-host-infer
     and six more) were not host-only by lane_applicability, so the GPU classes' n/a stood against the cpu value and
     every cell part was refused."""
@@ -162,7 +162,7 @@ def _cpu_problem(key, part, ref, cpu, gpu_only, cols=None, records=()):
     return f"{key}/{part}: cpu disagrees with the GPU reference (cpu={value}, gpu={ref})"
 
 
-#: Retired lanes (python/mojolearn/_verify_reference.py RETIRED_LANE_PREFIXES):
+#: Retired lanes (bindings/mojolearn/_verify_reference.py RETIRED_LANE_PREFIXES):
 #: the `par-*` multi-GPU driver lanes. Records taken before the retirement
 #: still carry their cells; they are ignored, never selected or refused.
 # TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by 868702642c; code recoverable at 868702642c^.

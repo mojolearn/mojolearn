@@ -11,7 +11,7 @@ verified: the ledger re-derived reuse with its own cross-commit selector from ol
 Here a row ``identity-<vendor>/<lane>`` is judged at the frozen source F from what the reference
 tool admitted and committed at F, by the comparison the recorder itself makes:
 
-1. The admitted table committed at F (``python/mojolearn/verify_reference/table.json``) carries the
+1. The admitted table committed at F (``bindings/mojolearn/verify_reference/table.json``) carries the
    lane under F's harness: the lane's admission harness sha256 equals F's ``tools/identity_break.py``,
    its fixture revision is current, and every harness fixture has a cell.
 2. Every (fixture, part) of the lane has an agreeing column of each class the unit compares (its own
@@ -51,7 +51,7 @@ import subprocess
 SCHEMA = "mojolearn.release-identity-reference.v1"
 #: Bumped when the rule above changes. The closure itself is the frozen lane_select's answer.
 CLOSURE_DEFINITION = "lane-select-selection.v1"
-TABLE_PATH = "python/mojolearn/verify_reference/table.json"
+TABLE_PATH = "bindings/mojolearn/verify_reference/table.json"
 HARNESS_PATH = "tools/identity_break.py"
 IDENTITY_BREAK = "verification/records/identity"
 #: The root before 2026-11-25 (verification/README.md): a freeze revision older than the move holds the records there.

@@ -60,7 +60,7 @@ class Accelerator(unittest.TestCase):
         wf = yaml.safe_load(WF.read_text())
         names = [s.get("name", "") for s in wf["jobs"]["pack"]["steps"]]
         self.assertLess(names.index("llvm-dis for the AIR contract gate"), names.index("Place every group, pack, gate"))
-        air = (ROOT / "packaging" / "macos" / "air_contract.py").read_text()
+        air = (ROOT / "bindings" / "macos" / "air_contract.py").read_text()
         self.assertIn('"/opt/homebrew/opt/llvm/bin/llvm-dis"', air)
 
 
@@ -76,9 +76,9 @@ class Plan(unittest.TestCase):
         self.assertEqual(len(some), 1)
 
     def test_outputs_are_the_release_paths(self):
-        self.assertEqual(agb.output_of("host", "_x_host"), "python/mojolearn/host/_x_host.so")
-        self.assertEqual(agb.output_of("identical", "_x"), "python/mojolearn/identical/_x.so")
-        self.assertEqual(agb.output_of("fast", "_x"), "python/mojolearn/_x.so")
+        self.assertEqual(agb.output_of("host", "_x_host"), "bindings/mojolearn/host/_x_host.so")
+        self.assertEqual(agb.output_of("identical", "_x"), "bindings/mojolearn/identical/_x.so")
+        self.assertEqual(agb.output_of("fast", "_x"), "bindings/mojolearn/_x.so")
 
 
 class JobMap(unittest.TestCase):
@@ -123,7 +123,7 @@ class Records(unittest.TestCase):
                            + (ROOT / "tools/merged_bindings.py").read_bytes()).hexdigest()
         self.assertEqual(agb.merged_key(ROOT), h)
         self.assertIn('MOJOLEARN_MERGED_KEY=$(cat bindings/merged_groups.json tools/merged_bindings.py | shasum -a 256',
-                      (ROOT / "packaging/macos/build_release_wheel.sh").read_text())
+                      (ROOT / "bindings/macos/build_release_wheel.sh").read_text())
 
 
 class Wiring(unittest.TestCase):
@@ -131,7 +131,7 @@ class Wiring(unittest.TestCase):
         import bincache
         self.assertTrue("MOJOLEARN_RELEASE_MACOS_GROUPS".startswith(bincache.NON_BUILD_PREFIXES))
         self.assertIn('GROUPS_ONLY="${MOJOLEARN_RELEASE_MACOS_GROUPS:-}"',
-                      (ROOT / "packaging/macos/build_release_wheel.sh").read_text())
+                      (ROOT / "bindings/macos/build_release_wheel.sh").read_text())
 
     def test_release_default_is_github(self):
         import release

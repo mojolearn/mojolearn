@@ -40,7 +40,7 @@ def best_alpha_binding(scores_addr: PythonObject, n: PythonObject) raises -> Pyt
 
 
 # LinearRegression's TSQR table (x_linear/tsqr_descriptor_device.mojo; lane untangle-loads-2, 2026-12-02):
-# python/mojolearn/_native_classical_bridge.py connects it (`_tsqr_cells`) as the route's TSQR entries.
+# bindings/mojolearn/_native_classical_bridge.py connects it (`_tsqr_cells`) as the route's TSQR entries.
 def x_linear_tsqr_native_api_v1_binding() raises -> PythonObject:
     var api = X_LINEAR_TSQR_DEVICE_API.get_or_create_ptr()
     return neural_descriptor_capsule(api[].name, api[].entries)

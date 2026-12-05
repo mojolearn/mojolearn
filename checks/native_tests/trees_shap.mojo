@@ -1912,7 +1912,7 @@ def test_agnostic_int_values() raises:
 
 comptime _LP_FIT = 20
 comptime _LP_GAMMA = 0.5
-comptime _LP_RBF = 2  # python/mojolearn/_expansion_neighbors.py `_KERNELS["rbf"]`
+comptime _LP_RBF = 2  # bindings/mojolearn/_expansion_neighbors.py `_KERNELS["rbf"]`
 
 
 struct _LpRef(AgnModel):

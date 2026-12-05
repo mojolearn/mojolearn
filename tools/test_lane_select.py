@@ -543,7 +543,7 @@ def test_a_registry_change_selects_every_lane():
     """`_backend.py` and `host_surface.py` name the whole binding surface, so
     the map drops their per-lane edges. That debt is paid here: changing one
     selects everything."""
-    for path in ("python/mojolearn/_backend.py", "python/mojolearn/host_surface.py"):
+    for path in ("bindings/mojolearn/_backend.py", "bindings/mojolearn/host_surface.py"):
         sel = lane_select.select([path])
         assert path in sel["every_rules"], f"{path} did not select every lane by rule"
         assert len(sel["lanes"]) == len(lane_select.all_lanes())
@@ -649,15 +649,15 @@ def test_a_source_that_is_hashed_at_runtime_is_never_docstring_only():
     over itself, so a COMMENT in one of them moves a recorded value. Those
     files are derived from the modules that hash a file, not listed."""
     hashed = lane_select.source_hashed_files()
-    assert "python/mojolearn/_byte_lm_impl.py" in hashed, "the module that hashes was not found"
-    for rel in ("python/mojolearn/language_model.py", "bindings/_mojolearn_byte_lm.mojo",
-                "training/byte_lm.mojo", "python/mojolearn/_byte_lm_config.py"):
+    assert "bindings/mojolearn/_byte_lm_impl.py" in hashed, "the module that hashes was not found"
+    for rel in ("bindings/mojolearn/language_model.py", "bindings/_mojolearn_byte_lm.mojo",
+                "training/byte_lm.mojo", "bindings/mojolearn/_byte_lm_config.py"):
         assert rel in hashed, f"{rel} is hashed by _binding_metadata but is not in the derived set"
     for rel in hashed:
         assert not lane_select.docstring_only("HEAD", rel), \
             f"{rel} is hashed at run time and must never be exempt"
     # and a module that hashes ARRAYS, not files, is not swept in
-    assert "python/mojolearn/model_selection.py" not in hashed
+    assert "bindings/mojolearn/model_selection.py" not in hashed
 
 
 #: A miniature `identity_break.py`: a constant, a helper, two lanes, and a
@@ -790,7 +790,7 @@ def test_a_path_nothing_reaches_selects_nothing():
 
 def test_a_test_module_is_inert_unless_something_a_lane_reaches_names_it():
     """A test cannot change what a lane computes, which is why
-    `_python_files()` leaves `python/mojolearn/tests/` out of the map. The
+    `_python_files()` leaves `bindings/mojolearn/tests/` out of the map. The
     selector never acted on that, so every test file read NOT ATTRIBUTABLE and
     sent its lane to the full sweep.
 
@@ -801,13 +801,13 @@ def test_a_test_module_is_inert_unless_something_a_lane_reaches_names_it():
     ARM THAT MUST DECLINE is synthesised in a file every lane reaches (the
     manifest), both as a plain name and as a dynamic import string, and in the
     tree `test_tokenizer_surface` is named by the manifest's own gate text."""
-    tests = os.path.join(lane_select.ROOT, "python", "mojolearn", "tests")
+    tests = os.path.join(lane_select.ROOT, "bindings", "mojolearn", "tests")
     names = sorted(n for n in os.listdir(tests) if n.endswith(".py"))
     assert len(names) > 50, "the tests directory is not where this test thinks it is"
 
-    assert lane_select.test_module_inert("python/mojolearn/tests/test_tokenizer_surface.py") is None, \
+    assert lane_select.test_module_inert("bindings/mojolearn/tests/test_tokenizer_surface.py") is None, \
         "host_surface.py names test_tokenizer_surface in code and it must not be called inert"
-    probe = "python/mojolearn/tests/test_host_model_kmeans.py"
+    probe = "bindings/mojolearn/tests/test_host_model_kmeans.py"
     assert lane_select.test_module_inert(probe), f"{probe} should be inert to begin with"
     try:
         # Strings only: the manifest is imported by the selector, and a real
@@ -820,11 +820,11 @@ def test_a_test_module_is_inert_unless_something_a_lane_reaches_names_it():
     finally:
         lane_select.reset_caches()
 
-    inert = [n for n in names if lane_select.test_module_inert("python/mojolearn/tests/" + n)]
+    inert = [n for n in names if lane_select.test_module_inert("bindings/mojolearn/tests/" + n)]
     assert len(inert) > len(names) // 2, \
         f"only {len(inert)} of {len(names)} test modules read inert; the rule stopped firing"
 
-    for rel in ("python/mojolearn/cluster.py", "python/mojolearn/host_surface.py",
+    for rel in ("bindings/mojolearn/cluster.py", "bindings/mojolearn/host_surface.py",
                 "tools/identity_break.py", "pixi.toml"):
         assert lane_select.test_module_inert(rel) is None, \
             f"{rel} is not a test module and this rule must not touch it"
@@ -834,18 +834,18 @@ def test_a_registry_with_no_ref_to_diff_against_selects_every_lane_by_rule():
     """The narrow answer for a registry is read out of a DIFF. With no ref
     there is no diff, so `--lanes-for-paths` on a registry must say every lane
     and say why, rather than looking like the rule failed."""
-    sel = lane_select.select(["python/mojolearn/host_surface.py"])
+    sel = lane_select.select(["bindings/mojolearn/host_surface.py"])
     assert len(sel["lanes"]) == len(lane_select.all_lanes())
-    assert "with no ref an addition cannot be read" in sel["reasons"]["python/mojolearn/host_surface.py"]
+    assert "with no ref an addition cannot be read" in sel["reasons"]["bindings/mojolearn/host_surface.py"]
 
 
 def test_the_things_a_lane_does_reach_are_never_called_unreachable():
     """The controls. Every one of these is in some lane's closure or is
     resolved by name at load, and calling any of them unreachable would turn a
     real change into nothing affected."""
-    for rel in ("cluster/host/kmeans_oracle.mojo", "python/mojolearn/cluster.py",
+    for rel in ("cluster/host/kmeans_oracle.mojo", "bindings/mojolearn/cluster.py",
                 "bindings/_mojolearn.mojo", "gemm/host/gemm_oracle.mojo",
-                "tools/identity_break.py", "python/mojolearn/host_surface.py",
+                "tools/identity_break.py", "bindings/mojolearn/host_surface.py",
                 "mamba/checks/mamba_fixture.mojo", "embedding/checks/embedding_oracle.mojo",
                 "umap/impl/umap.mojo", "core/step_glue.mojo", "bench/oracle.txt",
                 "ensemble/decisiontree/batched_levelalgo/split.mojo", "training/byte_lm.mojo"):
@@ -1013,7 +1013,7 @@ def test_every_lane_that_reaches_a_base_reaches_what_extends_it():
     class in B then a lane reaching B can run F's override, so lanes(B) must
     be a subset of lanes(F).
 
-    `python/mojolearn/neural_inference.py` defines
+    `bindings/mojolearn/neural_inference.py` defines
     `Mamba1BlockInference(_RecurrentBlockInference, Mamba1Block)`. It IMPORTS
     `_mamba_impl`, so following imports forward never reached it from a mamba
     lane, and the map credited it with `mlp`, `transformer` and
@@ -1035,7 +1035,7 @@ def test_the_six_lanes_the_report_named_are_attributed():
     """The worked example, kept as itself. `neural_inference.py` serves the
     mamba and samba lanes and the map must say so."""
     sources, rev = _lane_sets()
-    got = rev.get("python/mojolearn/neural_inference.py", set())
+    got = rev.get("bindings/mojolearn/neural_inference.py", set())
     # The mamba lanes left this list on 2026-11-18 (re-recorded in
     # tools/lane_select_reviewed.json): since 76de1ab11d their only edge is the
     # causal connection in `_native_neural_bridge.__getattr__`, through the
@@ -1043,7 +1043,7 @@ def test_the_six_lanes_the_report_named_are_attributed():
     # through `package_import_time_closure`, asserted here instead.
     for lane in ("transformer", "transformer-window"):  # mlp and samba left with MLPInference and SambaInference (2026-12-01)
         assert lane in got, f"neural_inference.py serves {lane} and the map does not say so"
-    assert "python/mojolearn/neural_inference.py" in lane_select.package_import_time_closure()
+    assert "bindings/mojolearn/neural_inference.py" in lane_select.package_import_time_closure()
     # BOUND DROPPED 2026-11-05 (was `len(got) < len(sources) // 2`). The file's
     # IMPORT-TIME code runs in every lane: `import mojolearn` imports
     # `_samba_impl.py` (__init__.py), whose module level calls
@@ -1056,7 +1056,7 @@ def test_the_six_lanes_the_report_named_are_attributed():
 
 def test_a_base_everything_inherits_is_not_evidence():
     """The backward edge needs the same sink rule the forward one has.
-    `python/mojolearn/_mode.py` is extended by 23 package files against 2 for
+    `bindings/mojolearn/_mode.py` is extended by 23 package files against 2 for
     the next most extended, and without excluding it every lane pulled in all
     23: the median file went from 32 lanes to 197."""
     # Counted per EXTENDING FILE, not per base NAME. `_classical_host.py`
@@ -1222,7 +1222,7 @@ def test_a_test_module_named_any_way_at_all_is_not_inert():
     a dynamic import, a `python -m` line and a bare mention all count. That
     cost 33 modules of narrowing (124 of 125 down to 91 of 125) and is the
     right trade: over-firing here costs a sweep, under-firing costs a defect."""
-    target = "python/mojolearn/tests/test_host_model_kmeans.py"
+    target = "bindings/mojolearn/tests/test_host_model_kmeans.py"
     try:
         lane_select.reset_caches()
         assert lane_select.test_module_inert(target), f"{target} should be inert to begin with"
@@ -1380,10 +1380,10 @@ def test_native_code_the_package_loads_selects_the_loaders_lanes():
     called unreachable."""
     sources, _ = lane_select.lane_sources()
     rev = lane_select.reverse_map(sources)
-    for path in ("packaging/portable_math/stage.py", "packaging/portable_math/portable_math.c"):
+    for path in ("bindings/portable_math/stage.py", "bindings/portable_math/portable_math.c"):
         # No ref: against HEAD an unchanged file is "docstrings only" first.
         sel = lane_select.select([path])
-        assert not sel["unattributed"] and set(sel["lanes"]) == rev["python/mojolearn/_portable_math.py"], \
+        assert not sel["unattributed"] and set(sel["lanes"]) == rev["bindings/mojolearn/_portable_math.py"], \
             f"{path}: {sel['reasons']}"
         assert "native code" in sel["reasons"][path]
 
@@ -1429,15 +1429,15 @@ def test_package_modules_the_verifier_alone_uses_are_unreachable():
     assert extended not in lane_select._python_imports(worker)
     assert os.path.join(lane_select.PKG, "_verify_all.py") in lane_select._python_imports(worker), \
         "the door dropped another import of execute"
-    assert lane_select.unreachable("python/mojolearn/_verify_graph.py")
+    assert lane_select.unreachable("bindings/mojolearn/_verify_graph.py")
     # verify_reference/table.json is reachable: the verifier's reference reader names it (below), and lanes reach
     # that reader. Pinned to its namers; another namer, or a new walker of the directory, fails here.
-    table = "python/mojolearn/verify_reference/table.json"
-    # two files a lane reaches do name it, and are pinned: python/mojolearn/_identity.py writes the path as the
+    table = "bindings/mojolearn/verify_reference/table.json"
+    # two files a lane reaches do name it, and are pinned: bindings/mojolearn/_identity.py writes the path as the
     # `record` label of the identity comparison's evidence (extra = dict(record="verify_reference/table.json")),
-    # and python/mojolearn/_verify_reference.py reads it (TABLE_NAME = "table.json", line 334). Any other namer
+    # and bindings/mojolearn/_verify_reference.py reads it (TABLE_NAME = "table.json", line 334). Any other namer
     # fails here.
-    known = {"python/mojolearn/_identity.py", "python/mojolearn/_verify_reference.py"}
+    known = {"bindings/mojolearn/_identity.py", "bindings/mojolearn/_verify_reference.py"}
     for token in (table, "verify_reference/table.json", "table.json"):
         namers = set(lane_select._named_by_the_corpus(token, skip={table}) or ())
         assert namers <= known, f"a file a lane reaches names {token}: {sorted(namers - known)}"
@@ -1446,7 +1446,7 @@ def test_package_modules_the_verifier_alone_uses_are_unreachable():
     # walker tool-reds-2 named is not one)
     assert lane_select.unreachable(table) is None
     assert sorted(lane_select._joined_with("verify_reference", skip={table})) == []
-    assert lane_select.unreachable("python/mojolearn/_mode.py") is None
+    assert lane_select.unreachable("bindings/mojolearn/_mode.py") is None
     closure = lane_select._package_import_closure()
     only_init = sorted(f for f in lane_select._python_imports(os.path.join(lane_select.PKG, "__init__.py"))
                        if f in closure)
@@ -1488,7 +1488,7 @@ def test_the_check_method_is_a_verification_door_and_nothing_else():
 def test_a_package_module_named_by_a_lane_file_stays_reachable():
     """THE ARM THAT MUST WIDEN for the package rule: a dynamic import string in
     a file every lane reaches."""
-    probe = "python/mojolearn/_verify_graph.py"
+    probe = "bindings/mojolearn/_verify_graph.py"
     assert lane_select.unreachable(probe), "the probe must start unreachable"
     try:
         _manifest_reads("\n_ARM = 'mojolearn._verify_graph'\n")
@@ -1570,7 +1570,7 @@ if __name__ == "__main__":
 # backward edge and it is not correct as is: the shipped `_mojolearn_rf.so`
 # carries that file's Metal kernels as the AIR blobs
 # `core_forest_inference_forest_g...` and `core_forest_inference_forest_v...`
-# (over python/mojolearn/identical/, where all 17 bindings exist, they are in
+# (over bindings/mojolearn/identical/, where all 17 bindings exist, they are in
 # _mojolearn_rf.so and _mojolearn_trees.so and in NEITHER of the other 15; the
 # first control named three .so that do not exist, so `strings` failed and its
 # empty output read exactly like a clean probe),
@@ -1708,13 +1708,13 @@ def test_native_door_walk_preserves_required_dependencies():
     # __init__ imports _samba_impl, whose import-time native connection imports
     # neural_inference. The new import-region attribution sees those additional
     # callers; they are not numerical call-graph widening.
-    _assert_reviewed_membership(rev, "python/mojolearn/neural_inference.py",
+    _assert_reviewed_membership(rev, "bindings/mojolearn/neural_inference.py",
                                allow_import_time_growth=True)
     # Every lane's Array/user-object setup retains these actual native owners.
     exports = lane_select._binding_exports("bindings/_mojolearn_tokenizer_host.mojo")
     assert {"array_native_call", "user_objects_native_call"} <= set(exports)
-    assert "array_native_call" in lane_select._read("python/mojolearn/_array.py")
-    assert "user_objects_native_call" in lane_select._read("python/mojolearn/_user_objects.py")
+    assert "array_native_call" in lane_select._read("bindings/mojolearn/_array.py")
+    assert "user_objects_native_call" in lane_select._read("bindings/mojolearn/_user_objects.py")
     expected = {"bindings/array_native_door.mojo", "bindings/native_buffer_owner_pack.mojo",
                 "bindings/native_loaded_module_door.mojo", "bindings/py_typed_call.mojo",
                 "bindings/user_objects_native_door.mojo", "bindings/py_attr.mojo"}
@@ -1732,21 +1732,21 @@ def test_a_package_module_is_resolved_from_the_listing_not_the_filesystem():
     """`_python_imports` asks whether a name a file imports is itself a
     package module, and an imported name is often a CLASS. On a
     case-insensitive checkout `os.path.exists` answers yes to
-    python/mojolearn/UMAP.py for `from ._umap_impl import UMAP` and to
-    python/mojolearn/HDBSCAN.py for `HDBSCAN`. Neither path is tracked; the
+    bindings/mojolearn/UMAP.py for `from ._umap_impl import UMAP` and to
+    bindings/mojolearn/HDBSCAN.py for `HDBSCAN`. Neither path is tracked; the
     map carried two files that exist only on that laptop, HDBSCAN.py holding
     24 lanes, and on a Linux box the same map is a different map."""
     tracked = set(lane_select.tracked_files())
     rev = lane_select.reverse_map()
-    for phantom, real in (("python/mojolearn/UMAP.py", "python/mojolearn/umap.py"),
-                          ("python/mojolearn/HDBSCAN.py", "python/mojolearn/hdbscan.py")):
+    for phantom, real in (("bindings/mojolearn/UMAP.py", "bindings/mojolearn/umap.py"),
+                          ("bindings/mojolearn/HDBSCAN.py", "bindings/mojolearn/hdbscan.py")):
         assert real in tracked, f"{real} is the tracked spelling; pick a new case"
         assert phantom not in tracked, f"{phantom} is tracked now; pick a new case"
         assert phantom not in rev, \
             f"{phantom} is in the map and is not a file this repository has"
         assert rev.get(real), f"{real} is the real public door and is in no lane's map"
     # THE FAILING SIDE, only where the filesystem can produce it.
-    if os.path.exists(os.path.join(lane_select.ROOT, "python/mojolearn/UMAP.py")):
+    if os.path.exists(os.path.join(lane_select.ROOT, "bindings/mojolearn/UMAP.py")):
         assert os.path.join(lane_select.PKG, "UMAP.py") not in lane_select._python_files(), \
             "the listing itself is case-folding, so this test cannot fail"
 
@@ -2101,13 +2101,13 @@ def test_a_file_the_harness_imports_at_run_time_selects_every_lane():
 
 def test_a_subpackage_module_is_attributed_to_the_lanes_that_load_it():
     """THE 0.8.16 BLOCKER (2026-09-23). `release-check --plan` at 0a89e39cb
-    refused with UNATTRIBUTED PATH on python/mojolearn/models/safetensors.py,
+    refused with UNATTRIBUTED PATH on bindings/mojolearn/models/safetensors.py,
     the one file that release existed to ship: `_python_files` listed the top
     level of the package only, and `_python_imports` resolved an import name
-    to python/mojolearn/<name>.py alone, so the whole models/ subpackage was
+    to bindings/mojolearn/<name>.py alone, so the whole models/ subpackage was
     outside the corpus and no relative import inside it resolved. The changed
     path list is handed to the selector directly, as the plan does."""
-    sel = lane_select.select(["python/mojolearn/models/safetensors.py"])
+    sel = lane_select.select(["bindings/mojolearn/models/safetensors.py"])
     assert not sel["unattributed"] and not sel["every_rules"], sel["reasons"]
     assert {"hf-checkpoint", "hf-causal-lm"} <= set(sel["lanes"]), sel["lanes"]
     # `import mojolearn` no longer imports models eagerly (b6aa87e41d). The
@@ -2141,13 +2141,13 @@ def test_a_subpackage_module_is_attributed_to_the_lanes_that_load_it():
 
 def test_a_name_on_a_foreign_object_does_not_seed_a_package_file():
     """`hashlib.sha256(raw).digest()` in the harness's `_hashed_uniform` left
-    `digest` in 43 lanes' names, and python/mojolearn/_verify_causal_lm.py
+    `digest` in 43 lanes' names, and bindings/mojolearn/_verify_causal_lm.py
     defines a top-level `digest`, so gbdt, kde and ols lanes seeded the causal
     LM verifier. Once models/ resolved (the test above) that handed each of
     them the mamba, transformer and training trees. A name used only on a
     chain rooted at a module outside the package is not a package name."""
     rev = lane_select.reverse_map()
-    lanes = rev.get("python/mojolearn/_verify_causal_lm.py", set())
+    lanes = rev.get("bindings/mojolearn/_verify_causal_lm.py", set())
     assert "hf-checkpoint" in lanes, lanes           # it imports the module by name
     assert not lanes & {"gbdt-rmse", "kde", "ols", "kmeans"}, sorted(lanes)
     ib = lane_select.identity_break()
@@ -2175,7 +2175,7 @@ def test_a_seam_check_oracle_selects_its_expansion_lane():
     got = lane_select.seam_check_lanes("x_neighbors/checks/oracles.mojo")
     assert got is not None and set(got[0]) == want | core, got
     assert len(got[0]) < len(lane_select.lane_sources()[0]) // 2, len(got[0])
-    assert lane_select.seam_check_lanes("python/mojolearn/_array.py") is None
+    assert lane_select.seam_check_lanes("bindings/mojolearn/_array.py") is None
     rev = lane_select.reverse_map()
     reach = set(rev.get("x_neighbors/device_ops.mojo", set())) & want
     assert "x-neighbors-lof" in reach and "x-neighbors-svgp" in reach, sorted(reach)
@@ -2566,7 +2566,7 @@ PY_REFUSED = (
 )
 
 
-def _py(new_text, old_text=PY_BASE, path="python/mojolearn/_probe_fake_module.py"):
+def _py(new_text, old_text=PY_BASE, path="bindings/mojolearn/_probe_fake_module.py"):
     with _Seeded({path: old_text}, {path: new_text}):
         return lane_select.python_edit_lanes(_FAKE_REF, path)
 
@@ -2584,7 +2584,7 @@ def test_a_module_edit_confined_to_named_definitions_is_placed():
         assert got is not None, (label, lane_select.PYTHON_EDIT_WHY)
     names, _ = _py(PY_PLACED[0][1])
     assert names == ["_Kit"], f"the edit is to _Kit alone: {names}"
-    path = "python/mojolearn/_probe_fake_module.py"
+    path = "bindings/mojolearn/_probe_fake_module.py"
     with _Seeded({}, {path: PY_BASE}):
         closed, runs = lane_select._module_closure(
             path, lane_select._strip_docstrings(ast.parse(PY_BASE)), {"_Kit"})
@@ -2596,7 +2596,7 @@ def test_python_caller_closure_ignores_documentation_but_keeps_string_dispatch()
     """Nested docstrings used to re-enter the stripped tree through source
     spans and connect every host class to host_model. Real getattr strings
     and direct calls must still propagate an edit."""
-    path = "python/mojolearn/_probe_fake_module.py"
+    path = "bindings/mojolearn/_probe_fake_module.py"
     text = '''
 def changed():
     return 1
@@ -2670,7 +2670,7 @@ def test_a_helper_added_to_a_module_every_lane_reaches_selects_its_callers():
     """The lane/algos-neighbors `_buffer.py` shape, on the real files: a new
     helper, and a real estimator (neighbors.NearestNeighbors) that calls it.
     The answer is the lanes that seed NearestNeighbors, not every lane."""
-    buf, nb = "python/mojolearn/_buffer.py", "python/mojolearn/neighbors.py"
+    buf, nb = "bindings/mojolearn/_buffer.py", "bindings/mojolearn/neighbors.py"
     old_buf, old_nb = lane_select._read(buf), lane_select._read(nb)
     new_buf = old_buf + "\n\ndef as_f32_dense_probe(obj, *, name):\n    return obj\n"
     head = re.search(r"^class NearestNeighbors\b[^\n]*:\n", old_nb, re.M)
@@ -2703,7 +2703,7 @@ def test_a_helper_added_to_a_module_every_lane_reaches_selects_its_callers():
 def test_a_changed_function_in_a_module_init_imports_selects_its_callers():
     """The lane/algos-decomp `_linalg_impl.py` shape: `qr`'s default changed
     in a module `__init__.py` imports (so every lane reaches it)."""
-    path = "python/mojolearn/_linalg_impl.py"
+    path = "bindings/mojolearn/_linalg_impl.py"
     old = lane_select._read(path)
     # af7c1b0b4b (2026-11-24) gave the computing functions of mojolearn.linalg `device=`.
     sig = 'def qr(a, mode="r", *, device=None):'
@@ -3213,7 +3213,7 @@ def test_release_build_only_keeps_the_lanes_whose_bindings_build():
         assert not sel["lanes"] and only_gbdt[0] in sel["inert"], sel["reasons"]
         assert lane_select.RELEASE_BUILD_ONLY_ENV in sel["reasons"][only_gbdt[0]]
         assert lane_select.build_only_inert(own, frozenset({"svm"})) is None
-        assert lane_select.build_only_inert("python/mojolearn/_backend.py", frozenset({"svm"})) is None
+        assert lane_select.build_only_inert("bindings/mojolearn/_backend.py", frozenset({"svm"})) is None
         # a list naming no build script never makes a path inert
         assert lane_select.build_only_inert(only_gbdt[0], frozenset({"no_such_binding"})) is None
     finally:
@@ -3226,7 +3226,7 @@ def test_release_build_only_keeps_the_lanes_whose_bindings_build():
 def _import_time_case():
     """A real module every lane imports (`package_import_time_closure`) with a
     top-level def whose body can take one more statement."""
-    path = "python/mojolearn/neural_inference.py"
+    path = "bindings/mojolearn/neural_inference.py"
     assert path in lane_select.package_import_time_closure(), "pick a module `import mojolearn` runs"
     old = lane_select._read(path)
     fn = next(n for n in ast.parse(old).body if isinstance(n, ast.FunctionDef))
@@ -3278,7 +3278,7 @@ def test_an_import_time_glue_edit_keeps_every_lane_that_runs_it_and_an_uncalled_
     import (the fca4c4773e fix was exactly that on Apple), and no rule proves
     which lanes read that registry, so it stays broad: SELECTED. A new helper
     nothing calls in the same file selects no lane: NOT SELECTED."""
-    path, ops = "python/mojolearn/_distributed_program.py", "python/mojolearn/ops.py"
+    path, ops = "bindings/mojolearn/_distributed_program.py", "bindings/mojolearn/ops.py"
     old = lane_select._read(path)
     # 59e717f2e5 (2026-11-25): the call still runs at import, over the mode connections plus the
     # CPU connection of a GPU set (`_connect_owned_programs(dict(_SESSION_CONNECTIONS, ...))`).

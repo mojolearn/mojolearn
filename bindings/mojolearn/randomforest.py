@@ -1,0 +1,665 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""Random Forest on the GPU: cuML's forest, and cuML's defaults.
+
+The learner is `ensemble/`: a random forest (reference: cuML's `ML::RandomForest`,
+`randomforest.cuh`) with a batched-levelalgo tree builder, quantile
+binning, and the with-replacement `RowSampler` -- THIS wrapper is that
+sampler's first Python caller (the `extratrees` surface refuses
+`bootstrap=True` by name because its copy has no caller).
+
+THE DEFAULTS ARE cuML's, NOT scikit-learn's, per the package rule
+("the defaults follow each algorithm's reference") -- with no
+exception since 2026-09-01, when DEVIATION 409 (this surface shipped
+cuML's RETIRED pre-26.08 `max_depth=16`) was CLOSED by aligning; full
+history at the constant below. Two notes for an sklearn user,
+documented on the classes as well:
+
+* `max_depth` defaults to `None`, UNLIMITED depth -- `None` maps to
+  `np.iinfo(np.int32).max` exactly as the pinned cuML marshals it
+  (`randomforest_common.pyx:480-481`). That matches both cuML (whose own
+  default changed from 16 to `None` in v26.08.00, the release this implementation
+  pins) and sklearn. Until 2026-09-01 an unspecified depth meant 16
+  here; pass `max_depth=16` to keep that behaviour (DEVIATION 409).
+* splits are searched over at most `n_bins` (default 128) per-feature
+  QUANTILES, as in cuML, not sklearn's exact thresholds. Faster, and a
+  different algorithm -- a comparison against sklearn must say so.
+
+EVERY sklearn-SHAPED PARAMETER IS EITHER HONOURED OR REFUSED BY NAME. None
+is accepted and ignored.
+
+`max_leaf_nodes` IS REFUSED, AND IT WAS SILENTLY ALIASED UNTIL 2026-09-01
+(DEVIATION 408). sklearn's `max_leaf_nodes=k` selects BEST-FIRST growth to
+exactly k leaves -- `tree/_classes.py:446-447` swaps in
+`BestFirstTreeBuilder` the moment the value is not None -- and there is no
+best-first grower in `ensemble/`. cuML's `max_leaves` is a CAP on a
+LEVEL-ORDER grower, which answers a different question and returns a
+different tree from the same data, so this wrapper now carries cuML's knob
+under cuML's own name, `max_leaves=`, and refuses sklearn's spelling by
+name. The best-first semantics DO exist in this library, on the
+`extratrees` surface, whose `max_leaf_nodes` IS sklearn's (`extratrees/`,
+DEVIATION BLOCKS 466 to 469). The two are deliberately not spelled alike on
+either surface and are never aliased onto each other.
+
+`random_state=None` is DETERMINISTIC here (seed 0), same deviation as the
+extratrees surface and for the same reason: this library's claim is
+bit-reproducibility, so a nondeterministic default entry point would be the
+wrong default. NOTE cuML's own caveat, measured by the ensemble lane: the
+forest is reproducible from its seed ON ONE GPU MODEL; cuML itself does not
+reproduce across GPU models below `n_sampled_rows > 4 * SM * 256`.
+
+X IS COPIED TWICE PER FIT (the host to column-major float32 through
+the native input admission, zero-copy for a float32 F-order input, then
+across the boundary); on large matrices that is the dominant cost of the
+CALL.
+
+INPUTS AND OUTPUTS ARE NOT NumPy (DEVIATION 2341). `X` is anything the
+buffer protocol exposes -- an ndarray, an `array.array`, a
+`mojolearn.Array` -- or a nested list; `y` for the regressor likewise, and
+for the classifier any sequence of label objects. `predict_proba` and the
+regressor's `predict` return a `mojolearn.Array` (`numpy.asarray(result)`
+is a zero-copy view for a caller who has NumPy). `classes_` is a PYTHON
+LIST of the caller's label objects in the order `_labels.py` defines
+(DEVIATION 2340: numbers by value, strings by code point, NaN refused),
+and the classifier's `predict` returns an int64 or float64 `Array` for
+numeric labels and a Python list for str labels. Nothing in this module
+imports NumPy.
+"""
+
+from . import _mojolearn_rf, _native_archive_bridge, _native_trees_bridge
+from ._mode import NumericModeMixin as _NumericModeMixin
+from ._forest_protocol import ForestArchive as _ForestArchive, ForestClassifierPredict as _ForestClassifierPredict, ForestProtocol as _ForestProtocol, forest_estimator as _forest_estimator
+
+#: The npz model-file format tag `save` writes and `load` requires.
+_MODEL_FORMAT = "mojolearn-randomforest-1"
+
+# `save` and `load` are _forest_protocol.ForestArchive's, one native call each
+# (bindings/archive_schema_native_door.mojo writes the schema registered after
+# `_RandomForestBase`; bindings/host_archive_native_door.mojo `host_archive_public_forest`
+# builds the loaded model).
+
+# The compiled tree-ensemble owner, connected once at import: `fit`,
+# `predict` and `predict_proba` are one native call each
+# (bindings/trees_public_forest_door.mojo validates the parameters, encodes the
+# labels, checks the weights, picks the fit entry and inference engine,
+# launches the kernels and assigns the fitted state).
+_TREES, _TREES_CONTEXT = _native_trees_bridge.connect()
+
+# DEVIATION 409 (2026-09-01, RF lane). CLOSED -- ALIGNED the same day;
+# the closure paragraph is below, after the history. AS FOUND: this
+# surface's `max_depth` default WAS NOT the pinned cuML's, and the name
+# it used to carry said it was.
+# WHAT WAS HERE: `_CUML_DEFAULT_MAX_DEPTH = 16`, and a module docstring
+# citing `randomforestclassifier.pyx` for it.
+# WHY THAT IS WRONG, read out of the pin
+# (`~/CascadeProjects/upstream/cuml-v26.08.00`, 265b9da6): 16 WAS cuML's
+# default, and cuML retired it in THE VERY RELEASE THIS IMPLEMENTATION PINS. Both
+# estimators now default to `None` and both say so in their own words --
+# `randomforestclassifier.py:68-74` and `randomforestregressor.py:62-68`
+# read "max_depth : int or None (default = None)" followed by
+# ".. versionchanged:: 26.08  The default of `max_depth` changed from
+# `16` to `None`", and `randomforest_common.pyx:317` is `max_depth=None`
+# in the shared `__init__`. `None` is not passed through: it is
+# marshalled to `np.iinfo(np.int32).max` on the way to C++
+# (`randomforest_common.pyx:480-481`), because the C++ header's own -1
+# sentinel is a value their validator REFUSES (`ASSERT(params.max_depth
+# >= 0)`, `decisiontree.cu:19`). So the pinned cuML default is UNLIMITED
+# DEPTH, spelled INT32_MAX.
+# The citation was also unresolvable at the pin: there is no
+# `randomforestclassifier.pyx` in v26.08.00, only
+# `randomforestclassifier.py` -- the same stale-citation class that
+# `ensemble/randomforest.mojo:23-31` already names.
+# THE MOJO SURFACE OF THE SAME LEARNER FOLLOWED THE PIN AND THIS ONE DID
+# NOT: `ensemble/randomforest.mojo:1062` (`default_rf_params_classifier`)
+# and `:1091` (`default_rf_params_regressor`) both pass
+# `max_depth=INT32_MAX`, matching the table at
+# `ensemble/randomforest.mojo:43`. Two entry points into one forest
+# therefore disagreed about what an unspecified depth means.
+# CLOSED -- ALIGNED by decision on 2026-09-01. The history above stands: the wrapper shipped 16 (first
+# under a name claiming it was cuML's, then, from the morning of
+# 2026-09-01, honestly as a named deviation) and the value below was 16
+# until the alignment later that same day. It is now 2147483647,
+# `np.iinfo(np.int32).max` spelled as the literal (DEVIATION 2341, the
+# NumPy-free boundary), the exact value the pinned cuML substitutes
+# for `None` (`randomforest_common.pyx:480-481`), so the constant
+# MATCHES the pin and both surfaces of the learner give one answer for
+# an unspecified depth: UNLIMITED, grow to purity. This IS a behaviour
+# change -- deeper and slower trees from the same bare call; pass
+# `max_depth=16` for the old behaviour (CHANGELOG.md, Unreleased). No
+# recorded number depends on the implicit default: every bench and probe
+# arm passes `max_depth` explicitly (`bench/speed/forest_speed_arm.py:230`,
+# `tools/repeat_run_stability.py:117`), and the one bare
+# `RandomForestClassifier()` construction in the tree
+# (`bindings/mojolearn/tests/test_rf_leaf_budget.py:372`) only reaches
+# `_bind` and never fits. The bare call in
+# `tools/preprocess_identity_probe.py:15` is illustrative prose inside a
+# docstring, not a call site. KNOWN-INERT:
+# `bindings/_mojolearn_rf.mojo:472` still carries a fourth spelling of
+# 16 on the predict path, inert because predict reads the fitted
+# forest's trees, not these knobs. UNVERIFIED, RUN OWED (the flip was
+# applied from a read): rebuild `_mojolearn_rf` on all tiers, then
+# `python -m pytest bindings/mojolearn/tests/ -k rf` and
+# `bindings/macos/smoke.py` on all tiers; the E2 RF identity cells
+# re-run at the next rented leg, since unspecified-depth fits now grow
+# deeper.
+# The other three constants below WERE re-read against the pin in the
+# same pass and are correct: `randomforest_common.pyx:319` is
+# `n_bins=128`, `:324` is `max_batch_size=4096`, `:326` is `n_streams=4`.
+# `max_depth=None` -> 2147483647 is `_INT32_MAX` in bindings/trees_public_forest_door.mojo `_rf_base`.
+_CUML_DEFAULT_N_BINS = 128
+_CUML_DEFAULT_N_STREAMS = 4
+_CUML_DEFAULT_MAX_BATCH = 4096
+
+# DEVIATION 407 (2026-08-23, RF lane): the split criterion crosses the
+# boundary as cuML's `CRITERION` enumerator (`algo_helper.h:10-18`, the
+# same integers `ensemble/decisiontree/decisiontree.mojo` declares: GINI 0,
+# ENTROPY 1, MSE 2, POISSON 4, GAMMA 5, INVERSE_GAUSSIAN 6). The names are
+# sklearn's where sklearn has one and cuML's otherwise, mapped the way
+# `randomforest_common.pyx:104-120` maps cuML's own strings; `log_loss` is
+# sklearn's second spelling of entropy and `mse` is cuML's spelling of
+# squared_error. The binding refuses by name any enumerator its objective
+# has no arm for (`bindings/_mojolearn_rf.mojo::_check_criterion`), so a
+# wrong code cannot fit a silent forest of stumps.
+_CLS_CRITERIA = {"gini": 0, "entropy": 1, "log_loss": 1}
+_REG_CRITERIA = {
+    "squared_error": 2, "mse": 2,
+    "poisson": 4, "gamma": 5, "inverse_gaussian": 6,
+}
+# sklearn names the engine enumerates but has no arm for. MAE is value 3
+# of their enum and refused by `DecisionTreeParams.check()`
+# (`ensemble/decisiontree/decisiontree.mojo:286-291`, after
+# `decisiontree.cu:28` and `randomforest_common.pyx:147-151`);
+# friedman_mse has no cuML counterpart at all.
+_UNSUPPORTED_CRITERIA = {
+    "absolute_error": "cuML enumerates MAE (algo_helper.h:14) and refuses"
+                      " it (decisiontree.cu:28); the implementation keeps that refuse"
+                      " at ensemble/decisiontree/decisiontree.mojo:286.",
+    "mae": "cuML enumerates MAE (algo_helper.h:14) and refuses it"
+           " (decisiontree.cu:28); the implementation keeps that refuse at"
+           " ensemble/decisiontree/decisiontree.mojo:286.",
+    "friedman_mse": "no cuML counterpart; RegressionObjectiveFunction"
+                    ".GainPerSplit (ensemble/decisiontree/batched_levelalgo"
+                    "/objectives.mojo:1252-1261) has no arm for it.",
+}
+
+
+# DEVIATION 408 (2026-09-01, RF lane). SKLEARN'S LEAF BUDGET IS REFUSED
+# RATHER THAN ALIASED.
+# WHAT WAS HERE: `max_leaves=(-1 if max_leaf_nodes is None else
+# int(max_leaf_nodes))`, a straight rename of one parameter onto another.
+# WHY THAT IS WRONG: sklearn's `max_leaf_nodes=k` is a GROWTH ORDER, not a
+# bound. `tree/_classes.py:446-447` reads "Use BestFirst if max_leaf_nodes
+# given; use DepthFirst otherwise" and constructs `BestFirstTreeBuilder`,
+# which expands the frontier node with the largest impurity improvement
+# until exactly k leaves exist. cuML's `max_leaves` bounds a LEVEL-ORDER
+# grower and reorders nothing: `NodeQueue::Pop` takes from the FRONT of a
+# FIFO and `Push` appends to the BACK (`builder.cuh:70-78`, `:117`,
+# matched at `ensemble/decisiontree/batched_levelalgo/builder.mojo`),
+# and the budget is spent by whichever nodes that order reaches first --
+# tested in `IsExpandable` (`builder.cuh:82-88`) and again inside `Push`
+# (`:101`). Same k, different tree, no error and no warning.
+# HOW LONG IT STOOD: the E2 cell `rf_clf_maxleaf` has scored IDENTICAL
+# (388 stages) in every recorded round on every column, which certifies
+# that the aliased answer is REPRODUCIBLE and says nothing about whether it
+# is the answer that was asked for.
+# THE FIX IS AT THIS BOUNDARY, not in the builder: cuML's knob is now
+# carried under cuML's own name (`max_leaves=`, slot 5, unchanged), and
+# sklearn's spelling is refused by name with a pointer at the surface that
+# does implement it.
+_MAX_LEAF_NODES_WHY = (
+    "sklearn's max_leaf_nodes=k is BEST-FIRST GROWTH to exactly k leaves"
+    " (tree/_classes.py:446-447 swaps in BestFirstTreeBuilder the moment"
+    " the value is not None), and ensemble/ has no best-first grower."
+    " cuML's nearest knob, max_leaves, is a CAP on a LEVEL-ORDER grower"
+    " that reorders nothing -- NodeQueue pops from the front of a FIFO and"
+    " pushes to the back (builder.cuh:70-78, :117) and the budget is spent"
+    " by whichever nodes that order reaches first (:82-88, :101) -- so the"
+    " same k gives a DIFFERENT TREE. This surface aliased one onto the"
+    " other until 2026-09-01 and returned that different tree without"
+    " saying so. Pass max_leaves= for cuML's cap, which these classes now"
+    " carry under its own name, or use mojolearn.ExtraTreesClassifier /"
+    " ExtraTreesRegressor, whose max_leaf_nodes IS sklearn's best-first"
+    " budget (extratrees/, DEVIATION BLOCKS 466 to 469)."
+)
+
+
+# The constructor checks and the native configuration they derive are the
+# forests' native owner's (bindings/trees_public_forest_door.mojo: `_refuse`
+# via xtrees/trees_forest_run.mojo, `_criterion_code`, `_min_weight_fraction`,
+# `_max_leaves_slot`, `_rf_base`, `_rf_derive`; `_max_features_fraction` at
+# fit). They run at fit on the stored parameters, which the native
+# constructor (bindings/trees_constructor_native_pack.mojo) stores as given.
+# Lane py-trees (2026-11-14) deleted the Python copies of those checks here.
+
+
+class _RandomForestBase(_ForestProtocol, _NumericModeMixin):
+    #: This family's binding, for `NumericModeMixin._bind`.
+    _BINDING = "_mojolearn_rf"
+    #: This class takes `device=`: the check builds its other side as the same
+    #: estimator on the other device, in this process (`_check_both.on_device`).
+    _mojolearn_device = True
+    vendor_used = _native_trees_bridge.device_vendor_used
+    save = _ForestArchive.save
+    load = vars(_ForestArchive)["load"]
+
+    def _fit_with_tree_start(self, X, y, tree_start=None, *, feature_importances=False,
+                             sample_weight=None):
+        """`fit` of the trees from global tree ID `tree_start` on (a shard of
+        a multi-device forest)."""
+        return _TREES(self, "trees_public_forest_fit", (X, y, sample_weight, feature_importances, tree_start),
+                      _TREES_CONTEXT)
+
+
+#: The saved formats `load` reads, and the save schema of every forest
+#: class saved in this format (bindings/archive_schema_native_door.mojo): the
+#: members, dtypes and refusals the 0.8.55 Python `save` wrote.
+_MODEL_FORMATS = (_MODEL_FORMAT, _MODEL_FORMAT + "-parallel-groves-1")
+_SAVE_SCHEMA = (
+    _native_archive_bridge.fitted("_offsets"),
+    ("format", "format", _MODEL_FORMAT),
+    ("estimator", "estimator"),
+    # The member is the constant the format has always held: `device` is a
+    # constructor parameter, not model state (equal models, equal files).
+    ("format", "device", "gpu"),
+    ("array", "offsets", "_offsets"),
+    ("array", "colid", "_colid"),
+    ("array", "quesval", "_quesval"),
+    ("array", "left_child", "_left_child"),
+    ("array", "leaves", "_leaves"),
+    ("i8", "meta", (("int", "n_features_in_"), ("int", "_n_trees"), ("int", "_num_outputs"))),
+    ("classes", "classes", "classes_"),
+    ("forest_engine", _MODEL_FORMAT),
+)
+# `save` runs core/native_archive_writer.mojo `native_archive_forest_members` (the steps above are its record).
+_native_archive_bridge.register(_RandomForestBase, _MODEL_FORMATS, _SAVE_SCHEMA, native="forest")
+# `digest_`: the save schema's members, written once in _digest_fields so the
+# CPU twin HostForest is hashed by the same steps (fx-audit 32).
+from . import _digest_fields  # noqa: E402
+_digest_fields.schema(_RandomForestBase, _digest_fields.forest_steps(_MODEL_FORMAT, ("forest_engine", _MODEL_FORMAT)))
+
+
+# Maintainer notes (moved from the docstring): criteria cross as cuML's
+# CRITERION enumerator (DEVIATION 407). `predict` argmaxes exactly as
+# `RandomForest::predict` (`randomforest.cuh:417-427`). Entropy's `log` is
+# DEVIATION 113/406's: it runs in both numeric modes and is bit-comparable to
+# cuML's in neither. `max_depth=None` matches cuML >= v26.08.00; this surface
+# substituted 16 until 2026-09-01 (DEVIATION 409, closed by aligning).
+# `max_leaf_nodes` is refused by name (DEVIATION 408, see _MAX_LEAF_NODES_WHY).
+@_forest_estimator("classifier")
+class RandomForestClassifier(_RandomForestBase):
+    """Random forest classifier with cuML's defaults.
+
+    An ensemble of bootstrapped decision trees whose split thresholds are
+    searched over at most `n_bins` per-feature quantiles, as in cuML, rather
+    than scikit-learn's exact thresholds. Defaults follow cuML. Every
+    scikit-learn-shaped parameter is either honoured or refused by name with
+    `NotImplementedError`; none is accepted and ignored.
+
+    `X` is converted to float32; NaN or infinity in `X` raises `ValueError`.
+    `y` may hold numbers or strings; NaN labels are refused. The fit is
+    reproducible from `random_state`, and `random_state=None` means seed 0
+    (deterministic), unlike scikit-learn. Supports the `fast`
+    and `identical` numeric modes through `numeric_mode`.
+
+    Parameters
+    ----------
+    n_estimators : int, default 100
+        Number of trees.
+    criterion : {'gini', 'entropy', 'log_loss'}, default 'gini'
+        Split criterion; 'log_loss' is a second spelling of 'entropy'.
+    max_depth : int or None, default None
+        Maximum tree depth. None means unlimited, as in cuML and scikit-learn.
+    min_samples_split : int, default 2
+        Minimum rows needed to split a node.
+    min_samples_leaf : int, default 1
+        Minimum rows in a leaf.
+    min_weight_fraction_leaf : float, default 0.0
+        Minimum fraction of the total sample weight (of all rows when no
+        weights are given) required in each leaf, in [0.0, 0.5].
+    max_features : {'sqrt', 'log2'}, int, float or None, default 'sqrt'
+        Features considered per split: a name, a count in [1, n_features],
+        a fraction in (0, 1], or None for all features.
+    max_leaf_nodes : None, default None
+        Refused by name: scikit-learn's best-first growth to exactly k leaves
+        is not available here. Use `max_leaves` for cuML's level-order leaf
+        cap, or `mojolearn.ExtraTreesClassifier`, whose `max_leaf_nodes` is
+        scikit-learn's.
+    min_impurity_decrease : float, default 0.0
+        Minimum impurity decrease required to split.
+    bootstrap : bool, default True
+        Sample rows with replacement for each tree.
+    oob_score : bool, default False
+        Compute the out-of-bag score during `fit`; requires
+        `bootstrap=True`. Callable scorers are not supported.
+    n_jobs : None, default None
+        Only None is accepted.
+    random_state : int or None, default None
+        Seed; None means 0.
+    verbose : int, default 0
+        Only 0 is accepted.
+    warm_start : bool, default False
+        Only False is accepted; there is no incremental fit.
+    class_weight : dict, 'balanced' or None, default None
+        Per-class weights. 'balanced_subsample' is not supported.
+    ccp_alpha : float, default 0.0
+        Only 0.0 is accepted; cost-complexity pruning is not implemented.
+    max_samples : float or None, default None
+        Fraction of rows drawn per tree, in (0, 1]. None means all rows.
+    monotonic_cst : None, default None
+        Only None is accepted.
+    max_leaves : int, default -1
+        cuML's leaf cap on a level-order grower; -1 (or None) means
+        unlimited. This is not scikit-learn's `max_leaf_nodes`.
+    n_bins : int, default 128
+        Number of per-feature quantile bins searched for splits.
+    n_streams : int, default 4
+        cuML's stream count parameter.
+    max_batch_size : int, default 4096
+        cuML's node batch size for the tree builder.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the model is fitted and predicts. None uses this
+        installation's device, 'cpu' runs on the CPU and 'gpu' requires a
+        GPU installation. Other values raise `ValueError`.
+    inference_engine : {'auto', 'sequential', 'parallel_groves'}, default 'auto'
+        How `predict` reduces over trees. 'auto' uses 'parallel_groves' in
+        `fast` mode and 'sequential' otherwise.
+    numeric_mode : {'fast', 'identical'} or None, default None
+        Numeric mode for this estimator; None uses the package default.
+
+    Attributes
+    ----------
+    classes_ : list
+        Class labels in sorted order (numbers by value, strings by code
+        point).
+    n_classes_ : int
+        Number of classes.
+    inference_engine_ : str
+        The inference engine `predict` runs: 'sequential' or
+        'parallel_groves' ('auto' resolved for the fitted numeric mode).
+    n_features_in_ : int
+        Number of features seen in `fit`.
+    oob_score_ : float
+        Out-of-bag score; present when `oob_score=True`.
+    oob_decision_function_ : Array
+        Out-of-bag class probabilities, `(n_samples, n_classes)` float64;
+        present when `oob_score=True`.
+    feature_importances_ : Array
+        Impurity importances, float32; present when `fit` was called with
+        `feature_importances=True`.
+    fit_loop_ : tuple of (int, float)
+        The number of trees the last fit built and the time in milliseconds
+        its tree-building loop took, from the start of the first tree to the
+        end of the last.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> rng = np.random.default_rng(0)
+    >>> X = rng.random((1000, 8), dtype=np.float32)
+    >>> y = (X[:, 0] > 0.5).astype(np.int64)
+    >>> model = mojolearn.RandomForestClassifier(n_estimators=50).fit(X, y)
+    >>> proba = model.predict_proba(X)
+    """
+    # The member ABI mark (core/member_abi.mojo, family 14 MEMBER_FAMILY_FOREST): fit and predict run native
+    # inside a meta-estimator (ensemble/forest_member.mojo).
+    _mojolearn_member = (14, 0)
+    predict = _ForestClassifierPredict.predict
+
+    def __init__(
+        self,
+        n_estimators=100,
+        *,
+        criterion="gini",
+        max_depth=None,
+        min_samples_split=2,
+        min_samples_leaf=1,
+        min_weight_fraction_leaf=0.0,
+        max_features="sqrt",
+        max_leaf_nodes=None,
+        min_impurity_decrease=0.0,
+        bootstrap=True,
+        oob_score=False,
+        n_jobs=None,
+        random_state=None,
+        verbose=0,
+        warm_start=False,
+        class_weight=None,
+        ccp_alpha=0.0,
+        max_samples=None,
+        monotonic_cst=None,
+        max_leaves=-1,
+        n_bins=_CUML_DEFAULT_N_BINS,
+        n_streams=_CUML_DEFAULT_N_STREAMS,
+        max_batch_size=_CUML_DEFAULT_MAX_BATCH,
+        device=None,
+        inference_engine="auto",
+    ):
+        # Signature only: `forest_estimator` installs the native constructor
+        # (parameters stored as given), and the checks run at fit.
+        pass
+
+    def fit(self, X, y, sample_weight=None, *, feature_importances=False):
+        """Fit the forest.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Training data, converted to float32.
+        y : array-like of shape (n_samples,)
+            Targets.
+        sample_weight : array-like of shape (n_samples,), default None
+            Per-row weights, non-negative and not all zero. Multiplied into the
+            ``class_weight`` row weights.
+        feature_importances : bool, default False
+            Also compute `feature_importances_` during this fit.
+
+        Returns
+        -------
+        self
+        """
+        return _TREES(self, "trees_public_forest_fit", (X, y, sample_weight, feature_importances, None), _TREES_CONTEXT)
+
+    def predict_proba(self, X):
+        """Class probabilities: the per-class vote fractions over the trees.
+
+        Returns
+        -------
+        Array of shape (n_samples, n_classes), float32
+            Columns in `classes_` order.
+        """
+        return _TREES(self, "trees_public_forest_proba", (X,), _TREES_CONTEXT)
+
+
+# Maintainer notes (moved from the docstring): the regression criteria are
+# the four arms of cuML's `GainPerSplit` (`objectives.cuh:331-338`);
+# 'absolute_error'/'mae' and 'friedman_mse' are refused (DEVIATION 407).
+# The three deviance criteria return `-max()` for a non-positive label sum
+# (`objectives.cuh:251-253`, `:279-281`, `:306-308`), so cuML silently fits
+# stumps; `fit` refuses instead. `max_features=1.0` is cuML's regressor
+# default (`randomforestregressor.py:162`). `max_depth=None` since
+# 2026-09-01 (DEVIATION 409); `max_leaf_nodes` refused (DEVIATION 408).
+@_forest_estimator("regressor")
+class RandomForestRegressor(_RandomForestBase):
+    """Random forest regressor with cuML's defaults.
+
+    An ensemble of bootstrapped regression trees whose split thresholds are
+    searched over at most `n_bins` per-feature quantiles, as in cuML, rather
+    than scikit-learn's exact thresholds. Defaults follow cuML, including
+    `max_features=1.0`. Every scikit-learn-shaped parameter is either
+    honoured or refused by name with `NotImplementedError`.
+
+    `X` and `y` are converted to float32; NaN or infinity in `X` raises
+    `ValueError`. `random_state=None` means seed 0 (deterministic), unlike
+    scikit-learn. Supports the `fast` and `identical`
+    numeric modes through `numeric_mode`.
+
+    Parameters
+    ----------
+    n_estimators : int, default 100
+        Number of trees.
+    criterion : {'squared_error', 'mse', 'poisson', 'gamma', 'inverse_gaussian'}, default 'squared_error'
+        Split criterion; 'mse' is cuML's spelling of 'squared_error'.
+        'poisson' requires finite `y >= 0` with at least one positive value;
+        'gamma' and 'inverse_gaussian' require finite `y > 0`; otherwise
+        `fit` raises `ValueError`. 'absolute_error', 'mae' and
+        'friedman_mse' raise `NotImplementedError`.
+    max_depth : int or None, default None
+        Maximum tree depth. None means unlimited.
+    min_samples_split : int, default 2
+        Minimum rows needed to split a node.
+    min_samples_leaf : int, default 1
+        Minimum rows in a leaf.
+    min_weight_fraction_leaf : float, default 0.0
+        Minimum fraction of the total sample weight (of all rows when no
+        weights are given) required in each leaf, in [0.0, 0.5].
+    max_features : {'sqrt', 'log2'}, int, float or None, default 1.0
+        Features considered per split: a name, a count, a fraction in
+        (0, 1], or None for all features.
+    max_leaf_nodes : None, default None
+        Refused by name. Use `max_leaves` for cuML's level-order leaf cap, or
+        `mojolearn.ExtraTreesRegressor`, whose `max_leaf_nodes` is
+        scikit-learn's best-first budget.
+    min_impurity_decrease : float, default 0.0
+        Minimum impurity decrease required to split.
+    bootstrap : bool, default True
+        Sample rows with replacement for each tree.
+    oob_score : bool, default False
+        Compute the out-of-bag score during `fit`; requires `bootstrap=True`.
+    n_jobs : None, default None
+        Only None is accepted.
+    random_state : int or None, default None
+        Seed; None means 0.
+    verbose : int, default 0
+        Only 0 is accepted.
+    warm_start : bool, default False
+        Only False is accepted.
+    ccp_alpha : float, default 0.0
+        Only 0.0 is accepted.
+    max_samples : float or None, default None
+        Fraction of rows drawn per tree, in (0, 1]. None means all rows.
+    monotonic_cst : None, default None
+        Only None is accepted.
+    max_leaves : int, default -1
+        cuML's leaf cap on a level-order grower; -1 (or None) means
+        unlimited.
+    n_bins : int, default 128
+        Number of per-feature quantile bins searched for splits.
+    n_streams : int, default 4
+        cuML's stream count parameter.
+    max_batch_size : int, default 4096
+        cuML's node batch size for the tree builder.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the model is fitted and predicts. None uses this
+        installation's device, 'cpu' runs on the CPU and 'gpu' requires a
+        GPU installation. Other values raise `ValueError`.
+    inference_engine : {'auto', 'sequential', 'parallel_groves'}, default 'auto'
+        How `predict` reduces over trees. 'auto' uses 'parallel_groves' in
+        `fast` mode and 'sequential' otherwise.
+    numeric_mode : {'fast', 'identical'} or None, default None
+        Numeric mode for this estimator; None uses the package default.
+
+    Attributes
+    ----------
+    inference_engine_ : str
+        The inference engine `predict` runs: 'sequential' or
+        'parallel_groves' ('auto' resolved for the fitted numeric mode).
+    n_features_in_ : int
+        Number of features seen in `fit`.
+    oob_score_ : float
+        Out-of-bag score; present when `oob_score=True`.
+    oob_prediction_ : Array
+        Out-of-bag predictions, float64; present when `oob_score=True`.
+    feature_importances_ : Array
+        Impurity importances, float32; present when `fit` was called with
+        `feature_importances=True`.
+    fit_loop_ : tuple of (int, float)
+        The number of trees the last fit built and the time in milliseconds
+        its tree-building loop took, from the start of the first tree to the
+        end of the last.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> rng = np.random.default_rng(0)
+    >>> X = rng.random((1000, 8), dtype=np.float32)
+    >>> y = X[:, 0] * 2.0 + X[:, 1]
+    >>> model = mojolearn.RandomForestRegressor(n_estimators=50).fit(X, y)
+    >>> pred = model.predict(X)
+    """
+    # The member ABI mark (core/member_abi.mojo, family 14 MEMBER_FAMILY_FOREST): fit and predict run native
+    # inside a meta-estimator (ensemble/forest_member.mojo).
+    _mojolearn_member = (14, 1)
+
+    def __init__(
+        self,
+        n_estimators=100,
+        *,
+        criterion="squared_error",
+        max_depth=None,
+        min_samples_split=2,
+        min_samples_leaf=1,
+        min_weight_fraction_leaf=0.0,
+        max_features=1.0,
+        max_leaf_nodes=None,
+        min_impurity_decrease=0.0,
+        bootstrap=True,
+        oob_score=False,
+        n_jobs=None,
+        random_state=None,
+        verbose=0,
+        warm_start=False,
+        ccp_alpha=0.0,
+        max_samples=None,
+        monotonic_cst=None,
+        max_leaves=-1,
+        n_bins=_CUML_DEFAULT_N_BINS,
+        n_streams=_CUML_DEFAULT_N_STREAMS,
+        max_batch_size=_CUML_DEFAULT_MAX_BATCH,
+        device=None,
+        inference_engine="auto",
+    ):
+        # Signature only: `forest_estimator` installs the native constructor
+        # (parameters stored as given), and the checks run at fit.
+        pass
+
+    def fit(self, X, y, sample_weight=None, *, feature_importances=False):
+        """Fit the forest.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Training data, converted to float32.
+        y : array-like of shape (n_samples,)
+            Targets.
+        sample_weight : array-like of shape (n_samples,), default None
+            Per-row weights, non-negative and not all zero.
+        feature_importances : bool, default False
+            Also compute `feature_importances_` during this fit.
+
+        Returns
+        -------
+        self
+        """
+        return _TREES(self, "trees_public_forest_fit", (X, y, sample_weight, feature_importances, None), _TREES_CONTEXT)
+
+    def predict(self, X):
+        """Predicted values: the mean of the trees' predictions.
+
+        Returns
+        -------
+        ndarray of shape (n_samples,), float32
+            A NumPy array when NumPy is installed, else a `mojolearn.Array`.
+        """
+        return _TREES(self, "trees_public_forest_predict", (X,), _TREES_CONTEXT)
+
+
+# The forests' native owner (bindings/trees_public_forest_door.mojo) reads these
+# fixed tables: the criterion names, the refusal texts and the deviance
+# criterion codes whose targets it checks.
+_RF_TABLES = dict(
+    cls_criteria=_CLS_CRITERIA, reg_criteria=_REG_CRITERIA, unsupported=_UNSUPPORTED_CRITERIA,
+    max_leaf_nodes_why=_MAX_LEAF_NODES_WHY, poisson=_REG_CRITERIA["poisson"],
+    gamma=_REG_CRITERIA["gamma"], inverse_gaussian=_REG_CRITERIA["inverse_gaussian"],
+)
+_native_trees_bridge.register(RandomForestClassifier, "rf_classifier", trees_rf_tables=_RF_TABLES)
+_native_trees_bridge.register(RandomForestRegressor, "rf_regressor", trees_rf_tables=_RF_TABLES)

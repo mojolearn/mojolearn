@@ -375,7 +375,7 @@ def log_loss_binding(
 # bodies moved unchanged) deleted 2026-12-04 by lane FW-MS wave 6; code recoverable at e8c4873f16.
 # Restore: git show e8c4873f16:bindings/_mojolearn_metrics_host.mojo
 # Audit AMS (wave 6): the host `confusion_matrix` export is registered again below, because a caller still reads it
-# by name (python/mojolearn/tests/test_cpu_training_e2.py `_METRICS_THREADS_CODE`, the host thread-count check). It
+# by name (bindings/mojolearn/tests/test_cpu_training_e2.py `_METRICS_THREADS_CODE`, the host thread-count check). It
 # is the old export's UNPACK and words over the one moved body (`metrics_confusion_host_run`); the door still calls
 # the table. `precision_recall_fscore` has no remaining by-name reader and stays deleted.
 

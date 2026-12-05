@@ -11,7 +11,7 @@ spec.loader.exec_module(check)
 
 
 def manifest(tmp_path, rows):
-    p = tmp_path/'python/mojolearn/host_surface.py'
+    p = tmp_path/'bindings/mojolearn/host_surface.py'
     p.parent.mkdir(parents=True)
     p.write_text('LANE_NOT_APPLICABLE = "NOT APPLICABLE"\n'
                  'def lane_exposure(lanes, device_class):\n'

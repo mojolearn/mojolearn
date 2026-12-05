@@ -347,7 +347,7 @@ def changed_races(plan_ids, board, since, head="HEAD", cache_dir=None, root=ROOT
     cache = cache_dir or str(Path.home() / "mojolearn-evidence" / "targeted" / "facts-cache")
     scripts, files, closures = closure_change(since, head_sha, cache, root)
     files = set(files)
-    pkg = root / "python" / "mojolearn"
+    pkg = root / "bindings" / "mojolearn"
     lazy = lazy_names(pkg)
     races = (board or {}).get("races") or {}
     out, why_uncertain, mod_cache = {}, {}, {}

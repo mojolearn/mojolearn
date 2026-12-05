@@ -35,7 +35,7 @@ never from a hand-kept list:
     python3 tools/verify_coverage_audit.py --base fc8d425fb --json ~/mojolearn-evidence/verify-coverage-20261021/audit.json
     python3 tools/verify_coverage_audit.py --from-json <audit.json> --markdown plan VERIFY_COVERAGE_20261021 (git history)
 
-Out of scope by design: the Torch and MAX adapters (adapters/, python/mojolearn/adapters/, the
+Out of scope by design: the Torch and MAX adapters (adapters/, bindings/mojolearn/adapters/, the
 wheels' _adapters/) are the SAME API in another format: front-ends over the kernels the Python API
 calls, computing nothing of their own. They get NO identity lanes, NO verifier rows and NO sabotage
 arms (Andrew, 2026-10-24; AGENTS.md "Framework adapters are the same API in another format"). Their
@@ -64,8 +64,8 @@ SAB_RE = re.compile(r"MOJOLEARN_[A-Z0-9_]*SABOTAGE[A-Z0-9_]*")
 #: The framework adapters' Python package. An entry whose only Python callers
 #: live here is the adapters' own: no identity lane, verifier row or sabotage
 #: arm (Andrew, 2026-10-24; the module docstring's "Out of scope by design").
-ADAPTER_PACKAGE = "python/mojolearn/adapters/"
-ADAPTER_ONLY = ("adapter only: its only Python callers are the framework adapters (python/mojolearn/adapters/), "
+ADAPTER_PACKAGE = "bindings/mojolearn/adapters/"
+ADAPTER_ONLY = ("adapter only: its only Python callers are the framework adapters (bindings/mojolearn/adapters/), "
                 "the same API in another format, qualified by the installed-wheel adapter smoke, never by a lane "
                 "(AGENTS.md, Andrew 2026-10-24)")
 IDENT_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -215,7 +215,7 @@ def native_rows(ls, base, reach, whole_surface=False):
     # they call is the adapters' (ADAPTER_ONLY), never a GAP (AGENTS.md
     # "Framework adapters are the same API in another format").
     adapter_words = defaultdict(int)
-    for p in git("ls-files", "python/mojolearn").split():
+    for p in git("ls-files", "bindings/mojolearn").split():
         base_name = os.path.basename(p)
         if p.endswith(".py") and "/tests/" not in p and base_name != "host_surface.py" \
                 and not base_name.startswith("_surface_"):
@@ -373,8 +373,8 @@ def closure(graph, roots, ls):
 def changed_python_lines(base):
     out = defaultdict(set)
     path = None
-    for line in git("diff", "-U0", f"{base}..HEAD", "--", "python/mojolearn/*.py",
-                    "python/mojolearn/**/*.py").splitlines():
+    for line in git("diff", "-U0", f"{base}..HEAD", "--", "bindings/mojolearn/*.py",
+                    "bindings/mojolearn/**/*.py").splitlines():
         if line.startswith("+++ "):
             p = line[4:].strip()
             path = p[2:] if p.startswith("b/") else None
@@ -1065,7 +1065,7 @@ def owner_reach(ls, reach):
     for src in git("ls-files", "bindings/*.mojo", "bindings/**/*.mojo").split():
         exports |= set(registrations(ls._read(src)))
     methods = set()
-    for path in git("ls-files", "python/mojolearn").split():
+    for path in git("ls-files", "bindings/mojolearn").split():
         if not path.endswith(".py") or "/tests/" in path:
             continue
         try:
@@ -1284,7 +1284,7 @@ def endpoint_rows(walker, reach):
     supplemental = defaultdict(set)
     from light_verifier_reference import load
     for module in load('_verification_sources').SUPPLEMENTAL_CHECKS:
-        path = os.path.join(ROOT, 'python', 'mojolearn', module + '.py')
+        path = os.path.join(ROOT, 'bindings', 'mojolearn', module + '.py')
         if not os.path.isfile(path):
             continue
         tree = ast.parse(open(path).read())
@@ -1372,7 +1372,7 @@ def native_status_by_entry(nat):
 
 def recorded_lanes():
     try:
-        table = json.load(open(os.path.join(ROOT, "python/mojolearn/verify_reference/table.json")))
+        table = json.load(open(os.path.join(ROOT, "bindings/mojolearn/verify_reference/table.json")))
     except OSError:
         return set()
     out = set()
@@ -1603,7 +1603,7 @@ ANNOTATIONS = {
                  "mamba3_session_step")},
     # The Samba rows (neural_rng, lr_schedule_exact) lost their one caller with SambaStack (2026-12-01). The
     # neural random stream's draws go through primitive operation 6 (lane nn-tr-generator);
-    # the `neural_rng` entry stays the test oracle of python/mojolearn/tests/test_generator_draw_native.py.
+    # the `neural_rng` entry stays the test oracle of bindings/mojolearn/tests/test_generator_draw_native.py.
     # samba_head_loss, optimizer_maximize_dev and optimizer_resident_step_io were deleted with their
     # registrations (lane p090n-sambafix, 2026-12-01).
     **{e: ("n/a", [], _SAMBA_GONE)
@@ -2192,7 +2192,7 @@ ANNOTATIONS.update({
         "lane constructs KMeans(n_clusters=8, random_state=3) and digests its fit, and " + _NATIVE_PARAMS),
     "array_native_call": (
         "covered", ["kmeans", "public-set-params"],
-        "every public mojolearn.Array operation (python/mojolearn/_array.py) is one call of this entry; "
+        "every public mojolearn.Array operation (bindings/mojolearn/_array.py) is one call of this entry; "
         "identity_break._h digests each lane's outputs through numpy.asarray (the Array buffer/interface "
         "operations), and the kmeans lane's cluster_centers_/labels_ are Arrays"),
     "params_setter_native_call": (
@@ -2702,7 +2702,7 @@ def render_markdown(audit, path):
           "(`MOJOLEARN_VENDOR=cpu`) for the columns whose bindings were rebuilt, then the patch reverted and its "
           "builds removed and the lanes run again. A lane is caught when a column it runs on MOVED or REFUSED "
           "against the clean run of the same lanes; the sabotaged cells are also judged against "
-          "`python/mojolearn/verify_reference/table.json` (OWED: a new lane with no reference yet, judged "
+          "`bindings/mojolearn/verify_reference/table.json` (OWED: a new lane with no reference yet, judged "
           "against the clean run only; IDENTICAL: a column the fault does not reach while the other column "
           "moved). Every REFUSED cell is the fault tripping one of the library's own checks. "
           "Since 2026-11-24 an arm runs in one identity_break process with `--side both` (the CPU side through "
@@ -2858,7 +2858,7 @@ def main(argv=None):
                      lane_inventory=sorted(reach), native=native, python=py)
         audit['endpoints'] = endpoint_rows(walker, reach)
         audit["reference_evidence"] = reference_snapshot(
-            os.path.join(ROOT, "python/mojolearn/verify_reference/table.json"), audit_lanes(audit))
+            os.path.join(ROOT, "bindings/mojolearn/verify_reference/table.json"), audit_lanes(audit))
         # Compatibility field: scoped retained metadata, never full admission.
         audit["recorded"] = sorted(lane for lane, item in audit["reference_evidence"]["lanes"].items()
                                    if item["status"] == "RETAINED")

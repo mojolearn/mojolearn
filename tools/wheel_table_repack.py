@@ -27,7 +27,7 @@ THE IDENTITY LEDGER, THE TRAINING COLUMNS AND THE K-MEANS CARD (lane verify-ship
 `mojolearn/identity_columns/<record>/<class>.json` (the release's training GPU columns, tools/identity_ledger.py) and
 `mojolearn/reference_cards/<name>.card` (the card tools/admit_public_references.py admits); the ledger is a
 verify_reference JSON like the others. Whenever the table or the ledger is replaced, the output's ledger must cover
-its table (python/mojolearn/_verify_ledger.py `check`, the one `verify` applies): a table the ledger does not name
+its table (bindings/mojolearn/_verify_ledger.py `check`, the one `verify` applies): a table the ledger does not name
 record for record is refused, nothing is written.
 Nothing here builds, installs or runs a lane. Tests: tools/test_wheel_table_repack.py.
 """
@@ -117,11 +117,11 @@ def sha256(data):
 
 
 def ledger_problems(wheel):
-    """Why WHEEL's ledger does not cover its table ([] when it does), by python/mojolearn/_verify_ledger.py of this
+    """Why WHEEL's ledger does not cover its table ([] when it does), by bindings/mojolearn/_verify_ledger.py of this
     checkout, loaded by path."""
     import importlib.util
     import tempfile
-    spec = importlib.util.spec_from_file_location("_repack_ledger", str(ROOT / "python" / "mojolearn" / "_verify_ledger.py"))
+    spec = importlib.util.spec_from_file_location("_repack_ledger", str(ROOT / "bindings" / "mojolearn" / "_verify_ledger.py"))
     L = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(L)
     with zipfile.ZipFile(wheel) as z:

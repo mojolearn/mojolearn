@@ -105,7 +105,7 @@ def _construct(fields: PythonObject, args: PythonObject, context: PythonObject) 
     # release were by-name exports called with boxed Python values). The load, texts, predict, contributions and the
     # owner's release run through it; TreeExplainer over this model reads the key (state[10]). Refused, in the
     # boosting doors' words, on an image without one (every x_trees image of this tree records one at import,
-    # python/mojolearn/_native_trees_bridge.py).
+    # bindings/mojolearn/_native_trees_bridge.py).
     var glue_key = trees_glue_key(table)
     if glue_key is None:
         raise Error("ImportError: mojolearn: the x_trees binding publishes no native entry table")

@@ -338,7 +338,7 @@ def test_retained_build_uses_canonical_script_and_portable_flags(tmp_path):
     assert env["MOJOLEARN_NUMERIC_MODE"] == "identical"
     assert env["MOJOLEARN_TARGET_COLUMN"] == "amd"
     assert env["MOJOLEARN_GPU_ARCHS"] == "gfx942"
-    assert out == tmp_path / "python/mojolearn/identical/_mojolearn_gbdt.so"
+    assert out == tmp_path / "bindings/mojolearn/identical/_mojolearn_gbdt.so"
 
 
 def test_retained_source_archive_contains_actual_bytes(tmp_path, monkeypatch):

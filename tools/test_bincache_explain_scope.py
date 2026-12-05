@@ -43,7 +43,7 @@ def test_a_resolved_legacy_key_reports_its_closure_scope(tmp_path):
     repo = make_repo(tmp_path / "repo").resolve()
     rc, lines = explain([str(repo / "bindings/build_fake.sh")],
                         clean_env(MOJOLEARN_BINCACHE_KEY_RULE="v1", MOJOLEARN_BINCACHE_DIR=str(tmp_path / "c"),
-                                  MOJOLEARN_BINCACHE_OUTPUTS="python/mojolearn/identical/_mojolearn_fake.so"))
+                                  MOJOLEARN_BINCACHE_OUTPUTS="bindings/mojolearn/identical/_mojolearn_fake.so"))
     legacy = next(l for l in lines if l.startswith("legacy key:"))
     assert "scope=closure" in legacy and "widened" not in legacy
 
@@ -62,7 +62,7 @@ def test_since_prints_the_groups_each_changed_file_invalidates(tmp_path):
     with mock.patch.object(bc, "invalidations", inv):
         rc, lines = explain(["--since", "HEAD", str(repo / "bindings/build_fake.sh")],
                             clean_env(MOJOLEARN_BINCACHE_DIR=str(tmp_path / "c"),
-                                      MOJOLEARN_BINCACHE_OUTPUTS="python/mojolearn/identical/_mojolearn_fake.so"))
+                                      MOJOLEARN_BINCACHE_OUTPUTS="bindings/mojolearn/identical/_mojolearn_fake.so"))
     assert rc == 0
     assert "core/a.mojo invalidates these 2 groups: linux/identical/_mojolearn_native, " \
            "darwin/identical/_mojolearn_native" in lines

@@ -74,7 +74,7 @@ def box_fields(tree, group, env=None, gpu=ARCH, kind="gpu"):
     merged plan, as the box does."""
     environ = dict(ROUTE_ENV, MOJOLEARN_NUMERIC_MODE="identical", MOJOLEARN_GPU_ARCHS=gpu, MOJOLEARN_TARGET_COLUMN="nvidia")
     environ.update(env or {})
-    out = "python/mojolearn/%s/%s.so" % ("host" if kind == "host" else "identical", group)
+    out = "bindings/mojolearn/%s/%s.so" % ("host" if kind == "host" else "identical", group)
     with gr.commit_merged_bindings(tree):
         fields, _ = bincache.build_fields(tree, str(tree / "bindings/merged_build.sh"), args_of(group, kind), environ,
                                           IMAGE, declared=[out], shell="bash", dev_arch="none", os_info=dict(OS),

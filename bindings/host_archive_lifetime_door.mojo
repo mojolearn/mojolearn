@@ -78,7 +78,7 @@ def host_archive_finalize(model: PythonObject, context: PythonObject) raises:
             return
         # A handle this estimator BORROWS is never released by it: the same
         # fitted state was handed to it in memory from the estimator on the
-        # other device (python/mojolearn/_check_both.py `on_device`), which
+        # other device (bindings/mojolearn/_check_both.py `on_device`), which
         # minted the handle and still owns and releases it. The mark names
         # that exact (handle, binding); a handle this estimator minted itself
         # afterwards differs and is released below.
@@ -106,7 +106,7 @@ def host_archive_finalize(model: PythonObject, context: PythonObject) raises:
     # the parent of the commit that removed it.
     # TOMBSTONE (lane IVF, wave 6): the host-token plan (HostIVFIndex's `_resident` tuple released through
     # `_mojolearn_ivf_search_host`'s `ivf_flat_index_release`, the one class registered with a release entry by
-    # python/mojolearn/_host_neighbors.py) deleted: IVFIndex's index, host or device, is a neighbors member
+    # bindings/mojolearn/_host_neighbors.py) deleted: IVFIndex's index, host or device, is a neighbors member
     # state released by its owner (bindings/ivf_held_door.mojo); no class registers a non-entry release now, so
     # such a plan ends at the `plan[0] is None` return above. Recoverable at d3d5ebf6e1.
     return

@@ -58,7 +58,7 @@ def run_unit(unit, out):
     os.environ.setdefault("MOJOLEARN_NUMERIC_MODE", "identical")
     if kind == "card":
         # the card CLI itself (`verify --emit-reference`), in its own process: one traced fit per process is the
-        # trace's contract (python/mojolearn/_verify.py run_fixture)
+        # trace's contract (bindings/mojolearn/_verify.py run_fixture)
         import tempfile
         card = os.path.join(tempfile.mkdtemp(prefix="public-reference-card-"), "kmeans.card")
         p = subprocess.run([sys.executable, "-I", "-m", "mojolearn", "verify", "--emit-reference", card],

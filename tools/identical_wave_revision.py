@@ -23,7 +23,7 @@ def save(path,value):
     path.write_text(json.dumps(value,indent=2)+'\n')
 def inventory(source):
     result={}
-    for path in (source/'python/mojolearn').rglob('*.so'):
+    for path in (source/'bindings/mojolearn').rglob('*.so'):
         require(not path.is_symlink() and path.resolve().is_relative_to(source.resolve()),'unsafe artifact path')
         result[str(path.relative_to(source))]=digest(path)
     return result
@@ -78,11 +78,11 @@ def main():
         extra={}
         for name,row in supp['modules'].items():
             require(row['status']=='PASS' and row['rc']==0 and row['import_smoke']['rc']==0,'supplement build/import failed')
-            relative='python/mojolearn/'+('host' if name.endswith('_host') else 'identical')+'/_mojolearn_'+name+'.so'
+            relative='bindings/mojolearn/'+('host' if name.endswith('_host') else 'identical')+'/_mojolearn_'+name+'.so'
             require(Path(row['artifact'])==folder/'source'/relative,'supplement artifact path differs')
             require(digest(row['artifact'])==row['sha256'],'supplement artifact changed')
             extra[relative]=row['sha256']
-        expected=dict(extra);helper='python/mojolearn/.libs/libMojolearnMath.so'
+        expected=dict(extra);helper='bindings/mojolearn/.libs/libMojolearnMath.so'
         expected[helper]=recorded[helper]
         require(inventory(folder/'source')==expected,'supplement helper or complete inventory differs')
         require(digest(source/'pixi.lock')==digest(folder/'source/pixi.lock')==digest(a.repo/'pixi.lock'),'locked toolchain differs')

@@ -21,7 +21,7 @@ from bindings.conformal_estimator_door import (
 )
 from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_IMPORT, ERR_NOT_IMPLEMENTED, ERR_PENDING, ERR_RUNTIME, ERR_TYPE
 
-#: The operation words of `x_conformal_call(op, args, context)`; python/mojolearn/_conformal_door.py spells the same
+#: The operation words of `x_conformal_call(op, args, context)`; bindings/mojolearn/_conformal_door.py spells the same
 #: numbers (one literal table, read by the glue modules at import).
 comptime CONF_OP_SPLIT_INTERVAL = 0
 comptime CONF_OP_SPLIT_SET = 1

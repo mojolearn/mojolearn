@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
-sys.path.insert(0, str(ROOT / "packaging/linux"))
+sys.path.insert(0, str(ROOT / "bindings/linux"))
 import release_reuse as rr
 import pack_wheel
 import ptx_reuse as pr

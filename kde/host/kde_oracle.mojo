@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# SHIPS: compiled into a CPU host binding (python/mojolearn/host_surface.py names which); product, not only a check.
+# SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
 """The host oracles for KDE: a float32 serial replay and a float64 reference.
 
 NO REFERENCE FILE. cuML ships one backend and checks `score_samples` against
@@ -103,7 +103,7 @@ from core.host_simd_identical import expf_v, ftz_v, logf_v, powf_v
 #: integer and the descending walk alone left all nine fixtures IDENTICAL
 #: under sabotage (measured on the M4's CPU column, one core). Passed by the host build scripts only; a host binding that
 #: carries it says so through `<prefix>_sabotage()` and is refused outside
-#: the gate (`python/mojolearn/_backend.py::load_host_module`).
+#: the gate (`bindings/mojolearn/_backend.py::load_host_module`).
 comptime KDE_ORACLE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 comptime ORACLE_FLOAT32_MIN_BITS: UInt32 = 0xFF7FFFFF

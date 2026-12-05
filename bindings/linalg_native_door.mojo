@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Cholesky `fit`, one native call (python/mojolearn/_cholesky_impl.py). The
+# Cholesky `fit`, one native call (bindings/mojolearn/_cholesky_impl.py). The
 # shell hands over `_door_binding()`: the binding that serves this object's
 # tier (the CPU binding on a CPU-only install, whose mode read-back is
 # `linalg_numeric_mode`; the GPU binding's is `gp_numeric_mode`). This owner makes the

@@ -17,8 +17,8 @@ import zipfile
 
 import verify_surface_index as matrix
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'packaging'))
-import pypi_limits  # noqa: E402  per-project PyPI upload limits (packaging/pypi_limits.json)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'bindings'))
+import pypi_limits  # noqa: E402  per-project PyPI upload limits (bindings/pypi_limits.json)
 
 
 def source_payload(root):
@@ -29,7 +29,7 @@ def source_payload(root):
     Tests and bytecode are development inputs, not installed algorithms.
     """
     root = Path(root)
-    package = root / 'python' / 'mojolearn'
+    package = root / 'bindings' / 'mojolearn'
     result = {}
     for path in package.rglob('*.py'):
         relative = path.relative_to(package)
@@ -48,7 +48,7 @@ def source_payload(root):
 
 def reference_payload(root):
     """Committed reference table and portable models used by installed checks."""
-    package = Path(root) / 'python' / 'mojolearn'
+    package = Path(root) / 'bindings' / 'mojolearn'
     base = package / 'verify_reference'
     paths = (list(base.glob('*.json')) + list((base / 'models').glob('*'))
              + list((base / 'ctr_models').glob('*.npz')))
@@ -84,10 +84,10 @@ def inspect_wheel(wheel):
                 continue
             if '..' in path.parts or path.is_absolute():
                 raise ValueError(f'unsafe wheel member: {name}')
-            target = Path(tmp) / 'python' / path
+            target = Path(tmp) / 'bindings' / path
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(archive.read(name))
-        if not (Path(tmp) / 'python/mojolearn/__init__.py').is_file():
+        if not (Path(tmp) / 'bindings/mojolearn/__init__.py').is_file():
             raise ValueError('wheel has no mojolearn package')
         try:
             matrix.ROOT = tmp
@@ -176,7 +176,7 @@ def split_audit(wheels, allow_over_limit=False):
     This is file inspection, not numerical qualification. Experimental payloads
     may be inspected here; the publisher independently refuses them.
 
-    A wheel over its PyPI file limit (packaging/pypi_limits.json) is a problem,
+    A wheel over its PyPI file limit (bindings/pypi_limits.json) is a problem,
     unless `allow_over_limit` (a MEASUREMENT BUILD, `tools/release.py candidate`,
     the packer's --local-version) AND the wheel's version is a PEP 440 local
     version, which PyPI refuses to upload: then it is listed under `over_limit`
@@ -211,7 +211,7 @@ def split_audit(wheels, allow_over_limit=False):
                                    pypi_limit_bytes=pypi_limits.file_limit(name)))
         elif wheel.stat().st_size > pypi_limits.file_limit(name):
             problems.append(f'{wheel.name}: exceeds the configured project upload budget '
-                            f'({pypi_limits.file_limit(name) // 2**20} MiB, packaging/pypi_limits.json)')
+                            f'({pypi_limits.file_limit(name) // 2**20} MiB, bindings/pypi_limits.json)')
         if name == plugins.CORE_DISTRIBUTION:
             row['role'] = plugins.CORE_PROFILE
             stray = [m for m in payload if plugins.member_vendor(m)]

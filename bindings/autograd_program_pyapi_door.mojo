@@ -684,7 +684,7 @@ def ops_program_fit_source_py[E: Exec & Movable & Deinitable, KIND: Int](
                 selected.append(_integer(selected_values[k], "parameter", 1))
     var params = program_fit_parameters[E, KIND](Int(py=sid), Int(py=pid), otherwise_id, explicit, selected)
     var spec = batch_source_spec(source)
-    # Program.fit's defaults (python/mojolearn/ops.py: batch_size=32, shuffle=True, seed=0) mean "not given"
+    # Program.fit's defaults (bindings/mojolearn/ops.py: batch_size=32, shuffle=True, seed=0) mean "not given"
     var fit_batch = _integer(batch_size, "batch_size", 1)
     if fit_batch != 32 and fit_batch != spec.batch:
         raise Error("ValueError: Program.fit(source=) trains the source's batches (BatchSource(batch_size="

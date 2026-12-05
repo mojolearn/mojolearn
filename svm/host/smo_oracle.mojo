@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# SHIPS: compiled into a CPU host binding (python/mojolearn/host_surface.py names which); product, not only a check.
+# SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
 """The host oracle: the SAME SMO, serial, in Float32 through the identical
 helpers (and in Float64 as a sanity reference).
 
@@ -106,7 +106,7 @@ from svm.impl.svm_parameter import (
 #: it solves a different problem and the svc lane must read DIVERGENT
 #: against the GPU columns. Passed by the host build scripts only; a host
 #: binding that carries it says so through `<prefix>_sabotage()` and is
-#: refused outside the gate (`python/mojolearn/_backend.py::load_host_module`).
+#: refused outside the gate (`bindings/mojolearn/_backend.py::load_host_module`).
 #: Since lane/inference-svm (2026-09-15) the same define also adds half a
 #: unit to the fitted intercept (`smo_oracle_fit`) and to every decision
 #: value (`smo_oracle_decision`): the leaf order cannot move an integer-grid

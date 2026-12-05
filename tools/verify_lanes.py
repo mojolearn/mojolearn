@@ -426,7 +426,7 @@ def gpu_package(out, set_dir, vendor):
     host = archs[0] / "host"
     if not list(host.glob("_mojolearn_*_host.so")):
         raise ValueError(f"no host bindings in {host}")
-    source = Path(ROOT) / "python" / "mojolearn"
+    source = Path(ROOT) / "bindings" / "mojolearn"
     root = Path(out).resolve() / "gpu-package"
     pkg = root / "mojolearn"
     pkg.mkdir(parents=True, exist_ok=True)
@@ -470,10 +470,10 @@ def _run_local(groups, load, args, out_dir):
         # the harness refuses more than one Metal lane unless told otherwise
         import identity_break
         env[identity_break.APPLE_FULL_DIAGNOSTIC_ENV] = "1"
-    env["PYTHONPATH"] = os.path.join(ROOT, "python") + os.pathsep + env.get("PYTHONPATH", "")
+    env["PYTHONPATH"] = os.path.join(ROOT, "bindings") + os.pathsep + env.get("PYTHONPATH", "")
     if args.backend == "cpu":
         package, host = identity_iterate.cpu_package(Path(out_dir),
-            args.host_dir or env.get("MOJOLEARN_HOST_DIR") or Path(ROOT) / "python/mojolearn/host")
+            args.host_dir or env.get("MOJOLEARN_HOST_DIR") or Path(ROOT) / "bindings/mojolearn/host")
         env["PYTHONPATH"] = str(package) + os.pathsep + env["PYTHONPATH"]
         env["MOJOLEARN_HOST_DIR"] = str(host)
     elif args.backend in ("cuda", "hip") and args.gpu_set:
@@ -843,7 +843,7 @@ def main(argv=None):
     is_pass = args.apple_pass or args.cpu_pass or bool(args.gpu_pass)
     if (args.apple_pass or args.cpu_pass) and not args.plan:
         # A PASS OVER STALE BINARIES CHECKS NOTHING. The passes load whatever
-        # bindings sit in python/mojolearn; on 2026-09-22 a pass started over
+        # bindings sit in bindings/mojolearn; on 2026-09-22 a pass started over
         # the previous commit's builds after a kernel fix had landed. Every
         # binding must have been built from this tree's sources.
         import binding_stamps

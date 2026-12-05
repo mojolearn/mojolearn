@@ -24,7 +24,7 @@ Move `pharmadev/checks/pharmadev_check.mojo` to `checks/native_tests/pharmadev_c
 `# native-check: cpu`; tools/ops/native_testsuite.sh finds checks only there). The suites it imports stay in
 `pharmadev/checks/`.
 
-## 3. Python package (`python/mojolearn/__init__.py`)
+## 3. Python package (`bindings/mojolearn/__init__.py`)
 
 - `_LAZY_NAMES`, after `"pharmacometrics": None,`:
 
@@ -32,15 +32,15 @@ Move `pharmadev/checks/pharmadev_check.mojo` to `checks/native_tests/pharmadev_c
       "pharmadev": None,
 
 - `__all__`, after `"pharmacometrics",`: `"pharmadev",`
-- Optional, recommended (users look for these under pharmacometrics): in `python/mojolearn/pharmacometrics.py`
+- Optional, recommended (users look for these under pharmacometrics): in `bindings/mojolearn/pharmacometrics.py`
   `_LAZY` add `"nca": ".pharmadev", "bioequivalence": ".pharmadev", "drm": ".pharmadev", "pbpk_simulate":
   ".pharmadev",` and the four names to its `__all__`.
 
 ## 4. Backend and routes
 
-- `python/mojolearn/_backend.py`: append `"_mojolearn_pharmadev",  # lane nf-pharmadev` to the binding tuple beside
+- `bindings/mojolearn/_backend.py`: append `"_mojolearn_pharmadev",  # lane nf-pharmadev` to the binding tuple beside
   `"_mojolearn_pkpd"` (line ~316) and to the classical FAST set beside it (line ~399). Both tiers build.
-- `python/mojolearn/host_surface.py`: a manifest entry after the pkpd one (line ~4739), the pkpd entry with:
+- `bindings/mojolearn/host_surface.py`: a manifest entry after the pkpd one (line ~4739), the pkpd entry with:
 
       family="pharmadev",
       binding="_mojolearn_pharmadev_host",
@@ -61,7 +61,7 @@ Move `pharmadev/checks/pharmadev_check.mojo` to `checks/native_tests/pharmadev_c
       wheel_note="Ships: the drug-development family's CPU route.",
       ships_in_wheel=True,
 
-  then regenerate `python/mojolearn/_host_routes.py` with `python3 tools/host_routes_table.py --write` (it gains
+  then regenerate `bindings/mojolearn/_host_routes.py` with `python3 tools/host_routes_table.py --write` (it gains
   `'_mojolearn_pharmadev': '_mojolearn_pharmadev_host'` in both tables).
 
 ## 5. Build groups
@@ -81,18 +81,18 @@ Move `pharmadev/checks/pharmadev_check.mojo` to `checks/native_tests/pharmadev_c
        "_mojolearn_pharmadev_host"
       ],
 
-  with its python rule `python/mojolearn/pharmadev.py -> pharmadev` and lanes `fn-pharmadev-*` (the lane
+  with its python rule `bindings/mojolearn/pharmadev.py -> pharmadev` and lanes `fn-pharmadev-*` (the lane
   declaration file `bindings/lane_tests/pharmadev.json` is this lane's).
 - `tools/release_github_build.py` `MERGED_JOBS_PER_SET`: +2 identical, +2 fast, +1 host compiles (the comment
   pattern above it): 88 -> 93.
 
 ## 6. Packaging and smoke lists
 
-- `packaging/linux/pack_wheel.py` (line ~227) and `packaging/linux/smoke.py` (lines ~158, ~192):
+- `bindings/linux/pack_wheel.py` (line ~227) and `bindings/linux/smoke.py` (lines ~158, ~192):
   `"_mojolearn_pharmadev",  # lane nf-pharmadev (2026-12-01)`.
-- `packaging/linux/build_sets.sh` and `packaging/macos/build_release_wheel.sh` `FAST_CLASSICAL_NAMES`: append
+- `bindings/linux/build_sets.sh` and `bindings/macos/build_release_wheel.sh` `FAST_CLASSICAL_NAMES`: append
   ` _mojolearn_pharmadev`.
-- `packaging/macos/smoke.py`: a smoke function and its row `("_mojolearn_pharmadev", _pharmadev),`:
+- `bindings/macos/smoke.py`: a smoke function and its row `("_mojolearn_pharmadev", _pharmadev),`:
 
       def _pharmadev():                                       # _mojolearn_pharmadev
           r = mojolearn.pharmadev.nca(np.array([0.0, 4.0, 3.0, 2.0, 1.0], dtype=np.float32),
@@ -153,7 +153,7 @@ coverage-pharmadev-be-gpu	pharmadev/checks/sabotage/be_alpha_gpu.patch	build_pha
 
 ### Other shared files
 
-- `python/mojolearn/host_surface.py` line 1478: `"fn-pharmadev-bioequivalence": "pharmadev.bioequivalence: TOST on log
+- `bindings/mojolearn/host_surface.py` line 1478: `"fn-pharmadev-bioequivalence": "pharmadev.bioequivalence: TOST on log
   metrics, 2x2 crossover, paired and parallel designs (float64 words, GPU and CPU)"`.
 - `SUPPORT_MATRIX.md` / docs-site: `bioequivalence`'s `device` is {None, 'gpu', 'cpu'} (its docstring).
 - `tools/metal_float64_lint_allow.txt`: the d64 SAFE-HOST lines of bayes/REGISTRATION.md "GPU-gap round" cover this

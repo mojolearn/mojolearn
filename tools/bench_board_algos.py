@@ -250,7 +250,7 @@ def _add(slug, **spec):
 # (tools/bench_board_harness.py), on every arm: max_iter=100 is epochs=100, and
 # learning_rate is pinned 'constant' (cuML's default, the schedule eta0 sets)
 # FAIRNESS FIX (2026-10-13 audit): ours' batch_size was left at the library default (4096,
-# python/mojolearn/_expansion_linear.py) and never set by the harness; cuML's fit_intercept,
+# bindings/mojolearn/_expansion_linear.py) and never set by the harness; cuML's fit_intercept,
 # l1_ratio, power_t and n_iter_no_change were left at cuML's defaults; scikit-learn's per-sample
 # SGD raced ours' minibatch SGD as if it were the same algorithm, and the stored lane note said
 # ours was per-sample. Now every SGD setting is pinned explicitly on ours and cuML (batch_size
@@ -285,7 +285,7 @@ _add("sgd-reg", xlane="linear", ours="SGDRegressor", task="reg", block="reg",
      refused={"sklearn-cpu": _SGD_SK_REFUSED}, mism=list(_SGD_MISM))
 # FAIRNESS FIX (2026-10-13 audit): the race declared solver='lbfgs' on both arms, but ours'
 # GLMs run Newton-Cholesky with a line search for either solver name
-# (python/mojolearn/_expansion_linear.py _GLMBase.fit), so scikit-learn ran L-BFGS against
+# (bindings/mojolearn/_expansion_linear.py _GLMBase.fit), so scikit-learn ran L-BFGS against
 # ours' Newton. Both arms now take solver='newton-cholesky' (scikit-learn has it since 1.2).
 # Results raced before this change were wrong for these lanes; apply extra scrutiny.
 GLM_SOLVER = "newton-cholesky"
@@ -306,7 +306,7 @@ _add("bayesian-ridge", xlane="linear", ours="BayesianRidge", task="reg", block="
 _add("ard", xlane="linear", ours="ARDRegression", task="reg", block="reg", sub={"X": SUB["mid"]},
      sk="sklearn.linear_model:ARDRegression", params=dict(max_iter=300, tol=1e-3))
 # FAIRNESS FIX (2026-10-13 audit): the race declared eps=2.22e-16 on every arm and read it back
-# from ours' get_params, but ours never passes eps to its kernel (python/mojolearn/
+# from ours' get_params, but ours never passes eps to its kernel (bindings/mojolearn/
 # _expansion_linear.py _lars_fit; "Accepted for compatibility; ignored"), and precompute was left
 # at each library's 'auto'. Now precompute=True is pinned on every arm (ours always runs the Gram
 # form, x_linear/lars.mojo; cuML and scikit-learn 'auto' resolve to it at n_rows > n_cols) and
@@ -636,7 +636,7 @@ _add("svgp", xlane="neighbors", ours=("SVGP", "SparseVariationalGP"), kind="svgp
 # ---- lane decomp + linalg -------------------------------------------------
 # FAIRNESS FIX (2026-10-13 audit): the per-batch algorithm differed and was undeclared (mismatches
 # were []): ours takes each batch's thin SVD as the eigendecomposition of the d x d Gram matrix of
-# the stacked batch (python/mojolearn/_expansion_decomp.py `_gram_svd`, IncrementalPCA._partial),
+# the stacked batch (bindings/mojolearn/_expansion_decomp.py `_gram_svd`, IncrementalPCA._partial),
 # while cuML (cuml/decomposition/incremental_pca.py: cp.linalg.svd(X, full_matrices=False)) and
 # scikit-learn (scipy.linalg.svd) run a full thin SVD of the stacked (n_components + batch + 1) x d
 # matrix, several times the work. Neither library has a Gram/eigh option and ours has no SVD
@@ -688,7 +688,7 @@ _add("fastica", xlane="decomp", ours="FastICA", task="transform", block="tsvd", 
      sk="sklearn.decomposition:FastICA",
      params=dict(n_components=8, whiten="unit-variance", max_iter=200, tol=1e-4, random_state=SEED))
 # FAIRNESS FIX (2026-10-13 audit): the lane declared svd_method='randomized', which ours accepts and
-# ignores (python/mojolearn/_expansion_decomp.py FactorAnalysis: "both svd_method values use an
+# ignores (bindings/mojolearn/_expansion_decomp.py FactorAnalysis: "both svd_method values use an
 # exact SVD at every iteration"), while scikit-learn ran its randomized SVD of the full scaled X at
 # every EM iteration: a different, approximate algorithm on one side. Both arms now take
 # svd_method='lapack', the exact SVD ours really computes. Results raced before this change were
@@ -1182,7 +1182,7 @@ _add("train-test-split", xlane="model_selection",
 _TORCH = "torch"      # opponents: torch at every fast setting of the box (bench_board_neural)
 SEQ_T = 24
 # the torch sequence arm's inference chunk (rows per forward), recorded and compared with ours'
-# predict_chunk read-back (default 4096, python/mojolearn/_x_sequence_rnn.py _RecurrentBase.__init__)
+# predict_chunk read-back (default 4096, bindings/mojolearn/_x_sequence_rnn.py _RecurrentBase.__init__)
 SEQ_PREDICT_CHUNK = 4096
 for _cell in ("LSTM", "GRU", "RNN"):
     for _task in ("clf", "reg"):
@@ -1238,7 +1238,7 @@ _OPT_HYPER = {
     "Adafactor": dict(beta2_decay=-0.8, eps=(None, 1e-3), d=1.0, weight_decay=0.0, maximize=False),
     "Lion": dict(betas=(0.9, 0.99), weight_decay=0.0),
     # every keyword of timm's Lamb statement, explicit on both sides (ours' LAMB follows timm's Lamb;
-    # its defaults are timm's: python/mojolearn/_x_sequence_optim.py LAMB.__init__)
+    # its defaults are timm's: bindings/mojolearn/_x_sequence_optim.py LAMB.__init__)
     "LAMB": dict(betas=(0.9, 0.999), eps=1e-6, weight_decay=0.01, bias_correction=True,
                  grad_averaging=True, max_grad_norm=1.0, trust_clip=False, always_adapt=False),
     # mojolearn.training's three (the LM trainer's optimizers; top-level
@@ -1251,7 +1251,7 @@ _OPT_HYPER = {
 #: 2026-10-14). They are not constructor arguments of ours (passing them would raise), so they are recorded in
 #: ours' read-back beside the hyperparameters and pinned to the same values on the torch arm, where they are
 #: then compared like any other setting. Source-reviewed:
-#:   amsgrad: python/mojolearn/_training_impl.py Adam/AdamW ("amsgrad is not supported and raises TypeError").
+#:   amsgrad: bindings/mojolearn/_training_impl.py Adam/AdamW ("amsgrad is not supported and raises TypeError").
 #:   decoupled_weight_decay: _training_impl.py _KIND_ADAM (coupled) / _KIND_ADAMW (decoupled, p*(1-lr*wd));
 #:     NAdam takes it as an argument (in _OPT_HYPER).
 #:   maximize: _x_sequence_optim.py RMSprop/Adagrad/Adamax/NAdam ("Not supported: ... maximize"); SGD, Adam,
@@ -1417,7 +1417,7 @@ _add("decision-tree-clf", xlane="trees", ours="DecisionTreeClassifier", task="cl
      cuml_params=dict(n_estimators=1, bootstrap=False, max_features=1.0, max_depth=16, n_bins=128,
                       random_state=SEED, n_streams=1),
      # smoke-fixes (2026-10-14; decision-tree-clf: "n_streams missing from ours read-back"): ours'
-     # DecisionTree* fixes n_streams=1 (python/mojolearn/_expansion_trees.py DecisionTreeClassifier
+     # DecisionTree* fixes n_streams=1 (bindings/mojolearn/_expansion_trees.py DecisionTreeClassifier
      # __init__), now read back (bench_board_params.read_params); cuML is pinned to 1, the count its
      # builder uses anyway for one tree (cuML 26.08 cpp/src/randomforest/randomforest.cuh:329 caps
      # n_streams at n_trees). n_bins=128 is passed explicitly to ours (its default) so no arm runs on
@@ -2461,7 +2461,7 @@ def source_exports():
     INSTALLED wheel; this is only the dry run's hint."""
     import ast
     names = set()
-    d = os.path.join(REPO, "python", "mojolearn")
+    d = os.path.join(REPO, "bindings", "mojolearn")
     # the expansion doors, plus the package's own __all__ and the public
     # submodules whose functions the lanes name as `module.function`
     core = ("__init__.py", "linalg.py", "resample.py", "training.py", "model_selection.py",
@@ -3123,7 +3123,7 @@ def _derived_params(lane, D, params):
     # FAIRNESS FIX (2026-10-13 audit): cuML t-SNE ran its adaptive schedule
     # (rate n / 3, exaggeration 24, 78 neighbours at n = 20,000). Its rate and
     # k-NN count are now ours' own resolved values: learning_rate 'auto' as ours
-    # resolves it (python/mojolearn/_expansion_ann.py TSNE.fit:
+    # resolves it (bindings/mojolearn/_expansion_ann.py TSNE.fit:
     # max(n / early_exaggeration / 4, 50)) and k = min(n - 1, int(3 x
     # perplexity) + 1) (x_ann/tsne_core.mojo tsne_nn, scikit-learn's rule).
     # Results raced before this change were wrong for this lane; apply extra
@@ -3375,15 +3375,15 @@ def host_reference_bindings(lane):
 
 
 def _host_binding_path(basename):
-    """Where the ours interpreter's loader looks for a host binding (python/mojolearn/_backend.py
+    """Where the ours interpreter's loader looks for a host binding (bindings/mojolearn/_backend.py
     host_module_path: $MOJOLEARN_HOST_DIR, else <package>/host)."""
-    d = os.environ.get("MOJOLEARN_HOST_DIR", "").strip() or os.path.join(REPO, "python", "mojolearn", "host")
+    d = os.environ.get("MOJOLEARN_HOST_DIR", "").strip() or os.path.join(REPO, "bindings", "mojolearn", "host")
     return os.path.join(d, basename + ".so")
 
 
 def _say_needs_host(lane, ds, basename, when):
-    # The exact phrase the box retry loop greps: "needs python/mojolearn/<...>_mojolearn_<x>.so"
-    print("ALGOS-HOST-REFERENCE lane=%s dataset=%s %s: needs python/mojolearn/host/%s.so "
+    # The exact phrase the box retry loop greps: "needs bindings/mojolearn/<...>_mojolearn_<x>.so"
+    print("ALGOS-HOST-REFERENCE lane=%s dataset=%s %s: needs bindings/mojolearn/host/%s.so "
           "(bindings/build_%s.sh; the untimed own-host quality reference)"
           % (lane, ds, when, basename, basename[len("_mojolearn_"):]), flush=True)
 
@@ -3693,7 +3693,7 @@ def _est_factory(lane, arm, D):
             # missing from read-back"): the mappings in bench_board_params.semantic_exception hold
             # only for fit() then transform() (cuML 26.08 preprocessing/_target_encoder.py
             # _fit_transform_independent, lines 421-470, never reads the fold column; ours'
-            # fit, python/mojolearn/_prep_encode.py TargetEncoder.fit, builds no folds) and for a 0/1
+            # fit, bindings/mojolearn/_prep_encode.py TargetEncoder.fit, builds no folds) and for a 0/1
             # target (cuML's stat='mean' of y is then ours' binary positive-class rate). Refuse
             # the cuML arm otherwise.
             np = _np()
@@ -4452,7 +4452,7 @@ def _build_seqmodel(lane, arm, D):
     # read-back"): the record names the torch.nn class the arm really builds (nn.LSTM / nn.GRU / nn.RNN,
     # Net.rnn below), the exact options dict handed to torch.optim.Adam in fit(), and the inference chunk
     # infer() really uses (SEQ_PREDICT_CHUNK rows, ours' predict_chunk default 4096,
-    # python/mojolearn/_x_sequence_rnn.py _RecurrentBase.__init__ and _run). lr_schedule: no scheduler here,
+    # bindings/mojolearn/_x_sequence_rnn.py _RecurrentBase.__init__ and _run). lr_schedule: no scheduler here,
     # Adam at the constant learning_rate (mapped in tools/bench_board_params.py _semantic_r8).
     rec = dict(__library__="torch", __implementation__=cell, seed=p["random_state"],
                hidden_size=p["hidden_size"],
@@ -5169,7 +5169,7 @@ def _build_ann(lane, arm, D):
         if t in ("ivf-pq", "ivf-refine", "ivf-filter"):
             kw["pq_dim"] = _pq_dim(d)
         if t == "ivf-sq":
-            # release-0845: ours' max_train_points_per_cluster (python/mojolearn/_expansion_ann.py
+            # release-0845: ours' max_train_points_per_cluster (bindings/mojolearn/_expansion_ann.py
             # IVFSQIndex; x_ann/ivf_pq_device.mojo ivf_sq_build_device) pinned to cuVS's value below
             # (n_train // nlist): both train the coarse k-means and the SQ ranges on
             # min(n, per_list x nlist) rows (ours evenly spaced, cuVS a random draw)
@@ -5466,7 +5466,7 @@ def _layer_inputs(lane, D, torch):
         if t == "gcn":
             from torch_geometric.nn import GCNConv
             # FAIRNESS FIX (2026-10-13 audit): ours' GCNConv caches the normalized graph
-            # between calls (python/mojolearn/_expansion_cnn.py GCNConv.forward `_gcache`,
+            # between calls (bindings/mojolearn/_expansion_cnn.py GCNConv.forward `_gcache`,
             # keyed by the edge_index content, filled in the warm-up) while this arm was
             # GCNConv(cached=False), rebuilding gcn_norm (self loops, degrees, D^-1/2 A D^-1/2)
             # on every call. PyG's own cache (cached=True: the normalized graph is computed on
@@ -5922,7 +5922,7 @@ def _build_layer(lane, arm, D):
         probe_light = s["task"] == "moe" and _params_probe_only()
         if probe_light:
             # smoke-fixes (2026-10-14; Apple b8: algos/moe [fast] STARTED at 5 s): MoEBlock's constructor draws
-            # its whole N(0, 0.02^2) weight set in Mojo and copies it (python/mojolearn/_x_sequence_moe.py
+            # its whole N(0, 0.02^2) weight set in Mojo and copies it (bindings/mojolearn/_x_sequence_moe.py
             # __init__ + __setattr__: E x (D + 3FD) floats, 277 MB at the lane's shape). The parameter probe
             # reads back `kw` and the class, never the instance's weights, so the probe constructs the class with
             # the same arguments at a tiny D and F (every argument check still runs: hidden_act, top_k bounds,
@@ -7492,7 +7492,7 @@ def _build_svgp(lane, arm, D):
         def infer():
             S["pred"] = S["e"].predict(Xq)
         # smoke-fixes (2026-10-14; algos/svgp refused with "sgpr_diagonal_correction missing from ours
-        # read-back"): ours' fixed semantics, source-reviewed in python/mojolearn/_expansion_neighbors.py SVGP
+        # read-back"): ours' fixed semantics, source-reviewed in bindings/mojolearn/_expansion_neighbors.py SVGP
         # (q(u) at its Titsias 2009 optimum; the predictive mean is the VFE/DTC one, with no FITC diagonal
         # diag(K_ff - Q_ff) added to the train covariance). The gpytorch arm pins the same value explicitly.
         rec = dict(hyp, __library__="mojolearn", n_inducing=int(Z0.shape[0]), **OURS_SVGP_SEMANTICS)

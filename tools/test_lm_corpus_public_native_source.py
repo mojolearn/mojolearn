@@ -7,7 +7,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from boundary_keys_plain import plain  # noqa: E402
-PUBLIC = ROOT / "python/mojolearn/lm_corpus.py"
+PUBLIC = ROOT / "bindings/mojolearn/lm_corpus.py"
 NATIVE = ROOT / "bindings/lm_corpus_public_native_door.mojo"
 METADATA = ROOT / "bindings/lm_corpus_metadata_door.mojo"
 SCALARS = ROOT / "bindings/lm_corpus_scalars_unpack.mojo"

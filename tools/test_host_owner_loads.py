@@ -2,7 +2,7 @@
 
 Static: the package's source is parsed, nothing is imported and no shared library is loaded.
 
-The rule (python/mojolearn/_host_import_aliases.py). `host_surface.HOST_IMPORT_ALIASES` lists, per runtime owner,
+The rule (bindings/mojolearn/_host_import_aliases.py). `host_surface.HOST_IMPORT_ALIASES` lists, per runtime owner,
 the entries it serves on the shared host owner. The owners of `HOST_IMPORT_ALIASES_AT_LOAD` are connected when the
 shared host owner loads. Every other owner is connected by the glue of its own family, which calls
 `connect_owners("<owner binding>")` at import before it reads an entry. A file that reads an entry without
@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PKG = ROOT / "python" / "mojolearn"
+PKG = ROOT / "bindings" / "mojolearn"
 HUB = "_mojolearn_tokenizer_host"
 CONNECT_CALLS = ("connect_owners", "_connect_owners")
 sys.path.insert(0, str(ROOT / "tools"))

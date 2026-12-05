@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 GENERIC = ROOT / "tools" / "identity_lanes" / "generic.py"
 CHECKS = ROOT / "tools" / "identity_lanes" / "checks_generic.py"
-INIT = ROOT / "python" / "mojolearn" / "__init__.py"
+INIT = ROOT / "bindings" / "mojolearn" / "__init__.py"
 DECLARED = ROOT / "bindings" / "lane_tests" / "generic.json"
 MECHANISMS = ("params", "attrs", "pickle", "digest")
 LANE = re.compile(r'''(?:^@lane|\blane)\(\s*["']([a-z0-9][a-z0-9-]*)["']\s*\)''', re.M)

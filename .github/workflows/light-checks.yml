@@ -25,9 +25,9 @@ jobs:
       - name: Generated doc facts agree with the code
         run: python3 tools/docs_facts.py --check
       - name: Build scripts pin both CPU baselines
-        run: python3 packaging/wheel_ci.py pins .
+        run: python3 bindings/wheel_ci.py pins .
       - name: Every packaged module is reachable by import
-        run: python3 packaging/wheel_ci.py inventory python/mojolearn
+        run: python3 bindings/wheel_ci.py inventory bindings/mojolearn
       - name: No source pattern that is always a bug
         run: python3 tools/source_hygiene_check.py
       - name: Every sabotage arm applies, is registered and has its runner

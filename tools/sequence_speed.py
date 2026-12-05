@@ -43,7 +43,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 # SEQ_SPEED_PYTHON: another checkout's python/ (tools/sequence_apple_ab.sh
 # times every variant with this one harness)
-sys.path.insert(0, os.environ.get("SEQ_SPEED_PYTHON") or str(ROOT / "python"))
+sys.path.insert(0, os.environ.get("SEQ_SPEED_PYTHON") or str(ROOT / "bindings"))
 
 
 def digest(*arrays):

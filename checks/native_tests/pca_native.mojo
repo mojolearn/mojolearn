@@ -389,7 +389,7 @@ def test_pca_native() raises:
 
 
 # ---- randomized solver options (lane py2mojo-D6, 2026-11-22) ----
-# Ported from python/mojolearn/tests/test_pca_exact_native_owner.py
+# Ported from bindings/mojolearn/tests/test_pca_exact_native_owner.py
 # `test_randomized_complete_owner_preserves_seed_power_and_consumed_outputs`, its six parameter rows
 # (rows, cols, n_components, n_oversamples, iterated_power, power_iteration_normalizer, random_state):
 #     0 (24, 5, 2, 3, 'auto', 'auto', None)   1 (24, 5, 2, 0, 1, 'QR', 37)   2 (5, 24, 2, 2, 2, 'LU', -1)

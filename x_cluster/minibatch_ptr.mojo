@@ -49,7 +49,7 @@ comptime MBK_ZEROCOPY = (
 
 #: lane/apple-fast-s-linalg (2026-10-04), FAST + Apple only (default since
 #: verdicts batch 6). What: MiniBatchKMeans.fit refuses NaN/inf
-#: with the base binding's `all_finite_f32` (python/mojolearn/_expansion_cluster.py
+#: with the base binding's `all_finite_f32` (bindings/mojolearn/_expansion_cluster.py
 #: `_f32`), a single-thread host loop with an early-exit branch over every
 #: value: 220 million floats (880 MB) at the board's istella 1M x 220, on the
 #: host, before this path uploads X anyway. With the define, Python skips that

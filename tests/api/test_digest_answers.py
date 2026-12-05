@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""`digest_` means "this model gives these answers" (python/mojolearn/_digest_fields.py): the invariants at the
+"""`digest_` means "this model gives these answers" (bindings/mojolearn/_digest_fields.py): the invariants at the
 Python boundary, where save / load / export / pickle / the CPU twins live.
 
 - equal after save + load, export + import and the CPU twin (`host_model`); equal after pickle, for two fits with the

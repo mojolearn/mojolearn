@@ -23,7 +23,7 @@ DEVICE_LANES = {
 
 def manifest():
     spec = importlib.util.spec_from_file_location(
-        "ranking_test_host_surface", ROOT / "python/mojolearn/host_surface.py"
+        "ranking_test_host_surface", ROOT / "bindings/mojolearn/host_surface.py"
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -97,7 +97,7 @@ class RankingVerifierRegistrationTests(unittest.TestCase):
         # "no reference" means no committed record carries a hash for the lane; once the table admits rows for it
         # the entry is stale and would withhold a lane the verifier can compare (gbdt-query-rmse-pointwise, 0.8.66)
         import json
-        table = json.loads((ROOT / "python/mojolearn/verify_reference/table.json").read_text())
+        table = json.loads((ROOT / "bindings/mojolearn/verify_reference/table.json").read_text())
         lanes = {key.partition("/")[0] for key in table.get("cells") or {}}
         stale = sorted(lane for lane, why in self.host.PUBLIC_PENDING_LANES.items()
                        if any(why.startswith(r) for r in self.host.PUBLIC_PENDING_OWED_REASONS) and lane in lanes)

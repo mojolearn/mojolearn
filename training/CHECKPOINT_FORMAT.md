@@ -701,7 +701,7 @@ gate drives its own step loop to resume.
 
 ## 11. The Samba stack's JSON checkpoint (2026-09-09, Samba training lane)
 
-`python/mojolearn/_samba_impl.py::SambaStack.save_checkpoint` writes schema
+`bindings/mojolearn/_samba_impl.py::SambaStack.save_checkpoint` writes schema
 `mojolearn.samba-stack-json-checkpoint.v1`: the byte-LM's envelope
 (`{schema, payload, payload_sha256}` over canonical JSON, the four state
 arrays `parameters`, `exp_avg`, `exp_avg_sq`, `buf_initialized` as

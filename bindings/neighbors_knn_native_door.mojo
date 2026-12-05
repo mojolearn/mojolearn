@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # One native call per public method (lane native-neighbors-20261024):
 # NearestNeighbors.fit and the k-NN classifier/regressor `fit`, `predict`,
-# `predict_proba` and `score` (python/mojolearn/neighbors.py). Each
+# `predict_proba` and `score` (bindings/mojolearn/neighbors.py). Each
 # `family_xn_knn_*` operation validates, prepares, runs the family's compiled
 # kernels and returns, with the former Python methods' refusals (wording,
 # class and order), operations and order, so the bits do not move:
@@ -1037,7 +1037,7 @@ def _nn_fit(model: PythonObject, x_source: PythonObject, context: PythonObject) 
     knn_door_clock_mark("fit_admit_x")
     # A MEASURED WINNER RESTORED (AGENTS.md "A measured winner is never
     # deleted on reasoning"; coordinator, 2026-11-14): 0.8.55's fit held the
-    # host block and nothing else (python/mojolearn/neighbors.py at 0.8.55,
+    # host block and nothing else (bindings/mojolearn/neighbors.py at 0.8.55,
     # `fit`: refusals, release, `as_f32_dense_c`, the metric input check),
     # no device copy and no finite scan. Lane a7b moved the index upload and
     # its finite test into fit (`_resident_handle(..., True)` here); measured

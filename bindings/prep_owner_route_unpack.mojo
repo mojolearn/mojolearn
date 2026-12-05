@@ -59,7 +59,7 @@ def _prep_cpu_scope(root: PythonObject, b: PythonObject) raises -> PythonObject:
         return cpu
     var images = py_get(root, "prep_cpu_bindings")
     # The host image loads at the first device="cpu" admission
-    # (fx-host-import: python/mojolearn/_native_prep_encode_bridge.py, no
+    # (fx-host-import: bindings/mojolearn/_native_prep_encode_bridge.py, no
     # longer at import); an estimator restored without construction
     # connects it here, once.
     if images is None and device_cpu_connect_late(root):

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# `mojolearn.matmul` and the low-bit functions of python/mojolearn/_linalg_impl.py
+# `mojolearn.matmul` and the low-bit functions of bindings/mojolearn/_linalg_impl.py
 # (to_bf16, from_bf16, quantize/dequantize int8 and int15, matmul_bf16/int8/int15),
 # one native call each (`family_lin_*`). The shell hands over the linalg binding
 # `_load()` resolved; this owner makes the Python refusals in their order and

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # The forests' public operations in one native call each: RandomForest*,
 # ExtraTrees* and DecisionTree* `fit`, `predict` and `predict_proba`
-# (python/mojolearn/randomforest.py, extratrees.py, _expansion_trees.py,
+# (bindings/mojolearn/randomforest.py, extratrees.py, _expansion_trees.py,
 # _forest_protocol.py). This is the Python orchestration those methods ran,
 # step for step: the scikit-learn style parameter refresh and the
 # constructor checks with their wording, the captured numeric mode, the

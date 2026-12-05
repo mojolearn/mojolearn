@@ -105,7 +105,7 @@ def _discrete_mask(df: PythonObject, d: Int, context: PythonObject) raises -> Li
         for i in range(count):  # driver-loop: over the discrete_features mask
             given.append(Bool(py=vals[i]))
         return mi_mask_of_bools(given, d)
-    # (int, numbers.Integral), connected once (python/mojolearn/_native_prep_encode_bridge.py);
+    # (int, numbers.Integral), connected once (bindings/mojolearn/_native_prep_encode_bridge.py);
     # the per-call numbers import fallback is gone.
     var integral = py_item(context, nk[].k_integral_type)
     var indices = List[Int](capacity=count)

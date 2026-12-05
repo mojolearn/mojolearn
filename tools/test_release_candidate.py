@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
-sys.path.insert(0, str(TOOLS.parent / "packaging" / "linux"))
+sys.path.insert(0, str(TOOLS.parent / "bindings" / "linux"))
 import release  # noqa: E402
 import release_candidate as RC  # noqa: E402
 import release_github_build as G  # noqa: E402

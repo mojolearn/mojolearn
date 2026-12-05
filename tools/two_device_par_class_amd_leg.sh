@@ -14,7 +14,7 @@
 #
 # It does not, and it cannot, and the refusal is three lines of code:
 #
-#   python/mojolearn/_verify_reference.py:303
+#   bindings/mojolearn/_verify_reference.py:303
 #       if str(pkg.get("par_devices") or "0") != "0":
 #           return f"par_devices {pkg.get('par_devices')}"
 #
@@ -65,17 +65,17 @@
 #
 # `import mojolearn` fails on any freshly source-built Linux box with
 #
-#   OSError: python/mojolearn/.libs/libMojolearnMath.so: cannot open shared
+#   OSError: bindings/mojolearn/.libs/libMojolearnMath.so: cannot open shared
 #   object file: No such file or directory
 #
-# because `python/mojolearn/_training_impl.py:1844` writes
+# because `bindings/mojolearn/_training_impl.py:1844` writes
 # `def kaiming_uniform(self, shape, fan_in, a=math.sqrt(5.0))`, and that
 # DEFAULT ARGUMENT is evaluated at class-definition time, so `_portable_math`
 # dlopens the library unconditionally on import. Nothing under `bindings/`
-# builds it and `python/mojolearn/.libs/` is gitignored, so `git archive` ships
+# builds it and `bindings/mojolearn/.libs/` is gitignored, so `git archive` ships
 # nothing. A developer Mac has the file from some past wheel build and never
 # notices. This body calls the tree's OWN recipe,
-# `packaging/portable_math/stage.py`'s build(), rather than copying its
+# `bindings/portable_math/stage.py`'s build(), rather than copying its
 # compiler flags (-ffp-contract=off, -fno-fast-math, -nostdlib) -- those flags
 # ARE the arithmetic contract and a second copy of them is a second answer.
 #
@@ -179,7 +179,7 @@ _prod=$(rocm-smi --showproductname 2>/dev/null | sed -n 's/.*[Cc]ard [Ss]eries:[
 [ -z "$_prod" ] && _prod=$(rocminfo 2>/dev/null | sed -n 's/^ *Marketing Name: *//p' | grep -i -m1 'instinct\|radeon')
 _prod=$(printf '%s' "$_prod" | tr 'A-Z ' 'a-z-' | tr -cd 'a-z0-9-' | cut -c1-24)
 [ -z "$_prod" ] && _prod=gpu
-# device_class() in python/mojolearn/_verify_reference.py reads the class out of
+# device_class() in bindings/mojolearn/_verify_reference.py reads the class out of
 # this string and it must contain "amd", which it does, first. It must ALSO NOT
 # END IN "-two": admit() refuses such a column as a "two-device part" whatever
 # its par_devices says, and PHASE ONE must survive that check.
@@ -254,30 +254,30 @@ build() {
 }
 
 # ------------------------------------ THE HOST MATH LIBRARY, OR NOTHING IMPORTS
-run portable_math timeout "$(cap 300)" env PYTHONPATH=/root/mojolearn/packaging/portable_math \
-    pixi run python -c "import pathlib, stage; stage.build(pathlib.Path('/root/mojolearn/python/mojolearn/.libs/libMojolearnMath.so'))"
+run portable_math timeout "$(cap 300)" env PYTHONPATH=/root/mojolearn/bindings/portable_math \
+    pixi run python -c "import pathlib, stage; stage.build(pathlib.Path('/root/mojolearn/bindings/mojolearn/.libs/libMojolearnMath.so'))"
 say "portable_math_exit=$(awk -F'	' '$1=="portable_math"{print $2}' "$OUT/status.tsv")"
-ls -l python/mojolearn/.libs/ >> "$G" 2>&1
+ls -l bindings/mojolearn/.libs/ >> "$G" 2>&1
 # The probe that CAN pass here: load the library itself, by the path
 # _portable_math.py uses, with nothing else in the way.
 run libm_probe timeout "$(cap 120)" pixi run python -c \
-    "import ctypes; ctypes.CDLL('/root/mojolearn/python/mojolearn/.libs/libMojolearnMath.so'); print('LIBM_LOADS')"
+    "import ctypes; ctypes.CDLL('/root/mojolearn/bindings/mojolearn/.libs/libMojolearnMath.so'); print('LIBM_LOADS')"
 say "libm_probe=$(tail -1 "$OUT/logs/libm_probe.log" 2>/dev/null)"
 
 # ------------------------------------------------------------------- bindings
 # The ten that the NVIDIA column for eleven of these same lanes built and ran
 # green on 2026-09-17 (its extra_body.sh, same lane family), plus
 # build_kernel_methods for par-rbf-sampler, whose RBFSampler lives in
-# python/mojolearn/kernel_methods.py and is in no other family.
+# bindings/mojolearn/kernel_methods.py and is in no other family.
 for b in build build_linalg build_estimators build_trees build_rf build_gbdt \
          build_solver build_svm build_preprocessing build_metrics build_kernel_methods; do
     build "$b"
 done
 say "builds_done=$(awk -F'	' '$1 ~ /^build/ && $2==0' "$OUT/status.tsv" | wc -l)"
-sha256sum python/mojolearn/identical/*.so >> "$G" 2>/dev/null
+sha256sum bindings/mojolearn/identical/*.so >> "$G" 2>/dev/null
 # NOW the import is a real question, and the answer is the backend this column
 # claims.
-run import_probe timeout "$(cap 180)" env MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=/root/mojolearn/python \
+run import_probe timeout "$(cap 180)" env MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=/root/mojolearn/bindings \
     pixi run python -c "import mojolearn; print('IMPORT_OK', mojolearn.vendor(), mojolearn.__version__)"
 say "import_probe=$(tail -1 "$OUT/logs/import_probe.log" 2>/dev/null)"
 
@@ -288,7 +288,7 @@ say "import_probe=$(tail -1 "$OUT/logs/import_probe.log" 2>/dev/null)"
 # It runs FIRST so that a lease that runs short still brings home the half that
 # the matrix can read.
 run column-one timeout "$(cap 1500)" env MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_PAR_DEVICES=0 \
-    PYTHONPATH=/root/mojolearn/python \
+    PYTHONPATH=/root/mojolearn/bindings \
     pixi run python tools/identity_break.py --lanes "$LANES" --repeats 2 \
     --vendor "$LABEL" --json "$OUT/$LABEL.par-one.json"
 say "column_one_exit=$(awk -F'	' '$1=="column-one"{print $2}' "$OUT/status.tsv")"
@@ -305,7 +305,7 @@ if [ "${AGENTS:-0}" -lt 2 ]; then
     say "PHASE TWO REFUSED: rocminfo reports $AGENTS gfx agent(s); a two-device claim needs 2. Nothing was run."
 else
     run column-two timeout "$(cap 1500)" env MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_PAR_DEVICES=0,1 \
-        PYTHONPATH=/root/mojolearn/python \
+        PYTHONPATH=/root/mojolearn/bindings \
         pixi run python tools/identity_break.py --lanes "$LANES" --repeats 2 \
         --vendor "$LABEL" --json "$OUT/$LABEL.par-two.json"
     say "column_two_exit=$(awk -F'	' '$1=="column-two"{print $2}' "$OUT/status.tsv")"
@@ -321,7 +321,7 @@ say "elapsed_after_two=$(( $(date +%s) - T0 ))"
 # in this file -- every phase is one process, in order -- so a cell that
 # disagrees here has already met that bar once.
 if [ -s "$OUT/$LABEL.par-one.json" ] && [ -s "$OUT/$LABEL.par-two.json" ]; then
-    run par_diff timeout "$(cap 300)" env MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=/root/mojolearn/python \
+    run par_diff timeout "$(cap 300)" env MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=/root/mojolearn/bindings \
         pixi run python tools/identity_break.py --diff "$OUT/$LABEL.par-one.json" "$OUT/$LABEL.par-two.json"
     say "par_diff_exit=$(awk -F'	' '$1=="par_diff"{print $2}' "$OUT/status.tsv")"
     grep -E 'DIVERGENT|MOVED|REFUSED|ONE-COLUMN|NOT-COMPARED' "$OUT/logs/par_diff.log" | head -40 >> "$G"
@@ -354,12 +354,12 @@ if [ -s "$OUT/$LABEL.par-one.json" ] && [ -s "$OUT/$LABEL.par-two.json" ]; then
     if [ -n "$_bad" ]; then
         say "DISAGREEING LANES: $_bad -- re-running each arm SOLO before this is reported"
         run solo_one timeout "$(cap 600)" env MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_PAR_DEVICES=0 \
-            PYTHONPATH=/root/mojolearn/python pixi run python tools/identity_break.py \
+            PYTHONPATH=/root/mojolearn/bindings pixi run python tools/identity_break.py \
             --lanes "$_bad" --repeats 2 --vendor "$LABEL" --json "$OUT/solo-one-rerun.json"
         run solo_two timeout "$(cap 600)" env MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_PAR_DEVICES=0,1 \
-            PYTHONPATH=/root/mojolearn/python pixi run python tools/identity_break.py \
+            PYTHONPATH=/root/mojolearn/bindings pixi run python tools/identity_break.py \
             --lanes "$_bad" --repeats 2 --vendor "$LABEL" --json "$OUT/solo-two-rerun.json"
-        run solo_diff timeout "$(cap 300)" env MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=/root/mojolearn/python \
+        run solo_diff timeout "$(cap 300)" env MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=/root/mojolearn/bindings \
             pixi run python tools/identity_break.py --diff "$OUT/solo-one-rerun.json" "$OUT/solo-two-rerun.json"
         say "solo_diff_exit=$(awk -F'	' '$1=="solo_diff"{print $2}' "$OUT/status.tsv")"
     else
@@ -379,7 +379,7 @@ fi
 # package, so reaching it runs `mojolearn/__init__.py` and `_backend.select()`,
 # which refuses an unset mode on a box that has only identical bindings.
 run admit_check timeout "$(cap 120)" env MOJOLEARN_NUMERIC_MODE=identical \
-    PYTHONPATH=/root/mojolearn/python pixi run python -c "
+    PYTHONPATH=/root/mojolearn/bindings pixi run python -c "
 import json, sys
 from mojolearn import _verify_reference as vr
 base = 'verification/records/identity/2026-09-19_par-lane-amd-class/'

@@ -8,7 +8,7 @@ import types
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGE = ROOT / "python/mojolearn"
+PACKAGE = ROOT / "bindings/mojolearn"
 
 
 def mode_declarations():

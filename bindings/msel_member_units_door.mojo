@@ -964,7 +964,7 @@ def _member_fit(base: PythonObject, parameters: PythonObject, clone: Bool, vette
             # check_array's words, as the base estimator's own fit raises them
             var x_words = admitted_finite_wording(_base_name(est, fields, context), "X")
             # THE SEARCH KIND is a META kind of the ENSEMBLE family (core/
-            # ensemble_member.mojo META_SEARCH_*; python/mojolearn/
+            # ensemble_member.mojo META_SEARCH_*; bindings/mojolearn/
             # model_selection.py marks the searches (39, 10)): its plan's
             # params are (kind, meta plan handle, ...). Lane gs-fix-5: lane
             # gs-fix-3 tested MEMBER_FAMILY_SEARCH here, a family no class

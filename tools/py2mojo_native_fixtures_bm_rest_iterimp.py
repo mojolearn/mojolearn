@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """The inputs and scikit-learn reference values of
 checks/native_tests/prep_iterative_imputer.mojo (lane bm-rest-iterimp,
-2026-11-23), ported from python/mojolearn/tests/test_x_prep_iterative.py
+2026-11-23), ported from bindings/mojolearn/tests/test_x_prep_iterative.py
 `test_iterative` and the built-in-estimator parts of `test_iterative_options`,
 as raw little-endian words (`_put` of tools/py2mojo_native_fixtures.py: `.f32`
 float32, `.f64` binary64, row-major). Every input is the array the original

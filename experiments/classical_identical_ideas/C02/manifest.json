@@ -16,7 +16,7 @@
     "glm/estimator.mojo",
     "bindings/_mojolearn_estimators.mojo",
     "bindings/_mojolearn_estimators_host.mojo",
-    "python/mojolearn/linear_model.py",
+    "bindings/mojolearn/linear_model.py",
     "x_decomp/device.mojo"
   ],
   "validation_paths": [],

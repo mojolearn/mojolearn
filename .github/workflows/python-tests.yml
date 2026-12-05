@@ -1,6 +1,6 @@
 # The Python test suites, which until 2026-09-13 nothing ran.
 #
-# WHAT WAS WRONG. There are two shapes of test under python/mojolearn/tests/
+# WHAT WAS WRONG. There are two shapes of test under bindings/mojolearn/tests/
 # and neither had a workflow:
 #
 #   - 37 pytest files (978 tests). pytest was DECLARED NOWHERE -- not in
@@ -101,7 +101,7 @@ jobs:
           pixi run mojo --version
 
       # MOJOLEARN_NUMERIC_MODE defaults to identical in every build script, so
-      # one pass per script lands python/mojolearn/identical/*.so. A MISSING
+      # one pass per script lands bindings/mojolearn/identical/*.so. A MISSING
       # binary is not a silent downgrade: _backend.py raises rather than let a
       # plain import resolve to the fast binary sitting beside it and return
       # fast arithmetic under the identical label (_backend.py:139-143).
@@ -113,11 +113,11 @@ jobs:
             sh "$s" 2>&1 | tail -3
           done
           echo "== built =="
-          ls python/mojolearn/identical/*.so | wc -l
+          ls bindings/mojolearn/identical/*.so | wc -l
 
       - name: Import check, before anything claims to have tested
         run: |
-          cd python
+          cd bindings
           MOJOLEARN_NUMERIC_MODE=identical python3 -c \
             "import mojolearn; print('import OK', mojolearn.__version__)"
 

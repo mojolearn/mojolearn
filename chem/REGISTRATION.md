@@ -23,7 +23,7 @@ shared file the lane may not touch. Names: release family `chem`; expansion lane
 
 the per-binding build (`tools/merged_bindings.py entry`) (writes `build/entry/entry__mojolearn_chem_host.mojo` and
 `build/entry/entry__mojolearn_chem.mojo` from the two module bodies `build__mojolearn_chem_host` and
-`build__mojolearn_chem`). Then regenerate `python/mojolearn/_host_routes.py` the way the survival rows were
+`build__mojolearn_chem`). Then regenerate `bindings/mojolearn/_host_routes.py` the way the survival rows were
 (`'chem'` in the expansion lane tuple, `'_mojolearn_chem'` in the GPU route tuples, and
 `'_mojolearn_chem': '_mojolearn_chem_host'` in both host maps).
 
@@ -47,22 +47,22 @@ Beside the two `x_survival` rows (GPU set, then host set): `"chem": ["_mojolearn
 - families: `"chem": ["_mojolearn_chem", "_mojolearn_chem_host"]`
 - lanes (until `derive` runs; `bindings/lane_tests/chem.json` declares them): `"chem-descriptors": "chem"`,
   `"chem-morgan": "chem"`, `"chem-paths": "chem"`, `"chem-read": "chem"`, `"chem-select": "chem"`
-- python rules: `python/mojolearn/chem.py`, `python/mojolearn/_chem_door.py`, `python/mojolearn/_surface_chem.py`,
-  `python/mojolearn/_expansion_chem.py` -> `chem`.
+- python rules: `bindings/mojolearn/chem.py`, `bindings/mojolearn/_chem_door.py`, `bindings/mojolearn/_surface_chem.py`,
+  `bindings/mojolearn/_expansion_chem.py` -> `chem`.
 - The chem bindings compile `x_neighbors/fp_cells.mojo` (the fingerprint metric cells),
   `bindings/fingerprint_input_unpack.mojo`, `neighbors/fp_run.mojo` (metric names and checks) and
   `core/resample_index_map.mojo` (the MaxMin first pick): an edit to those rebuilds chem too (the reuse rule reads
   the source closure; nothing to declare by hand).
 
-## 6. python/mojolearn/host_surface.py
+## 6. bindings/mojolearn/host_surface.py
 
 `EXPANSION_LANES`: append after `"stats"`:
 ```
-                   # lane nf-chem (2026-12-01): the chem family (python/mojolearn/_surface_chem.py)
+                   # lane nf-chem (2026-12-01): the chem family (bindings/mojolearn/_surface_chem.py)
                    "chem")
 ```
 
-## 7. python/mojolearn/_surface_chem.py (new file, the fragment)
+## 7. bindings/mojolearn/_surface_chem.py (new file, the fragment)
 
 ```python
 """THE CHEM LANE'S HOST SURFACE FRAGMENT (lane nf-chem, 2026-12-01).
@@ -70,7 +70,7 @@ Beside the two `x_survival` rows (GPU set, then host set): `"chem": ["_mojolearn
 Owned by the `chem` expansion lane and merged by host_surface.py at import (`EXPANSION_LANES`). Literal data only.
 The chem family (release family `chem`): read_smiles, Morgan and path fingerprints, the QSAR descriptors, Butina
 clustering and MaxMin picking, one host binding `_mojolearn_chem_host` loaded by the glue itself
-(python/mojolearn/_chem_door.py). The GPU binding `_mojolearn_chem` (bindings/build_chem.sh) runs the fingerprints
+(bindings/mojolearn/_chem_door.py). The GPU binding `_mojolearn_chem` (bindings/build_chem.sh) runs the fingerprints
 and descriptors on the device from the same items; the host binding exports the same RUN entry (the host column).
 read_smiles, Butina and MaxMin stay on the host.
 """
@@ -80,7 +80,7 @@ FAMILIES = (
         family="chem",
         binding="_mojolearn_chem_host",
         routes="_mojolearn_chem",
-        loaded_by="python/mojolearn/_chem_door.py",
+        loaded_by="bindings/mojolearn/_chem_door.py",
         sabotage_define="MOJOLEARN_HOST_SABOTAGE",
         training_lanes=(
             # lane nf-chem (2026-12-01)
@@ -117,7 +117,7 @@ PUBLIC_PENDING_LANES = {lane: "no reference" for lane in TRAINING_LANE_NAMES}
 ```
 (If the fragment rule forbids the comprehension, spell the five entries out.)
 
-## 8. python/mojolearn/_expansion_chem.py (new file, the lane's door)
+## 8. bindings/mojolearn/_expansion_chem.py (new file, the lane's door)
 
 ```python
 # SPDX-License-Identifier: Apache-2.0
@@ -126,7 +126,7 @@ PUBLIC_PENDING_LANES = {lane: "no reference" for lane in TRAINING_LANE_NAMES}
 __all__ = ()
 ```
 
-## 9. python/mojolearn/__init__.py
+## 9. bindings/mojolearn/__init__.py
 
 - the lazy name, beside `"image": None,`:
   `# lane nf-chem (2026-12-01): cheminformatics (mojolearn.chem), loaded on first touch` / `"chem": None,`
@@ -197,7 +197,7 @@ coverage-chem-maxmin-tie	chem/sabotage/maxmin_tie.patch	build_chem_host	cpu	chem
   the native `fit` / `train_steps` loop. Its input is exactly what `read_smiles` returns: atom features from
   `atomic_num`, `formal_charge`, `is_aromatic`, `num_hs`; `edge_index` = (`bond_begin`, `bond_end`) both ways;
   edge features from `bond_type`. The chem side would then be one adapter function
-  (`python/mojolearn/_chem_mpnn.py`, a featurizer kernel in chem/) and nothing else.
+  (`bindings/mojolearn/_chem_mpnn.py`, a featurizer kernel in chem/) and nothing else.
 
 ## Coverage round (2026-12-01)
 

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # The native owner of the linear expansion estimators' public operations
-# (python/mojolearn/_expansion_linear.py and the coordinate-descent pair in
-# python/mojolearn/_solver_impl.py). Each public method is one call into
+# (bindings/mojolearn/_expansion_linear.py and the coordinate-descent pair in
+# bindings/mojolearn/_solver_impl.py). Each public method is one call into
 # x_linear_c, which validates the arguments with the Python wording, encodes
 # labels (bindings/classical_labels_door.mojo), assembles the same int and float
 # parameter lists, makes the same fit / decision / class-prep calls through
@@ -102,7 +102,7 @@ from bindings.classical_labels_door import labels_cast, classical_accuracy, labe
 # ---- from bindings/x_linear_infer_unpack.mojo (inlined: its one importer is this file) ----
 # SPDX-License-Identifier: Apache-2.0
 # UNPACK of the linear expansion estimators' inference operations
-# (python/mojolearn/_expansion_linear.py: the regressors' predict, the
+# (bindings/mojolearn/_expansion_linear.py: the regressors' predict, the
 # classifiers' decision_function / predict / predict_proba,
 # LogisticRegressionCV.predict_proba and SGDOneClassSVM's three scores):
 # the fitted and feature-count refusals in the order and words the Python
@@ -882,7 +882,7 @@ def _xl_public_operation(model: PythonObject, operation: Int, name: PythonObject
         if method == _XL_M_FIT:
             return result
     # Lane fx-rows-rest (2026-11-18): "regressor_predict_score" is the plan's
-    # internal predict (`scorer_predict_operation`, python/mojolearn/
+    # internal predict (`scorer_predict_operation`, bindings/mojolearn/
     # _native_msel_prep.py; Ridge and LinearRegression have had `predict_score`).
     # Its caller is a compiled door reading float32 words (KernelExplainer /
     # PermutationExplainer, the stacking / voting / multi-output doors, a native

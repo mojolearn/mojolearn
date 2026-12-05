@@ -94,7 +94,7 @@ def pca_route(model: PythonObject, fields: PythonObject, mode: PythonObject, con
     var name = pca_mode_name(mode)
     # The one read of `device`: None is this installation's device; a `cpu`
     # route of a GPU installation reads the CPU image's table
-    # (python/mojolearn/_native_decomp_device_bridge.py), identical only.
+    # (bindings/mojolearn/_native_decomp_device_bridge.py), identical only.
     var tier = 1 if name == "identical" else 0
     var device = decomp_route_resolve_device(fields, tier, context)
     var bindings = PythonObject(None)

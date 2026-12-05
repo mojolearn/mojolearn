@@ -49,7 +49,7 @@ PACKAGE = Path("python") / "mojolearn"
 TAPE_FILE = PACKAGE / "_verification_light_reference.py"
 API_FILE = PACKAGE / "_verification_api_reference.py"
 CARD_FILE = PACKAGE / "reference_cards" / "kmeans.identical.fp32.v1.card"
-#: what `python -m mojolearn verify` refuses a card for (python/mojolearn/_verify.py PLACEHOLDER_TOKEN)
+#: what `python -m mojolearn verify` refuses a card for (bindings/mojolearn/_verify.py PLACEHOLDER_TOKEN)
 PLACEHOLDER_TOKEN = "FILL-IN"
 CARD_KEYS = ("profile", "produced-at", "commit", "numeric-mode", "host", "device", "mojolearn-version")
 #: column -> the vendor key of the GPU-side captures
@@ -179,7 +179,7 @@ def admit_endpoints(caps, api):
 
 def card_fields(text):
     """({key: value} of the `# key: value` comment lines, record lines) of one card (the parse of
-    python/mojolearn/_verify.py parse_card_comments)."""
+    bindings/mojolearn/_verify.py parse_card_comments)."""
     kv, records = {}, []
     for ln in text.split("\n"):
         if ln.startswith("#"):

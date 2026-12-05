@@ -878,7 +878,7 @@ def _builder_manifest(tmp_path, revision, builder_hash, flags='fixed'):
     target = native_manifest(tmp_path, revision, 'old')
     wanted = target['requirements']['identity']
     wanted['inputs']['execution_environment'] = {'two': dict(target='linux-64', bindings={'cuda/x': dict(
-        flags=flags, builders={'packaging/linux/build_sets.sh': builder_hash})})}
+        flags=flags, builders={'bindings/linux/build_sets.sh': builder_hash})})}
     wanted['fingerprint'] = R.digest(wanted['inputs'])
     return target
 
@@ -893,7 +893,7 @@ def test_a_builder_hash_change_is_retained_only_on_the_selector_proof(native_led
     anything else (a flag) changed too."""
     import release_requirement_dependencies as D
     led, calls, selected = native_ledger
-    paths = ['core/shared.mojo'] if case == 'not-asked' else ['packaging/linux/build_sets.sh']
+    paths = ['core/shared.mojo'] if case == 'not-asked' else ['bindings/linux/build_sets.sh']
     real = D.frozen_snapshot
 
     def snapshot(root, revision, request, **kwargs):
@@ -909,6 +909,6 @@ def test_a_builder_hash_change_is_retained_only_on_the_selector_proof(native_led
     row = led.plan()['identity']
     if case == 'proven':
         assert row['status'] == 'passed' and row['action'] == 'reuse', (row.get('dependency_decision'), row.get('reasons'))
-        assert row['equivalence_proof']['selector_proven_files'] == ['packaging/linux/build_sets.sh']
+        assert row['equivalence_proof']['selector_proven_files'] == ['bindings/linux/build_sets.sh']
     else:
         assert row['status'] == 'untested' and row['dependency_decision'] == 'affected'

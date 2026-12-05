@@ -19,13 +19,13 @@ occasionally, to prove we do what we say.
 THE FOUR KINDS
 
   gpu        a recorded GPU column carries a cell for the lane. Columns are
-             admitted by `python/mojolearn/_verify_reference.admit`, the same
+             admitted by `bindings/mojolearn/_verify_reference.admit`, the same
              rule the shipped reference table uses: identical mode, a real
              commit, the default fixture size, one device, and NOT a
              sabotage, partial, probe or smoke run. The value is how many of
              the three device classes (apple, nvidia, amd) carry it.
   cpu        a CPU verifier reproduces the GPU bytes for the lane. Declared
-             by `python/mojolearn/host_surface.py`, which is the one source
+             by `bindings/mojolearn/host_surface.py`, which is the one source
              of the CPU surface: `covered_lanes()` for training and each
              family's `inference_lanes` for prediction from a saved model.
              CORROBORATED when an admitted CPU column also carries the cell.
@@ -73,7 +73,7 @@ THE ALGORITHM AXIS, WHICH IS THE POINT
 A lane census answers "are our lanes covered". It cannot answer "are our
 ALGORITHMS covered", because an algorithm with no lane at all has no row to
 be missing from. So the public surface is enumerated independently, from
-`__all__` of `python/mojolearn/__init__.py` and of every public submodule it
+`__all__` of `bindings/mojolearn/__init__.py` and of every public submodule it
 names, and lanes are mapped ONTO it by walking each lane body's AST for
 references rooted at the harness's `ml` handle (`ml.RandomForestClassifier`,
 `ml.training.SGD`, `T = ml.training; T.SGD`, and
@@ -412,7 +412,7 @@ def package_index():
     without it an alias reads as an algorithm with no lane, when the lanes of
     the class it names cover it exactly."""
     kinds, aliases = {}, {}
-    for path in sorted(glob.glob(os.path.join(ROOT, "python/mojolearn/*.py"))):
+    for path in sorted(glob.glob(os.path.join(ROOT, "bindings/mojolearn/*.py"))):
         try:
             tree = ast.parse(Path(path).read_text())
         except (OSError, SyntaxError):
@@ -491,7 +491,7 @@ def public_surface():
     top-level export or `<submodule>.<export>`, and `target` the real class
     or function it names (itself, unless it is an alias)."""
     index, aliases = package_index()
-    top = module_all(os.path.join(ROOT, "python/mojolearn/__init__.py"))
+    top = module_all(os.path.join(ROOT, "bindings/mojolearn/__init__.py"))
     surface = {}
     modules = []
 
@@ -501,7 +501,7 @@ def public_surface():
         return kind, where, target
 
     for name in top:
-        package = Path(ROOT) / "python/mojolearn" / name
+        package = Path(ROOT) / "bindings/mojolearn" / name
         if (package / "__init__.py").is_file():
             # Public packages have their own export lists and public child
             # modules. Previously `models` was one unresolved name, hiding
@@ -518,24 +518,24 @@ def public_surface():
                 for export in module_all(path):
                     surface[f"{module}.{export}"] = package_export(path, export)
             continue
-        sub = os.path.join(ROOT, f"python/mojolearn/{name}.py")
+        sub = os.path.join(ROOT, f"bindings/mojolearn/{name}.py")
         if os.path.exists(sub) and name not in index:
             modules.append(name)
             for export in module_all(sub):
-                surface[f"{name}.{export}"] = resolve(export, f"python/mojolearn/{name}.py")
+                surface[f"{name}.{export}"] = resolve(export, f"bindings/mojolearn/{name}.py")
             continue
-        surface[name] = resolve(name, "python/mojolearn/__init__.py")
+        surface[name] = resolve(name, "bindings/mojolearn/__init__.py")
     # `metrics` is `_metrics_impl` imported under that name (__init__.py)
-    impl = os.path.join(ROOT, "python/mojolearn/_metrics_impl.py")
+    impl = os.path.join(ROOT, "bindings/mojolearn/_metrics_impl.py")
     if "metrics" in top and os.path.exists(impl):
         modules.append("metrics")
         surface.pop("metrics", None)
         for node in ast.parse(Path(impl).read_text()).body:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and not node.name.startswith("_"):
                 surface[f"metrics.{node.name}"] = (
-                    "function", "python/mojolearn/_metrics_impl.py", node.name)
+                    "function", "bindings/mojolearn/_metrics_impl.py", node.name)
     for module in EXTRA_PUBLIC_MODULES:
-        path = os.path.join(ROOT, f"python/mojolearn/{module}.py")
+        path = os.path.join(ROOT, f"bindings/mojolearn/{module}.py")
         if not Path(path).is_file():
             # Older published wheels legitimately predate these modules.
             # Absence belongs in the comparison, not an invented API entry.
@@ -548,7 +548,7 @@ def public_surface():
                 if node.name.startswith("_") or (declared and node.name not in declared):
                     continue
                 kind = "class" if isinstance(node, ast.ClassDef) else "function"
-                surface[f"{module}.{node.name}"] = (kind, f"python/mojolearn/{module}.py", node.name)
+                surface[f"{module}.{node.name}"] = (kind, f"bindings/mojolearn/{module}.py", node.name)
     for m in modules:
         surface.pop(m, None)
     return surface, sorted(set(modules))

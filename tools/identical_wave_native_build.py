@@ -219,7 +219,7 @@ def main():
              MOJOLEARN_NUMERIC_MODE=a.mode,MOJOLEARN_COMPILE_JOBS='1',MOJOLEARN_GPU_ARCHS=arch,
              MOJOLEARN_TARGET_COLUMN=a.vendor,PYTHONUNBUFFERED='1',MOJOLEARN_SKIP_BUILD_GATE='1',
              MOJOLEARN_MOJO_BUILD_FLAGS=' '.join('-D '+d for d in defines),
-             PYTHONPATH=str(source/'python'),LD_LIBRARY_PATH=str(source/'python/mojolearn/.libs')+':'+os.environ.get('LD_LIBRARY_PATH',''))
+             PYTHONPATH=str(source/'bindings'),LD_LIBRARY_PATH=str(source/'bindings/mojolearn/.libs')+':'+os.environ.get('LD_LIBRARY_PATH',''))
     if neural:
         for key,value in neural['runtime_environment'].items():
             if key in env and env[key]!=value:
@@ -251,8 +251,8 @@ def main():
         if not (a.repo/'.pixi/envs/default').is_dir(): raise RuntimeError('base pixi environment missing')
         (source/'.pixi').symlink_to(a.repo/'.pixi',target_is_directory=True)
         if (source/'pixi.lock').read_bytes()!=(a.repo/'pixi.lock').read_bytes(): raise RuntimeError('source pixi.lock differs from reused environment checkout')
-        (source/'python/mojolearn/.libs').mkdir(parents=True,exist_ok=True)
-        code="import pathlib,sys;sys.path.insert(0,"+repr(str(source/'packaging/portable_math'))+");import stage;stage.build(pathlib.Path("+repr(str(source/'python/mojolearn/.libs/libMojolearnMath.so'))+"))"
+        (source/'bindings/mojolearn/.libs').mkdir(parents=True,exist_ok=True)
+        code="import pathlib,sys;sys.path.insert(0,"+repr(str(source/'bindings/portable_math'))+");import stage;stage.build(pathlib.Path("+repr(str(source/'bindings/mojolearn/.libs/libMojolearnMath.so'))+"))"
         boot('portable-math',[str(a.python),'-c',code],600)
         # These are native imports only: no estimator fit, quality run, or timing.
         for binding in builders:
@@ -266,7 +266,7 @@ def main():
             if row['rc']: continue
             module={'base':'_mojolearn','base_host':'_mojolearn_core_host'}.get(binding,'_mojolearn_'+binding)
             filename=module+'.so'
-            matches=list((source/'python/mojolearn').rglob(filename))
+            matches=list((source/'bindings/mojolearn').rglob(filename))
             matches=[m for m in matches if (m.parent.name=='host' if binding.endswith('_host') else (m.parent.name=='identical')==(a.mode=='identical'))]
             if len(matches)!=1:
                 row.update(status='ARTIFACT_FAILED',artifacts=[str(x) for x in matches]); save(receipt,report); continue

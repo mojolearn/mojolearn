@@ -21,7 +21,7 @@ import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
-sys.path.insert(0, str(ROOT / "packaging" / "linux"))
+sys.path.insert(0, str(ROOT / "bindings" / "linux"))
 import release_reuse as rr  # noqa: E402
 import pack_wheel  # noqa: E402
 
@@ -52,13 +52,13 @@ def tiny_repo(d):
     d = pathlib.Path(d)
     (d / "bindings").mkdir()
     (d / "tools").mkdir()
-    (d / "packaging" / "linux").mkdir(parents=True)
-    (d / "packaging" / "macos").mkdir(parents=True)
-    (d / "python" / "mojolearn").mkdir(parents=True)
+    (d / "bindings" / "linux").mkdir(parents=True)
+    (d / "bindings" / "macos").mkdir(parents=True)
+    (d / "bindings" / "mojolearn").mkdir(parents=True)
     (d / "k.mojo").write_text("fn f() -> Int:\n    return 1\n")
     (d / "h.mojo").write_text("fn g() -> Int:\n    return 2\n")
-    (d / "bindings" / "build_svm.sh").write_text("mojo build k.mojo -o python/mojolearn/identical/_mojolearn_svm.so\n")
-    (d / "bindings" / "build_svm_host.sh").write_text("mojo build h.mojo -o python/mojolearn/host/_mojolearn_svm_host.so\n")
+    (d / "bindings" / "build_svm.sh").write_text("mojo build k.mojo -o bindings/mojolearn/identical/_mojolearn_svm.so\n")
+    (d / "bindings" / "build_svm_host.sh").write_text("mojo build h.mojo -o bindings/mojolearn/host/_mojolearn_svm_host.so\n")
     for rel in rr.LINUX_BUILDERS + rr.MACOS_BUILDERS:
         (d / rel).parent.mkdir(parents=True, exist_ok=True)
         (d / rel).write_text("# builder " + rel + "\n")
@@ -71,14 +71,14 @@ def tiny_repo(d):
         "- conda: https://conda.modular.com/max/linux-64/max-26.5.0-release.conda\n"
         "- conda: https://conda.modular.com/max/osx-arm64/mojo-1.0.0-release.conda\n"
         "- conda: https://conda.modular.com/max/osx-arm64/max-26.5.0-release.conda\n")
-    (d / "python" / "mojolearn" / "__init__.py").write_text("x = 1\n")
+    (d / "bindings" / "mojolearn" / "__init__.py").write_text("x = 1\n")
     env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
                GIT_COMMITTER_EMAIL="t@t")
     subprocess.run(["git", "init", "-q", str(d)], check=True, env=env)
     subprocess.run(["git", "-C", str(d), "add", "-A"], check=True, env=env)
     subprocess.run(["git", "-C", str(d), "commit", "-q", "-m", "previous release"], check=True, env=env)
     prev = subprocess.run(["git", "-C", str(d), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
-    (d / "python" / "mojolearn" / "__init__.py").write_text("x = 2\n")
+    (d / "bindings" / "mojolearn" / "__init__.py").write_text("x = 2\n")
     subprocess.run(["git", "-C", str(d), "commit", "-q", "-am", "python only"], check=True, env=env)
     cur = subprocess.run(["git", "-C", str(d), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
     return d, prev, cur, env
@@ -188,8 +188,8 @@ class IdentityTests(unittest.TestCase):
 
     def test_runtime_identity_follows_toolchain_and_portable_math(self):
         a = rr.facts_for_commit(self.prev, self.cache, self.repo)
-        (self.repo / "packaging" / "portable_math").mkdir()
-        (self.repo / "packaging" / "portable_math" / "m.c").write_text("int x;\n")
+        (self.repo / "bindings" / "portable_math").mkdir()
+        (self.repo / "bindings" / "portable_math" / "m.c").write_text("int x;\n")
         subprocess.run(["git", "-C", str(self.repo), "add", "-A"], check=True, env=self.env)
         subprocess.run(["git", "-C", str(self.repo), "commit", "-q", "-m", "math"], check=True, env=self.env)
         b = rr.facts_for_commit("HEAD", self.cache, self.repo)
@@ -211,7 +211,7 @@ class DecisionTests(unittest.TestCase):
             for b in rr.bindings(target):
                 p = self.repo / "bindings" / b.script
                 if not p.exists():
-                    p.write_text(f"mojo build k.mojo -o python/mojolearn/x/{b.name}.so\n")
+                    p.write_text(f"mojo build k.mojo -o bindings/mojolearn/x/{b.name}.so\n")
         subprocess.run(["git", "-C", str(self.repo), "add", "-A"], check=True, env=self.env)
         subprocess.run(["git", "-C", str(self.repo), "commit", "-q", "-m", "all scripts"], check=True, env=self.env)
         self.cur = subprocess.run(["git", "-C", str(self.repo), "rev-parse", "HEAD"], capture_output=True,
@@ -873,7 +873,7 @@ class HostBuiltIntoReusedSets(unittest.TestCase):
 
 class MacosAssembleTests(unittest.TestCase):
     """assemble_macos takes the REUSE rows of the macOS target from the published
-    macOS wheel into dest/python/mojolearn/..., keyed by the package path the
+    macOS wheel into dest/bindings/mojolearn/..., keyed by the package path the
     macOS build script writes (a plan row carries archive_path only)."""
 
     def test_reused_macos_bindings_land_under_python_and_the_plan_names_them(self):
@@ -902,7 +902,7 @@ class MacosAssembleTests(unittest.TestCase):
             out = rr.assemble_macos(plan, whl, tmp / "macos", say=lambda *_: None)
             doc = json.loads(pathlib.Path(out).read_text())
             for r in reuse:
-                rel = "python/" + r["archive_path"]
+                rel = "bindings/" + r["archive_path"]
                 self.assertIn(rel, doc["files"])
                 self.assertEqual((tmp / "macos" / rel).read_bytes(), data[r["archive_path"]])
                 self.assertEqual(doc["files"][rel]["archive_path"], r["archive_path"])
@@ -934,8 +934,8 @@ class MacosAssembleTests(unittest.TestCase):
 
 
 # ---------------------------------------------------------------- builder views
-LINUX_SETS_SH = "packaging/linux/build_sets.sh"
-MACOS_WHEEL_SH = "packaging/macos/build_release_wheel.sh"
+LINUX_SETS_SH = "bindings/linux/build_sets.sh"
+MACOS_WHEEL_SH = "bindings/macos/build_release_wheel.sh"
 SHELL_BUILDERS = (LINUX_SETS_SH, MACOS_WHEEL_SH, "tools/release061_remote_build.sh",
                   "tools/linux_surface_qualification.sh")
 # bindings read through the views below: one per list kind
@@ -1151,14 +1151,14 @@ class BuilderViewTests(unittest.TestCase):
         self.assertEqual(view("x.sh", a, "_mojolearn_svm"), view("x.sh", b, "_mojolearn_svm"))
 
     def test_python_comments_do_not_move_it_but_code_and_strings_do(self):
-        for rel in ("packaging/linux/stage_libs.py", "packaging/macos/stage_dylibs.py", "python/setup.py"):
+        for rel in ("bindings/linux/stage_libs.py", "bindings/macos/stage_dylibs.py", "bindings/setup.py"):
             text = real(rel)
             self.assertIsNotNone(rr.python_view(text))
             lines = text.split("\n")
             first = [i for i, line in enumerate(lines) if line.startswith("# ") and i > 1][0]
             after = "\n".join(lines[:first] + ["# reworded", "    # indented"] + lines[first + 1:])
             self.assertViews(rel, text, after, same=VIEWERS, moved=())
-        rel = "packaging/linux/stage_libs.py"
+        rel = "bindings/linux/stage_libs.py"
         a = "#!/usr/bin/env python3\nx = 1  # one\ns = '''\n# one\n'''\n"
         self.assertEqual(rr.builder_view(rel, a.encode(), None),
                          rr.builder_view(rel, a.replace("x = 1  # one", "x = 1  # two").encode(), None))
@@ -1207,7 +1207,7 @@ class IdentityUpgradeTests(unittest.TestCase):
             for b in rr.bindings(target):
                 p = self.repo / "bindings" / b.script
                 if not p.exists():
-                    p.write_text(f"mojo build k.mojo -o python/mojolearn/x/{b.name}.so\n")
+                    p.write_text(f"mojo build k.mojo -o bindings/mojolearn/x/{b.name}.so\n")
         (self.repo / LINUX_SETS_SH).write_text(real(LINUX_SETS_SH))
         subprocess.run(["git", "-C", str(self.repo), "add", "-A"], check=True, env=self.env)
         subprocess.run(["git", "-C", str(self.repo), "commit", "-q", "-m", "all scripts"], check=True, env=self.env)

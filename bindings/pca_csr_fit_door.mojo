@@ -45,7 +45,7 @@ from bindings.py_balanced import py_type
 from core.device_route import DEVICE_CPU, DEVICE_GPU
 
 #: The context tables of the decomposition image's TruncatedSVD ABI factories PCA's sparse route connects
-#: (python/mojolearn/_native_pca_bridge.py): the device image's per mode, the CPU image's of `device="cpu"`.
+#: (bindings/mojolearn/_native_pca_bridge.py): the device image's per mode, the CPU image's of `device="cpu"`.
 comptime PCA_CSR_TABLE = "pca_csr_decomp"
 comptime PCA_CSR_CPU_TABLE = "pca_csr_cpu_decomp"
 

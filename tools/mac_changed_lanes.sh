@@ -2,7 +2,7 @@
 # mac_changed_lanes.sh <outdir>
 #
 # AFTER A MAC COMPILE (the orchestrator's local compile through ~/mojolearn-evidence/compile_slot.sh, or
-# packaging/macos/build_release_wheel.sh), run the changed lanes once, Metal and the CPU column in ONE
+# bindings/macos/build_release_wheel.sh), run the changed lanes once, Metal and the CPU column in ONE
 # verify process (device="gpu" and device="cpu", 2026-11-24), and print the comparison against the
 # committed table (Andrew, 2026-10-13):
 #

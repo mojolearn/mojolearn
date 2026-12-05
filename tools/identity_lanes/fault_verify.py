@@ -19,7 +19,7 @@
 # Their arms are rows of tools/identity_lanes/coverage_sabotage.tsv (block "lane fault-verify"), among them the digest
 # mechanism's own fault, coverage-core-fitted_digest_stale (a digest that no longer covers the last fitted field).
 #
-# `check` runs both devices in this process (python/mojolearn/_check_both.py). Each side's cell is that side's own
+# `check` runs both devices in this process (bindings/mojolearn/_check_both.py). Each side's cell is that side's own
 # answer digest, so a fault in one device's code moves that side's cell only (the verdict reads MISMATCH and the
 # columns differ) and a fault in a body both columns share moves both cells alike (the verdict still MATCH). So cpu,
 # gpu and cpu+gpu arms all name the check lanes (lane fault-verify-2, 2026-12-02).

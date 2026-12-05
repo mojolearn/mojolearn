@@ -45,7 +45,7 @@ comptime KPCA_PROVIDER_PINS = SharedSlot[KPCAProviderPins, "MojolearnKPCAProvide
 def _factory(context: PythonObject, table_name: String, mode: String) raises -> PythonObject:
     # `table_name` is the device table's, or the CPU image's table of a
     # `device="cpu"` route beside a device set (`*_cpu_bindings`, connected
-    # by python/mojolearn/_native_decomp_bridge.py at the first device="cpu"
+    # by bindings/mojolearn/_native_decomp_bridge.py at the first device="cpu"
     # admission, fx-audit 9). A route that finds the CPU table missing (an
     # estimator restored without construction) connects it here, once; a
     # device table is always present, so this never runs on a GPU route.

@@ -54,7 +54,7 @@ cd "$ROOT" || exit 9
 ST="$OUT/status.txt"
 PATH="$HOME/.pixi/bin:$PATH"; export PATH
 export MOJOLEARN_NUMERIC_MODE=identical
-export PYTHONPATH="$ROOT/python:$ROOT"
+export PYTHONPATH="$ROOT/bindings:$ROOT"
 say() { echo "$(date -u +%H:%M:%S) $*" >> "$ST"; }
 say "arm=$ARM mode=$MODE route=$ROUTE segment=$SEGMENT label=$LABEL steps=$STEPS boundary=$BOUNDARY started=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 uname -a > "$OUT/uname.txt" 2>&1
@@ -111,7 +111,7 @@ if [ -n "$WHEEL" ]; then
     PYBIN=$BOX/lm-venv/bin/python
     run_py() { "$PYBIN" "$@"; }
 else
-    rm -f python/mojolearn/identical/_mojolearn.so python/mojolearn/identical/_mojolearn_byte_lm.so
+    rm -f bindings/mojolearn/identical/_mojolearn.so bindings/mojolearn/identical/_mojolearn_byte_lm.so
     _t0=$(date +%s)
     MOJOLEARN_SKIP_BUILD_GATE=1 sh bindings/build.sh > "$OUT/build_base.log" 2>&1; _rc=$?
     say "build base exit=$_rc secs=$(( $(date +%s) - _t0 ))"

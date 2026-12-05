@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# UMAP's public methods, one native call each (python/mojolearn/_umap_impl.py:
+# UMAP's public methods, one native call each (bindings/mojolearn/_umap_impl.py:
 # `fit`, `fit_transform`, `transform`). This owner selects exact retained
 # compiled entries in the requested or fitted mode; it validates parameters with
 # `_parameters` / `_extras` / `_target`'s refusals (same wording, same order),

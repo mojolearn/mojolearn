@@ -48,8 +48,8 @@ def make_wheel(path, init=b"api = 1\n", native=b"\x7fELF native"):
 def with_tests(root):
     """The fixture repo plus one committed test file per registered unit."""
     for name in SELECTED:
-        put(root / "python/mojolearn/tests" / name, f"def test_case():\n    assert '{name}'\n")
-    put(root / "python/mojolearn/tests/conftest.py", "")
+        put(root / "bindings/mojolearn/tests" / name, f"def test_case():\n    assert '{name}'\n")
+    put(root / "bindings/mojolearn/tests/conftest.py", "")
     git(root, "add", ".")
     git(root, "commit", "-qm", "registered runtime tests")
     return git(root, "rev-parse", "HEAD")
@@ -59,7 +59,7 @@ def fake_closure(changed=(), version="1"):
     """closure_of: each unit's own test bytes, a product file that is VERSION for units in CHANGED."""
     def closure_of(source, git_root, commit, frozen, unit):
         tests = {unit: units.sha256_file(Path(frozen) / unit)}
-        product = {"python/mojolearn/__init__.py": "v" + (version if unit in changed else "1")}
+        product = {"bindings/mojolearn/__init__.py": "v" + (version if unit in changed else "1")}
         return dict(definition=units.CLOSURE_DEFINITION, source_commit=commit, available=True, why=[],
                     tests=tests, tests_sha256=units.digest(tests), product=product,
                     product_sha256=units.digest(product),
@@ -163,12 +163,12 @@ def test_invalidation_by_closure_test_bytes_device_status_and_redo(tmp_path, clo
     changed = fake_closure(changed=("f.py",), version="2")(None, None, "c" * 40, tmp_path, "f.py")
     decision, detail = units.decide("f.py", [prior(tmp_path, closure=closure)], wheels=new, device="nvidia-sm_89",
                                     closure=changed, payload=same)
-    assert decision == "run" and "closure changed: python/mojolearn/__init__.py" in detail["reason"]
+    assert decision == "run" and "closure changed: bindings/mojolearn/__init__.py" in detail["reason"]
     # the selector's inert rules (release label, docstring-only) may explain a closure difference
     decision, detail = units.decide("f.py", [prior(tmp_path, closure=closure)], wheels=new, device="nvidia-sm_89",
                                     closure=changed, payload=same,
                                     inert=lambda paths, old: ({p: "release label" for p in paths}, []))
-    assert decision == "reuse" and detail["inert"] == {"python/mojolearn/__init__.py": "release label"}
+    assert decision == "reuse" and detail["inert"] == {"bindings/mojolearn/__init__.py": "release label"}
     decision, _ = units.decide("f.py", [prior(tmp_path, closure=closure)], wheels=new, device="nvidia-sm_89",
                                closure=changed, payload=same, inert=lambda paths, old: ({}, list(paths)))
     assert decision == "run"
@@ -202,7 +202,7 @@ def test_the_test_closure_walks_static_helpers_and_ancestors(tmp_path):
     files, unresolved = units.test_closure(tmp_path, "test_a.py")
     assert set(files) == {"test_a.py", "_helpers.py", "conftest.py"} and not unresolved
     assert units._package_imports(tmp_path / "test_a.py") == ["mojolearn"]
-    listing = ["python/mojolearn/__init__.py", "python/mojolearn/a/__init__.py", "python/mojolearn/a/b.py"]
+    listing = ["bindings/mojolearn/__init__.py", "bindings/mojolearn/a/__init__.py", "bindings/mojolearn/a/b.py"]
     assert units.package_seeds(["mojolearn.a.b", "mojolearn.Klass"], listing) == listing
 
 

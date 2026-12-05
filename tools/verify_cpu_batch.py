@@ -131,8 +131,8 @@ def main():
     if args.timeout <= 0:
         parser.error('--timeout must be positive')
     root = Path(__file__).resolve().parents[1]
-    prod = root / 'python/mojolearn/host'
-    bad = root / 'python/mojolearn/host-sabotage'
+    prod = root / 'bindings/mojolearn/host'
+    bad = root / 'bindings/mojolearn/host-sabotage'
     if not list(prod.glob('*.so')) or not list(bad.glob('*.so')):
         parser.error('both production and native sabotage builds are required')
     # Dependencies not being sabotaged must still resolve in the control arm.
@@ -147,7 +147,7 @@ def main():
     env = os.environ.copy()
     env.update({key: '1' for key in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS',
                                    'NUMEXPR_NUM_THREADS', 'VECLIB_MAXIMUM_THREADS')})
-    env.update(PYTHONPATH=str(root / 'python'), MOJOLEARN_NUMERIC_MODE='identical')
+    env.update(PYTHONPATH=str(root / 'bindings'), MOJOLEARN_NUMERIC_MODE='identical')
     summary = dict(lanes={}, passed=False)
     for lane in lanes:
         directory = args.out / lane

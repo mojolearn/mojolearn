@@ -569,7 +569,7 @@ def python_table_entries(root, pool=None):
     """{key: 'module:line name'} of string keys the Python package fills with a Python
     def, lambda or class of its own (dict literals, dict(k=v), .update(k=v), .tables(k=v),
     x["k"] = v). One task per file, across every core."""
-    base = Path(root) / "python" / "mojolearn"
+    base = Path(root) / "bindings" / "mojolearn"
     jobs = [(str(p), p.relative_to(root).as_posix()) for p in sorted(base.rglob("*.py")) if "/tests/" not in p.as_posix()]
     results = pool.map(_table_entries_of, jobs, chunksize=8) if pool else map(_table_entries_of, jobs)
     out = {}

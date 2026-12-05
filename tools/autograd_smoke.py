@@ -12,7 +12,7 @@
   autograd-fit-smoke     tests/test_autograd_smoke.py through the installed bindings: a tiny MLP
                          and a tiny LSTM fit on the default (tape) path, finite losses, the
                          expected-digest file present.
-  autograd-public        python/mojolearn/tests/test_autograd_public.py: the docs' Sequential and
+  autograd-public        bindings/mojolearn/tests/test_autograd_public.py: the docs' Sequential and
                          ops.Session examples run verbatim; PUBLIC_DIGEST lines in its log.
   autograd-sequential-smoke
                          (2026-10-19, lane ag-board-twins) the board's sequential-fit recipe in
@@ -121,7 +121,7 @@ ENTRIES = (
     # caller's deadline, recorded in its row. autograd-public: pytest start + torch import + the 45 MB
     # published ResNet-18 weights download of test_guide_import_pretrained + a TorchScript/ONNX export, 21
     # tests; 14.8 s on an L4, killed past 30 s on an MI300X droplet at 0.8.64.
-    {"name": "autograd-public", "torch": True, "pytest": "python/mojolearn/tests/test_autograd_public.py", "pytest_args": ["-s"],
+    {"name": "autograd-public", "torch": True, "pytest": "bindings/mojolearn/tests/test_autograd_public.py", "pytest_args": ["-s"],
      "timeout_s": 180,
      "what": "the public Sequential and ops.Session examples of the docs, PUBLIC_DIGEST lines"},
     # 2026-10-19 (lane ag-board-twins): the two board lanes of the public tape API, in miniature
@@ -131,16 +131,16 @@ ENTRIES = (
      "what": "one tiny ops.Session(record=True) step (the ops-session-step board lane) through the installed bindings"},
     {"name": "autograd-program-smoke", "probe": "program",
      "what": "the program-run board runner: repeated captured inference equals the eager runner"},
-    {"name": "autograd-usability", "pytest": "python/mojolearn/tests/test_autograd_usability.py",
+    {"name": "autograd-usability", "pytest": "bindings/mojolearn/tests/test_autograd_usability.py",
      "what": "validation labels against the training vocabulary (the values are the native check training_autograd_usability)"},
     # autograd-dropout (test_dropout_trains) moved to the native check training_autograd_model (lane tmig-training-2).
-    {"name": "autograd-program", "pytest": "python/mojolearn/tests/test_ops_program.py",
+    {"name": "autograd-program", "pytest": "bindings/mojolearn/tests/test_ops_program.py",
      "what": "captured inference, embedding inputs, save/load and replay refusals"},
-    {"name": "autograd-optimizer", "pytest": "python/mojolearn/tests/test_ops_optimizer.py",
+    {"name": "autograd-optimizer", "pytest": "bindings/mojolearn/tests/test_ops_optimizer.py",
      "what": "native session updates, schedules, optimizer save/load and accumulation"},
-    {"name": "autograd-rankn", "pytest": "python/mojolearn/tests/test_ops_rankn.py",
+    {"name": "autograd-rankn", "pytest": "bindings/mojolearn/tests/test_ops_rankn.py",
      "what": "rank-N shapes, reductions, broadcasting, convolution and their gradients"},
-    {"name": "autograd-higher-public", "pytest": "python/mojolearn/tests/test_ops_higher.py",
+    {"name": "autograd-higher-public", "pytest": "bindings/mojolearn/tests/test_ops_higher.py",
      "what": "public HVP/JVP/VJP and LayerNorm Hessian-vector products"},
     # 2026-10-19 (lane ag-inference-board): the inference board lanes, in miniature
     {"name": "causal-lm-generate-smoke", "probe": "generate", "binding": "byte_lm",
@@ -157,7 +157,7 @@ ENTRIES = (
     # byte LM: its hand step and tape backward wrapper (autograd/rules_lm.mojo) were deleted with plan row X7
     # (2026-11-09) and restored as the default step on 2026-11-13 (the program-step B arm was deleted
     # 2026-11-15); the stored-digest check stays deleted. Covered by the public
-    # SmallByteLanguageModelTrainer tests (python/mojolearn/tests/test_byte_lm_step_routes.py) and the `byte-lm` identity lane.
+    # SmallByteLanguageModelTrainer tests (bindings/mojolearn/tests/test_byte_lm_step_routes.py) and the `byte-lm` identity lane.
     # small MLP: its hand step and tape-rule check were deleted with plan row X2 (2026-11-09); the trainer
     # (SmallMLPTrainer) left the product on 2026-12-01.
     # Samba: its whole-stack tape check (training/checks/samba_tape_step_check.mojo) left with SambaStack
@@ -340,7 +340,7 @@ def probe_import():
     import numpy as np
     import mojolearn
     spec = importlib.util.spec_from_file_location(
-        "smoke_onnx_fixture", SOURCE / "python" / "mojolearn" / "tests" / "_onnx_fixture.py")
+        "smoke_onnx_fixture", SOURCE / "bindings" / "mojolearn" / "tests" / "_onnx_fixture.py")
     fx = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = fx      # its dataclasses resolve their module by name
     spec.loader.exec_module(fx)
@@ -361,7 +361,7 @@ def _load_onnx_fixture():
     """The tests' fixture module, loaded by path (the wheel ships no tests)."""
     import importlib.util
     spec = importlib.util.spec_from_file_location(
-        "smoke_onnx_fixture", SOURCE / "python" / "mojolearn" / "tests" / "_onnx_fixture.py")
+        "smoke_onnx_fixture", SOURCE / "bindings" / "mojolearn" / "tests" / "_onnx_fixture.py")
     fx = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = fx      # its dataclasses resolve their module by name
     spec.loader.exec_module(fx)
@@ -379,7 +379,7 @@ def probe_import_torch():
     # mojolearn BEFORE torch (2026-10-26, amd-torch-interop): on AMD the import loads the
     # ROCm runtime the MAX runtime uses, and torch then reuses it. In the other order torch
     # maps its bundled copy first and mojolearn refuses at import unless LD_LIBRARY_PATH
-    # leads with torch/lib (python/mojolearn/_rocm_runtime.py); real-model-smoke already
+    # leads with torch/lib (bindings/mojolearn/_rocm_runtime.py); real-model-smoke already
     # imports mojolearn first.
     import mojolearn
     print(SETUP_BEGIN + " torch import, module build, torch.onnx.export", flush=True)
@@ -734,7 +734,7 @@ def torch_python_for(python, logs, torch_python=None):
 def wheel_libs(python):
     """The installed wheel's runtime library dirs in PYTHON's venv (site-packages/mojolearn/.libs first, then any
     other mojolearn*/.libs): on Linux they hold the Mojo runtime (libKGENCompilerRTShared.so and the rest,
-    packaging/linux/stage_libs.py). PYTHON is not resolved: a venv interpreter is a symlink to the base one."""
+    bindings/linux/stage_libs.py). PYTHON is not resolved: a venv interpreter is a symlink to the base one."""
     import glob
     site = str(Path(python).absolute().parent.parent / "lib" / "python*" / "site-packages")
     first = sorted(glob.glob(site + "/mojolearn/.libs"))

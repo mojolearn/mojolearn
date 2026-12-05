@@ -285,7 +285,7 @@ def compare(out=print, full=False):
 
 
 def check_stamps(out=print):
-    """Every stamp under python/.binding-stamps/ that records its closure must
+    """Every stamp under bindings/.binding-stamps/ that records its closure must
     record exactly the files this map derives for that binding's script."""
     import binding_stamps
     bad, seen = [], 0

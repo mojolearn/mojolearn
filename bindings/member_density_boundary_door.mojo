@@ -209,7 +209,7 @@ def density_member_admit(model: PythonObject, fields: PythonObject, kind: Int, c
         classical_connect_numpy(context)
         return _kde_admit(model, fields, context, owner)
     if kind != _KIND_DBSCAN:
-        # Only kinds 0 and 1 are marked (python/mojolearn/density.py); any
+        # Only kinds 0 and 1 are marked (bindings/mojolearn/density.py); any
         # other mark is the member's own NEW refusal, raised here (lane mf-clu6).
         raise Error("member ABI: density member kind " + String(kind) + " is not published")
     classical_connect_numpy(context)

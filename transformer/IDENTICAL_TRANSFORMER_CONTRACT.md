@@ -597,7 +597,7 @@ mask for it. A real query at position `t < lengths[i]` sees keys `[0, t]`
 (or its window) and nothing else, so the padding keys of its row are
 exactly the masked tail of 7.1, and its bits are the bits of the same row
 run alone at length `lengths[i]` by 7.3 (length) and 7.4 (composition). The
-surface (`python/mojolearn/_ragged.py`) is two copies: the padding inputs
+surface (`bindings/mojolearn/_ragged.py`) is two copies: the padding inputs
 are replaced by `+0.0` before the ordinary call, so a non-finite padding
 value never reaches `llama_refuse_bad_call`, and the padding outputs are
 overwritten with `+0.0` after it. Two consequences are stated rather than
@@ -608,7 +608,7 @@ contract over all `B*L` tokens (`_route_b`, k' = the token count), which a
 padded call changes, so no `lengths` backward is offered. With a carried
 state `lengths` is refused by name, because a ragged decode continuation
 would need a position per row. The gate is the `ragged` part of
-tools/identity_break.py and python/mojolearn/tests/test_ragged_lengths.py.
+tools/identity_break.py and bindings/mojolearn/tests/test_ragged_lengths.py.
 
 ## 8. NaN, infinity, signed zero, denormals
 

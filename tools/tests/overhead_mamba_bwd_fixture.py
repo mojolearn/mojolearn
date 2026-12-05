@@ -9,7 +9,7 @@ exception type and message of each refusal case. Run it on the before and
 after builds and compare the two JSON files with --compare.
 
 Usage (CPU column; MOJOLEARN_HOST_DIR holds the host bindings under test):
-  MOJOLEARN_VENDOR=cpu MOJOLEARN_HOST_DIR=<dir> PYTHONPATH=python \
+  MOJOLEARN_VENDOR=cpu MOJOLEARN_HOST_DIR=<dir> PYTHONPATH=bindings \
       python tools/tests/overhead_mamba_bwd_fixture.py --out <file.json>
   python tools/tests/overhead_mamba_bwd_fixture.py --compare <before.json> <after.json>
 """

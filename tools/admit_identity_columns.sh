@@ -21,7 +21,7 @@
 #      decides "newest wins")
 #   2. retains byte-identical copies under verification/records/identity/,
 #      reusing existing copies without requiring a separate prerequisite commit
-#   3. regenerates python/mojolearn/verify_reference/table.json from every
+#   3. regenerates bindings/mojolearn/verify_reference/table.json from every
 #      repository column for the selected lanes (`verify --all --emit-reference`
 #      with `--reference-table` and `--lanes`; newest commit wins per cell part
 #      and device class, older classes kept as superseded)
@@ -58,7 +58,7 @@
 #
 # Models mode (the <outdir>/models of `record_identity_column.sh <gpu> <outdir>
 # --models`, run on a GPU box AFTER the new table is committed and pushed):
-#   replaces python/mojolearn/verify_reference/models/ with it, refusing a
+#   replaces bindings/mojolearn/verify_reference/models/ with it, refusing a
 #   manifest that drops a model the shipped bundle carries
 #   (ALLOW_MODEL_DROP=1 overrides) or names a hash the table does not carry,
 #   then reruns the self-test and coverage.
@@ -112,12 +112,12 @@ fi
 DATE=${ADMIT_DATE:-$(date -u +%F)}
 EVID=${EVIDENCE:-$HOME/mojolearn-evidence/ref-regen/$DATE}
 mkdir -p "$EVID"
-TABLE=python/mojolearn/verify_reference/table.json
-MODELDIR=python/mojolearn/verify_reference/models
+TABLE=bindings/mojolearn/verify_reference/table.json
+MODELDIR=bindings/mojolearn/verify_reference/models
 
 # --- the host bindings the CLI import and the self-test need ---------------
-if [ "$(uname -s)" = Darwin ]; then MATH=python/mojolearn/.dylibs/libMojolearnMath.dylib
-else MATH=python/mojolearn/.libs/libMojolearnMath.so; fi
+if [ "$(uname -s)" = Darwin ]; then MATH=bindings/mojolearn/.dylibs/libMojolearnMath.dylib
+else MATH=bindings/mojolearn/.libs/libMojolearnMath.so; fi
 # ols on the host column: LinearRegression (estimators) + its TSQR (x_decomp)
 HOST_FAMILIES=(estimators x_decomp)
 missing=()
@@ -126,7 +126,7 @@ missing=()
 # actual indexed artifact exists, and preserves per-binding precedence.
 # ADMIT_WHEEL_PACKAGE (tools/release_identity_wheels.py admit_records, 2026-11-08): the installed release wheel's
 # package dir (the Apple column's venv). Its compiled artifacts (host/, identical/, .dylibs/: the merged bindings
-# and their index, the math library) are placed into this tree's python/mojolearn/, so the verifier runs from the
+# and their index, the math library) are placed into this tree's bindings/mojolearn/, so the verifier runs from the
 # frozen SOURCE (emit-reference needs the checkout root) with the RELEASE's bindings, the exact bytes the gates
 # recorded. Nothing is compiled; the copies are never committed (only the NEXT paths are). 0.8.66 run k: the bare
 # tree's import needed the tokenizer host binding, which the two-binding host preflight never built.
@@ -134,14 +134,14 @@ if [ -n "${ADMIT_WHEEL_PACKAGE:-}" ]; then
     [ -f "$ADMIT_WHEEL_PACKAGE/__init__.py" ] || die "ADMIT_WHEEL_PACKAGE is not a mojolearn package dir: $ADMIT_WHEEL_PACKAGE"
     for d in host identical .dylibs .libs cuda_native hip_native; do
         [ -d "$ADMIT_WHEEL_PACKAGE/$d" ] || continue
-        rm -rf "$ROOT/python/mojolearn/$d" && cp -R "$ADMIT_WHEEL_PACKAGE/$d" "$ROOT/python/mojolearn/$d"
-        echo "placed $d from the installed wheel ($(find "$ROOT/python/mojolearn/$d" -type f | wc -l | tr -d " ") files)"
+        rm -rf "$ROOT/bindings/mojolearn/$d" && cp -R "$ADMIT_WHEEL_PACKAGE/$d" "$ROOT/bindings/mojolearn/$d"
+        echo "placed $d from the installed wheel ($(find "$ROOT/bindings/mojolearn/$d" -type f | wc -l | tr -d " ") files)"
     done
     : > "$EVID/host-missing.txt"
 elif [ -n "${ADMIT_PYTHON:-}" ]; then
     : > "$EVID/host-missing.txt"   # the installed wheel carries every host binding and the math library
 else
-"${PY[@]}" tools/identity_host_preflight.py --package python/mojolearn \
+"${PY[@]}" tools/identity_host_preflight.py --package bindings/mojolearn \
     --report "$EVID/host-bindings.json" "${HOST_FAMILIES[@]}" \
     > "$EVID/host-missing.txt" 2> "$EVID/host-preflight.log" \
     || die "host binding preflight failed; see $EVID/host-preflight.log"
@@ -153,7 +153,7 @@ if [ -z "${ADMIT_PYTHON:-}" ] && [ -z "${ADMIT_WHEEL_PACKAGE:-}" ] && { [ ${#mis
     if [ $BUILD_HOST = 1 ]; then
         SLOT=(); [ -x "$HOME/mojolearn-evidence/compile_slot.sh" ] && SLOT=(bash "$HOME/mojolearn-evidence/compile_slot.sh")
         if [ ! -f "$MATH" ]; then
-            PYTHONPATH="$ROOT/packaging/portable_math" "${PY[@]}" -c \
+            PYTHONPATH="$ROOT/bindings/portable_math" "${PY[@]}" -c \
                 "import pathlib, stage; stage.build(pathlib.Path('$ROOT/$MATH'))" > "$EVID/build-math.log" 2>&1 \
                 || die "portable math build failed; see $EVID/build-math.log"
         fi
@@ -164,13 +164,13 @@ if [ -z "${ADMIT_PYTHON:-}" ] && [ -z "${ADMIT_WHEEL_PACKAGE:-}" ] && { [ ${#mis
         done
     else
         die "missing host bindings (${missing[*]}) or $MATH. Build them (or pass --build-host):
-    PYTHONPATH=packaging/portable_math python -c \"import pathlib, stage; stage.build(pathlib.Path('$MATH'))\"
+    PYTHONPATH=bindings/portable_math python -c \"import pathlib, stage; stage.build(pathlib.Path('$MATH'))\"
     for f in ${HOST_FAMILIES[*]}; do bash ~/mojolearn-evidence/compile_slot.sh env MOJOLEARN_TARGET_COLUMN=cpu MOJOLEARN_COMPILE_JOBS=1 sh bindings/build_\${f}_host.sh; done"
     fi
 fi
 
 cli() {  # the verifier from source (its emit-reference needs the checkout root), identical tier; the side is device=
-    env MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$ROOT/python" \
+    env MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$ROOT/bindings" \
         "${PY[@]}" -m mojolearn verify "$@"
 }
 
@@ -346,7 +346,7 @@ fi
 # this checkout's), only when every column carries it; a callable or no declaration is refused as before.
 emit_cli() {
     local decls=(); [ -n "${BATCH_DECLS:-}" ] && decls=(--decls "$BATCH_DECLS")
-    env MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$ROOT/python" \
+    env MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$ROOT/bindings" \
         "${PY[@]}" tools/admit_batch_decl.py emit ${decls[@]+"${decls[@]}"} -- "$@"
 }
 candidate() {
@@ -375,7 +375,7 @@ mkdir -p "$DEST"
     echo "Columns recorded by \`tools/record_identity_column.sh\` (identity_break.py --json, identical tier,"
     echo "default fixture, one device, every part, every fixture, --repeats 1) and admitted by"
     echo "\`tools/admit_identity_columns.sh\`, which regenerated"
-    echo "\`python/mojolearn/verify_reference/table.json\` for these lanes, preserving every other row:"
+    echo "\`bindings/mojolearn/verify_reference/table.json\` for these lanes, preserving every other row:"
     echo "\`$LANES\`. Original source records are retained whole."
     echo "Source commit: \`$C\`."
     echo

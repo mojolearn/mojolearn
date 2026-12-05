@@ -15,7 +15,7 @@ posterior stream moves) and fit(X).transform(X); or
 the CPU column, the base (origin/lane/member-fits 4d76a9e16e) and the head,
 and diff the files: equal lines mean equal bits.
 
-    PYTHONPATH=<repo>/python python3 tools/mf_iterimp_digests.py > out.txt
+    PYTHONPATH=<repo>/bindings python3 tools/mf_iterimp_digests.py > out.txt
 
 Round 2 (lane mf-iterimp2): base origin/lane/member-fits d3a8864541. The
 estimator grid adds ARDRegression; the fitted posterior attributes the
@@ -51,7 +51,7 @@ no step, the initial imputation, as scikit-learn), the classifier lines
 fitted labels may be published in another form), and the `fields` lines.
 
 Round 4 (lane mf-iterimp3b): base origin/lane/member-fits ccbef84e9b.
-Added: the explicit Host* estimators (python/mojolearn/_classical_host.py,
+Added: the explicit Host* estimators (bindings/mojolearn/_classical_host.py,
 now with their own member marks) and their public classes with
 device="cpu" beside them, x order {ascending, random} x add_indicator:
 `ridgeh` HostRidge(alpha=1), `linregh` HostLinearRegression(), `krrh`
@@ -104,7 +104,7 @@ HOSTS = {
     "lassoh": ("host", "HostLasso", {}),
     "logregh": ("host", "HostLogisticRegression", {}), "logregc": ("ml", "LogisticRegression", dict(device="cpu")),
 }
-#: Host* class -> the family host module that defines it (python/mojolearn/_classical_host.py `_FAMILY_NAMES`)
+#: Host* class -> the family host module that defines it (bindings/mojolearn/_classical_host.py `_FAMILY_NAMES`)
 _HOST_MODULE = {
     "HostRidge": "_host_linear", "HostLinearRegression": "_host_linear", "HostLogisticRegression": "_host_linear",
     "HostKernelRidge": "_host_kernel", "HostGaussianProcessRegressor": "_host_kernel", "HostLasso": "_host_solver",

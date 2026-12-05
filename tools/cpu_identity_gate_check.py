@@ -47,7 +47,7 @@ training lane, 2026-09-13), as a tool that runs on a laptop too.
              entry is stale). docs/VERIFY.md lists them and why.
   build-list the host binding lists the gate builds, read back and builds
              again for the sabotage set, against the manifest
-             (python/mojolearn/host_surface.py, 2026-09-15). Every family the
+             (bindings/mojolearn/host_surface.py, 2026-09-15). Every family the
              manifest declares (the full verification) or every family whose
              binding ships in the wheel (routine) must be in --families and in
              --sabotage-families. Since 2026-09-16 those are the same
@@ -79,7 +79,7 @@ _ENVIRONMENT_ERRORS = ("ImportError", "ModuleNotFoundError", "OSError", "FileNot
                        "PermissionError", "MemoryError", "TimeoutError", "KeyboardInterrupt",
                        "SystemExit", "RecursionError")
 #: The loader's sentence for a sabotage binary loaded without the gate's
-#: permission (python/mojolearn/_backend.py): the arm did not run at all.
+#: permission (bindings/mojolearn/_backend.py): the arm did not run at all.
 _SABOTAGE_LOAD_REFUSAL = "refused outside the gate"
 
 
@@ -738,7 +738,7 @@ def load_manifest(path=None):
     """host_surface.py by path: the package cannot import before a binding
     is built."""
     import runpy
-    return runpy.run_path(path or os.path.join(ROOT, "python", "mojolearn", "host_surface.py"))
+    return runpy.run_path(path or os.path.join(ROOT, "bindings", "mojolearn", "host_surface.py"))
 
 
 def build_list_errors(manifest, families, sabotage, readback, scope, root=ROOT):

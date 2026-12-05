@@ -18,7 +18,7 @@
     "x_prep/units.mojo",
     "bindings/_mojolearn_x_prep.mojo",
     "bindings/_mojolearn_x_prep_host.mojo",
-    "python/mojolearn/_expansion_prep.py",
+    "bindings/mojolearn/_expansion_prep.py",
     "experiments/classical_identical_ideas/metric_workloads.py"
   ],
   "validation_paths": [],

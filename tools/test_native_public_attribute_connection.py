@@ -41,7 +41,7 @@ class PublicAttributeConnection(unittest.TestCase):
         package._digest_fields = digest_fields
         bridge = ModuleType(package.__name__ + '._native_classical_bridge')
         bridge._IMPORT_LAYOUTS = []  # Import-time layout registry used by the extracted helper.
-        tree = ast.parse((ROOT / 'python/mojolearn/_native_classical_bridge.py').read_text())
+        tree = ast.parse((ROOT / 'bindings/mojolearn/_native_classical_bridge.py').read_text())
         node = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == '_layout')
         exec(compile(ast.Module(body=[node], type_ignores=[]), 'layout', 'exec'), vars(bridge))
         bridge._numpy_free_context = lambda: (_ for _ in ()).throw(AssertionError('fixture context replaced'))
@@ -62,12 +62,12 @@ class PublicAttributeConnection(unittest.TestCase):
         # The real ARIMA property connector; the fixture package has no
         # _arima_impl module, so it connects nothing and imports nothing.
         mode_properties = ModuleType(package.__name__ + '._native_mode_properties')
-        exec(compile((ROOT / 'python/mojolearn/_native_mode_properties.py').read_text(), 'mode_properties', 'exec'),
+        exec(compile((ROOT / 'bindings/mojolearn/_native_mode_properties.py').read_text(), 'mode_properties', 'exec'),
              vars(mode_properties))
         tokenizer = ModuleType(package.__name__ + '._native_host_owner')
         tokenizer._binding = lambda: (_ for _ in ()).throw(AssertionError('fixture imported binary'))
         namespace = {'__name__': package.__name__ + '._native_public_attributes', '__package__': package.__name__}
-        exec(compile((ROOT / 'python/mojolearn/_native_public_attributes.py').read_text(), 'connector', 'exec'), namespace)
+        exec(compile((ROOT / 'bindings/mojolearn/_native_public_attributes.py').read_text(), 'connector', 'exec'), namespace)
         # Test-only descriptor substitutes for the already-connected native
         # factory product; no fake result is reported as native qualification.
         def descriptor(self, name):
@@ -200,10 +200,10 @@ class PublicAttributeConnection(unittest.TestCase):
         for line in registration.splitlines():
             if 'module.def_py_c_function(' in line:
                 self.assertTrue(line.startswith('        '), line)
-        source = (ROOT / 'python/mojolearn/_families.py').read_text()  # the package's class connections
+        source = (ROOT / 'bindings/mojolearn/_families.py').read_text()  # the package's class connections
         self.assertLess(source.index('_connect_public_attributes('), source.index('_connect_native_cv('))
         self.assertLess(source.index('_connect_native_cv('), source.index('_connect_params_metadata_classes('))
-        lazy = (ROOT / 'python/mojolearn/_expansion_sequence.py').read_text()
+        lazy = (ROOT / 'bindings/mojolearn/_expansion_sequence.py').read_text()
         self.assertLess(lazy.index('connect_attributes(sys.'), lazy.index('connect_classes(_mode.'))
 
     def test_no_python_getter_or_audited_frame_callback_in_native_owner(self):

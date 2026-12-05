@@ -16,7 +16,7 @@ workflow file and smoke script run (default: this checkout's branch); the source
 reports and gates nothing. Prints `VERIFY-SMOKE dispatched ...` with the token its run-name carries.
 
 THE CENSUS SKIP RULE (fb4-census, 2026-11-17). The smoke's `frames` step (the Python frames census) is skipped, with a
-SUMMARY line naming the wheel whose census stands, when no file under python/mojolearn (at the wheel's commit) and none
+SUMMARY line naming the wheel whose census stands, when no file under bindings/mojolearn (at the wheel's commit) and none
 of the census's own files (CENSUS_FILES, at --ref, whose tooling runs) changed since the last census dispatched for
 that --ref: their git object ids are compared with the record in CENSUS_RECORDS. Default: the census runs whenever
 anything changed (or no record exists). --census forces it; --no-census skips it. A run that takes the census is
@@ -82,8 +82,8 @@ def tooling_rev(ref, repo=ROOT):
 
 
 def census_inputs(commit, ref, repo=ROOT):
-    """{path: object id}: python/mojolearn at the wheel's commit and the census's own files at --ref."""
-    inputs = {"python/mojolearn": object_id(commit, "python/mojolearn", repo)}
+    """{path: object id}: bindings/mojolearn at the wheel's commit and the census's own files at --ref."""
+    inputs = {"bindings/mojolearn": object_id(commit, "bindings/mojolearn", repo)}
     rev = tooling_rev(ref, repo)
     inputs.update({path: object_id(rev, path, repo) for path in CENSUS_FILES})
     return inputs
@@ -106,7 +106,7 @@ def census_decision(ref, inputs, census=None, records_path=CENSUS_RECORDS):
     if census is True:
         return True, ""
     if last and all(inputs.get(k) for k in inputs) and last.get("inputs") == inputs:
-        return False, (f"no file under python/mojolearn and none of the census's files changed since the census of "
+        return False, (f"no file under bindings/mojolearn and none of the census's files changed since the census of "
                        f"{stands} on {ref}; that census stands (--census forces it)")
     return True, ""
 

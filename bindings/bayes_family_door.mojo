@@ -18,7 +18,7 @@ from bindings.bayes_diag_door import bayes_diagnostic, bayes_summary
 #: else ValueError): bindings/py_error_raise.mojo.
 comptime _BAYES_ERRORS = ERR_PENDING | ERR_TYPE | ERR_NOT_IMPLEMENTED | ERR_ATTRIBUTE | ERR_IMPORT | ERR_RUNTIME
 
-#: The operation words of `x_bayes_call(op, args, context)`; python/mojolearn/_bayes_door.py spells the same numbers.
+#: The operation words of `x_bayes_call(op, args, context)`; bindings/mojolearn/_bayes_door.py spells the same numbers.
 comptime BAYES_OP_RUN = 0
 comptime BAYES_OP_GET_SAMPLES = 1
 comptime BAYES_OP_GET_EXTRA = 2

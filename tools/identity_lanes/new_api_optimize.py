@@ -5,7 +5,7 @@
 #
 # Andrew, 2026-12-02: every exposed API endpoint new since 0.8.66 is verified on its CPU, GPU and digest paths, each
 # with a fault-injection arm that verify catches. mojolearn.optimize's result objects (OptimizeResult, QPResult and
-# its QPInfo) carry `digest_` (python/mojolearn/_digest_rows_optimize.py), but no lane read it: fn-optimize-minimize
+# its QPInfo) carry `digest_` (bindings/mojolearn/_digest_rows_optimize.py), but no lane read it: fn-optimize-minimize
 # and fn-optimize-qp digest their fields. This lane reads the digests: of a minimize result (L-BFGS-B on the built-in
 # Rosenbrock, three starts at once, and Nelder-Mead from one start), of a solve_qp result (osqp's documentation
 # problem) and of its info, each read twice and through `mojolearn.digest` (which must agree), and checks the type.

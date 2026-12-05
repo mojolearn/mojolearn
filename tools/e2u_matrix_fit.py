@@ -47,14 +47,14 @@ inputs matched before any fit is compared.
 
 MODES. `mojolearn.numeric_mode()` is recorded; the mode is chosen by
 `MOJOLEARN_NUMERIC_MODE=identical` at import (a build define, see
-`python/mojolearn/_backend.py`). Run the matrix in BOTH modes, TWICE each,
+`bindings/mojolearn/_backend.py`). Run the matrix in BOTH modes, TWICE each,
 and diff run against run with `tools/e2_matrix_diff.py` (which reads
 `e2u_cells.json` as well as `e2_cells.json`): under IDENTICAL two runs must
 be byte-identical on every card; under FAST they need not be, and the cells
 that are not are a finding to list, not a failure. See
 `tools/e2u_README.md` for the exact commands.
 
-usage: PYTHONPATH=python python3 tools/e2u_matrix_fit.py <out_dir> [--only SUBSTR]
+usage: PYTHONPATH=bindings python3 tools/e2u_matrix_fit.py <out_dir> [--only SUBSTR]
        (internal) ... --cell NAME <out_dir>
 """
 

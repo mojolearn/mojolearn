@@ -445,7 +445,7 @@ class SourceAndTooling(Base):
 
     def test_frozen_source_is_checked_not_edited(self):
         version = release.re.search(r'__version__ = "([^"]*)"',
-                                    (ROOT / "python/mojolearn/_version.py").read_text()).group(1)
+                                    (ROOT / "bindings/mojolearn/_version.py").read_text()).group(1)
         r = release.Release(args(state_dir=str(self.tmp / "state"), version=version))
         r.state["commit"] = HEAD
         r.say = lambda m: None
@@ -558,7 +558,7 @@ class SourceAndTooling(Base):
             r.step_publish_macos()
 
     def test_the_overlay_refuses_source_inventory_files(self):
-        for rel in ("bindings/build.sh", "k.mojo", "packaging/linux/build_sets.sh", "python/mojolearn/_backend.py",
+        for rel in ("bindings/build.sh", "k.mojo", "bindings/linux/build_sets.sh", "bindings/mojolearn/_backend.py",
                     "tokenizer/tools/gen.py", "pixi.lock", "pixi.toml", "tools/linux_surface_qualification.sh",
                     "../etc/passwd"):
             with self.assertRaises(release_tooling.OverlayRefused, msg=rel):
@@ -633,7 +633,7 @@ class SourceAndTooling(Base):
         self.assertIn("overlay_sha256=" + release.sha256(good), p.stdout)
         for bad, why in ((tarball({"bindings/build_x.sh": b"x"}), "source inventory"),
                          (tarball({"core/k.mojo": b"x"}), "source inventory"),
-                         (tarball({"python/mojolearn/a.py": b"x"}), "source inventory")):
+                         (tarball({"bindings/mojolearn/a.py": b"x"}), "source inventory")):
             p = subprocess.run(["bash", "-c", script, "x", str(bad), release.sha256(bad), str(scratch), str(box)],
                                capture_output=True, text=True)
             self.assertEqual(p.returncode, 3, p.stdout)

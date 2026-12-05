@@ -23,7 +23,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 #: the tree whose mojolearn runs (the base tree's, for the before column)
-sys.path.insert(0, str(Path(os.environ.get("PROBE_TREE", ROOT)) / "python"))
+sys.path.insert(0, str(Path(os.environ.get("PROBE_TREE", ROOT)) / "bindings"))
 
 
 def H(*arrays):

@@ -8,8 +8,8 @@ name: Candidate pack
 # masked, never interpolated: no repository secret), the Mac's paths mirrored, every leg's tree downloaded from
 # its own release-linux-build.yml run at once and verified, a B arm's base wheels from its base's pack run
 # (base_run), then the same command the Mac would run, `tools/release.py candidate --pack-here`: linux-wait's tree
-# checks, linux-assemble, linux-pack (packaging/linux/pack_wheel.py --local-version through pixi's pkg env,
-# packaging/linux/audit.sh in its pinned manylinux_2_28 and python:3.12-slim containers on the runner's native
+# checks, linux-assemble, linux-pack (bindings/linux/pack_wheel.py --local-version through pixi's pkg env,
+# bindings/linux/audit.sh in its pinned manylinux_2_28 and python:3.12-slim containers on the runner's native
 # Docker, the directory-entry strip, split_audit). Artifact candidate-final: final/ (linux/final), records.tar.gz,
 # runner.log, cores.txt. The Mac downloads it and writes candidate.json.
 #

@@ -3,7 +3,7 @@
 # The sabotage switches of sub-lane session-ops-extra's arms (2026-11-25; tools/identity_lanes/coverage_sabotage.tsv
 # coverage-autograd-session_ops_extra_*). Off in every build; each arm's patch switches one on, so the product build is
 # unchanged. The plain name faults the device executor only, _HOST the host executor only. Lane ops-composed-cases,
-# case file python/mojolearn/verify_reference/composed-extra.json, catches each:
+# case file bindings/mojolearn/verify_reference/composed-extra.json, catches each:
 #   SEQ_MASK: sequence_mask compares t <= lengths[b] instead of t < lengths[b] (one position too many per row).
 #   TOPK_ZERO: topk keeps -0.0 below +0.0 instead of equal (a -0.0 / 0.0 tie no longer goes to the lower position).
 #   GATHER_GRAD: gather's backward drops flat cell 0 of x's gradient (the fold treats it as padding).

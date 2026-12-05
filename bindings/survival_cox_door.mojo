@@ -44,7 +44,7 @@ from survival.run import (
 #: the Cox model runs on the host cores and on the device (lane survival-3)
 comptime _COX_HAS_GPU = True
 
-#: the likelihood-ratio read of SURV_OP_COX_PREDICT (python/mojolearn/_survival_cox.py spells the same word); the
+#: the likelihood-ratio read of SURV_OP_COX_PREDICT (bindings/mojolearn/_survival_cox.py spells the same word); the
 #: prediction kinds 0 .. 6 are survival/cox.mojo's COX_*
 comptime COX_LR_TEST = 7
 

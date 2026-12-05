@@ -196,7 +196,7 @@ def test_the_ledger_judges_identity_at_a_source_equal_admission_only(tmp_path, m
     repo = tmp_path / "r"
     repo.mkdir()
     git(repo, "init", "-q")
-    for rel, msg in (("python/mojolearn/a.py", "src"), (RIW.TABLE, "admit"), ("bindings/x.mojo", "fix")):
+    for rel, msg in (("bindings/mojolearn/a.py", "src"), (RIW.TABLE, "admit"), ("bindings/x.mojo", "fix")):
         (repo / rel).parent.mkdir(parents=True, exist_ok=True)
         (repo / rel).write_text(msg)
         git(repo, "add", "-A")

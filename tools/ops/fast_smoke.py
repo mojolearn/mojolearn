@@ -42,7 +42,7 @@ QUALITY_ABS = 0.05
 QUALITY_REL = 0.05
 #: a transform with no quality number: max |fast - identical| over max |identical|
 AGREE_REL = 0.01
-#: the by-name refusal of a family without fast kernels (python/mojolearn/_backend.py `no_fast_kernels`)
+#: the by-name refusal of a family without fast kernels (bindings/mojolearn/_backend.py `no_fast_kernels`)
 NO_FAST = "this build has no fast kernels for "
 
 CASES = {}

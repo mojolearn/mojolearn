@@ -104,7 +104,7 @@ def box(tmp_path):
     repo = tmp_path / "repo"
     (repo / "tools").mkdir(parents=True)
     (repo / "bindings").mkdir()
-    (repo / "python/mojolearn/.libs").mkdir(parents=True)
+    (repo / "bindings/mojolearn/.libs").mkdir(parents=True)
     shutil.copyfile(ROOT / "tools/merged_bindings.py", repo / "tools/merged_bindings.py")
     shutil.copyfile(ROOT / "bindings/merged_groups.json", repo / "bindings/merged_groups.json")
     shutil.copyfile(ROOT / "tools/bincache.py", repo / "tools/bincache.py")
@@ -134,10 +134,10 @@ def box(tmp_path):
     # These are already installed artifacts, including the untracked math helper
     # found on the AMD recovery box. They must survive failed qualification.
     for directory in ("identical", "host"):
-        d = repo / "python/mojolearn" / directory
+        d = repo / "bindings/mojolearn" / directory
         d.mkdir()
         (d / "old.so").write_bytes(b"previous " + directory.encode())
-    (repo / "python/mojolearn/.libs/libMojolearnMath.so").write_bytes(b"previous math")
+    (repo / "bindings/mojolearn/.libs/libMojolearnMath.so").write_bytes(b"previous math")
     env = dict(os.environ)
     for key in tuple(env):
         if key.startswith(("MOJOLEARN_", "BOX_", "FAKE_")):
@@ -174,7 +174,7 @@ def test_default_builds_identical_host_serially_and_retains_previous(box):
     assert "RECORD SKIP BOX_RECORD=0" in log
     for d in ("identical", "host"):
         assert (out / "previous" / d / "old.so").read_bytes() == b"previous " + d.encode()
-        assert not (repo / "python/mojolearn" / d / "old.so").exists()
+        assert not (repo / "bindings/mojolearn" / d / "old.so").exists()
     assert (out / "previous/libMojolearnMath.so").read_bytes() == b"previous math"
     assert (out / "controller.sh").read_bytes() == CONTROLLER.read_bytes()
     assert "inert compiler fixture" in (out / "compiler-version.txt").read_text()
@@ -191,7 +191,7 @@ def test_build_failure_never_verifies_or_activates(box, failed):
     assert "137" in (out / "build-status.tsv").read_text()
     assert '"verify"' not in events and "record\n" not in events
     for d in ("identical", "host"):
-        assert (repo / "python/mojolearn" / d / "old.so").exists()
+        assert (repo / "bindings/mojolearn" / d / "old.so").exists()
     assert not (out / "previous").exists()
 
 

@@ -26,7 +26,7 @@ def write(path, text):
 
 
 class SourceAuditTest(unittest.TestCase):
-    """Part 1: this checkout's packaging/portable_math/wheel.py rules over a staged wheel layout."""
+    """Part 1: this checkout's bindings/portable_math/wheel.py rules over a staged wheel layout."""
 
     def test_numpy_import_outside_the_oracles_is_refused_by_name(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -73,7 +73,7 @@ class SourceAuditTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tree = pc.export_tree(head, Path(tmp) / "tree")
             # The child is this test's own interpreter, as prebuild_check runs its parts with sys.executable: the
-            # commit's packer (packaging/linux/pack_wheel.py) needs Python 3.11+ (tomllib) and runs in the pkg env,
+            # commit's packer (bindings/linux/pack_wheel.py) needs Python 3.11+ (tomllib) and runs in the pkg env,
             # and a bare `python3` is the box's system 3.10 (Ubuntu 22.04), which the packer refuses.
             out = subprocess.run(
                 [sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); import prebuild_check as pc; "
@@ -84,8 +84,8 @@ class SourceAuditTest(unittest.TestCase):
             self.assertEqual(out.returncode, 0, out.stderr[-2000:])
             lines = out.stdout.split()
             self.assertEqual(Path(lines[0]).resolve(), (tree / "tools/identity_break.py").resolve())
-            self.assertEqual(Path(lines[1]), tree / "python/mojolearn/__init__.py")
-            self.assertEqual(Path(lines[2]), tree / "python/mojolearn_diagnostics.py")
+            self.assertEqual(Path(lines[1]), tree / "bindings/mojolearn/__init__.py")
+            self.assertEqual(Path(lines[2]), tree / "bindings/mojolearn_diagnostics.py")
             self.assertEqual(lines[3], "False")   # tests never ship
 
 
@@ -98,13 +98,13 @@ class ProbeWheelTest(unittest.TestCase):
 
     def entries(self, tmp):
         tmp = Path(tmp)
-        return {"mojolearn/__init__.py": write(tmp / "python/mojolearn/__init__.py", "NEW_INIT = 1\n"),
-                "mojolearn/_version.py": write(tmp / "python/mojolearn/_version.py", '__version__ = "0.8.66"\n'),
+        return {"mojolearn/__init__.py": write(tmp / "bindings/mojolearn/__init__.py", "NEW_INIT = 1\n"),
+                "mojolearn/_version.py": write(tmp / "bindings/mojolearn/_version.py", '__version__ = "0.8.66"\n'),
                 "mojolearn/_identity_break.py": write(tmp / "tools/identity_break.py", "NEW_BREAK = 1\n"),
-                "mojolearn/_added.py": write(tmp / "python/mojolearn/_added.py", "ADDED = 1\n"),
-                "mojolearn/verify_reference/table.json": write(tmp / "python/mojolearn/verify_reference/table.json",
+                "mojolearn/_added.py": write(tmp / "bindings/mojolearn/_added.py", "ADDED = 1\n"),
+                "mojolearn/verify_reference/table.json": write(tmp / "bindings/mojolearn/verify_reference/table.json",
                                                                '{"records": []}\n'),
-                "mojolearn_diagnostics.py": write(tmp / "python/mojolearn_diagnostics.py", "D = 2\n")}
+                "mojolearn_diagnostics.py": write(tmp / "bindings/mojolearn_diagnostics.py", "D = 2\n")}
 
     def test_plan(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -45,7 +45,7 @@ def replay(raw, staged, leg, patchelf, evidence, postcompile=None):
         # perform native fatbin placement for native sets only.
         subprocess.run([patchelf, '--set-rpath', DEVICE_RUNPATH, str(output)],
                        check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'packaging/linux'))
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'bindings/linux'))
         import ptx_contract
         ptx_contract.patch_file(output)
         audit = ptx_contract.audit_bytes(output.read_bytes())
@@ -164,7 +164,7 @@ def readbacks(directory, revision, site, hosts, extensions, leg, evidence):
 def native_postcompile(inputs, revision, evidence):
     import tarfile
     import hashlib
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'packaging/linux'))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'bindings/linux'))
     import cubin_contract, ptx_contract
     require(inputs.get('postcompile_receipt') and inputs.get('module_retention_directory')
             and inputs.get('cuda_tools_archive'), 'native CUDA postcompile evidence is required')

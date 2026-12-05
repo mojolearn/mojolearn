@@ -65,7 +65,7 @@ export MOJOLEARN_PYTHON="$PY"
 run numpy 180 "$PY" -m pip install --disable-pip-version-check --no-input --only-binary=:all: numpy==1.26.4
 run binding 60 "$PY" tools/byte_lm_handoff_transport.py install /root/byte-lm-handoffs/baseline \
     --sha256 "$MOJOLEARN_BYTE_LM_BASELINE_HANDOFF_SHA256" --vendor "$vendor" --kind baseline128 \
-    --output "$ROOT/python/mojolearn/identical/_mojolearn_byte_lm.so"
+    --output "$ROOT/bindings/mojolearn/identical/_mojolearn_byte_lm.so"
 remaining=$((deadline - $(date +%s)))
 ((remaining >= 120)) || exit 124
 ((remaining <= 2400)) || remaining=2400

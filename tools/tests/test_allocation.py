@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""python/mojolearn/_allocation.py: the one allocation function verify, the recorder, the GPU smoke, the proving
+"""bindings/mojolearn/_allocation.py: the one allocation function verify, the recorder, the GPU smoke, the proving
 workers and the job scripts' `alloc_cores` read (rel-fix-3, 2026-11-26). Fake cgroup trees under tmp_path; nothing
 reads the real /sys/fs/cgroup."""
 import os
@@ -9,7 +9,7 @@ import subprocess
 import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-PATH = ROOT / "python" / "mojolearn" / "_allocation.py"
+PATH = ROOT / "bindings" / "mojolearn" / "_allocation.py"
 
 
 def _load():
@@ -132,9 +132,9 @@ def test_a_lane_without_a_cost_takes_its_familys():
 
 def test_the_shipped_table_gives_every_reference_lane_a_cost():
     import json
-    hints = json.loads((ROOT / "python/mojolearn/verify_reference/cell_seconds.json").read_text())["seconds"]
+    hints = json.loads((ROOT / "bindings/mojolearn/verify_reference/cell_seconds.json").read_text())["seconds"]
     lanes = {key.split("/")[0] for key in json.loads(
-        (ROOT / "python/mojolearn/verify_reference/table.json").read_text())["cells"]}
+        (ROOT / "bindings/mojolearn/verify_reference/table.json").read_text())["cells"]}
     for lane in lanes:
         seconds, source = A.lane_cost(hints, lane)
         assert seconds > 0 and source != "no hints"

@@ -16,7 +16,7 @@ log=$O/run.log
 : > "$log"
 # The system interpreter is the venv base, never the checkout's pixi env, and the install runs from $O with no
 # PYTHONPATH: the installer's import check must load mojolearn from the venv's site-packages, not from the tree
-# (n0001 on 2026-10-17 imported tree/python/mojolearn and failed on its missing identical binaries).
+# (n0001 on 2026-10-17 imported tree/bindings/mojolearn and failed on its missing identical binaries).
 unset PYTHONPATH
 if [ -x /usr/bin/python3 ]; then base=/usr/bin/python3; else base=$(command -v python3); fi
 cd "$O" || exit 3

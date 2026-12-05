@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # DBSCAN `fit`, `fit_predict` and `predict`, one native call each
-# (python/mojolearn/density.py): the dispatch to the public adapter over the
+# (bindings/mojolearn/density.py): the dispatch to the public adapter over the
 # density member (bindings/member_density_boundary_door.mojo
 # `dbscan_public_fit` / `dbscan_public_predict`, the view hold). The image is
 # the estimator's binding route, handed over by the density lifecycle.

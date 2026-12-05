@@ -21,12 +21,12 @@ Logloss, accuracy for MultiClass). `catboost` times CatBoost's own
 `predict` over the same rows with `task_type="GPU"` and `"CPU"`, the same
 gate. `summarize` pairs the JSONs into one table.
 
-    PYTHONPATH=python python3 bench/speed/gbdt_resident_ab.py prepare \\
+    PYTHONPATH=bindings python3 bench/speed/gbdt_resident_ab.py prepare \\
         --out /root/ab --rows 1000000 --datasets taxi,taxireg,higgs,covtype --catboost
-    PYTHONPATH=python python3 bench/speed/gbdt_resident_ab.py time \\
+    PYTHONPATH=bindings python3 bench/speed/gbdt_resident_ab.py time \\
         --model /root/ab/taxi-logloss-1000.npz --x /root/ab/x_taxi.npy --y /root/ab/y_taxi.npy \\
         --path proba --rounds 5 --calls 1 --json /root/ab/out/taxi-1000.proba.1.json
-    PYTHONPATH=python python3 bench/speed/gbdt_resident_ab.py catboost \\
+    PYTHONPATH=bindings python3 bench/speed/gbdt_resident_ab.py catboost \\
         --model /root/ab/catboost-taxi-1000.cbm --x /root/ab/x_taxi.npy --path predict \\
         --devices gpu,cpu --json /root/ab/out/catboost-taxi-1000.predict.json
 

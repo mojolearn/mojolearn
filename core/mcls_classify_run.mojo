@@ -858,7 +858,7 @@ def clr_run(route: MetricRoute, truth: Int, pred: Int, n: Int, k: Int, w: Int, p
 
 # ---------------------------------------------------------------- the public classification metrics' RUN
 # (lane typed-core-L8, wave 4b, 2026-12-04.) THE ONE BODY of the public
-# classification metrics (python/mojolearn/_expansion_metrics.py shells through
+# classification metrics (bindings/mojolearn/_expansion_metrics.py shells through
 # bindings/metrics_exp_cls_door.mojo): the door's program builders (`_sums`,
 # `MxSums.add_epi`, `_cm_stage`, `_wsum_sf64`, the report's total stage, and
 # the kappa / likelihood-ratio programs) over typed words, built and run here

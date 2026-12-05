@@ -5,7 +5,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # The FAST-tier tokenizer binding: BPE training and encode_batch on the Apple GPU
 # (tokenizer/fast/, ported from lane/apple-fast-bpe). FAST ONLY: the IDENTICAL door is
-# bindings/build_tokenizer_host.sh (unchanged). Output python/mojolearn/_mojolearn_tokenizer_fast.so
+# bindings/build_tokenizer_host.sh (unchanged). Output bindings/mojolearn/_mojolearn_tokenizer_fast.so
 # (the fast tier's directory), which tools/afc_ab_def.sh swaps per arm as binding `tokenizer_fast`.
 #
 #   MOJOLEARN_NUMERIC_MODE=fast bash bindings/build_tokenizer_fast.sh
@@ -35,7 +35,7 @@ entry_file=build/entry/entry__mojolearn_tokenizer_fast.mojo
 python3 tools/merged_bindings.py entry --name "_mojolearn_tokenizer_fast" >/dev/null
 # The Unicode class table the pre-tokenizer imports is generated, not tracked.
 sh tokenizer/tools/gen_unicode_table.sh
-outdir=python/mojolearn
+outdir=bindings/mojolearn
 tmpdir=$(mktemp -d "$outdir/.tokenizer-fast-build.XXXXXX")
 trap 'rm -rf "$tmpdir"' EXIT INT TERM
 out=$tmpdir/_mojolearn_tokenizer_fast.so

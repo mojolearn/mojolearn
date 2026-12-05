@@ -276,7 +276,7 @@ comptime OPS_PACK_F_WORD = OPS_PACK_I_WORD + OPS_PACK_INTS
 comptime OPS_DEVICE = 1
 comptime OPS_HOST = 2
 
-# Operation codes of ops_op (python/mojolearn/ops.py mirrors them).
+# Operation codes of ops_op (bindings/mojolearn/ops.py mirrors them).
 comptime OPS_MATMUL = 1
 comptime OPS_ADD = 2
 comptime OPS_SUB = 3

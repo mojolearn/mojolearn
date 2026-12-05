@@ -2,7 +2,7 @@
 # `host_predict(path, X)` / `host_predict_proba(path, X)`: the saved model
 # rebuilt by the native archive reader, then the compiled owner entry its
 # own public method reaches, selected from fixed import-time recipes
-# (python/mojolearn/_native_host_archive_predict.py). No public Python
+# (bindings/mojolearn/_native_host_archive_predict.py). No public Python
 # method, method wrapper, availability lambda or `_bind` runs here.
 # The PACK half of the former `bindings/host_archive_predict_native.mojo` (fence-flip-2 split, 2026-11-12);
 # the UNPACK half is `bindings/host_archive_predict_native_unpack.mojo`.

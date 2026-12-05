@@ -14,7 +14,7 @@ def test_descriptor_default_fold_route_reaches_native_helpers():
     # `msel_default_folds`. split_descriptor and the public default_folds
     # (which the verify lane calls) reach it through the one owner entry, and
     # it calls core's fold helpers.
-    tree = ast.parse((ROOT / 'python/mojolearn/model_selection.py').read_text())
+    tree = ast.parse((ROOT / 'bindings/mojolearn/model_selection.py').read_text())
     functions = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
     assert '_default_fold_arrays' not in functions and '_folds' not in functions
     descriptor_ops = {n.args[1].value for n in ast.walk(functions['split_descriptor'])

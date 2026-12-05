@@ -27,16 +27,16 @@ def snapshot():
     return dict(revision="b" * 40, bindings=[binding("one", "one-bytes"), binding("two", "two-bytes")],
         runtime=dict(identity={"runtime": "pinned"}, unresolved=None),
         toolchains={"linux-64": {"packages": ["mojo-pin"]}},
-        lanes={"one": dict(sources={"core/shared.mojo": "shared", "python/mojolearn/one.py": "wrapper-one"},
+        lanes={"one": dict(sources={"core/shared.mojo": "shared", "bindings/mojolearn/one.py": "wrapper-one"},
                            bindings=["one"], precision_limitations=[]),
-               "two": dict(sources={"core/shared.mojo": "shared", "python/mojolearn/two.py": "wrapper-two"},
+               "two": dict(sources={"core/shared.mojo": "shared", "bindings/mojolearn/two.py": "wrapper-two"},
                            bindings=["two"], precision_limitations=[])},
         extra_sources={"recipes/one.json": "recipe"})
 
 
 def spec(kind):
     return dict(id=kind + "-nvidia", kind=kind, scope="same contract", stage="pre",
-        coverage=["full coverage"], source_inputs={"broad": ["*.mojo", "python/**/*.py"]},
+        coverage=["full coverage"], source_inputs={"broad": ["*.mojo", "bindings/**/*.py"]},
         configuration=["build_flags", "release_modes"])
 
 
@@ -179,7 +179,7 @@ class Dependencies(unittest.TestCase):
     def test_isolated_wrapper_changes_only_its_lane_not_compilation(self):
         before = manifest(self.expand(), "a" * 40)
         changed = snapshot()
-        changed["lanes"]["one"]["sources"]["python/mojolearn/one.py"] = "edited"
+        changed["lanes"]["one"]["sources"]["bindings/mojolearn/one.py"] = "edited"
         after = manifest(self.expand(snap=changed), "b" * 40)
         moved = [k for k, v in before["requirements"].items()
                  if v["fingerprint"] != after["requirements"][k]["fingerprint"]]
@@ -627,15 +627,15 @@ class ProofExplanation(unittest.TestCase):
 class FileKeyedMapsAreNamed(unittest.TestCase):
     def test_binding_order_does_not_change_the_moved_files(self):
         def inputs(order, host_surface):
-            bindings = {"linux-64/cuda/sm_89/identical/_mojolearn": dict(builders={"packaging/linux/build_sets.sh": "s1"}),
-                        "osx-arm64/host/-/host/_mojolearn_core_host": dict(builders={"packaging/macos/build_release_wheel.sh": "m1"})}
+            bindings = {"linux-64/cuda/sm_89/identical/_mojolearn": dict(builders={"bindings/linux/build_sets.sh": "s1"}),
+                        "osx-arm64/host/-/host/_mojolearn_core_host": dict(builders={"bindings/macos/build_release_wheel.sh": "m1"})}
             ordered = {k: bindings[k] for k in order}
             return dict(execution_environment={"ols": dict(target="t", bindings=ordered,
-                                                         loader_routes=dict(sources={"python/mojolearn/host_surface.py": host_surface}))})
+                                                         loader_routes=dict(sources={"bindings/mojolearn/host_surface.py": host_surface}))})
         keys = list(inputs(["linux-64/cuda/sm_89/identical/_mojolearn", "osx-arm64/host/-/host/_mojolearn_core_host"], "h1")["execution_environment"]["ols"]["bindings"])
         old = inputs(keys, "h1")
         new = inputs(list(reversed(keys)), "h2")
-        self.assertEqual(d._file_keyed_difference(old, new), {"python/mojolearn/host_surface.py"})
+        self.assertEqual(d._file_keyed_difference(old, new), {"bindings/mojolearn/host_surface.py"})
         self.assertEqual(d._file_keyed_difference(old, inputs(list(reversed(keys)), "h1")), set())
         gone = inputs(keys, "h2"); del gone["execution_environment"]["ols"]["bindings"][keys[0]]
         self.assertIsNone(d._file_keyed_difference(old, gone))
@@ -691,7 +691,7 @@ def test_frozen_bindings_reads_the_published_0855_registry(tmp_path):
                       capture_output=True).returncode:
         pytest.skip("published 0.8.55 source is not in this clone")
     archive = subprocess.run(["git", "-C", str(repo), "archive", HISTORICAL_0855, "tools", "packaging",
-                              "python/mojolearn"], check=True, capture_output=True).stdout
+                              "bindings/mojolearn"], check=True, capture_output=True).stdout
     subprocess.run(["tar", "-x", "-C", str(tmp_path)], input=archive, check=True)
     probe = (
         "import collections, inspect, json, sys\n"

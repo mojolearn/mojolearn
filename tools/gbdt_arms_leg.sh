@@ -183,7 +183,7 @@ echo "gpu_name=$GPU_NAME ib_label=$IB_LABEL" >> "$G/deadline.txt"
 ) &
 
 # ---------------------------------------------------------------- builds
-tier_dir() { if [ "$1" = identical ]; then echo python/mojolearn/identical; else echo python/mojolearn; fi; }
+tier_dir() { if [ "$1" = identical ]; then echo bindings/mojolearn/identical; else echo bindings/mojolearn; fi; }
 build() {  # <mode> <set> <script> <so> <defines>
     _mode=$1; _set=$2; _script=$3; _so=$4; _defs=$5
     if [ "$(left)" -lt 600 ]; then status "build.$_mode.$_set.$_so" SKIPPED_TIME; return 0; fi
@@ -261,7 +261,7 @@ fi
 
 # ---------------------------------------------------------------- import
 imp() {  # <mode>
-    MOJOLEARN_NUMERIC_MODE=$1 PYTHONPATH="$ROOT/python" timeout -k 10 180 $PY -c \
+    MOJOLEARN_NUMERIC_MODE=$1 PYTHONPATH="$ROOT/bindings" timeout -k 10 180 $PY -c \
         "import mojolearn; m = mojolearn.GradientBoosting(); b = m._bind(); print('import OK', m.numeric_mode_used(), m.vendor_used(), b.gbdt_per_round_paths())" \
         > "$G/logs/import.$1.log" 2>&1
 }
@@ -292,7 +292,7 @@ ib() {  # <set> <repeats>
     if [ ! -f "$BINS/identical/$1/_mojolearn_gbdt.so" ]; then status "ib.$1" NO_BINARY; return 0; fi
     if [ "$(left)" -lt 900 ]; then status "ib.$1" SKIPPED_TIME; return 0; fi
     use identical "$1"
-    MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$ROOT/python" timeout -k 30 600 $PY -u tools/identity_break.py \
+    MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$ROOT/bindings" timeout -k 30 600 $PY -u tools/identity_break.py \
         --lanes gbdt-symmetric,gbdt-depthwise,gbdt-lossguide --repeats "$2" --vendor "$IB_LABEL-$1" \
         --json "$G/ib/$1.json" > "$G/ib/$1.txt" 2>&1
     status "ib.$1" $?
@@ -323,7 +323,7 @@ speed() {  # <pass> <mode> <set> <lane> <dataset> <timed|stage>
     MOJOLEARN_NUMERIC_MODE=$_mode MOJOLEARN_SPEED_EXPECTED_VENDOR=hip MOJOLEARN_SPEED_SIZE=shipped \
         MOJOLEARN_SPEED_BUDGET_S=900 MOJOLEARN_SPEED_DEADLINE_S=1200 MOJOLEARN_SPEED_DEVICE="$GPU_NAME" \
         MOJOLEARN_SPEED_ROUNDS=$_rounds MOJOLEARN_STAGE_TIMES=$_st MOJOLEARN_GBDT_PATH=$_gp \
-        PYTHONPATH="$ROOT/python" \
+        PYTHONPATH="$ROOT/bindings" \
         timeout -k 20 $(( $(left) - 20 )) $PY -u bench/speed/forest_speed_arm.py \
         --lane "$_lane" --dataset "$_ds" --rows 1000000 --ours-only > "$_dir/$_tag.log" 2>&1
     status "$_kind.$_tag" $?

@@ -4,7 +4,7 @@
 # bindings/_mojolearn_runtime_family_host.mojo (lane family-host-split-1, 2026-11-28; docs/build/HOT_GROUPS.md
 # section 9) so that each host binding compiles the owners of ONE release family: the same compiled functions,
 # moved whole. bindings/_mojolearn_tokenizer_host.mojo keeps a native refusal under the entry's name, and import
-# setup replaces it with this module's entry (python/mojolearn/host_surface.py HOST_IMPORT_ALIASES). No native
+# setup replaces it with this module's entry (bindings/mojolearn/host_surface.py HOST_IMPORT_ALIASES). No native
 # exposed type is registered here: the Python types these entries allocate stay registered by their existing
 # owner, which import setup loads first.
 from core.experiment_guards_linear import LINEAR_GUARDS_OK

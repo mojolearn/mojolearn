@@ -2,25 +2,25 @@
 # tools/ops/box_cores_lib.sh -- sourced (bash), never run. The allocation and busy-core helpers every rented-box job
 # shares (AGENTS.md hard rules: use 100 percent of rented CPU; every report states busy cores of total):
 #
-#   alloc_cores            the cores of this allocation (python/mojolearn/_allocation.py: MOJOLEARN_ALLOC_CORES, else
+#   alloc_cores            the cores of this allocation (bindings/mojolearn/_allocation.py: MOJOLEARN_ALLOC_CORES, else
 #                          affinity capped by the cgroup v2/v1 quota), not the host's CPUs; alloc_reason says why
 #   export_alloc           measures it once and exports MOJOLEARN_ALLOC_CORES for every later stage of the job
 #   alloc_mem_kb           memory available to this allocation in kB (MemAvailable, capped by remaining cgroup memory)
 #   alloc_mem_total_kb     memory of this allocation in kB (MemTotal, capped by the cgroup's memory.max)
 #   busy_sampler FILE [S]  starts a background sampler (prints its pid): one line every S seconds (default 15) with the
 #                          busy cores of that interval (the allocation's CPU time per wall second: cpu_usage, from
-#                          python/mojolearn/_allocation.py). Part of the job that starts it, not a watcher.
+#                          bindings/mojolearn/_allocation.py). Part of the job that starts it, not a watcher.
 #   cpu_usage, busy_between  one counter sample, and the busy cores between two samples
 #   busy_of FILE           "mean X, max Y" of a sampler's file
 #
 # Lifted from tools/ops/native_checks_gpu_job.sh (lane fx-pod-job, 2026-11-18), which now sources this file, so
 # tools/ops/cpu_box_checks_job.sh (lane fx-cpu-box-checks, 2026-11-19) reads cores, memory and busy cores the same way.
-# ONE ALLOCATION FUNCTION (rel-fix-3, 2026-11-26): alloc_cores runs python/mojolearn/_allocation.py, the function
+# ONE ALLOCATION FUNCTION (rel-fix-3, 2026-11-26): alloc_cores runs bindings/mojolearn/_allocation.py, the function
 # verify, the recorder, the GPU smoke and the proving workers read, so every stage of a job sees one number (the
 # copies differed: verify read cgroup v2 only and ran 128 workers on the L40S pod's 14-core v1 quota).
 # export_alloc measures it once at the job's start and exports MOJOLEARN_ALLOC_CORES, which every later call and
 # every stage the job starts takes as given.
-_ALLOC_PY="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/python/mojolearn/_allocation.py"
+_ALLOC_PY="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/bindings/mojolearn/_allocation.py"
 alloc_cores() {
     local n
     n=$(python3 -I "$_ALLOC_PY" cores 2> /dev/null)
@@ -44,7 +44,7 @@ _alloc_cap_kb() {  # <kB>: capped by the cgroup's memory.max
 }
 alloc_mem_kb() { python3 -I "$_ALLOC_PY" mem-kb; }
 alloc_mem_total_kb() { _alloc_cap_kb "$(awk '/MemTotal/ {print $2}' /proc/meminfo)"; }
-# THE POD'S OWN CPU COUNTER (rel-fix-3): every busy-core sampler differences python/mojolearn/_allocation.py
+# THE POD'S OWN CPU COUNTER (rel-fix-3): every busy-core sampler differences bindings/mojolearn/_allocation.py
 # `cpu_usage_seconds` (cgroup v2 cpu.stat, else v1 cpuacct.usage, else on a bare host /proc/stat) over wall time, so
 # busy cores are the allocation's. Before, on cgroup v1 (the RunPod L40S pods) this fell to the HOST's /proc/stat
 # and wrote "busy cores mean 40.7, max 65.0 of 14" for a record whose own CPU seconds were 9.8 cores.

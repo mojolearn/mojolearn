@@ -69,7 +69,7 @@ def test_gaussian_process_search_refit_predicts_after_del_x(device):
     # fx-borrow: a GP search refit, then predict after the training X is deleted.
     source = X.copy()
     # identical mode pins the ridge: alpha is 0 or 2**-20 (the profile's jitter); any other alpha is refused at fit
-    # ("NUMERIC_IDENTICAL refuses the unpinned alpha", python/mojolearn/_gp_impl.py's fit, DEVIATION 1751).
+    # ("NUMERIC_IDENTICAL refuses the unpinned alpha", bindings/mojolearn/_gp_impl.py's fit, DEVIATION 1751).
     search = cls("GridSearchCV")(make("GaussianProcessRegressor", device), {"alpha": [0.0, 2.0 ** -20]}, cv=3)
     search.fit(source, Y.copy())
     first = search.predict(X_NEW)
@@ -112,7 +112,7 @@ def test_search_refit_of_a_forest_classifier_has_classes(device):
 @pytest.mark.parametrize("name", NOT_BAGGING_MEMBERS)
 def test_bagging_refuses_a_member_that_is_not_a_tree_in_words(device, name):
     # BaggingClassifier / BaggingRegressor `estimator`: "Must be a mojolearn DecisionTree*, RandomForest* or
-    # ExtraTrees* estimator; any other estimator raises NotImplementedError" (python/mojolearn/_expansion_trees.py).
+    # ExtraTrees* estimator; any other estimator raises NotImplementedError" (bindings/mojolearn/_expansion_trees.py).
     # Bagging over other families (GaussianNB's int32 draws among them) through the member ABI is held work
     # (docs/plans/FUTURE_WORK_2026-11-21.md section 2); this test changes when that lands.
     target = Y if name.endswith("Regressor") or name == "Ridge" else binary(C)

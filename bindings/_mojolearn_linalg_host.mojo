@@ -388,7 +388,7 @@ def from_f16_binding(
 # ---------------------------------------------------------------- linalg door
 # THE THREE DECOMPOSITIONS UNDER THEIR OWN NAMES (lane/linalg-public,
 # 2026-09-19). Address and param contracts are repeated in each docstring
-# and in python/mojolearn/_linalg_impl.py; the arithmetic is
+# and in bindings/mojolearn/_linalg_impl.py; the arithmetic is
 # decomposition/host/linalg_public.mojo, which adds none of its own.
 
 

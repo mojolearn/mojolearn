@@ -31,7 +31,7 @@
 #   * 13 are `par-*` multi-GPU driver lanes. NOTHING HERE CAN ANSWER THEM and
 #     nothing here pretends to: their claim is written in
 #     identity_break._par_devices and needs two devices, and a column with
-#     par_devices set is REFUSED by python/mojolearn/_verify_reference.admit
+#     par_devices set is REFUSED by bindings/mojolearn/_verify_reference.admit
 #     ("par_devices N"). They need a two-device leg, which is a different box
 #     and a different lease.
 #
@@ -180,35 +180,35 @@ build() {
 # MEASURED ON POD 9laka4vs9h2zli, 2026-09-19: both identity phases died ONE
 # SECOND in, before any GPU work, at
 #
-#   OSError: python/mojolearn/.libs/libMojolearnMath.so: cannot open shared
+#   OSError: bindings/mojolearn/.libs/libMojolearnMath.so: cannot open shared
 #   object file: No such file or directory
 #
 # and the run came home with every binding built and NOT ONE CELL.
 #
-# `python/mojolearn/_portable_math.py` dlopens that library, and
+# `bindings/mojolearn/_portable_math.py` dlopens that library, and
 # `_training_impl.py`'s `def kaiming_uniform(self, shape, fan_in,
 # a=math.sqrt(5.0))` evaluates it as a DEFAULT ARGUMENT, at class definition
 # time. So `import mojolearn` needs it unconditionally -- it is not lazy and
 # no lane can avoid it.
 #
-# Nothing under bindings/ builds it, `python/mojolearn/.libs/` and `.dylibs/`
+# Nothing under bindings/ builds it, `bindings/mojolearn/.libs/` and `.dylibs/`
 # are gitignored so `git archive` ships nothing, and the only thing in the
-# tree that ever compiles it is `packaging/macos/build_release_wheel.sh`, a
+# tree that ever compiles it is `bindings/macos/build_release_wheel.sh`, a
 # RELEASE WHEEL script that does not run on Linux. A developer Mac has the
 # file sitting in its checkout from some past wheel build and never notices;
 # a freshly rented box cannot import the package at all.
 #
-# This calls the tree's OWN recipe, `packaging/portable_math/stage.py`'s
+# This calls the tree's OWN recipe, `bindings/portable_math/stage.py`'s
 # build(), rather than retyping its compiler flags here -- those flags
 # (-ffp-contract=off, -fno-fast-math, -march=x86-64-v3, -nostdlib) are the
 # arithmetic contract, and a second copy of them is a second answer.
-run portable_math timeout 300 env PYTHONPATH=/root/mojolearn/packaging/portable_math \
-    pixi run python -c "import pathlib, stage; stage.build(pathlib.Path('/root/mojolearn/python/mojolearn/.libs/libMojolearnMath.so'))"
+run portable_math timeout 300 env PYTHONPATH=/root/mojolearn/bindings/portable_math \
+    pixi run python -c "import pathlib, stage; stage.build(pathlib.Path('/root/mojolearn/bindings/mojolearn/.libs/libMojolearnMath.so'))"
 say "portable_math_exit=$(awk -F'	' '$1=="portable_math"{print $2}' "$OUT/status.tsv")"
-ls -l python/mojolearn/.libs/ >> "$G" 2>&1
+ls -l bindings/mojolearn/.libs/ >> "$G" 2>&1
 # FAIL FAST. If the package still cannot import, every phase below is a
 # one-second traceback and the lease is spent finding that out twice.
-run import_probe timeout 300 env MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=/root/mojolearn/python \
+run import_probe timeout 300 env MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=/root/mojolearn/bindings \
     pixi run python -c "import mojolearn; print('IMPORT_OK', mojolearn.__version__)"
 say "import_probe=$(tail -1 "$OUT/logs/import_probe.log" 2>/dev/null)"
 
@@ -222,12 +222,12 @@ say "import_probe=$(tail -1 "$OUT/logs/import_probe.log" 2>/dev/null)"
 for b in build build_gbdt build_mixture build_gp build_ivf build_kernel_methods build_svm; do
     build "$b"
 done
-sha256sum python/mojolearn/identical/*.so >> "$G" 2>/dev/null
-say "vendor_readback=$(env MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=/root/mojolearn/python pixi run python -c 'import mojolearn; print(mojolearn.vendor())' 2>&1 | tail -1)"
+sha256sum bindings/mojolearn/identical/*.so >> "$G" 2>/dev/null
+say "vendor_readback=$(env MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=/root/mojolearn/bindings pixi run python -c 'import mojolearn; print(mojolearn.vendor())' 2>&1 | tail -1)"
 
 # THE DELIVERABLE. Default fixtures, default size, two repeats in one process,
 # one device. No sabotage switch is set anywhere in this run.
-run column-a timeout 900 env MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=/root/mojolearn/python \
+run column-a timeout 900 env MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=/root/mojolearn/bindings \
     pixi run python tools/identity_break.py --lanes "$LANES_A" --repeats 2 \
     --vendor "$LABEL" --json "$OUT/$LABEL.classical.json"
 say "column_a_exit=$(awk -F'	' '$1=="column-a"{print $2}' "$OUT/status.tsv")"
@@ -249,9 +249,9 @@ done
 # shellcheck disable=SC2086  # $BINCACHE is one word or three, split on purpose
 run build_neural_host timeout 420 env -u MOJOLEARN_GPU_ARCHS MOJOLEARN_TARGET_COLUMN=cpu \
     MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_BUILD_JOBS="$JOBS" $BINCACHE bindings/build_neural_host.sh
-sha256sum python/mojolearn/identical/*.so >> "$G" 2>/dev/null
+sha256sum bindings/mojolearn/identical/*.so >> "$G" 2>/dev/null
 
-run column-b timeout 900 env MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=/root/mojolearn/python \
+run column-b timeout 900 env MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=/root/mojolearn/bindings \
     pixi run python tools/identity_break.py --lanes "$LANES_B" --repeats 2 \
     --vendor "$LABEL" --json "$OUT/$LABEL.lowbit.json"
 say "column_b_exit=$(awk -F'	' '$1=="column-b"{print $2}' "$OUT/status.tsv")"

@@ -267,15 +267,15 @@ def test_a_def_named_like_a_tool_is_not_an_import_of_it():
 
 
 def test_the_linux_set_builder_is_every_lane_for_linux_and_inert_on_the_mac():
-    path = "packaging/linux/build_sets.sh"
+    path = "bindings/linux/build_sets.sh"
     for backend in (None, "cuda", "hip"):
         sel = lane_select.select([path], backend=backend)
         assert path in sel["every_rules"] and len(sel["lanes"]) == sel["total"], (backend, sel["reasons"])
     if sys.platform == "darwin":
         sel = lane_select.select([path], backend="metal")
         assert not sel["unattributed"] and sel["lanes"] == [], sel["reasons"]
-    # the rest of packaging/linux/ packs a wheel no column runs from
-    sel = lane_select.select(["packaging/linux/pack_wheel.py"], backend="cuda")
+    # the rest of bindings/linux/ packs a wheel no column runs from
+    sel = lane_select.select(["bindings/linux/pack_wheel.py"], backend="cuda")
     assert not sel["unattributed"], sel["reasons"]
 
 

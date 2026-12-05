@@ -86,7 +86,7 @@ def _linear_route_build(device: Int, ridge: Bool, mode: PythonObject,
         if owner.route.device == DEVICE_CPU and process_vendor != 0:
             # A GPU installation: the CPU table of the host binaries, loaded
             # at the first device="cpu" admission (fx-audit 9: no longer at
-            # import; python/mojolearn/_native_classical_bridge.py
+            # import; bindings/mojolearn/_native_classical_bridge.py
             # connect_cpu_device). An estimator restored without
             # construction connects it here, once, at its first route.
             if expected_mode != 1:

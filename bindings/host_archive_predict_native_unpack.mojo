@@ -2,7 +2,7 @@
 # `host_predict(path, X)` / `host_predict_proba(path, X)`: the saved model
 # rebuilt by the native archive reader, then the compiled owner entry its
 # own public method reaches, selected from fixed import-time recipes
-# (python/mojolearn/_native_host_archive_predict.py). No public Python
+# (bindings/mojolearn/_native_host_archive_predict.py). No public Python
 # method, method wrapper, availability lambda or `_bind` runs here.
 from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import native_loaded_module, _loaded_fields
@@ -15,7 +15,7 @@ def _class_name(record: PythonObject) raises -> String:
 
 
 def _unavailable(record: PythonObject, name: String) raises -> Error:
-    # available_if's refusal text (python/mojolearn/_mode.py:available_if).
+    # available_if's refusal text (bindings/mojolearn/_mode.py:available_if).
     return Error("AttributeError: This '" + _class_name(record) + "' has no attribute '" + name + "'")
 
 

@@ -166,8 +166,8 @@
         "training/byte_lm_host_backward.mojo",
         "bindings/_mojolearn_byte_lm.mojo",
         "bindings/_mojolearn_byte_lm_host.mojo",
-        "python/mojolearn/_byte_lm_config.py",
-        "python/mojolearn/_byte_lm_host.py",
+        "bindings/mojolearn/_byte_lm_config.py",
+        "bindings/mojolearn/_byte_lm_host.py",
         "tools/bench_board_neural.py"
       ],
       "caller_paths": [
@@ -180,8 +180,8 @@
         "training/byte_lm_host_backward.mojo",
         "bindings/_mojolearn_byte_lm.mojo",
         "bindings/_mojolearn_byte_lm_host.mojo",
-        "python/mojolearn/_byte_lm_config.py",
-        "python/mojolearn/_byte_lm_host.py",
+        "bindings/mojolearn/_byte_lm_config.py",
+        "bindings/mojolearn/_byte_lm_host.py",
         "tools/bench_board_neural.py"
       ],
       "legacy_experiments": [],
@@ -470,8 +470,8 @@
         "training/residual_dropout_host.mojo",
         "bindings/residual_dropout_boundary.mojo",
         "bindings/residual_dropout_boundary_host.mojo",
-        "python/mojolearn/_residual_dropout_impl.py",
-        "python/mojolearn/training.py"
+        "bindings/mojolearn/_residual_dropout_impl.py",
+        "bindings/mojolearn/training.py"
       ],
       "caller_paths": [
         "training/neural_ab_pointwise.mojo",
@@ -480,8 +480,8 @@
         "training/residual_dropout_host.mojo",
         "bindings/residual_dropout_boundary.mojo",
         "bindings/residual_dropout_boundary_host.mojo",
-        "python/mojolearn/_residual_dropout_impl.py",
-        "python/mojolearn/training.py"
+        "bindings/mojolearn/_residual_dropout_impl.py",
+        "bindings/mojolearn/training.py"
       ],
       "legacy_experiments": [],
       "baseline": {
@@ -732,8 +732,8 @@
         "training/neural_session_mlp_host.mojo",
         "bindings/_mojolearn_training.mojo",
         "bindings/_mojolearn_training_host.mojo",
-        "python/mojolearn/_training_impl.py",
-        "python/mojolearn/_mlp_impl.py"
+        "bindings/mojolearn/_training_impl.py",
+        "bindings/mojolearn/_mlp_impl.py"
       ],
       "caller_paths": [
         "training/neural_ab_lifetime.mojo",
@@ -741,8 +741,8 @@
         "training/neural_session_mlp_host.mojo",
         "bindings/_mojolearn_training.mojo",
         "bindings/_mojolearn_training_host.mojo",
-        "python/mojolearn/_training_impl.py",
-        "python/mojolearn/_mlp_impl.py"
+        "bindings/mojolearn/_training_impl.py",
+        "bindings/mojolearn/_mlp_impl.py"
       ],
       "legacy_experiments": [],
       "baseline": {

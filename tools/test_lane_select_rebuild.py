@@ -110,7 +110,7 @@ def test_the_mojo_inversion_fires_when_an_implementation_is_cut_loose():
 def test_the_public_door_a_name_is_bound_from_is_in_the_map():
     """A lane body writes `ml.UMAP`, and that attribute is bound by
     `__init__.py`'s `from .umap import UMAP`, which executes
-    python/mojolearn/umap.py. Seeding only the file that DEFINES the class
+    bindings/mojolearn/umap.py. Seeding only the file that DEFINES the class
     walked straight past that door: umap.py, neural_network.py and
     language_model.py were in no lane's map.
 
@@ -141,7 +141,7 @@ def test_the_public_door_a_name_is_bound_from_is_in_the_map():
     # (`LanguageModelConfig = ByteLanguageModelConfig`), not by a door. The
     # door rule is still held on the two eager doors.
     # (neural_network.py was the door of the `mlp` lane; both left with SmallMLPTrainer, 2026-12-01)
-    _DOORS = (("python/mojolearn/umap.py", "umap"),)
+    _DOORS = (("bindings/mojolearn/umap.py", "umap"),)
     for rel, want in _DOORS:
         lanes = rev.get(rel, set())
         assert want in lanes, f"{rel} is the public door for {want} and the lane does not reach it"
@@ -162,7 +162,7 @@ def test_the_public_door_a_name_is_bound_from_is_in_the_map():
     # By name against the reviewed record (2026-10-24; was the bare pin 85, then 89),
     # shared with test_lane_select.py: a lane added since the record may reach it, an
     # existing lane may not newly reach it, a reviewed lane may not drop off.
-    _assert_reviewed_membership(rev, "python/mojolearn/neural_inference.py")
+    _assert_reviewed_membership(rev, "bindings/mojolearn/neural_inference.py")
 
     # THE FAILING SIDE: with no public rebindings the lane each door is
     # checked for loses it. Held per LANE and not per file since 2026-09-21:

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# The curve metrics of python/mojolearn/_expansion_metrics.py, one native
+# The curve metrics of bindings/mojolearn/_expansion_metrics.py, one native
 # call each: roc_curve, det_curve, auc, average_precision_score and
 # top_k_accuracy_score.
 #

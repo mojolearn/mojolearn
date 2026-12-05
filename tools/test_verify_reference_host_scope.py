@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-SPEC = importlib.util.spec_from_file_location("vref_scope_tested", ROOT / "python/mojolearn/_verify_reference.py")
+SPEC = importlib.util.spec_from_file_location("vref_scope_tested", ROOT / "bindings/mojolearn/_verify_reference.py")
 VREF = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(VREF)
 A, B = "a" * 16, "b" * 16

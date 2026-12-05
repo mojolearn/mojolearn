@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# The compiled owner of the classification, ranking and clustering metrics of python/mojolearn/_expansion_metrics.py: one native call per public method,
+# The compiled owner of the classification, ranking and clustering metrics of bindings/mojolearn/_expansion_metrics.py: one native call per public method,
 # reached from bindings/family_native.mojo for every `family_mexp_*` operation.
 # The function groups live in bindings/metrics_exp_cls_door.mojo (classification),
 # bindings/metrics_exp_curve_door.mojo (curves, average precision, top-k, auc),

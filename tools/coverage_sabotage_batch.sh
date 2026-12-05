@@ -132,7 +132,7 @@ snap() ( set -o pipefail; natives | while IFS= read -r f; do "${HASH[@]}" "$f" |
 # Both sides run in ONE identity_break process (the lanes' device="cpu" and device="gpu" calls): the GPU
 # side to <tag>_device.json, then the CPU side to <tag>_cpu.json. An installation without a GPU records the
 # CPU side only (its GPU side reads not applicable; a gpu arm cannot be proven there).
-BACKEND=$(MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$ROOT/python" "${PY[@]}" -c \
+BACKEND=$(MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$ROOT/bindings" "${PY[@]}" -c \
     'import mojolearn as ml; print(ml.vendor())' 2> "$OUT/side_probe.err") || exit 4
 case "$BACKEND" in cpu) GPU_SIDE=no ;; cuda|hip|metal) GPU_SIDE=yes ;; *) log "unknown backend: $BACKEND"; exit 4 ;; esac
 if [ -n "${SAB_REQUIRED_BACKEND:-}" ] && [ "$BACKEND" != "$SAB_REQUIRED_BACKEND" ]; then
@@ -147,12 +147,12 @@ run_cols() { # $1 = clean | sab | restored
     local cols=(cpu)
     [ "$GPU_SIDE" = no ] || cols+=(device)
     if [ "$GPU_SIDE" = yes ]; then
-        MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$ROOT/python" "${PY[@]}" tools/identity_break.py \
+        MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$ROOT/bindings" "${PY[@]}" tools/identity_break.py \
             --require-backend "$BACKEND" --lanes "$LANES" --fixtures "$FIXTURES" --repeats 1 --side both \
             --json "$OUT/${tag}_device.pending.$$.json" --cpu-json "$OUT/${tag}_cpu.pending.$$.json" \
             > "$OUT/${tag}_sides.log" 2>&1
     else
-        MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$ROOT/python" "${PY[@]}" tools/identity_break.py \
+        MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$ROOT/bindings" "${PY[@]}" tools/identity_break.py \
             --require-backend cpu --lanes "$LANES" --fixtures "$FIXTURES" --repeats 1 --side cpu --json "$OUT/${tag}_cpu.pending.$$.json" \
             > "$OUT/${tag}_sides.log" 2>&1
     fi

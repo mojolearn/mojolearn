@@ -14,9 +14,9 @@ binary and an AFTER binary are therefore timed in ALTERNATING PROCESSES
 over the same inputs, never in one process, because they are two builds
 of the same module name.
 
-    PYTHONPATH=python python3 bench/speed/infer_speed_trees_ab.py prepare \\
+    PYTHONPATH=bindings python3 bench/speed/infer_speed_trees_ab.py prepare \\
         --out /root/ab --rows 1000000 --gbdt-iterations 100,1000
-    PYTHONPATH=python python3 bench/speed/infer_speed_trees_ab.py time \\
+    PYTHONPATH=bindings python3 bench/speed/infer_speed_trees_ab.py time \\
         --model /root/ab/rf-reg-100x16.npz --x /root/ab/x_taxireg.npy \\
         --path host-predict --rounds 5 --json /root/ab/after/rf-reg.host.json
 

@@ -1,7 +1,7 @@
 #!/bin/sh
 . "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/build_defines.sh"  # MOJOLEARN_BUILD_DEFINES -> $MOJOLEARN_BUILD_DEFINE_FLAGS (compile line)
 . "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/compile_jobs.sh"  # MOJOLEARN_COMPILE_JOBS or the host's cores -> $MOJOLEARN_COMPILE_JOBS_RESOLVED (compile line -j)
-# Build the CPython extension into python/mojolearn/_mojolearn.so.
+# Build the CPython extension into bindings/mojolearn/_mojolearn.so.
 # Run from anywhere; requires pixi.
 #
 # THIS EXTENSION IS k-MEANS AND k-NN. GBDT moved to its own extension in
@@ -15,7 +15,7 @@
 # directory: capability modules placed beside the entry point resolve as
 # top-level imports only when this directory is on the path.
 #
-# packaging/macos/build_release_wheel.sh runs this script rather than
+# bindings/macos/build_release_wheel.sh runs this script rather than
 # repeating the command, so the flags live in exactly one place.
 #
 # MOJOLEARN_BUILD_EXTRA_DEFINES (optional, empty by default): extra flags
@@ -36,7 +36,7 @@ set -eu
 here=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$here"
 
-mkdir -p python/mojolearn
+mkdir -p bindings/mojolearn
 
 # ============================================================================
 # MACOSX_DEPLOYMENT_TARGET IN THE ENVIRONMENT SUPPRESSES AHEAD-OF-TIME METAL
@@ -109,7 +109,7 @@ mkdir -p python/mojolearn
 #
 # Keep the linker floor aligned with bindings/build.sh. The wheel platform
 # separately includes every shipped native/Metal deployment minimum and the
-# supported Mojo runtime floor; packaging/macos/compatibility.py checks it.
+# supported Mojo runtime floor; bindings/macos/compatibility.py checks it.
 MACOS_FLOOR="11.0"
 
 # NOT EXPORTED, DELIBERATELY -- see above. Unset it if the caller had it set,
@@ -194,7 +194,7 @@ LINK_FLAGS="-Xlinker -platform_version -Xlinker macos -Xlinker $MACOS_FLOOR -Xli
 # device.
 #
 # macOS has pinned `--target-cpu apple-m1` since 0.1.0 AND gates the result
-# with `packaging/isa_baseline.py`. Linux had NEITHER. That is the whole bug.
+# with `bindings/isa_baseline.py`. Linux had NEITHER. That is the whole bug.
 #
 # x86-64-v3 is AVX2, FMA, BMI2 and SSE4.2, so Haswell 2013 and Zen 1 2017
 # onward, and it EXCLUDES AVX-512. Anything modern enough to hold a supported
@@ -267,8 +267,8 @@ COLUMN_DEFINE=""
 # THE NUMERIC MODE IS A BUILD DEFINE, NOT A SOURCE FLIP (2026-08-23).
 # MOJOLEARN_NUMERIC_MODE=identical compiles with -D MOJOLEARN_NUMERIC_IDENTICAL=1
 # (checks/numerics.mojo reads it through is_defined, the same shape as
-# the column define) and lands the binary under python/mojolearn/identical/,
-# where python/mojolearn/_backend.py picks it up when the env var
+# the column define) and lands the binary under bindings/mojolearn/identical/,
+# where bindings/mojolearn/_backend.py picks it up when the env var
 # MOJOLEARN_NUMERIC_MODE=identical is set at import. Default is identical and the
 # default location. The build-time smoke gates import the FAST package, so
 # they are skipped for an identical build; tools/e2_matrix_fit.py is that
@@ -278,10 +278,10 @@ COLUMN_DEFINE=""
 # The buffer helpers in it (_buffer._native) always resolve from the IDENTICAL
 # build whatever tier runs.
 MODE_DEFINE=""
-OUTDIR="python/mojolearn"
+OUTDIR="bindings/mojolearn"
 if [ "${MOJOLEARN_NUMERIC_MODE:-identical}" = "identical" ]; then
     MODE_DEFINE="-D MOJOLEARN_NUMERIC_IDENTICAL=1"
-    OUTDIR="python/mojolearn/identical"
+    OUTDIR="bindings/mojolearn/identical"
     mkdir -p "$OUTDIR"
     export MOJOLEARN_SKIP_BUILD_GATE=1
 elif [ "${MOJOLEARN_NUMERIC_MODE:-identical}" != "fast" ]; then
@@ -390,7 +390,7 @@ run_smoke() {
 import os, shutil, sys, tempfile
 tmp = tempfile.mkdtemp()
 pkg = os.path.join(tmp, "mojolearn")
-shutil.copytree("python/mojolearn", pkg,
+shutil.copytree("bindings/mojolearn", pkg,
                 ignore=shutil.ignore_patterns("__pycache__"))
 shutil.copyfile(os.environ["MOJOLEARN_SMOKE_SO"],
                 os.path.join(pkg, "_mojolearn.so"))

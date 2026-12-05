@@ -22,7 +22,7 @@ class CPythonLayoutTest(unittest.TestCase):
         offsets, rows = check.parse_table()
         self.assertEqual(set(offsets), {"DICT_MA_USED", "DICT_MA_VERSION_TAG", "TYPE_TP_FLAGS", "TYPE_TP_VERSION_TAG",
                                         "ARRAY_OB_SIZE", "ARRAY_OB_ITEM", "ARRAY_ALLOCATED"})
-        # every shipped minor version (python/pyproject.toml classifiers) has a row
+        # every shipped minor version (bindings/pyproject.toml classifiers) has a row
         self.assertTrue({10, 11, 12, 13, 14} <= set(rows))
 
     def test_running_interpreter_row(self):

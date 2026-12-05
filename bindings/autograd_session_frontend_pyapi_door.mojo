@@ -156,7 +156,7 @@ def ops_session_initialize_py(session: PythonObject, record: PythonObject, mode:
         entry = connections[normalized]
     else:
         # The CPU connection exists only where the installation has a GPU set
-        # (python/mojolearn/ops.py connects it beside the mode tables); in a
+        # (bindings/mojolearn/ops.py connects it beside the mode tables); in a
         # CPU-only process the mode table already is the CPU one.
         var cpu = py_get(context, nk[].k_ops_session_cpu_connection)
         var resolved = device_installed(device_unpack(device, b), 0 if cpu is None else 1)

@@ -30,7 +30,7 @@ def test_exact_owner_is_pinned_once_for_native_acquire_and_release():
 
 
 def test_python_lock_frontend_only_installs_compiled_descriptors():
-    tree = ast.parse((ROOT/'python/mojolearn/_native_operation_lock.py').read_text())
+    tree = ast.parse((ROOT/'bindings/mojolearn/_native_operation_lock.py').read_text())
     cls = next(node for node in tree.body if isinstance(node, ast.ClassDef))
     assert not any(isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) for node in cls.body)
     source = ast.unparse(tree)
@@ -54,7 +54,7 @@ def test_neural_layer_boundaries_use_lease_without_preacquiring_models():
 
 
 def test_transformer_serialization_restores_a_fresh_native_owner():
-    tree = ast.parse((ROOT/'python/mojolearn/_transformer_impl.py').read_text())
+    tree = ast.parse((ROOT/'bindings/mojolearn/_transformer_impl.py').read_text())
     cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == 'TransformerBlock')
     for name in ('__getstate__', '__setstate__'):
         method = next(node for node in cls.body if isinstance(node, ast.FunctionDef) and node.name == name)

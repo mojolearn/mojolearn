@@ -58,7 +58,7 @@ def test_program_owners_survive_native_execution():
 
 
 def test_public_probe_requires_actual_new_factory_and_poison_controls():
-    path = ROOT / 'python/mojolearn/tests/test_sequential_native_provider.py'
+    path = ROOT / 'bindings/mojolearn/tests/test_sequential_native_provider.py'
     source = path.read_text()
     ast.parse(source)
     assert 'model_native_api_v1' in source

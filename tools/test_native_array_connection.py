@@ -1,5 +1,5 @@
 """Source/connection checks for the native Array operations; the runtime
-probes need the integrated binary (python/mojolearn/tests/test_native_array_operations.py)."""
+probes need the integrated binary (bindings/mojolearn/tests/test_native_array_operations.py)."""
 import ast
 import json
 import sys
@@ -9,10 +9,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from boundary_keys_plain import plain  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-ARRAY = ROOT / 'python/mojolearn/_array.py'
+ARRAY = ROOT / 'bindings/mojolearn/_array.py'
 # Array's Python definitions, the oracles, live with the tests (lane
 # p5-cpu-route-relabel-and-dead-code, 2026-11-09).
-REFERENCE = ROOT / 'python/mojolearn/tests/_array_reference.py'
+REFERENCE = ROOT / 'bindings/mojolearn/tests/_array_reference.py'
 NATIVE = ROOT / 'bindings/array_native_door.mojo'
 
 OPS = {'__init__': 'init', 'flags': 'flags', '__array_interface__': 'interface', '__array__': 'array',
@@ -97,7 +97,7 @@ def test_reference_definitions_are_kept_only_as_oracles():
     names = {n.name for n in reference.body if isinstance(n, ast.FunctionDef)}
     assert names == set(OPS)
     assert '_ArrayReference' not in classes()
-    product = ROOT / 'python/mojolearn'
+    product = ROOT / 'bindings/mojolearn'
     users = set()
     for path in product.rglob('*.py'):
         if 'tests' in path.relative_to(product).parts:

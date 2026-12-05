@@ -2,7 +2,7 @@
 . "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/build_defines.sh"  # MOJOLEARN_BUILD_DEFINES -> $MOJOLEARN_BUILD_DEFINE_FLAGS (compile line)
 . "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/compile_jobs.sh"  # MOJOLEARN_COMPILE_JOBS or the host's cores -> $MOJOLEARN_COMPILE_JOBS_RESOLVED (compile line -j)
 # Build the DBSCAN / KernelDensity / labeled-reference CPython extension into
-# python/mojolearn/_mojolearn_density.so. Run from anywhere; requires pixi.
+# bindings/mojolearn/_mojolearn_density.so. Run from anywhere; requires pixi.
 #
 # lane binding-split-2 (2026-11-28): the density half of `build_estimators.sh`'s
 # extension, as its own binding (release family cluster). This script is that
@@ -50,7 +50,7 @@ set -eu
 here=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$here"
 
-mkdir -p python/mojolearn
+mkdir -p bindings/mojolearn
 
 MACOS_FLOOR="11.0"
 
@@ -94,7 +94,7 @@ out="$tmpdir/_mojolearn_density.so"
 # device.
 #
 # macOS has pinned `--target-cpu apple-m1` since 0.1.0 AND gates the result
-# with `packaging/isa_baseline.py`. Linux had NEITHER. That is the whole bug.
+# with `bindings/isa_baseline.py`. Linux had NEITHER. That is the whole bug.
 #
 # x86-64-v3 is AVX2, FMA, BMI2 and SSE4.2, so Haswell 2013 and Zen 1 2017
 # onward, and it EXCLUDES AVX-512. Anything modern enough to hold a supported
@@ -115,7 +115,7 @@ fi
 # architecture and every other binding for the build box's own device (the
 # A40 leg's 27-sm_86 read-back, bench/results/wheels/LEGS_2026-08-30.md).
 # The compiler takes EXACTLY ONE name (a comma list is rejected);
-# packaging/linux/build_sets.sh reads the architecture back out of every
+# bindings/linux/build_sets.sh reads the architecture back out of every
 # binary and refuses a set that disagrees with what was asked.
 if [ -n "${MOJOLEARN_GPU_ARCHS:-}" ] && [ "$(uname)" != "Darwin" ]; then
     case "$MOJOLEARN_GPU_ARCHS" in *,*)
@@ -130,8 +130,8 @@ COLUMN_DEFINE=""
 # THE NUMERIC MODE IS A BUILD DEFINE, NOT A SOURCE FLIP (2026-08-23).
 # MOJOLEARN_NUMERIC_MODE=identical compiles with -D MOJOLEARN_NUMERIC_IDENTICAL=1
 # (checks/numerics.mojo reads it through is_defined, the same shape as
-# the column define) and lands the binary under python/mojolearn/identical/,
-# where python/mojolearn/_backend.py picks it up when the env var
+# the column define) and lands the binary under bindings/mojolearn/identical/,
+# where bindings/mojolearn/_backend.py picks it up when the env var
 # MOJOLEARN_NUMERIC_MODE=identical is set at import. Default is identical and the
 # default location. The build-time smoke gates import the FAST package, so
 # they are skipped for an identical build; tools/e2_matrix_fit.py is that
@@ -140,10 +140,10 @@ COLUMN_DEFINE=""
 # binding builds IDENTICAL (the default, bitwise across vendors) or FAST
 # (per-vendor speed, same quality, no bit promise).
 MODE_DEFINE=""
-OUTDIR="python/mojolearn"
+OUTDIR="bindings/mojolearn"
 if [ "${MOJOLEARN_NUMERIC_MODE:-identical}" = "identical" ]; then
     MODE_DEFINE="-D MOJOLEARN_NUMERIC_IDENTICAL=1"
-    OUTDIR="python/mojolearn/identical"
+    OUTDIR="bindings/mojolearn/identical"
     mkdir -p "$OUTDIR"
     export MOJOLEARN_SKIP_BUILD_GATE=1
 elif [ "${MOJOLEARN_NUMERIC_MODE:-identical}" != "fast" ]; then
@@ -225,7 +225,7 @@ MOJOLEARN_SMOKE_SO="$out" python3 - <<'PY'
 import os, shutil, sys, tempfile
 tmp = tempfile.mkdtemp()
 pkg = os.path.join(tmp, "mojolearn")
-shutil.copytree("python/mojolearn", pkg,
+shutil.copytree("bindings/mojolearn", pkg,
                 ignore=shutil.ignore_patterns("__pycache__"))
 shutil.copyfile(os.environ["MOJOLEARN_SMOKE_SO"],
                 os.path.join(pkg, "_mojolearn_density.so"))

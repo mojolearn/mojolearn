@@ -367,7 +367,7 @@ def _classical_getattribute_impl(mut mods: NativeModules, model: PythonObject, n
             raise Error("TypeError: Python model property/descriptor hooks are not accepted")
         if len(binding) == 3:
             # A property the connection bound to its NATIVE read (lane w3-fix-a: the GBDT adapters'
-            # `feature_importances_`, python/mojolearn/_native_trees_bridge.py `connect_gbdt_parameters`):
+            # `feature_importances_`, bindings/mojolearn/_native_trees_bridge.py `connect_gbdt_parameters`):
             # its compiled entry's operation, resolved at connection; the property's getter never runs.
             return _classical_native_property(binding, model)
         return _classical_descriptor_get(binding, model, cls, plan)

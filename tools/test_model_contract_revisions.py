@@ -14,7 +14,7 @@ def test_added_model_and_train_fields_reject_old_references():
                      and any(isinstance(t, ast.Name) and t.id == 'LANE_REVISIONS'
                              for t in node.targets))
     spec = importlib.util.spec_from_file_location(
-        'reference_contract_test', ROOT / 'python/mojolearn/_verify_reference.py')
+        'reference_contract_test', ROOT / 'bindings/mojolearn/_verify_reference.py')
     reference = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(reference)
     lanes = ['tsvd', 'umap']

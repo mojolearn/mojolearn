@@ -200,7 +200,7 @@ def _rfe_base_admit(estimator: PythonObject, g: PythonObject, context: PythonObj
         # with no elimination round (n_features_to_select >= n_features: scikit-learn's `_fit` fits the
         # estimator once on every column and reads no importances) runs their fit natively; a round raises
         # RFE_NO_IMPORTANCES or attrgetter's words before it fits, as scikit-learn fails there. The one
-        # registered class left unmarked is Cholesky (python/mojolearn/_cholesky_impl.py:87): its `fit(A)`
+        # registered class left unmarked is Cholesky (bindings/mojolearn/_cholesky_impl.py:87): its `fit(A)`
         # takes no y, and scikit-learn's RFE calls `estimator.fit(X[:, features], y)` in every round and in
         # the final fit (sklearn/feature_selection/_rfe.py:365), so scikit-learn itself fails there with
         # Python's TypeError: refused in those words. Any other unmarked class keeps the door's words.

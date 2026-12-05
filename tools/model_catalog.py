@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""THE VERIFIED-MODEL CATALOG (2026-10-20, lane ag-model-catalog): python/mojolearn/models/catalog.json
+"""THE VERIFIED-MODEL CATALOG (2026-10-20, lane ag-model-catalog): bindings/mojolearn/models/catalog.json
 built from tools/real_model_import.py box runs.
 
     python3 tools/model_catalog.py build --runs RUN_DIR [RUN_DIR ...] [--catalog PATH] [--check]
@@ -41,7 +41,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CATALOG = ROOT / "python" / "mojolearn" / "models" / "catalog.json"
+CATALOG = ROOT / "bindings" / "mojolearn" / "models" / "catalog.json"
 SCHEMA = "mojolearn-model-catalog/1"
 RUN_SCHEMA = "mojolearn-real-model/1"
 GPU_VENDORS = ("cuda", "hip")  # the two that must agree for `verified`

@@ -27,7 +27,7 @@ mkdir -p "$ARMS"
 
 place() {  # <arm> <mode>: the arm's binary where the package loads it (BIND names the binding)
     so=_mojolearn_${BIND:-x_cluster}.so
-    dst=python/mojolearn; [ "$2" = identical ] && dst=python/mojolearn/identical
+    dst=bindings/mojolearn; [ "$2" = identical ] && dst=bindings/mojolearn/identical
     mkdir -p $dst
     cp "$ARMS/$1.so" "$dst/.$so.tmp" && mv "$dst/.$so.tmp" "$dst/$so"
 }
@@ -50,7 +50,7 @@ build)
     git checkout -q HEAD -- x_cluster
     git status --porcelain -- x_cluster | grep -q . && echo "LOCALWARN $arm: x_cluster is not back at HEAD"
     so=_mojolearn_$b.so; [ "$b" = base ] && so=_mojolearn.so
-    dst=python/mojolearn; [ "$mode" = identical ] && dst=python/mojolearn/identical
+    dst=bindings/mojolearn; [ "$mode" = identical ] && dst=bindings/mojolearn/identical
     if [ $rc -ne 0 ] || [ ! -f "$dst/$so" ]; then
         echo "BUILDFAIL $arm ($mode $b) rc=$rc"; grep -n -i "error" "$ARMS/$arm.build.log" | head -20; tail -15 "$ARMS/$arm.build.log"; exit 1
     fi

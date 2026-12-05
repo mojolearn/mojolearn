@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # PACK part and the operators of the GaussianMixture
-# (python/mojolearn/mixture.py) and BayesianGaussianMixture
-# (python/mojolearn/_expansion_cluster.py) door: fit, fit_predict, predict,
+# (bindings/mojolearn/mixture.py) and BayesianGaussianMixture
+# (bindings/mojolearn/_expansion_cluster.py) door: fit, fit_predict, predict,
 # predict_proba, score_samples, score, bic and aic, one native call per public
 # method, reached from bindings/family_native_door.mojo for every
 # `family_mix_*` operation.

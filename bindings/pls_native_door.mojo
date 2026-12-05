@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# The native owner of python/mojolearn/_expansion_decomp.py's PLS family
+# The native owner of bindings/mojolearn/_expansion_decomp.py's PLS family
 # (PLSRegression, PLSCanonical, CCA): fit, fit_transform, transform,
 # inverse_transform, predict and score are each one call into pls_c, in
 # three parts:

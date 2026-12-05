@@ -647,7 +647,7 @@ def build__mojolearn_byte_lm() -> PythonObject:
         # the metadata, arm read-backs, stateless step and stateless logits
         # through the trainer table published below (lane calltable-byte-lm).
         # These Python entries remain only for unconverted callers: the Python
-        # session methods of python/mojolearn/_byte_lm_impl.py, tools and tests.
+        # session methods of bindings/mojolearn/_byte_lm_impl.py, tools and tests.
         module.def_function[entry_numeric_mode]("byte_lm_numeric_mode")
         module.def_function[entry_vendor]("byte_lm_vendor")
         module.def_function[byte_lm_profile_binding]("byte_lm_profile")

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # The coordinate-descent pair's (Lasso, ElasticNet;
-# python/mojolearn/_solver_impl.py) own refusals, word for word
+# bindings/mojolearn/_solver_impl.py) own refusals, word for word
 # (`_xl_cd_validate`, the refusal constants) and the explicit host class's
 # words and prediction. Fit and predict are UNPACK -> member_call -> PACK over
 # the Cd member: bindings/member_cd_boundary_door.mojo

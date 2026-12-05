@@ -7,7 +7,7 @@
  "lanes": {
   "algos:lu-factor": {
    "binding": "_mojolearn_x_decomp",
-   "route": "python/mojolearn/_expansion_decomp.py lu_factor -> _lu_factor_resident (on) | _M.from_input + Kit.lu (off); lu_solve -> _lu_solve_resident (on) | Kit.lu_solve (off)",
+   "route": "bindings/mojolearn/_expansion_decomp.py lu_factor -> _lu_factor_resident (on) | _M.from_input + Kit.lu (off); lu_solve -> _lu_solve_resident (on) | Kit.lu_solve (off)",
    "controls": [],
    "interaction_groups": []
   }

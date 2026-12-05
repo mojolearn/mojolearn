@@ -32,7 +32,7 @@ import numpy as np
 # against the base tree and the head tree)
 _tree = sys.argv[sys.argv.index("--tree") + 1] if "--tree" in sys.argv else \
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-sys.path.insert(0, os.path.join(_tree, "python"))
+sys.path.insert(0, os.path.join(_tree, "bindings"))
 
 
 def _root():

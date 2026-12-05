@@ -14,7 +14,7 @@ class ModelMetadataSource(unittest.TestCase):
     def test_config_and_checkpoint_public_methods_are_single_native_calls(self):
         count = 0
         for name in ("config", "safetensors"):
-            tree = ast.parse((ROOT / f"python/mojolearn/models/{name}.py").read_text())
+            tree = ast.parse((ROOT / f"bindings/mojolearn/models/{name}.py").read_text())
             for cls in tree.body:
                 if not isinstance(cls, ast.ClassDef):
                     continue
@@ -76,12 +76,12 @@ class ModelMetadataSource(unittest.TestCase):
         self.assertIn("_lin_from_f16(Python.tuple(binding, source), linalg)", source)
         self.assertIn("_checkpoint_store_pinned(pin, ", source)   # one copy into the store (6dcf21b621)
         self.assertIn("neural_array_snapshot(captured, context)", source)
-        tree = ast.parse((ROOT / "python/mojolearn/models/safetensors.py").read_text())
+        tree = ast.parse((ROOT / "bindings/mojolearn/models/safetensors.py").read_text())
         widen = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "widen_f16")
         self.assertEqual(sum(isinstance(n, ast.Call) for n in ast.walk(widen)), 1)
 
     def test_catalog_public_paths_use_exported_artifacts_and_native_inputs(self):
-        source = (ROOT / "python/mojolearn/models/_catalog.py").read_text()
+        source = (ROOT / "bindings/mojolearn/models/_catalog.py").read_text()
         tree = ast.parse(source)
         for method in tree.body:
             if not isinstance(method, ast.FunctionDef):

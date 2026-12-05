@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # model_selection's public scorer functions and the search estimators'
-# delegations, one native call each (python/mojolearn/model_selection.py:
+# delegations, one native call each (bindings/mojolearn/model_selection.py:
 # `make_scorer`, `get_scorer`, `get_scorer_names`, `GridSearchCV` /
 # `RandomizedSearchCV` `predict`, `predict_proba`, `decision_function`,
 # `transform` and `score`). The scorer table is fixed at import; the
@@ -282,7 +282,7 @@ def msel_operation(model: PythonObject, operation: String, args: PythonObject,
         return msel_native_clone(model, context)
     if operation == "family_msel_search_init":
         # The search's own `device` is the last constructor argument of the
-        # three search classes (python/mojolearn/_native_msel_search.py). An
+        # three search classes (bindings/mojolearn/_native_msel_search.py). An
         # unknown value, and 'gpu' on a CPU-only install, are refused in
         # words before any field is stored; the default None is one compare.
         if len(args) > 0:

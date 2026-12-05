@@ -251,13 +251,13 @@ PYJOBS
         elif [[ "$surface" = ordered-rmse ]]; then
             test="$ROOT/tools/ordered_rmse_surface_check.py"
         elif [[ "$surface" = umap-transform ]]; then
-            test="$ROOT/python/mojolearn/tests/test_umap_transform.py"
+            test="$ROOT/bindings/mojolearn/tests/test_umap_transform.py"
         elif [[ "$surface" = umap-quality ]]; then
             test="$ROOT/tools/umap_transform_quality_check.py"
             args=(--mode "$mode" --device "${MOJOLEARN_QUALIFY_DEVICE:-$VENDOR}" --profile expanded
                   --source-root "$ROOT" --output "$DEST/$surface-$mode.json")
         else
-            test="$ROOT/python/mojolearn/tests/test_${surface}_surface.py"
+            test="$ROOT/bindings/mojolearn/tests/test_${surface}_surface.py"
         fi
         status=0
         timeout -k 10 "${MOJOLEARN_SURFACE_TIMEOUT:-300}" "$VPY" \

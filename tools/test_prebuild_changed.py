@@ -33,13 +33,13 @@ LOCK = ("  - conda: https://conda.modular.com/max/linux-64/mojo-1.0.0-release.co
 
 
 def real_tier_scripts():
-    text = (ROOT / "packaging" / "linux" / "build_sets.sh").read_text()
+    text = (ROOT / "bindings" / "linux" / "build_sets.sh").read_text()
     return re.search(r"^tier_scripts\(\) \{\n.*?^\}\n", text, re.M | re.S).group(0)
 
 
 def build_script(name, src):
     return ("#!/bin/bash\nset -eu\n"
-            "pixi run mojo build -j ${MOJOLEARN_COMPILE_JOBS:-2} --emit shared-lib -I . bindings/%s -o python/mojolearn/x.so\n" % src)
+            "pixi run mojo build -j ${MOJOLEARN_COMPILE_JOBS:-2} --emit shared-lib -I . bindings/%s -o bindings/mojolearn/x.so\n" % src)
 
 
 def make_tree(root, gbdt_body="fn f():\n    pass\n"):
@@ -48,8 +48,8 @@ def make_tree(root, gbdt_body="fn f():\n    pass\n"):
     one host family, each with a real `mojo build` line."""
     root = Path(root)
     (root / "bindings").mkdir(parents=True)
-    (root / "packaging" / "linux").mkdir(parents=True)
-    (root / "python" / "mojolearn").mkdir(parents=True)
+    (root / "bindings" / "linux").mkdir(parents=True)
+    (root / "bindings" / "mojolearn").mkdir(parents=True)
     (root / "bindings" / "gbdt.mojo").write_text("from bindings.common import g\n" + gbdt_body)
     (root / "bindings" / "common.mojo").write_text("fn g():\n    pass\n")
     (root / "bindings" / "est.mojo").write_text("fn e():\n    pass\n")
@@ -69,9 +69,9 @@ def make_tree(root, gbdt_body="fn f():\n    pass\n"):
         "#!/bin/bash\nexec bash \"$(dirname \"$0\")/build_host_family.sh\" alpha\n")
     (root / "pixi.toml").write_text("[workspace]\nname = \"x\"\n[tasks]\nprebuild = \"echo\"\n")
     (root / "pixi.lock").write_text(LOCK)
-    (root / "python" / "mojolearn" / "host_surface.py").write_text(
+    (root / "bindings" / "mojolearn" / "host_surface.py").write_text(
         "import sys\nif '--wheel-families' in sys.argv:\n    print('alpha')\n")
-    (root / "packaging" / "linux" / "build_sets.sh").write_text(
+    (root / "bindings" / "linux" / "build_sets.sh").write_text(
         '#!/usr/bin/env bash\n'
         'SCRIPTS="${MOJOLEARN_BUILD_SCRIPTS:-build_gbdt.sh}"\n'
         'FAST_CLASSICAL_SCRIPTS="build_estimators.sh"\n'
@@ -138,11 +138,11 @@ class Enumerate(unittest.TestCase):
         self.assertEqual(len(got), len(set(got)))
 
     def test_declared_output_matches_build_sets(self):
-        self.assertEqual(pc.declared_output("fast", "build.sh"), "python/mojolearn/_mojolearn.so")
+        self.assertEqual(pc.declared_output("fast", "build.sh"), "bindings/mojolearn/_mojolearn.so")
         self.assertEqual(pc.declared_output("identical", "build_svm.sh"),
-                         "python/mojolearn/identical/_mojolearn_svm.so")
+                         "bindings/mojolearn/identical/_mojolearn_svm.so")
         self.assertEqual(pc.declared_output("identical", "build_gp_infer_host.sh"),
-                         "python/mojolearn/host/_mojolearn_gp_infer_host.so")
+                         "bindings/mojolearn/host/_mojolearn_gp_infer_host.so")
 
 
 class Predict(unittest.TestCase):

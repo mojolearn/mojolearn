@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # THE SCVI DOOR (lane scvi-2, 2026-11-29; lane scvi-3 the same day): UNPACK and PACK of the one binding call of
-# each public SCVI method (python/mojolearn/_scvi.py). UNPACK reads the estimator's settings (its instance
+# each public SCVI method (bindings/mojolearn/_scvi.py). UNPACK reads the estimator's settings (its instance
 # dictionary) and the arrays' descriptors into typed Mojo values (autograd/scvi_model.mojo ScviConfig,
 # ScviFitOptions, ScviInferOptions, ScviCounts); RUN is autograd/scvi_model.mojo scvi_fit / scvi_infer on the
 # binding's executor; PACK writes the fitted state and the results as NumPy arrays. Nothing here computes on data:

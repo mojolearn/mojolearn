@@ -617,7 +617,7 @@ comptime ADMISSION_CONTAINER_FRAME = 4
 comptime ADMISSION_KIND_FLOAT = 1
 comptime ADMISSION_KIND_INT = 2
 comptime ADMISSION_KIND_COMPLEX = 3
-#: ADMISSION_OP_X words (python/mojolearn/_sk_validate.py `_x_words`).
+#: ADMISSION_OP_X words (bindings/mojolearn/_sk_validate.py `_x_words`).
 comptime ADMISSION_X_SPARSE_OK = 1
 comptime ADMISSION_X_TABULAR = 2
 comptime ADMISSION_X_SCAN = 4
@@ -783,7 +783,7 @@ def _admission_scalar_kind(value: PythonObject, b: PythonObject) raises -> Int:
         return ADMISSION_KIND_COMPLEX
     # Not a builtin scalar (a NumPy scalar, a Fraction, a Decimal, ...): the
     # numbers ABCs, as the Python step asked them.
-    # The import-time `numbers` connection (python/mojolearn/_native_loaded_modules.py), never an
+    # The import-time `numbers` connection (bindings/mojolearn/_native_loaded_modules.py), never an
     # __import__ round trip per admitted value (lane w3f3-a).
     var numbers = native_loaded_module("numbers")
     if Bool(py=py_call(b.isinstance, value, numbers.Integral)):

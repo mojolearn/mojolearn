@@ -3,14 +3,14 @@
 The lane edited no existing file. Every line below is for the integrator, modelled on the survival family's rows
 (grep `x_survival` in each file for the neighbour to copy). The family is an EXPANSION LANE named `randstreams`, so
 `host_surface.py` fixes its names: host family `x_randstreams`, host binding `_mojolearn_x_randstreams_host`, GPU
-binding `_mojolearn_x_randstreams`, fragment `python/mojolearn/_surface_randstreams.py`.
+binding `_mojolearn_x_randstreams`, fragment `bindings/mojolearn/_surface_randstreams.py`.
 
 ## Files this lane created outside the brief's literal list (names fixed by the existing machinery)
 
 - `bindings/_mojolearn_x_randstreams.mojo`, `bindings/_mojolearn_x_randstreams_host.mojo`,
   `bindings/build_x_randstreams.sh`, `bindings/build_x_randstreams_host.sh`: `bindings/build_host_family.sh` and
   `host_surface.expansion_host_family` require `_mojolearn_x_<lane>_host` / `build_x_<lane>_host.sh`.
-- `python/mojolearn/_surface_randstreams.py`, `python/mojolearn/_expansion_randstreams.py`:
+- `bindings/mojolearn/_surface_randstreams.py`, `bindings/mojolearn/_expansion_randstreams.py`:
   `host_surface.expansion_fragment_path` reads `_surface_<lane>.py`; the expansion door mirrors `_expansion_survival.py`.
 All are new files no other lane can own.
 
@@ -18,20 +18,20 @@ All are new files no other lane can own.
 
     the per-binding build (tools/merged_bindings.py entry)     # writes build/entry/entry__mojolearn_x_randstreams.mojo and
                                                  # build/entry/entry__mojolearn_x_randstreams_host.mojo
-    python3 tools/host_routes_table.py --write   # after step 2: python/mojolearn/_host_routes.py gains
+    python3 tools/host_routes_table.py --write   # after step 2: bindings/mojolearn/_host_routes.py gains
                                                  # '_mojolearn_x_randstreams' in both route tuples and
                                                  # '_mojolearn_x_randstreams': '_mojolearn_x_randstreams_host' twice
 
-## 2. python/mojolearn/host_surface.py
+## 2. bindings/mojolearn/host_surface.py
 
 `EXPANSION_LANES`: append after `"stats"`:
 
 ```python
-                   # lane nf-randstreams (2026-12-01): random streams (python/mojolearn/_surface_randstreams.py)
+                   # lane nf-randstreams (2026-12-01): random streams (bindings/mojolearn/_surface_randstreams.py)
                    "randstreams",
 ```
 
-## 3. python/mojolearn/__init__.py (the lazy name table, beside the `_expansion_survival` block)
+## 3. bindings/mojolearn/__init__.py (the lazy name table, beside the `_expansion_survival` block)
 
 ```python
     # _expansion_randstreams (lane nf-randstreams: counter-based random streams, Sobol and Halton)

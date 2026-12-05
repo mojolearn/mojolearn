@@ -312,7 +312,7 @@ product.
 - Agreement with the float32 product, with `int8i32.v1`, or with any
   vendor's own quantized product.
 - Quality. It is measured on the model path by the quality lane and
-  recorded in `python/mojolearn/_gemm_profile.py` only when a model class
+  recorded in `bindings/mojolearn/_gemm_profile.py` only when a model class
   computes under the profile.
 - Speed. Section 6.7.
 - Any orientation but OP_NT.

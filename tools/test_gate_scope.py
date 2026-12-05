@@ -43,7 +43,7 @@ def test_invalid_budget_refuses(value):
 @pytest.fixture
 def scoped_module_gates(monkeypatch, tmp_path):
     """Executable modules, not pytest functions; discovery must not import them."""
-    root = tmp_path / 'python/mojolearn/tests'
+    root = tmp_path / 'bindings/mojolearn/tests'
     root.mkdir(parents=True)
     (root / 'test_host_gate.py').write_text(
         'GATE_BACKENDS = ("cpu",)\nraise RuntimeError("plan must not import")\n')
@@ -74,9 +74,9 @@ def test_cpu_training_checks_are_retained_in_pytest_inventory():
     # These files define test_* functions as well as a __main__ convenience
     # runner. Since dd999d458, the exhaustive inventory assigns them to pytest
     # so the module-gate pass does not execute the same checks twice.
-    suites = gates.inventory(gates.ROOT / 'python/mojolearn/tests')
+    suites = gates.inventory(gates.ROOT / 'bindings/mojolearn/tests')
     cpu_training = {p.stem for p in suites['pytest'] if p.stem.startswith('test_cpu_training')}
-    source_files = {p.stem for p in (gates.ROOT / 'python/mojolearn/tests').glob('test_cpu_training*.py')}
+    source_files = {p.stem for p in (gates.ROOT / 'bindings/mojolearn/tests').glob('test_cpu_training*.py')}
     assert source_files and cpu_training == source_files
     assert not cpu_training.intersection(gates.discover())
     assert all(gates.gate_backends(name) == {'cpu'} for name in cpu_training)
@@ -92,7 +92,7 @@ def test_explicit_wrong_backend_refuses_before_launch(monkeypatch, tmp_path, sco
 
 def test_metadata_is_literal_and_unmarked_gate_remains_conservative(monkeypatch, tmp_path):
     monkeypatch.setattr(gates, 'ROOT', tmp_path)
-    root = tmp_path / 'python/mojolearn/tests'
+    root = tmp_path / 'bindings/mojolearn/tests'
     root.mkdir(parents=True)
     p = root / 'test_example.py'
     p.write_text('raise RuntimeError("must not import")\n')

@@ -194,7 +194,7 @@ def policy_row_default(row: Int, build: Int, column: Int) -> Bool:
     # decision there.
     # MATRIX_UNITS (lane fast-2-neural, 2026-12-02, wave-d-todo "TF32 matrix
     # units in the shipped fast wheel"): the shipped NVIDIA and AMD `fast`
-    # sets are this legacy form (packaging/linux/build_sets.sh MOJOLEARN_NUMERIC_MODE=fast ->
+    # sets are this legacy form (bindings/linux/build_sets.sh MOJOLEARN_NUMERIC_MODE=fast ->
     # bindings/merged_build.sh: no numeric define), so the measured default of
     # the fast-rows set (A/B abf2, above) never reached a shipped wheel. It is
     # on here on the same two columns: every `fast` build takes the measured
@@ -243,7 +243,7 @@ comptime CONTRACT_IDENTICAL = POLICY_BUILD == POLICY_BUILD_IDENTICAL
 
 # THE fast predicate (lane fast-guard-fix, 2026-12-02): True in EVERY `fast` build form, False in every identical
 # build. The two forms: (1) the shipped `fast` set on NVIDIA, AMD and Apple, built with no numeric define
-# (packaging/linux/build_sets.sh:397 MOJOLEARN_NUMERIC_MODE=$tier -> bindings/merged_build.sh:177-178 mode_flags=""
+# (bindings/linux/build_sets.sh:397 MOJOLEARN_NUMERIC_MODE=$tier -> bindings/merged_build.sh:177-178 mode_flags=""
 # for tier fast; checks/numerics.mojo `_checked_numeric_mode` -> GLOBAL_NUMERIC_MODE == NUMERIC_FAST,
 # POLICY_BUILD_LEGACY_FAST); (2) the fast-rows measurement set (`tools/release.py candidate --defines
 # MOJOLEARN_MODE_FAST_ROWS`, -D MOJOLEARN_NUMERIC_IDENTICAL + MOJOLEARN_MODE_FAST_ROWS: GLOBAL_NUMERIC_MODE ==

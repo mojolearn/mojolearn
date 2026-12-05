@@ -8,7 +8,7 @@ MOJOLEARN_CPU_THREADS = 1, 3 and unset and the digests must match; before and
 after a change they must match too; and on the GPU (no MOJOLEARN_VENDOR) the
 digests are the GPU column's, which the CPU column must equal.
 
-    MOJOLEARN_VENDOR=cpu MOJOLEARN_HOST_DIR=python/mojolearn/host \
+    MOJOLEARN_VENDOR=cpu MOJOLEARN_HOST_DIR=bindings/mojolearn/host \
       pixi run python bench/speed/trees_cpu_speed.py --data higgs.npz --algos all --out r.json
 
 Data: the first `--n` rows of `--data` (an .npz with `X` and `y`, staged from

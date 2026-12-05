@@ -1,4 +1,4 @@
-"""tools/record_index.py and the index readers in python/mojolearn/_verify_reference.py."""
+"""tools/record_index.py and the index readers in bindings/mojolearn/_verify_reference.py."""
 import json
 import shutil
 import subprocess
@@ -13,8 +13,8 @@ import record_index as RI  # noqa: E402
 def tree(tmp_path):
     root = tmp_path / "repo"
     (root / "tools").mkdir(parents=True)
-    (root / "python/mojolearn").mkdir(parents=True)
-    shutil.copyfile(ROOT / "python/mojolearn/_verify_reference.py", root / "python/mojolearn/_verify_reference.py")
+    (root / "bindings/mojolearn").mkdir(parents=True)
+    shutil.copyfile(ROOT / "bindings/mojolearn/_verify_reference.py", root / "bindings/mojolearn/_verify_reference.py")
     shutil.copyfile(ROOT / "tools/record_index.py", root / "tools/record_index.py")
     def put(rel, body):
         p = root / rel

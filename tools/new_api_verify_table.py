@@ -7,7 +7,7 @@ digest} x {lane, sabotage}, with no blank cell.
 Andrew, 2026-12-02: every exposed API endpoint is verified on its CPU, GPU and digest paths, each with a fault
 injection arm that verify catches. This table is the decide test of lane verify-new-api for the NEW names: the public
 names of tools/coverage_four.py's table that the endpoint census of the v0.8.66 tag
-(python/mojolearn/_verification_endpoint_data.py at that tag) does not hold, plus the names of the 0.8.66 tag's
+(bindings/mojolearn/_verification_endpoint_data.py at that tag) does not hold, plus the names of the 0.8.66 tag's
 public submodules that were added since (read the same way, from the tree). It READS files only (coverage_four's
 build, git show of the tag's census): it imports nothing of the product, compiles nothing and runs no lane.
 
@@ -55,7 +55,7 @@ COLS = ("name", "family", "kind", "cpu_lane", "cpu_arm", "gpu_lane", "gpu_arm", 
 
 def old_names(tag=TAG):
     """The public names of the tag's endpoint census."""
-    text = subprocess.run(["git", "show", f"{tag}:python/mojolearn/_verification_endpoint_data.py"], cwd=ROOT,
+    text = subprocess.run(["git", "show", f"{tag}:bindings/mojolearn/_verification_endpoint_data.py"], cwd=ROOT,
                           check=True, capture_output=True, text=True).stdout
     with tempfile.TemporaryDirectory() as d:
         path = Path(d) / "census.py"

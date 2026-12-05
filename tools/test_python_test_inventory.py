@@ -57,6 +57,6 @@ def test_heaviest_first_orders_known_files_and_keeps_the_rest(tmp_path):
     order.write_text('9.0\tpassed\tmojolearn/tests/test_b.py::test_x\n'
                      '4.0\tfailed\tmojolearn/tests/test_c.py::test_y\n'
                      '6.0\tpassed\tmojolearn/tests/test_c.py::test_z\n')
-    files = [f'/r/python/mojolearn/tests/test_{n}.py' for n in 'abcd']
+    files = [f'/r/bindings/mojolearn/tests/test_{n}.py' for n in 'abcd']
     assert [Path(f).name for f in runner.heaviest_first(files, order)] == [
         'test_c.py', 'test_b.py', 'test_a.py', 'test_d.py']

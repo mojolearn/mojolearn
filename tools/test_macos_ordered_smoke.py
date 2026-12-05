@@ -12,7 +12,7 @@ import unittest
 from unittest import mock
 
 SPEC = importlib.util.spec_from_file_location('macos_ordered_smoke',
-    Path(__file__).resolve().parents[1] / 'packaging/macos/ordered_smoke.py')
+    Path(__file__).resolve().parents[1] / 'bindings/macos/ordered_smoke.py')
 gate = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(gate)
 
@@ -103,7 +103,7 @@ class OrderedReleaseTests(unittest.TestCase):
                           '\nORDERED PYTHON SURFACE PASS\n', 'identical', 'metal')
 
     def test_checkout_package_refused(self):
-        package = SimpleNamespace(__file__='/checkout/python/mojolearn/__init__.py')
+        package = SimpleNamespace(__file__='/checkout/bindings/mojolearn/__init__.py')
         with self.assertRaises(AssertionError):
             gate.run_installed_ordered(Path('/checkout'), package, 'identical', 'metal')
 

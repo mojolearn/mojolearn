@@ -30,7 +30,7 @@ is that slot, and nothing else on the list, that carries the knob.
 
 Run (the extension is built for the pkg/gbmbench python):
 
-    PYTHONPATH=python pixi run -e gbmbench python extratrees/tools/wrapper_reach_check.py
+    PYTHONPATH=bindings pixi run -e gbmbench python extratrees/tools/wrapper_reach_check.py
 """
 import hashlib
 import math

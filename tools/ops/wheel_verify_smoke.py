@@ -8,7 +8,7 @@ nothing across vendors, records nothing and never replaces the release's one ver
     wheel_verify_smoke.py lanes   --python PY --out DIR      every CPU lane of verify's harness, a batch of lanes per
                                                              process, one record per lane (--lane-batch 1: one
                                                              process per lane)
-    wheel_verify_smoke.py tests   --python PY --out DIR --tests-root python/mojolearn/tests
+    wheel_verify_smoke.py tests   --python PY --out DIR --tests-root bindings/mojolearn/tests
                                                              the Python tests, one process per test file
     wheel_verify_smoke.py frames  --python PY --out DIR      the Python frames census (tools/ops/python_frames_census.py):
                                                              the Python that runs inside every public call, one process
@@ -19,7 +19,7 @@ nothing across vendors, records nothing and never replaces the release's one ver
     wheel_verify_smoke.py adapters-install --python PY --out DIR --core-wheel W [--plugin-wheel P] --venv-root R
                                                              every extra's own venv (`pip install 'W[<extra>]' P`)
     wheel_verify_smoke.py adapters --python PY --out DIR --core-wheel W [--plugin-wheel P] --venv-root R
-                                   --tests-root python/mojolearn/tests
+                                   --tests-root bindings/mojolearn/tests
                                                              every adapter with its extra (ADAPTERS below)
     wheel_verify_smoke.py step    --out DIR --name N -- CMD  one command, logged, its rc in SUMMARY.txt
     wheel_verify_smoke.py plan    [--gpu]                    the allocation and parallel plan header lines
@@ -34,7 +34,7 @@ unit holds its own device context, so the GPU's memory is planned per unit (PARA
 NO LANE IS HIDDEN: a batch of lanes shares a process (LANE BATCHES, at `batch_argv`), and every lane of a batch
 that did not finish clean (a crash, a timeout, a refusal) is run again ALONE in its own process, so no crash stops
 the others and every failure is attributed to its lane (there is no consecutive-crash stop here, unlike `verify
---all`'s in python/mojolearn/_verify_all.py); after the pools every listed lane's record is read back, and a lane
+--all`'s in bindings/mojolearn/_verify_all.py); after the pools every listed lane's record is read back, and a lane
 with no record for a side it should have, no cells, a REFUSED cell, or a cell whose error says "not run after
 interruption" is a failure, whatever its exit code. lanes/SIDES.tsv lists each lane's state per side; the step's
 `lanes rc=` line is written after the lone reruns (the batch pool's own line is `lane-batches rc=`).
@@ -48,7 +48,7 @@ plan does not know start first, since their length is unknown), so the long tail
 fill the other workers around it. A unit starts only when its measured peak RSS (x1.25; MEM_PER_WORKER_MB when not
 measured) fits in MemAvailable minus the reservations of the running units, so one heavy unit never caps the worker
 count of the whole pool. The planned busy workers (sum of seconds / longest-first makespan) is printed beside the
-measured one in SUMMARY.txt. Units that must not share the machine (tests marked `serial`, python/pytest.ini) run
+measured one in SUMMARY.txt. Units that must not share the machine (tests marked `serial`, bindings/pytest.ini) run
 afterwards one at a time.
 
 GPU MEMORY (GPU mode; lane smoke-gpu-mem-1, 2026-11-30, after 14 units on one 46 GB L40S died of
@@ -74,7 +74,7 @@ when not measured, always on the CPU side), one log per unit under <out>/<pool>/
 units, and appends one line to <out>/SUMMARY.txt. A pool exits 1 when any unit failed; it never stops early.
 
 ENVIRONMENT, NOT FAILURES: a test file whose every collected test was skipped (pytest -rs lists each reason:
-pytest.importorskip for an absent optional dependency, a needs_* marker of python/pytest.ini such as needs_gpu)
+pytest.importorskip for an absent optional dependency, a needs_* marker of bindings/pytest.ini such as needs_gpu)
 gets status `env`; SUMMARY.txt lists it with its reasons, and <pool>/ENV.txt lists every file with any skipped test
 and the reasons, so no skip passes silently. A file with any failure stays failed.
 
@@ -86,7 +86,7 @@ diagnostics only: the unit's status stays `crash`.
 
 NUMERIC MODE (SMOKE_NUMERIC_MODE, default identical; lane fast-tier-coexist, 2026-11-29): every unit's process gets
 MOJOLEARN_NUMERIC_MODE=<mode>. `verify` itself makes the identity claim of identical only and refuses a fast process
-with exit 3 (python/mojolearn/_verify.py EXIT_REFUSED_FAST); the shell's selftest step expects that refusal under fast
+with exit 3 (bindings/mojolearn/_verify.py EXIT_REFUSED_FAST); the shell's selftest step expects that refusal under fast
 (`step --expect-rc 3`). The `plan` header names the mode. Under identical nothing here changes.
 
 FAST SMOKE (SMOKE_NUMERIC_MODE=fast, a GPU wheel built with MOJOLEARN_RELEASE_MODES="identical fast"; lane
@@ -98,7 +98,7 @@ every family without fast kernels the by-name refusal; the documented refusals (
 host, digest_) once each (verify's is the selftest step). <out>/fast/PLAN.json lists the install's fast bindings,
 the cases and the bindings no case covers (also on a SUMMARY.txt line). The identical-mode lanes are NOT run under fast
 (the shell leaves `lanes` out of the fast STEPS: they are covered by the identical smoke), and the tests step runs only
-the test files that ask the fast tier (they name the `needs_fast_tier` marker, python/pytest.ini); their
+the test files that ask the fast tier (they name the `needs_fast_tier` marker, bindings/pytest.ini); their
 identical-only tests skip in a fast process by the `needs_identical_process` marker. The pool's committed plan input,
 wheel_verify_smoke_plan/fast.tsv, holds per fit case the measured seconds and peak RSS of the lane on the same fixture
 in the identical L40S smoke of 5bf639d398 (both sides in one process, as a case's two arms are); the refusal cases
@@ -175,7 +175,7 @@ GPU_SAMPLE_SECONDS = 1.0
 DEVICE_OOM = re.compile(r"CUDA_ERROR_OUT_OF_MEMORY|cudaErrorMemoryAllocation|CUDA out of memory|"
                         r"hipErrorOutOfMemory|hipErrorMemoryAllocation|HIP_ERROR_OUT_OF_MEMORY|HIP out of memory|"
                         r"kIOGPUCommandBufferCallbackErrorOutOfMemory|MTLCommandBufferErrorOutOfMemory")
-#: the harness's error prefix for a cell a stopped sweep never ran (python/mojolearn/_verify_all.py)
+#: the harness's error prefix for a cell a stopped sweep never ran (bindings/mojolearn/_verify_all.py)
 NOT_RUN = "not run after interruption"
 #: margin on a measured peak RSS when reserving memory for a unit
 MEM_MARGIN = 1.25
@@ -220,10 +220,10 @@ IMPORT_ENVIRONMENT = {
 
 
 def _allocation():
-    """python/mojolearn/_allocation.py of this tree, loaded by path (the smoke never imports the package itself)."""
+    """bindings/mojolearn/_allocation.py of this tree, loaded by path (the smoke never imports the package itself)."""
     import importlib.util
     spec = importlib.util.spec_from_file_location("mojolearn_allocation_by_path",
-                                                  ROOT / "python" / "mojolearn" / "_allocation.py")
+                                                  ROOT / "bindings" / "mojolearn" / "_allocation.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -233,7 +233,7 @@ ALLOCATION = _allocation()
 
 
 def cores():
-    """The cores of this allocation from the one allocation function (python/mojolearn/_allocation.py `cores`: the
+    """The cores of this allocation from the one allocation function (bindings/mojolearn/_allocation.py `cores`: the
     job's MOJOLEARN_ALLOC_CORES, else affinity capped by the cgroup v2 or v1 quota); a rented pod's visible CPUs are
     the host's (L40S: 128 visible, 14 allocated), and a worker per visible CPU oversubscribes the pod nine times."""
     return ALLOCATION.cores()[0]
@@ -1349,7 +1349,7 @@ def lane_loads_report(out, jdir):
 
 #: the fast smoke's cases (module docstring FAST SMOKE): run by the venv's interpreter, by path
 FAST_TOOL = Path(__file__).resolve().parent / "fast_smoke.py"
-#: the marker of a test that asks the fast tier (python/pytest.ini): the files a fast smoke's tests step runs
+#: the marker of a test that asks the fast tier (bindings/pytest.ini): the files a fast smoke's tests step runs
 FAST_TIER_MARK = "needs_fast_tier"
 
 
@@ -1496,7 +1496,7 @@ def split_long_files(par, splittable, args, argv, cwd, env):
 #:   modules   the public adapter modules the extra makes importable; each is imported on every side
 #:   imports   the top-level packages the extra installs: a test of the extra skipped because one of them could not
 #:             be imported FAILS here (the extra is installed), it is never `env`
-#:   tests     the adapter's own pytest files (python/mojolearn/tests), one unit per file and side
+#:   tests     the adapter's own pytest files (bindings/mojolearn/tests), one unit per file and side
 #:   checkers  (unit, tools/<file>): the installed-wheel checkers of the front-ends (`--out DIR`), one unit per side
 #: Test-only packages (TEST_DEPS) are installed AFTER the import units ran, so a dependency the extra's metadata
 #: forgot fails the import instead of being supplied by a test package. The whole-model round trips of the framework
@@ -1510,7 +1510,7 @@ ADAPTER_EXTRAS = {
                   tests=("test_torch_compile_backend.py", "test_torch_native_modes.py", "test_torch_state_dict.py",
                          "test_torch_program_module_admission.py", "test_onnx_reader_native_provider.py"),
                   checkers=()),
-    # one extra for both front-ends: `mojolearn[anndata]` installs anndata and mudata (python/pyproject.toml)
+    # one extra for both front-ends: `mojolearn[anndata]` installs anndata and mudata (bindings/pyproject.toml)
     "anndata": dict(modules=("mojolearn.adapters.anndata", "mojolearn.adapters.mudata"),
                     imports=("anndata", "mudata"), tests=("test_anndata_adapter.py", "test_mudata_adapter.py"),
                     checkers=(("check-anndata", "check_anndata_adapter.py"), ("check-mudata", "check_mudata_adapter.py"))),
@@ -1595,7 +1595,7 @@ def cmd_adapters_install(args):
 
 def adapter_sides(gpu):
     """[(side, env)] the units run on: GPU mode the GPU set and the CPU on request (MOJOLEARN_VENDOR=cpu, the one CPU
-    switch, python/mojolearn/_backend.py); CPU mode the CPU-only install as it is."""
+    switch, bindings/mojolearn/_backend.py); CPU mode the CPU-only install as it is."""
     return [("gpu", {}), ("cpu", {"MOJOLEARN_VENDOR": "cpu"})] if gpu else [("cpu", {})]
 
 
@@ -1809,7 +1809,7 @@ def _frames(args):
 
 
 #: verify --tamper-test's problem lines that are a reference older than the source, not a failure: the public
-#: endpoint and tape checks read OWED until the release records their references (python/mojolearn/_verify_all.py
+#: endpoint and tape checks read OWED until the release records their references (bindings/mojolearn/_verify_all.py
 #: `cmd_self_test`; `_verify_api_runner._judge_side`: stale fixtures with no failure read OWED, any failure FAILED)
 _OWED_PROBLEM = re.compile(r"^  - public (tape|endpoints) checks read OWED: ")
 

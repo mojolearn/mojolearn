@@ -64,7 +64,7 @@ OUR_PAIRINGS = {
     # Lossguide splits the best leaf with no gain check at all
     # (catboost/cuda/methods/greedy_subsets_searcher/greedy_search_helper.cpp:297-309, 321-328) and
     # has no setting to add one. Ours can run either: min_split_gain 0.0 requires a positive gain
-    # (python/mojolearn/ensemble.py:1059,1297), None is no gain check (ensemble.py:1187). So two
+    # (bindings/mojolearn/ensemble.py:1059,1297), None is no gain check (ensemble.py:1187). So two
     # explicit own configurations race, each against the library it matches, never the other.
     "gbdt-lossguide": {
         # catboost-cpu is not listed: its CPU learner keeps a gain >= 1e-9 check

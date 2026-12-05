@@ -151,7 +151,7 @@ def _xl_resolve_ops(mut owner: DeviceRouteOwner, requested: Int, mode: PythonObj
     if py_type(entries) is b.str:
         raise Error(String(py=entries))
     # The connection owner was admitted at import against the binding's
-    # published table (python/mojolearn/_native_x_linear_bridge.py), so its
+    # published table (bindings/mojolearn/_native_x_linear_bridge.py), so its
     # native key is the binding's compiled mode and vendor.
     var connection = linear_entry_connection(entries, LINEAR_TABLE_X_LINEAR)
     if connection.key.mode != mode_code:
@@ -216,7 +216,7 @@ def _xl_resolve_cd(mut owner: DeviceRouteOwner, requested: Int, mode: PythonObje
     owner.route.vendor = native.vendor
     owner.route.entry = EntryRef(entry, entry_ref_word(native.mode, native.vendor, SV_OPERATION_COUNT))
     # The solver image is retained by the module that connected it
-    # (python/mojolearn/_solver_impl.py; the CPU one by the bridge's context).
+    # (bindings/mojolearn/_solver_impl.py; the CPU one by the bridge's context).
     owner.images = key
 
 

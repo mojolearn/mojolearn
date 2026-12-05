@@ -62,8 +62,8 @@ def repo(tmp_path):
     git(root, 'config', 'user.email', 'fixture@example.invalid')
     git(root, 'config', 'user.name', 'Fixture')
     put(root / 'tools/release_requirements.json', {'schema': 'fixture', 'requirements': []})
-    put(root / 'packaging/portable_math/portable_math.c', 'double mojolearn_log10(double x);\n')
-    put(root / 'packaging/portable_math/powers_of_ten.h', '#define P 10\n')
+    put(root / 'bindings/portable_math/portable_math.c', 'double mojolearn_log10(double x);\n')
+    put(root / 'bindings/portable_math/powers_of_ten.h', '#define P 10\n')
     put(root / 'packaging/adapters/pins.json', PINS)
     put(root / 'packaging/adapters/build.sh', 'mojo build adapters\n')
     put(root / 'adapters/native/c_api.mojo', 'fn c_api(): pass\n')
@@ -125,8 +125,8 @@ def leg(tmp_path, repo):
     set_manifest = put(set_root / 'manifest.json', dict(
         staged_libs=[dict(name=n, sha256=hashlib.sha256(d).hexdigest(), bytes=len(d)) for n, d in libs.items()],
         portable_math=dict(helper='libMojolearnMath.so', build=dict(
-            source_sha256=sha(repo / 'packaging/portable_math/portable_math.c'),
-            constants_sha256=sha(repo / 'packaging/portable_math/powers_of_ten.h'),
+            source_sha256=sha(repo / 'bindings/portable_math/portable_math.c'),
+            constants_sha256=sha(repo / 'bindings/portable_math/powers_of_ten.h'),
             output_sha256=hashlib.sha256(libs['libMojolearnMath.so']).hexdigest(), command=['cc']))))
     put(build / 'build-provenance.json', dict(
         schema='mojolearn.linux.build-provenance.v1', action='build', complete=True, build_exit=0, source_commit=revision,
@@ -143,7 +143,7 @@ def leg(tmp_path, repo):
     unit = dict(schema='mojolearn.release-dependencies.v1', kind='compile', vendor='amd', release_modes=['identical'],
                 build_flags={}, compile_variants=[], compiler_sha256=COMPILER)
     environment = {k: device[k] for k in ('target', 'vendor', 'arch', 'toolchain', 'flags', 'image')}
-    environment['builders'] = {'packaging/linux/build_sets.sh': '3' * 64}
+    environment['builders'] = {'bindings/linux/build_sets.sh': '3' * 64}
 
     def originals(runtime_identity=runtime):
         return dict([
@@ -260,7 +260,7 @@ def pack(tmp_path, repo):
                                   admission=witness.witness(admission_path), compiler_sha256=COMPILER))
     tree = compiled.Tree.at(repo, revision)
 
-    def key_fields(source=None, env=None, outputs=('python/mojolearn/host/_mojolearn_native_host.so',)):
+    def key_fields(source=None, env=None, outputs=('bindings/mojolearn/host/_mojolearn_native_host.so',)):
         return dict(schema='mojolearn-bincache-v1', script='bindings/merged_build.sh', numeric_mode='identical',
                     os=dict(id='darwin'), repo_path=str(repo), toolchain=MAC_TOOLCHAIN,
                     build_env=env or {'MOJOLEARN_COMPILE_JOBS': '1', 'MOJOLEARN_MERGED_BINDINGS': '1',
@@ -294,7 +294,7 @@ def pack(tmp_path, repo):
                 name='_mojolearn_core_host', script='build_native.sh', toolchain=MAC_TOOLCHAIN, host_toolchain=APPLE,
                 closure=dict(scope='closure', digest=closure_digest(repo, rels)), generators=None,
                 flags=dict(numeric_mode='identical', target_column='cpu', gpu_archs=None, compile_jobs='1', package_byte_lm='1'),
-                builders={'packaging/macos/build_release_wheel.sh': 'f' * 64}, builder_rule='builder-view.v1')
+                builders={'bindings/macos/build_release_wheel.sh': 'f' * 64}, builder_rule='builder-view.v1')
     unit = dict(schema='mojolearn.release-dependencies.v1', kind='compile', vendor='apple', release_modes=['identical'],
                 build_flags={}, compile_variants=[])
 

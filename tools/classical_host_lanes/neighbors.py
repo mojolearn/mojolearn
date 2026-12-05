@@ -4,7 +4,7 @@
 #
 # Owned by the `neighbors` expansion lane; merged by tools/classical_host_gate.py
 # (`_merge_gate_fragments`). Only needed for a lane the manifest declares as an
-# INFERENCE lane (a family's `inference_lanes` in python/mojolearn/_surface_neighbors.py):
+# INFERENCE lane (a family's `inference_lanes` in bindings/mojolearn/_surface_neighbors.py):
 # then it needs an entry here too, in the shapes of the gate's own tables:
 #
 #     LANES = {"neighbors-example": ("Example", lambda e, X: (e.transform(X),), {})}

@@ -60,7 +60,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 IB = os.path.join(ROOT, "verification", "records", "identity")
-TABLE = os.path.join(ROOT, "python", "mojolearn", "verify_reference", "table.json")
+TABLE = os.path.join(ROOT, "bindings", "mojolearn", "verify_reference", "table.json")
 
 
 def _load(path, name):
@@ -74,7 +74,7 @@ def _load(path, name):
 
 
 def census(root=ROOT):
-    vr = _load(os.path.join(root, "python/mojolearn/_verify_reference.py"), "_psc_vr")
+    vr = _load(os.path.join(root, "bindings/mojolearn/_verify_reference.py"), "_psc_vr")
     harness = _load(os.path.join(root, "tools/identity_break.py"), "_psc_ib")
     all_parts = vr.PARTS + vr.OPTIONAL_PARTS
 

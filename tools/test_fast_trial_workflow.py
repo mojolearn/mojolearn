@@ -10,7 +10,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-TESTS_ROOT = ROOT / "python/mojolearn/tests"
+TESTS_ROOT = ROOT / "bindings/mojolearn/tests"
 
 
 def _load(name: str, path: Path):
@@ -220,7 +220,7 @@ def test_coverage_child_end_to_end(tmp_path):
     pkg = tmp_path / "site" / "mojolearn"
     pkg.mkdir(parents=True)
     (pkg / "__init__.py").write_text(FAKE_PACKAGE)
-    wrapper = tmp_path / "python"
+    wrapper = tmp_path / "bindings"
     # the child runs `python -I`, which ignores PYTHONPATH: the wrapper drops -I so the fake package is the install
     wrapper.write_text(f'#!/bin/sh\n[ "$1" = -I ] && shift\nPYTHONPATH={tmp_path / "site"} exec {sys.executable} "$@"\n')
     wrapper.chmod(0o755)

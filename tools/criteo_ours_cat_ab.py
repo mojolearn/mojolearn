@@ -3,7 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """WHAT THE CTR PATH COSTS OUR ARM, at the benchmark's own scale.
 
-    MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=python \
+    MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=bindings \
       python3 tools/criteo_ours_cat_ab.py
 
 DEVIATION 2634 gates the CTR target prep on "some column is declared
@@ -35,7 +35,7 @@ import numpy as np
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.abspath(os.path.join(_HERE, ".."))
-for _p in (os.path.join(_ROOT, "tools"), os.path.join(_ROOT, "python")):
+for _p in (os.path.join(_ROOT, "tools"), os.path.join(_ROOT, "bindings")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 

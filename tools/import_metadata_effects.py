@@ -135,7 +135,7 @@ class Source:
                 parent = parent.parent
             path = str(parent.joinpath(*(module or "").split(".")))
         elif module == "mojolearn" or module.startswith("mojolearn."):
-            path = "python/" + module.replace(".", "/")
+            path = "bindings/" + module.replace(".", "/")
         else:
             return None
         for candidate in (path + ".py", path + "/__init__.py"):

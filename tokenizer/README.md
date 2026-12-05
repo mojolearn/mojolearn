@@ -10,7 +10,7 @@ was `GPT2Tokenizer` until 2026-09-18: it ships no GPT-2 vocabulary, and
 the old name described a model it does not carry. `mojolearn.GPT2Tokenizer`
 stays importable as a deprecated alias of the same class (it shipped in
 0.8.x). The binding's entries moved from `gpt2_*` to `bpe_*` in the same
-change; `python/mojolearn/tokenizer.py` still reads a binding built before
+change; `bindings/mojolearn/tokenizer.py` still reads a binding built before
 the rename through its old names. The GPT-2 name stays only where it names a
 GPT-2 thing: the pre-tokenization pattern (`GPT2_PAT_STR`) and the
 `encoder.json` + `vocab.bpe` file format.
@@ -50,7 +50,7 @@ pixi run check-tokenizer
 ```
 
 The task writes `build/tokenizer_synthetic/` with
-`python/mojolearn/_tokenizer_synthetic.py`: a synthetic vocabulary mojolearn
+`bindings/mojolearn/_tokenizer_synthetic.py`: a synthetic vocabulary mojolearn
 trains itself (the 256 byte tokens plus 256 merges learned from a
 deterministic corpus) and 22 cases whose ids come from that module's second,
 pure Python encoder of the same algorithm. The check asserts EXACT id-sequence
@@ -115,7 +115,7 @@ float anywhere in the selection.
 
 **How it is held.** `pixi run check-bpe-trainer` trains the same corpora in
 Mojo and in an independent Python implementation of the same stated algorithm
-(`python/mojolearn/tests/_bpe_trainer.py`) and requires **identical bytes** in both
+(`bindings/mojolearn/tests/_bpe_trainer.py`) and requires **identical bytes** in both
 formats. `pixi run check-bpe-trainer-sabotage` reverses the tie-break and must
 FAIL — and the gate also asserts `n_ties_broken > 0`, because a tie-break the
 fixture never reaches cannot be broken and the sabotage would be inert.
@@ -170,11 +170,11 @@ A gate that only compared ids could call such a sabotage correct.
 
 ## The Python door (2026-09-14)
 
-`mojolearn.BpeTokenizer` (`python/mojolearn/tokenizer.py`) reaches
+`mojolearn.BpeTokenizer` (`bindings/mojolearn/tokenizer.py`) reaches
 `encoding.mojo` through the host binding
 `bindings/_mojolearn_tokenizer_host.mojo`, built from source with
 `bindings/build_tokenizer_host.sh` (a shim over
-`bindings/build_host_family.sh`). `python/mojolearn/tests/test_tokenizer_surface.py`
+`bindings/build_host_family.sh`). `bindings/mojolearn/tests/test_tokenizer_surface.py`
 holds that door to the synthetic cases, the rank-file and spelled-file
 loaders, a user-supplied GPT-2 vocabulary when `MOJOLEARN_GPT2_ENCODER_JSON`
 and `MOJOLEARN_GPT2_VOCAB_BPE` name the files (skipped otherwise), and every

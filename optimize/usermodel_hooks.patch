@@ -9,7 +9,7 @@ diff -ruN a/bindings/optimize_door.mojo b/bindings/optimize_door.mojo
 +from optimize.usermodel_objective import OBJ_USER
 +from bindings.optimize_usermodel_door import optimize_usermodel_is, optimize_usermodel_buf, optimize_usermodel_scratch
  
- # The operation codes python/mojolearn/optimize.py passes (literals there, in this order).
+ # The operation codes bindings/mojolearn/optimize.py passes (literals there, in this order).
  comptime OPT_DOOR_QP = 1
 @@ -851,9 +854,12 @@
  

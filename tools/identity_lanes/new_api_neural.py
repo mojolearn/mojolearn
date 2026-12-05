@@ -5,7 +5,7 @@
 #
 # Andrew, 2026-12-02: every exposed API endpoint new since 0.8.66 is verified on its CPU, GPU and digest paths, each
 # with a fault-injection arm that verify catches. SCVI (lane scvi-2, 2026-11-29) had no digest_; lane verify-new-api
-# gave it the shared CheckMixin properties (python/mojolearn/_scvi.py; the row in _digest_rows_neural.py). This lane
+# gave it the shared CheckMixin properties (bindings/mojolearn/_scvi.py; the row in _digest_rows_neural.py). This lane
 # reads them: a light fit, digest_ read twice and again after a read-only answer (it must not move), the state round
 # trip (a model restored by set_state(get_state()) answers the same, so it must have the same digest_), and
 # training_digest_.

@@ -10,7 +10,7 @@ def _read(name):
 
 
 def test_train_steps_has_one_native_frontdoor():
-    tree = ast.parse(_read('python/mojolearn/_byte_lm_impl.py'))
+    tree = ast.parse(_read('bindings/mojolearn/_byte_lm_impl.py'))
     cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'SmallByteLanguageModelTrainer')
     method = next(n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == 'train_steps')
     body = method.body[1:]

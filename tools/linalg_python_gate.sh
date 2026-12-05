@@ -1,6 +1,6 @@
 #!/bin/sh
 # tools/linalg_python_gate.sh -- the Python linalg identity gate, the way it
-# is meant to be run (2026-09-13). `python/mojolearn/tests/test_linalg_identity.py`
+# is meant to be run (2026-09-13). `bindings/mojolearn/tests/test_linalg_identity.py`
 # FAILS, by design, when no oracle card is supplied ("a silently skipped
 # identity test is worse than no test"), and the card is emitted by
 # tools/gemm_card.sh oracle from the NORMATIVE host oracle, which builds the
@@ -26,4 +26,4 @@ if [ -z "${MOJOLEARN_GEMM_CARD:-}" ]; then
     export MOJOLEARN_GEMM_CARD
 fi
 echo "== linalg python gate: MOJOLEARN_GEMM_CARD=$MOJOLEARN_GEMM_CARD"
-cd python && MOJOLEARN_NUMERIC_MODE=identical python3 -m mojolearn.tests.test_linalg_identity
+cd bindings && MOJOLEARN_NUMERIC_MODE=identical python3 -m mojolearn.tests.test_linalg_identity

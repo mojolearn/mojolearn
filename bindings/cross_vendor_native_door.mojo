@@ -131,7 +131,7 @@ def cross_vendor_initialize(array_cls: PythonObject, mismatch_cls: PythonObject,
     c[].array_cls = array_cls
     c[].mismatch_cls = mismatch_cls
     # UNPACK: the base image's (tier, vendor) table key the loader recorded
-    # (python/mojolearn/_native_table_key.py); None when the base binding is
+    # (bindings/mojolearn/_native_table_key.py); None when the base binding is
     # not built, and then the first fold refuses by the table's word.
     if fold_key is not None:
         c[].fold_mode = Int(py=fold_key[0])

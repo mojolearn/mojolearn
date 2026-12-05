@@ -13,8 +13,8 @@ max_sharpe, risk_parity, PortfolioResult).
 | `bindings/portfolio_binding_host_door.mojo` | `bindings/_mojolearn_x_portfolio_host.mojo` | `bindings/build_host_family.sh x_portfolio` |
 | `bindings/portfolio_build_x.sh` | `bindings/build_x_portfolio.sh` | its lock re-exec names that path |
 | `bindings/portfolio_build_x_host.sh` | `bindings/build_x_portfolio_host.sh` | the host shim convention |
-| `python/mojolearn/_portfolio_surface.py` | `python/mojolearn/_surface_portfolio.py` | host_surface reads `_surface_<lane>.py` |
-| `python/mojolearn/_portfolio_expansion.py` | `python/mojolearn/_expansion_portfolio.py` | the expansion-door convention |
+| `bindings/mojolearn/_portfolio_surface.py` | `bindings/mojolearn/_surface_portfolio.py` | host_surface reads `_surface_<lane>.py` |
+| `bindings/mojolearn/_portfolio_expansion.py` | `bindings/mojolearn/_expansion_portfolio.py` | the expansion-door convention |
 
 After the renames: the per-binding build (`tools/merged_bindings.py entry`) writes `build/entry/entry__mojolearn_x_portfolio.mojo`
 and `entry__mojolearn_x_portfolio_host.mojo`.
@@ -45,12 +45,12 @@ and `entry__mojolearn_x_portfolio_host.mojo`.
 
 ## 5. Python registries
 
-- `python/mojolearn/host_surface.py` `EXPANSION_LANES`: append
+- `bindings/mojolearn/host_surface.py` `EXPANSION_LANES`: append
   `# lane nf-portfolio-rsf (2026-12-01): mojolearn.portfolio (_surface_portfolio.py)` / `"portfolio",`
-- `python/mojolearn/__init__.py` `_LAZY_NAMES`: `"portfolio": None,` (with the comment
+- `bindings/mojolearn/__init__.py` `_LAZY_NAMES`: `"portfolio": None,` (with the comment
   `# lane nf-portfolio-rsf (2026-12-01): portfolio construction (mojolearn.portfolio)`), and `"portfolio"` in
   `__all__` beside `"optimize"`.
-- `python/mojolearn/_host_routes.py`: regenerate (it gains `_mojolearn_x_portfolio` in `EXPANSION_GPU_BINDINGS`
+- `bindings/mojolearn/_host_routes.py`: regenerate (it gains `_mojolearn_x_portfolio` in `EXPANSION_GPU_BINDINGS`
   'all' and 'classical', and `'_mojolearn_x_portfolio': '_mojolearn_x_portfolio_host'` in `ROUTED_MODULES` and
   `INFERENCE_ROUTES`), by the tool that writes it from the surface fragments.
 - `SUPPORT_MATRIX.md` row (regenerated from the fragment):
@@ -102,7 +102,7 @@ def main() raises:
     run_checks()
 ```
 
-- Python boundary tests: `python/mojolearn/tests/test_portfolio_boundary.py` (created; needs the built bindings).
+- Python boundary tests: `bindings/mojolearn/tests/test_portfolio_boundary.py` (created; needs the built bindings).
 
 ## 7. Docs
 

@@ -274,7 +274,7 @@ def linear_svc_native_api_v1_binding() raises -> PythonObject:
 
 
 # The class-weight programs of the linear machines (lane untangle-loads-2, 2026-12-02): LogisticRegression and
-# LinearSVC read `label_weights_native_api_v1` from THIS binding (python/mojolearn/_native_logistic_bridge.py,
+# LinearSVC read `label_weights_native_api_v1` from THIS binding (bindings/mojolearn/_native_logistic_bridge.py,
 # bindings/svc_linear_boundary_unpack.mojo), not from `_mojolearn_x_trees`, so their lanes load no tree binding.
 # The descriptor and its kernels are family-neutral (core/label_weights_native.mojo, core/label_weights_kernels.mojo);
 # `_mojolearn_x_trees` registers the same one for the tree family.

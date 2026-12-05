@@ -9,18 +9,18 @@ from unittest.mock import patch
 import pytest
 
 ROOT=Path(__file__).resolve().parents[1]
-CONNECTOR=ROOT/'python/mojolearn/_native_linear_constructors.py'
+CONNECTOR=ROOT/'bindings/mojolearn/_native_linear_constructors.py'
 
 
 def _linear_source():
     """The linear classes' source as one module body: they are defined one module per algorithm
     (`_linear_common.py` and `_linear_<algorithm>.py`, lane py-algo-a) behind `_expansion_linear.py`."""
-    paths=sorted((ROOT/'python/mojolearn').glob('_linear_*.py'))
+    paths=sorted((ROOT/'bindings/mojolearn').glob('_linear_*.py'))
     return ast.Module(body=[node for path in paths for node in ast.parse(path.read_text()).body],type_ignores=[])
 
 
 def selected():
-    tree=ast.parse((ROOT/'python/mojolearn/_native_params_setter.py').read_text())
+    tree=ast.parse((ROOT/'bindings/mojolearn/_native_params_setter.py').read_text())
     return next(ast.literal_eval(n.value) for n in tree.body if isinstance(n,ast.Assign) and ast.unparse(n.targets[0])=='_CLASSES')
 
 
@@ -90,7 +90,7 @@ def test_additional_constructor_work_requires_explicit_new_schema():
 
 
 def test_installer_precedes_all_layout_snapshots():
-    text=(ROOT/'python/mojolearn/_families.py').read_text()  # the package's class connections
+    text=(ROOT/'bindings/mojolearn/_families.py').read_text()  # the package's class connections
     calls=['_install_linear_constructors(', '_connect_mode_metadata_classes(', '_connect_public_attributes(',
            '_connect_native_cv(', '_connect_params_setter(', '_connect_params_metadata_classes(', '_connect_linear_constructors(']
     positions=[text.index(call) for call in calls];assert positions==sorted(positions)

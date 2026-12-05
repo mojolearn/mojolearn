@@ -246,7 +246,7 @@ from core.mojolearn_run import (
 # `params`, so this is the shape this file's sibling already uses.
 #
 # `dist_params` is, in this exact order (mirrored in
-# `python/mojolearn/neighbors.py::NearestNeighbors._dist_params`):
+# `bindings/mojolearn/neighbors.py::NearestNeighbors._dist_params`):
 #
 #     0  metric      a cuVS DistanceType value, or METRIC_FROM_IS_SQRT (-1)
 #     1  metric_arg  Minkowski's p (float); discarded by every other metric
@@ -1182,7 +1182,7 @@ def rbc_knn_search_binding(
 # ===========================================================================
 # HOST CONVERTERS, DEVIATION 2470, 2471, 2472 and 2489 (2026-09-10).
 #
-# `python/mojolearn/_buffer.py` turns whatever a caller hands an estimator
+# `bindings/mojolearn/_buffer.py` turns whatever a caller hands an estimator
 # into the float32 block the kernels read. When NumPy left the Python layer
 # that cast became a pure-Python `array.array` loop and the column-major
 # reorder a per-column memoryview slice; measured at 2,000,000 x 20 float64
@@ -1202,7 +1202,7 @@ def rbc_knn_search_binding(
 # zero, no other rounding mode. The bytes therefore equal
 # `numpy.ascontiguousarray(x, dtype=float32)`'s and
 # `numpy.asfortranarray(x, dtype=float32)`'s, and
-# `python/mojolearn/tests/test_native_convert.py` holds them to that on
+# `bindings/mojolearn/tests/test_native_convert.py` holds them to that on
 # ties, overflows, subnormals and non-finite input.
 # ===========================================================================
 
@@ -1351,7 +1351,7 @@ def scatter_rows_bytes_binding(
 # ===========================================================================
 # LABEL ENCODING, DEVIATION 2500 (2026-09-10).
 #
-# `python/mojolearn/_labels.py::sorted_classes` defines the `classes_` ORDER
+# `bindings/mojolearn/_labels.py::sorted_classes` defines the `classes_` ORDER
 # RULE (DEVIATION 2340) and encodes `y` with one dict lookup per row. That is
 # O(rows) Python: measured at 1,000,000 float32 labels on the M4 it is 60 ms
 # to unpack the buffer into Python objects, 210 ms to group and encode and
@@ -1680,7 +1680,7 @@ def _publish_neighbors_ops(module: PythonObject) raises:
     # and reads the key from the module attribute `neighbors_native_key`.
     # The `knn_*` Python exports remain for the unconverted callers:
     # bindings/parallel_neighbor_worker_door.mojo, bindings/host_knn_predict_native.mojo
-    # and python/mojolearn/_native_parallel_shard.py. A build with no GPU
+    # and bindings/mojolearn/_native_parallel_shard.py. A build with no GPU
     # vendor ("none") publishes nothing and records no key.
     var word = neighbors_vendor_word(COMPILED_VENDOR)
     if word < 0:

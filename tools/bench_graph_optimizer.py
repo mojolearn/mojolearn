@@ -119,7 +119,7 @@ def copy_input(source, target):
     return file_record(target)
 
 
-MERGED_INDEX = "_mojolearn_merged.json"  # python/mojolearn/_merged.py INDEX_NAME
+MERGED_INDEX = "_mojolearn_merged.json"  # bindings/mojolearn/_merged.py INDEX_NAME
 NATIVE_SUFFIXES = (".so", ".pyd", ".dylib")
 
 
@@ -127,7 +127,7 @@ def binary_provenance(package, source_commit, built_by):
     """Receipt of every native file under the installed `package` directory.
 
     Each row names the file, its sha256 and the module leaf names it serves,
-    resolved the way python/mojolearn/_merged.py binding_path resolves them: a
+    resolved the way bindings/mojolearn/_merged.py binding_path resolves them: a
     member's own `<name>.so` wins; otherwise the merged file its directory's
     `_mojolearn_merged.json` names serves it. `members` maps
     `<directory>/<leaf>` (relative to `package`) to the file that loads it.

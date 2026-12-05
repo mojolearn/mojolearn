@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # `ImportedProgram.run` on caller device buffers (the torch.compile backend's
-# device route, python/mojolearn/adapters/_torch_compile.py): each input is a
+# device route, bindings/mojolearn/adapters/_torch_compile.py): each input is a
 # C-contiguous buffer already on this binding's GPU, named by its device
 # address, shape and dtype; each output is a caller-allocated device buffer
 # of the declared output's shape and dtype. Nothing crosses the host.

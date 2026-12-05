@@ -16,7 +16,7 @@ from core.operation_names_linops import (
 
 # The resampling functions have a device image (`_mojolearn_resample` of the
 # GPU set) and a CPU identical image (its host route, connected beside it at
-# import: python/mojolearn/resample.py `connect_bindings`).
+# import: bindings/mojolearn/resample.py `connect_bindings`).
 comptime RS_HAS_GPU = True
 comptime RS_HAS_CPU = True
 

@@ -12,7 +12,7 @@
 # that can nest a member of any family holds every family. This binding (release family `shared`) is the one
 # that does, beside the model selection host. The same compiled functions; the member dispatch inside them is
 # unchanged (static calls, no table). bindings/_mojolearn_tokenizer_host.mojo keeps a native refusal under each
-# name, and import setup replaces it with this module's entry (python/mojolearn/host_surface.py
+# name, and import setup replaces it with this module's entry (bindings/mojolearn/host_surface.py
 # HOST_IMPORT_ALIASES). No native exposed type is registered here: the Python types these entries allocate stay
 # registered by their existing owner, which import setup loads first.
 from core.experiment_guards_linear import LINEAR_GUARDS_OK

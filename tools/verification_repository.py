@@ -11,7 +11,7 @@ import runpy
 import subprocess
 
 
-TABLE = "python/mojolearn/verify_reference/table.json"
+TABLE = "bindings/mojolearn/verify_reference/table.json"
 RECORDS = "verification/records/identity"
 DATA_PREFIXES = ("mojolearn/verify_reference/", "mojolearn/reference_cards/", "mojolearn/identity_columns/")
 
@@ -79,9 +79,9 @@ def _validate(root, commit, git_root, audit_records):
             raise ValueError("reference record provenance mismatch: " + rel)
 
     entries = {}
-    package = root / "python/mojolearn"
+    package = root / "bindings/mojolearn"
     for directory in ("verify_reference", "reference_cards"):
-        prefix = "python/mojolearn/" + directory + "/"
+        prefix = "bindings/mojolearn/" + directory + "/"
         paths = {root / rel for rel in blobs if rel.startswith(prefix)}
         paths.update(p for p in (package / directory).rglob("*") if p.is_file() or p.is_symlink())
         for path in sorted(paths):
@@ -91,13 +91,13 @@ def _validate(root, commit, git_root, audit_records):
                 continue
             checked(rel)
             entries["mojolearn/" + path.relative_to(package).as_posix()] = path
-    checked("python/mojolearn/host_surface.py")
+    checked("bindings/mojolearn/host_surface.py")
     manifest = runpy.run_path(str(package / "host_surface.py"))
     record_dir = manifest["training_gpu_column_record"]()
     for rel in manifest["TRAINING_GPU_COLUMNS"]:
         path, _ = checked(rel)
         entries[f"mojolearn/identity_columns/{record_dir}/{path.name}"] = path
-    checked("python/mojolearn/_verification_ctr_models.py")
+    checked("bindings/mojolearn/_verification_ctr_models.py")
     from verification_ctr_payload import model_entries
     for name, path in model_entries(root).items():
         checked(path.relative_to(root).as_posix())
@@ -105,7 +105,7 @@ def _validate(root, commit, git_root, audit_records):
     # Historical inventory shipped as Python is also evidence, not build output.
     for rel in blobs:
         name = Path(rel).name
-        if (Path(rel).parent.as_posix() == "python/mojolearn"
+        if (Path(rel).parent.as_posix() == "bindings/mojolearn"
                 and name.startswith(("_verify", "_verification", "_identity")) and name.endswith(".py")):
             path, _ = checked(rel)
             entries["mojolearn/" + name] = path
@@ -121,7 +121,7 @@ def _validate(root, commit, git_root, audit_records):
 
 def check_staged(root, entries, source_commit=None):
     """Refuse missing, modified or extra staged verification resources."""
-    python = Path(root) / "python"
+    python = Path(root) / "bindings"
     if source_commit is not None:
         witness = python / "mojolearn/identity_columns/COMMIT"
         if witness.is_symlink() or not witness.is_file() or witness.read_text().strip() != source_commit:

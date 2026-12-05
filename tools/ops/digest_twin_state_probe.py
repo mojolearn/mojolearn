@@ -5,8 +5,8 @@ The bisect (tools/ops/digest_order_bisect.py, L40S wheel 4519097d380a) found one
 every later HostForest twin (regressors and classifiers; the model and its own loaded copy keep their digest), with
 the twin's fields and arrays byte-equal and no floating-point mode change. This runs each PRELUDE below in its own
 fresh process, then fits RandomForestRegressor (5 trees, 400 x 6, device cpu), saves it, loads its twin, and prints
-the twin's digest verdict beside the registration state the twin digest reads (python/mojolearn/_digest_fields.py
-CANONICAL / SCHEMAS / CONNECTION, python/mojolearn/_native_family_layouts.py LAYOUTS, and which mojolearn modules
+the twin's digest verdict beside the registration state the twin digest reads (bindings/mojolearn/_digest_fields.py
+CANONICAL / SCHEMAS / CONNECTION, bindings/mojolearn/_native_family_layouts.py LAYOUTS, and which mojolearn modules
 were imported before the twin). The preludes are independent processes, run across the allocation's cores.
 
     python tools/ops/digest_twin_state_probe.py <tests tree, e.g. /root/mojolearn-ab/tests> <out.txt>

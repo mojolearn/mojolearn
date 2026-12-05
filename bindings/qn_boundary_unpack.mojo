@@ -67,7 +67,7 @@ def _qn_route_build(requested_device: Int, mode: PythonObject, default_mode: Pyt
     if plan.cpu_table:
         # A GPU installation running `device="cpu"`: the CPU image loaded
         # beside the device image at the first device="cpu" admission
-        # (fx-host-import: python/mojolearn/_native_qn_bridge.py
+        # (fx-host-import: bindings/mojolearn/_native_qn_bridge.py
         # connect_cpu_device, no longer at import); an estimator restored
         # without construction connects it here, once.
         var cpu = py_get(context, nk[].k_qn_cpu_bindings)

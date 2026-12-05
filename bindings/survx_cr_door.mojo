@@ -312,7 +312,7 @@ def survx_cs_fit(args: PythonObject, context: PythonObject) raises -> PythonObje
     var am = mods.module("array")
     var fitters = Python.dict()
     # The same models in cause order (ascending), for `digest_`: the digest walk enters a dictionary only when its
-    # keys are text, and `fitters_` is keyed by the integer cause (python/mojolearn/_digest_rows_survx.py). One list
+    # keys are text, and `fitters_` is keyed by the integer cause (bindings/mojolearn/_digest_rows_survx.py). One list
     # and one append per cause, once per fit; nothing in a loop over subjects.
     var listed = Python.list()
     var k_count = len(causes)

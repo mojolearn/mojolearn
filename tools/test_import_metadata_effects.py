@@ -25,16 +25,16 @@ connector.connect(CONTEXT, FORMATS)
 
 def proof(body, caller=CALLER, prefix=""):
     modules = {
-        "python/mojolearn/caller.py": ast.parse(caller),
-        "python/mojolearn/connector.py": ast.parse(
+        "bindings/mojolearn/caller.py": ast.parse(caller),
+        "bindings/mojolearn/connector.py": ast.parse(
             prefix
             + "\ndef connect(context, formats):\n"
             + "\n".join("    " + line for line in dedent(body).splitlines())
         ),
     }
-    call = modules["python/mojolearn/caller.py"].body[-1].value
+    call = modules["bindings/mojolearn/caller.py"].body[-1].value
     return metadata_only_call(
-        "python/mojolearn/caller.py", call, {"FORMATS"}, modules.get, lambda *args: False
+        "bindings/mojolearn/caller.py", call, {"FORMATS"}, modules.get, lambda *args: False
     )
 
 
@@ -122,13 +122,13 @@ def test_rebound_callee_does_not_acquire_old_function_permission():
 # guard keeps broad selection (safe) and any proof over the real connector would be vacuous. These tests check the
 # connector analysis itself, as if the registry review were current: the stub keeps the guard's shape conditions.
 def REVIEWED_GUARD(rel, name, mutators):
-    return rel == "python/mojolearn/_host_common.py" and name == "_FORMATS" and len(mutators) == 1
+    return rel == "bindings/mojolearn/_host_common.py" and name == "_FORMATS" and len(mutators) == 1
 
 
 def real_connector_call():
     # The archive connector's call and the `_FORMATS` registry are `_host_common.py`'s since lanes
     # host-glue-split-1 / host-glue-finish-1 (2026-11-28); `_classical_host.py` holds neither (lane py-tables-1).
-    rel = "python/mojolearn/_host_common.py"
+    rel = "bindings/mojolearn/_host_common.py"
     calls = [
         node
         for node in ast.walk(ls._parse(rel))
@@ -176,7 +176,7 @@ def test_actual_tree_descriptor_installation_requires_a_proved_plain_class(monke
     # dictionary and tuple. Custom metaclasses can execute attribute writes.
     original = ls._parse
     rel, call = real_connector_call()
-    path = "python/mojolearn/_forest_host.py"
+    path = "bindings/mojolearn/_forest_host.py"
     tree = ast.parse(ls._read(path))
     cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "HostForest")
     cls.keywords.append(ast.keyword(arg="metaclass", value=ast.Name(id="UnknownMeta", ctx=ast.Load())))
@@ -196,7 +196,7 @@ def test_actual_tree_descriptor_installation_requires_a_proved_plain_class(monke
 )
 def test_actual_connector_perturbations_require_wide_selection(extra):
     rel, call = real_connector_call()
-    bridge = "python/mojolearn/_native_host_archive_bridge.py"
+    bridge = "bindings/mojolearn/_native_host_archive_bridge.py"
     # Insert the perturbation into connect itself. Appending it to the file put
     # it in the last function: connect_peer since bfad7174b moved the peer link
     # there, where `formats` is not in scope and the connector never runs it.
@@ -259,7 +259,7 @@ def test_a_mutated_registry_is_not_proved_by_its_initial_literal(mutation):
 def test_new_expansion_providers_and_module_hooks_invalidate_the_registry_proof(monkeypatch, mutation):
     original = ls._parse
     rel, call = real_connector_call()
-    path = "python/mojolearn/_expansion_sequence.py"
+    path = "bindings/mojolearn/_expansion_sequence.py"
     text = ls._read(path)
     if mutation == "provider":
         text += "\ndef classical_host_formats():\n    return unknown_mapping()\n"
@@ -295,7 +295,7 @@ def test_new_expansion_providers_and_module_hooks_invalidate_the_registry_proof(
 def test_changing_an_existing_imported_connector_invalidates_import_review(monkeypatch, bridge, signature, extra):
     original = ls._parse
     rel, call = real_connector_call()
-    path = 'python/mojolearn/' + bridge + '.py'
+    path = 'bindings/mojolearn/' + bridge + '.py'
     source = ls._read(path)
     assert signature in source
     changed = ast.parse(source.replace(signature, signature + '\n' + extra))
@@ -306,7 +306,7 @@ def test_changing_an_existing_imported_connector_invalidates_import_review(monke
 
 
 def test_foreign_registry_attributes_do_not_taint_the_local_registry(monkeypatch):
-    rel = "python/mojolearn/local.py"
+    rel = "bindings/mojolearn/local.py"
     modules = {
         rel: ast.parse(
             "from . import foreign\n_FORMATS = {}\n"
@@ -314,7 +314,7 @@ def test_foreign_registry_attributes_do_not_taint_the_local_registry(monkeypatch
             "def local():\n    return _FORMATS\n"
             "def unknown(obj):\n    return obj._FORMATS\n"
         ),
-        "python/mojolearn/foreign.py": ast.parse("_FORMATS = {}\n"),
+        "bindings/mojolearn/foreign.py": ast.parse("_FORMATS = {}\n"),
     }
     monkeypatch.setattr(ls, "_parse", modules.get)
     names, _ = ls._module_closure(rel, modules[rel], {"_FORMATS"}, runs=set())
@@ -325,13 +325,13 @@ def test_foreign_registry_attributes_do_not_taint_the_local_registry(monkeypatch
 def test_import_alias_used_in_a_subscript_index_is_not_rebound(monkeypatch):
     from import_metadata_effects import Source
 
-    rel = "python/mojolearn/local.py"
+    rel = "bindings/mojolearn/local.py"
     tree = ast.parse(
         "def connect():\n    from . import foreign\n    rows = {}\n"
         "    rows[foreign.SUFFIX] = 1\n    return foreign._FORMATS\n"
     )
     foreign = ast.parse("SUFFIX = 'suffix'\n_FORMATS = {}\n")
-    modules = {rel: tree, "python/mojolearn/foreign.py": foreign}
+    modules = {rel: tree, "bindings/mojolearn/foreign.py": foreign}
     source = Source(modules.get, lambda *args: False)
     target = source.target(rel, tree.body[0].body[-1].value, tree.body[0].body)
-    assert target == ("python/mojolearn/foreign.py", foreign.body[-1].value)
+    assert target == ("bindings/mojolearn/foreign.py", foreign.body[-1].value)

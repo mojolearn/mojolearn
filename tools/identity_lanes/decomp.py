@@ -300,7 +300,7 @@ def _(ml, X, yc, yr, Xh=None):
     # 2026-11-05 lane/slow-verification-lanes: SMACOF iterations halved
     # (40 -> 20, 30 -> 15, nonmetric 25 -> 12; each iteration is the same
     # Guttman step) and the shift-invert LLE at 240 rows (was 300; the
-    # 'auto' rule takes it past 200 rows, python/mojolearn/_expansion_decomp.py:4385).
+    # 'auto' rule takes it past 200 rows, bindings/mojolearn/_expansion_decomp.py:4385).
     # Every other size is kept: each fit's eigh stays on its side of n = 64
     # and the radius Isomap's graph keeps the radius it was built for.
     # 2026-11-28 lane/verify-speed-2: SMACOF iterations again (20 -> 8, 15 -> 6, nonmetric 12 -> 6; 29.8 s a cell

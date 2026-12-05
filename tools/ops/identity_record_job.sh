@@ -16,7 +16,7 @@
 #
 # PARALLEL PLAN (AGENTS.md hard rules: 100 percent of rented CPU, parallel by default). Both steps use the one GPU, so
 # they run one after the other; inside each, the work spreads over the allocation:
-#   the allocation is measured ONCE, when box_cores_lib.sh is sourced (python/mojolearn/_allocation.py: affinity
+#   the allocation is measured ONCE, when box_cores_lib.sh is sourced (bindings/mojolearn/_allocation.py: affinity
 #           capped by the cgroup v2 or v1 CPU quota), and exported as MOJOLEARN_ALLOC_CORES, which verify and the
 #           recorder take as given (rel-fix-3: verify read v2 only and ran 128 workers on the pod's 14-core v1 quota);
 #   verify: its cell workers are those cores, bounded by available memory at 4 GiB, the GPU's free memory at

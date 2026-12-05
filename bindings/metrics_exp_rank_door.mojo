@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # The probability, hinge and ranking metrics of
-# python/mojolearn/_expansion_metrics.py, one native call each:
+# bindings/mojolearn/_expansion_metrics.py, one native call each:
 # brier_score_loss, d2_log_loss_score, d2_brier_score, hinge_loss,
 # dcg_score, ndcg_score, coverage_error,
 # label_ranking_average_precision_score and label_ranking_loss.

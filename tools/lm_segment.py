@@ -442,7 +442,7 @@ def _bytes_of(obj, writable=False):
     arrays and bytes export the buffer protocol; mojolearn's own `Array`
     (what `export_raw` and the token batches return on a box without NumPy,
     and what the wheel's `empty` builds) cannot on Python 3.10 and 3.11
-    (`python/mojolearn/_array.py`, DEVIATION 2305), so it is read through
+    (`bindings/mojolearn/_array.py`, DEVIATION 2305), so it is read through
     the package's `_buffer` at its address. The T3 rehearsal's first segment
     (Python 3.11 venv on the box) crashed at its first hash on exactly this.
     The caller keeps `obj` alive while the view is in use."""

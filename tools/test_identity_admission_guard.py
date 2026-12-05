@@ -265,10 +265,10 @@ def wrapper_fixture(tmp_path, candidate, base, fail_selftest=False):
     (repo / "tools").mkdir(parents=True)
     for name in ("admit_identity_columns.sh", "identity_admission_guard.py", "retain_run_summary.py"):
         shutil.copyfile(ROOT / "tools" / name, repo / "tools" / name)
-    table = repo / "python/mojolearn/verify_reference/table.json"
+    table = repo / "bindings/mojolearn/verify_reference/table.json"
     table.parent.mkdir(parents=True)
     table.write_text(json.dumps(base))
-    shutil.copyfile(ROOT / 'python/mojolearn/_verify_reference.py', table.parent.parent / '_verify_reference.py')
+    shutil.copyfile(ROOT / 'bindings/mojolearn/_verify_reference.py', table.parent.parent / '_verify_reference.py')
     for name in (".libs/libMojolearnMath.so", ".dylibs/libMojolearnMath.dylib"):
         path = table.parent.parent / name
         path.parent.mkdir(parents=True)
@@ -310,7 +310,7 @@ if a[:3] == ["-m", "mojolearn", "verify"]:
         for index, arg in enumerate(a):
             if arg == "--records":
                 records.append(a[index+1])
-        discover = runpy.run_path("python/mojolearn/_verify_reference.py")["repository_record_paths"]
+        discover = runpy.run_path("bindings/mojolearn/_verify_reference.py")["repository_record_paths"]
         inputs = discover(records, pathlib.Path.cwd())
         with open(os.environ["EMIT_CALLS"], "a") as log:
             log.write(json.dumps([str(p) for p in inputs]) + "\\n")
@@ -486,7 +486,7 @@ def test_retired_par_lanes_in_old_records_are_ignored_not_selected(tmp_path):
 
 def test_guard_and_reference_agree_on_the_retired_prefixes():
     import ast
-    tree = ast.parse((ROOT / "python/mojolearn/_verify_reference.py").read_text())
+    tree = ast.parse((ROOT / "bindings/mojolearn/_verify_reference.py").read_text())
     value = next(ast.literal_eval(node.value) for node in tree.body if isinstance(node, ast.Assign)
                  and any(getattr(t, "id", None) == "RETIRED_LANE_PREFIXES" for t in node.targets))
     assert value == GUARD.RETIRED_LANE_PREFIXES == ("par-",)

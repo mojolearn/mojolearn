@@ -3,7 +3,7 @@
 . "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/compile_jobs.sh"  # MOJOLEARN_COMPILE_JOBS or the host's cores -> $MOJOLEARN_COMPILE_JOBS_RESOLVED (compile line -j)
 # Compile the nonlinear mixed-effects binding (NonlinearMixedEffects: FO, FOCE,
 # FOCEI; lane nlme-1, 2026-11-29). IDENTICAL only: any other
-# MOJOLEARN_NUMERIC_MODE exits 2 (python/mojolearn/_backend.py `_IDENTICAL_ONLY`).
+# MOJOLEARN_NUMERIC_MODE exits 2 (bindings/mojolearn/_backend.py `_IDENTICAL_ONLY`).
 # The target flags are bindings/build_dart.sh's.
 set -eu
 MACOS_FLOOR="11.0"
@@ -15,7 +15,7 @@ fi
 unset MACOSX_DEPLOYMENT_TARGET
 mode=${MOJOLEARN_NUMERIC_MODE:-identical}
 case "$mode" in
-    identical) mode_flags="-D MOJOLEARN_NUMERIC_IDENTICAL=1"; outdir=python/mojolearn/identical ;;
+    identical) mode_flags="-D MOJOLEARN_NUMERIC_IDENTICAL=1"; outdir=bindings/mojolearn/identical ;;
     *) echo "the nlme binding builds IDENTICAL only, not: $mode" >&2; exit 2 ;;
 esac
 link_flags=""

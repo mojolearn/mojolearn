@@ -7146,7 +7146,7 @@
             "ensemble/host/rf_oracle.mojo",
             "bindings/_mojolearn_rf.mojo",
             "bindings/_mojolearn_rf_host.mojo",
-            "python/mojolearn/randomforest.py",
+            "bindings/mojolearn/randomforest.py",
             "xtrees/exact_oob_sum.mojo"
           ],
           "default": false,
@@ -7185,7 +7185,7 @@
         "ensemble/host/rf_oracle.mojo",
         "bindings/_mojolearn_rf.mojo",
         "bindings/_mojolearn_rf_host.mojo",
-        "python/mojolearn/randomforest.py",
+        "bindings/mojolearn/randomforest.py",
         "xtrees/exact_oob_sum.mojo"
       ],
       "supported_estimators": [
@@ -9522,7 +9522,7 @@
             "xtrees/ops_device_boost.mojo",
             "xtrees/ops.mojo",
             "xtrees/api.mojo",
-            "python/mojolearn/_expansion_trees.py"
+            "bindings/mojolearn/_expansion_trees.py"
           ],
           "default": false,
           "status": "NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY NOT VERIFIED — NOT MEASURED",
@@ -9548,7 +9548,7 @@
             "xtrees/ops_device_boost.mojo",
             "xtrees/ops.mojo",
             "xtrees/api.mojo",
-            "python/mojolearn/_expansion_trees.py"
+            "bindings/mojolearn/_expansion_trees.py"
           ],
           "default": false,
           "status": "NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY NOT VERIFIED — NOT MEASURED",
@@ -9577,7 +9577,7 @@
         "xtrees/ops_device_boost.mojo",
         "xtrees/ops.mojo",
         "xtrees/api.mojo",
-        "python/mojolearn/_expansion_trees.py"
+        "bindings/mojolearn/_expansion_trees.py"
       ],
       "implementation": "DART stores exact unscaled per-tree row predictions in its fit session during the existing add pass; later dropout folds read them in original tree order. AdaBoost subarm caches exact SAMME miss flags/R2 loss values within a round on host and GPU.",
       "overlap_ids": [],
@@ -9692,7 +9692,7 @@
           "production_callers": [
             "ensemble/forest_inference.mojo:launch_forest_inference",
             "ensemble/forest_inference_model.mojo:ResidentForest.predict_into",
-            "python/mojolearn/_forest_protocol.py"
+            "bindings/mojolearn/_forest_protocol.py"
           ],
           "default": false,
           "status": "NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY NOT VERIFIED — NOT MEASURED",
@@ -9904,7 +9904,7 @@
       "production_callers": [
         "ensemble/forest_inference.mojo:launch_forest_inference",
         "ensemble/forest_inference_model.mojo:ResidentForest.predict_into",
-        "python/mojolearn/_forest_protocol.py"
+        "bindings/mojolearn/_forest_protocol.py"
       ],
       "supported_estimators": [
         "RF",
@@ -10171,7 +10171,7 @@
           "production_callers": [
             "ensemble/forest_inference.mojo:launch_forest_inference",
             "ensemble/forest_inference_model.mojo:ResidentForest.predict_into",
-            "python/mojolearn/_forest_protocol.py"
+            "bindings/mojolearn/_forest_protocol.py"
           ],
           "default": false,
           "status": "NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY NOT VERIFIED — NOT MEASURED",
@@ -10204,7 +10204,7 @@
       "production_callers": [
         "ensemble/forest_inference.mojo:launch_forest_inference",
         "ensemble/forest_inference_model.mojo:ResidentForest.predict_into",
-        "python/mojolearn/_forest_protocol.py"
+        "bindings/mojolearn/_forest_protocol.py"
       ],
       "supported_estimators": [
         "RF",
@@ -10327,7 +10327,7 @@
           "production_callers": [
             "ensemble/forest_inference.mojo:launch_forest_inference",
             "ensemble/forest_inference_model.mojo:ResidentForest.predict_into",
-            "python/mojolearn/_forest_protocol.py"
+            "bindings/mojolearn/_forest_protocol.py"
           ],
           "default": false,
           "status": "NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY NOT VERIFIED — NOT MEASURED",
@@ -10360,7 +10360,7 @@
       "production_callers": [
         "ensemble/forest_inference.mojo:launch_forest_inference",
         "ensemble/forest_inference_model.mojo:ResidentForest.predict_into",
-        "python/mojolearn/_forest_protocol.py"
+        "bindings/mojolearn/_forest_protocol.py"
       ],
       "supported_estimators": [
         "RF",
@@ -10486,7 +10486,7 @@
           "production_callers": [
             "ensemble/forest_inference.mojo:launch_forest_inference",
             "ensemble/forest_inference_model.mojo:ResidentForest.predict_into",
-            "python/mojolearn/_forest_protocol.py",
+            "bindings/mojolearn/_forest_protocol.py",
             "core/forest_experiments.mojo:forest_chunk_sum",
             "ensemble/forest_host_predict.mojo",
             "ensemble/forest_host_groves.mojo"
@@ -10701,7 +10701,7 @@
       "production_callers": [
         "ensemble/forest_inference.mojo:launch_forest_inference",
         "ensemble/forest_inference_model.mojo:ResidentForest.predict_into",
-        "python/mojolearn/_forest_protocol.py",
+        "bindings/mojolearn/_forest_protocol.py",
         "core/forest_experiments.mojo:forest_chunk_sum",
         "ensemble/forest_host_predict.mojo",
         "ensemble/forest_host_groves.mojo"
@@ -10971,7 +10971,7 @@
           "production_callers": [
             "ensemble/forest_inference.mojo:launch_forest_inference",
             "ensemble/forest_inference_model.mojo:ResidentForest.predict_into",
-            "python/mojolearn/_forest_protocol.py"
+            "bindings/mojolearn/_forest_protocol.py"
           ],
           "default": false,
           "status": "NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY NOT VERIFIED — NOT MEASURED",
@@ -11183,7 +11183,7 @@
       "production_callers": [
         "ensemble/forest_inference.mojo:launch_forest_inference",
         "ensemble/forest_inference_model.mojo:ResidentForest.predict_into",
-        "python/mojolearn/_forest_protocol.py"
+        "bindings/mojolearn/_forest_protocol.py"
       ],
       "supported_estimators": [
         "RF",
@@ -11452,7 +11452,7 @@
           "production_callers": [
             "ensemble/forest_inference.mojo:launch_forest_inference",
             "ensemble/forest_inference_model.mojo:ResidentForest.predict_into",
-            "python/mojolearn/_forest_protocol.py"
+            "bindings/mojolearn/_forest_protocol.py"
           ],
           "default": false,
           "status": "NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY NOT VERIFIED — NOT MEASURED",
@@ -11676,7 +11676,7 @@
           "production_callers": [
             "ensemble/forest_inference.mojo:launch_forest_inference",
             "ensemble/forest_inference_model.mojo:ResidentForest.predict_into",
-            "python/mojolearn/_forest_protocol.py"
+            "bindings/mojolearn/_forest_protocol.py"
           ],
           "default": false,
           "status": "NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY NOT VERIFIED — NOT MEASURED",
@@ -11888,7 +11888,7 @@
       "production_callers": [
         "ensemble/forest_inference.mojo:launch_forest_inference",
         "ensemble/forest_inference_model.mojo:ResidentForest.predict_into",
-        "python/mojolearn/_forest_protocol.py"
+        "bindings/mojolearn/_forest_protocol.py"
       ],
       "supported_estimators": [
         "RF",
@@ -12158,7 +12158,7 @@
           "production_callers": [
             "ensemble/forest_inference.mojo:launch_forest_inference",
             "ensemble/forest_inference_model.mojo:ResidentForest.predict_into",
-            "python/mojolearn/_forest_protocol.py"
+            "bindings/mojolearn/_forest_protocol.py"
           ],
           "default": false,
           "status": "NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY NOT VERIFIED — NOT MEASURED",
@@ -12370,7 +12370,7 @@
       "production_callers": [
         "ensemble/forest_inference.mojo:launch_forest_inference",
         "ensemble/forest_inference_model.mojo:ResidentForest.predict_into",
-        "python/mojolearn/_forest_protocol.py"
+        "bindings/mojolearn/_forest_protocol.py"
       ],
       "supported_estimators": [
         "RF",
@@ -12637,7 +12637,7 @@
           "production_callers": [
             "ensemble/forest_inference.mojo:launch_forest_inference",
             "ensemble/forest_inference_model.mojo:ResidentForest.predict_into",
-            "python/mojolearn/_forest_protocol.py",
+            "bindings/mojolearn/_forest_protocol.py",
             "bindings/forest_inference_binding.mojo:forest_identical_fused_labels_binding"
           ],
           "default": false,
@@ -12673,7 +12673,7 @@
       "production_callers": [
         "ensemble/forest_inference.mojo:launch_forest_inference",
         "ensemble/forest_inference_model.mojo:ResidentForest.predict_into",
-        "python/mojolearn/_forest_protocol.py",
+        "bindings/mojolearn/_forest_protocol.py",
         "bindings/forest_inference_binding.mojo:forest_identical_fused_labels_binding"
       ],
       "supported_estimators": [
@@ -12787,7 +12787,7 @@
             "ensemble/forest_auxiliary_units.mojo",
             "ensemble/forest_auxiliary_device.mojo",
             "xtrees/api.mojo:forest_auxiliary_binding",
-            "python/mojolearn/_forest_protocol.py:ForestProtocol"
+            "bindings/mojolearn/_forest_protocol.py:ForestProtocol"
           ],
           "default": false,
           "status": "NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY NOT VERIFIED — NOT MEASURED",
@@ -12856,7 +12856,7 @@
         "ensemble/forest_auxiliary_units.mojo",
         "ensemble/forest_auxiliary_device.mojo",
         "xtrees/api.mojo:forest_auxiliary_binding",
-        "python/mojolearn/_forest_protocol.py:ForestProtocol"
+        "bindings/mojolearn/_forest_protocol.py:ForestProtocol"
       ],
       "supported_estimators": [
         "RF",
@@ -13033,7 +13033,7 @@
           "production_callers": [
             "isolation_forest/impl/isolation_forest.mojo:IsolationForest.fit",
             "isolation_forest/estimator.mojo",
-            "python/mojolearn/_iforest_impl.py",
+            "bindings/mojolearn/_iforest_impl.py",
             "isolation_forest/impl/isolation_tree_builder.mojo:IF_FAST_ROWMAJOR"
           ],
           "default": false,
@@ -13049,7 +13049,7 @@
       "production_callers": [
         "isolation_forest/impl/isolation_forest.mojo:IsolationForest.fit",
         "isolation_forest/estimator.mojo",
-        "python/mojolearn/_iforest_impl.py",
+        "bindings/mojolearn/_iforest_impl.py",
         "isolation_forest/impl/isolation_tree_builder.mojo:IF_FAST_ROWMAJOR"
       ],
       "supported_estimators": [
@@ -13115,7 +13115,7 @@
           "production_callers": [
             "isolation_forest/impl/isolation_forest.mojo:IsolationForest.fit",
             "isolation_forest/estimator.mojo",
-            "python/mojolearn/_iforest_impl.py"
+            "bindings/mojolearn/_iforest_impl.py"
           ],
           "default": false,
           "status": "NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY NOT VERIFIED — NOT MEASURED",
@@ -13130,7 +13130,7 @@
       "production_callers": [
         "isolation_forest/impl/isolation_forest.mojo:IsolationForest.fit",
         "isolation_forest/estimator.mojo",
-        "python/mojolearn/_iforest_impl.py"
+        "bindings/mojolearn/_iforest_impl.py"
       ],
       "supported_estimators": [
         "IF"
@@ -13199,7 +13199,7 @@
           "production_callers": [
             "isolation_forest/impl/isolation_forest.mojo:IsolationForest.fit",
             "isolation_forest/estimator.mojo",
-            "python/mojolearn/_iforest_impl.py",
+            "bindings/mojolearn/_iforest_impl.py",
             "isolation_forest/impl/isolation_tree_builder.mojo:if_correction_table_kernel"
           ],
           "default": false,
@@ -13215,7 +13215,7 @@
       "production_callers": [
         "isolation_forest/impl/isolation_forest.mojo:IsolationForest.fit",
         "isolation_forest/estimator.mojo",
-        "python/mojolearn/_iforest_impl.py",
+        "bindings/mojolearn/_iforest_impl.py",
         "isolation_forest/impl/isolation_tree_builder.mojo:if_correction_table_kernel"
       ],
       "supported_estimators": [
@@ -13283,7 +13283,7 @@
           "production_callers": [
             "isolation_forest/impl/isolation_forest.mojo:IsolationForest.fit",
             "isolation_forest/estimator.mojo",
-            "python/mojolearn/_iforest_impl.py",
+            "bindings/mojolearn/_iforest_impl.py",
             "isolation_forest/impl/isolation_forest.mojo:contamination_offset"
           ],
           "default": false,
@@ -13298,7 +13298,7 @@
       "production_callers": [
         "isolation_forest/impl/isolation_forest.mojo:IsolationForest.fit",
         "isolation_forest/estimator.mojo",
-        "python/mojolearn/_iforest_impl.py",
+        "bindings/mojolearn/_iforest_impl.py",
         "isolation_forest/impl/isolation_forest.mojo:contamination_offset"
       ],
       "supported_estimators": [
@@ -13369,7 +13369,7 @@
             "xtrees/shap_host.mojo",
             "xtrees/shap_device.mojo",
             "xtrees/api.mojo",
-            "python/mojolearn/_expansion_trees.py:TreeExplainer"
+            "bindings/mojolearn/_expansion_trees.py:TreeExplainer"
           ],
           "default": false,
           "status": "NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY NOT VERIFIED — NOT MEASURED",
@@ -13401,7 +13401,7 @@
         "xtrees/shap_host.mojo",
         "xtrees/shap_device.mojo",
         "xtrees/api.mojo",
-        "python/mojolearn/_expansion_trees.py:TreeExplainer"
+        "bindings/mojolearn/_expansion_trees.py:TreeExplainer"
       ],
       "supported_estimators": [
         "AUX"
@@ -13505,7 +13505,7 @@
             "xtrees/shap_host.mojo",
             "xtrees/shap_device.mojo",
             "xtrees/api.mojo",
-            "python/mojolearn/_expansion_trees.py:TreeExplainer"
+            "bindings/mojolearn/_expansion_trees.py:TreeExplainer"
           ],
           "default": false,
           "status": "NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY NOT VERIFIED — NOT MEASURED",
@@ -13537,7 +13537,7 @@
         "xtrees/shap_host.mojo",
         "xtrees/shap_device.mojo",
         "xtrees/api.mojo",
-        "python/mojolearn/_expansion_trees.py:TreeExplainer"
+        "bindings/mojolearn/_expansion_trees.py:TreeExplainer"
       ],
       "supported_estimators": [
         "AUX"
@@ -13875,7 +13875,7 @@
           "production_callers": [
             "isolation_forest/impl/isolation_forest.mojo:IsolationForest.fit",
             "isolation_forest/estimator.mojo",
-            "python/mojolearn/_iforest_impl.py",
+            "bindings/mojolearn/_iforest_impl.py",
             "isolation_forest/impl/isolation_tree_builder.mojo:_block_min_max"
           ],
           "default": false,
@@ -13891,7 +13891,7 @@
       "production_callers": [
         "isolation_forest/impl/isolation_forest.mojo:IsolationForest.fit",
         "isolation_forest/estimator.mojo",
-        "python/mojolearn/_iforest_impl.py",
+        "bindings/mojolearn/_iforest_impl.py",
         "isolation_forest/impl/isolation_tree_builder.mojo:_block_min_max"
       ],
       "supported_estimators": [
@@ -14351,7 +14351,7 @@
           "production_callers": [
             "isolation_forest/impl/isolation_forest.mojo:IsolationForest.fit",
             "isolation_forest/estimator.mojo",
-            "python/mojolearn/_iforest_impl.py",
+            "bindings/mojolearn/_iforest_impl.py",
             "isolation_forest/impl/isolation_tree_builder.mojo:_block_stable_partition"
           ],
           "default": false,
@@ -14367,7 +14367,7 @@
       "production_callers": [
         "isolation_forest/impl/isolation_forest.mojo:IsolationForest.fit",
         "isolation_forest/estimator.mojo",
-        "python/mojolearn/_iforest_impl.py",
+        "bindings/mojolearn/_iforest_impl.py",
         "isolation_forest/impl/isolation_tree_builder.mojo:_block_stable_partition"
       ],
       "supported_estimators": [
@@ -14545,7 +14545,7 @@
           "production_callers": [
             "isolation_forest/impl/isolation_forest.mojo:IsolationForest.fit",
             "isolation_forest/estimator.mojo",
-            "python/mojolearn/_iforest_impl.py",
+            "bindings/mojolearn/_iforest_impl.py",
             "isolation_forest/impl/isolation_forest.mojo:if_pack_nodes_kernel",
             "isolation_forest/impl/isolation_forest.mojo:if_packed_paths_kernel"
           ],
@@ -14562,7 +14562,7 @@
       "production_callers": [
         "isolation_forest/impl/isolation_forest.mojo:IsolationForest.fit",
         "isolation_forest/estimator.mojo",
-        "python/mojolearn/_iforest_impl.py",
+        "bindings/mojolearn/_iforest_impl.py",
         "isolation_forest/impl/isolation_forest.mojo:if_pack_nodes_kernel",
         "isolation_forest/impl/isolation_forest.mojo:if_packed_paths_kernel"
       ],

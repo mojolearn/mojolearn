@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Collect python/mojolearn/tests/test_ptx_fallback.py from outside the package.
+"""Collect bindings/mojolearn/tests/test_ptx_fallback.py from outside the package.
 
 That file needs no built binding: it loads `_backend` under a private alias with
 the package __init__ skipped. Collected in place, pytest imports it as
@@ -14,7 +14,7 @@ import sys
 import unittest
 from pathlib import Path
 
-_PATH = Path(__file__).resolve().parents[1] / "python/mojolearn/tests/test_ptx_fallback.py"
+_PATH = Path(__file__).resolve().parents[1] / "bindings/mojolearn/tests/test_ptx_fallback.py"
 _NAME = "_mojolearn_ptx_fallback_cases"
 
 _spec = importlib.util.spec_from_file_location(_NAME, _PATH)

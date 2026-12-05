@@ -12,8 +12,8 @@ from unittest.mock import patch
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-CONNECTOR = ROOT / 'python/mojolearn/_native_full_reset_params.py'
-RECONSTRUCTION = ROOT / 'python/mojolearn/_native_mode_reconstruction.py'
+CONNECTOR = ROOT / 'bindings/mojolearn/_native_full_reset_params.py'
+RECONSTRUCTION = ROOT / 'bindings/mojolearn/_native_mode_reconstruction.py'
 PROOF = json.loads((ROOT / 'tools/native_full_reset_constructor_schemas.json').read_text())
 ROWS = PROOF['classes']
 
@@ -393,7 +393,7 @@ def test_connector_imports_no_numpy_module_at_import():
             for alias in node.names:
                 name = node.module or alias.name
                 assert name not in ns_deferred(), name
-                path = ROOT / 'python/mojolearn' / (name + '.py')
+                path = ROOT / 'bindings/mojolearn' / (name + '.py')
                 if path.exists():
                     module = ast.parse(path.read_text())
                     assert not any(isinstance(n, (ast.Assign, ast.Expr)) and isinstance(n.value, ast.Call)
@@ -408,7 +408,7 @@ def ns_deferred():
 
 @pytest.mark.parametrize('module', sorted(ns_deferred()))
 def test_each_deferred_module_connects_itself_as_its_last_statement(module):
-    tree = ast.parse((ROOT / 'python/mojolearn' / (module + '.py')).read_text())
+    tree = ast.parse((ROOT / 'bindings/mojolearn' / (module + '.py')).read_text())
     body = [ast.unparse(node) for node in tree.body]
     connect = ['from ._native_full_reset_params import connect_module as _connect_full_reset',
                '_connect_full_reset(globals())', 'del _connect_full_reset']
@@ -500,12 +500,12 @@ def test_deferred_module_schema_mismatch_refuses_before_any_setter():
 
 
 def test_full_reset_is_separate_from_existing19_and_all_layout_snapshots_follow_install():
-    source = (ROOT / 'python/mojolearn/_families.py').read_text()  # the package's class connections
+    source = (ROOT / 'bindings/mojolearn/_families.py').read_text()  # the package's class connections
     ordered = ['_install_full_reset_params()', '_connect_mode_metadata_classes(', '_connect_public_attributes(',
                '_connect_native_cv(', '_connect_params_setter(', '_connect_params_metadata_classes(', '_connect_full_reset_params(']
     positions = [source.index(name) for name in ordered]
     assert positions == sorted(positions)
-    existing = ast.parse((ROOT / 'python/mojolearn/_native_params_setter.py').read_text())
+    existing = ast.parse((ROOT / 'bindings/mojolearn/_native_params_setter.py').read_text())
     names = next(ast.literal_eval(node.value) for node in existing.body if isinstance(node, ast.Assign)
                  and ast.unparse(node.targets[0]) == '_CLASSES')
     assert len(names) == 19 and not set(names).intersection(row['declared_class'] for row in ROWS)

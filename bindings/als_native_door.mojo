@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# The native owner of python/mojolearn/_expansion_decomp.py's
+# The native owner of bindings/mojolearn/_expansion_decomp.py's
 # AlternatingLeastSquares: fit, recommend and similar_items are each one call
 # into als_c. The owner runs the steps the Python shell ran (the confidence
 # scale, the Philox factor draws, the one `x_decomp_als_fit` sweep call, the

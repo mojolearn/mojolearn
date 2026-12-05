@@ -135,7 +135,7 @@ jobs:
             | tee "$GATE_OUT/bwd_probe.log"
           echo "probe exit ${PIPESTATUS[0]}" | tee -a "$GATE_OUT/bwd_probe.log"
 
-      # Fake-binding plumbing tests (python/mojolearn/tests/test_byte_lm_host.py):
+      # Fake-binding plumbing tests (bindings/mojolearn/tests/test_byte_lm_host.py):
       # refusals, the threaded flag, the helper fallback and the CPU-only
       # selector. They prove wiring, never arithmetic, and need the production
       # binding built above so `import mojolearn` takes the CPU-only path.
@@ -144,7 +144,7 @@ jobs:
         run: |
           set -o pipefail
           python3 -m pip install --quiet numpy pytest
-          cd python
+          cd bindings
           python3 -m pytest -q mojolearn/tests/test_byte_lm_host.py \
             mojolearn/tests/test_byte_lm_host_trainer.py 2>&1 | tee "$GATE_OUT/pytest_host.log"
 

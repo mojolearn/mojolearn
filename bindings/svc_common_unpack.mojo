@@ -2,7 +2,7 @@
 # UNPACK pieces shared by the SVM family doors (SVC, SVR, LinearSVC,
 # LinearSVR, OneClassSVM): the instance-field and scalar reads, the base
 # binding's host-helper lookup, and the label shape / flatten / class-order
-# reads the Python methods of python/mojolearn/_svm_impl.py, svm.py and
+# reads the Python methods of bindings/mojolearn/_svm_impl.py, svm.py and
 # _expansion_neighbors.py used, with their refusals in the same wording and
 # order. The label ORDER RULE (`_labels.sorted_classes`) is the builtins'
 # `sorted` over the first-seen labels, as the Python label input step ran

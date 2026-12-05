@@ -6,7 +6,7 @@ import sys
 import pytest
 import release_linux_amd_overrides as amd
 
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'packaging/linux'))
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'bindings/linux'))
 import merged_layout as layout
 
 
@@ -52,7 +52,7 @@ def test_different_amd_compilation_refused(key,value):
 
 def test_actual_loader_uses_current_image_and_never_falls_back_to_old_export(tmp_path):
     import importlib.util
-    source=Path(__file__).resolve().parents[1]/'python/mojolearn/_merged.py'
+    source=Path(__file__).resolve().parents[1]/'bindings/mojolearn/_merged.py'
     spec=importlib.util.spec_from_file_location('retained_loader_boundary',source)
     loader=importlib.util.module_from_spec(spec);spec.loader.exec_module(loader)
     record=amd.effective_plan({'_mojolearn_native.so':['_mojolearn','_mojolearn_other']},['_mojolearn'])

@@ -143,7 +143,7 @@ brief records what it has shown.
 from core.classical_centered import centered_gram_v1_cell
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# SHIPS: compiled into a CPU host binding (python/mojolearn/host_surface.py names which); product, not only a check.
+# SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
 
 from std.math import fma
 from std.math import sqrt
@@ -177,7 +177,7 @@ from x_decomp.eigh_scale import host_es_scale, host_es_unscale_diag
 #: The gate's negative control (the CPU training lane, brief section 3.4):
 #: the same define every routed host arithmetic reads. Read back by
 #: `estimators_host_sabotage`; refused outside the gate by
-#: `python/mojolearn/_backend.py::load_host_module`.
+#: `bindings/mojolearn/_backend.py::load_host_module`.
 comptime PCA_ORACLE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 #: The fold widths, READ FROM THE MATRIX as the kernels read them

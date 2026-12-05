@@ -35,7 +35,7 @@ def admitted(tmp_path,monkeypatch):
         binding_identities=identities,source_inventory_sha256=inventory['sha256'],source_archive_sha256='f'*64)
     groups={}
     for stem in a.GROUPS:
-        relative='python/mojolearn/identical/'+stem+'.so'
+        relative='bindings/mojolearn/identical/'+stem+'.so'
         fields=dict(schema=bincache.SCHEMA,script='bindings/merged_build.sh',args=['gpu','--group',stem],
             source={'digest':'a'*64,'scope':'tree'},toolchain={'packages':['same']},numeric_mode='identical',
             gpu_archs='',target_column='',build_env={'MOJOLEARN_NUMERIC_MODE':'identical'},
@@ -136,13 +136,13 @@ def test_host_command_is_left_for_normal_production_builder(admitted,tmp_path):
 def test_final_wheel_proof_preserves_raw_staged_and_packed_identity(admitted,tmp_path,monkeypatch):
     root,admission,document=admitted
     def production(argv,cwd,env,**kwargs):
-        assert argv==['sh','packaging/macos/build_release_wheel.sh','--build-only']
+        assert argv==['sh','bindings/macos/build_release_wheel.sh','--build-only']
         for stem in a.GROUPS:
             _,fields,_=invocation(admitted,tmp_path,stem)
             a.try_place(root,'bindings/merged_build.sh',fields['args'],env,fields['local']['outputs'],
                 fields,bincache.key_of(fields),bincache.Record(tmp_path/'proof'),0)
             (root/fields['local']['outputs'][0]).write_bytes(('staged:'+stem).encode())
-        dist=root/'python/dist';dist.mkdir(parents=True)
+        dist=root/'bindings/dist';dist.mkdir(parents=True)
         with zipfile.ZipFile(dist/'mojolearn-0.8.57-py3-none-macosx_11_0_arm64.whl','w') as archive:
             for stem in a.GROUPS:archive.writestr('mojolearn/identical/'+stem+'.so',('packed:'+stem).encode())
         return subprocess.CompletedProcess(argv,0)

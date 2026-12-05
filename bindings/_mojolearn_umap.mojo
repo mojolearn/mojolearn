@@ -54,7 +54,7 @@ def _want(name: String, params: PythonObject, k: Int) raises:
 # owner (bindings/mani_umap_native.mojo) calls the table entry instead; the
 # exports remain for the unconverted callers tools/qualify_umap_wheel.py,
 # tools/umap_transform_quality_check.py and the host surface list
-# python/mojolearn/host_surface.py.
+# bindings/mojolearn/host_surface.py.
 
 
 def _umap_ints(params: PythonObject, positions: List[Int]) raises -> List[Int]:

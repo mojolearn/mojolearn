@@ -66,7 +66,7 @@ comptime _NORM_BACKWARD = FFT_NORM_BACKWARD
 comptime _NORM_ORTHO = FFT_NORM_ORTHO
 comptime _NORM_FORWARD = FFT_NORM_FORWARD
 
-#: The binding name the image of a call is selected under (python/mojolearn/fft.py connects it at import).
+#: The binding name the image of a call is selected under (bindings/mojolearn/fft.py connects it at import).
 comptime _FFT_BINDING = "_mojolearn_x_fft"
 
 

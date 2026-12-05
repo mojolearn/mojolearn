@@ -69,7 +69,7 @@ def _ipca_route(model: PythonObject, mode: PythonObject, fields: PythonObject, c
     answer_mode_word(name, MODE_FAMILY_IPCA)
     # The one read of `device`: None is this installation's device; a `cpu`
     # route of a GPU installation reads the CPU image's table
-    # (python/mojolearn/_native_decomp_device_bridge.py), identical only.
+    # (bindings/mojolearn/_native_decomp_device_bridge.py), identical only.
     var device = decomp_route_resolve_device(fields, 1 if name == "identical" else 0, context)
     var table = PythonObject(None)
     if decomp_route_on_cpu_image(device, context):

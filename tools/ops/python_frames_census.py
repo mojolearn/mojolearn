@@ -3,7 +3,7 @@
 """Python frames census: the Python that actually RUNS inside each public call of an INSTALLED wheel.
 
 AGENTS.md "No Python in the runtime": a public method is ONE binding call, and runtime behaviour, never a source
-count, establishes compliance. This tool generalizes python/mojolearn/tests/test_public_call_no_mode_wrappers.py
+count, establishes compliance. This tool generalizes bindings/mojolearn/tests/test_public_call_no_mode_wrappers.py
 (one estimator per family) to every public class member and public function: each is called under `sys.setprofile`
 and the census records the Python functions entered inside the call (module:qualname, count; the public method's
 own frame excluded, wrapper frames before it included) and how many native binding calls the call made.
@@ -41,7 +41,7 @@ probe_refusals (a probe the product refused in the instance's state: unfitted, c
 member still ran) and fixture_errors (every other failure: a fixture defect or a product defect, read failures.tsv).
 Packaging helpers (PACKAGING_FAMILIES: the install-metadata and surface
 report modules no public operation calls) are PACKAGING, not UNCOVERED.
-A public call is the outermost entry into product code (python/mojolearn outside tests/, verify and the harness)
+A public call is the outermost entry into product code (bindings/mojolearn outside tests/, verify and the harness)
 made while no other public call is active: a Python frame of a product file, or a C call of a member installed as
 a native function. A member no fixture reaches is listed UNCOVERED, never skipped.
 

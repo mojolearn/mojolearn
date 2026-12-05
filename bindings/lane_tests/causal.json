@@ -2,7 +2,7 @@
  "_doc": [
   "DECLARED (lane nf-causal, 2026-12-01; lane cov-nf-c-gpu-causal, 2026-12-01): the causal family's lanes of",
   "tools/identity_lanes/causal.py. Each loads the causal host binding `_mojolearn_x_causal_host` and, on a GPU column,",
-  "the GPU binding `_mojolearn_x_causal` (python/mojolearn/_causal_door.py). The propensity, outcome and CATE fits",
+  "the GPU binding `_mojolearn_x_causal` (bindings/mojolearn/_causal_door.py). The propensity, outcome and CATE fits",
   "are the linear family's LogisticRegression / LinearRegression / Ridge MEMBERS (core/member_abi.mojo), so the lanes",
   "that fit (ipw, dr, uplift) test [causal, linear]; the matching lane fits nothing: causal."
  ],

@@ -13,7 +13,7 @@ from bindings.chem_door import (
     chem_read_smiles, chem_morgan, chem_paths, chem_descriptors, chem_descriptor_names, chem_butina, chem_maxmin,
 )
 
-#: The operation words of `chem_call(op, args, context)`; python/mojolearn/_chem_door.py spells the same numbers.
+#: The operation words of `chem_call(op, args, context)`; bindings/mojolearn/_chem_door.py spells the same numbers.
 comptime CHEM_OP_READ_SMILES = 0
 comptime CHEM_OP_MORGAN = 1
 comptime CHEM_OP_PATHS = 2

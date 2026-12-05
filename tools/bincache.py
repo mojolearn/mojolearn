@@ -69,9 +69,9 @@ both sha256; promote then exits 4); equal files are a no-op.
     python3 tools/bincache.py selftest-r2
   ON THE MAC, LOCALLY (the macOS release build; no R2, no credentials):
     MOJOLEARN_BINCACHE_DIR=~/.mojolearn-bincache/macos-release \
-    MOJOLEARN_BINCACHE_OUTPUTS=python/mojolearn/identical/_mojolearn_svm.so \
+    MOJOLEARN_BINCACHE_OUTPUTS=bindings/mojolearn/identical/_mojolearn_svm.so \
       python3 tools/bincache.py build bindings/build_svm.sh
-    (packaging/macos/build_release_wheel.sh does this for every pair when
+    (bindings/macos/build_release_wheel.sh does this for every pair when
     MOJOLEARN_BINCACHE_DIR is set; the section "a LOCAL directory cache"
     below has the extra key fields and the rules.)
 
@@ -126,7 +126,7 @@ NON_BUILD_ENV = ("MOJOLEARN_COMMIT", "MOJOLEARN_CPU_THREADS", "MOJOLEARN_SKIP_BU
                  "MOJOLEARN_BUILD_LOCK_HELD", "MOJOLEARN_PYTHON", "MOJOLEARN_SMOKE_SO",
                  # THE RELEASE BUILD'S SCHEDULING AND WITNESSES (2026-09-22,
                  # lane/release-cpu-build-box). MOJOLEARN_BUILD_JOBS is how many
-                 # build SCRIPTS packaging/linux/build_sets.sh runs at once; no
+                 # build SCRIPTS bindings/linux/build_sets.sh runs at once; no
                  # script under bindings/ reads it (each compiler keeps
                  # MOJOLEARN_COMPILE_JOBS=2, which stays keyed), and the proof
                  # at d181d9792 measured it byte-neutral: 4 jobs on the GPU
@@ -1383,7 +1383,7 @@ def read_map(path):
 # ---------------------------------------------------------------------------
 
 def snapshot(repo, environ):
-    dirs = [Path(repo) / "python"]
+    dirs = [Path(repo) / "bindings"]
     for k, v in environ.items():
         if k.startswith("MOJOLEARN_") and k.endswith("_OUTDIR") and v:
             dirs.append(Path(repo) / v if not os.path.isabs(v) else Path(v))
@@ -1481,7 +1481,7 @@ def claim_slot(map_path, puts):
 # the Mac: a LOCAL directory cache for the macOS release build (2026-09-21)
 # ---------------------------------------------------------------------------
 #
-# WHY. packaging/macos/build_release_wheel.sh compiles every extension from
+# WHY. bindings/macos/build_release_wheel.sh compiles every extension from
 # source on every run: about 45 builds (22 identical GPU bindings, the tree
 # bindings in two more tiers, the byte LM and 32 host families), and the
 # release workflow ran them one at a time, 30 to 60 minutes. Between two
@@ -1545,7 +1545,7 @@ MAC_CACHE_DEFAULT = Path.home() / "mojolearn-evidence" / "bincache-mac"
 #: MOJOLEARN_APPLE_ACCELERATOR (lane apple-gha-accel-1, 2026-11-30): the default-class files' explicit
 #: --target-accelerator (bindings/merged_build.sh), the same on the laptop and on GitHub's hosted runners, so the
 #: Apple wheel has ONE build line. metal:1, the lowest Metal generation, exactly what the metal1 class has always
-#: passed: the wheel's CPU code is pinned to apple-m1 and gated M1-safe (packaging/isa_baseline.py), so its GPU code
+#: passed: the wheel's CPU code is pinned to apple-m1 and gated M1-safe (bindings/isa_baseline.py), so its GPU code
 #: targets the same floor. Without it the default class compiled for the BUILDER's GPU (the laptop's M4: Metal 4 AIR,
 #: core/apple_air.mojo), and a hosted VM's paravirtual GPU is unknown to Mojo 1.2 (run 46465204135: "target
 #: 'unknown' is not supported by this build" in the six default-class GPU groups; the metal1 ones built). Measured
@@ -1563,7 +1563,7 @@ def mac_cache_dir(environ=None):
 
 def macos_merged_group(base, directory, stem):
     """(kind, output, environment) of one merged macOS group exactly as
-    packaging/macos/build_release_wheel.sh runs it through
+    bindings/macos/build_release_wheel.sh runs it through
     `bincache.py build ./bindings/merged_build.sh <kind> --group <stem>`:
     host groups compile the CPU column with no accelerator target and no
     output directory override; GPU groups take the directory's numeric mode.
@@ -1571,7 +1571,7 @@ def macos_merged_group(base, directory, stem):
     path the wheel build writes."""
     env = dict(base)
     if directory == "host":
-        kind, output = "host", "python/mojolearn/host/%s.so" % stem
+        kind, output = "host", "bindings/mojolearn/host/%s.so" % stem
         env.pop("MOJOLEARN_GPU_ARCHS", None)
         env.pop("MOJOLEARN_HOST_OUTDIR", None)
         # a host file has no accelerator; unset as build_release_wheel.sh does, so host keys do not split on it
@@ -1579,8 +1579,8 @@ def macos_merged_group(base, directory, stem):
         env.update(MOJOLEARN_NUMERIC_MODE="identical", MOJOLEARN_TARGET_COLUMN="cpu")
     else:
         kind = "gpu"
-        output = ("python/mojolearn/%s.so" % stem if directory == "fast"
-                  else "python/mojolearn/%s/%s.so" % (directory, stem))
+        output = ("bindings/mojolearn/%s.so" % stem if directory == "fast"
+                  else "bindings/mojolearn/%s/%s.so" % (directory, stem))
         env["MOJOLEARN_NUMERIC_MODE"] = directory
     env.update(MOJOLEARN_BINCACHE_OUTPUTS=output, MOJOLEARN_BINCACHE_SHELL="sh")
     return kind, output, env
@@ -2090,7 +2090,7 @@ def shard_entry(mode, script, args):
     """A build's name in a shard list: "<numeric mode>:<script file name>", the
     planner's entries (tools/release_github_build.py plan_set). A merged build
     is one group: "<mode>:merged_build.sh:<stem>" from its `--group <stem>`
-    (packaging/linux/build_sets.sh pool_jobs). The merged host groups build
+    (bindings/linux/build_sets.sh pool_jobs). The merged host groups build
     under MOJOLEARN_NUMERIC_MODE=identical with the same script as the
     identical tier (bindings/merged_build.sh host), so they are "host:..."."""
     name = os.path.basename(script)
@@ -2244,7 +2244,7 @@ def cmd_build(argv, environ=None):
     rec = Record(environ.get("MOJOLEARN_BINCACHE_OUT", DEFAULT_OUT))
     rel_script = os.path.relpath(Path(script).resolve(), repo)
     # DECLARED OUTPUTS (MOJOLEARN_BINCACHE_OUTPUTS; the release build,
-    # packaging/linux/build_sets.sh, 2026-09-22). That script runs several
+    # bindings/linux/build_sets.sh, 2026-09-22). That script runs several
     # builds at once in one tree, where the snapshot diff below would archive
     # a neighbour's .so under this key. A declared build is keyed WIDER, with
     # the local cache's `inputs` (every shell or Python file the script names,

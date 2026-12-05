@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 
-SOURCE = Path(__file__).resolve().parents[1] / 'packaging/macos/verify_wheel.sh'
+SOURCE = Path(__file__).resolve().parents[1] / 'bindings/macos/verify_wheel.sh'
 
 
 class WheelMatrixTests(unittest.TestCase):
@@ -17,10 +17,10 @@ class WheelMatrixTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        self.script = self.root / 'packaging/macos/verify_wheel.sh'
+        self.script = self.root / 'bindings/macos/verify_wheel.sh'
         self.script.parent.mkdir(parents=True)
         shutil.copyfile(SOURCE, self.script)
-        self.dist = self.root / 'python/dist'
+        self.dist = self.root / 'bindings/dist'
         self.dist.mkdir(parents=True)
         (self.dist / 'mojolearn-candidate.whl').touch()
         self.bin = self.root / 'bin'

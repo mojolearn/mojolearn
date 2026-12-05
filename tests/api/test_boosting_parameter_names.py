@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Python boundary tests: CatBoost / XGBoost / LightGBM parameter names on the
-gradient-boosting classes (python/mojolearn/_boosting_param_names.py).
+gradient-boosting classes (bindings/mojolearn/_boosting_param_names.py).
 
 Construction and set_params only; nothing here fits a model.
 """
@@ -15,7 +15,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 def _table_module():
     spec = importlib.util.spec_from_file_location(
-        "_boosting_param_names", ROOT / "python" / "mojolearn" / "_boosting_param_names.py")
+        "_boosting_param_names", ROOT / "bindings" / "mojolearn" / "_boosting_param_names.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

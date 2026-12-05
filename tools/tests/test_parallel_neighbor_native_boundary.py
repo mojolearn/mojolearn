@@ -7,7 +7,7 @@ from types import ModuleType, SimpleNamespace
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-PACKAGE = ROOT / "python/mojolearn"
+PACKAGE = ROOT / "bindings/mojolearn"
 SHELLS = {
     "parallel_neighbors_reference.py": {"ReferenceShardedNeighbors": (
         "__init__", "kneighbors", "predict", "predict_proba", "close", "__enter__", "__exit__")},

@@ -56,7 +56,7 @@ def test_the_identity_rule_reuses_only_the_same_key_on_the_same_class(tmp_path):
 
 def test_plan_reads_the_store_and_skips_compiled_checks_on_cpu(tmp_path, monkeypatch):
     # fast: the closure walks are the tooling's own (tested there); here a fixed closure stands in
-    monkeypatch.setattr(U, "python_closure", lambda root, seeds: ["python/mojolearn/__init__.py"])
+    monkeypatch.setattr(U, "python_closure", lambda root, seeds: ["bindings/mojolearn/__init__.py"])
     w = wheel(tmp_path / "a.whl")
     doc = U.plan("cpu", "cpu-linux-x86_64", ROOT, [w], tmp_path / "store", reuse=True)
     assert all("source" not in U.entry(r["unit"]) for r in doc["units"] if r["unit"].startswith("autograd/"))

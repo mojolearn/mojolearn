@@ -6,7 +6,7 @@ from types import ModuleType, SimpleNamespace
 
 import pytest
 
-PACKAGE = Path(__file__).resolve().parents[1] / "python/mojolearn"
+PACKAGE = Path(__file__).resolve().parents[1] / "bindings/mojolearn"
 
 
 def connection(monkeypatch, loader, bridge_name="_native_model_selection_bridge"):

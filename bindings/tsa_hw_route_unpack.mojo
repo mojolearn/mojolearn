@@ -151,7 +151,7 @@ def tsa_hw_device_admit(value: PythonObject, context: PythonObject, b: PythonObj
 
 def _tsa_hw_cells_route(device: Int, cpu_table: Bool, expected_vendor: Int, mode_code: Int, cells: PythonObject,
     b: PythonObject, mut owner: DeviceRouteOwner) raises:
-    # `cells` is one connected binding of python/mojolearn/_native_tsa_bridge.py:
+    # `cells` is one connected binding of bindings/mojolearn/_native_tsa_bridge.py:
     # the module (the image pin) and the table key it reported at import, or
     # the text of why it did not load.
     var nk = tsa_keys()

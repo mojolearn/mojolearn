@@ -7,7 +7,7 @@ The L40S proving run of 0.8.67.dev0+4519097d380a failed tests/api/test_digest.py
 passed for device="cpu" (tests/proving/test_proving_digest.py) and for the GPU at 20 trees on 1000 x 8 (feature proof).
 
 For every case below this prints one line per side (model before save, model after the loads, loaded copy, twin) with
-its digest, then the SHA-256 of every field the forest digest steps read (python/mojolearn/_digest_fields.py
+its digest, then the SHA-256 of every field the forest digest steps read (bindings/mojolearn/_digest_fields.py
 `forest_steps`) and of every npz member of the saved file, so one run names the side that moved and the field.
 Testing tool only (AGENTS.md "No Python in the runtime": a test controller); it times nothing.
 

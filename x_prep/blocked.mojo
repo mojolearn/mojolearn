@@ -27,7 +27,7 @@ from checks.numerics import ftz, GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_prep.common import FP, IP, p, ld, st, raw, RUN, run_block, is_nan, ldi
 from x_prep.prims import add, sub, mul, div, zero_to_one, acc_add, _cs_take, _ss_take
 
-#: rows a block unit folds (python/mojolearn/_expansion_prep.py `_XB`)
+#: rows a block unit folds (bindings/mojolearn/_expansion_prep.py `_XB`)
 comptime XB = 2048
 
 #: lane idn-int-prep (2026-10-04), IDENTICAL on every vendor and the host
@@ -57,7 +57,7 @@ comptime CSB1_REG = 8
 #: f_classif, mutual information, the weight check) is staged as this file's
 #: blocked folds (colb_* / csb_*). No kernel changes: the switch is a bit of
 #: `x_prep_idn_fam` (bindings/_mojolearn_x_prep*.mojo) that
-#: python/mojolearn/_expansion_prep.py `_idn_fam` reads, so the device and the
+#: bindings/mojolearn/_expansion_prep.py `_idn_fam` reads, so the device and the
 #: host column stage the same program. BITS: sums, means and variances take
 #: the blocked order for n > XB (counts, minima, maxima unchanged).
 #: -D MOJOLEARN_IDN_STATS_BLOCKED_OFF restores the serial stages.

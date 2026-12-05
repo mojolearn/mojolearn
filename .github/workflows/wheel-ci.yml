@@ -2,7 +2,7 @@
 # does not pretend otherwise.
 #
 # WHAT THIS FILE USED TO DO, AND WHY IT IS DELETED RATHER THAN REPAIRED.
-# It ran `packaging/macos/build_release_wheel.sh` on GitHub's hosted macOS
+# It ran `bindings/macos/build_release_wheel.sh` on GitHub's hosted macOS
 # runner. `gh run list --workflow="Wheel CI" --limit 300` is 127 runs: 124
 # failures and three successes, all three on 2026-08-20, one of which is
 # titled "A green CI run in which all five interpreters had failed". The
@@ -22,7 +22,7 @@
 #
 #   2. Even when it DID compile, it emitted no kernels. Run 32409538916
 #      (2026-08-20) got past the build and was refused by
-#      `packaging/macos/check_gpu_embedded.py` with
+#      `bindings/macos/check_gpu_embedded.py` with
 #      `0 AIR/metallib markers (need >= 10)`. That file's docstring is the
 #      full account: the same commit built on the M4 has 98 markers and on a
 #      hosted runner has 0, `mojo build` exits 0 either way, and TestPyPI
@@ -37,7 +37,7 @@
 # one. There is no third setting.
 #
 # WHERE THE REAL WHEEL IS BUILT AND GATED: the M4, by
-# `packaging/macos/build_release_wheel.sh`, driven from
+# `bindings/macos/build_release_wheel.sh`, driven from
 # `.github/workflows/release-provenance.yml` on the ephemeral self-hosted
 # runner `tools/release_runner.sh` registers. That is the gate that decides
 # whether a wheel ships. This file is not that gate and must never be read as
@@ -55,7 +55,7 @@
 #   * `wheel_ci.py pins` refuses a build script that does not pin BOTH cpu
 #     baselines. Linux pinned neither until 2026-08-31, which is the whole
 #     of the 0.3.0 AVX-512 defect. This is a regression gate on the SOURCE;
-#     the gate on the ARTIFACT is `packaging/linux/isa_baseline_linux.py`
+#     the gate on the ARTIFACT is `bindings/linux/isa_baseline_linux.py`
 #     run against the staged wheel in release-provenance.yml, and the second
 #     job below proves that gate actually fires.
 
@@ -91,7 +91,7 @@ jobs:
           echo "macOS: $(sw_vers -productVersion)"
           echo "arch:  $(uname -m)"
 
-      # No pixi and no Mojo anywhere in this job. `python/setup.py` compiles
+      # No pixi and no Mojo anywhere in this job. `bindings/setup.py` compiles
       # nothing. Standard PEP517 metadata preparation checks the distribution
       # metadata without pretending a native artifact exists.
       # Dropping pixi is what takes this job from a five-minute failure to a
@@ -111,15 +111,15 @@ jobs:
       # only gates in this repository that run on every push.
       # ------------------------------------------------------------------
       - name: Version agreement; CITATION.cff carries no version
-        run: python3 packaging/wheel_ci.py versions .
+        run: python3 bindings/wheel_ci.py versions .
 
       - name: Every build script pins both CPU baselines
-        run: python3 packaging/wheel_ci.py pins .
+        run: python3 bindings/wheel_ci.py pins .
 
       - name: Nothing ships in the package that nothing imports
         run: |
-          python3 packaging/wheel_ci.py inventory \
-            python/mojolearn python/mojolearn_diagnostics.py
+          python3 bindings/wheel_ci.py inventory \
+            bindings/mojolearn bindings/mojolearn_diagnostics.py
 
       # ------------------------------------------------------------------
       # METADATA ONLY. Standard PEP517 preparation does not create a wheel.
@@ -130,8 +130,8 @@ jobs:
       - name: The four files build_release_wheel.sh copies
         run: |
           set -euo pipefail
-          cp LICENSE NOTICE README.md python/
-          cp CITATION.cff python/mojolearn/
+          cp LICENSE NOTICE README.md bindings/
+          cp CITATION.cff bindings/mojolearn/
 
       - name: Prepare and validate PEP517 metadata without native artifacts
         run: |
@@ -152,25 +152,25 @@ jobs:
           assert render(metadata.description) is not None, "README does not render"
           for filename in ("LICENSE", "NOTICE"):
               assert (directory / "licenses" / filename).is_file(), filename
-          assert Path("python/mojolearn/CITATION.cff").is_file()
+          assert Path("bindings/mojolearn/CITATION.cff").is_file()
           print("Validated PEP517 metadata, README and license files; no wheel built")
           PY
 
       - name: A zero-native wheel build is refused before claiming a platform
         run: |
           set -euo pipefail
-          if ( cd python && "$RUNNER_TEMP/pkgvenv/bin/python" -m build --wheel --no-isolation ) \
+          if ( cd bindings && "$RUNNER_TEMP/pkgvenv/bin/python" -m build --wheel --no-isolation ) \
               > "$RUNNER_TEMP/zero-native-wheel.log" 2>&1; then
             echo "::error::a zero-native wheel build unexpectedly succeeded"
             exit 1
           fi
           grep -q 'macOS wheel requires staged native payloads before tagging' \
             "$RUNNER_TEMP/zero-native-wheel.log"
-          test -z "$(find python/dist -name '*.whl' -print 2>/dev/null)"
+          test -z "$(find bindings/dist -name '*.whl' -print 2>/dev/null)"
           echo "No-native build correctly refused; no wheel platform claim made"
 
       - name: macOS artifact metadata gate regression tests
-        run: python3 -m unittest discover -s packaging/macos -p 'test_compatibility.py'
+        run: python3 -m unittest discover -s bindings/macos -p 'test_compatibility.py'
 
       # ------------------------------------------------------------------
       # THE INTERPRETER LOOP, which is the one breadth claim the M4 cannot
@@ -190,7 +190,7 @@ jobs:
       - name: Check the missing-binding fixture on every claimed interpreter
         run: |
           set -euo pipefail
-          export MOJOLEARN_REFUSAL_SOURCE="$PWD/python/mojolearn"
+          export MOJOLEARN_REFUSAL_SOURCE="$PWD/bindings/mojolearn"
           cat > "$RUNNER_TEMP/refusal.py" <<'PY'
           import importlib.util, sys, sysconfig, traceback
           from pathlib import Path
@@ -239,7 +239,7 @@ jobs:
           else:
               raise SystemExit("BAD: fit SUCCEEDED with no extension in the testing fixture")
           PY
-          V=$(sed -n 's/^version = "\(.*\)"$/\1/p' python/pyproject.toml | head -1)
+          V=$(sed -n 's/^version = "\(.*\)"$/\1/p' bindings/pyproject.toml | head -1)
           fails=0
           for py in python3.10 python3.11 python3.12 python3.13 python3.14; do
             if ! command -v "$py" >/dev/null 2>&1; then
@@ -284,7 +284,7 @@ jobs:
             echo "runner cannot build this wheel -- see the header of"
             echo "\`.github/workflows/wheel-ci.yml\`. The wheel that ships is"
             echo "built and gated on the M4 by"
-            echo "\`packaging/macos/build_release_wheel.sh\` through"
+            echo "\`bindings/macos/build_release_wheel.sh\` through"
             echo "\`release-provenance.yml\`. A green run here is NOT a"
             echo "releasable wheel and no artifact from this job may be"
             echo "published."
@@ -293,7 +293,7 @@ jobs:
   # ------------------------------------------------------------------------
   # THE LINUX ISA GATE MUST ACTUALLY FIRE.
   #
-  # `packaging/linux/isa_baseline_linux.py` was written on 2026-08-31, after
+  # `bindings/linux/isa_baseline_linux.py` was written on 2026-08-31, after
   # 0.3.0's AVX-512 defect, and has never been shown to refuse anything. A
   # gate that has only ever been run on binaries that pass is a gate nobody
   # has tested; this repository's own rule is to sabotage the path and watch
@@ -338,12 +338,12 @@ jobs:
           }
 
       - name: The gate PASSES the clean fixture
-        run: python3 packaging/linux/isa_baseline_linux.py /tmp/isa/clean
+        run: python3 bindings/linux/isa_baseline_linux.py /tmp/isa/clean
 
       - name: The gate REFUSES the dirty fixture
         run: |
           set -euo pipefail
-          if python3 packaging/linux/isa_baseline_linux.py /tmp/isa/dirty; then
+          if python3 bindings/linux/isa_baseline_linux.py /tmp/isa/dirty; then
             echo "::error::isa_baseline_linux.py PASSED a binary full of zmm"
             echo "::error::registers. This is the gate that was written after"
             echo "::error::0.3.0 SIGILLed on every host without AVX-512, and it"
@@ -394,7 +394,7 @@ jobs:
             test_linux_build_limits
 
       - name: The wheel inventory test
-        working-directory: packaging/linux
+        working-directory: bindings/linux
         run: python3 -m unittest -v test_release_061_inventory
 
       # Same principle as the ISA job above, and for a defect that cost more:
@@ -409,7 +409,7 @@ jobs:
         run: |
           set -euo pipefail
           work=$(mktemp -d)
-          mkdir -p "$work/tools" "$work/packaging/linux"
+          mkdir -p "$work/tools" "$work/bindings/linux"
           cp tools/test_build_sets_host_reductions.py "$work/tools/"
           cat > "$work/extra.txt" <<'EOF'
           EXTRA=$(awk '$3!="MISSING"{print $3}' "$ARCHBACK" | sort -u)
@@ -417,12 +417,12 @@ jobs:
           awk 'NR==FNR{extra = extra $0 ORS; next}
                {print}
                /^ARCH_SET=/ && !ins {printf "%s", extra; ins = 1}' \
-              "$work/extra.txt" packaging/linux/build_sets.sh \
-              > "$work/packaging/linux/build_sets.sh"
-          grep -q '^EXTRA=' "$work/packaging/linux/build_sets.sh" || {
+              "$work/extra.txt" bindings/linux/build_sets.sh \
+              > "$work/bindings/linux/build_sets.sh"
+          grep -q '^EXTRA=' "$work/bindings/linux/build_sets.sh" || {
             echo "::error::the fixture did not inject a reduction, so this step"
             echo "::error::would prove nothing. The ARCH_SET line moved: find"
-            echo "::error::it in packaging/linux/build_sets.sh and fix the anchor."
+            echo "::error::it in bindings/linux/build_sets.sh and fix the anchor."
             exit 1
           }
           if (cd "$work" && python3 -m unittest tools.test_build_sets_host_reductions); then

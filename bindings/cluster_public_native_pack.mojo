@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # PACK part and operator of the x_cluster query door: the x_cluster
 # estimators' inference methods, one native call each
-# (python/mojolearn/_expansion_cluster.py): `_CentersMixin.predict`,
+# (bindings/mojolearn/_expansion_cluster.py): `_CentersMixin.predict`,
 # `transform` and `score` (MiniBatchKMeans, BisectingKMeans), MeanShift
 # `predict`, BisectingKMeans `predict` (the bisection tree descent) and
 # AffinityPropagation `predict`. The shell hands over the binding `_bind`

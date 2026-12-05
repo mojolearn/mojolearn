@@ -49,7 +49,7 @@ layout (DIR/<wnid>/<file>.JPEG; the class index is the wnid's position in sorted
 weights use). Only the metric value is recorded (accuracy.value, with the slice's file-list sha256): the
 images stay on the box and never enter the repository or the wheel. torchvision's own published top-1
 (the weights' meta) is recorded beside it as source.published_top1. tools/model_catalog.py builds
-python/mojolearn/models/catalog.json from these JSON files.
+bindings/mojolearn/models/catalog.json from these JSON files.
 
 Box needs: torch, torchvision, transformers (SmolLM2), onnxruntime (the ONNX reference), onnx (to
 convert a model-zoo file below opset 13: onnx.version_converter.convert_version(model, 13), saved beside
@@ -69,7 +69,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-_PACKAGE_EVIDENCE = ROOT / "python/mojolearn/tests/_package_evidence.py"
+_PACKAGE_EVIDENCE = ROOT / "bindings/mojolearn/tests/_package_evidence.py"
 SCHEMA = "mojolearn-real-model/1"
 _MB = 1024.0 * 1024.0
 ONNX_ZOO = "https://github.com/onnx/models/raw/main/validated/vision/classification"
@@ -726,7 +726,7 @@ def main(argv=None):
             # packages. Re-enter before importing mojolearn or loading models.
             os.execv(sys.executable, [sys.executable, "-I", str(Path(__file__).resolve()), *argv])
     else:
-        repo_python = str(ROOT / "python")
+        repo_python = str(ROOT / "bindings")
         sys.path.insert(0, repo_python)
         os.environ["PYTHONPATH"] = repo_python + (
             os.pathsep + os.environ["PYTHONPATH"] if os.environ.get("PYTHONPATH") else "")

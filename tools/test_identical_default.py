@@ -15,7 +15,7 @@ class IdenticalDefaultTests(unittest.TestCase):
         # mojolearn/__init__.py, which is what "no native module is loaded"
         # requires; loaded as a standalone file the import failed on every
         # Python (found 2026-09-23 on the 3.10/3.11 pod, 3 tests red).
-        package_dir = Path(__file__).resolve().parents[1] / 'python/mojolearn'
+        package_dir = Path(__file__).resolve().parents[1] / 'bindings/mojolearn'
         package = types.ModuleType('mojolearn')
         package.__path__ = [str(package_dir)]
         self._modules = patch.dict(sys.modules, {'mojolearn': package})

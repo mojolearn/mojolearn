@@ -722,7 +722,7 @@ def classical_graph_normalization_binding() raises -> PythonObject:
     # TOMBSTONE: MOJOLEARN_C43_RESIDENT_NORMALIZATION (unmeasured opt-in arm, owner expdel2-05-base; non-owner sites) deleted 2026-11-15 by lane/expdel2-10-cluster; code recoverable at f379abdf05.
     # Restore: git apply experiments/removed/MOJOLEARN_C43_RESIDENT_NORMALIZATION.expdel2-10-cluster.patch; record in docs/TOMBSTONES.md.
     # The arm is gone: the flag reads 0, as the default did. Its readers
-    # (python/mojolearn/_expansion_neighbors.py, bindings/neighbors_semi_native_door.mojo) are other lanes' files.
+    # (bindings/mojolearn/_expansion_neighbors.py, bindings/neighbors_semi_native_door.mojo) are other lanes' files.
     return PythonObject(0)
 
 

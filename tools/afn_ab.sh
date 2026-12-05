@@ -54,7 +54,7 @@
 #   AFN_QUALITY_TOOL=1     0 skips tools/neural_fast_quality.py (the output judge always runs)
 #   AFN_REL_TOL=1e-4 AFN_LOSS_TOL=1e-3   the output judge's tolerances (tools/afn_ab.py)
 #   AFN_READY_SECONDS=1800 AFN_ROUND_SECONDS=1800   the driver's waits
-#   AFN_FAST_DIR=python/mojolearn AFN_IDENTICAL_DIR=python/mojolearn/identical
+#   AFN_FAST_DIR=bindings/mojolearn AFN_IDENTICAL_DIR=bindings/mojolearn/identical
 #                          where a FAST / IDENTICAL .so is installed
 #   MOJOLEARN_COMPILE_JOBS passed through to the build scripts
 #
@@ -114,8 +114,8 @@ if [ "$SPEC_A" = "$SPEC_B" ]; then usage "arm A and arm B are the same build ('$
 here=$(cd "$(dirname "$0")/.." && pwd); cd "$here"
 script=bindings/build_$BIND.sh
 [ -f "$script" ] || usage "$script is missing"
-FAST_DIR=${AFN_FAST_DIR:-python/mojolearn}
-IDENT_DIR=${AFN_IDENTICAL_DIR:-python/mojolearn/identical}
+FAST_DIR=${AFN_FAST_DIR:-bindings/mojolearn}
+IDENT_DIR=${AFN_IDENTICAL_DIR:-bindings/mojolearn/identical}
 SO_NAME=_mojolearn_$BIND.so
 head=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)
 
@@ -182,7 +182,7 @@ race_once() {  # $1 arm, $2 spec, $3 rep
   local arm=$1 spec=$2 rep=$3 mode defs rarm d rc=0 line m st q
   mode=$(arm_mode "$spec"); defs=$(arm_defs "$spec"); rarm=$(race_arm "$spec")
   d=$OUT/$arm-$rep; rm -rf "$d"; mkdir -p "$d"
-  env MOJOLEARN_NUMERIC_MODE=$mode MOJOLEARN_BENCH_INSTALLED=0 PYTHONPATH="$here/python" \
+  env MOJOLEARN_NUMERIC_MODE=$mode MOJOLEARN_BENCH_INSTALLED=0 PYTHONPATH="$here/bindings" \
     MOJOLEARN_REPO_COMMIT=$head \
     $( [ "$LANE" = custom ] && echo "$VP tools/afn_custom_time.py --binding $BIND --rounds $ROUNDS --out $d/res --arm $rarm" \
        || echo "$VP tools/bench_board_neural.py race --lane $LANE --shape $SHAPE --arms $rarm --rounds $ROUNDS --out $d/res --work $d/work --ours-python $VP --keep-outputs --ready-seconds ${AFN_READY_SECONDS:-1800} --warmup-seconds ${AFN_ROUND_SECONDS:-1800} --round-seconds ${AFN_ROUND_SECONDS:-1800}" ) \
@@ -220,7 +220,7 @@ nfq() {  # $1 arm, $2 spec, rest: subcommand args; runs with that arm installed
   local arm=$1 spec=$2 mode rc=0; shift 2
   mode=$(arm_mode "$spec")
   install_arm "$arm" "$spec"
-  env MOJOLEARN_NUMERIC_MODE=$mode PYTHONPATH="$here/python" MOJOLEARN_NFQ_PACKAGE_DIR="$here/python" \
+  env MOJOLEARN_NUMERIC_MODE=$mode PYTHONPATH="$here/bindings" MOJOLEARN_NFQ_PACKAGE_DIR="$here/python" \
     "$VP" tools/neural_fast_quality.py "$@" --mode "$mode" > "$Q/$arm.txt" 2>&1 || rc=$?
   if [ "$rc" != 0 ]; then
     { echo "AFN-QUALITY-TOOL $TAG arm=$arm cmd=$1 rc=$rc status=FAILED"

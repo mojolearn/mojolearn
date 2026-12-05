@@ -9,7 +9,7 @@ the survival family's rows (lanes survival-2 and survival-3), which this family 
 host family builder takes `bindings/build_<family>_host.sh`, and host_surface reads `_surface_<lane>.py` and the
 lazy names `_expansion_<lane>.py`. So these are new family-owned files (no existing file changed):
 `bindings/_mojolearn_x_seqmc.mojo`, `bindings/_mojolearn_x_seqmc_host.mojo`, `bindings/build_x_seqmc.sh`,
-`bindings/build_x_seqmc_host.sh`, `python/mojolearn/_surface_seqmc.py`, `python/mojolearn/_expansion_seqmc.py`.
+`bindings/build_x_seqmc_host.sh`, `bindings/mojolearn/_surface_seqmc.py`, `bindings/mojolearn/_expansion_seqmc.py`.
 
 ## 1. Bindings and groups
 
@@ -31,13 +31,13 @@ lazy names `_expansion_<lane>.py`. So these are new family-owned files (no exist
   `("identical", "_mojolearn_native_seqmc", "cuda"): 13, ("identical", "_mojolearn_native_seqmc", "hip"): 13,`
   `("fast", "_mojolearn_native_seqmc", "cuda"): 11, ("fast", "_mojolearn_native_seqmc", "hip"): 11,`
 - `tools/bench_board_families.py`: `_SEQMC = "_mojolearn_x_seqmc"` if the board lists families by binding.
-- `python/mojolearn/host_surface.py` `EXPANSION_LANES`: add `"seqmc"` (fragment `_surface_seqmc.py`), then
-  regenerate `python/mojolearn/_host_routes.py` with `python3 tools/host_routes_table.py --write` (it adds
+- `bindings/mojolearn/host_surface.py` `EXPANSION_LANES`: add `"seqmc"` (fragment `_surface_seqmc.py`), then
+  regenerate `bindings/mojolearn/_host_routes.py` with `python3 tools/host_routes_table.py --write` (it adds
   `_mojolearn_x_seqmc` to the routed GPU lists and `'_mojolearn_x_seqmc': '_mojolearn_x_seqmc_host'` to both route
   maps) and `SUPPORT_MATRIX.md`'s row if it is generated:
   `| x_seqmc | _mojolearn_x_seqmc_host.so | _mojolearn_x_seqmc | fn-seqmc-hmm-categorical, fn-seqmc-hmm-gaussian, fn-seqmc-pf-bootstrap, fn-seqmc-pf-auxiliary | no | tools/identity_break.py (cpu-identity-gate.yml) | yes |`
 
-## 2. Public names (`python/mojolearn/__init__.py`)
+## 2. Public names (`bindings/mojolearn/__init__.py`)
 
 - `_LAZY_NAMES`: `"CategoricalHMM": "._expansion_seqmc", "GaussianHMM": "._expansion_seqmc",
   "ParticleFilter": "._expansion_seqmc", "LinearGauss": "._expansion_seqmc", "MVLinearGauss": "._expansion_seqmc",
@@ -97,7 +97,7 @@ read with the adapter's own layout), every column together. The seqmc bindings' 
 
 ## Coverage round (2026-12-01)
 
-Lane cov-nf-a. Eleven arms on bodies that had none (k_bwd, k_stats, k_map, the Gaussian emission, the Dirichlet M-step, k_centered, and in k_pf the move, the two observation densities, the resampling decision and the variance). Digest: CategoricalHMM, GaussianHMM (python/mojolearn/_digest_rows_seqmc.py) and ParticleFilter gain `digest_` and `training_digest_` (the two shared properties of `_mode.CheckMixin`, without its `check`: neither declares a device twin). The three are top-level names of the walked group "other": generic-digest-other now digests them (bits change on that lane). The four seqmc lanes gain the digest in their parts (read before and after the answer calls; a moved digest fails the cell).
+Lane cov-nf-a. Eleven arms on bodies that had none (k_bwd, k_stats, k_map, the Gaussian emission, the Dirichlet M-step, k_centered, and in k_pf the move, the two observation densities, the resampling decision and the variance). Digest: CategoricalHMM, GaussianHMM (bindings/mojolearn/_digest_rows_seqmc.py) and ParticleFilter gain `digest_` and `training_digest_` (the two shared properties of `_mode.CheckMixin`, without its `check`: neither declares a device twin). The three are top-level names of the walked group "other": generic-digest-other now digests them (bits change on that lane). The four seqmc lanes gain the digest in their parts (read before and after the answer calls; a moved digest fails the cell).
 
 ### tools/identity_lanes/coverage_sabotage.tsv
 

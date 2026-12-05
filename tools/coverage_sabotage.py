@@ -86,7 +86,7 @@ still applies every rule above, the infrastructure exclusions included.
 """
 from __future__ import annotations
 
-# No arms for the adapters: the Torch and MAX adapters (adapters/, python/mojolearn/adapters/, the
+# No arms for the adapters: the Torch and MAX adapters (adapters/, bindings/mojolearn/adapters/, the
 # wheels' _adapters/) are the SAME API in another format: front-ends over the kernels the Python API
 # calls, computing nothing of their own. They get NO identity lanes, NO verifier rows and NO
 # sabotage arms (Andrew, 2026-10-24; AGENTS.md "Framework adapters are the same API in another

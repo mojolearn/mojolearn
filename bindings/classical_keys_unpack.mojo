@@ -202,7 +202,7 @@ struct ClassicalKeys(Defaultable, Movable):
     var k_family_linalg_native_call: PythonObject
     var k_family_parallel_native_call: PythonObject
     # The shared host owner's namespace (`vars(<_mojolearn_tokenizer_host>)`), the one table every door is read
-    # from: an empty dict until python/mojolearn/_native_classical_bridge.py `connect_doors` hands it over, once
+    # from: an empty dict until bindings/mojolearn/_native_classical_bridge.py `connect_doors` hands it over, once
     # per process (operation "door_sets"). Not a name key: an interface table fixed for the process, held here so
     # a door read stays one dictionary read with no slot fetch of its own.
     var door_table: PythonObject

@@ -102,7 +102,7 @@ def test_disabled_candidate_starts_no_own_or_opponent_worker(monkeypatch, tmp_pa
 
 @pytest.mark.parametrize("mode", ["identical", "fast"])
 def test_generic_aliases_preserve_identical_and_select_native_fast(monkeypatch, mode):
-    source = (HERE.parent / "python/mojolearn/linalg.py").read_text()
+    source = (HERE.parent / "bindings/mojolearn/linalg.py").read_text()
     package = types.ModuleType("bf16_alias_fixture")
     package.__path__ = []
     impl = types.ModuleType("bf16_alias_fixture._linalg_impl")

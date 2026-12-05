@@ -39,7 +39,7 @@ sigmoid for Logloss/CrossEntropy is numpy's float64 `exp` ON THE HOST
 (ensemble.py `predict_proba`). A proba-only divergence is therefore a
 host-libm finding, not a device one; the two hashes keep those apart.
 
-usage: PYTHONPATH=python python3 tools/e2_matrix_fit.py <out_dir> [--only SUBSTR]
+usage: PYTHONPATH=bindings python3 tools/e2_matrix_fit.py <out_dir> [--only SUBSTR]
        (internal) ... --cell NAME <out_dir>
 """
 
@@ -545,7 +545,7 @@ def run_cell(name, out_dir):
 def _numeric_mode():
     """What the package LOADED ('fast' | 'identical'), read back from the
     gbdt binary's compile-time answer -- the mode is a build define now
-    (MOJOLEARN_NUMERIC_MODE=identical selects python/mojolearn/identical/)."""
+    (MOJOLEARN_NUMERIC_MODE=identical selects bindings/mojolearn/identical/)."""
     import mojolearn
     return mojolearn.numeric_mode()
 

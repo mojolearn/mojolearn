@@ -119,7 +119,7 @@ def test_unavailable_facts_write_null_and_a_reason_and_never_refuse(clean_env, t
     clean_env.setattr(ib, "_run_command", fake_commands({}))      # no nvidia-smi, no mojo, nothing
     clean_env.setattr(ib.platform, "system", lambda: "Linux")
     clean_env.setattr(ib, "box_identity", lambda: dict(provider=None, id=None, source="no provider variable"))
-    static = ib.run_facts_static("cuda", str(tmp_path / "python" / "mojolearn"))
+    static = ib.run_facts_static("cuda", str(tmp_path / "bindings" / "mojolearn"))
     run = ib.run_block(static, {}, 1_800_000_000.0, now=1_800_000_001.0)
     assert run["device"]["model"] is None and "not on PATH" in run["unavailable"]["device.model"]
     assert run["driver"]["nvidia_driver"] is None and run["unavailable"]["driver.nvidia_driver"]

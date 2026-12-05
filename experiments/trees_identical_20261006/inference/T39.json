@@ -20,7 +20,7 @@
         "ensemble/forest_auxiliary_units.mojo",
         "ensemble/forest_auxiliary_device.mojo",
         "xtrees/api.mojo:forest_auxiliary_binding",
-        "python/mojolearn/_forest_protocol.py:ForestProtocol"
+        "bindings/mojolearn/_forest_protocol.py:ForestProtocol"
       ],
       "default": false,
       "status": "NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY NOT VERIFIED — NOT MEASURED",
@@ -89,7 +89,7 @@
     "ensemble/forest_auxiliary_units.mojo",
     "ensemble/forest_auxiliary_device.mojo",
     "xtrees/api.mojo:forest_auxiliary_binding",
-    "python/mojolearn/_forest_protocol.py:ForestProtocol"
+    "bindings/mojolearn/_forest_protocol.py:ForestProtocol"
   ],
   "supported_estimators": [
     "RF",

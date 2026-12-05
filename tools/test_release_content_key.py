@@ -27,7 +27,7 @@ FAM = RF.Families(dict(
     schema=RF.SCHEMA,
     families={"shared": ["_mojolearn"], "linear": ["_mojolearn_linear", "_mojolearn_ridge"], "trees": ["_mojolearn_trees"]},
     lanes={"lin-a": "linear", "tree-a": "trees", "both": ["linear", "trees"], "unknown": "shared"},
-    python=dict(root="python/mojolearn", rules=[["linear_*.py", "linear"], ["trees_*.py", "trees"],
+    python=dict(root="bindings/mojolearn", rules=[["linear_*.py", "linear"], ["trees_*.py", "trees"],
                                                  ["_verify*.py", "-"], ["*", "shared"]])))
 LANES = ["lin-a", "tree-a", "both", "unknown"]
 

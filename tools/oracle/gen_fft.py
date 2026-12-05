@@ -14,7 +14,7 @@ The fixture's words are the door's (bindings/x_fft_door.mojo, whose typed decisi
 `op` the door's operation (FFT_DOOR_IFFT ...); REAL 1 when the input is real (a complex transform of a real array
 runs as a real pass, numpy's promotion), 0 when it is (re, im) pairs; RANK and DIM0 .. the input's logical shape;
 AXIS, HAS_N, N for the one-axis transforms; HAS_S, S_COUNT, S0 .., HAS_AXES, AXES_COUNT, AX0 .. for the n-axis ones
-and the shifts (the public 2-D forms pass axes (-2, -1), as python/mojolearn/fft.py does); NORM 0 backward,
+and the shifts (the public 2-D forms pass axes (-2, -1), as bindings/mojolearn/fft.py does); NORM 0 backward,
 1 ortho, 2 forward; N and the float D for fftfreq / rfftfreq. `items` is the input's logical element count. The one
 input slot holds the float32 words (complex: interleaved pairs), the one output slot numpy's result (complex:
 interleaved float64 pairs).

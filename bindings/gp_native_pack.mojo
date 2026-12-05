@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# The compiled owner of GaussianProcessRegressor/Classifier public methods and the parallel_gaussian_process functions (python/mojolearn/_gp_impl.py, _gpc_impl.py, parallel_gaussian_process.py): one native call per public method,
+# The compiled owner of GaussianProcessRegressor/Classifier public methods and the parallel_gaussian_process functions (bindings/mojolearn/_gp_impl.py, _gpc_impl.py, parallel_gaussian_process.py): one native call per public method,
 # reached from bindings/family_native.mojo for every `family_gp_*` operation.
 # The regressor's operations are bindings/gp_regressor_native_door.mojo's, the
 # classifier's bindings/gp_classifier_native_door.mojo's.

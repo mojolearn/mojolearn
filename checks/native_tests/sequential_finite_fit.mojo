@@ -60,7 +60,7 @@ comptime L_TRAPEZOID_SCAN = 44
 comptime L_LM_HEAD = 45
 comptime L_BATCH_NORM = 46
 
-#: the recipe's fit (python/mojolearn/_verify_recipe.py _seq): rows, test rows, epochs, batch, lr
+#: the recipe's fit (bindings/mojolearn/_verify_recipe.py _seq): rows, test rows, epochs, batch, lr
 comptime _ROWS = 32
 comptime _TEST = 16
 comptime _EPOCHS = 2

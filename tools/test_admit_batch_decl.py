@@ -17,7 +17,7 @@ import admit_batch_decl as B  # noqa: E402
 
 
 def _load_vref():
-    spec = importlib.util.spec_from_file_location("vref_under_test", ROOT / "python/mojolearn/_verify_reference.py")
+    spec = importlib.util.spec_from_file_location("vref_under_test", ROOT / "bindings/mojolearn/_verify_reference.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod

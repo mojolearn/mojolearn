@@ -851,7 +851,7 @@
         "glm/estimator.mojo",
         "bindings/_mojolearn_estimators.mojo",
         "bindings/_mojolearn_estimators_host.mojo",
-        "python/mojolearn/linear_model.py",
+        "bindings/mojolearn/linear_model.py",
         "x_decomp/device.mojo"
       ],
       "lane": "I.C",
@@ -1111,7 +1111,7 @@
         "x_prep/units.mojo",
         "bindings/_mojolearn_x_prep.mojo",
         "bindings/_mojolearn_x_prep_host.mojo",
-        "python/mojolearn/_expansion_prep.py",
+        "bindings/mojolearn/_expansion_prep.py",
         "experiments/classical_identical_ideas/metric_workloads.py"
       ],
       "lane": "I.C",
@@ -2535,7 +2535,7 @@
         "source_files_present": true
       },
       "implementation_paths": [
-        "python/mojolearn/_expansion_prep.py",
+        "bindings/mojolearn/_expansion_prep.py",
         "x_prep/prims.mojo",
         "x_prep/units.mojo",
         "bindings/_mojolearn_x_prep.mojo",
@@ -2659,8 +2659,8 @@
         "source_files_present": true
       },
       "implementation_paths": [
-        "python/mojolearn/_expansion_metrics.py",
-        "python/mojolearn/_metrics_impl.py",
+        "bindings/mojolearn/_expansion_metrics.py",
+        "bindings/mojolearn/_metrics_impl.py",
         "x_metrics/regression.mojo",
         "x_metrics/plan.mojo",
         "x_metrics/units.mojo",
@@ -2775,8 +2775,8 @@
         "source_files_present": true
       },
       "implementation_paths": [
-        "python/mojolearn/_expansion_metrics.py",
-        "python/mojolearn/_metrics_impl.py",
+        "bindings/mojolearn/_expansion_metrics.py",
+        "bindings/mojolearn/_metrics_impl.py",
         "x_metrics/ranking.mojo",
         "x_metrics/plan.mojo",
         "x_metrics/units.mojo",
@@ -2900,7 +2900,7 @@
       "implementation_paths": [
         "resample/gather_fast.mojo",
         "resample/estimator.mojo",
-        "python/mojolearn/resample.py"
+        "bindings/mojolearn/resample.py"
       ],
       "lane": "I.C",
       "mode": "identical",
@@ -3434,7 +3434,7 @@
         "x_linear/ops.mojo",
         "x_linear/ridge.mojo",
         "x_linear/ridge_grid.mojo",
-        "python/mojolearn/_expansion_linear.py"
+        "bindings/mojolearn/_expansion_linear.py"
       ],
       "lane": "I.C",
       "mode": "identical",
@@ -3450,7 +3450,7 @@
         "x_decomp repeated LU/triangular solve callers",
         "_ridge_solve_best",
         "t_ridge_solve_best",
-        "python/mojolearn/_expansion_linear.py::_ridge_run",
+        "bindings/mojolearn/_expansion_linear.py::_ridge_run",
         "RidgeClassifier.fit",
         "RidgeCV refit"
       ],
@@ -9457,7 +9457,7 @@
         "x_neighbors/lp_knn.mojo",
         "x_neighbors/iter_device.mojo",
         "x_neighbors/iter_host.mojo",
-        "python/mojolearn/_expansion_neighbors.py",
+        "bindings/mojolearn/_expansion_neighbors.py",
         "x_neighbors/classical_graph.mojo",
         "bindings/_mojolearn_x_neighbors.mojo",
         "bindings/_mojolearn_x_neighbors_host.mojo"
@@ -10226,7 +10226,7 @@
       "implementation_paths": [
         "x_prep/prims.mojo",
         "x_prep/host/program.mojo",
-        "python/mojolearn/_expansion_prep.py",
+        "bindings/mojolearn/_expansion_prep.py",
         "bindings/_mojolearn_x_prep.mojo",
         "bindings/_mojolearn_x_prep_host.mojo"
       ],
@@ -10480,7 +10480,7 @@
         "core/classical_identical_controls/shared_controls.mojo",
         "bindings/_mojolearn_x_prep.mojo",
         "bindings/_mojolearn_x_prep_host.mojo",
-        "python/mojolearn/_expansion_prep.py",
+        "bindings/mojolearn/_expansion_prep.py",
         "experiments/classical_identical_ideas/metric_workloads.py",
         "naive_bayes/da.mojo"
       ],
@@ -19122,7 +19122,7 @@
         "ensemble/host/rf_oracle.mojo",
         "bindings/_mojolearn_rf.mojo",
         "bindings/_mojolearn_rf_host.mojo",
-        "python/mojolearn/randomforest.py",
+        "bindings/mojolearn/randomforest.py",
         "xtrees/exact_oob_sum.mojo"
       ],
       "lane": "I.T",
@@ -19139,7 +19139,7 @@
         "ensemble/host/rf_oracle.mojo",
         "bindings/_mojolearn_rf.mojo",
         "bindings/_mojolearn_rf_host.mojo",
-        "python/mojolearn/randomforest.py",
+        "bindings/mojolearn/randomforest.py",
         "xtrees/exact_oob_sum.mojo"
       ],
       "qualification": {
@@ -21570,7 +21570,7 @@
         "xtrees/ops_device_boost.mojo",
         "xtrees/ops.mojo",
         "xtrees/api.mojo",
-        "python/mojolearn/_expansion_trees.py"
+        "bindings/mojolearn/_expansion_trees.py"
       ],
       "lane": "I.T",
       "mode": "identical",
@@ -21584,7 +21584,7 @@
         "xtrees/ops_device_boost.mojo",
         "xtrees/ops.mojo",
         "xtrees/api.mojo",
-        "python/mojolearn/_expansion_trees.py"
+        "bindings/mojolearn/_expansion_trees.py"
       ],
       "qualification": {
         "acceptance": "pending",
@@ -22081,7 +22081,7 @@
       "implementation_paths": [
         "ensemble/forest_inference.mojo",
         "ensemble/forest_inference_model.mojo",
-        "python/mojolearn/_forest_protocol.py"
+        "bindings/mojolearn/_forest_protocol.py"
       ],
       "lane": "I.T",
       "mode": "identical",
@@ -22091,7 +22091,7 @@
       "production_callers": [
         "ensemble/forest_inference.mojo:launch_forest_inference",
         "ensemble/forest_inference_model.mojo:ResidentForest.predict_into",
-        "python/mojolearn/_forest_protocol.py"
+        "bindings/mojolearn/_forest_protocol.py"
       ],
       "qualification": {
         "acceptance": "pending",
@@ -22228,7 +22228,7 @@
       "implementation_paths": [
         "ensemble/forest_inference.mojo",
         "ensemble/forest_inference_model.mojo",
-        "python/mojolearn/_forest_protocol.py"
+        "bindings/mojolearn/_forest_protocol.py"
       ],
       "lane": "I.T",
       "mode": "identical",
@@ -22238,7 +22238,7 @@
       "production_callers": [
         "ensemble/forest_inference.mojo:launch_forest_inference",
         "ensemble/forest_inference_model.mojo:ResidentForest.predict_into",
-        "python/mojolearn/_forest_protocol.py"
+        "bindings/mojolearn/_forest_protocol.py"
       ],
       "qualification": {
         "acceptance": "pending",
@@ -22376,7 +22376,7 @@
       "implementation_paths": [
         "ensemble/forest_inference.mojo",
         "ensemble/forest_inference_model.mojo",
-        "python/mojolearn/_forest_protocol.py"
+        "bindings/mojolearn/_forest_protocol.py"
       ],
       "lane": "I.T",
       "mode": "identical",
@@ -22386,7 +22386,7 @@
       "production_callers": [
         "ensemble/forest_inference.mojo:launch_forest_inference",
         "ensemble/forest_inference_model.mojo:ResidentForest.predict_into",
-        "python/mojolearn/_forest_protocol.py"
+        "bindings/mojolearn/_forest_protocol.py"
       ],
       "qualification": {
         "acceptance": "pending",
@@ -22881,7 +22881,7 @@
       "implementation_paths": [
         "ensemble/forest_inference.mojo",
         "ensemble/forest_inference_model.mojo",
-        "python/mojolearn/_forest_protocol.py",
+        "bindings/mojolearn/_forest_protocol.py",
         "core/forest_experiments.mojo",
         "ensemble/forest_host_predict.mojo",
         "ensemble/forest_host_groves.mojo"
@@ -22894,7 +22894,7 @@
       "production_callers": [
         "ensemble/forest_inference.mojo:launch_forest_inference",
         "ensemble/forest_inference_model.mojo:ResidentForest.predict_into",
-        "python/mojolearn/_forest_protocol.py",
+        "bindings/mojolearn/_forest_protocol.py",
         "core/forest_experiments.mojo:forest_chunk_sum",
         "ensemble/forest_host_predict.mojo",
         "ensemble/forest_host_groves.mojo"
@@ -23399,7 +23399,7 @@
       "implementation_paths": [
         "ensemble/forest_inference.mojo",
         "ensemble/forest_inference_model.mojo",
-        "python/mojolearn/_forest_protocol.py"
+        "bindings/mojolearn/_forest_protocol.py"
       ],
       "lane": "I.T",
       "mode": "identical",
@@ -23409,7 +23409,7 @@
       "production_callers": [
         "ensemble/forest_inference.mojo:launch_forest_inference",
         "ensemble/forest_inference_model.mojo:ResidentForest.predict_into",
-        "python/mojolearn/_forest_protocol.py"
+        "bindings/mojolearn/_forest_protocol.py"
       ],
       "qualification": {
         "acceptance": "pending",
@@ -24147,7 +24147,7 @@
       "implementation_paths": [
         "ensemble/forest_inference.mojo",
         "ensemble/forest_inference_model.mojo",
-        "python/mojolearn/_forest_protocol.py"
+        "bindings/mojolearn/_forest_protocol.py"
       ],
       "lane": "I.T",
       "mode": "identical",
@@ -24157,7 +24157,7 @@
       "production_callers": [
         "ensemble/forest_inference.mojo:launch_forest_inference",
         "ensemble/forest_inference_model.mojo:ResidentForest.predict_into",
-        "python/mojolearn/_forest_protocol.py"
+        "bindings/mojolearn/_forest_protocol.py"
       ],
       "qualification": {
         "acceptance": "pending",
@@ -24652,7 +24652,7 @@
       "implementation_paths": [
         "ensemble/forest_inference.mojo",
         "ensemble/forest_inference_model.mojo",
-        "python/mojolearn/_forest_protocol.py"
+        "bindings/mojolearn/_forest_protocol.py"
       ],
       "lane": "I.T",
       "mode": "identical",
@@ -24662,7 +24662,7 @@
       "production_callers": [
         "ensemble/forest_inference.mojo:launch_forest_inference",
         "ensemble/forest_inference_model.mojo:ResidentForest.predict_into",
-        "python/mojolearn/_forest_protocol.py"
+        "bindings/mojolearn/_forest_protocol.py"
       ],
       "qualification": {
         "acceptance": "pending",
@@ -24803,7 +24803,7 @@
       "implementation_paths": [
         "ensemble/forest_inference.mojo",
         "ensemble/forest_inference_model.mojo",
-        "python/mojolearn/_forest_protocol.py",
+        "bindings/mojolearn/_forest_protocol.py",
         "bindings/forest_inference_binding.mojo"
       ],
       "lane": "I.T",
@@ -24814,7 +24814,7 @@
       "production_callers": [
         "ensemble/forest_inference.mojo:launch_forest_inference",
         "ensemble/forest_inference_model.mojo:ResidentForest.predict_into",
-        "python/mojolearn/_forest_protocol.py",
+        "bindings/mojolearn/_forest_protocol.py",
         "bindings/forest_inference_binding.mojo:forest_identical_fused_labels_binding"
       ],
       "qualification": {
@@ -25023,7 +25023,7 @@
         "ensemble/forest_auxiliary_units.mojo",
         "ensemble/forest_auxiliary_device.mojo",
         "xtrees/api.mojo",
-        "python/mojolearn/_forest_protocol.py"
+        "bindings/mojolearn/_forest_protocol.py"
       ],
       "lane": "I.T",
       "mode": "identical",
@@ -25034,7 +25034,7 @@
         "ensemble/forest_auxiliary_units.mojo",
         "ensemble/forest_auxiliary_device.mojo",
         "xtrees/api.mojo:forest_auxiliary_binding",
-        "python/mojolearn/_forest_protocol.py:ForestProtocol"
+        "bindings/mojolearn/_forest_protocol.py:ForestProtocol"
       ],
       "qualification": {
         "acceptance": "pending",
@@ -25133,7 +25133,7 @@
       "implementation_paths": [
         "isolation_forest/impl/isolation_forest.mojo",
         "isolation_forest/estimator.mojo",
-        "python/mojolearn/_iforest_impl.py",
+        "bindings/mojolearn/_iforest_impl.py",
         "isolation_forest/impl/isolation_tree_builder.mojo"
       ],
       "lane": "I.T",
@@ -25144,7 +25144,7 @@
       "production_callers": [
         "isolation_forest/impl/isolation_forest.mojo:IsolationForest.fit",
         "isolation_forest/estimator.mojo",
-        "python/mojolearn/_iforest_impl.py",
+        "bindings/mojolearn/_iforest_impl.py",
         "isolation_forest/impl/isolation_tree_builder.mojo:IF_FAST_ROWMAJOR"
       ],
       "qualification": {
@@ -25246,7 +25246,7 @@
       "implementation_paths": [
         "isolation_forest/impl/isolation_forest.mojo",
         "isolation_forest/estimator.mojo",
-        "python/mojolearn/_iforest_impl.py"
+        "bindings/mojolearn/_iforest_impl.py"
       ],
       "lane": "I.T",
       "mode": "identical",
@@ -25256,7 +25256,7 @@
       "production_callers": [
         "isolation_forest/impl/isolation_forest.mojo:IsolationForest.fit",
         "isolation_forest/estimator.mojo",
-        "python/mojolearn/_iforest_impl.py"
+        "bindings/mojolearn/_iforest_impl.py"
       ],
       "qualification": {
         "acceptance": "pending",
@@ -25357,7 +25357,7 @@
       "implementation_paths": [
         "isolation_forest/impl/isolation_forest.mojo",
         "isolation_forest/estimator.mojo",
-        "python/mojolearn/_iforest_impl.py",
+        "bindings/mojolearn/_iforest_impl.py",
         "isolation_forest/impl/isolation_tree_builder.mojo"
       ],
       "lane": "I.T",
@@ -25368,7 +25368,7 @@
       "production_callers": [
         "isolation_forest/impl/isolation_forest.mojo:IsolationForest.fit",
         "isolation_forest/estimator.mojo",
-        "python/mojolearn/_iforest_impl.py",
+        "bindings/mojolearn/_iforest_impl.py",
         "isolation_forest/impl/isolation_tree_builder.mojo:if_correction_table_kernel"
       ],
       "qualification": {
@@ -25468,7 +25468,7 @@
       "implementation_paths": [
         "isolation_forest/impl/isolation_forest.mojo",
         "isolation_forest/estimator.mojo",
-        "python/mojolearn/_iforest_impl.py"
+        "bindings/mojolearn/_iforest_impl.py"
       ],
       "lane": "I.T",
       "mode": "identical",
@@ -25478,7 +25478,7 @@
       "production_callers": [
         "isolation_forest/impl/isolation_forest.mojo:IsolationForest.fit",
         "isolation_forest/estimator.mojo",
-        "python/mojolearn/_iforest_impl.py",
+        "bindings/mojolearn/_iforest_impl.py",
         "isolation_forest/impl/isolation_forest.mojo:contamination_offset"
       ],
       "qualification": {
@@ -25613,7 +25613,7 @@
         "xtrees/shap_host.mojo",
         "xtrees/shap_device.mojo",
         "xtrees/api.mojo",
-        "python/mojolearn/_expansion_trees.py"
+        "bindings/mojolearn/_expansion_trees.py"
       ],
       "lane": "I.T",
       "mode": "identical",
@@ -25625,7 +25625,7 @@
         "xtrees/shap_host.mojo",
         "xtrees/shap_device.mojo",
         "xtrees/api.mojo",
-        "python/mojolearn/_expansion_trees.py:TreeExplainer"
+        "bindings/mojolearn/_expansion_trees.py:TreeExplainer"
       ],
       "qualification": {
         "acceptance": "pending",
@@ -25759,7 +25759,7 @@
         "xtrees/shap_host.mojo",
         "xtrees/shap_device.mojo",
         "xtrees/api.mojo",
-        "python/mojolearn/_expansion_trees.py"
+        "bindings/mojolearn/_expansion_trees.py"
       ],
       "lane": "I.T",
       "mode": "identical",
@@ -25771,7 +25771,7 @@
         "xtrees/shap_host.mojo",
         "xtrees/shap_device.mojo",
         "xtrees/api.mojo",
-        "python/mojolearn/_expansion_trees.py:TreeExplainer"
+        "bindings/mojolearn/_expansion_trees.py:TreeExplainer"
       ],
       "qualification": {
         "acceptance": "pending",
@@ -26147,7 +26147,7 @@
       "implementation_paths": [
         "isolation_forest/impl/isolation_forest.mojo",
         "isolation_forest/estimator.mojo",
-        "python/mojolearn/_iforest_impl.py",
+        "bindings/mojolearn/_iforest_impl.py",
         "isolation_forest/impl/isolation_tree_builder.mojo"
       ],
       "lane": "I.T",
@@ -26158,7 +26158,7 @@
       "production_callers": [
         "isolation_forest/impl/isolation_forest.mojo:IsolationForest.fit",
         "isolation_forest/estimator.mojo",
-        "python/mojolearn/_iforest_impl.py",
+        "bindings/mojolearn/_iforest_impl.py",
         "isolation_forest/impl/isolation_tree_builder.mojo:_block_min_max"
       ],
       "qualification": {
@@ -26684,7 +26684,7 @@
       "implementation_paths": [
         "isolation_forest/impl/isolation_forest.mojo",
         "isolation_forest/estimator.mojo",
-        "python/mojolearn/_iforest_impl.py",
+        "bindings/mojolearn/_iforest_impl.py",
         "isolation_forest/impl/isolation_tree_builder.mojo"
       ],
       "lane": "I.T",
@@ -26695,7 +26695,7 @@
       "production_callers": [
         "isolation_forest/impl/isolation_forest.mojo:IsolationForest.fit",
         "isolation_forest/estimator.mojo",
-        "python/mojolearn/_iforest_impl.py",
+        "bindings/mojolearn/_iforest_impl.py",
         "isolation_forest/impl/isolation_tree_builder.mojo:_block_stable_partition"
       ],
       "qualification": {
@@ -26966,7 +26966,7 @@
       "implementation_paths": [
         "isolation_forest/impl/isolation_forest.mojo",
         "isolation_forest/estimator.mojo",
-        "python/mojolearn/_iforest_impl.py"
+        "bindings/mojolearn/_iforest_impl.py"
       ],
       "lane": "I.T",
       "mode": "identical",
@@ -26976,7 +26976,7 @@
       "production_callers": [
         "isolation_forest/impl/isolation_forest.mojo:IsolationForest.fit",
         "isolation_forest/estimator.mojo",
-        "python/mojolearn/_iforest_impl.py",
+        "bindings/mojolearn/_iforest_impl.py",
         "isolation_forest/impl/isolation_forest.mojo:if_pack_nodes_kernel",
         "isolation_forest/impl/isolation_forest.mojo:if_packed_paths_kernel"
       ],
@@ -27241,7 +27241,7 @@
         "training/byte_lm_host_kernels.mojo",
         "training/checks/optimizer_contract.mojo",
         "x_cnn/host/gemm_host.mojo",
-        "python/mojolearn/_mlp_impl.py",
+        "bindings/mojolearn/_mlp_impl.py",
         "bindings/neural_gemm_boundary.mojo",
         "bindings/neural_gemm_boundary_host.mojo",
         "bindings/neural_gemm_boundary_common.mojo",
@@ -27266,7 +27266,7 @@
         "training/byte_lm_host_kernels.mojo",
         "training/checks/optimizer_contract.mojo",
         "x_cnn/host/gemm_host.mojo",
-        "python/mojolearn/_mlp_impl.py",
+        "bindings/mojolearn/_mlp_impl.py",
         "bindings/neural_gemm_boundary.mojo",
         "bindings/neural_gemm_boundary_host.mojo",
         "bindings/neural_gemm_boundary_common.mojo",
@@ -27538,7 +27538,7 @@
         "training/byte_lm_host_kernels.mojo",
         "training/checks/optimizer_contract.mojo",
         "x_cnn/host/gemm_host.mojo",
-        "python/mojolearn/_mlp_impl.py",
+        "bindings/mojolearn/_mlp_impl.py",
         "bindings/neural_gemm_boundary.mojo",
         "bindings/neural_gemm_boundary_host.mojo",
         "bindings/neural_gemm_boundary_common.mojo",
@@ -27563,7 +27563,7 @@
         "training/byte_lm_host_kernels.mojo",
         "training/checks/optimizer_contract.mojo",
         "x_cnn/host/gemm_host.mojo",
-        "python/mojolearn/_mlp_impl.py",
+        "bindings/mojolearn/_mlp_impl.py",
         "bindings/neural_gemm_boundary.mojo",
         "bindings/neural_gemm_boundary_host.mojo",
         "bindings/neural_gemm_boundary_common.mojo",
@@ -28290,7 +28290,7 @@
         "training/byte_lm_host_kernels.mojo",
         "training/checks/optimizer_contract.mojo",
         "x_cnn/host/gemm_host.mojo",
-        "python/mojolearn/_mlp_impl.py",
+        "bindings/mojolearn/_mlp_impl.py",
         "bindings/neural_gemm_boundary.mojo",
         "bindings/neural_gemm_boundary_host.mojo",
         "bindings/neural_gemm_boundary_common.mojo",
@@ -28315,7 +28315,7 @@
         "training/byte_lm_host_kernels.mojo",
         "training/checks/optimizer_contract.mojo",
         "x_cnn/host/gemm_host.mojo",
-        "python/mojolearn/_mlp_impl.py",
+        "bindings/mojolearn/_mlp_impl.py",
         "bindings/neural_gemm_boundary.mojo",
         "bindings/neural_gemm_boundary_host.mojo",
         "bindings/neural_gemm_boundary_common.mojo",
@@ -28884,7 +28884,7 @@
         "training/byte_lm_host_kernels.mojo",
         "training/checks/optimizer_contract.mojo",
         "x_cnn/host/gemm_host.mojo",
-        "python/mojolearn/_mlp_impl.py",
+        "bindings/mojolearn/_mlp_impl.py",
         "bindings/neural_gemm_boundary.mojo",
         "bindings/neural_gemm_boundary_host.mojo",
         "bindings/neural_gemm_boundary_common.mojo",
@@ -28909,7 +28909,7 @@
         "training/byte_lm_host_kernels.mojo",
         "training/checks/optimizer_contract.mojo",
         "x_cnn/host/gemm_host.mojo",
-        "python/mojolearn/_mlp_impl.py",
+        "bindings/mojolearn/_mlp_impl.py",
         "bindings/neural_gemm_boundary.mojo",
         "bindings/neural_gemm_boundary_host.mojo",
         "bindings/neural_gemm_boundary_common.mojo",
@@ -29409,7 +29409,7 @@
         "gemm/host/neural_gemm.mojo",
         "gemm/experiments/neural_profile.mojo",
         "gemm/experiments/neural_profile_device.mojo",
-        "python/mojolearn/_mlp_impl.py",
+        "bindings/mojolearn/_mlp_impl.py",
         "bindings/_mojolearn_training.mojo"
       ],
       "lane": "I.N",
@@ -29418,7 +29418,7 @@
       "original_id": "NN06",
       "prerequisites": [],
       "production_callers": [
-        "python/mojolearn/_mlp_impl.py",
+        "bindings/mojolearn/_mlp_impl.py",
         "bindings/_mojolearn_training.mojo",
         "training/mlp_ops.mojo"
       ],
@@ -29917,7 +29917,7 @@
         "training/byte_lm_host_kernels.mojo",
         "training/checks/optimizer_contract.mojo",
         "x_cnn/host/gemm_host.mojo",
-        "python/mojolearn/_mlp_impl.py",
+        "bindings/mojolearn/_mlp_impl.py",
         "bindings/neural_gemm_boundary.mojo",
         "bindings/neural_gemm_boundary_host.mojo",
         "bindings/neural_gemm_boundary_common.mojo",
@@ -29942,7 +29942,7 @@
         "training/byte_lm_host_kernels.mojo",
         "training/checks/optimizer_contract.mojo",
         "x_cnn/host/gemm_host.mojo",
-        "python/mojolearn/_mlp_impl.py",
+        "bindings/mojolearn/_mlp_impl.py",
         "bindings/neural_gemm_boundary.mojo",
         "bindings/neural_gemm_boundary_host.mojo",
         "bindings/neural_gemm_boundary_common.mojo",
@@ -31027,7 +31027,7 @@
         "training/byte_lm_host_kernels.mojo",
         "training/checks/optimizer_contract.mojo",
         "x_cnn/host/gemm_host.mojo",
-        "python/mojolearn/_mlp_impl.py",
+        "bindings/mojolearn/_mlp_impl.py",
         "bindings/neural_gemm_boundary.mojo",
         "bindings/neural_gemm_boundary_host.mojo",
         "bindings/neural_gemm_boundary_common.mojo",
@@ -31052,7 +31052,7 @@
         "training/byte_lm_host_kernels.mojo",
         "training/checks/optimizer_contract.mojo",
         "x_cnn/host/gemm_host.mojo",
-        "python/mojolearn/_mlp_impl.py",
+        "bindings/mojolearn/_mlp_impl.py",
         "bindings/neural_gemm_boundary.mojo",
         "bindings/neural_gemm_boundary_host.mojo",
         "bindings/neural_gemm_boundary_common.mojo",
@@ -31312,7 +31312,7 @@
         "training/byte_lm_host_kernels.mojo",
         "training/checks/optimizer_contract.mojo",
         "x_cnn/host/gemm_host.mojo",
-        "python/mojolearn/_mlp_impl.py",
+        "bindings/mojolearn/_mlp_impl.py",
         "bindings/neural_gemm_boundary.mojo",
         "bindings/neural_gemm_boundary_host.mojo",
         "bindings/neural_gemm_boundary_common.mojo",
@@ -31337,7 +31337,7 @@
         "training/byte_lm_host_kernels.mojo",
         "training/checks/optimizer_contract.mojo",
         "x_cnn/host/gemm_host.mojo",
-        "python/mojolearn/_mlp_impl.py",
+        "bindings/mojolearn/_mlp_impl.py",
         "bindings/neural_gemm_boundary.mojo",
         "bindings/neural_gemm_boundary_host.mojo",
         "bindings/neural_gemm_boundary_common.mojo",
@@ -31587,7 +31587,7 @@
         "training/byte_lm_host_kernels.mojo",
         "training/checks/optimizer_contract.mojo",
         "x_cnn/host/gemm_host.mojo",
-        "python/mojolearn/_mlp_impl.py",
+        "bindings/mojolearn/_mlp_impl.py",
         "bindings/neural_gemm_boundary.mojo",
         "bindings/neural_gemm_boundary_host.mojo",
         "bindings/neural_gemm_boundary_common.mojo",
@@ -31612,7 +31612,7 @@
         "training/byte_lm_host_kernels.mojo",
         "training/checks/optimizer_contract.mojo",
         "x_cnn/host/gemm_host.mojo",
-        "python/mojolearn/_mlp_impl.py",
+        "bindings/mojolearn/_mlp_impl.py",
         "bindings/neural_gemm_boundary.mojo",
         "bindings/neural_gemm_boundary_host.mojo",
         "bindings/neural_gemm_boundary_common.mojo",
@@ -32133,7 +32133,7 @@
         "sequence/exec.mojo",
         "bindings/_mojolearn_x_sequence.mojo",
         "bindings/_mojolearn_x_sequence_host.mojo",
-        "python/mojolearn/_x_sequence_rnn.py",
+        "bindings/mojolearn/_x_sequence_rnn.py",
         "sequence/mlp.mojo",
         "sequence/mlp_fit.mojo"
       ],
@@ -32151,7 +32151,7 @@
         "sequence/exec.mojo",
         "bindings/_mojolearn_x_sequence.mojo",
         "bindings/_mojolearn_x_sequence_host.mojo",
-        "python/mojolearn/_x_sequence_rnn.py",
+        "bindings/mojolearn/_x_sequence_rnn.py",
         "sequence/mlp.mojo",
         "sequence/mlp_fit.mojo"
       ],
@@ -32399,7 +32399,7 @@
         "x_cnn/host/gemm_host.mojo",
         "bindings/_mojolearn_x_cnn.mojo",
         "bindings/_mojolearn_x_cnn_host.mojo",
-        "python/mojolearn/_expansion_cnn.py",
+        "bindings/mojolearn/_expansion_cnn.py",
         "gemm/neural_dispatch.mojo",
         "gemm/neural_backward.mojo",
         "gemm/host/neural_gemm.mojo",
@@ -32418,7 +32418,7 @@
         "x_cnn/host/gemm_host.mojo",
         "bindings/_mojolearn_x_cnn.mojo",
         "bindings/_mojolearn_x_cnn_host.mojo",
-        "python/mojolearn/_expansion_cnn.py"
+        "bindings/mojolearn/_expansion_cnn.py"
       ],
       "qualification": {
         "acceptance": "pending",
@@ -32663,7 +32663,7 @@
         "training/byte_lm_host_kernels.mojo",
         "training/checks/optimizer_contract.mojo",
         "x_cnn/host/gemm_host.mojo",
-        "python/mojolearn/_mlp_impl.py",
+        "bindings/mojolearn/_mlp_impl.py",
         "bindings/neural_gemm_boundary.mojo",
         "bindings/neural_gemm_boundary_host.mojo",
         "bindings/neural_gemm_boundary_common.mojo",
@@ -32688,7 +32688,7 @@
         "training/byte_lm_host_kernels.mojo",
         "training/checks/optimizer_contract.mojo",
         "x_cnn/host/gemm_host.mojo",
-        "python/mojolearn/_mlp_impl.py",
+        "bindings/mojolearn/_mlp_impl.py",
         "bindings/neural_gemm_boundary.mojo",
         "bindings/neural_gemm_boundary_host.mojo",
         "bindings/neural_gemm_boundary_common.mojo",
@@ -33160,7 +33160,7 @@
       },
       "implementation_paths": [
         "transformer/impl/llama/fused_attention.mojo",
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
@@ -33177,7 +33177,7 @@
       "original_id": "NN17",
       "prerequisites": [],
       "production_callers": [
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
@@ -33334,7 +33334,7 @@
       },
       "implementation_paths": [
         "transformer/impl/llama/fused_attention.mojo",
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
@@ -33351,7 +33351,7 @@
       "original_id": "NN18",
       "prerequisites": [],
       "production_callers": [
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
@@ -33511,7 +33511,7 @@
         "transformer/impl/llama/fused_attention.mojo",
         "experiments/performance_ideas/I07/state_cost.mojo",
         "experiments/performance_ideas/I07/check.mojo",
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
@@ -33528,7 +33528,7 @@
       "original_id": "NN19",
       "prerequisites": [],
       "production_callers": [
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
@@ -33683,7 +33683,7 @@
         "transformer/experiments/profile.mojo",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "training/byte_lm_host.mojo",
         "training/byte_lm.mojo",
         "training/samba_ops.mojo",
@@ -33696,7 +33696,7 @@
       "original_id": "NN20",
       "prerequisites": [],
       "production_callers": [
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
@@ -33841,7 +33841,7 @@
       "implementation_paths": [
         "transformer/experiments/attention_schedules.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "training/byte_lm.mojo",
@@ -33856,7 +33856,7 @@
       "original_id": "NN21",
       "prerequisites": [],
       "production_callers": [
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
@@ -34001,7 +34001,7 @@
       "implementation_paths": [
         "transformer/experiments/attention_schedules.mojo",
         "autograd/kernels/transformer.mojo",
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
@@ -34017,7 +34017,7 @@
       "original_id": "NN22",
       "prerequisites": [],
       "production_callers": [
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
@@ -34160,7 +34160,7 @@
       "implementation_paths": [
         "transformer/experiments/attention_schedules.mojo",
         "autograd/kernels/transformer.mojo",
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
@@ -34176,7 +34176,7 @@
       "original_id": "NN23",
       "prerequisites": [],
       "production_callers": [
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
@@ -34335,7 +34335,7 @@
         "transformer/experiments/profile.mojo",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "training/host/samba_ops_oracle.mojo",
         "training/byte_lm_host.mojo",
         "training/byte_lm.mojo",
@@ -34348,7 +34348,7 @@
       "original_id": "NN24",
       "prerequisites": [],
       "production_callers": [
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
@@ -34489,7 +34489,7 @@
       "implementation_paths": [
         "transformer/experiments/attention_schedules.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "training/byte_lm.mojo",
@@ -34504,7 +34504,7 @@
       "original_id": "NN25",
       "prerequisites": [],
       "production_callers": [
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
@@ -34649,7 +34649,7 @@
         "transformer/experiments/attention_schedules.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
         "autograd/kernels/transformer.mojo",
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "training/byte_lm.mojo",
@@ -34664,7 +34664,7 @@
       "original_id": "NN26",
       "prerequisites": [],
       "production_callers": [
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
@@ -34808,7 +34808,7 @@
       "implementation_paths": [
         "transformer/experiments/attention_schedules.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "training/byte_lm.mojo",
@@ -34823,7 +34823,7 @@
       "original_id": "NN27",
       "prerequisites": [],
       "production_callers": [
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
@@ -35107,7 +35107,7 @@
       "implementation_paths": [
         "transformer/experiments/attention_schedules.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "training/byte_lm.mojo",
@@ -35122,7 +35122,7 @@
       "original_id": "NN29",
       "prerequisites": [],
       "production_callers": [
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
@@ -35255,7 +35255,7 @@
       },
       "implementation_paths": [
         "autograd/kernels/transformer.mojo",
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
@@ -35271,7 +35271,7 @@
       "original_id": "NN30",
       "prerequisites": [],
       "production_callers": [
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "transformer/impl/llama/modeling_llama.mojo",
@@ -35429,7 +35429,7 @@
         "transformer/experiments/profile.mojo",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "transformer/impl/llama/modeling_llama.mojo",
         "autograd/kernels/transformer.mojo",
         "transformer/checks/transformer_oracle.mojo",
@@ -35442,7 +35442,7 @@
       "original_id": "NN31",
       "prerequisites": [],
       "production_callers": [
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "training/neural_attention_owner.mojo",
@@ -35599,7 +35599,7 @@
         "transformer/experiments/profile.mojo",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "transformer/impl/llama/modeling_llama.mojo",
         "autograd/kernels/transformer.mojo",
         "transformer/checks/transformer_oracle.mojo",
@@ -35612,7 +35612,7 @@
       "original_id": "NN32",
       "prerequisites": [],
       "production_callers": [
-        "python/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_transformer_impl.py",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_transformer_host.mojo",
         "training/neural_attention_owner.mojo",
@@ -35865,7 +35865,7 @@
         "mamba/host/gen/ssd_minimal.mojo",
         "bindings/_mojolearn_mamba.mojo",
         "bindings/_mojolearn_mamba_host.mojo",
-        "python/mojolearn/_mamba_impl.py",
+        "bindings/mojolearn/_mamba_impl.py",
         "mamba/impl/modules/mamba2.mojo",
         "mamba/impl/modules/afn_defines.mojo"
       ],
@@ -35877,7 +35877,7 @@
       "production_callers": [
         "bindings/_mojolearn_mamba.mojo",
         "bindings/_mojolearn_mamba_host.mojo",
-        "python/mojolearn/_mamba_impl.py",
+        "bindings/mojolearn/_mamba_impl.py",
         "mamba/impl/modules/mamba2.mojo",
         "mamba/impl/modules/afn_defines.mojo"
       ],
@@ -36160,7 +36160,7 @@
         "bindings/_mojolearn_mamba.mojo",
         "bindings/_mojolearn_mamba_host.mojo",
         "bindings/_mojolearn_neural_host.mojo",
-        "python/mojolearn/_mamba_impl.py",
+        "bindings/mojolearn/_mamba_impl.py",
         "experiments/neural_identical_ab/NN34_AFFINE_PREFIX_CONTRACT.md"
       ],
       "lane": "I.N",
@@ -36171,7 +36171,7 @@
       "production_callers": [
         "bindings/_mojolearn_mamba.mojo",
         "bindings/_mojolearn_mamba_host.mojo",
-        "python/mojolearn/_mamba_impl.py",
+        "bindings/mojolearn/_mamba_impl.py",
         "bindings/_mojolearn_neural_host.mojo",
         "mamba/impl/modeling/modeling_mamba.mojo",
         "autograd/kernels/mamba1_proj.mojo"
@@ -36421,7 +36421,7 @@
         "mamba/host/gen/mamba2.mojo",
         "bindings/_mojolearn_mamba.mojo",
         "bindings/_mojolearn_mamba_host.mojo",
-        "python/mojolearn/_mamba_impl.py"
+        "bindings/mojolearn/_mamba_impl.py"
       ],
       "lane": "I.N",
       "mode": "identical",
@@ -36431,7 +36431,7 @@
       "production_callers": [
         "bindings/_mojolearn_mamba.mojo",
         "bindings/_mojolearn_mamba_host.mojo",
-        "python/mojolearn/_mamba_impl.py"
+        "bindings/mojolearn/_mamba_impl.py"
       ],
       "qualification": {
         "acceptance": "pending",
@@ -36666,7 +36666,7 @@
         "mamba/host/gen/ssd_minimal.mojo",
         "bindings/_mojolearn_mamba.mojo",
         "bindings/_mojolearn_mamba_host.mojo",
-        "python/mojolearn/_mamba_impl.py",
+        "bindings/mojolearn/_mamba_impl.py",
         "mamba/impl/modules/mamba2.mojo"
       ],
       "lane": "I.N",
@@ -36677,7 +36677,7 @@
       "production_callers": [
         "bindings/_mojolearn_mamba.mojo",
         "bindings/_mojolearn_mamba_host.mojo",
-        "python/mojolearn/_mamba_impl.py",
+        "bindings/mojolearn/_mamba_impl.py",
         "mamba/impl/modules/mamba2.mojo"
       ],
       "qualification": {
@@ -36912,7 +36912,7 @@
         "mamba/host/gen/ssd_minimal.mojo",
         "bindings/_mojolearn_mamba.mojo",
         "bindings/_mojolearn_mamba_host.mojo",
-        "python/mojolearn/_mamba_impl.py",
+        "bindings/mojolearn/_mamba_impl.py",
         "mamba/impl/modules/mamba2.mojo"
       ],
       "lane": "I.N",
@@ -36923,7 +36923,7 @@
       "production_callers": [
         "bindings/_mojolearn_mamba.mojo",
         "bindings/_mojolearn_mamba_host.mojo",
-        "python/mojolearn/_mamba_impl.py",
+        "bindings/mojolearn/_mamba_impl.py",
         "mamba/impl/modules/mamba2.mojo"
       ],
       "qualification": {
@@ -37162,9 +37162,9 @@
         "mamba/host/gen/mamba3_backward.mojo",
         "bindings/_mojolearn_mamba.mojo",
         "bindings/_mojolearn_mamba_host.mojo",
-        "python/mojolearn/_mamba_impl.py",
+        "bindings/mojolearn/_mamba_impl.py",
         "autograd/kernels/mamba3_proj.mojo",
-        "python/mojolearn/_samba_impl.py"
+        "bindings/mojolearn/_samba_impl.py"
       ],
       "lane": "I.N",
       "mode": "identical",
@@ -37174,9 +37174,9 @@
       "production_callers": [
         "bindings/_mojolearn_mamba.mojo",
         "bindings/_mojolearn_mamba_host.mojo",
-        "python/mojolearn/_mamba_impl.py",
+        "bindings/mojolearn/_mamba_impl.py",
         "autograd/kernels/mamba3_proj.mojo",
-        "python/mojolearn/_samba_impl.py"
+        "bindings/mojolearn/_samba_impl.py"
       ],
       "qualification": {
         "acceptance": "pending",
@@ -37415,7 +37415,7 @@
         "mamba/host/gen/mamba2_ssd_backward.mojo",
         "bindings/_mojolearn_mamba.mojo",
         "bindings/_mojolearn_mamba_host.mojo",
-        "python/mojolearn/_mamba_impl.py",
+        "bindings/mojolearn/_mamba_impl.py",
         "autograd/kernels/mamba2_proj.mojo"
       ],
       "lane": "I.N",
@@ -37426,7 +37426,7 @@
       "production_callers": [
         "bindings/_mojolearn_mamba.mojo",
         "bindings/_mojolearn_mamba_host.mojo",
-        "python/mojolearn/_mamba_impl.py",
+        "bindings/mojolearn/_mamba_impl.py",
         "autograd/kernels/mamba2_proj.mojo"
       ],
       "qualification": {
@@ -37694,8 +37694,8 @@
         "mamba/impl/modules/idn_gemm_ws.mojo",
         "bindings/_mojolearn_mamba.mojo",
         "bindings/_mojolearn_mamba_host.mojo",
-        "python/mojolearn/_mamba_impl.py",
-        "python/mojolearn/_samba_impl.py"
+        "bindings/mojolearn/_mamba_impl.py",
+        "bindings/mojolearn/_samba_impl.py"
       ],
       "lane": "I.N",
       "mode": "identical",
@@ -37705,8 +37705,8 @@
       "production_callers": [
         "bindings/_mojolearn_mamba.mojo",
         "bindings/_mojolearn_mamba_host.mojo",
-        "python/mojolearn/_mamba_impl.py",
-        "python/mojolearn/_samba_impl.py"
+        "bindings/mojolearn/_mamba_impl.py",
+        "bindings/mojolearn/_samba_impl.py"
       ],
       "qualification": {
         "acceptance": "pending",
@@ -37956,7 +37956,7 @@
         "sequence/exec.mojo",
         "bindings/_mojolearn_x_sequence.mojo",
         "bindings/_mojolearn_x_sequence_host.mojo",
-        "python/mojolearn/_x_sequence_rnn.py"
+        "bindings/mojolearn/_x_sequence_rnn.py"
       ],
       "lane": "I.N",
       "mode": "identical",
@@ -37970,7 +37970,7 @@
         "sequence/exec.mojo",
         "bindings/_mojolearn_x_sequence.mojo",
         "bindings/_mojolearn_x_sequence_host.mojo",
-        "python/mojolearn/_x_sequence_rnn.py"
+        "bindings/mojolearn/_x_sequence_rnn.py"
       ],
       "qualification": {
         "acceptance": "pending",
@@ -38216,7 +38216,7 @@
         "sequence/exec.mojo",
         "bindings/_mojolearn_x_sequence.mojo",
         "bindings/_mojolearn_x_sequence_host.mojo",
-        "python/mojolearn/_x_sequence_rnn.py"
+        "bindings/mojolearn/_x_sequence_rnn.py"
       ],
       "lane": "I.N",
       "mode": "identical",
@@ -38230,7 +38230,7 @@
         "sequence/exec.mojo",
         "bindings/_mojolearn_x_sequence.mojo",
         "bindings/_mojolearn_x_sequence_host.mojo",
-        "python/mojolearn/_x_sequence_rnn.py"
+        "bindings/mojolearn/_x_sequence_rnn.py"
       ],
       "qualification": {
         "acceptance": "pending",
@@ -38479,7 +38479,7 @@
         "sequence/exec.mojo",
         "bindings/_mojolearn_x_sequence.mojo",
         "bindings/_mojolearn_x_sequence_host.mojo",
-        "python/mojolearn/_x_sequence_rnn.py"
+        "bindings/mojolearn/_x_sequence_rnn.py"
       ],
       "lane": "I.N",
       "mode": "identical",
@@ -38493,7 +38493,7 @@
         "sequence/exec.mojo",
         "bindings/_mojolearn_x_sequence.mojo",
         "bindings/_mojolearn_x_sequence_host.mojo",
-        "python/mojolearn/_x_sequence_rnn.py"
+        "bindings/mojolearn/_x_sequence_rnn.py"
       ],
       "qualification": {
         "acceptance": "pending",
@@ -38738,7 +38738,7 @@
         "sequence/exec.mojo",
         "bindings/_mojolearn_x_sequence.mojo",
         "bindings/_mojolearn_x_sequence_host.mojo",
-        "python/mojolearn/_x_sequence_moe.py"
+        "bindings/mojolearn/_x_sequence_moe.py"
       ],
       "lane": "I.N",
       "mode": "identical",
@@ -38751,7 +38751,7 @@
         "sequence/exec.mojo",
         "bindings/_mojolearn_x_sequence.mojo",
         "bindings/_mojolearn_x_sequence_host.mojo",
-        "python/mojolearn/_x_sequence_moe.py"
+        "bindings/mojolearn/_x_sequence_moe.py"
       ],
       "qualification": {
         "acceptance": "pending",
@@ -39005,7 +39005,7 @@
         "x_cnn/host/ops_host.mojo",
         "bindings/_mojolearn_x_cnn.mojo",
         "bindings/_mojolearn_x_cnn_host.mojo",
-        "python/mojolearn/_expansion_cnn.py"
+        "bindings/mojolearn/_expansion_cnn.py"
       ],
       "lane": "I.N",
       "mode": "identical",
@@ -39017,7 +39017,7 @@
         "x_cnn/host/ops_host.mojo",
         "bindings/_mojolearn_x_cnn.mojo",
         "bindings/_mojolearn_x_cnn_host.mojo",
-        "python/mojolearn/_expansion_cnn.py"
+        "bindings/mojolearn/_expansion_cnn.py"
       ],
       "qualification": {
         "acceptance": "pending",
@@ -39257,7 +39257,7 @@
         "x_cnn/host/ops_host.mojo",
         "bindings/_mojolearn_x_cnn.mojo",
         "bindings/_mojolearn_x_cnn_host.mojo",
-        "python/mojolearn/_expansion_cnn.py"
+        "bindings/mojolearn/_expansion_cnn.py"
       ],
       "lane": "I.N",
       "mode": "identical",
@@ -39269,7 +39269,7 @@
         "x_cnn/host/ops_host.mojo",
         "bindings/_mojolearn_x_cnn.mojo",
         "bindings/_mojolearn_x_cnn_host.mojo",
-        "python/mojolearn/_expansion_cnn.py"
+        "bindings/mojolearn/_expansion_cnn.py"
       ],
       "qualification": {
         "acceptance": "pending",
@@ -39513,7 +39513,7 @@
         "x_cnn/host/ops_host.mojo",
         "bindings/_mojolearn_x_cnn.mojo",
         "bindings/_mojolearn_x_cnn_host.mojo",
-        "python/mojolearn/_expansion_cnn.py"
+        "bindings/mojolearn/_expansion_cnn.py"
       ],
       "lane": "I.N",
       "mode": "identical",
@@ -39525,7 +39525,7 @@
         "x_cnn/host/ops_host.mojo",
         "bindings/_mojolearn_x_cnn.mojo",
         "bindings/_mojolearn_x_cnn_host.mojo",
-        "python/mojolearn/_expansion_cnn.py"
+        "bindings/mojolearn/_expansion_cnn.py"
       ],
       "qualification": {
         "acceptance": "pending",
@@ -39766,7 +39766,7 @@
         "x_cnn/host/ops_host.mojo",
         "bindings/_mojolearn_x_cnn.mojo",
         "bindings/_mojolearn_x_cnn_host.mojo",
-        "python/mojolearn/_expansion_cnn.py"
+        "bindings/mojolearn/_expansion_cnn.py"
       ],
       "lane": "I.N",
       "mode": "identical",
@@ -39778,7 +39778,7 @@
         "x_cnn/host/ops_host.mojo",
         "bindings/_mojolearn_x_cnn.mojo",
         "bindings/_mojolearn_x_cnn_host.mojo",
-        "python/mojolearn/_expansion_cnn.py"
+        "bindings/mojolearn/_expansion_cnn.py"
       ],
       "qualification": {
         "acceptance": "pending",
@@ -40496,10 +40496,10 @@
         "training/byte_lm_host_backward.mojo",
         "bindings/_mojolearn_byte_lm.mojo",
         "bindings/_mojolearn_byte_lm_host.mojo",
-        "python/mojolearn/_byte_lm_config.py",
-        "python/mojolearn/_byte_lm_host.py",
+        "bindings/mojolearn/_byte_lm_config.py",
+        "bindings/mojolearn/_byte_lm_host.py",
         "tools/bench_board_neural.py",
-        "python/mojolearn/_byte_lm_impl.py"
+        "bindings/mojolearn/_byte_lm_impl.py"
       ],
       "lane": "I.N",
       "mode": "identical",
@@ -40516,10 +40516,10 @@
         "training/byte_lm_host_backward.mojo",
         "bindings/_mojolearn_byte_lm.mojo",
         "bindings/_mojolearn_byte_lm_host.mojo",
-        "python/mojolearn/_byte_lm_config.py",
-        "python/mojolearn/_byte_lm_host.py",
+        "bindings/mojolearn/_byte_lm_config.py",
+        "bindings/mojolearn/_byte_lm_host.py",
         "tools/bench_board_neural.py",
-        "python/mojolearn/_byte_lm_impl.py"
+        "bindings/mojolearn/_byte_lm_impl.py"
       ],
       "qualification": {
         "acceptance": "pending",
@@ -41308,10 +41308,10 @@
         "bindings/residual_dropout_common.mojo",
         "bindings/residual_dropout_boundary.mojo",
         "bindings/residual_dropout_boundary_host.mojo",
-        "python/mojolearn/_residual_dropout_impl.py",
+        "bindings/mojolearn/_residual_dropout_impl.py",
         "bindings/_mojolearn_training.mojo",
         "bindings/_mojolearn_training_host.mojo",
-        "python/mojolearn/training.py"
+        "bindings/mojolearn/training.py"
       ],
       "lane": "I.N",
       "mode": "identical",
@@ -41326,10 +41326,10 @@
         "bindings/residual_dropout_common.mojo",
         "bindings/residual_dropout_boundary.mojo",
         "bindings/residual_dropout_boundary_host.mojo",
-        "python/mojolearn/_residual_dropout_impl.py",
+        "bindings/mojolearn/_residual_dropout_impl.py",
         "bindings/_mojolearn_training.mojo",
         "bindings/_mojolearn_training_host.mojo",
-        "python/mojolearn/training.py"
+        "bindings/mojolearn/training.py"
       ],
       "qualification": {
         "acceptance": "pending",
@@ -42127,8 +42127,8 @@
         "training/neural_session_mlp_host.mojo",
         "bindings/_mojolearn_training.mojo",
         "bindings/_mojolearn_training_host.mojo",
-        "python/mojolearn/_training_impl.py",
-        "python/mojolearn/_mlp_impl.py"
+        "bindings/mojolearn/_training_impl.py",
+        "bindings/mojolearn/_mlp_impl.py"
       ],
       "lane": "I.N",
       "mode": "identical",
@@ -42141,8 +42141,8 @@
         "training/neural_session_mlp_host.mojo",
         "bindings/_mojolearn_training.mojo",
         "bindings/_mojolearn_training_host.mojo",
-        "python/mojolearn/_training_impl.py",
-        "python/mojolearn/_mlp_impl.py"
+        "bindings/mojolearn/_training_impl.py",
+        "bindings/mojolearn/_mlp_impl.py"
       ],
       "qualification": {
         "acceptance": "pending",
@@ -48733,10 +48733,10 @@
         "gemm/checks/gemm_identical.mojo",
         "bindings/_mojolearn_linalg.mojo",
         "bindings/_mojolearn_linalg_host.mojo",
-        "python/mojolearn/_linalg_impl.py",
+        "bindings/mojolearn/_linalg_impl.py",
         "bindings/_mojolearn_x_cnn.mojo",
         "bindings/_mojolearn_x_cnn_host.mojo",
-        "python/mojolearn/_expansion_cnn.py"
+        "bindings/mojolearn/_expansion_cnn.py"
       ],
       "lane": "I.N",
       "mode": "identical",
@@ -49113,7 +49113,7 @@
         "x_cnn/host/ops_host.mojo",
         "bindings/_mojolearn_x_cnn.mojo",
         "bindings/_mojolearn_x_cnn_host.mojo",
-        "python/mojolearn/_expansion_cnn.py"
+        "bindings/mojolearn/_expansion_cnn.py"
       ],
       "lane": "I.N",
       "mode": "identical",
@@ -50202,7 +50202,7 @@
         "x_cnn/host/ops_host.mojo",
         "bindings/_mojolearn_x_cnn.mojo",
         "bindings/_mojolearn_x_cnn_host.mojo",
-        "python/mojolearn/_expansion_cnn.py"
+        "bindings/mojolearn/_expansion_cnn.py"
       ],
       "lane": "I.N",
       "mode": "identical",
@@ -54165,7 +54165,7 @@
         "training/checks/chunked_lm_head_oracle.mojo",
         "bindings/_mojolearn_training.mojo",
         "bindings/_mojolearn_training_host.mojo",
-        "python/mojolearn/_samba_impl.py",
+        "bindings/mojolearn/_samba_impl.py",
         "training/CHUNKED_LM_HEAD_V2.md"
       ],
       "lane": "I.N",
@@ -54373,7 +54373,7 @@
         "training/IDENTICAL_LOSS_CONTRACT.md",
         "bindings/_mojolearn_training.mojo",
         "bindings/_mojolearn_training_host.mojo",
-        "python/mojolearn/_samba_impl.py"
+        "bindings/mojolearn/_samba_impl.py"
       ],
       "lane": "I.N",
       "mode": "identical",
@@ -54590,9 +54590,9 @@
         "training/byte_lm.mojo",
         "bindings/_mojolearn_transformer.mojo",
         "bindings/_mojolearn_mamba.mojo",
-        "python/mojolearn/_transformer_impl.py",
-        "python/mojolearn/_mamba_impl.py",
-        "python/mojolearn/_samba_impl.py"
+        "bindings/mojolearn/_transformer_impl.py",
+        "bindings/mojolearn/_mamba_impl.py",
+        "bindings/mojolearn/_samba_impl.py"
       ],
       "lane": "I.N",
       "mode": "identical",
@@ -57365,10 +57365,10 @@
       "implementation_paths": [
         "bindings/_mojolearn_mamba.mojo",
         "bindings/_mojolearn_mamba_host.mojo",
-        "python/mojolearn/_mamba_impl.py",
-        "python/mojolearn/_samba_impl.py",
+        "bindings/mojolearn/_mamba_impl.py",
+        "bindings/mojolearn/_samba_impl.py",
         "bindings/_mojolearn_transformer.mojo",
-        "python/mojolearn/_transformer_impl.py"
+        "bindings/mojolearn/_transformer_impl.py"
       ],
       "lane": "I.N",
       "mode": "identical",
@@ -62232,7 +62232,7 @@
       "implementation_paths": [
         "x_decomp/device.mojo",
         "x_decomp/kit_device.mojo",
-        "python/mojolearn/linalg_fast.py"
+        "bindings/mojolearn/linalg_fast.py"
       ],
       "lane": "AF.C",
       "mode": "fast",
@@ -62246,7 +62246,7 @@
         "classical decomposition callers selecting the grid Householder route",
         "x_decomp/device.mojo",
         "x_decomp/kit_device.mojo",
-        "python/mojolearn/linalg_fast.py"
+        "bindings/mojolearn/linalg_fast.py"
       ],
       "qualification": {
         "acceptance": "pending",
@@ -62808,7 +62808,7 @@
       },
       "implementation_paths": [
         "x_linear/device.mojo",
-        "python/mojolearn/_expansion_linear.py",
+        "bindings/mojolearn/_expansion_linear.py",
         "x_linear/sgd.mojo"
       ],
       "lane": "AF.C",
@@ -62821,7 +62821,7 @@
         "SGDRegressor",
         "Perceptron/PassiveAggressiveClassifier/PassiveAggressiveRegressor when using the separate minibatch row kernel",
         "SGDOneClassSVM when using the separate minibatch row kernel",
-        "python/mojolearn/_expansion_linear.py",
+        "bindings/mojolearn/_expansion_linear.py",
         "x_linear/device.mojo",
         "x_linear/sgd.mojo"
       ],

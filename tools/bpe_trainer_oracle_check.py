@@ -15,7 +15,7 @@ CONSTRUCTION and a cross-column diff adds no information at all. A defect
 present when the reference hash was recorded is invisible forever.
 
 WHAT THIS IS NOT. `pixi run check-bpe-trainer` already holds the Mojo trainer
-(`tokenizer/train/bpe_train.mojo`) against `python/mojolearn/tests/_bpe_trainer.py`
+(`tokenizer/train/bpe_train.mojo`) against `bindings/mojolearn/tests/_bpe_trainer.py`
 file byte for file byte, and that IS a second implementation. It is not this
 one, for two reasons worth writing down rather than assuming:
 
@@ -34,7 +34,7 @@ algorithm the lane's corpus may not.
 
 THE FOUR PLACES THE REFERENCE TAKES A DIFFERENT ROUTE
 
-  ours (`python/mojolearn/tests/_bpe_trainer.py`)   this reference
+  ours (`bindings/mojolearn/tests/_bpe_trainer.py`)   this reference
   ----------------------------------------   -----------------------------
   pre-tokens grouped into `(piece, count)`    one entry per pre-token
   pairs, sorted by bytes                      OCCURRENCE, ungrouped and
@@ -113,7 +113,7 @@ import unicodedata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "python"))
+sys.path.insert(0, str(ROOT / "bindings"))
 
 
 def _load_identity_break():

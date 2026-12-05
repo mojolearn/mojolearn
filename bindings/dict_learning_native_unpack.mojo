@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # The native owner of the dictionary-learning family of
-# python/mojolearn/_expansion_decomp.py: DictionaryLearning,
+# bindings/mojolearn/_expansion_decomp.py: DictionaryLearning,
 # MiniBatchDictionaryLearning, SparseCoder, SparsePCA, MiniBatchSparsePCA
 # (fit, fit_transform, transform, inverse_transform) and the public
 # `sparse_encode`. Each public operation is one call into dict_learning_c,

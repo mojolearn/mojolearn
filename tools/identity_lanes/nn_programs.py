@@ -98,7 +98,7 @@ def _(ml, X, yc, yr, Xh=None):
     with ml.ops.Session() as s:
         ids = s.ids(first)
         # keepdims=True: `first` is (2, 1) ids and the embedding has one row per id, so the argmax must keep
-        # its axis for the state to keep its rank (the while_loop contract, python/mojolearn/tests/
+        # its axis for the state to keep its rank (the while_loop contract, bindings/mojolearn/tests/
         # test_program_decode.py; without it decode refuses "must preserve each state tensor's rank").
         nxt = s.argmax(s.embedding(s.tensor(table), ids), axis=-1, keepdims=True, int32=True)
         step = s.capture([ids], [nxt])
@@ -111,7 +111,7 @@ def _(ml, X, yc, yr, Xh=None):
             loop.append(cur.reshape(-1))
         _same_bytes("Program.decode tokens", tokens.reshape(-1), "Program.run x12 tokens", np.concatenate(loop))
         # The same step as an ImportedProgram (lane w3i11-endpoints, 2026-11-25): decode is the class's inherited
-        # door; built from the captured graph as the endpoint verifier builds one (python/mojolearn/
+        # door; built from the captured graph as the endpoint verifier builds one (bindings/mojolearn/
         # _verify_api_programs.py), its 12 decoded steps must be Program.decode's tokens.
         from mojolearn.importers._program import ImportedProgram as IP
         info = (step._id, step.input_shapes, step.output_shapes, step.params, step.input_kinds)
@@ -157,7 +157,7 @@ def _(ml, X, yc, yr, Xh=None):
             _same_bytes("ImportedProgram.run", y, "Session.load_program(save).run",
                         np.asarray(out[0] if isinstance(out, (list, tuple)) else out))
         # save_training (lane w3i11-endpoints, 2026-11-25): an ImportedProgram over a captured one-weight graph
-        # (built as python/mojolearn/_verify_api_programs.py builds one), fitted one epoch with SGD, written with
+        # (built as bindings/mojolearn/_verify_api_programs.py builds one), fitted one epoch with SGD, written with
         # its optimizer and restored by Session.load_training in a new session: the restored program's output and
         # parameter must equal the trained ones. Part `training`: the trained output and weight.
         a = _nn_programs_f32(X[:4, :1])
@@ -245,7 +245,7 @@ def _(ml, X, yc, yr, Xh=None):
         m2 = CLM.load(other, numeric_profile="fp32_v1")
         A = ml.Array.from_buffer
         # `m(...)`, never `CLM.__call__(m, ...)`: CLM is the device view's BoundClass, whose own `__call__`
-        # CONSTRUCTS a CausalLM (python/mojolearn/_verify_device.py BoundClass.__call__), so the old spelling built a
+        # CONSTRUCTS a CausalLM (bindings/mojolearn/_verify_device.py BoundClass.__call__), so the old spelling built a
         # model from (m, ids) and the constructor refused it ("model operation requires its connected record
         # class"). Harness defect (FIX w3-fix-13, 2026-11-25).
         y = np.asarray(m(A(ids)))

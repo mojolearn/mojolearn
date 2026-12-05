@@ -22,7 +22,7 @@ FAKE_SELECTOR = '''
 import importlib.util, re, subprocess
 from pathlib import Path
 ROOT = str(Path(__file__).resolve().parent.parent)
-VERSION = "python/mojolearn/_version.py"
+VERSION = "bindings/mojolearn/_version.py"
 LANE_FILES = {"ols": ["core/ols.mojo", "core/shared.mojo", "core/a1.mojo", "core/a2.mojo", "core/a3.mojo",
                       "core/a4.mojo", "core/a5.mojo", VERSION],
               "ridge": ["core/ridge.mojo", "core/shared.mojo"]}
@@ -85,7 +85,7 @@ class Repo:
         self.write("tools/release.py", "# release tooling\n")
         for name in ("ols", "shared", "a1", "a2", "a3", "a4", "a5", "ridge"):
             self.write(f"core/{name}.mojo", f"fn {name}(): pass\n")
-        self.write("python/mojolearn/_version.py", '__version__ = "0.8.65"\n')
+        self.write("bindings/mojolearn/_version.py", '__version__ = "0.8.65"\n')
 
     def git(self, *args):
         return subprocess.check_output(["git", "-C", str(self.root), *args], text=True,
@@ -143,7 +143,7 @@ class Repo:
 def wanted(vendor, lane, revision, native="n"):
     coverage = [E.BASE_COVERAGE, "lane:" + lane]
     inputs = dict(unit=dict(kind="identity", vendor=vendor, lanes=[lane], release_modes=["identical"]),
-                  native_sources={"core/ols.mojo": native, "python/mojolearn/_version.py": native},
+                  native_sources={"core/ols.mojo": native, "bindings/mojolearn/_version.py": native},
                   execution_environment={lane: dict(target="linux-64", bindings={})},
                   contract=dict(id=f"identity-{vendor}/{lane}", kind="identity", stage="pre", scope="s",
                                 coverage=coverage))
@@ -234,17 +234,17 @@ def test_change_in_one_lane_leaves_the_other_passed(repo, tmp_path):
 
 def test_version_only_diff_passes(repo, tmp_path):
     repo.admit(repo.record)
-    repo.write("python/mojolearn/_version.py", '__version__ = "0.8.66"\n')
+    repo.write("bindings/mojolearn/_version.py", '__version__ = "0.8.66"\n')
     freeze = repo.commit("Release 0.8.66")
     # The row's own inputs hash _version.py, so its fingerprint moved; the closure did not.
     rows = plan(repo, tmp_path, freeze, native="bumped")
     assert {row["status"] for row in rows.values()} == {"passed"}, rows
-    repo.write("python/mojolearn/_version.py", '__version__ = "0.8.66"\nDEBUG = True\n')
+    repo.write("bindings/mojolearn/_version.py", '__version__ = "0.8.66"\nDEBUG = True\n')
     later = repo.commit("not a label-only change")
     IR._MEMO.clear()
     rows = plan(repo, tmp_path, later)
     assert rows["identity-apple/ols"]["status"] == "untested"
-    assert "python/mojolearn/_version.py" in rows["identity-apple/ols"]["reasons"][0]
+    assert "bindings/mojolearn/_version.py" in rows["identity-apple/ols"]["reasons"][0]
     assert rows["identity-apple/ridge"]["status"] == "passed"
 
 
@@ -495,7 +495,7 @@ def test_tooling_only_diff_is_not_refused_and_the_view_keeps_frozen_bytes(tmp_pa
 
 def test_bit_determining_diff_is_still_refused(tmp_path):
     repo, frozen = tracked_repo(tmp_path)
-    for rel in ("core/ols.mojo", "python/mojolearn/_version.py", "tools/identity_break.py"):
+    for rel in ("core/ols.mojo", "bindings/mojolearn/_version.py", "tools/identity_break.py"):
         original = (repo.root / rel).read_text()
         (repo.root / rel).write_text(original + "# edited\n")
         with pytest.raises(ValueError, match="differs from requested revision: " + rel):
@@ -511,7 +511,7 @@ def test_tooling_scope():
     assert D.tooling_only("tools/release.py") and D.tooling_only("docs/release/IDENTITY_CLOSURES.md")
     assert D.tooling_only("CHANGELOG.md")
     for path in ("tools/identity_break.py", "tools/identity_lanes/core.py", "core/ols.mojo",
-                 "bindings/_mojolearn.mojo", "python/mojolearn/host_surface.py", "packaging/linux/build_sets.sh",
+                 "bindings/_mojolearn.mojo", "bindings/mojolearn/host_surface.py", "bindings/linux/build_sets.sh",
                  "verification/records/identity/col/a.json", "pixi.toml", "pyproject.toml"):
         assert not D.tooling_only(path), path
 

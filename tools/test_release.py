@@ -107,13 +107,13 @@ class FreezeTests(unittest.TestCase):
     def test_set_version_and_changelog(self):
         with tempfile.TemporaryDirectory() as d:
             root = pathlib.Path(d)
-            (root / "python/mojolearn").mkdir(parents=True)
-            (root / "python/mojolearn/_version.py").write_text('# x\n__version__ = "0.8.14"\n')
-            (root / "python/pyproject.toml").write_text('[project]\nname = "m"\nversion = "0.8.14"\n')
+            (root / "bindings/mojolearn").mkdir(parents=True)
+            (root / "bindings/mojolearn/_version.py").write_text('# x\n__version__ = "0.8.14"\n')
+            (root / "bindings/pyproject.toml").write_text('[project]\nname = "m"\nversion = "0.8.14"\n')
             self.assertEqual(release.set_version(root, "0.8.15"),
-                             ["python/mojolearn/_version.py", "python/pyproject.toml"])
+                             ["bindings/mojolearn/_version.py", "bindings/pyproject.toml"])
             self.assertEqual(release.set_version(root, "0.8.15"), [])
-            self.assertIn('version = "0.8.15"', (root / "python/pyproject.toml").read_text())
+            self.assertIn('version = "0.8.15"', (root / "bindings/pyproject.toml").read_text())
             (root / "CHANGELOG.md").write_text("# C\n\n## 0.8.15 (published 2026-09-23)\n\n## 0.8.14 (published 2026-09-22)\n")
             self.assertEqual(release.changelog_date(root, "0.8.15"), "2026-09-23")
             self.assertIsNone(release.changelog_date(root, "0.8.16"))

@@ -12,7 +12,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from boundary_keys_plain import plain  # noqa: E402
-PACKAGE = ROOT / "python/mojolearn"
+PACKAGE = ROOT / "bindings/mojolearn"
 MODULES = ("_expansion_linear", "_solver_impl", "_svm_impl", "svm", "_gp_impl", "kernel_methods", "neighbors",
            "linear_model", "_expansion_trees", "model_selection", "_metrics_impl")
 

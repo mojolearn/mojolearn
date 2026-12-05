@@ -34,7 +34,7 @@ def main():
     shutil.copytree(installed, staged, symlinks=True)
     taken = kept = 0
     for released in staged.rglob("*.py"):
-        source = repo / "python" / "mojolearn" / released.relative_to(staged)
+        source = repo / "bindings" / "mojolearn" / released.relative_to(staged)
         if not source.exists():
             continue
         new = source.read_text()

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """The per-estimator `fast` trial on a BUILT install (.github/workflows/fast-trial.yml).
 
-    fast_trial.py run --python VPY --tests-root SOURCE/python/mojolearn/tests --out OUT
+    fast_trial.py run --python VPY --tests-root SOURCE/bindings/mojolearn/tests --out OUT
                       --families 0xfffffff [--exact MASK] [--shard I --shards N] [--workers W]
     fast_trial.py summary --out OUT [--out OUT2 ...] --ledger fast_ledger.json --md SUMMARY.md
 
@@ -768,7 +768,7 @@ def main(argv=None) -> int:
     cs.add_argument("--md", required=True)
     r = sub.add_parser("run")
     r.add_argument("--python", required=True, help="the venv python with the built wheel and pytest")
-    r.add_argument("--tests-root", required=True, help="SOURCE/python/mojolearn/tests at the wheel's commit")
+    r.add_argument("--tests-root", required=True, help="SOURCE/bindings/mojolearn/tests at the wheel's commit")
     r.add_argument("--out", required=True)
     r.add_argument("--families", type=mask, default=f"{MASK_ALL:#x}")
     r.add_argument("--exact", type=lambda s: mask(s) if s else "", default="")

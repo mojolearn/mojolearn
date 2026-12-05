@@ -8,8 +8,8 @@ from boundary_keys_plain import plain  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 # The PLS classes' module and the decomposition base's (lane py-algo-b3 split `_expansion_decomp`).
-SHELL = ROOT / "python/mojolearn/_decomp_pls.py"
-COMMON = ROOT / "python/mojolearn/_decomp_common.py"
+SHELL = ROOT / "bindings/mojolearn/_decomp_pls.py"
+COMMON = ROOT / "bindings/mojolearn/_decomp_common.py"
 
 
 def _owner():

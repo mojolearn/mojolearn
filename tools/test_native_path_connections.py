@@ -12,7 +12,7 @@ from boundary_keys_plain import plain  # noqa: E402  (the door reads through hel
 class PathConnections(unittest.TestCase):
     def setUp(self):
         name = '_mojolearn_test_path_connections'
-        spec = importlib.util.spec_from_file_location(name, ROOT / 'python/mojolearn/_native_loaded_modules.py')
+        spec = importlib.util.spec_from_file_location(name, ROOT / 'bindings/mojolearn/_native_loaded_modules.py')
         self.connection = importlib.util.module_from_spec(spec)
         sys.modules[name] = self.connection
         self.addCleanup(sys.modules.pop, name, None)
@@ -35,7 +35,7 @@ class PathConnections(unittest.TestCase):
     def test_both_native_paths_use_shared_identities_and_preserve_descriptor_refusal(self):
         native = (ROOT / 'bindings/native_json_door.mojo').read_text().split('def native_path(value:')[1].split('def native_path_exists')[0]
         archive = plain('bindings/classical_archive_door.mojo', (ROOT / 'bindings/classical_archive_door.mojo').read_text()).split('def _archive_path(')[1].split('def ', 1)[0]
-        connection = (ROOT / 'python/mojolearn/_native_classical_bridge.py').read_text()
+        connection = (ROOT / 'bindings/mojolearn/_native_classical_bridge.py').read_text()
         self.assertIn('native_loaded_module("mojolearn._native_loaded_modules")', native)
         self.assertIn('if cls is not paths[0] and cls is not paths[1]:', native)
         self.assertIn('if py_type(descriptor) is not member_type:', native)

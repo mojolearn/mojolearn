@@ -20,7 +20,7 @@ def recipe():
     fields = dict(source='source-tree', script='bindings/merged_build.sh',
         args=['gpu', '--group', '_mojolearn_native'], numeric_mode='identical', gpu_archs='gfx942',
         target_column='amd', device_arch='none', repo_path='/root/mojolearn', os=dict(machine='x86_64'),
-        declared=dict(inputs=['source.mojo'], outputs=['python/mojolearn/identical/_mojolearn_native.so'], shell='bash'),
+        declared=dict(inputs=['source.mojo'], outputs=['bindings/mojolearn/identical/_mojolearn_native.so'], shell='bash'),
         build_env=dict(MODULAR_HOME='/root/mojolearn/.pixi/envs/default/share/max',
             MOJOLEARN_BUILD_PIXI_ENV='default', MOJOLEARN_BUILD_TIERS='identical',
             MOJOLEARN_COMPILE_JOBS='8', MOJOLEARN_CUDA_CODE_FORMAT='native', MOJOLEARN_GPU_ARCHS='gfx942',

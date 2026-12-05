@@ -1407,7 +1407,7 @@
         "x_neighbors/lp_knn.mojo",
         "x_neighbors/iter_device.mojo",
         "x_neighbors/iter_host.mojo",
-        "python/mojolearn/_expansion_neighbors.py",
+        "bindings/mojolearn/_expansion_neighbors.py",
         "x_neighbors/classical_graph.mojo",
         "bindings/_mojolearn_x_neighbors.mojo",
         "bindings/_mojolearn_x_neighbors_host.mojo"
@@ -1760,7 +1760,7 @@
     "x_neighbors/lp_knn.mojo",
     "bindings/_mojolearn_x_neighbors.mojo",
     "bindings/_mojolearn_x_neighbors_host.mojo",
-    "python/mojolearn/_expansion_neighbors.py"
+    "bindings/mojolearn/_expansion_neighbors.py"
   ],
   "commands_policy": "Source reads, source edits, and Git state/diff inspection only. No build, import, validator, lint, test, benchmark, identity/quality check, remote job, or hook executed by graph agent."
 }

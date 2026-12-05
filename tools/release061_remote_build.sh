@@ -28,7 +28,7 @@ esac
 # Proven 2026-09-22 at d181d9792 (0.8.14): both NVIDIA sets byte-identical to
 # the GPU-box builds of the same commit (132 of 132 binaries); the AMD set
 # matched 62 of 66 because the Mojo compiler's gfx942 output is not
-# reproducible run to run (packaging/linux/build_sets.sh has the measurements;
+# reproducible run to run (bindings/linux/build_sets.sh has the measurements;
 # docs/RELEASE_CHECKLIST.md 2c).
 NO_DEVICE=${MOJOLEARN_RELEASE_NO_DEVICE:-0}
 case "$NO_DEVICE" in 0) ;; 1) guard=tools/cpu_build_guard.py ;; *) echo 'MOJOLEARN_RELEASE_NO_DEVICE must be 0 or 1' >&2; exit 2 ;; esac
@@ -87,7 +87,7 @@ BUILD_CORES=$((2 * BUILD_JOBS))
 # DO MI325X 2026-10-20), so tools/release_linux_cpu_box.sh sets the build
 # step's RSS cap (MOJOLEARN_RELEASE_BUILD_RSS_GIB, 64 for merged) and its cores
 # (MOJOLEARN_RELEASE_BUILD_CORES: the AMD merged compile runs eight compiler
-# workers, packaging/linux/build_sets.sh). Unset, both keep the values above.
+# workers, bindings/linux/build_sets.sh). Unset, both keep the values above.
 if [[ "$NO_DEVICE" = 1 && -n "${MOJOLEARN_RELEASE_BUILD_RSS_GIB:-}" ]]; then
     [[ "$MOJOLEARN_RELEASE_BUILD_RSS_GIB" =~ ^[1-9][0-9]*$ && "$MOJOLEARN_RELEASE_BUILD_RSS_GIB" -le 512 ]] \
         || { echo 'MOJOLEARN_RELEASE_BUILD_RSS_GIB must be 1..512' >&2; exit 2; }
@@ -174,13 +174,13 @@ else:
     if (root / 'commit.txt').read_text().strip() != commit:
         raise SystemExit('Archive commit witness differs from root pin')
 # _backend.py imports host_surface relatively (f74fdfc22), so it is loaded as a
-# submodule of a stand-in package over python/mojolearn. Importing the real
+# submodule of a stand-in package over bindings/mojolearn. Importing the real
 # package would run __init__.py, which loads bindings this build has not made.
 import types
 probe_pkg = types.ModuleType('release_backend_probe')
-probe_pkg.__path__ = [str(root / 'python/mojolearn')]
+probe_pkg.__path__ = [str(root / 'bindings/mojolearn')]
 sys.modules['release_backend_probe'] = probe_pkg
-spec = importlib.util.spec_from_file_location('release_backend_probe._backend', root / 'python/mojolearn/_backend.py')
+spec = importlib.util.spec_from_file_location('release_backend_probe._backend', root / 'bindings/mojolearn/_backend.py')
 backend = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = backend
 spec.loader.exec_module(backend)
@@ -202,7 +202,7 @@ if actual_arch != arch and not (vendor == 'cuda' and arch == actual_arch + 'a'):
 inventory = native_inventory(root)
 # DEVIATION 2290: this schema string names the script (release061_remote_build.sh,
 # kept by name for its controllers), not the version built. The version is
-# python/mojolearn/_version.py and the assembly profile is release-linux3.
+# bindings/mojolearn/_version.py and the assembly profile is release-linux3.
 record = dict(schema='mojolearn.release061.build-preflight.v1', source_commit=commit,
               source_inventory=inventory, source_sha256=inventory_digest(inventory),
               vendor=vendor, device_architecture=actual_arch, architecture_probe=how,

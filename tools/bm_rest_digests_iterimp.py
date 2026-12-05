@@ -13,7 +13,7 @@ twice (the posterior step count moves) and fit(X).transform(X); or
 the CPU column (before and after a change) and diff the files: equal lines
 mean equal bits.
 
-    PYTHONPATH=<repo>/python python3 tools/bm_rest_digests_iterimp.py > out.txt
+    PYTHONPATH=<repo>/bindings python3 tools/bm_rest_digests_iterimp.py > out.txt
 
 Parallel plan: the configurations are independent fits, one per worker
 process (at most the allocated cores, at most the configuration count).

@@ -3,7 +3,7 @@
 # `classical_getattribute` and the public Array conversion. Despite its name it
 # is the attribute entry of the tree ensembles, logistic regression, the
 # classical host classes, model selection's extra owners and the scalers
-# (python/mojolearn/_native_trees_bridge.py, _native_logistic_bridge.py,
+# (bindings/mojolearn/_native_trees_bridge.py, _native_logistic_bridge.py,
 # _classical_host.py, _native_msel_extra.py, _expansion_trees.py and the scaler
 # bridges). MOVED WHOLE, byte for byte, out of
 # bindings/scaler_lifecycle_native_door.mojo (lane host-split-1, 2026-11-28) and

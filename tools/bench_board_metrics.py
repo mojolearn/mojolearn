@@ -43,7 +43,7 @@ any opponent keys on them.
 """
 
 #: (name, input kind, params, sklearn module or None, binding) -> one lane each. `binding` is the device
-#: binding the function's module loads (python/mojolearn/_metrics_impl.py: _mojolearn_metrics;
+#: binding the function's module loads (bindings/mojolearn/_metrics_impl.py: _mojolearn_metrics;
 #: _expansion_metrics.py: _mojolearn_x_metrics), read back for the numeric mode and named in the BUILDS list.
 _M, _X = "_mojolearn_metrics", "_mojolearn_x_metrics"
 _SK = "sklearn.metrics"

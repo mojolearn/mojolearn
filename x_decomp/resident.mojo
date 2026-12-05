@@ -925,7 +925,7 @@ def dev_eigh_to_run(ia: Int, iw: Int, iv: Int, n: Int, uplo: Int) raises -> Int:
 # ---- lane/apple-fast-gap-cls2 (2026-10-03): GaussianRandomProjection.fit -----
 # Board (M3 FAST): gaussian-rp istella 53.7 ms vs scikit-learn 24.3, taxi 3.3
 # vs 1.6. The fit's matrix is a 10 x d device draw; the time is the host
-# finiteness walk over X (python/mojolearn/_expansion_decomp.py
+# finiteness walk over X (bindings/mojolearn/_expansion_decomp.py
 # `_M.shape_of_input` -> `_host_all_finite` -> bindings/host_helpers.mojo
 # `all_finite_f32_binding`, one thread, a branch per word: 900k x 220 words
 # on Istella). Three FAST + Apple switches (DEVSCAN default on, below), Python routes read

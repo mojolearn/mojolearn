@@ -61,7 +61,7 @@ def mixture_member_admit(model: PythonObject, fields: PythonObject, kind: Int, c
     """UNPACK: fill `owner.plan.route`, `owner.plan.params` and `owner.pins`
     from the unfitted estimator: True, or the class's own refusal."""
     if kind != 0:
-        # Only kind 0 is marked (python/mojolearn/mixture.py); any other mark
+        # Only kind 0 is marked (bindings/mojolearn/mixture.py); any other mark
         # is the member's own NEW refusal, raised here (lane mf-clu6).
         raise Error("member ABI: mixture member kind " + String(kind) + " is not published")
     if _gmm_needs_ext(model):

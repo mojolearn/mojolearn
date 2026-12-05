@@ -31,7 +31,7 @@ from mixedmodels.host.native import mixedmodels_native_operation
 
 #: GEE, MixedGLM, MixedLM
 comptime MIXEDMODELS_ORACLE_FILES = 3
-#: the public fit's defaults (python/mojolearn/mixedmodels.py MixedLM.fit / MixedGLM.fit)
+#: the public fit's defaults (bindings/mojolearn/mixedmodels.py MixedLM.fit / MixedGLM.fit)
 comptime _MM_MAXITER = 1000
 comptime _MM_XATOL = 1e-6
 comptime _MM_FATOL = 1e-8

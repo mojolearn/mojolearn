@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Write the inputs and reference values of lane bm-rest-rte's Mojo checks that replaced numeric Python tests.
 
-Lane bm-rest-rte (2026-11-23; python/mojolearn/tests/test_x_trees_sanity.py and test_meta_members_native.py). Same
+Lane bm-rest-rte (2026-11-23; bindings/mojolearn/tests/test_x_trees_sanity.py and test_meta_members_native.py). Same
 storage as `tools/py2mojo_native_fixtures.py` (raw little-endian words; matrices row-major); every array is the one
 the original test built (the three-class `_clf()` and the `_reg()` splits are already in `trees_sk/`, written by
 `tools/py2mojo_native_fixtures_b3.py`) and every reference is the LightGBM call it made.

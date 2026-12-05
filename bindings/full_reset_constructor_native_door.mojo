@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Native public constructors for the source-vetted full-reset owners
-# (python/mojolearn/_native_full_reset_params.py, proof
+# (bindings/mojolearn/_native_full_reset_params.py, proof
 # tools/native_full_reset_constructor_schemas.json) and the 52 field-only
-# declared prep/decomp and plain owners (python/mojolearn/_native_declared_constructors.py,
+# declared prep/decomp and plain owners (bindings/mojolearn/_native_declared_constructors.py,
 # schemas derived by tools/declared_constructor_schemas.py). The constructor event
 # schema the full-reset setter already replays is the whole original
 # constructor: field writes in source order, repeated writes, fixed constants
@@ -193,7 +193,7 @@ def _construct(model: PythonObject, positional: PythonObject, keywords: PythonOb
     var fields = _fields(model)
     if Bool(py=py_get(plan, "device_admit", False)):
         # `device` of a class this door gave the parameter to
-        # (python/mojolearn/_native_full_reset_params.py `_install`): an
+        # (bindings/mojolearn/_native_full_reset_params.py `_install`): an
         # unknown value, 'gpu' on a CPU-only installation and 'cpu' for a
         # class that cannot run there beside a GPU set are refused in the
         # shared words before any field is written. The default None on a new

@@ -51,6 +51,21 @@
           "tools/build*.py",
           "packaging/*",
           "packaging/**/*",
+          "bindings/linux/**/*",
+          "bindings/macos/**/*",
+          "bindings/portable_math/**/*",
+          "bindings/alpha_overlay.py",
+          "bindings/byte_lm_profile.py",
+          "bindings/check_ext_lists.py",
+          "bindings/isa_baseline.py",
+          "bindings/language_model_smoke.py",
+          "bindings/native_library_sources.py",
+          "bindings/pypi_limits.json",
+          "bindings/pypi_limits.py",
+          "bindings/release_workflow_test.sh",
+          "bindings/verifier_patch.py",
+          "bindings/verify_alpha_artifacts.py",
+          "bindings/wheel_ci.py",
           "bindings/build*.sh",
           "bindings/*build*.sh",
           "adapters/*.cpp",
@@ -81,8 +96,8 @@
       ],
       "source_inputs": {
         "tests": [
-          "python/mojolearn/_verify*.py",
-          "python/mojolearn/tests/*.py",
+          "bindings/mojolearn/_verify*.py",
+          "bindings/mojolearn/tests/*.py",
           "tools/test_native_runtime_audit.py",
           "tools/qualify_native_runtime_installed.py",
           "tools/release_runtime_installed.py",
@@ -111,7 +126,7 @@
       ],
       "source_inputs": {
         "verifier": [
-          "python/mojolearn/_verify*.py",
+          "bindings/mojolearn/_verify*.py",
           "tools/lane_select.py",
           "tools/identity_lanes/*",
           "tools/admit_identity_columns.sh"
@@ -136,6 +151,21 @@
           "tools/build*.py",
           "packaging/*",
           "packaging/**/*",
+          "bindings/linux/**/*",
+          "bindings/macos/**/*",
+          "bindings/portable_math/**/*",
+          "bindings/alpha_overlay.py",
+          "bindings/byte_lm_profile.py",
+          "bindings/check_ext_lists.py",
+          "bindings/isa_baseline.py",
+          "bindings/language_model_smoke.py",
+          "bindings/native_library_sources.py",
+          "bindings/pypi_limits.json",
+          "bindings/pypi_limits.py",
+          "bindings/release_workflow_test.sh",
+          "bindings/verifier_patch.py",
+          "bindings/verify_alpha_artifacts.py",
+          "bindings/wheel_ci.py",
           "bindings/build*.sh",
           "bindings/*build*.sh",
           "adapters/*.cpp",
@@ -166,8 +196,8 @@
       ],
       "source_inputs": {
         "tests": [
-          "python/mojolearn/_verify*.py",
-          "python/mojolearn/tests/*.py",
+          "bindings/mojolearn/_verify*.py",
+          "bindings/mojolearn/tests/*.py",
           "tools/test_native_runtime_audit.py",
           "tools/qualify_native_runtime_installed.py",
           "tools/release_runtime_installed.py",
@@ -196,7 +226,7 @@
       ],
       "source_inputs": {
         "verifier": [
-          "python/mojolearn/_verify*.py",
+          "bindings/mojolearn/_verify*.py",
           "tools/lane_select.py",
           "tools/identity_lanes/*",
           "tools/admit_identity_columns.sh"
@@ -221,6 +251,21 @@
           "tools/build*.py",
           "packaging/*",
           "packaging/**/*",
+          "bindings/linux/**/*",
+          "bindings/macos/**/*",
+          "bindings/portable_math/**/*",
+          "bindings/alpha_overlay.py",
+          "bindings/byte_lm_profile.py",
+          "bindings/check_ext_lists.py",
+          "bindings/isa_baseline.py",
+          "bindings/language_model_smoke.py",
+          "bindings/native_library_sources.py",
+          "bindings/pypi_limits.json",
+          "bindings/pypi_limits.py",
+          "bindings/release_workflow_test.sh",
+          "bindings/verifier_patch.py",
+          "bindings/verify_alpha_artifacts.py",
+          "bindings/wheel_ci.py",
           "bindings/build*.sh",
           "bindings/*build*.sh",
           "adapters/*.cpp",
@@ -251,8 +296,8 @@
       ],
       "source_inputs": {
         "tests": [
-          "python/mojolearn/_verify*.py",
-          "python/mojolearn/tests/*.py",
+          "bindings/mojolearn/_verify*.py",
+          "bindings/mojolearn/tests/*.py",
           "tools/test_native_runtime_audit.py",
           "tools/qualify_native_runtime_installed.py",
           "tools/release_runtime_installed.py",
@@ -281,7 +326,7 @@
       ],
       "source_inputs": {
         "verifier": [
-          "python/mojolearn/_verify*.py",
+          "bindings/mojolearn/_verify*.py",
           "tools/lane_select.py",
           "tools/identity_lanes/*",
           "tools/admit_identity_columns.sh"
@@ -306,6 +351,21 @@
           "tools/build*.py",
           "packaging/*",
           "packaging/**/*",
+          "bindings/linux/**/*",
+          "bindings/macos/**/*",
+          "bindings/portable_math/**/*",
+          "bindings/alpha_overlay.py",
+          "bindings/byte_lm_profile.py",
+          "bindings/check_ext_lists.py",
+          "bindings/isa_baseline.py",
+          "bindings/language_model_smoke.py",
+          "bindings/native_library_sources.py",
+          "bindings/pypi_limits.json",
+          "bindings/pypi_limits.py",
+          "bindings/release_workflow_test.sh",
+          "bindings/verifier_patch.py",
+          "bindings/verify_alpha_artifacts.py",
+          "bindings/wheel_ci.py",
           "bindings/build*.sh",
           "bindings/*build*.sh",
           "adapters/*.cpp",
@@ -336,8 +396,8 @@
       ],
       "source_inputs": {
         "tests": [
-          "python/mojolearn/_verify*.py",
-          "python/mojolearn/tests/*.py",
+          "bindings/mojolearn/_verify*.py",
+          "bindings/mojolearn/tests/*.py",
           "tools/test_native_runtime_audit.py",
           "tools/qualify_native_runtime_installed.py",
           "tools/release_runtime_installed.py",
@@ -366,7 +426,7 @@
       ],
       "source_inputs": {
         "verifier": [
-          "python/mojolearn/_verify*.py",
+          "bindings/mojolearn/_verify*.py",
           "tools/lane_select.py",
           "tools/identity_lanes/*",
           "tools/admit_identity_columns.sh"
@@ -559,15 +619,15 @@
       "**/*.mojo"
     ],
     "public_runtime": [
-      "python/mojolearn/*.py"
+      "bindings/mojolearn/*.py"
     ],
     "toolchain_dependencies": [
       "pixi.lock"
     ]
   },
   "source_exclude": [
-    "python/mojolearn/_version.py",
-    "python/mojolearn/verify_reference/*",
-    "python/mojolearn/identity_columns/*"
+    "bindings/mojolearn/_version.py",
+    "bindings/mojolearn/verify_reference/*",
+    "bindings/mojolearn/identity_columns/*"
   ]
 }

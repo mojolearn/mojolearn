@@ -34,12 +34,12 @@ fi
 mkdir -p "$OUT"
 PY="$HOME/board-0834/cache/venv/bin/python"
 DATA="$HOME/board-0834/cache/algos-data/rows-full"
-SO="$ROOT/python/mojolearn/_mojolearn_x_decomp.so"
+SO="$ROOT/bindings/mojolearn/_mojolearn_x_decomp.so"
 for ARM in A B; do
   if [ "$ARM" = A ] && [ -n "${MCD_BASELINE_NPZ:-}" ]; then
     set --
     [ -z "$ROWS" ] || set -- --rows "$ROWS"
-    PYTHONPATH="$ROOT/python" "$PY" tools/mcd_compat_quality.py verify-baseline       "$DATA" "$DATASET" "$MCD_BASELINE_NPZ" --lane "$LANE" "$@"
+    PYTHONPATH="$ROOT/bindings" "$PY" tools/mcd_compat_quality.py verify-baseline       "$DATA" "$DATASET" "$MCD_BASELINE_NPZ" --lane "$LANE" "$@"
     cp "$MCD_BASELINE_NPZ" "$OUT/A.npz"
     echo "MCDQ-REUSE arm=A source=$MCD_BASELINE_NPZ (manager source review required)"
     continue
@@ -70,7 +70,7 @@ for ARM in A B; do
   mv "$SO.tmp" "$SO"
   set --
   [ -z "$ROWS" ] || set -- --rows "$ROWS"
-  MCD_FIT_ARM="$ARM" MOJOLEARN_NUMERIC_MODE=fast MOJOLEARN_VENDOR=apple PYTHONPATH="$ROOT/python" \
+  MCD_FIT_ARM="$ARM" MOJOLEARN_NUMERIC_MODE=fast MOJOLEARN_VENDOR=apple PYTHONPATH="$ROOT/bindings" \
     "$PY" tools/mcd_compat_quality.py fit "$DATA" "$DATASET" "$OUT/$ARM.npz" \
     --lane "$LANE" "$@"
 done

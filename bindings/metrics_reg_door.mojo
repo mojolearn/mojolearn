@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# The regression metrics of python/mojolearn/_expansion_metrics.py, one
+# The regression metrics of bindings/mojolearn/_expansion_metrics.py, one
 # native call each: mean_squared_log_error, root_mean_squared_log_error,
 # mean_absolute_percentage_error, mean_pinball_loss, median_absolute_error,
 # max_error, explained_variance_score, mean_tweedie_deviance,

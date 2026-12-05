@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# The clustering metrics of python/mojolearn/_expansion_metrics.py, one
+# The clustering metrics of bindings/mojolearn/_expansion_metrics.py, one
 # native call each: contingency_matrix, pair_confusion_matrix,
 # normalized_mutual_info_score, adjusted_mutual_info_score,
 # calinski_harabasz_score and davies_bouldin_score.

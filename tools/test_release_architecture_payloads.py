@@ -13,7 +13,7 @@ import qualify_verifier_wheel as qualifier
 
 
 def test_registry_parity_and_no_experimental_publication():
-    registry = runpy.run_path(str(release.ROOT / 'python/mojolearn/gpu_plugins.py'))
+    registry = runpy.run_path(str(release.ROOT / 'bindings/mojolearn/gpu_plugins.py'))
     rows = registry['distribution_rows']()
     # 2026-10-20: mojolearn-core (no vendor pin), the vendors, and the
     # file-free Linux mojolearn requiring the core and both vendors

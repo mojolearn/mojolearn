@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # The operation words of the mcrisk family's entry `x_mcrisk_call(model, op, args, context)`
 # (bindings/mcrisk_family_door.mojo, registered by `_mojolearn_mcrisk_host`): the public functions of
-# python/mojolearn/mcrisk.py, which spells the same numbers (lane nf-montecarlo, 2026-12-01). A leaf: no Python, no
+# bindings/mojolearn/mcrisk.py, which spells the same numbers (lane nf-montecarlo, 2026-12-01). A leaf: no Python, no
 # imports. A constant is `MCRISK_OPN_<what, upper case>`.
 
 comptime MCRISK_OPN_BS = 0

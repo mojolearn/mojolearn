@@ -20,9 +20,9 @@ def program(digest="a" * 64, status="PASS"):
 
 def tree(tmp_path):
     t = tmp_path / "tree"
-    (t / "python" / "mojolearn").mkdir(parents=True)
+    (t / "bindings" / "mojolearn").mkdir(parents=True)
     for name in X.MODULES.values():   # the comparisons only: pure functions of two reports
-        shutil.copy2(ROOT / "python" / "mojolearn" / (name + ".py"), t / "python" / "mojolearn")
+        shutil.copy2(ROOT / "bindings" / "mojolearn" / (name + ".py"), t / "bindings" / "mojolearn")
     return t
 
 
@@ -37,7 +37,7 @@ def test_equal_columns_admit_the_cpu_column(tmp_path):
     for column in ("nvidia", "cpu"):
         capture(tmp_path / column, column, "verify-distributed-program", program())
     written = X.admit([tmp_path / "nvidia", tmp_path / "cpu"], tree=t, commit="c" * 40, say=lambda m: None)
-    assert written == ["python/mojolearn/verify_reference/extended/verify-distributed-program.json"]
+    assert written == ["bindings/mojolearn/verify_reference/extended/verify-distributed-program.json"]
     doc = json.loads((t / written[0]).read_text())
     assert doc["admitted"] and doc["column"] == "cpu" and doc["columns"] == ["cpu", "nvidia"]
     assert doc["report"]["cases"][0]["digest"] == "a" * 64
@@ -64,10 +64,10 @@ def test_a_failed_capture_admits_nothing(tmp_path):
 
 
 def test_the_shipped_placeholders_read_as_no_reference():
-    sys.path.insert(0, str(ROOT / "python"))
+    sys.path.insert(0, str(ROOT / "bindings"))
     import importlib.util
-    spec = importlib.util.spec_from_file_location("ext_for_test", ROOT / "python/mojolearn/_verify_extended.py")
+    spec = importlib.util.spec_from_file_location("ext_for_test", ROOT / "bindings/mojolearn/_verify_extended.py")
     ext = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(ext)
     for profile in ext.REFERENCED:
-        assert ext.reference(profile, str(ROOT / "python" / "mojolearn")) is None
+        assert ext.reference(profile, str(ROOT / "bindings" / "mojolearn")) is None

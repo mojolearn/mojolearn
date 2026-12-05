@@ -7,7 +7,7 @@
 # qualify: tools/linux_surface_qualification.sh qualify WHEEL SHA256 cuda|hip OUT BUILD_PROVENANCE_JSON
 # qualify-release-linux3: same first four args, then PROOF_DIRECTORY ARCH
 #   (qualify-release-0.6.1 is its deprecated alias, DEVIATION 2290; the version
-#   qualified is whatever python/mojolearn/_version.py says, read by release_audit)
+#   qualified is whatever bindings/mojolearn/_version.py says, read by release_audit)
 # Proof filenames: cuda-sm_89.json, cuda-sm_90.json, hip-gfx942.json.
 # Parent must impose the lease/work timeout and retain its fetch reserve.
 set -euo pipefail
@@ -97,8 +97,8 @@ for directory, dirs, names in os.walk(root):
     for name in sorted(names):
         path = pathlib.Path(directory) / name
         rel = path.relative_to(root).as_posix()
-        # python/mojolearn/tests/ neither ships nor builds (native_inventory).
-        if rel.startswith('python/mojolearn/tests/'):
+        # bindings/mojolearn/tests/ neither ships nor builds (native_inventory).
+        if rel.startswith('bindings/mojolearn/tests/'):
             continue
         # tools/generated_sources.py's per-invocation copies are checked by bytes, then not listed (native_inventory):
         # generated-inputs/<rel> equals the tracked <rel>, generated/<rel> what the tracked generator writes.
@@ -108,7 +108,7 @@ for directory, dirs, names in os.walk(root):
             except generated_source_check.GeneratedCopyError as exc:
                 sys.exit('Generated source copy differs: ' + str(exc))
             continue
-        if (name.endswith('.mojo') or rel.startswith(('bindings/', 'packaging/linux/', 'python/mojolearn/', 'tokenizer/tools/')) and name.endswith(('.py', '.sh'))
+        if (name.endswith('.mojo') or rel.startswith(('bindings/', 'bindings/linux/', 'bindings/mojolearn/', 'tokenizer/tools/')) and name.endswith(('.py', '.sh'))
                 or rel in ('pixi.toml', 'pixi.lock', 'tools/linux_surface_qualification.sh',
                            # the merged bindings' manifest and root generator (bindings/merged_build.sh)
                            'bindings/merged_groups.json', 'tools/merged_bindings.py')):
@@ -127,7 +127,7 @@ PYPROVENANCE
             --vendor "$compile_vendor" --arch "${MOJOLEARN_GPU_ARCHS:?explicit compile architecture}"
     fi
     status=0
-    bash packaging/linux/build_sets.sh "$DEST" || status=$?
+    bash bindings/linux/build_sets.sh "$DEST" || status=$?
     "$PY" - "$ROOT" "$DEST" "$status" "$ACTION" <<'PYBUILT'
 import hashlib, json, os, pathlib, sys
 root, out = map(pathlib.Path, sys.argv[1:3])
@@ -163,7 +163,7 @@ for path in sorted(sets.rglob('_mojolearn*.so')):
 # `host_extension` hold the SHIPPED BINARIES (the merged files in the merged
 # layout); every index (_mojolearn_merged.json, shipped and trusted by the
 # loader) is hashed into `merged_indexes` with the members it names. Each set
-# directory's layout is read from the directory (packaging/linux/merged_layout.py),
+# directory's layout is read from the directory (bindings/linux/merged_layout.py),
 # must serve exactly the bindings of its mode, and a merged index must be the
 # bindings/merged_groups.json plan. One layout per build.
 merged_indexes = {member_of(p): index_record(p) for p in sorted(sets.rglob(MERGED_INDEX))}
@@ -220,7 +220,7 @@ if layout_errors:
 sizing_file = os.environ.get('RELEASE_BUILD_SIZING_FILE')
 if sizing_file and pathlib.Path(sizing_file).is_file():
     record['build_resources'] = json.loads(pathlib.Path(sizing_file).read_text())
-# THE BINDING CACHE, PER BINARY (packaging/linux/build_sets.sh, 2026-09-22).
+# THE BINDING CACHE, PER BINARY (bindings/linux/build_sets.sh, 2026-09-22).
 # Present only when the build ran through tools/bincache.py. For every shipped
 # member: how it was obtained (a build, or a hit and from where), the cache
 # key (sha256 of every input that reaches the compiler: the source closure,
@@ -251,7 +251,7 @@ if cache_rows.is_file():
     cache = {}
     for member in list(outputs) + list(host_outputs):
         parts = member.split('/')          # mojolearn/<vendor>/<arch>/[tier/]name.so
-        rel = 'python/' + '/'.join([parts[0]] + parts[3:])
+        rel = 'bindings/' + '/'.join([parts[0]] + parts[3:])
         cache[member] = by_path.get(rel, dict(outcome='not-recorded'))
     record['bincache'] = cache
 (out / 'build-provenance.json').write_text(json.dumps(record, indent=2) + '\n')
@@ -392,7 +392,7 @@ with zipfile.ZipFile(wheel) as z:
                 assert (proven or {}).get('sha256') == (wheel_indexes.get(prefix + MERGED_INDEX) or {}).get('sha256'), ('Built/wheel index differs', prefix)
     host_files = {m.rsplit('/', 1)[1] for m in host_extension_hashes}
     if host_files:
-        # the host list is the manifest's, read as wheel member paths (packaging/check_ext_lists.py holds this token)
+        # the host list is the manifest's, read as wheel member paths (bindings/check_ext_lists.py holds this token)
         host_names = [m.rsplit('/', 1)[1][:-len('.so')] for m in wheel_host_members()]
         layouts.append(set_layout('host/', host_files, wheel_indexes, host_names)[0])
         checked.add('host/' + MERGED_INDEX)
@@ -404,7 +404,7 @@ with zipfile.ZipFile(wheel) as z:
     assert set(proof['extensions']) == {p for p in paths if p.startswith('mojolearn/' + required_vendor + '/') and p.endswith('.so') and '/_mojolearn' in p}, 'Provenance/wheel vendor coverage differs'
     assert {'mojolearn/' + m for m in host_extension_hashes} == host_members_wanted, ('Wheel host binding inventory differs from the manifest', sorted(host_extension_hashes))
     # Current wrappers must match the source whose tests will execute.
-    for source in (root / 'python/mojolearn').glob('*.py'):
+    for source in (root / 'bindings/mojolearn').glob('*.py'):
         assert z.read('mojolearn/' + source.name) == source.read_bytes(), ('Stale wrapper', source.name)
 print(json.dumps({'sha256': expected, 'wheel': str(wheel), 'release_modes': list(modes),
                   'advertised_vendors': sorted(vendors),
@@ -567,20 +567,20 @@ PYJOBS
         export MOJOLEARN_INSTALLED_RECORD="$DEST/$surface-$mode.installed.json"
         args=()
         if [[ "$surface" = smoke ]]; then
-            test="$ROOT/packaging/linux/smoke.py"
+            test="$ROOT/bindings/linux/smoke.py"
             args=(--vendor "$VENDOR" --json "$DEST/smoke-$mode.json")
         elif [[ "$surface" = byte-lm ]]; then
             test="$ROOT/tools/byte_lm_installed_step.py"
         elif [[ "$surface" = ordered-rmse ]]; then
             test="$ROOT/tools/ordered_rmse_surface_check.py"
         elif [[ "$surface" = umap-transform ]]; then
-            test="$ROOT/python/mojolearn/tests/test_umap_transform.py"
+            test="$ROOT/bindings/mojolearn/tests/test_umap_transform.py"
         elif [[ "$surface" = umap-quality ]]; then
             test="$ROOT/tools/umap_transform_quality_check.py"
             args=(--mode "$mode" --device "${MOJOLEARN_QUALIFY_DEVICE:-$VENDOR}" --profile expanded
                   --source-root "$ROOT" --output "$DEST/$surface-$mode.json")
         else
-            test="$ROOT/python/mojolearn/tests/test_${surface}_surface.py"
+            test="$ROOT/bindings/mojolearn/tests/test_${surface}_surface.py"
         fi
         status=0
         timeout -k 10 "${MOJOLEARN_SURFACE_TIMEOUT:-300}" "$VPY" \

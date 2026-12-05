@@ -72,7 +72,7 @@ def _msel_check_class_rows(cls: PythonObject, plan: PythonObject, b: PythonObjec
         if mro[k] is not plan["mro"][k]:
             raise Error("TypeError: native estimator class ancestry changed")
     var hooks = plan["hooks"]
-    # The hook rows are grouped by class (python/mojolearn/_native_msel_dispatch.py
+    # The hook rows are grouped by class (bindings/mojolearn/_native_msel_dispatch.py
     # `register`: every protected name of one ancestor, then the next), so
     # each ancestor's live class mapping is read once per check, not once per
     # name (lane perf-meta-estimators, 2026-11-05: every ensemble member call
@@ -237,7 +237,7 @@ def _msel_dispatch_once(model: PythonObject, method: String, args: PythonObject,
     var entry = plan["entry"]
     var method_plan = py_get(plan["methods"], PythonObject(method))
     if method_plan is None:
-        # A member-only plan (python/mojolearn/_native_msel_more.py
+        # A member-only plan (bindings/mojolearn/_native_msel_more.py
         # connect_members: a marked class registered from its mark, without
         # method recipes) reached its own doors: its member could not serve
         # this request, so it is refused in the words the class had before
@@ -581,7 +581,7 @@ def msel_clone_parameter(value: PythonObject, context: PythonObject, depth: Int 
     # exact class with the same settings. Here: the optimizer owner's own compiled getstate and setstate
     # (the pickle and copy pair, bindings/optimizer_schedule_native_door.mojo), which copy the stored
     # settings and bind the fresh instance's native rate block; no Python method runs. The entry and its
-    # context are connected at import (python/mojolearn/_families.py). Read only for a value every branch
+    # context are connected at import (bindings/mojolearn/_families.py). Read only for a value every branch
     # above declined.
     var schedules = py_get(context, "family_msel_schedule_context")
     if schedules is not None:
@@ -808,7 +808,7 @@ def _msel_set_params_one(model: PythonObject, params_in: PythonObject, context: 
     if plan["forest"] is None and not py_contains(plan["methods"], PythonObject("set_params")):
         # A NATIVE INITIALIZER without a set_params recipe (KernelDensity,
         # ARIMA, Cholesky; a member-only plan with a native constructor, the
-        # Gbdt kinds of python/mojolearn/_native_msel_more.py
+        # Gbdt kinds of bindings/mojolearn/_native_msel_more.py
         # `_TEXT_MODEL_MEMBERS`): its constructor stores each parameter under
         # its own name (`msel_native_clone` reads them so), so the stored
         # parameters with `params` set are handed to that constructor again,

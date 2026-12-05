@@ -58,8 +58,8 @@ def _want(name: String, params: PythonObject, k: Int) raises:
 # table (umap/ops_entry_host.mojo `umap_ops_host_words`) + PACK. UMAP's owner
 # (bindings/mani_umap_native.mojo) calls the table entry instead; the
 # exports remain for the unconverted callers tools/qualify_umap_wheel.py,
-# python/mojolearn/tests/test_cpu_training_umap.py and the host surface list
-# python/mojolearn/host_surface.py.
+# bindings/mojolearn/tests/test_cpu_training_umap.py and the host surface list
+# bindings/mojolearn/host_surface.py.
 
 
 def _umap_ints(params: PythonObject, positions: List[Int]) raises -> List[Int]:

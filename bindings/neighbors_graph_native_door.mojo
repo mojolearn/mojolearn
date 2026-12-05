@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # One native call per public method (lane native-neighbors-20261024): PageRank,
 # Louvain, connected_components and SVGP public methods
-# (python/mojolearn/_expansion_neighbors.py).
+# (bindings/mojolearn/_expansion_neighbors.py).
 # Each `family_xn_graph_*` operation validates, prepares, runs the family's
 # compiled kernels and returns, with the former Python method's refusals,
 # operations and order, so the bits do not move.
@@ -616,7 +616,7 @@ def _svgp_gamma(model: PythonObject) raises -> Float64:
 
 # connected_components has a device image (`_mojolearn_x_neighbors` of the GPU
 # set) and its CPU identical image connected beside it at import
-# (python/mojolearn/_expansion_neighbors.py `connect_bindings`).
+# (bindings/mojolearn/_expansion_neighbors.py `connect_bindings`).
 comptime _CC_HAS_GPU = True
 comptime _CC_HAS_CPU = True
 

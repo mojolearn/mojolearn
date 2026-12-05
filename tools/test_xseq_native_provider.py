@@ -42,7 +42,7 @@ def test_native_outputs_preserve_helper_route_switches_and_nan_rule():
 
 
 def test_public_candidate_probe_has_all_recurrent_cells_and_two_label_shapes():
-    source = (ROOT / 'python/mojolearn/tests/test_xseq_native_provider.py').read_text()
+    source = (ROOT / 'bindings/mojolearn/tests/test_xseq_native_provider.py').read_text()
     ast.parse(source)
     for name in ('RNNRegressor', 'LSTMRegressor', 'GRURegressor', 'MLPClassifier'):
         assert name in source

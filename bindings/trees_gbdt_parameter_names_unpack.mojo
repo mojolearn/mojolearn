@@ -6,7 +6,7 @@
 # the keyword half and the value comparison are the leaf
 # bindings/parameter_names_unpack.mojo. UNPACK work of the constructor only;
 # `fit` and `predict` never read the table
-# (python/mojolearn/_boosting_param_names.py, built once at import).
+# (bindings/mojolearn/_boosting_param_names.py, built once at import).
 from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem, py_item

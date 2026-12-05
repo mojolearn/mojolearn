@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Write the inputs and reference values of the batch 3 Mojo checks that replaced numeric Python tests.
 
-Lane py2mojo-C (2026-11-22, docs/plans/PY2MOJO_CONVERSION.md batch 3: python/mojolearn/tests/test_x_trees_sanity.py).
+Lane py2mojo-C (2026-11-22, docs/plans/PY2MOJO_CONVERSION.md batch 3: bindings/mojolearn/tests/test_x_trees_sanity.py).
 Same storage as `tools/py2mojo_native_fixtures.py` (raw little-endian words: `.f32`, `.i32`, `.f64`; matrices
 row-major); every array is the one the original test built (same seed, draw order and dtype) and every reference is
 the scikit-learn call it made. The originating test is named beside each set.

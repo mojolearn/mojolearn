@@ -62,9 +62,9 @@ def test_schedule_is_one_constructor_option():
     # The pooled and offloaded schedules are options of the one trainer class
     # (lane neural-consolidate, 2026-11-22): their wrapper modules are gone and
     # the schedule is resolved once, at construction, into the native owner.
-    for rel in ("python/mojolearn/model_pool_training.py", "python/mojolearn/offload_training.py"):
+    for rel in ("bindings/mojolearn/model_pool_training.py", "bindings/mojolearn/offload_training.py"):
         assert not (ROOT / rel).exists(), rel
-    source = _read("python/mojolearn/parallel_training.py")
+    source = _read("bindings/mojolearn/parallel_training.py")
     assert 'runtime("admit_class", (ParallelByteLanguageModelTrainer,))' in source
     assert 'schedule="replica"' in source
     owner = _read("bindings/parallel_byte_native_door.mojo")

@@ -19,7 +19,7 @@ from sabotage_natives import configured_dirs, natives, stage_wheels
 
 def test_reuse_requires_clean_bytes_and_the_complete_patched_set(tmp_path):
     specification = {"builds": ["build"]}
-    rel = "python/mojolearn/sample.so"
+    rel = "bindings/mojolearn/sample.so"
     patched = tmp_path / "out" / rel
     patched.parent.mkdir(parents=True)
     patched.write_bytes(b"patched")
@@ -152,15 +152,15 @@ def test_wheel_staging_snapshot_and_reuse_share_native_inventory(tmp_path):
         for name in compiled | ignored:
             archive.writestr(name, name.encode())
     root = tmp_path / "batch" / "out"
-    sibling = root / "python/mojolearn.libs"
+    sibling = root / "bindings/mojolearn.libs"
     sibling.mkdir(parents=True)
     (sibling / "old.so.1").touch()
     (sibling / "keep.txt").touch()
     assert stage_wheels(root, [wheel]) == (1, len(compiled))
-    expected = sorted("python/" + rel for rel in compiled)
+    expected = sorted("bindings/" + rel for rel in compiled)
     assert natives(root) == pre.natives(root) == expected
     assert (sibling / "keep.txt").is_file()
-    assert all(not (root / "python" / rel).exists() for rel in ignored)
+    assert all(not (root / "bindings" / rel).exists() for rel in ignored)
     hashes = {rel: pre.sha(root / rel) for rel in expected}
     receipt = dict(prepared=True, clean_sha256="clean", rc={"build": 0}, changed=hashes)
     (root.parent / "ready").write_text(json.dumps(receipt))
@@ -171,7 +171,7 @@ def test_wheel_staging_snapshot_and_reuse_share_native_inventory(tmp_path):
 
 def test_extra_native_roots_keep_the_wheel_inventory(monkeypatch, tmp_path):
     monkeypatch.setenv("NATIVE_DIRS", "extra/host")
-    expected = ["extra/host/host.so", "python/mojolearn/ext.so", "python/mojolearn.libs/dep.so.1"]
+    expected = ["extra/host/host.so", "bindings/mojolearn/ext.so", "bindings/mojolearn.libs/dep.so.1"]
     for name in expected:
         path = tmp_path / name
         path.parent.mkdir(parents=True)

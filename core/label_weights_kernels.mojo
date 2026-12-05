@@ -51,7 +51,7 @@ def _lw_blocks(units: Int) -> Int:
 
 # ---------------------------------------------------------------------------
 # cpu2-l5-trees (2026-10-04): the forests' class_weight row expansion
-# (python/mojolearn/randomforest.py `_class_weight_rows`) left the host
+# (bindings/mojolearn/randomforest.py `_class_weight_rows`) left the host
 # helpers `bincount_i64` and `gather_rows_bytes`: the per-class counts are
 # integer atomics over int32 codes, the per-row weight is the class's
 # float32 word copied (as a 32-bit word, so no device flushes a subnormal).

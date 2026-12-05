@@ -107,7 +107,7 @@ comptime IDN_CHUNKED_LM_HEAD_V2 = False
 # S1 (lane/samba-resident, 2026-10-07): the Samba stack's forward and train
 # step as ONE device-resident binding call each (training/samba_resident.mojo):
 # the registry, the gradient, every block's activations and the backward
-# stages stay on the device; the per-op route (python/mojolearn/_samba_impl.py
+# stages stay on the device; the per-op route (bindings/mojolearn/_samba_impl.py
 # driving training/samba_ops.mojo and the block bindings layer by layer, a
 # PCIe round trip and a device drain at every op) is arm B. Same kernels on
 # the same operands in the same order: no bit change on any column.

@@ -133,7 +133,7 @@ def classical_operation_leaf(name: PythonObject) raises -> Int:
 # (bindings/classical_trees_door.mojo, bindings/classical_family_door.mojo).
 # Each door's compiled entry is read from the shared host owner's namespace,
 # where import setup published it when the door's family connected it
-# (python/mojolearn/_host_import_aliases.py; lane family-door-1, 2026-11-28:
+# (bindings/mojolearn/_host_import_aliases.py; lane family-door-1, 2026-11-28:
 # `_native_classical_bridge.connect_doors`, at the import of each family
 # module, the door set of core/native_operation_codes.mojo
 # `classical_glue_doors`). Before that it was a key of the connection context,
@@ -258,7 +258,7 @@ def classical_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjec
                     return classical_family_door_call(door, nk, args_ptr)
                 if name == "door_sets":
                     # Lane family-door-1: once per process, at the first family import
-                    # that connects a door (python/mojolearn/_native_classical_bridge.py
+                    # that connects a door (bindings/mojolearn/_native_classical_bridge.py
                     # `connect_doors`): the shared host owner's namespace becomes the
                     # door table, and the glue families' door sets are returned.
                     # wave5-audit (2026-11-28): not a table name, so it is tested only
@@ -276,7 +276,7 @@ def classical_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjec
         # `classical_composition_classical_leaf`), so no positive leaf at or above it reaches here. Code
         # recoverable at 55f7b25ed1.
         if operation == CLASSICAL_OPN_OPERATION_CODES:
-            # Read once at import by python/mojolearn/_native_ops.py.
+            # Read once at import by bindings/mojolearn/_native_ops.py.
             var names = operation_code_names()
             return names.steal_data()
         if operation == CLASSICAL_OPN_RESTORE_NOT_FITTED:

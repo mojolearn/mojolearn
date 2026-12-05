@@ -90,7 +90,7 @@ class ScoredExportTests(unittest.TestCase):
 class PublicSurfaceTests(unittest.TestCase):
     def test_family_constructor_keywords(self):
         import ast
-        root=Path(__file__).parents[2]/'python/mojolearn'
+        root=Path(__file__).parents[2]/'bindings/mojolearn'
         for kind,file,cls in [('rf','randomforest.py','RandomForestClassifier'),('et','extratrees.py','ExtraTreesRegressor')]:
             tree=ast.parse((root/file).read_text())
             node=next(n for n in tree.body if isinstance(n,ast.ClassDef) and n.name==cls)

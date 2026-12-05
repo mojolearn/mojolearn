@@ -22,9 +22,9 @@ NAMES = [f"_mojolearn_{family}_host" for family in FAMILIES]
 
 @pytest.fixture
 def package(tmp_path):
-    path = tmp_path / "repo/python/mojolearn"
+    path = tmp_path / "repo/bindings/mojolearn"
     (path / "host").mkdir(parents=True)
-    shutil.copyfile(ROOT / "python/mojolearn/_merged.py", path / "_merged.py")
+    shutil.copyfile(ROOT / "bindings/mojolearn/_merged.py", path / "_merged.py")
     (path / "__init__.py").write_text("raise AssertionError('package bootstrap forbidden')\n")
     return path
 

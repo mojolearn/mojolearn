@@ -84,8 +84,8 @@ def repo(tmp_path):
     put(root / 'adapters/native/c_api.mojo', 'fn c_api(): pass\n')
     put(root / 'packaging/adapters/pins.json', PINS)
     put(root / 'packaging/adapters/build.sh', 'mojo build adapters\n')
-    put(root / 'packaging/macos/stage_dylibs.py', STAGE)
-    put(root / 'packaging/macos/shrink_wheel.py', SHRINK)
+    put(root / 'bindings/macos/stage_dylibs.py', STAGE)
+    put(root / 'bindings/macos/shrink_wheel.py', SHRINK)
     put(root / 'pixi.toml', '[workspace]\nname = "fixture"\n')
     put(root / 'pixi.lock', 'lock\n')
     git(root, 'add', '.')
@@ -146,7 +146,7 @@ def build(tmp_path, repo):
                     build_env=environment, device_arch='none', image='local', os=dict(id='darwin'),
                     repo_path=str(repo),
                     local=dict(inputs=dict(digest=mrb._inputs_digest(tree, inputs), files=inputs),
-                               outputs=[f'python/mojolearn/{tier}/{stem}.so'], shell='sh', host_toolchain=APPLE))
+                               outputs=[f'bindings/mojolearn/{tier}/{stem}.so'], shell='sh', host_toolchain=APPLE))
 
     def fields_v2(tier, stem, at=None):
         """A closure-v2 key (tools/bincache.py KEY_RULE) of the group at revision AT (default the wheel's)."""
@@ -160,7 +160,7 @@ def build(tmp_path, repo):
                     merged=want['merged'], toolchain=toolchain, numeric_mode='identical', gpu_archs='',
                     target_column='', build_env=environment, image='local', os=dict(id='darwin'),
                     repo_path=str(repo),
-                    local=dict(outputs=[f'python/mojolearn/{tier}/{stem}.so'], shell='sh', host_toolchain=APPLE))
+                    local=dict(outputs=[f'bindings/mojolearn/{tier}/{stem}.so'], shell='sh', host_toolchain=APPLE))
 
     def write(outcome='miss+built-cached', fields=None, wheel_bytes=None, jobs='1', v2=False, origin=None,
               placement=True, named=True):
@@ -214,7 +214,7 @@ def build(tmp_path, repo):
         return dict(wheel=str(wheel), log=str(out / 'macos-build.log'), cache=str(cache))
 
     rels = ['bindings/native.mojo', 'pixi.lock']
-    builders = {'packaging/macos/build_release_wheel.sh': 'f' * 64}
+    builders = {'bindings/macos/build_release_wheel.sh': 'f' * 64}
     unit = dict(schema='mojolearn.release-dependencies.v1', kind='compile', vendor='apple', release_modes=['identical'],
                 build_flags={}, compile_variants=[])
 

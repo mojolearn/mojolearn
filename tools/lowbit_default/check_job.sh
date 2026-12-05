@@ -54,7 +54,7 @@ phase build-linalg pass sh bindings/build_linalg.sh
 # The host family build refuses to replace an existing .so (build_host_family.sh);
 # a rerun on this tree met the previous run's output (nvc2-0013). The check
 # rebuilds it from the synced source, so the old one is removed first.
-rm -f python/mojolearn/host/_mojolearn_linalg_host.so
+rm -f bindings/mojolearn/host/_mojolearn_linalg_host.so
 phase build-linalg-host pass sh bindings/build_linalg_host.sh
 # The base binding (_mojolearn.so) is not in the merge's diff, but the loader
 # and trainer tests below import it; without it they fail on ImportError
@@ -71,18 +71,18 @@ phase build-mamba pass sh bindings/build_mamba.sh
 # trainer import. The host builds refuse an existing output.
 ARCH=""
 command -v nvidia-smi > /dev/null 2>&1 && ARCH=sm_$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader | head -1 | tr -d '. ')
-rm -f python/mojolearn/identical/_mojolearn_byte_lm.so
+rm -f bindings/mojolearn/identical/_mojolearn_byte_lm.so
 phase build-byte-lm pass env MOJOLEARN_GPU_ARCHS=$ARCH sh bindings/build_byte_lm.sh
 # the portable math library SambaStack's optimizer dlopens (the tree's own
 # recipe, as tools/gap_column_leg.sh builds it); without it the Samba tests skip
-phase build-portable-math pass env PYTHONPATH=$PWD/packaging/portable_math pixi run python -c "import pathlib, stage; stage.build(pathlib.Path('$PWD/python/mojolearn/.libs/libMojolearnMath.so'))"
+phase build-portable-math pass env PYTHONPATH=$PWD/bindings/portable_math pixi run python -c "import pathlib, stage; stage.build(pathlib.Path('$PWD/bindings/mojolearn/.libs/libMojolearnMath.so'))"
 # THE WHOLE SUITE NEEDS EVERY BINDING (2026-09-29): every
 # other IDENTICAL GPU binding and every host binding, four at a time, each
 # with its own log; one phase line per binding that fails.
 build_one() {  # script
     b=$(basename "$1" .sh); log="$OUT/all_$b.log"
     case "$b" in
-        *_host) f=${b#build_}; rm -f "python/mojolearn/host/_mojolearn_${f}.so"
+        *_host) f=${b#build_}; rm -f "bindings/mojolearn/host/_mojolearn_${f}.so"
                 env -u MOJOLEARN_GPU_ARCHS MOJOLEARN_TARGET_COLUMN=cpu MOJOLEARN_SKIP_BUILD_GATE=1 sh "$1" > "$log" 2>&1 ;;
         *)      env MOJOLEARN_GPU_ARCHS=$ARCH MOJOLEARN_SKIP_BUILD_GATE=1 sh "$1" > "$log" 2>&1 ;;
     esac
@@ -98,7 +98,7 @@ done < "$OUT/build_all.tsv"
 echo "built $(awk '$2==0' "$OUT/build_all.tsv" | wc -l) of $(wc -l < "$OUT/build_all.tsv") further bindings"
 for f in core linalg neural transformer mamba training tokenizer byte_lm; do
     [ "$f" = linalg ] && continue  # built above
-    rm -f "python/mojolearn/host/_mojolearn_${f}_host.so"
+    rm -f "bindings/mojolearn/host/_mojolearn_${f}_host.so"
     phase build-${f}-host pass env -u MOJOLEARN_GPU_ARCHS MOJOLEARN_TARGET_COLUMN=cpu sh bindings/build_${f}_host.sh
 done
 
@@ -118,7 +118,7 @@ phase gate-transformer-int15 pass pixi run check-transformer-int15
 phase gate-transformer-int15-sabotage fail pixi run check-transformer-int15-sabotage
 
 # THE WHOLE SUITE, not a list (2026-09-29)
-phase python-tests pass sh -c "cd python && pixi run -e test python -m pytest -q -rsfE -p no:cacheprovider mojolearn/tests"
+phase python-tests pass sh -c "cd bindings && pixi run -e test python -m pytest -q -rsfE -p no:cacheprovider mojolearn/tests"
 grep -E 'passed|failed|error|skipped' "$OUT/python-tests.log" | tail -3 | sed 's/^/    | /'
 grep -E '^SKIPPED' "$OUT/python-tests.log" | cut -c1-300 | sed 's/^/    | /'
 grep -E '^(FAILED|ERROR)' "$OUT/python-tests.log" | cut -c1-300 | sed 's/^/    | /'
@@ -131,9 +131,9 @@ phase profile-tests-ran fail grep -E '^SKIPPED.*test_numeric_profile' "$OUT/pyth
 unset MOJOLEARN_PAR_DEVICES
 # (the `verify` driver's comparator self-test needs bindings this check does
 # not build, nvc2-0029; the harness itself runs the lane and the table is read here)
-TABLE=python/mojolearn/verify_reference/table.json
-phase verify-causal-lm-default pass sh -c "PYTHONPATH=$PWD/python pixi run -e test python tools/identity_break.py --lanes hf-causal-lm --repeats 2 --json $OUT/ib_default.json > $OUT/ib_default.run 2>&1; pixi run -e test python tools/lowbit_default/causal_lm_refs.py $OUT/ib_default.json $TABLE"
-phase verify-causal-lm-fp32env pass sh -c "MOJOLEARN_NUMERIC_PROFILE=fp32_v1 PYTHONPATH=$PWD/python pixi run -e test python tools/identity_break.py --lanes hf-causal-lm --repeats 2 --json $OUT/ib_fp32.json > $OUT/ib_fp32.run 2>&1; pixi run -e test python tools/lowbit_default/causal_lm_refs.py $OUT/ib_fp32.json $TABLE"
+TABLE=bindings/mojolearn/verify_reference/table.json
+phase verify-causal-lm-default pass sh -c "PYTHONPATH=$PWD/bindings pixi run -e test python tools/identity_break.py --lanes hf-causal-lm --repeats 2 --json $OUT/ib_default.json > $OUT/ib_default.run 2>&1; pixi run -e test python tools/lowbit_default/causal_lm_refs.py $OUT/ib_default.json $TABLE"
+phase verify-causal-lm-fp32env pass sh -c "MOJOLEARN_NUMERIC_PROFILE=fp32_v1 PYTHONPATH=$PWD/bindings pixi run -e test python tools/identity_break.py --lanes hf-causal-lm --repeats 2 --json $OUT/ib_fp32.json > $OUT/ib_fp32.run 2>&1; pixi run -e test python tools/lowbit_default/causal_lm_refs.py $OUT/ib_fp32.json $TABLE"
 grep -E 'compared|DIFFERENT|NOT HASHED' "$OUT/verify-causal-lm-default.log" | tail -4 | sed 's/^/    | /'
 
 # SmolLM2-360M: the hashes under the default and the hatches, and generate

@@ -6,7 +6,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 
-#: The Linux tier rule, as packaging/linux/build_sets.sh states it. The three
+#: The Linux tier rule, as bindings/linux/build_sets.sh states it. The three
 #: TREE lanes (gbdt, rf, trees) build in EVERY tier (DEVIATION 2490,
 #: 2026-09-10). CLASSICAL ML (2026-09-25) builds FAST and IDENTICAL:
 #: FAST_CLASSICAL_NAMES / FAST_CLASSICAL_SCRIPTS. The neural
@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 #: IDENTICAL only.
 #: Cross-vendor bitwise identity is the product; a fast tier
 #: ships only where it has a measured win over the opponent's own CPU
-#: (python/mojolearn/_backend.py, `_TIERED`). These tests are what keeps a
+#: (bindings/mojolearn/_backend.py, `_TIERED`). These tests are what keeps a
 #: later edit from quietly moving a lane into a tier it does not belong in.
 EVERY_TIER = 3
 #: 14 at classical FAST (2026-09-25): _mojolearn, estimators, solver,
@@ -38,14 +38,14 @@ HOST_SCRIPT = 'build_byte_lm_host.sh'
 #: identical pass, in the manifest's order (build_sets.sh reads
 #: `host_surface.py --wheel-families`); the byte LM's is first.
 HOST_FAMILIES = subprocess.run(
-    ['python3', str(ROOT / 'python/mojolearn/host_surface.py'), '--wheel-families'],
+    ['python3', str(ROOT / 'bindings/mojolearn/host_surface.py'), '--wheel-families'],
     capture_output=True, text=True, check=True, timeout=30,
 ).stdout.split()
 
 
 class OptionalBuildLayoutTests(unittest.TestCase):
     def rows(self, enabled, function):
-        source = (ROOT / 'packaging/linux/build_sets.sh').read_text()
+        source = (ROOT / 'bindings/linux/build_sets.sh').read_text()
         names = re.search(r'^EXT_NAMES="([^"]+)"$', source, re.M).group(1)
         scripts = re.search(r'^SCRIPTS="\$\{MOJOLEARN_BUILD_SCRIPTS:-([^}]+)\}"$', source, re.M).group(1)
         identical_only_names = re.search(r'^IDENTICAL_ONLY_NAMES="([^"]*)"$', source, re.M).group(1)

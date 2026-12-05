@@ -651,7 +651,7 @@ class OwedTests(unittest.TestCase):
 
 class BuildListTests(unittest.TestCase):
     """cpu_identity_gate_check.py build-list: the workflow's build lists
-    against python/mojolearn/host_surface.py (2026-09-15)."""
+    against bindings/mojolearn/host_surface.py (2026-09-15)."""
 
     def setUp(self):
         self.manifest = gate.load_manifest()
@@ -706,7 +706,7 @@ class BuildListTests(unittest.TestCase):
 
 class SabotageDefinesTests(unittest.TestCase):
     """The sabotage host set's per-family defines and the CTR table lanes'
-    saved models, read from python/mojolearn/host_surface.py
+    saved models, read from bindings/mojolearn/host_surface.py
     (lane/cpu-verifier-gaps-7, 2026-09-15)."""
 
     def setUp(self):

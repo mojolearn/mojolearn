@@ -18,7 +18,7 @@ OTHER = "ba50061e5252b41adef5ae65dc8017cb073f887d"
 # The NEXT line tools/admit_identity_columns.sh printed for the 0.8.65 NVIDIA admission (rel0865/admit-nv-fix.log).
 ADMIT_NEXT = """PTX rc=0 ptx_records=13 divergent_parts=0
 NEXT (after SELFTEST rc=0):
-  git add -- bench/results/reference_admissions/2026-11-04-nv-fix0865 python/mojolearn/verify_reference/table.json \
+  git add -- bench/results/reference_admissions/2026-11-04-nv-fix0865 bindings/mojolearn/verify_reference/table.json \
 verification/records/identity/retained/04eb/nvidia-rtx-sm_89.lanes-eaeec399.identical.json \
 verification/records/identity/retained/04eb/nvidia-rtx-sm_89.lanes-eaeec399.provenance.txt \
 && git commit -m 'verify_reference: table regenerated from 0814836ff columns' && git push
@@ -197,7 +197,7 @@ class TestParsing(unittest.TestCase):
 
     def test_admit_next(self):
         paths = rr.parse_admit_next(ADMIT_NEXT)
-        self.assertEqual(paths[1], "python/mojolearn/verify_reference/table.json")
+        self.assertEqual(paths[1], "bindings/mojolearn/verify_reference/table.json")
         self.assertEqual(len(paths), 4)
         self.assertIsNone(rr.parse_admit_next("admit_identity_columns: refused\n"))
 
@@ -403,7 +403,7 @@ class TestAdmit(Base):
         self.assertIn("--build-host", admit[0])
         self.assertTrue(admit[0][-1].endswith("records/nvidia"))
         add = next(c for c in sh.cmds if c[:3] == ["git", "add", "--"])
-        self.assertIn("python/mojolearn/verify_reference/table.json", add)
+        self.assertIn("bindings/mojolearn/verify_reference/table.json", add)
         self.assertEqual(sh.count("git commit"), 1)
         self.assertEqual(sh.count("git push"), 1)
         # rerun: nothing more
@@ -481,7 +481,7 @@ class TestAdmit(Base):
     def test_a_refused_emit_restores_only_the_pointer_files_it_generated(self):
         pointers = ["docs/verification/latest/auto/identity-apple-m4.json",
                     "docs/verification/latest/auto/identity-nvidia-l40s.json"]
-        other = "python/mojolearn/verify_reference/table.json"
+        other = "bindings/mojolearn/verify_reference/table.json"
         sh, restores, why = self._refused_with_edits([], pointers + [other])
         self.assertEqual(len(restores), 1)
         self.assertEqual(restores[0][4:], ["--"] + pointers)
@@ -508,7 +508,7 @@ class TestAdmit(Base):
     def test_generated_pattern_is_the_retained_identity_summary_only(self):
         self.assertTrue(rr.ADMIT_GENERATED.match("docs/verification/latest/auto/identity-cpu.json"))
         for path in ("docs/verification/latest/README.md", "docs/verification/latest/auto/api-all.json",
-                     "python/mojolearn/verify_reference/table.json",
+                     "bindings/mojolearn/verify_reference/table.json",
                      "docs/verification/latest/auto/sub/identity-x.json"):
             self.assertIsNone(rr.ADMIT_GENERATED.match(path), path)
 

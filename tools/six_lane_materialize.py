@@ -92,7 +92,7 @@ def validate_deployment(deployment, configuration, vendor):
     provenance={}
     for arm in ('A','B'):
         package=Path(deployment['packages'][arm]).resolve()
-        if package==ROOT/'python' or not (package/'mojolearn').is_dir():raise ValueError('Expected isolated package')
+        if package==ROOT/'bindings' or not (package/'mojolearn').is_dir():raise ValueError('Expected isolated package')
         items=deployment['artifacts'][arm]
         if not items:raise ValueError('Missing deployed artifacts')
         provenance[arm]=[];candidate=False

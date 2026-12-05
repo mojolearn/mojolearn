@@ -56,7 +56,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 STANDARDS = {
-    "python/mojolearn/astro.py": {
+    "bindings/mojolearn/astro.py": {
         "GM_EARTH": (3.986004418e14, "WGS-84 / EGM96 GM"),
         "J2_EARTH": (-(-4.84165371736e-4) * math.sqrt(5.0), "EGM96 J2 = -C20 sqrt(5)"),
         "R_EARTH": (6378137.0, "WGS-84 a"),
@@ -77,7 +77,7 @@ def module_constants(path):
                 pass
     return out
 
-ENSEMBLE = "python/mojolearn/ensemble.py"
+ENSEMBLE = "bindings/mojolearn/ensemble.py"
 CATBOOST_OPTIONS = "gbdt/options/catboost_options.mojo"
 ENUMS = {
     "LEAF_ESTIMATION": ["GRADIENT", "NEWTON", "EXACT", "SIMPLE"],

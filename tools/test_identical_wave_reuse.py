@@ -33,10 +33,10 @@ class ReuseTests(unittest.TestCase):
         self.lock = put(self.source / 'pixi.lock', b'locked')
         put(self.environment / 'pixi.lock', b'locked')
         self.compiler = put(self.environment / '.pixi/envs/default/bin/mojo', b'compiler')
-        self.python = put(self.environment / 'python', b'python')
+        self.python = put(self.environment / 'bindings', b'python')
         self.pixi = put(self.environment / 'pixi', b'pixi')
-        self.helper = put(self.source / 'python/mojolearn/.libs/libMojolearnMath.so', b'portable')
-        self.artifact = put(self.source / 'python/mojolearn/identical/_mojolearn.so', b'base-native')
+        self.helper = put(self.source / 'bindings/mojolearn/.libs/libMojolearnMath.so', b'portable')
+        self.artifact = put(self.source / 'bindings/mojolearn/identical/_mojolearn.so', b'base-native')
         def record(path):
             return dict(path=str(path), resolved_path=str(path.resolve()), sha256=reuse.digest(path))
         self.att = dict(schema=1, source_path=str(self.source), source_sha='a'*40, source_clean=True,
@@ -57,7 +57,7 @@ class ReuseTests(unittest.TestCase):
         self.receipt.write_text(json.dumps(self.doc))
         (self.out/'producer-attestation.json').write_text(json.dumps(self.att))
         (self.out/'artifact-inventory.json').write_text(json.dumps({str(p.relative_to(self.source)):reuse.digest(p)
-            for p in (self.source/'python/mojolearn').rglob('*.so')}))
+            for p in (self.source/'bindings/mojolearn').rglob('*.so')}))
 
     def validate(self):
         return reuse.validate_receipt(self.receipt,**self.kwargs)
@@ -65,7 +65,7 @@ class ReuseTests(unittest.TestCase):
     def test_valid_copies_to_fresh_source(self):
         result=self.validate(); dest=self.root/'fresh'
         reuse.import_artifacts(result,dest)
-        self.assertEqual((dest/'python/mojolearn/identical/_mojolearn.so').read_bytes(),b'base-native')
+        self.assertEqual((dest/'bindings/mojolearn/identical/_mojolearn.so').read_bytes(),b'base-native')
         self.assertEqual(self.artifact.read_bytes(),b'base-native')
         self.assertIn('artifact_inventory_sha256',result)
 
@@ -102,7 +102,7 @@ class ReuseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'inventory'):self.validate()
 
     def test_added_binary_or_forged_path_refused(self):
-        extra=self.put(self.source/'python/mojolearn/identical/extra.so')
+        extra=self.put(self.source/'bindings/mojolearn/identical/extra.so')
         self.flush()
         with self.assertRaisesRegex(ValueError,'unexpected'):self.validate()
         extra.unlink();self.doc['modules']['base']['artifact']=str(self.root/'elsewhere.so');self.flush()

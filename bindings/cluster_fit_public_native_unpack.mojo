@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # UNPACK part of the x_cluster fit door: the fits of MiniBatchKMeans (fit,
 # partial_fit), BisectingKMeans, MeanShift, OPTICS and AffinityPropagation
-# (python/mojolearn/_expansion_cluster.py). The model's settings and X are
+# (bindings/mojolearn/_expansion_cluster.py). The model's settings and X are
 # read here, once per fit and in the order the Python method refused them,
 # into one typed stage per fit (X and the admitted auxiliary arrays pinned,
 # every setting a Mojo value); the typed provider connections' calls under

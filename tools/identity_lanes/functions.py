@@ -113,7 +113,7 @@ def _functions_seq_put(a):
 
 
 #: The forms: how inputs become device-resident. "arena": the `resident()` scope of
-#: python/mojolearn/_arena_io.py (identity-keyed store copies; the run is made
+#: bindings/mojolearn/_arena_io.py (identity-keyed store copies; the run is made
 #: twice on the same buffers and the second must read them in place); "train":
 #: TrainDeviceArray; "seq": SequenceDeviceTensor; "scalar": the function takes no
 #: array input (a count, a box, a name), so there is nothing to make resident.

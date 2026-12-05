@@ -36,7 +36,7 @@ def scan(source, package, modules):
     # Execute the exact declaration-enumeration loop from the real connector;
     # later descriptor installation needs compiled binaries and belongs to the
     # orchestrator's public import/runtime probe, not this isolated regression.
-    tree = ast.parse((ROOT / 'python/mojolearn' / source).read_text())
+    tree = ast.parse((ROOT / 'bindings/mojolearn' / source).read_text())
     connector = next(node for node in tree.body
                      if isinstance(node, ast.FunctionDef) and node.name == 'connect_classes')
     loop = next(node for node in connector.body if isinstance(node, ast.For)

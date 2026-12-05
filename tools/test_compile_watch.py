@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """CPU tests of tools/compile_watch.py, the one stall rule of tools/cross_compile_check.py and of every release
-build leg (packaging/linux/binding_timeout.sh). No compiler.
+build leg (bindings/linux/binding_timeout.sh). No compiler.
 
     python3 -m pytest -q tools/test_compile_watch.py
 """
@@ -83,7 +83,7 @@ def test_watch_marks_a_stall_and_returns_when_the_build_ends(tmp_path):
 def test_cross_compile_check_uses_this_rule():
     text = (ROOT / "tools" / "cross_compile_check.py").read_text()
     assert "compile_watch.StallClock(" in text and "compile_watch.first_error_lines(" in text
-    shell = (ROOT / "packaging" / "linux" / "binding_timeout.sh").read_text()
+    shell = (ROOT / "bindings" / "linux" / "binding_timeout.sh").read_text()
     assert "tools/compile_watch.py" in shell
 
 

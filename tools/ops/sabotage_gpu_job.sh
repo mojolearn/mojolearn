@@ -230,7 +230,7 @@ pixi run -e default python tools/coverage_sabotage.py list > "$RES/arms.tsv" 2> 
 
 # 1. the clean set. SAB_WHEEL_DIR (the measurement build's staged candidate wheels of THIS commit, core + the active GPU plugin, as
 # tools/ops/proving_job.sh takes them): their natives ARE the clean set, placed into python/ in the release layout
-# (the merged files and their indexes; a per-binding .so beside them wins, python/mojolearn/_merged.py, which is how
+# (the merged files and their indexes; a per-binding .so beside them wins, bindings/mojolearn/_merged.py, which is how
 # a batch's patched binding loads). Nothing compiles. Otherwise every development group of identical (sm_89) and host,
 # from the pod's content-addressed cache: a group compiles only when its source closure changed since the last job
 # (9bdb1a9e8c: 90 of 90 cold, 1907 s, the first attempt of runtime_trees_host stopped by its memory limit at 920 s

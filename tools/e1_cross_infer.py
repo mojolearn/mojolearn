@@ -24,7 +24,7 @@ predicted here too, and `e2.<cell>.match` records whether the bits agree
 with the fitting machine's -- train-here-infer-there across the whole
 sub-feature matrix, not only the E1 four.
 
-usage: PYTHONPATH=python python3 tools/e1_cross_infer.py <model_dir> [out_json]
+usage: PYTHONPATH=bindings python3 tools/e1_cross_infer.py <model_dir> [out_json]
 """
 
 import hashlib

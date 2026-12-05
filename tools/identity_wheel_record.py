@@ -144,7 +144,7 @@ METAL_GIB_PER_WORKER = 1.0
 SMALL_CELL_S = 10.0
 #: The per-lane cost hints that pack the chunks: the verify sweep's measured mean seconds per cell of each lane
 #: (the same harness lanes), shipped in the tree; a lane's record runs its fixtures one after another.
-COST_HINTS = ROOT / "python" / "mojolearn" / "verify_reference" / "cell_seconds.json"
+COST_HINTS = ROOT / "bindings" / "mojolearn" / "verify_reference" / "cell_seconds.json"
 #: A COLUMN'S OWN MEASURED SECONDS (lane/verify-speed-1, 2026-11-28): tools/identity_record_seconds/<column>.json,
 #: the same format (mean seconds of one cell per lane), written by a record as DIR/record-seconds-<column>.json and
 #: committed after it. The shipped hints are the L40S's: x-decomp-robust-cov is 1.2 s a cell there and 49 s on the
@@ -452,7 +452,7 @@ def auto_workers(gpus, nproc, free_gib, host_gib=None, column="cpu", threads=Non
 
 
 def host_available_gib(run=subprocess.run):
-    """Available host memory in GiB (python/mojolearn/_allocation.py `mem_available_bytes`: MemAvailable capped by
+    """Available host memory in GiB (bindings/mojolearn/_allocation.py `mem_available_bytes`: MemAvailable capped by
     the cgroup v2 or v1 memory limit less its use); on macOS, where that reads nothing, `darwin_available_bytes`;
     None where unreadable."""
     avail = ALLOCATION.mem_available_bytes()
@@ -544,9 +544,9 @@ def lane_seconds(paths):
 
 
 def _allocation():
-    """python/mojolearn/_allocation.py of this tree, loaded by path (the package is not imported here)."""
+    """bindings/mojolearn/_allocation.py of this tree, loaded by path (the package is not imported here)."""
     spec = importlib.util.spec_from_file_location("mojolearn_allocation_by_path",
-                                                  ROOT / "python" / "mojolearn" / "_allocation.py")
+                                                  ROOT / "bindings" / "mojolearn" / "_allocation.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -556,7 +556,7 @@ ALLOCATION = _allocation()
 
 
 def alloc_cores():
-    """The process's core allocation from the one allocation function (python/mojolearn/_allocation.py `cores`): the
+    """The process's core allocation from the one allocation function (bindings/mojolearn/_allocation.py `cores`): the
     job's MOJOLEARN_ALLOC_CORES, else the affinity capped by the cgroup v2 or v1 CPU quota (AGENTS.md part 1).
     rel-fix-3, 2026-11-26: the copy here read only v2 cpu.max and planned the L40S pod's v1 14-core quota as 128
     ("busy plan: 14 worker(s) of 14 (1 device(s), 128 core(s)", the 14 from GPU memory, not the cores)."""
@@ -598,7 +598,7 @@ def gpu_free_gib(vendor):
         return None
 
 
-# What the identity harness itself needs in the venv beyond the release wheels (python/pyproject.toml `verify` extra).
+# What the identity harness itself needs in the venv beyond the release wheels (bindings/pyproject.toml `verify` extra).
 HARNESS_REQUIREMENTS = ("numpy>=1.26.4",)
 
 
@@ -646,7 +646,7 @@ class Run:
         self.run([self.a.python, "-m", "venv", str(venv)], check=True)
         py = venv / "bin" / "python"
         self.run([str(py), "-m", "pip", "install", "-q", "--no-cache-dir", *[str(w) for w in self.a.wheel]], check=True)
-        # The wheels carry no NumPy (python/pyproject.toml: dependencies = []), but the harness the recorder runs in this
+        # The wheels carry no NumPy (bindings/pyproject.toml: dependencies = []), but the harness the recorder runs in this
         # venv (tools/identity_break.py) imports numpy at module level, so a wheels-only venv fails every lane at import.
         # Install the harness requirement after the wheels, as tools/ops/release_gate_job.sh does for its shard venv;
         # the spec is the wheel's own `verify` extra, so the recorded bytes stay the release's.

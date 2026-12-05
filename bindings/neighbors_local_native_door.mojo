@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # One native call per public method (lane native-neighbors-20261024): NearestCentroid public methods (LocalOutlierFactor and KNNImputer: bindings/xneighbors_public_door.mojo)
-# (python/mojolearn/_expansion_neighbors.py).
+# (bindings/mojolearn/_expansion_neighbors.py).
 # Each `family_xn_loc_*` operation validates, prepares, runs the family's compiled
 # kernels and returns, with the former Python method's refusals, operations
 # and arithmetic order.

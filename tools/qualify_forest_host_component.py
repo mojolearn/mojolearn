@@ -65,7 +65,7 @@ def main():
     assert destination.is_file()
     baseline_native = sha(destination)
     shutil.copy2(native, destination)
-    test = root / 'python/mojolearn/tests/test_parallel_forest_first_call.py'
+    test = root / 'bindings/mojolearn/tests/test_parallel_forest_first_call.py'
     shutil.copy2(test, out / test.name)
     code = run('tests', [python, '-m', 'pytest', '--noconftest', '--rootdir', out,
                         '--junitxml', out / 'tests.xml', out / test.name, '-q'])

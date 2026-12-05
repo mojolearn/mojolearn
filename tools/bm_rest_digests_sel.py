@@ -9,7 +9,7 @@ or `<name> error <message>` (a refusal, digested by its words). Run it on two
 builds of the CPU column (before and after a change) and diff the files: equal
 lines mean equal bits.
 
-    PYTHONPATH=<repo>/python python3 tools/bm_rest_digests_sel.py > out.txt
+    PYTHONPATH=<repo>/bindings python3 tools/bm_rest_digests_sel.py > out.txt
 
 Covered option paths: every discrete_features form (auto, True, False, a bool
 mask, indices with negatives), both targets, the all-discrete and all-continuous

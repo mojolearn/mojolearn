@@ -21,7 +21,7 @@ from bindings.survival_metrics_door import survival_metrics_call
 #: else ValueError): bindings/py_error_raise.mojo.
 comptime _SURVIVAL_ERRORS = ERR_PENDING | ERR_TYPE | ERR_NOT_IMPLEMENTED | ERR_ATTRIBUTE | ERR_IMPORT | ERR_RUNTIME
 
-#: The operation words of `x_survival_call(op, args, context)`; python/mojolearn/_survival_ops.py spells the same
+#: The operation words of `x_survival_call(op, args, context)`; bindings/mojolearn/_survival_ops.py spells the same
 #: numbers (one literal table, read by the glue modules at import).
 comptime SURV_OP_KM_FIT = 0
 comptime SURV_OP_KM_AT = 1

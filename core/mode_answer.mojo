@@ -118,7 +118,7 @@ comptime MODE_FAMILIES_ALL = (1 << 28) - 1
 #   GP (GaussianProcessRegressor answered under the every-family mask;
 #   GaussianProcessClassifier refused only because the trial's earlier
 #   pickle wrote `__slotnames__` into _BinaryLaplace's snapshotted namespace,
-#   python/mojolearn/_gpc_impl.py), SPECTRAL (TSNE answered; UMAP's
+#   bindings/mojolearn/_gpc_impl.py), SPECTRAL (TSNE answered; UMAP's
 #   `_umap_check_mode` compared the raw word with the binary's key and now
 #   answers it, bindings/mani_umap_native_door.mojo), CLUSTER (HDBSCAN's
 #   compiled-mode check, the MIXTURE form) and MSEL (the estimator-call
@@ -139,7 +139,7 @@ comptime MODE_FAMILIES_ALL = (1 << 28) - 1
 #   classes, the Samba entry key and admission, the CausalLM/Mamba/Transformer
 #   binding selection, routes, backward and getstate/setstate, parallel
 #   Samba), and the trial gained one recipe row per public form of each
-#   (python/mojolearn/tests/test_fast_selector.py WALK). They are on from
+#   (bindings/mojolearn/tests/test_fast_selector.py WALK). They are on from
 #   that lane's edits; the next built wheel's trial with this mask confirms
 #   them, and a family that shows one `mixed` row there is taken out here
 #   (TSA 0x8000, NEURAL 0x10000, XCNN 0x20000, XSEQ 0x40000, LINALG 0x400000).

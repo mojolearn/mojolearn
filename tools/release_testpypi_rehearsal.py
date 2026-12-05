@@ -55,7 +55,7 @@ PYPI_SIMPLE = "https://pypi.org/simple/"
 SIMPLE_JSON = "application/vnd.pypi.simple.v1+json"
 
 #: TestPyPI upload limits (bytes per file). TestPyPI is its own index with its own project settings: a limit
-#: PyPI granted (packaging/pypi_limits.json: mojolearn-nvidia and mojolearn-amd 250 MiB on pypi.org) does
+#: PyPI granted (bindings/pypi_limits.json: mojolearn-nvidia and mojolearn-amd 250 MiB on pypi.org) does
 #: not carry over. Every project takes TestPyPI's default, 100 MiB per file, until TestPyPI grants more;
 #: record a TestPyPI grant here (project -> bytes) with its pypi/support issue in a comment.
 TESTPYPI_DEFAULT_FILE_BYTES = 100 * 1024 ** 2

@@ -25,10 +25,10 @@ import installed_attribute_slots as witness
 LATER_INSTALLERS = {
     "mojolearn.linear_model.LogisticRegression": (
         "mojolearn.linear_model", "LogisticRegression", "_LR_CONTEXT",
-        "python/mojolearn/_native_logistic_bridge.py:connect_public"),
+        "bindings/mojolearn/_native_logistic_bridge.py:connect_public"),
     "mojolearn._prep_classify.LinearDiscriminantAnalysis": (
         "mojolearn._prep_classify", "LinearDiscriminantAnalysis", "_CLS_CONTEXT",
-        "python/mojolearn/_native_msel_extra.py:connect"),
+        "bindings/mojolearn/_native_msel_extra.py:connect"),
 }
 
 
@@ -153,9 +153,9 @@ def collect(root, cache, output):
     witness.require(not output.exists() and not raw.exists(), "use a new evidence path; retain earlier observations")
     before = witness.source_snapshot(root)
     witness.require("mojolearn" not in sys.modules, "collector requires a fresh product import")
-    sys.path.insert(0, str(root / "python"))
+    sys.path.insert(0, str(root / "bindings"))
     package = importlib.import_module("mojolearn")
-    witness.require(Path(package.__file__).resolve() == root / "python/mojolearn/__init__.py",
+    witness.require(Path(package.__file__).resolve() == root / "bindings/mojolearn/__init__.py",
                     "imported package is outside frozen source")
     owner = importlib.import_module(witness.OWNER)
     context = vars(owner).get("_CONTEXT")
@@ -164,7 +164,7 @@ def collect(root, cache, output):
     module = importlib.import_module("mojolearn.tokenizer")._binding()._module
     entry, factory = getattr(module, witness.ENTRY), getattr(module, witness.FACTORY)
     origins = {name: native_origin(value, name) for name, value in ((witness.ENTRY, entry), (witness.FACTORY, factory))}
-    index = root / "python/mojolearn/host/_mojolearn_merged.json"
+    index = root / "bindings/mojolearn/host/_mojolearn_merged.json"
     activation = json.loads(index.read_text())
     members = witness.owner_members(root)
     proof = {"index": witness.reference(index), "owners": {}}

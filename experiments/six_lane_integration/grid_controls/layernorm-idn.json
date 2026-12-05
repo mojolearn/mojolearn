@@ -8,7 +8,7 @@
  "algorithms": {
   "neural:layernorm": {
    "binding": "_mojolearn_x_sequence",
-   "route": "tools/bench_board_algos.py _build_layer generic layer path (LANES layernorm ours=('LayerNorm', ...)) -> layer.to_device(x) -> python/mojolearn/_x_sequence_norm.py LayerNorm.forward/backward -> _run_dev -> bindings/_mojolearn_x_sequence.mojo layer_norm_dev -> sequence/layernorm_dev.mojo -> sequence/pyapi.mojo layer_norm_fwd_core / layer_norm_bwd_core -> sequence/exec_device.mojo DeviceExec.launch[OP_LN_FWD|OP_LN_BWD_X] (coop_kernel, SEQ_LN_COOP) -> sequence/coop.mojo coop_ln_fwd_rw / coop_ln_bwd_x_rw when ln_row_warp, else coop_ln_fwd / coop_ln_bwd_x",
+   "route": "tools/bench_board_algos.py _build_layer generic layer path (LANES layernorm ours=('LayerNorm', ...)) -> layer.to_device(x) -> bindings/mojolearn/_x_sequence_norm.py LayerNorm.forward/backward -> _run_dev -> bindings/_mojolearn_x_sequence.mojo layer_norm_dev -> sequence/layernorm_dev.mojo -> sequence/pyapi.mojo layer_norm_fwd_core / layer_norm_bwd_core -> sequence/exec_device.mojo DeviceExec.launch[OP_LN_FWD|OP_LN_BWD_X] (coop_kernel, SEQ_LN_COOP) -> sequence/coop.mojo coop_ln_fwd_rw / coop_ln_bwd_x_rw when ln_row_warp, else coop_ln_fwd / coop_ln_bwd_x",
    "controls": [],
    "interaction_groups": []
   }

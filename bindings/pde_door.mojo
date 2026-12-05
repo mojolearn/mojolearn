@@ -48,7 +48,7 @@ from pde.pde_run import (
 )
 from bindings.py_error_raise import native_error_raise, ERR_IMPORT, ERR_RUNTIME, ERR_TYPE
 
-#: The binding name the image of a call is selected under (python/mojolearn/pde.py connects it at import).
+#: The binding name the image of a call is selected under (bindings/mojolearn/pde.py connects it at import).
 comptime _PDE_BINDING = "_mojolearn_x_pde"
 
 comptime _OWN_MODE = "identical" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "fast"

@@ -19,7 +19,7 @@ files. Everything below is an edit to a shared file, or a generated file to rege
 4. Decisions for the orchestrator from batch D (`~/mojolearn-evidence/briefs-20261201/cov/covn/vsplitd-RESULT.md`):
    R2 (`lowbit.py` linalg door at first call), R3 (`models/safetensors.py` checkpoint linalg context at first call),
    R4 (the int15 head's linalg images: a Mojo door once-hook), R5 (the sequence score's metrics context: a door
-   once-hook). R1 is done (`python/mojolearn/training.py`).
+   once-hook). R1 is done (`bindings/mojolearn/training.py`).
 5. Digests (sub-lane covn-digest, `~/mojolearn-evidence/briefs-20261201/cov/covn/digest-RESULT.md`): add its
    `LANE_REVISIONS` text (id `covn-digest-20261201-1`, bits change on the generic params / attrs / pickle / digest
    lanes of `sequence` and `other` and on CNNClassifier's digest); regenerate `docs/api/DIGEST_FIELDS.md`

@@ -24,7 +24,7 @@ from bindings.sequential_description_unpack import sequential_fields, _positive
 from bindings.sequential_description_pack import sequential_add, _nnc_pair, SEQUENTIAL_UNET_OUTPUT_MARK
 from bindings.sequential_keys_unpack import sequential_keys
 
-# UNet's argument tuple, as python/mojolearn/_x_sequence_unet.py passes it
+# UNet's argument tuple, as bindings/mojolearn/_x_sequence_unet.py passes it
 comptime UNET_ARG_IN = 0
 comptime UNET_ARG_OUT = 1
 comptime UNET_ARG_SIZE = 2

@@ -2,7 +2,7 @@
 # Schema-driven `save` for the public estimator classes.
 #
 # Classes connect save steps or a fixed native family name at definition
-# (python/mojolearn/_native_archive_bridge.py `register`). Typed families
+# (bindings/mojolearn/_native_archive_bridge.py `register`). Typed families
 # bypass the step interpreter and its temporary maps. For remaining schemas,
 # this owner reads fitted fields from the instance dictionary, applies the
 # steps' refusals, packs the metadata vectors and writes the deterministic
@@ -1029,7 +1029,7 @@ def _schema_device_array(fields: PythonObject, step: PythonObject, name: String,
         raise Error("TypeError: mojolearn " + name + ": the resident index has no compiled " + String(step[4]))
     # UNPACK: the image that minted the handle is the compiled entry's module;
     # its (tier, vendor) key was recorded at load
-    # (python/mojolearn/_native_table_key.py). The copy runs through that
+    # (bindings/mojolearn/_native_table_key.py). The copy runs through that
     # image's archive export table (core/archive_entry_table.mojo), not its
     # Python door.
     var family = archive_export_family(String(step[4]))
@@ -1291,7 +1291,7 @@ def _cholesky_archive_save(model: PythonObject, fields: PythonObject, path: Pyth
 
 
 # ---- typed save (lane SAVE, wave 6): UNPACK here, the format in core/native_archive_writer.mojo ----
-# A class registered with `native=<word>` (python/mojolearn/_native_archive_bridge.py `register`) saves through
+# A class registered with `native=<word>` (bindings/mojolearn/_native_archive_bridge.py `register`) saves through
 # its format's core writer: this adapter reads the fields with the interpreter's own leaf helpers in the
 # schema's step order (the same refusals, words and order; no shallow copy of the instance dict, which only the
 # interpreter's derived `choice` fields needed), opens the file after every refusal as `classical_archive_write`

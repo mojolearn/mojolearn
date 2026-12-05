@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # UNPACK shared by the classification metric doors
 # (bindings/mcls_{classify,ranking,cluster}_door.mojo, lane mcb2-mcls): what
-# python/mojolearn/_metrics_impl.py and the _expansion_metrics.py helpers it
+# bindings/mojolearn/_metrics_impl.py and the _expansion_metrics.py helpers it
 # called did before the public functions became one native call each.
 #
 # - the label input step (`_classification_labels`, `_classification_encoded`,

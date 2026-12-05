@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Write the inputs and the door's reference values of lane mf-ada's Mojo checks (AdaBoost fit's typed RUN).
 
-Lane mf-ada (2026-11-23; python/mojolearn/tests/test_meta_members_native.py
+Lane mf-ada (2026-11-23; bindings/mojolearn/tests/test_meta_members_native.py
 `test_dart_and_adaboost_fits_repeat_bit_for_bit`, its AdaBoost half, and the fitted state of the AdaBoost door).
 Same storage as `tools/py2mojo_native_fixtures.py` (raw little-endian words; matrices row-major). The reference
 values are the PUBLIC estimators' (`mojolearn.AdaBoostClassifier` / `AdaBoostRegressor`, CPU column), so run this

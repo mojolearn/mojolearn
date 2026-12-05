@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# The public functions of python/mojolearn/pharmacometrics.py (vpc, npde), one native call
+# The public functions of bindings/mojolearn/pharmacometrics.py (vpc, npde), one native call
 # each (`x_pmx_call(model, PMX_CALL_*, args, context)` of bindings/pmx_family_door.mojo, registered by the nlme
 # family's `_mojolearn_x_pmx_host`; lane audit-build moved them off the linalg door's `family_pm_*` names, leaf codes
 # 27-28 and owner word FR_PMX, 2026-11-29). UNPACK / RUN / PACK as bindings/linalg_ops_resample_door.mojo: each
@@ -37,8 +37,8 @@ from pmx.words import (
 )
 
 # The pharmacometrics functions have a device image (`_mojolearn_x_pmx` of the GPU set) and a CPU identical image
-# (its host route, connected beside it at import: python/mojolearn/pharmacometrics.py `connect_bindings`).
-#: The operation words of `x_pmx_call` (bindings/pmx_family_door.mojo); python/mojolearn/pharmacometrics.py spells the
+# (its host route, connected beside it at import: bindings/mojolearn/pharmacometrics.py `connect_bindings`).
+#: The operation words of `x_pmx_call` (bindings/pmx_family_door.mojo); bindings/mojolearn/pharmacometrics.py spells the
 #: same numbers. They were the linalg table's leaf codes 27 and 28.
 comptime PMX_CALL_VPC = 0
 comptime PMX_CALL_NPDE = 1

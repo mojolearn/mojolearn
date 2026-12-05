@@ -26,7 +26,7 @@ import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-PKG = ROOT / "python/mojolearn"
+PKG = ROOT / "bindings/mojolearn"
 
 _spec = importlib.util.spec_from_file_location("check_both_trace_under_test", PKG / "_check_both.py")
 cb = importlib.util.module_from_spec(_spec)
@@ -456,11 +456,11 @@ def test_the_door_is_registered_exported_and_called_by_verifys_cell_worker():
     assert 'module.def_function[activity_begin_binding]("activity_begin")' in binding
     assert 'module.def_function[activity_end_binding]("activity_end")' in binding
     assert f'"{cb.ACTIVITY_FORMAT}"' in binding
-    assert '"activity_begin", "activity_end",' in _text("python/mojolearn/host_surface.py")
-    worker = _text("python/mojolearn/_verify_worker.py")
+    assert '"activity_begin", "activity_end",' in _text("bindings/mojolearn/host_surface.py")
+    worker = _text("bindings/mojolearn/_verify_worker.py")
     assert "check_both.activity_begin(ml)" in worker and "activity[side] = check_both.activity_end(ml)" in worker
-    verify = _text("python/mojolearn/_verify_all.py")
+    verify = _text("bindings/mojolearn/_verify_all.py")
     # the per-lane block moved to `verify --show-paths` (_verify_paths.py), which reads the record --all saves
     assert "_verify_paths.save(report" in verify and '"what_ran":' in verify
-    assert "launch_names" in _text("python/mojolearn/_verify_paths.py")
+    assert "launch_names" in _text("bindings/mojolearn/_verify_paths.py")
     assert verify.count(", ml=ml)") >= 4, "each cross-check answer is counted"

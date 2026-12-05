@@ -34,7 +34,7 @@
 #   lane py-buffer 2026-11-15 and its code is retired)
 #
 # `kind` of ENCODE is LABELS_KIND_ORDER_RULE (0): the classes under the ORDER
-# RULE of python/mojolearn/_labels.py (Python label objects, sorted) and one
+# RULE of bindings/mojolearn/_labels.py (Python label objects, sorted) and one
 # dense int32 code per label; other kinds are refused. The sources read are
 # the ones bindings/label_input_sources.mojo admits (exact ndarray, Array, flat
 # list or tuple, a numpy-backed pandas Series, '<U' ndarrays) plus the ORDER
@@ -42,7 +42,7 @@
 # `classical_encode_labels`).
 #
 # The context is the classical shared admission context merged with the label
-# context (python/mojolearn/_native_labels_bridge.py `labels_entry`).
+# context (bindings/mojolearn/_native_labels_bridge.py `labels_entry`).
 # Numerics: none touched; the encoders, gathers and the COUNT program are the
 # ones the classical owners already call.
 from std.python import Python, PythonObject

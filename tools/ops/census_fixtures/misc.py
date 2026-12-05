@@ -2,7 +2,7 @@
 """Census fixtures: finalizers, unavailable fit_transform, module functions, cross_vendor, importers, host trees.
 
 Testing tools for tools/ops/python_frames_census.py (fb4-census, 2026-11-17), never product: the smallest working
-call of each public member verify's own fixtures do not reach. Shapes follow the tests (python/mojolearn/tests).
+call of each public member verify's own fixtures do not reach. Shapes follow the tests (bindings/mojolearn/tests).
 Loading this module imports only the standard library; each fixture takes `ml` (the installed mojolearn) and `cx`
 (python_frames_census.FixtureContext).
 """
@@ -241,7 +241,7 @@ def cross_vendor_worker(ml, cx):
 # ------------------------------------------------------------------ importers
 def _onnx_writer():
     import importlib.util
-    path = _SOURCE / "python" / "mojolearn" / "tests" / "_onnx_fixture.py"
+    path = _SOURCE / "bindings" / "mojolearn" / "tests" / "_onnx_fixture.py"
     spec = importlib.util.spec_from_file_location("_census_onnx_fixture", path)
     mod = importlib.util.module_from_spec(spec)
     # its @dataclass records resolve their module through sys.modules ('NoneType' object has no attribute

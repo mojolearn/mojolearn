@@ -10,7 +10,7 @@ import unittest
 
 #: The guard build_sets.sh runs before its job check: ptx_baseline.py
 #: validate-config (the CUDA code format). stage_guards copies it with every
-#: packaging/linux module it imports, followed transitively (26bf3a1a5 added
+#: bindings/linux module it imports, followed transitively (26bf3a1a5 added
 #: merged_layout), so a new helper import never breaks the staged copy.
 GUARD_HELPERS = ('ptx_baseline.py',)
 
@@ -28,7 +28,7 @@ def _local_imports(file, directory):
 
 def stage_guards(root, path):
     """Copy the pre-build guards' helper scripts beside the staged prefix."""
-    source = root / 'packaging/linux'
+    source = root / 'bindings/linux'
     pending, staged = list(GUARD_HELPERS), set()
     while pending:
         name = pending.pop()
@@ -45,11 +45,11 @@ class BuildLimitsTests(unittest.TestCase):
         # tools/build_sizing.py sizes the count from every core); anything else
         # is refused before any tool runs.
         root = Path(__file__).resolve().parents[1]
-        source = (root / 'packaging/linux/build_sets.sh').read_text()
+        source = (root / 'bindings/linux/build_sets.sh').read_text()
         # Execute the actual pre-build guards; stub downstream tools as sentinels.
         prefix = source.split('# THE TWO LISTS BELOW', 1)[0]
         with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / 'packaging/linux'
+            path = Path(tmp) / 'bindings/linux'
             path.mkdir(parents=True)
             script = path / 'build_sets.sh'
             script.write_text(prefix + '\nexit 99\n')
@@ -69,9 +69,9 @@ class BuildLimitsTests(unittest.TestCase):
     @unittest.skipUnless(os.uname().sysname == 'Darwin', 'Mac host refusal')
     def test_default_refuses_local_native_build(self):
         root = Path(__file__).resolve().parents[1]
-        prefix = (root / 'packaging/linux/build_sets.sh').read_text().split('# THE TWO LISTS BELOW', 1)[0]
+        prefix = (root / 'bindings/linux/build_sets.sh').read_text().split('# THE TWO LISTS BELOW', 1)[0]
         with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / 'packaging/linux'
+            path = Path(tmp) / 'bindings/linux'
             path.mkdir(parents=True)
             script = path / 'build_sets.sh'
             script.write_text(prefix + '\nexit 99\n')

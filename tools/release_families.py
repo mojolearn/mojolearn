@@ -105,7 +105,7 @@ PLAN_SCHEMA = "mojolearn.release-family-plan.v1"
 SHARED = "shared"
 #: the `python.rules` family of a file that is not product glue (verification tooling, tests, documents)
 PY_NOT_GLUE = "-"
-TABLE = "python/mojolearn/verify_reference/table.json"
+TABLE = "bindings/mojolearn/verify_reference/table.json"
 RECORDS = "verification/records/identity"
 #: identity column class -> the published wheel (release_reuse.previous_release key) its device bytes ship in
 CLASS_WHEEL = {"nvidia": "nvidia", "ptx": "nvidia", "amd": "amd", "apple": "macos", "cpu": "linux"}
@@ -152,7 +152,7 @@ class Families:
         self.merged = None
         #: THE PYTHON GLUE: `python.rules` are [pattern, family] over the tracked files under `python.root`
         py = doc.get("python") or {}
-        self.py_root = str(py.get("root") or "python/mojolearn").strip("/")
+        self.py_root = str(py.get("root") or "bindings/mojolearn").strip("/")
         self.py_rules = [tuple(r) for r in (py.get("rules") or [])]
         #: lane -> the frozenset of `shared` items it loads (`derive --write`: `lane_shared` names a list of
         #: `shared_sets`, or holds the list). A lane it does not name, or names badly, is unknown: it records on any
@@ -715,7 +715,7 @@ _PY_IMPORT = re.compile(r"^[ \t]*import[ \t]+mojolearn\.([\w.]+)", re.M)
 _PY_BINDING = re.compile(r"_mojolearn(?:_[a-z0-9]+)*")
 
 
-def python_tree(commit, root=ROOT, py_root="python/mojolearn"):
+def python_tree(commit, root=ROOT, py_root="bindings/mojolearn"):
     """{path under py_root: blob sha} of every file tracked there at COMMIT: one `git ls-tree -r`, no file is read."""
     p = subprocess.run(["git", "-C", str(root), "ls-tree", "-r", "-z", commit, "--", py_root],
                        capture_output=True, text=True)
@@ -867,7 +867,7 @@ def python_problems(fam, root=ROOT, files=None, workers=None):
     return problems
 
 
-#: HUB PART LOAD (python/mojolearn/_hub_parts.py; tools/lane_select.py `_hub_part_table`). The import-time calls a
+#: HUB PART LOAD (bindings/mojolearn/_hub_parts.py; tools/lane_select.py `_hub_part_table`). The import-time calls a
 #: listed part module may make at its top level: registrations and connections of its OWN classes and owner, each
 #: written once per class or once per module, read by the native owners through the class (a dict keyed by the
 #: class, or a family table that only the part's classes reach). Nothing on this list runs an estimator, reads
@@ -948,7 +948,7 @@ def _hub_part_statement(top):
                                                        else type(value).__name__)
 
 
-def hub_part_problems(root=ROOT, py_root="python/mojolearn"):
+def hub_part_problems(root=ROOT, py_root="bindings/mojolearn"):
     """[problem] of every hub part load in the package (lane py-algo-a2, 2026-11-28): the door's table must be a
     literal of string constants naming package modules that define each name at their top level, and each listed
     module's top level must hold only what `_hub_part_statement` allows. This is the premise of the selector's rule

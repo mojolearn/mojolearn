@@ -69,7 +69,7 @@ from core.native_archive_scalar_text import archive_float_text
 from core.sequence_array_format import sequence_float_text
 
 
-# The kinds of a names rule; python/mojolearn/_feature_names.py holds the same numbers.
+# The kinds of a names rule; bindings/mojolearn/_feature_names.py holds the same numbers.
 comptime NAMES_ONE_TO_ONE = 0
 comptime NAMES_PREFIXED = 1
 comptime NAMES_MASKED = 2

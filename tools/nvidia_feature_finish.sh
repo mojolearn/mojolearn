@@ -6,7 +6,7 @@ cd "$ROOT"
 OUT=${MOJOLEARN_CAMPAIGN_OUT:?artifact directory required}
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
-export PYTHONPATH="$ROOT/python"
+export PYTHONPATH="$ROOT/bindings"
 export OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMEXPR_NUM_THREADS=2
 export MOJOLEARN_CPU_THREADS=2 MAX_JOBS=2 CMAKE_BUILD_PARALLEL_LEVEL=2
 export CUBLAS_WORKSPACE_CONFIG=:4096:8
@@ -48,13 +48,13 @@ for mode in identical fast; do
         run "build-$binding-$mode" 600 bash "bindings/build_$binding.sh" || continue
         case "$binding" in
             gbdt)
-                run "gbdt-boundary-$mode" 120 "$PY" -m pytest -q python/mojolearn/tests/test_multiclass_ova_surface.py python/mojolearn/tests/test_gbdt_input_safety.py python/mojolearn/tests/test_gbdt_tree_metadata.py python/mojolearn/tests/test_gbdt_mode_serialization.py
+                run "gbdt-boundary-$mode" 120 "$PY" -m pytest -q bindings/mojolearn/tests/test_multiclass_ova_surface.py bindings/mojolearn/tests/test_gbdt_input_safety.py bindings/mojolearn/tests/test_gbdt_tree_metadata.py bindings/mojolearn/tests/test_gbdt_mode_serialization.py
                 ;;
             metrics)
                 run "umap-api-$mode" 240 "$PY" -m unittest mojolearn.tests.test_umap_surface mojolearn.tests.test_umap_transform
                 ;;
             mamba)
-                run "mamba-api-$mode" 240 "$PY" python/mojolearn/tests/test_mamba_surface.py
+                run "mamba-api-$mode" 240 "$PY" bindings/mojolearn/tests/test_mamba_surface.py
                 if [[ "$mode" == identical ]]; then
                     for generation in 2 3; do
                         run "mamba$generation-native-dump" 240 env MOJOLEARN_MAMBA_GRAD_DUMP="$OUT/mamba$generation-native" pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . "mamba/checks/mamba${generation}_backward_tail_dump.mojo"

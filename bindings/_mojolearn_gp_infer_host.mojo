@@ -52,7 +52,7 @@ comptime GP_HOST_INFER_NATIVE_API = SharedSlot[GPProviderAPI[GPHostInferenceKern
 
 
 # The capsule factory stays only for the Python import prerequisite that
-# names it (python/mojolearn/host_surface.py); no native caller connects
+# names it (bindings/mojolearn/host_surface.py); no native caller connects
 # through it (the GP owners read the table below, core/gp_entry_table.mojo).
 def gp_native_api_v1_binding() raises -> PythonObject:
     var api = GP_HOST_INFER_NATIVE_API.get_or_create_ptr()

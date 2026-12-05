@@ -27,7 +27,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "tools" / "tests"))
-sys.path.insert(0, str(ROOT / "packaging" / "linux"))
+sys.path.insert(0, str(ROOT / "bindings" / "linux"))
 import release_reuse as rr  # noqa: E402
 import pack_wheel  # noqa: E402
 import ptx_reuse as pr  # noqa: E402
@@ -61,7 +61,7 @@ class PlanTests(unittest.TestCase):
             for b in rr.bindings(target):
                 p = self.repo / "bindings" / b.script
                 if not p.exists():
-                    p.write_text(f"mojo build k.mojo -o python/mojolearn/x/{b.name}.so\n")
+                    p.write_text(f"mojo build k.mojo -o bindings/mojolearn/x/{b.name}.so\n")
         subprocess.run(["git", "-C", str(self.repo), "add", "-A"], check=True, env=env)
         subprocess.run(["git", "-C", str(self.repo), "commit", "-q", "-m", "all scripts"], check=True, env=env)
         self.cur = subprocess.run(["git", "-C", str(self.repo), "rev-parse", "HEAD"], capture_output=True,

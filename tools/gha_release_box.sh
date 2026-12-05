@@ -241,9 +241,9 @@ if [[ "$MODE" = host ]]; then
 fi
 
 # The host math library, as tools/runpod_cpu_leg.sh builds it on every CPU pod
-# before its command (packaging/portable_math/stage.py's own recipe).
-env PYTHONPATH="$R/packaging/portable_math" "$R/.pixi/envs/default/bin/python3" -c \
-    "import pathlib, stage; stage.build(pathlib.Path('$R/python/mojolearn/.libs/libMojolearnMath.so'))" \
+# before its command (bindings/portable_math/stage.py's own recipe).
+env PYTHONPATH="$R/bindings/portable_math" "$R/.pixi/envs/default/bin/python3" -c \
+    "import pathlib, stage; stage.build(pathlib.Path('$R/bindings/mojolearn/.libs/libMojolearnMath.so'))" \
     > "$G/portable_math.log" 2>&1 || { say "portable math build failed"; tail -5 "$G/portable_math.log"; exit 3; }
 
 # Explicit selected development groups use the source's existing builder.
@@ -275,7 +275,7 @@ export MOJOLEARN_RELEASE_MODES="${GHA_RELEASE_MODES:-identical}"
 # tools/release_limits.sh (not MOJOLEARN_*, so never a key field either).
 . "$T/tools/release_limits.sh"
 export RELEASE_MERGED_TIMEOUT_SECONDS="$GHA_MERGED_TIMEOUT_SECONDS"
-export MOJOLEARN_COMMIT PYTHONPATH="$R/python" LEG_OUT="$OUT"
+export MOJOLEARN_COMMIT PYTHONPATH="$R/bindings" LEG_OUT="$OUT"
 export MOJOLEARN_BINCACHE_OUT="$OUT/bincache" MOJOLEARN_BINCACHE=1
 unset MOJOLEARN_BINCACHE_SHARD_ONLY
 if [[ -n "${GHA_REUSE_SHARDS_RUN:-}" ]]; then

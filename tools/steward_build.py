@@ -85,13 +85,13 @@ def _copy(src, dst):
 
 
 def _math_paths(root):
-    pkg = Path(root) / "python" / "mojolearn"
+    pkg = Path(root) / "bindings" / "mojolearn"
     lib = pkg / (".dylibs/libMojolearnMath.dylib" if sys.platform == "darwin" else ".libs/libMojolearnMath.so")
     return lib, lib.with_name(lib.name + ".lanecheck-stamp")
 
 
 def _math_hash(root):
-    src = Path(root) / "packaging" / "portable_math"
+    src = Path(root) / "bindings" / "portable_math"
     h = hashlib.sha256()
     for name in ("portable_math.c", "powers_of_ten.h", "stage.py"):
         p = src / name

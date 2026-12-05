@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-SOURCE = Path(__file__).resolve().parents[1] / 'python/mojolearn/_optional_numpy.py'
+SOURCE = Path(__file__).resolve().parents[1] / 'bindings/mojolearn/_optional_numpy.py'
 
 
 def load_guard():

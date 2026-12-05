@@ -157,7 +157,7 @@ def spectral_member_admit(model: PythonObject, fields: PythonObject, kind: Int, 
     if kind == _KIND_EMBEDDING:
         return _se_admit(model, fields, context, owner)
     if kind != _KIND_SPECTRAL:
-        # Kinds 0 and 1 are marked (python/mojolearn/_spectral_impl.py); any
+        # Kinds 0 and 1 are marked (bindings/mojolearn/_spectral_impl.py); any
         # other mark is the member's own NEW refusal, raised here.
         raise Error("member ABI: spectral member kind " + String(kind) + " is not published")
     classical_connect_numpy(context)

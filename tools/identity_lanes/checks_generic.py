@@ -300,7 +300,7 @@ def _checks_generic_more_recipes(Xp, ycp, yrp):
                                   "answer": ("shap_values", Xp[:8])},
         "KernelExplainer": lambda: {"make": lambda ml, ctor: ctor(tree_model(ml), Xp[:16], random_state=0),
                                     "use": [], "answer": ("shap_values", Xp[:4])},
-        # The explainers' check crosses through their device twin (python/mojolearn/_trees_explainers.py
+        # The explainers' check crosses through their device twin (bindings/mojolearn/_trees_explainers.py
         # `_explainer_device_twin`), which moves the fitted model to the other side; a fitted model is queried where it
         # was fitted (core/function_device_fitted.mojo). Ridge does not declare `_mojolearn_device`, so a CPU twin would
         # hold the GPU-fitted Ridge and be refused: the permutation explainer explains the same small forest as the
@@ -394,7 +394,7 @@ def _checks_generic_required(fn):
 #: members are unchanged (a LogisticRegression or Ridge first, a depth-2 tree second), so bits are unchanged. The trees
 #: group keeps its linear members: its meta-estimators' DEFAULT members are linear models (CalibratedClassifierCV:
 #: LinearSVC; Stacking's final_estimator: LogisticRegression or Ridge) and their meta schemas connect the estimators
-#: binding (python/mojolearn/_native_trees_bridge.py `register_meta`), so the trees lanes test linear by design.
+#: binding (bindings/mojolearn/_native_trees_bridge.py `register_meta`), so the trees lanes test linear by design.
 def _checks_generic_members(ml, kind, count=2):
     """`count` member estimators of the declared type, built through the view (so on the running side): a
     LogisticRegression or Ridge, then a depth-2 tree."""

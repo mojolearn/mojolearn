@@ -118,7 +118,7 @@ def test_public_cnn_and_optimizer_lanes_have_faults_and_published_references():
         "Session.scan": "ops-scan-cell", "Session.attention": "ops-attention-qkv",
         "Session.custom_op": "nn-cbw-custom-vjp",
     }
-    path = root / "python/mojolearn/_expansion_cnn.py"
+    path = root / "bindings/mojolearn/_expansion_cnn.py"
     exports, = [ast.literal_eval(node.value) for node in ast.parse(path.read_text()).body
                 if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "__all__"
                                                         for t in node.targets)]
@@ -130,7 +130,7 @@ def test_public_cnn_and_optimizer_lanes_have_faults_and_published_references():
         assert sides.get(lane) == {"cpu", "gpu"}, f"{lane} declares faults on {sides.get(lane)}"
 
     excluded = {line.split("\t")[0] for line in (root / "docs-site/api_exclude.txt").read_text().splitlines()}
-    cells = json.loads((root / "python/mojolearn/verify_reference/table.json").read_text())["cells"]
+    cells = json.loads((root / "bindings/mojolearn/verify_reference/table.json").read_text())["cells"]
     for name, lane in lanes.items():
         if name in excluded:
             continue

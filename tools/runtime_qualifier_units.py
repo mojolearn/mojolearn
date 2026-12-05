@@ -47,8 +47,8 @@ MIN_BUDGET_S = 120
 #: the slowest files several times that)
 DEFAULT_BUDGET_S = 1800
 PASSING = ("passed", "not-applicable")
-TEST_PREFIX = "python/mojolearn/tests/"
-PKG_PREFIX = "python/mojolearn/"
+TEST_PREFIX = "bindings/mojolearn/tests/"
+PKG_PREFIX = "bindings/mojolearn/"
 #: the gate's own installed smoke per vendor: always run by the gate step, never reused, never a unit here
 SMOKE = {
     "nvidia": "tools/gate_smoke_box.py release-light-v1 correctness (the eleven installed records)",

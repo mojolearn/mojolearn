@@ -13,7 +13,7 @@
 #                                               past T restored): the gate
 #                                               must FAIL. Modes 2 and 3 below.
 #
-# The poison binding is built into a COPY of python/mojolearn (every other
+# The poison binding is built into a COPY of bindings/mojolearn (every other
 # binding hard-linked, the Mamba one replaced), never over the binding a
 # running process may have mapped (see memory: a .so rewritten in place
 # under a mapped process is SIGKILL 137). PYTHONPATH points the harness at
@@ -43,8 +43,8 @@ DEFINES="-D MOJOLEARN_MAMBA_POISON=1"
 [ "$SABOTAGE" = 1 ] && DEFINES="$DEFINES -D MOJOLEARN_MAMBA_2712_UNBOUNDED=1"
 [ "$SABOTAGE" = 2 ] && DEFINES="$DEFINES -D MOJOLEARN_MAMBA_POISON_OVERREAD=1"
 [ "$SABOTAGE" = 3 ] && DEFINES="$DEFINES -D MOJOLEARN_MAMBA_POISON_OVERREAD=1 -D MOJOLEARN_MAMBA_POISON_NOBAND=1"
-MAMBA_SO=$(find python/mojolearn -name _mojolearn_mamba.so | head -1)
-[ -n "$MAMBA_SO" ] || { echo "no built _mojolearn_mamba.so under python/mojolearn; build the set first" >&2; exit 2; }
+MAMBA_SO=$(find bindings/mojolearn -name _mojolearn_mamba.so | head -1)
+[ -n "$MAMBA_SO" ] || { echo "no built _mojolearn_mamba.so under bindings/mojolearn; build the set first" >&2; exit 2; }
 SETDIR=$(dirname "$MAMBA_SO")
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/mojolearn-poison.XXXXXX")
 [ "${MOJOLEARN_POISON_KEEP:-0}" = 1 ] || trap 'rm -rf "$WORK"' EXIT INT TERM
@@ -52,9 +52,9 @@ PKG="$WORK/python"
 mkdir -p "$PKG"
 # the package copy: python sources copied, every binding hard-linked (cp on
 # a filesystem that refuses links), the Mamba binding left out
-(cd python && find mojolearn -type d -not -path '*/__pycache__*' -exec mkdir -p "$PKG/{}" \;)
-(cd python && find mojolearn -type f -not -name '*.so' -not -path '*/__pycache__*' -exec cp -p {} "$PKG/{}" \;)
-(cd python && find mojolearn -type f -name '*.so' -not -name _mojolearn_mamba.so | while read -r f; do ln "$f" "$PKG/$f" 2>/dev/null || cp -p "$f" "$PKG/$f"; done)
+(cd bindings && find mojolearn -type d -not -path '*/__pycache__*' -exec mkdir -p "$PKG/{}" \;)
+(cd bindings && find mojolearn -type f -not -name '*.so' -not -path '*/__pycache__*' -exec cp -p {} "$PKG/{}" \;)
+(cd bindings && find mojolearn -type f -name '*.so' -not -name _mojolearn_mamba.so | while read -r f; do ln "$f" "$PKG/$f" 2>/dev/null || cp -p "$f" "$PKG/$f"; done)
 echo "poison gate: defines [$DEFINES] set $SETDIR record $RECORD copy $PKG"
 MOJOLEARN_MAMBA_OUTDIR="$WORK/$SETDIR" MOJOLEARN_MAMBA_DEFINES="$DEFINES" sh bindings/build_mamba.sh
 [ -f "$WORK/$SETDIR/_mojolearn_mamba.so" ] || { echo "poison gate: no binding at $WORK/$SETDIR/_mojolearn_mamba.so after the build" >&2; exit 2; }

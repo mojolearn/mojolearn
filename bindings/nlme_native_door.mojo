@@ -75,7 +75,7 @@ comptime NLME_OP_TO_NMTRAN = 6
 
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
-#: The constructor's parameters, in its order (python/mojolearn/_pmx_estimator.py): the
+#: The constructor's parameters, in its order (bindings/mojolearn/_pmx_estimator.py): the
 #: family's 15 (lane nlme-2's covariance_matrix and device included), then
 #: SAEM's (lane saem-1, bindings/nlme_saem_unpack.mojo; merge-wave-5), then the
 #: bounds, fixed parameters and parameterization (lane pmx-gaps-2; the names in `_nlme_initialize`).

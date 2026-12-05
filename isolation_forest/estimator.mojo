@@ -340,7 +340,7 @@ struct IsolationForestEstimator(Movable):
 # CANNOT live between two Python calls.
 #
 # DEVIATION 874: therefore `iforest_run_host` fits and scores in ONE call,
-# and `python/mojolearn/_iforest_impl.py` keeps the training matrix and
+# and `bindings/mojolearn/_iforest_impl.py` keeps the training matrix and
 # calls it again for every `score_samples`, `decision_function` and
 # `predict`. Each of those REFITS the forest.
 #

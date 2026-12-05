@@ -29,7 +29,7 @@ LOOKUP = re.compile(r'\bnative_loaded_module\(\s*["\'](mojolearn\.[\w.]+)["\']')
 
 
 def relevant(path):
-    return (path.startswith('python/mojolearn/') and path.endswith('.py')
+    return (path.startswith('bindings/mojolearn/') and path.endswith('.py')
             and '/tests/' not in path) or (
         path.endswith('.mojo') and not path.startswith(('tools/', 'experiments/', 'tests/', 'benchmarks/')))
 
@@ -61,7 +61,7 @@ def inspect(files):
                 for match in LOOKUP.finditer(text.split('#', 1)[0]):
                     consumers.setdefault(match[1], []).append(f'{path}:{line}')
             continue
-        module = path.removeprefix('python/').removesuffix('.py').replace('/', '.')
+        module = path.removeprefix('bindings/').removesuffix('.py').replace('/', '.')
         if module.endswith('.__init__'):
             module = module.removesuffix('.__init__')
         parsed = ast.parse(source, path)

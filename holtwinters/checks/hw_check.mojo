@@ -1811,7 +1811,7 @@ def check_hw_decision_branches() raises:
 # ---------------------------------------------------------------------------
 # `holtwinters/estimator.mojo`'s `holtwinters_fit_ptr` and
 # `holtwinters_forecast_ptr` are what `bindings/_mojolearn_tsa.mojo` and
-# `python/mojolearn/_tsa_impl.py` call. They exist because
+# `bindings/mojolearn/_tsa_impl.py` call. They exist because
 # `PythonModuleBuilder.def_function` infers its signature from arity and
 # gives out around nine arguments, so `fit` cannot hand back eight separate
 # addresses. The three component series share ONE float32 buffer, the four

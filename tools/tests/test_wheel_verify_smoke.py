@@ -488,13 +488,13 @@ class AdaptersStep(unittest.TestCase):
     the framework adapters, and a skip for the extra's own package failing. Nothing is installed here."""
 
     def test_every_extra_of_the_package_metadata_is_listed(self):
-        text = (ROOT / "python" / "pyproject.toml").read_text()
+        text = (ROOT / "bindings" / "pyproject.toml").read_text()
         block = text.split("[project.optional-dependencies]", 1)[1].split("\n[", 1)[0]
         extras = {line.split("=", 1)[0].strip() for line in block.splitlines()
                   if "=" in line and not line.lstrip().startswith("#")}
         # numpy and verify front no adapter; every other extra must be exercised by the step
         self.assertEqual(extras - {"numpy", "verify"}, set(smoke.ADAPTER_EXTRAS))
-        tests = ROOT / "python" / "mojolearn" / "tests"
+        tests = ROOT / "bindings" / "mojolearn" / "tests"
         for extra, spec in smoke.ADAPTER_EXTRAS.items():
             for t in spec["tests"]:
                 self.assertTrue((tests / t).is_file(), f"{extra}: {t}")

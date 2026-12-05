@@ -23,11 +23,11 @@ def bridge(monkeypatch):
     # The bridges share one refusal spelling from _native_labels_bridge (lane py-dedupe,
     # 2026-11-15); install only that pure function, never the labels connection itself.
     labels = types.ModuleType(PACKAGE + "._native_labels_bridge")
-    source = (Path(__file__).resolve().parents[1] / "python/mojolearn/_native_labels_bridge.py").read_text()
+    source = (Path(__file__).resolve().parents[1] / "bindings/mojolearn/_native_labels_bridge.py").read_text()
     refusal = next(node for node in ast.parse(source).body if isinstance(node, ast.FunctionDef) and node.name == "_refusal")
     exec(compile(ast.Module(body=[refusal], type_ignores=[]), "_refusal", "exec"), vars(labels))
     monkeypatch.setitem(sys.modules, labels.__name__, labels)
-    path = Path(__file__).resolve().parents[1] / "python/mojolearn/_native_trees_bridge.py"
+    path = Path(__file__).resolve().parents[1] / "bindings/mojolearn/_native_trees_bridge.py"
     spec = importlib.util.spec_from_file_location(PACKAGE + "._native_trees_bridge", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

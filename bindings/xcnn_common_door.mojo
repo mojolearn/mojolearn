@@ -493,7 +493,7 @@ def _xcnn_route_build(requested_device: Int, mode: PythonObject, default_mode: P
         if plan.cpu_table:
             var cpu = xcnn_get(context, XK_CPU_BINDINGS)
             # Loaded at the first device="cpu" admission (fx-host-import:
-            # python/mojolearn/_native_xcnn_bridge.py, no longer at import);
+            # bindings/mojolearn/_native_xcnn_bridge.py, no longer at import);
             # a layer restored without construction connects it here, once
             # (the label table loads in the same connect).
             if cpu is None and device_cpu_connect_late(context):

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Hyperparameter search and the validation tools of
-# python/mojolearn/model_selection.py, natively (lane mcb2-msel):
+# bindings/mojolearn/model_selection.py, natively (lane mcb2-msel):
 # `ParameterGrid` / `ParameterSampler` iteration, the shared `_BaseSearch.fit`
 # of GridSearchCV and RandomizedSearchCV, `validation_curve`,
 # `learning_curve` and `permutation_test_score`. The folds are drawn ONCE

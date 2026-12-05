@@ -244,7 +244,7 @@ that is already queued or running is left to finish: never cancel a job without 
   may run in Python. Native operations must not call back into tag handling. Audit it separately from runtime
   violations. No other metadata protocol is exempt.
 - **Python fallbacks for a Mojo or Modular bug are a frozen list (Andrew, 2026-11-09).**
-  `python/mojolearn/_runtime_fallbacks.py` is the COMPLETE list of authorized fallbacks (empty today).
+  `bindings/mojolearn/_runtime_fallbacks.py` is the COMPLETE list of authorized fallbacks (empty today).
   Nothing is added without Andrew's explicit word. An agent that believes it has found a Mojo bug stops, writes
   the smallest reproducer and the ask for Modular, and reports; it does not write Python. Each entry keeps its reproduction and upstream ask; a native fix removes the entry. A path that
   uses an entry is recorded in release evidence and is never called Python-free.
@@ -783,7 +783,7 @@ with the old rule as the B arm, timed on neighboring shapes and one non-board da
   with 12 cancelled and no wheel; the laptop built 87 units in 1 h 40 and each NLME unit in 1 to 2.5 minutes). A
   hosted macOS build may run beside it; the first wheel to exist is used. Before a round, the orchestrator compiles
   the Apple units of every family the wave changed (`MOJOLEARN_RELEASE_MACOS_GROUPS` with
-  `packaging/macos/build_release_wheel.sh --build-only` in the fixed tree, cache
+  `bindings/macos/build_release_wheel.sh --build-only` in the fixed tree, cache
   `~/mojolearn-evidence/bincache-mac`): a Metal-only failure then shows in minutes, not at the release. From the
   laptop's wheel it runs the verify smoke on the Apple GPU and the CPU
   (`SMOKE_SIDE=gpu tools/ops/wheel_verify_smoke.sh`, four workers). NLME units compile on the laptop one at a time

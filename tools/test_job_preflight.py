@@ -90,8 +90,8 @@ class CallProfilePreflight(unittest.TestCase):
         if have:
             b = cache / "venv-candidate" / "bin"
             b.mkdir(parents=True)
-            (b / "python").write_text("#!/bin/bash\necho %s\n" % have)
-            (b / "python").chmod(0o755)
+            (b / "bindings").write_text("#!/bin/bash\necho %s\n" % have)
+            (b / "bindings").chmod(0o755)
         wdir = Path(td) / "wheels"
         wdir.mkdir()
         for i in range(wheels):

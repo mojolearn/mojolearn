@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# LANE nlme-1's IDENTITY LANE (2026-11-29): NonlinearMixedEffects (python/mojolearn/_pmx_estimator.py over nlme/ and
+# LANE nlme-1's IDENTITY LANE (2026-11-29): NonlinearMixedEffects (bindings/mojolearn/_pmx_estimator.py over nlme/ and
 # bindings/nlme_native_door.mojo), loaded by tools/identity_break.py `_load_lane_fragments`.
 #
 # LIGHT (AGENTS.md "Verification has light fixtures"): twelve small fits (lane pmx-gaps-1 added two, lane pmx-gaps-2 five), each path once,
@@ -152,7 +152,7 @@ def _(ml, X, yc, yr, Xh=None):
     (lane cov-audit-all, 2026-12-01: digests for everything, so a user compares fits of their own data across devices;
     RECORD OWED). One light fit, the first case of lane `nlme` (one compartment, FOCEI, a power covariate, six
     subjects, two outer iterations, no covariance step); `digest_` hashes the fitted estimates and the settings
-    `predict` reads (python/mojolearn/_digest_rows_pmx.py), `training_digest_` the iteration and evaluation counts;
+    `predict` reads (bindings/mojolearn/_digest_rows_pmx.py), `training_digest_` the iteration and evaluation counts;
     a read-only predict between two reads must not move `digest_`, and `mojolearn.digest(model)` must be `digest_`."""
     design = _nlme_design(6, addl=1)
     m = ml.NonlinearMixedEffects(max_iter=2, covariance=False, model="one_compartment", method="focei",

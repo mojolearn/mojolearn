@@ -11,7 +11,7 @@
   ],
   "status": "source_draft",
   "implementation_paths": [
-    "python/mojolearn/_expansion_prep.py",
+    "bindings/mojolearn/_expansion_prep.py",
     "x_prep/prims.mojo",
     "x_prep/units.mojo",
     "bindings/_mojolearn_x_prep.mojo",

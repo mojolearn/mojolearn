@@ -14,7 +14,7 @@ def _source(name):
 
 
 def test_route_connections_are_import_time_and_cover_both_families():
-    tree = ast.parse(_source("python/mojolearn/_native_runtime_manifold_bridge.py"))
+    tree = ast.parse(_source("bindings/mojolearn/_native_runtime_manifold_bridge.py"))
     calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)
              and isinstance(n.func, ast.Attribute) and n.func.attr == "connect_bindings"]
     assert len(calls) == 1

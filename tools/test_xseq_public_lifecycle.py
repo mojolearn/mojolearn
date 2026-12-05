@@ -15,7 +15,7 @@ def _plain(rel):
 
 def test_markers_exist_only_with_a_native_lifecycle_envelope():
     for filename,base in [('_x_sequence_mlp.py','_BaseMLP'),('_x_sequence_rnn.py','_RecurrentBase')]:
-        tree=ast.parse((ROOT/'python/mojolearn'/filename).read_text())
+        tree=ast.parse((ROOT/'bindings/mojolearn'/filename).read_text())
         cls=next(n for n in tree.body if isinstance(n,ast.ClassDef) and n.name==base)
         assert any(isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='_mojolearn_native_public' for t in n.targets) and isinstance(n.value,ast.Constant) and n.value.value is True for n in cls.body)
     source=_plain('bindings/xseq_native_pack.mojo')
@@ -39,12 +39,12 @@ def test_common_feature_and_caller_boundary_are_reused():
     forest=(ROOT/'bindings/trees_public_lifecycle_native_door.mojo').read_text()
     assert 'from bindings.estimator_lifecycle_pyapi_unpack import' in forest
     assert 'def _outside(' not in forest and 'def _feature_check(' not in forest
-    bridge=(ROOT/'python/mojolearn/_native_xseq_bridge.py').read_text()
+    bridge=(ROOT/'bindings/mojolearn/_native_xseq_bridge.py').read_text()
     assert 'xseq_lifecycle_context=lifecycle' in bridge
     # The classifier label keys live in the shared family context from its creation (79d17bd147);
     # the xseq bridge reuses that context instead of adding them itself.
     assert 'lifecycle = shared_context()' in bridge
-    family = (ROOT/'python/mojolearn/_native_family_bridge.py').read_text()
+    family = (ROOT/'bindings/mojolearn/_native_family_bridge.py').read_text()
     assert 'classifier_labels_namespace=dict(vars(ClassLabels))' in family
     assert '"all_finite_f64"' in bridge
 
@@ -59,7 +59,7 @@ def test_finite_validation_walks_admitted_bytes_without_packed_dispatch():
 
 
 def test_recurrent_state_is_one_native_call_with_atomic_native_packing():
-    tree = ast.parse((ROOT/'python/mojolearn/_x_sequence_rnn.py').read_text())
+    tree = ast.parse((ROOT/'bindings/mojolearn/_x_sequence_rnn.py').read_text())
     cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == '_RecurrentBase')
     for method in ('state_dict', 'load_state_dict'):
         function = next(node for node in cls.body if isinstance(node, ast.FunctionDef) and node.name == method)

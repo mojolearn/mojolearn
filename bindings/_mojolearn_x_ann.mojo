@@ -229,7 +229,7 @@ def _publish_ann_ops(module: PythonObject) raises:
     # (bindings/neighbors_ann_query_native.mojo) and the TSNE owner
     # (bindings/mani_tsne_native.mojo) call this entry with plain values and
     # read the key from the module attribute `x_ann_native_key`. The Python
-    # exports remain for python/mojolearn/_expansion_ann.py. A build with no
+    # exports remain for bindings/mojolearn/_expansion_ann.py. A build with no
     # GPU vendor ("none") publishes nothing and records no key: the keyed
     # table has no slot for it (vendor words 0-3). It records instead the
     # address of its image-lifetime entry as `x_ann_unkeyed_entry`, read only

@@ -23,7 +23,7 @@ def table_doc(sha="a" * 64):
 
 
 def ledger_for(table_bytes, records=None):
-    """The ledger (python/mojolearn/_verify_ledger.py format) of TABLE_BYTES: every record named with its sha256."""
+    """The ledger (bindings/mojolearn/_verify_ledger.py format) of TABLE_BYTES: every record named with its sha256."""
     table = json.loads(table_bytes)
     rows = records if records is not None else [dict(file="%s/%s" % (r["dir"], r["file"]), sha256=r["sha256"],
                                                      admitted_by="run") for r in table["records"]]

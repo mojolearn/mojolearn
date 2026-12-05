@@ -2,13 +2,13 @@
 import importlib.util
 from pathlib import Path
 
-spec = importlib.util.spec_from_file_location('verifier_patch', Path(__file__).resolve().parents[1] / 'packaging/verifier_patch.py')
+spec = importlib.util.spec_from_file_location('verifier_patch', Path(__file__).resolve().parents[1] / 'bindings/verifier_patch.py')
 patch = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(patch)
 
 
 def test_core_patch_preserves_all_numerical_members(tmp_path):
-    source = tmp_path / 'python/mojolearn'
+    source = tmp_path / 'bindings/mojolearn'
     source.mkdir(parents=True)
     for name in patch.VERIFIER_FILES:
         (source / name).write_text('# new verifier\n')

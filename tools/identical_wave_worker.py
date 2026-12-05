@@ -11,7 +11,7 @@ import sys
 def source_provenance(root, expected_vendor, require_mapped=True):
     import mojolearn as ml
     package = Path(ml.__file__).resolve()
-    if not package.is_relative_to(root / 'python/mojolearn'):
+    if not package.is_relative_to(root / 'bindings/mojolearn'):
         raise RuntimeError('refused non-source mojolearn: ' + str(package))
     vendor = ml.vendor()
     if vendor != expected_vendor:
@@ -23,7 +23,7 @@ def source_provenance(root, expected_vendor, require_mapped=True):
             tail = line.split()[-1]
             if '_mojolearn' in tail and '.so' in tail:
                 p = Path(tail).resolve()
-                if not p.is_relative_to(root / 'python/mojolearn'):
+                if not p.is_relative_to(root / 'bindings/mojolearn'):
                     raise RuntimeError('refused external binding: ' + str(p))
                 paths.add(str(p))
     if not paths and require_mapped:
@@ -47,7 +47,7 @@ def main():
         p.error('host timing forbidden')
     a.out.mkdir(parents=True, exist_ok=False)  # refuse repeats BEFORE constructing or fitting
     root = a.source.resolve()
-    sys.path.insert(0, str(root / 'python'))
+    sys.path.insert(0, str(root / 'bindings'))
     sys.path.insert(0, str(root / 'tools'))
     if os.environ.get('MOJOLEARN_NUMERIC_MODE') != 'identical':
         p.error('IDENTICAL mode required')
@@ -108,7 +108,7 @@ def main():
                             from mojolearn import _backend
                             solver=_backend.load_host_module(getattr(solver,'_HostBinding__basename'))
                         path=Path(solver.__file__).resolve()
-                        tree=root/'python/mojolearn'/('host' if a.vendor=='cpu' else 'identical')
+                        tree=root/'bindings/mojolearn'/('host' if a.vendor=='cpu' else 'identical')
                         if not path.is_relative_to(tree): raise RuntimeError('solver binding outside identical tree: '+str(path))
                         return {'solver_binding':str(path)}
                     raise RuntimeError('no IDENTICAL readback for '+case['class'])

@@ -319,7 +319,7 @@ def validate_bytes(source, root, compiler):
 def readback_member(root, binary, name, out):
     """Native readback used only when the release owner runs the producer."""
     registry = 'mojolearn._native_loaded_modules'
-    spec = importlib.util.spec_from_file_location(registry, root / 'python/mojolearn/_native_loaded_modules.py')
+    spec = importlib.util.spec_from_file_location(registry, root / 'bindings/mojolearn/_native_loaded_modules.py')
     module = importlib.util.module_from_spec(spec)
     sys.modules[registry] = module
     spec.loader.exec_module(module)
@@ -367,7 +367,7 @@ def build(root, runtime_build, out, compiler_sha, pixi_env='gbmbench', patchelf=
             'installed compiler/package bytes differ from retained runtime producer')
     paths = host_paths()
     plan = hc.host_plan()
-    raw_outputs = {f: root / 'python/mojolearn' / p for f, p in paths.items()}
+    raw_outputs = {f: root / 'bindings/mojolearn' / p for f, p in paths.items()}
     require(not any(r.exists() for r in raw_outputs.values()), 'host output already exists; use a clean frozen checkout')
     # Unknown compiler flags cannot silently enter this production recipe.
     require(not any(os.environ.get(k) for k in ('CC','CXX','CFLAGS','CXXFLAGS','LDFLAGS')), 'custom C/C++ flags are unsupported')
@@ -444,7 +444,7 @@ def build(root, runtime_build, out, compiler_sha, pixi_env='gbmbench', patchelf=
     shutil.copytree(donor_set / '.libs', staged / '.libs')
     require({p.name: hc.file_sha(p) for p in (staged / '.libs').iterdir() if p.is_file()}
             == donor_contract['runtime_libraries'], 'retained runtime bytes changed')
-    sys.path.insert(0, str(root / 'packaging/linux'))
+    sys.path.insert(0, str(root / 'bindings/linux'))
     import stage_libs
     patchelf = patchelf or shutil.which('patchelf')
     require(patchelf and Path(patchelf).is_file(), 'patchelf is missing')

@@ -30,7 +30,7 @@ comptime Q = 9
 comptime K = 5
 comptime LISTS = 4
 comptime KMEANS_ITERS = 20
-comptime METRIC_SQ = 0  # python/mojolearn/_ivf_impl.py _METRICS: sqeuclidean is L2Expanded
+comptime METRIC_SQ = 0  # bindings/mojolearn/_ivf_impl.py _METRICS: sqeuclidean is L2Expanded
 comptime METRIC_SQRT = 1  # euclidean is L2SqrtExpanded
 comptime IVF_HOST_UNITS = 2
 

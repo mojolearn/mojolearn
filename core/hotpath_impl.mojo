@@ -34,7 +34,7 @@ comptime HOTPATH_SABOTAGE = (
     is_defined["MOJOLEARN_HOST_SABOTAGE"]() or is_defined["MOJOLEARN_HOTPATH_SABOTAGE"]()
 )
 
-#: dtype codes shared with `python/mojolearn/_array.py::_NATIVE_CODE`.
+#: dtype codes shared with `bindings/mojolearn/_array.py::_NATIVE_CODE`.
 comptime HP_F32 = 0
 comptime HP_F64 = 1
 comptime HP_I32 = 2

@@ -85,7 +85,7 @@ def main():
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--json", default=None)
     args = ap.parse_args()
-    sys.path.insert(0, str(ROOT / "python"))
+    sys.path.insert(0, str(ROOT / "bindings"))
     from mojolearn import ByteLanguageModelConfig
 
     fields = dict(SMALL if args.small else BOARD)

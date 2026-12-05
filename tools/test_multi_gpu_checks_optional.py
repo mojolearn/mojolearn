@@ -74,12 +74,12 @@ def test_release_py_and_the_gate_job_exist_and_were_scanned():
 
 
 def test_nothing_under_the_package_and_no_verify_option():
-    """Not in the wheel, not in the user command: the suite lives under tools/ (never packaged: python/pyproject.toml
+    """Not in the wheel, not in the user command: the suite lives under tools/ (never packaged: bindings/pyproject.toml
     packages `mojolearn*` from python/), and `python -m mojolearn verify` has no multi-GPU option."""
     for name in ("multi_gpu_checks.py", "multi_gpu_retired_par_cells.json"):
-        assert not list((ROOT / "python").rglob(name))
+        assert not list((ROOT / "bindings").rglob(name))
         assert (ROOT / "tools" / "dev" / name).is_file()
-    main = (ROOT / "python/mojolearn/__main__.py").read_text()
+    main = (ROOT / "bindings/mojolearn/__main__.py").read_text()
     for option in ('"--par"', "'--par'", '"--par-devices"', "'--par-devices'", "--multi-gpu", "--multigpu"):
         assert option not in main, option
 
@@ -87,7 +87,7 @@ def test_nothing_under_the_package_and_no_verify_option():
 def test_the_shipped_verify_table_carries_no_par_lane_and_the_suite_table_holds_them():
     """The 59 retired par-* names (531 cells, 5 lane revisions) moved from the shipped reference table to the
     suite's own repo-only table; the shipped table's other cells are not this test's business."""
-    shipped = json.loads((ROOT / "python/mojolearn/verify_reference/table.json").read_text())
+    shipped = json.loads((ROOT / "bindings/mojolearn/verify_reference/table.json").read_text())
     for field in ("cells", "lane_revisions", "batch_revisions", "lane_admission"):
         assert not [k for k in shipped.get(field, {}) if k.startswith("par-")], field
     assert len(shipped["cells"]) >= 4608
@@ -112,7 +112,7 @@ def test_the_unit_list_is_well_formed_and_every_retired_lane_has_a_unit_or_a_rea
                    "parallel_neighbors_reference", "parallel_preprocessing", "parallel_training",
                    "_distributed_program"):
         assert module in modules, module
-        assert (ROOT / "python/mojolearn" / (module + ".py")).is_file(), module
+        assert (ROOT / "bindings/mojolearn" / (module + ".py")).is_file(), module
     # a malformed line is refused
     bad = MG.UNITS[:1] + (("x", "m", None, "plan", "shift", 10),)
     assert len(MG.unit_errors(bad)) >= 2

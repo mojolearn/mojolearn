@@ -130,7 +130,7 @@ def _logistic_route_build(model: PythonObject, device: Int, mode: PythonObject, 
         if resolved == DEVICE_CPU and process_vendor != 0:
             # A GPU installation: the CPU images, loaded beside the device
             # images at the first device="cpu" admission (fx-host-import:
-            # python/mojolearn/_native_logistic_bridge.py connect_cpu_device,
+            # bindings/mojolearn/_native_logistic_bridge.py connect_cpu_device,
             # no longer at import); an estimator restored without
             # construction connects them here, once (both tables load
             # together).

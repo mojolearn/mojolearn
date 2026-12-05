@@ -441,7 +441,7 @@ def _scorer_response(fields: PythonObject, model: PythonObject, b: PythonObject)
             found_method = methods[k]
             break
     if not found_method and py_get(model, "member_only") is not None:
-        # A MEMBER-ONLY plan (python/mojolearn/_native_msel_more.py
+        # A MEMBER-ONLY plan (bindings/mojolearn/_native_msel_more.py
         # `connect_members`: a marked class registered without method
         # recipes) has an empty method table; its responses are its member's,
         # answered by the search kind. The response is the first of the

@@ -8,7 +8,7 @@ import struct
 import pytest
 
 SPEC = importlib.util.spec_from_file_location('light_verifier_tested',
-    Path(__file__).resolve().parents[1]/'python/mojolearn/_verify_light.py')
+    Path(__file__).resolve().parents[1]/'bindings/mojolearn/_verify_light.py')
 light = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(light)
 

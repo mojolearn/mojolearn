@@ -3,12 +3,12 @@ import ast
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / 'python/mojolearn/_prep_common.py'
+SOURCE = ROOT / 'bindings/mojolearn/_prep_common.py'
 # The door (its `__all__`, read first) and the prep modules the classes live in (lane py-algo-b, 2026-11-28).
-SOURCES = tuple(ROOT / 'python/mojolearn' / name for name in (
+SOURCES = tuple(ROOT / 'bindings/mojolearn' / name for name in (
     '_expansion_prep.py', '_prep_common.py', '_prep_maxabs.py', '_prep_robust.py', '_prep_stateless.py',
     '_prep_classify.py', '_prep_encode.py'))
-RUNTIME_TEST = ROOT / 'python/mojolearn/tests/test_native_prep_params.py'
+RUNTIME_TEST = ROOT / 'bindings/mojolearn/tests/test_native_prep_params.py'
 
 
 def _prep_tree():
@@ -26,7 +26,7 @@ def test_public_prep_getter_is_one_existing_native_call():
     assert len(body) == 1 and isinstance(body[0], ast.Return)
     assert ast.unparse(body[0].value) == '_PARAMS_METADATA(self, False, _PARAMS_METADATA_CONTEXT)'
     # The schema is the _SCHEMA_SOURCES data table (lane lazy-family-import, 2026-11-12), read as data.
-    schema = ast.parse((ROOT / 'python/mojolearn/_native_params_metadata.py').read_text())
+    schema = ast.parse((ROOT / 'bindings/mojolearn/_native_params_metadata.py').read_text())
     sources = next(ast.literal_eval(node.value) for node in schema.body if isinstance(node, ast.Assign)
                    and any(isinstance(t, ast.Name) and t.id == '_SCHEMA_SOURCES' for t in node.targets))
     assert ('_prep_common', '_PrepBase', 'declared', False) in sources

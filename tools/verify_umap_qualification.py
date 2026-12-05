@@ -22,9 +22,9 @@ def verify(wheel, results, source_root, expected_version):
     if record.get('expected_version') != expected_version:
         raise ValueError('Qualification version differs from the release version')
     required_sources = (
-        'python/mojolearn/_umap_impl.py',
-        'python/mojolearn/tests/test_umap_surface.py',
-        'python/mojolearn/tests/test_umap_transform.py',
+        'bindings/mojolearn/_umap_impl.py',
+        'bindings/mojolearn/tests/test_umap_surface.py',
+        'bindings/mojolearn/tests/test_umap_transform.py',
         'tools/umap_transform_quality_check.py',
     )
     sources = record.get('source_files', {})

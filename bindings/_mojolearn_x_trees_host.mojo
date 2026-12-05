@@ -55,7 +55,7 @@ def build__mojolearn_x_trees_host() -> PythonObject:
         register(m)
         # Native publication of the same glue runs (core/trees_entry_table.mojo);
         # the Python entries above remain for the unconverted Python callers
-        # (python/mojolearn/_expansion_trees.py) and the boundary tests.
+        # (bindings/mojolearn/_expansion_trees.py) and the boundary tests.
         publish_x_trees_glue("cpu")
         # The DART entry and the DART member entry: bindings/_mojolearn_dart_host.mojo.
         # The META member kind (Voting / Stacking as members), lane mf-meta3.

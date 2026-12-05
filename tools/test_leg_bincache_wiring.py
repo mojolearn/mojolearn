@@ -55,9 +55,9 @@ here=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$here"
 if false; then pixi run mojo build -j 2 --emit shared-lib -I . -I bindings bindings/_mojolearn_fake.mojo -o x; fi
 echo compiled >> "$COMPILER_RAN"
-mkdir -p python/mojolearn/identical
-printf 'binding %s %s\\n' "${MOJOLEARN_GPU_ARCHS:-}" "${MOJOLEARN_EXTRA_DEFINES:-}" > python/mojolearn/identical/_mojolearn_fake.so
-echo "built python/mojolearn/identical/_mojolearn_fake.so"
+mkdir -p bindings/mojolearn/identical
+printf 'binding %s %s\\n' "${MOJOLEARN_GPU_ARCHS:-}" "${MOJOLEARN_EXTRA_DEFINES:-}" > bindings/mojolearn/identical/_mojolearn_fake.so
+echo "built bindings/mojolearn/identical/_mojolearn_fake.so"
 '''
 
 
@@ -94,7 +94,7 @@ class LegBincacheWiring(unittest.TestCase):
         self.mapdir.mkdir()
         self.out = self.w / "bcout"
         self.marker = self.w / "compiler_ran"
-        self.so = self.repo / "python" / "mojolearn" / "identical" / "_mojolearn_fake.so"
+        self.so = self.repo / "bindings" / "mojolearn" / "identical" / "_mojolearn_fake.so"
         # A `timeout` for the build() wrapper: macOS has none and the bodies
         # bound every phase with one. A shim, not a change to the body.
         self.bin = self.w / "bin"

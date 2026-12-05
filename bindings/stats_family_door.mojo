@@ -24,7 +24,7 @@ from bindings.stats_tests_native_door import (
     stats_rank_sum, stats_wilcoxon, stats_ttest_ind, stats_ttest_one, stats_t_ci, stats_fdr, stats_multipletests,
 )
 
-#: The operation words of `x_stats_call(op, args, context)`; python/mojolearn/_stats_door.py spells the same numbers.
+#: The operation words of `x_stats_call(op, args, context)`; bindings/mojolearn/_stats_door.py spells the same numbers.
 comptime STATS_OP_MANNWHITNEYU = 0
 comptime STATS_OP_RANKSUMS = 1
 comptime STATS_OP_WILCOXON = 2

@@ -6,7 +6,7 @@ One line per configuration, `<name> sha256=<digest of the values' and the expect
 `<name> error <class>: <first line of the message>` (a refusal is digested by its words). Run it on two builds of
 the CPU column (before and after the change) and diff the files: equal lines mean equal bits.
 
-    PYTHONPATH=<repo>/python python3 tools/bm_rest_digests_shap.py > out.txt
+    PYTHONPATH=<repo>/bindings python3 tools/bm_rest_digests_shap.py > out.txt
 
 The configurations cover every option path the change touched on the CPU column: the native member route
 (regressor predict, classifier predict_proba, the forests, DART, GBDT), the model's own door (a family whose member

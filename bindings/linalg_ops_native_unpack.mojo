@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# The compiled owner of the linalg functions of python/mojolearn/_linalg_impl.py (quantize/dequantize, eigh, svd, ...), resample.py and parallel_graph.py (family_lin_, family_rs_, family_pg_ operations): one native call per public method,
+# The compiled owner of the linalg functions of bindings/mojolearn/_linalg_impl.py (quantize/dequantize, eigh, svd, ...), resample.py and parallel_graph.py (family_lin_, family_rs_, family_pg_ operations): one native call per public method,
 # reached from bindings/family_native.mojo for every `family_lin_*`, `family_rs_*`
 # and `family_pg_*` operation. The functions live in bindings/linalg_ops_*.mojo.
 from std.python import Python, PythonObject

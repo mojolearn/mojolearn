@@ -3,7 +3,7 @@
 (tools/six_lane_grid_lq.py render writes those lines; tools/six_lane_grid_lq.md).
 
 box_job.sh runs a CMD in a detached worktree of the branch (the cwd), after building the BUILDS= bindings into
-python/mojolearn with every MOJOLEARN_* token of the line exported (so MOJOLEARN_BUILD_DEFINES reached them).
+bindings/mojolearn with every MOJOLEARN_* token of the line exported (so MOJOLEARN_BUILD_DEFINES reached them).
 This script:
   1. points the interpreter at the tree's python/ package with a .pth file in its own site-packages
      (bench_board's child_env drops PYTHONPATH so nothing shadows an installed wheel; the .pth is the
@@ -150,7 +150,7 @@ def pip_arg(races, models=None):
 def ensure_env(py_extra):
     site = Path(sysconfig.get_paths()['purelib'])
     site.mkdir(parents=True, exist_ok=True)
-    (site / 'mojolearn_grid_tree.pth').write_text(str(TREE / 'python') + '\n')
+    (site / 'mojolearn_grid_tree.pth').write_text(str(TREE / 'bindings') + '\n')
     missing = []
     for mod, spec in py_extra:
         try:

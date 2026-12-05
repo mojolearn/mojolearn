@@ -173,7 +173,7 @@ struct NmModel(Copyable, Movable):
     var model: Int                   # nlme/layout.mojo MODEL_*
     var model_word: String
     var param_word: String           # lane pmx-gaps-2: the estimator's parameterization ('clearance' or 'rate')
-    # the estimator's spec (the constructor's words, python/mojolearn/_pmx_estimator.py)
+    # the estimator's spec (the constructor's words, bindings/mojolearn/_pmx_estimator.py)
     var theta: List[Float64]         # K initial typical values, catalogue order
     var param_names: List[String]    # the catalogue's parameter names (K)
     var nm_param_names: List[String] # NONMEM's names of the same parameters

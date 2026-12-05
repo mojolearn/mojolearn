@@ -7,7 +7,7 @@ import verification_inventory as evidence
 
 
 def test_fragment_changes_invalidate_inventory_without_rebuilding(tmp_path):
-    sources = matrix.load('python/mojolearn/_verification_sources.py', '_test_inventory_sources')
+    sources = matrix.load('bindings/mojolearn/_verification_sources.py', '_test_inventory_sources')
     main, fragment = tmp_path/'harness.py', tmp_path/'lane.py'
     main.write_text('# unchanged harness\n')
     fragment.write_text('value = 1\n')
@@ -25,7 +25,7 @@ def cell(value='a' * 16, part='train'):
 
 
 def test_source_fingerprint_survives_packaged_harness_but_detects_new_api(tmp_path):
-    sources = matrix.load('python/mojolearn/_verification_sources.py', '_test_public_sources')
+    sources = matrix.load('bindings/mojolearn/_verification_sources.py', '_test_public_sources')
     (tmp_path/'ops.py').write_text('value = 1\n')
     before = sources.public_sources(tmp_path)
     (tmp_path/'_identity_break.py').write_text('# packaged harness\n')
@@ -104,7 +104,7 @@ def test_both_packers_share_digest_checked_ctr_payload(tmp_path):
     entries = payload.model_entries(root)
     assert len(entries) == 18 and all(path.is_file() for path in entries.values())
     # A packaging staging tree with a declared but corrupted model must refuse.
-    package = tmp_path/'python/mojolearn'
+    package = tmp_path/'bindings/mojolearn'
     package.mkdir(parents=True)
     (package/'host_surface.py').write_text("GBDT_CTR_MODELS_DIR = 'models'\n")
     (package/'_verification_ctr_models.py').write_text("MODEL_SHA256 = {'x.npz': '" + 'a'*64 + "'}\n")

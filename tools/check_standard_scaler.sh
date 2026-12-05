@@ -12,5 +12,5 @@ export MOJOLEARN_PYTHON
 for mode in fast identical; do
     MOJOLEARN_NUMERIC_MODE=$mode sh bindings/build_preprocessing.sh > "$out/binding-$mode.build.log" 2>&1
 done
-PYTHONPATH=python checks/pipeline_python.sh checks/standard_scaler_smoke.py > "$out/public.smoke.log" 2>&1
+PYTHONPATH=bindings checks/pipeline_python.sh checks/standard_scaler_smoke.py > "$out/public.smoke.log" 2>&1
 cat "$out/public.smoke.log"

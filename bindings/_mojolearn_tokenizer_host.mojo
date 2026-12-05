@@ -236,7 +236,7 @@ from tokenizer.mojolearn_tokenizer_host_run import _require_loaded
 # and never calls a Python fallback. Complete installations replace these
 # entries with the original native function objects from their one owner
 # (since the 2026-11-07 host split, one of several _mojolearn_runtime_*_host
-# bindings; python/mojolearn/host_surface.py HOST_IMPORT_ALIASES).
+# bindings; bindings/mojolearn/host_surface.py HOST_IMPORT_ALIASES).
 
 
 def runtime_classical_unavailable_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:

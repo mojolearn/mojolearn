@@ -14,7 +14,7 @@ def verifier(monkeypatch):
     # The verifier is a multi-GPU tool (tools/multi_gpu/verify_distributed.py, not in the wheel since 2026-11-26).
     # A bare `mojolearn` package stub over the source tree lets its `from mojolearn import gpu_plugins` load that one
     # module without the package's __init__ (no native bindings).
-    root = Path(__file__).resolve().parents[1] / 'python/mojolearn'
+    root = Path(__file__).resolve().parents[1] / 'bindings/mojolearn'
     package = ModuleType('mojolearn')
     package.__path__ = [str(root)]
     monkeypatch.setitem(sys.modules, 'mojolearn', package)

@@ -16,7 +16,7 @@ import retained_release_composition as rc
 from test_retained_release_composition import fixture, OLD, NEW, COMPILER
 from test_release_host_build import host_only
 
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'packaging/linux'))
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'bindings/linux'))
 import ptx_baseline
 
 PAYLOAD=b'ELF-placeholder\0.version 8.1\n.target sm_80\n.address_size 64\n.visible .entry k() {\nret;\n}\n\0'
@@ -32,7 +32,7 @@ def compilation(before, image='fixture'):
     toolchain=next(iter(rc._device_keys(pa.LEG,before).values()))['toolchain']
     groups={}
     for filename in pa.device_plan():
-        rel='python/mojolearn/identical/'+filename
+        rel='bindings/mojolearn/identical/'+filename
         fields=dict(schema=bincache.SCHEMA,script='bindings/merged_build.sh',args=['gpu','--group',filename[:-3]],
             source=RECIPE['source'],toolchain=toolchain,numeric_mode='identical',gpu_archs='sm_80',target_column='nvidia',
             device_arch='none',repo_path='/root/mojolearn',os=dict(machine='x86_64'),image=image,

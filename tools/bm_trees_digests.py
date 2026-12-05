@@ -8,7 +8,7 @@ One line per configuration, `<name> sha256=<digest of every output's bytes>`
 or `<name> error <message>`. Run it on two builds of the CPU column (before and
 after a change) and diff the files: equal lines mean equal bits.
 
-    PYTHONPATH=<repo>/python python3 tools/bm_trees_digests.py > out.txt
+    PYTHONPATH=<repo>/bindings python3 tools/bm_trees_digests.py > out.txt
 
 Parallel plan: the configurations are independent fits, one per worker
 process (at most the allocated cores, at most the configuration count).

@@ -115,7 +115,7 @@ struct McSlots(Movable):
             # never sent to the host route (lane vdf-xm-wire2; the store
             # entry is the base binding's, core/store_entry_table.mojo,
             # connected with the metrics image at import,
-            # python/mojolearn/_native_labels_bridge.py `_metrics`).
+            # bindings/mojolearn/_native_labels_bridge.py `_metrics`).
             raise Error(metric_store_refusal("metrics", mode, vendor, String(error)))
         self.resident.store = self.store
         self.live = True

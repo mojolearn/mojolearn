@@ -8,7 +8,7 @@ from boundary_keys_plain import plain  # noqa: E402
 
 
 def test_all_public_lowbit_bodies_enter_native_once():
-    tree=ast.parse((ROOT/'python/mojolearn/lowbit.py').read_text())
+    tree=ast.parse((ROOT/'bindings/mojolearn/lowbit.py').read_text())
     seen=[]
     for node in ast.walk(tree):
         if not isinstance(node,ast.FunctionDef):continue

@@ -5,7 +5,7 @@
 # (lane family-host-split-1, 2026-11-28; docs/build/HOT_GROUPS.md section 9) so that each host binding compiles
 # the owners of ONE release family: the same compiled functions, moved whole. bindings/_mojolearn_tokenizer_host.mojo
 # keeps a native refusal under the entry's name, and import setup replaces it with this module's entry
-# (python/mojolearn/host_surface.py HOST_IMPORT_ALIASES). The KMeans, KernelDensity, DBSCAN, agglomerative and
+# (bindings/mojolearn/host_surface.py HOST_IMPORT_ALIASES). The KMeans, KernelDensity, DBSCAN, agglomerative and
 # HDBSCAN boundary owner types moved here with the entry that allocates them; each is still registered once.
 from core.experiment_guards_linear import LINEAR_GUARDS_OK
 from std.os import abort

@@ -4,7 +4,7 @@
 """Which sources each built binding came from, and a refusal when they moved.
 
 WHY THIS EXISTS. On 2026-09-22 a release check started on a tree that carried
-a GEMM and Holt-Winters kernel fix while every binding in python/mojolearn was
+a GEMM and Holt-Winters kernel fix while every binding in bindings/mojolearn was
 still the build of the previous commit. Nothing compared the two: the passes
 load whatever .so files sit in the package, so the check would have "passed"
 the old code and recorded itself as the pass for the new commit, and the next
@@ -28,7 +28,7 @@ release would have skipped the lanes the fix touched.
         only after its active index is validated. Any failed check exits 1.
     python3 tools/binding_stamps.py --self-test
 
-Stamps live in python/.binding-stamps/ (gitignored, never packaged), one JSON
+Stamps live in bindings/.binding-stamps/ (gitignored, never packaged), one JSON
 per binding named after its package path.
 """
 import argparse
@@ -45,8 +45,8 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "tools"))
 import bincache  # noqa: E402
 
-PKG = REPO / "python" / "mojolearn"
-STAMPS = REPO / "python" / ".binding-stamps"
+PKG = REPO / "bindings" / "mojolearn"
+STAMPS = REPO / "bindings" / ".binding-stamps"
 
 
 def stamp_path(so, stamps=STAMPS, pkg=PKG):
@@ -141,7 +141,7 @@ def development_bindings(pkg, repo, cache):
                 indexes[mode] = index
     if not indexes:
         return set(), set()
-    if dev.merged.REPO.resolve() != repo or pkg != repo / "python/mojolearn":
+    if dev.merged.REPO.resolve() != repo or pkg != repo / "bindings/mojolearn":
         raise ValueError("development validation must use the selected source root's build tools")
     facts = dev.toolchain_facts(repo)
     if not facts.get("available"):
@@ -283,12 +283,12 @@ def self_test():
     with tempfile.TemporaryDirectory() as d:
         repo = Path(d)
         (repo / "bindings").mkdir()
-        (repo / "python" / "mojolearn" / "identical").mkdir(parents=True)
+        (repo / "bindings" / "mojolearn" / "identical").mkdir(parents=True)
         (repo / "k.mojo").write_text("fn f() -> Int:\n    return 1\n")
-        (repo / "bindings" / "build_k.sh").write_text("mojo build k.mojo -o python/mojolearn/identical/_mojolearn_k.so\n")
-        so = repo / "python" / "mojolearn" / "identical" / "_mojolearn_k.so"
+        (repo / "bindings" / "build_k.sh").write_text("mojo build k.mojo -o bindings/mojolearn/identical/_mojolearn_k.so\n")
+        so = repo / "bindings" / "mojolearn" / "identical" / "_mojolearn_k.so"
         so.write_bytes(b"\0")
-        pkg, stamps = repo / "python" / "mojolearn", repo / "python" / ".binding-stamps"
+        pkg, stamps = repo / "bindings" / "mojolearn", repo / "bindings" / ".binding-stamps"
         subprocess.run(["git", "init", "-q", str(repo)])
         ok = []
         ok.append(cmd_check(True, stamps, pkg, repo) == 1)          # unstamped refuses
@@ -300,8 +300,8 @@ def self_test():
         # a merged file: stale when any member's sources or the merged inputs move
         so.unlink()
         (repo / "j.mojo").write_text("fn g() -> Int:\n    return 1\n")
-        (repo / "bindings" / "build_j.sh").write_text("mojo build j.mojo -o python/mojolearn/identical/_mojolearn_j.so\n")
-        merged = repo / "python" / "mojolearn" / "identical" / "_mojolearn_native.so"
+        (repo / "bindings" / "build_j.sh").write_text("mojo build j.mojo -o bindings/mojolearn/identical/_mojolearn_j.so\n")
+        merged = repo / "bindings" / "mojolearn" / "identical" / "_mojolearn_native.so"
         merged.write_bytes(b"\0")
         ok.append(cmd_check(True, stamps, pkg, repo) == 1)          # unstamped merged refuses
         cmd_write_merged(merged, "_mojolearn_k,_mojolearn_j", stamps, pkg, repo)

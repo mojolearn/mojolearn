@@ -4,7 +4,7 @@ Used by tools/release_ledger_admission.py; never invokes a compiler. Two actual
 producers are recognized, each bound to its own retained bytes:
 
   linux-release-leg   one retained Linux release leg (tools/release_linux_build.sh,
-                      packaging/linux/build_sets.sh): the leg directory
+                      bindings/linux/build_sets.sh): the leg directory
                       ``legs/<vendor>-<arch>`` beside its ``.provenance.json``
                       launch record and ``.exit``. It admits
                         compile-<vendor>/runtime        the staged .libs (MAX runtime
@@ -67,7 +67,7 @@ PTX_ARCH = "sm_80"
 # adapters compile sub-units (ADAPTER_COVERAGE, ADAPTER_FILES, the adapter manifest checks, the leg's and the Apple
 # pack's adapters units) went with them; code recoverable at 7cdd03cf00.
 # Restore: git apply experiments/removed/max_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
-PORTABLE_MATH = "packaging/portable_math"
+PORTABLE_MATH = "bindings/portable_math"
 HEX40 = re.compile(r"[0-9a-f]{40}")
 HEX64 = re.compile(r"[0-9a-f]{64}")
 

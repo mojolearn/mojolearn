@@ -9,8 +9,8 @@ import pytest
 import release_reuse as reuse
 
 ROOT = Path(__file__).resolve().parents[1]
-BUILD = (ROOT / 'packaging/macos/build_release_wheel.sh').read_text()
-VERIFY = (ROOT / 'packaging/macos/verify_wheel.sh').read_text()
+BUILD = (ROOT / 'bindings/macos/build_release_wheel.sh').read_text()
+VERIFY = (ROOT / 'bindings/macos/verify_wheel.sh').read_text()
 BYTE = '_mojolearn_byte_lm'
 PROFILE = 'mojolearn.byte-lm.b2-l32-d32-h4-kv2-ff64-v256-blocks2.fp32.v1'
 
@@ -43,7 +43,7 @@ def test_output_mapping_and_build_readback(mode, prefix, tmp_path):
     mapping = BUILD[start:BUILD.index('    # A REUSED BINDING', start)]
     env = dict(os.environ, script='build_byte_lm.sh', mode=mode)
     result = subprocess.check_output(['sh', '-c', mapping+'\nprintf "%s" "$output"'], env=env, text=True)
-    assert result == 'python/mojolearn/'+prefix+BYTE+'.so'
+    assert result == 'bindings/mojolearn/'+prefix+BYTE+'.so'
     body = BUILD.split("<<'PYBYTE'\n", 1)[1].split('\nPYBYTE', 1)[0]
     binding = tmp_path/'fake.py'
     code = 0 if mode == 'fast' else 1
@@ -74,7 +74,7 @@ def test_installed_fast_verifier_rejects_identical_fallback(monkeypatch):
     monkeypatch.setitem(sys.modules, 'mojolearn', mod)
     monkeypatch.setitem(sys.modules, 'mojolearn._merged', merged)
     # the verifier loads the shared profile check by path (verify_wheel.sh exports it; lane fx-leaf512-arm-build)
-    monkeypatch.setenv('MOJOLEARN_BYTE_LM_PROFILE_PY', str(Path(__file__).resolve().parents[1]/'packaging'/'byte_lm_profile.py'))
+    monkeypatch.setenv('MOJOLEARN_BYTE_LM_PROFILE_PY', str(Path(__file__).resolve().parents[1]/'bindings'/'byte_lm_profile.py'))
     exec(compile(body, '<installed-fast-verifier>', 'exec'), {})
     native.__file__ = str(package/'identical'/(BYTE+'.so'))
     with pytest.raises(AssertionError):exec(compile(body, '<installed-fast-verifier>', 'exec'), {})

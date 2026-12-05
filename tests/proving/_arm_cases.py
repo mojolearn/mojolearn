@@ -215,7 +215,7 @@ def voting_stacking_multioutput_ovr():
         out[f"voting_n_jobs_{n}"] = mojolearn.VotingClassifier(_classifiers(), voting="soft",
                                                                n_jobs=n).fit(X, C).predict_proba(X)
     stack = mojolearn.StackingClassifier(_classifiers(), make("LogisticRegression")).fit(X, C)
-    # StackingClassifier has predict and predict_proba (python/mojolearn/_expansion_trees.py); it defines no
+    # StackingClassifier has predict and predict_proba (bindings/mojolearn/_expansion_trees.py); it defines no
     # decision_function.
     out["stack_proba"], out["stack_predict"] = stack.predict_proba(X), stack.predict(X)
     regressors = [("ridge", make("Ridge")), ("ols", make("LinearRegression")), ("knn", make("KNeighborsRegressor"))]

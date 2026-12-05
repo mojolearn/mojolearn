@@ -64,7 +64,7 @@ def inventory_delta(original, current):
     changed=[]
     for name in sorted(set(before)|set(after)):
         if before.get(name)==after.get(name):continue
-        require(name.endswith('.py') and name.startswith(('python/mojolearn/','packaging/linux/')),
+        require(name.endswith('.py') and name.startswith(('bindings/mojolearn/','bindings/linux/')),
                 'Fresh admission changes native/build/toolchain inventory: '+name)
         changed.append(dict(path=name,original_sha256=before.get(name),admitted_sha256=after.get(name)))
     return changed
@@ -80,7 +80,7 @@ def math_source_receipt(manifest, source_root=None):
     require(build['output_sha256']==libs.get('libMojolearnMath.so'), 'Portable math output SHA differs')
     if source_root is not None:
         for name,key in [('portable_math.c','source_sha256'),('powers_of_ten.h','constants_sha256')]:
-            require(sha((Path(source_root)/'packaging/portable_math'/name).read_bytes())==build[key],
+            require(sha((Path(source_root)/'bindings/portable_math'/name).read_bytes())==build[key],
                     'Portable math source/constants changed: '+name)
     return {k:build[k] for k in ('source_sha256','constants_sha256')}
 
@@ -224,7 +224,7 @@ def validate_staged(proof, source_root=None):
         member=f'mojolearn/{vendor}/{arch}/{rel}'
         (hosts if tier=='host' else extensions)[member]=staged_sha
     import sys
-    sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'packaging/linux'))
+    sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'bindings/linux'))
     from device_glue import DEVICE_GLUE
     by_rel={r['relative']:r for r in outputs}
     for rel,tier in expected.items():

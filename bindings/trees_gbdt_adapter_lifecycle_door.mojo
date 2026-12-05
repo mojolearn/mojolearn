@@ -294,7 +294,7 @@ def gbdt_adapter_public_operation(model: PythonObject, operation: String, args: 
 # ------------------------------------------------ GradientBoosting (legacy)
 #
 # `GradientBoosting`, `OrderedRMSE` and `ExperimentalTwoLevelFeatureFreq`
-# (python/mojolearn/ensemble.py) are `_mojolearn_native_public`: each public
+# (bindings/mojolearn/ensemble.py) are `_mojolearn_native_public`: each public
 # fit/predict/predict_proba is one call here, and this envelope does what the
 # former _mode class-creation wrappers did around the unchanged inner owners
 # (gbdt_fit, ordered_rmse_fit, feature_freq_fit, gbdt_predict,

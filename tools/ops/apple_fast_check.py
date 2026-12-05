@@ -11,13 +11,13 @@ holds the plan, the real build of one merged file, placing built files into a pa
         tools/merged_bindings.py with the byte LM in (bindings/merged_build.sh's macOS default). N > 0 deals a
         file's units into parts of at most N (a parse of a part covers its units' code; the build never splits).
   build-group --set S --stem STEM --out DIR [--accel A] [--limit SECONDS]
-        One merged file through bindings/merged_build.sh, the command packaging/macos/build_release_wheel.sh runs
+        One merged file through bindings/merged_build.sh, the command bindings/macos/build_release_wheel.sh runs
         for that pair (MOJOLEARN_NUMERIC_MODE=<set> sh bindings/merged_build.sh gpu --group <stem>; the host set
         with the CPU column), every core of the runner (MOJOLEARN_COMPILE_JOBS). Writes DIR/pkg/<tier dir>/<stem>.so,
         DIR/<key>.log, DIR/result-<key>.txt. --accel names the accelerator of a `default` file
         (MOJOLEARN_APPLE_ACCELERATOR; a hosted Mac is a VM whose GPU Mojo 1.2 does not know); `native` passes
         nothing (the builder's own GPU). The release line is metal:1 (tools/bincache.py MACOS_RELEASE_COMPILE_ENV).
-  place --artifacts DIR --pkg python/mojolearn
+  place --artifacts DIR --pkg bindings/mojolearn
         Copy every DIR/**/pkg/**/<stem>.so into the package tree and write each directory's merged index for the
         files present. Prints the planned files that are missing.
   smoke --out DIR [--timeout SECONDS]
@@ -47,7 +47,7 @@ import time
 
 SETS = ("fast", "identical", "host")
 KIND = {"fast": "apple-fast", "identical": "apple-identical", "host": "apple-host"}
-#: where a set's files live in the package (python/mojolearn/_backend.py loads `fast` from the package directory)
+#: where a set's files live in the package (bindings/mojolearn/_backend.py loads `fast` from the package directory)
 PKG_DIR = {"fast": "", "identical": "identical", "host": "host"}
 
 
@@ -121,7 +121,7 @@ def cmd_build_group(args):
     outdir = out / "pkg" / PKG_DIR[args.set]
     outdir.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ)
-    # exactly the variables packaging/macos/build_release_wheel.sh passes for this pair
+    # exactly the variables bindings/macos/build_release_wheel.sh passes for this pair
     for name in ("MOJOLEARN_GPU_ARCHS", "MOJOLEARN_HOST_OUTDIR", "MACOSX_DEPLOYMENT_TARGET",
                  "MOJOLEARN_APPLE_ACCELERATOR"):
         env.pop(name, None)
@@ -149,10 +149,10 @@ def cmd_build_group(args):
     so = outdir / f"{args.stem}.so"
     size = so.stat().st_size if so.exists() else 0
     # Does the file hold compiled Metal kernels? The release's own static check, reported here and not a gate:
-    # a hosted runner is known to build files with none (packaging/macos/check_gpu_embedded.py's header).
+    # a hosted runner is known to build files with none (bindings/macos/check_gpu_embedded.py's header).
     kernels = "not-checked"
     if rc == 0 and so.exists() and args.set != "host":
-        check = subprocess.run([sys.executable, "packaging/macos/check_gpu_embedded.py", str(so)],
+        check = subprocess.run([sys.executable, "bindings/macos/check_gpu_embedded.py", str(so)],
                                capture_output=True, text=True)
         (out / f"gpu-embedded-{row['key']}.txt").write_text(check.stdout + check.stderr)
         kernels = "present" if check.returncode == 0 else "REFUSED-by-check_gpu_embedded"

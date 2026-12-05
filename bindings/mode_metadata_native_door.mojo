@@ -32,7 +32,7 @@ from bindings.py_balanced import py_item
 comptime MODE_OPN_IS_FITTED = 0
 comptime MODE_OPN_NUMERIC_MODE_USED = 1
 comptime MODE_OPN_VENDOR_USED = 2
-# `device` checked where the shared constructor wrapper is given one (python/mojolearn/_mode.py).
+# `device` checked where the shared constructor wrapper is given one (bindings/mojolearn/_mode.py).
 comptime MODE_OPN_DEVICE_ADMIT = 3
 
 
@@ -342,7 +342,7 @@ def _plan(mut mods: NativeModules, model: PythonObject, state: PythonObject, con
     var ancestry = py_call(py_item(b.type.__dict__, nk[].k___mro__).__get__, cls)
     var plans = py_item(context, nk[].k_plans)
     # The binding word and the `_bind` protocol of every package class are
-    # resolved ONCE, at import (python/mojolearn/_native_mode_metadata.py
+    # resolved ONCE, at import (bindings/mojolearn/_native_mode_metadata.py
     # connect_classes stores them in the class's plan). A call no longer reads
     # `_BINDING` / `_bind` from the connected ancestry rows (lane py-tail-2,
     # 2026-11-15; before: two class-dictionary probes per ancestry row on every

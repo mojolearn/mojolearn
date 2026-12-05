@@ -10,7 +10,7 @@
 #   e.g. bash tools/aft_ab.sh gbdt gbdt-lossguide taxi 3 "" "-D MOJOLEARN_GBDT_LG_EXACT_BATCH"
 #
 # binding: base (bindings/build.sh) | rf | gbdt | trees | svm (bindings/build_<binding>.sh,
-# python/mojolearn/_mojolearn_<binding>.so). Arm B's .so is left installed.
+# bindings/mojolearn/_mojolearn_<binding>.so). Arm B's .so is left installed.
 # Env: GBM_BENCH_DATA (default ~/datasets/gbm-bench), AFT_PY (default python3),
 # AFT_ROWS (driver --rows), AFT_SKIP_BUILD=1 reuses the builds in the out dir.
 set -u
@@ -21,9 +21,9 @@ here=$(cd "$(dirname "$0")/.." && pwd); cd "$here"
 py=${AFT_PY:-python3}
 [ -z "${AFT_PY:-}" ] && [ -x "$HOME/board-0834/cache/venv/bin/python" ] && py=$HOME/board-0834/cache/venv/bin/python
 out=${AFT_OUT:-$HOME/aft-ab/$bind}
-so=python/mojolearn/_mojolearn_$bind.so
+so=bindings/mojolearn/_mojolearn_$bind.so
 script=bindings/build_$bind.sh
-if [ "$bind" = base ]; then so=python/mojolearn/_mojolearn.so; script=bindings/build.sh; fi
+if [ "$bind" = base ]; then so=bindings/mojolearn/_mojolearn.so; script=bindings/build.sh; fi
 mkdir -p "$out"
 export GBM_BENCH_DATA=${GBM_BENCH_DATA:-$HOME/datasets/gbm-bench}
 echo "AFT-AB head=$(git rev-parse --short HEAD) bind=$bind lane=$lane ds=$ds pairs=$pairs A='$defA' B='$defB'"
@@ -38,7 +38,7 @@ build() {  # $1 arm, $2 defines
     cp "$so" "$out/$1.so"
 }
 install() { cp "$out/$1.so" "$so.aft" && mv -f "$so.aft" "$so"; }
-if [ "$bind" != base ] && [ ! -f python/mojolearn/_mojolearn.so ]; then  # the FAST base binding (helpers every estimator imports)
+if [ "$bind" != base ] && [ ! -f bindings/mojolearn/_mojolearn.so ]; then  # the FAST base binding (helpers every estimator imports)
     MOJOLEARN_NUMERIC_MODE=fast MOJOLEARN_SKIP_BUILD_GATE=1 bash bindings/build.sh > "$out/build_base.log" 2>&1
     echo "AFT-BUILD base rc=$?"
 fi

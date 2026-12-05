@@ -226,7 +226,7 @@ def pretokenize(
 # ------------------------------------------------ Llama 3 and Qwen 2 cuts
 #
 # lane/pyglue-text-io (2026-10-03): the Llama 3 and Qwen 2 patterns, moved
-# here from `python/mojolearn/models/tokenizer.py` (where they ran in Python
+# here from `bindings/mojolearn/models/tokenizer.py` (where they ran in Python
 # over `unicodedata`), so every pattern cuts in Mojo over the SAME pinned
 # Unicode tables the GPT-2 cut uses:
 #

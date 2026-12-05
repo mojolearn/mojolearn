@@ -3,7 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The gate on DEVIATION 2600: IDENTICAL GBDT on the sub-byte histogram arms.
 
-    MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=python \
+    MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=bindings \
         python3 checks/gbdt_sub_byte_identity_check.py [--json out.json]
 
 WHAT BROKE. The greedy searcher's binary, half-byte and hist_2 5-/6-bit
@@ -56,12 +56,12 @@ gbdt cells IDENTICAL to verification/records/identity/apple-m4.identical.json
 and this check 16/16 PASS against the H100 references, so DEVIATION 2600
 holds on all three vendors. To re-run on Apple, from the repository root:
 
-    MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=python python3 tools/identity_break.py \\
+    MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=bindings python3 tools/identity_break.py \\
         --lanes gbdt-symmetric,gbdt-depthwise,gbdt-lossguide,gbdt-rmse \\
         --vendor apple-m4 --json /tmp/apple-m4.gbdt.json
     python3 tools/identity_break.py --diff \\
         verification/records/identity/apple-m4.identical.json /tmp/apple-m4.gbdt.json
-    MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=python \\
+    MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=bindings \\
         python3 checks/gbdt_sub_byte_identity_check.py --json /tmp/apple-m4.sub_byte.json
 
 Expected: the diff reads IDENTICAL on all 36 gbdt cells (the other lanes

@@ -351,7 +351,7 @@ def load_capture(path, expected_action, expected_vendor=None):
     require(isinstance(runtime['binding_sha256'], str) and len(runtime['binding_sha256']) == 64,
             'missing binding hash')
     loaded_sources = runtime['source_sha256']
-    require(loaded_sources.get('loaded_python_wrapper') == source.get('python/mojolearn/_byte_lm_impl.py') and
+    require(loaded_sources.get('loaded_python_wrapper') == source.get('bindings/mojolearn/_byte_lm_impl.py') and
             all(key == 'loaded_python_wrapper' or source.get(key) == value
                 for key, value in loaded_sources.items()), 'loaded Python/direct source witness mismatch')
     schedule = summary['schedule']

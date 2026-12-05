@@ -25,7 +25,7 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, "..", "..", "python"))
+sys.path.insert(0, os.path.join(HERE, "..", "..", "bindings"))
 sys.path.insert(0, os.path.join(HERE, "..", "lowbit_blocks"))
 
 WANT = {"fixed15_v1": "d37c2ea81d13743a", "fp32_v1": "833c9a8947bdd619"}

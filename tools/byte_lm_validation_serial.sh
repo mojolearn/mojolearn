@@ -54,7 +54,7 @@ commit=${MOJOLEARN_COMMIT:?frozen source commit required}
 mkdir -p "$OUT"
 deadline=$(($(date +%s) + seconds - 30))
 trap 'status=$?; printf "%s\n" "$status" > "$OUT/exit_code"' EXIT
-export PYTHONPATH="$ROOT/python:$ROOT"
+export PYTHONPATH="$ROOT/bindings:$ROOT"
 export OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2
 export NUMEXPR_NUM_THREADS=2 NUMBA_NUM_THREADS=2 MAX_JOBS=2
 export CMAKE_BUILD_PARALLEL_LEVEL=2 MOJOLEARN_COMPILE_JOBS=2 MOJOLEARN_CPU_THREADS=2
@@ -111,11 +111,11 @@ run guard-checks 60 "$PY" -m unittest discover -s tools -p 'test_*serial_guard.p
 run comparator-fixtures 60 "$PY" -m pytest -q tools/tests/test_byte_lm_state_compare.py
 # The build script refuses an existing destination. Use the public package
 # location so the ordinary backend loader selects the newly built extension.
-export MOJOLEARN_BYTE_LM_OUTDIR="$ROOT/python/mojolearn/identical"
+export MOJOLEARN_BYTE_LM_OUTDIR="$ROOT/bindings/mojolearn/identical"
 run byte-build 900 bash bindings/build_byte_lm.sh
 mkdir "$OUT/bindings"
 run retain-binding 30 cp "$MOJOLEARN_BYTE_LM_OUTDIR/_mojolearn_byte_lm.so" "$OUT/bindings/"
-run byte-host-mocks 120 "$PY" -m pytest -q python/mojolearn/tests/test_byte_lm_surface.py
+run byte-host-mocks 120 "$PY" -m pytest -q bindings/mojolearn/tests/test_byte_lm_surface.py
 # WITHOUT THIS EVERY CAPTURE DIES AT INPUT VALIDATION, and it did: the first
 # rented run of this campaign after the NumPy-free change (637de940) failed in
 # one second at byte-step1, on a box where the build had just succeeded.

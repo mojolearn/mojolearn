@@ -40,7 +40,7 @@ import numpy as np
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.abspath(os.path.join(_HERE, ".."))
-for _p in (_HERE, os.path.join(_ROOT, "python"), os.path.join(_ROOT, "bench", "speed")):
+for _p in (_HERE, os.path.join(_ROOT, "bindings"), os.path.join(_ROOT, "bench", "speed")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 

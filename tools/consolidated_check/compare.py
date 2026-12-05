@@ -14,7 +14,7 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[2]
-spec = importlib.util.spec_from_file_location("consolidated_reference", ROOT / "python/mojolearn/_verify_reference.py")
+spec = importlib.util.spec_from_file_location("consolidated_reference", ROOT / "bindings/mojolearn/_verify_reference.py")
 vref = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(vref)
 PARTS = ("train", "infer", "model", "reload", "batch", "batchgrad", "batchscale", "ragged", "stepfull", "rlpair")

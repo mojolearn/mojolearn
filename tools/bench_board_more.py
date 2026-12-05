@@ -1305,7 +1305,7 @@ def _supervised_out(lane, np, est, Xq):
 #: change ours' explicit setting when the library cannot). cuML 26.08 ExponentialSmoothing has only its heuristic
 #: start over start_periods (python/cuml/cuml/tsa/holtwinters.pyx:137, 265-300; no option), while ours raced
 #: 'estimated' (statsmodels' definition, which also estimates the initial states). Ours' 'heuristic' (alias
-#: 'cuml', python/mojolearn/_tsa_impl.py:113-116, 421-440) is cuML's start, so in a race against cuml-gpu ours
+#: 'cuml', bindings/mojolearn/_tsa_impl.py:113-116, 421-440) is cuML's start, so in a race against cuml-gpu ours
 #: runs it, set explicitly and read back; any other race keeps 'estimated' (statsmodels' arm takes it too).
 #: BIT CHANGE for ours on ets in races with cuml-gpu.
 ETS_INIT_FOR_CUML = "heuristic"
@@ -2260,7 +2260,7 @@ def _worker_env(arm):
     if arm in ("ours", "ours-fast"):
         env["MOJOLEARN_NUMERIC_MODE"] = ctd.ours_arm_mode(arm)   # ours: the board's mode (fast-only board)
         if os.environ.get("MOJOLEARN_BENCH_INSTALLED", "0").strip() in ("", "0"):
-            tree = os.path.join(REPO, "python")
+            tree = os.path.join(REPO, "bindings")
             env["PYTHONPATH"] = tree + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
     return env
 

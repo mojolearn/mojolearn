@@ -12,7 +12,7 @@ subcommand keeps the name `candidate`.
 Builds the Linux wheels of one exact commit with the release's own steps and nothing else: tools/release.py's
 reuse-plan, linux-builds (.github/workflows/release-linux-build.yml on GitHub's free runners for that commit,
 through tools/release_github_build.py run, with the workflow's `defines` when --defines is given), linux-wait,
-linux-assemble and linux-pack (packaging/linux/pack_wheel.py --local-version, audit.sh, the directory-entry strip,
+linux-assemble and linux-pack (bindings/linux/pack_wheel.py --local-version, audit.sh, the directory-entry strip,
 split_audit). The Release runs with `--only` those five steps, so the scheduler counts every other step as skipped:
 freeze-version, freeze-changelog, freeze-docs-facts, freeze-commit (the version bump commit and the push to the
 release branch), identity-at-freeze, rehearsal, readiness, cross-compile, every gate, column, publish, finish-line
@@ -742,7 +742,7 @@ def over_limit_record(final):
     """candidate.json `over_pypi_limit`: the wheels this measurement build packed over their PyPI file limit
     (split-audit.json `over_limit`, written by linux-pack beside the wheels, on this Mac or the GitHub pack runner):
     [{wheel, distribution, compressed_bytes, pypi_limit_bytes}], [] when none. Such a build is measured as usual;
-    a release of the same sizes refuses until packaging/pypi_limits.json records a grant (Andrew, 2026-11-28)."""
+    a release of the same sizes refuses until bindings/pypi_limits.json records a grant (Andrew, 2026-11-28)."""
     try:
         audit = json.loads((Path(final) / "split-audit.json").read_text())
     except (OSError, ValueError):
@@ -831,7 +831,7 @@ def parse(argv):
     g.add_argument("--census", dest="census", action="store_true", default=None, help="the verify smoke takes "
                    "the frames census even when nothing it reads changed (tools/ops/verify_smoke_dispatch.py)")
     g.add_argument("--no-census", dest="census", action="store_false", help="the verify smoke skips the frames "
-                   "census (default: it runs when python/mojolearn or the census's files changed)")
+                   "census (default: it runs when bindings/mojolearn or the census's files changed)")
     return ap.parse_args(argv)
 
 
@@ -878,7 +878,7 @@ def main(argv=None, release=None):
         raise SystemExit("candidate: --label is lower case letters and digits, dot or hyphen separated (a PEP 440 "
                          "local segment; a '-' becomes '.')")
     committed = re.search(r'^__version__ = "([^"]*)"',
-                          sh("git", "show", f"{a.commit}:python/mojolearn/_version.py"), re.M)
+                          sh("git", "show", f"{a.commit}:bindings/mojolearn/_version.py"), re.M)
     base = a.base_version or next_version(committed[1] if committed else None)
     if not re.fullmatch(r"\d+\.\d+\.\d+", base):
         raise SystemExit("candidate: --base-version must be X.Y.Z")

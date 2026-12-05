@@ -19,11 +19,11 @@ class QualificationCommandTests(unittest.TestCase):
                        'Qualify installed UMAP fit, transform and held-out quality')
         with tempfile.TemporaryDirectory(prefix='release command ') as directory:
             root = Path(directory)
-            (root / 'python/dist').mkdir(parents=True)
-            (root / 'python/mojolearn').mkdir()
-            (root / 'python/mojolearn/_version.py').write_text('__version__ = "0.6.0"\n')
+            (root / 'bindings/dist').mkdir(parents=True)
+            (root / 'bindings/mojolearn').mkdir()
+            (root / 'bindings/mojolearn/_version.py').write_text('__version__ = "0.6.0"\n')
             for i in range(wheels):
-                (root / f'python/dist/mojolearn-0.6.0-{i}.whl').touch()
+                (root / f'bindings/dist/mojolearn-0.6.0-{i}.whl').touch()
             (root / 'bin').mkdir()
             recorder = root / 'bin/python3'
             recorder.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$ARGUMENT_RECORD"\n')
@@ -42,14 +42,14 @@ class QualificationCommandTests(unittest.TestCase):
     def test_normal_install_retains_exact_wheel(self):
         status, args = self.invoke()
         self.assertEqual(status, 0)
-        self.assertEqual(args[:2], ['tools/qualify_umap_wheel.py', 'python/dist/mojolearn-0.6.0-0.whl'])
+        self.assertEqual(args[:2], ['tools/qualify_umap_wheel.py', 'bindings/dist/mojolearn-0.6.0-0.whl'])
         self.assertNotIn('--wheelhouse', args)
 
     def test_offline_path_preserves_spaces_and_shell_literals(self):
         wheelhouse = '/tmp/dependency wheels/$(false)'
         status, args = self.invoke(wheelhouse)
         self.assertEqual(status, 0)
-        self.assertEqual(args[1:4], ['python/dist/mojolearn-0.6.0-0.whl', '--wheelhouse', wheelhouse])
+        self.assertEqual(args[1:4], ['bindings/dist/mojolearn-0.6.0-0.whl', '--wheelhouse', wheelhouse])
 
     def test_ambiguous_or_absent_wheel_never_invokes_qualification(self):
         for count in (0, 2):

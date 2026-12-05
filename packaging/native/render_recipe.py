@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def render(destination, local=False, revision="HEAD"):
     if local:
         source = "  path: " + json.dumps(str(ROOT))
-        version_text = (ROOT / "python/mojolearn/_version.py").read_text()
+        version_text = (ROOT / "bindings/mojolearn/_version.py").read_text()
         template = (ROOT / "packaging/native/recipe.yaml.in").read_text()
     else:
         sha = subprocess.check_output(["git", "rev-parse", revision + "^{commit}"], cwd=ROOT, text=True).strip()
@@ -22,7 +22,7 @@ def render(destination, local=False, revision="HEAD"):
         # Fail if this revision predates the packager. Read version/template
         # from the same commit as the source, never from another working tree.
         read("packaging/native/build.sh")
-        version_text = read("python/mojolearn/_version.py")
+        version_text = read("bindings/mojolearn/_version.py")
         template = read("packaging/native/recipe.yaml.in")
         source = "  git: https://github.com/mojolearn/mojolearn.git\n  rev: " + sha
     version = re.search(r'__version__\s*=\s*[\'"]([^\'"]+)', version_text)[1]

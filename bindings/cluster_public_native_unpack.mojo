@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# UNPACK helpers of the x_cluster query door (python/mojolearn/_expansion_cluster.py):
+# UNPACK helpers of the x_cluster query door (bindings/mojolearn/_expansion_cluster.py):
 # `_XCluster._check_fitted` and `_input_like_fit`, the fitted check and the X
 # admission every centers estimator's query makes first, in the order the
 # Python methods refused them. The queries themselves run through the held

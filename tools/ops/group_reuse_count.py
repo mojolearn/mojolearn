@@ -20,7 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 
 def _allocation():
-    """python/mojolearn/_allocation.py of this tree (the one allocation function, rel-fix-3), loaded by path."""
+    """bindings/mojolearn/_allocation.py of this tree (the one allocation function, rel-fix-3), loaded by path."""
     import importlib.util
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "python", "mojolearn", "_allocation.py")
     spec = importlib.util.spec_from_file_location("mojolearn_allocation_by_path", path)
@@ -30,7 +30,7 @@ def _allocation():
 
 
 def alloc_cores():
-    """The cores of this allocation (python/mojolearn/_allocation.py `cores`); this copy read cgroup v2 only."""
+    """The cores of this allocation (bindings/mojolearn/_allocation.py `cores`); this copy read cgroup v2 only."""
     return _allocation().cores()[0]
 
 

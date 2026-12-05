@@ -27,9 +27,9 @@ class QualificationArtifactTests(unittest.TestCase):
         self.wheel = self.root / 'candidate.whl'
         self.results = self.root / 'results.json'
         sources = {}
-        for relative in ('python/mojolearn/_umap_impl.py',
-                         'python/mojolearn/tests/test_umap_surface.py',
-                         'python/mojolearn/tests/test_umap_transform.py',
+        for relative in ('bindings/mojolearn/_umap_impl.py',
+                         'bindings/mojolearn/tests/test_umap_surface.py',
+                         'bindings/mojolearn/tests/test_umap_transform.py',
                          'tools/umap_transform_quality_check.py'):
             path = self.root / relative
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -42,9 +42,9 @@ class QualificationArtifactTests(unittest.TestCase):
         # fixture wheel carries the identical binding and, as the tree lanes
         # do, a lower-tier binding of some OTHER name; the lower-tier UMAP jobs
         # are refusal records, not runs.
-        wrapper_sha = sources['python/mojolearn/_umap_impl.py']
+        wrapper_sha = sources['bindings/mojolearn/_umap_impl.py']
         with zipfile.ZipFile(self.wheel, 'w') as archive:
-            archive.write(self.root / 'python/mojolearn/_umap_impl.py', 'mojolearn/_umap_impl.py')
+            archive.write(self.root / 'bindings/mojolearn/_umap_impl.py', 'mojolearn/_umap_impl.py')
             archive.writestr('mojolearn/_mojolearn_gbdt.so', b'fixture binary fast trees')
             binary = b'fixture binary identical'
             archive.writestr('mojolearn/identical/_mojolearn_umap.so', binary)
@@ -103,7 +103,7 @@ class QualificationArtifactTests(unittest.TestCase):
             job[field] = original
 
     def test_changed_qualification_source_is_refused(self):
-        (self.root / 'python/mojolearn/tests/test_umap_surface.py').write_text('different test')
+        (self.root / 'bindings/mojolearn/tests/test_umap_surface.py').write_text('different test')
         with self.assertRaisesRegex(ValueError, 'source changed'):
             self.check()
 
@@ -149,14 +149,14 @@ class QualificationArtifactTests(unittest.TestCase):
         self.assertNotIn('if', steps[gate])
         self.assertFalse(steps[gate].get('continue-on-error', False))
         command = steps[gate]['run'] + '\n' + steps[gate + 1]['run']
-        dist = self.root / 'python/dist'
+        dist = self.root / 'bindings/dist'
         dist.mkdir()
         self.wheel = self.wheel.rename(dist / 'mojolearn-0.6.0-py3-none-macosx_11_0_arm64.whl')
         output = self.root / 'umap-qualification-123-1'
         output.mkdir()
         self.results = output / 'results.json'
         self.results.write_text(json.dumps(self.record))
-        (self.root / 'python/mojolearn/_version.py').write_text('__version__ = "0.6.0"\n')
+        (self.root / 'bindings/mojolearn/_version.py').write_text('__version__ = "0.6.0"\n')
         for name in ('verify_umap_qualification.py', 'qualify_umap_wheel.py'):
             (self.root / 'tools' / name).symlink_to(repo / 'tools' / name)
         bindir = self.root / 'bin'

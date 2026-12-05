@@ -61,7 +61,7 @@ struct LinalgKeys(Defaultable, Movable):
     var k_family_chol_par_class: PythonObject
     var k_family_lin_result_schemas: PythonObject
     var k_family_lin_state: PythonObject
-    # (TrainDeviceArray class, the training owner's context): published by python/mojolearn/_native_optimizer_bridge.py
+    # (TrainDeviceArray class, the training owner's context): published by bindings/mojolearn/_native_optimizer_bridge.py
     # at the training module's import (lane vdf-linalg4); absent until then, so no device array can exist without it.
     var k_family_train_device: PythonObject
     var k_family_rs_codes: PythonObject

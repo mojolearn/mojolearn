@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# SHIPS: compiled into a CPU host binding (python/mojolearn/host_surface.py names which); product, not only a check.
+# SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
 """The host oracle for Holt-Winters: serial, ascending, written to the same
 pinned spelling as the device kernels -- and a Float64 reference through
 the same code, for tolerance sanity.
@@ -73,7 +73,7 @@ from core.host_predict_threads import host_predict_chunk, host_predict_task_coun
 #: holtwinters lane must read DIVERGENT against the GPU columns. Passed by
 #: the host build scripts only; a host binding that carries it says so
 #: through `<prefix>_sabotage()` and is refused outside the gate
-#: (`python/mojolearn/_backend.py::load_host_module`).
+#: (`bindings/mojolearn/_backend.py::load_host_module`).
 comptime HW_ORACLE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 

@@ -1,4 +1,4 @@
-"""The macOS release build (packaging/macos/build_release_wheel.sh) as a retained compile producer.
+"""The macOS release build (bindings/macos/build_release_wheel.sh) as a retained compile producer.
 
 Used by tools/release_ledger_admission.py (adapter ``macos-release-build``); never
 invokes a compiler. tools/release.py step_macos_build runs the release build with
@@ -175,9 +175,9 @@ def _provenance_rows(path):
 
 
 def _stage_module(tree, scratch):
-    """The tested revision's own packaging/macos/stage_dylibs.py."""
+    """The tested revision's own bindings/macos/stage_dylibs.py."""
     path = Path(scratch) / "stage_dylibs_tested.py"
-    path.write_text(tree.text("packaging/macos/stage_dylibs.py"))
+    path.write_text(tree.text("bindings/macos/stage_dylibs.py"))
     spec = importlib.util.spec_from_file_location("stage_dylibs_tested", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -333,7 +333,7 @@ def _facts(root, producer):
         revision = archive.read("mojolearn/identity_columns/COMMIT").decode().strip()
         require(HEX40.fullmatch(revision) is not None, "the wheel names no source commit")
         tree = _tree(root, revision)
-        shrink = tree.text("packaging/macos/shrink_wheel.py")
+        shrink = tree.text("bindings/macos/shrink_wheel.py")
         require(all(step in shrink for step in SHRINK_STEPS), "the tested revision's shrink step is not the one replayed")
         repos = {Path(load(cache / "provenance" / "keys" / (k + ".json")).get("repo_path", "")).resolve() for k in keys}
         require(len(repos) == 1, "the compile keys name different checkouts")

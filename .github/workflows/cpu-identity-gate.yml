@@ -2,12 +2,12 @@
 # standard runners: ARM64 Linux (Azure Cobalt 100), x86-64 Linux and Apple M1
 # macOS, the byte LM CPU gate's matrix. This is the FOURTH COLUMN of
 # tools/identity_break.py, a CPU beside the three committed GPU columns
-# python/mojolearn/host_surface.py names as TRAINING_GPU_COLUMNS (the record
+# bindings/mojolearn/host_surface.py names as TRAINING_GPU_COLUMNS (the record
 # directory the GPU_COLUMNS step reads; 2026-09-13_three-columns was the
 # first, it is not the one diffed now).
 #
 # What it proves on each runner, and nothing more. Every host binding the
-# manifest declares (python/mojolearn/host_surface.py lists the families, a
+# manifest declares (bindings/mojolearn/host_surface.py lists the families, a
 # count written here went stale twice on 2026-09-14; each builds through
 # bindings/build_<family>_host.sh, in ONE loop over the manifest's list, never
 # a hand list: until 2026-09-15 this file named byte_lm, forest and tokenizer
@@ -29,7 +29,7 @@
 # implementation, and BUILD_FAMILIES every host family the gate builds
 # (bindings/build_<family>_host.sh; the routed ones by _backend._HOST_MODULES,
 # the rest loaded by path or through mojolearn.host_model). Both
-# are READ FROM python/mojolearn/host_surface.py (the host surface manifest
+# are READ FROM bindings/mojolearn/host_surface.py (the host surface manifest
 # lane, 2026-09-14); a host lane adds its family and lanes there and this
 # file follows. Were the list empty the "covered" steps would say so and run
 # nothing; that is not a pass, it is a statement. The smoke step runs regardless and FAILS if the run
@@ -178,7 +178,7 @@ permissions: {}
 
 env:
   # THE LISTS THIS GATE RUNS ON ARE NOT WRITTEN HERE. Since the host surface
-  # manifest lane (2026-09-14) they come from python/mojolearn/host_surface.py,
+  # manifest lane (2026-09-14) they come from bindings/mojolearn/host_surface.py,
   # the one declaration of the CPU surface, in the "CPU surface manifest"
   # step below, which writes to GITHUB_ENV:
   #   COVERED_LANES       the identity_break lanes with a CPU TRAINING path,
@@ -240,7 +240,7 @@ env:
   #                       record predates the kde and svc model cells and the
   #                       holtwinters infer cells; the manifest names the
   #                       2026-09-14 47-lane record taken at that commit.
-  MOJOLEARN_HOST_SURFACE: python/mojolearn/host_surface.py
+  MOJOLEARN_HOST_SURFACE: bindings/mojolearn/host_surface.py
 
 jobs:
   # ---------------------------------------------------------------------------------------------------------
@@ -253,8 +253,8 @@ jobs:
   # waits on this run and admits its records with the GPU and Apple columns.
   # CPU BITS ACROSS RUNNER MODELS: the release column is recorded on ONE runner type (x86-64 ubuntu-24.04);
   # bits are assumed equal across that pool's CPU models because the shipped host bindings import no platform
-  # libm (packaging/portable_math/wheel.py, the platform-math audit of tools/release_rehearsal.py) and are
-  # built for a fixed ISA baseline (packaging/isa_baseline.py). Each record names its CPU model, and admission
+  # libm (bindings/portable_math/wheel.py, the platform-math audit of tools/release_rehearsal.py) and are
+  # built for a fixed ISA baseline (bindings/isa_baseline.py). Each record names its CPU model, and admission
   # compares the cpu column against the GPU columns, so a model-dependent bit shows as a conflict there.
   wheel-plan:
     if: inputs.confirm == 'RUN-HEAVY' && inputs.mode == 'wheel'
@@ -482,7 +482,7 @@ jobs:
       MOJOLEARN_COMPILE_JOBS: "2"
       MOJOLEARN_CPU_THREADS: "1"
       MOJOLEARN_NUMERIC_MODE: identical
-      PYTHONPATH: ${{ github.workspace }}/python
+      PYTHONPATH: ${{ github.workspace }}/bindings
       GATE_OUT: ${{ github.workspace }}/cpu-identity-gate-out
     defaults:
       run:
@@ -644,8 +644,8 @@ jobs:
         id: host-cache
         uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
         with:
-          path: python/mojolearn/host/*.so
-          key: host-v2-${{ env.FULL_CPU_VERIFY }}-${{ runner.os }}-${{ runner.arch }}-${{ env.GATE_IMAGE }}-${{ env.MOJOLEARN_TARGET_CPU }}-identical-${{ hashFiles('**/*.mojo', 'bindings/*.sh', 'pixi.lock', 'pixi.toml', 'python/mojolearn/host_surface.py', '.github/workflows/cpu-identity-gate.yml') }}
+          path: bindings/mojolearn/host/*.so
+          key: host-v2-${{ env.FULL_CPU_VERIFY }}-${{ runner.os }}-${{ runner.arch }}-${{ env.GATE_IMAGE }}-${{ env.MOJOLEARN_TARGET_CPU }}-identical-${{ hashFiles('**/*.mojo', 'bindings/*.sh', 'pixi.lock', 'pixi.toml', 'bindings/mojolearn/host_surface.py', '.github/workflows/cpu-identity-gate.yml') }}
 
       # Every family in BUILD_FAMILIES, straight from the manifest: the byte
       # LM, forest, tokenizer and neural bindings loaded by path, the routed
@@ -662,20 +662,20 @@ jobs:
             MOJOLEARN_BUILD_JOBS=2 sh "bindings/build_${family}_host.sh" 2>&1 | tee "$GATE_OUT/build_${family}_host.log"
           done
 
-      # `python/mojolearn/_portable_math.py` dlopens the owned host math
+      # `bindings/mojolearn/_portable_math.py` dlopens the owned host math
       # library (.dylibs/libMojolearnMath.dylib on macOS, .libs/libMojolearnMath.so
       # on Linux) for sqrt, log and exp. Nothing under bindings/ builds it and
       # both directories are gitignored, so on a fresh checkout every saved
       # model whose Python side calls sqrt (the GP family first) failed with
       # OSError (run 35628874036). It is built by the tree's own recipe,
-      # packaging/portable_math/stage.py build(), whose compiler flags are the
+      # bindings/portable_math/stage.py build(), whose compiler flags are the
       # arithmetic contract, and it is small enough to build every run.
       - name: Build the owned host math library (libMojolearnMath)
         run: |
           set -o pipefail
-          if [ "$(uname -s)" = Darwin ]; then out=python/mojolearn/.dylibs/libMojolearnMath.dylib
-          else out=python/mojolearn/.libs/libMojolearnMath.so; fi
-          PYTHONPATH=packaging/portable_math python3 -c \
+          if [ "$(uname -s)" = Darwin ]; then out=bindings/mojolearn/.dylibs/libMojolearnMath.dylib
+          else out=bindings/mojolearn/.libs/libMojolearnMath.so; fi
+          PYTHONPATH=bindings/portable_math python3 -c \
             "import json, pathlib, sys, stage; print(json.dumps(stage.build(pathlib.Path(sys.argv[1])), indent=2))" \
             "$out" 2>&1 | tee "$GATE_OUT/portable_math.log"
           python3 -c "import ctypes, sys; lib = ctypes.CDLL(sys.argv[1]); f = lib.mojolearn_sqrt; f.argtypes = [ctypes.c_double]; f.restype = ctypes.c_double; assert f(4.0) == 2.0" "$out"
@@ -704,7 +704,7 @@ jobs:
         run: |
           set -o pipefail
           python3 -m pip install --quiet pytest scikit-learn
-          cd python
+          cd bindings
           python3 -m pytest -q -rs -p no:cacheprovider \
             mojolearn/tests/test_classification_metrics.py \
             mojolearn/tests/test_regression_metrics.py \
@@ -918,7 +918,7 @@ jobs:
       # RECORD_COVERED_LANES against GPU_COLUMNS, and FIX_COVERED_LANES (the
       # covered lanes whose record cells predate a fix on every column,
       # kmeans-sqrt) against FIX_COLUMNS, the same boxes after the fix
-      # (python/mojolearn/host_surface.py, TRAINING_FIX_LANES).
+      # (bindings/mojolearn/host_surface.py, TRAINING_FIX_LANES).
       # Empty COVERED_LANES runs nothing and says so; that is a statement about
       # phase 1, not a pass.
       - name: The CPU column, covered lanes (every fixture)

@@ -2,7 +2,7 @@
 # tools/six_lane_grid_install_prebuilt.sh <tree> <nvidia|amd> <defines-csv|-> <bindings-csv> [store]
 #
 # Installs prebuilt IDENTICAL device bindings (tools/six_lane_grid_prebuild.py) into a branch worktree where
-# bindings/build_<x>.sh would have written them (python/mojolearn/identical/_mojolearn_<x>.so, per the store's
+# bindings/build_<x>.sh would have written them (bindings/mojolearn/identical/_mojolearn_<x>.so, per the store's
 # lookup.tsv `dest` column), instead of compiling them on the GPU box.
 #   <defines-csv>  the line's MOJOLEARN_BUILD_DEFINES value (comma list, no spaces); "-" or "" = no defines (arm B)
 #   <bindings-csv> the line's BUILDS= value (build,build_x_linear,...)

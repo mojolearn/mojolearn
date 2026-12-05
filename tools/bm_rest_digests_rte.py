@@ -8,7 +8,7 @@ One line per configuration, `<name> sha256=<digest of every output's and fitted 
 `<name> error <type>: <first line of the message>` (a refusal, digested by its words). Run it on two builds of the
 CPU column (the base and the head) and diff the files: equal lines mean equal bits.
 
-    PYTHONPATH=<repo>/python python3 tools/bm_rest_digests_rte.py > out.txt
+    PYTHONPATH=<repo>/bindings python3 tools/bm_rest_digests_rte.py > out.txt
 
 Parallel plan: the configurations are independent fits, one per worker process (at most the allocated cores, at
 most the configuration count; `BM_REST_WORKERS` lowers it).

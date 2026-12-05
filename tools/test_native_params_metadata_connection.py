@@ -22,7 +22,7 @@ def _schema_rows(tree):
 
 class NativeParamsConnection(unittest.TestCase):
     def test_getter_is_one_connected_native_call(self):
-        tree = ast.parse((ROOT / 'python/mojolearn/_mode.py').read_text())
+        tree = ast.parse((ROOT / 'bindings/mojolearn/_mode.py').read_text())
         cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'ParamsMixin')
         getter = next(n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == 'get_params')
         self.assertEqual(len(getter.body), 1)
@@ -32,11 +32,11 @@ class NativeParamsConnection(unittest.TestCase):
         self.assertIn('module.def_py_c_function(params_metadata_c, "params_metadata_native_call")', registration)
 
     def test_every_declared_builtin_getter_has_an_explicit_schema(self):
-        tree = ast.parse((ROOT / 'python/mojolearn/_native_params_metadata.py').read_text())
+        tree = ast.parse((ROOT / 'bindings/mojolearn/_native_params_metadata.py').read_text())
         def owner(module_name, class_name):
             # da9b5989b6: LinearRegression/Ridge bind `get_params = _ClassicalLinear.get_params`; the getter
             # identity (what the schema table keys on) is the defining function's
-            module = ast.parse((ROOT / 'python/mojolearn' / (module_name + '.py')).read_text())
+            module = ast.parse((ROOT / 'bindings/mojolearn' / (module_name + '.py')).read_text())
             cls = next(n for n in module.body if isinstance(n, ast.ClassDef) and n.name == class_name)
             for node in cls.body:
                 if (isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == 'get_params' for t in node.targets)
@@ -45,7 +45,7 @@ class NativeParamsConnection(unittest.TestCase):
             return module_name + '.' + class_name + '.get_params'
         covered = {owner(m, c) for m, c, _, _ in _schema_rows(tree)}
         actual = set()
-        for path in (ROOT / 'python/mojolearn').glob('*.py'):
+        for path in (ROOT / 'bindings/mojolearn').glob('*.py'):
             module = ast.parse(path.read_text())
             for cls in module.body:
                 if isinstance(cls, ast.ClassDef):
@@ -57,7 +57,7 @@ class NativeParamsConnection(unittest.TestCase):
     def test_import_connection_uses_signatures_without_calling_getters(self):
         # Build only the declared schema owners in a fake import package. No
         # product module import, native operation, or constructor is executed.
-        text = (ROOT / 'python/mojolearn/_native_params_metadata.py').read_text()
+        text = (ROOT / 'bindings/mojolearn/_native_params_metadata.py').read_text()
         tree = ast.parse(text)
         rows = _schema_rows(tree)
         package = ModuleType('_params_connection_fixture')

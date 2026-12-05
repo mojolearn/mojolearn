@@ -832,7 +832,7 @@ def adafactor_resident_step(handle: Int, addrs: List[Int], ip: List[Int],
 # every resident step above still moved P and G up and P down (3 x 67 MB at
 # 16,777,216 floats, ~15-25 ms) around ~1 ms of launches. The `_dev` forms
 # take the parameters and gradients as resident sequence tensors
-# (`sequence/seq_tensor.mojo` handles, `python/mojolearn/_x_sequence_device.py`)
+# (`sequence/seq_tensor.mojo` handles, `bindings/mojolearn/_x_sequence_device.py`)
 # and update the parameters where they live: no transfer at all, one wait
 # (the executor's drain when the call returns). The launches are the host
 # forms' (`opt_step`'s Args through `_opt_args`, `lamb_core`,

@@ -44,7 +44,7 @@ class Cache:
 
 def connect(native_entry=len, store_binding=None, backend_fields=None):
     package = ModuleType('mojolearn')
-    package.__path__ = [str(ROOT / 'python/mojolearn')]
+    package.__path__ = [str(ROOT / 'bindings/mojolearn')]
     arena = ModuleType('mojolearn._arena_io')
     arena.DeviceRows = Rows
     arena.DeviceCache = Cache
@@ -84,7 +84,7 @@ def connect(native_entry=len, store_binding=None, backend_fields=None):
                'mojolearn._buffer': buffers, 'mojolearn._backend': backend}
     with patch.dict(sys.modules, modules):
         namespace = {'__name__': 'mojolearn._native_arena_rows', '__package__': 'mojolearn'}
-        source = ROOT / 'python/mojolearn/_native_arena_rows.py'
+        source = ROOT / 'bindings/mojolearn/_native_arena_rows.py'
         exec(compile(source.read_bytes(), str(source), 'exec'), namespace)
         namespace['connect']()
     return arena._ROWS_CONTEXT

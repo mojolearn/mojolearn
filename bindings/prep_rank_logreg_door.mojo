@@ -56,7 +56,7 @@ from core.code_counts import codes_first_small_group_of
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
-#: the encode-context key of the held template (python/mojolearn/_prep_encode.py `_connect_rank_logreg`)
+#: the encode-context key of the held template (bindings/mojolearn/_prep_encode.py `_connect_rank_logreg`)
 comptime _TEMPLATE_KEY = "rank_genes_logreg_template"
 
 

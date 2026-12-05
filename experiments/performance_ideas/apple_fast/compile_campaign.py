@@ -93,7 +93,7 @@ def main():
     lock=threading.Lock()
     def compile_job(worker,job):
         directory=args.output/job['id'];directory.mkdir()
-        binary=worker/'python/mojolearn'
+        binary=worker/'bindings/mojolearn'
         if job['numeric_mode']=='identical':binary=binary/'identical'
         binary=binary/('_mojolearn.so' if job['binding']=='core' else '_mojolearn_'+job['binding']+'.so')
         flags=' '.join('-D '+token for token in job['defines'])

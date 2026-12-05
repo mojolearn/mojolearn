@@ -192,7 +192,7 @@ comptime _INDEX_SPAN = 16777216
 comptime _PARAMS = 17
 comptime _KIND_SVC = 0
 comptime _KIND_SVR = 1
-# The kernel word [1]'s linear code (python/mojolearn/_svm_impl.py `_KERNEL_LINEAR`, the family's kernel table).
+# The kernel word [1]'s linear code (bindings/mojolearn/_svm_impl.py `_KERNEL_LINEAR`, the family's kernel table).
 comptime _KERNEL_LINEAR = 0
 # `svc_pair_epilogue`'s per-row modes (svm/impl/svc_rows.mojo; the same
 # words as bindings/svc_kernel_rows_unpack.mojo _EPI_*: plain words here so

@@ -466,14 +466,14 @@ def native_release_admit(value: PythonObject, context: PythonObject, depth: Int 
     var capsule_class = py_get(context, nk[].k_owner_capsule_class)
     if capsule_class is not None and cls is capsule_class and resident_capsule_owned(value):
         return
-    # set_output's stored method (python/mojolearn/_frame_output.py FrameOutputMethod, a tuple subclass of
+    # set_output's stored method (bindings/mojolearn/_frame_output.py FrameOutputMethod, a tuple subclass of
     # the estimator being reset and two names) owns nothing to release: set_params after set_output drops it.
     # Refusal path only (lane frame-output-1): no value admitted before reaches this test.
     if _frame_output_method(cls):
         return
     # A public fitted VIEW published as `numpy.asarray(Array)` (bindings/member_view_array_pack.mojo) on Python
     # 3.12+: NumPy took the Array's `__buffer__`, so the ndarray's base is a memoryview whose `.obj` is CPython's
-    # internal buffer wrapper (the type probed once at import, python/mojolearn/_native_owner_lifetime.py), not
+    # internal buffer wrapper (the type probed once at import, bindings/mojolearn/_native_owner_lifetime.py), not
     # the Array. The wrapper is a static C type; dropping it releases the inner memoryview and the exporter, and
     # calls the exporter's Python `__release_buffer__` if its class defines one (refused). Its two references are
     # read by its C traversal (`gc.get_referents`, no Python code) and admitted as any owner is, so the Array

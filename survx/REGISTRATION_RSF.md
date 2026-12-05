@@ -2,7 +2,7 @@
 
 A separate file beside survx/REGISTRATION.md (lane nf-survx's), so neither lane edits the other's. The lane created
 only new files; every edit below is to a shared or existing file, exact. Release family: `survx` (two more bindings).
-Public name: `mojolearn.survx.RandomSurvivalForest` (module `python/mojolearn/_survx_rsf.py`). Nothing here is compiled
+Public name: `mojolearn.survx.RandomSurvivalForest` (module `bindings/mojolearn/_survx_rsf.py`). Nothing here is compiled
 or run yet.
 
 ## 1. The forest's host builder (the CPU column): DONE
@@ -25,7 +25,7 @@ derivation must see it in those closures. The device builder needs no edit (surv
 | `bindings/survx_rsf_binding_host_door.mojo` | `bindings/_mojolearn_x_survx_rsf_host.mojo` |
 | `bindings/survx_rsf_build_x.sh` | `bindings/build_x_survx_rsf.sh` |
 | `bindings/survx_rsf_build_x_host.sh` | `bindings/build_x_survx_rsf_host.sh` |
-| `python/mojolearn/_survx_rsf_surface.py` | `python/mojolearn/_surface_survx_rsf.py` |
+| `bindings/mojolearn/_survx_rsf_surface.py` | `bindings/mojolearn/_surface_survx_rsf.py` |
 
 Then the per-binding build (`tools/merged_bindings.py entry`) (entries for both bindings).
 
@@ -49,16 +49,16 @@ Then the per-binding build (`tools/merged_bindings.py entry`) (entries for both 
 
 ## 4. Python registries
 
-- `python/mojolearn/survx.py`: after its imports add
+- `bindings/mojolearn/survx.py`: after its imports add
   `from ._survx_rsf import RandomSurvivalForest  # lane nf-portfolio-rsf (2026-12-01)` and append
   `"RandomSurvivalForest"` to its `__all__`.
-- `python/mojolearn/__init__.py` `_LAZY_NAMES`, in the survx block: `"RandomSurvivalForest": ".survx",`.
-- `python/mojolearn/host_surface.py` `EXPANSION_LANES`: append
+- `bindings/mojolearn/__init__.py` `_LAZY_NAMES`, in the survx block: `"RandomSurvivalForest": ".survx",`.
+- `bindings/mojolearn/host_surface.py` `EXPANSION_LANES`: append
   `# lane nf-portfolio-rsf (2026-12-01): the random survival forest (_surface_survx_rsf.py)` / `"survx_rsf",`; an
-  expansion door is required for every expansion lane: create `python/mojolearn/_expansion_survx_rsf.py` as a copy of
+  expansion door is required for every expansion lane: create `bindings/mojolearn/_expansion_survx_rsf.py` as a copy of
   `_expansion_survx.py` with `__all__ = ()` (the class lives in `mojolearn.survx`).
-- `python/mojolearn/_host_routes.py`: regenerate (`'_mojolearn_x_survx_rsf': '_mojolearn_x_survx_rsf_host'`).
-- `python/mojolearn/_digest_fields.py` `EXTRA_BY_NAME`:
+- `bindings/mojolearn/_host_routes.py`: regenerate (`'_mojolearn_x_survx_rsf': '_mojolearn_x_survx_rsf_host'`).
+- `bindings/mojolearn/_digest_fields.py` `EXTRA_BY_NAME`:
   `"RandomSurvivalForest": ("_offsets", "_colid", "_quesval", "_left", "_curves", "_slots"),  # lane nf-portfolio-rsf`
   (the private fitted arrays every prediction reads; rule 3 already takes `unique_times_` and `n_features_in_`).
 - `SUPPORT_MATRIX.md` row (from the fragment):
@@ -87,7 +87,7 @@ Then the per-binding build (`tools/merged_bindings.py entry`) (entries for both 
 - Native checks: `survx/checks/rsf_suite.mojo` (`run_checks()`), standalone `survx/checks/run_rsf_checks.mojo`; for
   the runner create `checks/native_tests/survx_rsf_check.mojo` (`# native-check: cpu gpu`, importing
   `survx.checks.rsf_suite.run_checks`). It needs patch 1 on the CPU build.
-- Python boundary tests: `python/mojolearn/tests/test_survx_rsf_boundary.py` (created; needs the built bindings).
+- Python boundary tests: `bindings/mojolearn/tests/test_survx_rsf_boundary.py` (created; needs the built bindings).
 
 ## 6. Docs
 

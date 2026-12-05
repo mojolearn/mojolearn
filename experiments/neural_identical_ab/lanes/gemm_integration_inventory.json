@@ -27,7 +27,7 @@
       "x_cnn/host/gemm_host.mojo"
     ],
     "small_mlp_native_boundary": [
-      "python/mojolearn/_mlp_impl.py",
+      "bindings/mojolearn/_mlp_impl.py",
       "bindings/neural_gemm_boundary.mojo",
       "bindings/neural_gemm_boundary_host.mojo",
       "bindings/neural_gemm_boundary_common.mojo",
@@ -39,7 +39,7 @@
       "gemm/neural_dispatch.mojo"
     ],
     "fused_mlp_step": [
-      "python/mojolearn/_mlp_impl.py",
+      "bindings/mojolearn/_mlp_impl.py",
       "bindings/_mojolearn_training.mojo",
       "training/mlp_ops.mojo"
     ],
@@ -60,7 +60,7 @@
       "x_cnn/host/gemm_host.mojo",
       "bindings/_mojolearn_x_cnn.mojo",
       "bindings/_mojolearn_x_cnn_host.mojo",
-      "python/mojolearn/_expansion_cnn.py"
+      "bindings/mojolearn/_expansion_cnn.py"
     ],
     "byte_lm_logits_owner": [
       "training/byte_lm_logits.mojo",
@@ -74,10 +74,10 @@
       "bindings/residual_dropout_common.mojo",
       "bindings/residual_dropout_boundary.mojo",
       "bindings/residual_dropout_boundary_host.mojo",
-      "python/mojolearn/_residual_dropout_impl.py",
+      "bindings/mojolearn/_residual_dropout_impl.py",
       "bindings/_mojolearn_training.mojo",
       "bindings/_mojolearn_training_host.mojo",
-      "python/mojolearn/training.py"
+      "bindings/mojolearn/training.py"
     ]
   },
   "source_fixes_this_continuation": [
@@ -121,7 +121,7 @@
         "training/byte_lm_host_kernels.mojo",
         "training/checks/optimizer_contract.mojo",
         "x_cnn/host/gemm_host.mojo",
-        "python/mojolearn/_mlp_impl.py",
+        "bindings/mojolearn/_mlp_impl.py",
         "bindings/neural_gemm_boundary.mojo",
         "bindings/neural_gemm_boundary_host.mojo",
         "bindings/neural_gemm_boundary_common.mojo",
@@ -229,7 +229,7 @@
         "training/byte_lm_host_kernels.mojo",
         "training/checks/optimizer_contract.mojo",
         "x_cnn/host/gemm_host.mojo",
-        "python/mojolearn/_mlp_impl.py",
+        "bindings/mojolearn/_mlp_impl.py",
         "bindings/neural_gemm_boundary.mojo",
         "bindings/neural_gemm_boundary_host.mojo",
         "bindings/neural_gemm_boundary_common.mojo",
@@ -314,7 +314,7 @@
         "training/byte_lm_host_kernels.mojo",
         "training/checks/optimizer_contract.mojo",
         "x_cnn/host/gemm_host.mojo",
-        "python/mojolearn/_mlp_impl.py",
+        "bindings/mojolearn/_mlp_impl.py",
         "bindings/neural_gemm_boundary.mojo",
         "bindings/neural_gemm_boundary_host.mojo",
         "bindings/neural_gemm_boundary_common.mojo",
@@ -402,7 +402,7 @@
         "training/byte_lm_host_kernels.mojo",
         "training/checks/optimizer_contract.mojo",
         "x_cnn/host/gemm_host.mojo",
-        "python/mojolearn/_mlp_impl.py",
+        "bindings/mojolearn/_mlp_impl.py",
         "bindings/neural_gemm_boundary.mojo",
         "bindings/neural_gemm_boundary_host.mojo",
         "bindings/neural_gemm_boundary_common.mojo",
@@ -546,7 +546,7 @@
         "fused_mlp_step"
       ],
       "caller_paths": [
-        "python/mojolearn/_mlp_impl.py",
+        "bindings/mojolearn/_mlp_impl.py",
         "bindings/_mojolearn_training.mojo",
         "training/mlp_ops.mojo"
       ],
@@ -701,7 +701,7 @@
         "training/byte_lm_host_kernels.mojo",
         "training/checks/optimizer_contract.mojo",
         "x_cnn/host/gemm_host.mojo",
-        "python/mojolearn/_mlp_impl.py",
+        "bindings/mojolearn/_mlp_impl.py",
         "bindings/neural_gemm_boundary.mojo",
         "bindings/neural_gemm_boundary_host.mojo",
         "bindings/neural_gemm_boundary_common.mojo",
@@ -787,7 +787,7 @@
         "training/byte_lm_host_kernels.mojo",
         "training/checks/optimizer_contract.mojo",
         "x_cnn/host/gemm_host.mojo",
-        "python/mojolearn/_mlp_impl.py",
+        "bindings/mojolearn/_mlp_impl.py",
         "bindings/neural_gemm_boundary.mojo",
         "bindings/neural_gemm_boundary_host.mojo",
         "bindings/neural_gemm_boundary_common.mojo",
@@ -882,7 +882,7 @@
         "training/byte_lm_host_kernels.mojo",
         "training/checks/optimizer_contract.mojo",
         "x_cnn/host/gemm_host.mojo",
-        "python/mojolearn/_mlp_impl.py",
+        "bindings/mojolearn/_mlp_impl.py",
         "bindings/neural_gemm_boundary.mojo",
         "bindings/neural_gemm_boundary_host.mojo",
         "bindings/neural_gemm_boundary_common.mojo",
@@ -970,7 +970,7 @@
         "training/byte_lm_host_kernels.mojo",
         "training/checks/optimizer_contract.mojo",
         "x_cnn/host/gemm_host.mojo",
-        "python/mojolearn/_mlp_impl.py",
+        "bindings/mojolearn/_mlp_impl.py",
         "bindings/neural_gemm_boundary.mojo",
         "bindings/neural_gemm_boundary_host.mojo",
         "bindings/neural_gemm_boundary_common.mojo",
@@ -1164,7 +1164,7 @@
         "x_cnn/host/gemm_host.mojo",
         "bindings/_mojolearn_x_cnn.mojo",
         "bindings/_mojolearn_x_cnn_host.mojo",
-        "python/mojolearn/_expansion_cnn.py"
+        "bindings/mojolearn/_expansion_cnn.py"
       ],
       "shared_source_paths": [
         "gemm/neural_dispatch.mojo",
@@ -1183,7 +1183,7 @@
         "x_cnn/host/gemm_host.mojo",
         "bindings/_mojolearn_x_cnn.mojo",
         "bindings/_mojolearn_x_cnn_host.mojo",
-        "python/mojolearn/_expansion_cnn.py"
+        "bindings/mojolearn/_expansion_cnn.py"
       ],
       "ab": {
         "candidate": {
@@ -1255,7 +1255,7 @@
         "training/byte_lm_host_kernels.mojo",
         "training/checks/optimizer_contract.mojo",
         "x_cnn/host/gemm_host.mojo",
-        "python/mojolearn/_mlp_impl.py",
+        "bindings/mojolearn/_mlp_impl.py",
         "bindings/neural_gemm_boundary.mojo",
         "bindings/neural_gemm_boundary_host.mojo",
         "bindings/neural_gemm_boundary_common.mojo",
@@ -1383,10 +1383,10 @@
         "bindings/residual_dropout_common.mojo",
         "bindings/residual_dropout_boundary.mojo",
         "bindings/residual_dropout_boundary_host.mojo",
-        "python/mojolearn/_residual_dropout_impl.py",
+        "bindings/mojolearn/_residual_dropout_impl.py",
         "bindings/_mojolearn_training.mojo",
         "bindings/_mojolearn_training_host.mojo",
-        "python/mojolearn/training.py"
+        "bindings/mojolearn/training.py"
       ],
       "shared_source_paths": [],
       "caller_groups": [
@@ -1400,10 +1400,10 @@
         "bindings/residual_dropout_common.mojo",
         "bindings/residual_dropout_boundary.mojo",
         "bindings/residual_dropout_boundary_host.mojo",
-        "python/mojolearn/_residual_dropout_impl.py",
+        "bindings/mojolearn/_residual_dropout_impl.py",
         "bindings/_mojolearn_training.mojo",
         "bindings/_mojolearn_training_host.mojo",
-        "python/mojolearn/training.py"
+        "bindings/mojolearn/training.py"
       ],
       "ab": {
         "candidate": {

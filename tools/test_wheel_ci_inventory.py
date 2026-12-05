@@ -1,16 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
-"""`packaging/wheel_ci.py inventory`: the import forms it counts as reaching a module."""
+"""`bindings/wheel_ci.py inventory`: the import forms it counts as reaching a module."""
 import importlib.util
 import pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-_spec = importlib.util.spec_from_file_location("wheel_ci", ROOT / "packaging" / "wheel_ci.py")
+_spec = importlib.util.spec_from_file_location("wheel_ci", ROOT / "bindings" / "wheel_ci.py")
 wheel_ci = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(wheel_ci)
 
 
 def _package(tmp_path, files):
-    pkg = tmp_path / "python" / "mojolearn"
+    pkg = tmp_path / "bindings" / "mojolearn"
     pkg.mkdir(parents=True)
     for name, text in files.items():
         (pkg / name).write_text(text, encoding="utf-8")

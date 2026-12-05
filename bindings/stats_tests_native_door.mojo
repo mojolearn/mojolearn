@@ -128,7 +128,7 @@ def _method(value: PythonObject, who: String, b: PythonObject) raises -> Int:
 # ---------------------------------------------------------------- UNPACK: the resampling methods (lane stats-resample-1)
 #
 # `method=PermutationMethod(...)` (mannwhitneyu, wilcoxon, ttest_ind) and `method=MonteCarloMethod(...)` (ttest_ind),
-# python/mojolearn/_stats.py: admitted by exact type (the two classes travel in the call's last argument), their
+# bindings/mojolearn/_stats.py: admitted by exact type (the two classes travel in the call's last argument), their
 # fields read from the instance dictionary (no Python hook runs), with SciPy 1.18's validation words
 # (`_resampling.py:1607-1677`, `:2203-2290`). A user `rvs` callable, a NumPy Generator or RandomState, or another
 # library's resampling object is refused by name before any work: the null is drawn natively from an integer seed.

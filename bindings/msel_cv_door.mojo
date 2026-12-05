@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Cross-validation of python/mojolearn/model_selection.py, natively (lane
+# Cross-validation of bindings/mojolearn/model_selection.py, natively (lane
 # mcb2-msel): the estimator clone (`_clone`), the fold drawing and checks
 # (`_folds`, `_prepare_folds`, `_cv_folds`, `_indices`), the
 # resident fold rows (`_FoldRows`: X, y and every fold's indices put ONCE

@@ -9,7 +9,7 @@
 # it reads. Lane purge-user-objects (2026-10-22) moved these loops here from
 # model_selection.py, ensemble.py, _umap_impl.py, _metrics_impl.py,
 # linear_model.py, resample.py, _array.py, _expansion_trees.py and
-# _expansion_prep.py (python/mojolearn/_user_objects.py is the Python door).
+# _expansion_prep.py (bindings/mojolearn/_user_objects.py is the Python door).
 #
 #   ("take", values, address, count, width)  -> [values[i] for i in idx]
 #   ("first_seen", values)                    -> (classes, int32 codes) by dict equality

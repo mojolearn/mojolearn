@@ -123,7 +123,7 @@ def worker(args):
 class Child:
     def __init__(self, name, python, tree, args, log):
         env = dict(os.environ)
-        env["PYTHONPATH"] = os.path.join(tree, "python")
+        env["PYTHONPATH"] = os.path.join(tree, "bindings")
         env["MOJOLEARN_NUMERIC_MODE"] = "identical"
         cmd = [python, os.path.abspath(__file__), "worker", "--block", args.block,
                "--transform-rows", str(args.transform_rows)]

@@ -2330,7 +2330,7 @@ _OURS_SPELLINGS = {"scale_pos_weight": {"class_weights": [1.0, 3.5], "scale_pos_
 
 
 def test_every_second_spelling_of_a_gradient_boosting_setting_reads_back_with_the_other_unset():
-    with open(os.path.join(HERE, "..", "python", "mojolearn", "ensemble.py")) as fh:
+    with open(os.path.join(HERE, "..", "bindings", "mojolearn", "ensemble.py")) as fh:
         src = fh.read()
     m = re.search(r"^_INIT_NAMES = \(([^)]*)\)", src, re.M)
     assert m, "ensemble.py _INIT_NAMES not found"

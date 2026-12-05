@@ -4,7 +4,7 @@
 # by data. There is no verify lane per composition: a composition is a CASE, a data file, and adding a case is adding
 # a file (no code). The design is docs/plans/SESSION_OPS_PARITY.md "Verify design".
 #
-# WHERE THE CASES LIVE: `python/mojolearn/verify_reference/composed-*.json` (in a wheel `mojolearn/verify_reference/`;
+# WHERE THE CASES LIVE: `bindings/mojolearn/verify_reference/composed-*.json` (in a wheel `mojolearn/verify_reference/`;
 # every packer and pyproject's package-data already ship `verify_reference/*.json`, so a new case file needs no
 # packaging change). This fragment reads them beside the harness first (a wheel's mojolearn/_identity_break.py), else
 # from the checkout's python tree (tools/identity_break.py). A lane that finds no case REFUSES: a lane that runs

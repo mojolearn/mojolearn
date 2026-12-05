@@ -29,7 +29,7 @@ def make_wheel(root, vendors=('hip', 'cuda'), omit=None, corrupt=False, merged=F
     set directory's index). `extra` adds raw members; `index_edit(prefix,
     files)` may rewrite an index's {file: members} before it is written."""
     root.mkdir(parents=True, exist_ok=True)
-    wrapper = root / 'python/mojolearn/__init__.py'
+    wrapper = root / 'bindings/mojolearn/__init__.py'
     wrapper.parent.mkdir(parents=True, exist_ok=True)
     wrapper.write_text('# current wrapper\n')
     files = {'mojolearn/__init__.py': wrapper.read_bytes()}

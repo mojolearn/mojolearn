@@ -45,8 +45,8 @@ SKIP_DIRS = ("docs/", "experiments/", "bench/results/", "verification/records/",
 #: files that only LIST native names (manifests checked against the binding, generated op tables, coverage
 #: catalogues); a name they hold is not called by them
 MANIFESTS = (
-    re.compile(r"^python/mojolearn/_surface_[a-z_]+\.py$"),
-    re.compile(r"^python/mojolearn/host_surface\.py$"),
+    re.compile(r"^bindings/mojolearn/_surface_[a-z_]+\.py$"),
+    re.compile(r"^bindings/mojolearn/host_surface\.py$"),
     re.compile(r"^tools/verify_coverage_audit\.py$"),
     re.compile(r"^core/native_operation_codes\.mojo$"),   # the name -> integer code table; callers use _OP.<name>
     re.compile(r"^bindings/[a-z0-9_]+_keys_unpack\.mojo$"),   # a family's held keys and operation codes (py_keys.mojo)
@@ -76,11 +76,11 @@ def _src(path_re, regex):
 #: can build are every prefix + suffix. A part is a list of literals or a _src(); prefixes "MODULE" are the module
 #: basenames of every bindings/_mojolearn_<module>.mojo. A STRICT family calls without a default (a built name no
 #: registration has is an UNBOUND runtime error); the others probe with a default (getattr(..., None), has_entry).
-_PUBLIC = r"^python/mojolearn/(?!tests/).*\.py$"
+_PUBLIC = r"^bindings/mojolearn/(?!tests/).*\.py$"
 FAMILIES = (
-    dict(site="python/mojolearn/_neighbors_common.py", literal='getattr(self._bind(), "xn_" + name)', strict=True,
+    dict(site="bindings/mojolearn/_neighbors_common.py", literal='getattr(self._bind(), "xn_" + name)', strict=True,
          prefixes=["xn_"],
-         suffixes=_src(r"^python/mojolearn/(_expansion_neighbors|_neighbors_[a-z_]+|_svm_one_class|_decomp_kernel_pca"
+         suffixes=_src(r"^bindings/mojolearn/(_expansion_neighbors|_neighbors_[a-z_]+|_svm_one_class|_decomp_kernel_pca"
                        r"|tests/_legacy_neighbors_[a-z]+)\.py$",
                        r"""\._op\(\s*["']([a-z0-9_]+)\b"""),
          note="_op(name, ...) calls the export xn_<name>; tests/_legacy_neighbors_*.py are the frozen test oracles"),
@@ -93,9 +93,9 @@ FAMILIES = (
                        r"""\b(?:native|driver)\.run\(\s*"([a-z0-9_]+)\""""),
          note="the x_neighbors binding's _add_ops registers an export for every op; an op the XnDriver descriptor "
               "path runs (core/*_plan.mojo, core/agglo_native_api.mojo) keeps its export"),
-    dict(site="python/mojolearn/_parallel_plans_cluster.py", literal="{name:'family_mix_gmm_'+name for name in",
+    dict(site="bindings/mojolearn/_parallel_plans_cluster.py", literal="{name:'family_mix_gmm_'+name for name in",
          strict=True, prefixes=["family_mix_gmm_"],
-         suffixes=_src(r"^python/mojolearn/_parallel_plans_cluster\.py$",
+         suffixes=_src(r"^bindings/mojolearn/_parallel_plans_cluster\.py$",
                        r"""\{name:'family_mix_gmm_'\+name for name in (\([^)]*\))"""),
          note="the parallel GaussianMixture output entries"),
     dict(site="bindings/tree_boost_public_lifecycle_pyapi_pack.mojo", literal='"trees_boost_" + method',
@@ -111,15 +111,15 @@ FAMILIES = (
          prefixes=["trees_iforest_"],
          suffixes=_src(_PUBLIC, r"""(?:["']|_OP\.)trees_public_iforest_(fit|fit_predict|score_samples|decision_function|predict)\b"""),
          note="IsolationForest public methods"),
-    dict(site="python/mojolearn/_native_host_owner.py", literal='getattr(module, "bpe_" + name, None)', strict=True,
-         prefixes=["bpe_"], suffixes=_src(r"^python/mojolearn/_native_host_owner\.py$", r"""^_ABI = \(([^)]*)\)"""),
+    dict(site="bindings/mojolearn/_native_host_owner.py", literal='getattr(module, "bpe_" + name, None)', strict=True,
+         prefixes=["bpe_"], suffixes=_src(r"^bindings/mojolearn/_native_host_owner\.py$", r"""^_ABI = \(([^)]*)\)"""),
          note="_Entries binds bpe_<name> for every name of _native_host_owner._ABI (re-exported by tokenizer.py)"),
     dict(site="bindings/mamba_public_native_door.mojo", literal='kind_name + "_session_create"', strict=False,
          prefixes=["mamba1", "mamba2", "mamba3"],
          suffixes=_src(r"^bindings/mamba_public_native_door\.mojo$",
                        r"""(?:kind_name|\bname|_kind_name\([^)]*\))\s*\+\s*"(_[a-z0-9_]+)\""""),
          note="the Mamba session entries of _kind_name(kind)"),
-    dict(site="python/mojolearn/_backend.py", literal='getattr(module, prefix + "_" + fn, None)', strict=False,
+    dict(site="bindings/mojolearn/_backend.py", literal='getattr(module, prefix + "_" + fn, None)', strict=False,
          prefixes="MODULE",
          suffixes=["_vendor", "_numeric_mode", "_column", "_sabotage", "_detected_column", "_gbdt_ctr_sabotage",
                    "_groves_sabotage"],

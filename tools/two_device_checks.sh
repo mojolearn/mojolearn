@@ -57,7 +57,7 @@ done
 
 # 2. verify-distributed: the Python-sharded drivers (ARIMA, Holt-Winters, GP
 # classification, disjoint IVF search). The bindings it loads
-# (python/mojolearn/_native_parallel_shard.py) are built here, once.
+# (bindings/mojolearn/_native_parallel_shard.py) are built here, once.
 # GPU bindings the drivers call, then THE COMPLETE HOST LAYOUT (`import
 # mojolearn` and the classical constructors refuse a partial one), i.e.
 # every bindings/build_*_host.sh.

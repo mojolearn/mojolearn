@@ -45,7 +45,7 @@ with its file sha256 recorded under the fit's `model` entry. That file is
 the train-here-infer-there leg's artifact; `tools/e1_cross_infer.py`
 loads it on the other machine and hashes the predictions there.
 
-usage: PYTHONPATH=python python3 tools/e1_traced_fit.py <out_dir>
+usage: PYTHONPATH=bindings python3 tools/e1_traced_fit.py <out_dir>
 """
 
 import hashlib
@@ -70,7 +70,7 @@ def sha256_of(arr):
 def _numeric_mode():
     """What the package LOADED ('fast' | 'identical'), read back from the
     gbdt binary's compile-time answer -- the mode is a build define now
-    (MOJOLEARN_NUMERIC_MODE=identical selects python/mojolearn/identical/)."""
+    (MOJOLEARN_NUMERIC_MODE=identical selects bindings/mojolearn/identical/)."""
     import mojolearn
     return mojolearn.numeric_mode()
 

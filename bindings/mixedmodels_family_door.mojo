@@ -20,7 +20,7 @@ from bindings.mixedmodels_lmm_door import mm_lmm_fit, mm_glmm_fit
 from bindings.mixedmodels_results_door import mm_conf_int, mm_predict
 from bindings.family_python_error_pack import family_python_error as mixedmodels_python_error  # the one body
 
-#: The operation words of `x_mixedmodels_call(op, args, context)`; python/mojolearn/_mixedmodels_door.py spells the
+#: The operation words of `x_mixedmodels_call(op, args, context)`; bindings/mojolearn/_mixedmodels_door.py spells the
 #: same numbers.
 comptime MM_OP_GEE_FIT = 0
 comptime MM_OP_LMM_FIT = 1

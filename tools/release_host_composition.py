@@ -99,7 +99,7 @@ def check_host_index(index, names, why):
 
 def expected_names():
     import sys
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'python/mojolearn'))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'bindings/mojolearn'))
     from host_surface import wheel_bindings
     return set(wheel_bindings())
 
@@ -129,7 +129,7 @@ def validate_shard_origin(receipt, filename, cache, key):
     require(decoded(receipt['key']) == key and digest(key) == cache['key'], 'Original shard compiler inputs differ')
     prov = [r for r in _tsv(receipt['provenance']) if len(r) == 6 and r[3] == cache['key']]
     require(len(prov) == 1 and prov[0][1] == 'bindings/merged_build.sh' and prov[0][2] == rows[0][2]
-            and prov[0][5] == 'python/mojolearn/host/' + filename + '=' + cache['unstaged_sha256'],
+            and prov[0][5] == 'bindings/mojolearn/host/' + filename + '=' + cache['unstaged_sha256'],
             'Original shard compiler output differs')
     archives = []
     for name in ('archive', 'assembly_archive'):
@@ -238,7 +238,7 @@ def _record(source, compiler):
                     'Missing original successful host compiler/cache witness')
         # one group per compile: bindings/merged_build.sh host --group <stem>,
         # optionally with the fixed generated-root directory (--rootdir <dir>,
-        # packaging/linux/build_sets.sh since 0.8.63). The rootdir stays in the
+        # bindings/linux/build_sets.sh since 0.8.63). The rootdir stays in the
         # normalized cache inputs, so every leg's contract must name the same one.
         args = one.get('args')
         require(isinstance(args, list) and args[:3] == ['host', '--group', f[:-len('.so')]]

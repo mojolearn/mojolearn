@@ -127,7 +127,7 @@ def optional_file_route(tree, function, constants):
 
 
 _MISSING = object()
-ROUTES_TABLE_PATH = "python/mojolearn/_host_routes.py"
+ROUTES_TABLE_PATH = "bindings/mojolearn/_host_routes.py"
 
 
 def _routes_table(root, read):
@@ -163,8 +163,8 @@ def loader_routes(root, surface):
         sources[path] = hashlib.sha256(data).hexdigest()
         return ast.parse(data, filename=path)
 
-    backend_path = "python/mojolearn/_backend.py"
-    surface_path = "python/mojolearn/host_surface.py"
+    backend_path = "bindings/mojolearn/_backend.py"
+    surface_path = "bindings/mojolearn/host_surface.py"
     if not (root / backend_path).is_file() or not (root / surface_path).is_file():
         return dict(sources=sources, cpu_aliases=aliases, mode_exclusions=excluded, optional_files=optional,
                     unresolved=["frozen loader/host registry source unavailable"])
@@ -174,7 +174,7 @@ def loader_routes(root, surface):
     functions = {node.name: node for node in backend.body if isinstance(node, ast.FunctionDef)}
     registry_functions = {node.name: node for node in registry.body if isinstance(node, ast.FunctionDef)}
     # THE GENERATED ROUTE TABLE (lane host-surface-1, 2026-11-28): `_backend` reads
-    # python/mojolearn/_host_routes.py, which tools/host_routes_table.py writes from the
+    # bindings/mojolearn/_host_routes.py, which tools/host_routes_table.py writes from the
     # manifest. A table spelling counts only when the table's own literal and accessor
     # say exactly what the manifest derives; a tree before the table reads the manifest.
     table = _routes_table(root, read)
@@ -202,7 +202,7 @@ def loader_routes(root, surface):
             aliases[logical] = dict(bindings=[actual], route="_HOST_MODULES", sources=list(alias_sources))
     # Expansion families are loaded by the registry itself, so retain each
     # fragment as evidence for the values returned by routed_modules().
-    for path in sorted((root / "python/mojolearn").glob("_surface_*.py")):
+    for path in sorted((root / "bindings/mojolearn").glob("_surface_*.py")):
         read(str(path.relative_to(root)))
     fallback = assignments.get("_HOST_INFERENCE_MODULES")
     if (direct and reads(fallback, "host_surface.inference_routes()", "_host_routes.inference_routes()",
@@ -231,7 +231,7 @@ def loader_routes(root, surface):
     default_mode = functions.get("default_mode")
     known_default = default_mode is not None and _body_matches(default_mode, DEFAULT_MODE)
     parsed = [(path, ast.parse(path.read_bytes(), filename=str(path)))
-              for path in sorted((root / "python/mojolearn").rglob("*.py"))]
+              for path in sorted((root / "bindings/mojolearn").rglob("*.py"))]
     literals = Counter(node.value for _, tree in parsed for node in ast.walk(tree)
                        if isinstance(node, ast.Constant) and isinstance(node.value, str)
                        and node.value.startswith("_mojolearn"))

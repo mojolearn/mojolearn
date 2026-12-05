@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# The public operations of `mojolearn.Array` (python/mojolearn/_array.py) as
+# The public operations of `mojolearn.Array` (bindings/mojolearn/_array.py) as
 # ONE native entry, `array_native_call(op, array, context, *args)` (or
 # `(op, context, array, *args)` from the property-bound methods).
 #
@@ -9,7 +9,7 @@
 # same core helpers (cast_elements, reduce_stat, strided_copy_bytes, the
 # functions `_buffer._native` resolves, captured once at connection). Results
 # are byte-identical to the Python definitions, which stay only as test
-# oracles outside the product (python/mojolearn/tests/_array_reference.py).
+# oracles outside the product (bindings/mojolearn/tests/_array_reference.py).
 #
 # A caller's own object can still run its own code where the Python method
 # did: an `__index__`, `__int__` or dtype attribute of an index, a shape or a

@@ -76,7 +76,7 @@ def trees_cpu_context(context: PythonObject) raises -> PythonObject:
             return run
     var cpu = py_get(context, nk[].k_device_cpu_bindings)
     # Loaded at the first device="cpu" admission (fx-host-import:
-    # python/mojolearn/_native_trees_bridge.py, no longer at import); an
+    # bindings/mojolearn/_native_trees_bridge.py, no longer at import); an
     # estimator restored without construction connects it here, once. Before
     # the size below is counted: the load adds its keys first.
     if cpu is None and device_cpu_connect_late(context):

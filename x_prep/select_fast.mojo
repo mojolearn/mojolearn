@@ -69,7 +69,7 @@ comptime SELECT_FREG = SELECT_FAST_APPLE
 # Restore: git apply experiments/removed/MOJOLEARN_SELECT_FCLS_OFF.patch; record in docs/TOMBSTONES.md.
 comptime SELECT_FCLS = SELECT_FAST_APPLE
 
-#: the ops (python/mojolearn/_expansion_prep.py `_OPS`)
+#: the ops (bindings/mojolearn/_expansion_prep.py `_OPS`)
 comptime OP_SEL_CLASS_STATS = 16
 comptime OP_F_CLASSIF = 63
 comptime OP_F_REGRESSION = 64

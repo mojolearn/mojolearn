@@ -41,15 +41,15 @@ def test_names_are_passive_and_keep_unnamed_count_fallback():
 def test_save_provenance_is_import_connected_and_exact():
     source = section('_save_provenance')
     assert 'py_type(version) is not b.str or py_type(platform) is not b.str' in source
-    bridge = (ROOT/'python/mojolearn/_native_program_save_bridge.py').read_text()
+    bridge = (ROOT/'bindings/mojolearn/_native_program_save_bridge.py').read_text()
     assert 'system.sysname + \' \' + system.machine' in bridge
     # 1edde63a6a added the Session layout next to the Program layout.
     assert 'layouts=(_layout(cls),), session_layout=_layout(session_cls),' in bridge
     assert 'version=__version__,' in bridge
     assert 'from ._version import __version__' in bridge
-    ops = ast.parse((ROOT/'python/mojolearn/ops.py').read_text())
+    ops = ast.parse((ROOT/'bindings/mojolearn/ops.py').read_text())
     assert any(isinstance(node, ast.Expr) and isinstance(node.value, ast.Call)
                and isinstance(node.value.func, ast.Name) and node.value.func.id == '_connect_program_save'
                for node in ops.body)
-    importer = (ROOT/'python/mojolearn/importers/_native_import_bridge.py').read_text()
+    importer = (ROOT/'bindings/mojolearn/importers/_native_import_bridge.py').read_text()
     assert 'connect_imported(imported)' in importer

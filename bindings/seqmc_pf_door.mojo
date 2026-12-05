@@ -33,7 +33,7 @@ from seqmc.pf_run import (
     RUN_PF_FILTER, PM_C, PM_F, PM_COVX, PM_MU0, PM_COV0, PM_G, PM_COVY, PM_SX, PM_SY, PM_WORDS,
 )
 
-#: the model kinds (python/mojolearn/_seqmc_pf.py `_KIND`)
+#: the model kinds (bindings/mojolearn/_seqmc_pf.py `_KIND`)
 comptime MODEL_LINEAR_GAUSS = 0
 comptime MODEL_MV_LINEAR_GAUSS = 1
 comptime MODEL_STOCH_VOL = 2

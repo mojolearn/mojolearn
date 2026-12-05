@@ -29,7 +29,7 @@ def test_compiled_entry_resolution_admits_raw_storage_before_keyed_reads():
 
 def test_model_wrappers_never_select_binding_through_mutable_instance_fields():
     import ast
-    tree = ast.parse((ROOT / "python/mojolearn/models/causal_lm.py").read_text())
+    tree = ast.parse((ROOT / "bindings/mojolearn/models/causal_lm.py").read_text())
     expected = {
         "CausalLM": ("forward", "allocate_state", "reset_state", "step", "generate", "stream", "generate_text", "stream_text", "resume_generation", "parameters", "blocks", "__repr__"),
         "CausalLMState": ("__init__", "__repr__"),

@@ -47,7 +47,7 @@ def test_flatten_refuses_ambiguous_or_escaping_inputs(damage):
 
 def test_prepare_copies_admitted_groups_without_mutating_or_linking_originals(tmp_path, monkeypatch):
     root, output, cache = (tmp_path / name for name in ("source", "assembly", "cache"))
-    pkg = root / "python/mojolearn"
+    pkg = root / "bindings/mojolearn"
     pkg.mkdir(parents=True)
     (pkg / "__init__.py").write_text("# source-only fixture\n")
     subprocess.run(["git", "init", "-q", str(root)], check=True)
@@ -85,7 +85,7 @@ def test_prepare_copies_admitted_groups_without_mutating_or_linking_originals(tm
     assert result["compiler_invoked"] is False and result["runtime_qualified"] is False
     for row in result["groups"]:
         source = Path(row["source"]["path"])
-        copied = output / "source/python/mojolearn" / row["staged"]
+        copied = output / "source/bindings/mojolearn" / row["staged"]
         assert copied.read_bytes() == source.read_bytes()
         assert copied.stat().st_ino != source.stat().st_ino
         copied.write_bytes(b"simulated-signing-transformation")
@@ -135,7 +135,7 @@ def test_wheel_membership_gate_covers_every_flat_group_and_no_adapters(tmp_path,
 
 def test_frozen_source_refresh_removes_old_python_and_preserves_staged_native(tmp_path, monkeypatch):
     root, output = tmp_path / "repo", tmp_path / "assembly"
-    source_pkg = root / "python/mojolearn"
+    source_pkg = root / "bindings/mojolearn"
     source_pkg.mkdir(parents=True)
     (source_pkg / "__init__.py").write_text("# frozen source\n")
     (source_pkg / "new_name.py").write_text("NEW = True\n")
@@ -143,7 +143,7 @@ def test_frozen_source_refresh_removes_old_python_and_preserves_staged_native(tm
     subprocess.run(["git", "-C", str(root), "add", "."], check=True)
     subprocess.run(["git", "-C", str(root), "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
                     "commit", "-qm", "frozen fixture"], check=True)
-    pkg = output / "source/python/mojolearn"
+    pkg = output / "source/bindings/mojolearn"
     (pkg / "host").mkdir(parents=True)
     (pkg / "obsolete.py").write_text("must not survive\n")
     native = pkg / "host/group.so"
@@ -166,7 +166,7 @@ def test_frozen_source_refresh_removes_old_python_and_preserves_staged_native(tm
     assert not (pkg / "obsolete.py").exists()
     assert (pkg / "new_name.py").read_text() == "NEW = True\n"
     assert native.read_bytes() == b"admitted-staged-bytes"
-    assert (output / "prepared-source/python/mojolearn/obsolete.py").exists()
+    assert (output / "prepared-source/bindings/mojolearn/obsolete.py").exists()
     assert document["prepared_source_commit"] == "0" * 40
     assert document["source_commit"] == assembly.revision(root)
 

@@ -24,7 +24,7 @@ second on an M4 where the staged path could not allocate. The staged
 path (`kde.dists`, `kde.logk`, `kde.rowmax` stages, serial ascending fold)
 is what IDENTICAL runs, and what FAST runs whenever an
 identity trace is requested, so the two arms compare in one process
-(`python/mojolearn/tests/test_kde_fused_fast.py`). Register rows cover
+(`bindings/mojolearn/tests/test_kde_fused_fast.py`). Register rows cover
 `d <= 64`; wider rows take a feature-chunked kernel. Numbers and the
 timing protocol: `bench/results/kde_fast_2026-09-10/`.
 

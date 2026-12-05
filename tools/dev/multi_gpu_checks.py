@@ -902,7 +902,7 @@ def run_arm(python, name, arm, devices, out, timeout):
 
 # ---------------------------------------------------------------------------------------------------- THE BOX
 def _allocation():
-    """python/mojolearn/_allocation.py of this tree (the one allocation function, rel-fix-3), loaded by path."""
+    """bindings/mojolearn/_allocation.py of this tree (the one allocation function, rel-fix-3), loaded by path."""
     import importlib.util
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "python", "mojolearn", "_allocation.py")
     spec = importlib.util.spec_from_file_location("mojolearn_allocation_by_path", path)
@@ -912,7 +912,7 @@ def _allocation():
 
 
 def alloc_cores():
-    """The cores of this allocation (python/mojolearn/_allocation.py `cores`: MOJOLEARN_ALLOC_CORES, else affinity
+    """The cores of this allocation (bindings/mojolearn/_allocation.py `cores`: MOJOLEARN_ALLOC_CORES, else affinity
     capped by the cgroup v2 or v1 quota), not the host's visible CPUs."""
     return _allocation().cores()[0]
 

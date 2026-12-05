@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Python boundary tests of `model.digest_` (python/mojolearn/_mode.py `CheckMixin.digest_`,
+"""Python boundary tests of `model.digest_` (bindings/mojolearn/_mode.py `CheckMixin.digest_`,
 bindings/fitted_digest_door.mojo).
 
 What the attribute promises at the boundary: its form, when it exists, when it changes, and that nothing of it is
@@ -177,7 +177,7 @@ def test_meta_estimator_digest_includes_its_members():
 
 
 #: Classes whose answer-deciding state is (partly) in private fields, layer objects or one member forest
-#: (python/mojolearn/_digest_fields.py EXTRA / LAYERS): the digest must see it.
+#: (bindings/mojolearn/_digest_fields.py EXTRA / LAYERS): the digest must see it.
 PRIVATE_STATE = [
     ("KNNImputer", dict(n_neighbors=3), None),            # all of its state is private
     ("LocalOutlierFactor", dict(n_neighbors=5), None),
@@ -191,7 +191,7 @@ PRIVATE_STATE = [
 
 #: Classes whose fitted state is drawn from `random_state` and the input's width only, never from its values
 #: (GaussianRandomProjection: "each component entry is drawn from N(0, 1 / n_components)", its docstring in
-#: python/mojolearn/_expansion_decomp.py, as scikit-learn's): changed data of the same width fits the same model,
+#: bindings/mojolearn/_expansion_decomp.py, as scikit-learn's): changed data of the same width fits the same model,
 #: so the fitted state is changed through the seed.
 DATA_FREE = {"GaussianRandomProjection": dict(random_state=1)}
 

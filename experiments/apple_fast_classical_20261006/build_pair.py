@@ -264,7 +264,7 @@ def main() -> None:
     }
     input_sources = [str((HERE / name).relative_to(ROOT)) for name in ('build_pair.py', 'build_bindings.json',
                      'select.py', 'ideas.json', 'full_workloads.json', 'run_pair.py')]
-    input_sources += ['tools/performance_ideas.py', 'packaging/macos/stage_dylibs.py', 'tools/apple_fast_cards.py']
+    input_sources += ['tools/performance_ideas.py', 'bindings/macos/stage_dylibs.py', 'tools/apple_fast_cards.py']
     input_sources += LANE_CARDS
     input_sources += ['experiments/performance_ideas/' + idea + '/manifest.json' for idea in args.idea]
     receipt['input_source_sha256'] = {name: source_digest(name)
@@ -296,7 +296,7 @@ def main() -> None:
             script = 'bindings/build.sh' if binding == 'core' else f'bindings/build_{binding}.sh'
             native_name = module_name(binding) + '.so'
             relative = ('identical/' if mode == 'identical' else '') + native_name
-            native = scratch / 'python/mojolearn' / relative
+            native = scratch / 'bindings/mojolearn' / relative
             # Only this fresh, private scratch worktree is mutable. Committed
             # source and final per-arm packages are never build destinations.
             if native.exists():
@@ -349,7 +349,7 @@ def main() -> None:
                    'source_sha': source_sha, 'artifacts': {}, 'quality': 'pending', 'measurement': 'pending'}
             receipt['arms'][name] = arm
             write_json(package_file, receipt)
-            shutil.copytree(scratch / 'python/mojolearn', package,
+            shutil.copytree(scratch / 'bindings/mojolearn', package,
                             ignore=shutil.ignore_patterns('*.so', '*.dylib', '__pycache__', '*.pyc', '.dylibs'))
             for binding in bindings:
                 defines = sorted({token for idea, choice in config['cards'].items()
@@ -373,7 +373,7 @@ def main() -> None:
             # static Mach-O dependency closure/signing does not import or run a
             # binding. Always hash the delivered bytes AFTER this step: signing
             # and load-command relocation can change the raw compiler output.
-            stage_script = scratch / 'packaging/macos/stage_dylibs.py'
+            stage_script = scratch / 'bindings/macos/stage_dylibs.py'
             stage_log = output / 'logs' / (name + '-stage.log')
             stage_command = [sys.executable, str(stage_script),
                              *[str(package / relative) for relative in arm['artifacts']],

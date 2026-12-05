@@ -351,7 +351,7 @@ def test_the_venv_gets_the_harness_numpy_after_the_release_wheels(tmp_path):
 
 
 def test_the_recorder_reads_the_one_allocation_function(monkeypatch):
-    """rel-fix-3: the recorder's cores are python/mojolearn/_allocation.py's; the job's measured count wins."""
+    """rel-fix-3: the recorder's cores are bindings/mojolearn/_allocation.py's; the job's measured count wins."""
     monkeypatch.setenv("MOJOLEARN_ALLOC_CORES", "14")
     assert R.alloc_cores() == 14
     monkeypatch.delenv("MOJOLEARN_ALLOC_CORES")

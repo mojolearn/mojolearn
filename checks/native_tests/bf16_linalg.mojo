@@ -203,7 +203,7 @@ def test_device_fixtures() raises:
 
 
 # ---- Apple fast BF16 (lane py2mojo-D, batch P, 2026-11-22) ----
-# Ported from python/mojolearn/tests/test_linalg_fast_bf16.py `test_cold_matmul_entry_keeps_packed_uploads_alive`
+# Ported from bindings/mojolearn/tests/test_linalg_fast_bf16.py `test_cold_matmul_entry_keeps_packed_uploads_alive`
 # and `test_products_tail_shapes_transposes_and_float32_a`. The calls are the ones `linalg_fast.matmul_bf16` and
 # `linalg_fast.to_bf16` make after their admission (bindings/apple_fast_bf16_public_door.mojo): `bf16_narrow` for
 # the bits and `afn_gemm_bf16_into` (float32 a) or `afn_gemm_bf16_bits_into` (bf16 a), on one device context.

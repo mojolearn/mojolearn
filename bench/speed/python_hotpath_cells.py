@@ -3,7 +3,7 @@
 
 lane/python-hotpath (2026-09-17). The cells `python_hotpath_ab.py` alternates
 arms over; run alone it times whichever arm the environment selects:
-  MOJOLEARN_HOST_DIR=<core host dir> PYTHONPATH=python nice -n 19 \
+  MOJOLEARN_HOST_DIR=<core host dir> PYTHONPATH=bindings nice -n 19 \
       python bench/speed/python_hotpath_cells.py [--sizes 1000000,4000000] [--json out.json]
 NumPy is used ONLY to synthesize inputs (the package stays NumPy-free).
 Each cell is best-of-3 wall time in milliseconds.

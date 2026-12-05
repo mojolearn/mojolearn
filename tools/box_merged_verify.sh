@@ -8,7 +8,7 @@
 # logs in a NEW /root/results-merged-* directory (BOX_OUT_DIR overrides it).
 # BOX_REPO_DIR defaults to /root/mojolearn and must already be clean at <sha>.
 # Sets build serially: merged-set peak memory has no qualified parallel budget.
-# Compiler workers follow packaging/linux/build_sets.sh: AMD GPU 8, NVIDIA 2,
+# Compiler workers follow bindings/linux/build_sets.sh: AMD GPU 8, NVIDIA 2,
 # host 2. BOX_GPU_COMPILE_JOBS / BOX_HOST_COMPILE_JOBS override individual sets.
 # Old installed sets are preserved under previous/ before new sets activate.
 #
@@ -79,7 +79,7 @@ check_tree() {
   git diff --quiet HEAD -- || die "tracked/index changes; see checkout-status.txt (no reset performed)"
   local path
   while IFS= read -r path; do case $path in
-    python/mojolearn/.libs/libMojolearnMath.so) ;; # generated, retained on activation
+    bindings/mojolearn/.libs/libMojolearnMath.so) ;; # generated, retained on activation
     *) die "untracked source $path; see checkout-status.txt (no reset performed)";;
   esac; done < <(git ls-files --others --exclude-standard)
 }
@@ -98,7 +98,7 @@ case ${BOX_RECORD:-1} in 0|1) ;; *) die "BOX_RECORD must be 0 or 1";; esac
 for j in ${BOX_JOBS:-}; do case $j in dist|graphopt|witness) ;; *) die "unknown BOX_JOBS entry $j";; esac; done
 # A wheel/plugin set or explicit binding override would shadow the fresh flat set.
 for d in cuda hip cpu; do
-  [ ! -d "python/mojolearn/$d" ] || [ -z "$(find "python/mojolearn/$d" -name '*.so' -print -quit)" ] || die "vendor binaries in $d shadow checkout builds"
+  [ ! -d "bindings/mojolearn/$d" ] || [ -z "$(find "bindings/mojolearn/$d" -name '*.so' -print -quit)" ] || die "vendor binaries in $d shadow checkout builds"
 done
 for name in $(compgen -v MOJOLEARN_); do case $name in
   MOJOLEARN_HOST_DIR|MOJOLEARN_*_BINARY|MOJOLEARN_GPU_ARCH|MOJOLEARN_VENDOR_FORCE)
@@ -154,7 +154,7 @@ group_env() {
   esac
 }
 # group_args <kind> <stem> <set>: merged_build.sh's arguments for one group. The
-# root path is fixed (packaging/linux/build_sets.sh: the compiler embeds it).
+# root path is fixed (bindings/linux/build_sets.sh: the compiler embeds it).
 group_args() { GARGS=("$1" --group "$2" --outdir "$STAGE/$3" --rootdir "/tmp/mojolearn-merged-roots/$3"); }
 if [ "$PLAN" = 1 ]; then
   PPY=${BOX_PLAN_PYTHON:-python3}
@@ -234,22 +234,22 @@ for d in identical host; do
     > "$O/index-$d.log" 2>&1 || die "$d build index is incomplete; no activation or verification"
 done
 # The owned host math helper: a source checkout has none until the tree's own recipe
-# builds it (packaging/portable_math/stage.py; the wheel ships it). Without it every
+# builds it (bindings/portable_math/stage.py; the wheel ships it). Without it every
 # CPU-arm lane refuses with "libMojolearnMath.so: cannot open" (2026-10-21 AMD run).
-MATHLIB=python/mojolearn/.libs/libMojolearnMath.so
-PYTHONPATH=packaging/portable_math pixi run -q python -c 'import pathlib, stage, sys; stage.build(pathlib.Path(sys.argv[1]))' \
+MATHLIB=bindings/mojolearn/.libs/libMojolearnMath.so
+PYTHONPATH=bindings/portable_math pixi run -q python -c 'import pathlib, stage, sys; stage.build(pathlib.Path(sys.argv[1]))' \
   "$O/artifacts/.libs/libMojolearnMath.so" > "$O/mathlib.log" 2>&1
 rc=$?; st "MATHLIB rc=$rc"
 [ "$rc" = 0 ] || die "host math build failed; no activation or verification"
 check_tree
-mkdir -p "$O/previous" python/mojolearn/.libs || die "cannot prepare activation"
+mkdir -p "$O/previous" bindings/mojolearn/.libs || die "cannot prepare activation"
 for d in identical host; do
   # These generated directories contain no tracked source. Preserve them whole,
   # including per-binding overrides; only the complete staged set is installed.
-  if [ -e "python/mojolearn/$d" ] || [ -L "python/mojolearn/$d" ]; then
-    mv "python/mojolearn/$d" "$O/previous/$d" || die "cannot preserve previous $d set"
+  if [ -e "bindings/mojolearn/$d" ] || [ -L "bindings/mojolearn/$d" ]; then
+    mv "bindings/mojolearn/$d" "$O/previous/$d" || die "cannot preserve previous $d set"
   fi
-  cp -a "$O/artifacts/$d" "python/mojolearn/$d" || die "cannot activate $d set; previous bytes in $O/previous"
+  cp -a "$O/artifacts/$d" "bindings/mojolearn/$d" || die "cannot activate $d set; previous bytes in $O/previous"
 done
 if [ -e "$MATHLIB" ] || [ -L "$MATHLIB" ]; then
   mv "$MATHLIB" "$O/previous/libMojolearnMath.so" || die "cannot preserve host math helper"
@@ -257,7 +257,7 @@ fi
 cp -p "$O/artifacts/.libs/libMojolearnMath.so" "$MATHLIB" || die "cannot activate host math helper"
 find "$O/artifacts" -type f -exec sha256sum {} \; > "$O/artifact-sha256.txt" || die "cannot record artifact hashes"
 check_tree
-export PYTHONPATH=$ROOT/python
+export PYTHONPATH=$ROOT/bindings
 (cd / && "$PY" -m mojolearn verify) > "$O/verify-identical.log" 2>&1
 rc=$?; printf 'identical\t%s\n' "$rc" > "$O/verify-status.tsv"
 st "VERIFY identical rc=$rc $(grep -m1 '^RESULT' "$O/verify-identical.log" | cut -c1-200)"
@@ -292,7 +292,7 @@ job_dist() {
   pixi install -e test > $D/pixi-test.log 2>&1; st "DIST pixi test env rc=$?"
   MOJOLEARN_DISTRIBUTED_PROGRAM_DEVICES=0,1 MOJOLEARN_NUMERIC_MODE=identical run $D distributed-program 1800 \
     pixi run -q -e test python -m pytest -q -p no:cacheprovider -rs --junitxml=$D/distributed-program.xml \
-    python/mojolearn/tests/test_distributed_program.py python/mojolearn/tests/test_distributed_program_boundaries.py
+    bindings/mojolearn/tests/test_distributed_program.py bindings/mojolearn/tests/test_distributed_program_boundaries.py
   [ -n "${RUNPOD_POD_ID:-}" ] || { st "DIST cloud gates SKIP: no RUNPOD_POD_ID (they refuse off RunPod)"; return 0; }
   # The native two-GPU checks (each compiles here; RUNPOD-gated in main()).
   for c in byte_lm_layer_pool byte_lm_model_pool ordered_gradient gram_parallel dot_parallel gmm_parallel \
@@ -334,7 +334,7 @@ job_graphopt() {
   $PY -m venv --system-site-packages $VENV > $G/venv.log 2>&1; st "GRAPHOPT venv rc=$?"
   local VPY=$VENV/bin/python SP
   SP=$($VPY -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')
-  cp -a python/mojolearn $SP/mojolearn; st "GRAPHOPT installed copy $SP/mojolearn"
+  cp -a bindings/mojolearn $SP/mojolearn; st "GRAPHOPT installed copy $SP/mojolearn"
   # Per-member receipt (own file or the merged file that serves it), checked by `run` against each loaded __file__.
   env -u PYTHONPATH $VPY tools/bench_graph_optimizer.py provenance --package $SP/mojolearn --source-commit $SHA \
     --out $G/provenance.json > $G/provenance.log 2>&1

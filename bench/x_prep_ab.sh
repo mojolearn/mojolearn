@@ -38,10 +38,10 @@ side_dir() {
             sides="$sides $1"
             # the tree's other built bindings (the label encoder's, ...), so every arm
             # of the job runs beside the same ones; x_prep is built here
-            (cd "$root/python/mojolearn" && find . -name '_mojolearn*.so' ! -name '_mojolearn_x_prep*') |
+            (cd "$root/bindings/mojolearn" && find . -name '_mojolearn*.so' ! -name '_mojolearn_x_prep*') |
                 while read -r so; do
-                    mkdir -p "$sd/python/mojolearn/$(dirname "$so")"
-                    ln -sf "$root/python/mojolearn/$so" "$sd/python/mojolearn/$so"
+                    mkdir -p "$sd/bindings/mojolearn/$(dirname "$so")"
+                    ln -sf "$root/bindings/mojolearn/$so" "$sd/bindings/mojolearn/$so"
                 done
             build_in "$sd" "" || { bad="$bad $1"; return 2; } ;;
     esac

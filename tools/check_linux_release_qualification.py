@@ -78,7 +78,7 @@ def normal_indexes(indexes):
 # GPU and reads back vendor 'cpu'.
 # EVERY host binding a wheel carries (the packaging lane, 2026-09-14), read
 # from the manifest through the admission module, never spelled here
-# (packaging/check_ext_lists.py refuses a literal host list in this file).
+# (bindings/check_ext_lists.py refuses a literal host list in this file).
 # HOST_NAME and HOST_MEMBER are the byte LM's, the first family, kept for the
 # readers and tests that still say byte LM.
 HOST_NAMES = surface.wheel_host_bindings()
@@ -88,15 +88,15 @@ HOST_MEMBER = 'mojolearn/host/' + HOST_NAME + '.so'
 MODE_READBACK = surface.BINDINGS - {'_mojolearn_estimators', '_mojolearn_rf',
                                  '_mojolearn_trees', '_mojolearn_solver', '_mojolearn_tsa'}
 # The sets a release must carry, and every set it may carry, are the
-# registry's (python/mojolearn/gpu_plugins.py through surface.RELEASE_ARCHES,
+# registry's (bindings/mojolearn/gpu_plugins.py through surface.RELEASE_ARCHES,
 # surface.REGISTERED_ARCHES): never spelled here. Which optional sets and which
 # spelling of a slot a release carries is read off the built wheel.
 RELEASE_ARCHES = surface.RELEASE_ARCHES
 #: Both GPU vendors: what the combined release-linux3 wheel must carry.
 BOTH_VENDORS = ('cuda', 'hip')
-#: THE SPLIT LINUX PACKAGES (python/mojolearn/gpu_plugins.py): the packer
+#: THE SPLIT LINUX PACKAGES (bindings/mojolearn/gpu_plugins.py): the packer
 #: profile that writes the core `mojolearn` and the plugins `mojolearn-nvidia`
-#: and `mojolearn-amd` (packaging/linux/pack_wheel.py --profile release-split).
+#: and `mojolearn-amd` (bindings/linux/pack_wheel.py --profile release-split).
 SPLIT_PROFILE = 'release-split'
 
 
@@ -108,7 +108,7 @@ def carried_ok(carried, vendors):
     return bool(vendors) and {k.split('/')[0] for k in carried} == set(vendors) and all(
         surface.plugin_arch_set_ok(v, [k for k in carried if k.startswith(v + '/')]) for v in vendors)
 # DEVIATION 2290. No version literal on this path: the version is whatever the
-# source root's python/mojolearn/_version.py says (surface.release_version) and
+# source root's bindings/mojolearn/_version.py says (surface.release_version) and
 # the profile is surface.RELEASE_PROFILE, with `release-0.6.1` as its alias.
 
 
@@ -134,11 +134,11 @@ GENERATED_EVIDENCE_PREFIX = 'build/generated-sources/'
 def is_native_source(rel):
     """True when REL (a POSIX path relative to the source root) is native-build input.
 
-    python/mojolearn/tests/ is neither shipped (python/pyproject.toml packages)
+    bindings/mojolearn/tests/ is neither shipped (bindings/pyproject.toml packages)
     nor read by any build, so a test-only change does not invalidate a build.
     """
     name = rel.rsplit('/', 1)[-1]
-    if rel.startswith('python/mojolearn/tests/'):
+    if rel.startswith('bindings/mojolearn/tests/'):
         return False
     # build/generated-sources/<ns>-<pid>/ is EVIDENCE (tools/generated_sources.py retains copies of the generator
     # inputs and outputs per invocation), never an input: the real inputs are core/ and tokenizer/ in the tree.
@@ -153,7 +153,7 @@ def is_native_source(rel):
     # tokenizer/tools/ writes tokenizer/impl/unicode_table_generated.mojo
     # before the tokenizer host compile, so it is native source too.
     return bool(name.endswith('.mojo') or rel.startswith((
-        'bindings/', 'packaging/linux/', 'python/mojolearn/', 'tokenizer/tools/'))
+        'bindings/', 'bindings/linux/', 'bindings/mojolearn/', 'tokenizer/tools/'))
         and name.endswith(('.py', '.sh'))
         or rel in (
         'pixi.toml', 'pixi.lock', 'tools/linux_surface_qualification.sh',
@@ -200,7 +200,7 @@ def tracked_native_inventory(root):
     would carry, hashed from the working tree: an uncommitted edit to a tracked
     file, a staged new file or a deleted tracked file still changes it, while an
     ignored or untracked file (a generated table, a local test run's JSON, the
-    ignored identity copies under python/mojolearn/) cannot. A directory without
+    ignored identity copies under bindings/mojolearn/) cannot. A directory without
     .git (an extracted archive on a build box) is walked as before.
     """
     import subprocess
@@ -335,10 +335,10 @@ def inspect_wheel(wheel, root, flat_python=False, byte_lm=False, host_out=None, 
         surface.one_layout(layouts)
         if index_out is not None:
             index_out.update(indexes)
-        python_sources = ((root / 'python/mojolearn').glob('*.py') if flat_python
-                          else (root / 'python/mojolearn').rglob('*.py'))
+        python_sources = ((root / 'bindings/mojolearn').glob('*.py') if flat_python
+                          else (root / 'bindings/mojolearn').rglob('*.py'))
         for source in python_sources:
-            member = 'mojolearn/' + source.relative_to(root / 'python/mojolearn').as_posix()
+            member = 'mojolearn/' + source.relative_to(root / 'bindings/mojolearn').as_posix()
             require(archive.read(member) == source.read_bytes(), 'Stale packaged Python source: ' + member)
     return extensions, {'/'.join(k): len(v) for k, v in sorted(sets.items())}
 

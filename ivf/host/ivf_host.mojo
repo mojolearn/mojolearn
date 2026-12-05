@@ -77,7 +77,7 @@ from core.classical_distance import direct_squared_distance, direct_distance_ste
 from core.classical_identical_controls.graph_controls import IVF_DIRECT_DISTANCE
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# SHIPS: compiled into a CPU host binding (python/mojolearn/host_surface.py names which); product, not only a check.
+# SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
 
 from std.memory import bitcast
 from std.sys.compile import is_defined
@@ -151,7 +151,7 @@ def ivf_sabotage_value_flip(v: Float32) -> Float32:
 #: `ivf_flat_search.mojo`'s `IVF_SELECT_LIMIT` under IDENTICAL, which is
 #: `neighbors/checks/select_radix_identical.mojo`'s `IDENTICAL_MAX_K`,
 #: restated by value because both files import the device kernels;
-#: python/mojolearn/tests/test_cpu_training_embedding_ivf.py holds the two
+#: bindings/mojolearn/tests/test_cpu_training_embedding_ivf.py holds the two
 #: literals equal.
 comptime IVF_HOST_SELECT_LIMIT = 1024
 

@@ -267,7 +267,7 @@ def scr_predict(args: PythonObject, context: PythonObject) raises -> PythonObjec
 
 def class_codes_of(est: PythonObject, y: ConfVec, who: String, context: PythonObject) raises -> List[Float64]:
     """y's labels as column indices of the estimator's `classes_` (numeric, ascending, distinct)."""
-    # a classifier's classes_ is a ClassLabels (python/mojolearn/_labels.py: a slots-only list subclass), which the
+    # a classifier's classes_ is a ClassLabels (bindings/mojolearn/_labels.py: a slots-only list subclass), which the
     # sequence admission refuses as an unknown container ("inputs must contain numeric scalars"); it is read as the
     # plain list its items are, copied once by list's own copy (lane verify-fix, 2026-12-04: every
     # SplitConformalClassifier.conformalize refused; lane fn-conformal-split-estimators, test_conformal_estimators)

@@ -66,7 +66,7 @@ def package_dir(args):
     """The directory whose `mojolearn/` this process judges (see the module
     docstring): --package-dir, $MOJOLEARN_NFQ_PACKAGE_DIR, else ROOT/python."""
     d = getattr(args, "package_dir", None) or os.environ.get("MOJOLEARN_NFQ_PACKAGE_DIR") \
-        or str(ROOT / "python")
+        or str(ROOT / "bindings")
     d = str(Path(d).expanduser().resolve())
     if not (Path(d) / "mojolearn" / "__init__.py").is_file():
         sys.exit(f"neural_fast_quality: {d} holds no mojolearn package (--package-dir / "
@@ -125,7 +125,7 @@ def cmd_blocks(args):
     if env != args.mode:
         sys.exit(f"neural_fast_quality blocks: MOJOLEARN_NUMERIC_MODE={env!r} but --mode {args.mode}")
     sys.path.insert(0, package_dir(args))
-    sys.path.insert(0, str(ROOT / "python" / "mojolearn" / "tests"))
+    sys.path.insert(0, str(ROOT / "bindings" / "mojolearn" / "tests"))
     from mojolearn import Mamba1Block, Mamba2Block, Mamba3Block, TransformerBlock
     import test_mamba_surface as tm
     cases = []

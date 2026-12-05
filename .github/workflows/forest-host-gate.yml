@@ -138,7 +138,7 @@ jobs:
       - name: Gate, production build must reproduce every recorded prediction
         run: |
           set -o pipefail
-          cp python/mojolearn/host/_mojolearn_forest_host.so "$GATE_OUT/_mojolearn_forest_host.prod.so"
+          cp bindings/mojolearn/host/_mojolearn_forest_host.so "$GATE_OUT/_mojolearn_forest_host.prod.so"
           python3 tools/forest_host_gate.py check $RECORDED \
             --report "$GATE_OUT/gate_prod.json" 2>&1 | tee "$GATE_OUT/gate_prod.log"
 

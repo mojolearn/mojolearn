@@ -74,13 +74,13 @@ def install_fake_trainer(monkeypatch, tmp_path):
         source was added to one list and not the other becomes unadmittable. A
         stand in that returns a bare string cannot exercise that at all, which
         is exactly what happened."""
-        names = ('python/mojolearn/_byte_lm_impl.py', 'python/mojolearn/language_model.py',
+        names = ('bindings/mojolearn/_byte_lm_impl.py', 'bindings/mojolearn/language_model.py',
                  'bindings/_mojolearn_byte_lm.mojo', 'training/byte_lm.mojo',
-                 'training/byte_lm_config.mojo', 'python/mojolearn/_byte_lm_config.py')
+                 'training/byte_lm_config.mojo', 'bindings/mojolearn/_byte_lm_config.py')
         inventory = {name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest()
                      for name in names if (ROOT / name).is_file()}
         inventory['loaded_python_wrapper'] = inventory.get(
-            'python/mojolearn/_byte_lm_impl.py', digest)
+            'bindings/mojolearn/_byte_lm_impl.py', digest)
         return inventory
 
     class Config:

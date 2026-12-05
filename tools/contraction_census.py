@@ -22,7 +22,7 @@ and without contraction, and compares the fused multiply-adds per function.
         Runs the REAL bindings/build_*.sh scripts with a `pixi` shim on PATH
         that turns their one `mojo build` into `--emit asm` into
         DIR/T/M/<binding>/ and stops the script there. Host targets build the
-        host families (python/mojolearn/host_surface.py --wheel-families);
+        host families (bindings/mojolearn/host_surface.py --wheel-families);
         GPU targets the device bindings. ONE compile at a time, -j 1, in a
         PRIVATE Mojo cache (--cache-dir, default DIR/.mojo_cache_private,
         removed when the build ends): an `--emit asm` run must never write the
@@ -155,7 +155,7 @@ def write_shim(bin_dir: Path):
 
 def host_families():
     out = subprocess.check_output(
-        [sys.executable, str(REPO / "python/mojolearn/host_surface.py"), "--wheel-families"],
+        [sys.executable, str(REPO / "bindings/mojolearn/host_surface.py"), "--wheel-families"],
         text=True, cwd=REPO,
     )
     return out.split()

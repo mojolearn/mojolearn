@@ -17,7 +17,7 @@ import re
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-_spec = importlib.util.spec_from_file_location("gpu_release_registry", ROOT / "python/mojolearn/gpu_plugins.py")
+_spec = importlib.util.spec_from_file_location("gpu_release_registry", ROOT / "bindings/mojolearn/gpu_plugins.py")
 gpu_plugins = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(gpu_plugins)
 

@@ -5,7 +5,7 @@
 # Python builds a program (its arena layout, its input buffers and its stage
 # words) and makes ONE call here. This file owns everything the run does:
 # the binding entries of the requested numeric mode (connected at import by
-# python/mojolearn/_native_arena_prog.py), the host arena and output stores,
+# bindings/mojolearn/_native_arena_prog.py), the host arena and output stores,
 # the input copies, the resident-store and device-gathered inputs
 # (core/device_store.mojo through the family's *_dev_put / *_dev_take_rows;
 # x_metrics on the same x_prep store through the x_prep transport entry,

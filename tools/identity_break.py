@@ -292,7 +292,7 @@ a record, and it now says so about itself instead of looking like one.
             batch part's sabotage switch sabotages this part too.
     ragged  PADDED AND RAGGED BATCHES, through the `lengths=`
             argument the causal sequence models take since 2026-09-15
-            (python/mojolearn/_ragged.py: TransformerBlock, Mamba1/2/3Block
+            (bindings/mojolearn/_ragged.py: TransformerBlock, Mamba1/2/3Block
             and SambaStack `forward`, the byte LM `logits` and `next_bytes`).
             Rows of lengths (16, 1, 7, 9, 16, 3, 12, 15) at L = 16 and
             (300, 1, 65, 129, 257, 128) at L = 300, the padding filled with
@@ -1519,7 +1519,7 @@ def _h(*arrays):
 def _train_hash(parts):
     """The train column's cell hash of one fit: `_h` over the lane's parts
     dict spelled `key=value`, sorted by key, joined by `|`. The run loop and
-    `python -m mojolearn verify --all` (python/mojolearn/_verify_all.py, which
+    `python -m mojolearn verify --all` (bindings/mojolearn/_verify_all.py, which
     imports this module) both call this, so the shipped verifier cannot hash
     a cell differently from the record."""
     return _h(np.frombuffer("|".join(f"{k}={v}" for k, v in sorted(parts.items())).encode(), dtype=np.uint8))
@@ -1667,7 +1667,7 @@ def labels_for(X, seed=0):
 
 FIXTURES = ["base", "ties", "hashed", "wide", "denormal", "denormal_ftz", "dupes", "odd", "negative"]
 
-#: NOT HERE: the Torch and MAX adapters (adapters/, python/mojolearn/adapters/, the wheels'
+#: NOT HERE: the Torch and MAX adapters (adapters/, bindings/mojolearn/adapters/, the wheels'
 #: _adapters/) are the SAME API in another format: front-ends over the kernels the Python API calls,
 #: computing nothing of their own. They get NO identity lanes, NO verifier rows and NO sabotage arms
 #: (Andrew, 2026-10-24; AGENTS.md "Framework adapters are the same API in another format"). Their
@@ -1677,12 +1677,12 @@ LANES = {}
 
 #: LANES WHOSE INPUT CHANGED AFTER RECORDS WERE TAKEN (2026-09-15). A column
 #: records these as `lane_revisions`; `diff` and the verify reference table
-#: (python/mojolearn/_verify_reference.py) treat a column whose revision of a
+#: (bindings/mojolearn/_verify_reference.py) treat a column whose revision of a
 #: lane is not this one as carrying NO cell for that lane, so its cells read
 #: OWED to the next record rather than DIVERGENT against hashes of different
 #: input. Bump a lane's revision when its fixture or vocabulary changes.
 #:   tokenizer  synthetic-vocab-1: the GPT-2 table left the tree; the lane
-#:              loads the synthetic vocabulary (python/mojolearn/
+#:              loads the synthetic vocabulary (bindings/mojolearn/
 #:              _tokenizer_synthetic.py). Host integer code, so one hash per
 #:              cell on every device class; the GPU columns are owed at the
 #:              next release record.
@@ -3010,7 +3010,7 @@ NON_SIZE_REVISIONS = {
 #: identity gate are unaffected.
 RECORD_EXCLUDED_PREFIXES = ("par-",)
 #: The declared sentence of a cooperative multi-GPU driver's CPU refusal
-#: (python/mojolearn/_parallel_pool.py `_cpu_refusal`; tools/algos_lane_check.py
+#: (bindings/mojolearn/_parallel_pool.py `_cpu_refusal`; tools/algos_lane_check.py
 #: reads the same words).
 CPU_BY_DESIGN_REFUSAL = "no CPU implementation of the cooperative multi-GPU driver"
 #: The train value of a `par-*` cell on the CPU column whose driver refused
@@ -3881,7 +3881,7 @@ def _(ml, X, yc, yr, Xh=None):
     the GPU rows; 0.216 on the CPU rows the sabotage arm swaps in)."""
     # 2026-11-05 (lane/slow-verification-lanes, "fixtures should be small"): the
     # two capped fits go 20000 rows x 20 trees -> 4000 x 8. The GPU Logloss row
-    # (python/mojolearn/ensemble.py:275) gives 0.031 * (1000/8) ^0.896 = 2.4 at
+    # (bindings/mojolearn/ensemble.py:275) gives 0.031 * (1000/8) ^0.896 = 2.4 at
     # 4000 rows and 8 trees, still far above the 0.5 cap, and 8 trees are still
     # below the 200-tree one-Newton-step rule. The below-cap fit keeps its
     # measured 2000 rows and 50 depth-2 trees (the prefix of a prefix: its bytes
@@ -4525,12 +4525,12 @@ _DUMP_TAG = ""
 # of the options.
 # WHY `base` TAKES ALL (lane verify-strength-1): verify-light-1 dealt over all nine (unit i on FIXTURES[i % 9] only),
 # and `python -m mojolearn verify` with no profile flag, `--quick`, the base depth and the default cross-check run the
-# `base` fixture alone (python/mojolearn/_verify_all.py QUICK_FIXTURES), so those runs reached the anchor and about
+# `base` fixture alone (bindings/mojolearn/_verify_all.py QUICK_FIXTURES), so those runs reached the anchor and about
 # one ninth of the option units, and a wrong option path on a user machine could not fail them. A base-only run now
 # reaches every unit it reached before the deal. A fault arm that reaches one option still moves the lane
 # (tools/coverage_sabotage.py counts a lane caught when ANY of its fixtures moved), now on two cells. The fixture is
 # read from `_DUMP_TAG` ("<lane>/<fixture>/<repeat>"), which the record loop below and `python -m mojolearn verify`
-# (python/mojolearn/_verify_all.py: the record, the smoke, the cross-check and the model emit) set before every lane
+# (bindings/mojolearn/_verify_all.py: the record, the smoke, the cross-check and the model emit) set before every lane
 # call; with no tag (a caller outside the protocol) every unit runs.
 def _cell_fixture():
     """The fixture of the cell being run, from `_DUMP_TAG`; "" when no caller set one."""
@@ -4870,13 +4870,13 @@ LM_CONFIG_REFUSALS = (
 
 @lane("language-model-config")
 def _(ml, X, yc, yr, Xh=None):
-    """LanguageModelConfig (`python/mojolearn/language_model.py`, the public
+    """LanguageModelConfig (`bindings/mojolearn/language_model.py`, the public
     name of `ByteLanguageModelConfig`), the object that SELECTS a byte LM
     shape, at two shapes no other lane runs (LM_CONFIG_SHAPES).
 
     WHY THIS IS A LANE AND NOT ONLY A TEST. The class is a frozen dataclass
     and its own work is integer bookkeeping, so on its own it would belong in
-    python/mojolearn/tests/. What makes it a cell is that its numbers are the
+    bindings/mojolearn/tests/. What makes it a cell is that its numbers are the
     only thing between a caller and the native code: `parameter_shapes` and
     `offsets` cut one flat float32 vector into the tensors a forward pass
     reads, `n_total` is the length that vector must have, and `profile` is
@@ -4957,7 +4957,7 @@ def _(ml, X, yc, yr, Xh=None):
         # `LanguageModelConfig = ByteLanguageModelConfig`; if that ever
         # became a subclass or a wrapper, every checkpoint written under the
         # public name would carry a different class and nothing else here
-        # would notice. python/mojolearn/tests/test_public_aliases.py holds
+        # would notice. bindings/mojolearn/tests/test_public_aliases.py holds
         # the same identity at import time, and the private helpers
         # `require_shape` and `state_shape` are held there too: they are not
         # on the public surface, so they are a test and not a cell.
@@ -5063,7 +5063,7 @@ def _(ml, X, yc, yr, Xh=None):
 # run through the block's fp32 path; gemm/IDENTICAL_LOWBIT_CONTRACT.md. The
 # cells therefore hash the packed model's answer, and the equality of that
 # answer with the fp32 block on the materialized weights is asserted by
-# python/mojolearn/tests/test_lowbit_weights.py on one box; across columns
+# bindings/mojolearn/tests/test_lowbit_weights.py on one box; across columns
 # it is this harness's diff. The gemm lanes hash the two profiles directly.
 
 
@@ -5530,7 +5530,7 @@ def _lbpy_dequantize_int8(codes, exponents):
 
 @lane("lowbit-conversions")
 def _(ml, X, yc, yr, Xh=None):
-    """THE LOW-BIT CONVERSION SEAMS THEMSELVES (`python/mojolearn/lowbit.py`,
+    """THE LOW-BIT CONVERSION SEAMS THEMSELVES (`bindings/mojolearn/lowbit.py`,
     contract `gemm/IDENTICAL_LOWBIT_CONTRACT.md` clauses L-1 through L-6), as
     a user reaches them: `lowbit.pack_one`, `lowbit.materialize_one`,
     `lowbit.widen_bf16`, `lowbit.format_of`, `lowbit.is_packed` and
@@ -8890,7 +8890,7 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("linalg-qr")
 def _(ml, X, yc, yr, Xh=None):
-    """`linalg.qr` (python/mojolearn/_linalg_impl.py) through
+    """`linalg.qr` (bindings/mojolearn/_linalg_impl.py) through
     `_mojolearn_linalg_host::qr_r`: the Householder QR's R on BOTH slice
     arms. `host_qr_slice_count` halves from QR_MAX_SLICES while a slice
     would hold fewer than QR_SLICE_ROWS_PER_COL rows per column, so at
@@ -9069,12 +9069,12 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("tokenizer")
 def _(ml, X, yc, yr, Xh=None):
-    """BpeTokenizer (python/mojolearn/tokenizer.py), host integers and
+    """BpeTokenizer (bindings/mojolearn/tokenizer.py), host integers and
     tables through _mojolearn_tokenizer_host; no float arithmetic, so
     cross-vendor identity is by construction and what this measures is
     that the SAME binary bytes were built on every box. mojolearn ships no
     vocabulary, so the lane loads the synthetic one mojolearn trains itself
-    (python/mojolearn/_tokenizer_synthetic.py, 512 ranks) at revision
+    (bindings/mojolearn/_tokenizer_synthetic.py, 512 ranks) at revision
     LANE_REVISIONS["tokenizer"]. The fixture bytes are the first 4,096 bytes
     of X viewed as bytes (the byte-lm lane's derivation without _ids'
     modulus), encoded with <|endoftext|> allowed, then decoded back; the
@@ -9100,7 +9100,7 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("bpe-trainer")
 def _(ml, X, yc, yr, Xh=None):
-    """BpeVocabularyTrainer (python/mojolearn/tokenizer.py): TRAINING a
+    """BpeVocabularyTrainer (bindings/mojolearn/tokenizer.py): TRAINING a
     byte-level BPE vocabulary, where the tokenizer lane only applies one.
 
     Host integers and tables -- counts, ids and one comparison -- with no
@@ -9163,7 +9163,7 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("bpe-vocabulary")
 def _(ml, X, yc, yr, Xh=None):
-    """TrainedBpeVocabulary (python/mojolearn/tokenizer.py), which had ZERO
+    """TrainedBpeVocabulary (bindings/mojolearn/tokenizer.py), which had ZERO
     lanes while the trainer that returns it and the tokenizer it builds each
     had one (lane/tokenized-corpus, 2026-09-18). What a user does with a
     trained vocabulary is WRITE it and USE it, so that is what is hashed:
@@ -9277,7 +9277,7 @@ def _(ml, X, yc, yr, Xh=None):
 # twice where the package re-exports a submodule's name.
 #
 # WHAT WAS ALREADY THERE, AND WHY IT IS NOT A LANE. Two things, and neither
-# produces a cell a record carries. `python/mojolearn/tests/
+# produces a cell a record carries. `bindings/mojolearn/tests/
 # test_models_loader.py` is 53 assertions over synthetic checkpoints, which
 # say the loader agrees WITH ITSELF on one box and nothing about two boxes
 # agreeing on a byte. `python -m mojolearn._verify_causal_lm` (lane/causal-
@@ -9291,7 +9291,7 @@ def _(ml, X, yc, yr, Xh=None):
 # lanes below put the same claim where every other estimator's lives, with
 # nine hostile fixtures under it and a build sabotage measured against each.
 # They reuse that tool's own synthetic checkpoints
-# (`python/mojolearn/_causal_lm_fixtures.py`) so the two are comparable.
+# (`bindings/mojolearn/_causal_lm_fixtures.py`) so the two are comparable.
 #
 # THREE LANES, CUT WHERE THE CODE PATHS CUT and not one per symbol:
 #
@@ -9318,7 +9318,7 @@ def _(ml, X, yc, yr, Xh=None):
 # `load` before a file is opened and again in `__init__` -- so on the CPU
 # column and on Apple there is no arithmetic to hash and its cell would be a
 # REFUSED, which a column total cannot tell from a build that did not run.
-# What pins it is python/mojolearn/tests/test_parallel_causal_lm.py, which
+# What pins it is bindings/mojolearn/tests/test_parallel_causal_lm.py, which
 # is a TEST and not a lane and says so in its header.
 
 #: The Llama-shaped checkpoint these lanes write: two layers, grouped-query
@@ -9327,7 +9327,7 @@ def _(ml, X, yc, yr, Xh=None):
 #: every name the llama row of the option matrix lists exists in the file and
 #: no two of them are the same shape by accident.
 #: THE CHECKPOINTS THESE LANES WRITE ARE THE PACKAGE'S OWN, not a fourth
-#: spelling of them. `python/mojolearn/_causal_lm_fixtures.py` already builds
+#: spelling of them. `bindings/mojolearn/_causal_lm_fixtures.py` already builds
 #: a tiny config and its tensors for every architecture the option matrix
 #: admits, and `python -m mojolearn._verify_causal_lm` (lane/causal-lm-
 #: distributed-proof) captures a loaded model from exactly those; so do the
@@ -10064,7 +10064,7 @@ def _cauchy_spd(P):
 
 @lane("cholesky")
 def _(ml, X, yc, yr, Xh=None):
-    """Cholesky (python/mojolearn/_cholesky_impl.py) through _mojolearn_gp:
+    """Cholesky (bindings/mojolearn/_cholesky_impl.py) through _mojolearn_gp:
     potrf, logdet and potrs on a 256 x 256 Cauchy-kernel SPD matrix at the
     profile's pinned ridge. The GP lane already covers the same kernels
     behind a kernel matrix; this lane covers the door and the bare solve."""
@@ -10079,7 +10079,7 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("kernel-ridge")
 def _(ml, X, yc, yr, Xh=None):
-    """KernelRidge (python/mojolearn/kernel_methods.py) at the rbf kernel:
+    """KernelRidge (bindings/mojolearn/kernel_methods.py) at the rbf kernel:
     the kernel matrix, the ridge, potrf and potrs, and the identical GEMM
     at OP_NN in predict. Train hashes dual_coef_ and the predictions on
     the training rows; infer predicts 64 held-out rows; the model column
@@ -10172,7 +10172,7 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("gmm")
 def _(ml, X, yc, yr, Xh=None):
-    """GaussianMixture (python/mojolearn/mixture.py), full covariance,
+    """GaussianMixture (bindings/mojolearn/mixture.py), full covariance,
     four components, init through the identity-certified k-means. Train
     hashes every model array plus n_iter_, converged_ and lower_bound_
     (the estimator's header: part of the card); infer scores and labels
@@ -10221,7 +10221,7 @@ lane("gmm-random-init-sample")(_gmm_sample_lane("random"))
                    "shows. Detection is unchanged at 4000: the resolution ladder reads 1e-7 at 4000 and "
                    "at 6000 (the shrink-blindness audit)."))
 def _(ml, X, yc, yr, Xh=None):
-    """HDBSCAN (python/mojolearn/hdbscan.py), cuML's runner path at its
+    """HDBSCAN (bindings/mojolearn/hdbscan.py), cuML's runner path at its
     defaults with excess-of-mass selection: the core distances, the
     Boruvka MST, single linkage, the condensed tree and the labels.
     Train hashes the labels, the core distances and the four integers the
@@ -10537,7 +10537,7 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("ivf")
 def _(ml, X, yc, yr, Xh=None):
-    """IVFIndex (python/mojolearn/_ivf_impl.py), cuVS ivf_flat build plus
+    """IVFIndex (bindings/mojolearn/_ivf_impl.py), cuVS ivf_flat build plus
     search under one card: the coarse k-means quantizer, the CSR list
     layout, the probe selection and the per-list distance tiles. 16 lists
     and 4 probes over an index of 4096 rows, so the probe set is a real
@@ -10587,7 +10587,7 @@ def _ivf_copy(ml, index):
 
 @lane("ivf-extend")
 def _(ml, X, yc, yr, Xh=None):
-    """IVFIndex.extend (python/mojolearn/_ivf_impl.py; lane/inference-embedding-
+    """IVFIndex.extend (bindings/mojolearn/_ivf_impl.py; lane/inference-embedding-
     ivf-cholesky stage 2, 2026-09-15), cuVS ivf_flat::extend with fixed
     centres. The `ivf` lane's index (16 lists, random_state 3) built on rows
     0..3072, extended by rows 3072..4096 in ONE call and, from a clone of the
@@ -10614,7 +10614,7 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("embedding")
 def _(ml, X, yc, yr, Xh=None):
-    """Embedding (python/mojolearn/embedding.py), profile
+    """Embedding (bindings/mojolearn/embedding.py), profile
     mojolearn.identical.embedding.fp32.v1: the gather, the ascending fold
     with padding_idx=3, the same fold without a padding row, and the
     microbatch carry. V=128, d=16, T=512 ids from the fixture's bytes (runs
@@ -10866,7 +10866,7 @@ def _(ml, X, yc, yr, Xh=None):
 # Nothing here is new capability: no driver, no binding flag, no Mojo.
 #
 # These eleven are GPU-ONLY ON PURPOSE. They are NOT added to any family's
-# `training_lanes` in python/mojolearn/host_surface.py, so they never enter
+# `training_lanes` in bindings/mojolearn/host_surface.py, so they never enter
 # `covered_lanes()` and therefore never enter `record_covered_lanes()`. That
 # is deliberate: the day `TRAINING_GPU_COLUMNS` is repointed at a record taken
 # under a narrower scope, the 11 CPU-covered par-* lanes that ARE in the
@@ -10894,7 +10894,7 @@ def _(ml, X, yc, yr, Xh=None):
 # tokenizer.py::_DEPRECATED_ALIASES -- so the lanes of the classes they name
 # are their lanes, and what was missing for them was a check that the ALIAS
 # still resolves and still warns, which is a test and not arithmetic
-# (python/mojolearn/tests/test_public_aliases.py). `DistributedIVFIndex` was
+# (bindings/mojolearn/tests/test_public_aliases.py). `DistributedIVFIndex` was
 # the real gap: a class of its own, in `__all__`, with no cell anywhere.
 #
 # ITS CPU ROUTE HAD TO BE BUILT FIRST, and that is the load-bearing part of
@@ -12191,7 +12191,7 @@ BATCH_BOOTSTRAP_ARMS = (("mean", dict(statistic="mean")), ("std", dict(statistic
 
 
 def _batch_resample(bootstrap, permutation_test, prefix="", values=4096):
-    """resample's own batch-invariance handle (python/mojolearn/resample.py
+    """resample's own batch-invariance handle (bindings/mojolearn/resample.py
     module docstring: "replicates [r_first, r_first + n_resamples) of one run
     are bit-identical to the corresponding slice of a whole run"): replicate
     r of `distribution` and permutation r of `null_distribution` alone
@@ -12360,7 +12360,7 @@ _batch_decl("n/a:accumulation-step (the A microbatches are the arithmetic the la
             "fewer of them is a different accumulation, not a smaller batch of the same one)",
             "grad-accumulation")
 _batch_decl("n/a:scalar-reduction (accuracy_score, adjusted_rand_score, v_measure_score, r2_score and "
-            "silhouette_score each return one float over every row, python/mojolearn/_metrics_impl.py; the "
+            "silhouette_score each return one float over every row, bindings/mojolearn/_metrics_impl.py; the "
             "per-sample silhouette_samples is asked on metrics-classification)", "metrics")
 _batch_decl(_batch_silhouette_chunks, "metrics-classification")
 _batch_decl("n/a:global-contingency-reduction (three scalar scores over all labels; no per-row output)",
@@ -12400,7 +12400,7 @@ _batch_decl("n/a:no-input-rows (a frozen config object; its shapes and offsets a
 _batch_decl(_batch_bootstrap_lane, "bootstrap")
 _batch_decl(_batch_permutation_lane, "permutation-test")
 _batch_decl("n/a:scalar-fold (resample.monte_carlo_integrate returns only integral, mean, volume and closed_form "
-            "folded over [i_first, i_first + n_samples) by the pinned chunk tree, python/mojolearn/resample.py:196; "
+            "folded over [i_first, i_first + n_samples) by the pinned chunk tree, bindings/mojolearn/resample.py:196; "
             "no per-sample output exists to compare an i_first range against)", "monte-carlo")
 def _batch_tokenizer(ml, e, Xh):
     """BpeTokenizer.encode_batch and decode_bytes_batch
@@ -12436,7 +12436,7 @@ _batch_decl(_batch_tokenizer, "tokenizer")
 _batch_decl("n/a:function (a header parse, a memoryview cast and the option matrix; the lane fits nothing and "
             "asks nothing for a row's answer)", "hf-checkpoint")
 # `models.Tokenizer` has ONE document per call: `encode`, `encode_bytes`,
-# `decode` and `decode_bytes` all take a single text (python/mojolearn/
+# `decode` and `decode_bytes` all take a single text (bindings/mojolearn/
 # models/tokenizer.py). `BpeTokenizer.encode_batch` -- the entry the
 # `tokenizer` lane's part uses -- has no counterpart here, and the GPT-2
 # door this class opens is built per instance from the token bytes, so a
@@ -12484,14 +12484,14 @@ def _batch_optim_maximize(ml, e, Xh):
 
 _batch_decl(_batch_optim_maximize, "optim-maximize", revision="expansion-batch-2026-09-28-v1")
 _batch_decl("n/a:mean-reduction-fixed-batch (LanguageModelHostTrainer has train_step and loss only, and loss IS a "
-            "step, python/mojolearn/_byte_lm_host.py:392-429; one loss and one update from mean cross-entropy "
+            "step, bindings/mojolearn/_byte_lm_host.py:392-429; one loss and one update from mean cross-entropy "
             "over ids of the profile's fixed (batch, length + 1), so no output belongs to one sequence; the "
             "per-sequence logits are asked by byte-lm-host-infer; lane/batch-invariance-2's batchgrad records the "
             "same reason for this lane and its batchscale and ragged parts do not ask it)", "byte-lm-host-train")
 # metrics.fowlkes_mallows_score (lane/cpu-training-small-gaps) keeps the reason main gave it
 _batch_decl("n/a:function", "metrics-fowlkes-mallows")
 _batch_decl("n/a:scalar-reduction (score(X, y, sample_weight) returns one float over every row it is "
-            "handed, python/mojolearn/_gbdt_adapters.py and _forest_protocol.py; the predict and "
+            "handed, bindings/mojolearn/_gbdt_adapters.py and _forest_protocol.py; the predict and "
             "predict_proba it wraps keep their batch parts on gbdt-adapter-clf, gbdt-adapter-reg, "
             "rf-clf and rf-reg)", "gbdt-adapter-score-weighted", "rf-score-weighted")
 
@@ -13124,7 +13124,7 @@ BATCHSCALE_DEFAULT = "n/a:not-in-the-serving-set"
 
 # ---------------------------------------------------------------- the ragged part (2026-09-15)
 # See `ragged` in the module docstring. Opt-in (`--ragged`). The causal
-# sequence models take `lengths=` since 2026-09-15 (python/mojolearn/_ragged.py):
+# sequence models take `lengths=` since 2026-09-15 (bindings/mojolearn/_ragged.py):
 # a right-padded batch whose real positions must equal each row alone at its
 # own length and whose padding outputs must be exactly +0.0. The padding
 # INPUT is filled with junk (NaN for the float blocks, out-of-vocabulary ids
@@ -14431,7 +14431,7 @@ def _run_reference(args):
     # shift. It is NOT a harness switch: nothing in this file is perturbed. What moves is the
     # SHIPPED partition of `parallel_ensemble`, `parallel_preprocessing`, `parallel_classical`
     # and `parallel_neighbors`, which is product code and is exactly what a `par-*` lane checks.
-    # (The Python helper that read them moved to python/mojolearn/tests/ on 2026-11-06.)
+    # (The Python helper that read them moved to bindings/mojolearn/tests/ on 2026-11-06.)
     par_driver_sabotage = (os.environ.get("MOJOLEARN_PAR_DRIVER_SABOTAGE") == "1"
                            and os.environ.get("MOJOLEARN_HOST_ALLOW_SABOTAGE") == "1")
     if par_driver_sabotage:
@@ -15820,8 +15820,8 @@ def main():
 #: (`@lane("x")`, `_fit`, `_h`, `_batch_decl`, `_batchgrad_decl`, ...), and it
 #: is executed HERE, in this module's namespace, after every helper and
 #: registry above exists. A wheel carries each fragment beside the harness copy
-#: as `mojolearn/_identity_lane_<lane>.py` (packaging/linux/pack_wheel.py,
-#: packaging/macos/build_release_wheel.sh).
+#: as `mojolearn/_identity_lane_<lane>.py` (bindings/linux/pack_wheel.py,
+#: bindings/macos/build_release_wheel.sh).
 #:
 #: A FRAGMENT MAY ADD ITS OWN LANES AND NOTHING ELSE, and that is checked, not
 #: trusted, because tools/lane_select.py attributes a change to a fragment to

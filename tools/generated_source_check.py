@@ -12,7 +12,7 @@ linux-pack FileNotFoundError). They are never skipped unread: every reader check
   (tools/generated_sources.py expected_sha: regenerated in process, or a local generated copy verified against the
   generator).
 
-Readers: packaging/linux/pack_wheel.py (a leg inventory that lists them), tools/check_linux_release_qualification.py
+Readers: bindings/linux/pack_wheel.py (a leg inventory that lists them), tools/check_linux_release_qualification.py
 native_inventory and tools/linux_surface_qualification.sh (the box-side inventory: verified, then not listed).
 """
 import hashlib

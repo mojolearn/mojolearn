@@ -9,7 +9,7 @@ the network: the Hot Aisle API is a local stand-in on 127.0.0.1, the box wrapper
 5. tools/release.py: the provider order (DigitalOcean, then Hot Aisle; do|hotaisle pins one) for the rental, the
    keeper's renewal, boxes-down and the box-stock step; the column route refuses hotaisle; the gate's wrapper
 
-    PYTHONPATH=python .pixi/envs/test/bin/python -m pytest tools/test_hotaisle_amd.py -q
+    PYTHONPATH=bindings .pixi/envs/test/bin/python -m pytest tools/test_hotaisle_amd.py -q
 """
 import json
 import os

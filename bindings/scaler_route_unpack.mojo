@@ -142,7 +142,7 @@ def scaler_cpu_scope(context: PythonObject, b: PythonObject) raises -> PythonObj
     same steps)."""
     var cpu = py_get(context, "prep_cpu_context")
     # Built at the first device="cpu" admission (fx-host-import:
-    # python/mojolearn/_native_prep_device.py, no longer at import);
+    # bindings/mojolearn/_native_prep_device.py, no longer at import);
     # an estimator restored without construction connects it here,
     # once, at its first route resolution.
     if cpu is None and device_cpu_connect_late(context):

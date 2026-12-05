@@ -82,7 +82,7 @@ FAMILIES = [
 # the three estimators whose random draws continue from call to call: their digest changes with use, by decision
 ADVANCES = ("IterativeImputer", "LatentDirichletAllocation", "MinCovDet")
 # fitted state drawn from random_state and the input's width only, never from its values (RBFSampler: "`fit` draws random
-# weights and offsets from `random_state`", python/mojolearn/kernel_methods.py): changed data of the same width fits the same model, so
+# weights and offsets from `random_state`", bindings/mojolearn/kernel_methods.py): changed data of the same width fits the same model, so
 # the changed fit and the refit change the seed instead
 DATA_FREE = {"RBFSampler": dict(random_state=1)}
 
@@ -202,11 +202,11 @@ tail -n 1 "$RES/logs/device-pair-load.log" | cut -c1-300
 # the one test file is copied out of the checkout so that `import mojolearn` is the venv's package, never the source
 # tree. Runs only when the venv has pytest; nothing is installed here.
 if "$PY" -I -c "import pytest" > /dev/null 2>&1; then
-    mkdir -p "$W/device_test" && cp "$REPO/python/mojolearn/tests/test_device_parameter.py" "$W/device_test/"
+    mkdir -p "$W/device_test" && cp "$REPO/bindings/mojolearn/tests/test_device_parameter.py" "$W/device_test/"
     step device-parameter-test "$PY" -I -m pytest -q -p no:cacheprovider --import-mode=importlib --rootdir "$W/device_test" "$W/device_test/test_device_parameter.py"
     tail -n 1 "$RES/logs/device-parameter-test.log" | cut -c1-300
 else
-    echo "PROOF device-parameter-test SKIPPED rc=- 0s: pytest is not importable in $VENV (python/mojolearn/tests/test_device_parameter.py not run; install nothing here, run it where the wheel tests run)"
+    echo "PROOF device-parameter-test SKIPPED rc=- 0s: pytest is not importable in $VENV (bindings/mojolearn/tests/test_device_parameter.py not run; install nothing here, run it where the wheel tests run)"
 fi
 
 # 1. device= and check on both devices in one process (the pilot's completion test)

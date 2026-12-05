@@ -163,7 +163,7 @@ def _xseq_route_build(requested_device: Int, mode_field: PythonObject, default_m
     if plan.cpu_table:
         # A GPU installation running `device="cpu"`: the CPU identical
         # images loaded beside the device images at the first device="cpu"
-        # admission (fx-host-import: python/mojolearn/_native_xseq_bridge.py,
+        # admission (fx-host-import: bindings/mojolearn/_native_xseq_bridge.py,
         # no longer at import); an estimator restored without construction
         # connects them here, once (the three tables load together).
         var cpu = py_get(context, PythonObject("xseq_cpu_bindings"))

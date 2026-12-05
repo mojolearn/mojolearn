@@ -91,10 +91,10 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     if (output / 'results.json').exists():
         raise SystemExit('Refusing to overwrite previous qualification results')
-    wrapper = root / 'python/mojolearn/_umap_impl.py'
+    wrapper = root / 'bindings/mojolearn/_umap_impl.py'
     tests = {
-        'fit': root / 'python/mojolearn/tests/test_umap_surface.py',
-        'transform': root / 'python/mojolearn/tests/test_umap_transform.py',
+        'fit': root / 'bindings/mojolearn/tests/test_umap_surface.py',
+        'transform': root / 'bindings/mojolearn/tests/test_umap_transform.py',
         'quality': root / 'tools/umap_transform_quality_check.py',
     }
     for path in (wheel, wrapper, *tests.values()):

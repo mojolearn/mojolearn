@@ -825,7 +825,7 @@ def leaf_numbering_binding(left: PythonObject, node_col: PythonObject, params: P
 
 
 #: lane apple-fast-py2mojo-trees (2026-10-03, Andrew: "everything is supposed
-#: to be in mojo"): 1 in every build, so python/mojolearn/_expansion_trees.py
+#: to be in mojo"): 1 in every build, so bindings/mojolearn/_expansion_trees.py
 #: runs the wrappers' cv folds, OneVsRest targets, MultiOutputClassifier label
 #: columns and stacking, and binary (1 - p, p) rows in this binding on both
 #: tiers. `-D MOJOLEARN_PY2MOJO_trees_OFF` sets 0: the Python row loops of
@@ -870,7 +870,7 @@ def column_f64_binding(src: PythonObject, dst: PythonObject, params: PythonObjec
 # (`fast_switches_binding`). Its last native caller, bindings/member_ensemble_boundary_door.mojo
 # `_ada_switches`, reads the word through the typed glue operation XT_FAST_SWITCHES (as every other native reader
 # already did); rg over *.mojo / *.py / tools / tests / checks found no other caller, and its manifest entry in
-# python/mojolearn/_surface_trees.py went in the same commit. Code recoverable at the parent of that commit. The
+# bindings/mojolearn/_surface_trees.py went in the same commit. Code recoverable at the parent of that commit. The
 # word's bits: bit 1 MOJOLEARN_TE_NATIVE_SPLITS, bit 2 the deleted MOJOLEARN_TE_ADA_SESSION (always 0), bit 4
 # MOJOLEARN_TE_ADA_SESSION_SHARE, bit 8 MOJOLEARN_KSHAP_FAST_BATCH, bit 16 MOJOLEARN_AGN_IDN_SYN_POOL (an IDENTICAL
 # build's switch; both in xtrees/agnostic_device.mojo), bit 32 MOJOLEARN_PSHAP_DELTA (FAST + Apple), bit 64

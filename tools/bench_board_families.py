@@ -1272,7 +1272,7 @@ def _gp_prep(ml, np, X, p):
     n, m = (1_000, 200) if X["X"].shape[0] < FP_DB else (20_000, 5_000)
     y = _fp_target(np, X)
     if p["kernel"] == "MinMaxKernel":
-        # float32 counts: the packed-bit reading is TanimotoKernel's alone (python/mojolearn/_gp_impl.py)
+        # float32 counts: the packed-bit reading is TanimotoKernel's alone (bindings/mojolearn/_gp_impl.py)
         Xc = X["X_counts"].astype(np.float32)
         return {"Xtr": Xc[:n], "Xte": Xc[n:n + m], "ytr": y[:n], "yte": y[n:n + m]}
     return {"Xtr": X["X"][:n], "Xte": X["X"][n:n + m], "ytr": y[:n], "yte": y[n:n + m]}

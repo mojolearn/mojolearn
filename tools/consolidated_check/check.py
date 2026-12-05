@@ -73,7 +73,7 @@ def now():
 
 def structural_exclusions(lanes):
     # Read the source manifest without importing GPU bindings or fitting models.
-    spec = importlib.util.spec_from_file_location("consolidated_host_surface", ROOT / "python/mojolearn/host_surface.py")
+    spec = importlib.util.spec_from_file_location("consolidated_host_surface", ROOT / "bindings/mojolearn/host_surface.py")
     surface = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(surface)
     return {lane: row["reason"] for lane, row in surface.lane_exposure(lanes, "cpu").items()

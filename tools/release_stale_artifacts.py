@@ -3,9 +3,9 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The macOS build's STALE-ARTIFACT PRE-FLIGHT (lane release-no-hands, 2026-11-04).
 
-python/pyproject.toml's package-data globs ship every `*.so` (and every merged index, every
-Linux-layout file) sitting in python/mojolearn/, so packaging/macos/build_release_wheel.sh stops on
-two refusals: an "unselected <tier> artifact" (:204-211) and "python/mojolearn holds extensions this
+bindings/pyproject.toml's package-data globs ship every `*.so` (and every merged index, every
+Linux-layout file) sitting in bindings/mojolearn/, so bindings/macos/build_release_wheel.sh stops on
+two refusals: an "unselected <tier> artifact" (:204-211) and "bindings/mojolearn holds extensions this
 build does not expect ... SHIP STALE" (the stray check after the build). At 0.8.65 three untracked
 files (`_mojolearn_native.so`, `_mojolearn_native_m1.so`, `identical/_mojolearn_scoped_gemm_probe.so`)
 each cost a full 75-minute macOS build before the error. tools/release.py runs this pre-flight in the
@@ -38,8 +38,8 @@ import shutil
 import subprocess
 import sys
 
-PKG = "python/mojolearn"
-#: package-data globs (python/pyproject.toml [tool.setuptools.package-data] mojolearn) that ship BUILT
+PKG = "bindings/mojolearn"
+#: package-data globs (bindings/pyproject.toml [tool.setuptools.package-data] mojolearn) that ship BUILT
 #: native files: an untracked file one of these matches goes into the wheel.
 SHIP_GLOBS = ("*.so", "identical/*.so", "host/*.so",
               "_mojolearn_merged.json", "identical/_mojolearn_merged.json", "host/_mojolearn_merged.json",

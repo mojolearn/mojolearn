@@ -34,9 +34,9 @@ equal to the planner's, and the re-plan read 0 missing. A profile that goes stal
 new image) is caught by `check-keys` after every rented prebuild, which
 exits non-zero on any key the box computed that the planner did not.
 
-WHICH BUILDS. Enumerated from the commit's own packaging/linux/build_sets.sh
+WHICH BUILDS. Enumerated from the commit's own bindings/linux/build_sets.sh
 (its tier_scripts function, evaluated in bash with the release's
-MOJOLEARN_PACKAGE_BYTE_LM=1) and python/mojolearn/host_surface.py
+MOJOLEARN_PACKAGE_BYTE_LM=1) and bindings/mojolearn/host_surface.py
 --wheel-families, so a new binding is planned the day it is merged.
 
 TARGETS AND WHO READS THEM (the partition is <device arch>/<image slug>):
@@ -162,7 +162,7 @@ def enumerate_builds(tree, tiers=TIERS):
     """[(tier, script)] exactly as the commit's build_sets.sh schedules them in
     a release (MOJOLEARN_PACKAGE_BYTE_LM=1, every tier)."""
     tree = Path(tree)
-    text = (tree / "packaging" / "linux" / "build_sets.sh").read_text()
+    text = (tree / "bindings" / "linux" / "build_sets.sh").read_text()
     lines = []
     for name in _ASSIGN:
         m = re.search(r'^%s="(?:\$\{MOJOLEARN_BUILD_SCRIPTS:-)?([^"}]*)\}?"' % name, text, re.M)
@@ -172,7 +172,7 @@ def enumerate_builds(tree, tiers=TIERS):
     m = re.search(r"^tier_scripts\(\) \{\n.*?^\}\n", text, re.M | re.S)
     if not m:
         raise SystemExit("prebuild: build_sets.sh has no tier_scripts(); the enumerator needs updating")
-    fams = subprocess.run([sys.executable, str(tree / "python" / "mojolearn" / "host_surface.py"),
+    fams = subprocess.run([sys.executable, str(tree / "bindings" / "mojolearn" / "host_surface.py"),
                            "--wheel-families"], capture_output=True, text=True, check=True).stdout.split()
     body = "\n".join(lines + ["PACKAGE_BYTE_LM=1", "HOST_FAMILIES=%s" % shlex.quote(" ".join(fams)), m.group(0),
                               'for t in %s; do echo "$t $(tier_scripts "$t")"; done' % " ".join(tiers)])
@@ -188,9 +188,9 @@ def enumerate_builds(tree, tiers=TIERS):
 def declared_output(tier, script):
     """build_sets.sh's declared_output, the one .so a build writes."""
     if script.endswith("_host.sh"):
-        return "python/mojolearn/host/_mojolearn_%s.so" % script[len("build_"):-len(".sh")]
+        return "bindings/mojolearn/host/_mojolearn_%s.so" % script[len("build_"):-len(".sh")]
     name = "_mojolearn" if script == "build.sh" else "_mojolearn_" + script[len("build_"):-len(".sh")]
-    d = "python/mojolearn" if tier == "fast" else "python/mojolearn/" + tier
+    d = "bindings/mojolearn" if tier == "fast" else "bindings/mojolearn/" + tier
     return "%s/%s.so" % (d, name)
 
 

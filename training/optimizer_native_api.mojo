@@ -166,7 +166,7 @@ def optimizer_native_dispatch[K: OptKernels](operation: Int, aa: Int, na: Int, p
             if not K.device_available():
                 if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
                     # The fast binary: the family's by-name sentence
-                    # (python/mojolearn/_backend.py `no_fast_kernels`).
+                    # (bindings/mojolearn/_backend.py `no_fast_kernels`).
                     raise Error("RuntimeError: this build has no fast kernels for training device arrays; "
                                 + "use numeric_mode='identical'")
                 raise Error("RuntimeError: this build has no training device arrays (identical GPU builds only)")

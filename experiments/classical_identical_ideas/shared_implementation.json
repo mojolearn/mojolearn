@@ -182,7 +182,7 @@
             "glm/estimator.mojo",
             "bindings/_mojolearn_estimators.mojo",
             "bindings/_mojolearn_estimators_host.mojo",
-            "python/mojolearn/linear_model.py",
+            "bindings/mojolearn/linear_model.py",
             "x_decomp/device.mojo"
           ],
           "source_gaps": [
@@ -282,7 +282,7 @@
             "x_prep/units.mojo",
             "bindings/_mojolearn_x_prep.mojo",
             "bindings/_mojolearn_x_prep_host.mojo",
-            "python/mojolearn/_expansion_prep.py",
+            "bindings/mojolearn/_expansion_prep.py",
             "experiments/classical_identical_ideas/metric_workloads.py"
           ],
           "source_gaps": [
@@ -706,7 +706,7 @@
             "tools/bench_board_algos.py:target-encoder"
           ],
           "source_paths": [
-            "python/mojolearn/_expansion_prep.py",
+            "bindings/mojolearn/_expansion_prep.py",
             "x_prep/prims.mojo",
             "x_prep/units.mojo",
             "bindings/_mojolearn_x_prep.mojo",
@@ -800,8 +800,8 @@
             "tools/bench_board_algos.py:chosen task=reg estimator via _est_factory; adapter classical_regression_report"
           ],
           "source_paths": [
-            "python/mojolearn/_expansion_metrics.py",
-            "python/mojolearn/_metrics_impl.py",
+            "bindings/mojolearn/_expansion_metrics.py",
+            "bindings/mojolearn/_metrics_impl.py",
             "x_metrics/regression.mojo",
             "x_metrics/plan.mojo",
             "x_metrics/units.mojo",
@@ -851,8 +851,8 @@
             "tools/bench_board_algos.py:chosen task=clf estimator via _est_factory; adapter classical_ranking_report"
           ],
           "source_paths": [
-            "python/mojolearn/_expansion_metrics.py",
-            "python/mojolearn/_metrics_impl.py",
+            "bindings/mojolearn/_expansion_metrics.py",
+            "bindings/mojolearn/_metrics_impl.py",
             "x_metrics/ranking.mojo",
             "x_metrics/plan.mojo",
             "x_metrics/units.mojo",
@@ -901,7 +901,7 @@
           "source_paths": [
             "resample/gather_fast.mojo",
             "resample/estimator.mojo",
-            "python/mojolearn/resample.py"
+            "bindings/mojolearn/resample.py"
           ],
           "source_gaps": [
             "Permutation/test/CV consumers not integrated. Bootstrap statistics already regenerate draws in incumbent (not relabeled new). Forest bootstrap belongs C45-C51 external TREES lane. Host keeps incumbent deterministic index consumer; no new host scheduling optimization."
@@ -1003,7 +1003,7 @@
           "source_paths": [
             "x_prep/prims.mojo",
             "x_prep/host/program.mojo",
-            "python/mojolearn/_expansion_prep.py",
+            "bindings/mojolearn/_expansion_prep.py",
             "bindings/_mojolearn_x_prep.mojo",
             "bindings/_mojolearn_x_prep_host.mojo"
           ],
@@ -1052,7 +1052,7 @@
             "core/classical_identical_controls/shared_controls.mojo",
             "bindings/_mojolearn_x_prep.mojo",
             "bindings/_mojolearn_x_prep_host.mojo",
-            "python/mojolearn/_expansion_prep.py",
+            "bindings/mojolearn/_expansion_prep.py",
             "experiments/classical_identical_ideas/metric_workloads.py"
           ],
           "source_gaps": [

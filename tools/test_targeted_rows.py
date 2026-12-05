@@ -138,7 +138,7 @@ class BoxPlan(unittest.TestCase):
 
 
 class LaneMap(unittest.TestCase):
-    PKG = Path(HERE).parent / "python" / "mojolearn"
+    PKG = Path(HERE).parent / "bindings" / "mojolearn"
 
     def test_call_maps_to_module_and_bindings(self):
         lazy = TR.lazy_names(self.PKG)

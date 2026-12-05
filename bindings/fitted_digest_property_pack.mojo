@@ -5,15 +5,15 @@
 # helpers, the explainers).
 #
 # `digest_` is ONE property on the shared estimator base
-# (python/mojolearn/_mode.py `CheckMixin.digest_`). A class read through
+# (bindings/mojolearn/_mode.py `CheckMixin.digest_`). A class read through
 # CPython's generic lookup runs the property, whose body is one native call. A
 # class with a connected public attribute plan reads it as a native property
-# recipe (python/mojolearn/_native_public_attributes.py, kind "fitted_digest").
+# recipe (bindings/mojolearn/_native_public_attributes.py, kind "fitted_digest").
 # The layouts above refuse every Python property: this file admits those two
 # property objects by identity and makes the same native call the recipe makes
 # (`classical_native_call(model, "fitted_digest", (), context)`, or with the
 # arguments ("training",) for `training_digest_`), through the
-# connection python/mojolearn/_digest_fields.py fills (held in `_mode._MODE_METADATA_CONTEXT`). No Python code of the
+# connection bindings/mojolearn/_digest_fields.py fills (held in `_mode._MODE_METADATA_CONTEXT`). No Python code of the
 # property runs here.
 #
 # Reached only where the lookup already found a data descriptor the class

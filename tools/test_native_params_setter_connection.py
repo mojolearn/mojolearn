@@ -9,13 +9,13 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from boundary_keys_plain import plain  # noqa: E402
-CONNECTOR = ROOT / 'python/mojolearn/_native_params_setter.py'
+CONNECTOR = ROOT / 'bindings/mojolearn/_native_params_setter.py'
 
 
 def _linear_source():
     """The linear classes' source as one module body: they are defined one module per algorithm
     (`_linear_common.py` and `_linear_<algorithm>.py`, lane py-algo-a) behind `_expansion_linear.py`."""
-    paths = sorted((ROOT / 'python/mojolearn').glob('_linear_*.py'))
+    paths = sorted((ROOT / 'bindings/mojolearn').glob('_linear_*.py'))
     return ast.Module(body=[node for path in paths for node in ast.parse(path.read_text()).body], type_ignores=[])
 
 
@@ -67,7 +67,7 @@ def test_selected_constructors_are_exact_native_field_assignment_schemas():
 
 
 def test_subset_matches_existing_native_constructor_plans_and_inheritance():
-    tree = ast.parse((ROOT / 'python/mojolearn/_native_msel_prep.py').read_text())
+    tree = ast.parse((ROOT / 'bindings/mojolearn/_native_msel_prep.py').read_text())
     loop = next(node for node in ast.walk(tree) if isinstance(node, ast.For)
                 and isinstance(node.target, ast.Tuple) and ast.unparse(node.target) == '(name, fit, classifier, weighted)')
     assert tuple(row[0] for row in ast.literal_eval(loop.iter)) == constants()['_CLASSES']
@@ -77,7 +77,7 @@ def test_subset_matches_existing_native_constructor_plans_and_inheritance():
         assert ast.unparse(cls.bases[0]) == 'NativeParamsSetter'
     # Remaining families keep the full rebuild type(self)(**values); since
     # 4fe4a53c9d it runs natively (_generic_reset) behind one set_params call.
-    mode = (ROOT / 'python/mojolearn/_mode.py').read_text()
+    mode = (ROOT / 'bindings/mojolearn/_mode.py').read_text()
     assert 'return _GENERIC_PARAMS(self, params, _GENERIC_PARAMS_CONTEXT)' in mode
     reset = (ROOT / 'bindings/full_reset_params_native_door.mojo').read_text()
     generic = reset.split('def _generic_reset(', 1)[1].split('\ndef ', 1)[0]
@@ -165,7 +165,7 @@ def test_setter_preserves_references_and_never_invokes_python_estimator_protocol
 
 
 def test_native_slots_setter_and_getter_connection_order_preserves_snapshots():
-    source = (ROOT / 'python/mojolearn/_families.py').read_text()  # the package's class connections
+    source = (ROOT / 'bindings/mojolearn/_families.py').read_text()  # the package's class connections
     calls = ('_connect_public_attributes(', '_connect_native_cv(',
              '_connect_params_setter(', '_connect_params_metadata_classes(')
     positions = [source.index(call) for call in calls]
@@ -187,8 +187,8 @@ def test_registered_native_inits_mirror_their_constructor_bodies():
     # argument tuple, in order (None for a literal None argument).
     seen = 0
     # the trees' native constructors are connected by the modules that define the classes (lane py-algo-a)
-    for path in ('python/mojolearn/ensemble.py', 'python/mojolearn/_trees_dart.py',
-                 'python/mojolearn/_trees_explainers.py'):
+    for path in ('bindings/mojolearn/ensemble.py', 'bindings/mojolearn/_trees_dart.py',
+                 'bindings/mojolearn/_trees_explainers.py'):
         tree = ast.parse((ROOT / path).read_text())
         names = {node.targets[0].id: node.value for node in tree.body
                  if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)}

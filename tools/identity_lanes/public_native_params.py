@@ -3,16 +3,16 @@
 # coverage-gap-lanes-20261025). Three entries of the tokenizer host binding
 # are installed at import, not called by name, so no static reach sees them:
 #   linear_constructor_native_call  the field-only __init__ of the linear models
-#                                   (python/mojolearn/_native_linear_constructors.py)
+#                                   (bindings/mojolearn/_native_linear_constructors.py)
 #   params_setter_native_call       their set_params, which also drops fitted state
-#                                   (python/mojolearn/_native_params_setter.py)
+#                                   (bindings/mojolearn/_native_params_setter.py)
 #   declared_params_native_call     the shallow set_params of the prep and decomp
-#                                   families (python/mojolearn/_native_declared_params.py)
+#                                   families (bindings/mojolearn/_native_declared_params.py)
 #   public_attribute_native_call    __getattribute__ of every connected class
-#                                   (python/mojolearn/_native_public_attributes.py)
+#                                   (bindings/mojolearn/_native_public_attributes.py)
 #   full_reset_params_native_call   set_params of the 90 field-only classes (KMeans, PCA,
 #                                   SVC, ...), which also clears the fit
-#                                   (python/mojolearn/_native_full_reset_params.py)
+#                                   (bindings/mojolearn/_native_full_reset_params.py)
 # The lane sets parameters through the public calls a user makes and digests
 # what they change: a dropped or reverted assignment moves the refit's outputs.
 # Sizes are correctness-check sizes, never product dispatch rules.
@@ -43,7 +43,7 @@ def _(ml, X, yc, yr, Xh=None):
     projection = ml.GaussianRandomProjection(n_components=3, random_state=1)
     projection.set_params(n_components=4, random_state=7)
     projected = projection.fit_transform(rows)
-    # The full-reset family (python/mojolearn/_native_full_reset_params.py,
+    # The full-reset family (bindings/mojolearn/_native_full_reset_params.py,
     # full_reset_params_native_call): set_params replaces the constructor
     # fields and clears the fit, so the refit runs on the new settings.
     km = ml.KMeans(n_clusters=3, n_init=1, max_iter=20, random_state=0)

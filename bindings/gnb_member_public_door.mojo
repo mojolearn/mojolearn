@@ -385,7 +385,7 @@ def _gnb_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
     var owner = member_held_object_keep(model, context, context, Python.tuple(route_pins, mode), plan, state,
         _mode_words(mode))
     # The array context the old door's ClsProg.get published through: the bridge's
-    # `_numpy_free_context()` (python/mojolearn/_native_prep_classify_bridge.py:54) holds
+    # `_numpy_free_context()` (bindings/mojolearn/_native_prep_classify_bridge.py:54) holds
     # array_class, array_storage_slots and modules and no ndarray key, so the views are
     # mojolearn Arrays as the old fields were.
     var oc = py_item(context, nk[].k_output_context)

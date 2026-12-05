@@ -116,7 +116,7 @@ def validate_receipt(receipt, *, sha, vendor, arch, arm, builders, environment, 
     inventory_path = receipt.parent / 'artifact-inventory.json'
     inventory = json.loads(inventory_path.read_bytes())
     actual_inventory = {str(p.relative_to(source)): digest(p)
-                        for p in (source / 'python/mojolearn').rglob('*.so')}
+                        for p in (source / 'bindings/mojolearn').rglob('*.so')}
     require(inventory and actual_inventory == inventory, 'complete artifact inventory differs')
     selected, all_paths = {}, set()
     for binding, row in modules.items():
@@ -125,7 +125,7 @@ def validate_receipt(receipt, *, sha, vendor, arch, arm, builders, environment, 
             require(row.get('status') == 'PASS' and row.get('rc') == 0
                     and row.get('import_smoke', {}).get('rc') == 0, 'module did not pass: ' + binding)
         module = {'base': '_mojolearn', 'base_host': '_mojolearn_core_host'}.get(binding, '_mojolearn_' + binding)
-        relative = Path('python/mojolearn') / ('host' if binding.endswith('_host') else 'identical') / (module + '.so')
+        relative = Path('bindings/mojolearn') / ('host' if binding.endswith('_host') else 'identical') / (module + '.so')
         artifact = source / relative
         require(Path(row['artifact']).absolute() == artifact.absolute(), 'artifact path differs: ' + binding)
         require(artifact.is_file() and not artifact.is_symlink() and artifact.resolve().is_relative_to(source.resolve()),
@@ -176,10 +176,10 @@ def validate_receipt(receipt, *, sha, vendor, arch, arm, builders, environment, 
                     rule = 'conservative-repository-v1'
                 selected[builder]['dependency_equivalence'] = dict(closure_sha256=after,
                     rule=rule, donor=donor, dependency_proof_sha256=prior['dependency_proof_sha256'])
-    helper = Path('python/mojolearn/.libs/libMojolearnMath.so')
+    helper = Path('bindings/mojolearn/.libs/libMojolearnMath.so')
     require((source / helper).is_file() and not (source / helper).is_symlink(), 'portable math helper absent or symlinked')
     all_paths.add(helper)
-    actual = {p.relative_to(source) for p in (source / 'python/mojolearn').rglob('*.so')}
+    actual = {p.relative_to(source) for p in (source / 'bindings/mojolearn').rglob('*.so')}
     require(actual == all_paths, 'unexpected or missing source .so artifacts')
     require(selected, 'receipt supplies no requested builders')
     return dict(receipt=str(receipt), receipt_sha256=hashlib.sha256(raw).hexdigest(),

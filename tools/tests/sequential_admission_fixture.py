@@ -32,7 +32,7 @@ import types
 import numpy as np
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-PACKAGE = ROOT / "python" / "mojolearn"
+PACKAGE = ROOT / "bindings" / "mojolearn"
 
 
 def _load_extension(full, path):

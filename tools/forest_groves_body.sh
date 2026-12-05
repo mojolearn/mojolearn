@@ -64,10 +64,10 @@ build_gpu() {
     # $1 tree, $2 label, $3 extra GPU defines (may be empty); rf and trees only
     _t=$1; _l=$2; _d=${3:-}
     cd "$_t" || return 1
-    rm -f python/mojolearn/identical/_mojolearn_rf.so python/mojolearn/identical/_mojolearn_trees.so
+    rm -f bindings/mojolearn/identical/_mojolearn_rf.so bindings/mojolearn/identical/_mojolearn_trees.so
     MOJOLEARN_EXTRA_DEFINES="$_d" step "${_l}_build_rf" bash bindings/build_rf.sh
     MOJOLEARN_EXTRA_DEFINES="$_d" step "${_l}_build_trees" bash bindings/build_trees.sh
-    sha256sum python/mojolearn/identical/*.so > "$OUT/${_l}_so_sha256.txt" 2>&1
+    sha256sum bindings/mojolearn/identical/*.so > "$OUT/${_l}_so_sha256.txt" 2>&1
 }
 
 build_full() {
@@ -80,12 +80,12 @@ build_full() {
     for fam in core forest rf trees metrics; do
         step "${_l}_host_$fam" sh bindings/build_host_family.sh "$fam"
     done
-    sha256sum python/mojolearn/identical/*.so python/mojolearn/host/*.so > "$OUT/${_l}_so_sha256.txt" 2>&1
+    sha256sum bindings/mojolearn/identical/*.so bindings/mojolearn/host/*.so > "$OUT/${_l}_so_sha256.txt" 2>&1
 }
 
 clone_tree() {
     # $1 src, $2 dst: source copy without the GPU binding dir, .pixi linked
-    rsync -a --exclude .pixi --exclude 'python/mojolearn/identical' --exclude 'python/mojolearn/host-*' "$1/" "$2/"
+    rsync -a --exclude .pixi --exclude 'bindings/mojolearn/identical' --exclude 'bindings/mojolearn/host-*' "$1/" "$2/"
     ln -sfn "$R/.pixi" "$2/.pixi"
 }
 
@@ -103,13 +103,13 @@ phase_setup() {
     cd "$R"
     for pair in "host-sabotage:-D MOJOLEARN_FOREST_HOST_SABOTAGE=1" "host-groves-sabotage:-D MOJOLEARN_FOREST_GROVES_SABOTAGE=1"; do
         dir=${pair%%:*}; def=${pair#*:}
-        mkdir -p "python/mojolearn/$dir"
+        mkdir -p "bindings/mojolearn/$dir"
         for fam in core rf trees metrics; do
-            cp "python/mojolearn/host/_mojolearn_${fam}_host.so" "python/mojolearn/$dir/"
+            cp "bindings/mojolearn/host/_mojolearn_${fam}_host.so" "bindings/mojolearn/$dir/"
         done
-        MOJOLEARN_FOREST_HOST_OUTDIR="python/mojolearn/$dir" MOJOLEARN_BUILD_EXTRA_DEFINES="$def" \
+        MOJOLEARN_FOREST_HOST_OUTDIR="bindings/mojolearn/$dir" MOJOLEARN_BUILD_EXTRA_DEFINES="$def" \
             step "sab_${dir}_forest" sh bindings/build_host_family.sh forest
-        sha256sum "python/mojolearn/$dir"/*.so > "$OUT/${dir}_so_sha256.txt"
+        sha256sum "bindings/mojolearn/$dir"/*.so > "$OUT/${dir}_so_sha256.txt"
     done
     # BEFORE: main at the base commit, shipped separately with its COMMIT file
     ln -sfn "$R/.pixi" "$B/.pixi"
@@ -118,11 +118,11 @@ phase_setup() {
     for pair in "$R:$R-cpu" "$B:$B-cpu"; do
         src=${pair%%:*}; dst=${pair##*:}
         clone_tree "$src" "$dst"
-        [ -d "$src/python/mojolearn/host-sabotage" ] && cp -r "$src/python/mojolearn/host-sabotage" "$src/python/mojolearn/host-groves-sabotage" "$dst/python/mojolearn/"
-        (cd "$dst" && PYTHONPATH=python pixi run python3 -c "import mojolearn; print('$dst vendor', mojolearn.vendor())") > "$OUT/cpu_probe_$(basename "$dst").log" 2>&1
+        [ -d "$src/bindings/mojolearn/host-sabotage" ] && cp -r "$src/bindings/mojolearn/host-sabotage" "$src/bindings/mojolearn/host-groves-sabotage" "$dst/bindings/mojolearn/"
+        (cd "$dst" && PYTHONPATH=bindings pixi run python3 -c "import mojolearn; print('$dst vendor', mojolearn.vendor())") > "$OUT/cpu_probe_$(basename "$dst").log" 2>&1
     done
-    (cd "$R" && PYTHONPATH=python pixi run python3 -c "import mojolearn; print('after import', mojolearn.vendor())") > "$OUT/after_import.log" 2>&1
-    (cd "$B" && PYTHONPATH=python pixi run python3 -c "import mojolearn; print('before import', mojolearn.vendor())") > "$OUT/before_import.log" 2>&1
+    (cd "$R" && PYTHONPATH=bindings pixi run python3 -c "import mojolearn; print('after import', mojolearn.vendor())") > "$OUT/after_import.log" 2>&1
+    (cd "$B" && PYTHONPATH=bindings pixi run python3 -c "import mojolearn; print('before import', mojolearn.vendor())") > "$OUT/before_import.log" 2>&1
     cat "$OUT"/cpu_probe_*.log "$OUT/after_import.log" "$OUT/before_import.log"
     : > "$OUT/setup.done"
 }
@@ -135,7 +135,7 @@ phase_setup_lite() {
     nvidia-smi --query-gpu=name,driver_version --format=csv,noheader > "$OUT/gpu.txt"
     lscpu | grep "Model name" >> "$OUT/gpu.txt"; nproc >> "$OUT/gpu.txt"
     build_full "$R" after
-    (cd "$R" && PYTHONPATH=python pixi run python3 -c "import mojolearn; print('after import', mojolearn.vendor())") > "$OUT/after_import.log" 2>&1
+    (cd "$R" && PYTHONPATH=bindings pixi run python3 -c "import mojolearn; print('after import', mojolearn.vendor())") > "$OUT/after_import.log" 2>&1
     cat "$OUT/after_import.log"
     : > "$OUT/setup_lite.done"
 }
@@ -146,9 +146,9 @@ phase_variants() {
         [ -n "$name" ] || continue
         dst="$R-v-$name"
         clone_tree "$R" "$dst"
-        mkdir -p "$dst/python/mojolearn/identical"
-        cp "$R"/python/mojolearn/identical/*.so "$dst/python/mojolearn/identical/"
-        ln -sfn "$R/python/mojolearn/host" "$dst/python/mojolearn/host"
+        mkdir -p "$dst/bindings/mojolearn/identical"
+        cp "$R"/bindings/mojolearn/identical/*.so "$dst/bindings/mojolearn/identical/"
+        ln -sfn "$R/bindings/mojolearn/host" "$dst/bindings/mojolearn/host"
         build_gpu "$dst" "v-$name" "$defs"
     done
     : > "$OUT/variants.done"
@@ -161,7 +161,7 @@ identity_column() {
     _skip=""
     case "$_l" in *-cuda) _skip="$SKIP_CUDA" ;; esac
     say "identity $_l in $_t skip=[$_skip]"
-    env MOJOLEARN_COMMIT="$_c" PYTHONPATH=python "$@" pixi run python3 tools/identity_break.py \
+    env MOJOLEARN_COMMIT="$_c" PYTHONPATH=bindings "$@" pixi run python3 tools/identity_break.py \
         --lanes "$LANES" --fixtures "$FIXTURES" --repeats 2 --vendor "$_l" --skip "$_skip" \
         --json "$OUT/identity/$_l.json" > "$OUT/identity/$_l.log" 2>&1
     _rc=$?
@@ -178,16 +178,16 @@ phase_identity() {
     ( identity_column "$B-cpu" before-cpu "$BC" MOJOLEARN_IDENTITY_HOST_INFER=1
       identity_column "$R-cpu" after-cpu "$AC" MOJOLEARN_IDENTITY_HOST_INFER=1
       identity_column "$R-cpu" sabotage-cpu "$AC" MOJOLEARN_IDENTITY_HOST_INFER=1 \
-          MOJOLEARN_HOST_DIR="$R-cpu/python/mojolearn/host-sabotage" MOJOLEARN_HOST_ALLOW_SABOTAGE=1 \
+          MOJOLEARN_HOST_DIR="$R-cpu/bindings/mojolearn/host-sabotage" MOJOLEARN_HOST_ALLOW_SABOTAGE=1 \
           MOJOLEARN_FOREST_HOST_ALLOW_SABOTAGE=1
       identity_column "$R-cpu" groves-sabotage-cpu "$AC" MOJOLEARN_IDENTITY_HOST_INFER=1 \
-          MOJOLEARN_HOST_DIR="$R-cpu/python/mojolearn/host-groves-sabotage" MOJOLEARN_HOST_ALLOW_SABOTAGE=1 \
+          MOJOLEARN_HOST_DIR="$R-cpu/bindings/mojolearn/host-groves-sabotage" MOJOLEARN_HOST_ALLOW_SABOTAGE=1 \
           MOJOLEARN_FOREST_HOST_ALLOW_SABOTAGE=1 ) &
     wait
     cd "$R"
     for pair in "before-cuda after-cuda" "before-cpu after-cpu" "after-cuda after-cpu" "after-cpu sabotage-cpu" "after-cpu groves-sabotage-cpu" "before-cuda before-cpu"; do
         set -- $pair
-        PYTHONPATH=python pixi run python3 tools/identity_break.py --diff "$OUT/identity/$1.json" "$OUT/identity/$2.json" \
+        PYTHONPATH=bindings pixi run python3 tools/identity_break.py --diff "$OUT/identity/$1.json" "$OUT/identity/$2.json" \
             > "$OUT/identity/diff.$1.vs.$2.txt" 2>&1
         say "diff $1 vs $2: $(tail -1 "$OUT/identity/diff.$1.vs.$2.txt")"
     done
@@ -199,16 +199,16 @@ phase_groves() {
     cd "$R"
     # the production host set, then the two sabotage sets, on every rf and et
     # lane's five fixtures; the GPU groves engine is the reference column
-    for pair in "production:$R/python/mojolearn/host" "sabotage:$R/python/mojolearn/host-sabotage" "groves-sabotage:$R/python/mojolearn/host-groves-sabotage"; do
+    for pair in "production:$R/bindings/mojolearn/host" "sabotage:$R/bindings/mojolearn/host-sabotage" "groves-sabotage:$R/bindings/mojolearn/host-groves-sabotage"; do
         label=${pair%%:*}; dir=${pair#*:}
-        step "groves_$label" env PYTHONPATH=python MOJOLEARN_HOST_DIR="$dir" MOJOLEARN_HOST_ALLOW_SABOTAGE=1 \
+        step "groves_$label" env PYTHONPATH=bindings MOJOLEARN_HOST_DIR="$dir" MOJOLEARN_HOST_ALLOW_SABOTAGE=1 \
             MOJOLEARN_FOREST_HOST_ALLOW_SABOTAGE=1 pixi run python3 tools/forest_groves_identity.py lanes \
             --fixtures "$FIXTURES" --json "$OUT/groves/$label.json"
         tail -3 "$OUT/groves_$label.log"
     done
     # HIGGS and Covtype sized models, saved once under $AB by the speed
     # prepare (or here when speed has not run), production set only
-    step groves_large env PYTHONPATH=python pixi run python3 tools/forest_groves_identity.py large \
+    step groves_large env PYTHONPATH=bindings pixi run python3 tools/forest_groves_identity.py large \
         --models-dir "$AB" --json "$OUT/groves/large.json"
     tail -3 "$OUT/groves_large.log"
     : > "$OUT/groves.done"
@@ -224,7 +224,7 @@ time_one() {
     _stem="$OUT/$SPEED_DIR/$(basename "$_m" .npz).$_p.$_l.$_i"
     # the host walks (16 threads) are single-call context, not the A/B
     _calls=8; case "$_p" in groves) ;; *) _calls=1 ;; esac
-    PYTHONPATH=python pixi run python3 tools/forest_groves_speed.py time \
+    PYTHONPATH=bindings pixi run python3 tools/forest_groves_speed.py time \
         --model "$_m" --x "$_x" --path "$_p" --rounds "$AB_ROUNDS" --calls "$_calls" --label "$_l" \
         --json "$_stem.json" --save-prediction "$OUT/$SPEED_DIR" > "$_stem.log" 2>&1
     tail -1 "$_stem.log"
@@ -234,14 +234,14 @@ phase_speed() {
     mkdir -p "$OUT/$SPEED_DIR"
     cd "$R"
     if [ ! -f "$AB/manifest.json" ]; then
-        step prepare env PYTHONPATH=python pixi run python3 tools/forest_groves_speed.py prepare --out "$AB" --models "${PREPARE_MODELS:-}"
+        step prepare env PYTHONPATH=bindings pixi run python3 tools/forest_groves_speed.py prepare --out "$AB" --models "${PREPARE_MODELS:-}"
         cp "$AB/manifest.json" "$OUT/$SPEED_DIR/manifest.json"
     fi
     # ARMS="label:tree ..." default: before, after and every variant built
     ARMS="${ARMS:-before:$B after:$R $(for d in "$R"-v-*; do [ -d "$d" ] && printf 'v-%s:%s ' "${d##*-v-}" "$d"; done)}"
     MODELS="${MODELS:-rf-higgs-100x16 et-higgs-100x16 rf-covtype-100x16 et-year-100x16 rf-higgs-500x16}"
     for model in $MODELS; do
-        x=$(PYTHONPATH=python pixi run python3 -c "import json;print(json.load(open('$AB/manifest.json'))['models']['$model']['x'])")
+        x=$(PYTHONPATH=bindings pixi run python3 -c "import json;print(json.load(open('$AB/manifest.json'))['models']['$model']['x'])")
         [ -f "$AB/$model.npz" ] || { say "no $AB/$model.npz"; continue; }
         for i in 1 2; do
             for arm in $ARMS; do
@@ -259,13 +259,13 @@ phase_speed() {
     # the stage profile, one process per model, AFTER's profile variant
     if [ -d "$R-v-profile" ]; then
         for model in $MODELS; do
-            x=$(PYTHONPATH=python pixi run python3 -c "import json;print(json.load(open('$AB/manifest.json'))['models']['$model']['x'])")
+            x=$(PYTHONPATH=bindings pixi run python3 -c "import json;print(json.load(open('$AB/manifest.json'))['models']['$model']['x'])")
             [ -f "$AB/$model.npz" ] || continue
             say "$(time_one "$R-v-profile" v-profile "$AB/$model.npz" "$AB/$x" groves 1)"
         done
     fi
     cd "$R"
-    PYTHONPATH=python pixi run python3 tools/forest_groves_speed.py summarize "$OUT/$SPEED_DIR/*.*.*.*.json" \
+    PYTHONPATH=bindings pixi run python3 tools/forest_groves_speed.py summarize "$OUT/$SPEED_DIR/*.*.*.*.json" \
         --out "$OUT/$SPEED_DIR/summary.json" > "$OUT/$SPEED_DIR/summary.txt" 2>&1
     tail -40 "$OUT/$SPEED_DIR/summary.txt"
     : > "$OUT/$SPEED_DIR.done"
@@ -312,26 +312,26 @@ phase_final() {
     identity_column "$R" after2-cuda "$AC" MOJOLEARN_IDENTITY_HOST_INFER=0
     for pair in "before-cuda after2-cuda" "after2-cuda after-cpu"; do
         set -- $pair
-        PYTHONPATH=python pixi run python3 tools/identity_break.py --diff "$OUT/identity/$1.json" "$OUT/identity/$2.json" \
+        PYTHONPATH=bindings pixi run python3 tools/identity_break.py --diff "$OUT/identity/$1.json" "$OUT/identity/$2.json" \
             > "$OUT/identity/diff.$1.vs.$2.txt" 2>&1
         say "diff $1 vs $2: $(grep '^summary' "$OUT/identity/diff.$1.vs.$2.txt" | tr '\n' ' ')"
     done
-    step groves2_production env PYTHONPATH=python pixi run python3 tools/forest_groves_identity.py lanes \
+    step groves2_production env PYTHONPATH=bindings pixi run python3 tools/forest_groves_identity.py lanes \
         --fixtures "$FIXTURES" --json "$OUT/groves/production2.json"
     tail -1 "$OUT/groves2_production.log"
-    step groves2_large env PYTHONPATH=python pixi run python3 tools/forest_groves_identity.py large \
+    step groves2_large env PYTHONPATH=bindings pixi run python3 tools/forest_groves_identity.py large \
         --models-dir "$AB" --json "$OUT/groves/large2.json"
     tail -1 "$OUT/groves2_large.log"
     MODELS="${MODELS:-rf-higgs-100x16 et-higgs-100x16 rf-covtype-100x16 et-year-100x16 rf-higgs-500x16}"
     for model in $MODELS; do
-        x=$(PYTHONPATH=python pixi run python3 -c "import json;print(json.load(open('$AB/manifest.json'))['models']['$model']['x'])")
+        x=$(PYTHONPATH=bindings pixi run python3 -c "import json;print(json.load(open('$AB/manifest.json'))['models']['$model']['x'])")
         for i in 1 2; do
             [ -f "$OUT/$SPEED_DIR/$model.groves.before.$i.json" ] || say "$(time_one "$B" before "$AB/$model.npz" "$AB/$x" groves "$i")"
             say "$(time_one "$R" after2 "$AB/$model.npz" "$AB/$x" groves "$i")"
         done
     done
     cd "$R"
-    PYTHONPATH=python pixi run python3 tools/forest_groves_speed.py summarize "$OUT/$SPEED_DIR/*.*.*.*.json" \
+    PYTHONPATH=bindings pixi run python3 tools/forest_groves_speed.py summarize "$OUT/$SPEED_DIR/*.*.*.*.json" \
         --out "$OUT/$SPEED_DIR/summary.json" > "$OUT/$SPEED_DIR/summary.txt" 2>&1
     : > "$OUT/final.done"
 }

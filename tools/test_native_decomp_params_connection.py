@@ -3,13 +3,13 @@ import ast
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / 'python/mojolearn/_decomp_common.py'
+SOURCE = ROOT / 'bindings/mojolearn/_decomp_common.py'
 # The decomposition classes live one module per native owner over `_decomp_common`
 # (lane py-algo-b3); the door `_expansion_decomp` keeps the public `__all__`.
-DOOR = ROOT / 'python/mojolearn/_expansion_decomp.py'
-CLASS_SOURCES = tuple(ROOT / f'python/mojolearn/_decomp_{name}.py'
+DOOR = ROOT / 'bindings/mojolearn/_expansion_decomp.py'
+CLASS_SOURCES = tuple(ROOT / f'bindings/mojolearn/_decomp_{name}.py'
                       for name in ('common', 'ipca', 'owner', 'pls', 'dl', 'manifold', 'mcd', 'als'))
-RUNTIME_TEST = ROOT / 'python/mojolearn/tests/test_native_decomp_params.py'
+RUNTIME_TEST = ROOT / 'bindings/mojolearn/tests/test_native_decomp_params.py'
 
 
 def getter():
@@ -22,7 +22,7 @@ def test_public_getter_delegates_once_to_existing_native_schema():
     body = getter().body[1:]
     assert len(body) == 1 and isinstance(body[0], ast.Return)
     assert ast.unparse(body[0].value) == '_PARAMS_METADATA(self, False, _PARAMS_METADATA_CONTEXT)'
-    schema = (ROOT / 'python/mojolearn/_native_params_metadata.py').read_text()
+    schema = (ROOT / 'bindings/mojolearn/_native_params_metadata.py').read_text()
     # 26f25577dd: the schemas are one table of (module, class, kind, recurse) rows joined as modules load
     assert "('_decomp_common', '_Base', 'declared', False)," in schema
 

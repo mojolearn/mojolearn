@@ -35,7 +35,7 @@ import sys
 import urllib.error
 import urllib.request
 
-#: The projects of the split Linux release (python/mojolearn/gpu_plugins.py,
+#: The projects of the split Linux release (bindings/mojolearn/gpu_plugins.py,
 #: spelled here because this file ships to the box without the package).
 CORE = "mojolearn-core"
 META = "mojolearn"

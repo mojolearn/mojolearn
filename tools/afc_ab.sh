@@ -52,7 +52,7 @@ for r in $(seq 1 $REPS); do
   for a in $arms; do
     E=$EA; [ $a = B ] && E=$EB; [ "$E" = - ] && E=
     d=$OUT/$a-$r; rm -rf $d; mkdir -p $d
-    env $E MOJOLEARN_BENCH_INSTALLED=0 PYTHONPATH=$PWD/python \
+    env $E MOJOLEARN_BENCH_INSTALLED=0 PYTHONPATH=$PWD/bindings \
       $VP $DRV race --lane $LANE --dataset $DS --data $DATA --arms ${AFC_ARM:-ours-fast} \
       --rounds $ROUNDS --out $d/res --work $d/work $XARGS > $d/race.txt 2>&1
     rm -rf $d/work

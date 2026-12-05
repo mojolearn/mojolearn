@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# DARTRegressor / DARTClassifier constructors (python/mojolearn/_expansion_trees.py):
+# DARTRegressor / DARTClassifier constructors (bindings/mojolearn/_expansion_trees.py):
 # the public __init__ is one call here (`trees_dart_construct`). The argument
 # checks, their order and wording, the stored parameters and the seed checks
 # are the former Python `_DARTBase.__init__` and `_trees_seed`.

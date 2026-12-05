@@ -68,7 +68,7 @@ from signal.sig_decide import (
 from core.d64_words import dv
 from bindings.py_error_raise import native_error_raise, ERR_IMPORT, ERR_INDEX, ERR_NOT_IMPLEMENTED, ERR_RUNTIME, ERR_TYPE
 
-# The operation codes python/mojolearn/signal.py passes (literals there, in this order).
+# The operation codes bindings/mojolearn/signal.py passes (literals there, in this order).
 comptime SIG_DOOR_LFILTER = 1
 comptime SIG_DOOR_SOSFILT = 2
 comptime SIG_DOOR_FILTFILT = 3
@@ -100,7 +100,7 @@ comptime SIG_DOOR_BOCPD = 28
 comptime SIG_DOOR_WP_LEVEL = 29
 comptime SIG_DOOR_WP_MISSING = 30
 
-#: The binding name the image of a call is selected under (python/mojolearn/signal.py connects it at import).
+#: The binding name the image of a call is selected under (bindings/mojolearn/signal.py connects it at import).
 comptime _SIG_BINDING = "_mojolearn_x_signal"
 #: This image's numeric mode, as `_selected_mode` names it.
 comptime _OWN_MODE = "identical" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "fast"

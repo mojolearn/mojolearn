@@ -65,7 +65,7 @@ def main():
     records = {}
     for arm in ('A', 'B'):
         package = args.output / arm / 'package' / 'mojolearn'
-        shutil.copytree(ROOT / 'python/mojolearn', package, ignore=shutil.ignore_patterns('*.so', '__pycache__'))
+        shutil.copytree(ROOT / 'bindings/mojolearn', package, ignore=shutil.ignore_patterns('*.so', '__pycache__'))
         # Only enumerated FAST prerequisites and the sole IDENTICAL core
         # input-transport helper may enter this isolated package.
         prerequisites = manifest['dependencies']

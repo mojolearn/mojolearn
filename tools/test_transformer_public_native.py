@@ -3,7 +3,7 @@ import ast
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "python/mojolearn/_transformer_impl.py"
+SOURCE = ROOT / "bindings/mojolearn/_transformer_impl.py"
 NATIVE = (ROOT / "bindings/transformer_public_native_door.mojo").read_text()
 
 

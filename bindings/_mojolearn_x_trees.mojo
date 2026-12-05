@@ -56,7 +56,7 @@ def build__mojolearn_x_trees() -> PythonObject:
         register(m)
         # Native publication of the same glue runs (core/trees_entry_table.mojo);
         # the Python entries above remain for the unconverted Python callers
-        # (python/mojolearn/_expansion_trees.py) and the boundary tests.
+        # (bindings/mojolearn/_expansion_trees.py) and the boundary tests.
         publish_x_trees_glue(COMPILED_VENDOR)
         m.def_function[x_trees_glue_unkeyed_binding]("x_trees_glue_unkeyed")
         m.def_function[entry_numeric_mode]("x_trees_numeric_mode")

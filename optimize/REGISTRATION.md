@@ -12,8 +12,8 @@ make; each is exact. Release family name: `optimize`. Bindings: `_mojolearn_x_op
 | `bindings/optimize_binding_host_door.mojo` | `bindings/_mojolearn_x_optimize_host.mojo` | `bindings/build_host_family.sh x_optimize` |
 | `bindings/optimize_build_x.sh` | `bindings/build_x_optimize.sh` | its lock re-exec names that path |
 | `bindings/optimize_build_x_host.sh` | `bindings/build_x_optimize_host.sh` | the host shim convention |
-| `python/mojolearn/_optimize_surface.py` | `python/mojolearn/_surface_optimize.py` | host_surface reads `_surface_<lane>.py` |
-| `python/mojolearn/_optimize_expansion.py` | `python/mojolearn/_expansion_optimize.py` | the expansion-door convention |
+| `bindings/mojolearn/_optimize_surface.py` | `bindings/mojolearn/_surface_optimize.py` | host_surface reads `_surface_<lane>.py` |
+| `bindings/mojolearn/_optimize_expansion.py` | `bindings/mojolearn/_expansion_optimize.py` | the expansion-door convention |
 
 (The binding files carry `_door` names in the lane only because the push hook `tools/python_free_dirs.sh` refuses a
 non-boundary file under `bindings/` that imports Python.) After the renames:
@@ -42,12 +42,12 @@ the per-binding build (`tools/merged_bindings.py entry`) writes `build/entry/ent
 
 ## 5. Python registries
 
-- `python/mojolearn/host_surface.py` `EXPANSION_LANES`: append
+- `bindings/mojolearn/host_surface.py` `EXPANSION_LANES`: append
   `# lane nf-lpqp (2026-12-01): mojolearn.optimize (_surface_optimize.py)` / `"optimize",`
-- `python/mojolearn/__init__.py` `_LAZY_NAMES`: `"optimize": None,` (with the comment
+- `bindings/mojolearn/__init__.py` `_LAZY_NAMES`: `"optimize": None,` (with the comment
   `# lane nf-lpqp (2026-12-01): quadratic and linear programs and the minimizers (mojolearn.optimize)`), and
   `"optimize"` in `__all__` beside `"image"`.
-- `python/mojolearn/_host_routes.py`: regenerate (it gains `_mojolearn_x_optimize` in `EXPANSION_GPU_BINDINGS`
+- `bindings/mojolearn/_host_routes.py`: regenerate (it gains `_mojolearn_x_optimize` in `EXPANSION_GPU_BINDINGS`
   'all' and 'classical', and `'_mojolearn_x_optimize': '_mojolearn_x_optimize_host'` in `ROUTED_MODULES` and
   `INFERENCE_ROUTES`), by the tool that writes it from the surface fragments.
 - `SUPPORT_MATRIX.md` row (regenerated from the fragment):
@@ -90,7 +90,7 @@ def main() raises:
     run_checks()
 ```
 
-- Python boundary tests: `python/mojolearn/tests/test_optimize_boundary.py` (created).
+- Python boundary tests: `bindings/mojolearn/tests/test_optimize_boundary.py` (created).
 
 ## 7. Docs
 
@@ -138,7 +138,7 @@ coverage-optimize-obj-least-squares	optimize/sabotage/obj_least_squares.patch	bu
 coverage-optimize-obj-logistic	optimize/sabotage/obj_logistic.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	fn-optimize-minimize	optimize/objective_body.mojo opt_objective's logistic gradient reads 0.999 y: part logistic moves on both sides.
 ```
 
-### python/mojolearn/_digest_rows_optimize.py (created)
+### bindings/mojolearn/_digest_rows_optimize.py (created)
 
 `QPResult` and `QPInfo` derive from `_mode.CheckMixin` and so have `digest_` / `training_digest_`; their rows are in
 the new `_digest_rows_optimize.py`, imported by `optimize.py`. The release python rule `_digest_rows_*.py -> shared`
@@ -174,7 +174,7 @@ coverage-optimize-simplex-host-cpu	optimize/sabotage/simplex_host_cpu.patch	buil
 The two rows `coverage-optimize-simplex-pivot` and `coverage-optimize-simplex-phase1` of the coverage round above
 were re-cut onto optimize/simplex_body.mojo (both bindings, cpu+gpu).
 
-`python/mojolearn/_surface_optimize.py` `host_modules` now names optimize/simplex_body.mojo, core/d64_words.mojo and
+`bindings/mojolearn/_surface_optimize.py` `host_modules` now names optimize/simplex_body.mojo, core/d64_words.mojo and
 core/soft_f64.mojo in place of optimize/host/simplex_host.mojo: rerun the generated host-surface and family-closure
 files (`tools/release_families.py derive --write`, the host-surface generator) so the x_optimize family closure
 includes core/d64_words.mojo and core/soft_f64.mojo.

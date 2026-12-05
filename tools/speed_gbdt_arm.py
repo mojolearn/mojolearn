@@ -2592,7 +2592,7 @@ def _blocking(name):
 
 # ---- Pre-binned input (smoke-fixes r13) --------------------------------------
 
-#: ours' border-search sample, its GradientBoosting default (python/mojolearn/ensemble.py:1180,
+#: ours' border-search sample, its GradientBoosting default (bindings/mojolearn/ensemble.py:1180,
 #: CatBoost's MaxSubsetSizeForBuildBorders, data_processing_options.cpp:37)
 BORDER_SAMPLE_ROWS = 200000
 #: the input_binning record both arms of an XGBoost pairing read back (tools/board_pairing.py)
@@ -3753,7 +3753,7 @@ def cuml_iforest_arm(cfg, data):
 
     DEVIATION 1837, AND IT IS A DISAGREEMENT WITH THE BRIEF. The brief for
     this file states that cuML has no IsolationForest. Our own implementation says
-    otherwise: `python/mojolearn/_iforest_impl.py` cites
+    otherwise: `bindings/mojolearn/_iforest_impl.py` cites
     `isolation_forest.pyx:663-702` for cuML's `max_samples` resolution, and
     `isolation_forest/` is described throughout as an implementation of cuML's. Both
     cannot be right, and the cheap way to settle it is to try the import on

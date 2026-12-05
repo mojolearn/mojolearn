@@ -104,7 +104,7 @@ def tsa_hw_class(model: PythonObject, context: PythonObject) raises -> Bool:
     var cls = py_type(model)
     if cls is py_item(context, nk[].k_hw_class):
         return False
-    # The module that declares HostExponentialSmoothing (python/mojolearn/_host_series.py; lane
+    # The module that declares HostExponentialSmoothing (bindings/mojolearn/_host_series.py; lane
     # host-glue-finish-1: it was read from the fields of `mojolearn._classical_host`, where the
     # series module also enters it). The same lookup, of the owning module.
     var module = py_get(py_item(context, nk[].k_modules), "mojolearn._host_series")

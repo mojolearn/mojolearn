@@ -2,8 +2,8 @@
 # Publisher. No API token exists anywhere in this repository and none should.
 #
 # REWRITTEN 2026-08-20. This file was a verbatim copy of mojotrees' and could
-# never have run here: it globbed `python/dist/mojotrees-*.whl`, called
-# `packaging/macos/build_release_wheel.sh` before that script existed, and ran
+# never have run here: it globbed `bindings/dist/mojotrees-*.whl`, called
+# `bindings/macos/build_release_wheel.sh` before that script existed, and ran
 # on `[self-hosted, macos, arm64, metal]` while this repository has zero
 # registered runners. Its header also stated "The environments exist", which
 # was true of mojotrees and false here -- `testpypi` and `pypi` were created
@@ -23,7 +23,7 @@
 #
 # TestPyPI 0.1.0a2 was that wheel. It passed every gate, published, installed
 # cleanly from the index, and died on the first fit with "Failed to create
-# Metal function". packaging/macos/check_gpu_embedded.py now refuses such a
+# Metal function". bindings/macos/check_gpu_embedded.py now refuses such a
 # build, but refusing is not producing: a release needs a machine with a real
 # Apple GPU.
 #
@@ -37,7 +37,7 @@
 # cost of shipping a wheel that works.
 #
 # ONE WHEEL, NOT ONE PER INTERPRETER. The extension links no libpython, so
-# the wheel carries the `py3` tag (python/setup.py) and one artifact serves
+# the wheel carries the `py3` tag (bindings/setup.py) and one artifact serves
 # python 3.10 through 3.14; the job below verifies that claim by installing
 # and running it under each of the five. An earlier sibling workflow,
 # release-macos.yml, built a cp310..cp314 matrix against a per-interpreter
@@ -56,7 +56,7 @@
 # `pull_request`: a pull request must never reach a job holding
 # `id-token: write`.
 
-# GPU projects come from python/mojolearn/gpu_plugins.py. On Linux (2026-10-20)
+# GPU projects come from bindings/mojolearn/gpu_plugins.py. On Linux (2026-10-20)
 # mojolearn-core requires no vendor, each vendor requires mojolearn-core, and
 # the file-free Linux `mojolearn` requires the core and both vendors.
 # Publish mojolearn-core FIRST (environment pypi-core / testpypi-core), native
@@ -211,7 +211,7 @@ jobs:
       # Apple release budget of five cores, about 5 GB (2026-09-21). From the
       # 0.8.13 cold build's measured per-extension times this is about 15
       # minutes; 2 x 2 would be about 25 and one at a time was 44
-      # (packaging/macos/build_release_wheel.sh has the measurement).
+      # (bindings/macos/build_release_wheel.sh has the measurement).
       MOJOLEARN_BUILD_JOBS: '4'
       MOJOLEARN_COMPILE_JOBS: '1'
       MOJOLEARN_CPU_THREADS: '1'
@@ -265,20 +265,20 @@ jobs:
           echo "macOS: $(sw_vers -productVersion)"
           xcodebuild -version 2>/dev/null || echo "xcodebuild: absent"
 
-      # The version is stated in two files on purpose (python/pyproject.toml
+      # The version is stated in two files on purpose (bindings/pyproject.toml
       # says so) and a release where they disagree ships a wheel whose
       # filename and `__version__` differ. If HEAD is already tagged, the tag
       # must be that version; tagging after publishing is also allowed, which
       # is why an untagged HEAD is not an error here.
       - name: Version agreement; CITATION.cff carries no version
         run: |
-          python3 packaging/wheel_ci.py versions .
-          v_toml=$(sed -n 's/^version = "\(.*\)"$/\1/p' python/pyproject.toml | head -1)
-          v_py=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' python/mojolearn/_version.py | head -1)
+          python3 bindings/wheel_ci.py versions .
+          v_toml=$(sed -n 's/^version = "\(.*\)"$/\1/p' bindings/pyproject.toml | head -1)
+          v_py=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' bindings/mojolearn/_version.py | head -1)
           echo "pyproject.toml: $v_toml"
           echo "_version.py:    $v_py"
           test -n "$v_toml" && test "$v_toml" = "$v_py" || {
-            echo "::error::python/pyproject.toml and python/mojolearn/_version.py disagree"
+            echo "::error::bindings/pyproject.toml and bindings/mojolearn/_version.py disagree"
             exit 1
           }
           if tag=$(git describe --exact-match --tags HEAD 2>/dev/null); then
@@ -360,7 +360,7 @@ jobs:
           set -o pipefail
           export MOJOLEARN_BINCACHE_DIR="$HOME/.mojolearn-bincache/macos-release"
           export MOJOLEARN_BINCACHE_OUT="${RUNNER_TEMP:-/tmp}/bincache"
-          ./packaging/macos/build_release_wheel.sh 2>&1 | tee build.log
+          ./bindings/macos/build_release_wheel.sh 2>&1 | tee build.log
           echo "== compile cache: $(grep -c $'\thit\t' "$MOJOLEARN_BINCACHE_OUT/provenance.tsv" || true) reused, $(grep -vc $'\thit\t' "$MOJOLEARN_BINCACHE_OUT/provenance.tsv" || true) compiled"
           cat "$MOJOLEARN_BINCACHE_OUT/provenance.tsv" || true
 
@@ -382,7 +382,7 @@ jobs:
       - name: Qualify installed UMAP fit, transform and held-out quality
         run: |
           set -eu
-          set -- python/dist/mojolearn-*.whl
+          set -- bindings/dist/mojolearn-*.whl
           test "$#" -eq 1
           test -f "$1"
           wheel="$1"
@@ -390,7 +390,7 @@ jobs:
           if [ -n "${MOJOLEARN_QUALIFICATION_WHEELHOUSE:-}" ]; then
             set -- --wheelhouse "$MOJOLEARN_QUALIFICATION_WHEELHOUSE"
           fi
-          version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' python/mojolearn/_version.py)
+          version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' bindings/mojolearn/_version.py)
           python3 tools/qualify_umap_wheel.py "$wheel" "$@" \
             --source-root "$GITHUB_WORKSPACE" --expected-version "$version" \
             --output "$RUNNER_TEMP/umap-qualification-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
@@ -407,7 +407,7 @@ jobs:
       - name: Qualify the installed verifier and portable CPU models
         run: |
           set -eu
-          set -- python/dist/mojolearn-*.whl
+          set -- bindings/dist/mojolearn-*.whl
           test "$#" -eq 1
           wheel="$1"
           set --
@@ -428,9 +428,9 @@ jobs:
           retention-days: 30
 
       # THE LINUX WHEEL IS NOT BUILT HERE AND CANNOT BE. It is compiled on a
-      # rented CUDA box and a rented HIP box (`packaging/linux/leg.sh`),
-      # packed on the Mac by `packaging/linux/pack_wheel.py`, and retagged by
-      # `auditwheel` in docker (`packaging/linux/audit.sh`). All of that
+      # rented CUDA box and a rented HIP box (`bindings/linux/leg.sh`),
+      # packed on the Mac by `bindings/linux/pack_wheel.py`, and retagged by
+      # `auditwheel` in docker (`bindings/linux/audit.sh`). All of that
       # happens BEFORE a release is dispatched, and none of it can happen
       # inside this job.
       #
@@ -481,7 +481,7 @@ jobs:
             echo "payloads=[]" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          v_toml=$(sed -n 's/^version = "\(.*\)"$/\1/p' python/pyproject.toml | head -1)
+          v_toml=$(sed -n 's/^version = "\(.*\)"$/\1/p' bindings/pyproject.toml | head -1)
           python3 tools/gpu_release_projects.py "$DIR" --version "$v_toml" --require-complete --github-output
           staged=""
           for WHL in "$DIR"/*.whl; do
@@ -492,7 +492,7 @@ jobs:
             test "$want" = "$got" || { echo "::error::$base digest $got, sidecar says $want"; exit 1; }
             case "$base" in
               *-manylinux_*_x86_64.whl) ;;
-              *) echo "::error::$base carries no manylinux tag; packaging/linux/audit.sh has not run on it"; exit 1 ;;
+              *) echo "::error::$base carries no manylinux tag; bindings/linux/audit.sh has not run on it"; exit 1 ;;
             esac
             staged="$staged $base"
           done
@@ -548,7 +548,7 @@ jobs:
             echo "::warning::no NVIDIA/AMD qualification staged for$staged; admitting it on the CPU column and the Apple pass"
           fi
           for base in $staged; do
-            cp "$DIR/$base" python/dist/
+            cp "$DIR/$base" bindings/dist/
             echo "admitted $base ($(shasum -a 256 "$DIR/$base" | cut -d' ' -f1))"
           done
           echo "staged=$(echo $staged)" >> "$GITHUB_OUTPUT"
@@ -561,10 +561,10 @@ jobs:
 
       # 1. THE LINUX ISA BASELINE, ON THE WHEEL.
       #
-      # `packaging/linux/isa_baseline_linux.py` exists because 0.3.0's Linux
+      # `bindings/linux/isa_baseline_linux.py` exists because 0.3.0's Linux
       # wheel carried unconditional AVX-512 and died with SIGILL inside
       # `cluster::estimator::kmeans_fit` on every host without it. It is
-      # invoked in exactly ONE place: `packaging/linux/build_sets.sh`, on the
+      # invoked in exactly ONE place: `bindings/linux/build_sets.sh`, on the
       # rented box, against the set directory. Nothing between that box and
       # PyPI looks again -- not pack_wheel.py, not audit.sh, not the
       # admission step above, which checks the digest, the version, the
@@ -586,11 +586,11 @@ jobs:
           # extracted into the one tree, so the same gate reads the same bytes.
           for base in $STAGED; do
             python3 -c 'import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' \
-              "python/dist/$base" "${RUNNER_TEMP:-/tmp}/isa"
+              "bindings/dist/$base" "${RUNNER_TEMP:-/tmp}/isa"
           done
           docker run --rm --cpus 1 --platform linux/amd64 \
             -v "${RUNNER_TEMP:-/tmp}/isa:/w:ro" \
-            -v "$PWD/packaging/linux:/g:ro" \
+            -v "$PWD/bindings/linux:/g:ro" \
             "${MOJOLEARN_AUDIT_IMAGE:-quay.io/pypa/manylinux_2_28_x86_64}" \
             python3 /g/isa_baseline_linux.py /w/mojolearn
 
@@ -604,24 +604,24 @@ jobs:
       - name: Nothing ships in the wheel that nothing imports
         run: |
           set -euo pipefail
-          WHL=$(ls python/dist/mojolearn-*-macosx_*.whl)
+          WHL=$(ls bindings/dist/mojolearn-*-macosx_*.whl)
           rm -rf "${RUNNER_TEMP:-/tmp}/inv" && mkdir -p "${RUNNER_TEMP:-/tmp}/inv"
           python3 -c 'import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' \
             "$WHL" "${RUNNER_TEMP:-/tmp}/inv"
-          python3 packaging/wheel_ci.py inventory \
+          python3 bindings/wheel_ci.py inventory \
             "${RUNNER_TEMP:-/tmp}/inv/mojolearn" \
             "${RUNNER_TEMP:-/tmp}/inv/mojolearn_diagnostics.py"
-          python3 packaging/wheel_ci.py versions .
+          python3 bindings/wheel_ci.py versions .
       - name: Metadata check
-        run: pixi run -e pkg twine check python/dist/*.whl
+        run: pixi run -e pkg twine check bindings/dist/*.whl
 
       - name: Verify qualified UMAP artifact before recording upload digests
         run: |
           set -euo pipefail
-          set -- python/dist/mojolearn-*-macosx_*.whl
+          set -- bindings/dist/mojolearn-*-macosx_*.whl
           test "$#" -eq 1
           test -f "$1"
-          version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' python/mojolearn/_version.py)
+          version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' bindings/mojolearn/_version.py)
           python3 tools/verify_umap_qualification.py "$1" \
             --results "$RUNNER_TEMP/umap-qualification-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/results.json" \
             --source-root "$GITHUB_WORKSPACE" --expected-version "$version"
@@ -632,11 +632,11 @@ jobs:
         id: digest
         run: |
           set -euo pipefail
-          WHEEL=$(ls python/dist/mojolearn-*-macosx_*.whl)
+          WHEEL=$(ls bindings/dist/mojolearn-*-macosx_*.whl)
           echo "wheel_name=$(basename "$WHEEL")" >> "$GITHUB_OUTPUT"
           echo "wheel_sha256=$(shasum -a 256 "$WHEEL" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           # macOS first, then anything else, so the manifest's order is fixed.
-          ( cd python/dist && shasum -a 256 mojolearn-*-macosx_*.whl
+          ( cd bindings/dist && shasum -a 256 mojolearn-*-macosx_*.whl
             { ls -1 mojolearn-*.whl mojolearn_*.whl 2>/dev/null | grep -v -- '-macosx_' || true; } | while read -r w; do
               shasum -a 256 "$w"; done ) > manifest.txt
           cat manifest.txt
@@ -651,7 +651,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: mojolearn-wheel
-          path: python/dist/*.whl
+          path: bindings/dist/*.whl
           if-no-files-found: error
 
       - name: Say plainly what was not verified
@@ -755,7 +755,7 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/math-audit"
           "$RUNNER_TEMP/math-audit/bin/pip" install --disable-pip-version-check --only-binary=:all: lief==1.0.0
-          "$RUNNER_TEMP/math-audit/bin/python" packaging/portable_math/wheel.py --audit-only dist/*.whl
+          "$RUNNER_TEMP/math-audit/bin/python" bindings/portable_math/wheel.py --audit-only dist/*.whl
 
       # THIS JOB UPLOADS THE `mojolearn` PROJECT ONLY: the macOS wheel and the
       # file-free Linux `mojolearn`. mojolearn-core and each split plugin
@@ -835,7 +835,7 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/math-audit"
           "$RUNNER_TEMP/math-audit/bin/pip" install --disable-pip-version-check --only-binary=:all: lief==1.0.0
-          "$RUNNER_TEMP/math-audit/bin/python" packaging/portable_math/wheel.py --audit-only upload/*.whl
+          "$RUNNER_TEMP/math-audit/bin/python" bindings/portable_math/wheel.py --audit-only upload/*.whl
       - name: Verify the exact publication bytes against admitted ledger artifacts
         env:
           SOURCE: ${{ inputs.artifact_source_commit || github.sha }}
@@ -908,7 +908,7 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/math-audit"
           "$RUNNER_TEMP/math-audit/bin/pip" install --disable-pip-version-check --only-binary=:all: lief==1.0.0
-          "$RUNNER_TEMP/math-audit/bin/python" packaging/portable_math/wheel.py --audit-only upload/*.whl
+          "$RUNNER_TEMP/math-audit/bin/python" bindings/portable_math/wheel.py --audit-only upload/*.whl
       - name: Verify the exact publication bytes against admitted ledger artifacts
         env:
           SOURCE: ${{ inputs.artifact_source_commit || github.sha }}
@@ -984,7 +984,7 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/math-audit"
           "$RUNNER_TEMP/math-audit/bin/pip" install --disable-pip-version-check --only-binary=:all: lief==1.0.0
-          "$RUNNER_TEMP/math-audit/bin/python" packaging/portable_math/wheel.py --audit-only upload/*.whl
+          "$RUNNER_TEMP/math-audit/bin/python" bindings/portable_math/wheel.py --audit-only upload/*.whl
       - name: Require exact architecture payload versions on the target index
         env:
           TARGET: ${{ inputs.publish }}
@@ -1094,7 +1094,7 @@ jobs:
           if [ -f qualification/linux-qualification.tar.gz ]; then
             qualification_args=(--qualification-archive qualification/linux-qualification.tar.gz --source-root "$GITHUB_WORKSPACE")
           fi
-          timeout 600 taskset -c "$cpus" python3 packaging/verify_alpha_artifacts.py \
+          timeout 600 taskset -c "$cpus" python3 bindings/verify_alpha_artifacts.py \
             dist --manifest-sha256 "$EXPECTED_MANIFEST_SHA" "${qualification_args[@]}" > alpha-admission.json
           cat alpha-admission.json
       - name: Admit exact Python/verifier changes against published PyPI wheel bytes
@@ -1103,7 +1103,7 @@ jobs:
           EXPECTED_MANIFEST_SHA: ${{ inputs.alpha_manifest_sha256 }}
           ARTIFACT_SOURCE_COMMIT: ${{ inputs.artifact_source_commit }}
         run: |
-          python3 packaging/verifier_patch.py dist ${{ inputs.validation_profile == 'python-patch' && '--allow-label-inverse-fix' || '' }} --cache "$RUNNER_TEMP/verifier-base" \
+          python3 bindings/verifier_patch.py dist ${{ inputs.validation_profile == 'python-patch' && '--allow-label-inverse-fix' || '' }} --cache "$RUNNER_TEMP/verifier-base" \
             --source-commit "${ARTIFACT_SOURCE_COMMIT:-$GITHUB_SHA}" \
             --manifest-sha256 "$EXPECTED_MANIFEST_SHA" | tee alpha-admission.json
       - name: Admit the exact prepared wheels under the light release policy
@@ -1192,11 +1192,11 @@ jobs:
             qualification_args=(--qualification-archive qualification/linux-qualification.tar.gz --source-root "$GITHUB_WORKSPACE")
           fi
           if [ "$VALIDATION_PROFILE" = verifier-patch ] || [ "$VALIDATION_PROFILE" = python-patch ]; then
-            python3 packaging/verifier_patch.py dist ${{ inputs.validation_profile == 'python-patch' && '--allow-label-inverse-fix' || '' }} --cache "$RUNNER_TEMP/verifier-base" \
+            python3 bindings/verifier_patch.py dist ${{ inputs.validation_profile == 'python-patch' && '--allow-label-inverse-fix' || '' }} --cache "$RUNNER_TEMP/verifier-base" \
               --source-commit "${ARTIFACT_SOURCE_COMMIT:-$GITHUB_SHA}" \
               --manifest-sha256 "$EXPECTED_MANIFEST_SHA"
           else
-            timeout 600 taskset -c "$cpus" python3 packaging/verify_alpha_artifacts.py \
+            timeout 600 taskset -c "$cpus" python3 bindings/verify_alpha_artifacts.py \
               dist --manifest-sha256 "$EXPECTED_MANIFEST_SHA" "${qualification_args[@]}"
           fi
           if [ "$VALIDATION_PROFILE" = light ]; then
@@ -1208,7 +1208,7 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/math-audit"
           "$RUNNER_TEMP/math-audit/bin/pip" install --disable-pip-version-check --only-binary=:all: lief==1.0.0
-          "$RUNNER_TEMP/math-audit/bin/python" packaging/portable_math/wheel.py --audit-only dist/*.whl
+          "$RUNNER_TEMP/math-audit/bin/python" bindings/portable_math/wheel.py --audit-only dist/*.whl
 
       # The mojolearn project's wheels only; mojolearn-core and a split plugin
       # in the same candidate were uploaded BEFORE this job.
@@ -1287,11 +1287,11 @@ jobs:
             qualification_args=(--qualification-archive qualification/linux-qualification.tar.gz --source-root "$GITHUB_WORKSPACE")
           fi
           if [ "$VALIDATION_PROFILE" = verifier-patch ] || [ "$VALIDATION_PROFILE" = python-patch ]; then
-            python3 packaging/verifier_patch.py dist ${{ inputs.validation_profile == 'python-patch' && '--allow-label-inverse-fix' || '' }} --cache "$RUNNER_TEMP/verifier-base" \
+            python3 bindings/verifier_patch.py dist ${{ inputs.validation_profile == 'python-patch' && '--allow-label-inverse-fix' || '' }} --cache "$RUNNER_TEMP/verifier-base" \
               --source-commit "${ARTIFACT_SOURCE_COMMIT:-$GITHUB_SHA}" \
               --manifest-sha256 "$EXPECTED_MANIFEST_SHA"
           else
-            timeout 600 taskset -c "$cpus" python3 packaging/verify_alpha_artifacts.py \
+            timeout 600 taskset -c "$cpus" python3 bindings/verify_alpha_artifacts.py \
               dist --manifest-sha256 "$EXPECTED_MANIFEST_SHA" "${qualification_args[@]}"
           fi
           if [ "$VALIDATION_PROFILE" = light ]; then
@@ -1312,7 +1312,7 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/math-audit"
           "$RUNNER_TEMP/math-audit/bin/pip" install --disable-pip-version-check --only-binary=:all: lief==1.0.0
-          "$RUNNER_TEMP/math-audit/bin/python" packaging/portable_math/wheel.py --audit-only upload/*.whl
+          "$RUNNER_TEMP/math-audit/bin/python" bindings/portable_math/wheel.py --audit-only upload/*.whl
       - name: Verify the exact publication bytes against admitted ledger artifacts
         env:
           SOURCE: ${{ inputs.artifact_source_commit || github.sha }}
@@ -1383,11 +1383,11 @@ jobs:
             qualification_args=(--qualification-archive qualification/linux-qualification.tar.gz --source-root "$GITHUB_WORKSPACE")
           fi
           if [ "$VALIDATION_PROFILE" = verifier-patch ] || [ "$VALIDATION_PROFILE" = python-patch ]; then
-            python3 packaging/verifier_patch.py dist ${{ inputs.validation_profile == 'python-patch' && '--allow-label-inverse-fix' || '' }} --cache "$RUNNER_TEMP/verifier-base" \
+            python3 bindings/verifier_patch.py dist ${{ inputs.validation_profile == 'python-patch' && '--allow-label-inverse-fix' || '' }} --cache "$RUNNER_TEMP/verifier-base" \
               --source-commit "${ARTIFACT_SOURCE_COMMIT:-$GITHUB_SHA}" \
               --manifest-sha256 "$EXPECTED_MANIFEST_SHA"
           else
-            timeout 600 taskset -c "$cpus" python3 packaging/verify_alpha_artifacts.py \
+            timeout 600 taskset -c "$cpus" python3 bindings/verify_alpha_artifacts.py \
               dist --manifest-sha256 "$EXPECTED_MANIFEST_SHA" "${qualification_args[@]}"
           fi
           if [ "$VALIDATION_PROFILE" = light ]; then
@@ -1410,7 +1410,7 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/math-audit"
           "$RUNNER_TEMP/math-audit/bin/pip" install --disable-pip-version-check --only-binary=:all: lief==1.0.0
-          "$RUNNER_TEMP/math-audit/bin/python" packaging/portable_math/wheel.py --audit-only upload/*.whl
+          "$RUNNER_TEMP/math-audit/bin/python" bindings/portable_math/wheel.py --audit-only upload/*.whl
       - name: Verify the exact publication bytes against admitted ledger artifacts
         env:
           SOURCE: ${{ inputs.artifact_source_commit || github.sha }}
@@ -1484,11 +1484,11 @@ jobs:
             qualification_args=(--qualification-archive qualification/linux-qualification.tar.gz --source-root "$GITHUB_WORKSPACE")
           fi
           if [ "$VALIDATION_PROFILE" = verifier-patch ] || [ "$VALIDATION_PROFILE" = python-patch ]; then
-            python3 packaging/verifier_patch.py dist ${{ inputs.validation_profile == 'python-patch' && '--allow-label-inverse-fix' || '' }} --cache "$RUNNER_TEMP/verifier-base" \
+            python3 bindings/verifier_patch.py dist ${{ inputs.validation_profile == 'python-patch' && '--allow-label-inverse-fix' || '' }} --cache "$RUNNER_TEMP/verifier-base" \
               --source-commit "${ARTIFACT_SOURCE_COMMIT:-$GITHUB_SHA}" \
               --manifest-sha256 "$EXPECTED_MANIFEST_SHA"
           else
-            timeout 600 taskset -c "$cpus" python3 packaging/verify_alpha_artifacts.py \
+            timeout 600 taskset -c "$cpus" python3 bindings/verify_alpha_artifacts.py \
               dist --manifest-sha256 "$EXPECTED_MANIFEST_SHA" "${qualification_args[@]}"
           fi
           if [ "$VALIDATION_PROFILE" = light ]; then
@@ -1511,7 +1511,7 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/math-audit"
           "$RUNNER_TEMP/math-audit/bin/pip" install --disable-pip-version-check --only-binary=:all: lief==1.0.0
-          "$RUNNER_TEMP/math-audit/bin/python" packaging/portable_math/wheel.py --audit-only upload/*.whl
+          "$RUNNER_TEMP/math-audit/bin/python" bindings/portable_math/wheel.py --audit-only upload/*.whl
       - name: Require exact architecture payload versions on the target index
         env:
           TARGET: ${{ inputs.publish }}

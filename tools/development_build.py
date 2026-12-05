@@ -13,7 +13,7 @@ supported.
 
 Two layouts (--layout). On macOS the default is `release`: the development
 build of a commit IS the macOS wheel's compile. It builds the merged groups of
-bindings/merged_groups.json exactly as packaging/macos/build_release_wheel.sh
+bindings/merged_groups.json exactly as bindings/macos/build_release_wheel.sh
 does (tools/bincache.py build ./bindings/merged_build.sh <kind> --group <stem>,
 the wheel's environment, MOJOLEARN_COMPILE_JOBS=1, MOJOLEARN_PACKAGE_BYTE_LM=1)
 into ONE Mac cache (--mac-cache, else MOJOLEARN_BINCACHE_DIR, else
@@ -122,14 +122,14 @@ RECIPE_SCHEMA = "mojolearn.development-recipe.v1"
 # bindings/compile_jobs.sh is sourced by merged_build.sh and decides its `-j` when MOJOLEARN_COMPILE_JOBS is unset.
 BUILD_INPUTS = ("bindings/merged_build.sh", "bindings/build_defines.sh", "bindings/compile_jobs.sh",
                 "tools/generated_sources.py")
-# Non-group runtime artifacts. python/mojolearn/_portable_math.py loads the
+# Non-group runtime artifacts. bindings/mojolearn/_portable_math.py loads the
 # repository-owned host math library from a fixed path in every set; release
-# packaging builds it with packaging/portable_math/stage.py. It is a C build
+# packaging builds it with bindings/portable_math/stage.py. It is a C build
 # (cc/clang), keyed on its sources, stage.py's flags and the C compiler.
 SUPPORT_SCHEMA = "mojolearn.development-support.v3"  # v3: the paths keyed again (rel-fix-1)
-PORTABLE_MATH_INPUTS = ("packaging/portable_math/portable_math.c",
-                        "packaging/portable_math/powers_of_ten.h",
-                        "packaging/portable_math/stage.py")
+PORTABLE_MATH_INPUTS = ("bindings/portable_math/portable_math.c",
+                        "bindings/portable_math/powers_of_ten.h",
+                        "bindings/portable_math/stage.py")
 # Private transport between controller functions, deliberately outside
 # bincache.KEY_ENV_PREFIXES and removed before starting any child process.
 GUARD_ENV = "_MOJOLEARN_DEVELOPMENT_GUARD"
@@ -1438,7 +1438,7 @@ def build_support(row, repo, cache, env, evidence):
                 command = [sys.executable, "-I", "-c",
                            "import json, pathlib, sys; sys.path.insert(0, sys.argv[1]); import stage; "
                            "print(json.dumps(stage.build(pathlib.Path(sys.argv[2]), sys.argv[3])))",
-                           str(repo / "packaging/portable_math"), str(output), c_facts["compiler"]]
+                           str(repo / "bindings/portable_math"), str(output), c_facts["compiler"]]
                 result.update(log=str(log), command=command)
                 code = run_logged(command, repo, env, log)
                 result["exit_code"] = code
@@ -1473,7 +1473,7 @@ def build_support(row, repo, cache, env, evidence):
 
 def install_support(row, source, repo):
     """Place one support artifact at the fixed path the runtime loads."""
-    destination = repo / "python/mojolearn" / row["install"]
+    destination = repo / "bindings/mojolearn" / row["install"]
     if destination.is_file() and bincache.sha256_file(destination) == bincache.sha256_file(source):
         return str(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -1502,13 +1502,13 @@ def activate(plan, repo, cache, lock_seconds=None):
         return {"state": "incomplete", "missing": missing, "activated": []}
     modes = sorted({row["mode"] for row in rows})
     for row in rows:
-        out = repo / "python/mojolearn" / row["mode"]
+        out = repo / "bindings/mojolearn" / row["mode"]
         shadows = [str(out / (n + ".so")) for n in row["members"] if (out / (n + ".so")).exists()]
         if shadows:
             raise BuildError("per-binding files would shadow the development index: " + ", ".join(shadows))
     indexes = {}
     for mode in modes:
-        out = repo / "python/mojolearn" / mode
+        out = repo / "bindings/mojolearn" / mode
         files = {}
         for row in [r for r in rows if r["mode"] == mode]:
             source = sources[row["key"]]
@@ -1561,7 +1561,7 @@ def activate(plan, repo, cache, lock_seconds=None):
 #   merged root text     one member's PyInit            every member's PyInit
 #   merged_build.sh args gpu|host --layout development  gpu|host --group <stem>
 #                        --group S --outdir --rootdir
-#   declared output      <cache>/work/<key>/output      python/mojolearn/<set>/<stem>.so
+#   declared output      <cache>/work/<key>/output      bindings/mojolearn/<set>/<stem>.so
 #   MOJOLEARN_COMPILE_   chosen by the scheduler (free  1 (tools/mac_slot.py run pins
 #   JOBS (keyed)         cores at launch)               it; step_macos_build passes it)
 #   repository path      where the build ran            the release's source checkout
@@ -1578,7 +1578,7 @@ def activate(plan, repo, cache, lock_seconds=None):
 # (or are keyed because they might), so the fix is not a looser key: on macOS
 # this tool now runs the release compile itself. Every release group of the
 # selected sets runs `tools/bincache.py build ./bindings/merged_build.sh
-# <kind> --group <stem>` with the environment packaging/macos/
+# <kind> --group <stem>` with the environment bindings/macos/
 # build_release_wheel.sh gives it (bincache.macos_merged_group) and the
 # release's keyed compile settings (bincache.MACOS_RELEASE_COMPILE_ENV),
 # writing into the one Mac cache (bincache.mac_cache_dir). The release's
@@ -1819,13 +1819,13 @@ def activate_release(plan, repo, cache, lock_seconds=None):
         return {"state": "incomplete", "missing": missing, "activated": []}
     modes = sorted({row["mode"] for row in rows})
     for row in rows:
-        out = Path(repo) / "python/mojolearn" / row["mode"]
+        out = Path(repo) / "bindings/mojolearn" / row["mode"]
         shadows = [str(out / (n + ".so")) for n in row["members"] if (out / (n + ".so")).exists()]
         if shadows:
             raise BuildError("per-binding files would shadow the merged index: " + ", ".join(shadows))
     installed = {row["name"]: install_support(row, sources[row["key"]], repo) for row in support}
     with contextlib.ExitStack() as stack:
-        outs = {mode: Path(repo) / "python/mojolearn" / mode for mode in modes}
+        outs = {mode: Path(repo) / "bindings/mojolearn" / mode for mode in modes}
         for mode in modes:
             key = hashlib.sha256(os.path.realpath(outs[mode]).encode()).hexdigest()[:16]
             stack.enter_context(lock(Path(tempfile.gettempdir()) / f"mojolearn-merged-index-{key}.lock",

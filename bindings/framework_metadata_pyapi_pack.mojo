@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # The native refusal of the retired implicit Torch graph capture
-# (python/mojolearn/adapters/_torch_compile.py). The three-word operation form of
+# (bindings/mojolearn/adapters/_torch_compile.py). The three-word operation form of
 # ops_import_model routes here.
 # TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: `_framework_series`
 # and the "series" operation read the Torch minor series for the C++ registration's ABI check, the only caller;
@@ -8,7 +8,7 @@
 # Restore: git apply experiments/removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
 # TOMBSTONE: mojolearn_train (removed API: the MAX operations mojolearn_train / mojolearn_train_resume) deleted
 # 2026-11-30 by lane torch-op-retire-1: the shipped-adapter metadata operations directory, path, manifest,
-# parameters and custom_extensions (and FRAMEWORK_MANIFEST_LIMIT) served only python/mojolearn/adapters/_shipped.py
+# parameters and custom_extensions (and FRAMEWORK_MANIFEST_LIMIT) served only bindings/mojolearn/adapters/_shipped.py
 # for the MAX adapter; code recoverable at 7cdd03cf00.
 # Restore: git apply experiments/removed/max_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
 from std.python import PythonObject

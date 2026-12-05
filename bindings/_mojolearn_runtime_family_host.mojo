@@ -5,7 +5,7 @@
 # SVM attribute doors. Split out of bindings/_mojolearn_runtime_classical_host.mojo (2026-11-07 host split,
 # docs/build/HOT_GROUPS.md section 6) so it compiles as its own merged group: the same compiled functions,
 # registered under the same names. bindings/_mojolearn_tokenizer_host.mojo keeps a native refusal under each
-# name, and import setup replaces it with this module's entry (python/mojolearn/host_surface.py
+# name, and import setup replaces it with this module's entry (bindings/mojolearn/host_surface.py
 # HOST_IMPORT_ALIASES).
 # Lane family-host-split-1 (2026-11-28; section 9): this binding held the family owners of five release families.
 # The clustering owners and their boundary owner types (KMeans, KernelDensity, DBSCAN, agglomerative, HDBSCAN)

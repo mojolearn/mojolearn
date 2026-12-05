@@ -416,7 +416,7 @@ def _member_ops(node):
 
 def _named_ops(node):
     """(lane TOOL2) THE NAMED OPERATION: a local bound to operation words (`name = "rnn_predict_proba" if self._TASK
-    == 1 else "rnn_predict"`, python/mojolearn/_x_sequence_rnn.py `step`) and passed as one of a call's first two
+    == 1 else "rnn_predict"`, bindings/mojolearn/_x_sequence_rnn.py `step`) and passed as one of a call's first two
     arguments names those words."""
     words = {}
     for sub in ast.walk(node):
@@ -447,7 +447,7 @@ def _owed(lines, node):
 
 def _connected_names(repo, path, tree):
     """THE CONNECTED NAME (lane TOOL2): {module-level name: compiled entry attribute} of a module that unpacks a
-    private sibling's connector at import (python/mojolearn/preprocessing.py `_STANDARD_FIT, _STANDARD_CALL,
+    private sibling's connector at import (bindings/mojolearn/preprocessing.py `_STANDARD_FIT, _STANDARD_CALL,
     _STANDARD_CONTEXT = _connect_standard_scaler(StandardScaler)`, the connector imported as `from
     ._native_scaler_bridge import connect as _connect_standard_scaler`): the connector's final `return a, b, c` names
     its locals in order, and a local assigned an attribute (`entry = _binding()._module.standard_scaler_fit_native`)
@@ -488,13 +488,13 @@ def _connected_names(repo, path, tree):
 
 
 def python_classes(repo, functions=None, infos=None, method_ops=None):
-    """{(file, class): (methods, mark, predict_only, bases)} of python/mojolearn; with `functions` (a dict) also
+    """{(file, class): (methods, mark, predict_only, bases)} of bindings/mojolearn; with `functions` (a dict) also
     {(file, function): candidate operation names} of its module-level functions, from the same parse; with `infos`
     (a dict) also {(file, name): (candidate names, owed markers, called module functions, parameter count)} of each
     class and module-level function (lane typed-core-L8 wave 5b: classes are traced as functions are); with
     `method_ops` (a dict) also {(file, class, method): the operation names its body hands the native call}."""
     classes, by_name = {}, collections.defaultdict(list)
-    pkg = os.path.join(repo, "python/mojolearn")
+    pkg = os.path.join(repo, "bindings/mojolearn")
     # (the walk's order, as before: a class name two modules define resolves to the first, `by_name`)
     paths = [os.path.relpath(os.path.join(root, f), repo)
              for root, _, fs in os.walk(pkg) for f in fs if f.endswith(".py")]
@@ -552,14 +552,14 @@ def _parse_module(repo, path):
         if True:  # the former per-module loop body, unchanged
             lines = source.splitlines()
             # THE KIND FILTER's table (lane TOOL): a module's dict literal from its classes to kind strings
-            # (python/mojolearn/_prep_encode.py `{SimpleImputer: "simple_imputer", ..., OrdinalEncoder: "ordinal"}`)
+            # (bindings/mojolearn/_prep_encode.py `{SimpleImputer: "simple_imputer", ..., OrdinalEncoder: "ordinal"}`)
             for d in ast.walk(tree):
                 if isinstance(d, ast.Dict):
                     for k, v in zip(d.keys, d.values):
                         if isinstance(k, ast.Name) and isinstance(v, ast.Constant) and isinstance(v.value, str):
                             CLASS_KIND.setdefault((path, k.id), v.value)
                 # (lane TOOL3) a registration naming the class's kind: `_native_trees_bridge.register_boost(
-                # BaggingClassifier, "bagging_classifier", ...)` (python/mojolearn/_trees_bagging.py:332)
+                # BaggingClassifier, "bagging_classifier", ...)` (bindings/mojolearn/_trees_bagging.py:332)
                 elif (isinstance(d, ast.Call) and isinstance(d.func, ast.Attribute) and d.func.attr.startswith(
                         "register_") and len(d.args) >= 2 and isinstance(d.args[0], ast.Name)
                       and isinstance(d.args[1], ast.Constant) and isinstance(d.args[1].value, str)):
@@ -594,7 +594,7 @@ def _parse_module(repo, path):
                     continue
                 methods, mark, predict_only = set(), None, False
                 # (lane TOOL2) a base imported under another name (`from ._forest_protocol import ForestProtocol as
-                # _ForestProtocol`, python/mojolearn/randomforest.py) is that class: its methods (predict, score)
+                # _ForestProtocol`, bindings/mojolearn/randomforest.py) is that class: its methods (predict, score)
                 # are this class's too and are read
                 bases = [aliases.get(n, n) for n in (getattr(b, "id", getattr(b, "attr", "")) for b in node.bases)]
                 for st in node.body:
@@ -681,11 +681,11 @@ def collect_formats(repo, trees, consts):
     imported from a sibling: `from ._gpc_impl import _GPC_FORMAT`, `_gbdt_host.GBDT_FORMAT`), a tuple of them, a
     concatenation of them (`fmt + _GROVES_SUFFIX`), or a loop name over a module dict's keys (`for fmt, family in
     _FORMATS.items()`). A class is registered under a tag by
-      * a register call: `_native_archive_bridge.register(KMeans, _KMEANS_FORMAT, ...)` (python/mojolearn/cluster.py;
+      * a register call: `_native_archive_bridge.register(KMeans, _KMEANS_FORMAT, ...)` (bindings/mojolearn/cluster.py;
         the public class's own `load`);
       * a dict of tags to dicts naming classes: `register_formats({_SVC_FORMAT: {"SVC": HostSVC}, ...})`;
       * a subscript assignment `formats[<tag>] = <a value naming the class>` (the value, or the local it names, is
-        built from the class: `classes = {name: HostForest for ...}`; python/mojolearn/_forest_host.py
+        built from the class: `classes = {name: HostForest for ...}`; bindings/mojolearn/_forest_host.py
         `_register_tree_twins`).
     A context table (`host_archive_forest_formats=forest_formats`, where `forest_formats = tuple(formats)`) holds the
     tags assigned into that dict before it was frozen; a door arm testing membership in that table tests them."""
@@ -2690,7 +2690,7 @@ def _data_kind(repo, kind, name, path, at, trees):
                 return "ALIAS", "of " + ast.unparse(node.value)
         return "ALIAS", "-"
     parts = name.split(".")
-    pkg = os.path.join(repo, "python/mojolearn")
+    pkg = os.path.join(repo, "bindings/mojolearn")
     if len(parts) == 1 and (os.path.exists(os.path.join(pkg, parts[0] + ".py"))
                             or os.path.isdir(os.path.join(pkg, parts[0]))):
         return "MODULE", "a submodule"
@@ -2803,7 +2803,7 @@ def surface(repo, rows_scanned):
                         missing = [m for m in public if m in METHOD_OP and any(
                             o not in have for o in (["FIT"] if m in ("fit_transform", "fit_predict") else METHOD_OP[m]))]
                         # (lane TOOL2) a method whose Python body only raises (KernelPCA.inverse_transform:
-                        # NotImplementedError, python/mojolearn/_decomp_kernel_pca.py:193-196) is a refusal: nothing
+                        # NotImplementedError, bindings/mojolearn/_decomp_kernel_pca.py:193-196) is a refusal: nothing
                         # runs, no door is owed
                         refused = [m for m in public if _refusal_method(cands[0], m, classes, by_name)]
                         missing = [m for m in missing if m not in refused]

@@ -385,7 +385,7 @@ def sequential_admit(mut mods: NativeModules, model: PythonObject, operation: In
                 _sequential_admit_value(mods, args, context, types, 0)
                 return
             # lane p090n-bytelm: LanguageModel(...) passes the class itself, as UNet does, on the no-match path (-1)
-            # with its own context (the Sequential context and the config class: python/mojolearn/
+            # with its own context (the Sequential context and the config class: bindings/mojolearn/
             # _x_sequence_language_model.py). The config is admitted by exact type (None or the connected
             # LanguageModelConfig class: its fields are read natively), the other arguments by the walk. On this
             # refusal path only; the door dispatches the name and refuses any other no-match name.

@@ -297,7 +297,7 @@ def holtwinters_forecast_host(fitted: HWFit, h: Int) raises -> List[Float32]:
 # arguments, so `fit` cannot hand back eight separate addresses. The three
 # component series share one float32 buffer and the four per-series scalars
 # share another. Each layout is written out below and in the SAME WORDS in
-# `bindings/_mojolearn_tsa.mojo` and `python/mojolearn/_tsa_impl.py`. A
+# `bindings/_mojolearn_tsa.mojo` and `bindings/mojolearn/_tsa_impl.py`. A
 # silently reordered slice is a wrong answer rather than a failure, which is
 # why the three copies of the order are meant to be diffable by eye.
 

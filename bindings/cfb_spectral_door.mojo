@@ -326,7 +326,7 @@ def _cfb_spectral_algorithm_operation(model: PythonObject, operation: Int, args:
         # shared words. The function has the device images and the CPU
         # identical images of its three groups connected beside a GPU set
         # (`_mojolearn_spectral`, `_mojolearn_x_decomp`, `_mojolearn`:
-        # python/mojolearn/_spectral_impl.py `connect_bindings`), so "cpu"
+        # bindings/mojolearn/_spectral_impl.py `connect_bindings`), so "cpu"
         # beside a GPU set selects those (estimator_binding_device); every
         # other admitted value runs today's process connection.
         var device = function_device_default()

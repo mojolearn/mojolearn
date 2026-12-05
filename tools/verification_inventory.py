@@ -68,9 +68,9 @@ def admitted_multi(column, reference):
 
 
 def build():
-    reference = matrix.load('python/mojolearn/_verify_reference.py', '_evidence_reference')
+    reference = matrix.load('bindings/mojolearn/_verify_reference.py', '_evidence_reference')
     harness = matrix.load('tools/identity_break.py', '_evidence_harness')
-    source_inventory = matrix.load('python/mojolearn/_verification_sources.py', '_evidence_sources')
+    source_inventory = matrix.load('bindings/mojolearn/_verification_sources.py', '_evidence_sources')
     columns = matrix.read_columns(reference)
     clean = [c for c in columns if not c['sabotage'] and c['admit'] is None and c['cls'] in ('cpu', *matrix.GPU_CLASSES)]
     partners = {}

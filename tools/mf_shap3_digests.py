@@ -43,7 +43,7 @@ One line per configuration, `<name> sha256=<digest of the outputs' and fitted st
 the CPU column, base origin/lane/member-fits 03da611844 and lane/mf-shap3's head, and diff the files: equal lines
 mean equal bits.
 
-    PYTHONPATH=<repo>/python python3 tools/mf_shap3_digests.py > out.txt
+    PYTHONPATH=<repo>/bindings python3 tools/mf_shap3_digests.py > out.txt
 
 Expected for (E), base origin/lane/member-fits cb25018d3e vs lane/mf-shap3b's head: `shap_*_iforest*` (base:
 "has no native predict"; head: an answer), `shap_*_label_prop*` / `shap_*_label_spread*` / `shap_*_rfe_*` (base:
@@ -127,12 +127,12 @@ _RFE_MODELS = {
 }
 
 
-# lane mf-cal3b: Host* classes of python/mojolearn/_classical_host.py with their own member mark
+# lane mf-cal3b: Host* classes of bindings/mojolearn/_classical_host.py with their own member mark
 _HOST_MODELS = {
     "svc_proba": ("HostSVC", dict(probability=True, random_state=0)),
     "knn": ("HostKNeighborsClassifier", dict(n_neighbors=7)),
 }
-#: Host* class -> the family host module that defines it (python/mojolearn/_classical_host.py `_FAMILY_NAMES`)
+#: Host* class -> the family host module that defines it (bindings/mojolearn/_classical_host.py `_FAMILY_NAMES`)
 _HOST_MODULE = {"HostSVC": "_host_kernel", "HostKNeighborsClassifier": "_host_neighbors"}
 
 # (C) predict-only classifiers, explained through predict (the label route)

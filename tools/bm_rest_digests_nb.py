@@ -7,7 +7,7 @@ One line per configuration, `<name> sha256=<digest of every output's bytes>` or 
 fitted state (every attribute the operation publishes, in a fixed order) and predict_proba. Run it on two builds of
 the CPU column (before and after a change) and diff the files: equal lines mean equal bits.
 
-    PYTHONPATH=<repo>/python python3 tools/bm_rest_digests_nb.py > out.txt
+    PYTHONPATH=<repo>/bindings python3 tools/bm_rest_digests_nb.py > out.txt
 
 Every configuration runs on the default route (the MOJOLEARN_XPREP_BLOCKED=0 `_b0` lines went with that switch,
 deleted 2026-12-02), each in its own fresh (spawned) worker process.

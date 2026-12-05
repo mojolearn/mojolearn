@@ -3,14 +3,14 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Current Linux release smoke: every estimator family, one tier, one vendor.
 
-Qualification-only successor to packaging/linux/smoke.py, whose frozen bytes
+Qualification-only successor to bindings/linux/smoke.py, whose frozen bytes
 remain part of native build provenance. Preserve full exception messages until
 refusal classification; presentation truncation must never decide a verdict.
 
     MOJOLEARN_NUMERIC_MODE=<tier> python3 tools/release_linux_smoke.py \\
         --vendor cuda|hip --json <out.json>
 
-`packaging/macos/smoke.py` fits nine families and asserts the tier read
+`bindings/macos/smoke.py` fits nine families and asserts the tier read
 back from the binary. This does the same on Linux and adds the vendor
 axis, and it takes its fits from `tools/repeat_run_stability.py`'s lane
 registry rather than re-typing them: that registry already covers every
@@ -176,7 +176,7 @@ IDENTICAL_ONLY_BINDINGS = frozenset({
     # lane laplace-defer-1 (2026-11-30): the two Laplace units are deferred (the removed -D MOJOLEARN_NLME_LAPLACE (units deleted 2026-12-01: docs/TOMBSTONES.md MOJOLEARN_NLME_JETS)) and listed nowhere
 })
 #: Classical ML (2026-09-25): loads under fast and identical. Checked against `_backend._CLASSICAL_FAST` in main(),
-#: and kept equal to packaging/linux/smoke.py's set.
+#: and kept equal to bindings/linux/smoke.py's set.
 CLASSICAL_FAST_BINDINGS = frozenset({
     "_mojolearn", "_mojolearn_estimators", "_mojolearn_decomp", "_mojolearn_density","_mojolearn_svm", "_mojolearn_iforest", "_mojolearn_dart", "_mojolearn_solver", "_mojolearn_linkage",
     "_mojolearn_metrics", "_mojolearn_spectral", "_mojolearn_umap", "_mojolearn_score", "_mojolearn_preprocessing", "_mojolearn_tsa",
@@ -283,7 +283,7 @@ def main():
             f"({_backend.gpu_arch_how()}), the leg built {a.arch!r}")
 
     # THE EXPANSION LANES' GPU BINDINGS (lane/algos-prep, 2026-09-27), from
-    # the installed manifest's per-lane fragments, as packaging/linux/smoke.py.
+    # the installed manifest's per-lane fragments, as bindings/linux/smoke.py.
     from mojolearn import host_surface as _manifest
     ALL_BINDINGS = ALL_BINDINGS + tuple(_manifest.expansion_gpu_bindings())
     IDENTICAL_ONLY_BINDINGS = IDENTICAL_ONLY_BINDINGS | frozenset(_manifest.expansion_gpu_bindings("identical-only"))

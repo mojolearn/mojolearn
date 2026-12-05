@@ -14,14 +14,14 @@ def fixture_source(root):
     names = [name + '/__init__.mojo' for name in capture.SOURCE_DIRECTORIES]
     names += list(capture.REQUIRED_MAMBA_SOURCES)
     names += ['bindings/_mojolearn_byte_lm.mojo', 'bindings/build_byte_lm.sh',
-              'python/mojolearn/_byte_lm_impl.py', 'python/mojolearn/language_model.py',
+              'bindings/mojolearn/_byte_lm_impl.py', 'bindings/mojolearn/language_model.py',
               'tools/byte_lm_real_text_capture.py', 'tools/byte_lm_gradient_oracle.py',
               # DEVIATION 2682: the shape module decides what the capture even
               # means, so it belongs in the inventory the run is pinned to.
               'tools/byte_lm_shape.py',
               # The surface digests this one and the inventory did not carry it,
               # which made every capture taken after 9bf5115a unadmittable.
-              'python/mojolearn/_byte_lm_config.py',
+              'bindings/mojolearn/_byte_lm_config.py',
               'pixi.toml', 'pixi.lock']
     for name in names:
         path = root / name

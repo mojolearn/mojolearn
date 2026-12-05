@@ -1,6 +1,6 @@
 """Source/connection checks for the declared-family native constructors; the
 public runtime probes need the integrated binary
-(python/mojolearn/tests/test_native_field_constructors.py)."""
+(bindings/mojolearn/tests/test_native_field_constructors.py)."""
 import ast
 import builtins
 import inspect
@@ -13,7 +13,7 @@ import pytest
 from declared_constructor_schemas import derive
 
 ROOT = Path(__file__).resolve().parents[1]
-CONNECTOR = ROOT / 'python/mojolearn/_native_declared_constructors.py'
+CONNECTOR = ROOT / 'bindings/mojolearn/_native_declared_constructors.py'
 SCHEMAS, REFUSED = derive(ROOT)
 
 
@@ -32,7 +32,7 @@ def fixture():
     for name in sorted(SCHEMAS):
         row = SCHEMAS[name]
         module, _, owner = row['defining'].rpartition('.')
-        source = ast.parse((ROOT / 'python' / (module.replace('.', '/') + '.py')).read_text())
+        source = ast.parse((ROOT / 'bindings' / (module.replace('.', '/') + '.py')).read_text())
         cls_node = next(n for n in source.body if isinstance(n, ast.ClassDef) and n.name == owner)
         init = next(n for n in cls_node.body if isinstance(n, ast.FunctionDef) and n.name == '__init__')
         stub = ast.FunctionDef(name='__init__', args=init.args, body=[ast.Pass()], decorator_list=[],
@@ -69,7 +69,7 @@ def test_committed_schemas_are_exactly_the_source_derivation():
     assert REFUSED == {}
     # The resample results left this connector: each constructor is one call
     # to the resample owner's native result initializer.
-    source = ast.parse((ROOT / 'python/mojolearn/resample.py').read_text())
+    source = ast.parse((ROOT / 'bindings/mojolearn/resample.py').read_text())
     for name, kind in (('PermutationTestResult', 'permutation'), ('MonteCarloResult', 'monte_carlo')):
         cls = next(n for n in source.body if isinstance(n, ast.ClassDef) and n.name == name)
         init = next(n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == '__init__')
@@ -136,7 +136,7 @@ def test_constructor_wrapper_is_one_call_and_wired_before_snapshots():
     factory = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == '_initializer')
     wrapper = factory.body[0]
     assert len(wrapper.body) == 1 and ast.unparse(wrapper.body[0]) == 'return _ENTRY(self, args, kwargs, _CONTEXT, owner)'
-    text = (ROOT / 'python/mojolearn/_families.py').read_text()  # the package's class connections
+    text = (ROOT / 'bindings/mojolearn/_families.py').read_text()  # the package's class connections
     ordered = ['_install_declared_constructors()', '_connect_mode_metadata_classes(', '_connect_public_attributes(',
                '_connect_declared_params(', '_connect_declared_constructors(']
     positions = [text.index(call) for call in ordered]

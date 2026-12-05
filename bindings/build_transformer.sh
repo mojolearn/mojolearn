@@ -2,7 +2,7 @@
 . "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/build_defines.sh"  # MOJOLEARN_BUILD_DEFINES -> $MOJOLEARN_BUILD_DEFINE_FLAGS (compile line)
 . "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/compile_jobs.sh"  # MOJOLEARN_COMPILE_JOBS or the host's cores -> $MOJOLEARN_COMPILE_JOBS_RESOLVED (compile line -j)
 # Build the transformer block CPython extension into
-# python/mojolearn/_mojolearn_transformer.so. Run from anywhere; requires
+# bindings/mojolearn/_mojolearn_transformer.so. Run from anywhere; requires
 # pixi.
 #
 # THIS EXTENSION IS transformer/ AND NOTHING ELSE. It is the FIFTEENTH
@@ -57,13 +57,13 @@
 #
 # Keep the linker floor aligned with bindings/build.sh. The wheel platform
 # separately includes every shipped native/Metal deployment minimum and the
-# supported Mojo runtime floor; packaging/macos/compatibility.py checks it.
+# supported Mojo runtime floor; bindings/macos/compatibility.py checks it.
 set -eu
 
 here=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$here"
 
-mkdir -p python/mojolearn
+mkdir -p bindings/mojolearn
 
 MACOS_FLOOR="11.0"
 
@@ -94,7 +94,7 @@ if [ "$(uname)" != "Darwin" ]; then
 fi
 # MOJOLEARN_GPU_ARCHS: ONE GPU architecture a LINUX set is compiled for
 # (sm_80, gfx942, ...). The compiler takes EXACTLY ONE name (a comma list
-# is rejected, measured 2026-08-30); packaging/linux/build_sets.sh reads
+# is rejected, measured 2026-08-30); bindings/linux/build_sets.sh reads
 # the architecture back out of every binary and refuses a set that
 # disagrees with what was asked.
 if [ -n "${MOJOLEARN_GPU_ARCHS:-}" ] && [ "$(uname)" != "Darwin" ]; then
@@ -112,11 +112,11 @@ COLUMN_DEFINE=""
 # THE NUMERIC MODE IS A BUILD DEFINE, NOT A SOURCE FLIP.
 # MOJOLEARN_NUMERIC_MODE=identical compiles with -D MOJOLEARN_NUMERIC_IDENTICAL=1
 # (checks/numerics.mojo reads it through is_defined) and lands the binary
-# under python/mojolearn/identical/. The build-time smoke gate imports the
+# under bindings/mojolearn/identical/. The build-time smoke gate imports the
 # FAST package, so it is skipped for an identical build.
 #
 # NOTE FOR THE OPERATOR: `_mojolearn_transformer` is listed in
-# python/mojolearn/_backend.py's `_MODULES` and in its `_build_script`
+# bindings/mojolearn/_backend.py's `_MODULES` and in its `_build_script`
 # dict, both, in the same commit that added this script (DEVIATION 869 is
 # what happens when only one of the two is filled in). `_transformer_impl.py`
 # therefore carries NO private mode-aware loader; it uses
@@ -127,12 +127,12 @@ COLUMN_DEFINE=""
 # was IDENTICAL-only: its fused kernels were then gated on IDENTICAL, so the
 # lower tiers ran the slower unfused arms. Those gates are gone (2794391bf):
 # FAST compiles the same kernels and launches with the pins in
-# checks/numerics.mojo on the free schedule, lands flat in python/mojolearn/,
+# checks/numerics.mojo on the free schedule, lands flat in bindings/mojolearn/,
 # and promises quality, never bits.
 MODE_DEFINE="-D MOJOLEARN_NUMERIC_IDENTICAL=1"
 case "${MOJOLEARN_NUMERIC_MODE:-identical}" in
-    identical) OUTDIR="python/mojolearn/identical" ;;
-    fast) MODE_DEFINE=""; OUTDIR="python/mojolearn" ;;
+    identical) OUTDIR="bindings/mojolearn/identical" ;;
+    fast) MODE_DEFINE=""; OUTDIR="bindings/mojolearn" ;;
     *)
         echo "$(basename "$0"): this lane builds MOJOLEARN_NUMERIC_MODE=identical (default) or fast (got '${MOJOLEARN_NUMERIC_MODE}')" >&2
         exit 2 ;;
@@ -303,7 +303,7 @@ if [ "$(uname)" = "Darwin" ]; then
     # index map is in the smoke -- B 2, L 4, capacity 8) because this runs on
     # every build and the GPU is shared. The recovery assertions here are
     # DELIBERATELY LOOSE and are a smoke test, not the gate:
-    # python/mojolearn/tests/test_transformer_surface.py is where the reference
+    # bindings/mojolearn/tests/test_transformer_surface.py is where the reference
     # tolerances and the identical-tier bitwise arms are asserted.
 fi
 
@@ -317,7 +317,7 @@ MOJOLEARN_SMOKE_SO="$out" python3 - <<'PY'
 import os, shutil, sys, tempfile
 tmp = tempfile.mkdtemp()
 pkg = os.path.join(tmp, "mojolearn")
-shutil.copytree("python/mojolearn", pkg,
+shutil.copytree("bindings/mojolearn", pkg,
                 ignore=shutil.ignore_patterns("__pycache__"))
 shutil.copyfile(os.environ["MOJOLEARN_SMOKE_SO"],
                 os.path.join(pkg, "_mojolearn_transformer.so"))

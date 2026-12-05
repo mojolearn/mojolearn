@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The build and wheel read-backs admit a byte-LM binary built with an arm define (packaging/byte_lm_profile.py).
+"""The build and wheel read-backs admit a byte-LM binary built with an arm define (bindings/byte_lm_profile.py).
 
 Defect, 2026-11-19 (GitHub run 44525867606, owed B arm `gemm-leaf512`): every shard compiled, then
-packaging/linux/build_sets.sh refused the set with "Wrong byte LM profile", because the read-back compared
+bindings/linux/build_sets.sh refused the set with "Wrong byte LM profile", because the read-back compared
 `byte_lm_profile()` to the bare base string while a MOJOLEARN_GEMM_FAST_LEAF512 binary reports base +
 `-gemm-leaf512` (training/byte_lm_config.mojo byte_lm_arithmetic_suffix), which the runtime admits.
 """
@@ -10,11 +10,11 @@ import importlib.util
 import pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-_spec = importlib.util.spec_from_file_location('_byte_lm_profile', ROOT / 'packaging' / 'byte_lm_profile.py')
+_spec = importlib.util.spec_from_file_location('_byte_lm_profile', ROOT / 'bindings' / 'byte_lm_profile.py')
 P = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(P)
 
-SCRIPTS = ('packaging/linux/build_sets.sh', 'packaging/macos/build_release_wheel.sh', 'packaging/macos/verify_wheel.sh')
+SCRIPTS = ('bindings/linux/build_sets.sh', 'bindings/macos/build_release_wheel.sh', 'bindings/macos/verify_wheel.sh')
 
 
 def test_base_matches_the_mojo_default_profile():

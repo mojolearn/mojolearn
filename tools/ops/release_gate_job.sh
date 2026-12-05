@@ -173,7 +173,7 @@ if [ -n "$GATE_FETCH_URL" ]; then
 fi
 cd "$GATE_TREE"
 git config --global --add safe.directory "$GATE_TREE" 2>/dev/null || true
-# THE ALLOCATION, MEASURED ONCE (rel-fix-3): the one allocation function (python/mojolearn/_allocation.py through
+# THE ALLOCATION, MEASURED ONCE (rel-fix-3): the one allocation function (bindings/mojolearn/_allocation.py through
 # box_cores_lib.sh), exported as MOJOLEARN_ALLOC_CORES to the recorder, verify and every stage below; nproc is the
 # host's visible CPUs on a pod (128 on the L40S for a 14-core quota).
 . "$GATE_TREE/tools/ops/box_cores_lib.sh"
@@ -480,7 +480,7 @@ PHASE=shardcheck
 # It runs AFTER the overlay phase: the tool is a GATE_OVERLAY file (tools/ops/release_gate.py), so the box runs the
 # same LANES / COUNTS / SCHEMA the Mac judges with (tools/release_identity_wheels.py imports the Mac's copy), and a
 # tool fix after the freeze reaches the box without a refreeze.
-# NumPy: the wheels declare no dependencies (python/pyproject.toml; numpy is the `numpy`/`verify` extra) and the
+# NumPy: the wheels declare no dependencies (bindings/pyproject.toml; numpy is the `numpy`/`verify` extra) and the
 # tool's worker builds its fixtures and the verifier digest with NumPy (harness only, never the runtime), so the
 # chosen venv always gets it; the identity venv's later users (tools/release_check_units.py) are unaffected by it.
 src=0

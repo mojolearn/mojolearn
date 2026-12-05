@@ -277,7 +277,7 @@ only its family's lanes) and record only the rest; a box job that passed whole i
 Nothing is published without `--publish none|testpypi|pypi`; without it both
 pipelines stop at their publish step and say so.
 
-THE SPLIT LINUX PACKAGES (python/mojolearn/gpu_plugins.py). Linux ships as
+THE SPLIT LINUX PACKAGES (bindings/mojolearn/gpu_plugins.py). Linux ships as
 four PyPI projects (Andrew 2026-10-20; mojolearn-nvidia-ptx folded back into
 mojolearn-nvidia 2026-11-05): mojolearn-core (the Python package, host bindings
 and runtime; no vendor requirement), mojolearn-nvidia (native sm_89 and PTX
@@ -367,7 +367,7 @@ import release_verdicts  # noqa: E402
 import release_github_build  # noqa: E402
 import release_native_checks  # noqa: E402
 import runpy
-GPU_PACKAGES = runpy.run_path(str(ROOT / "python/mojolearn/gpu_plugins.py"))
+GPU_PACKAGES = runpy.run_path(str(ROOT / "bindings/mojolearn/gpu_plugins.py"))
 
 
 def sha256(path):
@@ -451,8 +451,8 @@ def set_version(root, version):
     """Write <version> into _version.py and pyproject.toml; return the files changed."""
     changed = []
     for rel, pattern, repl in (
-            ("python/mojolearn/_version.py", r'^__version__ = "[^"]*"$', f'__version__ = "{version}"'),
-            ("python/pyproject.toml", r'^version = "[^"]*"$', f'version = "{version}"')):
+            ("bindings/mojolearn/_version.py", r'^__version__ = "[^"]*"$', f'__version__ = "{version}"'),
+            ("bindings/pyproject.toml", r'^version = "[^"]*"$', f'version = "{version}"')):
         path = Path(root) / rel
         text = path.read_text()
         new, n = re.subn(pattern, repl, text, count=1, flags=re.M)
@@ -479,7 +479,7 @@ def file_at(commit, rel):
 
 def release_files():
     """What a version bump edits by hand (CITATION.cff carries no version)."""
-    return ["python/mojolearn/_version.py", "python/pyproject.toml", "CHANGELOG.md"]
+    return ["bindings/mojolearn/_version.py", "bindings/pyproject.toml", "CHANGELOG.md"]
 
 
 def docs_fact_files():
@@ -1254,7 +1254,7 @@ STEP_TABLE = [
     # What it gave alone the legs now give: a failed build named by binding, tier and arch with its first compiler
     # error lines (release_github_build.build_failures, in the leg's failure line and linux-wait's stop message) and
     # STALLED after 240 s of flat compiler CPU and no output (tools/compile_watch.py, the check's own rule, in
-    # packaging/linux/binding_timeout.sh). So on `github` it is not run (step_cross_compile writes a NOT-RUN receipt)
+    # bindings/linux/binding_timeout.sh). So on `github` it is not run (step_cross_compile writes a NOT-RUN receipt)
     # and linux-wait waits for the legs alone (Release.__init__). A rented backend (cpu-box, gpu-legs) rents inside
     # linux-builds, so there linux-builds still NEEDS cross-compile and nothing is rented before it passes. The table
     # below is that rented form; the workflow stays for manual use and for the Apple compile at integration.
@@ -1308,7 +1308,7 @@ PIPELINES = {
     "amd": dict(builds=[], checks=["gpu-column-amd"], publish="publish-amd", platform="amd"),
     "meta-linux": dict(builds=[], checks=[], publish="publish-meta-linux", platform="linux-meta"),
 }
-#: split package -> (PyPI project, wheel-name prefix); python/mojolearn/gpu_plugins.py.
+#: split package -> (PyPI project, wheel-name prefix); bindings/mojolearn/gpu_plugins.py.
 #: "linux" is mojolearn-core, "linux-meta" the file-free Linux mojolearn.
 SPLIT_PACKAGES = {"linux": (GPU_PACKAGES["CORE_DISTRIBUTION"], GPU_PACKAGES["CORE_WHEEL_NAME"]), **{
     row["profile"]: (row["distribution"], row["wheel_name"])
@@ -2781,7 +2781,7 @@ class Release(release_identity_wheels.IdentityOnWheels):
         return "; ".join(lines + owed + notes + ["%s held" % v for v in sorted(held)])
 
     def step_freeze_version(self):
-        files = ["python/mojolearn/_version.py", "python/pyproject.toml"]
+        files = ["bindings/mojolearn/_version.py", "bindings/pyproject.toml"]
         if self.frozen():
             text = file_at(self.commit, files[0]) or ""
             m = re.search(r'^__version__ = "([^"]*)"', text, re.M)
@@ -2968,7 +2968,7 @@ class Release(release_identity_wheels.IdentityOnWheels):
         and tiers on the same free runners, and competed with it for them; the
         legs now give what only it gave (each failed build named by binding,
         tier and arch with its first compiler errors, and STALLED after 240 s of
-        flat compiler CPU and no output, packaging/linux/binding_timeout.sh).
+        flat compiler CPU and no output, bindings/linux/binding_timeout.sh).
         The receipt says NOT-RUN and why."""
         if self.args.build_backend not in RENTED_BUILD_BACKENDS:
             why = (f"not run (--build-backend {self.args.build_backend}: linux-builds compiles every changed binding x "
@@ -3208,9 +3208,9 @@ class Release(release_identity_wheels.IdentityOnWheels):
         if not self.packer_takes_legs():
             return None, "the frozen source's packer predates leg origins in reuse.json"
         if (vendor, arch) == release_reuse.PTX_SET:
-            packer = file_at(self.commit, "packaging/linux/pack_wheel.py") or ""
+            packer = file_at(self.commit, "bindings/linux/pack_wheel.py") or ""
             if ("PTX_RELEASE_ADMISSION_SCHEMA" not in packer
-                    or not file_at(self.commit, "packaging/linux/ptx_reuse.py")):
+                    or not file_at(self.commit, "bindings/linux/ptx_reuse.py")):
                 return None, "the frozen packer cannot rebind retained PTX provenance; packaging support is missing"
         t = self.tooling()
         if not t["digest"]:
@@ -3253,7 +3253,7 @@ class Release(release_identity_wheels.IdentityOnWheels):
         return None, "; ".join(why) or "no completed leg of an earlier freeze with this set identity"
 
     #: What the frozen source's PTX packer must carry before the PTX set can be
-    #: taken with the host owner's bytes (packaging/linux/ptx_reuse.py binds the
+    #: taken with the host owner's bytes (bindings/linux/ptx_reuse.py binds the
     #: set's host files to the PTX leg's own original proof otherwise).
     PTX_HOST_OWNER_MARKER = "HOST_OWNER_ADMISSION"
 
@@ -3308,19 +3308,19 @@ class Release(release_identity_wheels.IdentityOnWheels):
             recorded.append(where)
         return recorded
 
-    #: packaging/portable_math files the build consumes: stage.py compiles
+    #: bindings/portable_math files the build consumes: stage.py compiles
     #: portable_math.c (with powers_of_ten.h) into .libs. The rest of the
     #: directory (wheel.py's audit, tests, README) never reaches a compiled byte.
-    PORTABLE_MATH_BUILD_INPUTS = ("packaging/portable_math/stage.py", "packaging/portable_math/portable_math.c",
-                                  "packaging/portable_math/powers_of_ten.h")
+    PORTABLE_MATH_BUILD_INPUTS = ("bindings/portable_math/stage.py", "bindings/portable_math/portable_math.c",
+                                  "bindings/portable_math/powers_of_ten.h")
 
     def byte_neutral_runtime_change(self, built_from, prior, ident):
         """Why a set identity change cannot alter the leg's compiled bytes, or None.
 
         Accepted only when every binding identity is equal, the runtime closure
-        identities differ in nothing but the packaging/portable_math directory
+        identities differ in nothing but the bindings/portable_math directory
         digest, and every file changed there since BUILT_FROM is not a build
-        input (0.8.63: packaging/portable_math/wheel.py's audit logic). The
+        input (0.8.63: bindings/portable_math/wheel.py's audit logic). The
         earlier runtime identity is read from that freeze's own reuse plan and
         must hash to the runtime digest its leg recorded."""
         if prior.get("set") != ident.get("set") or prior.get("bindings") != ident.get("bindings"):
@@ -3335,12 +3335,12 @@ class Release(release_identity_wheels.IdentityOnWheels):
         if {k: v for k, v in old.items() if k != "portable_math"} != {k: v for k, v in new.items() if k != "portable_math"}:
             return None
         try:
-            changed = git("diff", "--name-only", built_from, self.commit, "--", "packaging/portable_math").split()
+            changed = git("diff", "--name-only", built_from, self.commit, "--", "bindings/portable_math").split()
         except subprocess.CalledProcessError:
             return None
         if not changed or any(p in self.PORTABLE_MATH_BUILD_INPUTS for p in changed):
             return None
-        return "only non-build files of packaging/portable_math changed (" + ", ".join(changed) + ")"
+        return "only non-build files of bindings/portable_math changed (" + ", ".join(changed) + ")"
 
     def find_requirement_leg(self, name, vendor, arch, write=True):
         """(admission, why not, every owned unit retained) for a leg whose set
@@ -3402,8 +3402,8 @@ class Release(release_identity_wheels.IdentityOnWheels):
                 return None, f"{n}: the retained pass is not an attempt of the current inputs", True
             passed[n] = attempt["run_id"]
         if (vendor, arch) == release_reuse.PTX_SET and self.PTX_HOST_OWNER_MARKER not in (
-                file_at(self.commit, "packaging/linux/ptx_reuse.py") or ""):
-            return None, ("the frozen source's PTX packer (packaging/linux/ptx_reuse.py) binds the PTX set's host "
+                file_at(self.commit, "bindings/linux/ptx_reuse.py") or ""):
+            return None, ("the frozen source's PTX packer (bindings/linux/ptx_reuse.py) binds the PTX set's host "
                           "bytes and set identity to the PTX leg's own proof, so the set cannot ship the host owner's "
                           "bytes; it needs packer support and a refreeze"), True
         device = {k: v for k, v in ident["bindings"].items() if "/host/" not in k}
@@ -3485,7 +3485,7 @@ class Release(release_identity_wheels.IdentityOnWheels):
         proof = (plan or {}).get("ptx_proof")
         if not proof:
             return None, "the plan takes no published PTX set"
-        if self.PTX_HOST_OWNER_MARKER not in (file_at(self.commit, "packaging/linux/ptx_reuse.py") or ""):
+        if self.PTX_HOST_OWNER_MARKER not in (file_at(self.commit, "bindings/linux/ptx_reuse.py") or ""):
             return None, "the frozen source's PTX packer cannot ship the host owner's bytes in the PTX set"
         if not self.packer_takes_legs():
             return None, "the frozen source's packer predates leg origins in reuse.json"
@@ -3546,7 +3546,7 @@ class Release(release_identity_wheels.IdentityOnWheels):
     def packer_takes_legs(self):
         """The pack runs the SOURCE's pack_wheel.py; one older than leg
         origins would pack a taken leg's files as the published release's."""
-        return "LEG_ORIGIN_KEYS" in (file_at(self.commit, "packaging/linux/pack_wheel.py") or "")
+        return "LEG_ORIGIN_KEYS" in (file_at(self.commit, "bindings/linux/pack_wheel.py") or "")
 
     def leg_origin(self, doc):
         """reuse.json's origin of an admitted leg (pack_wheel.LEG_ORIGIN_KEYS)."""
@@ -3729,7 +3729,7 @@ class Release(release_identity_wheels.IdentityOnWheels):
 
     def stale_preflight(self, phase):
         """THE STALE-ARTIFACT PRE-FLIGHT (tools/release_stale_artifacts.py): every untracked or ignored file in the
-        source checkout's python/mojolearn/ that the wheel's package-data globs would ship and this build does not
+        source checkout's bindings/mojolearn/ that the wheel's package-data globs would ship and this build does not
         produce is moved (never deleted) to <commit12>/stale-artifacts/<timestamp>/, each path logged, before
         PHASE runs (0.8.65: three stray extensions each cost a 75-minute build before build_release_wheel.sh
         refused them). A dry run lists them and moves nothing."""
@@ -3814,19 +3814,19 @@ class Release(release_identity_wheels.IdentityOnWheels):
             env.update(MOJOLEARN_REUSE_PLAN=str(store / "macos-plan.json"), MOJOLEARN_REUSE_DIR=str(store))
         # without --gpu-smoke: --build-only (the checklist's preverified build; macos-smoke's self-test gates it)
         self.must([PY, str(ROOT / "tools" / "mac_slot.py"), "--slots", slots, "run", "--",
-                   "./packaging/macos/build_release_wheel.sh", *([] if self.gpu_smoke() else ["--build-only"])],
+                   "./bindings/macos/build_release_wheel.sh", *([] if self.gpu_smoke() else ["--build-only"])],
                   env=env, log=self.rel / "macos-build.log", what="build_release_wheel.sh", cwd=src)
         if self.dry:
-            return "would copy python/dist/*.whl to " + str(self.rel / "macos")
+            return "would copy bindings/dist/*.whl to " + str(self.rel / "macos")
         # WRITE BACK: what this build compiled joins the one Mac cache, so the
         # next development build or release of an unchanged group places it.
         copied = bincache.copy_archives(self.macos_bincache(), self.mac_cache())
         self.say(f"  one Mac cache {self.mac_cache()}: {copied['copied']} archive(s) copied, "
                  f"{copied['present']} present, {len(copied['conflicts'])} conflict(s), "
                  f"{len(copied['rejected'])} rejected")
-        built = sorted((src / "python" / "dist").glob(f"mojolearn-{self.version}-*-macosx_*.whl"))
+        built = sorted((src / "bindings" / "dist").glob(f"mojolearn-{self.version}-*-macosx_*.whl"))
         if len(built) != 1 or wheel_commit(built[0]) != self.commit:
-            raise StepFailed(f"expected one macOS wheel of {self.commit} in {src}/python/dist, found {built}")
+            raise StepFailed(f"expected one macOS wheel of {self.commit} in {src}/bindings/dist, found {built}")
         (self.rel / "macos").mkdir(parents=True, exist_ok=True)
         dest = self.rel / "macos" / built[0].name
         shutil.copy2(built[0], dest)
@@ -4419,7 +4419,7 @@ class Release(release_identity_wheels.IdentityOnWheels):
             packed = sorted(dist.glob(f"{prefix}-*.whl")) if not self.dry else [dist / f"<packed {prefix}>.whl"]
             if len(packed) != 1:
                 raise StepFailed(f"expected one packed {project} wheel in {dist}, found {packed}")
-            self.must(["bash", "packaging/linux/audit.sh", packed[0], *manifests],
+            self.must(["bash", "bindings/linux/audit.sh", packed[0], *manifests],
                       log=self.rel / f"linux-audit-{package}.log", what=f"audit.sh {project}", cwd=src)
             repaired = sorted((dist / "audit" / "repaired").glob(f"{prefix}-*-manylinux*.whl")) if not self.dry \
                 else [dist / "audit" / "repaired" / f"<repaired {prefix}>.whl"]
@@ -4474,7 +4474,7 @@ class Release(release_identity_wheels.IdentityOnWheels):
         for row in report.get("over_limit") or []:
             self.say(f"  WARNING {row['wheel']}: {row['compressed_bytes'] / 2**20:.1f} MiB, over the PyPI limit of "
                      f"{row['pypi_limit_bytes'] / 2**20:.0f} MiB; allowed for a measurement build; a release refuses "
-                     "it until packaging/pypi_limits.json records a grant")
+                     "it until bindings/pypi_limits.json records a grant")
         # every final wheel's runtime bytes are the ones its own LINUX_PAYLOAD records: the bytes a B arm reuses
         # from this base (release_reuse.extract_member refuses any other). 2026-11-19: a GitHub-packed base whose
         # packer rebuilt libMojolearnMath.so passed this step and failed all 12 arms on it.
@@ -6725,9 +6725,9 @@ class Release(release_identity_wheels.IdentityOnWheels):
         admitted_table = self.rel / "identity-wheels" / "admitted-table.json"
         if single and admitted_table.is_file():
             table = admitted_table
-            table_ref = "%s:%s" % ((admitted or {}).get("commit", "?"), "python/mojolearn/verify_reference/table.json")
+            table_ref = "%s:%s" % ((admitted or {}).get("commit", "?"), "bindings/mojolearn/verify_reference/table.json")
         else:
-            path = "python/mojolearn/verify_reference/table.json"
+            path = "bindings/mojolearn/verify_reference/table.json"
             text = file_at(self.commit, path)
             if text:
                 table = stage.parent / "record-table.json"

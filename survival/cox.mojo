@@ -66,7 +66,7 @@ from survival.w64 import (
 comptime COX_EFRON = 0
 comptime COX_BRESLOW = 1
 
-#: the read kinds of a prediction (bindings/survival_cox_door.mojo; python/mojolearn/_survival_cox.py)
+#: the read kinds of a prediction (bindings/survival_cox_door.mojo; bindings/mojolearn/_survival_cox.py)
 comptime COX_PARTIAL_HAZARD = 0
 comptime COX_LOG_PARTIAL_HAZARD = 1
 comptime COX_CUMULATIVE_HAZARD = 2

@@ -63,8 +63,8 @@
 #          question and, as the row's own comment says, the wrong one for a
 #          shipping decision taken on time alone.
 #   ident  IDENTICAL. MOJOLEARN_NUMERIC_MODE=identical bash bindings/build_gbdt.sh,
-#          which lands the binary under python/mojolearn/identical/ where
-#          python/mojolearn/_backend.py picks it up when the SAME variable is
+#          which lands the binary under bindings/mojolearn/identical/ where
+#          bindings/mojolearn/_backend.py picks it up when the SAME variable is
 #          set in the environment at import. It is here as the third corner
 #          of the observed inversion (0.757 FAST vs 0.693 IDENTICAL on an
 #          H100) and as the accuracy reference the other two are read
@@ -74,7 +74,7 @@
 # `base` and `pin` are both FAST, so `_backend.tier_dir()` gives them the
 # SAME directory and they cannot coexist under it. Each is built once, then
 # stashed under $OUT/so/, and the one an arm needs is copied back to
-# python/mojolearn/_mojolearn_gbdt.so immediately before that arm's process
+# bindings/mojolearn/_mojolearn_gbdt.so immediately before that arm's process
 # starts. Every round is a fresh process that loads the binding at import, so
 # a copy between processes is a complete arm swap. `ident` needs no copy: it
 # lives in its own directory and is selected by the environment.
@@ -105,7 +105,7 @@
 #                             dispatch this row keys.
 #   MOJOLEARN_GACC_PYTHON     interpreter for the arms (default python3, the
 #                             one bindings/build_gbdt.sh smoke-tests against)
-#   MOJOLEARN_GACC_SKIP_BUILD 1 -> reuse $OUT/so/ and python/mojolearn/identical/
+#   MOJOLEARN_GACC_SKIP_BUILD 1 -> reuse $OUT/so/ and bindings/mojolearn/identical/
 #   MOJOLEARN_GACC_SKIP_FETCH 1 -> assume the dataset cache is already there
 #   MOJOLEARN_GACC_SPEED_MARGIN   how much faster PIN must be to pass the
 #                             speed half of the gate (default 0.02 = 2%)
@@ -234,22 +234,22 @@ if [ "${MOJOLEARN_GACC_SKIP_BUILD:-0}" != "1" ]; then
     echo "== build BASE  (FAST as shipped) =="
     bash bindings/build_gbdt.sh > "$OUT/logs/build.base.log" 2>&1 \
         || { echo "!! BASE build failed"; tail -20 "$OUT/logs/build.base.log"; build_fail=1; }
-    cp python/mojolearn/_mojolearn_gbdt.so "$OUT/so/base.so" 2>/dev/null \
+    cp bindings/mojolearn/_mojolearn_gbdt.so "$OUT/so/base.so" 2>/dev/null \
         || { echo "!! BASE .so not produced"; build_fail=1; }
 
     echo "== build PIN   (FAST, -D ${AB_DEFINE}=1) =="
     MOJOLEARN_EXTRA_DEFINES="-D ${AB_DEFINE}=1" \
         bash bindings/build_gbdt.sh > "$OUT/logs/build.pin.log" 2>&1 \
         || { echo "!! PIN build failed"; tail -20 "$OUT/logs/build.pin.log"; build_fail=1; }
-    cp python/mojolearn/_mojolearn_gbdt.so "$OUT/so/pin.so" 2>/dev/null \
+    cp bindings/mojolearn/_mojolearn_gbdt.so "$OUT/so/pin.so" 2>/dev/null \
         || { echo "!! PIN .so not produced"; build_fail=1; }
 
     # THE FAST DIRECTORY IS LEFT HOLDING **base**, not pin. A diagnostic
     # binary installed under the shipped name is how a later run in this
     # checkout silently measures the wrong arm.
-    cp "$OUT/so/base.so" python/mojolearn/_mojolearn_gbdt.so 2>/dev/null || true
+    cp "$OUT/so/base.so" bindings/mojolearn/_mojolearn_gbdt.so 2>/dev/null || true
 
-    echo "== build IDENT (IDENTICAL -> python/mojolearn/identical/) =="
+    echo "== build IDENT (IDENTICAL -> bindings/mojolearn/identical/) =="
     MOJOLEARN_NUMERIC_MODE=identical bash bindings/build_estimators.sh \
         > "$OUT/logs/build.ident.estimators.log" 2>&1 \
         || { echo "!! IDENT estimators build failed"; tail -20 "$OUT/logs/build.ident.estimators.log"; }
@@ -258,8 +258,8 @@ if [ "${MOJOLEARN_GACC_SKIP_BUILD:-0}" != "1" ]; then
         || { echo "!! IDENT build failed"; tail -20 "$OUT/logs/build.ident.log"; build_fail=1; }
 fi
 
-ls -la "$OUT/so" python/mojolearn/_mojolearn_gbdt.so \
-    python/mojolearn/identical/_mojolearn_gbdt.so > "$OUT/bindings_listing.txt" 2>&1 || true
+ls -la "$OUT/so" bindings/mojolearn/_mojolearn_gbdt.so \
+    bindings/mojolearn/identical/_mojolearn_gbdt.so > "$OUT/bindings_listing.txt" 2>&1 || true
 if [ "$build_fail" != "0" ]; then
     echo "!! at least one build failed; the table below will say NO DATA where it did"
 fi
@@ -276,12 +276,12 @@ run_arm() {
             if [ ! -f "$OUT/so/$_arm.so" ]; then
                 echo "  $_arm r$_r SKIPPED (no $OUT/so/$_arm.so)"; return 1
             fi
-            cp "$OUT/so/$_arm.so" python/mojolearn/_mojolearn_gbdt.so || return 1
+            cp "$OUT/so/$_arm.so" bindings/mojolearn/_mojolearn_gbdt.so || return 1
             _mode=fast
             ;;
         ident)
-            if [ ! -f python/mojolearn/identical/_mojolearn_gbdt.so ]; then
-                echo "  ident r$_r SKIPPED (no python/mojolearn/identical/_mojolearn_gbdt.so)"; return 1
+            if [ ! -f bindings/mojolearn/identical/_mojolearn_gbdt.so ]; then
+                echo "  ident r$_r SKIPPED (no bindings/mojolearn/identical/_mojolearn_gbdt.so)"; return 1
             fi
             _mode=identical
             ;;
@@ -323,7 +323,7 @@ for r in $(seq 1 "$ROUNDS"); do
 done
 
 # Leave the checkout holding the SHIPPED fast binary, whatever happened above.
-cp "$OUT/so/base.so" python/mojolearn/_mojolearn_gbdt.so 2>/dev/null || true
+cp "$OUT/so/base.so" bindings/mojolearn/_mojolearn_gbdt.so 2>/dev/null || true
 
 # --------------------------------------------------------------------------
 # The table. Everything below reads the harness's own contract lines:
@@ -344,7 +344,7 @@ med() {  # med <arm>  -> median wall SECONDS over the arm's timed rounds
 }
 # THE ACCURACY OF A *FAST* ARM IS A DISTRIBUTION, NOT A VALUE.
 #
-# FAST makes no run-to-run promise -- `python/mojolearn/_backend.py:14` says
+# FAST makes no run-to-run promise -- `bindings/mojolearn/_backend.py:14` says
 # in as many words that the same fit on the same box may return different
 # bits on two runs, and that on the histogram lanes it measurably does. So
 # `base` has its OWN held-out spread across rounds, and a single sample of

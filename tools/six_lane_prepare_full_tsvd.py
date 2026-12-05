@@ -27,7 +27,7 @@ VARIANT = 'tsvd-full-v1'
 CHUNK = 4 * 1024 * 1024
 SOURCES = ('tools/bench_board_algos.py', 'tools/bench_board_more.py',
            'tools/bench_board_params.py', 'tools/classical_two_datasets.py',
-           'python/mojolearn/_expansion_decomp.py', 'python/mojolearn/decomposition.py')
+           'bindings/mojolearn/_expansion_decomp.py', 'bindings/mojolearn/decomposition.py')
 CLASSES = {'tsvd': 'TruncatedSVD', 'fastica': 'FastICA',
            'gaussian-rp': 'GaussianRandomProjection', 'sparse-rp': 'SparseRandomProjection',
            'incremental-pca': 'IncrementalPCA'}
@@ -107,7 +107,7 @@ def settings(sources, lane):
         more = sources['tools/bench_board_more.py']
         if ast.literal_eval(assigned(more, 'TSVD_ROWS')) != 1_000_000:
             raise ValueError('Original TSVD preparation contract changed')
-        p = defaults(sources['python/mojolearn/decomposition.py'], CLASSES[lane])
+        p = defaults(sources['bindings/mojolearn/decomposition.py'], CLASSES[lane])
         p.update(n_components=ast.literal_eval(assigned(more, 'TSVD_COMPONENTS')),
                  algorithm='covariance_eigh', n_iter=5, n_oversamples=10, tol=0.0, random_state=7)
         # Explicit source signature check: changes require review, not guessed settings.
@@ -125,7 +125,7 @@ def settings(sources, lane):
             raise ValueError('More TSVD seed contract changed')
     else:
         kwargs = registration(sources['tools/bench_board_algos.py'], lane)
-        p = {} if lane == 'randomized-svd' else defaults(sources['python/mojolearn/_expansion_decomp.py'], CLASSES[lane])
+        p = {} if lane == 'randomized-svd' else defaults(sources['bindings/mojolearn/_expansion_decomp.py'], CLASSES[lane])
         p.update(kwargs)
     return dict(__record__=True, library='mojolearn',
                 source='declared' if lane == 'randomized-svd' else 'get_params',

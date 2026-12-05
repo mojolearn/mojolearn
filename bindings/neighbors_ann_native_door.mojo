@@ -883,7 +883,7 @@ def _refine(args: PythonObject, context: PythonObject) raises -> PythonObject:
     # args[7] is the call's `device` (lane vdf-misc), admitted first in the
     # shared words. refine has a device image (`_mojolearn_x_ann` of the GPU
     # set) and its CPU identical image connected beside it at import
-    # (python/mojolearn/_expansion_ann.py `connect_bindings`). None is one
+    # (bindings/mojolearn/_expansion_ann.py `connect_bindings`). None is one
     # identity compare and keeps the binding selection below unchanged.
     var device = function_device_default()
     if args[0] is None and args[7] is not None:

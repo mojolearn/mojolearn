@@ -99,7 +99,7 @@ def _sequential_construct(mut mods: NativeModules, model: PythonObject, numeric_
 
 
 # lane nn-layers-3d (2026-11-29): the arguments of a layer object's construction, as
-# python/mojolearn/_x_sequence_layers.py passes them: (class name, kind, in_channels or None, the kind's
+# bindings/mojolearn/_x_sequence_layers.py passes them: (class name, kind, in_channels or None, the kind's
 # positional arguments, padding_mode, recompute_scale_factor or None)
 comptime _LAYER_SPEC_ARGS = 6
 
@@ -261,7 +261,7 @@ def sequential_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
             # returns the per-pixel labels. After the last branch, so every other operation's dispatch is unchanged.
             result = sequential_predict_seg_labels_dtype(mods, model, args, context)  # (X, dtype): lane fp16-infer-2
         elif operation == SEQUENTIAL_OPN_LAYER_SPEC:
-            # lane nn-layers-3d: a layer object's construction (python/mojolearn/_x_sequence_layers.py), after the
+            # lane nn-layers-3d: a layer object's construction (bindings/mojolearn/_x_sequence_layers.py), after the
             # last branch, so every other operation's dispatch is unchanged
             _sequential_layer_spec(mods, model, args, nk, context)
         else:

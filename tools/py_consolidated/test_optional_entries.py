@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def helper(filename, name):
-    module = ast.parse((ROOT / "python/mojolearn" / filename).read_text())
+    module = ast.parse((ROOT / "bindings/mojolearn" / filename).read_text())
     node = next(n for n in module.body if isinstance(n, ast.FunctionDef) and n.name == name)
     ns = {}
     exec(compile(ast.Module(body=[node], type_ignores=[]), filename, "exec"), ns)

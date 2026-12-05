@@ -1,9 +1,9 @@
 """Wheel Python members the builders generate from files outside python/.
 
-packaging/macos/build_release_wheel.sh and packaging/linux/pack_wheel.py copy
+bindings/macos/build_release_wheel.sh and bindings/linux/pack_wheel.py copy
 these sources into the package under new names (tools/release_rehearsal.py
-stages the same layout). None of them is tracked under python/mojolearn/
-(python/.gitignore), so a wheel member is checked against its SOURCE path at
+stages the same layout). None of them is tracked under bindings/mojolearn/
+(bindings/.gitignore), so a wheel member is checked against its SOURCE path at
 the build commit, never against python/<member>.
 
 Keep this table in step with the copies in those three builders.

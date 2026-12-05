@@ -22,7 +22,7 @@ from bindings.classical_arrays_door import classical_address
 from bindings.parallel_public_result_door import parallel_public_result
 
 comptime GBDT_IMPORTANCES_FIELD = "_feature_importances_"
-#: the `save` archive member that carries them (python/mojolearn/ensemble.py)
+#: the `save` archive member that carries them (bindings/mojolearn/ensemble.py)
 comptime GBDT_IMPORTANCES_MEMBER = "feature_importances"
 
 

@@ -36,7 +36,7 @@ from autograd.nn_qkv_rules import QKV_TAG_SOFTMAX, QKV_TAG_SOFTMAX_MASK
 from autograd.import_api import imp_expand
 from autograd.nn_qkv_ops import OP_QKV_SOFTMAX, QKV_CAUSAL, QKV_MASK_BOOL, QKV_MASK_ADD
 
-#: the Session operation code (autograd/ops_api.mojo; python/mojolearn/ops.py `attention`), of lane
+#: the Session operation code (autograd/ops_api.mojo; bindings/mojolearn/ops.py `attention`), of lane
 #: nn-blocks-qkv's range 122..125
 comptime OPS_ATTENTION_QKV = 122
 

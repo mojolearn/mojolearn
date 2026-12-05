@@ -18,14 +18,14 @@ out=${AFT_OUT:-$HOME/aft-id/$(basename "$here")-$lane-$ds}; mkdir -p "$out"
 MOJOLEARN_NUMERIC_MODE=identical bash bindings/build.sh > "$out/build_base.log" 2>&1 || echo "AFT-ID build base rc=$?"
 MOJOLEARN_NUMERIC_MODE=identical bash bindings/build_$bind.sh > "$out/build_metal.log" 2>&1 || echo "AFT-ID build metal rc=$?"
 host=${AFT_ID_HOST:-1}
-[ "$host" = 1 ] && MOJOLEARN_HOST_OUTDIR=$here/python/mojolearn/host bash bindings/build_core_host.sh > "$out/build_core_host.log" 2>&1 || echo "AFT-ID build core host rc=$?"
-[ "$host" = 1 ] && MOJOLEARN_HOST_OUTDIR=$here/python/mojolearn/host bash bindings/build_${bind}_host.sh > "$out/build_host.log" 2>&1 || echo "AFT-ID build host rc=$?"
+[ "$host" = 1 ] && MOJOLEARN_HOST_OUTDIR=$here/bindings/mojolearn/host bash bindings/build_core_host.sh > "$out/build_core_host.log" 2>&1 || echo "AFT-ID build core host rc=$?"
+[ "$host" = 1 ] && MOJOLEARN_HOST_OUTDIR=$here/bindings/mojolearn/host bash bindings/build_${bind}_host.sh > "$out/build_host.log" 2>&1 || echo "AFT-ID build host rc=$?"
 MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_SPEED_ROUNDS=1 MOJOLEARN_SPEED_SIZE=shipped \
-MOJOLEARN_SPEED_EXPECTED_VENDOR=metal PYTHONPATH="$here/python:$here/bench/speed" \
+MOJOLEARN_SPEED_EXPECTED_VENDOR=metal PYTHONPATH="$here/bindings:$here/bench/speed" \
     "$py" -u bench/speed/forest_speed_arm.py --lane "$lane" --dataset "$ds" --ours-only --rows "$rows" \
     > "$out/run.log" 2>&1
 [ "$host" = 1 ] && MOJOLEARN_VENDOR=cpu MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_SPEED_ROUNDS=1 \
-    MOJOLEARN_SPEED_SIZE=shipped PYTHONPATH="$here/python:$here/bench/speed" \
+    MOJOLEARN_SPEED_SIZE=shipped PYTHONPATH="$here/bindings:$here/bench/speed" \
     "$py" -u bench/speed/forest_speed_arm.py --lane "$lane" --dataset "$ds" --ours-only --host-digest \
     --rows "$rows" > "$out/run_host.log" 2>&1
 hash_of() { grep -E "^$1 lane=$lane arm=ours " "$2" | grep -o 'hash=[0-9a-f]*' | tail -1 | cut -d= -f2; }

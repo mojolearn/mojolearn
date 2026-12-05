@@ -53,21 +53,21 @@ bash bindings/build_estimators.sh > "$OUT/logs/build.estimators.log" 2>&1 \
     || { echo "!! estimators build failed"; build_fail=1; }
 bash bindings/build_gbdt.sh > "$OUT/logs/build.base.log" 2>&1 \
     || { echo "!! BASE build failed"; tail -15 "$OUT/logs/build.base.log"; build_fail=1; }
-cp python/mojolearn/_mojolearn_gbdt.so "$OUT/so/base.so" 2>/dev/null || build_fail=1
+cp bindings/mojolearn/_mojolearn_gbdt.so "$OUT/so/base.so" 2>/dev/null || build_fail=1
 
 for D in $DEFINES; do
     echo "== build $D =="
     MOJOLEARN_EXTRA_DEFINES="-D $D=1" bash bindings/build_gbdt.sh \
         > "$OUT/logs/build.$D.log" 2>&1 \
         || { echo "!! $D build failed"; tail -15 "$OUT/logs/build.$D.log"; build_fail=1; }
-    cp python/mojolearn/_mojolearn_gbdt.so "$OUT/so/$D.so" 2>/dev/null || build_fail=1
+    cp bindings/mojolearn/_mojolearn_gbdt.so "$OUT/so/$D.so" 2>/dev/null || build_fail=1
 done
 # Leave the checkout holding BASE: a diagnostic binary under the shipped name
 # is how the next run in this checkout silently measures the wrong arm.
-cp "$OUT/so/base.so" python/mojolearn/_mojolearn_gbdt.so 2>/dev/null || true
+cp "$OUT/so/base.so" bindings/mojolearn/_mojolearn_gbdt.so 2>/dev/null || true
 
 run_one() {  # run_one <so> <lane> <tag>
-    cp "$1" python/mojolearn/_mojolearn_gbdt.so 2>/dev/null || return 1
+    cp "$1" bindings/mojolearn/_mojolearn_gbdt.so 2>/dev/null || return 1
     MOJOLEARN_NUMERIC_MODE=fast py bench/speed/forest_speed_arm.py \
         --lane "$2" --dataset higgs --rows "$ROWS" --devices gpu --ours-only \
         > "$OUT/logs/$3.log" 2>&1
@@ -99,7 +99,7 @@ for L in $LANES; do
         echo "GPAB lane=$L arm=$D med_ms=${PM:--} ratio=$R $V"
     done
 done
-cp "$OUT/so/base.so" python/mojolearn/_mojolearn_gbdt.so 2>/dev/null || true
+cp "$OUT/so/base.so" bindings/mojolearn/_mojolearn_gbdt.so 2>/dev/null || true
 
 echo
 echo "ratio = define / base. Below 1.0 means the define made FAST faster."

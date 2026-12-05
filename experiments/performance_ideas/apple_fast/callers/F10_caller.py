@@ -13,7 +13,7 @@ def exercise(args):
     import numpy as np
     from mojolearn import Mamba1Block,Mamba2Block,Mamba3Block
     from mojolearn import _mojolearn_mamba as binding
-    sys.path.insert(0,str(ROOT/'python/mojolearn/tests'))
+    sys.path.insert(0,str(ROOT/'bindings/mojolearn/tests'))
     import test_mamba_surface as fixture
     cases={}
     families=[('mamba2',Mamba2Block,fixture.m2_weights,'residual.out')]

@@ -246,7 +246,7 @@ def hierarchy_member_admit(model: PythonObject, fields: PythonObject, kind: Int,
     from the unfitted estimator. Every setting the class's fit admits is a
     member (lane mf-clu6): the answer is True or the class's own refusal."""
     if kind != _KIND_AGGLO:
-        # Only kind 0 is marked (python/mojolearn/_hierarchy_impl.py); any
+        # Only kind 0 is marked (bindings/mojolearn/_hierarchy_impl.py); any
         # other mark is the member's own NEW refusal, raised here.
         raise Error("member ABI: hierarchy member kind " + String(kind) + " is not published")
     classical_connect_numpy(context)

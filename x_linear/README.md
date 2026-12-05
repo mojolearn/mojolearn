@@ -5,7 +5,7 @@ PassiveAggressiveRegressor, SGDOneClassSVM, PoissonRegressor, GammaRegressor,
 TweedieRegressor, HuberRegressor, BayesianRidge, ARDRegression, Lars,
 LassoLars, QuantileRegressor, RidgeClassifier, RidgeCV, LassoCV,
 ElasticNetCV, LogisticRegressionCV and IsotonicRegression
-(`python/mojolearn/_expansion_linear.py`). Each module's header names its
+(`bindings/mojolearn/_expansion_linear.py`). Each module's header names its
 scikit-learn reference and every difference from it; `NOT_IMPLEMENTED.tsv`
 lists what is refused or replaced.
 

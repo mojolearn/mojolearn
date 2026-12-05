@@ -170,7 +170,7 @@ jobs:
             exit "$rc"
           fi
           python3 tooling/tools/ops/fast_trial.py run --python "$VENV/bin/python" \
-            --tests-root "$TESTS_FROM/python/mojolearn/tests" --out "$RUNNER_TEMP/trial-out" \
+            --tests-root "$TESTS_FROM/bindings/mojolearn/tests" --out "$RUNNER_TEMP/trial-out" \
             --families "$FAMILIES" --exact "$EXACT" --shard "$SHARD" --shards "$SHARDS" --workers "$(nproc)" \
             > "$RUNNER_TEMP/trial.log" 2>&1 || rc=$?
           tail -n 70 "$RUNNER_TEMP/trial.log"
@@ -225,7 +225,7 @@ jobs:
             head -n 40 report/SUMMARY.md
             exit 0
           fi
-          python3 tooling/tools/ops/fast_trial.py summary "${outs[@]}" --tests-root "$TESTS_FROM/python/mojolearn/tests" \
+          python3 tooling/tools/ops/fast_trial.py summary "${outs[@]}" --tests-root "$TESTS_FROM/bindings/mojolearn/tests" \
             --ledger report/fast_ledger.json --md report/SUMMARY.md
           cat report/SUMMARY.md >> "$GITHUB_STEP_SUMMARY"
           head -n 60 report/SUMMARY.md

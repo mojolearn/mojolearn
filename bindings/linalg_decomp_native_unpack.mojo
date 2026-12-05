@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# The native owner of python/mojolearn/_expansion_decomp.py's dense linear
+# The native owner of bindings/mojolearn/_expansion_decomp.py's dense linear
 # algebra functions: randomized_svd, solve, lstsq, lu_factor and lu_solve are
 # each one call into linalg_decomp_c. randomized_svd is one compiled driver
 # (x_decomp/randomized_svd_owner.mojo); the others run the steps the Python

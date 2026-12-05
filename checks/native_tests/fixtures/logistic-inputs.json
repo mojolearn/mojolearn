@@ -1,7 +1,7 @@
 {
   "purpose": "Original LogisticRegression test INPUTS only, never fitted outputs or identity references",
   "source_commit": "9d3966efabc81f423d3622a2b3fba03e427ab9d6",
-  "source": "python/mojolearn/tests/test_logistic_multiclass_surface.py:_fixture",
+  "source": "bindings/mojolearn/tests/test_logistic_multiclass_surface.py:_fixture",
   "numpy_version": "2.5.2",
   "generator": "Exact AST-extracted _fixture function; original n/d/seed arguments; no Mojolearn import or execution",
   "records": [

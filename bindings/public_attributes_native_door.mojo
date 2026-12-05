@@ -382,7 +382,7 @@ def _property(mut mods: NativeModules, model: PythonObject, name: PythonObject, 
         var text = String("") if failed_value is None else String(py=py_call(mods.module("builtins").str, failed_value))
         raise Error(String(py=failed_kind.__name__) + ": " + text)
     # "bagging_estimators" (Bagging estimators_) is a native_property_recipes
-    # entry connected by python/mojolearn/_native_public_attributes.py: the
+    # entry connected by bindings/mojolearn/_native_public_attributes.py: the
     # tree owner's own "trees_bagging_members" operation, the one the
     # estimators_ property calls. Dispatching it here pulled the forest
     # owner into every closure of this file (the tokenizer host's).

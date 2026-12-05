@@ -64,7 +64,7 @@ what this file checks, in three layers:
 
 THE TOLERANCES, AND WHERE THEY COME FROM. None is fitted to an observed error.
 
-  AGREE = 1e-3 relative        the bound `python/mojolearn/tests/test_gp_optimizer.py`
+  AGREE = 1e-3 relative        the bound `bindings/mojolearn/tests/test_gp_optimizer.py`
                                already uses for scikit-learn agreement, set
                                once from the float32 precision argument. Our
                                likelihood is computed from a float32 kernel
@@ -148,7 +148,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "python"))
+sys.path.insert(0, str(ROOT / "bindings"))
 
 AGREE = 1e-3
 PGTOL = 1e-5

@@ -31,22 +31,22 @@ def activation(repo, tmp_path, monkeypatch):
 
 def check(activation):
     root, cache, _ = activation
-    return stamps.cmd_check(True, root / "python/.binding-stamps", root / "python/mojolearn", root, cache)
+    return stamps.cmd_check(True, root / "bindings/.binding-stamps", root / "bindings/mojolearn", root, cache)
 
 
 def index_path(root):
-    return root / "python/mojolearn/identical/_mojolearn_merged.json"
+    return root / "bindings/mojolearn/identical/_mojolearn_merged.json"
 
 
 def test_active_receipts_admit_with_different_test_python_and_ignore_inactive_history(activation):
     root, cache, plan = activation
-    old = root / "python/mojolearn/identical/.development/old/_mojolearn_old.so"
+    old = root / "bindings/mojolearn/identical/.development/old/_mojolearn_old.so"
     old.parent.mkdir(parents=True)
     old.write_bytes(b"unreceipted historical bytes")
-    aggregate = root / "python/mojolearn/identical/_mojolearn_native.so"
+    aggregate = root / "bindings/mojolearn/identical/_mojolearn_native.so"
     aggregate.write_bytes(b"inactive release aggregate")
     assert check(activation) == 0
-    active, ignored = stamps.development_bindings(root / "python/mojolearn", root, cache)
+    active, ignored = stamps.development_bindings(root / "bindings/mojolearn", root, cache)
     assert len(active) == len(plan["groups"])
     assert old in ignored and old not in active
     assert aggregate in ignored and aggregate not in active
@@ -59,7 +59,7 @@ def test_refuses_invalid_active_evidence(activation, monkeypatch, fault):
     root, cache, plan = activation
     row = plan["groups"][0]
     receipt_path = cache / "artifacts" / row["key"] / "receipt.json"
-    installed = root / "python/mojolearn" / row["mode"] / ".development" / row["key"] / (row["stem"] + ".so")
+    installed = root / "bindings/mojolearn" / row["mode"] / ".development" / row["key"] / (row["stem"] + ".so")
     if fault == "source":
         (root / "tree/leaf.mojo").write_text("comptime leaf = 2\n")
     elif fault == "recipe":
@@ -99,9 +99,9 @@ def test_refuses_invalid_active_evidence(activation, monkeypatch, fault):
             index["provenance"]["../outside"] = "0" * 64
         dev.atomic_json(path, index)
     elif fault == "shadow":
-        (root / "python/mojolearn/identical" / (A + ".so")).write_bytes(b"shadow")
+        (root / "bindings/mojolearn/identical" / (A + ".so")).write_bytes(b"shadow")
     elif fault in ("support_bytes", "missing_support"):
-        path = root / "python/mojolearn" / plan["support"][0]["install"]
+        path = root / "bindings/mojolearn" / plan["support"][0]["install"]
         if fault == "support_bytes":
             path.write_bytes(b"corrupt dependency")
         else:
@@ -114,14 +114,14 @@ def test_refuses_invalid_active_evidence(activation, monkeypatch, fault):
 
 def test_unknown_direct_binding_still_requires_legacy_stamp(activation):
     root, _, _ = activation
-    (root / "python/mojolearn/identical/_mojolearn_unknown.so").write_bytes(b"unknown")
+    (root / "bindings/mojolearn/identical/_mojolearn_unknown.so").write_bytes(b"unknown")
     assert check(activation) == 1
 
 
 def test_custom_cache_environment(activation, monkeypatch):
     root, cache, _ = activation
     monkeypatch.setenv("MOJOLEARN_BINCACHE_DEVELOPMENT_DIR", str(cache))
-    assert stamps.cmd_check(True, root / "python/.binding-stamps", root / "python/mojolearn", root) == 0
+    assert stamps.cmd_check(True, root / "bindings/.binding-stamps", root / "bindings/mojolearn", root) == 0
 
 
 def test_legacy_stamps_still_check_sources():

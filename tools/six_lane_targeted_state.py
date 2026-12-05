@@ -28,11 +28,11 @@ PREP = 'mojolearn._prep_classify'
 PREP_STATELESS = 'mojolearn._prep_stateless'
 PREP_ENCODE = 'mojolearn._prep_encode'
 SOURCES = {
-    LINEAR: dict(path='python/mojolearn/_linear_cv.py', sha256='RUN-OWED'),
-    LINEAR_RIDGE: dict(path='python/mojolearn/_linear_ridge.py', sha256='RUN-OWED'),
-    PREP: dict(path='python/mojolearn/_prep_classify.py', sha256='RUN-OWED'),
-    PREP_STATELESS: dict(path='python/mojolearn/_prep_stateless.py', sha256='RUN-OWED'),
-    PREP_ENCODE: dict(path='python/mojolearn/_prep_encode.py', sha256='RUN-OWED'),
+    LINEAR: dict(path='bindings/mojolearn/_linear_cv.py', sha256='RUN-OWED'),
+    LINEAR_RIDGE: dict(path='bindings/mojolearn/_linear_ridge.py', sha256='RUN-OWED'),
+    PREP: dict(path='bindings/mojolearn/_prep_classify.py', sha256='RUN-OWED'),
+    PREP_STATELESS: dict(path='bindings/mojolearn/_prep_stateless.py', sha256='RUN-OWED'),
+    PREP_ENCODE: dict(path='bindings/mojolearn/_prep_encode.py', sha256='RUN-OWED'),
 }
 
 CONTRACTS = {

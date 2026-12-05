@@ -6,8 +6,8 @@ from types import ModuleType
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNTIME = ROOT / 'python/mojolearn/tests/test_native_declared_params_setter.py'
-CONNECTOR = ROOT / 'python/mojolearn/_native_declared_params.py'
+RUNTIME = ROOT / 'bindings/mojolearn/tests/test_native_declared_params_setter.py'
+CONNECTOR = ROOT / 'bindings/mojolearn/_native_declared_params.py'
 
 
 def families():
@@ -29,7 +29,7 @@ def families():
 
 
 def setter(module_name, base_name):
-    tree = ast.parse((ROOT / ('python/mojolearn/' + module_name + '.py')).read_text())
+    tree = ast.parse((ROOT / ('bindings/mojolearn/' + module_name + '.py')).read_text())
     base = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == base_name)
     return next(node for node in base.body if isinstance(node, ast.FunctionDef) and node.name == 'set_params')
 
@@ -54,7 +54,7 @@ def test_both_public_setters_are_one_native_call_preserving_keywords():
 def test_runtime_matrix_covers_every_inherited_public_setter():
     for module, base, expected, _, files, _ in families():
         tree = ast.Module(body=[node for name in files
-                                for node in ast.parse((ROOT / ('python/mojolearn/' + name + '.py')).read_text()).body],
+                                for node in ast.parse((ROOT / ('bindings/mojolearn/' + name + '.py')).read_text()).body],
                           type_ignores=[])
         classes = {node.name: node for node in tree.body if isinstance(node, ast.ClassDef)}
         public = next(ast.literal_eval(node.value) for node in tree.body if isinstance(node, ast.Assign)
@@ -146,5 +146,5 @@ def test_native_owner_preserves_order_and_uses_existing_storage_and_lifetime_gua
     assert 'native_release_admit(item, context["ownership"])' in source
     for forbidden in ('fields.clear', 'fields.pop', '_mojolearn_params_reset', 'model.set_params(', 'model.__init__('):
         assert forbidden not in source
-    init = (ROOT / 'python/mojolearn/_families.py').read_text()  # the package's class connections
+    init = (ROOT / 'bindings/mojolearn/_families.py').read_text()  # the package's class connections
     assert init.index('_connect_params_metadata_classes(_mode') < init.index('_connect_declared_params(package')

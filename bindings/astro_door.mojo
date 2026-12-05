@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# THE DOOR OF python/mojolearn/astro.py (lane nf-orbit, 2026-12-01): every public function of `mojolearn.astro` is
+# THE DOOR OF bindings/mojolearn/astro.py (lane nf-orbit, 2026-12-01): every public function of `mojolearn.astro` is
 # ONE native call, `x_astro_call(op, args, context)`, compiled into both astro bindings (`_mojolearn_x_astro`,
 # `_mojolearn_x_astro_host`; the form of bindings/x_image_door.mojo). astro.py connects the entry once, at import,
 # and passes an operation code (`AS_DOOR_*` below, literals there). The codes belong to this door alone: no
@@ -14,7 +14,7 @@
 # Python object). The results are new float32 `mojolearn.Array`s the kernels fill in full (PACK). No Python
 # callback, no Python arithmetic on data.
 #
-# Reference semantics (the docstrings of python/mojolearn/astro.py say the same to users):
+# Reference semantics (the docstrings of bindings/mojolearn/astro.py say the same to users):
 #   quaternion_*, *_euler  scipy.spatial.transform.Rotation: (x, y, z, w) unless scalar_first; as_matrix,
 #       from_matrix, as_euler / from_euler sequences (1..3 axes, 'xyz' extrinsic, 'XYZ' intrinsic, consecutive axes
 #       different; as_euler takes exactly 3), degrees; quaternions normalised before use (but not by
@@ -68,7 +68,7 @@ from astro.astro_run import (
     astro_check_drag, astro_check_fixed_span,
 )
 
-# The operation codes python/mojolearn/astro.py passes (literals there, in this order).
+# The operation codes bindings/mojolearn/astro.py passes (literals there, in this order).
 comptime AS_DOOR_QUAT_MULTIPLY = 1
 comptime AS_DOOR_QUAT_ROTATE = 2
 comptime AS_DOOR_QUAT_SLERP = 3

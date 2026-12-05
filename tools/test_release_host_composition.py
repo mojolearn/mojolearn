@@ -217,7 +217,7 @@ def test_unknown_selection_missing_proof_and_witness_hash_tampering_fail(fixture
 
 
 def load_packer():
-    spec = importlib.util.spec_from_file_location('host_composition_packer', ROOT / 'packaging/linux/pack_wheel.py')
+    spec = importlib.util.spec_from_file_location('host_composition_packer', ROOT / 'bindings/linux/pack_wheel.py')
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -225,7 +225,7 @@ def load_packer():
 
 def test_pack_requires_receipt_and_attributes_only_the_selected_host(fixture, tmp_path, monkeypatch):
     source, builds = fixture
-    version_file = source / 'python/mojolearn/_version.py'
+    version_file = source / 'bindings/mojolearn/_version.py'
     version_file.parent.mkdir(parents=True)
     version_file.write_text('__version__ = "0.8.57"\n')
     monkeypatch.setenv('MOJOLEARN_RELEASE_MODES', 'identical')
@@ -263,7 +263,7 @@ def test_pack_requires_receipt_and_attributes_only_the_selected_host(fixture, tm
 def test_new_pack_tool_reads_shipped_source_from_explicit_frozen_checkout(tmp_path, monkeypatch):
     # Existing packaging fixtures hold inert bytes; this executes no product
     # import, Mojo operation, publication or native qualification gate.
-    spec = importlib.util.spec_from_file_location('host_composition_pack_fixtures', ROOT / 'packaging/linux/test_split_wheels.py')
+    spec = importlib.util.spec_from_file_location('host_composition_pack_fixtures', ROOT / 'bindings/linux/test_split_wheels.py')
     fixtures = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(fixtures)
     pw = fixtures.pw
@@ -276,7 +276,7 @@ def test_new_pack_tool_reads_shipped_source_from_explicit_frozen_checkout(tmp_pa
     wheel = next((tmp_path / 'wheel').glob('*.whl'))
     import zipfile
     with zipfile.ZipFile(wheel) as archive:
-        assert archive.read('mojolearn/_version.py') == (ROOT / 'python/mojolearn/_version.py').read_bytes()
+        assert archive.read('mojolearn/_version.py') == (ROOT / 'bindings/mojolearn/_version.py').read_bytes()
 
 
 def test_unknown_host_format_scope_cannot_exempt_a_flag_difference(fixture):
@@ -558,7 +558,7 @@ def _lend_shard(gha, filename, key_text, cache_key, archive):
     (shard / 'shard.tsv').write_text(f'host:merged_build.sh:{filename[:-3]}\tok\t{outcome}\t1.0\t{cache_key}\n')
     (shard / 'bincache/keys' / (cache_key + '.json')).write_text(key_text)
     (shard / 'bincache/provenance.tsv').write_text(f'date\tbindings/merged_build.sh\t{outcome}\t{cache_key}\t1.0\t'
-                                                    f'python/mojolearn/host/{filename}=' + 'e' * 64 + '\n')
+                                                    f'bindings/mojolearn/host/{filename}=' + 'e' * 64 + '\n')
     (shard / 'hot_sha256.tsv').write_text(f'{cache_key}\t{archive}\n')
     return shard
 

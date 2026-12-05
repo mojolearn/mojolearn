@@ -45,7 +45,7 @@ trait NumpyLinalgCalls:
 
 comptime NP_DIR = "checks/native_tests/fixtures/linalg_numpy/"
 comptime NUMPY_CONTRACT_UNITS = 18
-# python/mojolearn/_linalg_impl.py `_SVD_NULL_RTOL_MODULE` (2 ** -20), the rank cut the door reads for `_svd_tall`
+# bindings/mojolearn/_linalg_impl.py `_SVD_NULL_RTOL_MODULE` (2 ** -20), the rank cut the door reads for `_svd_tall`
 comptime SVD_NULL_RTOL = Float64(1.0) / Float64(1048576.0)
 
 

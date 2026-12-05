@@ -56,7 +56,7 @@ def test_aux_operations_exist_on_both_targets_with_capability_bits():
 
 
 def test_exports_registered_on_both_bindings_and_listed():
-    surface = _read('python/mojolearn/_surface_neighbors.py')
+    surface = _read('bindings/mojolearn/_surface_neighbors.py')
     execute = _read('bindings/x_neighbors_descriptor_pyapi_door.mojo')
     for suffix in ('', '_host'):
         binding = _read(f'bindings/_mojolearn_x_neighbors{suffix}.mojo')

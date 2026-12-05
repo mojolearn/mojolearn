@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # LinearSVC `fit`, `predict`, `score` and LinearSVR `fit`, `score`
-# (python/mojolearn/svm.py), one native call each: ADAPTER ONLY (lane
+# (bindings/mojolearn/svm.py), one native call each: ADAPTER ONLY (lane
 # typed-core-L2, wave 4, 2026-12-04: Python out of the core). Each operation is
 # UNPACK -> member_call -> PACK over the LinearSvm member
 # (core/linear_svm_member.mojo) through bindings/member_linear_svm_boundary_door.mojo

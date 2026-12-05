@@ -303,7 +303,7 @@ def category(rel):
         return "packaging"
     if rel.startswith("tools/"):
         return "tools"
-    if rel.startswith("python/"):
+    if rel.startswith("bindings/"):
         return "python-package"
     if rel.startswith("experiments/"):
         return "experiments"

@@ -10,7 +10,7 @@
 #       ~/CascadeProjects/mojolearn/ <box>:~/mojolearn/
 #
 # THE MODE: IDENTICAL, by BUILD DEFINE (-D MOJOLEARN_NUMERIC_IDENTICAL=1 via
-# tools/with_identical_mode.sh; bindings into python/mojolearn/identical/;
+# tools/with_identical_mode.sh; bindings into bindings/mojolearn/identical/;
 # drivers select it with MOJOLEARN_NUMERIC_MODE=identical). No file in the
 # tree is edited, nothing is reverted, the shipped FAST binaries are never
 # touched.
@@ -72,7 +72,7 @@ step "mode: IDENTICAL by build define (no source flip since 2026-08-23)"
 # Every gate below runs through tools/with_identical_mode.sh, which injects
 # -D MOJOLEARN_NUMERIC_IDENTICAL=1 into the mojo command (or exports
 # MOJOLEARN_MOJO_DEFINES for scripts that call mojo themselves); the
-# bindings build into python/mojolearn/identical/ and the Python drivers
+# bindings build into bindings/mojolearn/identical/ and the Python drivers
 # select that set with MOJOLEARN_NUMERIC_MODE=identical. Nothing in the
 # tree is edited, so there is nothing to revert and no shipped binary to
 # restore afterwards. (The claim that FAST cannot build on AMD stood here too
@@ -150,7 +150,7 @@ if run_phase 3; then
 step "phase 3: build IDENTICAL .so + traced fits"
 # ALL TEN bindings, not five. DEVIATION 1930, 2026-08-28.
 #
-# This loop built five, and `python/mojolearn/_backend.py`'s `_MODULES`
+# This loop built five, and `bindings/mojolearn/_backend.py`'s `_MODULES`
 # lists ten. The other five therefore came out of `select()` as
 # `_MissingIdentical` stubs -- which is the DESIGNED behaviour for a binding
 # that did not build (import succeeds, touching it raises by name), and it
@@ -173,10 +173,10 @@ step "phase 3: build IDENTICAL .so + traced fits"
 # every gate imports siblings that do not exist yet (run 3's finding).
 # The traced driver below is the real gate: it launches kernels through
 # every lib. Run inside the gbmbench env so python has numpy.
-# the identical set lands in python/mojolearn/identical/ (MOJOLEARN_NUMERIC_MODE
+# the identical set lands in bindings/mojolearn/identical/ (MOJOLEARN_NUMERIC_MODE
 # is exported above and the build scripts read it); a foreign-platform .so
 # left there from an rsync would break every import, so clear it first
-rm -f python/mojolearn/identical/_mojolearn*.so
+rm -f bindings/mojolearn/identical/_mojolearn*.so
 for b in $E1_IDENT_BINDINGS; do
   echo "--- bindings/$b (identical)"
   pixi run -e gbmbench bash "bindings/$b" \
@@ -185,13 +185,13 @@ done
 # WHAT THE IDENTICAL SET ACTUALLY CONTAINS, COUNTED, because "ten builds ran"
 # and "ten binaries exist" are different sentences and only the second one is
 # what `select()` reads.
-echo "identical set: $(ls python/mojolearn/identical/_mojolearn*.so 2>/dev/null | wc -l | tr -d ' ') of 10 binaries"
-ls python/mojolearn/identical/_mojolearn*.so 2>/dev/null | sed 's|.*/|  |'
+echo "identical set: $(ls bindings/mojolearn/identical/_mojolearn*.so 2>/dev/null | wc -l | tr -d ' ') of 10 binaries"
+ls bindings/mojolearn/identical/_mojolearn*.so 2>/dev/null | sed 's|.*/|  |'
 # the FAST set must exist too: the package imports every binding and the
 # selector only swaps the five it loads; on a fresh box build FAST as well
 # (it cannot build on AMD -- the wavefront asserts -- so a missing FAST set
 # is tolerated: the selector never touches it under identical)
-if [ ! -f python/mojolearn/_mojolearn.so ]; then
+if [ ! -f bindings/mojolearn/_mojolearn.so ]; then
   for b in build.sh build_estimators.sh build_gbdt.sh build_rf.sh build_trees.sh; do
     # keep the output: "did not build" without the first error line cost a
     # leg (2026-08-23). Known on AMD: build_gbdt.sh -- the FAST histogram
@@ -205,8 +205,8 @@ if [ ! -f python/mojolearn/_mojolearn.so ]; then
     fi
   done
 fi
-PYTHONPATH="$REPO/python" pixi run -e gbmbench python3 tools/e1_traced_fit.py "$OUT" \
-  || PYTHONPATH="$REPO/python" python3 tools/e1_traced_fit.py "$OUT" \
+PYTHONPATH="$REPO/bindings" pixi run -e gbmbench python3 tools/e1_traced_fit.py "$OUT" \
+  || PYTHONPATH="$REPO/bindings" python3 tools/e1_traced_fit.py "$OUT" \
   || echo "PHASE3-FINDING: traced driver failed (see log)"
 
 fi
@@ -216,8 +216,8 @@ step "phase 4: E2 sub-feature matrix (every loss/bootstrap/score/estimator/searc
 # one subprocess per cell, so a device fault in one configuration leaves
 # the other cards intact; e2_cells.json is rewritten after every cell.
 # `tools/e2_matrix_diff.py <mac>:APPLE <gpu>:VENDOR` is the verdict table.
-PYTHONPATH="$REPO/python" pixi run -e gbmbench python3 tools/e2_matrix_fit.py "$OUT" \
-  || PYTHONPATH="$REPO/python" python3 tools/e2_matrix_fit.py "$OUT" \
+PYTHONPATH="$REPO/bindings" pixi run -e gbmbench python3 tools/e2_matrix_fit.py "$OUT" \
+  || PYTHONPATH="$REPO/bindings" python3 tools/e2_matrix_fit.py "$OUT" \
   || echo "PHASE4-FINDING: E2 matrix driver failed (see log)"
 # the Python-unreachable training paths (depthwise/lossguide growth,
 # MultiClassOneVsAll, ...) get their cards from Mojo probes, one fit per
@@ -251,8 +251,8 @@ if run_phase 7; then
 step "phase 7: E2U -- the unsupervised sub-feature matrix through the Python surface, IDENTICAL"
 # tools/e2u_matrix_fit.py (111 cells: KMeans/NearestNeighbors/DBSCAN/PCA/tSVD/OLS);
 # judged by tools/e2_matrix_diff.py against the Mac's e2u directory
-PYTHONPATH="$REPO/python" pixi run -e gbmbench python3 tools/e2u_matrix_fit.py "$OUT/e2u" \
-  || PYTHONPATH="$REPO/python" python3 tools/e2u_matrix_fit.py "$OUT/e2u" \
+PYTHONPATH="$REPO/bindings" pixi run -e gbmbench python3 tools/e2u_matrix_fit.py "$OUT/e2u" \
+  || PYTHONPATH="$REPO/bindings" python3 tools/e2u_matrix_fit.py "$OUT/e2u" \
   || echo "PHASE7-FINDING: E2U matrix driver failed (see log)"
 
 fi
@@ -566,7 +566,7 @@ P9_BINDINGS="${MOJOLEARN_P9_BINDINGS:-$E1_IDENT_BINDINGS}"
 P9_TIERS="${MOJOLEARN_P9_TIERS:-fast identical}"
 # DIAG ONLY (2026-08-29, the Linux wheel legs). MOJOLEARN_P9_ONLY_DIAG=1 skips
 # this phase's builds, stability arms, concurrent probe and break-it probe
-# and runs ONLY the diag script at the bottom. packaging/linux/leg_diag.sh
+# and runs ONLY the diag script at the bottom. bindings/linux/leg_diag.sh
 # does its own thirty builds into its own directory and needs the whole
 # work bound for them; a leg that spent twelve builds and three arms here
 # first would run out of lease before the wheel's sets existed. Recorded in
@@ -580,8 +580,8 @@ echo "phase 9 builds: ${P9_BINDINGS:-<none>}"
 echo "phase 9 tiers:  ${P9_TIERS:-<none>}"
 for tier in $P9_TIERS; do
   case "$tier" in
-    fast) _dir="python/mojolearn" ;;
-    *)    _dir="python/mojolearn/$tier" ;;
+    fast) _dir="bindings/mojolearn" ;;
+    *)    _dir="bindings/mojolearn/$tier" ;;
   esac
   [ "$tier" = "fast" ] || rm -f "$_dir"/_mojolearn*.so
   for b in $P9_BINDINGS; do
@@ -604,7 +604,7 @@ for m in $P9_TIERS; do
   # timeout + unbuffered (2026-08-29): a hung lane took whole NVIDIA leases
   # with nothing on disk to say which lane; now every finished lane's row is
   # already in the file and the arm dies after MOJOLEARN_P9_ARM_TIMEOUT.
-  MOJOLEARN_NUMERIC_MODE=$m PYTHONPATH="$REPO/python" \
+  MOJOLEARN_NUMERIC_MODE=$m PYTHONPATH="$REPO/bindings" \
     timeout -k 30 "${MOJOLEARN_P9_ARM_TIMEOUT:-600}" \
     pixi run -e gbmbench python3 -u tools/repeat_run_stability.py \
       --repeats 6 ${MOJOLEARN_P9_LANES:+--lanes "$MOJOLEARN_P9_LANES"} \
@@ -623,7 +623,7 @@ done
 # On the M4 the sequential arm called the k-NN lane STABLE under FAST and this
 # probe found three different answers in 24 calls.
 if [ "$P9_TIERS" = "fast identical" ]; then
-PYTHONPATH="$REPO/python" pixi run -e gbmbench python3 \
+PYTHONPATH="$REPO/bindings" pixi run -e gbmbench python3 \
     tools/repeat_run_stability.py --concurrent \
     > "$OUT/stability/concurrent.txt" 2>&1 \
   || echo "PHASE9-FINDING: concurrent probe returned non-zero (see stability/concurrent.txt)"
@@ -644,7 +644,7 @@ if [ "${MOJOLEARN_P9_BREAK:-0}" = "1" ] && [ "${MOJOLEARN_P9_ONLY_DIAG:-0}" != "
   echo "--- identity_break (identical, every estimator, eight fixtures)"
   # `timeout`: the iforest binding hung a whole NVIDIA lease on 2026-08-29;
   # the probe writes its JSON after every lane, so a kill keeps the rest.
-  MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$REPO/python" \
+  MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$REPO/bindings" \
     timeout -k 30 "${MOJOLEARN_P9_BREAK_TIMEOUT:-1500}" \
     pixi run -e gbmbench python3 -u tools/identity_break.py \
       --vendor "${MOJOLEARN_P9_VENDOR:-$(hostname)}" \

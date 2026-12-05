@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # The decomp lane's manifold estimators, one native call per public method
-# (python/mojolearn/_expansion_decomp.py): Isomap (`fit`, `fit_transform`,
+# (bindings/mojolearn/_expansion_decomp.py): Isomap (`fit`, `fit_transform`,
 # `transform`, `reconstruction_error`), ClassicalMDS (`fit`, `fit_transform`),
 # MDS (`fit`, `fit_transform`) and LocallyLinearEmbedding (`fit`,
 # `fit_transform`, `transform`).

@@ -8,7 +8,7 @@ mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
 export OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMEXPR_NUM_THREADS=2
 export MOJOLEARN_CPU_THREADS=2 MAX_JOBS=2 CMAKE_BUILD_PARALLEL_LEVEL=2
-export PYTHONPATH="$ROOT/python"
+export PYTHONPATH="$ROOT/bindings"
 export MOJOLEARN_MAMBA_CERT_VENDOR=nvidia
 export MOJOLEARN_NUMERIC_MODE=identical
 PY=${MOJOLEARN_CAMPAIGN_PYTHON:-python3}
@@ -54,7 +54,7 @@ run transformer-forward 300 env MOJOLEARN_IDENTITY_TRACE="$OUT/transformer-forwa
 run transformer-backward 300 env MOJOLEARN_IDENTITY_TRACE="$OUT/transformer-backward.card" pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 \
     -I . transformer/checks/transformer_backward_check.mojo
 if run build-transformer-identical 240 bash bindings/build_transformer.sh; then
-    run transformer-api 180 pixi run -e skgpu python python/mojolearn/tests/test_transformer_surface.py
+    run transformer-api 180 pixi run -e skgpu python bindings/mojolearn/tests/test_transformer_surface.py
 fi
 run gemv-candidate 240 env MOJOLEARN_GEMV_LAYOUT_LARGE=1 pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 \
     -I . bench/gemv_serial_layout_main.mojo

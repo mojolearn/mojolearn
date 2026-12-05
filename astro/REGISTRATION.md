@@ -1,7 +1,7 @@
 # astro family: the shared-file edits the integrator makes (lane nf-orbit, 2026-12-01)
 
-The lane created only `astro/`, `bindings/astro_*`, `bindings/lane_tests/astro.json`, `python/mojolearn/astro.py`,
-`python/mojolearn/_astro_*`, `python/mojolearn/tests/test_astro_*`, `tools/identity_lanes/astro*.py` and
+The lane created only `astro/`, `bindings/astro_*`, `bindings/lane_tests/astro.json`, `bindings/mojolearn/astro.py`,
+`bindings/mojolearn/_astro_*`, `bindings/mojolearn/tests/test_astro_*`, `tools/identity_lanes/astro*.py` and
 `docs/families/astro.md`. Everything below is for the integrator, in this order. The pattern family is `image`
 (lane image-resample): a module of public functions (`mojolearn.image`), one door, a GPU binding and its host twin.
 
@@ -12,8 +12,8 @@ git mv bindings/astro_binding_door.mojo       bindings/_mojolearn_x_astro.mojo
 git mv bindings/astro_binding_host_door.mojo  bindings/_mojolearn_x_astro_host.mojo
 git mv bindings/astro_build.sh                bindings/build_x_astro.sh
 git mv bindings/astro_build_host.sh           bindings/build_x_astro_host.sh
-git mv python/mojolearn/_astro_surface.py     python/mojolearn/_surface_astro.py
-git mv python/mojolearn/_astro_expansion.py   python/mojolearn/_expansion_astro.py
+git mv bindings/mojolearn/_astro_surface.py     bindings/mojolearn/_surface_astro.py
+git mv bindings/mojolearn/_astro_expansion.py   bindings/mojolearn/_expansion_astro.py
 git mv astro/checks/astro_checks_main.mojo    checks/native_tests/astro_check.mojo
 ```
 
@@ -31,12 +31,12 @@ python3 tools/release_families.py derive --write  # after step 4 (the four lanes
 python3 tools/docs_facts.py ...                   # SUPPORT_MATRIX.md facts (the x_astro row), as for x_image
 ```
 
-## 3. `python/mojolearn/host_surface.py` `EXPANSION_LANES`
+## 3. `bindings/mojolearn/host_surface.py` `EXPANSION_LANES`
 
 Append after `"stats"`:
 
 ```
-                   # lane nf-orbit (2026-12-01): mojolearn.astro (python/mojolearn/_surface_astro.py)
+                   # lane nf-orbit (2026-12-01): mojolearn.astro (bindings/mojolearn/_surface_astro.py)
                    "astro",
 ```
 
@@ -90,7 +90,7 @@ Source closure note for `tools/release_reuse.py`: `astro/orbit.mojo` and `astro/
 rebuilds the astro family. That is the reuse the brief asked for; if the integrator prefers no cross-family edge,
 the tableau and the helpers move to a shared leaf (core/) in one change and both families import it.
 
-## 5. `python/mojolearn/__init__.py`
+## 5. `bindings/mojolearn/__init__.py`
 
 `_LAZY_NAMES` (after the image entry):
 
@@ -181,7 +181,7 @@ README family table, a new row after "signals and images":
   `checks/native_tests/astro_check.mojo` (CPU column, `# native-check: cpu`).
 - GitHub build: the two bindings on every target (Linux CPU, sm_80, sm_89, gfx942) and the Apple unit (metal:1).
 - Tests: `checks/native_tests/astro_check.mojo` (attitude, geodesy, orbit suites) and
-  `python/mojolearn/tests/test_astro_boundary.py`.
+  `bindings/mojolearn/tests/test_astro_boundary.py`.
 - GPU smoke: the four lanes once per side.
 - Release only: record the four lanes on every column; the seven sabotage arms.
 

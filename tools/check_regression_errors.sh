@@ -23,5 +23,5 @@ for mode in fast identical; do
     MOJOLEARN_NUMERIC_MODE=$mode sh bindings/build_metrics.sh > "$out/binding-$mode.build.log" 2>&1
     echo "BUILT public $mode"
 done
-PYTHONPATH=python "$MOJOLEARN_PYTHON" checks/regression_errors_binding.py > "$out/public.run.log" 2>&1
+PYTHONPATH=bindings "$MOJOLEARN_PYTHON" checks/regression_errors_binding.py > "$out/public.run.log" 2>&1
 echo "PASS public interleaved modes"

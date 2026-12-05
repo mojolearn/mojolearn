@@ -143,7 +143,7 @@ def capture(root, output, source, vendor, arch):
         phase="before-build", source_inventory_sha256=evidence.sha256(output.parent / "source-inventory.json"),
         source_inventory_digest=digest(inventory), binding_identities=identities,
         toolchain=expected, installed_packages=packages, compiler_sha256=evidence.sha256(compiler),
-        build_flags=flags, command=["bash", "packaging/linux/build_sets.sh", str(output.parent)])
+        build_flags=flags, command=["bash", "bindings/linux/build_sets.sh", str(output.parent)])
     output.write_text(json.dumps(record, sort_keys=True, indent=2) + "\n")
     return record
 

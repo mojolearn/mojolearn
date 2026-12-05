@@ -137,7 +137,7 @@ def test_campaign_retains_partial_results_and_excludes_controller_secrets(repo, 
 
 
 def test_identity_bytes_are_immutable_reusable_and_do_not_regenerate_references(repo, tmp_path):
-    reference = write(repo/'python/mojolearn/verify_reference/table.json', {'unchanged': True})
+    reference = write(repo/'bindings/mojolearn/verify_reference/table.json', {'unchanged': True})
     column = write(tmp_path/'cpu.identical.json', {'commit': 'b'*40, 'vendor': 'cpu',
                                                 'partial_column': True, 'lanes': {}})
     sidecar = tmp_path/'cpu.provenance.txt'

@@ -74,31 +74,31 @@ shards). Their two `_OFF` build arms (`MOJOLEARN_MSEL_MEMBER_UNITS_OFF`, `MOJOLE
     python tests/proving/run_installed.py <files>      # each file on the installed wheel, files across every core
 
 - api-boost: `tests/api/test_boosting_parameter_table.py tests/api/test_boosting_parameter_names.py`
-- api-sklearn: `python/mojolearn/tests/test_sklearn_compat.py python/mojolearn/tests/test_native_field_constructors.py`;
+- api-sklearn: `bindings/mojolearn/tests/test_sklearn_compat.py bindings/mojolearn/tests/test_native_field_constructors.py`;
   `MOJOLEARN_RUN_SKLEARN_CHECKS=1 bash tools/sklearn_checks_per_estimator.sh <py> <site-packages>/mojolearn/tests <out>`
-- api-torch, fx-leftovers, causal-lease: `tests/api/test_torch_conventions.py python/mojolearn/tests/test_parallel_causal_lm.py
-  python/mojolearn/tests/test_x_cnn_gnn.py python/mojolearn/tests/test_family_device_boundary.py
-  python/mojolearn/tests/test_device_rows_metadata_native.py python/mojolearn/tests/test_resident_lifecycle_native.py`
-- causal-lease (GPU, `MOJOLEARN_GENERATION_DEVICE=gpu`): `python/mojolearn/tests/test_resident_generation_contract.py
-  python/mojolearn/tests/test_resident_sampling_policy.py python/mojolearn/tests/test_generation_route_controls.py
-  python/mojolearn/tests/test_resident_profile_contract.py`
-- arena: `python/mojolearn/tests/test_device_cache_native_state.py`; `python3 tools/test_arena_rows_connection.py`;
+- api-torch, fx-leftovers, causal-lease: `tests/api/test_torch_conventions.py bindings/mojolearn/tests/test_parallel_causal_lm.py
+  bindings/mojolearn/tests/test_x_cnn_gnn.py bindings/mojolearn/tests/test_family_device_boundary.py
+  bindings/mojolearn/tests/test_device_rows_metadata_native.py bindings/mojolearn/tests/test_resident_lifecycle_native.py`
+- causal-lease (GPU, `MOJOLEARN_GENERATION_DEVICE=gpu`): `bindings/mojolearn/tests/test_resident_generation_contract.py
+  bindings/mojolearn/tests/test_resident_sampling_policy.py bindings/mojolearn/tests/test_generation_route_controls.py
+  bindings/mojolearn/tests/test_resident_profile_contract.py`
+- arena: `bindings/mojolearn/tests/test_device_cache_native_state.py`; `python3 tools/test_arena_rows_connection.py`;
   `python3 tools/test_qualify_native_runtime_installed.py`
-- byte-state: `python/mojolearn/tests/test_byte_lm_session.py python/mojolearn/tests/test_byte_lm_native_state_restore.py
-  python/mojolearn/tests/test_byte_lm_host_trainer.py`; `python tools/byte_lm_session_check.py`
-- pools-frame: `python/mojolearn/tests/test_native_process_pool.py test_native_parallel_cv_wire.py
+- byte-state: `bindings/mojolearn/tests/test_byte_lm_session.py bindings/mojolearn/tests/test_byte_lm_native_state_restore.py
+  bindings/mojolearn/tests/test_byte_lm_host_trainer.py`; `python tools/byte_lm_session_check.py`
+- pools-frame: `bindings/mojolearn/tests/test_native_process_pool.py test_native_parallel_cv_wire.py
   test_parallel_model_selection.py test_parallel_public_drivers.py
   test_parallel_trainers_coverage.py test_byte_checkpoint_native.py
   test_byte_lm_checkpoint_binary.py test_models_coverage.py test_native_parallel_public_boundary.py
   test_cpu_parallel_rbf_sampler.py test_numpy_free_features.py test_distributed_ivf.py
-  test_parallel_api_regression.py` (all under python/mojolearn/tests; test_verify_distributed.py moved to tools/multi_gpu/tests/ on 2026-11-26; `test_native_parallel_cv_wire.py:115-118` is
+  test_parallel_api_regression.py` (all under bindings/mojolearn/tests; test_verify_distributed.py moved to tools/multi_gpu/tests/ on 2026-11-26; `test_native_parallel_cv_wire.py:115-118` is
   STALE, owed a rewrite: pools-frame 13.7); `python tools/pool_spawn_cost_probe.py`
-- fx-hostgbdt: `python/mojolearn/tests/test_host_tree_lifecycle_native.py python/mojolearn/tests/test_gbdt_host_ctr.py`
-- ctr-default: `python/mojolearn/tests/test_gbdt_catboost_defaults.py`
-- ma-pub-linear: `python/mojolearn/tests/test_linear_svc_native_boundary.py python/mojolearn/tests/test_linear_svr_native_fit_boundary.py`
-- ma-pub-neighbors: `python/mojolearn/tests/test_kpca_native_boundary.py`
-- ma-pub-trees: `python/mojolearn/tests/test_host_iforest_native.py` and the IsolationForest save / load / pickle tests
-  (`grep -l IsolationForest python/mojolearn/tests`)
+- fx-hostgbdt: `bindings/mojolearn/tests/test_host_tree_lifecycle_native.py bindings/mojolearn/tests/test_gbdt_host_ctr.py`
+- ctr-default: `bindings/mojolearn/tests/test_gbdt_catboost_defaults.py`
+- ma-pub-linear: `bindings/mojolearn/tests/test_linear_svc_native_boundary.py bindings/mojolearn/tests/test_linear_svr_native_fit_boundary.py`
+- ma-pub-neighbors: `bindings/mojolearn/tests/test_kpca_native_boundary.py`
+- ma-pub-trees: `bindings/mojolearn/tests/test_host_iforest_native.py` and the IsolationForest save / load / pickle tests
+  (`grep -l IsolationForest bindings/mojolearn/tests`)
 - digest, causal-doors, fx-audit: `python tools/gen_digest_fields.py` then commit `docs/api/DIGEST_FIELDS.md`;
   `python tools/test_generation_metadata_boundary.py`; `python -m pytest -q tools/test_causal_model_native.py`
 - verify (every lane that touched what verify imports): `bash tools/ops/wheel_verify_smoke.sh`

@@ -804,7 +804,7 @@ def parallel_byte_open(owner: PythonObject) raises:
     var p = PARALLEL_BYTE_BOUNDARY.get_or_create_ptr()
     if rec[].provider is None:
         if p[].vendor == "cpu":
-            # The declared by-design sentence (python/mojolearn/_parallel_pool.py
+            # The declared by-design sentence (bindings/mojolearn/_parallel_pool.py
             # `_cpu_refusal`): the identity harness reads a par-* host cell
             # N/A by it (tools/identity_break.py CPU_BY_DESIGN_REFUSAL).
             raise Error("NotImplementedError: no CPU implementation of the cooperative multi-GPU driver byte_lm_"

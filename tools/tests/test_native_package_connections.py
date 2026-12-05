@@ -11,7 +11,7 @@ spec.loader.exec_module(connections)
 class ConnectionSourceGuard(unittest.TestCase):
     def fixture(self, declaration):
         return {'bindings/example.mojo': 'var m = native_loaded_module("mojolearn._mode")',
-                'python/mojolearn/_mode.py': declaration}
+                'bindings/mojolearn/_mode.py': declaration}
 
     def test_alias_and_lazy_self_registration_without_import(self):
         files = self.fixture('from ._native_loaded_modules import connect_module as link\n'

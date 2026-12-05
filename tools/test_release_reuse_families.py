@@ -343,7 +343,7 @@ def test_the_tokenizer_host_owner_is_shared():
 # ---------------------------------------------------------------- the Python glue is in a family's identity
 def py_fam(rules):
     doc = dict(RF.load().doc)
-    doc["python"] = dict(root="python/mojolearn", rules=[list(r) for r in rules])
+    doc["python"] = dict(root="bindings/mojolearn", rules=[list(r) for r in rules])
     return RF.Families(doc)
 
 
@@ -371,7 +371,7 @@ def test_every_python_file_of_this_checkout_has_a_family_and_no_family_file_is_i
 
 
 def test_python_problems_refuse_an_unmapped_file_a_cross_family_import_and_another_familys_binding(tmp_path):
-    base = tmp_path / "python/mojolearn"
+    base = tmp_path / "bindings/mojolearn"
     (base / "sub").mkdir(parents=True)
     files = {"_trees_glue.py": "from . import _common\nNAME = '_mojolearn_gbdt'\n",
              "_common.py": "X = 1\n",
@@ -386,7 +386,7 @@ def test_python_problems_refuse_an_unmapped_file_a_cross_family_import_and_anoth
     f = py_fam([("_verify*.py", "-"), ("_trees_glue.py", "trees"), ("_linear_glue.py", "linear"),
                 ("_kernel_glue.py", "kernel"), ("_common.py", "shared"), ("sub/*", "shared")])
     problems = RF.python_problems(f, root=tmp_path, files=sorted(files), workers=1)
-    assert "python file python/mojolearn/orphan.py has no family (bindings/release_families.json python.rules)" in problems
+    assert "python file bindings/mojolearn/orphan.py has no family (bindings/release_families.json python.rules)" in problems
     assert any(p.startswith("python glue _trees_glue.py is in family trees but _linear_glue.py (linear) imports it")
                for p in problems)
     assert any(p.startswith("python glue _trees_glue.py is in family trees but sub/inner.py (shared) imports it")
@@ -411,7 +411,7 @@ def test_python_digests_and_owner_follow_the_first_matching_rule():
 def test_python_glue_names_the_changed_files_per_family(tmp_path):
     git = lambda *a: subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@t",
                                      *a], check=True, capture_output=True, text=True).stdout.strip()
-    base = tmp_path / "python/mojolearn"
+    base = tmp_path / "bindings/mojolearn"
     (base / "tests").mkdir(parents=True)
     git("init", "-q")
     for rel, text in (("_a.py", "1"), ("_b.py", "1"), ("_version.py", "1"), ("tests/t.py", "1"), ("gone.py", "1")):
@@ -712,7 +712,7 @@ def test_lane_shared_loads_names_the_shared_bindings_and_python_rules_a_lane_run
     assert own == "shared"
     why = {"kde": dict(bindings=["_mojolearn_x_neighbors", "_mojolearn_tokenizer_host"], declared=[]),
            "stack": dict(bindings=["_mojolearn_svm"], declared=[])}
-    sources = {"kde": {"python/mojolearn/_backend.py", "cluster/kmeans.mojo"}, "stack": set()}
+    sources = {"kde": {"bindings/mojolearn/_backend.py", "cluster/kmeans.mojo"}, "stack": set()}
     monkeypatch.setattr(lane_select, "lane_sources", lambda: (sources, why))
     monkeypatch.setattr(lane_select, "lane_called_bindings", lambda: {"stack": {COMP}})
     monkeypatch.setattr(lane_select, "import_called_bindings", lambda: {"_mojolearn_runtime_classical_host"})
@@ -724,7 +724,7 @@ def test_lane_shared_loads_names_the_shared_bindings_and_python_rules_a_lane_run
     assert "DERIVED-SHARED %-44s records    1 of 2 lane(s)" % COMP in "\n".join(RF.derive_shared_table(f, got))
     # a Python file that is shared's because no rule matches it: the lane's shared loads are not known
     g = py_fam([("_b.py", "shared")])
-    monkeypatch.setattr(lane_select, "lane_sources", lambda: ({"kde": {"python/mojolearn/zzz.py"}}, {"kde": {}}))
+    monkeypatch.setattr(lane_select, "lane_sources", lambda: ({"kde": {"bindings/mojolearn/zzz.py"}}, {"kde": {}}))
     monkeypatch.setattr(lane_select, "lane_called_bindings", lambda: {})
     assert RF.lane_shared_loads(g) == {"kde": None}
 
@@ -792,14 +792,14 @@ def harness_world(tmp_path):
     """A git clone with a harness, whose reference table holds one cell per lane recorded at its first commit."""
     src = tmp_path / "src"
     (src / "tools" / "identity_lanes").mkdir(parents=True)
-    (src / "python" / "mojolearn").mkdir(parents=True)
+    (src / "bindings" / "mojolearn").mkdir(parents=True)
     git = lambda *a: subprocess.run(["git", "-C", str(src), "-c", "user.name=t", "-c", "user.email=t@t", *a],
                                     check=True, capture_output=True, text=True).stdout.strip()
     git("init", "-q")
     (src / RF.HARNESS).write_text(HARNESS_TEXT)
     (src / "tools" / "identity_lanes" / "extra.py").write_text("X = 1\n")
-    (src / "python" / "mojolearn" / "_verify_all.py").write_text("Y = 1\n")
-    (src / "python" / "mojolearn" / "_other.py").write_text("Z = 1\n")
+    (src / "bindings" / "mojolearn" / "_verify_all.py").write_text("Y = 1\n")
+    (src / "bindings" / "mojolearn" / "_other.py").write_text("Z = 1\n")
     git("add", "-A")
     git("commit", "-q", "-m", "one")
     first = git("rev-parse", "HEAD")
@@ -858,11 +858,11 @@ def test_a_lane_records_when_its_fixture_revision_or_the_harness_code_differs_fr
     assert RF.HARNESS in owed["lanes"]["svc"]
     # the verifier modules and the lane fragments are harness; other package files are not
     (src / RF.HARNESS).write_text(HARNESS_TEXT)
-    (src / "python" / "mojolearn" / "_other.py").write_text("Z = 2\n")
+    (src / "bindings" / "mojolearn" / "_other.py").write_text("Z = 2\n")
     assert RF.harness_owed(lanes, f, source_root=src, workers=1)["lanes"] == {}
-    (src / "python" / "mojolearn" / "_verify_all.py").write_text("Y = 2\n")
+    (src / "bindings" / "mojolearn" / "_verify_all.py").write_text("Y = 2\n")
     assert set(RF.harness_owed(lanes, f, source_root=src, workers=1)["lanes"]) == set(lanes)
-    (src / "python" / "mojolearn" / "_verify_all.py").write_text("Y = 1\n")
+    (src / "bindings" / "mojolearn" / "_verify_all.py").write_text("Y = 1\n")
     # revisions that cannot be read: every lane
     (src / RF.HARNESS).write_text(HARNESS_TEXT + 'LANE_REVISIONS["svr"] = "x"\n')
     owed = RF.harness_owed(lanes, f, source_root=src, workers=1)

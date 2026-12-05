@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # IsolationForest's public operations in one native call each
-# (python/mojolearn/_iforest_impl.py): `fit`, `score_samples`,
+# (bindings/mojolearn/_iforest_impl.py): `fit`, `score_samples`,
 # `decision_function`, `predict` and `fit_predict`. This is the Python
 # orchestration those methods ran, step for step: `_validate_params` with its
 # wording, the float32 X, the device finite scan probe and its refusal, the

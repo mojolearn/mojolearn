@@ -6,7 +6,7 @@ name: Apple release build
 # cache and log, the smoke receipts and the group jobs' uploads, and promotes those. The tool's docstring is the full
 # account; in short:
 #   plan   (ubuntu) one row per merged file of the Darwin release plan (the release modes, then host);
-#   group  (macOS, one job per merged file, all at once) packaging/macos/build_release_wheel.sh with
+#   group  (macOS, one job per merged file, all at once) bindings/macos/build_release_wheel.sh with
 #          MOJOLEARN_RELEASE_MACOS_GROUPS=<dir>:<stem>: the release build's own environment, cache key and bytes,
 #          every core of the runner as compiler workers; the key is looked up in R2 first; a GPU file with no Metal
 #          kernels fails the job and is never uploaded;
@@ -206,7 +206,7 @@ jobs:
         with:
           pattern: apple-group-*
           path: archives
-      # packaging/macos/air_contract.py (the pack's IDENTICAL AIR gate) disassembles every AIR module with an LLVM
+      # bindings/macos/air_contract.py (the pack's IDENTICAL AIR gate) disassembles every AIR module with an LLVM
       # llvm-dis and refuses the wheel without one; the macos-15 image ships only llvm@18, on none of the paths it
       # searches. Homebrew's current llvm, as on the release Mac (/opt/homebrew/opt/llvm).
       - name: llvm-dis for the AIR contract gate

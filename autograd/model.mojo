@@ -1733,7 +1733,7 @@ def _token_ids[E: Exec](mut ex: E, Y: CastIn, N: Int, T: Int, dst: FP, what: Str
     of the ids (lane p090n-sambafix): the masked head form is chosen once a fit by compile's ignore_index."""
     # lane verify-fix (2026-12-04): a strided int32 view (`ids[:, 1:]`, the next-token targets of a window) is read
     # through upload_cast_i32: one upload of its span and one OP_CAST_I32 launch (the same int32 words); C order stays
-    # one plain upload. It was refused ("C-contiguous int32 token ids"), which python/mojolearn/tests/
+    # one plain upload. It was refused ("C-contiguous int32 token ids"), which bindings/mojolearn/tests/
     # test_language_model_boundary.py (a strided y equals its copy) and lanes sequence-language-model /
     # sequence-composed-state contradict. Bits unchanged.
     if Y.count() != N * T or Y.kind != CAST_KIND_SIGNED or Y.itemsize != 4:

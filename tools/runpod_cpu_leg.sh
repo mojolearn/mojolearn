@@ -22,7 +22,7 @@
 #   --build a,b          host families built BEFORE the command, through the
 #                        R2 binding cache: bindings/build_<family>_host.sh
 #   --sabotage-build a,b the same families built with --sabotage-defines into
-#                        python/mojolearn/host-sabotage (the negative control,
+#                        bindings/mojolearn/host-sabotage (the negative control,
 #                        cached under its own key namespace)
 #   --sabotage-defines S default "-D MOJOLEARN_HOST_SABOTAGE=1"
 #   --envs a,b           pixi environments installed (default: default)
@@ -355,22 +355,22 @@ for f in $(echo "@BUILD@" | tr , ' '); do
 done
 for f in $(echo "@SABBUILD@" | tr , ' '); do
     t=$(date +%s)
-    env MOJOLEARN_BUILD_EXTRA_DEFINES="@SABDEFINES@" MOJOLEARN_HOST_OUTDIR=python/mojolearn/host-sabotage \
-        MOJOLEARN_FOREST_HOST_OUTDIR=python/mojolearn/host-sabotage MOJOLEARN_BYTE_LM_HOST_OUTDIR=python/mojolearn/host-sabotage \
+    env MOJOLEARN_BUILD_EXTRA_DEFINES="@SABDEFINES@" MOJOLEARN_HOST_OUTDIR=bindings/mojolearn/host-sabotage \
+        MOJOLEARN_FOREST_HOST_OUTDIR=bindings/mojolearn/host-sabotage MOJOLEARN_BYTE_LM_HOST_OUTDIR=bindings/mojolearn/host-sabotage \
         MOJOLEARN_BINCACHE_NEGATIVE=1 "$PY" tools/bincache.py build "bindings/build_${f}_host.sh" > "$OUT/build_sabotage_$f.log" 2>&1
     printf 'sabotage-build\t%s\t%s\t%s\n' "$f" "$?" "$(( $(date +%s) - t ))" >> "$OUT/status.tsv"
 done
-sha256sum python/mojolearn/host/*.so python/mojolearn/host-sabotage/*.so > "$OUT/so_sha256.txt" 2>/dev/null
+sha256sum bindings/mojolearn/host/*.so bindings/mojolearn/host-sabotage/*.so > "$OUT/so_sha256.txt" 2>/dev/null
 ph build_end
 
 # THE HOST MATH LIBRARY, OR NOTHING IMPORTS (2026-09-20).
-# `python/mojolearn/_portable_math.py` dlopens .libs/libMojolearnMath.so, and
+# `bindings/mojolearn/_portable_math.py` dlopens .libs/libMojolearnMath.so, and
 # `_training_impl.py`'s `def kaiming_uniform(self, shape, fan_in,
 # a=math.sqrt(5.0))` evaluates it as a DEFAULT ARGUMENT at class definition
 # time, so `import mojolearn` needs it unconditionally. It is not lazy and no
 # command can avoid it. Nothing under bindings/ builds it, `.libs/` is
 # gitignored so the shipped tarball carries nothing, and the only thing in the
-# tree that compiles it is packaging/macos/build_release_wheel.sh, which does
+# tree that compiles it is bindings/macos/build_release_wheel.sh, which does
 # not run on Linux. A developer Mac has it sitting in the checkout from some
 # past wheel build and never notices; a freshly rented box cannot import the
 # package at all.
@@ -386,27 +386,27 @@ ph build_end
 # imports the package kept walking into it. It lands here instead, once, for
 # every command this runner will ever run.
 #
-# This calls the tree's OWN recipe, packaging/portable_math/stage.py's
+# This calls the tree's OWN recipe, bindings/portable_math/stage.py's
 # build(), rather than retyping its compiler flags: -ffp-contract=off,
 # -fno-fast-math, -march=x86-64-v3 and -nostdlib ARE the arithmetic contract,
 # and a second copy of them here would be a second answer to it.
 ph portable_math_start
 t=$(date +%s)
-env PYTHONPATH="$R/packaging/portable_math" "$PY" -c \
-    "import pathlib, stage; stage.build(pathlib.Path('$R/python/mojolearn/.libs/libMojolearnMath.so'))" \
+env PYTHONPATH="$R/bindings/portable_math" "$PY" -c \
+    "import pathlib, stage; stage.build(pathlib.Path('$R/bindings/mojolearn/.libs/libMojolearnMath.so'))" \
     > "$OUT/portable_math.log" 2>&1
 printf 'portable-math\t%s\t%s\n' "$?" "$(( $(date +%s) - t ))" >> "$OUT/status.tsv"
-ls -l "$R/python/mojolearn/.libs/" >> "$OUT/portable_math.log" 2>&1
+ls -l "$R/bindings/mojolearn/.libs/" >> "$OUT/portable_math.log" 2>&1
 ph portable_math_end
 
 ph run_start
-export MOJOLEARN_COMMIT=@COMMIT@ PYTHONPATH="$R/python" LEG_OUT="$OUT"
+export MOJOLEARN_COMMIT=@COMMIT@ PYTHONPATH="$R/bindings" LEG_OUT="$OUT"
 unset MOJOLEARN_BINCACHE_OUT
 # busy cores of total while the command runs (Andrew's rule: every report on a rented host states it): one sample per
 # minute, "<epoch>\t<busy cores x10>\t<cores>" lines in $OUT/busy.tsv. rel-fix-3: busy is the pod's own CPU time per
-# wall second and the total its allocation (python/mojolearn/_allocation.py `usage` and `cores`: the cgroup v2/v1
+# wall second and the total its allocation (bindings/mojolearn/_allocation.py `usage` and `cores`: the cgroup v2/v1
 # counter and quota); it was the host's /proc/stat share times nproc, the host's visible CPUs.
-( exec > /dev/null 2>&1 < /dev/null; AP="$R/python/mojolearn/_allocation.py"; n=$(python3 -I "$AP" cores || nproc)
+( exec > /dev/null 2>&1 < /dev/null; AP="$R/bindings/mojolearn/_allocation.py"; n=$(python3 -I "$AP" cores || nproc)
   a=$(python3 -I "$AP" usage)
   while [ ! -f "$OUT/cmd.exit" ]; do
       sleep 60; b=$(python3 -I "$AP" usage)
@@ -729,7 +729,7 @@ say "$(tail -1 "$OUT/cache_plan.log")"
 } | bssh 'sh -s' | grep -q CACHE_MAP_OK || die "the cache URL map did not land"
 rm -f "$TMPD/cachemap"
 # --release-bincache (tools/release_linux_build.sh): the command itself builds
-# through the cache (packaging/linux/build_sets.sh), so the map is staged with
+# through the cache (bindings/linux/build_sets.sh), so the map is staged with
 # no --build families, and with enough upload slots for three full sets.
 if [ "$BINCACHE" = 1 ] && { [ -n "$BUILD$SAB_BUILD" ] || [ "$RELEASE_BINCACHE" = 1 ]; }; then
     _neg=0; [ -n "$SAB_BUILD" ] && _neg=1

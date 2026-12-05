@@ -17,14 +17,14 @@ A core or macOS wheel (one that carries mojolearn/verify_reference/table.json) p
               both are given, must agree): the ledger's source_commit, the training columns' commit, the card's
               `# commit:` line and every extended reference's commit are that commit; the ledger's release and the
               public tape / endpoint references' witness versions are the wheel's version (local part aside); the
-              ledger covers the table record for record (python/mojolearn/_verify_ledger.py `check`, what `verify`
+              ledger covers the table record for record (bindings/mojolearn/_verify_ledger.py `check`, what `verify`
               applies) and names the training columns' digests.
 
 A wheel without the table (a GPU plugin, the file-free meta wheel) ships no reference and passes. Exit 0 when every
 wheel passes, 1 otherwise (each problem printed `REFERENCE-AUDIT <wheel>: <problem>`). Pure standard library; it
 reads the archive only (the generated reference modules are evaluated after an AST check that they hold data only,
 tools/wheel_table_repack.py reference_module_data). Called by tools/release_identity_wheels.py on every repacked
-wheel and by packaging/verify_alpha_artifacts.py on the released version's wheels. Serial by nature: a few members
+wheel and by bindings/verify_alpha_artifacts.py on the released version's wheels. Serial by nature: a few members
 of one archive per wheel. Tests: tools/test_verify_reference_audit.py.
 """
 import argparse
@@ -128,7 +128,7 @@ def audit(wheel, commit=None):
         if LEDGER not in names:
             problems.append("%s is missing" % LEDGER)
         else:
-            reader = _load("_audit_ledger", ROOT / "python" / "mojolearn" / "_verify_ledger.py")
+            reader = _load("_audit_ledger", ROOT / "bindings" / "mojolearn" / "_verify_ledger.py")
             try:
                 ledger = json.loads(read(LEDGER))
             except ValueError as exc:

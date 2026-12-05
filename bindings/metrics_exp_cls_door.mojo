@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# The classification metrics of python/mojolearn/_expansion_metrics.py, one
+# The classification metrics of bindings/mojolearn/_expansion_metrics.py, one
 # native call each: multilabel_confusion_matrix,
 # precision_recall_fscore_support, fbeta_score, jaccard_score,
 # balanced_accuracy_score, matthews_corrcoef, cohen_kappa_score,
@@ -494,7 +494,7 @@ def _likelihood_ratios(args: PythonObject, context: PythonObject) raises -> Pyth
     d.close()  # the device codes outlive the run above
     var flags = head.i32(0)
     # positive_likelihood_ratio / negative_likelihood_ratio (lane mf-score8,
-    # python/mojolearn/_expansion_metrics.py): the scorers' metrics, one
+    # bindings/mojolearn/_expansion_metrics.py): the scorers' metrics, one
     # ratio of the same call (args[6] picks it)
     var pick = Int(py=args[6]) if mx_len(args) > 6 else -1
     if flags & 1:

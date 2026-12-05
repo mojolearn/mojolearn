@@ -111,7 +111,7 @@ def build(args) -> None:
             rc = subprocess.run(["bash", str(slot), "bash", script], cwd=ROOT, env=env,
                                 stdout=stream, stderr=subprocess.STDOUT).returncode
         require(rc == 0, f"{binding} build failed rc={rc}; full log: {log}")
-        binary = ROOT / "python/mojolearn"
+        binary = ROOT / "bindings/mojolearn"
         if mode == "identical":
             binary /= "identical"
         binary /= module_name(binding)
@@ -260,7 +260,7 @@ def worker(args) -> None:
     workspace = output.parent / (args.phase + "-" + args.arm + "-worker")
     workspace.mkdir(parents=True, exist_ok=False)
     package = workspace / "package/mojolearn"
-    shutil.copytree(ROOT / "python/mojolearn", package,
+    shutil.copytree(ROOT / "bindings/mojolearn", package,
                     ignore=shutil.ignore_patterns("*.so", "*.dylib", "__pycache__", "*.pyc"))
     expected = {}
     for key, artifact in manifest["artifacts"].items():

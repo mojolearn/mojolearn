@@ -41,7 +41,7 @@ phase build-linalg pass sh bindings/build_linalg.sh
 # The host family build refuses to replace an existing .so (build_host_family.sh);
 # a rerun on this tree met the previous run's output (nvc2-0013). The check
 # rebuilds it from the synced source, so the old one is removed first.
-rm -f python/mojolearn/host/_mojolearn_linalg_host.so
+rm -f bindings/mojolearn/host/_mojolearn_linalg_host.so
 phase build-linalg-host pass sh bindings/build_linalg_host.sh
 # The base binding (_mojolearn.so) is not in the merge's diff, but the loader
 # and trainer tests below import it; without it they fail on ImportError
@@ -67,9 +67,9 @@ phase gate-int8-pieces-tuned-sabotage fail pixi run check-gemm-int8-pieces-tuned
 
 tests=""
 for t in test_numeric_profile test_linalg_lowbit test_linalg_int15 test_linalg_identity test_host_surface test_models_loader test_training_primitives_surface; do
-    [ -f python/mojolearn/tests/$t.py ] && tests="$tests mojolearn/tests/$t.py"
+    [ -f bindings/mojolearn/tests/$t.py ] && tests="$tests mojolearn/tests/$t.py"
 done
-phase python-tests pass sh -c "cd python && pixi run -e test python -m pytest -q -rs -p no:cacheprovider $tests"
+phase python-tests pass sh -c "cd bindings && pixi run -e test python -m pytest -q -rs -p no:cacheprovider $tests"
 grep -E 'passed|failed|error|skipped' "$OUT/python-tests.log" | tail -3 | sed 's/^/    | /'
 grep -E '^SKIPPED' "$OUT/python-tests.log" | cut -c1-200 | head -12 | sed 's/^/    | /'
 

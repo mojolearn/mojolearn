@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SVC `fit`, `decision_function`, `predict`, `predict_proba`,
 # `predict_log_proba`, `score`, `coef_` and SVR `fit`, `predict`, `score`,
-# `coef_` (python/mojolearn/_svm_impl.py), one native call each. This file
+# `coef_` (bindings/mojolearn/_svm_impl.py), one native call each. This file
 # keeps the public lifecycle (argument admission, the fitted and feature-name
 # checks, fit bookkeeping, NumPy views for callers outside the package) and
 # the label decode / accuracy / R^2 PACK; every operation's UNPACK -> RUN ->

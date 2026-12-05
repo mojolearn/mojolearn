@@ -7,8 +7,8 @@
 # fragment is loaded). Each lane runs through the device view (`device_view`): once with device="cpu" and once
 # with device="gpu" (docs/plans/VERIFY_THROUGH_DEVICE.md), so the two digests are the host column and the
 # device column of GRUClassifier / LSTMRegressor with the options of lane rnn-parity
-# (python/mojolearn/_x_sequence_rnn.py; sequence/recurrent.mojo rnn_fit's options loop, autograd/rules_recurrent.mojo
-# rnn_forward_options / rnn_weighted_loss / rnn_predict_options). Registered in python/mojolearn/_surface_sequence.py
+# (bindings/mojolearn/_x_sequence_rnn.py; sequence/recurrent.mojo rnn_fit's options loop, autograd/rules_recurrent.mojo
+# rnn_forward_options / rnn_weighted_loss / rnn_predict_options). Registered in bindings/mojolearn/_surface_sequence.py
 # (training_lanes, names, no reference). Sabotage arms (tools/identity_lanes/coverage_sabotage.tsv):
 # coverage-sequence-rnn_parity_weight_gpu / _cpu (MOJOLEARN_RNN_PARITY_SABOTAGE_WEIGHT_DEVICE / _HOST forced on:
 # the fit's loss weights drop their sample-weight factor on one side) must move sequence-rnn-weighted-steps;

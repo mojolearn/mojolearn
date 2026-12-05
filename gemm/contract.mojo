@@ -30,7 +30,7 @@ from core.package_profile import identical_mode_enabled
 #: build scripts only (`bindings/build_*_host.sh` through
 #: MOJOLEARN_BUILD_EXTRA_DEFINES); a GPU binding never carries it, and a host
 #: binding that carries it says so through `<prefix>_sabotage()` and is
-#: refused by `python/mojolearn/_backend.py::load_host_module` outside the
+#: refused by `bindings/mojolearn/_backend.py::load_host_module` outside the
 #: gate.
 #:
 #: THIS WAS AN ORDER ARM UNTIL 2026-09-16, AND THAT ARM COULD NOT FAIL ON THE

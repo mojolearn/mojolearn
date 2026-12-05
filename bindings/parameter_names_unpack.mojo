@@ -6,7 +6,7 @@
 # and the shared setter (bindings/full_reset_params_native_door.mojo) share it.
 #
 # A table is `{name: (canonical or None, refusal text, index, default)}`,
-# built once at import (python/mojolearn/_boosting_param_names.py). Callers
+# built once at import (bindings/mojolearn/_boosting_param_names.py). Callers
 # read it only after a keyword failed the canonical schema, so a call with
 # canonical names never reaches this file.
 #

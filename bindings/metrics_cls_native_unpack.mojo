@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# The compiled owner of the metrics of python/mojolearn/_metrics_impl.py: one native call per public method,
+# The compiled owner of the metrics of bindings/mojolearn/_metrics_impl.py: one native call per public method,
 # reached from bindings/family_native.mojo for every `family_mcls_*` operation (lane mcb2-mcls).
 #
 # Public shells pass a None binding slot. This owner selects the import-connected

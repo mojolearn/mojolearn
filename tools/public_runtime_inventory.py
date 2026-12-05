@@ -18,7 +18,7 @@ its `_expansion_*` doors, plus the census rows of
 packaging/native_only/manifest.json, deduplicated by symbol origin) and each
 of its operation methods (OPS below), it statically walks the method body and
 every mojolearn-internal helper the body calls, transitively, inside
-python/mojolearn/. The walk stops at a native binding call: an entry called on
+bindings/mojolearn/. The walk stops at a native binding call: an entry called on
 a binding object (`_backend.binding(...).entry(...)`, `_binding()._module.entry`,
 `self._ext.entry(...)` where `_ext` holds a binding, a local `fn = b.entry`),
 an unresolved `_native_*(...)` call, or a module-level name bound once at import
@@ -208,7 +208,7 @@ class Mod:
                             if value:
                                 self.lazy.update({k: ("_EXPORTS", v) for k, v in value.items()})
             elif isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):
-                # The declared hub part load (python/mojolearn/_hub_parts.py): a door's
+                # The declared hub part load (bindings/mojolearn/_hub_parts.py): a door's
                 # `_hub_parts.load(__name__, {name: '_module'})`, a literal; each name is
                 # the package module's own, resolved like a `_LAZY_NAMES` row.
                 call, func = node.value, node.value.func
@@ -377,7 +377,7 @@ class Index:
     def __init__(self, root, package="mojolearn"):
         self.root = root
         self.package = package
-        self.base = root / "python" / package
+        self.base = root / "bindings" / package
         self.mods = {}
         self.funcs = {}
         self.classes = {}
@@ -453,7 +453,7 @@ class Index:
             if isinstance(value, (ast.Constant, ast.Tuple, ast.List, ast.Dict, ast.Set, ast.BinOp,
                                   ast.UnaryOp, ast.JoinedStr)):
                 return ("const", name)
-            # lane nf-integrate-1 (2026-12-01): `signal = _sys.modules[__name__]` (python/mojolearn/_signal_api.py, the
+            # lane nf-integrate-1 (2026-12-01): `signal = _sys.modules[__name__]` (bindings/mojolearn/_signal_api.py, the
             # file of `mojolearn.signal`, named so no signal.py shadows the standard library) names the module itself
             if (isinstance(value, ast.Subscript) and isinstance(value.value, ast.Attribute)
                     and value.value.attr == "modules" and isinstance(value.slice, ast.Name)
@@ -1422,7 +1422,7 @@ def verdict(facts, helpers=0):
 def public_names(root, package="mojolearn", include_non_algorithm=False):
     """[(public name, origin 'module.name', [all public aliases])], one per symbol origin."""
     inventory = _load_inventory()
-    base = root / "python" / package
+    base = root / "bindings" / package
     rows = {}
     manifest = root / "packaging/native_only/manifest.json"
     skip = set()
@@ -1546,7 +1546,7 @@ def inventory_rows(root, package="mojolearn"):
             rows.append(_row(op, canonical, _where(root, found[1]), facts, None, helpers,
                              verdict(facts, helpers), family))
     for module, name, op in RETURNED_OPERATIONS:
-        path = Path(root) / "python" / package / (module.replace(".", "/") + ".py")
+        path = Path(root) / "bindings" / package / (module.replace(".", "/") + ".py")
         if not path.is_file():
             continue
         public = f"{package}.{module}.{name}"
@@ -1754,7 +1754,7 @@ class EndpointConnections:
                     and expr.args[0].args):
                 # `property(functools.partial(entry, op, ctx))` and
                 # `property(functools.partial(functools.partial, entry, op, ctx))`
-                # (python/mojolearn/_array.py `_bound`): a C property whose
+                # (bindings/mojolearn/_array.py `_bound`): a C property whose
                 # getter is a C partial of a native entry; no Python frame.
                 inner = expr.args[0].args
                 head = inner[1] if _final(inner[0]) == "partial" and len(inner) > 1 else inner[0]
@@ -1982,9 +1982,9 @@ _PROPERTY_SUFFIX = {"property": "get", "getter": "get", "setter": "set", "delete
 def _property_alias(index, cls, assigned, depth=0):
     """[("get", Func), ...] when `assigned` is another class's property object taken by name: `vars(C)["n"]`,
     `C.__dict__["n"]`, or a module-level name bound to one of those (`_DIGEST = _CheckMixin.__dict__["digest_"]`,
-    python/mojolearn/_cnn_layers.py); None otherwise. The same property object is the same operation on this class,
+    bindings/mojolearn/_cnn_layers.py); None otherwise. The same property object is the same operation on this class,
     so its accessors are the endpoint's. Lane fault-verify (2026-12-02): `DigestMixin.digest_ =
-    vars(CheckMixin)["digest_"]` (python/mojolearn/_mode.py) left KaplanMeierFitter's and CoxPHFitter's digest_ out
+    vars(CheckMixin)["digest_"]` (bindings/mojolearn/_mode.py) left KaplanMeierFitter's and CoxPHFitter's digest_ out
     of the census, and the layers' `digest_ = _DIGEST` read as an unresolved attribute `digest_`."""
     if isinstance(assigned, ast.Name) and depth == 0:
         bound = cls.mod.aliases.get(assigned.id)

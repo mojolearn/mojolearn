@@ -15,7 +15,7 @@ EXPECTED: `*_predict*` equal. The SHAP lines may differ in the last float32 bits
 model through its public predict_proba (float64, narrowed to float32 by `_evaluate`); head evaluates it through its
 META member's predict (the same members' fitted states, the META kind's own fold of the vote / stack in float64,
 narrowed once by the RUN). Both sides are additive against `*_predict*` to 1e-5 (the boundary test
-python/mojolearn/tests/test_mf_door7_shap_members.py asserts the head's). Configurations are independent: one
+bindings/mojolearn/tests/test_mf_door7_shap_members.py asserts the head's). Configurations are independent: one
 process each across the host cores.
 
     python tools/mf_door7_digests.py > digests.txt

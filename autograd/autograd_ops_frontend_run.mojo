@@ -198,7 +198,7 @@ comptime _SOP_CUSTOM_OP = 1260
 comptime _SOP_CUSTOM = 1261
 # nn-blocks-cbw end
 # p090n-gradcheck begin: mojolearn.ops.gradcheck (autograd/nn_gradcheck.mojo), in the cbw range; a name with no
-# Session method: the wrapper in python/mojolearn/_gradcheck.py is its one caller
+# Session method: the wrapper in bindings/mojolearn/_gradcheck.py is its one caller
 comptime _SOP_GRADCHECK = 1262
 # p090n-gradcheck end
 # lane batch-source: Session.load_training (autograd/program_training_checkpoint.mojo), its own range

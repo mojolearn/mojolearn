@@ -108,7 +108,7 @@ def source_check(manifest, package):
     package = Path(package).resolve()
     if manifest.get('installation') == 'source':
         root = Path(manifest['source_root']).resolve()
-        if package != root / 'python' / 'mojolearn':
+        if package != root / 'bindings' / 'mojolearn':
             raise ValueError('Loaded package is outside the declared benchmark source checkout')
         head = subprocess.check_output(['git', '-C', str(root), 'rev-parse', 'HEAD'], text=True).strip()
         if head != manifest['source_commit'] or subprocess.run(

@@ -48,15 +48,15 @@ def main():
     os.chdir(root)
     if subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip() != SOURCE:
         raise SystemExit("source checkout mismatch")
-    subprocess.run(["git", "diff", "--quiet", "HEAD", "--", "x_prep/", "bindings/", "python/", "tools/pt_score_quality.py", "tools/pt_score_stable_verified.py"], check=True)
+    subprocess.run(["git", "diff", "--quiet", "HEAD", "--", "x_prep/", "bindings/", "tools/pt_score_quality.py", "tools/pt_score_stable_verified.py"], check=True)
     home = Path.home()
     py = home / "board-0834/cache/venv/bin/python"
     validator = home / "mq/verified_arms.py"
-    if not py.is_file() or not (root / "python/mojolearn/_mojolearn.so").is_file():
+    if not py.is_file() or not (root / "bindings/mojolearn/_mojolearn.so").is_file():
         raise SystemExit("provision FAST base binding and board venv first")
     env = os.environ.copy()
     env.update(MOJOLEARN_VENDOR="metal", MOJOLEARN_NUMERIC_MODE="fast",
-               MOJOLEARN_BENCH_INSTALLED="0", PYTHONPATH=str(root / "python"),
+               MOJOLEARN_BENCH_INSTALLED="0", PYTHONPATH=str(root / "bindings"),
                OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", AB_MULTI_RUN="0")
     out = home / "mq/out" / (args.quality_tag + "-quality")
     marker = out / "PASS.json"
@@ -84,7 +84,7 @@ def main():
     # Refuse existing artifacts, even on an interrupted/failed quality job.
     # A retry requires a new explicit tag, so it cannot consume a stale PASS.
     out.mkdir(parents=True, exist_ok=False)
-    dest = root / "python/mojolearn/_mojolearn_x_prep.so"
+    dest = root / "bindings/mojolearn/_mojolearn_x_prep.so"
     original = out / "original.so"
     shutil.copy2(dest, original)
     def restore():
@@ -94,7 +94,7 @@ def main():
     subprocess.run([str(py), str(validator), SOURCE, BINDING, DEFINE,
                     args.quality_tag, "--stage-only"], check=True, env=env)
     staged = home / "afc-def" / args.quality_tag
-    dest = root / "python/mojolearn/_mojolearn_x_prep.so"
+    dest = root / "bindings/mojolearn/_mojolearn_x_prep.so"
     for arm in ("A", "B"):
         shutil.copy2(staged / (arm + ".so"), dest.with_suffix(".so.next"))
         os.replace(dest.with_suffix(".so.next"), dest)

@@ -112,7 +112,7 @@ from std.memory import bitcast
 
 
 #: `weights` as a value. Their strings are `'uniform'` and `'distance'`
-#: (`_classification.py:195`); `python/mojolearn/neighbors.py` maps them.
+#: (`_classification.py:195`); `bindings/mojolearn/neighbors.py` maps them.
 comptime WEIGHTS_UNIFORM = 0
 comptime WEIGHTS_DISTANCE = 1
 

@@ -2,7 +2,7 @@
 
 MiniBatchKMeans, BisectingKMeans, MeanShift, OPTICS, AffinityPropagation and
 BayesianGaussianMixture (full covariance), public through
-`python/mojolearn/_expansion_cluster.py`.
+`bindings/mojolearn/_expansion_cluster.py`.
 
 ## Shape
 

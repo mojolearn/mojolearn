@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# The public functions of python/mojolearn/resample.py (bootstrap,
+# The public functions of bindings/mojolearn/resample.py (bootstrap,
 # permutation_test, monte_carlo_integrate, resample_indices, resample), one
 # native call each (`family_rs_*`). The shell hands over the resample binding
 # selected inside the native boundary; this owner

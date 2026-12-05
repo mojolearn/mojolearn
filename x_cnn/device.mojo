@@ -1083,7 +1083,7 @@ comptime RES_POOL_MAX_FLOATS = 64 * 1024 * 1024
 #: Dropout2d fit at 64 x 64 x 56 x 56, about 0.12 ms of an L40S's bandwidth
 #: plus their launches). `res_alloc_nofill` hands out the same array unfilled
 #: for those callers only (`DeviceTensor._new_out` in
-#: python/mojolearn/_expansion_cnn.py). Every word is written before any read,
+#: bindings/mojolearn/_expansion_cnn.py). Every word is written before any read,
 #: so no bit moves.
 # TOMBSTONE: MOJOLEARN_XCNN_RES_NEW_NOZERO_OFF (DELETE-OLD-PATH, no A/B recorded for the old path, rule b) deleted 2026-11-15 by lane/expdel2-35-neural; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_XCNN_RES_NEW_NOZERO_OFF.patch

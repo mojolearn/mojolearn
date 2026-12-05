@@ -688,7 +688,7 @@ def neural_block_init_binding(mut mods: NativeModules, block: PythonObject, weig
     # so `digest_` refused before the first forward and answered after it
     # (lane smoke4-recipes-2, 2026-12-01; L40S smoke of round 13,
     # generic-digest-sequence on both sides). Its digest hashes the weights
-    # and architecture words (python/mojolearn/_digest_fields.py
+    # and architecture words (bindings/mojolearn/_digest_fields.py
     # PARAMS_BY_NAME `_MambaBase`, `TransformerBlock`).
     py_setitem(fields, "_mojolearn_fitted", PythonObject(True))
     return PythonObject(None)
@@ -1354,7 +1354,7 @@ def neural_training_selection(mut mods: NativeModules, fields: PythonObject, con
         # A CPU-routed block in a GPU installation (device='cpu') whose
         # process admitted no CPU device yet (a restored block): the host
         # training images load beside the GPU set now, once
-        # (python/mojolearn/_native_neural_bridge.py `connect_training_cpu`,
+        # (bindings/mojolearn/_native_neural_bridge.py `connect_training_cpu`,
         # registered by models/causal_lm.py through `cpu_load_later`). Failure
         # path of the first CPU backward only; a connected process reads the
         # table above.

@@ -21,7 +21,7 @@ RETURNS_CLASS = {'mojolearn.importers.import_model': 'ImportedProgram'}
 #: of the operation they run: `audit_native_call(operation, ...)` and the
 #: program verifiers' shared `audited(audits, name, operation, ...)` /
 #: `audited_context(audits, name, operation, ...)`
-#: (python/mojolearn/_verify_native_runtime.py). Passing a method to any other
+#: (bindings/mojolearn/_verify_native_runtime.py). Passing a method to any other
 #: helper is NOT a call of it.
 EXECUTORS = {'mojolearn._verify_native_runtime.audit_native_call': 0,
              'mojolearn._verify_native_runtime.audited': 2,

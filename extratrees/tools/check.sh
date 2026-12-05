@@ -97,8 +97,8 @@ rm -f /tmp/et_check.$$
 # python it was built for (pkg/gbmbench, 3.14); skipped with a SKIP line, not
 # silently, when that environment is absent.
 reach=extratrees/tools/wrapper_reach_check.py
-if [ -f python/mojolearn/_mojolearn_trees.so ]; then
-  if PYTHONPATH=python pixi run -e gbmbench python "$reach" >/tmp/et_check.$$ 2>&1; then
+if [ -f bindings/mojolearn/_mojolearn_trees.so ]; then
+  if PYTHONPATH=bindings pixi run -e gbmbench python "$reach" >/tmp/et_check.$$ 2>&1; then
     printf 'ok    %s\n' "$reach"
   else
     printf 'FAIL  %s\n' "$reach"
@@ -107,7 +107,7 @@ if [ -f python/mojolearn/_mojolearn_trees.so ]; then
   fi
   rm -f /tmp/et_check.$$
 else
-  printf 'SKIP  %s (python/mojolearn/_mojolearn_trees.so not built)\n' "$reach"
+  printf 'SKIP  %s (bindings/mojolearn/_mojolearn_trees.so not built)\n' "$reach"
 fi
 
 if [ "$failed" -ne 0 ]; then

@@ -128,7 +128,7 @@ def validate_compilation(compilation, source_root=None):
             MOJOLEARN_BUILD_TIERS='identical', MOJOLEARN_COMPILE_JOBS='2', MOJOLEARN_CUDA_CODE_FORMAT='ptx',
             MOJOLEARN_GPU_ARCHS='sm_80', MOJOLEARN_LINUX_CPU='x86-64-v3', MOJOLEARN_MERGED_KEY=recipes['merged'],
             MOJOLEARN_NUMERIC_MODE='identical', MOJOLEARN_PACKAGE_BYTE_LM='1', MOJOLEARN_TARGET_COLUMN='nvidia')
-        rel='python/mojolearn/identical/'+filename
+        rel='bindings/mojolearn/identical/'+filename
         if v2:
             # closure-v2 (tools/bincache.py): this group's own closure, inputs,
             # membership and the variables its inputs read, at the original revision.
@@ -175,7 +175,7 @@ def collect(shards, source_root):
         fields=json.loads((report/'bincache/keys'/ (key+'.json')).read_text())
         archive=report.parent/'hot'/(key+'.tar.gz')
         manifest, payload=bincache.verify_archive(archive,key,fields)
-        rel='python/mojolearn/identical/'+filename
+        rel='bindings/mojolearn/identical/'+filename
         require(set(payload)=={rel}, 'archive contains unexpected compiler outputs')
         with tarfile.open(archive) as tar:
             raw=tar.extractfile('manifest.json').read()
@@ -285,7 +285,7 @@ def validate_bytes(source,directory,compiler,composed=False):
         if composed and key=='ptx':
             continue  # Composition embeds its admission; original format audit still reproduces below.
         require(hc.file_sha(directory/name)==source[key]['sha256'],'staged packaging witness differs')
-    sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'packaging/linux'))
+    sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'bindings/linux'))
     import ptx_baseline
     ptx=hc.decoded(source['ptx'])
     require(ptx_baseline.audit_tree(directory,proof['source_commit'],ptx['mojo_version'],False)==ptx,'PTX audit does not reproduce from shipped bytes')
@@ -304,7 +304,7 @@ def architectures(path):
 
 def readback(root,binary,name,out,merged=False):
     registry='mojolearn._native_loaded_modules'
-    spec=importlib.util.spec_from_file_location(registry,Path(root)/'python/mojolearn/_native_loaded_modules.py')
+    spec=importlib.util.spec_from_file_location(registry,Path(root)/'bindings/mojolearn/_native_loaded_modules.py')
     module=importlib.util.module_from_spec(spec);sys.modules[registry]=module;spec.loader.exec_module(module)
     loader=importlib.machinery.ExtensionFileLoader(name,str(binary))
     module=importlib.util.module_from_spec(importlib.util.spec_from_loader(name,loader,origin=str(binary)));loader.exec_module(module)
@@ -344,12 +344,12 @@ def assemble(root,shards,host_build,out,compiler_sha,pixi_env='gbmbench',patchel
     write(staged/'identical'/hc.INDEX,dict(format=1,files=device_plan()))
     shutil.copytree(host_set/'.libs',staged/'.libs')
     shutil.copytree(host_set/'host',staged/'host')  # Retained host proof owns these bytes; include them in the ISA audit.
-    env=dict(os.environ);env['PYTHONPATH']=str(root/'python')
+    env=dict(os.environ);env['PYTHONPATH']=str(root/'bindings')
     python=prefix/'bin/python3'
     files=[str(staged/'identical'/f) for f in device_plan()]
     for action in ('patch','audit'):
-        hb.run_logged([str(python),str(root/'packaging/linux/ptx_contract.py'),action,*files],root,env,device/('ptx-'+action+'.jsonl'))
-    sys.path.insert(0,str(root/'packaging/linux'));import stage_libs
+        hb.run_logged([str(python),str(root/'bindings/linux/ptx_contract.py'),action,*files],root,env,device/('ptx-'+action+'.jsonl'))
+    sys.path.insert(0,str(root/'bindings/linux'));import stage_libs
     patchelf=patchelf or shutil.which('patchelf');require(patchelf and Path(patchelf).is_file(),'patchelf unavailable')
     outputs={}
     for filename in device_plan():
@@ -387,7 +387,7 @@ def assemble(root,shards,host_build,out,compiler_sha,pixi_env='gbmbench',patchel
         runtime_origin_proof_sha256=host['proof']['sha256'],patchelf_sha256=hc.file_sha(patchelf),
         dependency_check_exit=0,ptx_patch_exit=0,ptx_audit_exit=0,
         ptx_patch_sha256=hc.file_sha(device/'ptx-patch.jsonl'),ptx_audit_sha256=hc.file_sha(device/'ptx-audit.jsonl')))
-    hb.run_logged([str(python),str(root/'packaging/linux/isa_baseline_linux.py'),str(staged),'--json',str(device/'isa.json')],root,env,device/'isa.log')
+    hb.run_logged([str(python),str(root/'bindings/linux/isa_baseline_linux.py'),str(staged),'--json',str(device/'isa.json')],root,env,device/'isa.log')
     rows=[];groups={};probes=device/'readback';probes.mkdir()
     for filename,names in device_plan().items():
         for name in [filename[:-3],*names]:
@@ -407,7 +407,7 @@ def assemble(root,shards,host_build,out,compiler_sha,pixi_env='gbmbench',patchel
     (staged/'arch_readback.txt').write_text(''.join('identical '+name+' '+','.join(outputs[f]['architectures'])+'\n' for f,names in groups.items() for name in names)
         + ''.join('host '+row['name']+' NONE-BY-DESIGN\n' for row in host_rows))
     version=subprocess.check_output([str(compiler),'--version'],cwd=root,env=env,text=True)
-    hb.run_logged([str(python),str(root/'packaging/linux/ptx_baseline.py'),'audit',str(staged),'--repo',str(root),
+    hb.run_logged([str(python),str(root/'bindings/linux/ptx_baseline.py'),'audit',str(staged),'--repo',str(root),
         '--mojo-version',version,'--output',str(staged/'PTX_BASELINE.json')],root,env,device/'ptx-baseline.log')
     require(rc.current_source(root)[:2]==(revision,inventory),'source changed during assembly')
     proof=dict(schema=SCHEMA,action='stage-compiled-ptx-shards',complete=True,binding_layout='merged',release_modes=['identical'],

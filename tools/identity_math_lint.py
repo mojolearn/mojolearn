@@ -9,8 +9,8 @@ Float32 sqrt/log2/exp2/cos/tanh to approximate PTX, AMD to V_SQRT/V_LOG/V_EXP, A
 correctly rounded) intrinsics, the host to LLVM/Mojo stdlib code. The house rule (IDENTITY_PATHS rows 9-10,
 checks/numerics.mojo): IDENTICAL arithmetic goes through the seams of checks/numerics.mojo -- identical_sqrt,
 identical_exp, identical_log, identical_log1p, identical_exp64, identical_log64, identical_log2_64, portable_* --
-which keep the stdlib for FAST only. The compiled-kernel audits (packaging/linux/ptx_contract.py, hip_contract.py,
-packaging/macos/air_contract.py) catch a raw call that reaches an IDENTICAL GPU kernel, after a build; this lint
+which keep the stdlib for FAST only. The compiled-kernel audits (bindings/linux/ptx_contract.py, hip_contract.py,
+bindings/macos/air_contract.py) catch a raw call that reaches an IDENTICAL GPU kernel, after a build; this lint
 catches it before one, and also on the host column, which no kernel audit reads.
 
 WHAT IT FLAGS. A call of a std.math function in NAMES (imported from `std.math`/`math`, or `math.<name>(`) in a

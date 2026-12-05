@@ -3,7 +3,7 @@
 # answers, and `model.training_digest_`: the hash of its training record, one
 # native call each (`classical_native_call(model, "fitted_digest", args,
 # context)` with `args` () or ("training",), the context of
-# python/mojolearn/_native_archive_bridge.py `connect()`). One walk serves
+# bindings/mojolearn/_native_archive_bridge.py `connect()`). One walk serves
 # both; the selector only chooses which fields it starts from.
 #
 # NO CACHE. Nothing here runs at fit and nothing is kept: EVERY read of
@@ -17,7 +17,7 @@
 # WHICH FIELDS OF `digest_` (one walk, the saved-model writer's describers;
 # the table docs/api/DIGEST_FIELDS.md is generated from the same sources):
 #   1. A class with a digest schema (`digest_schemas`: by default its save
-#      schema's answer members, python/mojolearn/_digest_fields.py
+#      schema's answer members, bindings/mojolearn/_digest_fields.py
 #      `answer_steps`), else a connected save schema (`archive_save_schemas`):
 #      the schema's members, built by `_schema_run` and described by
 #      `_archive_unpack_member`, exactly as `save` does before it writes.
@@ -30,7 +30,7 @@
 #      "_", value not None, name not in `digest_skip`: the public names that
 #      record how a call ran or how the model was trained, not what it
 #      answers), plus the private fields and constructor parameters its class
-#      names in `digest_extra` (python/mojolearn/_digest_fields.py), each
+#      names in `digest_extra` (bindings/mojolearn/_digest_fields.py), each
 #      described by the npz codec's `_npz_value` (dtype, shape, C-order
 #      bytes).
 #      A list, tuple or dict that is not one flat run of scalars is entered:
@@ -135,7 +135,7 @@ def fitted_digest_text(model: PythonObject, context: PythonObject, depth: Int, t
     var cls = py_type(model)
     var class_name = _archive_class_name_unpack(cls)
     # The name that is hashed: the public estimator's. A CPU twin (a `Host*`
-    # class, python/mojolearn/_digest_fields.py CANONICAL) is hashed under the
+    # class, bindings/mojolearn/_digest_fields.py CANONICAL) is hashed under the
     # name of the class whose file it loads, in the hash head and in the save
     # schema's `estimator` member, so a model and its loaded copy have one
     # digest on any device. `class_name` stays the real class for refusals.
@@ -160,7 +160,7 @@ def fitted_digest_text(model: PythonObject, context: PythonObject, depth: Int, t
         if reason is not None:
             raise Error("AttributeError: " + class_name + " has no digest_ yet: " + String(py=reason))
     # A class whose compiled owner can hold newer state on a device than its
-    # fields (`digest_sync`, python/mojolearn/_digest_fields.py SYNC:
+    # fields (`digest_sync`, bindings/mojolearn/_digest_fields.py SYNC:
     # BatchNorm's running statistics after a resident training forward,
     # `_run_stale`) is read back first, through the owner's own compiled
     # entry (a builtin, checked at its connect), so the digest hashes the
@@ -237,7 +237,7 @@ def fitted_digest_text(model: PythonObject, context: PythonObject, depth: Int, t
         var numpy_scalar = py_get(context, "scalar_type")
         var base = py_get(context, "digest_base")
         var layers = py_get(context, "digest_layers")
-        # A classifier's `classes_` is a `ClassLabels` (python/mojolearn/
+        # A classifier's `classes_` is a `ClassLabels` (bindings/mojolearn/
         # _labels.py), a `list` subclass that only adds an integer-array
         # index. Its items are the class list: hashed as that list (copied
         # once through list's own iterator, no Python hook), so a model whose
@@ -253,7 +253,7 @@ def fitted_digest_text(model: PythonObject, context: PythonObject, depth: Int, t
         var wanted = py_get(context, "digest_training") if training else PythonObject(None)
         # The public names this class declares as records of its last answer
         # call where another class holds the same name as fitted state
-        # (`digest_call_records`, python/mojolearn/_digest_fields.py
+        # (`digest_call_records`, bindings/mojolearn/_digest_fields.py
         # `CALL_RECORDS_BY_NAME`: ProphetForecaster's `trend_`). Neither digest
         # hashes them (lane smoke4-recipes-1, 2026-12-01: `digest_` moved
         # across one predict). One ancestry lookup per read; no table, None.

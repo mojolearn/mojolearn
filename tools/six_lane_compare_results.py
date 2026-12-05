@@ -38,7 +38,7 @@ SCOPE = ('source_sha', 'workload_id', 'dataset_sha256', 'dataset_version',
 # the pinned commit and that commit touches none of these paths, so the compiled
 # kernels and the runtime are the same source (the rule lq uses for ID checks).
 # The full changed-file list is recorded in the report either way.
-KERNEL_SCOPE = ('*.mojo', 'bindings/', 'python/mojolearn/')
+KERNEL_SCOPE = ('*.mojo', 'bindings/', 'bindings/mojolearn/')
 ACCEPT_KERNEL_EQUIVALENT = False
 # These choose a backend/code container, never an experiment's arithmetic.
 # Exclusions require explicit per-column values in the comparison manifest.
@@ -394,7 +394,7 @@ def kernel_equivalence(anchor, attempt):
     return dict(status='KERNEL_EQUIVALENT' if not kernel else 'KERNEL_SOURCE_DIFFERS',
                 anchor_source_sha=anchor, attempt_source_sha=attempt, kernel_scope=list(KERNEL_SCOPE),
                 kernel_files_changed=kernel, other_files_changed=every,
-                rule='Accepted only when no *.mojo, bindings/ or python/mojolearn/ file differs between the two commits.')
+                rule='Accepted only when no *.mojo, bindings/ or bindings/mojolearn/ file differs between the two commits.')
 
 
 def compare_cases(manifest, base):
@@ -551,7 +551,7 @@ def main(argv=None):
     parser.add_argument('--manifest', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True, help='new output directory; existing evidence is never overwritten')
     parser.add_argument('--accept-kernel-equivalent-sources', action='store_true',
-                        help='accept a required column whose commit differs from the pinned one only outside *.mojo, bindings/ and python/mojolearn/ (recorded per column)')
+                        help='accept a required column whose commit differs from the pinned one only outside *.mojo, bindings/ and bindings/mojolearn/ (recorded per column)')
     parser.add_argument('--catalog', type=Path, default=ROOT / 'experiments/six_lane_integration/catalog.json')
     parser.add_argument('--previous-inventory', type=Path)
     parser.add_argument('--previous-index', type=Path)

@@ -11,7 +11,7 @@ PROVIDERS = ROOT / 'bindings'   # providers/python/ folded into bindings/ (lane 
 
 
 def test_program_methods_do_not_resolve_mutable_instance_callables():
-    module = ast.parse((ROOT / 'python/mojolearn/ops.py').read_text())
+    module = ast.parse((ROOT / 'bindings/mojolearn/ops.py').read_text())
     cls = next(n for n in module.body if isinstance(n, ast.ClassDef) and n.name == 'Program')
     expected = {'__init__', 'run', 'profile', 'run_dynamic', 'inspect', 'run_if',
                 'while_loop', 'vjp_if', 'vjp_while', 'fit', 'fit_if', 'save', 'save_control', 'free',
@@ -62,5 +62,5 @@ def test_both_binding_images_export_public_program_entry():
     for path in ('_mojolearn_x_sequence.mojo', '_mojolearn_x_sequence_host.mojo'):
         source = (ROOT / 'bindings' / path).read_text()
         assert 'm.def_py_c_function(ops_program_public_call_c_binding, "ops_program_public_call")' in source
-    surface = (ROOT / 'python/mojolearn/_surface_sequence.py').read_text()
+    surface = (ROOT / 'bindings/mojolearn/_surface_sequence.py').read_text()
     assert '"ops_program_public_call"' in surface

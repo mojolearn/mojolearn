@@ -50,7 +50,7 @@ def source_identity(root=None):
     """
     explicit = root is not None
     if explicit:
-        package = Path(root) / 'python' / 'mojolearn'
+        package = Path(root) / 'bindings' / 'mojolearn'
     else:
         import mojolearn
         package = Path(mojolearn.__file__).resolve().parent

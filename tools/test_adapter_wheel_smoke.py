@@ -17,7 +17,7 @@ ROCM = "https://download.pytorch.org/whl/rocm7.2"
 
 def fake_python(tmp_path, facts):
     """An executable that answers the probe with `facts`, whatever it is asked."""
-    path = tmp_path / "python"
+    path = tmp_path / "bindings"
     path.write_text("#!/bin/sh\ncat <<'EOF'\n" + json.dumps(facts) + "\nEOF\n")
     path.chmod(path.stat().st_mode | stat.S_IEXEC)
     return str(path)

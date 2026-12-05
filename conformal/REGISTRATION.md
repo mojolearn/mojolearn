@@ -9,8 +9,8 @@ in this order.
 |---|---|
 | `bindings/conformal_x_host_door.mojo` | `bindings/_mojolearn_x_conformal_host.mojo` (module body `build__mojolearn_x_conformal_host`) |
 | `bindings/conformal_build_x_host.sh` | `bindings/build_x_conformal_host.sh` (the two-line shim to `build_host_family.sh x_conformal`) |
-| `python/mojolearn/_conformal_surface.py` | `python/mojolearn/_surface_conformal.py` |
-| `python/mojolearn/_conformal_expansion.py` | `python/mojolearn/_expansion_conformal.py` |
+| `bindings/mojolearn/_conformal_surface.py` | `bindings/mojolearn/_surface_conformal.py` |
+| `bindings/mojolearn/_conformal_expansion.py` | `bindings/mojolearn/_expansion_conformal.py` |
 | `conformal/checks/conformal_native_check.mojo` | `checks/native_tests/conformal.mojo` (`# native-check: cpu`) |
 
 Then the per-binding build (`tools/merged_bindings.py entry`) (writes `build/entry/entry__mojolearn_x_conformal_host.mojo`).
@@ -56,7 +56,7 @@ host family is listed by name in the Linux and macOS build sets and wheel lists 
 
 ## 3. Python registries
 
-`python/mojolearn/__init__.py`: the lazy submodule, as fft's:
+`bindings/mojolearn/__init__.py`: the lazy submodule, as fft's:
 
 ```python
     # lane nf-conformal (2026-12-01): conformal prediction (MAPIE's names), loaded on first touch
@@ -65,7 +65,7 @@ host family is listed by name in the Linux and macOS build sets and wheel lists 
 
 and `"conformal",` in the public name list beside `"fft",`.
 
-`python/mojolearn/_families.py`:
+`bindings/mojolearn/_families.py`:
 
 - `load_all()` list, after `"fft",`: `"conformal", "_conformal_estimators",` (the wrappers' module connects the
   native estimator entry and loads linear; `load_all` is verify's, which loads every family anyway)
@@ -73,8 +73,8 @@ and `"conformal",` in the public name list beside `"fft",`.
 - the list of door modules and the modules their names live in:
   `"_expansion_conformal", "conformal", "_conformal_door", "_conformal_estimators",`
 
-`python/mojolearn/host_surface.py` `EXPANSION_LANES`: `"conformal"` (comment: `# lane nf-conformal (2026-12-01):
-mojolearn.conformal (_surface_conformal.py)`); `python/mojolearn/_host_routes.py` `EXPANSION_LANES`: `'conformal'`
+`bindings/mojolearn/host_surface.py` `EXPANSION_LANES`: `"conformal"` (comment: `# lane nf-conformal (2026-12-01):
+mojolearn.conformal (_surface_conformal.py)`); `bindings/mojolearn/_host_routes.py` `EXPANSION_LANES`: `'conformal'`
 (regenerate it if it is generated). `GPU_BINDINGS` is empty: no route, no `_backend._MODULES` GPU row.
 
 Public names (module `mojolearn.conformal`): `split_conformal_interval`, `split_conformal_set`,
@@ -117,7 +117,7 @@ coverage-conformal-aci	conformal/sabotage/aci_update_sign.patch	build_x_conforma
 11 independent cases across the cores (ranks, order statistic, split regression, LAC / APS / RAPS, metrics, fixed
 sum, labels, folds, cross, CQR, ACI). Add a row to `tools/ops/native_testsuite_costs.tsv` if the grouping needs one.
 
-Python boundary tests: `python/mojolearn/tests/test_conformal_split.py`, `test_conformal_cross.py`,
+Python boundary tests: `bindings/mojolearn/tests/test_conformal_split.py`, `test_conformal_cross.py`,
 `test_conformal_cqr.py`, `test_conformal_aci.py`, `test_conformal_estimators.py`.
 
 ## 6. Docs (only once the lanes are recorded: "Omit, never caveat")
@@ -204,9 +204,9 @@ compiled. The shared-file lines below are plain additions or amendments; generat
 - `bindings/development_groups.json`: GPU `"x_conformal": ["_mojolearn_x_conformal"]`.
 - `bindings/release_families.json` `families`: `"conformal": ["_mojolearn_x_conformal", "_mojolearn_x_conformal_host"]`
   (was the host binding alone).
-- `python/mojolearn/_host_routes.py`: regenerate (`python3 tools/host_routes_table.py --write`): adds
+- `bindings/mojolearn/_host_routes.py`: regenerate (`python3 tools/host_routes_table.py --write`): adds
   `'_mojolearn_x_conformal'` to the GPU-binding tuples and `'_mojolearn_x_conformal': '_mojolearn_x_conformal_host'`
-  to the route maps (python/mojolearn/_surface_conformal.py now declares `GPU_BINDINGS` and `routes`).
+  to the route maps (bindings/mojolearn/_surface_conformal.py now declares `GPU_BINDINGS` and `routes`).
 - `tools/release_github_build.py` build peaks: `("identical", "_mojolearn_native_conformal", "cuda"): 13,
   ("identical", "_mojolearn_native_conformal", "hip"): 13, ("fast", "_mojolearn_native_conformal", "cuda"): 11,
   ("fast", "_mojolearn_native_conformal", "hip"): 11,` with the comment `# lane cov-nf-c-gpu-conformal (2026-12-01):

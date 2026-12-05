@@ -143,7 +143,7 @@ class SnapshotTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        for name in (*slots.POLICY, "python/mojolearn/__init__.py"):
+        for name in (*slots.POLICY, "bindings/mojolearn/__init__.py"):
             path = self.root / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("# committed source fixture\n")
@@ -162,7 +162,7 @@ class SnapshotTests(unittest.TestCase):
             slots.source_snapshot(self.root)
 
     def test_untracked_import_source_refuses(self):
-        (self.root / "python/mojolearn/shadow.py").write_text("pass\n")
+        (self.root / "bindings/mojolearn/shadow.py").write_text("pass\n")
         with self.assertRaisesRegex(slots.WitnessError, "untracked"):
             slots.source_snapshot(self.root)
 
@@ -176,7 +176,7 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(slots.validate_source(old, self.root), current)
 
     def test_committed_package_or_policy_changes_refuse_reuse(self):
-        for name in ("python/mojolearn/__init__.py", slots.POLICY[0], "python/mojolearn/new_module.py"):
+        for name in ("bindings/mojolearn/__init__.py", slots.POLICY[0], "bindings/mojolearn/new_module.py"):
             with self.subTest(name=name):
                 old = slots.source_snapshot(self.root)
                 (self.root / name).write_text("# changed source bytes\n")
@@ -394,7 +394,7 @@ class AdmissionTests(unittest.TestCase):
             self.validate()
 
     def test_inventory_uses_validated_witness_only_for_matched_owner(self):
-        package = self.root / "python/mojolearn"
+        package = self.root / "bindings/mojolearn"
         package.mkdir(parents=True)
         (package / "__init__.py").write_text("from .est import Model\n__all__ = ['Model']\n")
         (package / "est.py").write_text("class Model:\n    def __init__(self):\n        self.x = 1\n"

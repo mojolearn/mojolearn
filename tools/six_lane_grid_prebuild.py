@@ -322,7 +322,7 @@ def dry_run(root, script, binding, vendor, defines, compile_jobs, shimdir, log):
                 rc = 124
         argv = argv_file.read_text().splitlines() if argv_file.is_file() else []
     dest = None
-    pkg = root / 'python' / 'mojolearn'
+    pkg = root / 'bindings' / 'mojolearn'
     for p in sorted(pkg.rglob(binding + '.so')) if pkg.is_dir() else []:
         try:
             if p.stat().st_size < 256 and p.read_text(errors='replace') == token:
@@ -397,7 +397,7 @@ def build_one(a, ctx):
                closure_files=len(ctx['closures'].get(a['binding'], ())),
                compiler=' '.join(ctx['compiler']), compiler_version=ctx['compiler_version'],
                host=ctx['host'], box_usable=ctx['host']['box_usable'],
-               dest=dest or 'python/mojolearn/identical/%s.so' % a['binding'], dest_source='dry-run' if dest else 'convention',
+               dest=dest or 'bindings/mojolearn/identical/%s.so' % a['binding'], dest_source='dry-run' if dest else 'convention',
                argv_recorded=(['pixi'] + argv_rec) if argv_rec else [], dry_run_rc=dry_rc,
                artifact=str(so.relative_to(out)), log=str((d / 'build.log').relative_to(out)))
     if not argv_rec:

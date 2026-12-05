@@ -1,6 +1,6 @@
 """do_release061_leg.sh --expect-from: the AMD leg's core-host digest comes from
 the NVIDIA leg's STAGED set copy, never from a hand-typed value or the unstaged
-python/mojolearn/host/ copy (0.8.14 wasted an MI325X rental on that). No
+bindings/mojolearn/host/ copy (0.8.14 wasted an MI325X rental on that). No
 network, no rental: every case below refuses or is checked before preflight."""
 import hashlib
 import json
@@ -31,7 +31,7 @@ def nvidia_leg(root, commit=COMMIT, staged=b'staged-core-host', complete=True):
     (base / 'build' / 'build-provenance.json').write_text(json.dumps(
         {'source_commit': commit, 'complete': complete, 'build_exit': 0}))
     # the unstaged copy the 0.8.14 mistake used: present, different, ignored
-    unstaged = root / 'python' / 'mojolearn' / 'host'
+    unstaged = root / 'bindings' / 'mojolearn' / 'host'
     unstaged.mkdir(parents=True)
     (unstaged / '_mojolearn_core_host.so').write_bytes(b'unstaged')
     return hashlib.sha256(staged).hexdigest()

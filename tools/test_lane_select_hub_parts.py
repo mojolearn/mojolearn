@@ -14,7 +14,7 @@ sys.path.insert(0, HERE)
 import lane_select  # noqa: E402
 import release_families  # noqa: E402
 
-PKG = os.path.join("python", "mojolearn")
+PKG = os.path.join("bindings", "mojolearn")
 DOOR = os.path.join(PKG, "_expansion_linear.py")
 RIDGE = os.path.join(PKG, "_linear_ridge.py")
 SGD = os.path.join(PKG, "_linear_sgd.py")

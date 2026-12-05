@@ -7,7 +7,7 @@ no binding is imported and nothing runs on a device.
   identity_columns.py lanes  [--scope routine|all] [--shard i/N]
         the harness lanes of one verification profile, comma separated;
         `routine` is what `python -m mojolearn verify` runs by default
-        (python/mojolearn/_verification_profiles.py); a shard is every N-th
+        (bindings/mojolearn/_verification_profiles.py); a shard is every N-th
         lane from i, so shards are balanced and disjoint
   identity_columns.py check  FILE...
         each column record against _verify_reference.admit() and the current
@@ -59,7 +59,7 @@ import types
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PKG = ROOT / "python" / "mojolearn"
+PKG = ROOT / "bindings" / "mojolearn"
 
 
 def _load(name, path):
@@ -91,7 +91,7 @@ def vref():
 
 
 #: This recorder's --scope names and the verify profile each one is (`verify --classic`, `--neural`, `--all`;
-#: python/mojolearn/_verification_profiles.py). identity_verify_launch.py passes the verify names directly.
+#: bindings/mojolearn/_verification_profiles.py). identity_verify_launch.py passes the verify names directly.
 VERIFY_PROFILE = {"routine": "classic", "neural-training": "neural", "all": "all",
                   "classic": "classic", "neural": "neural"}
 

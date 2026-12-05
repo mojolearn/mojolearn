@@ -18,7 +18,7 @@ spec.loader.exec_module(check)
      ["verify"], ["mojolearn-amd==1.2.3", "mojolearn-nvidia==1.2.3"]),
     # the framework adapters' extras (packaging/adapters/pins.json)
     (['torch>=2.13,<2.14; extra == "torch"', 'max==26.5.0; extra == "max"'], ["torch", "max"], []),
-    # the AnnData front-end's extra (python/pyproject.toml)
+    # the AnnData front-end's extra (bindings/pyproject.toml)
     (['anndata>=0.10; extra == "anndata"'], ["anndata"], []),
     # the same extra also installs the MuData front-end's mudata
     (['anndata>=0.10; extra == "anndata"', 'mudata>=0.2; extra == "anndata"'], ["anndata"], []),

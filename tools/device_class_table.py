@@ -7,7 +7,7 @@ import, no binary): `python3 tools/device_class_table.py [--tsv PATH]`.
 The package's own answer is `mojolearn._mode.device_report()` on an installed
 build (it knows which constructors the compiled installers took). This tool
 approximates it from source for a report written where nothing is installed:
-it follows class bases by name across python/mojolearn, resolves `_BINDING`
+it follows class bases by name across bindings/mojolearn, resolves `_BINDING`
 and `_mojolearn_device` through that ancestry, and reads the three fixed
 tables that take a class away from the shared constructor wrapper (the
 full-reset event table, the mode-reconstruction recipes, `_connect_native_init`).
@@ -94,7 +94,7 @@ def main(argv):
         if init is not None and "device" in init:
             takes = "own constructor"
         elif name in compiled:
-            # python/mojolearn/_native_full_reset_params.py `_install` adds the keyword and the
+            # bindings/mojolearn/_native_full_reset_params.py `_install` adds the keyword and the
             # compiled constructor and setter check it (lane dw-core round 2).
             takes = "shared constructor door"
         elif inherited("_mojolearn_native_public") or (owner and classes[owner]["native_ctor"]):

@@ -450,7 +450,7 @@ def _sequential_fit_scalars(fields: PythonObject, options: PythonObject, fp: Pyt
         var group_words = pgseq_door_words(param_groups, native_program, native_table)
         for k in range(len(group_words)):  # driver-loop: over the group words (once per fit call)
             native_scalars.append(group_words[k])
-        # the per-tensor group table the fit trained with, for training_digest_ (python/mojolearn/_digest_fields.py)
+        # the per-tensor group table the fit trained with, for training_digest_ (bindings/mojolearn/_digest_fields.py)
         py_setitem(fields, PythonObject("_param_groups"), pgseq_words_tuple(group_words))
     else:
         py_setitem(fields, PythonObject("_param_groups"), PythonObject(None))

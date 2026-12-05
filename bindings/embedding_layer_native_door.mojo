@@ -438,7 +438,7 @@ comptime _EMB_OWNER_SLOT = "embedding_layer_owner_class_v1"
 def _owner_full(cls: PythonObject, context: PythonObject) raises:
     var ancestry = py_call(_b().type.__dict__["__mro__"].__get__, cls)
     var finalizer = _class_fields(context["embedding_class"])["__del__"]
-    # The saved-model CPU class (HostEmbedding, python/mojolearn/_classical_host.py)
+    # The saved-model CPU class (HostEmbedding, bindings/mojolearn/_classical_host.py)
     # inherits Embedding's native lifetime, so the host archive connection
     # (_native_host_archive_bridge.connect) replaces it with the host archive's
     # native finalizer, which host_archive_check_layout requires for its load.
@@ -704,7 +704,7 @@ def _integer(value: PythonObject, name: String) raises -> Int:
 
 def _initialize(model: PythonObject, values: PythonObject, context: PythonObject, prepared: PythonObject) raises -> PythonObject:
     var fields = _metadata(model, context)
-    # `device` rides last (python/mojolearn/embedding.py); a caller with the
+    # `device` rides last (bindings/mojolearn/embedding.py); a caller with the
     # ten-value form constructs on this installation's device. Checked here,
     # before any field is published, in the shared words.
     var device = PythonObject(None)

@@ -73,8 +73,8 @@ case " $STAGES " in *" bench "*)
         for arm in gpu cpu; do
             only=rnn,optim,layernorm,forecast,tsa,autoarima,parallel_hw
             [ $arm = cpu ] && only=sched,$only
-            env=(MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$dir/python" OMP_NUM_THREADS=1)
-            [ $arm = cpu ] && env+=(MOJOLEARN_VENDOR=cpu MOJOLEARN_HOST_DIR="$dir/python/mojolearn/host")
+            env=(MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$dir/bindings" OMP_NUM_THREADS=1)
+            [ $arm = cpu ] && env+=(MOJOLEARN_VENDOR=cpu MOJOLEARN_HOST_DIR="$dir/bindings/mojolearn/host")
             echo "== bench $T $arm ($(date -u +%FT%TZ))"
             ( cd "$dir" && env "${env[@]}" $PIXI run -e default python -u bench/py_sequence/ab.py \
                 --arm $arm --out "$OUT/ab_${T}_${arm}.json" --only $only $old ) > "$OUT/ab_${T}_${arm}.log" 2>&1
@@ -86,9 +86,9 @@ case " $STAGES " in *" bench "*)
 
 case " $STAGES " in *" tests "*)
     echo "== pytest NEW"
-    tests=$(ls python/mojolearn/tests/test_x_sequence_*.py python/mojolearn/tests/test_holtwinters_*.py \
-        python/mojolearn/tests/test_parallel_forecasting.py python/mojolearn/tests/test_arima_surface.py 2>/dev/null)
-    MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$NEW/python" $PIXI run -e test python -m pytest -q -x -p no:cacheprovider $tests \
+    tests=$(ls bindings/mojolearn/tests/test_x_sequence_*.py bindings/mojolearn/tests/test_holtwinters_*.py \
+        bindings/mojolearn/tests/test_parallel_forecasting.py bindings/mojolearn/tests/test_arima_surface.py 2>/dev/null)
+    MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$NEW/bindings" $PIXI run -e test python -m pytest -q -x -p no:cacheprovider $tests \
         > "$OUT/pytest.log" 2>&1; echo "pytest exit $?"; tail -5 "$OUT/pytest.log"
 ;; esac
 echo "JOB END $(date -u +%FT%TZ)"

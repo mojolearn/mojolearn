@@ -1119,7 +1119,7 @@ def _block_init(block: PythonObject, args: PythonObject, context: PythonObject) 
     # `is_fitted` rule, bindings/mode_metadata_native_door.mojo `_fitted`), as
     # the neural blocks are. Without the flag `digest_` refused on every block
     # (lane covn-digest, 2026-12-01; rows in
-    # python/mojolearn/_digest_rows_neural.py).
+    # bindings/mojolearn/_digest_rows_neural.py).
     _set(fields, "_mojolearn_fitted", PythonObject(True))
     return PythonObject(None)
 
