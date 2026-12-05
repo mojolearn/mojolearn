@@ -235,7 +235,7 @@ def _address(value: PythonObject) -> Int:
 
 
 def _ksvm_key(fields: PythonObject, classifier: Bool, precomputed: Bool, mut keys: List[Int],
-              mut words: List[Float64]) raises:
+              mut words: List[Float64], context: PythonObject) raises:
     """THE HOLD KEY (module docstring) of the fields as they are now, in THE
     OBJECT FORM (bindings/member_held_view_door.mojo `member_held_key`): each
     compared array by its data address AND its identity (the field object the
@@ -265,6 +265,20 @@ def _ksvm_key(fields: PythonObject, classifier: Bool, precomputed: Bool, mut key
                 words.append(Float64(Int(py=py_item(pair, nk[].k_i))))
                 words.append(Float64(Int(py=py_item(pair, nk[].k_j))))
         words.append(svc_float(py_get(fields, nk[].k__gamma)))
+        # The kernel settings the old query read per call (f2ed0dbf1e bindings/svc_kernel_query_unpack.mojo
+        # `svc_predict_settings` :42-48; bindings/svc_kernel_svr_unpack.mojo `svr_query_unpack` :213-252: SVR's
+        # degree / coef0 for 'poly' and 'sigmoid' only), as `_ksvm_import_words` reads them: a hand-written
+        # `_hp_*` (or a `_validate_params()` after set_params) is a miss and one import with it, as the old door
+        # saw it. w7 round 2 (R2-SVM): before, they were the held state's as fitted.
+        words.append(Float64(_kernel_code(fields, context)))
+        var degree_read = classifier
+        if not classifier:
+            var name = String(svc_field(fields, nk[].k__hp_kernel, "_hp_kernel"))
+            degree_read = name == "poly" or name == "sigmoid"
+        if degree_read:
+            words.append(Float64(svc_int(svc_field(fields, nk[].k__hp_degree, "_hp_degree"))))
+            words.append(svc_float(svc_field(fields, nk[].k__hp_coef0, "_hp_coef0")))
+        words.append(svc_float(svc_field(fields, nk[].k__hp_cache_size, "_hp_cache_size")))
         # (wave 6 lane ANC: `_prob_ab`'s identity is no longer a word every query compares: only predict_proba /
         # predict_log_proba read it, so it is the owner's extra key, compared by them alone (`_ksvm_lookup`).)
         if precomputed:
@@ -282,7 +296,7 @@ comptime _PROB_UNHELD = -2
 
 
 def _ksvm_key_keep(owner: PythonObject, fields: PythonObject, classifier: Bool, precomputed: Bool,
-                   pins: PythonObject, prob_held: Bool) raises:
+                   pins: PythonObject, prob_held: Bool, context: PythonObject) raises:
     """STEP 2 of THE OBJECT FORM, once the fitted fields are published (fit or
     import, never per query): the key of the fields as published (each
     published array is a `member_view_native_array` Array, the root of its
@@ -294,7 +308,7 @@ def _ksvm_key_keep(owner: PythonObject, fields: PythonObject, classifier: Bool, 
     (`_PROB_UNHELD`, 0); compared by the probability queries only."""
     var keys = List[Int]()
     var words = List[Float64]()
-    _ksvm_key(fields, classifier, precomputed, keys, words)
+    _ksvm_key(fields, classifier, precomputed, keys, words, context)
     var extras = List[Int](capacity=2)
     if classifier:
         if prob_held:
@@ -452,7 +466,7 @@ def _ksvm_pack(model: PythonObject, fields: PythonObject, context: PythonObject,
                 # the state holds none of them and none is re-pointed: the fields stay as the model has them.
                 _ksvm_key_keep(owner, fields, classifier, precomputed, Python.tuple(route_pins, fp_owner,
                                                                                     py_get(fields, nk[].k__prob_ab)),
-                               probability)
+                               probability, context)
                 return owner
             py_setitem(fields, nk[].k_n_support_, _view(owner, n_support.data, k, 0, "<i4", False, context))
             py_setitem(fields, nk[].k_n_iter_, _view(owner, n_iter.data, machines, 0, "<i4", False, context))
@@ -464,7 +478,7 @@ def _ksvm_pack(model: PythonObject, fields: PythonObject, context: PythonObject,
         py_setitem(fields, nk[].k_dual_coef_, dual_a)
         _ksvm_key_keep(owner, fields, classifier, precomputed, Python.tuple(route_pins, fp_owner,
                                                                             py_get(fields, nk[].k__prob_ab)),
-                       probability)
+                       probability, context)
         return owner
     var prob_ab = Python.list()
     var prob_a = PythonObject(None)
@@ -548,7 +562,7 @@ def _ksvm_pack(model: PythonObject, fields: PythonObject, context: PythonObject,
     svm_fp_publish(fields, fp, context)  # lane chem-graph-3: one compare, one dictionary read per fit
     _ksvm_key_keep(owner, fields, classifier, precomputed, Python.tuple(route_pins, fp_owner,
                                                                         py_get(fields, nk[].k__prob_ab)),
-                   probability)
+                   probability, context)
     return owner
 
 
@@ -564,7 +578,7 @@ def _ksvm_lookup(model: PythonObject, fields: PythonObject, binding: PythonObjec
     door admitted X before it read the machines' fields."""
     var keys = List[Int]()
     var words = List[Float64]()
-    _ksvm_key(fields, kind == _KIND_SVC, precomputed, keys, words)
+    _ksvm_key(fields, kind == _KIND_SVC, precomputed, keys, words, context)
     var held = member_held_object_view(model, binding, context, keys, words)
     if held.published and proba:
         # predict_proba / predict_log_proba (wave 6 lane ANC): `_prob_ab` is still the one the state's sigmoid
