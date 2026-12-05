@@ -75,7 +75,7 @@ from core.xlinear_member import (
     XL_MEMBER_BLOCK_ACTIVE, XL_MEMBER_LASSO_CV, XL_MEMBER_ELASTIC_NET_CV, XL_MEMBER_LOGISTIC_CV, XL_MEMBER_ISOTONIC,
     XL_MEMBER_BLOCK_ALPHAS, XL_MEMBER_BLOCK_MSE_PATH, XL_MEMBER_BLOCK_SCORES, XL_MEMBER_BLOCK_THRESHOLDS,
     XL_MEMBER_BLOCK_SIGMA, XL_MEMBER_BLOCK_X_OFFSET, XL_MEMBER_BLOCK_FACTOR, xl_member_param_count,
-    XL_MEMBER_VIEWS_READ,
+    XL_MEMBER_VIEWS_READ, XL_MEMBER_FOLDS_GIVEN, xl_member_cv_fold_words,
 )
 from bindings.classical_labels_door import labels_full_f32
 from core.metrics_entry_table import MetricsEntryKey, metrics_r2_entry, MR_OP_COUNT
@@ -2014,20 +2014,51 @@ def xl_ridge_cv_splits_public_fit(model: PythonObject, fields: PythonObject, arg
     return model
 
 
+def _xl_cv_fold_words(splits: PythonObject, n: Int, name: String, context: PythonObject,
+    mut ids: List[Float32], mut roles: List[Float32]) raises:
+    """THE OLD DOOR'S `_xl_cv_fold_ids_f32(splits, n, name)` AT ITS PLACE
+    (f2ed0dbf1e bindings/x_linear_cv_unpack.mojo :205-243, called right after
+    `_xl_cv_splits` by `_xl_enetcv_unpack` :477 and `xl_fit_logistic_cv_unpack`;
+    lane R2-LIN, the orchestrator's D1): the fold-id and role RUNs with the
+    GIL released over the door's split rows and base helper table, by the
+    member's own body (core/xlinear_member.mojo `xl_member_cv_fold_words`), so
+    their refusals ("a cv split holds an index outside [0, n_samples)", ...,
+    the non-partition limit) come before the alpha grid, the weights and the
+    class-weight table, in `name`'s words. The fit then reads `ids` / `roles`
+    (XL_MEMBER_FOLDS_GIVEN): the same RUNs once per fit, moved, not repeated.
+    The caller keeps `splits` alive."""
+    var nk = x_linear_keys()
+    var helpers = base_helpers_key(py_item(context, nk[].k_xl_helpers))
+    var rows = _xl_split_rows(splits)
+    var py = Python()
+    with GILReleased(py):
+        xl_member_cv_fold_words(helpers, rows, n, name, ids, roles)
+    _ = len(rows)
+    _ = splits  # the index Arrays are read through the RUNs above
+
+
+def _xl_folds_given(mut call: MemberCall, n: Int, folds: Int, ids: List[Float32], roles: List[Float32]):
+    """XL_MEMBER_FOLDS_GIVEN (with MEMBER_SPLITS_GIVEN): the door's fold ids
+    in `column_index` (n x 1 float32) and its per-split roles in `dst`
+    (splits x n float32, none for a partition). The caller keeps both Lists
+    alive through the FIT."""
+    call.flags |= MEMBER_SPLITS_GIVEN | XL_MEMBER_FOLDS_GIVEN
+    call.column_index = MemberMatrix(Int(ids.unsafe_ptr()), n, 1)
+    if len(roles) > 0:
+        call.dst = MemberMatrix(Int(roles.unsafe_ptr()), folds, n)
+
+
 def _xl_member_fit_splits(model: PythonObject, fields: PythonObject, plan: MemberPlan, x: AdmittedX, y: AdmittedX,
-    weights: Int, rows: List[Int64], helpers: EntryRef, entries: XLinearOps, context: PythonObject) raises:
-    """`_xl_member_fit` with THE CALLER'S SPLITS (MEMBER_SPLITS_GIVEN): the
-    door's admitted split words in `column_index`, its helper table in
-    `route.fourth`. The caller keeps the index Arrays alive."""
+    weights: Int, folds: Int, ids: List[Float32], roles: List[Float32], entries: XLinearOps,
+    context: PythonObject) raises:
+    """`_xl_member_fit` with THE DOOR'S FOLD WORDS (`_xl_folds_given`): the
+    fold ids and roles the door's `_xl_cv_fold_words` made from its splits."""
     var call = member_new(plan)
     call.x = MemberMatrix(x.address, x.rows, x.cols)
     call.y = MemberMatrix(y.address, x.rows, 1)
     if weights != 0:
         call.weights = MemberMatrix(weights, x.rows, 1)
-    call.flags = MEMBER_SPLITS_GIVEN
-    call.column_index = MemberMatrix(Int(rows.unsafe_ptr()), len(rows) // 4, 4, MEMBER_I64)
-    call.route.fourth = helpers
-    call.route.has_fourth = True
+    _xl_folds_given(call, x.rows, folds, ids, roles)
     var py = Python()
     try:
         with GILReleased(py):
@@ -2035,7 +2066,8 @@ def _xl_member_fit_splits(model: PythonObject, fields: PythonObject, plan: Membe
     except error:
         member_free(plan, call)
         _xl_refuse_as_model(error^, model)
-    _ = len(rows)  # the RUN read every split's words through the block
+    _ = len(ids)  # the FIT read the fold words through their addresses
+    _ = len(roles)
     _ = _xl_regressor_pack_views(model, fields, context, plan, call.state, entries.owner, True)
 
 
@@ -2046,9 +2078,9 @@ def xl_enetcv_public_fit(model: PythonObject, args: PythonObject, elastic: Bool,
     in its order: selection, the l1_ratio range, the route, X, y, the cv
     (None or an integer: its range and fold count, the member making KFold's
     contiguous ids with the door's own body `xl_kfold_ids_f32_run`; any other
-    cv: the door's own splits `_xl_cv_splits`, passed to the member's DOOR
-    SPLIT ROUTE, MEMBER_SPLITS_GIVEN, which runs the door's fold-id / role
-    RUNs `_xl_cv_fold_ids_f32` over them on the door's helper table), the
+    cv: the door's own splits `_xl_cv_splits` and, right after them, the
+    fold-id / role RUNs and their refusals (`_xl_cv_fold_words`, lane R2-LIN),
+    passed as XL_MEMBER_FOLDS_GIVEN), the
     alpha grid, the weights (a plain number is none). The member joins
     [y | fold ids | weights (| roles)] as the door's `_xl_parts` did and runs
     the same ALGO_ENETCV request; PACK as views."""
@@ -2075,6 +2107,12 @@ def xl_enetcv_public_fit(model: PythonObject, args: PythonObject, elastic: Bool,
     else:
         splits = _xl_cv_splits(cv, args[0], args[1], context)
         folds = len(splits)
+    # the fold-id / role RUNs and their refusals here, as the old door
+    # (lane R2-LIN, D1)
+    var ids = List[Float32]()
+    var roles = List[Float32]()
+    if splits is not None:
+        _xl_cv_fold_words(splits, n, _name(model), context, ids, roles)
     var explicit = False
     var values = Python.list()
     var grid = _xl_enetcv_grid(model, fields, explicit, values)
@@ -2095,10 +2133,7 @@ def xl_enetcv_public_fit(model: PythonObject, args: PythonObject, elastic: Bool,
     if splits is None:
         _xl_member_fit(model, fields, plan, x, y, w_addr, entries, context)
     else:
-        var helpers = base_helpers_key(py_item(context, nk[].k_xl_helpers))
-        var rows = _xl_split_rows(splits)
-        _xl_member_fit_splits(model, fields, plan, x, y, w_addr, rows, helpers, entries, context)
-        _ = splits  # the index Arrays are read through the RUN above
+        _xl_member_fit_splits(model, fields, plan, x, y, w_addr, folds, ids, roles, entries, context)
     _ = x
     _ = y
     _ = w_keep
@@ -3138,6 +3173,13 @@ def xl_logistic_cv_public_fit(model: PythonObject, args: PythonObject, entries: 
     else:
         splits = _xl_cv_splits(cv, args[0], args[1], context)
         folds = len(splits)
+    # the fold-id / role RUNs and their refusals here, as the old door
+    # (`_xl_cv_fold_ids_f32(splits, n, "LogisticRegressionCV")`; lane
+    # R2-LIN, D1)
+    var ids = List[Float32]()
+    var roles = List[Float32]()
+    if splits is not None:
+        _xl_cv_fold_words(splits, n, "LogisticRegressionCV", context, ids, roles)
     var w_keep = PythonObject(None)
     var w_addr = 0
     if args[2] is not None:
@@ -3160,7 +3202,6 @@ def xl_logistic_cv_public_fit(model: PythonObject, args: PythonObject, entries: 
         words.append(cs[i])
     var plan = _xl_public_plan(model, entries, context)
     plan.params = words^
-    var rows = List[Int64]()
     var call = member_new(plan)
     call.x = MemberMatrix(x.address, n, d)
     call.y = MemberMatrix(labels_address(labels.codes), n, 1, MEMBER_I32)
@@ -3169,13 +3210,9 @@ def xl_logistic_cv_public_fit(model: PythonObject, args: PythonObject, entries: 
         call.weights = MemberMatrix(w_addr, n, 1)
     if table is not None:
         call.y_given = MemberMatrix(labels_address(table), k, 1)
-    if splits is not None:
-        rows = _xl_split_rows(splits)
-        flags |= MEMBER_SPLITS_GIVEN
-        call.column_index = MemberMatrix(Int(rows.unsafe_ptr()), len(rows) // 4, 4, MEMBER_I64)
-        call.route.fourth = base_helpers_key(py_item(context, nk[].k_xl_helpers))
-        call.route.has_fourth = True
     call.flags = flags
+    if splits is not None:
+        _xl_folds_given(call, n, folds, ids, roles)
     var py = Python()
     try:
         with GILReleased(py):
@@ -3183,7 +3220,8 @@ def xl_logistic_cv_public_fit(model: PythonObject, args: PythonObject, entries: 
     except error:
         member_free(plan, call)
         _xl_refuse_as_model(error^, model)
-    _ = len(rows)  # the RUN read every split's words through the block
+    _ = len(ids)  # the FIT read the fold words through their addresses
+    _ = len(roles)
     _ = splits
     _ = x
     _ = w_keep
