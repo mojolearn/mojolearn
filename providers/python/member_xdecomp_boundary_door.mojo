@@ -2327,6 +2327,24 @@ def _rp_refuse(error: Error, est: String, kind: Int) raises:
         raise Error(text.replace(head, " features, but " + est + " is expecting "))
 
 
+def _rp_fit_words(error: Error, fields: PythonObject) raises -> Error:
+    """The old door's words of the fit's 'auto' bound and density refusals (round 2, behaviour; failure path
+    only): the old `rp_fit` (f2ed0dbf1e bindings/rp_native_door.mojo :64-80) printed `str(eps)` of the caller's
+    own `eps` object and `str(density)` of the converted float; the member prints its Float64 words with Mojo's
+    format (an `eps` given as a NumPy float32 printed its widened digits). Any other error is returned as it is."""
+    var text = String(error)
+    var bt = builtin_types()
+    var tail = String(" and n_samples=")
+    var at = text.find(tail)
+    if text.startswith("eps=") and at > 0:
+        return Error("eps=" + String(py=py_call(bt[].t_str, fields["eps"])) + String(text[byte=at:]))
+    var head = String("Expected density in range ]0, 1], got: ")
+    if text.startswith(head):
+        var number = py_call(bt[].t_float, PythonObject(String(text[byte=head.byte_length():])))
+        return Error(head + String(py=py_call(bt[].t_str, number)))
+    return error
+
+
 def _rp_field_address(value: PythonObject) -> Int:
     """The data address of a fitted array field, -1 for anything without one: a miss, never a refusal here."""
     if value is None:
@@ -2511,7 +2529,7 @@ def rp_public_fit(model: PythonObject, source: PythonObject, kind: Int, transfor
     except error:
         member_free(plan, call)
         _rp_refuse(error, est, kind)
-        raise error^
+        raise _rp_fit_words(error, fields)
     var state = call.state
     var owner = _rp_pack_views(model, fields, context, plan, state, entries, True, 0, List[Float64]())
     if not transform:
