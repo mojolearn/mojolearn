@@ -1768,23 +1768,51 @@ def _lda_pack(fields: PythonObject, context: PythonObject, plan: MemberPlan, sta
     py_setitem(fields, "n_features_in_", PythonObject(Int(scalars[1])))
 
 
-def _lda_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
+def _lda_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, query: Bool = False) raises -> Int:
     # What `lda_project` reads: components_, exp_dirichlet_component_, the
-    # fitted priors and the draw counters.
+    # fitted priors and the draw counters. `query` (the public hold's miss: transform / score / perplexity /
+    # partial_fit, whose `_lda_words` read the priors and counters just before, f2ed0dbf1e
+    # bindings/lda_native_door.mojo `_run`): n_iter_ and bound_, which none of them read (a partial_fit carries
+    # them in the state and publishes neither), are 0 when they do not convert; the count and width are the
+    # admitted components_'s rows / cols (the old door's), not its `.shape`.
     var components = py_get(fields, "components_")
     if components is None or py_get(fields, "exp_dirichlet_component_") is None:
         raise Error("NotFittedError: this member is not fitted yet")
     var iterations = py_get(fields, "n_iter_")
     var bound = py_get(fields, "bound_")
-    var scalars: List[Float64] = [Float64(Int(py=components.shape[0])), Float64(Int(py=components.shape[1])),
-        Float64(decomp_int(iterations)) if iterations is not None else 0.0,
-        Float64(Int(py=py_get(fields, "_draw", PythonObject(0)))),
-        Float64(Int(py=py_get(fields, "n_batch_iter_", PythonObject(1)))),
-        decomp_float(bound) if bound is not None else 0.0,
-        decomp_float(fields["doc_topic_prior_"]), decomp_float(fields["topic_word_prior_"])]
+    var scalars = List[Float64]()
+    if query:
+        var iterations_word = Float64(0.0)
+        var bound_word = Float64(0.0)
+        try:
+            iterations_word = Float64(decomp_int(iterations)) if iterations is not None else 0.0
+        except:
+            iterations_word = 0.0
+        try:
+            bound_word = decomp_float(bound) if bound is not None else 0.0
+        except:
+            bound_word = 0.0
+        scalars = [0.0, 0.0, iterations_word,
+            Float64(Int(py=py_get(fields, "_draw", PythonObject(0)))),
+            Float64(Int(py=py_get(fields, "n_batch_iter_", PythonObject(1)))),
+            bound_word, decomp_float(fields["doc_topic_prior_"]), decomp_float(fields["topic_word_prior_"])]
+    else:
+        scalars = [Float64(Int(py=components.shape[0])), Float64(Int(py=components.shape[1])),
+            Float64(decomp_int(iterations)) if iterations is not None else 0.0,
+            Float64(Int(py=py_get(fields, "_draw", PythonObject(0)))),
+            Float64(Int(py=py_get(fields, "n_batch_iter_", PythonObject(1)))),
+            decomp_float(bound) if bound is not None else 0.0,
+            decomp_float(fields["doc_topic_prior_"]), decomp_float(fields["topic_word_prior_"])]
     var call = member_new(plan)
     try:
-        _import(plan, call, fields, "components_", 2, XDECOMP_BLOCK_COMPONENTS, context)
+        if query:
+            var c = admit_f32(components, 2, "components_", context)
+            scalars[0] = Float64(c.rows)
+            scalars[1] = Float64(c.cols)
+            _xd_import_words(plan, call, XDECOMP_BLOCK_COMPONENTS, c.address, c.rows * c.cols)
+            _ = c^
+        else:
+            _import(plan, call, fields, "components_", 2, XDECOMP_BLOCK_COMPONENTS, context)
         _import(plan, call, fields, "exp_dirichlet_component_", 2, XDECOMP_BLOCK_COMPONENTS + 1, context)
         call.block = MEMBER_BLOCK_SCALARS
         call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
@@ -3536,7 +3564,7 @@ def _lda_hold(model: PythonObject, fields: PythonObject, entries: PythonObject, 
     if exp_dir is None:
         _ = decomp_attr(model, fields, "exp_dirichlet_component_")  # the old door's AttributeError
     var plan = _table_public_plan(model, XDECOMP_KIND_LDA, XDECOMP_LDA_PARAM_COUNT, entries, mode, context)
-    var state = _lda_state(fields, context, plan)
+    var state = _lda_state(fields, context, plan, True)
     held.keeper = _lda_pack_views(model, fields, context, plan, state, entries, _LDA_READS_QUERY, False)
     held.plan = plan^
     held.state = state
