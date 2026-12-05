@@ -328,13 +328,14 @@ def dart_member_state(model: PythonObject, fields: PythonObject, context: Python
         for f in range(_ARENAS):  # driver-loop: over the six arrays of one tree
             if query and f == 4:
                 # A tree's _leaves (no predict reads it): held when admissible, else an empty part of its arena.
+                # (No PythonObject is reassigned in the except arm: bindings/trees_public_forest_door.mojo
+                # `_float_or_absent`'s note, modular/modular#7546. A size of 0 never reads the view.)
                 var leaves = PythonObject(None)
                 var leaves_size = 0
                 try:
                     leaves = _view_of(py_item(tf, names[f]), typestrs[f], context)
                     leaves_size = Int(py=leaves.size)
                 except:
-                    leaves = PythonObject(None)
                     leaves_size = 0
                 views.append(leaves)
                 sizes.append(leaves_size)

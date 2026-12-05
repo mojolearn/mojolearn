@@ -976,18 +976,19 @@ def _ocsvm_state(fields: PythonObject, context: PythonObject, b: PythonObject, p
     var supports = 0
     if support_optional:
         if support_source is not None:
+            # Every call that can raise comes before the assignments (no PythonObject is reassigned in the except
+            # arm: bindings/trees_public_forest_door.mojo `_float_or_absent`'s note, modular/modular#7546).
             try:
                 var view = admit_c_view(support_source, "support_", context)
-                if Int(py=view.size) == Int(py=dual.size):
-                    var narrowed = admitted_storage_native([Int(py=view.size)], "<i4", context, as_array=True)
+                var count = Int(py=view.size)
+                if count == Int(py=dual.size):
+                    var narrowed = admitted_storage_native([count], "<i4", context, as_array=True)
                     labels_cast(Int(py=classical_address(view)), admitted_dtype(view, context),
-                        Int(py=classical_address(narrowed)), "<i4", Int(py=view.size), context)
+                        Int(py=classical_address(narrowed)), "<i4", count, context)
                     support_view = view
                     support = narrowed
-                    supports = Int(py=view.size)
+                    supports = count
             except:
-                support_view = PythonObject(None)
-                support = PythonObject(None)
                 supports = 0
     else:
         support_view = admit_c_view(support_source, "support_", context)
