@@ -415,7 +415,7 @@ def fg_expand(dur: F64P, codes: F64P, wt: F64P, x: F64P, n: Int, p: Int, cause: 
 # ================================================================ the row request of the survx GPU image's table
 
 #: The request words of a Fine-Gray row expansion run by `x_survx_native_api_v1` (the GPU image: survx/survx_device.mojo
-#: `fg_expand_device`; the host binding: `fg_expand_run_host`). The door owns every buffer for the call. The output
+#: `fg_expand_device`; the host column is the door's own `fg_expand`). The door owns every buffer for the call. The output
 #: buffers hold FGW_CAP rows; when the expansion has more, only the scalars are written (the row count first) and the
 #: door calls again with that capacity (a second expansion, once per fit, only when the first room was short).
 comptime RUN_FG_ROWS = 6
@@ -438,29 +438,7 @@ comptime FGW_OSCALARS = 15  # out: row count, t_max, censoring jumps (binary64 w
 comptime FGW_LEN = 16
 
 
-def _copy_words(src: List[Float64], dst_addr: Int, count: Int):
-    var d = F64P(unsafe_from_address=dst_addr)
-    for k in range(count):  # driver-loop: one copy of a column of the rows into the door's buffer
-        d[k] = src[k]
-
-
-def fg_expand_run_host(r: MutPointer[Int, MutAnyOrigin]) raises:
-    """A row request on the host column (the host binding's `x_survx_run`): `fg_expand`, then the rows into the
-    door's buffers when they fit."""
-    var n = r[FGW_N]
-    var p = r[FGW_P]
-    var rows = fg_expand(F64P(unsafe_from_address=r[FGW_DUR]), F64P(unsafe_from_address=r[FGW_CODES]),
-                         F64P(unsafe_from_address=r[FGW_WT]), F64P(unsafe_from_address=r[FGW_X]), n, p,
-                         bitcast[DType.float64](Int64(r[FGW_CAUSE])))
-    var sc = F64P(unsafe_from_address=r[FGW_OSCALARS])
-    sc[0] = Float64(rows.count)
-    sc[1] = rows.t_max
-    sc[2] = Float64(rows.jumps)
-    if rows.count > r[FGW_CAP]:
-        return
-    _copy_words(rows.x, r[FGW_OX], rows.count * p)
-    _copy_words(rows.start, r[FGW_OSTART], rows.count)
-    _copy_words(rows.stop, r[FGW_OSTOP], rows.count)
-    _copy_words(rows.status, r[FGW_OSTATUS], rows.count)
-    _copy_words(rows.weight, r[FGW_OWEIGHT], rows.count)
-    _copy_words(rows.subject, r[FGW_OSUBJECT], rows.count)
+# TOMBSTONE: `_copy_words` and `fg_expand_run_host` (the host column of a Fine-Gray row REQUEST, reached only through
+# the host image's by-name `x_survx_run` mirror, which no door read: the door expands the host rows in-image with
+# `fg_expand`, bindings/survx_cr_door.mojo) deleted 2026-12-04 by lane typed-core-L8 wave 5 with that mirror; code
+# recoverable at b3f99d47dd.

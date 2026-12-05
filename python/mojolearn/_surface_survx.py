@@ -51,7 +51,9 @@ FAMILIES = (
             "x_survx_call",
             "x_survx_host_numeric_mode", "x_survx_host_vendor", "x_survx_host_column", "x_survx_host_sabotage",
             # GPU-gap round: the RUN entry and read-backs of the GPU binding, the host column behind them
-            "x_survx_run", "x_survx_numeric_mode", "x_survx_vendor",
+            # x_survx_run: deleted (lane typed-core-L8 wave 5; the GPU image's typed table x_survx_native_api_v1,
+            # which this host binding does not export)
+            "x_survx_numeric_mode", "x_survx_vendor",
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
         wheel_note="Ships: the survx family (host cores, every installation; the CPU route of the reads and the "

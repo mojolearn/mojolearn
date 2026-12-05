@@ -592,7 +592,7 @@ def aj_band_rows(fit: AjFit) -> List[Float64]:
 # ================================================================ the fit request of the survx GPU image's table
 
 #: The request words of an Aalen-Johansen fit run by `x_survx_native_api_v1` (the GPU image: survx/survx_device.mojo
-#: `aj_fit_device`; the host binding: `aj_fit_run_host`). The door owns every buffer: the seven table columns hold
+#: `aj_fit_device`; the host column is the door's own `aj_fit`). The door owns every buffer: the seven table columns hold
 #: n + max(n, 1) rows (the most keys there can be), the five output columns max(m, 1) words with m the caller's
 #: timeline length or that same bound; the row count comes back in AJW_OSCALARS.
 comptime RUN_AJ_FIT = 7
@@ -623,40 +623,10 @@ comptime AJW_OSCALARS = 23  # out: the table's row count (one Int word)
 comptime AJW_LEN = 24
 
 
-def _put(src: List[Float64], addr: Int, count: Int):
-    var d = F64P(unsafe_from_address=addr)
-    for k in range(count):  # driver-loop: one copy of a fitted column into the door's buffer
-        d[k] = src[k]
-
-
-def aj_fit_run_host(r: MutPointer[Int, MutAnyOrigin]):
-    """An AJ fit request on the host column (the host binding's `x_survx_run`)."""
-    var n = r[AJW_N]
-    var nt = r[AJW_NT]
-    var fit = aj_fit(F64P(unsafe_from_address=r[AJW_DUR]), F64P(unsafe_from_address=r[AJW_CODES]),
-                     F64P(unsafe_from_address=r[AJW_WT]), F64P(unsafe_from_address=r[AJW_ENTRY]), n,
-                     r[AJW_HAS_ENTRY] != 0, bitcast[DType.float64](Int64(r[AJW_CAUSE])),
-                     F64P(unsafe_from_address=r[AJW_TIMELINE]), nt, bitcast[DType.float64](Int64(r[AJW_ALPHA])))
-    aj_publish(fit, r)
-
-
-def aj_publish(fit: AjFit, r: MutPointer[Int, MutAnyOrigin]):
-    """A fit into the request's output buffers."""
-    var t_count = fit.table.count()
-    var m = len(fit.timeline)
-    _put(fit.table.times, r[AJW_TIMES], t_count)
-    _put(fit.table.removed, r[AJW_REMOVED], t_count)
-    _put(fit.table.observed, r[AJW_OBSERVED], t_count)
-    _put(fit.observed_k, r[AJW_OBSERVED_K], t_count)
-    _put(fit.table.censored, r[AJW_CENSORED], t_count)
-    _put(fit.table.entrance, r[AJW_ENTRANCE], t_count)
-    _put(fit.table.at_risk, r[AJW_AT_RISK], t_count)
-    _put(fit.timeline, r[AJW_OTIME], m)
-    _put(fit.cif, r[AJW_OCIF], m)
-    _put(fit.variance, r[AJW_OVAR], m)
-    _put(fit.lower, r[AJW_OLOWER], m)
-    _put(fit.upper, r[AJW_OUPPER], m)
-    MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=r[AJW_OSCALARS])[0] = t_count
+# TOMBSTONE: `_put`, `aj_fit_run_host` and `aj_publish` (the host column of an AJ fit REQUEST, reached only through
+# the host image's by-name `x_survx_run` mirror, which no door read: the door fits the host column in-image with
+# `aj_fit`, bindings/survx_aj_door.mojo) deleted 2026-12-04 by lane typed-core-L8 wave 5 with that mirror; code
+# recoverable at b3f99d47dd.
 
 
 def _take(src: List[Float64], mut dst: List[Float64], count: Int):
