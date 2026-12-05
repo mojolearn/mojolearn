@@ -73,10 +73,7 @@ comptime RS_OP_NUMERIC_MODE = 6
 #: lane gd-rf-resample: 7 the image's resident store route word
 #: (providers/python/resample_resident_pyapi_door.mojo RS_OP_STORE_ROUTE),
 #: 8 the row resample (providers/python/resample_rows_pyapi_door.mojo).
-#: lane MG: 9 plan enter, 10 plan exit (resample/resample_plan_ops.mojo), the multi-GPU driver's device plan.
-comptime RS_OP_PLAN_ENTER = 9
-comptime RS_OP_PLAN_EXIT = 10
-comptime RS_OPERATIONS = 11
+comptime RS_OPERATIONS = 9
 
 
 def rs_extension(binding: PythonObject, numeric_mode: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -109,25 +106,6 @@ def rs_run(provider: PythonObject, op: Int, addresses: List[Int], ints: List[Int
     """One operation of the table, GIL released around it; the kernel's own
     refusal propagates unchanged."""
     _ = neural_descriptor_execute(provider, op, addresses, ints, floats)
-
-
-def rs_plan_enter(binding: PythonObject, families: Int, devices: List[Int]) raises:
-    """The parallel resampling driver's `plan_enter` in the resample image `binding` (lane MG): one typed table
-    operation (op 9, GIL held as the old Python entry ran), not a `getattr` and a PyObject_Call. Once per driver
-    call, outside every loop."""
-    var provider = neural_descriptor_connect_once(binding, "resample_native_api_v1", "mojolearn.resample.v1", RS_OPERATIONS)
-    var ints = List[Int](capacity=2 + len(devices))
-    ints.append(families)
-    ints.append(len(devices))
-    for r in range(len(devices)):  # driver-loop: over the plan's ranks
-        ints.append(devices[r])
-    _ = neural_descriptor_execute(provider, RS_OP_PLAN_ENTER, List[Int](), ints, List[Float64](), False)
-
-
-def rs_plan_exit(binding: PythonObject) raises:
-    """`plan_exit` in the resample image `binding` (op 10, GIL held)."""
-    var provider = neural_descriptor_connect_once(binding, "resample_native_api_v1", "mojolearn.resample.v1", RS_OPERATIONS)
-    _ = neural_descriptor_execute(provider, RS_OP_PLAN_EXIT, List[Int](), List[Int](), List[Float64](), False)
 
 
 # The `resident()` scope of these functions (lane gd-rf-resample): `rs_resident`

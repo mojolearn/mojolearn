@@ -24,7 +24,7 @@ the contract); the GIL is released around the device work.
 """
 
 from core.experiment_guards_cluster import CLUSTER_GUARDS_OK
-from bindings.device_plan_binding_pack import device_plan_enter_binding, device_plan_exit_binding, device_plan_log_binding
+from bindings.device_plan_binding_pack import device_plan_enter_binding, device_plan_exit_binding, device_plan_log_binding, device_plan_native_api_v1_binding
 from core.hostptr import f32_ptr, i32_ptr
 from std.os import abort
 from std.python import Python, PythonObject
@@ -124,6 +124,7 @@ def build__mojolearn_linkage() -> PythonObject:
     try:
         var m = PythonModuleBuilder("_mojolearn_linkage")
         m.def_function[device_plan_enter_binding]("device_plan_enter")
+        m.def_function[device_plan_native_api_v1_binding]("device_plan_native_api_v1")
         m.def_function[device_plan_exit_binding]("device_plan_exit")
         m.def_function[device_plan_log_binding]("device_plan_log")
         m.def_function[entry_vendor]("linkage_vendor")

@@ -18,7 +18,7 @@ from x_linear.ops_entry_device import (
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from x_linear.tsqr_descriptor_device import X_LINEAR_TSQR_DEVICE_API
 from core.experiment_guards_linear import LINEAR_GUARDS_OK
-from bindings.device_plan_binding_pack import device_plan_enter_binding, device_plan_exit_binding, device_plan_log_binding
+from bindings.device_plan_binding_pack import device_plan_enter_binding, device_plan_exit_binding, device_plan_log_binding, device_plan_native_api_v1_binding
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
@@ -136,6 +136,7 @@ def build__mojolearn_x_linear() -> PythonObject:
         m.def_function[ridge_fit_native_api_v1_binding]("ridge_fit_native_api_v1")
         m.def_function[x_linear_tsqr_native_api_v1_binding]("x_linear_tsqr_native_api_v1")
         m.def_function[device_plan_enter_binding]("device_plan_enter")
+        m.def_function[device_plan_native_api_v1_binding]("device_plan_native_api_v1")
         m.def_function[device_plan_exit_binding]("device_plan_exit")
         m.def_function[device_plan_log_binding]("device_plan_log")
         m.def_function[best_alpha_binding]("x_linear_best_alpha")

@@ -28,7 +28,7 @@ sampler's first Python caller.
 """
 
 from core.experiment_guards_trees import TREES_GUARDS_OK
-from bindings.device_plan_binding_pack import device_plan_enter_binding, device_plan_exit_binding, device_plan_log_binding
+from bindings.device_plan_binding_pack import device_plan_enter_binding, device_plan_exit_binding, device_plan_log_binding, device_plan_native_api_v1_binding
 from core.hostptr import list_f32
 from ensemble.ada_rounds import AdaState
 from xtrees.dart_device import DART_SESSIONS
@@ -990,6 +990,7 @@ def build__mojolearn_rf() -> PythonObject:
         forest_member_publish_image(COMPILED_VENDOR)
         m.def_function[entry_vendor]("rf_vendor")
         m.def_function[device_plan_enter_binding]("device_plan_enter")
+        m.def_function[device_plan_native_api_v1_binding]("device_plan_native_api_v1")
         m.def_function[device_plan_exit_binding]("device_plan_exit")
         m.def_function[device_plan_log_binding]("device_plan_log")
         m.def_function[entry_numeric_mode]("rf_numeric_mode")

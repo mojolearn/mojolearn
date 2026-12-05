@@ -13,6 +13,8 @@ from bindings.py_scalars import builtin_types
 from std.python import Python
 from bindings.py_balanced import py_call
 from core.device_plan import device_plan_enter, device_plan_exit, device_plan_log_take, device_plan_ranks_take
+from core.device_plan_native import DEVICE_PLAN_NATIVE_TABLE
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 
 def device_plan_enter_binding(devices: PythonObject, families: PythonObject) raises -> PythonObject:
@@ -26,6 +28,14 @@ def device_plan_enter_binding(devices: PythonObject, families: PythonObject) rai
         ids.append(Int(py=devices[i]))
     device_plan_enter(ids, Int(py=families))
     return PythonObject(len(ids))
+
+
+def device_plan_native_api_v1_binding() raises -> PythonObject:
+    """The image's device plan as the typed table "mojolearn.device_plan.v1" (core/device_plan_native.mojo; lane
+    MG): the multi-GPU drivers bind and release the plan in this image through it, one typed call each
+    (bindings/parallel_plan_door.mojo `plan_enter` / `plan_exit`), not through the two entries above."""
+    var table = DEVICE_PLAN_NATIVE_TABLE.get_or_create_ptr()
+    return neural_descriptor_capsule(table[].name, table[].entries)
 
 
 def device_plan_exit_binding() raises -> PythonObject:

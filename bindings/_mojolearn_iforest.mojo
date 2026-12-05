@@ -23,7 +23,7 @@ name (SharedSlots by name), as before: nothing is held per binary.
 """
 
 from core.experiment_guards_trees import TREES_GUARDS_OK
-from bindings.device_plan_binding_pack import device_plan_enter_binding, device_plan_exit_binding, device_plan_log_binding
+from bindings.device_plan_binding_pack import device_plan_enter_binding, device_plan_exit_binding, device_plan_log_binding, device_plan_native_api_v1_binding
 from core.device_plan import DevicePlan, device_plan_current, plan_for_single
 from core.hostptr import f32_ptr, f64_ptr, list_f32
 from core.shared_slot import SharedSlot
@@ -439,6 +439,7 @@ def build__mojolearn_iforest() -> PythonObject:
     try:
         var m = PythonModuleBuilder("_mojolearn_iforest")
         m.def_function[device_plan_enter_binding]("device_plan_enter")
+        m.def_function[device_plan_native_api_v1_binding]("device_plan_native_api_v1")
         m.def_function[device_plan_exit_binding]("device_plan_exit")
         m.def_function[device_plan_log_binding]("device_plan_log")
         m.def_function[entry_vendor]("iforest_vendor")

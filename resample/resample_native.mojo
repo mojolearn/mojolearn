@@ -29,9 +29,6 @@ kernels are untouched. This file reads no experiment define.
                              its source and its output              array its row words (0: not gathered
                                                                     here) and its store slot (-1: none)
 
-Ops 9 and 10 (lane MG, 2026-12-04): plan enter (ints: families, count, the device of each rank) and plan exit (no
-descriptors), the multi-GPU driver's device plan bound in this image around a parallel resampling call.
-
 RESIDENT FORMS (lane gd-rf-resample, 2026-11-25): inside a `resident()` scope the door keeps each input array
 once in this image's store (resample/resample_store.mojo, reached through `resample_store_v1`; op 7 says whether
 the image has one and gives its scope route word) and appends the input's slot id to the ints: op 0 takes a
@@ -54,10 +51,9 @@ from resample.mojolearn_resample_run import (
 )
 from resample.estimator import resample_indices_replace_into, resample_indices_permute_into, resample_rows_device
 from resample.resample_store import resample_store_route
-from resample.resample_plan_ops import resample_plan_enter, resample_plan_exit
 
 comptime RESAMPLE_NATIVE_ABI_NAME = "mojolearn.resample.v1"
-comptime RESAMPLE_NATIVE_OPERATION_COUNT = 11
+comptime RESAMPLE_NATIVE_OPERATION_COUNT = 9
 
 
 def _resample_bootstrap(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
@@ -287,10 +283,6 @@ def resample_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float
         return resample_store_route()
     if op == 8:
         return _resample_rows(a, p, f)
-    if op == 9:
-        return resample_plan_enter(a, p, f)
-    if op == 10:
-        return resample_plan_exit(a, p, f)
     raise Error("resample native ABI: unknown operation")
 
 

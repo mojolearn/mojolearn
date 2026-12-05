@@ -37,7 +37,7 @@ from core.hostptr import f32_ptr as _f32_ptr
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from decomposition.pca_native_device import PCA_DEVICE_API
 from decomposition.tsvd_native_device import TSVD_DEVICE_API
-from bindings.device_plan_binding_pack import device_plan_enter_binding, device_plan_exit_binding, device_plan_log_binding
+from bindings.device_plan_binding_pack import device_plan_enter_binding, device_plan_exit_binding, device_plan_log_binding, device_plan_native_api_v1_binding
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
@@ -571,6 +571,7 @@ def build__mojolearn_decomp() -> PythonObject:
     try:
         var m = PythonModuleBuilder("_mojolearn_decomp")
         m.def_function[device_plan_enter_binding]("device_plan_enter")
+        m.def_function[device_plan_native_api_v1_binding]("device_plan_native_api_v1")
         m.def_function[device_plan_exit_binding]("device_plan_exit")
         m.def_function[device_plan_log_binding]("device_plan_log")
         m.def_function[entry_vendor]("decomp_vendor")
