@@ -280,7 +280,8 @@ def _rows_scope_call(scope: PythonObject, op: String, args: PythonObject, contex
         _ = arena_cache_release_operation(scope, op, args, context["family_msel_rows_context"])
     except error:
         _ = arena_rows_error_raise(error)
-        raise stash_python_error()
+        var failure = stash_python_error()  # as `family_call` held the exception the C function left
+        raise failure^
 
 
 def msel_rows_scope_open(context: PythonObject) raises -> PythonObject:
