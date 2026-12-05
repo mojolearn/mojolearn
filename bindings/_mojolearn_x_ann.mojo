@@ -246,11 +246,19 @@ def _publish_ann_ops(module: PythonObject) raises:
     # (bindings/mani_tsne_native.mojo) call this entry with plain values and
     # read the key from the module attribute `x_ann_native_key`. The Python
     # exports remain for python/mojolearn/_expansion_ann.py. A build with no
-    # GPU vendor ("none") publishes nothing and records no key.
+    # GPU vendor ("none") publishes nothing and records no key: the keyed
+    # table has no slot for it (vendor words 0-3). It records instead the
+    # address of its image-lifetime entry as `x_ann_unkeyed_entry`, read only
+    # by refine / knn_graph (bindings/neighbors_ann_native_door.mojo
+    # `_ann_function_ops`; lane typed-core-L8 wave 5b): before wave 5 such an
+    # image ran their bodies through its by-name exports, so nothing the old
+    # path served is refused. The keyed users (the index fits and searches,
+    # t-SNE) still find no key, as before.
     var word = neighbors_vendor_word(COMPILED_VENDOR)
-    if word < 0:
-        return
     var api = ANN_OPS_DEVICE_API.get_or_create_ptr()
+    if word < 0:
+        py_setattr(module, "x_ann_unkeyed_entry", PythonObject(Int(api[].entries.unsafe_ptr())))
+        return
     ann_ops_publish(NeighborsEntryKey(Int(GLOBAL_NUMERIC_MODE), word), Int(api[].entries.unsafe_ptr()),
                     ann_ops_device_v1)
     py_setattr(module, "x_ann_native_key", Python.tuple(PythonObject(Int(GLOBAL_NUMERIC_MODE)), PythonObject(word)))
