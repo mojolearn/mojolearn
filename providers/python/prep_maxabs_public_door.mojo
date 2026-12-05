@@ -168,7 +168,8 @@ def _maxabs_plan(model: PythonObject, entries: PythonObject, flags: Int, run: Py
     else admitted and resolved ONCE here."""
     var prior = member_held_route_plan(model, entries, run)
     if prior.published:
-        var plan = prior.plan.copy()
+        var plan = MemberPlan()
+        swap(plan, prior.plan)  # moved out of the view: no second copy (SHR-B)
         plan.params = prep_maxabs_words()
         return plan^
     var owner = MemberOwner()
@@ -253,7 +254,8 @@ def maxabs_public_transform(model: PythonObject, fields: PythonObject, source: P
     var words: List[Float64] = [Float64(read_int_or(py_item(fields, "n_features_in_"), builtin_types(), -1))]
     var held = member_held_object_view(model, entries, run, keys, words)
     _ = scale
-    var plan = held.plan.copy()
+    var plan = MemberPlan()
+    swap(plan, held.plan)  # moved out of the view: no second copy (SHR-B)
     var state = held.state
     var keeper = held.keeper
     var loose = False

@@ -85,7 +85,8 @@ def _plan(model: PythonObject, entries: PythonObject, run: PythonObject, var wor
     made on this selection and context, else the count-data door's route resolved once here."""
     var prior = member_held_route_plan(model, entries, run)
     if prior.published:
-        var plan = prior.plan.copy()
+        var plan = MemberPlan()
+        swap(plan, prior.plan)  # moved out of the view: no second copy (SHR-B)
         plan.params = words^
         return plan^
     var owner = MemberOwner()
@@ -242,7 +243,8 @@ def sc_hvg_public_transform(model: PythonObject, k: Int, csr: Bool, n: Int, d: I
     member_held_key(keys, inv_obj, held_field_address(inv_obj))
     var words: List[Float64] = [Float64(d), Float64(k)]
     var held = member_held_object_view(model, entries, run, keys, words)
-    var plan = held.plan.copy()
+    var plan = MemberPlan()
+    swap(plan, held.plan)  # moved out of the view: no second copy (SHR-B)
     var state = held.state
     var keeper = held.keeper
     var loose = False

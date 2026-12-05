@@ -65,7 +65,8 @@ def _plan(model: PythonObject, entries: PythonObject, run: PythonObject, var wor
     capabilities, as its `EncProg.run` read them) resolved once here."""
     var prior = member_held_route_plan(model, entries, run)
     if prior.published:
-        var plan = prior.plan.copy()
+        var plan = MemberPlan()
+        swap(plan, prior.plan)  # moved out of the view: no second copy (SHR-B)
         plan.params = words^
         return plan^
     var owner = MemberOwner()
@@ -108,7 +109,8 @@ def sc_pointwise_public_apply(model: PythonObject, op: Int, has_base: Bool, valu
     var fields = py_fields(model)
     var words: List[Float64] = [Float64(d)]
     var held = member_held_scalars(model, entries, run, words)
-    var plan = held.plan.copy()
+    var plan = MemberPlan()
+    swap(plan, held.plan)  # moved out of the view: no second copy (SHR-B)
     var state = held.state
     var keeper = held.keeper
     var loose = False

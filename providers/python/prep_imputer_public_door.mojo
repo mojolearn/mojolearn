@@ -73,7 +73,8 @@ def _plan(model: PythonObject, fields: PythonObject, mode: PythonObject, entries
     reads no fit word: the door's transform read only `missing_values` (the caller sets words 2 and 3 per call)."""
     var prior = member_held_route_plan(model, entries, run)
     if prior.published:
-        var plan = prior.plan.copy()
+        var plan = MemberPlan()
+        swap(plan, prior.plan)  # moved out of the view: no second copy (SHR-B)
         if not serving:
             plan.params = prep_imputer_words(fields, mode, entries, run)
         return plan^
@@ -242,7 +243,8 @@ def imputer_public_transform(model: PythonObject, values: PythonObject, run: Pyt
     var words: List[Float64] = [Float64(x.cols)]
     var held = member_held_object_view(model, entries, run, keys, words)
     _ = fill
-    var plan = held.plan.copy()
+    var plan = MemberPlan()
+    swap(plan, held.plan)  # moved out of the view: no second copy (SHR-B)
     var state = held.state
     var keeper = held.keeper
     var loose = False

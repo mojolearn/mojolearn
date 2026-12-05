@@ -118,7 +118,8 @@ def _fit_plan(model: PythonObject, fields: PythonObject, kind: Int, entries: Pyt
         _ = prep_onehot_admit_on(model, fields, entries, run, owner)
     var prior = member_held_route_plan(model, entries, run)
     if prior.published:
-        var plan = prior.plan.copy()
+        var plan = MemberPlan()
+        swap(plan, prior.plan)  # moved out of the view: no second copy (SHR-B)
         plan.params = owner.plan.params.copy()
         return plan^
     owner.plan.member = member_resolve_family(MEMBER_FAMILY_PREP, owner.plan.route)
@@ -135,7 +136,8 @@ def _serving_plan(model: PythonObject, kind: Int, entries: PythonObject, run: Py
     words[3] = 1.0 if xprep_r3("work") else 0.0
     var prior = member_held_route_plan(model, entries, run)
     if prior.published:
-        var plan = prior.plan.copy()
+        var plan = MemberPlan()
+        swap(plan, prior.plan)  # moved out of the view: no second copy (SHR-B)
         plan.params = words^
         return plan^
     var owner = MemberOwner()
@@ -209,14 +211,16 @@ def _empty(rows: Int, cols: Int, run: PythonObject) raises -> PythonObject:
                                 run["output_context"])
 
 
-def _run(held: _EncHeld, var words: List[Float64], operation: Int, x: _BinarizerX, arena_words: Int, codes: Int,
+def _run(mut held: _EncHeld, var words: List[Float64], operation: Int, x: _BinarizerX, arena_words: Int, codes: Int,
     run: PythonObject, region_store: PythonObject, region_cols: Int) raises -> Tuple[PythonObject, Int, Int]:
     """RUN one transform or inverse_transform with the per-call `words` in the door's storage of `arena_words` words
     (one word past the Int32 bound: the member refuses in the door's words first). Returns (the storage, the output's
     word, the unknown counts' word). Frees a loose state. `region_store`: OneHotEncoder's separate store of an output
     in the image's output region (`xprep_storage` of n x `region_cols` words, handed in `call.weights`; audit A6),
-    else None."""
-    var plan = held.plan.copy()
+    else None. `held.plan` is moved out here (lane SHR-B, F1 option b: no second copy per transform); no caller
+    reads it after."""
+    var plan = MemberPlan()
+    swap(plan, held.plan)
     plan.params = words^
     var storage = xprep_storage(max(arena_words, 1), run)
     var output = 0
