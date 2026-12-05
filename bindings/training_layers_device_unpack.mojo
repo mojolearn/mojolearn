@@ -14,7 +14,9 @@ from bindings.optimizer_device_native_door import (
     device_entries, device_shape, shape_count, DeviceHandleLease, device_publish,
 )
 from bindings.optimizer_keys_unpack import optimizer_keys
-from bindings.optimizer_descriptor_boundary_door import optimizer_provider_entries, optimizer_driver
+from bindings.optimizer_descriptor_boundary_door import (
+    optimizer_provider_entries, optimizer_driver, training_optimizer_call,
+)
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_provider_id
 from core.neural_descriptor_run import neural_descriptor_record_admit
 from training.optimizer_device_run import optimizer_device_layer_run
@@ -235,11 +237,11 @@ def chunked_lm_head_device(hidden: PythonObject, weight: PythonObject, targets_a
     var w_h = Int(py=py_item(wf, nk[].k_h))
     # lane typed-core-L11 wave 6 (FW-OPT): the gradients' allocations (with_grad) and the operation are one RUN
     # (`optimizer_device_layer_run`), the gradients published after it (was `device_allocate` per gradient first).
-    var layer = _LayerCall(native, OPT_NATIVE_CHUNKED_LM_HEAD_DEV)
+    # The loss-only route allocates nothing and keeps its one typed call (audit FW-OPT2: through `_LayerCall` it
+    # paid a driver resolution and copy and a module read per call that it never used).
     if not with_grad:
         var loss_words: List[Int] = [-1, -1, h_h, w_h, rows, vocab, width, 0]
-        _ = layer.run(List[Int](), List[Int](), addresses, loss_words, List[Float64]())
-        _ = layer^
+        _ = training_optimizer_call(entries, OPT_NATIVE_CHUNKED_LM_HEAD_DEV, addresses, loss_words, List[Float64]())
         _ = hidden
         _ = weight
         var value = Float64(loss[0])
@@ -250,6 +252,7 @@ def chunked_lm_head_device(hidden: PythonObject, weight: PythonObject, targets_a
     var train_words: List[Int] = [-1, -1, h_h, w_h, rows, vocab, width, 1]
     var counts: List[Int] = [shape_count(hs), shape_count(ws)]
     var slots: List[Int] = [0, 1]
+    var layer = _LayerCall(native, OPT_NATIVE_CHUNKED_LM_HEAD_DEV)
     var handles = layer.run(counts, slots, addresses, train_words, List[Float64]())
     var dh_lease = DeviceHandleLease(layer.driver, handles[0])
     var dw_lease = DeviceHandleLease(layer.driver, handles[1])
