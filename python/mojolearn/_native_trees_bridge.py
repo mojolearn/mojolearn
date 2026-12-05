@@ -130,6 +130,12 @@ def _native_key(table, name):
         return
     if vendor >= 0 and mode in (0, 1):
         table[slot] = (mode, vendor)
+    elif name == "_mojolearn_rf" and "rf_tree_member_unkeyed" in table and mode in (0, 1):
+        # glue: once at import, a build with no vendor word: its Tree member entry's address (the image keeps it
+        # for its lifetime), which DecisionTree's get_depth / get_n_leaves call (bindings/trees_public_auxiliary_door.mojo).
+        address = int(table["rf_tree_member_unkeyed"]())  # import-time: the image's unkeyed Tree member entry
+        if address:
+            table["rf_tree_member_unkeyed_key"] = (mode, address)
 
 
 def _estimators_native_key(table):

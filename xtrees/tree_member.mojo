@@ -14,7 +14,8 @@ from core.forest_member_run import fm_member, fm_store_address
 from core.gbdt_entry_table import gbdt_vendor_word
 from core.member_abi import member_publish, member_call_from_spans
 from core.member_families import MEMBER_FAMILY_TREE
-from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.shared_slot import SharedSlot
 from core.native_descriptor_call import native_descriptor_report
 
 comptime _STORE_NAME: StaticString = "MojolearnTreeMemberStoreV4"
@@ -36,6 +37,33 @@ def tree_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, 
 def tree_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
     """Publish this image's Tree member entry."""
     member_publish[MEMBER_FAMILY_TREE](mode, vendor, publisher, tree_member_v2)
+
+
+struct TreeMemberUnkeyed(Defaultable, Movable):
+    """The Tree member entry of an image with no vendor word (a build for vendor "none"), held for the image
+    lifetime (wave 6 lane L3e, the form of metrics/r2_entry_device.mojo `MetricsR2Unkeyed`): the member table has
+    no slot for it (vendor words 0-3) and the image publishes no `rf_native_key`, so its address is handed to the
+    bridge (`rf_tree_member_unkeyed`) and DecisionTree's get_depth / get_n_leaves call this entry's stateless
+    FM_QUERY_TREE_SHAPE directly (before wave 6 such an image served them through the x_trees image's by-name
+    `x_trees_tree_shape`). No other operation is reached through it."""
+
+    var entries: List[NativeDescriptorCall]
+
+    def __init__(out self):
+        self.entries = List[NativeDescriptorCall]()
+        self.entries.append(tree_member_v2)
+
+
+comptime _TREE_UNKEYED = SharedSlot[TreeMemberUnkeyed, ("MojolearnTreeMemberUnkeyedIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnTreeMemberUnkeyedFastV1")]
+
+
+def tree_member_unkeyed_address(vendor: StaticString) raises -> Int:
+    """0 on an image whose vendor word the member table keys (its entry is published there); else the address of
+    the image-lifetime entry list above (one NativeDescriptorCall)."""
+    if gbdt_vendor_word(vendor) >= 0:
+        return 0
+    var unkeyed = _TREE_UNKEYED.get_or_create_ptr()
+    return Int(unkeyed[].entries.unsafe_ptr())
 
 
 def tree_member_publish_image(vendor: StaticString) raises:

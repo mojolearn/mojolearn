@@ -70,7 +70,7 @@ from core.forest_store_transport import (
 from ensemble.mojolearn_rf_run import RF_STORE, rf_store_ctx
 from core.gbdt_entry_table import gbdt_vendor_word
 from x_prep.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE
-from xtrees.tree_member import tree_member_publish_image
+from xtrees.tree_member import tree_member_publish_image, tree_member_unkeyed_address
 from ensemble.forest_member import forest_member_publish_image
 from ensemble.forest_entry import ForestImage, forest_entry_dispatch, forest_entry_publish, forest_session_entry_releases
 from core.entry_table import ENTRY_OP_GIL_FREE
@@ -752,6 +752,14 @@ def rf_device_finite_scan_binding() raises -> PythonObject:
     return PythonObject(1 if FOREST_DEVICE_FINITE else 0)
 
 
+def rf_tree_member_unkeyed_binding() raises -> PythonObject:
+    """0 on a build whose vendor word keys the member table; on a build with no vendor word the address of this
+    image's image-lifetime Tree member entry (xtrees/tree_member.mojo `TreeMemberUnkeyed`), which the bridge reads
+    ONCE at import into `rf_tree_member_unkeyed_key` (wave 6 lane L3e: DecisionTree's get_depth / get_n_leaves on
+    such a build)."""
+    return PythonObject(tree_member_unkeyed_address(COMPILED_VENDOR))
+
+
 #: QUALITY FIX (lane apple-fast-q-reg, 2026-10-04), FAST on every vendor.
 # TOMBSTONE: MOJOLEARN_DT_BINS_QOLD (old path; the 256-bin FAST default is the recorded winner) deleted 2026-11-15 by lane/expdel2-01-base; code recoverable at b81caf7773.
 # Restore: git apply experiments/removed/MOJOLEARN_DT_BINS_QOLD.patch
@@ -994,6 +1002,7 @@ def build__mojolearn_rf() -> PythonObject:
         m.def_function[device_plan_log_binding]("device_plan_log")
         m.def_function[entry_numeric_mode]("rf_numeric_mode")
         m.def_function[rf_device_finite_scan_binding]("rf_device_finite_scan")
+        m.def_function[rf_tree_member_unkeyed_binding]("rf_tree_member_unkeyed")
         # TOMBSTONE: the legacy-arm rf fits, rf_regressor_fit_session_export, the forest comparison arms and probes, rf_*_gpu_parallel, rf_fused_bootstrap_gather (dead native entries: no live caller) deleted 2026-10-26 by f515bbcb9; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_trees.patch
         # TOMBSTONE: the legacy-arm rf fits, rf_regressor_fit_session_export, the forest comparison arms and probes, rf_*_gpu_parallel, rf_fused_bootstrap_gather (dead native entries: no live caller) deleted 2026-10-26 by f515bbcb9; code recoverable at a88745022.
