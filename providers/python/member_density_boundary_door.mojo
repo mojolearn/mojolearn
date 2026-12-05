@@ -622,6 +622,9 @@ def dbscan_public_fit(model: PythonObject, args: PythonObject, context: PythonOb
     _ = x^
     _ = w^
     _ = source
+    # The member read its parameter words at NEW only: the kept plan holds none, so a predict's hold hit copies
+    # no parameter list (`member_held_object_view` copies the plan per hit; wave 7 round 1, lane R1-CLU).
+    plan.params = List[Float64]()
     _ = _dbscan_pack_views(model, fields, context, plan, call.state, binding, pins, True, settings.metric,
         settings.eps, settings.predicting)
     # TOMBSTONE: the always-empty `_resident_holder` (DBSCANHolder) deleted by lane typed-core-L4 wave 4d:
@@ -653,6 +656,7 @@ def _dbscan_hold(model: PythonObject, fields: PythonObject, components: PythonOb
     var params: List[Float64] = [Float64(_KIND_DBSCAN), eps, 0.0, Float64(metric), 0.0, 0.0, 0.0, 1.0]
     plan.params = params^
     var state = density_member_state(model, fields, context, PythonObject(None), plan, True)
+    plan.params = List[Float64]()  # read at NEW only; the kept plan holds none (as the fit's)
     var owner = _dbscan_pack_views(model, fields, context, plan, state, binding, pins, False, metric, eps, True)
     held.plan = plan^
     held.state = state
@@ -754,11 +758,12 @@ def _kde_public_plan(model: PythonObject, binding: PythonObject, context: Python
 
 
 def _kde_borrow_keep(model: PythonObject, binding: PythonObject, context: PythonObject, pins: PythonObject,
-    plan: MemberPlan, x_field: PythonObject, x: PythonObject, w_field: PythonObject,
+    mut plan: MemberPlan, x_field: PythonObject, x: PythonObject, w_field: PythonObject,
     w: PythonObject) raises -> PythonObject:
     """NEW + FIT a state that BORROWS the float32 rows `x` and weights `w` (MEMBER_WEIGHTS_TESTED: no second
     weights scan), then hand it to the held owner (one record write), keyed on the FIELDS `_x` / `_w`. Returns
-    the owner."""
+    the owner. `plan.params` (the NEW words) MOVE into the owner's hold words: the member read them at NEW only,
+    so the kept plan holds none and a query's hold hit copies no parameter list (wave 7 round 1, lane R1-CLU)."""
     var n = Int(py=x.shape[0])
     var d = Int(py=x.shape[1])
     var call = member_new(plan)
@@ -772,7 +777,8 @@ def _kde_borrow_keep(model: PythonObject, binding: PythonObject, context: Python
     except error:
         member_free(plan, call)
         raise error^
-    var words = plan.params.copy()
+    var words = List[Float64]()
+    swap(words, plan.params)
     var kept = Python.tuple(pins, x_field, x, w_field, w)
     # THE OBJECT KEY, case (b) (wave 6, audit lane A4; bindings/member_held_view_door.mojo): the fields `_x` and
     # `_w` are kept as they are, keyed on their data address AND identity; the owner PINS both (`kept`), so
