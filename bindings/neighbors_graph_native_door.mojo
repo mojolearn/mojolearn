@@ -52,11 +52,11 @@ from bindings.lof_provider_unpack import LofConnection
 from neighbors.graph_fit_run import (
     ComponentsRequest,
     components_run,
-    SnnRequest, SnnOutcome, snn_run, PagaRequest, PagaOutcome, paga_run, GroupCsr,
-    paga_group_csr, PhenographRequest, PhenographOutcome, phenograph_run,
+    SnnRequest, SnnOutcome, snn_run,
+    PhenographRequest, PhenographOutcome, phenograph_run,
 )
 from neighbors.neighbors_graph_run import (
-    xn_leiden_quality, xn_leiden_kl_check, xn_leiden_iterations_check, xn_snn_prune_check, xn_snn_shape_check, xn_paga_size_check,
+    xn_leiden_quality, xn_leiden_kl_check, xn_leiden_iterations_check, xn_snn_prune_check, xn_snn_shape_check,
     xn_label_order, XN_PH_LOUVAIN, xn_ph_algo, xn_ph_metric_check, xn_ph_nn_method_check, xn_ph_k_check,
     xn_ph_min_size_check,
 )
@@ -541,70 +541,11 @@ def _snn(args: PythonObject, context: PythonObject) raises -> PythonObject:
 # ---------------------------------------------------------------- PAGA
 
 
-def _group_csr_matrix(csr: GroupCsr, c: Int, context: PythonObject) raises -> PythonObject:
-    """PACK of a c x c PAGA result: a CSR record (`csr_graph_record`) over
-    three new float32 / int32 arrays copied from the native lists."""
-    var m = len(csr.indices)
-    var data = family_array(Python.tuple(m), "<f4", context)
-    var indices = family_array(Python.tuple(m), "<i4", context)
-    var indptr = family_array(Python.tuple(c + 1), "<i4", context)
-    unsafe_memcpy(dest=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=_addr(indptr)),
-                  src=csr.indptr.unsafe_ptr(), count=c + 1)
-    if m > 0:
-        unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=_addr(data)),
-                      src=csr.data.unsafe_ptr(), count=m)
-        unsafe_memcpy(dest=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=_addr(indices)),
-                      src=csr.indices.unsafe_ptr(), count=m)
-    return csr_graph_record(data, indices, indptr, c, c)
-
-
-def _paga_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises:
-    """`PAGA.fit(A, labels)`: UNPACK reads the fields and admits the graph
-    (Louvain's forms; every stored edge counts once, in its direction) and
-    the int32 labels, RUN is neighbors/graph_fit_run.mojo `paga_run` under
-    one GIL release, PACK publishes the c x c arrays."""
-    # UNPACK
-    classical_connect_numpy(context)
-    var binding = args[0]
-    var fields = py_fields(model)
-    var version = family_str(_attr(model, "model"))
-    if version != "v1.2":
-        raise Error("ValueError: PAGA: model must be 'v1.2', got '" + version + "'")
-    if len(args) < 3 or args[2] is None:
-        raise Error("ValueError: PAGA.fit requires the group labels (fit(A, labels))")
-    var csr = _csr_lists(args[1], False, context)
-    var a = PythonObject(None)
-    var n: Int
-    if csr.present:
-        n = csr.n
-    else:
-        a = _adjacency(args[1], context)
-        n = Int(py=a.shape[0])
-    var labels = admit_typed(args[2], "<i4", 1, "labels", context).keep
-    xn_paga_size_check(n, Int(py=labels.shape[0]))
-    var request = PagaRequest(csr.present, _addr(csr.indptr) if csr.present else 0,
-                              _addr(csr.indices) if csr.present else 0,
-                              Int(py=csr.indices.shape[0]) if csr.present else 0,
-                              0 if csr.present else _addr(a), _addr(labels), n)
-    var connection = LofConnection(binding)
-    var outcome = PagaOutcome()
-    # RUN
-    with GILReleased(Python()):
-        outcome = paga_run(connection.driver, request)
-    _ = csr^  # keep the admitted lists alive through the native call above
-    _ = a  # keep the Python object alive through the native call above
-    _ = labels  # keep the Python object alive through the native call above
-    # PACK
-    var c = outcome.groups
-    var sizes = family_array(Python.tuple(c), "<i4", context)
-    if c > 0:
-        unsafe_memcpy(dest=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=_addr(sizes)),
-                      src=outcome.sizes.unsafe_ptr(), count=c)
-    py_setitem(fields, "connectivities_", _group_csr_matrix(paga_group_csr(outcome.connectivities, c), c, context))
-    py_setitem(fields, "connectivities_tree_", _group_csr_matrix(paga_group_csr(outcome.tree, c), c, context))
-    _ = outcome^
-    py_setitem(fields, "group_sizes_", sizes)
-    py_setitem(fields, "n_groups_", PythonObject(c))
+# TOMBSTONE: `_group_csr_matrix` and `_paga_fit` (PAGA's own fit and its PACK copies) deleted by lane typed-core-L4
+# wave 5b: PAGA is an adapter over the XNEIGHBORS member, kind 14 (providers/python/xneighbors_public_door.mojo section
+# "PAGA": the same `paga_run` request, the reads and refusals in this door's order; the CSR records now read views of
+# the state's `paga_group_csr` lists instead of copies). Whole-repo rg: no other caller. Recoverable at the parent of
+# the commit that removed them.
 
 
 # ---------------------------------------------------------------- PhenoGraph
@@ -798,10 +739,7 @@ def _neighbors_graph_operation_route(model: PythonObject, operation: String, arg
         return _connected_components(xn_admit_arguments(selected, context), context)
     # Lane typed-core-L4 wave 5b: the PageRank, Louvain and SVGP branches left with their estimators
     # (providers/python/xneighbors_public_door.mojo `xn_graph_public_operation` takes them before this route).
-    # Lane typed-core-L4 wave 5b: the two Leiden branches left with Leiden (`xn_graph_public_operation`).
-    if operation == "family_xn_graph_paga_fit":
-        _paga_fit(model, xn_admit_arguments(args, context), context)
-        return model
+    # Lane typed-core-L4 wave 5b: the Leiden and PAGA branches left with their estimators (`xn_graph_public_operation`).
     if operation == "family_xn_graph_snn":
         # shared_neighbors_graph(numeric_mode, knn, prune_snn, device): the
         # one binding lookup after the call's `device`, as

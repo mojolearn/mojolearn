@@ -177,6 +177,13 @@ from bindings.neighbors_graph_native_door import (
 )
 from core.xneighbors_member import XNEIGHBORS_KIND_LEIDEN
 from std.memory import bitcast
+from core.xneighbors_member import (
+    XNEIGHBORS_KIND_PAGA, PA_BLOCK_CONN_PTR, PA_BLOCK_CONN_IDX, PA_BLOCK_CONN_VAL, PA_BLOCK_TREE_PTR, PA_BLOCK_TREE_IDX,
+    PA_BLOCK_TREE_VAL, PA_BLOCK_SIZES,
+)
+from bindings.neighbors_graph_native_door import csr_graph_record as _graph_record
+from neighbors.neighbors_graph_run import xn_paga_size_check
+from bindings.admitted_input_unpack import admit_typed
 from neighbors.neighbors_graph_run import xn_leiden_iterations_check, xn_leiden_quality, xn_leiden_kl_check
 from bindings.member_held_view_door import MEMBER_HELD_NO_ARRAY
 from bindings.family_common_unpack import family_str
@@ -2632,11 +2639,117 @@ def _leiden_public_operation(model: PythonObject, operation: String, args: Pytho
     return family_lifecycle_finish(model, lifecycle, result, call, context)
 
 
+# ---------------------------------------------------------------- PAGA
+#
+# PAGA (wave 5b, lane typed-core-L4) is an adapter over the XNEIGHBORS member, kind 14 (core/xneighbors_member.mojo
+# `_pa_fit`: neighbors/graph_fit_run.mojo `paga_run`, the RUN the deleted door ran, the same request). UNPACK is the old
+# `_paga_fit` read for read, in its order (model's version, the labels' presence, the graph, the int32 labels and the
+# size check); connectivities_ / connectivities_tree_ are the same CSR records over VIEWS of the state's lists (the old
+# PACK copied those lists into new arrays), group_sizes_ a view.
+
+
+def _pa_view(owner: PythonObject, plan: MemberPlan, mut call: MemberCall, block: Int, typestr: String,
+    context: PythonObject) raises -> PythonObject:
+    """A 1-D view of one PAGA block, pinned by the held owner."""
+    call.block = block
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    return member_family_view(owner, call.dst.data, call.dst.cols, 0, typestr, False, context)
+
+
+def _paga_public_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises:
+    """`PAGA.fit(A, labels)`: the old `_paga_fit`'s reads and refusals in its order, a NEW member state fitted with
+    the GIL released, PACK (connectivities_, connectivities_tree_, group_sizes_, n_groups_). args: (binding, A,
+    labels)."""
+    classical_connect_numpy(context)
+    var b = _semi_b()
+    var binding = args[0]
+    var fields = py_fields(model)
+    var version = family_str(_graph_attr(model, "model"))
+    if version != "v1.2":
+        raise Error("ValueError: PAGA: model must be 'v1.2', got '" + version + "'")
+    if len(args) < 3 or args[2] is None:
+        raise Error("ValueError: PAGA.fit requires the group labels (fit(A, labels))")
+    var csr = _graph_csr_lists(args[1], False, context)
+    var a = PythonObject(None)
+    var n: Int
+    if csr.present:
+        n = csr.n
+    else:
+        a = _graph_adjacency(args[1], context)
+        n = Int(py=a.shape[0])
+    var labels = admit_typed(args[2], "<i4", 1, "labels", context).keep
+    xn_paga_size_check(n, Int(py=labels.shape[0]))
+    var pins = PythonObject(None)
+    var plan = _lof_plan_kind(model, binding, context, b, XNEIGHBORS_KIND_PAGA, pins)
+    var params: List[Float64] = [Float64(XNEIGHBORS_KIND_PAGA), 1.0 if csr.present else 0.0,
+        Float64(Int(py=classical_address(csr.indptr))) if csr.present else 0.0,
+        Float64(Int(py=classical_address(csr.indices))) if csr.present else 0.0,
+        Float64(Int(py=csr.indices.shape[0])) if csr.present else 0.0, Float64(n),
+        Float64(Int(py=classical_address(labels)))]
+    plan.params = params^
+    var call = member_new(plan)
+    try:
+        if not csr.present:
+            call.x = MemberMatrix(Int(py=classical_address(a)), n, n)
+        with GILReleased(Python()):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    _ = csr^  # the admitted lists, the adjacency and the labels stay alive through the fit above
+    _ = a
+    _ = labels
+    var sizes_address = 0
+    var c = 0
+    try:
+        call.block = PA_BLOCK_SIZES
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        sizes_address = call.dst.data
+        c = call.dst.cols
+    except error:
+        member_free(plan, call)
+        raise error^
+    var views: List[Int] = [sizes_address if c > 0 else MEMBER_HELD_NO_ARRAY]
+    var owner = member_held_view_keep(model, binding, context, pins, plan, call.state, views^, List[Float64]())
+    var sizes = member_family_view(owner, sizes_address, c, 0, "<i4", False, context)
+    var conn = _graph_record(_pa_view(owner, plan, call, PA_BLOCK_CONN_VAL, "<f4", context),
+        _pa_view(owner, plan, call, PA_BLOCK_CONN_IDX, "<i4", context),
+        _pa_view(owner, plan, call, PA_BLOCK_CONN_PTR, "<i4", context), c, c)
+    py_setitem(fields, "connectivities_", conn)
+    var tree = _graph_record(_pa_view(owner, plan, call, PA_BLOCK_TREE_VAL, "<f4", context),
+        _pa_view(owner, plan, call, PA_BLOCK_TREE_IDX, "<i4", context),
+        _pa_view(owner, plan, call, PA_BLOCK_TREE_PTR, "<i4", context), c, c)
+    py_setitem(fields, "connectivities_tree_", tree)
+    py_setitem(fields, "group_sizes_", sizes)
+    py_setitem(fields, "n_groups_", PythonObject(c))
+
+
+def _paga_public_operation(model: PythonObject, operation: String, args: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    """`family_xn_graph_paga_fit` inside the lifecycle the old door's `neighbors_graph_operation` ran for it, the
+    arguments admitted once, as its route branch did."""
+    var lifecycle = family_lifecycle_spec(operation)
+    if lifecycle.method.byte_length() == 0:
+        _paga_public_fit(model, xn_admit_arguments(args, context), context)
+        return model
+    var call = family_lifecycle_begin(model, operation, lifecycle, args, 1, context)
+    var result = PythonObject(None)
+    try:
+        _paga_public_fit(model, xn_admit_arguments(call.args, context), context)
+        result = model
+    except error:
+        var failure = neighbors_public_refusal(error, call, model)
+        raise failure^
+    finally:
+        neighbors_public_end(model, call)
+    return family_lifecycle_finish(model, lifecycle, result, call, context)
+
+
 def xn_graph_public_operation(model: PythonObject, operation: String, args: PythonObject,
     context: PythonObject) raises -> PythonObject:
     """Every `family_xn_graph_*` public operation (bindings/neighbors_native_pack.mojo): the estimators whose public
-    methods are XNEIGHBORS member adapters (SVGP, PageRank, Louvain, Leiden; lane typed-core-L4 wave 5b), else the
-    graph door's own operation, unchanged."""
+    methods are XNEIGHBORS member adapters (SVGP, PageRank, Louvain, Leiden, PAGA; lane typed-core-L4 wave 5b), else
+    the graph door's own operation, unchanged."""
     if operation.startswith("family_xn_graph_svgp_"):
         return xn_svgp_public_operation(model, operation, args, context)
     if operation == "family_xn_graph_pagerank_fit":
@@ -2645,4 +2758,6 @@ def xn_graph_public_operation(model: PythonObject, operation: String, args: Pyth
         return _louvain_public_operation(model, operation, args, context)
     if operation == "family_xn_graph_leiden_fit" or operation == "family_xn_graph_leiden_fit_predict":
         return _leiden_public_operation(model, operation, args, context)
+    if operation == "family_xn_graph_paga_fit":
+        return _paga_public_operation(model, operation, args, context)
     return neighbors_graph_operation(model, operation, args, context)

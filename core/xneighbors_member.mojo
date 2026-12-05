@@ -318,6 +318,7 @@ from neighbors.svgp_run import SVGP_VARIANCE_LATENT, SVGP_VARIANCE_NOISY
 from neighbors.graph_fit_run import PageRankRequest, pagerank_fit_run
 from neighbors.graph_fit_run import LouvainRequest, LouvainOutcome, louvain_fit_run, size_relabel_run
 from neighbors.graph_fit_run import LeidenRequest, leiden_fit_run
+from neighbors.graph_fit_run import PagaRequest, paga_run, paga_group_csr
 from neighbors.neighbors_graph_run import xn_rows_match_check, xn_svgp_definite_check
 from neighbors.knn_imputer_run import ImpFitRequest, ImpTransformRequest, imp_fit_run, imp_transform_run, imp_result_columns
 
@@ -341,8 +342,19 @@ comptime XNEIGHBORS_KIND_LOUVAIN = 12
 #: Lane typed-core-L4 wave 5b: Leiden (fit and export only; fit and fit_predict are adapters over this kind; the
 #: blocks are Louvain's: 64 labels, 65 [communities, quality, iterations]).
 comptime XNEIGHBORS_KIND_LEIDEN = 13
-comptime XNEIGHBORS_KIND_COUNT = 14
+#: Lane typed-core-L4 wave 5b: PAGA (fit and export only; its fit is an adapter over this kind).
+comptime XNEIGHBORS_KIND_PAGA = 14
+comptime XNEIGHBORS_KIND_COUNT = 15
 comptime _LD_WORDS = 12
+comptime _PA_WORDS = 7
+#: PAGA's blocks: the connectivities' CSR (indptr 1 x c+1, indices, data), the tree's, the group sizes (1 x c).
+comptime PA_BLOCK_CONN_PTR = MEMBER_BLOCK_FAMILY
+comptime PA_BLOCK_CONN_IDX = MEMBER_BLOCK_FAMILY + 1
+comptime PA_BLOCK_CONN_VAL = MEMBER_BLOCK_FAMILY + 2
+comptime PA_BLOCK_TREE_PTR = MEMBER_BLOCK_FAMILY + 3
+comptime PA_BLOCK_TREE_IDX = MEMBER_BLOCK_FAMILY + 4
+comptime PA_BLOCK_TREE_VAL = MEMBER_BLOCK_FAMILY + 5
+comptime PA_BLOCK_SIZES = MEMBER_BLOCK_FAMILY + 6
 comptime PR_BLOCK_RANK = MEMBER_BLOCK_FAMILY
 comptime PR_BLOCK_SCALARS = MEMBER_BLOCK_FAMILY + 1
 comptime _PR_WORDS = 14
@@ -615,6 +627,17 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
     var ld_quality: Int
     var ld_seed: Int
     var ld_resolution: Float64
+    # PAGA (kind 14, lane typed-core-L4 wave 5b): the caller's int32 group labels (address, read during FIT), the
+    # group count, the two c x c results as CSR lists (indptr, indices, data) and the group sizes.
+    var pa_labels: Int
+    var pa_groups: Int
+    var pa_conn_ptr: List[Int32]
+    var pa_conn_idx: List[Int32]
+    var pa_conn_val: List[Float32]
+    var pa_tree_ptr: List[Int32]
+    var pa_tree_idx: List[Int32]
+    var pa_tree_val: List[Float32]
+    var pa_sizes: List[Int32]
     # LabelPropagation / LabelSpreading words (kinds 7, 8) and the fitted
     # state; the fitted X is the borrowed `rows_addr` (or `fit_rows`), as for
     # LocalOutlierFactor. `lp_codes` are the transduction's class codes.
@@ -788,6 +811,15 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.ld_quality = 0
         self.ld_seed = 0
         self.ld_resolution = 1.0
+        self.pa_labels = 0
+        self.pa_groups = 0
+        self.pa_conn_ptr = List[Int32]()
+        self.pa_conn_idx = List[Int32]()
+        self.pa_conn_val = List[Float32]()
+        self.pa_tree_ptr = List[Int32]()
+        self.pa_tree_idx = List[Int32]()
+        self.pa_tree_val = List[Float32]()
+        self.pa_sizes = List[Int32]()
         self.lp_knn = False
         self.lp_neighbors = 7
         self.lp_kernel = 0
@@ -875,6 +907,13 @@ def _clear(slot: _SlotPtr):
     slot[].sv_z_lent = 0
     slot[].pr_rank = List[Float32]()
     slot[].lv_labels = List[Int32]()
+    slot[].pa_conn_ptr = List[Int32]()
+    slot[].pa_conn_idx = List[Int32]()
+    slot[].pa_conn_val = List[Float32]()
+    slot[].pa_tree_ptr = List[Int32]()
+    slot[].pa_tree_idx = List[Int32]()
+    slot[].pa_tree_val = List[Float32]()
+    slot[].pa_sizes = List[Int32]()
     slot[].sv_alpha = List[Float32]()
     slot[].sv_c = List[Float32]()
     slot[].sv_qmu = List[Float32]()
@@ -1024,6 +1063,13 @@ def _mint(words: _F64P, count: Int) raises -> Int:
             slot[].pr_vals = Int(words[9])
             slot[].pr_nnz = Int(words[10])
             slot[].pr_n = Int(words[11])
+        elif slot[].kind == XNEIGHBORS_KIND_PAGA:
+            slot[].pr_csr = words[1] != 0.0
+            slot[].pr_indptr = Int(words[2])
+            slot[].pr_indices = Int(words[3])
+            slot[].pr_nnz = Int(words[4])
+            slot[].pr_n = Int(words[5])
+            slot[].pa_labels = Int(words[6])
         else:
             slot[].k = Int(words[1])
             slot[].novelty = words[2] != 0.0
@@ -1085,6 +1131,8 @@ def _name(slot: _SlotPtr) -> String:
         return String("Louvain")
     if slot[].kind == XNEIGHBORS_KIND_LEIDEN:
         return String("Leiden")
+    if slot[].kind == XNEIGHBORS_KIND_PAGA:
+        return String("PAGA")
     return String("LocalOutlierFactor")
 
 
@@ -2960,6 +3008,80 @@ def _lv_import(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].fitted = True
 
 
+# ------------------------------------------------------------ PAGA
+
+
+def _pa_fit(slot: _SlotPtr, call: _CallPtr) raises:
+    """`PAGA.fit(A, labels)` (lane typed-core-L4 wave 5b; bindings/neighbors_graph_native_door.mojo `_paga_fit`'s RUN,
+    moved): neighbors/graph_fit_run.mojo `paga_run` with the same request over the caller's admitted graph (its CSR
+    lists, NEW words [1] .. [5], or the dense n x n adjacency in `call.x`) and int32 group labels (word [6]), read
+    during FIT only; the two c x c results kept as the CSR lists `paga_group_csr` makes of them (the door's PACK
+    copied the same lists into its public arrays: the state answers them as views), and the group sizes."""
+    var estimator = _name(slot)
+    _whole(call, estimator)
+    if call[].fit_output != 0:
+        member_unsupported(estimator, call[].fit_output)
+    if call[].weights.rows > 0:
+        raise Error("TypeError: a " + estimator + " member fits no sample_weight")
+    var n = slot[].pr_n
+    var adjacency = 0
+    if not slot[].pr_csr:
+        _dense(call[].x, MEMBER_F32, "the adjacency", estimator)
+        if call[].x.rows != n or call[].x.cols != n:
+            raise Error("member ABI: a PAGA member's dense adjacency is n x n (NEW word [5])")
+        adjacency = call[].x.data
+    slot[].fitted = False
+    var outcome = paga_run(XnDriver(call[].route.entry.call), PagaRequest(slot[].pr_csr,
+        slot[].pr_indptr if slot[].pr_csr else 0, slot[].pr_indices if slot[].pr_csr else 0,
+        slot[].pr_nnz if slot[].pr_csr else 0, adjacency, slot[].pa_labels, n))
+    var c = outcome.groups
+    var conn = paga_group_csr(outcome.connectivities, c)
+    var tree = paga_group_csr(outcome.tree, c)
+    swap(slot[].pa_conn_ptr, conn.indptr)
+    swap(slot[].pa_conn_idx, conn.indices)
+    swap(slot[].pa_conn_val, conn.data)
+    swap(slot[].pa_tree_ptr, tree.indptr)
+    swap(slot[].pa_tree_idx, tree.indices)
+    swap(slot[].pa_tree_val, tree.data)
+    swap(slot[].pa_sizes, outcome.sizes)
+    _ = conn^
+    _ = tree^
+    _ = outcome^
+    slot[].pa_groups = c
+    slot[].rows = n
+    slot[].features = n
+    slot[].fitted = True
+
+
+def _pa_export(slot: _SlotPtr, call: _CallPtr) raises:
+    """A view of one PAGA block (1 x count words; an empty block answers address 0 and count 0)."""
+    if not slot[].fitted:
+        raise Error("NotFittedError: this PAGA member is not fitted yet")
+    var block = call[].block
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+        if block < 0 or block >= 7:
+            raise Error("member ABI: a PAGA member has seven fitted blocks")
+        block = PA_BLOCK_CONN_PTR + block
+    if block == PA_BLOCK_CONN_PTR:
+        call[].dst = MemberMatrix(Int(slot[].pa_conn_ptr.unsafe_ptr()), 1, len(slot[].pa_conn_ptr), MEMBER_I32)
+    elif block == PA_BLOCK_CONN_IDX:
+        call[].dst = MemberMatrix(Int(slot[].pa_conn_idx.unsafe_ptr()), 1, len(slot[].pa_conn_idx), MEMBER_I32)
+    elif block == PA_BLOCK_CONN_VAL:
+        call[].dst = MemberMatrix(Int(slot[].pa_conn_val.unsafe_ptr()), 1, len(slot[].pa_conn_val))
+    elif block == PA_BLOCK_TREE_PTR:
+        call[].dst = MemberMatrix(Int(slot[].pa_tree_ptr.unsafe_ptr()), 1, len(slot[].pa_tree_ptr), MEMBER_I32)
+    elif block == PA_BLOCK_TREE_IDX:
+        call[].dst = MemberMatrix(Int(slot[].pa_tree_idx.unsafe_ptr()), 1, len(slot[].pa_tree_idx), MEMBER_I32)
+    elif block == PA_BLOCK_TREE_VAL:
+        call[].dst = MemberMatrix(Int(slot[].pa_tree_val.unsafe_ptr()), 1, len(slot[].pa_tree_val))
+    elif block == PA_BLOCK_SIZES:
+        call[].dst = MemberMatrix(Int(slot[].pa_sizes.unsafe_ptr()), 1, len(slot[].pa_sizes), MEMBER_I32)
+    else:
+        raise Error("member ABI: a PAGA member has no fitted block " + String(block))
+    call[].block = block
+    call[].out_cols = 7
+
+
 # ------------------------------------------------------------ LabelPropagation / LabelSpreading
 
 
@@ -3419,6 +3541,8 @@ def _capabilities(slot: _SlotPtr) -> Int:
     if (slot[].kind == XNEIGHBORS_KIND_PAGERANK or slot[].kind == XNEIGHBORS_KIND_LOUVAIN
             or slot[].kind == XNEIGHBORS_KIND_LEIDEN):
         return MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
+    if slot[].kind == XNEIGHBORS_KIND_PAGA:
+        return MEMBER_CAN_FIT | MEMBER_CAN_EXPORT
     if slot[].kind == XNEIGHBORS_KIND_LABEL_PROPAGATION or slot[].kind == XNEIGHBORS_KIND_LABEL_SPREADING:
         return _LABEL_PROP | MEMBER_BORROWS_FIT
     if (slot[].kind == XNEIGHBORS_KIND_KERNEL_PCA or slot[].kind == XNEIGHBORS_KIND_PCS
@@ -3484,6 +3608,10 @@ def _new(call: _CallPtr) raises:
         if call[].param_count != _PR_WORDS:
             raise Error("member ABI: a PageRank member takes fourteen parameters (kind, max_iter, tol, binary, alpha, "
                 + "csr, indptr, indices, vals, nnz, n, personalization, dangling, nstart)")
+    elif kind == XNEIGHBORS_KIND_PAGA:
+        if call[].param_count != _PA_WORDS:
+            raise Error("member ABI: a PAGA member takes seven parameters (kind, csr, indptr, indices, nnz, n, "
+                + "labels)")
     elif kind == XNEIGHBORS_KIND_LEIDEN:
         if call[].param_count != _LD_WORDS:
             raise Error("member ABI: a Leiden member takes twelve parameters (kind, n_iterations, quality, seed bits, "
@@ -3652,6 +3780,14 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
             _lp_export(slot, call)
         elif operation == MEMBER_OP_IMPORT:
             _lp_import(slot, call)
+        else:
+            member_unsupported(_name(slot), operation)
+        return 0
+    if slot[].kind == XNEIGHBORS_KIND_PAGA:
+        if operation == MEMBER_OP_FIT:
+            _pa_fit(slot, call)
+        elif operation == MEMBER_OP_EXPORT:
+            _pa_export(slot, call)
         else:
             member_unsupported(_name(slot), operation)
         return 0
