@@ -91,6 +91,7 @@ from bindings.member_held_view_door import (
     MemberHeldView, member_held_route_plan, MEMBER_HELD_NO_ARRAY, member_held_key, member_held_object_keep,
     member_held_view_identify, member_held_object_view,
 )
+from bindings.member_held_owner_unpack import member_held_type_ready
 from bindings.classical_validate_unpack import classical_view
 from bindings.py_scalars import builtin_types
 from cluster.cfb_agglo_run import (
@@ -115,6 +116,21 @@ from bindings.perf2_shared_fitted_field_pack import native_fitted_get
 
 comptime _KIND_AGGLO = 0
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
+
+
+def _held_keep_or_free(model: PythonObject, plan_key: PythonObject, context: PythonObject, pins: PythonObject,
+    plan: MemberPlan, state: Int, var words: List[Float64]) raises -> PythonObject:
+    """`member_held_object_keep` of a NEW `state` (obligation 4 of bindings/member_held_view_door.mojo THE SAFETY
+    RULES; wave 7 round 3, lane R3-CLU): the keep's only raise before it allocates the owner is its type refusal
+    (the owner type is not loaded): the state is then still the caller's and is freed here, never leaked; any
+    later raise is the owner's to free."""
+    try:
+        return member_held_object_keep(model, plan_key, context, pins, plan, state, words^)
+    except error:
+        if not member_held_type_ready():
+            var call = MemberCall(plan.route, state)
+            member_free(plan, call)
+        raise error^
 
 
 def _connectivity_words(source: PythonObject, context: PythonObject, mut words: List[Float64]) raises:
@@ -622,7 +638,7 @@ def _agglo_pack_views(model: PythonObject, fields: PythonObject, context: Python
     var kept = pins + Python.tuple(x_lent) if (x_lent is not None and ref_rows > 0) else pins
     # THE OBJECT KEY (wave 6, audit lane A4; bindings/member_held_view_door.mojo): labels_ and _fit_X are keyed
     # on their data address AND the identity of the published view (each view is the field itself: premise 1).
-    var owner = member_held_object_keep(model, estimators, context, kept, plan, state, List[Float64]())
+    var owner = _held_keep_or_free(model, estimators, context, kept, plan, state, List[Float64]())
     # A fit that keeps prediction rows on an image with the resident reference set: labels_ and _fit_X read-only
     # from fit on, as the old fit froze them when it minted that set (f2ed0dbf1e
     # bindings/agglo_native_boundary_door.mojo `agglo_reference_owner` :318-338 via `agglo_mint`, called by
@@ -630,9 +646,28 @@ def _agglo_pack_views(model: PythonObject, fields: PythonObject, context: Python
     # never frozen, so a write after that predict left the device copy stale). An import's re-point is frozen
     # by the resident predict that made it (`agglo_public_predict`).
     var frozen = fit and ref_rows > 0 and (plan.route.flags & DBSCAN_CAP_RESIDENT) != 0
-    var labels = _agglo_view(owner, labels_address, n, 0, "<i4", context, frozen)
-    var fit_x = _agglo_view(owner, refs_address, ref_rows, d, "<f4", context,
-        frozen) if ref_rows > 0 else PythonObject(None)
+    # The hold's import (lane R2-SAVE, round 2): the re-pointed labels_ keeps the read-only flag of the field it
+    # replaces (an unpickled model whose resident predict froze the pair holds read-only Arrays; the old predict
+    # read them as they were, read-only on every route).
+    var labels_frozen = False
+    if not fit:
+        var prior = py_get(fields, PythonObject("labels_"), PythonObject(None))
+        labels_frozen = classical_is_array(prior, context) and Bool(py=prior._readonly)
+    var labels = _agglo_view(owner, labels_address, n, 0, "<i4", context, frozen or labels_frozen)
+    # The import LENT the admitted `_fit_X` (lane R2-SAVE, round 2): it stays the field itself (or the admission's
+    # cast copy: the spectral / Gp form), not a new view over its words, so the resident predict freezes THAT
+    # object as the old door froze the loaded `_fit_X` (f2ed0dbf1e agglo_native_boundary_door.mojo
+    # `agglo_reference_owner` :331-336), it keeps its own read-only flag, and a reference the user kept to it is
+    # the field, as before. Same words, same address key; the owner pins it (`kept` above) and it holds no view
+    # of this owner (`_pin` None): no cycle. Not when it is read-only and labels_ is not: `agglo_public_predict`
+    # freezes the pair on the one `_fit_X._readonly` read, so that pair takes a writable view (as before).
+    var keep_lent = (not fit and x_lent is not None and ref_rows > 0
+                     and (labels_frozen or not Bool(py=x_lent._readonly)))
+    var fit_x = PythonObject(None)
+    if keep_lent:
+        fit_x = x_lent
+    elif ref_rows > 0:
+        fit_x = _agglo_view(owner, refs_address, ref_rows, d, "<f4", context, frozen)
     var keys = List[Int](capacity=4)
     member_held_key(keys, labels, labels_address)
     member_held_key(keys, fit_x, refs_address if ref_rows > 0 else MEMBER_HELD_NO_ARRAY)
@@ -943,6 +978,18 @@ def agglo_public_predict(model: PythonObject, refs_source: PythonObject, estimat
             if fitted_is_freezable(refs_field, context) and fitted_is_freezable(labels_field, context):
                 _ = fitted_freeze(refs_field, context)
                 _ = fitted_freeze(labels_field, context)
+                # An import's LENT `_fit_X` (lane SAVE-F: the user's own Array, now under the re-pointed view and
+                # pinned as the owner's seventh pin) is frozen with it, as the old door froze that object itself:
+                # a write through the user's handle after the resident set is minted stays refused (wave 7
+                # round 3, lane R3-CLU). Once per state (only an unfrozen pair reaches here).
+                var kept = held.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins
+                var lent = PythonObject(None)
+                try:
+                    lent = kept[6]  # absent (a fit's six route pins): nothing lent
+                except:
+                    lent = PythonObject(None)
+                if lent is not None and fitted_is_freezable(lent, context):
+                    _ = fitted_freeze(lent, context)
     call.x = MemberMatrix(query_address, queries, query_cols)
     call.dst = MemberMatrix(Int(py=classical_address(dst)), queries, 1, MEMBER_I32)
     var py = Python()

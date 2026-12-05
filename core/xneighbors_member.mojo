@@ -145,7 +145,7 @@ X only during the call.
 
 SkewedChi2Sampler (kind 6). RUN: neighbors/chi2_run.mojo `schi2_fit_run`
 (the counter-based draw of the weights and offsets), `schi2_check_run` and
-`schi2_transform_run` (log(x + skewedness) into a slot scratch, then the
+`schi2_transform_run` (log(x + skewedness) into the call's scratch, then the
 map) over the x_neighbors entry, as bindings/neighbors_semi_native_door.mojo
 `_schi2_fit` / `_schi2_transform` run them with eager weights (the
 `identical` tier), or the image's one-call transform over the stored
@@ -410,6 +410,11 @@ comptime _OC_BLOCKS = 4
 #: support_. Its export then answers zero rows, so the re-point publishes nothing for it. Off (fit, every META
 #: import): every block must be whole, as before.
 comptime XN_IMPORT_QUERY = 1125899906842624
+#: LocalOutlierFactor decision_function / predict, family-local `call.flags` bit (wave 7 round 3, lane R3-NEI; set
+#: only by the public adapter, providers/python/xneighbors_public_door.mojo `_lof_public_query`): `call.params`
+#: holds one word, this call's `offset_` (the old door read it per call), which the query uses in place of the
+#: state's fitted offset. Off (META queries, score_samples): the state's offset, as before.
+comptime XN_LOF_OFFSET_GIVEN = 140737488355328
 # KernelPCA's block ids and transform words live in x_decomp/kpca_member_words.mojo (the public adapter's leaf).
 comptime KP_BLOCK_ROWS = KPCA_BLOCK_ROWS
 comptime KP_BLOCK_VALUES = KPCA_BLOCK_VALUES
@@ -580,15 +585,14 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
     var ac_interval: Float64
     var ac_valid: Bool
     var ac_scan: Bool
-    # SkewedChi2Sampler words (kind 6), its fitted weights and offsets, and
-    # the transform's log scratch (grown once, reused by every later call).
+    # SkewedChi2Sampler words (kind 6), its fitted weights and offsets (the
+    # transform's log scratch is the call's own: wave 7 round 3, lane R3-NEI).
     var sc_components: Int
     var sc_skew: Float64
     var sc_seed: Int
     var sc_lazy: Bool
     var sc_weights: List[Float32]
     var sc_offset: List[Float32]
-    var sc_scratch: List[Float32]
     # KNNImputer words (kind 9) and its fitted columns; the fitted rows are
     # `rows_addr` (borrowed X, or `fit_rows`), as for LocalOutlierFactor.
     var im_k: Int
@@ -795,7 +799,6 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.sc_lazy = False
         self.sc_weights = List[Float32]()
         self.sc_offset = List[Float32]()
-        self.sc_scratch = List[Float32]()
         self.im_k = 5
         self.im_distance = False
         self.im_mask = False
@@ -908,7 +911,8 @@ struct XNeighborsMemberStore(Defaultable, Movable):
 
 # V3 (audit XC, wave 6): XNeighborsMemberSlot gained the graph kinds' fields (`ld_*`, `lp_*`, `lv_*`, ...) this
 # wave (THE RULE, core/shared_slot.mojo).
-comptime _STORE = SharedSlot[XNeighborsMemberStore, "MojolearnXNeighborsMemberStoreV3", 3]
+# V4 (wave 7 round 3, lane R3-NEI): `sc_scratch` removed (SkewedChi2Sampler's log scratch is per call).
+comptime _STORE = SharedSlot[XNeighborsMemberStore, "MojolearnXNeighborsMemberStoreV4", 4]
 comptime _SlotPtr = MutPointer[XNeighborsMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -950,7 +954,6 @@ def _clear(slot: _SlotPtr):
     slot[].pc_signs = List[Int32]()
     slot[].sc_weights = List[Float32]()
     slot[].sc_offset = List[Float32]()
-    slot[].sc_scratch = List[Float32]()
     slot[].im_valid = List[Int32]()
     slot[].im_miss = List[Int]()
     slot[].im_miss32 = List[Int32]()
@@ -1719,9 +1722,16 @@ def _lof_query(slot: _SlotPtr, call: _CallPtr, kind: Int, what: String) raises:
     _dense(call[].dst, MEMBER_I64 if kind == LOF_RESULT_LABELS else MEMBER_F32, "the result buffer", estimator)
     if call[].dst.rows != rows or call[].dst.cols != 1:
         raise Error("ValueError: the result buffer holds one value per row of X")
+    # XN_LOF_OFFSET_GIVEN: the caller's offset_ for this call (the public adapter: a hand-set offset_ neither
+    # misses the hold nor re-imports); else the state's.
+    var offset = slot[].offset
+    if (call[].flags & XN_LOF_OFFSET_GIVEN) != 0:
+        if call[].param_count < 1 or call[].params == 0:
+            raise Error("member ABI: a " + estimator + " member's given offset is one float64 parameter word")
+        offset = _F64P(unsafe_from_address=call[].params)[0]
     var request = LofQueryRequest(call[].x.data, slot[].rows_addr, Int(slot[].distances.unsafe_ptr()),
         Int(slot[].densities.unsafe_ptr()), rows, slot[].rows, slot[].features, slot[].neighbors, slot[].rows,
-        slot[].unfused, kind, 0.0 if kind == LOF_RESULT_SCORES else -slot[].offset)
+        slot[].unfused, kind, 0.0 if kind == LOF_RESULT_SCORES else -offset)
     request.dst = call[].dst.data
     var status = lof_query_run(XnDriver(call[].route.entry.call), request)
     admitted_finite_refuse(status, estimator)
@@ -2207,10 +2217,23 @@ def _kp_transform(slot: _SlotPtr, call: _CallPtr) raises:
             alphas, slot[].rows, count, True))
     else:
         if not slot[].kp_alphas_ready:
-            slot[].kp_alphas = List[Float32](length=max(slot[].rows * count, 1), fill=Float32(0.0))
+            # THE FIRST QUERY'S CACHE (wave 7 round 3, lane R3-DEC; obligation 3 of bindings/member_held_view_door.mojo):
+            # computed into this call's own words, then kept under the store's lock, first keep wins. Two first
+            # transforms of one state (a meta path's queries run with the GIL released) each assigned the list
+            # here, so the second freed the words the first was writing and reading.
+            var built = List[Float32](length=max(slot[].rows * count, 1), fill=Float32(0.0))
             near.alpha(KPCAAlphaRequest(Int(slot[].kp_vectors.unsafe_ptr()), Int(slot[].kp_values.unsafe_ptr()),
-                Int(slot[].kp_alphas.unsafe_ptr()), slot[].rows, count, True))
-            slot[].kp_alphas_ready = True
+                Int(built.unsafe_ptr()), slot[].rows, count, True))
+            var store = _STORE.get_or_create_ptr()
+            var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+            shared_slot_lock(lock)
+            try:
+                if not slot[].kp_alphas_ready:
+                    swap(slot[].kp_alphas, built)  # the empty list the fit left goes with `built`
+                    slot[].kp_alphas_ready = True
+            finally:
+                shared_slot_unlock(lock)
+            _ = len(built)  # a loser's words (or the empty list) freed after the lock
         alphas = Int(slot[].kp_alphas.unsafe_ptr())
     var options = KPCAKernelOptions(kernel, degree, gamma, coef0)
     if kpca_query_fused(rows, count):  # RUN, as the door
@@ -2564,11 +2587,15 @@ def _sc_transform(slot: _SlotPtr, call: _CallPtr) raises:
             Int(slot[].sc_weights.unsafe_ptr()), 0, Int(slot[].sc_offset.unsafe_ptr()), 0, call[].dst.data, rows,
             features, components, slot[].sc_skew, True, False))
         return
-    if len(slot[].sc_scratch) < max(count, 1):
-        slot[].sc_scratch.resize(max(count, 1), Float32(0.0))
+    # THE CALL'S SCRATCH (wave 7 round 3, lane R3-NEI): the log of X, every word written by the entry before it is
+    # read, one per call as the old door's `_schi2_transform` made it (a zero-filled Array per call; here no fill).
+    # The state's grown-once scratch it replaced was written per call with the GIL released: two threads
+    # transforming with one model wrote the same words, and a larger X's resize freed the other call's buffer.
+    var scratch = List[Float32](unsafe_uninit_length=max(count, 1))
     schi2_transform_run(XnDriver(call[].route.entry.call), Schi2Request(call[].x.data,
-        Int(slot[].sc_weights.unsafe_ptr()), 0, Int(slot[].sc_offset.unsafe_ptr()), Int(slot[].sc_scratch.unsafe_ptr()),
+        Int(slot[].sc_weights.unsafe_ptr()), 0, Int(slot[].sc_offset.unsafe_ptr()), Int(scratch.unsafe_ptr()),
         call[].dst.data, rows, features, components, slot[].sc_skew, False, False))
+    _ = len(scratch)  # the entry wrote and read the scratch by address
 
 
 def _sc_export(slot: _SlotPtr, call: _CallPtr) raises:

@@ -328,6 +328,12 @@ def logistic_fit(model: PythonObject, source_x: PythonObject, source_y: PythonOb
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (lane R3-LIN): every object named after the window is named on the raise edge too,
+        # so none is released inside it, without the GIL
+        _ = fold_provider
+        _ = x
+        _ = sw
+        _ = labels
         member_free(plan, call)
         _member_refuse(model, String(error))
         raise error^
@@ -450,6 +456,7 @@ def _member_query(model: PythonObject, fields: PythonObject, state: LogisticQuer
         with GILReleased(py):
             _ = member_call(held.plan.member, operation, call)
     except error:
+        _ = held.keeper  # THE SAFETY RULES 1 (lane R3-LIN): the owner named past the window on the raise edge too
         _member_refuse(model, String(error))
         raise error^
     _ = q.x  # keep the Python object alive through the native call above

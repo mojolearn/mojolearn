@@ -41,6 +41,7 @@ from bindings.member_held_view_door import (
     MemberHeldView, member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
     member_held_object_view,
 )
+from bindings.member_held_owner_unpack import member_held_type_ready
 from bindings.member_family_view_pack import member_family_view
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_fields
@@ -74,6 +75,21 @@ from providers.python.host_estimator_binding_pyapi_door import estimator_member_
 from x_cluster.kmeans_descriptor_boundary_run import kmeans_capabilities, kmeans_driver
 
 comptime _INIT_ARRAY = 2
+
+
+def _held_keep_or_free(model: PythonObject, plan_key: PythonObject, context: PythonObject, pins: PythonObject,
+    plan: MemberPlan, state: Int, var words: List[Float64]) raises -> PythonObject:
+    """`member_held_object_keep` of a NEW `state` (obligation 4 of bindings/member_held_view_door.mojo THE SAFETY
+    RULES; wave 7 round 3, lane R3-CLU): the keep's only raise before it allocates the owner is its type refusal
+    (the owner type is not loaded): the state is then still the caller's and is freed here, never leaked; any
+    later raise is the owner's to free."""
+    try:
+        return member_held_object_keep(model, plan_key, context, pins, plan, state, words^)
+    except error:
+        if not member_held_type_ready():
+            var call = MemberCall(plan.route, state)
+            member_free(plan, call)
+        raise error^
 
 
 def kmeans_member_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
@@ -355,7 +371,7 @@ def _kmeans_pack_views(model: PythonObject, fields: PythonObject, context: Pytho
     # THE OBJECT KEY (wave 6, audit lane A4; bindings/member_held_view_door.mojo): cluster_centers_ is keyed on
     # its data address AND the identity of the published view (the view itself is the field: premise 1).
     var words: List[Float64] = [Float64(metric)]
-    var owner = member_held_object_keep(model, binding, context, pins, plan, state, words^)
+    var owner = _held_keep_or_free(model, binding, context, pins, plan, state, words^)
     var centers = member_family_view(owner, centers_address, k, d, "<f4", True, context)
     var keys = List[Int](capacity=2)
     member_held_key(keys, centers, centers_address)

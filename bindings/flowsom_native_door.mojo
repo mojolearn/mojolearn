@@ -267,6 +267,7 @@ def som_fit(model: PythonObject, binding: PythonObject, source: PythonObject, co
     # RUN
     with GILReleased(Python()):
         connection.driver.run(FLOWSOM_SOM, u.request, result)
+    _ = connection.provider  # the provider pin outlives the released call (its last use is never inside it)
     _ = u.x
     _ = u.codes
     _ = u.importance
@@ -317,6 +318,7 @@ def flowsom_fit(model: PythonObject, binding: PythonObject, source: PythonObject
     # RUN
     with GILReleased(Python()):
         connection.driver.run(FLOWSOM_FIT, u.request, result)
+    _ = connection.provider  # the provider pin outlives the released call (its last use is never inside it)
     _ = u.x
     _ = u.codes
     _ = u.importance
@@ -377,6 +379,7 @@ def _predict_run(model: PythonObject, binding: PythonObject, source: PythonObjec
     # RUN
     with GILReleased(Python()):
         connection.driver.run(FLOWSOM_MAP, request, result)
+    _ = connection.provider  # the provider pin outlives the released call (its last use is never inside it)
     _ = x^
     _ = codes^
     _ = imp_keep

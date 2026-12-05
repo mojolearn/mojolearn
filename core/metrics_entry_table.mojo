@@ -52,6 +52,17 @@ the copies inside the caller's release. The public regression door calls instead
                           as before); `out` as MR_MSE's.
   MR_FREE                 a [handle] p [0]: the handle released (0: nothing); after ON_LOADED and on every
                           refusal after LOAD answered.
+Two-phase accuracy (lane R3-FUN, wave 7 round 3; the same decision, for MR_ACCURACY / MR_ACCURACY_WEIGHTED). The
+device image's by-name `accuracy_score` / `accuracy_score_weighted` exports (f2ed0dbf1e
+bindings/score_entries_pack.mojo) copied y_true, y_pred (`_load_i32`) and the weights (`_load_f32`) with the GIL
+HELD and computed with it released; the host image's read in place, released. The public accuracy door calls:
+  MR_ACC_LOAD (GIL held)  a [y_true i32, y_pred i32, w f32 (read only for MR_ACCURACY_WEIGHTED; 0 otherwise),
+                          handle out (one Int word)] p [n, target (MR_ACCURACY / MR_ACCURACY_WEIGHTED)]: the device
+                          image makes exactly its one-call body's copies, in its order, into a `MetricsLoaded`; the
+                          host image copies nothing and writes handle 0; answers 0.
+  On a handle: MR_ON_LOADED with that target (a [handle, unread, unread, out f64 (1)], the GIL released): the
+  fraction over the handle's copies; then MR_FREE. On handle 0 the door runs the one-call MR_ACCURACY /
+  MR_ACCURACY_WEIGHTED released, as before (the host body reads in place).
 """
 from std.memory import alloc
 from core.entry_table import entry_table_publish, entry_table_read, EntryRef, entry_ref_call
@@ -73,7 +84,10 @@ comptime MR_ACCURACY_WEIGHTED = 8
 comptime MR_LOAD = 9
 comptime MR_ON_LOADED = 10
 comptime MR_FREE = 11
-comptime MR_OP_COUNT = 12
+# lane R3-FUN, wave 7 round 3: the two-phase load of MR_ACCURACY / MR_ACCURACY_WEIGHTED (appended; 0 .. 11
+# unchanged; module note "Two-phase accuracy").
+comptime MR_ACC_LOAD = 12
+comptime MR_OP_COUNT = 13
 
 
 @fieldwise_init
@@ -121,6 +135,9 @@ def metrics_r2_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, n
         ints = 2
     elif operation == MR_FREE:
         want = 1
+    elif operation == MR_ACC_LOAD:
+        want = 4
+        ints = 2
     if want < 0:
         raise Error("metrics r2: unknown operation " + String(operation))
     if not result or na != want or np != ints or nf != 0 or not aa or not pp:
@@ -135,7 +152,8 @@ def metrics_r2_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, n
     # the accuracy operations, only their out (or handle-out) address is required here.
     var accuracy = (operation == MR_ACCURACY or operation == MR_ACCURACY_WEIGHTED or operation == MR_R2
                     or operation == MR_R2_WEIGHTED or operation == MR_MSE or operation == MR_MAE
-                    or operation == MR_RMSE or operation == MR_LOAD or operation == MR_ON_LOADED)
+                    or operation == MR_RMSE or operation == MR_LOAD or operation == MR_ON_LOADED
+                    or operation == MR_ACC_LOAD)
     var handle_first = operation == MR_ON_LOADED or operation == MR_FREE
     for i in range(want):  # small-loop(request addresses, not data)
         if handle_first and i == 0:
@@ -233,14 +251,30 @@ def metrics_accuracy_run(entry: EntryRef, weighted: Bool, truth: Int, pred: Int,
 
 struct MetricsLoaded(Movable):
     """The device image's copies of one two-phase regression error (module note "Two-phase regression errors"):
-    y_true and y_pred as its one-call body copies them. Allocated by MR_LOAD, released by MR_FREE."""
+    y_true and y_pred as its one-call body copies them. Allocated by MR_LOAD, released by MR_FREE.
+    Lane R3-FUN (wave 7 round 3): also the copies of a two-phase accuracy (MR_ACC_LOAD): the int32 labels in
+    `first_i32` / `second_i32` and the weights in `third` (empty unweighted). A List left empty allocates nothing;
+    MR_FREE releases whichever were filled."""
 
     var first: List[Float32]
     var second: List[Float32]
+    var first_i32: List[Int32]
+    var second_i32: List[Int32]
+    var third: List[Float32]
 
     def __init__(out self, var first: List[Float32], var second: List[Float32]):
         self.first = first^
         self.second = second^
+        self.first_i32 = List[Int32]()
+        self.second_i32 = List[Int32]()
+        self.third = List[Float32]()
+
+    def __init__(out self, var first_i32: List[Int32], var second_i32: List[Int32], var third: List[Float32]):
+        self.first = List[Float32]()
+        self.second = List[Float32]()
+        self.first_i32 = first_i32^
+        self.second_i32 = second_i32^
+        self.third = third^
 
 
 comptime MetricsLoadedPtr = MutPointer[MetricsLoaded, MutUntrackedOrigin]
@@ -305,3 +339,34 @@ def metrics_regression_free_run(entry: EntryRef, handle: Int) raises:
     var p: Array[Int, 1] = [0]
     var f: Array[Float64, 0] = []
     _ = entry_ref_call(entry, MR_FREE, a, p, f)
+
+
+def metrics_accuracy_load_run(entry: EntryRef, weighted: Bool, truth: Int, pred: Int, weights: Int,
+                              n: Int) raises -> Int:
+    """THE TYPED LOAD of a two-phase accuracy (MR_ACC_LOAD; lane R3-FUN, wave 7 round 3): called with the GIL
+    HELD, as the device image's by-name exports made these copies. `weights` is read only when `weighted`. Answers
+    the handle (0 from the host image, which copies nothing: the caller then runs `metrics_accuracy_run`
+    released, as before); a refusal raises and leaves nothing allocated. The caller owes one
+    `metrics_regression_free_run` per nonzero handle."""
+    var handle: Array[Int, 1] = [0]
+    var a: Array[Int, 4] = [truth, pred, weights if weighted else 0, Int(handle.unsafe_ptr())]
+    var p: Array[Int, 2] = [n, MR_ACCURACY_WEIGHTED if weighted else MR_ACCURACY]
+    var f: Array[Float64, 0] = []
+    _ = entry_ref_call(entry, MR_ACC_LOAD, a, p, f)
+    var word = handle[0]
+    _ = handle
+    return word
+
+
+def metrics_accuracy_loaded_run(entry: EntryRef, handle: Int, weighted: Bool, n: Int) raises -> Float64:
+    """THE TYPED RUN on a nonzero accuracy handle (MR_ON_LOADED with target MR_ACCURACY / MR_ACCURACY_WEIGHTED),
+    called with the GIL released: the fraction over the handle's copies, one float64 answer, as
+    `metrics_accuracy_run` answers it. The handle stays allocated (freed by `metrics_regression_free_run`)."""
+    var value: Array[Float64, 1] = [0.0]
+    var a: Array[Int, 4] = [handle, 0, 0, Int(value.unsafe_ptr())]
+    var p: Array[Int, 2] = [n, MR_ACCURACY_WEIGHTED if weighted else MR_ACCURACY]
+    var f: Array[Float64, 0] = []
+    _ = entry_ref_call(entry, MR_ON_LOADED, a, p, f)
+    var answer = value[0]
+    _ = value
+    return answer

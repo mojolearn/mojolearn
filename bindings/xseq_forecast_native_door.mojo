@@ -56,6 +56,7 @@ from bindings.member_held_view_door import (
     member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
     member_held_object_view,
 )
+from bindings.member_held_owner_unpack import member_held_type_ready
 from providers.python.device_route_boundary_door import DeviceRouteOwner
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
@@ -275,6 +276,12 @@ def _theta_predict(model: PythonObject, fields: PythonObject, args: PythonObject
         except error:
             member_free(plan, fit)
             raise error^
+        # R3-NN (safety): the hold's one raise before its owner takes the state is its type refusal; the state is
+        # still this call's then and is freed here, as the MLP / RNN / CNN doors' keeps free it (it leaked).
+        if not member_held_type_ready():
+            member_free(plan, fit)
+            raise Error("ImportError: mojolearn: the held member state type is not loaded "
+                + "(the runtime classical host image registers it)")
         # The owner frees the state from here; it pins the route's images
         # and `_y` (the object, which makes its identity a safe key), which
         # the state reads in place.
@@ -283,22 +290,22 @@ def _theta_predict(model: PythonObject, fields: PythonObject, args: PythonObject
         member_held_view_identify(keeper, keys, List[Int]())
         state = fit.state
     var forecast = xseq_zeros(Python.tuple(batch, h), context)
+    # The fit's info rows (a copy, as the old door's per-predict copy): written by the member's PREDICT itself
+    # into this array (`call.y`), from the same claimed rows the forecast came from (round 3 R3-NN: an EXPORT after
+    # the run read them unclaimed while another thread's predict could rewrite them).
+    var info = xseq_zeros(Python.tuple(batch, 8), context)
     var call = MemberCall(plan.route, state)
     call.dst = MemberMatrix(Int(py=xseq_addr(forecast)), batch, h)
+    call.y = MemberMatrix(Int(py=xseq_addr(info)), batch, 8)
     call.flags = MEMBER_SERIES_MAJOR
     var py = Python()
     with GILReleased(py):
         _ = member_call(plan.member, MEMBER_OP_PREDICT, call)
     _ = forecast  # keep the Python object alive through the native call above
+    _ = info
     _ = captured  # `_y` stays readable through the member's run above
-    # PACK: the fit's info rows (a copy, as the old door's per-predict copy)
-    # and the selected model of each series.
-    call.flags = 0
-    call.block = _THETA_INFO_BLOCK
-    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
-    var info = xseq_zeros(Python.tuple(batch, 8), context)
-    forecast_run_copy_f32_words(Int(py=xseq_addr(info)), call.dst.data, batch * 8)
-    _ = keeper  # the owner keeps the state (and its info rows) alive through the copy above
+    _ = keeper  # the owner keeps the state alive through the call above
+    # PACK: the info rows and the selected model of each series.
     _store(fields, nk[].k_info_, info)
     _store(fields, nk[].k_model_, _theta_model_names(models, info, batch))
     return xseq_mean_dict(xseq_first(forecast, xseq_truth(py_item(fields, nk[].k__one))))
@@ -536,6 +543,12 @@ def _ets_predict(model: PythonObject, fields: PythonObject, args: PythonObject, 
         except error:
             member_free(plan, fit)
             raise error^
+        # R3-NN (safety): the hold's one raise before its owner takes the state is its type refusal; the state is
+        # still this call's then and is freed here, as the MLP / RNN / CNN doors' keeps free it (it leaked).
+        if not member_held_type_ready():
+            member_free(plan, fit)
+            raise Error("ImportError: mojolearn: the held member state type is not loaded "
+                + "(the runtime classical host image registers it)")
         # The owner frees the state from here; it pins the route's images
         # and `_y` (the object, which makes its identity a safe key), which
         # the state reads in place.
@@ -544,30 +557,31 @@ def _ets_predict(model: PythonObject, fields: PythonObject, args: PythonObject, 
         member_held_view_identify(keeper, keys, List[Int]())
         state = fit.state
     var forecast = xseq_zeros(Python.tuple(batch, h), context)
+    # The fit's info rows and seasonal states (copies, as the old door's per-predict arrays): written by the
+    # member's PREDICT itself (`call.y`, `call.weights`) from the same claimed rows the forecast came from (round
+    # 3 R3-NN: EXPORTs after the run read them unclaimed while another thread's predict could rewrite them).
+    var info = xseq_zeros(Python.tuple(batch, 10), context)
+    var states = PythonObject(None)
     var call = MemberCall(plan.route, state)
     call.dst = MemberMatrix(Int(py=xseq_addr(forecast)), batch, h)
+    call.y = MemberMatrix(Int(py=xseq_addr(info)), batch, 10)
+    if s != "N":
+        states = xseq_zeros(Python.tuple(batch, m), context)
+        call.weights = MemberMatrix(Int(py=xseq_addr(states)), batch, m)
     call.flags = MEMBER_SERIES_MAJOR
     var py = Python()
     with GILReleased(py):
         _ = member_call(plan.member, MEMBER_OP_PREDICT, call)
     _ = forecast  # keep the Python object alive through the native call above
+    _ = info
+    _ = states
     _ = captured  # `_y` stays readable through the member's run above
-    # PACK: the fit's info rows and seasonal states (copies, as the old
-    # door's per-predict arrays).
-    call.flags = 0
-    call.block = _ETS_INFO_BLOCK
-    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
-    var info = xseq_zeros(Python.tuple(batch, 10), context)
-    forecast_run_copy_f32_words(Int(py=xseq_addr(info)), call.dst.data, batch * 10)
+    _ = keeper  # the owner keeps the state alive through the call above
+    # PACK: the info rows and seasonal states.
     _store(fields, nk[].k_info_, info)
     var one = xseq_truth(py_item(fields, nk[].k__one))
     if s != "N":
-        call.block = _ETS_STATES_BLOCK
-        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
-        var states = xseq_zeros(Python.tuple(batch, m), context)
-        forecast_run_copy_f32_words(Int(py=xseq_addr(states)), call.dst.data, batch * m)
         _store(fields, nk[].k_seasonal_states_, xseq_first(states, one))
-    _ = keeper  # the owner keeps the state (its info rows and states) alive through the copies above
     return xseq_mean_dict(xseq_first(forecast, one))
 
 

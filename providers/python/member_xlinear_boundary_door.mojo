@@ -75,7 +75,7 @@ from core.xlinear_member import (
     XL_MEMBER_BLOCK_ACTIVE, XL_MEMBER_LASSO_CV, XL_MEMBER_ELASTIC_NET_CV, XL_MEMBER_LOGISTIC_CV, XL_MEMBER_ISOTONIC,
     XL_MEMBER_BLOCK_ALPHAS, XL_MEMBER_BLOCK_MSE_PATH, XL_MEMBER_BLOCK_SCORES, XL_MEMBER_BLOCK_THRESHOLDS,
     XL_MEMBER_BLOCK_SIGMA, XL_MEMBER_BLOCK_X_OFFSET, XL_MEMBER_BLOCK_FACTOR, xl_member_param_count,
-    XL_MEMBER_VIEWS_READ,
+    XL_MEMBER_VIEWS_READ, XL_MEMBER_FOLDS_GIVEN, xl_member_cv_fold_words,
 )
 from bindings.classical_labels_door import labels_full_f32
 from core.metrics_entry_table import MetricsEntryKey, metrics_r2_entry, MR_OP_COUNT
@@ -85,6 +85,7 @@ from bindings.x_linear_common_unpack import _xl_words
 from std.python._cpython import GILReleased
 from bindings.admitted_input_unpack import AdmittedX, admit_weight_words, admitted_vector
 from bindings.classical_attributes_door import classical_getattribute
+from bindings.member_held_owner_unpack import member_held_type_ready
 from bindings.member_held_view_door import (
     MemberHeldView, member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
     member_held_object_view, member_held_object_extra,
@@ -1416,12 +1417,11 @@ def _xl_isotonic_state(fields: PythonObject, context: PythonObject, plan: Member
 # bindings/x_linear_regressors_pack.mojo `xl_fit_glm_pack`, `xl_fit_huber_pack`,
 # `xl_fit_lars_pack`, `xl_fit_quantile_pack`.
 #
-# THE SPLIT of the shared regressor predict: a regressor fitted on its member
-# holds `_link` in its fields (a GLM's fit always wrote it; a converted kind's fit
-# writes its identity link too), and the old predict already read `_link` on
-# every call, so the split costs the regressors still on the old door nothing.
-# A model saved before its kind was converted (no `_link`) predicts through the
-# old door's decision, as before.
+# THE LINK of the shared regressor predict: a GLM's fit writes `_link` in its
+# fields (as the old `xl_fit_glm_pack`); every other regressor kind's predict
+# reads the class's `_link` (LINK_IDENTITY), as the old predict did (lane
+# R2-LIN: no `_link` written for them); an Sgd regressor's fit writes the mark
+# XL_LINK_SGD_MEMBER (design item D3 of w7-round2-R2-LIN-RESULT.md).
 
 
 def _xl_public_plan(model: PythonObject, entries: XLinearOps, context: PythonObject) raises -> MemberPlan:
@@ -1497,7 +1497,7 @@ def _xl_regressor_pack_views(model: PythonObject, fields: PythonObject, context:
     """PACK AS VIEWS: hand `state` to the estimator's held owner (one record
     write) and point `coef_` at a view of its COEF block; `fit`: also the
     other fitted attributes in the old pack's order (coef_, intercept_,
-    n_iter_, n_features_in_), then `_link`. Returns the owner. Used by fit
+    n_iter_, n_features_in_), then a GLM's `_link`. Returns the owner. Used by fit
     and by the hold's import fallback (the re-point)."""
     var nk = x_linear_keys()
     var call = MemberCall(plan.route, state)
@@ -1526,7 +1526,15 @@ def _xl_regressor_pack_views(model: PythonObject, fields: PythonObject, context:
     # address AND its identity; a held posterior's views as extras
     # (`_xl_posterior_keys`), all given once the views are published.
     var words: List[Float64] = [scalars[0], Float64(link)]
-    var owner = member_held_object_keep(model, plan_key, context, plan_key, plan, state, words^)
+    # THE SAFETY RULES 4 (lane R3-LIN): the keep's one raise before its owner takes the state is its type
+    # refusal; the state is still this call's then and is freed here (it leaked)
+    var owner = PythonObject(None)
+    try:
+        owner = member_held_object_keep(model, plan_key, context, plan_key, plan, state, words^)
+    except error:
+        if not member_held_type_ready():
+            member_free(plan, call)
+        raise error^
     var coef = member_view_native_array(owner, coef_address, cols, 0, "<f4", context)
     var keys = List[Int](capacity=2)
     member_held_key(keys, coef, coef_address)
@@ -1620,7 +1628,12 @@ def _xl_regressor_pack_views(model: PythonObject, fields: PythonObject, context:
         _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
         call.flags = 0
         py_setitem(fields, nk[].k_outliers_, _xl_huber_mask(PythonObject(None), call.dst.data, call.dst.cols))
-    py_setitem(fields, nk[].k__link, PythonObject(link))
+    if plan.kind <= 2:
+        # `_link` in the fields for the GLMs only, as the old `xl_fit_glm_pack`
+        # (lane R2-LIN: every other kind's predict reads the class's
+        # `_link`, LINK_IDENTITY, as the old door did; written for every
+        # regressor since wave 4c)
+        py_setitem(fields, nk[].k__link, PythonObject(link))
     member_held_view_identify(owner, keys, _xl_posterior_keys(fields, plan, blocks))
     return owner
 
@@ -2014,20 +2027,51 @@ def xl_ridge_cv_splits_public_fit(model: PythonObject, fields: PythonObject, arg
     return model
 
 
+def _xl_cv_fold_words(splits: PythonObject, n: Int, name: String, context: PythonObject,
+    mut ids: List[Float32], mut roles: List[Float32]) raises:
+    """THE OLD DOOR'S `_xl_cv_fold_ids_f32(splits, n, name)` AT ITS PLACE
+    (f2ed0dbf1e bindings/x_linear_cv_unpack.mojo :205-243, called right after
+    `_xl_cv_splits` by `_xl_enetcv_unpack` :477 and `xl_fit_logistic_cv_unpack`;
+    lane R2-LIN, the orchestrator's D1): the fold-id and role RUNs with the
+    GIL released over the door's split rows and base helper table, by the
+    member's own body (core/xlinear_member.mojo `xl_member_cv_fold_words`), so
+    their refusals ("a cv split holds an index outside [0, n_samples)", ...,
+    the non-partition limit) come before the alpha grid, the weights and the
+    class-weight table, in `name`'s words. The fit then reads `ids` / `roles`
+    (XL_MEMBER_FOLDS_GIVEN): the same RUNs once per fit, moved, not repeated.
+    The caller keeps `splits` alive."""
+    var nk = x_linear_keys()
+    var helpers = base_helpers_key(py_item(context, nk[].k_xl_helpers))
+    var rows = _xl_split_rows(splits)
+    var py = Python()
+    with GILReleased(py):
+        xl_member_cv_fold_words(helpers, rows, n, name, ids, roles)
+    _ = len(rows)
+    _ = splits  # the index Arrays are read through the RUNs above
+
+
+def _xl_folds_given(mut call: MemberCall, n: Int, folds: Int, ids: List[Float32], roles: List[Float32]):
+    """XL_MEMBER_FOLDS_GIVEN (with MEMBER_SPLITS_GIVEN): the door's fold ids
+    in `column_index` (n x 1 float32) and its per-split roles in `dst`
+    (splits x n float32, none for a partition). The caller keeps both Lists
+    alive through the FIT."""
+    call.flags |= MEMBER_SPLITS_GIVEN | XL_MEMBER_FOLDS_GIVEN
+    call.column_index = MemberMatrix(Int(ids.unsafe_ptr()), n, 1)
+    if len(roles) > 0:
+        call.dst = MemberMatrix(Int(roles.unsafe_ptr()), folds, n)
+
+
 def _xl_member_fit_splits(model: PythonObject, fields: PythonObject, plan: MemberPlan, x: AdmittedX, y: AdmittedX,
-    weights: Int, rows: List[Int64], helpers: EntryRef, entries: XLinearOps, context: PythonObject) raises:
-    """`_xl_member_fit` with THE CALLER'S SPLITS (MEMBER_SPLITS_GIVEN): the
-    door's admitted split words in `column_index`, its helper table in
-    `route.fourth`. The caller keeps the index Arrays alive."""
+    weights: Int, folds: Int, ids: List[Float32], roles: List[Float32], entries: XLinearOps,
+    context: PythonObject) raises:
+    """`_xl_member_fit` with THE DOOR'S FOLD WORDS (`_xl_folds_given`): the
+    fold ids and roles the door's `_xl_cv_fold_words` made from its splits."""
     var call = member_new(plan)
     call.x = MemberMatrix(x.address, x.rows, x.cols)
     call.y = MemberMatrix(y.address, x.rows, 1)
     if weights != 0:
         call.weights = MemberMatrix(weights, x.rows, 1)
-    call.flags = MEMBER_SPLITS_GIVEN
-    call.column_index = MemberMatrix(Int(rows.unsafe_ptr()), len(rows) // 4, 4, MEMBER_I64)
-    call.route.fourth = helpers
-    call.route.has_fourth = True
+    _xl_folds_given(call, x.rows, folds, ids, roles)
     var py = Python()
     try:
         with GILReleased(py):
@@ -2035,7 +2079,8 @@ def _xl_member_fit_splits(model: PythonObject, fields: PythonObject, plan: Membe
     except error:
         member_free(plan, call)
         _xl_refuse_as_model(error^, model)
-    _ = len(rows)  # the RUN read every split's words through the block
+    _ = len(ids)  # the FIT read the fold words through their addresses
+    _ = len(roles)
     _ = _xl_regressor_pack_views(model, fields, context, plan, call.state, entries.owner, True)
 
 
@@ -2046,9 +2091,9 @@ def xl_enetcv_public_fit(model: PythonObject, args: PythonObject, elastic: Bool,
     in its order: selection, the l1_ratio range, the route, X, y, the cv
     (None or an integer: its range and fold count, the member making KFold's
     contiguous ids with the door's own body `xl_kfold_ids_f32_run`; any other
-    cv: the door's own splits `_xl_cv_splits`, passed to the member's DOOR
-    SPLIT ROUTE, MEMBER_SPLITS_GIVEN, which runs the door's fold-id / role
-    RUNs `_xl_cv_fold_ids_f32` over them on the door's helper table), the
+    cv: the door's own splits `_xl_cv_splits` and, right after them, the
+    fold-id / role RUNs and their refusals (`_xl_cv_fold_words`, lane R2-LIN),
+    passed as XL_MEMBER_FOLDS_GIVEN), the
     alpha grid, the weights (a plain number is none). The member joins
     [y | fold ids | weights (| roles)] as the door's `_xl_parts` did and runs
     the same ALGO_ENETCV request; PACK as views."""
@@ -2075,6 +2120,12 @@ def xl_enetcv_public_fit(model: PythonObject, args: PythonObject, elastic: Bool,
     else:
         splits = _xl_cv_splits(cv, args[0], args[1], context)
         folds = len(splits)
+    # the fold-id / role RUNs and their refusals here, as the old door
+    # (lane R2-LIN, D1)
+    var ids = List[Float32]()
+    var roles = List[Float32]()
+    if splits is not None:
+        _xl_cv_fold_words(splits, n, _name(model), context, ids, roles)
     var explicit = False
     var values = Python.list()
     var grid = _xl_enetcv_grid(model, fields, explicit, values)
@@ -2095,10 +2146,7 @@ def xl_enetcv_public_fit(model: PythonObject, args: PythonObject, elastic: Bool,
     if splits is None:
         _xl_member_fit(model, fields, plan, x, y, w_addr, entries, context)
     else:
-        var helpers = base_helpers_key(py_item(context, nk[].k_xl_helpers))
-        var rows = _xl_split_rows(splits)
-        _xl_member_fit_splits(model, fields, plan, x, y, w_addr, rows, helpers, entries, context)
-        _ = splits  # the index Arrays are read through the RUN above
+        _xl_member_fit_splits(model, fields, plan, x, y, w_addr, folds, ids, roles, entries, context)
     _ = x
     _ = y
     _ = w_keep
@@ -2209,6 +2257,10 @@ def xl_regressor_public_predict(model: PythonObject, fields: PythonObject, sourc
         with GILReleased(py):
             _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
     except error:
+        # THE SAFETY RULES 1 (lane R3-LIN): the keeper and every array named past the window on the raise edge too
+        _ = x
+        _ = held.keeper
+        _ = prediction
         _xl_refuse_as_model(error^, model)
     _ = x
     _ = held.keeper
@@ -2359,6 +2411,11 @@ def xl_bayes_public_predict_std(model: PythonObject, fields: PythonObject, sourc
         with GILReleased(py):
             _ = member_call(held.plan.member, MEMBER_OP_PREDICT_STD, call)
     except error:
+        # THE SAFETY RULES 1 (lane R3-LIN): the keeper and every array named past the window on the raise edge too
+        _ = x
+        _ = held.keeper
+        _ = mean
+        _ = std
         _xl_posterior_refuse(error^, model, fields, ard, s_source, offset_source, x.cols)
     _ = x
     _ = held.keeper
@@ -2428,7 +2485,7 @@ def _xl_classifier_pack_views(model: PythonObject, fields: PythonObject, context
     estimator's held owner (one record write) and point `coef_` (T, d) and
     `intercept_` (T,) at views of its COEF / INTERCEPT blocks; `fit`: the old
     `xl_fit_ridge_classifier_pack` order (classes_, coef_, intercept_,
-    n_features_in_), then `_link` (the mark the public decision splits on).
+    n_features_in_; no `_link`, as the old pack).
     Returns the owner. Used by fit and by the hold's import fallback."""
     var nk = x_linear_keys()
     var call = MemberCall(plan.route, state)
@@ -2453,7 +2510,15 @@ def _xl_classifier_pack_views(model: PythonObject, fields: PythonObject, context
     # KEY (lane HK, wave 5): each by its data address AND its identity, given
     # once the views are published.
     var words = List[Float64]()
-    var owner = member_held_object_keep(model, plan_key, context, plan_key, plan, state, words^)
+    # THE SAFETY RULES 4 (lane R3-LIN): the keep's one raise before its owner takes the state is its type
+    # refusal; the state is still this call's then and is freed here (it leaked)
+    var owner = PythonObject(None)
+    try:
+        owner = member_held_object_keep(model, plan_key, context, plan_key, plan, state, words^)
+    except error:
+        if not member_held_type_ready():
+            member_free(plan, call)
+        raise error^
     var coef = member_view_native_array(owner, coef_address, outputs, d, "<f4", context)
     var intercept = member_view_native_array(owner, intercept_address, outputs, 0, "<f4", context)
     if fit:
@@ -2465,8 +2530,9 @@ def _xl_classifier_pack_views(model: PythonObject, fields: PythonObject, context
     member_held_key(keys, intercept, intercept_address)
     member_held_view_identify(owner, keys, List[Int]())
     if fit:
+        # no `_link` in the fields (lane R2-LIN): the old classifier packs
+        # wrote none and no classifier query reads it
         py_setitem(fields, nk[].k_n_features_in_, PythonObject(d))
-        py_setitem(fields, nk[].k__link, PythonObject(LINK_IDENTITY))
     return owner
 
 
@@ -2537,6 +2603,13 @@ def xl_ridge_classifier_public_fit(model: PythonObject, args: PythonObject, entr
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (lane R3-LIN): every object named after the window is named on the raise edge too,
+        # so none is released inside it, without the GIL
+        _ = x
+        _ = w_keep
+        _ = table
+        _ = labels
+        _ = fields
         member_free(plan, call)
         _xl_refuse_as_model(error^, model)
     _ = x
@@ -2617,6 +2690,10 @@ def xl_classifier_public_query(model: PythonObject, fields: PythonObject, source
             with GILReleased(py):
                 _ = member_call(held.plan.member, operation, call)
         except error:
+            # THE SAFETY RULES 1 (lane R3-LIN): the keeper and every array named past the window on the raise edge
+            _ = x
+            _ = held.keeper
+            _ = result
             _xl_refuse_as_model(error^, model)
     _ = x
     _ = held.keeper
@@ -2656,7 +2733,7 @@ def _xl_sgd_pack_views(model: PythonObject, fields: PythonObject, context: Pytho
     else (d,)) and `intercept_` ((T,); SGDOneClassSVM `offset_` (1,)) at
     views of its COEF / INTERCEPT blocks; `fit`: the old
     `xl_fit_sgd_*_pack` order (classes_, n_iter_, t_, n_features_in_,
-    fit_loop_, coef_, intercept_ / offset_), then `_link` (the split mark;
+    fit_loop_, coef_, intercept_ / offset_), then a regressor's `_link` (the split mark;
     SGDOneClassSVM has none). Returns the owner. Used by fit and by the
     hold's import fallback (`fit` False: the two re-pointed fields only)."""
     var nk = x_linear_keys()
@@ -2699,7 +2776,15 @@ def _xl_sgd_pack_views(model: PythonObject, fields: PythonObject, context: Pytho
     # THE OBJECT KEY (lane HK, wave 5): each by its data address AND its
     # identity, given once the views are published.
     var words = List[Float64]()
-    var owner = member_held_object_keep(model, plan_key, context, plan_key, plan, state, words^)
+    # THE SAFETY RULES 4 (lane R3-LIN): the keep's one raise before its owner takes the state is its type
+    # refusal; the state is still this call's then and is freed here (it leaked)
+    var owner = PythonObject(None)
+    try:
+        owner = member_held_object_keep(model, plan_key, context, plan_key, plan, state, words^)
+    except error:
+        if not member_held_type_ready():
+            member_free(plan, call)
+        raise error^
     var coef = member_view_native_array(owner, coef_address, outputs if classifier else d, d if classifier else 0,
         "<f4", context)
     var intercept = member_view_native_array(owner, intercept_address, outputs, 0, "<f4", context)
@@ -2721,8 +2806,11 @@ def _xl_sgd_pack_views(model: PythonObject, fields: PythonObject, context: Pytho
     else:
         py_setitem(fields, nk[].k_intercept_, intercept)
     member_held_view_identify(owner, keys, List[Int]())
-    if fit and kind != SGD_MEMBER_ONE_CLASS:
-        py_setitem(fields, nk[].k__link, PythonObject(LINK_IDENTITY if classifier else XL_LINK_SGD_MEMBER))
+    if fit and kind != SGD_MEMBER_ONE_CLASS and not classifier:
+        # the regressors' split mark (design item D3: the old door wrote no
+        # `_link`); a classifier gets none (lane R2-LIN: the old pack wrote
+        # none and no classifier query reads it)
+        py_setitem(fields, nk[].k__link, PythonObject(XL_LINK_SGD_MEMBER))
     return owner
 
 
@@ -2803,6 +2891,14 @@ def xl_sgd_public_fit(model: PythonObject, args: PythonObject, kind: Int, entrie
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (lane R3-LIN): every object named after the window is named on the raise edge too,
+        # so none is released inside it, without the GIL
+        _ = x
+        _ = y_keep
+        _ = w_keep
+        _ = table
+        _ = classes
+        _ = fields
         member_free(plan, call)
         _xl_refuse_as_model(error^, model)
     _ = x
@@ -2965,7 +3061,15 @@ def _xl_isotonic_pack_views(model: PythonObject, fields: PythonObject, context: 
     # THE OBJECT KEY (lane HK, wave 5): both views by their data address AND
     # identity, given once they are published.
     var words: List[Float64] = [x_min, x_max, plan.params[6]]
-    var owner = member_held_object_keep(model, plan_key, context, plan_key, plan, state, words^)
+    # THE SAFETY RULES 4 (lane R3-LIN): the keep's one raise before its owner takes the state is its type
+    # refusal; the state is still this call's then and is freed here (it leaked)
+    var owner = PythonObject(None)
+    try:
+        owner = member_held_object_keep(model, plan_key, context, plan_key, plan, state, words^)
+    except error:
+        if not member_held_type_ready():
+            member_free(plan, call)
+        raise error^
     var xs = member_view_native_array(owner, knots, k, 0, "<f4", context)
     var ys = member_view_native_array(owner, knots + 4 * k, k, 0, "<f4", context)
     if fit:
@@ -3024,6 +3128,7 @@ def _xl_isotonic_query(model: PythonObject, held: MemberHeldView, t: AdmittedX,
             with GILReleased(py):
                 _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
         except error:
+            _ = result  # THE SAFETY RULES 1 (lane R3-LIN): named past the window on the raise edge too
             _xl_refuse_as_model(error^, model)
     return result
 
@@ -3059,6 +3164,12 @@ def xl_isotonic_public_fit(model: PythonObject, args: PythonObject, transform: B
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (lane R3-LIN): every object named after the window is named on the raise edge too,
+        # so none is released inside it, without the GIL
+        _ = x
+        _ = y
+        _ = w_keep
+        _ = fields
         member_free(plan, call)
         _xl_refuse_as_model(error^, model)
     var owner = _xl_isotonic_pack_views(model, fields, context, plan, call.state, entries.owner, True)
@@ -3138,6 +3249,13 @@ def xl_logistic_cv_public_fit(model: PythonObject, args: PythonObject, entries: 
     else:
         splits = _xl_cv_splits(cv, args[0], args[1], context)
         folds = len(splits)
+    # the fold-id / role RUNs and their refusals here, as the old door
+    # (`_xl_cv_fold_ids_f32(splits, n, "LogisticRegressionCV")`; lane
+    # R2-LIN, D1)
+    var ids = List[Float32]()
+    var roles = List[Float32]()
+    if splits is not None:
+        _xl_cv_fold_words(splits, n, "LogisticRegressionCV", context, ids, roles)
     var w_keep = PythonObject(None)
     var w_addr = 0
     if args[2] is not None:
@@ -3160,7 +3278,6 @@ def xl_logistic_cv_public_fit(model: PythonObject, args: PythonObject, entries: 
         words.append(cs[i])
     var plan = _xl_public_plan(model, entries, context)
     plan.params = words^
-    var rows = List[Int64]()
     var call = member_new(plan)
     call.x = MemberMatrix(x.address, n, d)
     call.y = MemberMatrix(labels_address(labels.codes), n, 1, MEMBER_I32)
@@ -3169,21 +3286,26 @@ def xl_logistic_cv_public_fit(model: PythonObject, args: PythonObject, entries: 
         call.weights = MemberMatrix(w_addr, n, 1)
     if table is not None:
         call.y_given = MemberMatrix(labels_address(table), k, 1)
-    if splits is not None:
-        rows = _xl_split_rows(splits)
-        flags |= MEMBER_SPLITS_GIVEN
-        call.column_index = MemberMatrix(Int(rows.unsafe_ptr()), len(rows) // 4, 4, MEMBER_I64)
-        call.route.fourth = base_helpers_key(py_item(context, nk[].k_xl_helpers))
-        call.route.has_fourth = True
     call.flags = flags
+    if splits is not None:
+        _xl_folds_given(call, n, folds, ids, roles)
     var py = Python()
     try:
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (lane R3-LIN): every object named after the window is named on the raise edge too,
+        # so none is released inside it, without the GIL
+        _ = splits
+        _ = x
+        _ = w_keep
+        _ = table
+        _ = labels
+        _ = fields
         member_free(plan, call)
         _xl_refuse_as_model(error^, model)
-    _ = len(rows)  # the RUN read every split's words through the block
+    _ = len(ids)  # the FIT read the fold words through their addresses
+    _ = len(roles)
     _ = splits
     _ = x
     _ = w_keep
@@ -3191,13 +3313,17 @@ def xl_logistic_cv_public_fit(model: PythonObject, args: PythonObject, entries: 
     # PACK in the old order: classes_, then coef_ / intercept_ (views), then
     # Cs_, C_, n_iter_, scores_ (one (folds, Cs) copy per class label, as the
     # old pack sliced them), n_features_in_, `_link`
-    py_setitem(fields, nk[].k_classes_, labels.classes)
+    try:
+        py_setitem(fields, nk[].k_classes_, labels.classes)
+    except error:
+        # THE SAFETY RULES 4 (lane R3-LIN): no owner holds the new state yet
+        member_free(plan, call)
+        raise error^
     var state = call.state
     _ = _xl_classifier_pack_views(model, fields, context, plan, state, entries.owner, labels.classes, False)
     var view_call = MemberCall(plan.route, state)
     _xl_logistic_cv_pack(fields, context, plan, view_call, labels.classes, kp, k, 4)
     py_setitem(fields, nk[].k_n_features_in_, PythonObject(d))
-    py_setitem(fields, nk[].k__link, PythonObject(LINK_IDENTITY))
     return model
 
 
@@ -3232,6 +3358,10 @@ def xl_logistic_cv_public_proba(model: PythonObject, source: PythonObject, entri
             with GILReleased(py):
                 _ = member_call(held.plan.member, MEMBER_OP_PREDICT_PROBA, query)
         except error:
+            # THE SAFETY RULES 1 (lane R3-LIN): the keeper and every array named past the window on the raise edge
+            _ = x
+            _ = held.keeper
+            _ = result
             _xl_refuse_as_model(error^, model)
     _ = x
     _ = held.keeper

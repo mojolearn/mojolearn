@@ -55,7 +55,8 @@ The compact saved form of isolation_forest/forest_io.mojo (`save()`'s
 `_if_forest`). EXPORT of a fitted state reads it out of the image once
 (IF_OP_EXPORT, the resident forest the scores use) into lists the slot
 owns; the views stay valid until the state's next fit, import or free.
-IMPORT copies the five arrays in; an imported state scores through
+IMPORT copies the five arrays in (or, under IF_FLAG_BORROW, records their
+addresses: THE BORROWED FOREST); an imported state scores through
 IF_OP_FOREST_RUN (uploaded once, then resident under its own token): the
 same kernels as a fitted one, so the same bits.
 BY NAME ONLY (never in the index walk, never imported): `MEMBER_BLOCK_FAMILY
@@ -123,10 +124,17 @@ comptime _B_THRESHOLD = MEMBER_BLOCK_FAMILY + 2
 comptime _B_LEFT = MEMBER_BLOCK_FAMILY + 3
 comptime _B_RIGHT = MEMBER_BLOCK_FAMILY + 4
 comptime _B_FIT_WORDS = MEMBER_BLOCK_FAMILY + 5
+comptime IF_FLAG_BORROW = 140737488355328   # 2^47
+"""THE BORROWED FOREST (family-local call.flags bit of MEMBER_OP_IMPORT; lane R2-TREE, wave 7, SAVE finding F2):
+each of the five forest blocks is recorded by address and count after the same dense-row check a copy makes,
+not copied; the caller's owner pins the arrays for the state's life (a loaded or unpickled estimator's saved
+`_if_forest` tuple, which the old door read by address on every score). The first forest block decides the
+import's form; a mixed import is refused. The scalars block is always copied (three words)."""
 
 
 struct IsolationForestMemberForest(Copyable, Defaultable, Movable):
-    """The compact forest a state exported or imported (the slot owns it)."""
+    """The compact forest a state exported or imported (the slot owns it), or, for an import under
+    IF_FLAG_BORROW, the five saved arrays BORROWED by address (THE BORROWED FOREST, below)."""
 
     var scalars: List[Float64]
     var offsets: List[Int32]
@@ -134,6 +142,11 @@ struct IsolationForestMemberForest(Copyable, Defaultable, Movable):
     var threshold: List[Float32]
     var left: List[Int32]
     var right: List[Int32]
+    var lent: List[Int]
+    """THE BORROWED FOREST: empty (the lists above hold the forest), or the five addresses (offsets, feature,
+    threshold, left, right) of arrays the caller's owner pins for the state's whole life; then the four node
+    lists and offsets stay empty and `lent_counts` holds the five element counts."""
+    var lent_counts: List[Int]
 
     def __init__(out self):
         self.scalars = List[Float64]()
@@ -142,11 +155,40 @@ struct IsolationForestMemberForest(Copyable, Defaultable, Movable):
         self.threshold = List[Float32]()
         self.left = List[Int32]()
         self.right = List[Int32]()
+        self.lent = List[Int]()
+        self.lent_counts = List[Int]()
+
+    def count(self, index: Int) -> Int:
+        """The element count of forest array `index` (0 offsets .. 4 right), owned or borrowed."""
+        if len(self.lent) == 5:
+            return self.lent_counts[index]
+        if index == 0:
+            return len(self.offsets)
+        if index == 1:
+            return len(self.feature)
+        if index == 2:
+            return len(self.threshold)
+        if index == 3:
+            return len(self.left)
+        return len(self.right)
+
+    def address(self, index: Int) -> Int:
+        """The address of forest array `index` (0 offsets .. 4 right), owned or borrowed."""
+        if len(self.lent) == 5:
+            return self.lent[index]
+        if index == 0:
+            return Int(self.offsets.unsafe_ptr())
+        if index == 1:
+            return Int(self.feature.unsafe_ptr())
+        if index == 2:
+            return Int(self.threshold.unsafe_ptr())
+        if index == 3:
+            return Int(self.left.unsafe_ptr())
+        return Int(self.right.unsafe_ptr())
 
     def spans(self) -> IFForestSpans:
-        return IFForestSpans(Int(self.offsets.unsafe_ptr()), Int(self.feature.unsafe_ptr()),
-                             Int(self.threshold.unsafe_ptr()), Int(self.left.unsafe_ptr()),
-                             Int(self.right.unsafe_ptr()), len(self.offsets) - 1, len(self.feature))
+        return IFForestSpans(self.address(0), self.address(1), self.address(2), self.address(3),
+                             self.address(4), self.count(0) - 1, self.count(1))
 
 
 struct IsolationForestMemberSlot(Copyable, Defaultable, Movable):
@@ -243,7 +285,8 @@ struct IsolationForestMemberStore(Defaultable, Movable):
 
 
 # V4 (wave 5 audit A3b): the slot gained `token_ready` / `run_lock` (core/shared_slot.mojo THE RULE).
-comptime _STORE = SharedSlot[IsolationForestMemberStore, "MojolearnIsolationForestMemberStoreV4", 4]
+# V5 (lane R2-TREE, wave 7): the slot's forest gained `lent` / `lent_counts` (THE BORROWED FOREST).
+comptime _STORE = SharedSlot[IsolationForestMemberStore, "MojolearnIsolationForestMemberStoreV5", 5]
 
 
 def _slot_address(index: Int) raises -> Int:
@@ -727,16 +770,10 @@ def _read_out(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin]) r
 def _view(forest: IsolationForestMemberForest, block: Int) raises -> MemberMatrix:
     if block == MEMBER_BLOCK_SCALARS:
         return MemberMatrix(Int(forest.scalars.unsafe_ptr()), 1, len(forest.scalars), MEMBER_F64)
-    if block == _B_OFFSETS:
-        return MemberMatrix(Int(forest.offsets.unsafe_ptr()), 1, len(forest.offsets), MEMBER_I32)
-    if block == _B_FEATURE:
-        return MemberMatrix(Int(forest.feature.unsafe_ptr()), 1, len(forest.feature), MEMBER_I32)
-    if block == _B_THRESHOLD:
-        return MemberMatrix(Int(forest.threshold.unsafe_ptr()), 1, len(forest.threshold), MEMBER_F32)
-    if block == _B_LEFT:
-        return MemberMatrix(Int(forest.left.unsafe_ptr()), 1, len(forest.left), MEMBER_I32)
-    if block == _B_RIGHT:
-        return MemberMatrix(Int(forest.right.unsafe_ptr()), 1, len(forest.right), MEMBER_I32)
+    if block >= _B_OFFSETS and block <= _B_RIGHT:
+        var index = block - _B_OFFSETS
+        return MemberMatrix(forest.address(index), 1, forest.count(index),
+                            MEMBER_F32 if block == _B_THRESHOLD else MEMBER_I32)
     raise Error("member ABI: an " + _NAME + " member has no fitted block " + String(block))
 
 
@@ -830,6 +867,22 @@ def _import(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
             raise Error("member ABI: the " + _NAME + " scalars block is three float64 words")
         var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].forest.scalars = [w[0], w[1], w[2]]
+    elif block >= _B_OFFSETS and block <= _B_RIGHT and (
+            (call[].flags & IF_FLAG_BORROW) != 0 or len(slot[].forest.lent) > 0):
+        # THE BORROWED FOREST: the same dense-row check as the copy below, then the address and the count.
+        if (call[].flags & IF_FLAG_BORROW) == 0 or (block != _B_OFFSETS and len(slot[].forest.lent) == 0):
+            raise Error("member ABI: an " + _NAME + " import borrows all five forest blocks or none")
+        var index = block - _B_OFFSETS
+        var what: List[String] = ["offsets", "feature", "threshold", "left", "right"]
+        var count = _words_in(call[].x, MEMBER_F32 if block == _B_THRESHOLD else MEMBER_I32, what[index])
+        if len(slot[].forest.lent) == 0:
+            if (len(slot[].forest.offsets) > 0 or len(slot[].forest.feature) > 0 or len(slot[].forest.threshold) > 0
+                    or len(slot[].forest.left) > 0 or len(slot[].forest.right) > 0):
+                raise Error("member ABI: an " + _NAME + " import borrows all five forest blocks or none")
+            slot[].forest.lent = List[Int](length=5, fill=0)
+            slot[].forest.lent_counts = List[Int](length=5, fill=0)
+        slot[].forest.lent[index] = call[].x.data
+        slot[].forest.lent_counts[index] = count
     elif block == _B_OFFSETS:
         slot[].forest.offsets = _copy_i32(call[].x, "offsets")
     elif block == _B_FEATURE:
@@ -848,10 +901,14 @@ def _import(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
         raise Error("member ABI: an " + _NAME + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
-    var total = len(slot[].forest.feature)
-    if (len(slot[].forest.scalars) != 3 or len(slot[].forest.offsets) < 2 or total < 1
-            or len(slot[].forest.threshold) != total or len(slot[].forest.left) != total
-            or len(slot[].forest.right) != total):
+    if len(slot[].forest.lent) == 5:
+        for i in range(5):  # small-loop(the five forest arrays): every one borrowed
+            if slot[].forest.lent[i] == 0:
+                raise Error("member ABI: an " + _NAME + " import borrows all five forest blocks or none")
+    var total = slot[].forest.count(1)
+    if (len(slot[].forest.scalars) != 3 or slot[].forest.count(0) < 2 or total < 1
+            or slot[].forest.count(2) != total or slot[].forest.count(3) != total
+            or slot[].forest.count(4) != total):
         raise Error("member ABI: a fitted " + _NAME + " state needs its scalars and five forest blocks of matching lengths")
     var n_features = Int(slot[].forest.scalars[2])
     if n_features < 1:

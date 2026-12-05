@@ -499,10 +499,16 @@ def _predict_targets(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
     # THE VIEW HOLD (lane typed-core-L1): the public `intercept_` of a
     # multi-target Ridge is a view of the SCALARS block, so its current words
     # are read here (the old door built this list from `intercept_` per call).
+    # A CALL-LOCAL list, as the old door's (lane R3-LIN, wave 7 round 3): a
+    # predict runs with the GIL released and two threads predict on one held
+    # state at once, so a query never writes the slot (`slot[].intercepts`
+    # was rewritten here per call since 7f24405063: concurrent writes of a
+    # per-model buffer another thread's entry was reading).
+    var intercepts = List[Float64](capacity=targets)
     for t in range(targets):  # small-loop(the targets' intercepts)
-        slot[].intercepts[t] = slot[].scalars[t]
+        intercepts.append(slot[].scalars[t])
     if linear_predict_targets_run(call[].route.second.call, call[].x.data, Int(slot[].coef.unsafe_ptr()),
-            slot[].intercepts, dst, rows, cols, targets, untested) != 0:
+            intercepts, dst, rows, cols, targets, untested) != 0:
         _refuse_x(estimator)
 
 
