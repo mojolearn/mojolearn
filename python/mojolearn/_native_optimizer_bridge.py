@@ -37,7 +37,7 @@ def connect(training):
     import mmap
     import sys
     from types import BuiltinFunctionType, MethodType, ModuleType
-    from . import _backend, _numeric_profile
+    from . import _backend, _buffer, _numeric_profile
     from ._native_host_owner import _binding
     from ._array import Array
     from ._native_classical_bridge import _numpy_free_context
@@ -129,6 +129,11 @@ def connect(training):
             # glue: lazy connection of the CPU identical training image's entries, once per process
             context["training_bindings_cpu"] = _training_cpu_cells(_backend, entries, optional_entries)
         cpu_load_later(context, _connect_training_cpu)
+    # The compiled index cast, kept as the cell the embedding doors admit (lane typed-core-L8 wave 5b): they call the
+    # typed kernel directly, and refuse a replaced cell as the old doors did before calling it.
+    context["embedding_index_cast"] = _buffer._native("cast_elements")  # glue: retain the existing buffer conversion ABI at import
+    if not isinstance(context["embedding_index_cast"], BuiltinFunctionType):
+        raise TypeError("embedding requires compiled cast_elements")
     context["training_scalar_warnings"] = connect_warnings()
     context["training_scalar_locations"] = {
         name: (getattr(training, name).__code__.co_filename,
@@ -144,6 +149,7 @@ def connect(training):
     descriptor = module.classical_attribute_descriptor
     if not isinstance(finalizer, BuiltinFunctionType) or not isinstance(descriptor, BuiltinFunctionType):
         raise TypeError("training device ownership requires compiled finalizer descriptors")
+    context["device_finalizer_types"] = (dict, int, BuiltinFunctionType, str, list)
     context["device_fields_getter"] = vars(training.TrainDeviceArray)["__dict__"].__get__
     training.TrainDeviceArray.__del__ = descriptor(MethodType(finalizer, context))
     optimizer_finalizer = module.optimizer_finalize_descriptor
