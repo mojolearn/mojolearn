@@ -287,8 +287,8 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from bindings.decomp_kit_run import DKit, DK_SCALE, DK_ADDS
 from bindings.mcd_run import mcd_fit_run, mcd_labels_run, mcd_mahal, mcd_score_run
 from bindings.als_run import (
-    AlsFitWords, AlsTop, als_fit_run, als_recommend_run, als_unit_run, als_similar_run, als_count_refused,
-    als_row_check, als_recommend_skip_row,
+    AlsFitWords, AlsTop, als_fit_run, als_recommend_run, als_unit_run, als_similar_run, als_row_check,
+    als_recommend_skip_row,
 )
 from core.fit_loop_clock import FitLoop
 from core.member_abi import MEMBER_I64
@@ -3350,8 +3350,8 @@ def _query_als(slot: _Slot, call: _Call) raises:
                 _als_retest(slot, 1, items_n, "item_factors")
             var items = _kit_operand(slot, call, kit, 1, items_n, f)
             als_row_check(kit, users, index)
-            if als_count_refused(count):
-                raise Error("recommend: N must be non-negative, got " + String(count))
+            # (N < 0 is refused by the caller in the door's words, with the caller's own value: `als_topn_run`
+            # reads a negative N as none)
             var r = -1
             var skip_row = 0
             if w[3] != 0.0:
@@ -3370,8 +3370,6 @@ def _query_als(slot: _Slot, call: _Call) raises:
                     _als_retest(slot, 1, items_n, "item_factors")
                 y = _kit_operand(slot, call, kit, 1, items_n, f)
             als_row_check(kit, unit if unit >= 0 else y, index)
-            if als_count_refused(count):
-                raise Error("similar_items: N must be non-negative, got " + String(count))
             var computed = unit < 0
             if computed:
                 unit = als_unit_run(kit, y)

@@ -155,6 +155,15 @@ from bindings.decomp_kit_native_door import (
 # PCAs, SparseCoder): the old doors' X / code / dictionary / start-matrix admission and its words ("X: input must
 # be finite; NaN/inf are unsupported", "mojolearn: X must be 2-D ..."), not bindings/decomp_inputs_unpack's
 from bindings.decomp_kit_native_door import decomp_input as kit_input
+# AlternatingLeastSquares's public door (audit lane A5, wave 5 second run): the old door's own reads and helpers
+from bindings.decomp_kit_native_door import decomp_int as kit_int, decomp_float as kit_float
+from bindings.decomp_scalar_compare_unpack import decomp_equal_admitted
+from bindings.als_keys_unpack import als_keys
+from bindings.als_run import als_fit_check_cg, als_count_refused
+from bindings.py_attr import py_attr
+from bindings.umap_graph_pack import umap_store_address
+from core.member_abi import MEMBER_I64
+from core.xdecomp_member import XDECOMP_KIND_ALS, XDECOMP_ALS_PARAM_COUNT, XDECOMP_ALS_QUERY_WORDS
 from bindings.decomp_owner_common_unpack import (
     decomp_eq, decomp_int, decomp_float, decomp_seed, decomp_repr, decomp_f32, decomp_le,
 )
@@ -4674,3 +4683,243 @@ def mds_public_fit(model: PythonObject, settings: ManifoldSettings, args: Python
     py_setitem(settings.fields, nk[].k_embedding_, embedding)
     py_setitem(settings.fields, nk[].k_n_features_in_, PythonObject(features))
     return embedding
+
+
+# ================================================================ THE PUBLIC DOOR: AlternatingLeastSquares
+# (audit lane A5, wave 5 second run.) `fit`, `recommend` and `similar_items` of bindings/als_native_door.mojo are
+# UNPACK -> member_call -> PACK over this family's member (kind 20: the same bindings/als_run.mojo steps over the
+# same kit). The old door (`als_fit`, `als_query`, `_fitted`, `_typed`, `_topn_pack`; recoverable at the parent of
+# the switch commit) read the options and the fitted factors per call; its fit published the two factor arrays as
+# copies of the kit's results, and each query wrote its ids and scores ONCE from its per-call kit into two fresh
+# stores. Here the factor arrays are VIEWS of the state's blocks (the member made the one copy from the kit), held
+# by the estimator's owner (THE OBJECT KEY on user_factors and item_factors, the two a query reads; frozen at the
+# first query of a resident route, as the door's resident records froze them); a query hands its two final stores
+# to the member as THE DESTINATION AS A TABLE OF STORE ADDRESSES, allocated at the bound min(N, n_items) and
+# trimmed in place to the count (the same array.array stores, the same typecodes, the same one write per array,
+# one owner per array).
+
+
+def _als_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
+    entries: PythonObject, fit: Bool) raises -> PythonObject:
+    """PACK AS VIEWS: `state` to the estimator's held owner (one record write), user_factors / item_factors views of
+    its blocks. `fit`: the old `als_fit` PACK in its order (training_loss_ when asked, user_factors, item_factors,
+    user_factors_, item_factors_ (the same objects), fit_loop_). Not `fit` (the import fallback): the two re-pointed
+    (and their `_` names when they were the same objects). Returns the owner."""
+    var nk = als_keys()
+    var call = MemberCall(plan.route, state)
+    var scalars_view = MemberMatrix()
+    var users = MemberMatrix()
+    var items = MemberMatrix()
+    try:
+        scalars_view = _export(plan, call, MEMBER_BLOCK_SCALARS)
+        users = _export(plan, call, XDECOMP_BLOCK_COMPONENTS)
+        items = _export(plan, call, XDECOMP_BLOCK_COMPONENTS + 1)
+    except error:
+        member_free(plan, call)
+        raise error^
+    var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_view.data)
+    var owner = member_held_object_keep(model, entries, context, entries, plan, state, List[Float64]())
+    var output = py_item(context, nk[].k_output_context)
+    var user_view = member_view_array(owner, users.data, users.rows, users.cols, "<f4", output)
+    var item_view = member_view_array(owner, items.data, items.rows, items.cols, "<f4", output)
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, user_view, users.data)
+    member_held_key(keys, item_view, items.data)
+    member_held_view_identify(owner, keys, List[Int]())
+    if not fit:
+        var previous_users = py_get(fields, nk[].k_user_factors)
+        var previous_items = py_get(fields, nk[].k_item_factors)
+        py_setitem(fields, nk[].k_user_factors, user_view)
+        py_setitem(fields, nk[].k_item_factors, item_view)
+        if previous_users is not None and py_get(fields, nk[].k_user_factors_) is previous_users:
+            py_setitem(fields, nk[].k_user_factors_, user_view)
+        if previous_items is not None and py_get(fields, nk[].k_item_factors_) is previous_items:
+            py_setitem(fields, nk[].k_item_factors_, item_view)
+        return owner
+    if plan.params[8] != 0.0:
+        var losses = List[Float64]()
+        for k in range(5, scalars_view.rows * scalars_view.cols):  # driver-loop: the recorded losses, once per fit
+            losses.append(scalars[k])
+        py_setitem(fields, nk[].k_training_loss_, py_list_f64(losses))
+    py_setitem(fields, nk[].k_user_factors, user_view)
+    py_setitem(fields, nk[].k_item_factors, item_view)
+    py_setitem(fields, nk[].k_user_factors_, user_view)
+    py_setitem(fields, nk[].k_item_factors_, item_view)
+    # `fit_loop_`: (sweeps, the sweep loop's milliseconds), Mojo values packed once per fit
+    var loop = FitLoop(Int(scalars[3]), Int(scalars[4]), True)
+    py_setitem(fields, nk[].k_fit_loop_, Python.tuple(PythonObject(loop.iterations), PythonObject(loop.milliseconds())))
+    return owner
+
+
+def als_public_fit(model: PythonObject, source: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`AlternatingLeastSquares.fit(user_items)`: the old `als_fit`'s reads in its order, one member FIT into a NEW
+    state (the GIL released, as the door released it around the same run), PACK as views."""
+    var nk = als_keys()
+    var fields = py_fields(model)
+    # New factors replace the old: the model's resident records go now, as before (the member keeps its own)
+    decomp_resident_drop(model)
+    var mode = kit_mode(py_item(fields, nk[].k_numeric_mode), context)
+    py_setitem(fields, nk[].k_numeric_mode_, mode)
+    var entries = decomp_entries_routed(model, fields, mode, context)
+    var plan = _kit_public_plan(model, XDECOMP_KIND_ALS, XDECOMP_ALS_PARAM_COUNT, entries, mode, context)
+    var r = kit_input(source, "user_items", context)
+    # The unit verdict is Python's `alpha == 1.0` on the caller's value; `float(alpha)` is read only off the unit
+    # path (the old door's reads, tc-audit-L3)
+    var alpha = py_item(fields, nk[].k_alpha)
+    var unit = decomp_equal_admitted(alpha, PythonObject(1.0))
+    var scale = 1.0
+    if not unit:
+        scale = kit_float(alpha)
+    var seed = decomp_seed_word(kit_seed(py_item(fields, nk[].k_random_state)))
+    var f = kit_int(py_item(fields, nk[].k_factors))
+    var use_cg = Bool(py=py_item(fields, nk[].k_use_cg))
+    var cg_steps = kit_int(py_item(fields, nk[].k_cg_steps))
+    als_fit_check_cg(use_cg, cg_steps)
+    var iterations = kit_int(py_item(fields, nk[].k_iterations))
+    var loss = Bool(py=py_item(fields, nk[].k_calculate_training_loss))
+    var regularization = kit_float(py_item(fields, nk[].k_regularization))
+    var words = List[Float64](length=XDECOMP_ALS_PARAM_COUNT, fill=0.0)
+    words[0] = Float64(XDECOMP_KIND_ALS)
+    words[1] = 1.0 if unit else 0.0
+    words[2] = scale
+    words[3] = Float64(seed)
+    words[4] = Float64(f)
+    words[5] = 1.0 if use_cg else 0.0
+    words[6] = Float64(cg_steps)
+    words[7] = Float64(iterations)
+    words[8] = 1.0 if loss else 0.0
+    words[9] = regularization
+    plan.params = words^
+    var call = member_new(plan)
+    call.x = MemberMatrix(Int(py=classical_address(r)), Int(py=r.shape[0]), Int(py=r.shape[1]))
+    var py = Python()
+    try:
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    _ = r
+    _ = _als_pack_views(model, fields, context, plan, call.state, entries, True)
+    return model
+
+
+def _als_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
+    """THE IMPORT (a loaded, unpickled or reassigned model): user_factors and item_factors admitted as the old
+    door's `_fitted` admitted them (the kit door's `decomp_input`, its words) and copied once into a new state."""
+    var nk = als_keys()
+    var users = kit_input(py_item(fields, nk[].k_user_factors), "user_factors", context)
+    var items = kit_input(py_item(fields, nk[].k_item_factors), "item_factors", context)
+    var f = Int(py=users.shape[1])
+    var scalars: List[Float64] = [Float64(Int(py=users.shape[0])), Float64(Int(py=items.shape[0])), Float64(f), 0.0,
+                                  0.0]
+    var call = member_new(plan)
+    try:
+        call.block = MEMBER_BLOCK_SCALARS
+        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        call.block = XDECOMP_BLOCK_COMPONENTS
+        call.x = MemberMatrix(Int(py=classical_address(users)), Int(py=users.shape[0]), f)
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        call.block = XDECOMP_BLOCK_COMPONENTS + 1
+        call.x = MemberMatrix(Int(py=classical_address(items)), Int(py=items.shape[0]), Int(py=items.shape[1]))
+        call.flags = MEMBER_IMPORT_DONE
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    _ = users
+    _ = items
+    _ = len(scalars)
+    return call.state
+
+
+def _als_hold(model: PythonObject, fields: PythonObject, entries: PythonObject, mode: PythonObject,
+    context: PythonObject) raises -> MemberHeldView:
+    """THE VIEW HOLD (THE OBJECT KEY): the held state when user_factors and item_factors are still its views (for
+    this route's table); else both imported ONCE (`_als_state`), kept and re-pointed to the new state's views."""
+    var nk = als_keys()
+    var keys = List[Int](capacity=4)
+    _held_field_key(keys, py_get(fields, nk[].k_user_factors))
+    _held_field_key(keys, py_get(fields, nk[].k_item_factors))
+    var held = member_held_object_view(model, entries, context, keys, List[Float64]())
+    if held.published:
+        return held^
+    var plan = _kit_public_plan(model, XDECOMP_KIND_ALS, XDECOMP_ALS_PARAM_COUNT, entries, mode, context)
+    var state = _als_state(fields, context, plan)
+    held.keeper = _als_pack_views(model, fields, context, plan, state, entries, False)
+    held.plan = plan^
+    held.state = state
+    held.published = True
+    return held^
+
+
+def _als_store(count: Int, code: String, context: PythonObject) raises -> PythonObject:
+    """The old door's `_typed` store (`array(code, bytes(count * 4))`, zero-filled) at `count` items."""
+    var nk = als_keys()
+    var output = py_item(context, nk[].k_output_context)
+    return py_call(py_item(output, nk[].k_array_type), PythonObject(code),
+                   py_call(py_item(output, nk[].k_native_bytes_type), count * 4))
+
+
+def _als_take(store: PythonObject, count: Int, bound: Int, typestr: String, context: PythonObject) raises -> PythonObject:
+    """PACK of one result store: trimmed in place to `count` items (an array.array tail delete, as `umap_graph_pack`
+    trims: no copy of the kept words by this code), then wrapped as the old `_typed` wrapped its store."""
+    var nk = als_keys()
+    if count < bound:
+        var tail = py_call(builtin_types()[].t_slice, PythonObject(count), PythonObject(None))
+        _ = py_call(py_attr(store, "__delitem__"), tail)
+    return classical_wrap_array(store, Python.tuple(count), typestr, "C", py_item(context, nk[].k_output_context))
+
+
+def als_public_query(model: PythonObject, similar: Bool, args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """recommend(userid, user_items, N, filter_already_liked_items) / similar_items(itemid, N): (ids int32, scores
+    float32) as the old `als_query` returned them, RUN by the held state into the two final stores."""
+    var nk = als_keys()
+    var fields = py_fields(model)
+    if not py_contains(fields, nk[].k_user_factors):
+        raise Error("RuntimeError: AlternatingLeastSquares is not fitted; call fit first")
+    var mode = py_get(fields, nk[].k_numeric_mode_)
+    var entries = decomp_entries_routed(model, fields, mode, context)
+    var held = _als_hold(model, fields, entries, mode, context)
+    var flags = held.plan.route.flags
+    if (flags & XDECOMP_ROUTE_KIT_RESIDENT) != 0 and (flags & XDECOMP_ROUTE_POOL) != 0:
+        # the member keeps their device copies: frozen at the first query that uploads them, as the old door
+        if not similar:
+            _query_freeze(py_item(fields, nk[].k_user_factors))
+        _query_freeze(py_item(fields, nk[].k_item_factors))
+    var words = InlineArray[Float64, XDECOMP_ALS_QUERY_WORDS](fill=0.0)
+    var index = kit_int(args[0])
+    var count_arg = args[1] if similar else args[2]
+    var count = kit_int(count_arg)
+    if als_count_refused(count):
+        raise Error((String("similar_items") if similar else String("recommend")) + ": N must be non-negative, got "
+                    + String(py=py_call(builtin_types()[].t_str, count_arg)))
+    var user_items = PythonObject(None)
+    var call = MemberCall(held.plan.route, held.state)
+    if not similar and Bool(py=args[3]) and args[1] is not None:
+        user_items = kit_input(args[1], "user_items", context)
+        call.y = MemberMatrix(Int(py=classical_address(user_items)), Int(py=user_items.shape[0]),
+                              Int(py=user_items.shape[1]))
+        words[3] = 1.0
+    words[0] = 1.0 if similar else 0.0
+    words[1] = Float64(index)
+    words[2] = Float64(count)
+    # the bound of the count: min(N, n_items) (the top-N of one score row over the items)
+    var bound = min(count, Int(py=py_item(fields, nk[].k_item_factors).shape[0]))
+    var ids = _als_store(bound, "i", context)
+    var scores = _als_store(bound, "f", context)
+    var table: List[Int] = [umap_store_address(ids), umap_store_address(scores), bound]
+    call.params = Int(words.unsafe_ptr())
+    call.param_count = XDECOMP_ALS_QUERY_WORDS
+    call.dst = MemberMatrix(Int(table.unsafe_ptr()), 1, 3, MEMBER_I64)
+    call.flags = MEMBER_STATE_UNTESTED
+    var py = Python()
+    with GILReleased(py):
+        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    var c = call.out_cols
+    _ = words[0]
+    _ = table^
+    _ = user_items
+    _ = held.keeper
+    return Python.tuple(_als_take(ids, c, bound, "<i4", context), _als_take(scores, c, bound, "<f4", context))
