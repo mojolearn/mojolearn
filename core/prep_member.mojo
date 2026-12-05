@@ -887,6 +887,14 @@ def prep_target_dst_words(n: Int, d: Int, T: Int, block_words: Int, sizes_words:
     return host + (0 if device_scratch else scratch) + (out if region else 0)
 
 
+def prep_target_in_region(n: Int, d: Int, T: Int, route_flags: Int) -> Bool:
+    """True when TargetEncoder's transform output takes the image's output region (`target_transform_stage`'s
+    `prog.output(n * d * T, region)`): the caller then hands the door's separate n x d * T output store as `dst`
+    without MEMBER_DST_ARENA (the member runs its own host arena, as the door ran its `xprep_storage(host)` beside
+    the store), so the returned array keeps only its own words (audit A6)."""
+    return n * d * T >= OUT_MIN_WORDS and (route_flags & PREP_ROUTE_OUT) != 0
+
+
 def _enc_arena_at(call: _Call, prog: EncProgram, given: Bool, estimator: String) raises -> Int:
     """The caller's arena under MEMBER_DST_ARENA (`given`) for `prog`: the door's refusal past the Int32 bound
     first, then the caller's word count checked against the program's (its host words, then its output region);

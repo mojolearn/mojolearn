@@ -69,7 +69,7 @@ from core.prep_member import (
     PREP_KIND_TARGET, PREP_ENC_TAIL_TARGET, PREP_TARGET_CATEGORIES, PREP_TARGET_RUN, PREP_TARGET_ENC_IN_ARENA,
     PREP_EXPORT_REFUSED,
     PREP_BLOCK_SCALE, PREP_BLOCK_EXTRA, PREP_BLOCK_ANCHOR, prep_cat_codes_fit_words, prep_target_fit_request,
-    prep_target_fit_dst_words, prep_target_dst_words,
+    prep_target_fit_dst_words, prep_target_dst_words, prep_target_in_region,
 )
 from providers.python.member_prep_route_unpack import (
     prep_route_admit, prep_target_admit_on, prep_target_serving_words, prep_target_serving_state,
@@ -400,15 +400,23 @@ def target_public_transform(model: PythonObject, values: PythonObject, run: Pyth
             output = classical_wrap_array(py_call(run["array_type"], "f"), Python.tuple(n, d * T), "<f4", "C",
                                           run["output_context"])
         else:
-            var fitted_d = len(record[4])
-            var arena_words = max(prep_target_dst_words(n, d, T, Int(py=record[6]), fitted_d, fitted_d * cmax * T,
-                                                        2 * T, held.plan.params[4] != 0.0, held.plan.route.flags), 1)
-            var storage = xprep_storage(arena_words, run)
             var call = member_call_of(held.plan, held.state)
-            call.dst = MemberMatrix(Int(py=storage[1]), 1, arena_words)
-            call.flags |= MEMBER_DST_ARENA
+            var storage = PythonObject(None)
+            var region = prep_target_in_region(n, d, T, held.plan.route.flags)
+            if region:
+                # The door's separate output store of the image's output region (audit A6): the member runs its own
+                # host arena and writes the output there; taken at word 0, as the door's store.
+                storage = xprep_storage(n * d * T, run)
+                call.dst = MemberMatrix(Int(py=storage[1]), n, d * T)
+            else:
+                var fitted_d = len(record[4])
+                var arena_words = max(prep_target_dst_words(n, d, T, Int(py=record[6]), fitted_d, fitted_d * cmax * T,
+                                                            2 * T, held.plan.params[4] != 0.0, held.plan.route.flags), 1)
+                storage = xprep_storage(arena_words, run)
+                call.dst = MemberMatrix(Int(py=storage[1]), 1, arena_words)
+                call.flags |= MEMBER_DST_ARENA
             prep_stateless_member_call(held.plan, call, MEMBER_OP_TRANSFORM, x.x, x.row_index, x.record[1], run)
-            output = xprep_take(storage[0], Int(call.value), n, d * T, run["output_context"])
+            output = xprep_take(storage[0], 0 if region else Int(call.value), n, d * T, run["output_context"])
             _ = storage
     finally:
         if held.loose:
