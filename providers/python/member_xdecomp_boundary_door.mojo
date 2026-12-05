@@ -150,6 +150,10 @@ from bindings.decomp_kit_native_door import (
     decomp_entries_routed, decomp_entries_ref, decomp_resident_binding, decomp_resident_drop,
     decomp_kit_unpack, decomp_seed as kit_seed, decomp_seed_word, XD_SPARSE_ALGOS, _repr as kit_repr,
     decomp_mode as kit_mode, decomp_shape as kit_shape, decomp_resident_freeze,
+    # the kit doors' `_M.from_input` (MinCovDet / EllipticEnvelope, the dictionary learners, the sparse PCAs,
+    # SparseCoder): the old doors' X / code / dictionary / start-matrix admission and its words ("X: input must
+    # be finite; NaN/inf are unsupported", "mojolearn: X must be 2-D ..."), not bindings/decomp_inputs_unpack's
+    decomp_input as kit_input,
 )
 from bindings.decomp_owner_common_unpack import (
     decomp_eq, decomp_int, decomp_float, decomp_seed, decomp_repr, decomp_f32, decomp_le,
@@ -977,7 +981,7 @@ def _init_words(fields: PythonObject, name: String, context: PythonObject, mut w
     var given = py_get(fields, PythonObject(name))
     if given is None:
         return
-    var start = decomp_input(given, name, context)
+    var start = kit_input(given, name, context)
     words[at] = Float64(Int(py=classical_address(start)))
     words[at + 1] = Float64(Int(py=start.shape[0]))
     words[at + 2] = Float64(Int(py=start.shape[1]))
@@ -2733,7 +2737,7 @@ def mcd_public_fit(model: PythonObject, source: PythonObject, envelope: Bool, pr
     py_setitem(fields, nk[].k_numeric_mode_, mode)
     var entries = decomp_entries_routed(model, fields, mode, context)
     var plan = _kit_public_plan(model, XDECOMP_KIND_ENVELOPE, XDECOMP_ENVELOPE_PARAM_COUNT, entries, mode, context)
-    var x = decomp_input(source, "X", context)
+    var x = kit_input(source, "X", context)
     var n = Int(py=x.shape[0])
     var p = Int(py=x.shape[1])
     mcd_check_samples(n, p)  # RUN: the sample-count refusal
@@ -2832,7 +2836,7 @@ def mcd_public_query(model: PythonObject, source: PythonObject, operation: Int, 
             _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
         _ = held.keeper
         return out
-    var x = decomp_input(source, "X", context)
+    var x = kit_input(source, "X", context)
     var n = Int(py=x.shape[0])
     var held = _mcd_hold(model, fields, entries, mode, envelope, context)
     var flags = held.plan.route.flags
@@ -3574,7 +3578,7 @@ def dl_public_fit(model: PythonObject, source: PythonObject, family: Int, projec
         if py_get(fields, nk[].k_callback) is not None:
             raise Error(String(DL_CALLBACK_WORDS))
     var entries = decomp_entries_routed(model, fields, mode, context)
-    var x = decomp_input(source, "X", context)
+    var x = kit_input(source, "X", context)
     var n = Int(py=x.shape[0])
     var d = Int(py=x.shape[1])
     var requested = py_item(fields, nk[].k_n_components)
@@ -3723,7 +3727,7 @@ def dl_public_query(model: PythonObject, source: PythonObject, spca: Bool, inver
     dl_check_fitted(model, fields)
     var mode = py_get(fields, nk[].k_numeric_mode_)
     var entries = decomp_entries_routed(model, fields, mode, context)
-    var x = decomp_input(source, String("code") if inverse and not spca else String("X"), context)
+    var x = kit_input(source, String("code") if inverse and not spca else String("X"), context)
     var rows = Int(py=x.shape[0])
     var width = Int(py=x.shape[1])
     var held = _dl_hold(model, fields, spca, entries, mode, context)
@@ -3868,11 +3872,11 @@ def coder_public_query(model: PythonObject, source: PythonObject, inverse: Bool,
     var served = owns and (held.plan.route.flags & XDECOMP_ROUTE_KIT_RESIDENT) != 0
     if owns and not (held.published and served):
         # the old door's `_fitted_matrix` miss (or a host image): the owning Array admitted for this call
-        dictionary = decomp_input(parameter, "dictionary", context)
+        dictionary = kit_input(parameter, "dictionary", context)
     if not held.published:
         held = _coder_keep(model, fields, parameter, dictionary, entries, mode, frozen, context)
         served = owns and (held.plan.route.flags & XDECOMP_ROUTE_KIT_RESIDENT) != 0
-    var x = decomp_input(source, String("code") if inverse else String("X"), context)
+    var x = kit_input(source, String("code") if inverse else String("X"), context)
     var rows = Int(py=x.shape[0])
     var width = Int(py=x.shape[1])
     var atoms = Int(held.plan.params[9]) if served else Int(py=dictionary.shape[0])
