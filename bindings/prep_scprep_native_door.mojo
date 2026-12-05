@@ -36,15 +36,20 @@ from bindings.classical_labels_door import classical_encode_labels
 from bindings.prep_classify_common_door import is_sparse, _i32_vector
 from bindings.admitted_input_unpack import admit_x
 from bindings.prep_encode_native_door import EncProg, _take1, _take2
+# Lane pyout-w5-L6 (wave 5b): the CSR result PACK leaf, and the public adapter of Log1pTransformer /
+# ArcsinhTransformer over the Prep member kind 13.
+from bindings.prep_scprep_pack import _i32_out, _copy_i32, _csr_matrix
+from providers.python.prep_sc_pointwise_public_door import sc_pointwise_public_fit, sc_pointwise_public_apply
+from core.prep_member import PREP_SC_LOG1P, PREP_SC_ASINH
 from bindings.prep_stateless_route_unpack import stateless_entries
 from bindings.prep_scprep_run import (
     SpInput, RowTotalFit, RowTotalApply, HvgDispersion, HvgV3Loess, HvgV3Select, ScaleApply,
-    RegressFit, RegressApply, rowtotal_fit_stage, rowtotal_apply_stage, log1p_stage, gene_blocks_begin,
+    RegressFit, RegressApply, rowtotal_fit_stage, rowtotal_apply_stage, gene_blocks_begin,
     rowtotal_fit_transform_stage, scale_apply_at,
     col_moments_stage, col_clipped_stage, hvg_dispersion_stage, hvg_v3_loess_stage, hvg_v3_select_stage, keep_stage, select_dense_stage,
     select_csr_stage, scale_apply_stage, regress_fit_stage, regress_apply_stage, SP_DEFAULT_BINS,
-    asinh_stage,
 )
+# Lane pyout-w5-L6 (wave 5b): `log1p_stage` / `asinh_stage` run in the Prep member (kind 13) now.
 from x_prep.sc_prep import SP_PRE_NONE, SP_PRE_EXPM1, SP_SEURAT, SP_CELL_RANGER, SP_SEURAT_V3
 from std.python._cpython import GILReleased
 from bindings.arena_scope_door import arena_scope_object, arena_scope_publish, arena_scope_word, arena_unpin_all
@@ -231,8 +236,8 @@ def _iword(ran: PythonObject, offset: Int) raises -> Int:
     return Int(_I32P(unsafe_from_address=_arena(ran))[offset])
 
 
-def _i32_out(count: Int, context: PythonObject) raises -> PythonObject:
-    return family_array(Python.tuple(count), "<i4", context["output_context"])
+# Lane pyout-w5-L6 (wave 5b): `_i32_out`, `_copy_i32` and `_csr_matrix` moved unchanged to
+# bindings/prep_scprep_pack.mojo (imported back): the pointwise pair's public adapter builds a CSR result with them.
 
 
 def _take_i32(ran: PythonObject, offset: Int, count: Int, context: PythonObject) raises -> PythonObject:
@@ -243,24 +248,6 @@ def _take_i32(ran: PythonObject, offset: Int, count: Int, context: PythonObject)
         unsafe_memcpy(dest=dest, src=_I32P(unsafe_from_address=_arena(ran)) + offset, count=count)
     _ = ran
     return result
-
-
-def _copy_i32(source: PythonObject, count: Int, context: PythonObject) raises -> PythonObject:
-    """A fresh int32 Array holding `count` words of the int32 vector `source` (a CSR result's structure is its
-    own, never the caller's arrays)."""
-    var result = _i32_out(count, context)
-    if count > 0:
-        var dest = _I32P(unsafe_from_address=Int(py=classical_address(result)))
-        unsafe_memcpy(dest=dest, src=_I32P(unsafe_from_address=Int(py=classical_address(source))), count=count)
-    _ = source
-    return result
-
-
-def _csr_matrix(cls: PythonObject, data: PythonObject, indices: PythonObject, indptr: PythonObject, n: Int,
-                d: Int) raises -> PythonObject:
-    """PACK of a CSR result: the caller's own sparse class built from the three finished buffers,
-    `cls((data, indices, indptr), shape=(n, d))`; nothing is imported and nothing is computed outside Mojo."""
-    return py_call(cls, Python.tuple(data, indices, indptr), shape=Python.tuple(n, d))
 
 
 def _csr_same_structure(x: _SpX, ran: PythonObject, values_at: Int, context: PythonObject) raises -> PythonObject:
@@ -427,14 +414,11 @@ def _log_base(fields: PythonObject, b: PythonObject) raises -> Tuple[Bool, Float
 
 
 def _log_transform(model: PythonObject, x: _SpX, entries: PythonObject, b: PythonObject, context: PythonObject) raises -> PythonObject:
+    # Lane pyout-w5-L6 (wave 5b): the base read and checked here per call, as before; the program is the Prep
+    # member's (kind 13) through the public adapter (providers/python/prep_sc_pointwise_public_door.mojo).
     var base = _log_base(py_fields(model), b)
-    var p = EncProg()
-    var xin = x.own(p)
-    var o = log1p_stage(p.prog, xin, base[1], base[0], _region(entries))
-    var ran = p.run(entries, context, model)
-    var result = _dense_or_csr(x, ran, o, context)
-    _ = p^
-    return result
+    return sc_pointwise_public_apply(model, PREP_SC_LOG1P, base[0], base[1], x.csr, x.n, x.d, x.nnz, x.values,
+                                     x.indptr, x.indices, x.data, x.cls, entries, False, context)
 
 
 # ---------------------------------------------------------------- ArcsinhTransformer (lane sc-cyto-1)
@@ -452,15 +436,12 @@ def _asinh_cofactor(fields: PythonObject, b: PythonObject) raises -> Float64:
 
 def _asinh_apply(model: PythonObject, x: _SpX, entries: PythonObject, inverse: Bool, b: PythonObject,
                  context: PythonObject) raises -> PythonObject:
-    """transform (asinh(x / cofactor)) or inverse_transform (sinh(x) * cofactor): one program of one stage."""
+    """transform (asinh(x / cofactor)) or inverse_transform (sinh(x) * cofactor): one program of one stage. Lane
+    pyout-w5-L6 (wave 5b): the cofactor read and checked here per call, as before; the program is the Prep member's
+    (kind 13) through the public adapter."""
     var cofactor = _asinh_cofactor(py_fields(model), b)
-    var p = EncProg()
-    var xin = x.own(p)
-    var o = asinh_stage(p.prog, xin, cofactor, inverse, _region(entries))
-    var ran = p.run(entries, context, model)
-    var result = _dense_or_csr(x, ran, o, context)
-    _ = p^
-    return result
+    return sc_pointwise_public_apply(model, PREP_SC_ASINH, False, cofactor, x.csr, x.n, x.d, x.nnz, x.values,
+                                     x.indptr, x.indices, x.data, x.cls, entries, inverse, context)
 
 
 # ---------------------------------------------------------------- the column statistics
@@ -1063,8 +1044,10 @@ def scprep_dispatch(model: PythonObject, kind: String, operation: String, args: 
             fit = _Fit(_hvg_fit(model, args, False, no_scope, mods, b, context), PythonObject(None), False)
         elif kind == "sc_log":
             var mode = _mode(context)
-            _ = _log_base(fields, b)
+            var base = _log_base(fields, b)
             var seen = _SpX(args[0], stateless_entries(model, mode, context), b, context)
+            # Lane pyout-w5-L6 (wave 5b): the Prep member (kind 13) records the width and holds the state.
+            sc_pointwise_public_fit(model, PREP_SC_LOG1P, base[0], base[1], seen.d, seen.entries, context)
             py_setitem(fields, "n_features_in_", seen.d)
             py_setitem(fields, "numeric_mode_", mode)
             fit = _Fit(seen^, PythonObject(None), False)
@@ -1076,8 +1059,10 @@ def scprep_dispatch(model: PythonObject, kind: String, operation: String, args: 
             # lane sc-cyto-1: after every older kind. Stateless like the log transform: the fit checks the
             # cofactor and records the width and the mode, and runs no program.
             var mode = _mode(context)
-            _ = _asinh_cofactor(fields, b)
+            var cofactor = _asinh_cofactor(fields, b)
             var seen = _SpX(args[0], stateless_entries(model, mode, context), b, context)
+            # Lane pyout-w5-L6 (wave 5b): the Prep member (kind 13) records the width and holds the state.
+            sc_pointwise_public_fit(model, PREP_SC_ASINH, False, cofactor, seen.d, seen.entries, context)
             py_setitem(fields, "n_features_in_", seen.d)
             py_setitem(fields, "numeric_mode_", mode)
             fit = _Fit(seen^, PythonObject(None), False)

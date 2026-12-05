@@ -160,6 +160,12 @@ shuffle 0 / 1 ([7..10] 0 for a fit), then the shared words at t = 11 (no
 grouping, no drops: only the given category lists). Transform: n_features_in_
 x T columns, float32. Its FIT is two calls (PREP_TARGET_CATEGORIES,
 PREP_TARGET_RUN).
+MEMBER_OP_NEW parameters, Log1pTransformer / ArcsinhTransformer (Float64
+words, 5; lane pyout-w5-L6): [0] kind 13, [1] 0 log1p / 1 asinh, [2] log1p
+has a base 0 / 1, [3] the base (log1p) or the cofactor (asinh), [4] R3 work
+region 0 / 1. FIT records the width; TRANSFORM (and asinh's
+INVERSE_TRANSFORM) of dense X or, under MEMBER_X_CSR, a CSR's stored values
+(the note at `_apply_sc_pointwise`); state: SCALARS [n_features_in_] only.
 
 MaxAbsScaler's direct fit (`maxabs_fit_direct`, x_prep/fastmaxabs.mojo, the
 measured PREP3_MAXABS route of the public door; lane pyout-w4-L6) is a member
@@ -293,6 +299,7 @@ from bindings.prep_encode_target_run import (
     TargetFit, TargetApply, target_fit_stage, target_transform_stage, TE_FOLDS_NONE, TE_FOLDS_STAGED, TE_FOLDS_GIVEN,
 )
 from bindings.prep_encode_select_run import score_integral_stage
+from bindings.prep_scprep_run import SpInput, log1p_stage, asinh_stage
 from bindings.prep_encode_ordinal_run import (
     OrdinalApply, OrdinalInverse, ordinal_transform_stage, ordinal_inverse_stage, ordinal_cards_clash,
     ordinal_auto_refusal, ord_number_text,
@@ -309,7 +316,7 @@ from core.member_abi import (
     MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_BLOCK_NOTICES,
-    MEMBER_CAN_NOTICES, MEMBER_GIL_DOOR, MEMBER_DST_ARENA, MEMBER_DST_F_ORDER,
+    MEMBER_CAN_NOTICES, MEMBER_GIL_DOOR, MEMBER_DST_ARENA, MEMBER_DST_F_ORDER, MEMBER_X_CSR,
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_families import MEMBER_FAMILY_PREP
@@ -424,6 +431,12 @@ comptime PREP_TARGET_CALL_WORDS = 7
 #   block's word (apply). The state is then fitted: the encodings and the statistics of the full data.
 comptime PREP_TARGET_CATEGORIES = PREP_KBINS_WIDTHS_GIVEN
 comptime PREP_TARGET_RUN = PREP_ENC_CODES_GIVEN
+#: Log1pTransformer / ArcsinhTransformer (lane pyout-w5-L6, wave 5b; the count-data door's `_log_transform` /
+#: `_asinh_apply`, bindings/prep_scprep_native_door.mojo): one stage over the dense words or a CSR's stored values.
+comptime PREP_KIND_SC_POINTWISE = 13
+comptime PREP_SC_POINTWISE_PARAM_COUNT = 5
+comptime PREP_SC_LOG1P = 0
+comptime PREP_SC_ASINH = 1
 
 comptime PREP_BLOCK_CENTER = MEMBER_BLOCK_FAMILY
 comptime PREP_BLOCK_SCALE = MEMBER_BLOCK_FAMILY + 1
@@ -1041,6 +1054,8 @@ def _kind_name(kind: Int) -> String:
         return String("OneHotEncoder")
     if kind == PREP_KIND_TARGET:
         return String("TargetEncoder")
+    if kind == PREP_KIND_SC_POINTWISE:
+        return String("Log1pTransformer or ArcsinhTransformer")
     return String("RobustScaler")
 
 
@@ -1091,6 +1106,10 @@ def _categorical(kind: Int) -> Bool:
 
 
 def _name(slot: _Slot) -> String:
+    if slot[].kind() == PREP_KIND_SC_POINTWISE:
+        # kind 13 serves two classes, told apart by its operation word
+        return String("ArcsinhTransformer") if slot[].words[1] == Float64(PREP_SC_ASINH) else String(
+            "Log1pTransformer")
     return _kind_name(slot[].kind())
 
 
@@ -3672,6 +3691,99 @@ def _transform_target(slot: _Slot, call: _Call) raises:
     _ = arena^
 
 
+# ---------------------------------------------------------------- Log1pTransformer / ArcsinhTransformer (kind 13)
+# The count-data door's stateless pair (lane pyout-w5-L6): the fit records X's width (no program, as the door's);
+# transform (and ArcsinhTransformer's inverse) is the door's one stage (`log1p_stage` / `asinh_stage`,
+# bindings/prep_scprep_run.mojo) over dense X (owner 0, the caller's view) or a CSR X's stored values: under
+# MEMBER_X_CSR `call.x.data` is the address of four Int words [indptr, indices, data, nnz] (the leading words of
+# core/tsvd_csr_api.mojo's request block; this kind writes none back) and `call.x.rows` x `call.x.cols` the shape;
+# the three buffers are owners 1..3, as the door's `_SpX.own` recorded them. The parameter words are the caller's
+# current ones when it passes the kind's five (the door read `base` / `cofactor` per call), else the state's.
+def prep_sc_pointwise_dst_words(n: Int, d: Int, csr: Bool, nnz: Int, op: Int, has_base: Bool,
+    route_flags: Int) -> Int:
+    """The arena of the door's one-stage program (`sp_input`, the parameter word, the output; a large output past
+    the host words in the image's output region): pure arithmetic over the builder's allocations; 0 past the Int32
+    bound."""
+    var host = (n + 1 + nnz + nnz) if csr else n * d
+    if op == PREP_SC_ASINH or has_base:
+        host += 1
+    var count = nnz if csr else n * d
+    var region = count >= OUT_MIN_WORDS and (route_flags & PREP_ROUTE_OUT) != 0
+    var words = host + count
+    if words > _INT32_BOUND:
+        return 0
+    _ = region  # the output takes the same words whether in the host arena or the region after it
+    return words
+
+
+def _fit_sc_pointwise(slot: _Slot, call: _Call) raises:
+    # The door's fit: X's width (the parameter check and X's admission are the caller's UNPACK); no program.
+    var estimator = _name(slot)
+    _whole(call, estimator)
+    if call[].weights.rows > 0 or call[].fit_output != 0:
+        raise Error("member ABI: a " + estimator + " member's FIT takes X only (its transform follows)")
+    slot[].clear()
+    slot[].features = call[].x.cols
+    slot[].scalars = [Float64(call[].x.cols)]
+    slot[].fitted = True
+
+
+def _apply_sc_pointwise(slot: _Slot, call: _Call, inverse: Bool) raises:
+    """The door's `_log_transform` / `_asinh_apply` (`inverse`: sinh(x) * cofactor), in the caller's arena under
+    MEMBER_DST_ARENA (no copy; `call.value` the output's word), else into dst (dense: n x d; CSR: 1 x nnz)."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+    _whole(call, estimator)
+    _dense(call[].dst, "the output buffer", estimator)
+    var csr = (call[].flags & MEMBER_X_CSR) != 0
+    var d = slot[].features
+    if call[].x.cols != d:
+        raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator
+                    + " was fitted with " + String(d))
+    var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
+    if call[].params != 0 and call[].param_count == PREP_SC_POINTWISE_PARAM_COUNT:
+        var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+        if given_words[0] == Float64(PREP_KIND_SC_POINTWISE):
+            w = given_words
+    var op = Int(w[1])
+    if inverse and op != PREP_SC_ASINH:
+        member_unsupported(estimator, MEMBER_OP_INVERSE_TRANSFORM)
+    var n = _rows(call)
+    var seconds = List[Int]()
+    var x = SpInput(n, d, False, 0, -1, -1, -1, 0)
+    if csr:
+        if call[].row_index.rows > 0:
+            raise Error("member ABI: a CSR X is read whole (no row index)")
+        var block = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
+        n = call[].x.rows
+        x = SpInput(n, d, True, -1, 1, 2, 3, block[3])
+        seconds = [block[0], block[1], block[2]]
+    else:
+        _dense(call[].x, "X", estimator)
+    var count = x.nnz if csr else n * d
+    var given = (call[].flags & MEMBER_DST_ARENA) != 0
+    if not given and (call[].dst.rows * call[].dst.cols != count):
+        raise Error("ValueError: the output buffer holds " + String(count) + " values")
+    if count == 0:
+        return
+    var prog = EncProgram(slot[].words[4] != 0.0)
+    var region = (call[].route.flags & PREP_ROUTE_OUT) != 0
+    var o = (asinh_stage(prog, x, w[3], inverse, region) if op == PREP_SC_ASINH
+             else log1p_stage(prog, x, w[3], w[2] != 0.0, region))
+    var at = _enc_arena_at(call, prog, given, estimator)
+    var host_words = _enc_arena_words(prog, call[].route.flags)
+    var output = call[].dst.data if at == 0 else at + 4 * host_words
+    var arena = _enc_run(call, prog, seconds, output, True, at)
+    _ = len(prog.consts_f)  # the program's own input words live past the run
+    if given:
+        call[].value = Float64(host_words if prog.out_words > 0 else o)
+    elif prog.out_words == 0:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + o, count=count)
+    _ = arena^
+
+
 def _block_view(slot: _Slot, block: Int) raises -> MemberMatrix:
     if block == PREP_BLOCK_CENTER:
         return MemberMatrix(Int(slot[].center.unsafe_ptr()), 1, len(slot[].center))
@@ -3953,6 +4065,8 @@ def _new_count(kind: Int) raises -> Int:
         return PREP_ONEHOT_PARAM_COUNT
     if kind == PREP_KIND_TARGET:
         return PREP_TARGET_PARAM_COUNT
+    if kind == PREP_KIND_SC_POINTWISE:
+        return PREP_SC_POINTWISE_PARAM_COUNT
     raise Error("member ABI: unknown or unpublished Prep member kind")
 
 
@@ -4043,6 +4157,14 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             # target builders over local words (EncProgram), its RUN `_enc_run`, the transport the door's
             # `EncProg.run_caps` ran inside its GIL release; its transform writes nothing in the state.
             mask |= MEMBER_CAN_TEST_ROWS | MEMBER_GIL_DOOR
+        if held[].kind() == PREP_KIND_SC_POINTWISE:
+            # Log1pTransformer / ArcsinhTransformer (lane pyout-w5-L6; their public door runs this member): the
+            # same three facts (the stage builders over local words, `_enc_run`, the transport the count-data
+            # door's `EncProg.run` ran inside its GIL release; the transform writes nothing in the state).
+            # ArcsinhTransformer inverts.
+            mask |= MEMBER_GIL_DOOR
+            if held[].words[1] == Float64(PREP_SC_ASINH):
+                mask |= MEMBER_CAN_INVERSE_TRANSFORM
         return mask
     if operation == MEMBER_OP_NEW:
         if call[].param_count < 1 or not call[].params:
@@ -4080,6 +4202,8 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
                         + "CAT_FIT_PACK_* route")
         if kind == PREP_KIND_TARGET and (source[PREP_ENC_TAIL_TARGET] != 0.0 or source[PREP_ENC_TAIL_TARGET + 5] != 0.0):
             raise Error("member ABI: a TargetEncoder member has no infrequent grouping and no drop entries")
+        if kind == PREP_KIND_SC_POINTWISE and source[1] != Float64(PREP_SC_LOG1P) and source[1] != Float64(PREP_SC_ASINH):
+            raise Error("member ABI: a count-data pointwise member's operation is log1p (0) or asinh (1)")
         # lane w3-fix-c (2026-11-23): a packed route needs ops 157-161 (x_prep/cat_cls2.mojo CAT_PACK_OPS);
         # an image without them refuses the word here instead of running an empty unit.
         comptime if not CAT_PACK_OPS:
@@ -4124,6 +4248,8 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             _fit_encoder(slot, call)
         elif kind == PREP_KIND_TARGET:
             _fit_target(slot, call)
+        elif kind == PREP_KIND_SC_POINTWISE:
+            _fit_sc_pointwise(slot, call)
         else:
             _fit_robust(slot, call)
     elif operation == MEMBER_OP_TRANSFORM:
@@ -4149,6 +4275,8 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             _transform_onehot(slot, call, 0)
         elif kind == PREP_KIND_TARGET:
             _transform_target(slot, call)
+        elif kind == PREP_KIND_SC_POINTWISE:
+            _apply_sc_pointwise(slot, call, False)
         else:
             _transform_robust(slot, call)
     elif operation == MEMBER_OP_INVERSE_TRANSFORM and kind == PREP_KIND_QUANTILE:
@@ -4161,6 +4289,8 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
         _inverse_ordinal(slot, call)
     elif operation == MEMBER_OP_INVERSE_TRANSFORM and kind == PREP_KIND_ONEHOT:
         _inverse_onehot(slot, call)
+    elif operation == MEMBER_OP_INVERSE_TRANSFORM and kind == PREP_KIND_SC_POINTWISE:
+        _apply_sc_pointwise(slot, call, True)
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
     elif operation == MEMBER_OP_IMPORT:
