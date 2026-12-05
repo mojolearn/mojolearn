@@ -194,7 +194,8 @@ from core.native_archive_writer import native_archive_holtwinters_members, nativ
 from core.native_archive_writer import native_archive_hdbscan_members, native_archive_gbdt_members
 from core.native_archive_writer import native_archive_kmeans_members, native_archive_agglomerative_members
 from core.native_archive_writer import native_archive_knn_members, native_archive_arima_members, native_archive_umap_members
-from core.native_archive_writer import native_archive_svc_members
+from core.native_archive_writer import native_archive_svc_members, native_archive_iforest_members
+from core.native_archive_writer import native_archive_gpr_members, native_archive_gpc_members
 
 
 # ---- from bindings/cholesky_archive_native_unpack.mojo (inlined: its one importer is this file) ----
@@ -1587,6 +1588,12 @@ def _typed_write(word: String, path: PythonObject, names: List[String], values: 
                 else:
                     ties.append(ints[i])
             members = native_archive_svc_members(admitted^, name, fast, labels, hyper, meta, coef0, ties)
+        elif word == "iforest":
+            members = native_archive_iforest_members(admitted^, name, fast, ints, reals)
+        elif word == "gpr":
+            members = native_archive_gpr_members(admitted^, name, fast, ints, reals)
+        elif word == "gpc":
+            members = native_archive_gpc_members(admitted^, fast, ints)
         elif word == "empty":
             # An ARIMA instance holding no n_exog_: neither of its schema's branches wrote a member.
             members = admitted^
@@ -2387,9 +2394,131 @@ def _typed_save_svc(fields: PythonObject, path: PythonObject, name: String, cont
     return _typed_write("svc", path, names, values, name, fast, ints, reals, context)
 
 
+def _typed_save_iforest(model: PythonObject, admitted: PythonObject, path: PythonObject, name: String,
+                        context: PythonObject) raises -> PythonObject:
+    """IsolationForest (python/mojolearn/_iforest_impl.py): iforest_fitted,
+    head, the fitted forest (`iforest_export_forest`: the held state's
+    EXPORT blocks, as before), ints, reals. The fields are read from the
+    interpreter's shallow copy, taken before the export as it was."""
+    var fields = py_call(builtin_types()[].t_dict, admitted)
+    if not _schema_has(fields, PythonObject("_x")) and not _schema_has(fields, PythonObject("_if_forest")):
+        _schema_fail(PythonObject("RuntimeError"), PythonObject("this estimator is not fitted yet"), name)
+    var fast = _typed_mode(fields, context)
+    var forest = iforest_export_forest(model, context["host_archive_context"]["iforest_trees_context"])
+    var ints = List[Int]()
+    var int_fields: List[String] = ["_n_estimators", "_max_samples_mode", "_max_samples_int", "_max_depth",
+                                    "_max_features_mode", "_max_features_int"]
+    for i in range(len(int_fields)):  # driver-loop: over the format's fixed knob words
+        ints.append(_typed_int(fields, int_fields[i], name, context))
+    ints.append(1 if _typed_bool(fields, "_bootstrap", name, context) else 0)
+    ints.append(_typed_int(fields, "_seed", name, context))
+    ints.append(1 if _typed_bool(fields, "_contamination_auto", name, context) else 0)
+    ints.append(_typed_int(fields, "n_features_in_", name, context))
+    ints.append(_typed_int(fields, "max_samples_", name, context))
+    var reals = List[Float64]()
+    reals.append(_typed_float(fields, "_max_samples_frac", name, context))
+    reals.append(_typed_float(fields, "_max_features_frac", name, context))
+    reals.append(_typed_float(fields, "_contamination", name, context))
+    reals.append(_typed_float(fields, "offset_", name, context))
+    # forest = (tree_offsets, node_feature, node_threshold, node_left, node_right)
+    var names: List[String] = ["node_feature", "node_left", "node_right", "node_threshold", "tree_offsets"]
+    var values: List[PythonObject] = [forest[1], forest[3], forest[4], forest[2], forest[0]]
+    return _typed_write("iforest", path, names, values, name, fast, ints, reals, context)
+
+
+def _typed_float_or(fields: PythonObject, field: String, default: Float64, name: String,
+                    context: PythonObject) raises -> Float64:
+    """A `("float_or", field, default)` item (`_schema_real`)."""
+    if not _schema_has(fields, PythonObject(field)):
+        return default
+    return _typed_float(fields, field, name, context)
+
+
+def _typed_save_gpr(admitted: PythonObject, steps: PythonObject, path: PythonObject, name: String,
+                    context: PythonObject) raises -> PythonObject:
+    """GaussianProcessRegressor (python/mojolearn/_gp_impl.py): the GP state
+    admission (`_schema_gp_state`), fitted(alpha_), the kernel step (its node
+    table read from registered step 1; `_schema_kernel` packs its four
+    members, unchanged), head, X_train, L (flat), alpha, ints, reals; on the
+    interpreter's shallow copy, as before."""
+    var kernel_step = _typed_step(steps, 1, "kernel")
+    var fields = py_call(builtin_types()[].t_dict, admitted)
+    _schema_gp_state(fields, steps, context)
+    _typed_fitted(fields, "alpha_", name)
+    var nodes = Python.dict()
+    _schema_kernel(fields, kernel_step, nodes, name, context)
+    var fast = _typed_mode(fields, context)
+    var x_train = _typed_field(fields, "X_train_", name)
+    var factor = _typed_flat(fields, "L_", name, context)
+    var alpha = _typed_field(fields, "alpha_", name)
+    var ints = List[Int]()
+    ints.append(_typed_int(fields, "n_features_in_", name, context))
+    ints.append(_typed_int(fields, "info_", name, context))
+    if not _schema_has(fields, PythonObject("normalize_y_")):
+        ints.append(0)
+    else:
+        ints.append(1 if _typed_bool(fields, "normalize_y_", name, context) else 0)
+    ints.append(_schema_whole(fields, Python.tuple("kernel_ls", kernel_step[1], kernel_step[2]), name, context))
+    var reals = List[Float64]()
+    reals.append(_typed_float(fields, "_alpha", name, context))
+    reals.append(_typed_float_or(fields, "_y_train_mean", 0.0, name, context))
+    reals.append(_typed_float_or(fields, "_y_train_std", 1.0, name, context))
+    reals.append(_typed_float(fields, "log_marginal_likelihood_value_", name, context))
+    var names: List[String] = ["L", "X_train", "alpha", "kinds", "ls", "ls_len", "params"]
+    var values: List[PythonObject] = [factor, x_train, alpha, nodes[kernel_step[4]], nodes[kernel_step[7]],
+                                      nodes[kernel_step[6]], nodes[kernel_step[5]]]
+    return _typed_write("gpr", path, names, values, name, fast, ints, reals, context)
+
+
+def _typed_save_gpc(admitted: PythonObject, steps: PythonObject, path: PythonObject, name: String,
+                    context: PythonObject) raises -> PythonObject:
+    """GaussianProcessClassifier (python/mojolearn/_gpc_impl.py): the GP state
+    admission, then registered steps 0 (fitted), 3 (mode, its prefix), 4
+    (kernel), 5 (class_table), 6 (x), 7 (meta: its items evaluated by
+    `_schema_whole`), 8-11 (`stack`) and 12-14 (`each`), each by the
+    interpreter's own helper, on its shallow copy, in that order."""
+    var fitted = _typed_step(steps, 0, "need")
+    var mode_step = _typed_step(steps, 3, "mode")
+    var kernel_step = _typed_step(steps, 4, "kernel")
+    var table_step = _typed_step(steps, 5, "class_table")
+    var x_step = _typed_step(steps, 6, "array")
+    var meta_step = _typed_step(steps, 7, "i8")
+    var fields = py_call(builtin_types()[].t_dict, admitted)
+    _schema_gp_state(fields, steps, context)
+    if not _schema_has(fields, fitted[1]):
+        _schema_fail(fitted[2], fitted[3], name)
+    var fast = String(py=_schema_mode(fields, mode_step[2], context)) == "fast"
+    var nodes = Python.dict()
+    _schema_kernel(fields, kernel_step, nodes, name, context)
+    var classes = _schema_class_table(_schema_value(fields, table_step[2], name), table_step[3], table_step[4], context)
+    var x = _schema_value(fields, x_step[2], name)
+    var ints = List[Int]()
+    var items = meta_step[2]
+    for i in range(len(items)):  # driver-loop: over the fixed items of one saved metadata vector
+        ints.append(_schema_whole(fields, items[i], name, context))
+    var stacked = List[PythonObject]()
+    for k in range(8, 12):  # driver-loop: over the format's four stacked per-class members (y, L, pi, wsr)
+        stacked.append(_schema_stack(fields, _typed_step(steps, k, "stack"), name, context))
+    var each = List[PythonObject]()
+    for k in range(12, 15):  # driver-loop: over the format's three per-class vectors (lml, n_iter, nb)
+        each.append(_schema_each(fields, _typed_step(steps, k, "each"), name, context))
+    var names: List[String] = ["L", "classes", "kinds", "kparams", "lml", "ls", "ls_len", "n_iter", "nb", "pi", "wsr",
+                               "x", "y"]
+    var values: List[PythonObject] = [stacked[1], classes, nodes[kernel_step[4]], nodes[kernel_step[5]], each[0],
+                                      nodes[kernel_step[7]], nodes[kernel_step[6]], each[1], each[2], stacked[2],
+                                      stacked[3], x, stacked[0]]
+    return _typed_write("gpc", path, names, values, name, fast, ints, List[Float64](), context)
+
+
 def _typed_save(word: String, model: PythonObject, fields: PythonObject, steps: PythonObject, path: PythonObject,
                 name: String, context: PythonObject) raises -> PythonObject:
     """The core writer the class registered (`native=` word)."""
+    if word == "iforest":
+        return _typed_save_iforest(model, fields, path, name, context)
+    if word == "gpr":
+        return _typed_save_gpr(fields, steps, path, name, context)
+    if word == "gpc":
+        return _typed_save_gpc(fields, steps, path, name, context)
     if word == "svc":
         return _typed_save_svc(fields, path, name, context)
     if word == "arima":

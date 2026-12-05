@@ -939,7 +939,7 @@ _native_archive_bridge.register(GaussianProcessRegressor, _GP_FORMAT, (
                     ("bool_or", "normalize_y_", False), ("kernel_ls", "kernel_", _KERNEL_NODES))),
     ("f8", "reals", (("float", "_alpha"), ("float_or", "_y_train_mean", 0.0),
                      ("float_or", "_y_train_std", 1.0), ("float", "log_marginal_likelihood_value_"))),
-), host_archive_gp_saved_kernel=_SavedKernel)
+), native="gpr", host_archive_gp_saved_kernel=_SavedKernel)  # core `native_archive_gpr_members`
 
 
 # The fixed tables the native owner reads (bindings/gp_common_native_unpack.mojo):

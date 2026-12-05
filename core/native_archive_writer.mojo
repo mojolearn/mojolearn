@@ -432,6 +432,47 @@ def native_archive_svc_members(var admitted: List[NativeArchiveMember], estimato
     return admitted^
 
 
+def native_archive_iforest_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
+                                   ints: List[Int], reals: List[Float64]) -> List[NativeArchiveMember]:
+    """IsolationForest save (`mojolearn-iforest-2`; read by
+    native_archive_public_iforest_plan / native_archive_iforest_plan).
+    `admitted` in name order: node_feature, node_left, node_right,
+    node_threshold, tree_offsets (the fitted forest's five blocks). Typed:
+    head, ints <i8 (eleven knob words), reals <f8 [max_samples_frac,
+    max_features_frac, contamination, offset_]."""
+    archive_head_named(admitted, "mojolearn-iforest-2", estimator, fast)
+    archive_add_named(admitted, archive_i64_words("ints", ints))
+    archive_add_named(admitted, archive_f64_words("reals", reals))
+    return admitted^
+
+
+def native_archive_gpr_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
+                               ints: List[Int], reals: List[Float64]) -> List[NativeArchiveMember]:
+    """GaussianProcessRegressor save (`mojolearn-gp-1`; read by
+    native_archive_gpr_plan). `admitted` in name order: L (flat), X_train,
+    alpha, kinds, ls, ls_len, params (the kernel's four node members). Typed:
+    head, ints <i8 [n_features_in_, info_, normalize_y_, length-scale count],
+    reals <f8 [_alpha, _y_train_mean, _y_train_std, log marginal likelihood]."""
+    archive_head_named(admitted, "mojolearn-gp-1", estimator, fast)
+    archive_add_named(admitted, archive_i64_words("ints", ints))
+    archive_add_named(admitted, archive_f64_words("reals", reals))
+    return admitted^
+
+
+def native_archive_gpc_members(var admitted: List[NativeArchiveMember], fast: Bool,
+                               meta: List[Int]) -> List[NativeArchiveMember]:
+    """GaussianProcessClassifier save (`mojolearn.gpc.v1`; read by
+    native_archive_gpc_plan / native_archive_gpc_tail). `admitted` in name
+    order: L, classes, kinds, kparams, lml, ls, ls_len, n_iter, nb, pi, wsr,
+    x, y (the kernel's node members, the class table, the stacked per-class
+    fits). Typed: format, estimator (the constant class name the format
+    names), numeric_mode, meta <i8 [n_train, n_features, n_estimators,
+    max_iter_predict, length-scale count, n_classes]."""
+    archive_head_named(admitted, "mojolearn.gpc.v1", "GaussianProcessClassifier", fast)
+    archive_add_named(admitted, archive_i64_words("meta", meta))
+    return admitted^
+
+
 comptime ARCHIVE_KDE_FORMAT = "mojolearn-kde-1"
 comptime ARCHIVE_DBSCAN_FORMAT = "mojolearn-dbscan-1"
 comptime ARCHIVE_GMM_FORMAT = "mojolearn-gmm-1"
