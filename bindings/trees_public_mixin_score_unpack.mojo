@@ -7,7 +7,6 @@
 # Python between the prediction and the metric. The metric kernels and their
 # order are the ones the mixins called, so the score keeps its bits.
 from std.python import Python, PythonObject
-from std.python._cpython import GILReleased
 from bindings.base_helpers_key_unpack import base_helpers_key
 from bindings.image_identity_entry_unpack import image_identity_entry_mode
 from bindings.labels_descriptor_boundary_door import labels_scope
@@ -19,8 +18,7 @@ from bindings.trees_public_inputs_door import (
     trees_table, trees_entry,
     trees_address, trees_cast, trees_decode_labels,
 )
-from bindings.metrics_r2_key_unpack import metrics_r2_key_entry
-from core.metrics_entry_table import metrics_accuracy_run
+from bindings.metrics_r2_key_unpack import metrics_r2_key_entry, metrics_accuracy_two_phase
 from bindings.admitted_input_unpack import admit_f32, admitted_vector
 from core.host_finite_scan import host_all_finite_f32
 # TOMBSTONE: trees_f32 / trees_all_finite / trees_vector uses (the trees admission aliases) deleted 2026-11-09 by lane a1b-doors-opt-in-trees-linear; code recoverable at f59d913b0b.
@@ -127,13 +125,13 @@ def gbdt_adapter_score(model: PythonObject, args: PythonObject, context: PythonO
             var w = trees_sample_weight_f32(sample_weight, n, "accuracy_score", context)
             var wa = w.address
             var entry = metrics_r2_key_entry(py_item(metrics, nk[].k_metrics_r2_key))
-            with GILReleased(Python()):
-                value = metrics_accuracy_run(entry, True, truth, pred, wa, n)
+            # Two phases (w7 round 3 R3-FUN / R3-TREE): the device image copies the caller's weights with the GIL
+            # HELD (as the by-name export did, 347cf8b3b9), the fraction released on that copy.
+            value = metrics_accuracy_two_phase(entry, True, truth, pred, wa, n)
             _ = w^  # keep the weights alive through the native call above
         else:
             var entry = metrics_r2_key_entry(py_item(metrics, nk[].k_metrics_r2_key))
-            with GILReleased(Python()):
-                value = metrics_accuracy_run(entry, False, truth, pred, 0, n)
+            value = metrics_accuracy_two_phase(entry, False, truth, pred, 0, n)
         _ = encoded  # keep the label codes alive through the native call above
         _ = yp
         return PythonObject(value)
