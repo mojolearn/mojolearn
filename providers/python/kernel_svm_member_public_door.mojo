@@ -70,7 +70,7 @@ from bindings.member_class_weight_unpack import member_cw_fill_plan, member_cw_k
 from bindings.member_held_owner_unpack import MemberHeldOwner
 from bindings.member_held_view_door import (
     MemberHeldView, member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
-    member_held_object_view,
+    member_held_object_view, member_held_object_extra,
 )
 from bindings.member_view_array_pack import member_view_native_array
 from bindings.p3nc_fitted_freeze_unpack import fitted_freeze_any
@@ -265,9 +265,8 @@ def _ksvm_key(fields: PythonObject, classifier: Bool, precomputed: Bool, mut key
                 words.append(Float64(Int(py=py_item(pair, nk[].k_i))))
                 words.append(Float64(Int(py=py_item(pair, nk[].k_j))))
         words.append(svc_float(py_get(fields, nk[].k__gamma)))
-        if classifier:
-            var ab = py_get(fields, nk[].k__prob_ab)
-            words.append(Float64(0.0) if ab is None else Float64(Int(ab._obj_ptr)))
+        # (wave 6 lane ANC: `_prob_ab`'s identity is no longer a word every query compares: only predict_proba /
+        # predict_log_proba read it, so it is the owner's extra key, compared by them alone (`_ksvm_lookup`).)
         if precomputed:
             # The fingerprint rows: the owner pins them (case (b) of THE OBJECT FORM), None for 'precomputed'.
             var fp_rows = py_get(fields, PythonObject("_fp_kernel_rows"))
@@ -277,18 +276,34 @@ def _ksvm_key(fields: PythonObject, classifier: Bool, precomputed: Bool, mut key
         words = List[Float64]()
 
 
+#: The extra key of an SVC state that holds no sigmoid block (wave 6 lane ANC): an address no field reads as
+#: (`_address` gives -1 or a data address) and identity 0, so a probability query never hits it.
+comptime _PROB_UNHELD = -2
+
+
 def _ksvm_key_keep(owner: PythonObject, fields: PythonObject, classifier: Bool, precomputed: Bool,
-                   pins: PythonObject) raises:
+                   pins: PythonObject, prob_held: Bool) raises:
     """STEP 2 of THE OBJECT FORM, once the fitted fields are published (fit or
     import, never per query): the key of the fields as published (each
     published array is a `member_view_native_array` Array, the root of its
     base chain, or a fresh empty Array; the fingerprint rows and `_prob_ab`
     are pinned), its scalar words, and `pins` (the route's at entry 0;
-    `_prob_ab` and the fingerprint rows the key names by identity)."""
+    `_prob_ab` and the fingerprint rows the key names by identity). An SVC
+    owner's EXTRA key 0 (wave 6 lane ANC): `_prob_ab` (address -1, its
+    identity) when the state holds its sigmoid block (`prob_held`), else
+    (`_PROB_UNHELD`, 0); compared by the probability queries only."""
     var keys = List[Int]()
     var words = List[Float64]()
     _ksvm_key(fields, classifier, precomputed, keys, words)
-    member_held_view_identify(owner, keys, List[Int]())
+    var extras = List[Int](capacity=2)
+    if classifier:
+        if prob_held:
+            var nk = svm_keys()
+            member_held_key(extras, py_get(fields, nk[].k__prob_ab), -1)
+        else:
+            extras.append(_PROB_UNHELD)
+            extras.append(0)
+    member_held_view_identify(owner, keys, extras)
     var native = owner.downcast_value_ptr[MemberHeldOwner]()
     native[].words = words^
     native[].pins = pins
@@ -387,8 +402,13 @@ def _ksvm_pack(model: PythonObject, fields: PythonObject, context: PythonObject,
     # Every view is writable here, as the old PACK's fresh arrays were: the arrays the old resident lease froze
     # are made read-only by the query that opens the state's device lease (`_ksvm_freeze`), as the old lease did.
     var multi = classifier and k > 2
+    # wave 6 lane ANC: an import of a kernel other than 'precomputed' may hold no support indices (one it could
+    # not admit; none is read by such a state's queries): the member exports them empty, and the fields keep them.
+    var support_held = support.rows > 0 or total == 0
     # Every public array is built before the first field is written (the old PACK's rule).
-    var support_a = _view(owner, support.data, total, 0, "<i4", False, context)
+    var support_a = PythonObject(None)
+    if support_held:
+        support_a = _view(owner, support.data, total, 0, "<i4", False, context)
     var vectors_a = PythonObject(None)
     if not finger:
         vectors_a = _view2(owner, vectors.data, total, cols, "<f4", False, context)
@@ -401,10 +421,14 @@ def _ksvm_pack(model: PythonObject, fields: PythonObject, context: PythonObject,
             var d = parts[3 * q]
             var v = parts[3 * q + 1]
             var u = parts[3 * q + 2]
+            # (wave 6 lane ANC: a pair support the import could not hold exports empty: None, not re-pointed)
+            var u_view = PythonObject(None)
+            if u.rows > 0 or n_sv == 0:
+                u_view = _view(owner, u.data, n_sv, 0, "<i4", False, context)
             _ = py_call(pair_arrays.append, Python.tuple(
                 _view2(owner, d.data, 1, n_sv, "<f4", False, context),
                 _view2(owner, v.data, n_sv, v.cols, "<f4", False, context),
-                _view(owner, u.data, n_sv, 0, "<i4", False, context)))
+                u_view))
     if not fit:
         # THE IMPORT: re-point the array fields to the new state's views (the L1 recipe).
         if multi:
@@ -413,23 +437,27 @@ def _ksvm_pack(model: PythonObject, fields: PythonObject, context: PythonObject,
                 var pair = pairs[q]
                 py_setitem(pair, nk[].k_dual, pair_arrays[q][0])
                 py_setitem(pair, nk[].k_sv, pair_arrays[q][1])
-                py_setitem(pair, nk[].k_support, pair_arrays[q][2])
+                if pair_arrays[q][2] is not None:
+                    py_setitem(pair, nk[].k_support, pair_arrays[q][2])
             if intercept.cols != machines:
                 # wave 6 lane ANB: the public miss imported none of the six top-level blocks (one of those fields,
                 # which no query reads, could not be admitted: member_kernel_svm_boundary_door.mojo `top`), so
                 # the state holds none of them and none is re-pointed: the fields stay as the model has them.
                 _ksvm_key_keep(owner, fields, classifier, precomputed, Python.tuple(route_pins, fp_owner,
-                                                                                    py_get(fields, nk[].k__prob_ab)))
+                                                                                    py_get(fields, nk[].k__prob_ab)),
+                               probability)
                 return owner
             py_setitem(fields, nk[].k_n_support_, _view(owner, n_support.data, k, 0, "<i4", False, context))
             py_setitem(fields, nk[].k_n_iter_, _view(owner, n_iter.data, machines, 0, "<i4", False, context))
         py_setitem(fields, nk[].k_intercept_, intercept_a)
-        py_setitem(fields, nk[].k_support_, support_a)
+        if support_held:
+            py_setitem(fields, nk[].k_support_, support_a)
         if not finger:
             py_setitem(fields, nk[].k_support_vectors_, vectors_a)
         py_setitem(fields, nk[].k_dual_coef_, dual_a)
         _ksvm_key_keep(owner, fields, classifier, precomputed, Python.tuple(route_pins, fp_owner,
-                                                                            py_get(fields, nk[].k__prob_ab)))
+                                                                            py_get(fields, nk[].k__prob_ab)),
+                       probability)
         return owner
     var prob_ab = Python.list()
     var prob_a = PythonObject(None)
@@ -512,12 +540,13 @@ def _ksvm_pack(model: PythonObject, fields: PythonObject, context: PythonObject,
             _ = family_call(fields.pop, PythonObject("_prob_ab"), PythonObject(None))
     svm_fp_publish(fields, fp, context)  # lane chem-graph-3: one compare, one dictionary read per fit
     _ksvm_key_keep(owner, fields, classifier, precomputed, Python.tuple(route_pins, fp_owner,
-                                                                        py_get(fields, nk[].k__prob_ab)))
+                                                                        py_get(fields, nk[].k__prob_ab)),
+                   probability)
     return owner
 
 
 def _ksvm_lookup(model: PythonObject, fields: PythonObject, binding: PythonObject, kind: Int, precomputed: Bool,
-    fp: Bool, context: PythonObject, mut route_pins: PythonObject) raises -> MemberHeldView:
+    fp: Bool, context: PythonObject, mut route_pins: PythonObject, proba: Bool = False) raises -> MemberHeldView:
     """UNPACK of THE VIEW HOLD, first half (no refusal of a field here): the
     held state while the fields the old queries read are still its own (THE
     HOLD KEY: one record read and its compares). On a miss (unpickle, load,
@@ -530,19 +559,30 @@ def _ksvm_lookup(model: PythonObject, fields: PythonObject, binding: PythonObjec
     var words = List[Float64]()
     _ksvm_key(fields, kind == _KIND_SVC, precomputed, keys, words)
     var held = member_held_object_view(model, binding, context, keys, words)
+    if held.published and proba:
+        # predict_proba / predict_log_proba (wave 6 lane ANC): `_prob_ab` is still the one the state's sigmoid
+        # block was read from (extra key 0; a state without that block never matches): one more compare, these
+        # two queries only. The other queries never read `_prob_ab` (the old door did not either).
+        var nk = svm_keys()
+        var ab = py_get(fields, nk[].k__prob_ab)
+        if not member_held_object_extra(held, 0, ab, -1):
+            held.published = False
     if not held.published:
         held.plan = _ksvm_plan(model, binding, kind, fp, context, route_pins)
     return held^
 
 
 def _ksvm_import(model: PythonObject, fields: PythonObject, binding: PythonObject, kind: Int,
-    fitted: SvmFpFitted, route_pins: PythonObject, context: PythonObject, mut held: MemberHeldView) raises:
+    fitted: SvmFpFitted, route_pins: PythonObject, context: PythonObject, mut held: MemberHeldView,
+    proba: Bool = False) raises:
     """UNPACK of THE VIEW HOLD, second half, on a miss of `_ksvm_lookup`: the
     fitted fields imported ONCE (`kernel_svm_member_state`) into a state of
     `held.plan`, kept, and the array fields re-pointed to the new state's
-    views (`_ksvm_pack`)."""
+    views (`_ksvm_pack`). `proba`: a probability query (`_prob_ab` read as
+    the old door read it there; any other query holds it only when it reads
+    whole)."""
     held.plan.params = _ksvm_import_words(fields, kind, context)
-    var state = kernel_svm_member_state(model, fields, context, svc_builtins(), held.plan, query=True)
+    var state = kernel_svm_member_state(model, fields, context, svc_builtins(), held.plan, query=True, proba=proba)
     var owner = _ksvm_pack(model, fields, context, binding, held.plan, state, route_pins, fitted.owner, False, False,
                            PythonObject(None), SvmFpFit())
     held.state = state
@@ -912,12 +952,14 @@ def ksvm_public_query(model: PythonObject, args: PythonObject, kind: Int, contex
     if precomputed:
         fitted = svm_fp_fitted(fields, context)
     var route_pins = PythonObject(None)
-    var held = _ksvm_lookup(model, fields, binding, _KIND_SVC, precomputed, fitted.metric >= 0, context, route_pins)
+    var proba = kind == SVC_QUERY_PROBA or kind == SVC_QUERY_LOG_PROBA
+    var held = _ksvm_lookup(model, fields, binding, _KIND_SVC, precomputed, fitted.metric >= 0, context, route_pins,
+                            proba)
     # The device entry (a GPU binding's device table) runs every machine and tests the query.
     var resident = held.plan.route.has_second and n_machines > 0
     var x = _ksvm_query_x(fields, args[1], "SVC", fitted, svm_device_ok(resident, kernel, supports), context)
     if not held.published:
-        _ksvm_import(model, fields, binding, _KIND_SVC, fitted, route_pins, context, held)
+        _ksvm_import(model, fields, binding, _KIND_SVC, fitted, route_pins, context, held, proba)
     var n_rows = x.rows()
     var operation = MEMBER_OP_PREDICT
     var w = 0

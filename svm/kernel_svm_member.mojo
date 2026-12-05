@@ -1344,8 +1344,15 @@ def _block_view(slot: _Slot, block: Int) raises -> MemberMatrix:
     # the machine (`_binary_layout`); a multiclass state in the slot.
     var single = machines == 1 and len(slot[].support) == 0
     var total = slot[].machines[0].supports if single else len(slot[].support)
-    if single and len(slot[].machines[0].support) != total and (block == _B_SUPPORT or block == _B_VECTORS
-                                                                   or block == _B_DUAL):
+    # Wave 6 lane ANC: a public query's import of a model whose kernel is not 'precomputed' holds no support
+    # index it could not admit (no query of such a state reads it: the old door never read it there,
+    # f2ed0dbf1e bindings/svc_kernel_query_unpack.mojo :165-170, svc_kernel_svr_unpack.mojo :234-238): its
+    # support exports EMPTY (rows 0; the adapter re-points nothing for it) and its rows and duals as they are.
+    var unindexed = single and len(slot[].machines[0].support) == 0 and total > 0
+    if unindexed and block == _B_SUPPORT:
+        return MemberMatrix(0, 0, 0, MEMBER_I32)
+    if (single and not unindexed and len(slot[].machines[0].support) != total
+            and (block == _B_SUPPORT or block == _B_VECTORS or block == _B_DUAL)):
         raise Error("member ABI: this kernel SVM state holds no support_ for its machine")
     if block == MEMBER_BLOCK_SCALARS:
         slot[].scalars = List[Float64](length=_SCALARS, fill=0.0)
@@ -1391,6 +1398,9 @@ def _block_view(slot: _Slot, block: Int) raises -> MemberMatrix:
             return MemberMatrix(_f32(slot[].machines[q].dual), 1, n)
         if part == 1:
             return MemberMatrix(_f32(slot[].machines[q].vectors), n, slot[].machines[q].vector_cols)
+        if len(slot[].machines[q].support) != n:
+            # a pair whose support a query import could not hold (wave 6 lane ANC; never 'precomputed': `_import`)
+            return MemberMatrix(0, 0, 0, MEMBER_I32)
         return MemberMatrix(_i32(slot[].machines[q].support), 1, n, MEMBER_I32)
     raise Error("member ABI: a kernel SVM member has no fitted block " + String(block))
 
@@ -1541,10 +1551,17 @@ def _import(slot: _Slot, call: _Call) raises:
     var fp = slot[].fp_metric >= 0
     if fp and slot[].fp_n != slot[].features:
         raise Error("member ABI: a fingerprint kernel SVM state's fitted rows are as many as its kernel's columns")
+    # A 'precomputed'-coded state (a fingerprint one too) reads each machine's support at every query (the
+    # columns it gathers): it must hold them (wave 6 lane ANC: an import of another kernel may leave them out).
+    var indexed = fp or Int(slot[].params[1]) == SVC_KERNEL_PRECOMPUTED
+    var single_support = len(slot[].machines) == 1 and len(slot[].machines[0].support) == 0
     for m in range(len(slot[].machines)):  # driver-loop: over the fitted machines (completeness)
         var n = slot[].machines[m].supports
         if len(slot[].machines[m].dual) != n or (not fp and len(slot[].machines[m].vectors) != n * slot[].features):
             raise Error("member ABI: kernel SVM machine " + String(m) + " lacks its duals or support rows")
+        var support_n = len(slot[].support) if single_support else len(slot[].machines[m].support)
+        if indexed and n > 0 and support_n != n:
+            raise Error("member ABI: kernel SVM machine " + String(m) + " lacks its support indices")
     var k = slot[].classes
     if _svc(slot) and slot[].probability and len(slot[].prob) != k * (k - 1):
         raise Error("member ABI: a probability SVC state needs its sigmoid parameters block")
