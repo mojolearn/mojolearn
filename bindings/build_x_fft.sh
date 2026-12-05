@@ -79,6 +79,7 @@ for n in (8, 7):
     b.x_fft_run(words.ctypes.data, words.size)
     got = y[:, 0] + 1j * y[:, 1]
     assert np.allclose(got, np.fft.fft(x), rtol=1e-5, atol=1e-4), (n, got)
+assert callable(b.fft_native_api_v1)  # audit lane A1 wave 5: the typed table another image's door runs
 print('PASS x_fft native ABI', b.x_fft_numeric_mode(), b.x_fft_vendor())
 PY
 mkdir -p "$outdir"

@@ -25,16 +25,13 @@ TOMBSTONE: the hand CNN classifier epoch and resident predict deleted 2026-11-09
 Restore: git apply experiments/removed/X8_CNN_HAND_EPOCH.patch
 """
 from std.python import Python, PythonObject
-from std.python._cpython import GILReleased
 from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider
 from sequence.xseq_neural_run import XseqNeuralEntry
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_fields, py_contains
-from bindings.xcnn_common_door import xcnn_device_word, xcnn_builtins, xcnn_labels, xcnn_f32, xcnn_addr, xcnn_readonly
+from bindings.xcnn_common_door import xcnn_device_word, xcnn_builtins, xcnn_labels, xcnn_f32, xcnn_addr
 from bindings.xcnn_common_door import xcnn_device_init, xcnn_device_inherit, _xcnn_route
 from providers.python.device_route_boundary_door import DeviceRouteOwner
 from core.device_route import device_vendor_word, device_mode_word
-from bindings.xseq_native_common_door import XseqStream, xseq_neural_provider
-from bindings.neural_labels_native_unpack import neural_encode_labels, neural_decode_labels
 from bindings.mode_metadata_native_door import _fields
 from bindings.neural_block_admission_door import neural_plain_value
 from bindings.native_loaded_module_door import NativeModules
@@ -43,19 +40,15 @@ from bindings.sequential_inputs_door import sequential_input
 from bindings.sequential_arrays_door import sequential_array
 from bindings.xcnn_common_door import xcnn_shape, xcnn_tuple, xcnn_reshape, xcnn_numpy
 from providers.python.borrowed_buffer_pyapi_unpack import AdmittedBorrowedBuffer, admit_native_buffer_exporter
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_execute
 from bindings.py_model_records import (
     RECORDS_PREPARED, ContentRecord, content_fields, content_object, records_stampable, records_stamped_get,
     records_stamped_put,
 )
 from bindings.member_held_view_door import member_held_drop
 from x_cnn.classifier_run import (
-    CnnClfPlan, CnnClfFitSettings, CnnClfLayout, cnnclf_run_layout, cnnclf_run_init, cnnclf_run_check_input_rank, cnnclf_run_check_input_dim,
-    cnnclf_run_check_channels, cnnclf_run_check_setting, cnnclf_run_check_optimizer, cnnclf_run_optimizer_word,
+    CnnClfLayout, cnnclf_run_layout, cnnclf_run_check_input_rank, cnnclf_run_check_input_dim,
+    cnnclf_run_check_channels, cnnclf_run_check_setting, cnnclf_run_check_optimizer,
     cnnclf_run_check_nesterov, cnnclf_run_check_rows, cnnclf_run_images,
-    cnnclf_run_features, cnnclf_run_check_labels, cnnclf_run_fit_steps, cnnclf_run_fit_addresses,
-    cnnclf_run_fit_ints, cnnclf_run_fit_floats, cnnclf_run_open_addresses, cnnclf_run_open_ints,
-    cnnclf_run_check_session, cnnclf_run_predict_ints,
 )
 from bindings.xcnn_keys_unpack import xcnn_keys
 from bindings.py_balanced import py_item
@@ -341,12 +334,17 @@ def cnnclf_entry(provider: PythonObject) raises -> XseqNeuralEntry:
     return XseqNeuralEntry(owner[].record[0].entry, Int(owner[].record[0].workspace.unsafe_ptr()))
 
 
-def _layout(fields: PythonObject, k: Int) raises -> CnnClfLayout:
-    """UNPACK `_build(n_classes)`'s words; RUN derives the stack."""
-    var b = _b()
+def _layout(fields: PythonObject, k: Int, seeded: Bool) raises -> CnnClfLayout:
+    """UNPACK `_build(n_classes)`'s words; RUN derives the stack. `seeded`:
+    the stack's layer seeds come from `random_state` (a stack that is built);
+    False (audit A7, wave 5: a predict's import re-points the present layers,
+    whose shapes do not depend on the seed) reads no `random_state`, which
+    the old predict door never read."""
     var nk = xcnn_keys()
-    var rs = py_item(fields, nk[].k_random_state)
-    var seed = 0 if rs is None else Int(py=py_call(b.int, rs))
+    var seed = 0
+    if seeded:
+        var rs = py_item(fields, nk[].k_random_state)
+        seed = 0 if rs is None else Int(py=py_call(_b().int, rs))
     var shape = py_item(fields, nk[].k_input_shape)
     var channels = py_item(fields, nk[].k_conv_channels)
     var widths = List[Int]()
@@ -395,30 +393,18 @@ def cnnclf_publish_layers(fields: PythonObject, layout: CnnClfLayout, arrays: Py
         xcnn_device_inherit(_fields(layers[i]), fields)
 
 
-def _build(fields: PythonObject, k: Int, provider: PythonObject, draw: Bool, context: PythonObject) raises:
-    """`CNNClassifier._build(n_classes)`: the stack's words in RUN
-    (`cnnclf_run_layout`), the learned arrays allocated here and, when
-    `draw`, their initial Kaiming words drawn in RUN (`cnnclf_run_init`,
-    GIL released) on the model's image `provider`; then the layer objects.
-    `draw` is False when the caller assigns every learned array next (adopt):
-    nothing is allocated or drawn for them."""
-    var layout = _layout(fields, k)
+def _build(fields: PythonObject, k: Int, context: PythonObject) raises:
+    """`CNNClassifier._build(n_classes)` for a caller that assigns every
+    learned array next (adopt): the stack's words in RUN
+    (`cnnclf_run_layout`), then the layer objects holding None arrays.
+    Nothing is allocated or drawn. (Audit A7, wave 5: the drawing form,
+    `draw`, lost its only caller with `cnnclf_fit` in wave 4d; the member's
+    FIT draws, x_cnn/cnn_member.mojo `_fit`. Deleted with `_param_addresses`
+    and `_plan`, recoverable at 8e01cd3ea6.)"""
+    var layout = _layout(fields, k, True)
     var arrays = Python.list()
-    if draw:
-        for i in range(len(layout.shapes)):  # driver-loop: over the learned arrays (model structure)
-            var dims = Python.list()
-            for j in range(len(layout.shapes[i])):  # small-loop(one array's dimensions)
-                _ = py_call(dims.append, layout.shapes[i][j])
-            _ = py_call(arrays.append, _empty(py_call(_b().tuple, dims), "float32", context))
-        var addresses = _param_addresses(arrays)
-        var entry = cnnclf_entry(provider)
-        var py = Python()
-        with GILReleased(py):
-            cnnclf_run_init(entry, layout, addresses)
-        _ = provider  # pins the entry's workspace through the call above
-    else:
-        for i in range(len(layout.shapes)):  # driver-loop: over the learned arrays (model structure)
-            _ = py_call(arrays.append, PythonObject(None))
+    for i in range(len(layout.shapes)):  # driver-loop: over the learned arrays (model structure)
+        _ = py_call(arrays.append, PythonObject(None))
     cnnclf_publish_layers(fields, layout, arrays, context)
 
 
@@ -467,31 +453,6 @@ def _engine(labels: PythonObject) raises -> PythonObject:
     return labels
 
 
-def _plan(fields: PythonObject, n: Int, k: Int) raises -> CnnClfPlan:
-    """UNPACK the descriptor head of CNN_FIT / CNN_OPEN: the input plane,
-    kernel and pool sizes, and every block's width and pool flag (a block
-    pools when _build kept its MaxPool2d)."""
-    var nk = xcnn_keys()
-    var shape = py_item(fields, nk[].k_input_shape)
-    var blocks = py_item(fields, nk[].k__blocks)
-    var widths = List[Int]()
-    var pools = List[Int]()
-    for i in range(len(blocks)):  # driver-loop: over the conv blocks (model structure)
-        widths.append(Int(py=py_item(_fields(blocks[i][0]), nk[].k_out_channels)))
-    for i in range(len(blocks)):  # driver-loop: over the conv blocks (model structure)
-        pools.append(0 if blocks[i][1] is None else 1)
-    return CnnClfPlan(n, Int(py=shape[0]), Int(py=shape[1]), Int(py=shape[2]), k, Int(py=py_item(fields, nk[].k_kernel_size)),
-                      Int(py=py_item(fields, nk[].k_pool_size)), widths^, pools^)
-
-
-def _param_addresses(arrays: PythonObject) raises -> List[Int]:
-    """The address word of every learned array (descriptor order)."""
-    var out = List[Int]()
-    for i in range(len(arrays)):  # driver-loop: over the layer parameter arrays (model structure)
-        out.append(Int(py=xcnn_addr(arrays[i])))
-    return out^
-
-
 def _param_arrays(fields: PythonObject, context: PythonObject) raises -> PythonObject:
     """Every learned array in descriptor order (per block weight_, bias_,
     then the head's), each a float32 C-contiguous ndarray."""
@@ -526,7 +487,7 @@ def cnnclf_adopt(model: PythonObject, args: PythonObject, context: PythonObject)
     var nk = xcnn_keys()
     var classes = py_item(given, nk[].k_classes_)
     member_held_drop(model)  # the adopted arrays are not this model's held state
-    _build(fields, len(classes), PythonObject(None), False, context)
+    _build(fields, len(classes), context)
     var learned = _params(given)
     var mine = _params(fields)
     if len(learned) != len(mine):

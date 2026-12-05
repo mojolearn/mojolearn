@@ -22,8 +22,8 @@ that runs the work; the passes of the program are planned here as Int64 words (x
   buffer the kernels wrote (no copy; `numpy.asarray` reads it as complex64 without a copy); a real result is
   float32. `out` is a writable C-contiguous complex64 (or, for a real result, float32) buffer of the result's shape.
 RUN is typed Mojo only, the GIL released: in the image this entry belongs to when the call's device and numeric
-mode select it (no Python call at all), else through the selected image's `x_fft_run(words, count)` (an explicit
-device="cpu" beside a GPU set, or another numeric mode than this image's).
+mode select it (no Python call at all), else through the selected image's typed table `fft_native_api_v1`
+(operation 0 over the words; an explicit device="cpu" beside a GPU set, or another numeric mode than this image's).
 PACK returns the new Array (or `out`).
 
 The operation codes belong to this door alone: no existing dispatch chain reads them.
@@ -46,6 +46,8 @@ from bindings.admitted_input_run import admitted_view_kind
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from providers.python.function_device_boundary_door import function_device_admit
 from providers.python.estimator_binding_pyapi_door import estimator_binding_device, _selected_mode
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
+from x_fft.native_abi import FFT_NATIVE_ABI, FFT_NATIVE_COUNT, FFT_OP_RUN_WORDS
 from x_fft.sht_plan import (
     sht_table, vsht_table, SHT_GRID_EQUIANGULAR, SHT_GRID_LEGENDRE_GAUSS, SHT_GRID_LOBATTO, SHT_NORM_ORTHO, SHT_NORM_FOUR_PI,
     SHT_NORM_SCHMIDT,
@@ -333,7 +335,8 @@ def _pairs(value: PythonObject) raises -> Bool:
 
 struct FftJob(Movable):
     """One public call between UNPACK and PACK: the program words RUN reads (none for a call with no work), where
-    RUN runs (`run_here`, else `image`'s `x_fft_run`), the buffers kept alive across RUN and the object returned.
+    RUN runs (`run_here`, else `image`'s `fft_native_api_v1`), the buffers kept alive across RUN and the object
+    returned.
     `sht_object` is a spherical transform object just made for this image (the GPU binding gives it a lease)."""
     var words: List[Int64]
     var run_here: Bool
@@ -379,8 +382,15 @@ def _route(device_word: PythonObject, fname: String, context: PythonObject) rais
 
 
 def x_fft_run_elsewhere(job: FftJob) raises:
-    """RUN in another image: its typed entry over the program words (it releases the GIL)."""
-    _ = py_call(py_attr(job.image, "x_fft_run"), PythonObject(job.words_addr()), PythonObject(len(job.words)))
+    """RUN in another image: operation 0 of its typed table `fft_native_api_v1` (x_fft/native_entry.mojo,
+    x_fft/host/native_entry.mojo: the body `x_fft_run` runs) over the program words, with the GIL released, connected
+    once per process (a hit is one entry read and one identity compare); its refusal propagates in its own words.
+    Audit lane A1 (wave 5): was a by-name `x_fft_run` attribute read and a Python call with two boxed integers. The
+    words are read in place: `job` (the caller's) keeps them alive."""
+    var provider = neural_descriptor_connect_once(job.image, "fft_native_api_v1", String(FFT_NATIVE_ABI),
+                                                  FFT_NATIVE_COUNT)
+    _ = neural_descriptor_execute(provider, FFT_OP_RUN_WORDS, [job.words_addr()], [len(job.words)],
+                                  List[Float64]())
 
 
 # ---------------------------------------------------------------- the program words

@@ -3,8 +3,10 @@
 """CPU binding for `_mojolearn_x_pde` (`mojolearn.pde`, lane nf-pde, 2026-12-01; release family pde). HOST ONLY:
 no DeviceContext, no kernel launch. Lands as bindings/_mojolearn_x_pde_host.mojo (pde/REGISTRATION.md).
 
-The GPU binding's export names and contract: `x_pde_call` is the same door (bindings/pde_door.mojo), `x_pde_run`
-runs the host column (pde/host/pde_host.mojo: the same bodies, split across the host's cores). It routes
+The GPU binding's export names and contract: `x_pde_call` is the same door (bindings/pde_door.mojo),
+`pde_native_api_v1` (pde/host/native_entry.mojo, operation 0) runs the host column for a GPU image's door
+(pde/host/pde_host.mojo: the same bodies, split across the host's cores), and `x_pde_run` runs the same body by name
+for the build gate only. It routes
 `_mojolearn_x_pde` on a CPU-only install and serves device="cpu" beside a GPU set. The sabotage arm
 (-D MOJOLEARN_HOST_SABOTAGE=1) is pde/host/pde_host.mojo `PDE_HOST_SABOTAGE`.
 
@@ -25,10 +27,13 @@ from bindings.admitted_buffer_pin_owner_unpack import admitted_buffer_pin_pins
 from bindings.native_owner_registry_unpack import register_native_owner_type
 from pde.pde_plan import pde_request_read
 from pde.host.pde_host import pde_run_host, PDE_HOST_SABOTAGE
+from pde.host.native_entry import PDE_HOST_NATIVE_API
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 
 def x_pde_run_binding(words: PythonObject, count: PythonObject) raises -> PythonObject:
-    """RUN on the host column: the request of `count` Int64 words at address `words`; None, or the error's text."""
+    """RUN on the host column: the request of `count` Int64 words at address `words`; None, or the error's text. The
+    build gate's probe; a door reaches this image through its `pde_native_api_v1` table instead."""
     var address = Int(py=words)
     var n = Int(py=count)
     var failure = String("")
@@ -40,6 +45,12 @@ def x_pde_run_binding(words: PythonObject, count: PythonObject) raises -> Python
     if failure != "":
         return PythonObject(failure)
     return PythonObject(None)
+
+
+def pde_native_api_v1_binding() raises -> PythonObject:
+    """The image's typed table (pde/host/native_entry.mojo) as a descriptor capsule."""
+    var api = PDE_HOST_NATIVE_API.get_or_create_ptr()
+    return neural_descriptor_capsule(api[].name, api[].entries)
 
 
 def x_pde_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
@@ -74,6 +85,7 @@ def build__mojolearn_x_pde_host() -> PythonObject:
         register_admitted_buffer_pin(m)
         m.def_py_c_function(x_pde_c, "x_pde_call")
         m.def_function[x_pde_run_binding]("x_pde_run")
+        m.def_function[pde_native_api_v1_binding]("pde_native_api_v1")
         m.def_function[entry_numeric_mode]("x_pde_numeric_mode")
         m.def_function[entry_host_vendor]("x_pde_vendor")
         var published = m.finalize()

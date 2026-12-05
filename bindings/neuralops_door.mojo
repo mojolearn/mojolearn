@@ -15,7 +15,8 @@ small), the edge index (int32 words, each index checked once; the views are buil
 running column: neuralops/no_plan.mojo `no_graph_steps`), the
 `device` word and from it the image that runs the work, and the program (neuralops/no_plan.mojo `no_build_*`),
 made once. RUN is typed Mojo only, the GIL released: in this image when the call's device and numeric mode select
-it, else through the selected image's `x_neuralops_run(words, count)`. PACK returns the new float32 Array(s).
+it, else through the selected image's typed table `neuralops_native_api_v1` (operation 0 over the words). PACK
+returns the new float32 Array(s).
 
 The operation codes belong to this door alone: no existing dispatch chain reads them.
 """
@@ -34,6 +35,8 @@ from bindings.admitted_input_run import admitted_view_kind
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from providers.python.function_device_boundary_door import function_device_admit
 from providers.python.estimator_binding_pyapi_door import estimator_binding_device, _selected_mode
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
+from neuralops.native_abi import NEURALOPS_NATIVE_ABI, NEURALOPS_NATIVE_COUNT, NEURALOPS_OP_RUN_WORDS
 from chem.graph import elem_slot
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -334,7 +337,7 @@ def _need(ok: Bool, fname: String, text: String) raises:
 
 struct NoJob(Movable):
     """One public call between UNPACK and PACK: the program words RUN reads, where RUN runs (`run_here`, else
-    `image`'s `x_neuralops_run`), the inputs read in place (two slots), the graph and molecule views the program
+    `image`'s `neuralops_native_api_v1`), the inputs read in place (two slots), the graph and molecule views the program
     names, the copied parameters and the new outputs (kept in `keeps`), and the outputs PACK returns, in order."""
     var op: Int
     var words: List[Int64]
@@ -386,11 +389,16 @@ def _route(device_word: PythonObject, fname: String, context: PythonObject, mut 
 
 
 def x_neuralops_run_elsewhere(job: NoJob) raises:
-    """RUN in another image: its typed entry over the program words (it releases the GIL)."""
-    var failure = py_call(py_attr(job.image, "x_neuralops_run"), PythonObject(job.words_addr()),
-                          PythonObject(len(job.words)))
-    if failure is not None:
-        raise Error(String(py=failure))
+    """RUN in another image: operation 0 of its typed table `neuralops_native_api_v1` (neuralops/native_entry.mojo,
+    neuralops/host/native_entry.mojo: the body `x_neuralops_run` runs) over the program words, with the GIL released,
+    connected once per process (a hit is one entry read and one identity compare); its refusal propagates in its own
+    words. Audit lane A1 (wave 5): was a by-name `x_neuralops_run` attribute read and a Python call with two boxed
+    integers whose returned error text was raised here (the same text). The words are read in place: `job` (the
+    caller's) keeps them alive."""
+    var provider = neural_descriptor_connect_once(job.image, "neuralops_native_api_v1", String(NEURALOPS_NATIVE_ABI),
+                                                  NEURALOPS_NATIVE_COUNT)
+    _ = neural_descriptor_execute(provider, NEURALOPS_OP_RUN_WORDS, [job.words_addr()], [len(job.words)],
+                                  List[Float64]())
 
 
 def _param(source: PythonObject, name: String, fname: String, context: PythonObject, mut job: NoJob) raises -> AdmittedBuf:

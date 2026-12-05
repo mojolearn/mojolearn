@@ -80,18 +80,24 @@ def cnn_member_admit(model: PythonObject, fields: PythonObject, kind: Int, conte
     from the unfitted estimator."""
     if kind != 0:
         return False
-    _ = _cnn_admit(model, _classifier_fields(model, context), context, owner, False)
+    var own = _classifier_fields(model, context)
+    _ = _cnn_admit(model, _xcnn_route(model, own, context), context, owner, False)
+    owner.plan.params = _cnn_fit_words(own, context)
     return True
 
 
-def _cnn_admit(model: PythonObject, own: PythonObject, context: PythonObject, mut owner: MemberOwner,
+def _cnn_admit(model: PythonObject, held: PythonObject, context: PythonObject, mut owner: MemberOwner,
     refit: Bool) raises -> MemberHeldView:
-    """The admission of `cnn_member_admit` on the admitted fields `own`.
-    `refit` (the public fit, or a predict's import): the held state's plan
-    for the same route owner and context is read once and returned, so the
-    member entry is resolved only at the estimator's first fit."""
-    var nk = xcnn_keys()
-    var held = _xcnn_route(model, own, context)
+    """The route part of `cnn_member_admit`, on the classifier's route owner
+    `held` (`_xcnn_route`, which the caller resolved): the label provider,
+    the member entry in the route's first slot and the pins. The NEW words
+    are the caller's to set (audit A7, wave 5): the fit's
+    (`_cnn_fit_words`) after its label checks, as the old door read the fit
+    settings after them, or a predict's import (`_cnn_import_words`), which
+    reads only what the old predict read. `refit` (the public fit, or a
+    predict's import): the held state's plan for the same route owner and
+    context is read once and returned, so the member entry is resolved only
+    at the estimator's first fit."""
     var labels = _engine(held.downcast_value_ptr[DeviceRouteOwner]()[].cls)
     var provider = xseq_neural_provider(labels)
     var entry = cnnclf_entry(provider)
@@ -100,6 +106,48 @@ def _cnn_admit(model: PythonObject, own: PythonObject, context: PythonObject, mu
     # Lane vdf-scope-neural2: the GPU image's member store (THE RESIDENT ROUTE).
     seq_rows_admit(route)
     owner.plan.route = route
+    # The route owner pins the images; the provider owns the workspace the
+    # route's first slot carries.
+    owner.pins = Python.tuple(held, labels, provider)
+    owner.plan.family = MEMBER_FAMILY_CNN
+    owner.plan.kind = 0
+    var prior = MemberHeldView()
+    if refit:
+        prior = member_held_route_plan(model, held, context)
+        if prior.published:
+            owner.plan.member = prior.plan.member
+        else:
+            owner.plan.member = member_resolve_family(MEMBER_FAMILY_CNN, owner.plan.route)
+    return prior^
+
+
+def _cnn_import_words(own: PythonObject) raises -> List[Float64]:
+    """The NEW words of a predict's import (audit A7, wave 5): the layout
+    the old predict door read (input_shape, kernel_size, pool_size,
+    conv_channels); the fit-only words (batch_size 1, max_iter 0, no
+    shuffle, sgd, no Nesterov, the optimizer reals 0, the layout seed 0, the
+    fresh-seed word) hold neutral values `_new` (x_cnn/cnn_member.mojo)
+    accepts. An import draws nothing and fits nothing, so none is read; a
+    fit-only setting made invalid after fit is not refused at predict, as
+    the old predict did not refuse it."""
+    var nk = xcnn_keys()
+    var shape = py_item(own, nk[].k_input_shape)
+    var channels = py_item(own, nk[].k_conv_channels)
+    var words: List[Float64] = [
+        0.0, Float64(Int(py=shape[0])), Float64(Int(py=shape[1])), Float64(Int(py=shape[2])),
+        Float64(Int(py=py_item(own, nk[].k_kernel_size))), Float64(Int(py=py_item(own, nk[].k_pool_size))),
+        1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0,
+        Float64(len(channels)),
+    ]
+    for i in range(len(channels)):  # driver-loop: over the conv blocks (model structure)
+        words.append(Float64(Int(py=channels[i])))
+    return words^
+
+
+def _cnn_fit_words(own: PythonObject, context: PythonObject) raises -> List[Float64]:
+    """The NEW words of a fit: the layout and every fit setting, read as
+    the meta admission read them (f2ed0dbf1e `cnn_member_admit`)."""
+    var nk = xcnn_keys()
     var shape = py_item(own, nk[].k_input_shape)
     var channels = py_item(own, nk[].k_conv_channels)
     var rs = py_item(own, nk[].k_random_state)
@@ -126,20 +174,7 @@ def _cnn_admit(model: PythonObject, own: PythonObject, context: PythonObject, mu
     ]
     for i in range(len(channels)):  # driver-loop: over the conv blocks (model structure)
         words.append(Float64(Int(py=channels[i])))
-    owner.plan.params = words^
-    # The route owner pins the images; the provider owns the workspace the
-    # route's first slot carries.
-    owner.pins = Python.tuple(held, labels, provider)
-    owner.plan.family = MEMBER_FAMILY_CNN
-    owner.plan.kind = 0
-    var prior = MemberHeldView()
-    if refit:
-        prior = member_held_route_plan(model, held, context)
-        if prior.published:
-            owner.plan.member = prior.plan.member
-        else:
-            owner.plan.member = member_resolve_family(MEMBER_FAMILY_CNN, owner.plan.route)
-    return prior^
+    return words^
 
 
 def _f32_list(data: Int, count: Int, context: PythonObject) raises -> PythonObject:
@@ -163,7 +198,7 @@ def cnn_member_pack(model: PythonObject, fields: PythonObject, context: PythonOb
     var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
     var k = Int(scalars[0])
     member_held_drop(model)  # a refit publishes new weights: the public hold goes
-    var layout = _layout(fields, k)
+    var layout = _layout(fields, k, True)
     var trained = Int(py=py_item(fields, nk[].k_max_iter)) > 0
     var arrays = Python.list()
     for i in range(len(layout.shapes)):  # driver-loop: over the learned arrays (model structure)
@@ -247,13 +282,15 @@ def _cnn_views(fields: PythonObject) raises -> List[Int]:
     return views^
 
 
-def _cnn_state_views(fields: PythonObject, plan: MemberPlan, state: Int, k: Int, mut views: List[Int]) raises -> CnnClfLayout:
+def _cnn_state_views(fields: PythonObject, plan: MemberPlan, state: Int, k: Int, seeded: Bool,
+    mut views: List[Int]) raises -> CnnClfLayout:
     """The layer layout and, into `views`, the address of every learned
     block of `state` (EXPORT), checked against the layout. `state` is not
-    held yet: on a raise it is freed here (error path only)."""
+    held yet: on a raise it is freed here (error path only). `seeded`: the
+    layout carries the layer seeds (a stack that is built; `_layout`)."""
     var call = MemberCall(plan.route, state)
     try:
-        var layout = _layout(fields, k)
+        var layout = _layout(fields, k, seeded)
         for i in range(len(layout.shapes)):  # driver-loop: over the learned arrays (model structure)
             call.block = MEMBER_BLOCK_FAMILY + 2 + i
             _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
@@ -290,7 +327,7 @@ def _cnn_publish(model: PythonObject, fields: PythonObject, plan: MemberPlan, pi
     A raise before the hold takes `state` frees it here (`_cnn_state_views`,
     `_cnn_keep`); from the hold on, its owner frees it."""
     var views = List[Int]()
-    var layout = _cnn_state_views(fields, plan, state, k, views)
+    var layout = _cnn_state_views(fields, plan, state, k, build, views)
     var keeper = _cnn_keep(model, pins, context, plan, state, views.copy(), k)
     var arrays = Python.list()
     for i in range(len(layout.shapes)):  # driver-loop: over the learned arrays (model structure)
@@ -332,13 +369,15 @@ def cnn_public_fit(model: PythonObject, args: PythonObject, context: PythonObjec
     # label provider and the member entry; then the sorted classes and the
     # inverse codes on that provider, as the door's `xcnn_labels` read them.
     var owner = MemberOwner()
-    _ = _cnn_admit(model, fields, context, owner, True)
+    _ = _cnn_admit(model, _xcnn_route(model, fields, context), context, owner, True)
     var encoded = neural_encode_labels(args[1], owner.pins[1], context)
     py_setitem(fields, nk[].k_classes_, encoded[0])
     var yi = encoded[1]
     var n = Int(py=x.shape[0])
     cnnclf_run_check_labels(Int(py=yi.size), n)
     var k = len(encoded[0])
+    # The fit settings after the labels, the old door's order (audit A7, wave 5: they were read before).
+    owner.plan.params = _cnn_fit_words(fields, context)
     var features = Int(owner.plan.params[1]) * Int(owner.plan.params[2]) * Int(owner.plan.params[3])
     var call = member_new(owner.plan)
     try:
@@ -403,7 +442,9 @@ def cnn_public_predict(model: PythonObject, source: PythonObject, codes: Bool, c
         keeper = held.keeper
     else:
         var owner = MemberOwner()
-        _ = _cnn_admit(model, fields, context, owner, True)
+        _ = _cnn_admit(model, route, context, owner, True)
+        # The import reads what the old predict read (audit A7, wave 5: no fit setting is read or refused).
+        owner.plan.params = _cnn_import_words(fields)
         state = _cnn_state_from(fields, context, owner.plan)
         keeper = _cnn_publish(model, fields, owner.plan, owner.pins, state, k, False, context)
         plan = owner.plan.copy()

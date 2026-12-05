@@ -85,8 +85,11 @@ vector length, counters) and trains one more epoch in place. IMPORT under
 the flag: block +4 is copied and stamps the tags from the NEW words and the
 route; blocks +3 and +5 are LENT (read in place by the next PARTIAL_FIT
 only; the caller pins them through it). `call.params` at PARTIAL_FIT: the
-estimator's current settings. A classifier PREDICT into an int64 `dst`
-writes the codes without the int32 narrowing.
+estimator's current settings. `call.block` at a continued PARTIAL_FIT (a
+family-local word, audit A7 wave 5): the length of the caller's loss history,
+which the counters check compares with the epochs, where the old door's
+`check_resume` compared `len(loss_curve_)`. A classifier PREDICT into an
+int64 `dst` writes the codes without the int32 narrowing.
 
 RESIDENT WEIGHTS: every predict, predict_proba and score names the fitted
 block (owner = the state's slot address, token = a new number at each fit or
@@ -472,9 +475,10 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
         previous_moments = slot[].prior_moments if lent else Int(slot[].moments.unsafe_ptr())
         unsafe_memcpy(dest=progress.unsafe_ptr(), src=slot[].progress.unsafe_ptr(), count=MLP_PROGRESS_WORDS)
         var resumed = MutPointer[MLPProgress, MutUntrackedOrigin](unsafe_from_address=progress_at)
-        # The counters the public fit wrote from this same checkpoint (the
-        # caller checked its loss history's length against n_iter_).
-        resumed[].check_resume(rows, Int(slot[].scalars[0]), Int(slot[].scalars[3]), Int(slot[].scalars[0]))
+        # The counters the public fit wrote from this same checkpoint, and the
+        # caller's loss history length (`call.block`), checked here, after the
+        # layout and vector checks, the old door's order (audit A7, wave 5).
+        resumed[].check_resume(rows, Int(slot[].scalars[0]), Int(slot[].scalars[3]), call[].block)
         shuffle_seed = Int(resumed[].seed)
         if want_order:
             var lent_order = slot[].prior_order != 0

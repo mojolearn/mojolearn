@@ -2,7 +2,8 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The signal family's programs (lane nf-signal, 2026-12-01): the typed request the door (bindings/signal_door.mojo)
 hands to RUN, as Int64 words at one address (so an explicit device="cpu" beside a GPU set, or the other numeric
-mode, can run it in another image through `x_signal_run(words, count)`). Host code only; both bindings compile it.
+mode, can run it in another image through that image's typed table `signal_native_api_v1`, signal/native_entry.mojo).
+Host code only; both bindings compile it.
 
 THE WORDS (SIG_WORDS of them; an address word is 0 when the operand is absent):
    0 op           SIG_OP_*

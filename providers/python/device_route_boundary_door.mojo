@@ -62,11 +62,6 @@ from core.shared_slot import SharedSlot
 comptime DEVICE_ROUTE_SLOT = "device_route_v1"
 # An estimator's binding route (the shared estimator door).
 comptime DEVICE_BINDINGS_SLOT = "device_bindings_v1"
-# An estimator's cached ROUTE ADMISSION answer (lane typed-core-L7, wave 4j:
-# the META member's refusal of a configuration no stamp or identity record
-# can prove, bindings/trees_meta_admission_door.mojo `meta_member_refused`),
-# kept in the model's member record and dropped with the routes.
-comptime ROUTE_ADMISSION_SLOT = "route_admission_v1"
 comptime _DEVICE_ROUTE_FIXED_PINS = 8
 # How an owner learns that `device` was assigned directly (`guard`):
 # no instance dictionary (nothing can be assigned: a class-level owner);
@@ -392,7 +387,6 @@ def device_route_clear(model: PythonObject) raises:
     next operation reads the device and the mode again."""
     records_drop(RECORDS_PREPARED, model, DEVICE_ROUTE_SLOT)
     records_drop(RECORDS_PREPARED, model, DEVICE_BINDINGS_SLOT)
-    records_drop(RECORDS_PREPARED, model, ROUTE_ADMISSION_SLOT)
 
 
 def device_route_owner(model: PythonObject) raises -> PythonObject:

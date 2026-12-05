@@ -5,8 +5,9 @@ neuralops). HOST ONLY: no DeviceContext, no kernel launch. Lands as bindings/_mo
 (neuralops/REGISTRATION.md).
 
 The GPU binding's export names and contract: `x_neuralops_call` is the same door (bindings/neuralops_door.mojo),
-`x_neuralops_run` runs the host column (neuralops/host/no_host.mojo: the same steps and body, split across the
-host's cores). It routes `_mojolearn_x_neuralops` on a CPU-only install and serves device="cpu" beside a GPU set.
+`neuralops_native_api_v1` (neuralops/host/native_entry.mojo, operation 0) runs the host column for a GPU image's door
+(neuralops/host/no_host.mojo: the same steps and body, split across the host's cores), and `x_neuralops_run` runs
+the same body by name for the build gate only. It routes `_mojolearn_x_neuralops` on a CPU-only install and serves device="cpu" beside a GPU set.
 The sabotage arm (-D MOJOLEARN_HOST_SABOTAGE=1) is neuralops/host/no_host.mojo `NO_HOST_SABOTAGE`.
 
 Module state: none of this family's own. The spectral convolution calls the FFT family's host pass, whose kept
@@ -28,10 +29,13 @@ from bindings.admitted_buffer_pin_owner_unpack import admitted_buffer_pin_pins
 from bindings.native_owner_registry_unpack import register_native_owner_type
 from neuralops.no_plan import no_program_read
 from neuralops.host.no_host import no_run_host, NO_HOST_SABOTAGE
+from neuralops.host.native_entry import NEURALOPS_HOST_NATIVE_API
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 
 def x_neuralops_run_binding(words: PythonObject, count: PythonObject) raises -> PythonObject:
-    """RUN on the host column: the program of `count` Int64 words at address `words`; None, or the error's text."""
+    """RUN on the host column: the program of `count` Int64 words at address `words`; None, or the error's text. The
+    build gate's probe; a door reaches this image through its `neuralops_native_api_v1` table instead."""
     var address = Int(py=words)
     var n = Int(py=count)
     var failure = String("")
@@ -43,6 +47,12 @@ def x_neuralops_run_binding(words: PythonObject, count: PythonObject) raises -> 
     if failure != "":
         return PythonObject(failure)
     return PythonObject(None)
+
+
+def neuralops_native_api_v1_binding() raises -> PythonObject:
+    """The image's typed table (neuralops/host/native_entry.mojo) as a descriptor capsule."""
+    var api = NEURALOPS_HOST_NATIVE_API.get_or_create_ptr()
+    return neural_descriptor_capsule(api[].name, api[].entries)
 
 
 def x_neuralops_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
@@ -77,6 +87,7 @@ def build__mojolearn_x_neuralops_host() -> PythonObject:
         register_admitted_buffer_pin(m)
         m.def_py_c_function(x_neuralops_c, "x_neuralops_call")
         m.def_function[x_neuralops_run_binding]("x_neuralops_run")
+        m.def_function[neuralops_native_api_v1_binding]("neuralops_native_api_v1")
         m.def_function[entry_numeric_mode]("x_neuralops_numeric_mode")
         m.def_function[entry_host_vendor]("x_neuralops_vendor")
         var published = m.finalize()

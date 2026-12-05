@@ -286,6 +286,12 @@ def _reg_call(metric: Int, req: _RegIn, flags: Int, param: Float64, shown: Strin
     call with the GIL released (`metric_entry_run`), the slots released;
     the warning word. `values`: the caller's binary64 words, `capacity` of
     them."""
+    # The custom weights' address (a Python read) BEFORE the inputs are opened: `metric_entry_open` may put
+    # resident slots that only `metric_entry_run` releases, so nothing that can raise sits between the two
+    # (audit lane A1, wave 5; the old door read these words at UNPACK, before its run).
+    var custom = 0
+    if req.mo == REG_MO_CUSTOM:
+        custom = Int(py=classical_address(req.custom))
     var pin = metric_entry_open(req.pins, UInt64(0), _reg_src(), args, mode, context)
     var program = pin.route.route.program
     var words = flags
@@ -297,9 +303,6 @@ def _reg_call(metric: Int, req: _RegIn, flags: Int, param: Float64, shown: Strin
         words |= METRICS_REG_FLAG_STORE
     var has_w = len(req.pins) == 3
     var any_slot = len(pin.inputs.slots) > 0
-    var custom = 0
-    if req.mo == REG_MO_CUSTOM:
-        custom = Int(py=classical_address(req.custom))
     var shown_bytes = shown.as_bytes()
     var shown_at = Int(shown_bytes.unsafe_ptr()) if len(shown_bytes) > 0 else 0
     var a: Array[Int, METRICS_REG_ADDRESSES] = [
@@ -369,6 +372,23 @@ def _reg_metric(metric: Int, args: PythonObject, multioutput: PythonObject, call
         reg_tweedie_power_refuse(param, caller)
     var shown = family_str(shown_source) if shown_source is not None else String("")
     return _reg_value(metric, req^, flags, param, shown, source, mode, context)
+
+
+def _reg_metric_finite(metric: Int, args: PythonObject, multioutput: PythonObject, caller: String,
+                       variance_ok: Bool, force_finite: PythonObject, mode: PythonObject,
+                       context: PythonObject) raises -> PythonObject:
+    """r2_score / explained_variance_score with `force_finite`: `_reg_metric` whose flag word is read from the
+    `force_finite` object (`bool(force_finite)`) AFTER the targets' admission and the not-defined answer, where the
+    old `_r2_options` / `_explained_variance` read it (audit lane A1, wave 5: the converted rows read it first, so
+    a force_finite whose truth test raises was refused where the old door answered NaN, and a double fault raised
+    the other refusal first). The targets are the door call's own arguments."""
+    var req = _reg_new(args, multioutput, caller, variance_ok, context)
+    if reg_metric_shape_check(metric, req.n, req.d, 0):
+        var what = String("D^2") if reg_metric_d2(metric) else String("R^2")
+        _undefined(what + " score is not well-defined with less than two samples.", context)
+        return _nan()
+    var flags = METRICS_REG_FLAG_FORCE_FINITE if Bool(py=py_call(builtin_types()[].t_bool, force_finite)) else 0
+    return _reg_value(metric, req^, flags, 0.0, String(""), args, mode, context)
 
 
 def _regression_report(args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -458,7 +478,6 @@ def _metrics_reg_run(operation: Int, var args: PythonObject, end: Int, context: 
     classical_connect_numpy(context)
     classical_admit_value(args, context)
     args = metric_arguments_to(args, 0, end, context)
-    var b = builtin_types()
     if operation == METRIC_OPN_FAMILY_METRIC_REGRESSION_REPORT:
         return _regression_report(args, context)
     if operation == METRIC_OPN_FAMILY_METRIC_REGRESSION_ERROR:
@@ -479,8 +498,7 @@ def _metrics_reg_run(operation: Int, var args: PythonObject, end: Int, context: 
         return _reg_metric(metric, rest, rest[3], name, False, 0, 0.0, rest[4], context)
     if operation == METRIC_OPN_FAMILY_METRIC_R2_OPTIONS:
         # args = (y_true, y_pred, sample_weight, multioutput, force_finite, mode)
-        var flags = METRICS_REG_FLAG_FORCE_FINITE if Bool(py=py_call(b[].t_bool, args[4])) else 0
-        return _reg_metric(REG_R2, args, args[3], "r2_score", True, flags, 0.0, args[5], context)
+        return _reg_metric_finite(REG_R2, args, args[3], "r2_score", True, args[4], args[5], context)
     if operation == METRIC_OPN_FAMILY_METRIC_MSLE:
         return _reg_metric(REG_MSLE, args, args[3], "mean_squared_log_error", False, 0, 0.0, args[4],
                            context)
@@ -505,9 +523,8 @@ def _metrics_reg_run(operation: Int, var args: PythonObject, end: Int, context: 
                            context, args)
     if operation == METRIC_OPN_FAMILY_METRIC_EXPLAINED_VARIANCE:
         # args = (y_true, y_pred, sample_weight, multioutput, force_finite, mode)
-        var flags = METRICS_REG_FLAG_FORCE_FINITE if Bool(py=py_call(b[].t_bool, args[4])) else 0
-        return _reg_metric(REG_EXPLAINED_VARIANCE, args, args[3], "explained_variance_score", True, flags, 0.0,
-                           args[5], context)
+        return _reg_metric_finite(REG_EXPLAINED_VARIANCE, args, args[3], "explained_variance_score", True, args[4],
+                                  args[5], context)
     if operation == METRIC_OPN_FAMILY_METRIC_TWEEDIE or operation == METRIC_OPN_FAMILY_METRIC_D2_TWEEDIE:
         # args = (y_true, y_pred, sample_weight, mode, power)
         var d2 = operation == METRIC_OPN_FAMILY_METRIC_D2_TWEEDIE

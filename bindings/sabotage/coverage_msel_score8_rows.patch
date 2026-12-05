@@ -13,7 +13,7 @@ diff --git a/bindings/metrics_reg_run.mojo b/bindings/metrics_reg_run.mojo
 index 4bf8388b9b..5c2f485b74 100644
 --- a/bindings/metrics_reg_run.mojo
 +++ b/bindings/metrics_reg_run.mojo
-@@ -522,7 +522,7 @@ def reg_metric_options_run(route: MetricRoute, metric: Int, y: Int, p: Int, n: I
+@@ -573,7 +573,7 @@ def reg_metric_request_run(route: MetricRoute, metric: Int, y: Int, p: Int, n: In
          out = reg_d2_pinball_stages(r, metric_term("pinball"), alpha)
      elif metric == REG_PINBALL:
          # lane mf-score8: `_mean_error(args, "pinball", ..., alpha)`
@@ -21,4 +21,4 @@ index 4bf8388b9b..5c2f485b74 100644
 +        out = reg_mean_error_stages(r, metric_term("pinball"), False, alpha * 0.5, False)[0]  # SABOTAGE
      else:
          raise Error("RuntimeError: unknown regression metric " + String(metric))
-     var arena = metric_inputs_run(route, r.plan, addresses, sizes)
+     var arena = metric_slots_run(route, r.plan, addresses, sizes, slots)
