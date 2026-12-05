@@ -216,9 +216,14 @@ def sequence_fit_admit_public(fields: PythonObject, kind: Int, context: PythonOb
     route.has_third = False
     seq_rows_admit(route)
     owner.plan.route = route
+    # predict_chunk (audit A7b, wave 5): the old fit never read it (only its predict did, and refused it
+    # there), so a value the predict would refuse is no fit refusal: word 8 is then 1 (the member's `_new`
+    # range check passes; the fit reads no word 8) and the fit's hold words make the first predict miss and
+    # admit it as the old predict did (`_rnn_fit_words`).
+    var chunk = sequence_fit_chunk(fields)
     var words: List[Float64] = [
         Float64(kind), Float64(cell), Float64(hidden), Float64(layers), Float64(max(1, batch)), Float64(epochs),
-        1.0 if shuffle else 0.0, 0.0, Float64(xseq_int(py_item(fields, nk[].k_predict_chunk))),
+        1.0 if shuffle else 0.0, 0.0, chunk if chunk >= 1.0 else 1.0,
         Float64(optimizer.kind), Float64(optimizer.flags),
         optimizer.floats[0], optimizer.floats[1], optimizer.floats[2], optimizer.floats[3], optimizer.floats[4],
         optimizer.floats[5], seed[0], seed[1], seed[2],
@@ -227,6 +232,22 @@ def sequence_fit_admit_public(fields: PythonObject, kind: Int, context: PythonOb
         words.append(0.0)
     owner.plan.params = words^
     owner.pins = Python.tuple(held.owner, model_provider, output_provider, held.metrics)
+
+
+def sequence_fit_chunk(fields: PythonObject) raises -> Float64:
+    """predict_chunk as the public FIT reads it (audit A7b, wave 5): the old
+    fit (f2ed0dbf1e bindings/xseq_neural_native_door.mojo) never read it; only
+    the old predict did (`_rnn_run` :926, `_rnn_run_options` :973: `int()`,
+    then the kernel's refusal of a chunk below 1). So the fit neither raises
+    on it nor refuses it: the int value when `int()` takes it and it is at
+    least 1, else 0.0 (none). Once per fit; nothing per batch or step."""
+    try:
+        var chunk = xseq_int(py_item(fields, xseq_keys()[].k_predict_chunk))
+        if chunk >= 1:
+            return Float64(chunk)
+    except:
+        pass
+    return 0.0
 
 
 def sequence_fit_rates_public(fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises:
