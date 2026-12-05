@@ -219,7 +219,7 @@ def _group(key, outcome, rows, placements, cache, tree, archive, generated, merg
             and isinstance(local.get("host_toolchain"), dict) and len(outputs) == 1,
             "release compile key is not a local macOS merged build: " + key)
     output = PurePosixPath(outputs[0])
-    require(output.parts[:2] == ("python", "mojolearn") and len(output.parts) == 4
+    require(output.parts[:2] == ("bindings", "mojolearn") and len(output.parts) == 4
             and output.parts[2] in KINDS and output.suffix == ".so",
             "release compile output is not a merged binding group: " + outputs[0])
     tier, stem = output.parts[2], output.stem

@@ -85,7 +85,9 @@ PARTS = ("audits", "probe")
 REMOVED_PARTS = {"host-parse": "removed 2026-11-26: the build's legs compile every host and device group it parsed "
                                "(tools/prebuild_check.py docstring)"}
 #: the parts of the source tree the audits read (the whole commit is ~650 MB, mostly bench/results)
-EXPORT_PATHS = ("python", "tools", "packaging", "CITATION.cff", "pyproject.toml")
+#: "bindings": the Python package and the wheel build live in the adapter tree since lane SPLIT (2026-12-05; they were
+#: python/ and packaging/); the whole tree is exported (its .mojo files are read by nothing here).
+EXPORT_PATHS = ("bindings", "tools", "packaging", "CITATION.cff", "pyproject.toml")
 SMOKE_WORKFLOW = "verify-smoke.yml"
 PROBE_DIR = "probe-wheel-NOT-MEASURED"
 #: wheel members a probe keeps from the packed wheel: generated at pack time, not a source file

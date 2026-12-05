@@ -26,9 +26,9 @@ SUITE_FILES = {
 #: scanned whole: everything a release, a gate, an admission, a merge, a push or a wheel is made of
 SCANNED = (("tools", ("*.py", "*.sh", "*.json", "*.toml", "*.yml", "*.yaml", "*.tsv", "lq", "pre-commit", "pre-push")),
            (".github", ("*.yml", "*.yaml", "*.sh", "*.py")),
-           ("python", ("*.py", "*.toml", "*.cfg", "*.in")),
+           # bindings/: the Python package and the wheel build since lane SPLIT (were python/ and packaging/)
            ("packaging", ("*.py", "*.sh", "*.toml", "*.json")),
-           ("bindings", ("*.sh", "*.json")))
+           ("bindings", ("*.py", "*.sh", "*.json", "*.toml", "*.cfg", "*.in")))
 #: the rule files (AGENTS.md, CLAUDE.md) are not scanned: a rule sentence may name the suite to say it is optional
 ROOT_FILES = ("pixi.toml", "pyproject.toml", "Makefile")
 

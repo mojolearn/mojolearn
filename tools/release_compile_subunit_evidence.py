@@ -321,7 +321,7 @@ def _pack_groups(directory, admission, tree, archive):
             # named in the review with why (a pack that compiled nothing still says which requirement it missed)
             for item in files.split(" "):
                 out = PurePosixPath(item.split("=", 1)[0])
-                if out.parts[:2] == ("python", "mojolearn") and len(out.parts) == 4 and out.suffix == ".so":
+                if out.parts[:2] == ("bindings", "mojolearn") and len(out.parts) == 4 and out.suffix == ".so":
                     index = f"mojolearn/{out.parts[2]}/_mojolearn_merged.json"
                     members = ((json.loads(archive.read(index)).get("files") or {}).get(out.stem + ".so")
                                if index in archive.namelist() else None) or []
@@ -358,7 +358,7 @@ def _pack_groups(directory, admission, tree, archive):
             require(fields.get("source") == _tree_digest(tree, script, generated),
                     "packer compiled source does not reproduce from the tested revision: " + key)
         output = PurePosixPath(outputs[0])
-        require(output.parts[:2] == ("python", "mojolearn") and len(output.parts) == 4
+        require(output.parts[:2] == ("bindings", "mojolearn") and len(output.parts) == 4
                 and output.parts[2] in TIER_DIRS.values() and output.suffix == ".so",
                 "packer compile output is not a release binding group: " + outputs[0])
         tier, stem = output.parts[2], output.stem
