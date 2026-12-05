@@ -413,7 +413,7 @@ def target_public_transform(model: PythonObject, values: PythonObject, run: Pyth
     var record = _category_record(model, fields["categories_"], run)
     var enc_field = fields["_enc"]
     var meta_field = fields["_meta"]
-    var held = _hold(model, fields, record, entries, run, T, cmax,
+    var held = _hold(model, fields, record, entries, run, T, cmax, d,
                      _keys(enc_field, held_field_address(enc_field), meta_field, held_field_address(meta_field)))
     _ = enc_field
     _ = meta_field
@@ -432,8 +432,11 @@ def target_public_transform(model: PythonObject, values: PythonObject, run: Pyth
                 storage = xprep_storage(n * d * T, run)
                 call.dst = MemberMatrix(Int(py=storage[1]), n, d * T)
             else:
+                # The size words of every fitted column; the encodings of the columns te_apply reads (X's d, or all
+                # of a narrower record's: the state the hold found holds exactly these, see `_hold`).
                 var fitted_d = len(record[4])
-                var arena_words = max(prep_target_dst_words(n, d, T, Int(py=record[6]), fitted_d, fitted_d * cmax * T,
+                var arena_words = max(prep_target_dst_words(n, d, T, Int(py=record[6]), fitted_d,
+                                                            min(fitted_d, d) * cmax * T,
                                                             2 * T, held.plan.params[4] != 0.0, held.plan.route.flags), 1)
                 storage = xprep_storage(arena_words, run)
                 call.dst = MemberMatrix(Int(py=storage[1]), 1, arena_words)
@@ -453,11 +456,11 @@ def target_public_transform(model: PythonObject, values: PythonObject, run: Pyth
 
 
 def _hold(model: PythonObject, fields: PythonObject, record: PythonObject, entries: PythonObject, run: PythonObject,
-    T: Int, cmax: Int, keys: List[Int]) raises -> _TargetHeld:
+    T: Int, cmax: Int, columns: Int, keys: List[Int]) raises -> _TargetHeld:
     """THE HOLD (module docstring): the record's owner when it was made for `entries` and `run` and its keys (THE
     OBJECT FORM, wave 6: [4, then the (address, identity) pairs of `_enc` and `_meta`]) and words are still `keys`
     and `_T` / `_cmax`; else imported once (kept in the record and the held slot, `_enc` / `_meta` re-pointed), or
-    for this call only (`loose`)."""
+    for this call only (`loose`). `columns`: X's width (the import keeps the encodings te_apply reads)."""
     var keeper = encode_record_owner(record)
     if keeper is not None:
         var native = keeper.downcast_value_ptr[MemberHeldOwner]()
@@ -467,7 +470,7 @@ def _hold(model: PythonObject, fields: PythonObject, record: PythonObject, entri
                 and native[].words[0] == Float64(T) and native[].words[1] == Float64(cmax)):
             return _TargetHeld(native[].plan.copy(), native[].state, keeper, False)
     var plan = _serving_plan(model, fields, entries, run)
-    var state = prep_target_serving_state(record, fields, run, plan)
+    var state = prep_target_serving_state(record, fields, run, plan, columns)
     if member_held_type_ready() and encode_record_kept(model, record):
         var owner = PythonObject(None)
         _keep_views(model, fields, entries, run, plan, state, T, cmax, owner)

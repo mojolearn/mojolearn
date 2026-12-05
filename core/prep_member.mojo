@@ -792,27 +792,29 @@ def prep_ordinal_dst_words(n: Int, d: Int, block_words: Int, sizes_words: Int, f
 
 
 def prep_onehot_dst_words(n: Int, d: Int, block_words: Int, sizes_words: Int, from_codes: Bool, grouped: Bool,
-    table_words: Int, unknown_slots: Bool, group_count: Int, total: Int) -> Int:
+    table_words: Int, unknown_slots: Bool, group_count: Int, total: Int, columns: Int) -> Int:
     """The arena of `onehot_transform_stage`: the codes, the grouping table, the unknown slots (one word per
-    grouping list, `group_count`) and remap, the block starts and drops, then the n x `total` output (past the host
-    words when it takes the image's output region: the same count)."""
+    grouping list, `group_count`) and remap, the block starts and drops (one per fitted column, `columns`: X's d, or
+    more for a `categories_` wider than X), then the n x `total` output (past the host words when it takes the
+    image's output region: the same count)."""
     var host = _enc_codes_words(n, d, block_words, sizes_words, from_codes)
     if grouped:
         host += table_words
         if unknown_slots:
             host += max(group_count, 1)
         host += n * d
-    host += max(d, 1) + max(d, 1)
+    host += max(columns, 1) + max(columns, 1)
     host += n * total
     return host if host <= _INT32_BOUND else 0
 
 
 def prep_ordinal_inverse_dst_words(n: Int, d: Int, block_words: Int, missing_count: Int, grouped: Bool,
-    table_words: Int) -> Int:
+    table_words: Int, columns: Int) -> Int:
     """The arena of `ordinal_inverse_stage`: the inverse grouping table, X, the NaN slots, the two value words, the
-    code counts, the codes (and their remap), the gathered values and `enc_bad_rows_stages`' words."""
+    code counts (one per fitted column, `columns`: X's d, or more for a `categories_` wider than X), the codes (and
+    their remap), the gathered values and `enc_bad_rows_stages`' words."""
     var host = table_words if grouped else 0
-    host += n * d + max(missing_count, 1) + 1 + 1 + max(d, 1) + n * d
+    host += n * d + max(missing_count, 1) + 1 + 1 + max(columns, 1) + n * d
     if grouped:
         host += n * d
     host += max(block_words, 0) + n * d
@@ -3221,10 +3223,11 @@ def _enc_words_refusal() -> Error:
                  + "lists (core/prep_member.mojo, the flag's note)")
 
 
-def _enc_words(slot: _Slot, call: _Call, inverse: Bool) raises -> _EncWords:
+def _enc_words(slot: _Slot, call: _Call, inverse: Bool, width: Int) raises -> _EncWords:
     """The words of one encoder transform (`inverse` False) or inverse_transform: under PREP_ENC_WORDS_GIVEN the
-    caller's (the flag's layout; a list shorter than the fitted width refuses, as the door's programs read d words
-    of each), else the state's (the meta callers, as before)."""
+    caller's (the flag's layout; a `_missing` or `_grouping` shorter than `width`, the columns the door's programs
+    read them over, refuses), else the state's (the meta callers, as before). OneHotEncoder's drops and infrequent
+    flags are one per fitted column (the door's `_onehot_drops` read len(categories_) of them)."""
     var kind = slot[].kind()
     var d = slot[].features
     var out = _EncWords()
@@ -3261,7 +3264,7 @@ def _enc_words(slot: _Slot, call: _Call, inverse: Bool) raises -> _EncWords:
         # The door's transform read d NaN slots only when one of them names a slot (its where_code stage); its
         # inverse always read d (ord_inverse). A shorter list the door never read past is served as the door served
         # it (audit A6: the refusal was wider than the door's read).
-        short = m < d and (inverse or any_missing)
+        short = m < width and (inverse or any_missing)
     if at >= count or w[at] < -1.0:
         raise _enc_words_refusal()
     var c = Int(w[at])
@@ -3277,7 +3280,7 @@ def _enc_words(slot: _Slot, call: _Call, inverse: Bool) raises -> _EncWords:
                 column.append(Int(w[at + 1 + i]))
             out.groups.append(column^)
             at += 1 + k
-        short = short or c < d
+        short = short or c < width
     if kind == PREP_KIND_ONEHOT:
         if at + d > count:
             raise _enc_words_refusal()
@@ -3293,17 +3296,30 @@ def _enc_words(slot: _Slot, call: _Call, inverse: Bool) raises -> _EncWords:
     if at != count:
         raise _enc_words_refusal()
     if short:
-        # The door's programs read d words of `_missing` and d grouping tables: fewer read past them.
+        # The door's programs read `width` words of `_missing` and `width` grouping tables: fewer read past them.
         raise Error("RuntimeError: mojolearn: a fitted attribute does not match the fitted sizes")
     return out^
 
 
-def _enc_drops_check(e: _EncWords, sizes: List[Int]) raises:
+def _enc_x_width(slot: _Slot, call: _Call, given: Bool) -> Int:
+    """The columns an encoder transform's programs run over: X's width. Under PREP_ENC_WORDS_GIVEN (the public
+    adapter) X may be NARROWER than the state's categories (a user-assigned `categories_` with more columns than
+    `n_features_in_`, which the adapter's width check holds X to): the encode door then ran its programs over X's
+    d columns with the whole category block and size words, read the first d columns' categories and served (lane
+    pyout-w6-L6c: restored; it had been refused). Wider X refuses below, as before (the door read past the block)."""
+    var cols = call[].x.cols
+    if given and cols < slot[].features:
+        return cols
+    return slot[].features
+
+
+def _enc_drops_check(e: _EncWords, sizes: List[Int], width: Int) raises:
     # The caller's `_drop_after` (PREP_ENC_WORDS_GIVEN): each a code of its column or -1 (the door's one-hot program
-    # wrote, and its inverse read, past a column's block for any other), as the import checks the state's.
+    # wrote, and its inverse read, past a column's block for any other), as the import checks the state's, over the
+    # `width` columns the program writes or reads.
     if not e.given:
         return
-    for j in range(min(len(e.drops), len(sizes))):  # driver-loop: over the per-column drop indices (feature metadata)
+    for j in range(min(min(len(e.drops), len(sizes)), width)):  # driver-loop: over the per-column drop indices (feature metadata)
         if e.drops[j] < -1 or e.drops[j] >= sizes[j]:
             raise Error("RuntimeError: mojolearn: a fitted attribute does not match the fitted sizes")
 
@@ -3328,12 +3344,12 @@ def _transform_ordinal(slot: _Slot, call: _Call, inverse: Int) raises:
     caller's current ones, the C08 codes may be the caller's
     (PREP_ENC_CODES_GIVEN) and the program runs in the caller's arena: no
     copy, `call.value` the output's word, `call.out_cols` the unknown
-    counts'."""
-    var d = slot[].features
+    counts'. `d` is X's width (`_enc_x_width`)."""
+    var d = _enc_x_width(slot, call, (call[].flags & PREP_ENC_WORDS_GIVEN) != 0)
     var estimator = _name(slot)
     if not slot[].fitted:
         raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
-    var e = _enc_words(slot, call, False)
+    var e = _enc_words(slot, call, False, d)
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     _dense(call[].dst, "the output buffer", estimator)
@@ -3395,8 +3411,10 @@ def _inverse_ordinal(slot: _Slot, call: _Call) raises:
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     _dense(call[].dst, "the output buffer", estimator)
-    var e = _enc_words(slot, call, True)
-    var d = slot[].features
+    # `d` is X's width (`_enc_x_width`; the door's ord_inverse over X's d columns, the d sizes words of the whole
+    # fitted list).
+    var d = _enc_x_width(slot, call, (call[].flags & PREP_ENC_WORDS_GIVEN) != 0)
+    var e = _enc_words(slot, call, True, d)
     var n = _rows(call)
     if call[].x.cols != d:
         raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
@@ -3463,15 +3481,17 @@ def _transform_onehot(slot: _Slot, call: _Call, inverse: Int) raises:
     var estimator = _name(slot)
     if not slot[].fitted:
         raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
-    var e = _enc_words(slot, call, False)
+    # `d` is X's width (`_enc_x_width`): the door's lookup and one-hot stage over X's d columns, its block widths,
+    # starts and drops over every fitted column (an output as wide as all their blocks, the blocks past d zero).
+    var d = _enc_x_width(slot, call, (call[].flags & PREP_ENC_WORDS_GIVEN) != 0)
+    var e = _enc_words(slot, call, False, d)
     var sizes = cat_grouped_sizes(_cat_words(slot[].scale), e.groups)
-    _enc_drops_check(e, sizes)
+    _enc_drops_check(e, sizes, d)
     var widths = onehot_widths(sizes, e.drops)
     var total = onehot_total(widths)
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     _dense(call[].dst, "the output buffer", estimator)
-    var d = slot[].features
     if call[].x.cols != d:
         raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
                     + String(d))
@@ -3552,9 +3572,10 @@ def _inverse_onehot(slot: _Slot, call: _Call) raises:
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     _dense(call[].dst, "the output buffer", estimator)
-    var e = _enc_words(slot, call, True)
+    # The door's inverse reads every fitted column (its d is len(categories_)).
+    var e = _enc_words(slot, call, True, slot[].features)
     var sizes = cat_grouped_sizes(_cat_words(slot[].scale), e.groups)
-    _enc_drops_check(e, sizes)
+    _enc_drops_check(e, sizes, slot[].features)
     var widths = onehot_widths(sizes, e.drops)
     var total = onehot_total(widths)
     var d = slot[].features
@@ -3801,7 +3822,9 @@ def _transform_target(slot: _Slot, call: _Call) raises:
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     _dense(call[].dst, "the output buffer", estimator)
-    var d = slot[].features
+    # `d` is X's width (`_enc_x_width`; the public adapter is this kind's only caller): the door's te_apply over X's d
+    # columns with the whole category block and size words (lane pyout-w6-L6c).
+    var d = _enc_x_width(slot, call, True)
     if call[].x.cols != d:
         raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
                     + String(d))
@@ -3813,6 +3836,9 @@ def _transform_target(slot: _Slot, call: _Call) raises:
     if n * d == 0:
         return
     var enc = _target_enc(slot)
+    if enc.cols < d * Int(slot[].scalars[3]) * T:
+        # Encodings of fewer columns than X's (an import of r < d columns): te_apply would read past them.
+        raise Error("RuntimeError: mojolearn: a fitted attribute does not match the fitted sizes")
     var request = TargetApply(n, d, T, Int(slot[].scalars[3]), 0, _cat_block(slot, True), slot[].words[4] != 0.0, 3,
                               enc.cols, 4, len(slot[].anchor))
     var prog = EncProgram(slot[].words[3] != 0.0)
@@ -4273,12 +4299,17 @@ def _import(slot: _Slot, call: _Call) raises:
         # Lane pyout-w5-L6: excluded_ (d words; the transform reads all of them) and target_sum_.
         complete = complete and len(slot[].center) == d
     elif kind == PREP_KIND_TARGET:
-        # Lane pyout-w5-L6: the category block and sizes, `_enc` (d x cmax x T) and `_meta` (T x 2).
+        # Lane pyout-w5-L6: the category block and sizes, `_enc` (r x cmax x T for r <= d columns: lane pyout-w6-L6c,
+        # the encodings of X's columns when a user-assigned `categories_` is wider than X; the transform refuses an X
+        # wider than r) and `_meta` (T x 2).
         var kmax = Int(slot[].scalars[1])
         var T = Int(slot[].scalars[2])
         var cmax = Int(slot[].scalars[3])
+        var per = cmax * T
+        var enc_ok = len(slot[].extra) == 0 if per <= 0 else (len(slot[].extra) % per == 0
+                                                              and len(slot[].extra) <= d * per)
         complete = (complete and kmax >= 0 and T >= 1 and cmax >= 0 and len(slot[].center) == max(d * kmax, 1)
-                    and len(slot[].scale) == d and len(slot[].extra) == d * cmax * T and len(slot[].anchor) == 2 * T)
+                    and len(slot[].scale) == d and enc_ok and len(slot[].anchor) == 2 * T)
         for j in range(len(slot[].scale)):  # driver-loop: over the fitted per-column sizes
             complete = complete and Int(slot[].scale[j]) >= 0 and Int(slot[].scale[j]) <= kmax
     elif kind == PREP_KIND_POWER:

@@ -926,15 +926,18 @@ def prep_target_serving_words(mode: PythonObject, entries: PythonObject) raises 
 
 
 def prep_target_serving_state(record: PythonObject, fields: PythonObject, context: PythonObject,
-    plan: MemberPlan) raises -> Int:
+    plan: MemberPlan, columns: Int) raises -> Int:
     """TargetEncoder's state imported once (lane pyout-w5-L6, a transform's MISS): the category record's block and
     sizes, `_T` and `_cmax` as the door's transform read them (`Int(py=...)`), and the `_enc` / `_meta` words its
-    program read (`prep_fitted_vector`, as `_fitted_flat` converted them: fewer than d x cmax x T / 2 T words refuse,
-    the door's kernel read past them; more import the words it read). The caller frees the state, or keeps it."""
+    program read (`prep_fitted_vector`, as `_fitted_flat` converted them: fewer than r x cmax x T / 2 T words refuse,
+    the door's kernel read past them; more import the words it read). `columns`: X's width; te_apply read the
+    encodings of r = min(columns, len(categories_)) columns (lane pyout-w6-L6c: a `categories_` wider than X served
+    with an `_enc` of X's columns, as the door did). The caller frees the state, or keeps it."""
     var d = len(record[4])
     var kmax = Int(py=record[3])
     var T = Int(py=fields["_T"])
     var cmax = Int(py=fields["_cmax"])
+    var read = min(columns, d)
     var scalars: List[Float64] = [Float64(d), Float64(kmax), Float64(T), Float64(cmax)]
     var call = member_new(plan)
     try:
@@ -945,7 +948,7 @@ def prep_target_serving_state(record: PythonObject, fields: PythonObject, contex
         call.block = PREP_BLOCK_SCALE
         call.x = MemberMatrix(Int(py=classical_address(record[5])), 1, d)
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
-        prep_import_vector(plan, call, fields["_enc"], PREP_BLOCK_EXTRA, d * cmax * T, context, PREP_IMPORT_READ)
+        prep_import_vector(plan, call, fields["_enc"], PREP_BLOCK_EXTRA, read * cmax * T, context, PREP_IMPORT_READ)
         prep_import_vector(plan, call, fields["_meta"], PREP_BLOCK_ANCHOR, 2 * T, context, PREP_IMPORT_READ)
         call.block = MEMBER_BLOCK_SCALARS
         call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
