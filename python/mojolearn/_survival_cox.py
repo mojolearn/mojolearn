@@ -103,7 +103,6 @@ class CoxPHFitter(_DigestMixin):
     """
 
     # lifelines' positional order (alpha is one of its keyword arguments, after breakpoints) -- audit-api
-    # py-out-owed: bindings/survival_cox_door.mojo:347 PACK computes hazard ratios, errors, z, p, intervals in the door
     def __init__(self, baseline_estimation_method="breslow", penalizer=0.0, strata=None, l1_ratio=0.0,
                  n_baseline_knots=None, knots=None, breakpoints=None, *, alpha=0.05, ties="efron", device=None):
         self.alpha = alpha

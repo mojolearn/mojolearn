@@ -27,6 +27,7 @@ from std.memory import bitcast, unsafe_memcpy
 from survival.common import F64P, any_not_positive, any_after, any_at_or_after
 from survival.km import km_sorted
 from survx.common import codes_admissible
+from core.host_finite_scan import host_all_finite_f64
 from survx.aj import (
     RUN_AJ_FIT, AJW_LEN, AJW_OP, AJW_N, AJW_HAS_ENTRY, AJW_DUR, AJW_CODES, AJW_WT, AJW_ENTRY, AJW_CAUSE, AJW_TIMELINE,
     AJW_NT, AJW_ALPHA, AJW_TIMES, AJW_OSCALARS,
@@ -283,6 +284,16 @@ def cs_check_entry(entry: F64P, got: Int, dur: F64P, n: Int) raises:
     survx_check_count(got, n, "CauseSpecificCoxFitter", "entry", "rows")
     if any_at_or_after(entry, dur, n):
         raise Error("ValueError: CauseSpecificCoxFitter: every entry time must be before its duration")
+
+
+def cs_check_fitted(got: F64P, se: F64P, p: Int, who: String) raises:
+    """One cause's fitted coefficients, then standard errors, refused when any is NaN or infinite, in the words the
+    door's read-back of `params_` / `standard_errors_` (bindings/survival_unpack.mojo `_vec`) raised (lane
+    typed-core-L9 wave 6: the door now takes them from the Cox PACK's summary instead of reading them back)."""
+    if not host_all_finite_f64(got, p):
+        raise Error("ValueError: " + who + ": params_ must be finite (NaN or infinity found)")
+    if not host_all_finite_f64(se, p):
+        raise Error("ValueError: " + who + ": standard_errors_ must be finite (NaN or infinity found)")
 
 
 def cs_take_cause(mut params: List[Float64], mut errors: List[Float64], c: Int, p: Int, got: F64P, se: F64P):
