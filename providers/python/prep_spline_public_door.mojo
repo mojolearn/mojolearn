@@ -44,7 +44,10 @@ from bindings.py_balanced import py_item, py_call, py_type, py_setitem, py_field
 from bindings.py_scalars import builtin_types
 from bindings.member_owner_unpack import MemberOwner
 from bindings.member_held_owner_unpack import member_held_type_ready
-from bindings.member_held_view_door import member_held_view_keep, member_held_view, member_held_route_plan
+from bindings.member_held_view_door import (
+    member_held_object_keep, member_held_view_identify, member_held_object_view, member_held_key,
+    member_held_route_plan,
+)
 from bindings.member_view_array_pack import member_view_array
 from bindings.scaler_lifecycle_native_door import scaler_entries
 from bindings.scaler_door_unpack import _input as scaler_input
@@ -145,10 +148,13 @@ def _pack(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
     var output_context = py_item(run, "output_context")
     var knots = PythonObject(None)
     if member_held_type_ready():
-        var views: List[Int] = [knots_address]
+        # THE OBJECT FORM (wave 6): key `_knots` as (block address, the published view).
         var words: List[Float64] = [Float64(d), Float64(nk), Float64(k), Float64(features)]
-        var owner = member_held_view_keep(model, entries, run, entries, plan, state, views^, words^)
+        var owner = member_held_object_keep(model, entries, run, entries, plan, state, words^)
         knots = member_view_array(owner, knots_address, d * wd, 0, "<f4", output_context)
+        var keys = List[Int](capacity=2)
+        member_held_key(keys, knots, knots_address)
+        member_held_view_identify(owner, keys, List[Int]())
     else:
         knots = _copy_words(knots_address, d * wd, run)
     py_setitem(fields, "_knots", knots)
@@ -281,13 +287,16 @@ def spline_public_transform(model: PythonObject, values: PythonObject, run: Pyth
     var missing_error = enc_is_str(missing) and String(missing) == "error"
     var extrap_error = enc_is_str(extrap_field) and String(extrap_field) == "error"
     var check = extrap_error or missing_error
-    var knots_address = held_field_address(fields["_knots"])
+    var knots_field = fields["_knots"]
+    var knots_address = held_field_address(knots_field)
     var nk = Int(py=fields["_nk"])
     var k = Int(py=fields["_k"])
     var bias = enc_truth(fields["include_bias"])
-    var views: List[Int] = [knots_address]
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, knots_field, knots_address)
     var words: List[Float64] = [Float64(x.cols), Float64(nk), Float64(k), Float64(features)]
-    var held = member_held_view(model, entries, run, views, words)
+    var held = member_held_object_view(model, entries, run, keys, words)
+    _ = knots_field
     var plan = held.plan.copy()
     var state = held.state
     var keeper = held.keeper
