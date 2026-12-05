@@ -1426,7 +1426,8 @@ def _transform(model: PythonObject, x: PythonObject, context: PythonObject) rais
         # RUN: TRANSFORM of a per-call META_ITERIMP state that BORROWS the steps read above (core/ensemble_member.mojo
         # `meta_iterimp_adopt`), the GIL released (every step's kind allows it: `held.release`); the states no
         # estimator keeps are freed after it (`_held_free`), as the door freed them
-        var plan = route.plan.copy()
+        # (audit R1-MSE, wave 7: the route's plan read in place; a copy of it per call allocated for nothing)
+        ref plan = route.plan
         var box = MetaIterImpApplyBox(request^, rng)
         try:
             var call = member_new(plan)
@@ -1466,7 +1467,7 @@ def _transform(model: PythonObject, x: PythonObject, context: PythonObject) rais
     # RUN: TRANSFORM of the ridge's held (empty) META state over the fitted vectors' addresses read above (the
     # door's `_steps` per call); a miss makes one and holds it (no words: nothing fitted is in it). Without the
     # owner type loaded nothing is held: the state is this call's (audit lane AIMP: the keep raised there).
-    var plan = route.plan.copy()
+    ref plan = route.plan  # (audit R1-MSE, wave 7: read in place, no copy per call)
     var held = member_held_scalars(model, entries, context, List[Float64]())
     var state = held.state
     var keeper = held.keeper
