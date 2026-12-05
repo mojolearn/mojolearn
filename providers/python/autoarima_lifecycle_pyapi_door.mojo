@@ -15,9 +15,8 @@ from core.admitted_input_nd import admitted_cast_nd_f32
 from core.cast_in import NPY_DOUBLE, NPY_FLOAT, CAST_KIND_SIGNED
 from bindings.sequential_admission_door import _one_of
 from providers.python.forecast_owner_pyapi_unpack import forecast_commit
-from bindings.member_held_view_door import member_held_view
 from bindings.member_held_owner_unpack import MemberHeldOwner
-from bindings.tsa_arima_held_door import arima_held_keys, arima_held_words, arima_held_import
+from bindings.tsa_arima_held_door import arima_held_keys, arima_held_words, arima_held_import, arima_held_view
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, MEMBER_OP_PREDICT, MEMBER_SERIES_MAJOR, MEMBER_PREDICT_SPAN,
 )
@@ -254,7 +253,9 @@ def autoarima_forecast(model: PythonObject, args: PythonObject, context: PythonO
         var ex_obj = py_get(state, nk[].k__exog, PythonObject(None))
         var views = arima_held_keys(y_obj, params_obj, ex_obj)
         var key = arima_held_words(rows, n_obs, 0, k, order_words)
-        var held = member_held_view(member, call.owner, context, views, key)
+        # The plan key is the route's binding (`arima_held_plan_key`), the one the group model's own
+        # ARIMA.predict holds under too (audit A7b): predicting it both ways hits one held state.
+        var held = arima_held_view(member, call, context, views, key)
         var plan: MemberPlan
         var handle: Int
         var keeper: PythonObject

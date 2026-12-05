@@ -41,10 +41,12 @@ from bindings.tsa_arima_route_unpack import arima_route
 from bindings.tsa_hw_route_unpack import TsaHwCall
 from core.arima_run import arima_ic_run, arima_route_fits, arima_route_has_ic
 from core.device_route import DeviceRoute, DEVICE_INSTALL
-from bindings.member_held_view_door import member_held_view, MEMBER_HELD_UNKEYED
+from bindings.member_held_view_door import MEMBER_HELD_UNKEYED
 from bindings.member_held_owner_unpack import MemberHeldOwner, member_held_type_ready
 from bindings.member_view_array_pack import member_view_native_array
-from bindings.tsa_arima_held_door import arima_plan, arima_held_keys, arima_held_words, arima_held_import
+from bindings.tsa_arima_held_door import (
+    arima_plan, arima_plan_words, arima_held_keys, arima_held_words, arima_held_import, arima_held_view,
+)
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free,
     MEMBER_OP_PREDICT, MEMBER_SERIES_MAJOR, MEMBER_PREDICT_SPAN, MEMBER_BLOCK_FAMILY, MEMBER_OP_FIT, MEMBER_OP_EXPORT,
@@ -165,17 +167,21 @@ def _copy_block(source: PythonObject, offset: Int, count: Int, code: String, typ
 
 def arima_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
     """`ARIMA.fit` on the model's own route."""
-    return _arima_fit(model, args, context, False, DeviceRoute(DEVICE_INSTALL), PythonObject(None))
+    return _arima_fit(model, args, context, False, DeviceRoute(DEVICE_INSTALL), PythonObject(None), MemberPlan())
 
 
-def arima_fit_routed(model: PythonObject, args: PythonObject, context: PythonObject, call: TsaHwCall) raises -> PythonObject:
-    """`ARIMA.fit` of an AutoARIMA per-group model on its AutoARIMA's route
-    (the caller keeps `call` named through this)."""
-    return _arima_fit(model, args, context, True, call.route, call.owner)
+def arima_fit_routed(model: PythonObject, args: PythonObject, context: PythonObject, call: TsaHwCall,
+                     route_plan: MemberPlan) raises -> PythonObject:
+    """`ARIMA.fit` of an AutoARIMA per-group or candidate model on its AutoARIMA's route
+    (the caller keeps `call` named through this). `route_plan`: the ARIMA member plan of that route, resolved
+    ONCE by the caller (bindings/tsa_arima_held_door.mojo `arima_route_plan`) for every model it fits (audit
+    A7b, wave 5: each candidate fit resolved the member table again, and read a route-plan record a fresh
+    model never has)."""
+    return _arima_fit(model, args, context, True, call.route, call.owner, route_plan)
 
 
 def _arima_fit(model: PythonObject, args: PythonObject, context: PythonObject, routed: Bool,
-               given_route: DeviceRoute, given_owner: PythonObject) raises -> PythonObject:
+               given_route: DeviceRoute, given_owner: PythonObject, route_plan: MemberPlan) raises -> PythonObject:
     """`ARIMA.fit` on THE MEMBER (lane typed-core-L7, wave 5): UNPACK (the door's, in its order: the series,
     the order, the regressors, k, method, maxiter, the route and its fit refusal, the method code) -> NEW + FIT
     of the ARIMA member with MEMBER_SERIES_MAJOR (tsa/forecast_member.mojo `_fit_major`: the door's
@@ -217,7 +223,11 @@ def _arima_fit(model: PythonObject, args: PythonObject, context: PythonObject, r
     if not arima_route_fits(call.route):
         raise Error("AttributeError: the ARIMA binding has no arima_fit")
     var method_code = Int(py=py_item(context, nk[].k_arima_methods)[method])
-    var plan = arima_plan(model, call, context, order, k)
+    var plan: MemberPlan
+    if routed:
+        plan = arima_plan_words(route_plan, order, k)  # resolved once by the caller for all its fits
+    else:
+        plan = arima_plan(model, call, context, order, k)
     plan.params[9] = Float64(method_code)
     plan.params[10] = Float64(maxiter)
     var fit = member_new(plan)
@@ -433,7 +443,8 @@ def arima_predict_fields(model: PythonObject, fields: PythonObject, n_obs: Int, 
     # (the old resident record's `is` checks: the owner pins the three
     # objects, so their addresses cannot be recycled) and on the plan words
     # the old record compared (batch, observations, n_exog, k, the seven
-    # order words); the plan key is the route owner. A HIT predicts on the
+    # order words); the plan key is the route's binding module (audit A7b:
+    # the one AutoARIMA's group predict uses too). A HIT predicts on the
     # held state. A MISS (first predict after a fit, load or clone; a
     # replaced array or changed word) admits the three arrays as the old
     # per-call path did, freezes them where the old record froze them (a
@@ -444,7 +455,7 @@ def arima_predict_fields(model: PythonObject, fields: PythonObject, n_obs: Int, 
     var ex_obj = py_get(fields, nk[].k__exog, PythonObject(None))
     var views = arima_held_keys(y_obj, params_obj, ex_obj)
     var key = arima_held_words(batch, n_obs, n_exog, k, order)
-    var held = member_held_view(model, call.owner, context, views, key)
+    var held = arima_held_view(model, call, context, views, key)
     var plan: MemberPlan
     var state: Int
     var keeper: PythonObject
