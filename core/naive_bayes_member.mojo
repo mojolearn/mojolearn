@@ -215,6 +215,14 @@ comptime NB_OP_CSR_DENSE = 164
 # door's `_partial_dev`). `call.classes`: the class count on the first call
 # (0 or the same after). An unknown label: `call.value` = their count and the
 # state is unchanged.
+# THE PREVIOUS STATE (w7 round 3 safety, lane R3-SVM), family-local `call.params` / `call.param_count` of
+# PARTIAL_FIT: param_count 1 and `params` the address of one Int64 word, the handle of a FITTED state of the same
+# kind whose blocks the batch merges into; `call.state` is then a NEW state (MEMBER_OP_NEW with the call's words,
+# nothing fitted) that receives every merged block, and the previous state is only READ. A published state's
+# blocks are the public arrays (views) and other threads' queries read them with the GIL released, so a later
+# batch never writes them: the old door published new arrays per partial_fit. The caller keeps the previous
+# state's owner alive through the call. param_count 0 (the first batch, or a state the caller has just imported
+# and published nowhere): the state merges into itself, as before.
 comptime NB_PARTIAL_CODES = 0
 # FIT under a row index, family-local `call.block` (lane typed-core-L2, wave
 # 4h; the public GaussianNB door's model-selection fold, whose y and weights
@@ -739,13 +747,36 @@ def _partial_labels(call: _Call, n: Int, estimator: String) raises -> ClsLabels:
     return ClsLabels(True, n, 0, call[].y.rows * call[].y.cols, call[].block - 1, call[].dst.rows * call[].dst.cols)
 
 
-def _partial_gaussian(slot: _Slot, call: _Call) raises:
+def _partial_previous(slot: _Slot, call: _Call) raises -> _Slot:
+    """THE PREVIOUS STATE of a PARTIAL_FIT (note at NB_PARTIAL_CODES): the
+    fitted state `call.params` names, whose blocks the batch merges into
+    while `slot` (new, nothing fitted) receives them; `slot` itself without
+    one. The handle is checked by `_lookup` (generation word): a released
+    or made-up handle is refused, never read."""
+    if call[].param_count == 0:
+        return slot
+    var estimator = _kind_name(slot[].kind())
+    if call[].param_count != 1 or not call[].params:
+        raise Error("member ABI: a " + estimator + " member's partial_fit takes no words, or one: the previous "
+                    + "state")
+    var handle = Int(_I64P(unsafe_from_address=call[].params)[0])
+    if handle == call[].state:
+        raise Error("member ABI: a " + estimator + " member's partial_fit reads a previous state other than its own")
+    var previous = _Slot(unsafe_from_address=_lookup(handle, False))
+    if slot[].fitted or not previous[].fitted or previous[].kind() != slot[].kind():
+        raise Error("member ABI: a " + estimator + " member's partial_fit merges a fitted state of its kind into a "
+                    + "new state")
+    return previous
+
+
+def _partial_gaussian(prev: _Slot, slot: _Slot, call: _Call) raises:
     """GaussianNB.partial_fit: the door's partial program (`_gnb_partial_fit`,
-    `cls_gnb_partial_program`) over the caller's views, merged into the
-    state's own class_count_, theta_ and `_raw_var` (none on the first call,
-    which merges into zeros); the merged blocks are copied over the state's
-    words (`_keep_into`). An unknown label of a device-coded batch: call.value
-    = their count and the state is left as it was (the door names them)."""
+    `cls_gnb_partial_program`) over the caller's views, merged into `prev`'s
+    class_count_, theta_ and `_raw_var` (none on the first call, which merges
+    into zeros); the merged blocks are copied into `slot`'s words
+    (`_keep_into`; `prev` is `slot` itself, or THE PREVIOUS STATE, read only).
+    An unknown label of a device-coded batch: call.value = their count and the
+    state is left as it was (the door names them)."""
     var estimator = String("GaussianNB")
     if call[].row_index.rows > 0:
         raise Error("TypeError: a " + estimator + " member's partial_fit takes no row index")
@@ -754,13 +785,13 @@ def _partial_gaussian(slot: _Slot, call: _Call) raises:
     var d = rows.d
     if n < 1 or d < 1:
         raise Error("ValueError: a " + estimator + " member fits at least one row and one feature")
-    var first = not slot[].fitted
-    var K = call[].classes if first else slot[].classes
+    var first = not prev[].fitted
+    var K = call[].classes if first else prev[].classes
     if K < 1 or (call[].classes != 0 and call[].classes != K):
         raise Error("ValueError: a " + estimator + " member's partial_fit keeps the classes of its first call")
-    if not first and d != slot[].features:
+    if not first and d != prev[].features:
         raise Error("mojolearn: X has " + String(d) + " features, but " + estimator + " was fitted with "
-                    + String(slot[].features))
+                    + String(prev[].features))
     var weighted = call[].weights.rows > 0
     if weighted and (not call[].weights.dense_host(MEMBER_F32) or call[].weights.cols != 1
                      or call[].weights.rows != n):
@@ -769,12 +800,12 @@ def _partial_gaussian(slot: _Slot, call: _Call) raises:
     var labels = _partial_labels(call, n, estimator)
     var p = slot[].words.unsafe_ptr()
     var priors = _priors(slot, NB_GAUSSIAN_PARAM_HEAD, K, estimator)
-    var prev = List[Int]()
+    var prev_sizes = List[Int]()
     if not first:
-        prev = [K, K * d, K * d]
+        prev_sizes = [K, K * d, K * d]
     var onepass = (call[].route.flags & NB_ROUTE_CLASS_ONEPASS) != 0
     var program = ClsProgram(p[3] != 0.0)
-    var o = cls_gnb_partial_program(program, n, d, K, labels, p[1], weighted, prev, len(priors) != 0, priors,
+    var o = cls_gnb_partial_program(program, n, d, K, labels, p[1], weighted, prev_sizes, len(priors) != 0, priors,
                                     onepass)
     # The records in `cls_gnb_partial_program`'s order: X, the labels (the
     # codes; or the label words, then the class words), the weights, then the
@@ -789,9 +820,9 @@ def _partial_gaussian(slot: _Slot, call: _Call) raises:
     if weighted:
         sources.append(_plain(call[].weights.data, n))
     if not first:
-        sources.append(_plain(Int(slot[].class_count.unsafe_ptr()), K))
-        sources.append(_plain(Int(slot[].theta.unsafe_ptr()), K * d))
-        sources.append(_plain(Int(slot[].raw_variance.unsafe_ptr()), K * d))
+        sources.append(_plain(Int(prev[].class_count.unsafe_ptr()), K))
+        sources.append(_plain(Int(prev[].theta.unsafe_ptr()), K * d))
+        sources.append(_plain(Int(prev[].raw_variance.unsafe_ptr()), K * d))
     var done = cls_borrowed_run(_run_plan(call), program, sources, call[].scope, call[].pin_kept)
     call[].value = 0.0
     if o.neg != CLS_NONE and done.arena.f32(o.neg)[0] > 0:
@@ -809,21 +840,21 @@ def _partial_gaussian(slot: _Slot, call: _Call) raises:
     _ = done^  # the copies read its arena: named after them (freed at the last named use)
     slot[].features = d
     slot[].classes = K
-    slot[].label_dtype = MEMBER_I32 if first else slot[].label_dtype
+    slot[].label_dtype = MEMBER_I32 if first else prev[].label_dtype
     slot[].fitted = True
 
 
-def _partial_discrete(slot: _Slot, call: _Call) raises:
+def _partial_discrete(prev: _Slot, slot: _Slot, call: _Call) raises:
     """MultinomialNB / BernoulliNB / ComplementNB partial_fit: the door's
     partial program (`_dnb_partial_fit`, `cls_dnb_partial_program`, then the
     class's `cls_dnb_params`) over the caller's views, the batch's counts
-    added to the state's own class_count_ and feature_count_ (none on the
-    first call); the door's refusal of a negative word (MultinomialNB,
+    added to `prev`'s class_count_ and feature_count_ (none on the first
+    call); the door's refusal of a negative word (MultinomialNB,
     ComplementNB) after the unknown label count, as the door's `_params`
-    ordered them. The merged blocks are copied over the state's words
-    (`_keep_into`: no allocation after the first call). An unknown label of
-    a device-coded batch: call.value = their count and the state is left as
-    it was (the door names them)."""
+    ordered them. The merged blocks are copied into `slot`'s words
+    (`_keep_into`; `prev` is `slot` itself, or THE PREVIOUS STATE, read
+    only). An unknown label of a device-coded batch: call.value = their
+    count and the state is left as it was (the door names them)."""
     var kind = slot[].kind()
     var estimator = _kind_name(kind)
     if call[].row_index.rows > 0:
@@ -833,13 +864,13 @@ def _partial_discrete(slot: _Slot, call: _Call) raises:
     var d = rows.d
     if n < 1 or d < 1:
         raise Error("ValueError: a " + estimator + " member fits at least one row and one feature")
-    var first = not slot[].fitted
-    var K = call[].classes if first else slot[].classes
+    var first = not prev[].fitted
+    var K = call[].classes if first else prev[].classes
     if K < 1 or (call[].classes != 0 and call[].classes != K):
         raise Error("ValueError: a " + estimator + " member's partial_fit keeps the classes of its first call")
-    if not first and d != slot[].features:
+    if not first and d != prev[].features:
         raise Error("mojolearn: X has " + String(d) + " features, but " + estimator + " was fitted with "
-                    + String(slot[].features))
+                    + String(prev[].features))
     var weighted = call[].weights.rows > 0
     if weighted and (not call[].weights.dense_host(MEMBER_F32) or call[].weights.cols != 1
                      or call[].weights.rows != n):
@@ -853,12 +884,12 @@ def _partial_discrete(slot: _Slot, call: _Call) raises:
         prior = CLS_PRIOR_GIVEN
     elif p[5] != 0.0:
         prior = CLS_PRIOR_FIT
-    var prev = List[Int]()
+    var prev_sizes = List[Int]()
     if not first:
-        prev = [K, K * d]
+        prev_sizes = [K, K * d]
     var onepass = (call[].route.flags & NB_ROUTE_NB_ONEPASS) != 0
     var program = ClsProgram(p[3] != 0.0)
-    var o = cls_dnb_partial_program(program, kind, n, d, K, labels, weighted, p[6] != 0.0, p[7], onepass, prev,
+    var o = cls_dnb_partial_program(program, kind, n, d, K, labels, weighted, p[6] != 0.0, p[7], onepass, prev_sizes,
                                     prior, priors)
     var c = o.counts
     var q = cls_dnb_params(program, kind, c, p[1], p[8] != 0.0)
@@ -875,8 +906,8 @@ def _partial_discrete(slot: _Slot, call: _Call) raises:
     else:
         sources.append(_plain(call[].y.data, n))
     if not first:
-        sources.append(_plain(Int(slot[].class_count.unsafe_ptr()), K))
-        sources.append(_plain(Int(slot[].feature_count.unsafe_ptr()), K * d))
+        sources.append(_plain(Int(prev[].class_count.unsafe_ptr()), K))
+        sources.append(_plain(Int(prev[].feature_count.unsafe_ptr()), K * d))
     var done = cls_borrowed_run(_run_plan(call), program, sources, call[].scope, call[].pin_kept)
     call[].value = 0.0
     if o.neg != CLS_NONE and done.arena.f32(o.neg)[0] > 0:
@@ -899,7 +930,7 @@ def _partial_discrete(slot: _Slot, call: _Call) raises:
     slot[].scalars = [Float64(d), Float64(K)]
     slot[].features = d
     slot[].classes = K
-    slot[].label_dtype = MEMBER_I32 if first else slot[].label_dtype
+    slot[].label_dtype = MEMBER_I32 if first else prev[].label_dtype
     slot[].fitted = True
 
 
@@ -1060,19 +1091,21 @@ def _fit_categorical(slot: _Slot, call: _Call) raises:
     slot[].fitted = True
 
 
-def _partial_categorical(slot: _Slot, call: _Call) raises:
+def _partial_categorical(prev: _Slot, slot: _Slot, call: _Call) raises:
     """CategoricalNB.partial_fit: the door's two programs
-    (`_cat_fit_programs`; `merge` once the state is fitted) over the caller's
-    views: the column range of X and the class counts added to the state's
-    own class_count_; each feature's category count raised to
-    `min_categories` and to the state's n_categories_ (`cls_cat_bounds`);
-    then the category counts added to the state's `_cc` (its old cmax) and
-    the feature log probabilities. An unknown label of a device-coded batch
+    (`_cat_fit_programs`; `merge` once `prev` is fitted) over the caller's
+    views: the column range of X and the class counts added to `prev`'s
+    class_count_; each feature's category count raised to `min_categories`
+    and to `prev`'s n_categories_ (`cls_cat_bounds`); then the category
+    counts added to `prev`'s `_cc` (its old cmax) and the feature log
+    probabilities, all written into `slot` (`prev` is `slot` itself, or THE
+    PREVIOUS STATE, read only). An unknown label of a device-coded batch
     (either program's count): call.value = their count and the state is left
-    as it was (the door names them). The blocks are copied over the state's
+    as it was (the door names them). The blocks are copied over `slot`'s
     words when their size is unchanged (`_keep_into`), else one new block
-    (the first call; or a grown cmax: the old `_cc` / `_flp` retired, not
-    freed, so a view of them stays readable until the caller re-points it)."""
+    (a new state; or a grown cmax in place: the old `_cc` / `_flp` retired,
+    not freed, so a view of them stays readable until the caller re-points
+    it)."""
     var estimator = String("CategoricalNB")
     if call[].row_index.rows > 0:
         raise Error("TypeError: a " + estimator + " member's partial_fit takes no row index")
@@ -1081,13 +1114,13 @@ def _partial_categorical(slot: _Slot, call: _Call) raises:
     var d = rows.d
     if n < 1 or d < 1:
         raise Error("ValueError: a " + estimator + " member fits at least one row and one feature")
-    var merge = slot[].fitted
-    var K = call[].classes if not merge else slot[].classes
+    var merge = prev[].fitted
+    var K = call[].classes if not merge else prev[].classes
     if K < 1 or (call[].classes != 0 and call[].classes != K):
         raise Error("ValueError: a " + estimator + " member's partial_fit keeps the classes of its first call")
-    if merge and d != slot[].features:
+    if merge and d != prev[].features:
         raise Error("mojolearn: X has " + String(d) + " features, but " + estimator + " was fitted with "
-                    + String(slot[].features))
+                    + String(prev[].features))
     var weighted = call[].weights.rows > 0
     if weighted and (not call[].weights.dense_host(MEMBER_F32) or call[].weights.cols != 1
                      or call[].weights.rows != n):
@@ -1115,7 +1148,7 @@ def _partial_categorical(slot: _Slot, call: _Call) raises:
     if weighted:
         sources.append(_plain(call[].weights.data, n))
     if merge:
-        sources.append(_plain(Int(slot[].class_count.unsafe_ptr()), K))
+        sources.append(_plain(Int(prev[].class_count.unsafe_ptr()), K))
     var done = cls_borrowed_run(_run_plan(call), first, sources, call[].scope, call[].pin_kept)
     call[].value = 0.0
     if o.neg != CLS_NONE and done.arena.f32(o.neg)[0] > 0:
@@ -1137,8 +1170,8 @@ def _partial_categorical(slot: _Slot, call: _Call) raises:
     if merge:
         prev_ncat = List[Int](capacity=d)
         for j in range(d):  # driver-loop: over the feature columns (model structure)
-            prev_ncat.append(Int(slot[].categories[j]))
-        prev_cmax = Int(slot[].scalars[2])
+            prev_ncat.append(Int(prev[].categories[j]))
+        prev_cmax = Int(prev[].scalars[2])
     var cmax = cls_cat_bounds(ncat, has_min, mins, prev_ncat)
     var prev_words = d * K * prev_cmax if prev_cmax > 0 else 0
     var second = ClsProgram(p[3] != 0.0)
@@ -1157,7 +1190,7 @@ def _partial_categorical(slot: _Slot, call: _Call) raises:
     if weighted:
         table_sources.append(_plain(call[].weights.data, n))
     if prev_words > 0:
-        table_sources.append(_plain(Int(slot[].feature_count.unsafe_ptr()), prev_words))
+        table_sources.append(_plain(Int(prev[].feature_count.unsafe_ptr()), prev_words))
     var table = cls_borrowed_run(_run_plan(call), second, table_sources, call[].scope, call[].pin_kept)
     if t.neg != CLS_NONE and table.arena.f32(t.neg)[0] > 0:
         call[].value = Float64(table.arena.f32(t.neg)[0])
@@ -1171,9 +1204,9 @@ def _partial_categorical(slot: _Slot, call: _Call) raises:
     _keep_retiring(slot[].feature_count, slot[].retired, table.arena.f32(t.cc), words)
     _keep_retiring(slot[].log_prob, slot[].retired, table.arena.f32(t.flp), words)
     _ = table^
-    # n_categories_ and the scalars in place once fitted (same d, same count:
-    # a view of either stays the state's); the first call builds them.
-    if merge:
+    # n_categories_ and the scalars in place once `slot` is fitted (same d, same count: a view of either stays the
+    # state's); a new state (the first call, or THE PREVIOUS STATE's new one) builds them.
+    if slot[].fitted:
         for j in range(d):  # driver-loop: over the feature columns (model structure)
             slot[].categories[j] = Float64(ncat[j])
         slot[].scalars[2] = Float64(cmax)
@@ -1185,7 +1218,7 @@ def _partial_categorical(slot: _Slot, call: _Call) raises:
         slot[].scalars = [Float64(d), Float64(K), Float64(cmax)]
     slot[].features = d
     slot[].classes = K
-    slot[].label_dtype = MEMBER_I32 if not merge else slot[].label_dtype
+    slot[].label_dtype = MEMBER_I32 if not merge else prev[].label_dtype
     slot[].fitted = True
 
 
@@ -1878,12 +1911,14 @@ def _naive_bayes_member(operation: Int, address: Int) raises -> Int:
                 _fit_categorical(slot, call)
             else:
                 _fit_discrete(slot, call)
-        elif operation == MEMBER_OP_PARTIAL_FIT and slot[].kind() == NB_KIND_GAUSSIAN:
-            _partial_gaussian(slot, call)
-        elif operation == MEMBER_OP_PARTIAL_FIT and slot[].kind() == NB_KIND_CATEGORICAL:
-            _partial_categorical(slot, call)
         elif operation == MEMBER_OP_PARTIAL_FIT:
-            _partial_discrete(slot, call)
+            var prev = _partial_previous(slot, call)
+            if slot[].kind() == NB_KIND_GAUSSIAN:
+                _partial_gaussian(prev, slot, call)
+            elif slot[].kind() == NB_KIND_CATEGORICAL:
+                _partial_categorical(prev, slot, call)
+            else:
+                _partial_discrete(prev, slot, call)
         elif operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA:
             _score(slot, call, operation)
         elif operation == MEMBER_OP_EXPORT:

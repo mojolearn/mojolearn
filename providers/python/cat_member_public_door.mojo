@@ -55,7 +55,7 @@ from core.naive_bayes_member import (
 )
 from providers.python.gnb_member_public_door import (
     GNB_PREDICT, GNB_PROBA, GNB_LOG_PROBA, GNB_JOINT, GNB_SCORE, nb_weights, _gnb_address, _mode_words,
-    _gnb_plan, _gnb_x, _gnb_run, _gnb_export, _gnb_same_words, nb_field_key,
+    _gnb_plan, _gnb_x, _gnb_run, _gnb_export, _gnb_same_words, nb_field_key, nb_partial_merge,
 )
 from providers.python.dnb_member_public_door import _dnb_import_words
 from providers.python.member_naive_bayes_boundary_door import (
@@ -283,9 +283,13 @@ def cat_public_partial_fit(model: PythonObject, fields: PythonObject, args: Pyth
     var route_pins = PythonObject(None)
     var plan = MemberPlan()
     var state = 0
-    # `fresh`: a state this call made (the first call's, or one import).
-    var fresh = True
+    # The state this call made (the first call's, one import, or the NEW state a held state's batch is merged
+    # into: THE PREVIOUS STATE, gnb_member_public_door.mojo `gnb_public_partial_fit`, w7 round 3 safety). The held
+    # state is never merged into in place (its `_cc` / `_flp` / class_count_ / class_log_prior_ / n_categories_ words
+    # are the published arrays, read by other threads' queries with the GIL released); the old door published new
+    # arrays per call, as `_cat_pack_views` does for the new state.
     var keeper = PythonObject(None)
+    var previous = 0
     if pc.first:
         plan = _gnb_plan(model, mode, context, words.copy(), route_pins, NB_KIND_CATEGORICAL)
         var made = member_new(plan)
@@ -295,58 +299,20 @@ def cat_public_partial_fit(model: PythonObject, fields: PythonObject, args: Pyth
         if held.published and _gnb_same_words(held.plan.params, words):
             plan = MemberPlan()
             swap(plan, held.plan)  # moved out of the view: no second copy (SHR-B)
-            state = held.state
+            previous = held.state
             keeper = held.keeper
-            fresh = False
+            route_pins = keeper.downcast_value_ptr[MemberHeldOwner]()[].pins[0]
+            var made = member_new(plan)
+            state = made.state
         else:
             plan = _gnb_plan(model, mode, context, words.copy(), route_pins, NB_KIND_CATEGORICAL)
             state = naive_bayes_member_state(model, fields, context, PythonObject(None), plan)
-    var x = _gnb_x(arr, plan.route.flags, False, context)
-    var call = MemberCall(plan.route, state)
-    call.x = x.x
-    call.classes = K
-    if pc.dev:
-        # the raw label words, looked up among the K class words on the device
-        call.block = 1 + pc.kind
-        call.y = MemberMatrix(Int(py=classical_address(pc.words)), Int(py=pc.words.size), 1, MEMBER_I32)
-        call.dst = MemberMatrix(Int(py=classical_address(pc.cats)), Int(py=pc.cats.size), 1, MEMBER_F32)
-    else:
-        call.block = NB_PARTIAL_CODES
-        call.y = MemberMatrix(Int(py=classical_address(pc.codes)), n, 1, MEMBER_I32)
-    if w is not None:
-        call.weights = MemberMatrix(Int(py=classical_address(w)), n, 1)
-    try:
-        _gnb_run(plan, call, MEMBER_OP_PARTIAL_FIT, x.pin_source, context)
-    except error:
-        if fresh:
-            member_free(plan, call)
-        raise error^
-    _ = x.keep  # X's words are read by address through the call above
-    _ = w
-    if call.value > 0.0:
-        # an unknown device-coded label: the state is unchanged; the walk names it
-        if fresh:
-            member_free(plan, call)
+    var unknown = nb_partial_merge(plan, state, previous, keeper, arr, pc, K, w, context)
+    if unknown:
+        # an unknown device-coded label: nothing was merged (the new state freed); the walk names it
         _ = partial_walk(fields, pc.y, pc.n, context)
         raise Error("mojolearn: a target label in y does not exist in the initial classes")
-    if fresh:
-        _ = _cat_pack_views(model, fields, context, plan, state, route_pins, mode, True)
-        return model
-    # The held state merged in place. A grown category count gave `_cc` /
-    # `_flp` new blocks (the old ones retired in the state): re-point the two
-    # fields and give the owner their new keys; the copies and words as the
-    # old door published them per call. The owner's key list in THE OBJECT
-    # FORM is [count, then an (address, identity) pair per field in
-    # `_cat_field_keys` order]: `_flp`'s address at 1, `_cc`'s at 5 (the hit
-    # above matched all four pairs, so both exist).
-    var out = _cat_out(plan, state, True)
-    var native = keeper.downcast_value_ptr[MemberHeldOwner]()
-    var moved = native[].views[1] != out.views[0] or native[].views[5] != out.views[2]
-    _cat_set(fields, keeper, out, mode, moved, False, True, context)
-    # The key again: the re-pointed tables when they moved, and every call the n_categories_ copy just published
-    # (`_cat_field_keys` keys it by identity).
-    member_held_view_identify(keeper, _cat_field_keys(fields), List[Int]())
-    _ = keeper  # the owner holds the state through the calls above
+    _ = _cat_pack_views(model, fields, context, plan, state, route_pins, mode, True)
     return model
 
 
