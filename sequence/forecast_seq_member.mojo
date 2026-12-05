@@ -98,7 +98,7 @@ from core.member_abi import (
 from core.member_families import MEMBER_FAMILY_FORECAST_SEQ
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_try_lock
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.family_cast_impl import family_min_f32
@@ -154,6 +154,10 @@ struct ForecastSeqMemberSlot(Copyable, Movable, Defaultable):
     var forecast_h: Int
     # The scalars block: kind, batch, n, letter.
     var scalars: List[Float64]
+    # The predict claim (round 3 R3-NN; V4): one word, 0 free, 1 while a predict reads or rewrites the stored
+    # forecast / info / states above (`_predict`). A heap word so its address stays put when the slot is copied
+    # into its chunk.
+    var claim: List[Int64]
 
     def __init__(out self):
         self.generation = 0
@@ -172,6 +176,7 @@ struct ForecastSeqMemberSlot(Copyable, Movable, Defaultable):
         self.forecast = List[Float32]()
         self.forecast_h = -1
         self.scalars = List[Float64]()
+        self.claim = List[Int64](length=1, fill=Int64(0))
 
 
 struct ForecastSeqMemberStore(Defaultable, Movable):
@@ -190,7 +195,8 @@ struct ForecastSeqMemberStore(Defaultable, Movable):
 
 # V3 (audit XC, wave 6): ForecastSeqMemberSlot gained `borrowed`, `states` this wave (THE RULE,
 # core/shared_slot.mojo).
-comptime _STORE = SharedSlot[ForecastSeqMemberStore, "MojolearnForecastSeqMemberStoreV3", 3]
+# V4 (round 3 R3-NN): ForecastSeqMemberSlot gained `claim` (the predict claim word).
+comptime _STORE = SharedSlot[ForecastSeqMemberStore, "MojolearnForecastSeqMemberStoreV4", 4]
 
 comptime _SlotP = MutPointer[ForecastSeqMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -419,24 +425,53 @@ def _theta_run(slot: _SlotP, call: _CallP, h: Int) raises:
         forecast_run_theta_forecast(call[].route.entry, _series_addr(slot),
             Int(slot[].info.unsafe_ptr()), Int(forecast.unsafe_ptr()), batch, n, h, season)
     else:
-        var info = List[Float32](length=batch * _THETA_INFO, fill=0.0)
-        var settings: List[Float64] = [w[5], w[6], w[7]]
-        forecast_run_theta(call[].route.entry, _series_addr(slot), Int(forecast.unsafe_ptr()),
-            Int(info.unsafe_ptr()), batch, n, h, season, Int(w[2]), w[3] != 0.0, Int(w[4]), settings)
+        var info = List[Float32]()
+        _theta_full(slot, call, h, forecast, info)
         slot[].info = info^
         slot[].info_ready = True
     slot[].forecast = forecast^
     slot[].forecast_h = h
 
 
-def _ets_run(slot: _SlotP, call: _CallP, h: Int) raises:
-    """The whole ETS fit and forecast at horizon h (the estimator's words)."""
+def _theta_full(slot: _SlotP, call: _CallP, h: Int, mut forecast: List[Float32], mut info: List[Float32]) raises:
+    """The whole theta fit and forecast at horizon h into `forecast` (batch x h, allocated by the caller) and
+    `info` (batch x 8, allocated here). Reads only the fitted words and the series: never the stored cache."""
     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     var batch = slot[].batch
-    var m = Int(w[1]) if slot[].letter != 0 else 1
-    var forecast = List[Float32](length=batch * h, fill=0.0)
-    var info = List[Float32](length=batch * _ETS_INFO, fill=0.0)
-    var states = List[Float32](length=batch * m, fill=0.0)
+    info = List[Float32](length=batch * _THETA_INFO, fill=0.0)
+    var settings: List[Float64] = [w[5], w[6], w[7]]
+    forecast_run_theta(call[].route.entry, _series_addr(slot), Int(forecast.unsafe_ptr()),
+        Int(info.unsafe_ptr()), batch, slot[].n, h, Int(w[1]), Int(w[2]), w[3] != 0.0, Int(w[4]), settings)
+
+
+def _ets_run(slot: _SlotP, call: _CallP, h: Int) raises:
+    """The whole ETS fit and forecast at horizon h (the estimator's words), kept as the stored forecast."""
+    var forecast = List[Float32]()
+    var info = List[Float32]()
+    var states = List[Float32]()
+    _ets_full(slot, call, h, forecast, info, states)
+    slot[].info = info^
+    slot[].info_ready = True
+    slot[].states = states^
+    slot[].forecast = forecast^
+    slot[].forecast_h = h
+
+
+def _ets_states_m(slot: _SlotP) -> Int:
+    """The seasonal states' width m of the ETS fit (1 without a season)."""
+    return Int(slot[].words[1]) if slot[].letter != 0 else 1
+
+
+def _ets_full(slot: _SlotP, call: _CallP, h: Int, mut forecast: List[Float32], mut info: List[Float32],
+              mut states: List[Float32]) raises:
+    """The whole ETS fit and forecast at horizon h into fresh `forecast`, `info` and `states` (allocated here).
+    Reads only the fitted words and the series: never the stored cache."""
+    var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
+    var batch = slot[].batch
+    var m = _ets_states_m(slot)
+    forecast = List[Float32](length=batch * h, fill=0.0)
+    info = List[Float32](length=batch * _ETS_INFO, fill=0.0)
+    states = List[Float32](length=batch * m, fill=0.0)
     var words: List[Int] = [batch, slot[].n, h, Int(w[2]), Int(w[3]), Int(w[5]), Int(w[6]), slot[].letter, m]
     var floats: List[Float64] = [w[7], w[8], w[9], w[10]]
     if w[11] != 0.0:
@@ -445,11 +480,6 @@ def _ets_run(slot: _SlotP, call: _CallP, h: Int) raises:
         floats.append(w[13])
     forecast_run_ets(call[].route.entry, _series_addr(slot), Int(forecast.unsafe_ptr()),
         Int(info.unsafe_ptr()), Int(states.unsafe_ptr()), words, floats)
-    slot[].info = info^
-    slot[].info_ready = True
-    slot[].states = states^
-    slot[].forecast = forecast^
-    slot[].forecast_h = h
 
 
 def _predict(slot: _SlotP, call: _CallP) raises:
@@ -473,17 +503,71 @@ def _predict(slot: _SlotP, call: _CallP) raises:
         if call[].dst.cols != slot[].batch:
             raise Error("ValueError: the forecast buffer holds one column per fitted series")
     var h = call[].dst.cols if major else call[].dst.rows
-    if slot[].forecast_h != h:
-        if slot[].kind == _KIND_ETS:
-            _ets_run(slot, call, h)
+    # The fit's info rows (`call.y`, batch x info words) and, for ETS, its seasonal states (`call.weights`,
+    # batch x m), when the caller asks for them with this predict (round 3 R3-NN: the public door's PACK read
+    # them by EXPORT after the run, unclaimed, while another thread's predict could be rewriting them).
+    var info_words = _ETS_INFO if slot[].kind == _KIND_ETS else _THETA_INFO
+    if call[].y.rows > 0:
+        _dense(call[].y, MEMBER_F32, "the info rows buffer", estimator)
+        if call[].y.rows != slot[].batch or call[].y.cols != info_words:
+            raise Error("ValueError: the info rows buffer holds one row of fit info per fitted series")
+    if call[].weights.rows > 0:
+        _dense(call[].weights, MEMBER_F32, "the seasonal states buffer", estimator)
+        if slot[].kind != _KIND_ETS or call[].weights.rows != slot[].batch or call[].weights.cols != _ets_states_m(slot):
+            raise Error("ValueError: the seasonal states buffer holds one row of states per fitted series")
+    # THE CLAIM (round 3 R3-NN, orchestrator decision): the stored forecast, info rows and states are read and
+    # rewritten by ONE predict at a time. One try-claim (a compare-exchange, never a wait): the winner refreshes
+    # the stored forecast at a new horizon and publishes from it; a predict that loses the claim (another thread
+    # is inside this state's predict) runs the whole fit and forecast into its own buffers and never touches the
+    # stored ones: the old door's rule (f2ed0dbf1e bindings/xseq_forecast_native_door.mojo `_theta_predict`:
+    # the kernels ran into fresh arrays, the caches were written with the GIL held). Before, two predicts at two
+    # horizons both reassigned the stored Lists (a double free) or copied out of one being replaced. The claim is
+    # released on every exit.
+    var claim = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].claim.unsafe_ptr())
+    var owned = shared_slot_try_lock(claim)
+    try:
+        if owned:
+            if slot[].forecast_h != h:
+                if slot[].kind == _KIND_ETS:
+                    _ets_run(slot, call, h)
+                else:
+                    _theta_run(slot, call, h)
+            _publish(slot, call, major, h, Int(slot[].forecast.unsafe_ptr()), Int(slot[].info.unsafe_ptr()),
+                     Int(slot[].states.unsafe_ptr()), info_words)
         else:
-            _theta_run(slot, call, h)
+            var forecast = List[Float32](length=slot[].batch * h, fill=0.0)
+            var info = List[Float32]()
+            var states = List[Float32]()
+            if slot[].kind == _KIND_ETS:
+                _ets_full(slot, call, h, forecast, info, states)
+            else:
+                _theta_full(slot, call, h, forecast, info)
+            _publish(slot, call, major, h, Int(forecast.unsafe_ptr()), Int(info.unsafe_ptr()),
+                     Int(states.unsafe_ptr()), info_words)
+            _ = forecast^  # the private buffers live past the copies above
+            _ = info^
+            _ = states^
+    finally:
+        if owned:
+            shared_slot_unlock(claim)
+
+
+def _publish(slot: _SlotP, call: _CallP, major: Bool, h: Int, forecast: Int, info: Int, states: Int,
+             info_words: Int):
+    """The forecast (batch x h at `forecast`) into the caller's buffer, and the info rows / states when the
+    caller asked for them (`_predict` checked their shapes)."""
     if major:
         # batch x h, the stored layout: one copy split over the series.
-        _copy_rows(Int(slot[].forecast.unsafe_ptr()), call[].dst.data, slot[].batch, h)
+        _copy_rows(forecast, call[].dst.data, slot[].batch, h)
     else:
         # batch x h -> h x batch (the caller's layout).
-        _transpose(Int(slot[].forecast.unsafe_ptr()), call[].dst.data, slot[].batch, h)
+        _transpose(forecast, call[].dst.data, slot[].batch, h)
+    if call[].y.rows > 0:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].y.data), src=_F32P(unsafe_from_address=info),
+                      count=slot[].batch * info_words)
+    if call[].weights.rows > 0:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].weights.data), src=_F32P(unsafe_from_address=states),
+                      count=slot[].batch * _ets_states_m(slot))
 
 
 def _export(slot: _SlotP, call: _CallP) raises:

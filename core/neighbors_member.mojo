@@ -140,7 +140,8 @@ from core.host_parallel import host_widen_index_i64
 from core.admitted_rows_gather import admitted_gather_rows_f32, ARG_OUT_OF_RANGE
 from core.kmeans_fold_transport import kmeans_fold_store_ref
 from bindings.arena_cache_run import arena_scope_store_put, arena_cache_put, arena_cache_free
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_wait_lock
+from std.atomic import Atomic, Ordering
 from neighbors.neighbors_knn_run import (
     KnnDistWords, KnnQueryRequest, KnnQueryOutcome, knn_classify_run, knn_regress_run,
     knn_check_metric_input, knn_check_width, knn_refuse_metric_status, KNN_DIST_COSINE, KNN_DIST_JS,
@@ -373,6 +374,10 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
     # that minted it (released through its minter).
     var handle: Int
     var handle_entry: EntryRef
+    # THE SHARED INDEX's mint (wave 7 round 3, lane R3-NEI): the slot's own lock word for the one prepare a
+    # door-route query makes at the state's first query (`_door_handle`). Two first queries on one state (two
+    # threads, the GIL released) mint once; `handle` is published with release order after `handle_entry`.
+    var mint_lock: Int64
     # THE FOLD INDEX (lane vdf-scope-cluster2a): a fit under a row index in a
     # resident scope builds the resident index on the device from the fold's
     # rows; the slot then holds no host points: `fold_base` (the borrowed
@@ -435,6 +440,7 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.proba = List[Float32]()
         self.handle = 0
         self.handle_entry = entry_ref_unresolved()
+        self.mint_lock = 0
         self.fold_base = 0
         self.fold_base_rows = 0
         self.fold_rows = List[Int64]()
@@ -468,7 +474,8 @@ struct NeighborsMemberStore(Defaultable, Movable):
 # V4 (lane IVF, wave 6; set at the integration merge, where both changes met): the slot's three IVF words (the slot
 # type lives in the store's chunks; its layout changed again, so the name and the version move together).
 # V5 (lane LEFT, wave 6): the slot's `index_scanned` (THE INDEX STAMP).
-comptime _STORE = SharedSlot[NeighborsMemberStore, "MojolearnNeighborsMemberStoreV5", 5]
+# V6 (wave 7 round 3, lane R3-NEI): the slot's `mint_lock` (THE SHARED INDEX's mint).
+comptime _STORE = SharedSlot[NeighborsMemberStore, "MojolearnNeighborsMemberStoreV6", 6]
 comptime _SlotPtr = MutPointer[NeighborsMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -1297,34 +1304,50 @@ def _door_handle(slot: _SlotPtr, call: _CallPtr) raises -> Int:
     and this image prepares its own (`identical` and `fast` keep separate registries). The prepare that mints
     tests the points behind its one upload: a non-finite index is refused in `admitted_finite_refuse`'s words
     and nothing is held (the copy it made, if any, released). A reused handle is never tested again. 0 on
-    the CPU column, which keeps none."""
+    the CPU column, which keeps none.
+    THREADS (wave 7 round 3, lane R3-NEI): door-route queries run with the GIL released, two at once on one
+    state (two threads predicting on one model). A minted handle is read with one acquire load (the repeated
+    call's only cost); the mint, and a foreign copy's release, run once under the slot's own lock word
+    (`mint_lock`, waited on with a yield: the holder uploads the index), re-checked inside. Before, two first
+    queries both prepared and both wrote `handle`: one device copy was never released, and a torn
+    `handle` / `handle_entry` pair could release the copy the other thread was searching."""
     var route = call[].route
     if slot[].fp:
         raise Error("member ABI: a " + _name(slot) + " member fitted on fingerprint rows keeps no resident index")
     if route.vendor == 0:
         return 0
-    if slot[].handle != 0 and not entry_ref_same(slot[].handle_entry, route.entry):
-        _release_index(slot)
-    if slot[].handle != 0:
-        return slot[].handle
-    # A fold-built index (the row-index fit) is re-minted from its host rows;
-    # borrowed points are minted from the caller's words, never copied.
-    if slot[].fold_base != 0:
-        _own_points(slot)
-    var status = List[Int32](length=1, fill=Int32(0))
-    var handle = nb_index_prepare_call(route.entry.call, slot[].points_addr, Int(status.unsafe_ptr()),
-        slot[].rows, slot[].features)
-    var word = Int(status[0])
-    _ = status^
-    if word != 0:
-        if handle != 0:
-            try:
-                nb_index_release_call(route.entry.call, handle)
-            except:
-                pass
-        admitted_finite_refuse(word, _name(slot))
-    slot[].handle = handle
-    slot[].handle_entry = route.entry
+    var cell = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].handle)))
+    var seen = Int(Atomic.load[ordering=Ordering.ACQUIRE](cell))
+    if seen != 0 and entry_ref_same(slot[].handle_entry, route.entry):
+        return seen
+    var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].mint_lock)))
+    var handle = 0
+    shared_slot_wait_lock(lock)
+    try:
+        if slot[].handle != 0 and not entry_ref_same(slot[].handle_entry, route.entry):
+            _release_index(slot)
+        handle = slot[].handle
+        if handle == 0:
+            # A fold-built index (the row-index fit) is re-minted from its host rows;
+            # borrowed points are minted from the caller's words, never copied.
+            if slot[].fold_base != 0:
+                _own_points(slot)
+            var status = List[Int32](length=1, fill=Int32(0))
+            handle = nb_index_prepare_call(route.entry.call, slot[].points_addr, Int(status.unsafe_ptr()),
+                slot[].rows, slot[].features)
+            var word = Int(status[0])
+            _ = status^
+            if word != 0:
+                if handle != 0:
+                    try:
+                        nb_index_release_call(route.entry.call, handle)
+                    except:
+                        pass
+                admitted_finite_refuse(word, _name(slot))
+            slot[].handle_entry = route.entry
+            Atomic.store[ordering=Ordering.RELEASE](cell, Int64(handle))
+    finally:
+        shared_slot_unlock(lock)
     return handle
 
 

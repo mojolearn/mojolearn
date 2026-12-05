@@ -233,17 +233,21 @@ def _tsne_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObjec
     var loop_ns = 0
     var em = MemberMatrix()
     var out = MemberCall(plan.route, state)
+    var hold = PythonObject(None)
+    var held_pins = PythonObject(None)
     try:
         var scalars_view = _tsne_export(plan, out, MEMBER_BLOCK_SCALARS)
         var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_view.data)
         kl = scalars[3]
         loop_ns = Int(scalars[4])
         em = _tsne_export(plan, out, TSNE_BLOCK_EMBEDDING)
+        # the keep's arguments inside the try (round 3 safety, NEW-TO-KEEP: a raise frees the state)
+        hold = _tsne_hold(context)
+        held_pins = Python.tuple(binding, estimators)
     except error:
         member_free(plan, out)
         raise error^
-    var owner = member_held_object_keep(model, binding, _tsne_hold(context), Python.tuple(binding, estimators), plan,
-        state, List[Float64]())
+    var owner = member_held_object_keep(model, binding, hold, held_pins, plan, state, List[Float64]())
     # a mojolearn Array of this context's Array class, as the old `family_array((n, k))` the fit wrote into
     var embedding = member_view_native_array(owner, em.data, n, k, "<f4", context)
     # THE OBJECT KEY of the published view (audit lane A5, wave 5; no query reads it: a refit's plan reuse finds
