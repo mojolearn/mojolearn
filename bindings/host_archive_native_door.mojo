@@ -54,7 +54,7 @@ from core.native_archive_reader import (
     ARCHIVE_CD_N_ITER, ARCHIVE_CD_ALPHA, ARCHIVE_CD_RATIO, ARCHIVE_CD_TOL, ARCHIVE_CD_INTERCEPT,
     native_archive_kmeans_plan, ARCHIVE_KMEANS_CENTERS, ARCHIVE_KMEANS_LABELS,
     native_archive_decomposition_plan, ARCHIVE_DECOMP_COMPONENTS, ARCHIVE_DECOMP_SINGULAR, ARCHIVE_DECOMP_MEAN,
-    ARCHIVE_DECOMP_VARIANCE, ARCHIVE_DECOMP_RATIO,
+    ARCHIVE_DECOMP_VARIANCE, ARCHIVE_DECOMP_RATIO, native_archive_kernel_plan,
 )
 from core.host_finite_scan import host_finite_status
 from neighbors.neighbors_knn_run import knn_metric_code, knn_rbc_metric_code, knn_rbc_metric_resolve
@@ -301,91 +301,75 @@ def host_archive_cd(cls: PythonObject, members: List[NativeArchiveDecoded], lass
     return model
 
 
-def host_archive_fields(arrays: PythonObject, name: String, dtype: String, count: Int, path: PythonObject,
-                        context: PythonObject) raises -> PythonObject:
-    """An exact-dtype field vector refused as the kernel-method loaders
-    refused it: `{path!r} {name} holds {n} fields, {count} are needed`."""
-    var value = _archive_exact(arrays, name, dtype, context)
-    if Int(py=value.size) != count:
-        raise Error(host_archive_where(path, context) + " " + name + " holds " + String(Int(py=value.size))
-                    + " fields, " + String(count) + " are needed")
-    return value
+# host_archive_fields and host_archive_tuple_shape: moved to core/native_archive_reader.mojo (archive_held,
+# archive_shape_is; lane ARCH, wave 6) with their last caller, the kernel-method loader.
 
 
-def host_archive_tuple_shape(arrays: PythonObject, name: String, dtype: String, shape: PythonObject,
-                             path: PythonObject, context: PythonObject) raises -> PythonObject:
-    """A member whose shape is exactly `shape` (a tuple), refused as
-    `{path!r} {name} shape {shape} is not {want}`."""
-    var b = builtin_types()
-    var value = _archive_exact(arrays, name, dtype, context)
-    var got = py_call(b[].t_tuple, value.shape)
-    if not Bool(py=got == shape):
-        raise Error(host_archive_where(path, context) + " " + name + " shape " + _archive_builtin_repr(got)
-                    + " is not " + _archive_builtin_repr(shape))
-    return value
-
-
-def host_archive_kernel(cls: PythonObject, arrays: PythonObject, kind: Int, path: PythonObject,
-                        context: PythonObject) raises -> PythonObject:
+def host_archive_kernel(cls: PythonObject, members: List[NativeArchiveDecoded], kind: Int, path: PythonObject,
+                        context: PythonObject, print_mode: Int) raises -> PythonObject:
     var nk = host_tree_archive_keys()
     # kind: 0 KernelRidge, 1 Nystroem, 2 RBFSampler. These are model
     # schemas, unrelated to benchmark shapes or device execution routes.
     # The refusals keep KernelRidge.load's, Nystroem.load's and
-    # RBFSampler.load's wording and order: meta, hyper, numeric_mode, then
-    # the arrays in the order the loaders read them.
-    var meta = host_archive_fields(arrays, "meta", "<i8", 7 if kind == 0 else (6 if kind == 1 else 3), path, context)
-    var hyper = host_archive_fields(arrays, "hyper", "<f8", 2 if kind == 1 else 3, path, context)
-    var model = host_archive_object(cls, arrays, context)
+    # RBFSampler.load's wording and order (the reader's): meta, hyper,
+    # numeric_mode, then the arrays in the order the loaders read them.
+    var ancestry = host_archive_ancestry(cls)
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_kernel_plan(members, classical_numpy(context), print_mode, kind, ancestry)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
+    var model = host_archive_allocate(cls, context)
     var fields = sequential_fields(model)
-    host_archive_mode(arrays, fields, context)
-    var gamma = classical_f64(hyper, 0)
+    py_setitem(fields, nk[].k_numeric_mode, host_archive_text_pack(members, "numeric_mode", context))
+    var gamma = plan.reals[0]
     py_setitem(fields, nk[].k_gamma, gamma)
     if kind == 2:
-        var d = classical_i64(meta, 0)
-        var q = classical_i64(meta, 1)
-        var seed = classical_i64(meta, 2)
+        var d = plan.ints[0]
+        var q = plan.ints[1]
+        var seed = plan.ints[2]
         py_setitem(fields, nk[].k_n_components, q)
         py_setitem(fields, nk[].k_random_state, seed)
         py_setitem(fields, nk[].k_n_features_in_, d)
-        py_setitem(fields, nk[].k_random_weights_, host_archive_tuple_shape(arrays, "random_weights", "<f4", Python.tuple(d, q), path, context))
-        py_setitem(fields, nk[].k_random_offset_, host_archive_tuple_shape(arrays, "random_offset", "<f4", Python.tuple(q), path, context))
-        py_setitem(fields, nk[].k_sigma_, classical_f64(hyper, 1))
-        py_setitem(fields, nk[].k_scale_, classical_f64(hyper, 2))
+        py_setitem(fields, nk[].k_random_weights_, host_archive_exact_pack(members[plan.blocks[0]], "<f4", context))
+        py_setitem(fields, nk[].k_random_offset_, host_archive_exact_pack(members[plan.blocks[1]], "<f4", context))
+        py_setitem(fields, nk[].k_sigma_, plan.reals[1])
+        py_setitem(fields, nk[].k_scale_, plan.reals[2])
         py_setitem(fields, nk[].k__params, Python.tuple(gamma, seed))
         return model
-    var n = classical_i64(meta, 0)
-    var d = classical_i64(meta, 1)
-    var kernel = classical_i64(meta, 3 if kind == 0 else 2)
-    var degree = classical_i64(meta, 4 if kind == 0 else 3)
-    var coef0 = classical_f64(hyper, 1)
+    var n = plan.ints[0]
+    var d = plan.ints[1]
+    var kernel = plan.ints[3 if kind == 0 else 2]
+    var degree = plan.ints[4 if kind == 0 else 3]
+    var coef0 = plan.reals[1]
     py_setitem(fields, nk[].k_kernel, kernel)
     py_setitem(fields, nk[].k_degree, degree)
     py_setitem(fields, nk[].k_coef0, coef0)
     py_setitem(fields, nk[].k_n_features_in_, d)
     if kind == 0:
-        var t = classical_i64(meta, 2)
-        var alpha = classical_f64(hyper, 2)
-        var squeeze = classical_i64(meta, 6) != 0
+        var t = plan.ints[2]
+        var alpha = plan.reals[2]
+        var squeeze = plan.ints[6] != 0
         py_setitem(fields, nk[].k_alpha, alpha)
-        py_setitem(fields, nk[].k_X_fit_, host_archive_tuple_shape(arrays, "x_fit", "<f4", Python.tuple(n, d), path, context))
-        var dual = host_archive_tuple_shape(arrays, "dual", "<f4", Python.tuple(n * t), path, context)
+        py_setitem(fields, nk[].k_X_fit_, host_archive_exact_pack(members[plan.blocks[0]], "<f4", context))
+        var dual = host_archive_exact_pack(members[plan.blocks[1]], "<f4", context)
         if not squeeze:
             dual = classical_wrap_array(dual._store, Python.tuple(n, t), "<f4", "C", context)
         py_setitem(fields, nk[].k_n_targets_, t)
         py_setitem(fields, nk[].k__squeeze, squeeze)
         py_setitem(fields, nk[].k_dual_coef_, dual)
-        py_setitem(fields, nk[].k_info_, classical_i64(meta, 5))
+        py_setitem(fields, nk[].k_info_, plan.ints[5])
         py_setitem(fields, nk[].k__kernel_params, Python.tuple(kernel, degree, gamma, coef0, alpha))
     else:
-        var seed = classical_i64(meta, 4)
+        var seed = plan.ints[4]
         py_setitem(fields, nk[].k_n_components, n)
         py_setitem(fields, nk[].k_random_state, seed)
-        py_setitem(fields, nk[].k_components_, host_archive_tuple_shape(arrays, "components", "<f4", Python.tuple(n, d), path, context))
-        py_setitem(fields, nk[].k_component_indices_, host_archive_tuple_shape(arrays, "component_indices", "<i4", Python.tuple(n), path, context))
-        py_setitem(fields, nk[].k_normalization_, host_archive_tuple_shape(arrays, "normalization", "<f4", Python.tuple(n, n), path, context))
-        py_setitem(fields, nk[].k_eigenvalues_, host_archive_tuple_shape(arrays, "eigenvalues", "<f4", Python.tuple(n), path, context))
-        py_setitem(fields, nk[].k_eigenvectors_, host_archive_tuple_shape(arrays, "eigenvectors", "<f4", Python.tuple(n, n), path, context))
-        py_setitem(fields, nk[].k_sweeps_, classical_i64(meta, 5))
+        py_setitem(fields, nk[].k_components_, host_archive_exact_pack(members[plan.blocks[0]], "<f4", context))
+        py_setitem(fields, nk[].k_component_indices_, host_archive_exact_pack(members[plan.blocks[1]], "<i4", context))
+        py_setitem(fields, nk[].k_normalization_, host_archive_exact_pack(members[plan.blocks[2]], "<f4", context))
+        py_setitem(fields, nk[].k_eigenvalues_, host_archive_exact_pack(members[plan.blocks[3]], "<f4", context))
+        py_setitem(fields, nk[].k_eigenvectors_, host_archive_exact_pack(members[plan.blocks[4]], "<f4", context))
+        py_setitem(fields, nk[].k_sweeps_, plan.ints[5])
         py_setitem(fields, nk[].k__kernel_params, Python.tuple(kernel, degree, gamma, coef0, seed))
     return model
 
@@ -2816,6 +2800,10 @@ def host_archive_select_pack(path: PythonObject, context: PythonObject, requeste
     elif fmt == "mojolearn-pca-1" or fmt == "mojolearn-tsvd-1":
         _host_archive_admit(members, context)
         result.value = host_archive_decomposition(cls, members, fmt == "mojolearn-pca-1", path, context, print_mode)
+    elif fmt == "mojolearn-kernel-ridge-1" or fmt == "mojolearn-nystroem-1" or fmt == "mojolearn-rbf-sampler-1":
+        _host_archive_admit(members, context)
+        result.value = host_archive_kernel(cls, members, 0 if fmt == "mojolearn-kernel-ridge-1" else (1 if fmt == "mojolearn-nystroem-1" else 2),
+                                           path, context, print_mode)
     elif fmt == "mojolearn-gbdt-1":
         _host_archive_admit(members, context)
         if public:
@@ -2867,8 +2855,6 @@ def host_archive_build(path: PythonObject, context: PythonObject,
     var model = PythonObject(None)
     if decoded.built:
         model = decoded.value
-    elif fmt == "mojolearn-kernel-ridge-1" or fmt == "mojolearn-nystroem-1" or fmt == "mojolearn-rbf-sampler-1":
-        model = host_archive_kernel(cls, arrays, 0 if fmt == "mojolearn-kernel-ridge-1" else (1 if fmt == "mojolearn-nystroem-1" else 2), path, context)
     elif fmt == "mojolearn-embedding-1":
         model = host_archive_embedding(cls, arrays, context)
     elif fmt == "mojolearn-gmm-1":

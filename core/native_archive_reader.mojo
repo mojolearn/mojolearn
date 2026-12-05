@@ -798,6 +798,87 @@ def native_archive_decomposition_plan(members: List[NativeArchiveDecoded], numpy
     return plan^
 
 
+def archive_shape_is(members: List[NativeArchiveDecoded], name: String, dtype: String, want: List[Int]) raises -> Int:
+    """`host_archive_tuple_shape`: an exact member whose shape is exactly
+    `want`, refused as `{path!r} {name} shape {shape} is not {want}`."""
+    var index = archive_exact(members, name, dtype)
+    ref got = members[index].layout.shape
+    var same = len(got) == len(want)
+    if same:
+        for i in range(len(want)):  # small-loop(rank): one member's dimensions
+            same = same and got[i] == want[i]
+    if not same:
+        raise Error(archive_where() + " " + name + " shape " + archive_shape_text(got) + " is not "
+                    + archive_shape_text(want))
+    return index
+
+
+def archive_dims(a: Int) -> List[Int]:
+    var dims = List[Int](length=1, fill=a)
+    return dims^
+
+
+def archive_dims(a: Int, b: Int) -> List[Int]:
+    var dims = List[Int](capacity=2)
+    dims.append(a)
+    dims.append(b)
+    return dims^
+
+
+def _archive_words_i64(member: NativeArchiveDecoded) raises -> List[Int]:
+    var words = List[Int](capacity=member.layout.count)
+    for i in range(member.layout.count):  # small-loop(meta): a saved meta vector
+        words.append(archive_i64(member, i))
+    return words^
+
+
+def _archive_words_f64(member: NativeArchiveDecoded) raises -> List[Float64]:
+    var words = List[Float64](capacity=member.layout.count)
+    for i in range(member.layout.count):  # small-loop(hyper): a saved real vector
+        words.append(archive_f64(member, i))
+    return words^
+
+
+# ---- kernel methods (KernelRidge / Nystroem / RBFSampler load) ----
+# kind 0 KernelRidge (blocks x_fit, dual), 1 Nystroem (components, component_indices, normalization,
+# eigenvalues, eigenvectors), 2 RBFSampler (random_weights, random_offset); ints = meta, reals = hyper as saved.
+
+def native_archive_kernel_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int, kind: Int,
+                               ancestry: List[String]) raises -> NativeArchivePlan:
+    """KernelRidge.load / Nystroem.load / RBFSampler.load (the old
+    `host_archive_kernel`, in its order): meta, hyper, the saving class, the
+    mode, then the arrays with their exact shapes in the loaders' order."""
+    var plan = NativeArchivePlan()
+    var meta = archive_held(members, "meta", "<i8", 7 if kind == 0 else (6 if kind == 1 else 3))
+    var hyper = archive_held(members, "hyper", "<f8", 2 if kind == 1 else 3)
+    archive_ancestry(members, ancestry, numpy, print_mode)
+    plan.flags = archive_mode(members, numpy, print_mode)
+    plan.ints = _archive_words_i64(members[meta])
+    plan.reals = _archive_words_f64(members[hyper])
+    if kind == 2:
+        var d = plan.ints[0]
+        var q = plan.ints[1]
+        var weights = archive_shape_is(members, "random_weights", "<f4", archive_dims(d, q))
+        var offset = archive_shape_is(members, "random_offset", "<f4", archive_dims(q))
+        plan.blocks = [weights, offset]
+        return plan^
+    var n = plan.ints[0]
+    var d = plan.ints[1]
+    if kind == 0:
+        var t = plan.ints[2]
+        var x_fit = archive_shape_is(members, "x_fit", "<f4", archive_dims(n, d))
+        var dual = archive_shape_is(members, "dual", "<f4", archive_dims(n * t))
+        plan.blocks = [x_fit, dual]
+        return plan^
+    var components = archive_shape_is(members, "components", "<f4", archive_dims(n, d))
+    var indices = archive_shape_is(members, "component_indices", "<i4", archive_dims(n))
+    var normalization = archive_shape_is(members, "normalization", "<f4", archive_dims(n, n))
+    var eigenvalues = archive_shape_is(members, "eigenvalues", "<f4", archive_dims(n))
+    var eigenvectors = archive_shape_is(members, "eigenvectors", "<f4", archive_dims(n, n))
+    plan.blocks = [components, indices, normalization, eigenvalues, eigenvectors]
+    return plan^
+
+
 def _archive_listed(points: List[UInt32], names: List[String]) -> Bool:
     var text = archive_text_string(points)
     for name in names:  # small-loop(names): a fixed name table
