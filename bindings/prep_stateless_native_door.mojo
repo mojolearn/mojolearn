@@ -15,18 +15,12 @@ from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_arrays_door import classical_typed
 from bindings.scaler_door_unpack import _ptr
 # Lane pyout-w4f-L6: the word helpers and the F-order output builder moved unchanged to a leaf (the Prep member
-# admission leaf and the PolynomialFeatures adapter import them without a module cycle). Lane pyout-w5-L6: `_repr` and
-# `_fam` are no longer read here (their last readers moved into the members); `_support_columns` stays, re-exported
-# to the select door.
-from bindings.prep_stateless_words_unpack import _support_columns
-from core.preprocessing_program import prep_program_stage as _stage
-from x_prep.prep_stateless_native_run import OP_GATHER_COLS
-from bindings.scaler_lifecycle_native_door import _entries
-from bindings.x_prep_native_owner_door import xprep_storage, xprep_take, xprep_values, xprep_run_caps
-from bindings.x_prep_native_owner_run import XprepCaps
+# admission leaf and the PolynomialFeatures adapter import them without a module cycle). Lane pyout-w5-L6: no word
+# helper is read here any more (`_repr`, `_fam`, `_support_columns`: their readers moved into the members and the
+# select door imports `_support_columns` from the leaf), nor the gather program's imports.
+from bindings.x_prep_native_owner_door import xprep_values
 from bindings.prep_stateless_route_unpack import stateless_route_context, stateless_entries
 from bindings.prep_owner_route_unpack import prep_context_vendor_used, prep_context_numeric_mode_used
-from core.entry_table import entry_ref_unresolved
 from bindings.prep_support_native_pack import prep_support
 from bindings.prep_normalizer_lifecycle_pack import normalizer_transform
 from bindings.prep_normalizer_fit_pack import normalizer_fit
@@ -92,63 +86,10 @@ def _words(values: List[Int], context: PythonObject) raises -> PythonObject:
 
 # Lane pyout-w4i-L6: `_support_columns` moved unchanged to bindings/prep_stateless_words_unpack.mojo (imported
 # back), for the selector adapter.
-
-
-def _select_keep(model: PythonObject, fields: PythonObject, values: PythonObject) raises -> List[Int]:
-    """The fitted checks of a selector's transform and its kept columns."""
-    if not py_contains(fields, "n_features_in_"):
-        raise Error("RuntimeError: mojolearn: this " + _name(model) + " instance is not fitted yet")
-    var d = Int(py=values[4])
-    var fitted = fields["n_features_in_"]
-    if py_type(fitted) is not builtin_types()[].t_int or Int(py=fitted) != d:
-        raise Error("mojolearn: X has " + String(d) + " features, " + _name(model) + " was fitted with " + String(py_call(builtin_types()[].t_str, fitted)))
-    var keep = _support_columns(fields["_mask"])
-    if len(keep) == 0:
-        raise Error("mojolearn: no features were selected")
-    return keep^
-
-
-def _select_transform(model: PythonObject, values: PythonObject, context: PythonObject) raises -> PythonObject:
-    """_SelectorMixin.transform: the fitted support's columns of X, by one
-    gather_cols stage. The form of the other prep doors (their own context,
-    no stateless route): the selection is made per call, as before."""
-    var fields = py_fields(model)
-    var keep = _select_keep(model, fields, values)
-    return _select_gather(fields, values, _words(keep, context), len(keep), context)
-
-
-def _select_gather(fields: PythonObject, values: PythonObject, columns: PythonObject, k: Int,
-                   context: PythonObject) raises -> PythonObject:
-    """The gather of `_select_transform` with the kept columns given as
-    index words (`_words`): RFE passes the words it stored at fit
-    (`_support_words_`), so a predict reads no support mask. The form of a
-    caller that holds no estimator: the selection and the image's
-    capabilities are read here, per call."""
-    return _select_gather_run(_entries(fields["numeric_mode_"], context),
-                              XprepCaps(False, entry_ref_unresolved(), False, False, False, False),
-                              values, columns, k, context)
-
-
-def _select_gather_run(entries: PythonObject, caps: XprepCaps, values: PythonObject, columns: PythonObject, k: Int,
-                       context: PythonObject) raises -> PythonObject:
-    """One gather_cols stage over `entries`, with the image's capabilities
-    from the caller's route (`caps.held`) or read by the run."""
-    var n = Int(py=values[3])
-    var d = Int(py=values[4])
-    var ko = n * d
-    var out = ko + k
-    var host = out + n * k
-    if host > 2147483647:
-        raise Error("ValueError: x_prep: the program exceeds the native Int32 indexing bound")
-    var program = List[Int32]()
-    _stage(program, OP_GATHER_COLS, n * k, 0, n, d, ko, k, out)
-    var inputs = Python.list(Python.tuple(0, values), Python.tuple(ko, Python.tuple(0, columns, PythonObject(None), k, 1)))
-    var arena = xprep_storage(host, context)
-    xprep_run_caps(arena, host, 0, PythonObject(None), 0, program^, inputs, entries, context, caps)
-    var result = xprep_take(arena[0], out, n, k, context["output_context"])
-    _ = columns  # keep the Python object alive through the native call above
-    _ = arena^
-    return result
+# Lane pyout-w5-L6: the selectors' transform (`_select_keep`, `_select_transform`, `_select_gather`,
+# `_select_gather_run`: one gather_cols x_prep program) moved into the Select member (core/select_member.mojo
+# `_transform_select`, the same stage and arena); VarianceThreshold, SelectKBest and RFE call
+# providers/python/select_public_door.mojo. `_words` stays (RFE's fit publishes its `_support_words_` with it).
 
 
 def _stateless_kinds(model: PythonObject, kind: String, operation: String, args: PythonObject, b: PythonObject,
@@ -208,7 +149,7 @@ def _stateless_kinds(model: PythonObject, kind: String, operation: String, args:
             if not selector:
                 raise Error("unknown native stateless prep operation")
             result = select_public_transform(model, SELECT_KIND_VARIANCE if kind == "variance_threshold"
-                                             else SELECT_KIND_KBEST, values, entries, context)
+                                             else SELECT_KIND_KBEST, values, mode, entries, context)
         elif kind == "selector":
             raise Error("TypeError: this selector's fit is not a native stateless operation")
         else:

@@ -16,8 +16,9 @@ and computes nothing of its own; it admits X (`xprep_values`) before calling her
   RUN     one member operation with the GIL released (the family is MEMBER_GIL_DOOR: the door released it around its
           transport): FIT into a NEW state (VarianceThreshold's `_variance_fit` program), or TRANSFORM (one gather_cols
           stage, the door's `_select_gather_run`) in the door's own arena (`xprep_storage` of `select_dst_arena`,
-          handed as `dst` under MEMBER_DST_ARENA: the member runs there and copies nothing), the kept columns as words
-          past the kind's words (SELECT_COLUMNS_GIVEN).
+          handed as `dst` under MEMBER_DST_ARENA: the member runs there and copies nothing), the kept columns as
+          float32 index words read in place (`call.column_index` under SELECT_COLUMNS_GIVEN: a native list built from
+          the current `_mask` in place of the door's `_words` Array, or RFE's fitted `_support_words_` themselves).
   PACK    `variances_` (a view of the state's VARIANCES block), `_mask` (a new list of bools, as the door),
           `numeric_mode_`, `n_features_in_`, in the door's `_variance_fit` order; the output with the door's
           `xprep_take(arena, out, n, k)` (a view of a large mapped arena, else one copy, by the door's thresholds).
@@ -27,7 +28,7 @@ built from SELECT_BLOCK_SUPPORT at fit (never a view; read per transform from th
 `n_features_in_` -> SCALARS[0] (a word, compared: the transform reads only the width from the state). The hold is the
 no-array form (`member_held_scalars`, the one marker view): the transform hands the member the current kept columns,
 so a state that is stale in anything but the width cannot change an output. A MISS (no owner: unpickle, clone, copy,
-a SelectKBest fitted by its encode door, a changed width) imports a SERVING state once (support of the current kept
+a SelectKBest, whose fit holds no state, a changed width) imports a SERVING state once (support of the current kept
 columns and the width, `select_serving_state`) and holds it. Without the owner type loaded (`member_held_type_ready`
 False) a fit's state is freed after its PACK (`variances_` copied) and each transform imports once and frees.
 
@@ -36,13 +37,14 @@ member's programs run X's words on the image.
 """
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
-from bindings.py_balanced import py_item, py_call, py_type, py_setitem, py_contains, py_fields
+from bindings.py_balanced import py_item, py_call, py_type, py_setitem, py_contains, py_fields, py_get
+from bindings.prep_keys_unpack import prep_keys
 from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.member_owner_unpack import MemberOwner
 from bindings.member_held_owner_unpack import member_held_type_ready
 from bindings.member_held_view_door import (
-    member_held_scalars_keep, member_held_scalars, member_held_route_plan, member_route_keep, member_route_plan,
+    MemberHeldView, member_held_scalars_keep, member_held_scalars, member_held_route_plan, member_route_keep, member_route_plan,
 )
 from bindings.classical_labels_door import classical_encode_labels
 from bindings.admitted_input_unpack import admit_f32
@@ -196,7 +198,7 @@ def variance_public_fit(model: PythonObject, values: PythonObject, entries: Pyth
         # The door's fit_transform: its transform over the same X record on the fitted support (no hold lookup:
         # the state is this fit's; its kept columns are the `_mask` just written).
         try:
-            output = _gather(plan, state, x.x, x.row_index, x.record[1], x.rows, d, k, run, plan.params, False)
+            output = _gather(plan, state, x.x, x.row_index, x.record[1], x.rows, d, k, run, 0)
         finally:
             if keeper is None:
                 member_free(plan, call)
@@ -211,84 +213,98 @@ def variance_public_fit(model: PythonObject, values: PythonObject, entries: Pyth
 
 
 def _gather(plan: MemberPlan, state: Int, x: MemberMatrix, row_index: MemberMatrix, pin_object: PythonObject,
-    n: Int, d: Int, k: Int, run: PythonObject, words: List[Float64], given: Bool) raises -> PythonObject:
+    n: Int, d: Int, k: Int, run: PythonObject, columns_at: Int) raises -> PythonObject:
     """RUN + PACK of one selector transform on `state`: the door's arena (`xprep_storage` of `select_dst_arena`), the
-    member's gather_cols in it (`given`: `words` are the kind's words then the caller's k kept columns,
-    SELECT_COLUMNS_GIVEN; else the kind's words and the state's own columns), the door's
-    `xprep_take(arena, out, n, k)`."""
+    member's gather_cols in it (`columns_at` nonzero: the address of the caller's k float32 index words, read in
+    place under SELECT_COLUMNS_GIVEN; 0: the state's own columns), the door's `xprep_take(arena, out, n, k)`."""
     var call = member_call_of(plan, state)
-    call.params = Int(words.unsafe_ptr())
-    call.param_count = len(words)
-    call.flags = SELECT_COLUMNS_GIVEN if given else 0
+    if columns_at != 0:
+        call.flags = SELECT_COLUMNS_GIVEN
+        call.column_index = MemberMatrix(columns_at, 1, k)
+    else:
+        call.flags = 0
     var layout = select_dst_arena(n, d, k)
     var dst = prep_stateless_dst(call, layout, n, k, run)
     prep_stateless_member_call(plan, call, MEMBER_OP_TRANSFORM, x, row_index, pin_object, run)
-    _ = len(words)  # the words live past the run
     var output = xprep_take(dst[0], layout.out, n, k, py_item(run, "output_context"))
     _ = dst
     return output
 
 
-def select_public_transform(model: PythonObject, kind: Int, values: PythonObject, entries: PythonObject,
-    run: PythonObject) raises -> PythonObject:
+def select_serving_hold(model: PythonObject, kind: Int, mode: PythonObject, entries: PythonObject,
+    run: PythonObject, d: Int, keep: List[Int], mask: PythonObject) raises -> MemberHeldView:
+    """The state a selector transform runs on (no-array hold, word: the width `d`): a hit, or on a MISS a serving
+    plan (the held route plan of this selection when its kind matches, else admitted and resolved ONCE) and a
+    serving state imported ONCE (the current kept columns `keep`, or, when the caller read none, those of `mask`,
+    read on the miss only; the width), then held. `held.published` False on return: no owner type loaded, the caller
+    frees the state after its call (loose)."""
+    var words: List[Float64] = [Float64(d)]
+    var held = member_held_scalars(model, entries, run, words)
+    if held.published:
+        return held^
+    var prior = member_held_route_plan(model, entries, run)
+    var plan = MemberPlan()
+    if prior.published and prior.plan.kind == kind:
+        plan = prior.plan.copy()
+    else:
+        var owner = MemberOwner()
+        owner.serving = True
+        owner.plan.family = MEMBER_FAMILY_SELECT
+        owner.plan.kind = kind
+        select_serving_admit(model, kind, mode, entries, run, owner)
+        owner.plan.member = member_resolve_family(MEMBER_FAMILY_SELECT, owner.plan.route)
+        plan = owner.plan.copy()
+    var state = 0
+    if len(keep) > 0:
+        state = select_serving_state(plan, keep, d)
+    else:
+        state = select_serving_state(plan, _support_columns(mask), d)
+    var result = MemberHeldView()
+    result.plan = plan.copy()
+    result.state = state
+    if member_held_type_ready():
+        var held_words: List[Float64] = [Float64(d)]
+        result.keeper = member_held_scalars_keep(model, entries, run, entries, plan, state, held_words^)
+        result.published = True
+    return result^
+
+
+def select_public_transform(model: PythonObject, kind: Int, values: PythonObject, mode: PythonObject,
+    entries: PythonObject, run: PythonObject) raises -> PythonObject:
     """`_SelectorMixin.transform` of the public selector `model` (Select member kind `kind`: VarianceThreshold or
-    SelectKBest) over the door's admitted X record `values`, on the image selection `entries` of `numeric_mode_`
-    (the door's caller checked the model is fitted), with the door's refusals in its words and order."""
+    SelectKBest) over the door's admitted X record `values`, on the image selection `entries` of the fitted mode
+    `mode` (the door read `numeric_mode_`; its caller checked the model is fitted), with the door's refusals in its
+    words and order (the class name is built in a refusal only, as the door's)."""
     var fields = py_fields(model)
-    var name = _name(model)
     var x = prep_record_x(values)
     # UNPACK, in the door's `_select_keep` order: fitted, the width, the current kept columns, none kept.
     if not py_contains(fields, "n_features_in_"):
-        raise Error("RuntimeError: mojolearn: this " + name + " instance is not fitted yet")
+        raise Error("RuntimeError: mojolearn: this " + _name(model) + " instance is not fitted yet")
     var d = x.cols
     var fitted = fields["n_features_in_"]
     var bt = builtin_types()
     if py_type(fitted) is not bt[].t_int or Int(py=fitted) != d:
-        raise Error("mojolearn: X has " + String(d) + " features, " + name + " was fitted with "
+        raise Error("mojolearn: X has " + String(d) + " features, " + _name(model) + " was fitted with "
                     + String(py_call(bt[].t_str, fitted)))
     var keep = _support_columns(fields["_mask"])
     if len(keep) == 0:
         raise Error("mojolearn: no features were selected")
-    var words: List[Float64] = [Float64(d)]
-    var held = member_held_scalars(model, entries, run, words)
-    var plan = held.plan.copy()
-    var state = held.state
-    var keeper = held.keeper
-    var loose = False
-    if not held.published:
-        # A MISS: a serving admission on the fitted mode's image (the route of the door's transform), a serving
-        # state imported ONCE (the current support and the width), then held.
-        var prior = member_held_route_plan(model, entries, run)
-        if prior.published and prior.plan.kind == kind:
-            plan = prior.plan.copy()
-        else:
-            var owner = MemberOwner()
-            owner.serving = True
-            owner.plan.family = MEMBER_FAMILY_SELECT
-            owner.plan.kind = kind
-            select_serving_admit(model, kind, fields["numeric_mode_"], entries, run, owner)
-            owner.plan.member = member_resolve_family(MEMBER_FAMILY_SELECT, owner.plan.route)
-            plan = owner.plan.copy()
-        state = select_serving_state(plan, keep, d)
-        if member_held_type_ready():
-            var held_words: List[Float64] = [Float64(d)]
-            keeper = member_held_scalars_keep(model, entries, run, entries, plan, state, held_words^)
-        else:
-            loose = True
-    # The kind's words, then the current kept columns (SELECT_COLUMNS_GIVEN): the door's `_words(keep)` of this call.
-    var params = List[Float64](capacity=len(plan.params) + len(keep))
-    for i in range(len(plan.params)):  # small-loop(params: the kind's four or seven words)
-        params.append(plan.params[i])
+    var held = select_serving_hold(model, kind, mode, entries, run, d, keep, PythonObject(None))
+    # The current kept columns as float32 index words: the door's `_words(keep)` of this call (a native list in place
+    # of its Python Array), read in place by the member.
+    var columns = List[Float32](capacity=len(keep))
     for i in range(len(keep)):  # driver-loop: over the kept columns (feature metadata)
-        params.append(Float64(keep[i]))
+        columns.append(Float32(keep[i]))
     var output = PythonObject(None)
     try:
-        output = _gather(plan, state, x.x, x.row_index, x.record[1], x.rows, d, len(keep), run, params, True)
+        output = _gather(held.plan, held.state, x.x, x.row_index, x.record[1], x.rows, d, len(keep), run,
+                         Int(columns.unsafe_ptr()))
     finally:
-        if loose:
-            var free_call = MemberCall(plan.route, state)
-            member_free(plan, free_call)
-    _ = keeper
+        if not held.published:
+            var free_call = MemberCall(held.plan.route, held.state)
+            member_free(held.plan, free_call)
+    _ = len(columns)  # the index words live past the run
+    _ = held.keeper
     _ = x^
     _ = entries
     return output
@@ -400,9 +416,93 @@ def kbest_public_fit(model: PythonObject, values: PythonObject, y: PythonObject,
             # no kept column, then one gather_cols stage on the fitted support: the state's own columns).
             if k == 0:
                 raise Error("mojolearn: no features were selected")
-            output = _gather(plan, call.state, x.x, x.row_index, x.record[1], n, d, k, run, plan.params, False)
+            output = _gather(plan, call.state, x.x, x.row_index, x.record[1], n, d, k, run, 0)
     finally:
         member_free(plan, call)
+    _ = x^
+    _ = entries
+    return output
+
+
+def rfe_support_cached(fields: PythonObject) raises -> Bool:
+    """Whether fit's stored support words still describe `_mask` (the mask
+    object fit stored, not one put there since) and select any column.
+    (Lane pyout-w5-L6: moved from bindings/prep_select_native_door.mojo, which imports it back; the same reads,
+    through `_rfe_cached_mask`.)"""
+    return _rfe_cached_mask(fields) is not None
+
+
+def _rfe_cached_mask(fields: PythonObject) raises -> PythonObject:
+    """`rfe_support_cached`'s reads, in its order: the `_mask` object when fit's support words still describe it
+    and select a column, else None (the transform keeps the mask it read: no second read)."""
+    var nk = prep_keys()
+    var words = py_get(fields, nk[].k__support_words_)
+    if words is None:
+        return PythonObject(None)
+    var mask = py_get(fields, nk[].k__mask)
+    var k = py_get(fields, nk[].k__support_k_)
+    if mask is not None and mask is py_get(fields, nk[].k__support_mask_) and k is not None and Int(py=k) > 0:
+        return mask
+    return PythonObject(None)
+
+
+def rfe_public_transform(model: PythonObject, values: PythonObject, mode: PythonObject, entries: PythonObject,
+    run: PythonObject) raises -> PythonObject:
+    """`_SelectorMixin.transform` of the public RFE `model` (bindings/prep_select_native_door.mojo `_rfe_transform`,
+    which checked it is fitted and admitted X on the selection `entries` of the fitted mode `mode`), over the Select member's
+    gather (RFE's own member kind is the ENSEMBLE family's; its transform is the selectors' one gather_cols stage):
+    the kept columns are fit's cached `_support_words_` read IN PLACE while they still describe `_mask`
+    (`rfe_support_cached`, the door's rule and refusal words), else the door's `_select_keep` over the current
+    `_mask`. The state is a width-only serving state of the Select family (kind 0: no RFE word is in it) on the
+    no-array hold, imported once per hold."""
+    var fields = py_fields(model)
+    var nk = prep_keys()
+    var x = prep_record_x(values)
+    var d = x.cols
+    var columns = List[Float32]()
+    var columns_at = 0
+    var k = 0
+    var keep = List[Int]()
+    var words = PythonObject(None)
+    var mask = _rfe_cached_mask(fields)
+    if mask is not None:
+        var fitted = py_item(fields, nk[].k_n_features_in_)
+        if Int(py=fitted) != d:
+            raise Error("mojolearn: X has " + String(d) + " features, " + _name(model) + " was fitted with "
+                        + String(Int(py=fitted)))
+        # Fit's own index words (float32, `_support_k_` of them), read in place: no per-call conversion.
+        words = py_item(fields, nk[].k__support_words_)
+        k = Int(py=py_item(fields, nk[].k__support_k_))
+        columns_at = Int(py=classical_address(words))
+    else:
+        # The door's `_select_keep` (its `_select_transform`), in its order and words.
+        var fitted = fields["n_features_in_"]
+        var bt = builtin_types()
+        if py_type(fitted) is not bt[].t_int or Int(py=fitted) != d:
+            raise Error("mojolearn: X has " + String(d) + " features, " + _name(model) + " was fitted with "
+                        + String(py_call(bt[].t_str, fitted)))
+        mask = fields["_mask"]
+        keep = _support_columns(mask)
+        if len(keep) == 0:
+            raise Error("mojolearn: no features were selected")
+        k = len(keep)
+        columns = List[Float32](capacity=k)
+        for i in range(k):  # driver-loop: over the kept columns (feature metadata)
+            columns.append(Float32(keep[i]))
+        columns_at = Int(columns.unsafe_ptr())
+    # The cached path reads no mask per call: a hold MISS takes the serving state's support from the mask the
+    # words describe (`keep` empty).
+    var held = select_serving_hold(model, SELECT_KIND_VARIANCE, mode, entries, run, d, keep, mask)
+    var output = PythonObject(None)
+    try:
+        output = _gather(held.plan, held.state, x.x, x.row_index, x.record[1], x.rows, d, k, run, columns_at)
+    finally:
+        if not held.published:
+            var free_call = MemberCall(held.plan.route, held.state)
+            member_free(held.plan, free_call)
+    _ = words  # fit's index words, read by address through the run
+    _ = len(columns)
+    _ = held.keeper
     _ = x^
     _ = entries
     return output

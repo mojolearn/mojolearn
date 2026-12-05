@@ -141,9 +141,12 @@ comptime SELECT_BLOCK_SCORES = SELECT_BLOCK_VARIANCES
 comptime SELECT_BLOCK_PVALUES = MEMBER_BLOCK_FAMILY + 2
 
 comptime _INT32_BOUND = 2147483647
-# Call flag (TRANSFORM; lane pyout-w4i-L6, the shared value 2^47 as a Select-family word): `call.params` holds the
-# kind's words and then the caller's CURRENT kept column indices (the public doors read `_mask` per transform, so a
-# user edit behaves as before). Default off: the state's kept columns.
+# Call flag (TRANSFORM; lane pyout-w4i-L6, 2^47 as a Select-family word; lane pyout-w5-L6: the words are read in
+# place): `call.column_index` is NOT a column selection of X's input then: it is a dense host MEMBER_F32 view of the
+# caller's CURRENT kept column indices as float32 index words (rows x cols = k words in total: the door's `_words(keep)`
+# of the current `_mask`, or RFE's fitted `_support_words_`), which the gather_cols stage reads in place, each checked
+# to be a column of X. The public doors read `_mask` per transform, so a user edit behaves as before. Default off: the
+# state's kept columns.
 comptime SELECT_COLUMNS_GIVEN = 140737488355328
 # Call flag (EXPORT; lane pyout-w5-L6, 2^48 as a Select-family word, default off): after a FIT that refused once its
 # scores were computed (VarianceThreshold: no feature met the threshold; SelectKBest: k out of range), the state still
@@ -320,6 +323,15 @@ def _whole(call: _Call, estimator: String) raises:
     # Every column; a row index is the fold's rows of the WHOLE X
     # (core/prep_member.mojo `_whole`: a dense host int32 / int64 vector).
     prep_whole(call, estimator)
+
+
+def _rows_only(call: _Call, estimator: String) raises:
+    # `_whole`'s row index rule when `call.column_index` holds SELECT_COLUMNS_GIVEN's kept columns (not a column
+    # selection of X): the same check as core/prep_member.mojo `_whole`, in its words.
+    var index = call[].row_index
+    if index.rows > 0 and not ((index.dtype == MEMBER_I32 or index.dtype == MEMBER_I64) and index.cols == 1
+                               and index.dense_host(index.dtype)):
+        raise Error("member ABI: a " + estimator + " member reads a dense host int32 / int64 row index vector")
 
 
 def _fold_y(call: _Call, n: Int) raises -> List[Int32]:
@@ -594,7 +606,11 @@ def _transform_select(slot: _Slot, call: _Call) raises:
     var estimator = _name(slot)
     if not slot[].fitted:
         raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
-    _whole(call, estimator)
+    var given = (call[].flags & SELECT_COLUMNS_GIVEN) != 0
+    if given:
+        _rows_only(call, estimator)
+    else:
+        _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     _dense(call[].dst, "the output buffer", estimator)
     var n = prep_rows(call)
@@ -602,22 +618,21 @@ def _transform_select(slot: _Slot, call: _Call) raises:
     if call[].x.cols != d:
         raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
                     + String(d))
-    var given_columns = List[Float32]()
-    var given = (call[].flags & SELECT_COLUMNS_GIVEN) != 0
+    var k = len(slot[].columns)
+    var columns_at = Int(slot[].columns.unsafe_ptr())
     if given:
-        var count = len(slot[].words)
-        if call[].params == 0 or call[].param_count < count:
-            raise Error("member ABI: SELECT_COLUMNS_GIVEN takes the kind's words and the kept columns")
-        var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-        given_columns = List[Float32](capacity=call[].param_count - count)
-        for i in range(count, call[].param_count):  # driver-loop: over the kept columns (feature metadata)
-            var j = Int(words[i])
-            if j < 0 or j >= d:
-                # the door's gather read outside X's row
+        # The caller's float32 index words, read in place (no copy): each checked to be a column of X (the door's
+        # gather read outside X's row otherwise), a read of k metadata words beside the n x k gather.
+        var view = call[].column_index
+        if not view.dense_host(MEMBER_F32):
+            raise Error("member ABI: SELECT_COLUMNS_GIVEN reads the kept columns as dense host float32 index words")
+        k = view.rows * view.cols
+        columns_at = view.data
+        var words = _F32P(unsafe_from_address=columns_at)
+        for i in range(k):  # driver-loop: over the kept columns (feature metadata)
+            var j = words[i]
+            if not (j >= 0 and j < Float32(d)):
                 raise Error("mojolearn: a kept column index is out of range for X's " + String(d) + " features")
-            given_columns.append(Float32(j))
-    var k = len(given_columns) if given else len(slot[].columns)
-    var columns_at = Int(given_columns.unsafe_ptr()) if given else Int(slot[].columns.unsafe_ptr())
     var layout = select_dst_arena(n, d, k)
     var in_arena = (call[].flags & MEMBER_DST_ARENA) != 0 and layout.words > 0
     if in_arena:
@@ -641,12 +656,10 @@ def _transform_select(slot: _Slot, call: _Call) raises:
     if in_arena:
         prep_execute_at(call, call[].dst.data, host, 0, 0, 0, program, inputs, List[Int]())
         _ = held^  # the fold words X's record addresses live past the run
-        _ = len(given_columns)  # the given column words live past the run
         return
     var arena = HostZeroArena(max(host, 1))
     prep_execute(call, arena, host, 0, 0, 0, program, inputs)
     _ = held^  # the fold words X's record addresses live past the run
-    _ = len(given_columns)  # the given column words live past the run
     unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
         src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + out, count=n * k)
     _ = arena^

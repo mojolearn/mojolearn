@@ -75,7 +75,7 @@ def select_serving_admit(model: PythonObject, kind: Int, mode: PythonObject, ent
     (`_select_transform_routed`: the estimator's stateless route, `stateless_caps`) and the kind's IMAGE words (the
     family switches, the R3 region, SelectKBest's mutual-information work word: what a refit reuses from the held
     plan), never a user parameter (the door's transform read none: threshold, score_func and k are re-read by every
-    fit). The kept columns travel per call (SELECT_COLUMNS_GIVEN)."""
+    fit). The kept columns travel per call (SELECT_COLUMNS_GIVEN: the caller's index words, read in place)."""
     if kind != SELECT_KIND_VARIANCE and kind != SELECT_KIND_KBEST:
         raise Error("ValueError: mojolearn: Select member kind " + String(kind) + " is not published")
     prep_route_admit(model, entries, context, owner, stateless_caps(model, entries), False)
