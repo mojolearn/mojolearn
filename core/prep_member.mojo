@@ -449,6 +449,17 @@ comptime PREP_TARGET_RUN = PREP_ENC_CODES_GIVEN
 #   `_take1` of `_enc` was a view of its mapped arena (no copy), so the fit makes no copy the door did not make.
 #   Every RUN call answers the encodings' word in `call.out_cols`.
 comptime PREP_TARGET_ENC_IN_ARENA = 1125899906842624
+# PREP_TARGET_OUT_TABLE (2^51, with PREP_TARGET_RUN and MEMBER_DST_ARENA only; lane pyout-w6-L6c, default off):
+#   THE DESTINATION AS A TABLE OF STORE ADDRESSES (the form of MEMBER_X_COO and the manifold member's
+#   MANIFOLD_GRAPH_OUT). For a fit_transform whose applied block takes the image's output region (`target_fit_stage`'s
+#   `prog.output(n * d * T, region)`), `call.dst.data` is the address of PREP_TARGET_OUT_TABLE_WORDS host Int words
+#   [arena address, arena words, output store address, output words] (`call.dst` 1 x 4, MEMBER_I64): the program's
+#   host arena (its host words and non-device scratch, `_enc_arena_words`) and the region's own store, the encode
+#   door's two `xprep_storage`s of `EncProg.run_caps`. The member writes the applied block in the second store at its
+#   word 0, as the door did: the returned array keeps no working words alive and is never a slice copy of them.
+#   Bit 2^51 is family-local here (L5's 2^51 is read only by core/xdecomp_member.mojo).
+comptime PREP_TARGET_OUT_TABLE = 2251799813685248
+comptime PREP_TARGET_OUT_TABLE_WORDS = 4
 #: Log1pTransformer / ArcsinhTransformer (lane pyout-w5-L6, wave 5b; the count-data door's `_log_transform` /
 #: `_asinh_apply`, bindings/prep_scprep_native_door.mojo): one stage over the dense words or a CSR's stored values.
 comptime PREP_KIND_SC_POINTWISE = 13
@@ -3664,6 +3675,23 @@ def _fit_target_categories(slot: _Slot, call: _Call) raises:
     _ = arena^
 
 
+def _target_out_table(call: _Call, prog: EncProgram, host_words: Int) raises -> Tuple[Int, Int]:
+    """PREP_TARGET_OUT_TABLE: (the host arena's address, the output store's address) from the caller's table, each
+    store's word count checked against the program's (its host words; its output region, which this flag needs).
+    The door's refusal past the Int32 bound first, as `_enc_arena_at`."""
+    prog.check_bound()
+    if not call[].dst.dense_host(MEMBER_I64) or call[].dst.rows != 1 or call[].dst.cols != PREP_TARGET_OUT_TABLE_WORDS:
+        raise Error("member ABI: PREP_TARGET_OUT_TABLE takes a 1 x " + String(PREP_TARGET_OUT_TABLE_WORDS)
+                    + " int64 table of the caller's stores")
+    var table = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
+    if prog.out_words == 0 or table[0] == 0 or table[2] == 0:
+        raise Error("member ABI: PREP_TARGET_OUT_TABLE is for an applied block in the image's output region")
+    if table[1] != host_words or table[3] != prog.out_words:
+        raise Error("ValueError: the caller's stores hold the program's " + String(host_words) + " host words and "
+                    + String(prog.out_words) + " output words")
+    return (table[0], table[2])
+
+
 def _fit_target_run(slot: _Slot, call: _Call) raises:
     """PREP_TARGET_RUN: the door's target program (`target_fit_stage`) over the categories the first FIT kept, in
     the caller's arena; the stratified folds' refusal in the door's words; then the full-data encodings and
@@ -3715,9 +3743,18 @@ def _fit_target_run(slot: _Slot, call: _Call) raises:
         seconds.append(Int(slot[].scale.unsafe_ptr()))
     seconds.append(call[].y.data)
     seconds.append(call[].weights.data if folds_kind == TE_FOLDS_GIVEN else 0)
-    var at = _enc_arena_at(call, prog, True, estimator)
     var host_words = _enc_arena_words(prog, call[].route.flags)
-    var arena = _enc_run(call, prog, seconds, at + 4 * host_words, True, at)
+    var at = 0
+    var output = 0
+    if (call[].flags & PREP_TARGET_OUT_TABLE) != 0:
+        # The door's two stores (`EncProg.run_caps`): the host arena and the output region's own store.
+        var table = _target_out_table(call, prog, host_words)
+        at = table[0]
+        output = table[1]
+    else:
+        at = _enc_arena_at(call, prog, True, estimator)
+        output = at + 4 * host_words
+    var arena = _enc_run(call, prog, seconds, output, True, at)
     _ = len(prog.consts_f)  # the program's own input words live past the run
     _ = len(prog.consts_i)
     var ap = _F32P(unsafe_from_address=at)

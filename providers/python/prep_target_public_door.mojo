@@ -21,7 +21,8 @@ the parameter check (`_target_check`), X's admission (`xprep_values`) and a user
   PACK    the door's fit attributes in its order: categories_ (frozen float32 Arrays) with the category record,
           target_type_, numeric_mode_, n_features_in_, classes_, `_T`, `_cmax`, `_enc` and `_meta` (VIEWS of the
           state's EXTRA / ANCHOR blocks), encodings_ (per-column copies, as the door's `_take1`), target_mean_; the
-          output as the door took it (`_take2`: a view of a large mapped arena, else one copy).
+          output as the door took it (`_take2`: a view of a large mapped arena, else one copy; an output in the
+          image's output region from its own store, PREP_TARGET_OUT_TABLE).
 
 THE HOLD (the encoders' form (b), bindings/prep_encode_cats_unpack.mojo "THE CATEGORY RECORD HOLD", with the view
 hold's words): the door's category record is the validity test of `categories_` (the door's own per-call check),
@@ -63,11 +64,12 @@ from core.hostptr import f32_ptr
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call_of, member_new, member_free, member_resolve_family,
     MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_BLOCK_SCALARS, MEMBER_DST_ARENA, MEMBER_F32, MEMBER_F64, MEMBER_I32,
+    MEMBER_I64,
 )
 from core.member_families import MEMBER_FAMILY_PREP
 from core.prep_member import (
     PREP_KIND_TARGET, PREP_ENC_TAIL_TARGET, PREP_TARGET_CATEGORIES, PREP_TARGET_RUN, PREP_TARGET_ENC_IN_ARENA,
-    PREP_EXPORT_REFUSED,
+    PREP_TARGET_OUT_TABLE, PREP_TARGET_OUT_TABLE_WORDS, PREP_EXPORT_REFUSED,
     PREP_BLOCK_SCALE, PREP_BLOCK_EXTRA, PREP_BLOCK_ANCHOR, prep_cat_codes_fit_words, prep_target_fit_request,
     prep_target_fit_dst_words, prep_target_dst_words, prep_target_in_region,
 )
@@ -289,6 +291,7 @@ def target_public_fit(model: PythonObject, values: PythonObject, y: PythonObject
     var output = PythonObject(model)
     var fit_arena = PythonObject(None)
     var storage = PythonObject(None)
+    var out_store = PythonObject(None)
     try:
         # RUN 1: the category fit (the C08 program in the door's fit arena), the target's integral test first.
         if capture:
@@ -327,7 +330,17 @@ def target_public_fit(model: PythonObject, values: PythonObject, y: PythonObject
         var request = prep_target_fit_request(n, d, plan.params, call_words, sizes, max(d * kmax, 1), target_words,
                                               folds_words)
         var arena_words = max(prep_target_fit_dst_words(request, plan.params[3] != 0.0, plan.route.flags), 1)
+        # fit_transform's applied block in the image's output region: the door's separate store of that region
+        # (`EncProg.run_caps`: `xprep_storage(host)` and `xprep_storage(out_words)`), handed to the member as the
+        # destination's table of store addresses (PREP_TARGET_OUT_TABLE): the returned array keeps only its own words.
+        var out_words = n * d * T
+        var region = project and out_words > 0 and arena_words > out_words and prep_target_in_region(
+            n, d, T, plan.route.flags)
+        if region:
+            arena_words -= out_words
         storage = xprep_storage(arena_words, run)
+        if region:
+            out_store = xprep_storage(out_words, run)
         # The door's `_take1` of `_enc` was a view of its mapped arena exactly when xprep_take takes its view path
         # (bindings/x_prep_native_owner_door.mojo:82): there the encodings stay in this arena, which the held owner
         # pins, and nothing is copied (audit A6: the member had copied them into the state, a copy the door never made).
@@ -340,7 +353,13 @@ def target_public_fit(model: PythonObject, values: PythonObject, y: PythonObject
         for i in range(len(call_words)):  # small-loop(params: the per-call words)
             run_plan.params.append(call_words[i])
         var run_call = member_call_of(run_plan, call.state)
-        run_call.dst = MemberMatrix(Int(py=storage[1]), 1, arena_words)
+        var table = List[Int]()
+        if region:
+            table = [Int(py=storage[1]), arena_words, Int(py=out_store[1]), out_words]
+            run_call.dst = MemberMatrix(Int(table.unsafe_ptr()), 1, PREP_TARGET_OUT_TABLE_WORDS, MEMBER_I64)
+            run_call.flags |= PREP_TARGET_OUT_TABLE
+        else:
+            run_call.dst = MemberMatrix(Int(py=storage[1]), 1, arena_words)
         run_call.flags |= MEMBER_DST_ARENA | PREP_TARGET_RUN
         if in_arena:
             run_call.flags |= PREP_TARGET_ENC_IN_ARENA
@@ -353,6 +372,7 @@ def target_public_fit(model: PythonObject, values: PythonObject, y: PythonObject
                                        fit_arena[0], run)
         else:
             prep_stateless_member_call(run_plan, run_call, MEMBER_OP_FIT, x.x, x.row_index, x.record[1], run)
+        _ = table^  # read through its address by the FIT above
         var applied = Int(run_call.value)
         var enc_word = run_call.out_cols
         # PACK, in the door's order; then the fit_transform output as the door took it.
@@ -361,6 +381,8 @@ def target_public_fit(model: PythonObject, values: PythonObject, y: PythonObject
             if n * d * T == 0:
                 output = classical_wrap_array(py_call(run["array_type"], "f"), Python.tuple(n, d * T), "<f4", "C",
                                               run["output_context"])
+            elif region:
+                output = xprep_take(out_store[0], 0, n, d * T, run["output_context"])
             else:
                 output = xprep_take(storage[0], applied, n, d * T, run["output_context"])
         _ = folds
@@ -372,6 +394,7 @@ def target_public_fit(model: PythonObject, values: PythonObject, y: PythonObject
         member_free(plan, call)
     _ = fit_arena  # the C08 codes the target program read live past it
     _ = storage
+    _ = out_store
     _ = x^
     return output
 
