@@ -410,6 +410,11 @@ comptime _OC_BLOCKS = 4
 #: support_. Its export then answers zero rows, so the re-point publishes nothing for it. Off (fit, every META
 #: import): every block must be whole, as before.
 comptime XN_IMPORT_QUERY = 1125899906842624
+#: LocalOutlierFactor decision_function / predict, family-local `call.flags` bit (wave 7 round 3, lane R3-NEI; set
+#: only by the public adapter, providers/python/xneighbors_public_door.mojo `_lof_public_query`): `call.params`
+#: holds one word, this call's `offset_` (the old door read it per call), which the query uses in place of the
+#: state's fitted offset. Off (META queries, score_samples): the state's offset, as before.
+comptime XN_LOF_OFFSET_GIVEN = 140737488355328
 # KernelPCA's block ids and transform words live in x_decomp/kpca_member_words.mojo (the public adapter's leaf).
 comptime KP_BLOCK_ROWS = KPCA_BLOCK_ROWS
 comptime KP_BLOCK_VALUES = KPCA_BLOCK_VALUES
@@ -1719,9 +1724,16 @@ def _lof_query(slot: _SlotPtr, call: _CallPtr, kind: Int, what: String) raises:
     _dense(call[].dst, MEMBER_I64 if kind == LOF_RESULT_LABELS else MEMBER_F32, "the result buffer", estimator)
     if call[].dst.rows != rows or call[].dst.cols != 1:
         raise Error("ValueError: the result buffer holds one value per row of X")
+    # XN_LOF_OFFSET_GIVEN: the caller's offset_ for this call (the public adapter: a hand-set offset_ neither
+    # misses the hold nor re-imports); else the state's.
+    var offset = slot[].offset
+    if (call[].flags & XN_LOF_OFFSET_GIVEN) != 0:
+        if call[].param_count < 1 or call[].params == 0:
+            raise Error("member ABI: a " + estimator + " member's given offset is one float64 parameter word")
+        offset = _F64P(unsafe_from_address=call[].params)[0]
     var request = LofQueryRequest(call[].x.data, slot[].rows_addr, Int(slot[].distances.unsafe_ptr()),
         Int(slot[].densities.unsafe_ptr()), rows, slot[].rows, slot[].features, slot[].neighbors, slot[].rows,
-        slot[].unfused, kind, 0.0 if kind == LOF_RESULT_SCORES else -slot[].offset)
+        slot[].unfused, kind, 0.0 if kind == LOF_RESULT_SCORES else -offset)
     request.dst = call[].dst.data
     var status = lof_query_run(XnDriver(call[].route.entry.call), request)
     admitted_finite_refuse(status, estimator)
