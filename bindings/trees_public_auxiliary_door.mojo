@@ -294,15 +294,19 @@ def forest_auxiliary(model: PythonObject, operation: String, args: PythonObject,
     # DecisionTree retains its RF input convention, including a random tree
     # whose flat buffers came from the native inner ExtraTrees fit.
     var rf_input = not forest_kind(model, context).startswith("et_")
+    # The five model words the export unboxed from the same list (`_model_buffers`' addresses).
     var model_addresses = buffers[0]
-    var forest = List[Int](capacity=5)
-    for i in range(5):  # driver-loop: over fixed call structure, small-loop(the five forest address words)
-        forest.append(Int(py=model_addresses[i]))
+    var offsets_address = Int(py=model_addresses[0])
+    var colid_address = Int(py=model_addresses[1])
+    var quesval_address = Int(py=model_addresses[2])
+    var left_address = Int(py=model_addresses[3])
+    var leaves_address = Int(py=model_addresses[4])
     var leaf_address = trees_address(leaf) if leaf_requested else 0
     var prefix_address = trees_address(prefix) if prefix_requested else 0
     var prediction_address = trees_address(prediction) if prediction_requested else 0
     var glue = trees_glue_ref(glue_key)
-    var wrote = xt_forest_auxiliary(glue, forest, x.address, leaf_address, prefix_address, prediction_address,
+    var wrote = xt_forest_auxiliary(glue, offsets_address, colid_address, quesval_address, left_address,
+                                    leaves_address, x.address, leaf_address, prefix_address, prediction_address,
                                     rows, features, trees, outputs, rf_input)
     _ = x
     _ = buffers^

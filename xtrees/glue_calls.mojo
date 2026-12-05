@@ -33,12 +33,13 @@ from xtrees.glue_abi import (
 )
 
 
-def xt_forest_auxiliary(glue: EntryRef, forest: List[Int], x: Int, leaf: Int, prefix: Int, prediction: Int,
-                        n: Int, d: Int, trees: Int, outputs: Int, rf_input: Bool) raises -> Int:
-    """XT_FOREST_AUXILIARY (lane SCR, wave 6): leaf ids / staged prefixes / final raw scores of a flat forest (the
-    five model addresses in `forest`), over inline envelopes: one indirect call, no heap. An output address 0 is
-    not requested. Answers the rows written."""
-    var addrs: Array[Int, 9] = [forest[0], forest[1], forest[2], forest[3], forest[4], x, leaf, prefix, prediction]
+def xt_forest_auxiliary(glue: EntryRef, offsets: Int, colid: Int, quesval: Int, left: Int, leaves: Int, x: Int,
+                        leaf: Int, prefix: Int, prediction: Int, n: Int, d: Int, trees: Int, outputs: Int,
+                        rf_input: Bool) raises -> Int:
+    """XT_FOREST_AUXILIARY (lane SCR, wave 6): leaf ids / staged prefixes / final raw scores of a flat forest (its
+    five model addresses), over inline envelopes: one indirect call, no heap. An output address 0 is not
+    requested. Answers the rows written."""
+    var addrs: Array[Int, 9] = [offsets, colid, quesval, left, leaves, x, leaf, prefix, prediction]
     var flag = 1 if rf_input else 0
     var ints: Array[Int, 5] = [n, d, trees, outputs, flag]
     var floats: Array[Float64, 5] = [Float64(n), Float64(d), Float64(trees), Float64(outputs), Float64(flag)]
