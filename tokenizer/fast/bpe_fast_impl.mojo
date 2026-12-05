@@ -1,18 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""Typed work behind the FAST tokenizer shell (bindings/_mojolearn_tokenizer_fast.mojo).
+"""Typed work behind the FAST tokenizer shell (bindings/_mojolearn_tokenizer_fast.mojo) and shared
+with the GPU tokenizer (`tokenizer/gpu`, binding `_mojolearn_x_tokenizer`).
 
-The shell unpacks Python objects, calls ONE function below per entry and converts the result back:
-the rank-table load, the flags word and the copy of a trained vocabulary into the caller's buffers.
-Its device trainer and encoder (the opt-in `-D MOJOLEARN_BPE_*` arms) were deleted 2026-12-03, so
-`bpe_train` and `bpe_encode_batch` refuse; the GPU tokenizer is `tokenizer/gpu` (binding
-`_mojolearn_x_tokenizer`). `fast_vocab_from_merges` is shared with it. No Python import.
+The shell reads the flags word below. Its device trainer and encoder (the opt-in `-D MOJOLEARN_BPE_*`
+arms) were deleted 2026-12-03, and with them every operation of the shell: the refusing train and
+encode bodies, the rank-table load and the two handle types went in audit ALM2 (wave 6; code
+recoverable at that deletion's parent commit). `fast_vocab_from_merges` and
+`fast_bpe_trained_copy_into` are the GPU tokenizer's. No Python import.
 """
 from std.memory import unsafe_memcpy
 
-from tokenizer.encoding import BpeTokenizer
-from tokenizer.impl.ranks import parse_rank_table
-from tokenizer.impl.unicode_class import builtin_unicode_classes
 from tokenizer.train.bpe_train import TrainedVocabulary, trained_vocab_from_pairs
 from tokenizer.fast.bpe_device import BpeMerges
 # TOMBSTONE: MOJOLEARN_BPE_ALL, MOJOLEARN_BPE_TRAIN_DEVICE, MOJOLEARN_BPE_ENCODE_DEVICE, MOJOLEARN_BPE_MERGE_BATCH,
@@ -20,37 +18,9 @@ from tokenizer.fast.bpe_device import BpeMerges
 # again 2026-12-03 by lane/purge-classical; code recoverable at c5085ac112. The device trainer and encoder of this
 # shell went with them (the GPU tokenizer is tokenizer/gpu, binding _mojolearn_x_tokenizer); train and encode refuse.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_BPE_ALL.purge-classical.patch; record in docs/TOMBSTONES.md.
-
-
-struct FastBpeHandle(Movable, Writable):
-    """Python-owned: the parsed rank table (the host loader's parse)."""
-
-    var tok: Optional[BpeTokenizer]
-
-    def __init__(out self):
-        self.tok = Optional[BpeTokenizer]()
-
-    def write_to(self, mut writer: Some[Writer]):
-        writer.write("_FastBpeHandle(loaded=", Bool(self.tok), ")")
-
-    def write_repr_to(self, mut writer: Some[Writer]):
-        writer.write("_FastBpeHandle(loaded=", Bool(self.tok), ")")
-
-
-struct FastTrainedHandle(Movable, Writable):
-    """Python-owned result of one `bpe_train` call, held until `bpe_trained_copy` has copied it
-    into the caller's buffers."""
-
-    var vocab: Optional[TrainedVocabulary]
-
-    def __init__(out self):
-        self.vocab = Optional[TrainedVocabulary]()
-
-    def write_to(self, mut writer: Some[Writer]):
-        writer.write("_FastTrainedHandle(trained=", Bool(self.vocab), ")")
-
-    def write_repr_to(self, mut writer: Some[Writer]):
-        writer.write("_FastTrainedHandle(trained=", Bool(self.vocab), ")")
+# Audit ALM2 (wave 6): the refusing train / encode bodies, the rank-table load (`fast_bpe_load_text`) and the
+# `FastBpeHandle` / `FastTrainedHandle` types of the shell's deleted by-name functions are deleted too; code
+# recoverable at that deletion's parent commit.
 
 
 def bpe_fast_flag_list() -> List[Bool]:
@@ -78,43 +48,6 @@ def fast_vocab_from_merges(merges: BpeMerges, n_groups: Int) raises -> TrainedVo
     var vocab = trained_vocab_from_pairs(pairs, merges.n_merges, merges.n_ties, n_groups)
     _ = len(merges.pairs)
     return vocab^
-
-
-# ------------------------------------------------------------------------
-# The entries, one per shell function.
-
-
-def fast_bpe_load_text(mut handle: FastBpeHandle, text: String) raises:
-    """`bpe_fast_load`'s work: the host loader's parse (`parse_rank_table`) of the canonical rank
-    text the host binding renders for the same tokenizer, with the compiled-in Unicode classes."""
-    handle.tok = BpeTokenizer(parse_rank_table(text, "<rank text>"), builtin_unicode_classes())
-
-
-def fast_bpe_train_fill(
-    mut handle: FastTrainedHandle,
-    text_address: Int,
-    lens_address: Int,
-    n_docs: Int,
-    n: Int,
-    vocab_size: Int,
-    min_frequency: Int,
-) raises:
-    """`bpe_train` on this shell: refuses (its FAST Apple device trainer was deleted 2026-12-03)."""
-    raise Error("bpe_train (fast): this build has no device trainer (the FAST Apple device trainer was deleted)")
-
-
-def fast_bpe_encode_batch_into(
-    mut handle: FastBpeHandle,
-    text_address: Int,
-    lens_address: Int,
-    out_address: Int,
-    counts_address: Int,
-    n_docs: Int,
-    n: Int,
-    cap: Int,
-) raises -> Int:
-    """`bpe_encode_batch` on this shell: refuses (its FAST Apple device encoder was deleted 2026-12-03)."""
-    raise Error("bpe_encode_batch (fast): this build has no device encoder (the FAST Apple device encoder was deleted)")
 
 
 def fast_bpe_trained_copy_into(

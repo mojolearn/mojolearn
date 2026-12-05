@@ -573,8 +573,8 @@ def __getattr__(name):
     raise AttributeError(f"module 'mojolearn.tokenizer' has no attribute {name!r}")
 
 
-# Import-time binding connection, shared by all public operations. Fast's
-# existing optional route is retained; no Python mode lookup runs per call.
+# Import-time binding connection, shared by all public operations; no Python
+# mode lookup runs per call.
 import _codecs as _tokenizer_codecs
 from ._native_loaded_modules import connect_module as _connect_tokenizer_module
 from ._array import Array as _Array
@@ -582,10 +582,9 @@ from ._native_classical_bridge import _numpy_free_context
 _connect_tokenizer_module("_codecs", _tokenizer_codecs, ("lookup_error",))
 _TOKENIZER_NATIVE = _binding()._module
 _TOKENIZER_FAST = _fast_binding(connect_all=True)
-_TOKENIZER_FAST_ENTRIES = tuple(
-    getattr(_TOKENIZER_FAST[0], name, None) for name in
-    ("bpe_fast_load", "bpe_encode_batch", "bpe_train", "bpe_trained_sizes", "bpe_trained_copy"))
+# Item 5 was the fast binding's five by-name entries (`_TOKENIZER_FAST_ENTRIES`), deleted with them and
+# with the door's fast provider arm (audit ALM2, wave 6); None keeps the positions the doors index.
 _TOKENIZER_CONTEXT = (BpeTokenizer, TrainedBpeVocabulary, BpeVocabularyTrainer,
-                      _TOKENIZER_NATIVE, _TOKENIZER_FAST, _TOKENIZER_FAST_ENTRIES,
+                      _TOKENIZER_NATIVE, _TOKENIZER_FAST, None,
                       vars(_backend), _numpy_free_context(), _GPU_CONNECTION)
 _TOKENIZER_NATIVE.tokenizer_public_call("connect_bpe", (), _TOKENIZER_CONTEXT)
