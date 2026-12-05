@@ -590,10 +590,43 @@ def native_archive_public_gbdt_meta(members: List[NativeArchiveDecoded], mut pla
     plan.blocks[ARCHIVE_GBDT_META] = meta
 
 
+def _archive_span_at(raw: ArchiveSpan, at: Int, word: String) raises -> Bool:
+    """`word` sits at byte `at` of `raw`."""
+    var bytes = word.as_bytes()
+    if len(bytes) > raw.size - at:
+        return False
+    for k in range(len(bytes)):  # small-loop(word): one fixed table name
+        if raw.byte(at + k) != Int(bytes[k]):
+            return False
+    return True
+
+
+def archive_gbdt_ctr_bytes(raw: ArchiveSpan) raises -> Bool:
+    """`archive_gbdt_ctr` over the model text's UTF-8 bytes in place: a line
+    of the text starts with one of the three CTR table names (a line start
+    is byte 0 or the byte after a newline; the names and the newline are
+    ASCII, so the bytes match where the decoded text matches)."""
+    for at in range(raw.size):  # small-loop(text): one scan of the saved model text, once per load
+        if at == 0 or raw.byte(at - 1) == 10:
+            if (_archive_span_at(raw, at, "ctr_columns ") or _archive_span_at(raw, at, "ctr_table ")
+                    or _archive_span_at(raw, at, "tensor_ctr_registry ")):
+                return True
+    return False
+
+
 def native_archive_public_gbdt_ctr(members: List[NativeArchiveDecoded], mut plan: NativeArchivePlan) raises:
     """After the text's decode: whether it holds CTR tables (a CPU binding
-    then reads its dimension with the native text reader)."""
-    if archive_gbdt_ctr(archive_utf8_text(members[plan.blocks[ARCHIVE_GBDT_MODEL]])):
+    then reads its dimension with the native text reader). One scan of the
+    member's bytes in place (lane ARCH2: was a String copy of the whole text
+    per load; the old loader copied it too); a Fortran-flagged text member
+    is read in its C order, as the old loader read its reordered copy."""
+    ref member = members[plan.blocks[ARCHIVE_GBDT_MODEL]]
+    var ctr = False
+    if member.layout.fortran and len(member.layout.shape) >= 2:
+        ctr = archive_gbdt_ctr(archive_utf8_text(member))
+    else:
+        ctr = archive_gbdt_ctr_bytes(member.layout.payload)
+    if ctr:
         plan.flags |= ARCHIVE_GBDT_CTR
 
 
