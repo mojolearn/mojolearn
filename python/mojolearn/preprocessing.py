@@ -7,8 +7,6 @@ statistics in float32, treat NaN as a missing value and support the
 imputers, transformers) are available from the top-level ``mojolearn``
 namespace.
 """
-from ._array import Array as _Array
-
 from ._mode import PublicOutputsMixin as _PublicOutputsMixin, sklearn_tags as _sklearn_tags
 from ._feature_names import names_rule as _names_rule, ONE_TO_ONE as _ONE_TO_ONE
 
@@ -28,15 +26,9 @@ def _prep():
     return _expansion_prep
 
 
-def _seen(counts, weighted):
-    """n_samples_seen_ as the reference keeps it: one number when every
-    feature saw the same count, else a per-feature vector (int64 counts,
-    float32 weight sums)."""
-    if weighted:
-        vals = [float(v) for v in counts]  # glue: converts the device sample counts (counts-sized: per-column sample counts)
-        return vals[0] if len(set(vals)) == 1 else _Array.from_list(vals, "<f4")
-    vals = [int(v) for v in counts]  # glue: converts the device sample counts (counts-sized: per-column sample counts)
-    return vals[0] if len(set(vals)) == 1 else _Array.from_list(vals, "<i8")
+# TOMBSTONE (lane PYW, wave 6): `_seen` (n_samples_seen_ as one number or a per-feature vector) deleted: no
+# caller anywhere; the scalers' PACK builds it natively (providers/python/scaler_standard_public_door.mojo
+# `scaler_member_seen`). Its `_Array` import went with it. Code recoverable at ee3304f192.
 
 
 class _ScalerProtocol(_PublicOutputsMixin):
