@@ -642,7 +642,47 @@ def _unit_given(mut set: MemberSet, given: PythonObject, unit_n: Int, context: P
 # DELETED (lane L7d, wave 6): `_fit_members_x` (the MultiOutputClassifier member-set route, its last caller: the
 # class is on the META route, `_multioutput_classifier_fit`); recoverable at e302448748. RESTORED by audit L7e
 # (wave 6): `_fit_units` and `_fit_members`, deleted beside it, are still called by Stacking's final-estimator fit
-# (`_stacking_fit`, `_fit_members(_repeat(final_, 1), meta32, ...)`): text identical to e302448748.
+# (`_stacking_fit`, `_fit_members(_repeat(final_, 1), meta32, ...)`): text identical to e302448748. RESTORED by
+# audit L7f (wave 6): `_fit_members_x` (f2ed0dbf1e text), the door's route of a MultiOutputClassifier fit whose
+# META admission is refused where the door's own admissions admit every output (`_multioutput_classifier_fit`).
+
+
+def _fit_members_x(clones: PythonObject, mx: _MetaX, targets: PythonObject, float_targets: Bool,
+                   weights: PythonObject, counts: PythonObject, jobs: Int, context: PythonObject,
+                   givens: PythonObject) raises:
+    """`_fit_members` over `mx` (THE FOLD IN PLACE): every member reads
+    `mx.x` with the fold's rows as its draw; `targets` (per member, fold
+    rows), `weights` (fold rows, or None) and THE GIVEN y tuples of every
+    fold row are put at the base rows once per distinct object."""
+    var m = len(clones)
+    if mx.draw is None:
+        _fit_members(clones, mx.x, mx.n, mx.d, targets, float_targets, weights, counts, jobs, context, givens)
+        return
+    var base_targets = Python.list()
+    # No PythonObject carried across iterations (an owned object reassigned in
+    # the loop lowered to "operand #1 does not dominate this use", as
+    # bindings/msel_estimator_native_door.mojo did in round 6): the last
+    # distinct target is named by its index, its take read back from the list.
+    var last = -1
+    for i in range(m):  # driver-loop: over members (one take per distinct target object)
+        if last < 0 or not (targets[i] is targets[last]):
+            last = i
+            _ = py_call(base_targets.append, _meta_take(mx, targets[i], context))
+        else:
+            _ = py_call(base_targets.append, base_targets[i - 1])
+    var base_givens = PythonObject(None)
+    if givens is not None:
+        base_givens = Python.list()
+        for i in range(m):  # driver-loop: over members
+            var g = givens[i]
+            if g is None:
+                _ = py_call(base_givens.append, g)
+            else:
+                # THE GIVEN y of every fold row, read at the base rows through `inv`.
+                _ = py_call(base_givens.append, Python.tuple(g[0], mx.inv, g[2]))
+    _ = _fit_units_drawn(clones, _repeat(mx.x, m), mx.d, base_targets, float_targets,
+                         _repeat(_meta_take(mx, weights, context), m), counts, jobs, context, base_givens,
+                         _repeat(mx.draw, m), False)
 
 
 def _fit_units(clones: PythonObject, xs: PythonObject, d: Int, targets: PythonObject, float_targets: Bool,
@@ -3361,7 +3401,8 @@ def _multioutput_classifier_fit(model: PythonObject, X: PythonObject, y: PythonO
     admissions of a META base, as the door), the same scans, fits, packs and adoptions, m clones in the PACK;
     no added copy, scan or upload."""
     var b = trees_builtins()
-    _ = _jobs(model, False)  # its words only, first, as the door read it (the META FIT runs its own workers)
+    # Its words first, as the door read it (the META FIT runs its own workers; the door's route reads it).
+    var jobs = _jobs(model, False)
     # THE FOLD IN PLACE (lane vdf-meta3): a DeviceRows fold is read out of its base (`_meta_x_fit`).
     var mx = _meta_x_fit(X, context)
     var n = mx.n
@@ -3443,6 +3484,20 @@ def _multioutput_classifier_fit(model: PythonObject, X: PythonObject, y: PythonO
     if not adm.owner.published:
         _multioutput_classifier_refuse(adm, est, device, origin, _owner(model), mx, units, unit_labels, weights,
                                        context)
+        # THE DOOR'S ROUTE (audit L7f, wave 6; item d of the brief): the door's own admissions admitted every
+        # output, so the door FITTED this configuration (the META admission was refused for something only it
+        # needs: the x_trees image's native key, `_finish` -> `_trees_key`, or any other refusal its set did not
+        # make): its member set over the output columns, whole (`_fit_members_x`, e302448748 / f2ed0dbf1e), one
+        # clone per output, the same attributes. Failure path of the META route only.
+        var clones = Python.list()
+        for j in range(m):  # driver-loop: over the output columns (one clone each, as the door)
+            _ = py_call(clones.append, _clone(est, device, origin, context))
+        _fit_members_x(clones, mx, code_columns, False, weights, counts, jobs, context, PythonObject(None))
+        for j in range(len(clones)):  # driver-loop: over the output columns (one member each)
+            _ = py_call(fitted.append, clones[j])
+        _set(model, "n_features_in_", PythonObject(mx.d))
+        _set(model, "_fitted", PythonObject(True))
+        return model
     _meta_member_fit_units(adm, model, fields, True, mx, PythonObject(None), y, weights, classes,
                            Active(Python.list(PythonObject(None)), Python.list(est)), context, taken, units)
     _ = taken  # the columns at the base rows, read in place by the FIT through THE COLUMN TABLE
@@ -3503,8 +3558,10 @@ def _multioutput_classifier_refuse(adm: _MetaAdmitted, est: PythonObject, device
     set admitted them (`member_set_admit_or_raise`: a held output's labels its held codes, else none, so the
     codes 0 .. k_j-1; its class count), and the first refusal raises in the words of whoever refuses (a foreign
     class, a family's own refusal, a class_weight dict refused over that output's labels, no native fit,
-    weights it does not read). Nothing is fitted. If every output is admitted there, the META admission's own
-    words (or the set's last words)."""
+    weights it does not read). Nothing is fitted. If every output is admitted there it returns (audit L7f,
+    wave 6): the door fitted that configuration, and its caller takes the door's route. Before, it raised the
+    META admission's own words (`adm.failure`, e.g. `_trees_key`'s for an x_trees image without its native
+    key) or the set's last words (`_meta_refuse`), refusing what the door fitted."""
     var b = trees_builtins()
     var set = MemberSet(trees_address(mx.x), mx.base_rows, mx.d, MEMBER_I32, MEMBER_I32)
     var w_address = trees_address(weights) if weights is not None else 0
@@ -3520,9 +3577,6 @@ def _multioutput_classifier_refuse(adm: _MetaAdmitted, est: PythonObject, device
         member_set_release(set)
     _ = weights  # its address was handed above
     _ = mx.draw
-    if adm.failure.byte_length() != 0:
-        raise Error(adm.failure)
-    _meta_refuse(Python.list(est), units.counts[0], owner_name, context, PythonObject(None))
 
 
 def _multioutput_member_codes(model: PythonObject, X: PythonObject, mx: _MetaX,
