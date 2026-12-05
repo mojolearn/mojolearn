@@ -100,12 +100,14 @@ from bindings.member_set_door import (
     member_set_tests, member_held_open, member_held_run, member_held_close, MemberHeldCall,
 )
 from xtrees.trees_meta_vote_run import (
-    VoteMember, VoteRows, VOTE_ALL_ANSWERED, vote_soft_run, vote_codes_run, vote_regress_run, vote_transform_run,
+    VoteMember, VoteRows, VOTE_ALL_ANSWERED,
     ovr_assemble_run, ovr_binary_proba_run, multioutput_codes_run, multioutput_proba_run, stack_place_run,
     STACK_PREDICT, STACK_PROBA, STACK_DECISION,
     # nn-integrate (compile fix): lane bm-meta-3's calibrated predict RUN names, used below and never imported
     CalPair, CalFit, calibrated_proba_run,
 )
+# Lane FW-ENS (wave 6): the door's own arithmetic, moved unchanged into a Python-free run file.
+from core.ensemble_meta_run import meta_vote_dispatch, meta_f64_zero, META_VOTE_REGRESS
 from bindings.prep_native_estimator_door import (
     prep_estimator_admit, prep_estimator_clone, prep_estimator_call, prep_estimator_has,
     prep_estimator_plan, prep_native_context, prep_native_split, prep_estimator_predict_internal,
@@ -1817,7 +1819,7 @@ def _meta_adopt(owner: MemberOwner, state: Int, leaves: MetaPackLeaves) raises:
 
 comptime _VOTE_SOFT = 0       # predict_proba columns, placed at the member's classes
 comptime _VOTE_HARD = 1       # int32 class codes
-comptime _VOTE_REGRESS = 2    # one float32 prediction per row
+comptime _VOTE_REGRESS = META_VOTE_REGRESS    # one float32 prediction per row (2; the RUN selector's word)
 comptime _VOTE_BLOCK = 3      # a transform block: float32 (n, c) predictions
 
 
@@ -1971,9 +1973,9 @@ def _vote_run(model: PythonObject, Xa: PythonObject, kind: Int, classifier: Bool
         try:
             if got.native > 0:
                 with GILReleased(Python()):
-                    refused = _vote_dispatch(glue, rows, got.members, kind, soft, k, acc, codes, width)
+                    refused = meta_vote_dispatch(glue, rows, got.members, kind, soft, k, acc, codes, width)
             else:
-                refused = _vote_dispatch(glue, rows, got.members, kind, soft, k, acc, codes, width)
+                refused = meta_vote_dispatch(glue, rows, got.members, kind, soft, k, acc, codes, width)
         except e:
             _vote_close(got)
             raise e^
@@ -1983,7 +1985,7 @@ def _vote_run(model: PythonObject, Xa: PythonObject, kind: Int, classifier: Bool
         got.members[refused] = _vote_door(members[refused], kind, Xa, rows.n, weight, got.keep, context,
                                           PythonObject(None))
         got.native -= 1
-        _vote_zero(acc, rows.n * (width if width > 0 else (1 if kind == _VOTE_REGRESS else k)))
+        meta_f64_zero(acc, rows.n * (width if width > 0 else (1 if kind == _VOTE_REGRESS else k)))
     _vote_close(got)
     _ = Xa  # the rows are read through RUN
     _ = got.keep  # the door blocks are read through RUN
@@ -2133,7 +2135,7 @@ def _vote_run_indexed(model: PythonObject, mx: _MetaX, kind: Int, classifier: Bo
             var refused = VOTE_ALL_ANSWERED
             try:
                 with GILReleased(Python()):
-                    refused = _vote_dispatch(glue, rows, got.members, kind, soft, k, acc, codes, width)
+                    refused = meta_vote_dispatch(glue, rows, got.members, kind, soft, k, acc, codes, width)
             finally:
                 pin.settle()
             answered = refused == VOTE_ALL_ANSWERED
@@ -2145,7 +2147,7 @@ def _vote_run_indexed(model: PythonObject, mx: _MetaX, kind: Int, classifier: Bo
     _ = mx.draw
     _ = got.keep  # the class columns are read through RUN
     if not answered:
-        _vote_zero(acc, mx.n * (width if width > 0 else (1 if kind == _VOTE_REGRESS else k)))
+        meta_f64_zero(acc, mx.n * (width if width > 0 else (1 if kind == _VOTE_REGRESS else k)))
     return answered
 
 
@@ -2168,22 +2170,8 @@ def _vote_run_x(model: PythonObject, X: PythonObject, mx: _MetaX, kind: Int, cla
     _vote_run(model, _x_array(X, context), kind, classifier, soft, k, weights, glue, acc, codes, width, context)
 
 
-def _vote_zero(acc: Int, count: Int):
-    """A refused round may have written part of the scratch: zero it again."""
-    var p = _F64P(unsafe_from_address=acc)
-    for i in range(count):  # small-loop(the refusal path only: one zero pass before the vote runs again)
-        p[i] = 0.0
-
-
-def _vote_dispatch(glue: EntryRef, rows: VoteRows, members: List[VoteMember], kind: Int, soft: Bool, k: Int,
-                   acc: Int, codes: Int, width: Int) raises -> Int:
-    if width > 0:
-        return vote_transform_run(glue, rows, members, k, soft, width, acc)
-    if kind == _VOTE_REGRESS:
-        return vote_regress_run(glue, rows, members, acc)
-    if codes != 0:
-        return vote_codes_run(glue, rows, members, k, soft, acc, codes)
-    return vote_soft_run(glue, rows, members, k, acc)
+# MOVED (lane FW-ENS, wave 6): `_vote_zero` and `_vote_dispatch`, unchanged, to core/ensemble_meta_run.mojo
+# (`meta_f64_zero`, which core `_zero_dst` also calls now; `meta_vote_dispatch`); the door calls them.
 
 
 def _voting_predict_proba(model: PythonObject, X: PythonObject, context: PythonObject) raises -> PythonObject:
