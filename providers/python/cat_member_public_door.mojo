@@ -51,7 +51,7 @@ from core.member_abi import (
 )
 from core.naive_bayes_member import (
     NB_KIND_CATEGORICAL, NB_BLOCK_LOG_PROB, NB_BLOCK_LOG_PRIOR, NB_BLOCK_FEATURE_COUNT, NB_BLOCK_CLASS_COUNT,
-    NB_BLOCK_CATEGORIES, NB_ROUTE_PROBA64, NB_PARTIAL_CODES, NB_QUERY_LOG_PROBA, NB_QUERY_JOINT,
+    NB_BLOCK_CATEGORIES, NB_ROUTE_PROBA64, NB_PARTIAL_CODES, NB_QUERY_LOG_PROBA, NB_QUERY_JOINT, NB_FIT_ROWS_TAKEN,
 )
 from providers.python.gnb_member_public_door import (
     GNB_PREDICT, GNB_PROBA, GNB_LOG_PROBA, GNB_JOINT, GNB_SCORE, nb_weights, _gnb_address, _mode_words,
@@ -228,9 +228,15 @@ def cat_public_fit(model: PythonObject, fields: PythonObject, args: PythonObject
     var mode = cls_mode(context)
     var route_pins = PythonObject(None)
     var plan = _gnb_plan(model, mode, context, words^, route_pins, NB_KIND_CATEGORICAL)
-    var x = _gnb_x(arr, plan.route.flags, False, context)
+    # A DeviceRows fold: its base + int64 row numbers on a route that gathers, the rows gathered on the device as
+    # the old door's `ClsProg.run` gathered them (`_mojolearn_device_rows`); else its host rows. Its labels and
+    # weights are the fold's own (NB_FIT_ROWS_TAKEN), as GaussianNB's fit. (w7 round 1 cost audit: this took the
+    # fold's host rows and uploaded them per fit since d9402d62b1.)
+    var x = _gnb_x(arr, plan.route.flags, True, context)
     var call = member_new(plan)
     call.x = x.x
+    call.row_index = x.index
+    call.block = NB_FIT_ROWS_TAKEN
     call.y = MemberMatrix(Int(py=classical_address(codes)), n, 1, MEMBER_I32)
     call.classes = K
     if w is not None:
@@ -343,9 +349,13 @@ def cat_public_query(model: PythonObject, fields: PythonObject, X: PythonObject,
     var n = arr.n
     var classes = py_item(fields, nk[].k_classes_)
     var K = len(classes)
-    var x = _gnb_x(arr, 0, False, context)
     var held = _cat_hold(model, fields, mode, context)
+    # A DeviceRows fold: base + row numbers on a route that gathers, gathered on the device as the old door's
+    # `ClsProg.run` did; else its host rows (GaussianNB's query form). w7 round 1 cost audit: this took the fold's
+    # host rows and uploaded them per call since d9402d62b1.
+    var x = _gnb_x(arr, held.plan.route.flags, True, context)
     var call = MemberCall(held.plan.route, held.state)
+    call.row_index = x.index
     var oc = py_item(context, nk[].k_output_context)
     var result = PythonObject(None)
     var operation = MEMBER_OP_PREDICT

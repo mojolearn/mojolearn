@@ -40,7 +40,7 @@ from bindings.member_held_view_door import (
 )
 from bindings.member_view_array_pack import member_view_array
 from bindings.prep_classify_common_door import (
-    check_fitted, check_width, cls_x2d, cls_mode, cls_float, encode_y, partial_codes, partial_walk, csr_input,
+    check_fitted, check_width, cls_x2d, cls_mode, cls_float, encode_y, partial_codes, partial_walk, csr_input, XIn,
 )
 from bindings.prep_classify_prog_door import i32_array
 from bindings.prep_keys_unpack import prep_keys
@@ -55,6 +55,7 @@ from core.naive_bayes_member import (
     NB_KIND_MULTINOMIAL, NB_KIND_BERNOULLI, NB_KIND_COMPLEMENT, NB_DISCRETE_PARAM_HEAD,
     NB_BLOCK_LOG_PROB, NB_BLOCK_LOG_PRIOR, NB_BLOCK_FEATURE_COUNT, NB_BLOCK_CLASS_COUNT, NB_BLOCK_W, NB_BLOCK_BIAS,
     NB_ROUTE_PROBA64, NB_PARTIAL_CODES, NB_QUERY_LOG_PROBA, NB_QUERY_JOINT, NB_X_CSR, NB_CSR_DENSIFY,
+    NB_FIT_ROWS_TAKEN,
 )
 from providers.python.gnb_member_public_door import (
     GNB_PREDICT, GNB_PROBA, GNB_LOG_PROBA, GNB_JOINT, GNB_SCORE, nb_weights, _gnb_address, _mode_words,
@@ -305,9 +306,15 @@ def dnb_public_fit(model: PythonObject, fields: PythonObject, kind_word: String,
     var K = len(py_item(fields, nk[].k_classes_))
     var w = nb_weights(args[2], n, context)
     var plan = _gnb_plan(model, mode, context, words^, route_pins, kind)
-    var x = _gnb_x(arr, plan.route.flags, False, context)
+    # A DeviceRows fold: its base + int64 row numbers on a route that gathers, the rows gathered on the device as
+    # the old door's `ClsProg.run` gathered them (`_mojolearn_device_rows`); else its host rows. Its labels and
+    # weights are the fold's own (NB_FIT_ROWS_TAKEN), as GaussianNB's fit. (w7 round 1 cost audit: this took the
+    # fold's host rows and uploaded them per fit since 03bffc39d6.)
+    var x = _gnb_x(arr, plan.route.flags, True, context)
     var call = member_new(plan)
     call.x = x.x
+    call.row_index = x.index
+    call.block = NB_FIT_ROWS_TAKEN
     call.y = MemberMatrix(Int(py=classical_address(codes)), n, 1, MEMBER_I32)
     call.classes = K
     if w is not None:
@@ -419,16 +426,23 @@ def dnb_public_query(model: PythonObject, fields: PythonObject, kind_word: Strin
     var classes = py_item(fields, nk[].k_classes_)
     var K = len(classes)
     var x_words = MemberMatrix()
+    var x_index = MemberMatrix()
     var pin_source = PythonObject(None)
+    var arr = XIn(PythonObject(None), 0, 0)
     if not csr:
-        var arr = cls_x2d(X, context)
+        arr = cls_x2d(X, context)
         check_width(model, fields, arr.d)
         n = arr.n
-        var held_x = _gnb_x(arr, 0, False, context)
+    var held = _dnb_hold(model, fields, kind, mode, context)
+    if not csr:
+        # A DeviceRows fold: base + row numbers on a route that gathers, gathered on the device as the old door's
+        # `ClsProg.run` did; else its host rows (GaussianNB's query form). w7 round 1 cost audit: this took the
+        # fold's host rows and uploaded them per call since 03bffc39d6.
+        var held_x = _gnb_x(arr, held.plan.route.flags, True, context)
         x_words = held_x.x
+        x_index = held_x.index
         arr_keep = held_x.keep
         pin_source = held_x.pin_source
-    var held = _dnb_hold(model, fields, kind, mode, context)
     var call = MemberCall(held.plan.route, held.state)
     var oc = py_item(context, nk[].k_output_context)
     var result = PythonObject(None)
@@ -454,9 +468,9 @@ def dnb_public_query(model: PythonObject, fields: PythonObject, kind_word: Strin
         if call.value == NB_CSR_DENSIFY:
             # IDENTICAL refused the rows and the image cannot densify on the
             # device: the dense program over X.toarray() (the old door's fallback)
-            var arr = cls_x2d(py_call(X.toarray), context)
-            check_width(model, fields, arr.d)
-            var dense = _gnb_x(arr, 0, False, context)
+            var dense_arr = cls_x2d(py_call(X.toarray), context)
+            check_width(model, fields, dense_arr.d)
+            var dense = _gnb_x(dense_arr, 0, False, context)
             call.flags = call.flags & ~NB_X_CSR
             call.column_index = MemberMatrix()
             call.x = dense.x
@@ -466,6 +480,7 @@ def dnb_public_query(model: PythonObject, fields: PythonObject, kind_word: Strin
         _ = sparse.keep
     else:
         call.x = x_words
+        call.row_index = x_index
         _gnb_run(held.plan, call, operation, pin_source, context)
         _ = arr_keep  # X's words are read by address through the call above
     _ = held.keeper  # the owner holds the state through the call above
