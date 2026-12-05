@@ -1168,8 +1168,10 @@ def xn_ocsvm_public_operation(model: PythonObject, operation: Int, args: PythonO
 
 
 def _imp_object_word(value: PythonObject, b: PythonObject) raises -> Int:
-    """The identity word of a fitted list (`id`): a replaced list misses."""
-    return Int(py=py_call(b.id, value))
+    """The identity word of a fitted list (CPython's `id`: the object's address): a replaced list misses. Read
+    from the object pointer the caller already holds (wave 7 round 1, lane R1-CLU: it was a Python call of the
+    builtin `id`, two per transform, for the same word); `b` is not read."""
+    return Int(value._obj_ptr)
 
 
 def _imp_words(fields: PythonObject, size: Int, strict: Bool, width: Int = 0) raises -> List[Float64]:
