@@ -36,8 +36,7 @@ from bindings.scaler_lifecycle_native_door import _entries
 from bindings.prep_encode_native_door import EncProg, _default_mode, _iword
 from bindings.family_common_array_pack import _xc_array
 from providers.python.x_cluster_out_pyapi_pack import _py_array
-from core.host_parallel import host_parallelize
-from core.tails64 import student_ppf, inf64
+from core.tails64 import inf64
 from core.padjust64 import harmonic
 from core.padjust_words import ADJ_BH, ADJ_BY
 from std.python._cpython import GILReleased
@@ -45,11 +44,10 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.neighbors_entry_table import NeighborsEntryKey
 from x_prep.scorecard_table import SC_OP_PADJUST, SC_OP_MULTITEST, sc_ops_entry, sc_call
 from std.memory import bitcast
-from checks.numerics import identical_mul64
 from bindings.stats_tests_run import (
-    StOperand, StPlan, rank_sum_stage, signed_rank_stage, ttest_ind_stage, ttest_one_stage, st_rank_tails, st_t_tails,
-    st_tail_tasks, ST_TAIL_CHUNK, StResample, resample_stage, ST_RS_MWU, ST_RS_WILCOXON, ST_RS_TTEST,
+    StOperand, StPlan, ttest_one_stage, st_rank_tails, st_t_tails, StResample,
     st_mwu_words, st_signed_rank_hw, st_trim_sizes, st_check_sets, st_multitest_method, st_multitest_levels,
+    st_t_ci, st_rank_sum_program, st_signed_rank_program, st_ttest_ind_program,
 )
 from x_prep.stats_tests import (
     ST_ALT_TWO, ST_ALT_LESS, ST_ALT_GREATER, ST_F_CONT, ST_F_OMIT, ST_F_MWU, ST_M_ASYMPTOTIC, ST_M_EXACT,
@@ -424,9 +422,7 @@ def stats_rank_sum(mwu: Bool, args: PythonObject, context: PythonObject) raises 
     var yo = fin.own(y.array, y.rows * y.cols)
     var xop = StOperand(xo, x.rows * x.cols, lx.n, lx.si, lx.sc)
     var yop = StOperand(yo, y.rows * y.cols, ly.n, ly.si, ly.sc)
-    var plan = rank_sum_stage(fin.prog, xop, yop, lx.d, flags, mwu, kmax)
-    if resampled:
-        _ = resample_stage(fin.prog, plan, rs, ST_RS_MWU, xop, yop, lx.d, flags, 0, List[Int](), False)
+    var plan = st_rank_sum_program(fin.prog, xop, yop, lx.d, flags, mwu, kmax, resampled, rs)
     var ran = fin.run(_run_entries(context), context)
     # PACK
     mods.released()  # the run may have released the GIL: re-check on this request
@@ -495,10 +491,7 @@ def stats_wilcoxon(args: PythonObject, context: PythonObject) raises -> PythonOb
         yo = fin.own(y.array, y.rows * y.cols)
     var xop = StOperand(xo, x.rows * x.cols, lx.n, lx.si, lx.sc)
     var yop = StOperand(yo, y.rows * y.cols, ly.n, ly.si, ly.sc)
-    var plan = signed_rank_stage(fin.prog, xop, yop, paired, lx.d, flags, zmode, zmode == ST_Z_WILCOX, hw)
-    if resampled:
-        _ = resample_stage(fin.prog, plan, rs, ST_RS_WILCOXON, xop, yop, lx.d, flags, 0, List[Int](),
-                           zmode == ST_Z_WILCOX)
+    var plan = st_signed_rank_program(fin.prog, xop, yop, paired, lx.d, flags, zmode, hw, resampled, rs)
     var ran = fin.run(_run_entries(context), context)
     mods.released()
     _raise_nan(ran, plan, policy)
@@ -563,10 +556,8 @@ def stats_ttest_ind(args: PythonObject, context: PythonObject) raises -> PythonO
     var xop = StOperand(xo, x.rows * x.cols, lx.n, lx.si, lx.sc)
     var yop = StOperand(yo, y.rows * y.cols, ly.n, ly.si, ly.sc)
     var kind = ST_T_STUDENT if equal_var else ST_T_WELCH
-    var plan = ttest_ind_stage(fin.prog, xop, yop, lx.d, flags, kind, trim_g)
     var pw = -1
-    if resampled:
-        pw = resample_stage(fin.prog, plan, rs, ST_RS_TTEST, xop, yop, lx.d, flags, kind, trim_g, False)
+    var plan = st_ttest_ind_program(fin.prog, xop, yop, lx.d, flags, kind, trim_g, resampled, rs, pw)
     var ran = fin.run(_run_entries(context), context)
     mods.released()
     _raise_nan(ran, plan, policy)
@@ -700,27 +691,8 @@ def stats_t_ci(args: PythonObject, context: PythonObject) raises -> PythonObject
     var dfp = _F64P(unsafe_from_address=df.address)
     var sep = _F64P(unsafe_from_address=se.address)
     var estp = _F64P(unsafe_from_address=est.address)
-
-    def task(i: Int) {imm outp, imm dfp, imm sep, imm estp, imm n, imm alt, imm level}:
-        var lo = i * ST_TAIL_CHUNK
-        var hi = min(n, lo + ST_TAIL_CHUNK)
-        for k in range(lo, hi):  # driver-loop: over one chunk of tested features (one interval each)
-            var q_lo: Float64
-            var q_hi: Float64
-            if alt == ST_ALT_LESS:
-                q_lo = -inf64()
-                q_hi = student_ppf(level, dfp[k])
-            elif alt == ST_ALT_GREATER:
-                q_lo = student_ppf(1.0 - level, dfp[k])
-                q_hi = inf64()
-            else:
-                var tp = (1.0 - level) / 2.0
-                q_lo = student_ppf(tp, dfp[k])
-                q_hi = student_ppf(1.0 - tp, dfp[k])
-            outp[k] = identical_mul64(q_lo, sep[k]) + estp[k]
-            outp[n + k] = identical_mul64(q_hi, sep[k]) + estp[k]
-
-    host_parallelize(task, st_tail_tasks(n))
+    # RUN: bindings/stats_tests_run.mojo `st_t_ci` (lane FW-FN1: the parallel loop moved there unchanged, same tasks)
+    st_t_ci(dfp, sep, estp, n, alt, level, outp)
     var interval = args[0]
     mods.released()
     py_setattr(interval, "low", _f64_block(vals, 0, n, df.shape, mods, context))

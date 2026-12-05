@@ -68,8 +68,9 @@ spec = importlib.util.spec_from_file_location('_mojolearn_x_randstreams', sys.ar
 b = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(b)
 assert b.x_randstreams_numeric_mode() == int(sys.argv[2])
-assert callable(b.randstreams_run)
 assert callable(b.randstreams_native_api_v1)  # lane typed-core-L9 wave 6: the typed table the door runs
+# (lane FW-FN1 wave 6: the by-name randstreams_run export this gate also asserted callable is deleted; the table
+# above is the image's RUN entry)
 print('PASS randstreams native ABI', b.x_randstreams_numeric_mode(), b.x_randstreams_vendor())
 PY
 mkdir -p "$outdir"

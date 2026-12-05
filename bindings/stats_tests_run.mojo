@@ -10,7 +10,7 @@ thread each; staging is a handful of words per stage, and the operands go to the
 from std.memory import bitcast
 from core.preprocessing_program import prep_program_stage
 from core.host_parallel import host_parallelize
-from core.tails64 import normal_p, student_p, ratio_p
+from core.tails64 import normal_p, student_p, ratio_p, student_ppf, inf64
 from bindings.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.stats_tests import (
     ST_GATHER2, ST_GATHER1, ST_SEG_SORT, ST_STATS, ST_RANKSUM, ST_ANY, ST_RS_SCORE, ST_SIGNED_RANK, ST_SR_SCORE,
@@ -20,12 +20,13 @@ from x_prep.stats_tests import (
     ST_P_T_FIN, ST_P_TRIM1, ST_P_TRIM2, ST_P_TRIM_FIN, ST_PREC,
     ST_F_OMIT, ST_R_W2, ST_R_SW, ST_R_IND, ST_R_FLIP, ST_R_T, ST_R_FIN, ST_R_CHUNK, ST_R_REC, ST_R_PERM, ST_R_MC,
     st_binom_upto, ST_M_EXACT, ST_M_AUTO, ST_F_FITS, ST_SR_EXACT_MAX, st_binom_fits,
+    ST_ALT_LESS, ST_ALT_GREATER, ST_Z_WILCOX,
 )
 from core.padjust_words import (
     ADJ_BONFERRONI, ADJ_SIDAK, ADJ_HOLM, ADJ_HOLM_SIDAK, ADJ_BH, ADJ_BY, MT_SIMES_HOCHBERG, MT_HOMMEL, MT_FDR_TSBH,
     MT_FDR_TSBKY, MT_FDR_GBS,
 )
-from checks.numerics import identical_pow64
+from checks.numerics import identical_pow64, identical_mul64
 from std.math import nan
 # lane stats-resample-1: the resample family's stream keys (FNV of the seed and the kind byte, host only)
 from core.resample_index_map import (
@@ -576,6 +577,70 @@ def st_t_tails[PERM: Bool = False](arena: Int, base: Int, d: Int, alt: Int, vals
             vals[4 * d + c] = Float64(words[base + 4 * d + c])
 
     host_parallelize(task, st_tail_tasks(d))
+
+
+def st_t_ci(dfp: _F64P, sep: _F64P, estp: _F64P, n: Int, alt: Int, level: Float64, outp: _F64P):
+    """TtestResult.confidence_interval's bounds (moved unchanged from the door's `stats_t_ci`, lane FW-FN1, wave 6):
+    SciPy's `_t_confidence_interval`, 'two-sided' the t quantiles at (1 - level) / 2 and (1 + level) / 2, 'less'
+    (-inf, the quantile at level), 'greater' (the quantile at 1 - level, inf); each times the standard error plus
+    the estimate; outp[k] the low bound, outp[n + k] the high one. One element per task chunk across the host
+    cores (the same chunks and tasks as before)."""
+    def task(i: Int) {imm outp, imm dfp, imm sep, imm estp, imm n, imm alt, imm level}:
+        var lo = i * ST_TAIL_CHUNK
+        var hi = min(n, lo + ST_TAIL_CHUNK)
+        for k in range(lo, hi):  # driver-loop: over one chunk of tested features (one interval each)
+            var q_lo: Float64
+            var q_hi: Float64
+            if alt == ST_ALT_LESS:
+                q_lo = -inf64()
+                q_hi = student_ppf(level, dfp[k])
+            elif alt == ST_ALT_GREATER:
+                q_lo = student_ppf(1.0 - level, dfp[k])
+                q_hi = inf64()
+            else:
+                var tp = (1.0 - level) / 2.0
+                q_lo = student_ppf(tp, dfp[k])
+                q_hi = student_ppf(1.0 - tp, dfp[k])
+            outp[k] = identical_mul64(q_lo, sep[k]) + estp[k]
+            outp[n + k] = identical_mul64(q_hi, sep[k]) + estp[k]
+
+    host_parallelize(task, st_tail_tasks(n))
+
+
+# ---------------------------------------------------------------- the tests' programs (lane FW-FN1, wave 6)
+# Moved here from the door's test functions, unchanged: the stages of each test's ONE program, in the door's order
+# (the test's own stage, then a resampling method's stages after it). The door hands the typed operands and words
+# and runs the program it gets back.
+
+
+def st_rank_sum_program(mut prog: EncProgram, x: StOperand, y: StOperand, d: Int, flags: Int, mwu: Bool, kmax: Int,
+                        resampled: Bool, rs: StResample) raises -> StPlan:
+    """mannwhitneyu / ranksums: `rank_sum_stage`, then a PermutationMethod's `resample_stage` when `resampled`."""
+    var plan = rank_sum_stage(prog, x, y, d, flags, mwu, kmax)
+    if resampled:
+        _ = resample_stage(prog, plan, rs, ST_RS_MWU, x, y, d, flags, 0, List[Int](), False)
+    return plan^
+
+
+def st_signed_rank_program(mut prog: EncProgram, x: StOperand, y: StOperand, paired: Bool, d: Int, flags: Int,
+                           zmode: Int, hw: Int, resampled: Bool, rs: StResample) raises -> StPlan:
+    """wilcoxon: `signed_rank_stage`, then a PermutationMethod's `resample_stage` when `resampled` ('wilcox' drops
+    the zeros in both)."""
+    var plan = signed_rank_stage(prog, x, y, paired, d, flags, zmode, zmode == ST_Z_WILCOX, hw)
+    if resampled:
+        _ = resample_stage(prog, plan, rs, ST_RS_WILCOXON, x, y, d, flags, 0, List[Int](), zmode == ST_Z_WILCOX)
+    return plan^
+
+
+def st_ttest_ind_program(mut prog: EncProgram, x: StOperand, y: StOperand, d: Int, flags: Int, kind: Int,
+                         trim_g: List[Int], resampled: Bool, rs: StResample, mut pw: Int) raises -> StPlan:
+    """ttest_ind: `ttest_ind_stage`, then a resampling method's `resample_stage` when `resampled`; `pw` receives the
+    null's host words' offset (-1 without one)."""
+    var plan = ttest_ind_stage(prog, x, y, d, flags, kind, trim_g)
+    pw = -1
+    if resampled:
+        pw = resample_stage(prog, plan, rs, ST_RS_TTEST, x, y, d, flags, kind, trim_g, False)
+    return plan^
 
 
 # ---------------------------------------------------------------- the calls' typed decisions (lane oracle-framework)

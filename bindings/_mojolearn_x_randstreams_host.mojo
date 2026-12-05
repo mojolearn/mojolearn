@@ -8,10 +8,10 @@ admitted device is the host; the GPU image `_mojolearn_x_randstreams` runs them 
 
 THE READ-BACKS `_backend.load_host_module` checks: `x_randstreams_host_vendor` ("cpu"), `x_randstreams_host_numeric_mode`
 (1, identical), `x_randstreams_host_column` ("cpu", the comptime assert's witness) and `x_randstreams_host_sabotage`.
-The GPU binding's names are exported here too, the host column behind them (`randstreams_run` runs
-randstreams/run.mojo `rs_run_host`; `randstreams_native_api_v1`, randstreams/host_native_entry.mojo, is the same
-body as the typed table the door connects), so this image routes the GPU name on a CPU-only installation with the same
-contract. No native exposed type is registered here. Module state: none.
+The GPU binding's names are exported here too, the host column behind them (`randstreams_native_api_v1`,
+randstreams/host_native_entry.mojo, runs randstreams/run.mojo `rs_run_host` as the typed table the door connects; the
+by-name `randstreams_run` export was deleted by lane FW-FN1, wave 6), so this image routes the GPU name on a CPU-only
+installation with the same contract. No native exposed type is registered here. Module state: none.
 """
 from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
@@ -21,26 +21,10 @@ from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_host_numeric_mode, entry_host_vendor, entry_host_column, entry_flag, entry_numeric_mode
 from std.sys.compile import is_defined
 from bindings.randstreams_door import x_randstreams_c
-from randstreams.run import rs_run_host
 from randstreams.host_native_entry import RANDSTREAMS_HOST_NATIVE_API
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 comptime RANDSTREAMS_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-
-
-def randstreams_run_binding(words: PythonObject, count: PythonObject) raises -> PythonObject:
-    """RUN on the host column: the request of `count` Int64 words at address `words`; None, or the error's text."""
-    var address = Int(py=words)
-    var n = Int(py=count)
-    var failure = String("")
-    with GILReleased(Python()):
-        try:
-            rs_run_host(address, n)
-        except error:
-            failure = String(error)
-    if failure != "":
-        return PythonObject(failure)
-    return PythonObject(None)
 
 
 def randstreams_native_api_v1_binding() raises -> PythonObject:
@@ -61,7 +45,6 @@ def build__mojolearn_x_randstreams_host() -> PythonObject:
         module.def_function[entry_host_vendor]("x_randstreams_host_vendor")
         module.def_function[entry_host_column]("x_randstreams_host_column")
         module.def_function[entry_flag[RANDSTREAMS_HOST_SABOTAGE]]("x_randstreams_host_sabotage")
-        module.def_function[randstreams_run_binding]("randstreams_run")
         module.def_function[randstreams_native_api_v1_binding]("randstreams_native_api_v1")
         module.def_function[entry_numeric_mode]("x_randstreams_numeric_mode")
         module.def_function[entry_host_vendor]("x_randstreams_vendor")

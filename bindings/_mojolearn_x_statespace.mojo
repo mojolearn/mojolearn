@@ -6,8 +6,8 @@ statespace).
 `x_statespace_call` is the public methods' door (bindings/statespace_door.mojo: UNPACK, the image of the call,
 PACK); `statespace_native_api_v1` is RUN on this image's column for another image's door (statespace/native_entry.mojo,
 operation 0: statespace/device.mojo over the request words the door made: one upload, one launch over every filter,
-one download), called with the GIL released. `x_statespace_run` runs the same body by name for the build gate
-(bindings/build_x_statespace.sh) only: no door calls it; it returns None or the error's text. The host binding
+one download), called with the GIL released. (The by-name `x_statespace_run` export, which only the build gate
+asserted callable, was deleted by lane FW-FN1, wave 6: the gate asserts the typed table.) The host binding
 `_mojolearn_x_statespace_host` exports the same names with the host column behind them.
 Module state: the DeviceContext slot of statespace/device.mojo.
 """
@@ -25,23 +25,6 @@ from statespace.request import ss_request_read
 from statespace.device import ss_run_device
 from statespace.native_entry import STATESPACE_NATIVE_API
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
-
-
-def x_statespace_run_binding(words: PythonObject, count: PythonObject) raises -> PythonObject:
-    """RUN: the request of `count` Int64 words at address `words`; None, or the error's text. The build gate's probe
-    (bindings/build_x_statespace.sh); a door reaches another image through its `statespace_native_api_v1` table
-    instead."""
-    var address = Int(py=words)
-    var n = Int(py=count)
-    var failure = String("")
-    with GILReleased(Python()):
-        try:
-            ss_run_device(ss_request_read(address, n))
-        except error:
-            failure = String(error)
-    if failure != "":
-        return PythonObject(failure)
-    return PythonObject(None)
 
 
 def statespace_native_api_v1_binding() raises -> PythonObject:
@@ -83,7 +66,6 @@ def build__mojolearn_x_statespace() -> PythonObject:
         # bindings/admitted_input_unpack.mojo `register_admitted_buffer_pin`)
         register_admitted_buffer_pin(m)
         m.def_py_c_function(x_statespace_c, "x_statespace_call")
-        m.def_function[x_statespace_run_binding]("x_statespace_run")
         m.def_function[statespace_native_api_v1_binding]("statespace_native_api_v1")
         m.def_function[entry_numeric_mode]("x_statespace_numeric_mode")
         m.def_function[entry_vendor]("x_statespace_vendor")
