@@ -17,7 +17,7 @@ from x_ann.neighbors_ann_query_run import (
     ann_check_query_features, cagra_check_search, ivf_check_search, pq_check_search, pq_check_code_dims,
     cagra_seed_word, ann_check_stored_shape, ann_check_stored_strides, ann_mask_refusal, ann_mask_fill_ones,
     ann_mask_from_bytes, ann_search_plan, ann_handle_addresses, ann_full_addresses, ann_filter_params,
-    ann_device_codes, ann_search_full_mask, ann_search_operation,
+    ann_device_codes, ann_search_full_mask, ann_search_operation, ann_check_stored_lists,
 )
 from bindings.admitted_family_door import admit_family_meta
 from providers.python.array_metadata_pyapi_door import ArrayPin
@@ -128,7 +128,7 @@ def ann_stored_drop(model: PythonObject) raises:
 
 
 def _stored_all(model: PythonObject, fields: PythonObject, names: List[String], shapes: List[List[Int]],
-                floating: List[Bool], context: PythonObject) raises -> List[_StoredArray]:
+                floating: List[Bool], request: AnnSearchRequest, context: PythonObject) raises -> List[_StoredArray]:
     """`_stored` of every named fitted array, once while they are unchanged.
 
     Perf (perf2-neighbors): the admitted arrays' identity stamp lives in the
@@ -173,6 +173,17 @@ def _stored_all(model: PythonObject, fields: PythonObject, names: List[String], 
         _ = py_call(stamp.append, arrays[i].owner)
         _ = py_call(stamp.append, arrays[i].address)
         _ = py_call(stamp.append, py_call(b[].t_tuple, words))
+    if request.kind != ANN_SEARCH_CAGRA:
+        # THE STORED VALUES (x_ann/neighbors_ann_query_run.mojo `ann_check_stored_lists`): once per admitted
+        # state, before the stamp is kept. Schema order (`ann_search_plan`): centers_, list_offsets_,
+        # list_indices_, then IVF-PQ's codebooks_ and (host codes only) codes_.
+        var codes = 0
+        var code_count = 0
+        if request.kind == 0 and not request.device_codes:
+            codes = arrays[4].address
+            code_count = request.n * request.pq_dim
+        ann_check_stored_lists(arrays[1].address, request.n_lists, arrays[2].address, request.n, codes, code_count,
+                               1 << request.pq_bits)
     prepared_put(mods, _ANN_STORED_SLOT, model, py_call(b[].t_tuple, stamp))
     return arrays^
 
@@ -447,7 +458,7 @@ def neighbors_ann_search(model: PythonObject, kind: Int, args: PythonObject,
             request.seed = _int(fields, "seed_", owner)
     var plan = ann_search_plan(request)
     var selected = plan.selected
-    var arrays = _stored_all(model, fields, plan.names, plan.shapes, plan.floating, context)
+    var arrays = _stored_all(model, fields, plan.names, plan.shapes, plan.floating, request, context)
     var distances = family_array(Python.tuple(m, selected), "<f4", context)
     var indices = family_array(Python.tuple(m, selected), "<i4", context)
     var candidates = family_array(Python.tuple(m), "<i4", context)
