@@ -38,7 +38,10 @@ from bindings.py_balanced import py_item, py_call, py_type, py_setitem, py_conta
 from bindings.py_scalars import builtin_types
 from bindings.member_owner_unpack import MemberOwner
 from bindings.member_held_owner_unpack import member_held_type_ready
-from bindings.member_held_view_door import member_held_view_keep, member_held_view, member_held_route_plan
+from bindings.member_held_view_door import (
+    member_held_object_keep, member_held_view_identify, member_held_object_view, member_held_key,
+    member_held_route_plan,
+)
 from bindings.member_view_array_pack import member_view_array
 from bindings.prep_stateless_route_unpack import stateless_entries, stateless_caps
 from bindings.x_prep_native_owner_door import xprep_take
@@ -151,11 +154,15 @@ def _pack(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
     var ref_array = PythonObject(None)
     var extra_array = PythonObject(None)
     if member_held_type_ready():
-        var views: List[Int] = [q_address, ref_address]
+        # THE OBJECT FORM (wave 6): keys `_q` and references_ as (block address, the published view).
         var words: List[Float64] = [Float64(d), Float64(nq)]
-        var owner = member_held_view_keep(model, entries, run, entries, plan, state, views^, words^)
+        var owner = member_held_object_keep(model, entries, run, entries, plan, state, words^)
         q_array = member_view_array(owner, q_address, nq * d, 0, "<f4", output_context)
         ref_array = member_view_array(owner, ref_address, nq, 0, "<f4", output_context)
+        var keys = List[Int](capacity=4)
+        member_held_key(keys, q_array, q_address)
+        member_held_key(keys, ref_array, ref_address)
+        member_held_view_identify(owner, keys, List[Int]())
         if fit:
             extra_array = member_view_array(owner, extra_address, nq, d, "<f4", output_context)
     else:
@@ -256,11 +263,13 @@ def quantile_public_transform(model: PythonObject, source: PythonObject, run: Py
         raise Error("RuntimeError: QuantileTransformer fitted quantiles do not match n_quantiles_")
     var normal = String(fields["output_distribution"]) == "normal"
     var table = _QuantileTable(x.cols, nq)
-    var views: List[Int] = [q_address, r_address]
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, quantiles, q_address)
+    member_held_key(keys, references, r_address)
     var words: List[Float64] = [Float64(x.cols), Float64(nq)]
+    var held = member_held_object_view(model, entries, run, keys, words)
     _ = quantiles
     _ = references
-    var held = member_held_view(model, entries, run, views, words)
     var plan = held.plan.copy()
     var state = held.state
     var keeper = held.keeper
