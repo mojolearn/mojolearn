@@ -23,7 +23,7 @@ from core.native_archive_read import NativeArchiveDecoded, native_archive_read_s
 from core.native_archive_linear import native_archive_string, native_archive_ancestry_matches, native_linear_archive_plan
 from bindings.classical_arrays_door import classical_numpy, classical_i64, classical_f64, classical_wrap_array, classical_array, classical_address, classical_is_array
 from bindings.host_array_native_pack import host_archive_typed
-from core.host_archive_impl import host_archive_copy_f32, host_archive_unique_i32, host_archive_reorder_f32, host_archive_reorder_bytes, host_archive_copy_words, host_archive_support_bound, host_archive_svc_gather
+from core.host_archive_impl import host_archive_copy_f32, host_archive_reorder_f32, host_archive_copy_words, host_archive_svc_gather
 from bindings.standard_archive_native_pack import standard_archive_decoded
 from std.python import PythonObject
 from bindings.py_balanced import py_fields, py_setitem
@@ -64,6 +64,11 @@ from core.native_archive_reader import (
     ARCHIVE_GPC_X, ARCHIVE_GPC_CLASSES, ARCHIVE_GPC_Y, ARCHIVE_GPC_L, ARCHIVE_GPC_PI, ARCHIVE_GPC_WSR,
     native_archive_umap_plan, ARCHIVE_UMAP_HAVE_A, ARCHIVE_UMAP_HAVE_B, ARCHIVE_UMAP_MINKOWSKI_KWDS,
     ARCHIVE_UMAP_INIT_ARRAY, ARCHIVE_UMAP_TRAINING, ARCHIVE_UMAP_EMBEDDING,
+    native_archive_svm_plan, native_archive_svm_class, native_archive_svm_tail, ARCHIVE_SVM_POLY, ARCHIVE_SVM_OVO,
+    ARCHIVE_SVM_BREAK_TIES, ARCHIVE_SVM_OVR, ARCHIVE_SVM_DUAL, ARCHIVE_SVM_VECTORS, ARCHIVE_SVM_SUPPORT,
+    ARCHIVE_SVM_INTERCEPT, ARCHIVE_SVM_CLASSES, ARCHIVE_SVM_PROB, ARCHIVE_SVM_PAIR_SUPPORT, ARCHIVE_SVM_PAIR_DUAL,
+    ARCHIVE_SVM_PAIR_SV, ARCHIVE_SVM_AT_PROB, ARCHIVE_SVM_AT_LABELS, ARCHIVE_SVM_AT_PAIRS, ARCHIVE_SVM_AT_BIAS,
+    ARCHIVE_SVM_AT_LAYOUT, ARCHIVE_SVM_N_SV, ARCHIVE_SVM_TOTAL, ARCHIVE_SVM_K, ARCHIVE_SVM_CLASSES_MISSING,
 )
 from core.host_finite_scan import host_finite_status
 from neighbors.neighbors_knn_run import knn_metric_code, knn_rbc_metric_code, knn_rbc_metric_resolve
@@ -1617,17 +1622,8 @@ def host_archive_slice_words(array: PythonObject, offset: Int, count: Int, shape
     return result
 
 
-def host_archive_support_check(support: PythonObject, count: Int, columns: Int, path: PythonObject,
-                               context: PythonObject) raises:
-    """`_svm_impl._check_support_bounds`: a saved kernel='precomputed'
-    support index must name one of the model's `columns` training columns;
-    the first one outside is named."""
-    var words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(support)))
-    for i in range(count):  # driver-loop: load-time validation of the saved support indices
-        var row = Int(words[i])
-        if row < 0 or row >= columns:
-            raise Error(host_archive_where(path, context) + " kernel='precomputed' support index " + String(row)
-                        + " is outside the model's " + String(columns) + " columns")
+# host_archive_support_check and host_archive_svc_layout: moved to core/native_archive_reader.mojo
+# (`_archive_svm_support_check`, `_archive_svm_ovo`; lane ARCH2, wave 6) with their one caller, the SVC / SVR loader.
 
 
 def host_archive_svm_check(fields: PythonObject, classifier: Bool, context: PythonObject) raises:
@@ -1737,113 +1733,39 @@ def host_archive_svm_check(fields: PythonObject, classifier: Bool, context: Pyth
         py_setitem(fields, nk[].k__hp_break_ties, False)
 
 
-def host_archive_svc_layout(support: PythonObject, dual: PythonObject, meta: PythonObject, k: Int, rows: Int,
-                            cap: Int, out_support: PythonObject, out_counts: PythonObject,
-                            out_dual: PythonObject) raises -> Int:
-    """scikit-learn's one-vs-one attributes from the saved pair machines,
-    the rules of `svm/host/svc_ovo_host.mojo::ovo_layout_host` (the layout
-    `SVC._set_ovo` runs at fit): a support row's class is its pair side (i
-    when its dual is negative, j otherwise); `support_` is class-major,
-    ascending row within a class; `dual_coef_[j - 1 if side == i else i][col]
-    = -d`, every other cell 0.0. Integer placement only. Returns n_SV."""
-    var sp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(support)))
-    var dp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(dual)))
-    var support_words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(out_support)))
-    var count_words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(out_counts)))
-    var dual_words = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(out_dual)))
-    var side_of = List[Int](length=max(1, rows), fill=-1)
-    var offset = 0
-    var q = 0
-    for i in range(k):  # driver-loop: saved one-vs-one class machines
-        for j in range(i + 1, k):  # driver-loop: saved one-vs-one class machines
-            var m = classical_i64(meta, 4 * q + 2)
-            for e in range(m):  # driver-loop: load-time layout of one saved pair's support rows
-                var r = Int(sp[offset + e])
-                if r < 0 or r >= rows:
-                    raise Error("saved SVC support row is outside its layout bound")
-                side_of[r] = i if dp[offset + e] < Float32(0.0) else j
-            offset += m
-            q += 1
-    var column_of = List[Int](length=max(1, rows), fill=-1)
-    var n_sv = 0
-    for c in range(k):  # driver-loop: saved classes, class-major support order
-        var start = n_sv
-        for r in range(rows):  # driver-loop: load-time layout over the saved support row bound
-            if side_of[r] == c:
-                if n_sv >= cap:
-                    raise Error("saved SVC support rows exceed their layout bound")
-                column_of[r] = n_sv
-                support_words[n_sv] = Int32(r)
-                n_sv += 1
-        count_words[c] = Int32(n_sv - start)
-    for t in range((k - 1) * n_sv):  # driver-loop: load-time zero fill of the saved dual layout
-        dual_words[t] = Float32(0.0)
-    offset = 0
-    q = 0
-    for i in range(k):  # driver-loop: saved one-vs-one class machines
-        for j in range(i + 1, k):  # driver-loop: saved one-vs-one class machines
-            var m = classical_i64(meta, 4 * q + 2)
-            for e in range(m):  # driver-loop: load-time layout of one saved pair's dual coefficients
-                var d = dp[offset + e]
-                var row = (j - 1) if d < Float32(0.0) else i
-                dual_words[row * n_sv + column_of[Int(sp[offset + e])]] = -d
-            offset += m
-            q += 1
-    return n_sv
-
-
-def host_archive_svm_ovo(fields: PythonObject, arrays: PythonObject, features: Int, path: PythonObject,
-                        context: PythonObject) raises:
-    """`SVC._load_ovo`: the per-pair machines, then the public attributes
-    `_set_ovo` builds, with its refusals and messages."""
+def host_archive_svm_ovo(fields: PythonObject, members: List[NativeArchiveDecoded], plan: NativeArchivePlan,
+                         features: Int, context: PythonObject) raises:
+    """PACK of `SVC._load_ovo` from the reader's plan (`_archive_svm_ovo`
+    made every check and `_set_ovo`'s layout): the per-pair machines, then
+    the public attributes `_set_ovo` builds. The pair members are published
+    once each in C order (the old loader published, then reshaped them) and
+    the per-pair blocks are copied from those Arrays, as before."""
     var nk = host_tree_archive_keys()
-    var where = host_archive_where(path, context)
-    var classes = host_archive_class_values(py_item(arrays, nk[].k_classes), context)
-    var k = len(classes)
+    var classes = host_archive_class_values(archive_member_pack(members[plan.blocks[ARCHIVE_SVM_CLASSES]], context), context)
+    var k = plan.blocks[ARCHIVE_SVM_K]
+    var total = plan.blocks[ARCHIVE_SVM_TOTAL]
     var pair_count = k * (k - 1) // 2
-    var meta = _archive_exact(arrays, "pair_meta", "<i8", context)
-    if k < 3 or Int(py=meta.size) != 4 * pair_count:
-        raise Error(where + " pair_meta does not hold " + String(pair_count) + " pairs")
-    var bias = _archive_exact(arrays, "pair_b", "<f4", context)
-    var raw_support = _archive_exact(arrays, "pair_support", "<i4", context)
-    var support = host_archive_reshape_words(raw_support, Python.tuple(Int(py=raw_support.size)), "<i4", context)
-    _ = raw_support  # keep the Python object alive through the native call above
-    if String(py_item(fields, nk[].k__hp_kernel)) == "precomputed":
-        host_archive_support_check(support, Int(py=raw_support.size), features, path, context)
-    var raw_dual = _archive_exact(arrays, "pair_dual", "<f4", context)
-    var raw_vectors = _archive_exact(arrays, "pair_sv", "<f4", context)
-    var total = 0
-    for q in range(pair_count):  # driver-loop: saved one-vs-one class machines
-        total += classical_i64(meta, 4 * q + 2)
-    if Int(py=bias.size) != pair_count or Int(py=raw_support.size) != total or Int(py=raw_dual.size) != total or Int(py=raw_vectors.size) != total * features:
-        raise Error(where + " pair arrays do not match pair_meta")
-    var dual = host_archive_reshape_f32(raw_dual, Python.tuple(total), context)
-    var vectors = host_archive_reshape_f32(raw_vectors, Python.tuple(total, features), context)
-    var bias_flat = host_archive_reshape_f32(bias, Python.tuple(pair_count), context)
+    var support = host_archive_reshape_words(host_archive_exact_pack(members[plan.blocks[ARCHIVE_SVM_PAIR_SUPPORT]], "<i4", context),
+                                             Python.tuple(total), "<i4", context)
+    var dual = host_archive_reshape_f32(host_archive_exact_pack(members[plan.blocks[ARCHIVE_SVM_PAIR_DUAL]], "<f4", context),
+                                        Python.tuple(total), context)
+    var vectors = host_archive_reshape_f32(host_archive_exact_pack(members[plan.blocks[ARCHIVE_SVM_PAIR_SV]], "<f4", context),
+                                           Python.tuple(total, features), context)
     var pairs = Python.list()
     var out_bias = host_archive_typed(Python.tuple(pair_count), "<f4", context)
     var out_iterations = host_archive_typed(Python.tuple(pair_count), "<i4", context)
     var bias_words = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(out_bias)))
     _ = out_bias  # keep the Python object alive through the native call above
-    var saved_bias = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(bias_flat)))
-    _ = bias_flat  # keep the Python object alive through the native call above
     var iteration_words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(out_iterations)))
     _ = out_iterations  # keep the Python object alive through the native call above
+    var at_pairs = plan.blocks[ARCHIVE_SVM_AT_PAIRS]
+    var at_bias = plan.blocks[ARCHIVE_SVM_AT_BIAS]
     var offset = 0
     var q = 0
     for i in range(k):  # driver-loop: saved one-vs-one class machines
         for j in range(i + 1, k):  # driver-loop: saved one-vs-one class machines
-            var pi = classical_i64(meta, 4 * q)
-            var pj = classical_i64(meta, 4 * q + 1)
-            var n = classical_i64(meta, 4 * q + 2)
-            var iterations = classical_i64(meta, 4 * q + 3)
-            if pi != i or pj != j:
-                raise Error(where + " pair " + String(q) + " is (" + String(pi) + ", " + String(pj) + "), not ("
-                            + String(i) + ", " + String(j) + ")")
-            if n < 0 or n > total - offset:
-                raise Error(where + " pair arrays do not match pair_meta")
-            if iterations < -2147483648 or iterations > 2147483647:
-                raise Error("OverflowError: saved SVC pair iteration count does not fit int32")
+            var n = plan.ints[at_pairs + 2 * q]
+            var iterations = plan.ints[at_pairs + 2 * q + 1]
             var pair = Python.dict()
             var pd = host_archive_slice_words(dual, offset, n, Python.tuple(1, n), "<f4", context)
             _ = dual  # keep the Python object alive through the native call above
@@ -1851,9 +1773,7 @@ def host_archive_svm_ovo(fields: PythonObject, arrays: PythonObject, features: I
             _ = vectors  # keep the Python object alive through the native call above
             var ps = host_archive_slice_words(support, offset, n, Python.tuple(n), "<i4", context)
             _ = support  # keep the Python object alive through the native call above
-            _ = raw_support  # keep the Python object alive through the native call above
-            var bias_value = Float64(saved_bias[q])
-            _ = bias_flat  # keep the Python object alive through the native call above
+            var bias_value = plan.reals[at_bias + q]
             py_setitem(pair, nk[].k_i, i)
             py_setitem(pair, nk[].k_j, j)
             py_setitem(pair, nk[].k_dual, pd)
@@ -1862,7 +1782,6 @@ def host_archive_svm_ovo(fields: PythonObject, arrays: PythonObject, features: I
             _ = vectors  # keep the Python object alive through the native call above
             py_setitem(pair, nk[].k_support, ps)
             _ = support  # keep the Python object alive through the native call above
-            _ = raw_support  # keep the Python object alive through the native call above
             py_setitem(pair, nk[].k_b, bias_value)
             py_setitem(pair, nk[].k_n_iter, iterations)
             _ = py_call(pairs.append, pair)
@@ -1872,92 +1791,92 @@ def host_archive_svm_ovo(fields: PythonObject, arrays: PythonObject, features: I
             _ = out_iterations  # keep the Python object alive through the native call above
             offset += n
             q += 1
-    var shape = String(_archive_string(arrays, "shape", context))
-    var ties = _archive_exact(arrays, "break_ties", "<i8", context)
-    if Int(py=ties.size) < 1:
-        raise Error("mojolearn: " + _archive_read_repr(path, context) + " break_ties holds no value")
-    var ovr = shape != "ovo"
+    var ovr = (plan.flags & ARCHIVE_SVM_OVR) != 0
     py_setitem(fields, nk[].k_decision_function_shape, "ovr" if ovr else "ovo")
-    py_setitem(fields, nk[].k_break_ties, classical_i64(ties, 0) != 0 and ovr)
+    py_setitem(fields, nk[].k_break_ties, (plan.flags & ARCHIVE_SVM_BREAK_TIES) != 0 and ovr)
     py_setitem(fields, nk[].k__hp_break_ties, py_item(fields, nk[].k_break_ties))
-    # `_set_ovo`: the layout `fit` builds, with the row bound max(support) + 1.
-    var rows = host_archive_support_bound(Int(py=classical_address(support)), total, -1)
-    _ = support  # keep the Python object alive through the native call above
-    _ = raw_support  # keep the Python object alive through the native call above
-    var cap = min(rows, total)
-    _ = support  # keep the Python object alive through the native call above
-    _ = raw_support  # keep the Python object alive through the native call above
-    var public_support = host_archive_typed(Python.tuple(max(1, cap)), "<i4", context)
+    # `_set_ovo`'s layout, computed by the reader: support_ (n_SV), n_support_ (k), dual_coef_ float32 bits.
+    var n_sv = plan.blocks[ARCHIVE_SVM_N_SV]
+    var at = plan.blocks[ARCHIVE_SVM_AT_LAYOUT]
+    var result_support = host_archive_typed(Python.tuple(n_sv), "<i4", context)
     var public_counts = host_archive_typed(Python.tuple(k), "<i4", context)
-    var public_dual = host_archive_typed(Python.tuple(max(1, (k - 1) * cap)), "<f4", context)
-    var n_sv = host_archive_svc_layout(support, dual, meta, k, rows, cap, public_support, public_counts, public_dual)
-    _ = raw_support  # keep the Python object alive through the native call above
-    if n_sv < 0 or n_sv > cap:
-        raise Error("saved SVC native layout returned an invalid row count")
-    var result_support = host_archive_slice_words(public_support, 0, n_sv, Python.tuple(n_sv), "<i4", context)
-    _ = public_support  # keep the Python object alive through the native call above
-    var result_dual = host_archive_slice_words(public_dual, 0, (k - 1) * n_sv, Python.tuple(k - 1, n_sv), "<f4", context)
-    _ = public_dual  # keep the Python object alive through the native call above
+    var result_dual = host_archive_typed(Python.tuple(k - 1, n_sv), "<f4", context)
+    var support_words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(result_support)))
+    var count_words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(public_counts)))
+    var dual_words = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(result_dual)))
+    for t in range(n_sv):  # driver-loop: PACK of the reader's support_ words
+        support_words[t] = Int32(plan.ints[at + t])
+    for c in range(k):  # driver-loop: PACK of the reader's n_support_ words
+        count_words[c] = Int32(plan.ints[at + n_sv + c])
+    for t in range((k - 1) * n_sv):  # driver-loop: PACK of the reader's dual_coef_ float32 bits
+        dual_words[t] = UInt32(plan.ints[at + n_sv + k + t])
+    _ = result_support  # keep the Python object alive through the native writes above
+    _ = public_counts  # keep the Python object alive through the native writes above
+    _ = result_dual  # keep the Python object alive through the native writes above
     var result_vectors = host_archive_typed(Python.tuple(n_sv, features), "<f4", context)
     host_archive_svc_gather(Int(py=classical_address(support)), total, Int(py=classical_address(vectors)), features,
                             Int(py=classical_address(result_support)), n_sv, Int(py=classical_address(result_vectors)))
     _ = vectors  # keep the Python object alive through the native call above
     _ = support  # keep the Python object alive through the native call above
-    _ = raw_support  # keep the Python object alive through the native call above
     _ = result_vectors  # keep the Python object alive through the native call above
     _ = result_support  # keep the Python object alive through the native call above
-    _ = public_support  # keep the Python object alive through the native call above
     py_setitem(fields, nk[].k_classes_, classes)
     py_setitem(fields, nk[].k_n_features_in_, features)
     py_setitem(fields, nk[].k__pairs, pairs)
     py_setitem(fields, nk[].k_support_, result_support)
-    _ = public_support  # keep the Python object alive through the native call above
     py_setitem(fields, nk[].k_support_vectors_, result_vectors)
     py_setitem(fields, nk[].k_dual_coef_, result_dual)
-    _ = public_dual  # keep the Python object alive through the native call above
     py_setitem(fields, nk[].k_intercept_, out_bias)
     py_setitem(fields, nk[].k_n_support_, public_counts)
     py_setitem(fields, nk[].k_n_iter_, out_iterations)
 
 
-def host_archive_svm(cls: PythonObject, arrays: PythonObject, classifier: Bool, path: PythonObject,
-                     context: PythonObject) raises -> PythonObject:
-    """SVC.load / SVR.load: the object, attributes and refusals (wording
-    and order) of the Python loaders they replaced."""
+def host_archive_svm(cls: PythonObject, members: List[NativeArchiveDecoded], classifier: Bool, path: PythonObject,
+                     context: PythonObject, print_mode: Int) raises -> PythonObject:
+    """SVC.load / SVR.load (lane ARCH2, wave 6): the reader's first part
+    (meta, hyper, the gamma / kernel texts, the saved coef0 / degree), the
+    constructor values' Python conversions (`float(gamma)`, SVR's
+    `int(degree)`, with their refusals), the reader's second part (saving
+    class, mode), `_validate_params` on the published constructor values
+    (unchanged), the reader's tail (calibration pairs, the pair machines and
+    their layout, or the binary arrays), PACK. Refusals keep the old
+    loader's wording and order."""
     var nk = host_tree_archive_keys()
     var bt = builtin_types()
-    var where = host_archive_where(path, context)
-    var meta = host_archive_meta(arrays, "meta", 6 if classifier else 5, path, context)
-    var hyper = host_archive_held(arrays, "hyper", "<f8", 4 if classifier else 5, path, context)
-    var gamma_setting = _archive_string(arrays, "gamma", context)
-    var kernel = _archive_string(arrays, "kernel", context)
-    var raw_kernel = String(kernel)
-    var degree = PythonObject(classical_i64(meta, 5)) if classifier else PythonObject(3)
+    var numpy = classical_numpy(context)
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_svm_plan(members, numpy, print_mode, classifier)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
+    var gamma_setting = host_archive_text_pack(members, "gamma", context)
+    var kernel = host_archive_text_pack(members, "kernel", context)
+    var hyper_count = 4 if classifier else 5
+    var degree = PythonObject(plan.ints[5]) if classifier else PythonObject(3)
     var coef = PythonObject(0.0)
-    if raw_kernel == "poly" or raw_kernel == "sigmoid":
+    if (plan.flags & ARCHIVE_SVM_POLY) != 0:
         if classifier:
-            var saved = _archive_exact(arrays, "coef0", "<f8", context)
-            if Int(py=saved.size) != 1:
-                raise Error(where + " coef0 must hold one float64")
-            coef = PythonObject(classical_f64(saved, 0))
+            coef = PythonObject(plan.reals[hyper_count])
         else:
-            var saved = _archive_exact(arrays, "kernel_params", "<f8", context)
-            if Int(py=saved.size) != 2:
-                raise Error(where + " kernel_params must hold degree and coef0")
-            degree = py_call(bt[].t_int, PythonObject(classical_f64(saved, 0)))
-            coef = PythonObject(classical_f64(saved, 1))
+            degree = py_call(bt[].t_int, PythonObject(plan.reals[hyper_count]))
+            coef = PythonObject(plan.reals[hyper_count + 1])
     var gamma = gamma_setting
     if String(gamma_setting) != "auto" and String(gamma_setting) != "scale":
         gamma = py_call(bt[].t_float, gamma_setting)
-    var model = host_archive_object(cls, arrays, context)
+    var ancestry = host_archive_ancestry(cls, context)
+    try:
+        native_archive_svm_class(members, plan, numpy, print_mode, ancestry)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
+    var model = host_archive_new(cls)
     var fields = sequential_fields(model)
     # The constructor's attributes, in its order.
     if classifier:
         var names = Python.tuple("C", "kernel", "degree", "gamma", "coef0", "tol", "cache_size", "max_iter",
                                  "nochange_steps", "verbose", "output_type", "random_state", "class_weight",
                                  "decision_function_shape", "probability", "break_ties")
-        var values = Python.tuple(classical_f64(hyper, 0), kernel, degree, gamma, coef, classical_f64(hyper, 1),
-                                  classical_f64(hyper, 2), classical_i64(meta, 3), classical_i64(meta, 4), PythonObject(False),
+        var values = Python.tuple(plan.reals[0], kernel, degree, gamma, coef, plan.reals[1],
+                                  plan.reals[2], plan.ints[3], plan.ints[4], PythonObject(False),
                                   PythonObject(None), PythonObject(None), PythonObject(None), PythonObject("ovr"),
                                   PythonObject(False), PythonObject(False))
         for i in range(len(names)):  # driver-loop: the fixed SVC constructor parameters
@@ -1965,21 +1884,28 @@ def host_archive_svm(cls: PythonObject, arrays: PythonObject, classifier: Bool, 
     else:
         var names = Python.tuple("kernel", "degree", "gamma", "coef0", "tol", "C", "epsilon", "cache_size",
                                  "verbose", "max_iter", "nochange_steps", "output_type")
-        var values = Python.tuple(kernel, degree, gamma, coef, classical_f64(hyper, 2), classical_f64(hyper, 0),
-                                  classical_f64(hyper, 1), classical_f64(hyper, 3), PythonObject(False), classical_i64(meta, 3),
-                                  classical_i64(meta, 4), PythonObject(None))
+        var values = Python.tuple(kernel, degree, gamma, coef, plan.reals[2], plan.reals[0],
+                                  plan.reals[1], plan.reals[3], PythonObject(False), plan.ints[3],
+                                  plan.ints[4], PythonObject(None))
         for i in range(len(names)):  # driver-loop: the fixed SVR constructor parameters
             py_setitem(fields, names[i], values[i])
-    host_archive_mode(arrays, fields, context)
+    py_setitem(fields, nk[].k_numeric_mode, host_archive_text_pack(members, "numeric_mode", context))
     host_archive_svm_check(fields, classifier, context)
-    var nf = classical_i64(meta, 0)
-    var n = classical_i64(meta, 1)
+    var nf = plan.ints[0]
+    var n = plan.ints[1]
+    try:
+        native_archive_svm_tail(members, plan, numpy, print_mode, classifier,
+                                String(py_item(fields, nk[].k__hp_kernel)) == "precomputed")
+    except error:
+        var text = String(error)
+        if text == archive_mark() + ARCHIVE_SVM_CLASSES_MISSING + archive_mark():
+            # `arrays["classes"]` of the old loader: the same KeyError, raised by the same lookup.
+            _ = py_item(Python.dict(), PythonObject("classes"))
+        raise Error(host_archive_refusal(text, members, path, context))
     if classifier:
-        if py_contains(arrays, nk[].k_prob_ab):
-            var probability = _archive_exact(arrays, "prob_ab", "<f8", context)
-            if Int(py=probability.ndim) != 1:
-                raise Error(where + " prob_ab must be a vector")
-            var count = Int(py=probability.size)
+        if plan.blocks[ARCHIVE_SVM_PROB] >= 0:
+            var count = members[plan.blocks[ARCHIVE_SVM_PROB]].layout.count
+            var at_prob = plan.blocks[ARCHIVE_SVM_AT_PROB]
             var pairs = Python.list()
             var a = host_archive_typed(Python.tuple((count + 1) // 2), "<f8", context)
             var bb = host_archive_typed(Python.tuple(count // 2), "<f8", context)
@@ -1988,57 +1914,46 @@ def host_archive_svm(cls: PythonObject, arrays: PythonObject, classifier: Bool, 
             var bp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(bb)))
             _ = bb  # keep the Python object alive through the native call above
             for i in range(count // 2):  # driver-loop: saved per-pair calibration coefficients
-                ap[i] = classical_f64(probability, 2 * i)
+                ap[i] = plan.reals[at_prob + 2 * i]
                 _ = a  # keep the Python object alive through the native call above
-                bp[i] = classical_f64(probability, 2 * i + 1)
+                bp[i] = plan.reals[at_prob + 2 * i + 1]
                 _ = bb  # keep the Python object alive through the native call above
                 _ = py_call(pairs.append, Python.tuple(ap[i], bp[i]))
                 _ = bb  # keep the Python object alive through the native call above
                 _ = a  # keep the Python object alive through the native call above
             if count % 2:
-                ap[count // 2] = classical_f64(probability, count - 1)
+                ap[count // 2] = plan.reals[at_prob + count - 1]
                 _ = a  # keep the Python object alive through the native call above
             py_setitem(fields, nk[].k_probability, True)
             py_setitem(fields, nk[].k__hp_probability, True)
             py_setitem(fields, nk[].k__prob_ab, pairs)
             py_setitem(fields, nk[].k_probA_, a)
             py_setitem(fields, nk[].k_probB_, bb)
-        if py_contains(arrays, nk[].k_pair_meta):
-            host_archive_svm_ovo(fields, arrays, nf, path, context)
-            py_setitem(fields, nk[].k__gamma, classical_f64(hyper, 3))
+        if (plan.flags & ARCHIVE_SVM_OVO) != 0:
+            host_archive_svm_ovo(fields, members, plan, nf, context)
+            py_setitem(fields, nk[].k__gamma, plan.reals[3])
             py_setitem(fields, nk[].k__label0, 0.0)
             py_setitem(fields, nk[].k__label1, 1.0)
             return model
-    var dual = host_archive_matrix(arrays, "dual_coef", "<f4", 1, n, path, context)
-    var vectors = host_archive_matrix(arrays, "support_vectors", "<f4", n, nf, path, context)
-    var support = _archive_exact(arrays, "support", "<i4", context)
-    if Int(py=support.ndim) != 1 or Int(py=support.size) != n:
-        raise Error(where + " support does not match n_support_")
-    if raw_kernel == "precomputed":
-        host_archive_support_check(support, n, nf, path, context)
-    var intercept = _archive_exact(arrays, "intercept", "<f4", context)
-    if Int(py=intercept.ndim) != 1 or Int(py=intercept.size) != 1:
-        raise Error(where + " intercept must hold one float32")
-    var labels = PythonObject(None)
+    var dual = host_archive_exact_pack(members[plan.blocks[ARCHIVE_SVM_DUAL]], "<f4", context)
+    var vectors = host_archive_exact_pack(members[plan.blocks[ARCHIVE_SVM_VECTORS]], "<f4", context)
+    var support = archive_numeric_pack(members[plan.blocks[ARCHIVE_SVM_SUPPORT]], context)
+    var intercept = archive_numeric_pack(members[plan.blocks[ARCHIVE_SVM_INTERCEPT]], context)
     if classifier:
-        labels = _archive_exact(arrays, "labels", "<f8", context)
-        if Int(py=labels.size) != 2:
-            raise Error(where + " labels must hold the two solver labels")
-        var classes = host_archive_class_values(py_item(arrays, nk[].k_classes), context)
-        if len(classes) != 2:
-            raise Error(where + " must carry exactly two classes")
+        var classes = host_archive_class_values(archive_member_pack(members[plan.blocks[ARCHIVE_SVM_CLASSES]], context), context)
         py_setitem(fields, nk[].k_classes_, classes)
     py_setitem(fields, nk[].k_n_features_in_, nf)
     py_setitem(fields, nk[].k_n_support_, n)
-    py_setitem(fields, nk[].k_n_iter_, classical_i64(meta, 2))
+    py_setitem(fields, nk[].k_n_iter_, plan.ints[2])
     py_setitem(fields, nk[].k_intercept_, intercept)
     py_setitem(fields, nk[].k_support_, support)
     py_setitem(fields, nk[].k_support_vectors_, vectors)
     py_setitem(fields, nk[].k_dual_coef_, dual)
-    py_setitem(fields, nk[].k__gamma, classical_f64(hyper, 3 if classifier else 4))
+    py_setitem(fields, nk[].k__gamma, plan.reals[3 if classifier else 4])
     if classifier:
-        py_setitem(fields, nk[].k__label0, classical_f64(labels, 0))
-        py_setitem(fields, nk[].k__label1, classical_f64(labels, 1))
+        var at_labels = plan.blocks[ARCHIVE_SVM_AT_LABELS]
+        py_setitem(fields, nk[].k__label0, plan.reals[at_labels])
+        py_setitem(fields, nk[].k__label1, plan.reals[at_labels + 1])
     return model
 
 
@@ -2605,6 +2520,9 @@ def host_archive_select_pack(path: PythonObject, context: PythonObject, requeste
     elif fmt == "mojolearn-umap-1":
         _host_archive_admit(members, context)
         result.value = host_archive_umap(cls, members, path, context, print_mode)
+    elif fmt == "mojolearn-svc-1" or fmt == "mojolearn-svr-1":
+        _host_archive_admit(members, context)
+        result.value = host_archive_svm(cls, members, fmt == "mojolearn-svc-1", path, context, print_mode)
     elif (fmt == "mojolearn-iforest-1" and public) or fmt == "mojolearn-iforest-2":
         _host_archive_admit(members, context)
         result.value = host_archive_public_iforest(cls, members, path, context, print_mode, fmt == "mojolearn-iforest-2")
@@ -2682,8 +2600,6 @@ def host_archive_build(path: PythonObject, context: PythonObject,
         model = host_archive_ann(cls, arrays, fmt, path, context)
     elif fmt == "mojolearn-hdbscan-2":
         model = host_archive_hdbscan(cls, arrays, path, context)
-    elif fmt == "mojolearn-svc-1" or fmt == "mojolearn-svr-1":
-        model = host_archive_svm(cls, arrays, fmt == "mojolearn-svc-1", path, context)
     else:
         raise Error("native host archive schema has not been implemented: " + fmt + "/" + estimator)
     if fmt == "mojolearn-knn-1":

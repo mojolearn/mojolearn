@@ -1992,3 +1992,275 @@ def native_archive_umap_plan(members: List[NativeArchiveDecoded], numpy: Bool, p
     plan.flags = (mode | (ARCHIVE_UMAP_HAVE_A if have_a else 0) | (ARCHIVE_UMAP_HAVE_B if have_b else 0)
                   | (ARCHIVE_UMAP_MINKOWSKI_KWDS if minkowski_kwds else 0) | (ARCHIVE_UMAP_INIT_ARRAY if init_array else 0))
     return plan^
+
+
+# ---- SVC / SVR load (`mojolearn-svc-1` / `mojolearn-svr-1`; lane ARCH2) ----
+# ints: the saved meta words, then (tail) the variable segments whose starts the ARCHIVE_SVM_AT_* slots of `blocks`
+# hold. reals: the saved hyper words, then coef0 (SVC poly / sigmoid) or degree, coef0 (SVR), then the tail's
+# segments. blocks: the ARCHIVE_SVM_* member slots (-1 when absent) and the segment starts.
+comptime ARCHIVE_SVM_POLY = 4            # flags: the kernel reads coef0 (and SVR's degree) from the file
+comptime ARCHIVE_SVM_OVO = 8             # a multiclass SVC file (pair machines)
+comptime ARCHIVE_SVM_BREAK_TIES = 16     # the saved break_ties word is nonzero
+comptime ARCHIVE_SVM_OVR = 32            # the saved decision shape is not 'ovo'
+comptime ARCHIVE_SVM_DUAL = 0            # blocks: binary members
+comptime ARCHIVE_SVM_VECTORS = 1
+comptime ARCHIVE_SVM_SUPPORT = 2
+comptime ARCHIVE_SVM_INTERCEPT = 3
+comptime ARCHIVE_SVM_CLASSES = 4
+comptime ARCHIVE_SVM_PROB = 5            # prob_ab (SVC; -1 without)
+comptime ARCHIVE_SVM_PAIR_B = 6          # the pair members (multiclass SVC)
+comptime ARCHIVE_SVM_PAIR_SUPPORT = 7
+comptime ARCHIVE_SVM_PAIR_DUAL = 8
+comptime ARCHIVE_SVM_PAIR_SV = 9
+comptime ARCHIVE_SVM_AT_PROB = 10        # reals: prob_ab's words
+comptime ARCHIVE_SVM_AT_LABELS = 11      # reals: the two solver labels (binary SVC)
+comptime ARCHIVE_SVM_AT_PAIRS = 12       # ints: per pair, its row count and iteration count
+comptime ARCHIVE_SVM_AT_BIAS = 13        # reals: per pair, its saved bias (float32 widened, as the old loader read it)
+comptime ARCHIVE_SVM_AT_LAYOUT = 14      # ints: support_ (n_SV), n_support_ (k), dual_coef_ ((k - 1) * n_SV float32 bits)
+comptime ARCHIVE_SVM_N_SV = 15
+comptime ARCHIVE_SVM_TOTAL = 16          # the pair machines' total row count
+comptime ARCHIVE_SVM_K = 17              # the class count (multiclass SVC)
+comptime ARCHIVE_SVM_CLASSES_MISSING = "KeyError:classes"   # the mark of `arrays["classes"]`'s KeyError
+
+
+def native_archive_svm_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
+                            classifier: Bool) raises -> NativeArchivePlan:
+    """SVC.load / SVR.load, first part (the old `host_archive_svm`, in its
+    order and words): meta (6 / 5) and hyper (4 / 5), the gamma and kernel
+    texts, and for kernel 'poly' / 'sigmoid' the saved coef0 (SVC) or degree
+    and coef0 (SVR). The adapter then converts gamma / degree to their
+    Python values (`float()` / `int()`, with their own refusals, as before)."""
+    var plan = NativeArchivePlan()
+    var meta = archive_held(members, "meta", "<i8", 6 if classifier else 5)
+    var hyper = archive_held(members, "hyper", "<f8", 4 if classifier else 5)
+    _ = archive_text_points(members, "gamma", numpy, print_mode)
+    var kernel = archive_text(members, "kernel", numpy, print_mode)
+    plan.ints = _archive_words_i64(members[meta])
+    plan.reals = _archive_words_f64(members[hyper])
+    if kernel == "poly" or kernel == "sigmoid":
+        plan.flags = ARCHIVE_SVM_POLY
+        if classifier:
+            var saved = archive_exact(members, "coef0", "<f8")
+            if members[saved].layout.count != 1:
+                raise Error(archive_where() + " coef0 must hold one float64")
+            plan.reals.append(archive_f64(members[saved], 0))
+        else:
+            var saved = archive_exact(members, "kernel_params", "<f8")
+            if members[saved].layout.count != 2:
+                raise Error(archive_where() + " kernel_params must hold degree and coef0")
+            plan.reals.append(archive_f64(members[saved], 0))
+            plan.reals.append(archive_f64(members[saved], 1))
+    plan.blocks = List[Int](length=18, fill=-1)
+    return plan^
+
+
+def native_archive_svm_class(members: List[NativeArchiveDecoded], mut plan: NativeArchivePlan, numpy: Bool,
+                             print_mode: Int, ancestry: ArchiveClass) raises:
+    """SVC.load / SVR.load, second part (after the constructor values): the
+    saving class (with the layout check) and the saved mode."""
+    archive_ancestry(members, ancestry, numpy, print_mode)
+    plan.flags |= archive_mode(members, numpy, print_mode)
+
+
+def _archive_svm_support_check(member: NativeArchiveDecoded, count: Int, columns: Int) raises:
+    """`_svm_impl._check_support_bounds`: a saved kernel='precomputed' support
+    index must name one of the model's `columns` training columns; the first
+    one outside is named (`host_archive_support_check`, moved)."""
+    for i in range(count):  # driver-loop: load-time validation of the saved support indices
+        var row = archive_i32(member, i)
+        if row < 0 or row >= columns:
+            raise Error(archive_where() + " kernel='precomputed' support index " + String(row)
+                        + " is outside the model's " + String(columns) + " columns")
+
+
+def _archive_svm_block(offset: Int, count: Int, size: Int) raises:
+    """`host_archive_slice_words`'s bound: a pair's block inside its member."""
+    if offset < 0 or count < 0 or offset > size or count > size - offset:
+        raise Error("saved model block lies outside its archive array")
+
+
+def native_archive_svm_tail(members: List[NativeArchiveDecoded], mut plan: NativeArchivePlan, numpy: Bool,
+                            print_mode: Int, classifier: Bool, precomputed: Bool) raises:
+    """SVC.load / SVR.load, last part (after the constructor's
+    `_validate_params`, which the adapter runs on the published values, as
+    before): SVC's calibration pairs, then either the multiclass pair
+    machines (`SVC._load_ovo` with `_set_ovo`'s one-vs-one layout) or the
+    binary model's arrays, the labels and the two classes. `precomputed` is
+    the validated kernel name `_hp_kernel == 'precomputed'` (the pair path's
+    test); the binary path tests the saved kernel text, as before."""
+    var nf = plan.ints[0]
+    var n = plan.ints[1]
+    if classifier:
+        var prob = native_archive_field_index(members, "prob_ab")
+        if prob >= 0:
+            prob = archive_exact(members, "prob_ab", "<f8")
+            if archive_rank(members[prob]) != 1:
+                raise Error(archive_where() + " prob_ab must be a vector")
+            plan.blocks[ARCHIVE_SVM_PROB] = prob
+            plan.blocks[ARCHIVE_SVM_AT_PROB] = len(plan.reals)
+            for i in range(members[prob].layout.count):  # driver-loop: saved per-pair calibration coefficients
+                plan.reals.append(archive_f64(members[prob], i))
+        if archive_has(members, "pair_meta"):
+            _archive_svm_ovo(members, plan, numpy, print_mode, nf, precomputed)
+            return
+    var dual = archive_matrix(members, "dual_coef", "<f4", 1, n)
+    var vectors = archive_matrix(members, "support_vectors", "<f4", n, nf)
+    var support = archive_exact(members, "support", "<i4")
+    if archive_rank(members[support]) != 1 or members[support].layout.count != n:
+        raise Error(archive_where() + " support does not match n_support_")
+    if archive_text(members, "kernel", numpy, print_mode) == "precomputed":
+        _archive_svm_support_check(members[support], n, nf)
+    var intercept = archive_exact(members, "intercept", "<f4")
+    if archive_rank(members[intercept]) != 1 or members[intercept].layout.count != 1:
+        raise Error(archive_where() + " intercept must hold one float32")
+    if classifier:
+        var labels = archive_exact(members, "labels", "<f8")
+        if members[labels].layout.count != 2:
+            raise Error(archive_where() + " labels must hold the two solver labels")
+        plan.blocks[ARCHIVE_SVM_AT_LABELS] = len(plan.reals)
+        plan.reals.append(archive_f64(members[labels], 0))
+        plan.reals.append(archive_f64(members[labels], 1))
+        var classes = native_archive_field_index(members, "classes")
+        if classes < 0:
+            raise Error(archive_mark() + ARCHIVE_SVM_CLASSES_MISSING + archive_mark())
+        if archive_class_count(members, classes, numpy) != 2:
+            raise Error(archive_where() + " must carry exactly two classes")
+        plan.blocks[ARCHIVE_SVM_CLASSES] = classes
+    plan.blocks[ARCHIVE_SVM_DUAL] = dual
+    plan.blocks[ARCHIVE_SVM_VECTORS] = vectors
+    plan.blocks[ARCHIVE_SVM_SUPPORT] = support
+    plan.blocks[ARCHIVE_SVM_INTERCEPT] = intercept
+
+
+def _archive_svm_ovo(members: List[NativeArchiveDecoded], mut plan: NativeArchivePlan, numpy: Bool, print_mode: Int,
+                     features: Int, precomputed: Bool) raises:
+    """`SVC._load_ovo` (the old `host_archive_svm_ovo`, in its order and
+    words): the classes, pair_meta for k (k - 1) / 2 pairs, the pair members
+    and their sizes (the totals wrap as the old Int arithmetic did; every
+    block read is bounded separately), each pair's classes, row count and
+    int32 iteration count, the decision shape and break_ties, then
+    `_set_ovo`'s layout (`host_archive_svc_layout`, moved): the support rows'
+    bound, class-major support_, n_support_ and dual_coef_. Words are read
+    byte-wise in place; dual_coef_ keeps the saved float32 bits (negated)."""
+    var classes = native_archive_field_index(members, "classes")
+    if classes < 0:
+        raise Error(archive_mark() + ARCHIVE_SVM_CLASSES_MISSING + archive_mark())
+    var k = archive_class_count(members, classes, numpy)
+    var pair_count = archive_mul(k, k - 1) // 2
+    var meta = archive_exact(members, "pair_meta", "<i8")
+    if k < 3 or members[meta].layout.count != archive_mul(4, pair_count):
+        raise Error(archive_where() + " pair_meta does not hold " + String(pair_count) + " pairs")
+    var bias = archive_exact(members, "pair_b", "<f4")
+    var support = archive_exact(members, "pair_support", "<i4")
+    var support_count = members[support].layout.count
+    if precomputed:
+        _archive_svm_support_check(members[support], support_count, features)
+    var dual = archive_exact(members, "pair_dual", "<f4")
+    var vectors = archive_exact(members, "pair_sv", "<f4")
+    var total = 0
+    for q in range(pair_count):  # driver-loop: saved one-vs-one class machines
+        total += archive_i64(members[meta], 4 * q + 2)
+    if (members[bias].layout.count != pair_count or support_count != total or members[dual].layout.count != total
+            or members[vectors].layout.count != total * features):
+        raise Error(archive_where() + " pair arrays do not match pair_meta")
+    plan.blocks[ARCHIVE_SVM_AT_PAIRS] = len(plan.ints)
+    plan.blocks[ARCHIVE_SVM_AT_BIAS] = len(plan.reals)
+    var offset = 0
+    var q = 0
+    for i in range(k):  # driver-loop: saved one-vs-one class machines
+        for j in range(i + 1, k):  # driver-loop: saved one-vs-one class machines
+            var pi = archive_i64(members[meta], 4 * q)
+            var pj = archive_i64(members[meta], 4 * q + 1)
+            var rows = archive_i64(members[meta], 4 * q + 2)
+            var iterations = archive_i64(members[meta], 4 * q + 3)
+            if pi != i or pj != j:
+                raise Error(archive_where() + " pair " + String(q) + " is (" + String(pi) + ", " + String(pj)
+                            + "), not (" + String(i) + ", " + String(j) + ")")
+            if rows < 0 or rows > total - offset:
+                raise Error(archive_where() + " pair arrays do not match pair_meta")
+            if iterations < -2147483648 or iterations > 2147483647:
+                raise Error("OverflowError: saved SVC pair iteration count does not fit int32")
+            # The old per-pair copies' bounds (dual, vectors, support), each against its own member.
+            _archive_svm_block(offset, rows, members[dual].layout.count)
+            _archive_svm_block(archive_mul(offset, features), archive_mul(rows, features), members[vectors].layout.count)
+            _archive_svm_block(offset, rows, support_count)
+            plan.ints.append(rows)
+            plan.ints.append(iterations)
+            plan.reals.append(archive_f32(members[bias], q))
+            offset += rows
+            q += 1
+    var shape = archive_text(members, "shape", numpy, print_mode)
+    var ties = archive_exact(members, "break_ties", "<i8")
+    if members[ties].layout.count < 1:
+        raise Error(archive_where() + " break_ties holds no value")
+    if shape != "ovo":
+        plan.flags |= ARCHIVE_SVM_OVR
+    if archive_i64(members[ties], 0) != 0:
+        plan.flags |= ARCHIVE_SVM_BREAK_TIES
+    # `_set_ovo`: the layout `fit` builds, with the row bound max(support) + 1 (`host_archive_support_bound`).
+    var bound = 0
+    for e in range(total):  # driver-loop: load-time bound of the saved support rows
+        var r = archive_i32(members[support], e)
+        if r < 0:
+            raise Error("saved precomputed support index is outside the model columns")
+        bound = max(bound, r + 1)
+    var cap = min(bound, total)
+    var side_of = List[Int](length=max(1, bound), fill=-1)
+    offset = 0
+    q = 0
+    var at = plan.blocks[ARCHIVE_SVM_AT_PAIRS]
+    for i in range(k):  # driver-loop: saved one-vs-one class machines
+        for j in range(i + 1, k):  # driver-loop: saved one-vs-one class machines
+            var m = plan.ints[at + 2 * q]
+            for e in range(m):  # driver-loop: load-time layout of one saved pair's support rows
+                var r = archive_i32(members[support], offset + e)
+                if r < 0 or r >= bound:
+                    raise Error("saved SVC support row is outside its layout bound")
+                side_of[r] = i if archive_f32(members[dual], offset + e) < 0.0 else j
+            offset += m
+            q += 1
+    var column_of = List[Int](length=max(1, bound), fill=-1)
+    var layout = List[Int](capacity=cap + k)
+    var counts = List[Int](length=k, fill=0)
+    var n_sv = 0
+    for c in range(k):  # driver-loop: saved classes, class-major support order
+        var start = n_sv
+        for r in range(bound):  # driver-loop: load-time layout over the saved support row bound
+            if side_of[r] == c:
+                if n_sv >= cap:
+                    raise Error("saved SVC support rows exceed their layout bound")
+                column_of[r] = n_sv
+                layout.append(r)
+                n_sv += 1
+        counts[c] = n_sv - start
+    if n_sv < 0 or n_sv > cap:
+        raise Error("saved SVC native layout returned an invalid row count")
+    for c in range(k):  # small-loop(classes): n_support_ after support_
+        layout.append(counts[c])
+    var cells = List[Int](length=(k - 1) * n_sv, fill=0)   # dual_coef_ float32 bits; +0.0 where no pair writes
+    offset = 0
+    q = 0
+    for i in range(k):  # driver-loop: saved one-vs-one class machines
+        for j in range(i + 1, k):  # driver-loop: saved one-vs-one class machines
+            var m = plan.ints[at + 2 * q]
+            for e in range(m):  # driver-loop: load-time layout of one saved pair's dual coefficients
+                var word = UInt32(archive_data_word(members[dual].layout.payload, 4 * archive_physical(members[dual], offset + e), 4))
+                var row = (j - 1) if bitcast[DType.float32](word) < Float32(0.0) else i
+                # `-d`: the sign bit flipped, every other bit kept (NaN payloads included).
+                cells[row * n_sv + column_of[archive_i32(members[support], offset + e)]] = Int(word ^ UInt32(0x80000000))
+            offset += m
+            q += 1
+    plan.blocks[ARCHIVE_SVM_AT_LAYOUT] = len(plan.ints)
+    for v in layout:  # small-loop(layout): support_ then n_support_
+        plan.ints.append(v)
+    for v in cells:  # driver-loop: dual_coef_ words
+        plan.ints.append(v)
+    plan.flags |= ARCHIVE_SVM_OVO
+    plan.blocks[ARCHIVE_SVM_N_SV] = n_sv
+    plan.blocks[ARCHIVE_SVM_TOTAL] = total
+    plan.blocks[ARCHIVE_SVM_K] = k
+    plan.blocks[ARCHIVE_SVM_CLASSES] = classes
+    plan.blocks[ARCHIVE_SVM_PAIR_B] = bias
+    plan.blocks[ARCHIVE_SVM_PAIR_SUPPORT] = support
+    plan.blocks[ARCHIVE_SVM_PAIR_DUAL] = dual
+    plan.blocks[ARCHIVE_SVM_PAIR_SV] = vectors
