@@ -40,7 +40,6 @@ from bindings.native_class_admission_door import class_record, class_admit
 from bindings.native_buffer_owner_pack import native_buffer_view, native_storage_allocate
 from bindings.neural_block_public_door import _neural_lengths
 from core.neural_block_public_impl import neural_copy_row_prefixes
-from core.host_helpers_impl import argmax_rows_f32
 from providers.python.byte_lm_metadata_pyapi_door import _Shape, _shape_of, byte_lm_config_operation
 from providers.python.training_metadata_pyapi_unpack import training_f32_scalar, training_schedule_json
 from providers.python.training_buffer_pyapi_door import training_words32_into
@@ -566,13 +565,32 @@ def _run_stateless(mut mods: NativeModules, mut s: ByteLmTrainerState, tokens: P
     if kept:
         sizes = _tensor_sizes(shape)
     var loss_address = byte_trainer_loss_address(s)
+    var expected = _stateless_step(mods, s, Int(py=classical_address(tokens)), train, kept, loss_address, flat, named,
+                                   sizes)
+    _ = tokens  # keep the Python object alive through the native calls above
+    var loss = Float64(_F32P(unsafe_from_address=loss_address)[0])
+    if not train:
+        return PythonObject(loss)
+    return _step_result(mods, s, shape, expected, loss, full, grads, context)
+
+
+def _stateless_step(mut mods: NativeModules, mut s: ByteLmTrainerState, tokens: Int, train: Bool, kept: Bool,
+                    loss_address: Int, flat: Int, named: List[Int], sizes: List[Int]) raises -> Int:
+    """One stateless step on typed values (the caller keeps the buffers at
+    `tokens`, `loss_address`, `flat` and `named` alive): the descriptors, the
+    call-scoped session, operation 8 with the GIL released (operation 9 with
+    it held on the locked-teardown build), the commit. Returns the step
+    counter. No Python object is read or built (lane FW-LM2 wave 6: split out
+    of `_run_stateless` unchanged, so `train_steps` runs its steps with no
+    per-step Python object). It stays in the door only because the GIL is
+    released and kept around its entry calls, which Python-free code cannot
+    do."""
     # The stateless step's session is native and call-scoped (glue entry
     # BG_SESSION_NEW / BG_SESSION_FREE): no Python session object, handle
     # factory or provider per call (lane calltable-byte-lm). Descriptor
     # order: the session, the eleven stateless buffers, then the named
     # gradient buffers (training/byte_lm_native_dispatch.mojo operation 8).
-    var descriptors = byte_trainer_stateless_begin(s, Int(py=classical_address(tokens)), train, loss_address, flat,
-                                                   named, sizes)
+    var descriptors = byte_trainer_stateless_begin(s, tokens, train, loss_address, flat, named, sizes)
     var completed = 0
     try:
         var locked_teardown = byte_lm_teardown_with_gil()
@@ -593,12 +611,7 @@ def _run_stateless(mut mods: NativeModules, mut s: ByteLmTrainerState, tokens: P
         byte_trainer_stateless_discard(s)
         raise error^
     mods.released()
-    _ = tokens  # keep the Python object alive through the native calls above
-    var expected = byte_trainer_stateless_commit(s, completed, train, kept)
-    var loss = Float64(_F32P(unsafe_from_address=loss_address)[0])
-    if not train:
-        return PythonObject(loss)
-    return _step_result(mods, s, shape, expected, loss, full, grads, context)
+    return byte_trainer_stateless_commit(s, completed, train, kept)
 
 
 def _optimizer_scalars(mut mods: NativeModules, lr: PythonObject, beta_values: PythonObject, eps: PythonObject,
@@ -1060,17 +1073,6 @@ def _ids_steps(mut mods: NativeModules, source: PythonObject, shape: _Shape,
     return (tokens, n_steps)
 
 
-def _ids_batch(stack: PythonObject, k: Int, shape: _Shape, context: PythonObject) raises -> PythonObject:
-    """Batch `k` of an admitted `train_steps` stack as its own (batch,
-    length + 1) int32 array, for the per-step entry."""
-    var cells = shape.batch() * (shape.length() + 1)
-    var out = tsa_array("i", "<i4", Python.tuple(shape.batch(), shape.length() + 1), cells, 4, context)
-    unsafe_memcpy(dest=_I32P(unsafe_from_address=Int(py=classical_address(out))),
-           src=_I32P(unsafe_from_address=Int(py=classical_address(stack)) + k * cells * 4), count=cells)
-    _ = stack  # keep the Python object alive through the native call above
-    return out
-
-
 def _run_steps(mut mods: NativeModules, mut s: ByteLmTrainerState, stack: PythonObject, n_steps: Int, shape: _Shape,
                context: PythonObject) raises -> PythonObject:
     """`train_steps`: on a resident trainer ONE native call (operation 1 with
@@ -1082,18 +1084,41 @@ def _run_steps(mut mods: NativeModules, mut s: ByteLmTrainerState, stack: Python
     batch."""
     if byte_trainer_is_resident(s):
         return _run_resident(mods, s, stack, shape, context, True, n_steps, True)
-    var losses = _f32(n_steps, context)
-    var loss_out = _F32P(unsafe_from_address=Int(py=classical_address(losses)))
-    # Optional, not a PythonObject(None) sentinel (modular/modular#7546).
-    var last = Optional[PythonObject]()
-    for k in range(n_steps):  # driver-loop: over the stateless route's steps (each one whole-state native call)
-        var batch = _ids_batch(stack, k, shape, context)
-        var step = _run_stateless(mods, s, batch, shape, context, True)
-        loss_out[k] = Float32(Float64(py=step["loss"]))
-        last = step
-    if not last:
+    if n_steps < 1:
+        # unreachable (`_ids_steps` admits n_steps >= 1); the old loop's words for an empty one
         raise Error("TypeError: 'NoneType' object does not support item assignment")
-    var result = last.value()
+    var b = _b(mods)
+    var losses = _f32(n_steps, context)
+    var loss_base = Int(py=classical_address(losses))
+    # Lane FW-LM2 wave 6: the outputs a step result carries are made ONCE, for the last step (the only result
+    # returned); every step is `_stateless_step` on typed values. Before, each step built a (batch, length + 1)
+    # Array copy of its batch, its gradient Arrays (full) or a flags copy (lean), a result dict, and read its loss
+    # back from that dict. Now: each step reads its batch in place in the admitted stack (`_ids_steps`' owned
+    # copy; operation 8 refuses a changed input, training/byte_lm_stateless_run.mojo `_require_inputs_unchanged`),
+    # writes its loss word straight into `losses[k]` (the resident route's form, `_run_resident` steps_call), and,
+    # with full results, writes its gradient into the one set of result Arrays: a successful training step
+    # writes all n_total flat floats and every named tensor in full on both columns (GPU
+    # training/byte_lm_stateless_run.mojo:173 length check + :209, training/byte_lm_session_ops.mojo
+    # `byte_scatter_named`; host training/byte_lm_host_trainer_dispatch.mojo:104, :119, :127 and
+    # training/byte_lm_host_session.mojo `host_scatter`), so the last step's Arrays hold exactly what its fresh
+    # ones held. Same steps, same order, same values.
+    var kept = s.lean
+    var full = not s.lean
+    var grads = _gradient_outputs(mods, shape, True, context) if full else Python.tuple(PythonObject(None), b.dict())
+    var named = _gradient_addresses(mods, grads)
+    var flat = Int(py=classical_address(grads[0])) if full else 0
+    var sizes = List[Int]()  # the kept gradient's split (lean), as `_run_stateless`
+    if kept:
+        sizes = _tensor_sizes(shape)
+    var token_base = Int(py=classical_address(stack))
+    var cells = shape.batch() * (shape.length() + 1)
+    var expected = 0
+    for k in range(n_steps):  # driver-loop: over the stateless route's steps (each one whole-state native call; the GIL is released around each entry call, so the loop stays in the door)
+        expected = _stateless_step(mods, s, token_base + k * cells * 4, True, kept, loss_base + k * 4, flat, named,
+                                   sizes)
+    _ = stack  # keep the Python objects alive through the native calls above
+    var result = _step_result(mods, s, shape, expected, Float64(_F32P(unsafe_from_address=loss_base)[n_steps - 1]),
+                              full, grads, context)
     py_setitem(result, "losses", losses)
     _ = losses  # keep the Python object alive through the native writes above
     return result
