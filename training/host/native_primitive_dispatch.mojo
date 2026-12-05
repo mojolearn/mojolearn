@@ -60,9 +60,15 @@ def host_primitive_operation(op: Int, a: List[Int], p: List[Int], f: List[Float6
     raise Error("CPU primitive provider: unavailable operation")
 
 
-comptime _HOST_PRIM_ADDRESSES: Array[Int, 12] = [3, 3, 3, 5, 3, 5, 2, 7, 5, 2, 6, 8]
-comptime _HOST_PRIM_INTEGERS: Array[Int, 12] = [3, 3, 2, 2, 3, 3, 6, 6, 6, 3, 3, 3]
-comptime _HOST_PRIM_FLOATS: Array[Int, 12] = [0, 0, 1, 1, 0, 0, 2, 1, 1, 0, 0, 0]
+# The arity of operation op (0-11) is the 4-bit word `(T >> (4 * op)) & 15` (op 0 in the low bits), so a check
+# is a shift and a mask and no table is materialized at run time (a comptime `Array` cannot be indexed by a
+# runtime op: it is not ImplicitlyCopyable, first -O0 compile). Per op 0..11:
+#   addresses [3, 3, 3, 5, 3, 5, 2, 7, 5, 2, 6, 8]
+#   integers  [3, 3, 2, 2, 3, 3, 6, 6, 6, 3, 3, 3]
+#   floats    [0, 0, 1, 1, 0, 0, 2, 1, 1, 0, 0, 0]
+comptime _HOST_PRIM_ADDRESSES: Int = 0x862572535333
+comptime _HOST_PRIM_INTEGERS: Int = 0x333666332233
+comptime _HOST_PRIM_FLOATS: Int = 0x000112001100
 
 
 def host_primitive_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
@@ -79,7 +85,9 @@ def host_primitive_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: 
         else:
             # lane typed-core-L8 wave 4e: fixed tables (were three Int lists built on every call, now that the host
             # training doors call this table on each layer call).
-            if na != _HOST_PRIM_ADDRESSES[op] or np != _HOST_PRIM_INTEGERS[op] or nf != _HOST_PRIM_FLOATS[op]:
+            var shift = 4 * op
+            if (na != ((_HOST_PRIM_ADDRESSES >> shift) & 15) or np != ((_HOST_PRIM_INTEGERS >> shift) & 15)
+                    or nf != ((_HOST_PRIM_FLOATS >> shift) & 15)):
                 raise Error("CPU primitive provider: invalid descriptor arity")
         var a = native_descriptor_words(aa, na)
         # CE originally admits optional output pointers and validates them in
