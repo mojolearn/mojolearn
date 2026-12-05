@@ -10,7 +10,12 @@ UNPACK: every argument admitted and refused by name here (shapes, names, ranges)
 and the subjects found from ID (one pass; NONMEM's rule: a new subject wherever ID changes), per-subject parameter rows
 broadcast. RUN: pkpd/pkpd_api.mojo `PkpdDriver` on the binding's `pkpd_native_api_v1` table, the GIL released (one
 launch on a GPU image, every host core on the CPU image). PACK: the result arrays, or the refusal of the first
-failing unit by name."""
+failing unit by name.
+
+The data passes around the driver call (the record packing, the subjects from ID, the per-subject rows, the
+catalogue models' rate matrices, the rate matrix's transpose, the statistics' per-subject PACK pass and
+expm_multiply's time grid) are pkpd/door_run.mojo's typed functions (lane FW-FN1, wave 6: moved there unchanged,
+parallel as before); this file hands them addresses and names each buffer again after the call."""
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from bindings.native_loaded_module_door import NativeModules, native_loaded_module
@@ -25,7 +30,11 @@ from providers.python.neural_descriptor_pyapi_door import (
     NeuralDescriptorProvider, neural_descriptor_entry, neural_descriptor_connect_factory_once,
 )
 from pkpd.pkpd_api import PKPD_ABI, PKPD_COUNT, PkpdDriver, PkpdSimRequest
-from core.host_parallel import host_parallelize
+from pkpd.door_run import (
+    pk_time_grid, pk_pack_records, pk_subject_changes, pk_rows_fill, pk_rows_copy, pk_catalogue_params,
+    pk_catalogue_matrices, pk_reorder3, pk_rate_rows, pk_pack_subjects, PK_CAT_NONE, PK_CAT_ONE, PK_CAT_ONE_ORAL,
+    PK_CAT_TWO, PK_CAT_TWO_ORAL,
+)
 # Only the leaf of codes: the solvers stay out of the linalg and parallel host bindings' closures.
 from pkpd.codes import (
     PK_NMAX, PK_MMAX, PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_STAT_WORDS, PK_REC_F,
@@ -78,20 +87,8 @@ def _iword(buf: AdmittedBuf, i: Int) -> Int32:
     return MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=buf.addr)[i]
 
 
-@always_inline
-def _faddr(addr: Int, i: Int) -> Float32:
-    return MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=addr)[i]
-
-
-@always_inline
-def _iaddr(addr: Int, i: Int) -> Int32:
-    return MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addr)[i]
-
-
-#: Records per host task of simulate's record packing (lane audit-devices): a record is nine word moves.
-comptime _PK_PACK_CHUNK = 16384
-#: Subjects per host task of simulate's per-subject rows (lane audit-devices): a row is a few to PK_NMAX^2 words.
-comptime _PK_SUBJECTS_PER_TASK = 512
+# The record and subject chunk sizes and the address readers of the parallel passes moved with the passes to
+# pkpd/door_run.mojo (lane FW-FN1, wave 6).
 
 
 def _float(v: PythonObject, b: PythonObject) raises -> Float64:
@@ -196,10 +193,7 @@ def _pk_expm_multiply(args: PythonObject, context: PythonObject) raises -> Pytho
         var ep = True if endpoint is None else Bool(py=py_call(b.bool, endpoint))
         if m < 1:
             raise Error("ValueError: expm_multiply: num must be at least 1")
-        var div = Float64(m - 1) if ep else Float64(m)
-        var step = (t1 - t0) / div if div > 0.0 else 0.0
-        for k in range(m):  # small-loop(times: the requested grid, num points)
-            times.append(Float32(t0 + Float64(k) * step))
+        times = pk_time_grid(t0, t1, m, ep)  # lane FW-FN1: the grid's loop moved to pkpd/door_run.mojo, unchanged
     elif args[7] is None:
         times.append(Float32(1.0))
         scalar_t = True
@@ -304,18 +298,11 @@ def _per_subject(source: PythonObject, s: Int, width: Int, name: String, fill: F
     """A per-subject row of `width` words: None (every word `fill`), shape (width,) (every subject), or
     (subjects, width). Written into dst[subject * dst_stride + dst_off ..]."""
     # lane audit-devices (2026-11-29): the subjects' rows are written across the host's cores (were serial passes
-    # over the subjects); the same words
-    var dp = dst.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var per = _PK_SUBJECTS_PER_TASK
-    var tasks = (s + per - 1) // per
+    # over the subjects); the same words. Lane FW-FN1: the two parallel loops moved to pkpd/door_run.mojo
+    # (`pk_rows_fill`, `pk_rows_copy`), unchanged.
+    var dst_address = Int(dst.unsafe_ptr())
     if source is None:
-
-        def fill_rows(task: Int) {imm dp, imm s, imm per, imm width, imm dst_stride, imm dst_off, imm fill}:
-            for i in range(task * per, min(s, (task + 1) * per)):  # the task's subjects
-                for k in range(width):  # small-loop(the row's words: a model-sized width)
-                    dp[i * dst_stride + dst_off + k] = fill
-
-        host_parallelize(fill_rows, tasks)
+        pk_rows_fill(dst_address, s, width, dst_stride, dst_off, fill)
         _ = len(dst)  # written by every task above
         return
     var buf = _f32(source, name, context)
@@ -327,26 +314,20 @@ def _per_subject(source: PythonObject, s: Int, width: Int, name: String, fill: F
     if not shared and not each:
         raise Error("ValueError: simulate: " + name + " must have shape (" + String(width) + ",) or ("
                     + String(s) + ", " + String(width) + ")")
-    var src = buf.addr
-
-    def copy_rows(task: Int) {imm dp, imm src, imm s, imm per, imm width, imm dst_stride, imm dst_off, imm shared}:
-        for i in range(task * per, min(s, (task + 1) * per)):  # the task's subjects
-            for k in range(width):  # small-loop(the row's words: a model-sized width)
-                dp[i * dst_stride + dst_off + k] = _faddr(src, k if shared else i * width + k)
-
-    host_parallelize(copy_rows, tasks)
+    pk_rows_copy(dst_address, buf.addr, s, width, dst_stride, dst_off, shared)
     _ = len(dst)  # written by every task above
     _ = buf^  # read by every task above
 
 
 # ---- lane pmx-gaps-1: the population estimator's model names (one model set for both entry points). The four
-# one- and two-compartment closed forms are linear systems: their rate matrix is built here from the subject's
-# parameters (CL, V, ... in the estimator's order) and they run as model='linear' (exact by expm, or RK45 / BDF).
-comptime _CAT_NONE = 0
-comptime _CAT_ONE = 1        # one_compartment: CL, V; compartment 1 central
-comptime _CAT_ONE_ORAL = 2   # one_compartment_oral: KA, CL, V; 1 depot, 2 central
-comptime _CAT_TWO = 3        # two_compartment: CL, V1, Q, V2; 1 central, 2 peripheral
-comptime _CAT_TWO_ORAL = 4   # two_compartment_oral: KA, CL, V1, Q, V2; 1 depot, 2 central, 3 peripheral
+# one- and two-compartment closed forms are linear systems: their rate matrix is built from the subject's
+# parameters (CL, V, ... in the estimator's order; pkpd/door_run.mojo `pk_catalogue_matrices`, lane FW-FN1) and they
+# run as model='linear' (exact by expm, or RK45 / BDF). The codes are pkpd/door_run.mojo's.
+comptime _CAT_NONE = PK_CAT_NONE
+comptime _CAT_ONE = PK_CAT_ONE
+comptime _CAT_ONE_ORAL = PK_CAT_ONE_ORAL
+comptime _CAT_TWO = PK_CAT_TWO
+comptime _CAT_TWO_ORAL = PK_CAT_TWO_ORAL
 
 
 def _catalogue_code(model: String) -> Int:
@@ -368,65 +349,20 @@ def _catalogue_states(code: Int) -> Int:
 
 @always_inline
 def _catalogue_params(code: Int) -> Int:
-    return code + 1
+    return pk_catalogue_params(code)
 
 
 def _catalogue_matrices(code: Int, given: List[Float32], w: Int, s: Int, n: Int, mut prm: List[Float32],
                         nparams: Int) raises:
-    """Every subject's rate matrix (`_catalogue_matrix`) across the host's cores, chunks of subjects per task
-    (perf-audit-12: was a serial loop over the subjects). A refusal names the lowest failing subject, as the serial
-    loop did: each task stops at its first failing subject, and the lowest one over the tasks is raised."""
-    var gp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(given.unsafe_ptr()))  # read only
-    var pp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(prm.unsafe_ptr()))
-    var per = _PK_SUBJECTS_PER_TASK
-    var tasks = (s + per - 1) // per
-    var first = List[Int](length=max(tasks, 1), fill=-1)
-    var fp = MutPointer[Int, MutAnyOrigin](unsafe_from_address=Int(first.unsafe_ptr()))
-
-    def rows(task: Int) {imm gp, imm pp, imm fp, imm code, imm w, imm s, imm n, imm nparams, imm per}:
-        for i in range(task * per, min(s, (task + 1) * per)):  # the task's subjects
-            if not _catalogue_fill(code, gp, i * w, n, pp, i * nparams):
-                fp[task] = i
-                return
-
-    host_parallelize(rows, tasks)
-    for t in range(tasks):  # small-loop(tasks: the lowest failing subject)
-        if first[t] >= 0:
-            raise Error("ValueError: simulate: subject " + String(first[t]) + ": every parameter of model "
-                        + "one_compartment / two_compartment (oral) must be finite and positive")
+    """Every subject's rate matrix: RUN is pkpd/door_run.mojo `pk_catalogue_matrices` (lane FW-FN1: the parallel
+    loop and `_catalogue_fill` moved there, unchanged; perf-audit-12's split). A refusal names the lowest failing
+    subject, as the serial loop did."""
+    var failed = pk_catalogue_matrices(code, Int(given.unsafe_ptr()), w, s, n, Int(prm.unsafe_ptr()), nparams)
     _ = len(given)
     _ = len(prm)
-
-
-def _catalogue_fill(code: Int, p: MutPointer[Float32, MutAnyOrigin], pb: Int, n: Int,
-                    prm: MutPointer[Float32, MutAnyOrigin], kb: Int) -> Bool:
-    """The rate matrix (column-major, K[i, j] = d x_i / d x_j) of a one- or two-compartment model from one
-    subject's parameters p[pb ..] in the estimator's order; False (nothing written) when a parameter is not
-    finite and positive."""
-    var w = _catalogue_params(code)
-    for k in range(w):  # small-loop(parameters: the model's 2 to 5)
-        var v = p[pb + k]
-        if not (v > Float32(0)) or not ((v - v) == Float32(0)):
-            return False
-    for k in range(n * n):  # small-loop(states: the n x n matrix, n <= 3)
-        prm[kb + k] = Float32(0)
-    var o = 1 if code == _CAT_ONE_ORAL or code == _CAT_TWO_ORAL else 0
-    var c = o   # the central compartment (0-based)
-    var k10 = p[pb + o] / p[pb + o + 1]
-    if o == 1:
-        var ka = p[pb]
-        prm[kb + 0 + 0 * n] = -ka
-        prm[kb + c + 0 * n] = ka
-    if code == _CAT_ONE or code == _CAT_ONE_ORAL:
-        prm[kb + c + c * n] = -k10
-        return True
-    var k12 = p[pb + o + 2] / p[pb + o + 1]
-    var k21 = p[pb + o + 2] / p[pb + o + 3]
-    prm[kb + c + c * n] = -(k10 + k12)
-    prm[kb + c + (c + 1) * n] = k21
-    prm[kb + (c + 1) + c * n] = k12
-    prm[kb + (c + 1) + (c + 1) * n] = -k21
-    return True
+    if failed >= 0:
+        raise Error("ValueError: simulate: subject " + String(failed) + ": every parameter of model "
+                    + "one_compartment / two_compartment (oral) must be finite and positive")
 
 
 def _term_code(kind: String) raises -> Int:
@@ -557,43 +493,9 @@ def _pk_simulate(args: PythonObject, context: PythonObject) raises -> PythonObje
     var cmt = _irows_opt(args[4], rows, "cmt", context)
     var ss = _irows_opt(args[7], rows, "ss", context)
     var addl = _irows_opt(args[8], rows, "addl", context)
-    var rfp = rf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var rip = ri.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var a_time = time.addr
-    var a_amt = amt.addr
-    var a_rate = rate.addr
-    var a_ii = ii.addr
-    var a_evid = evid.addr
-    var a_cmt = cmt.addr
-    var a_ss = ss.addr
-    var a_addl = addl.addr
-    var chunk = _PK_PACK_CHUNK
-    var tasks = (rows + chunk - 1) // chunk
-
-    def pack(task: Int) {imm rfp, imm rip, imm a_time, imm a_amt, imm a_rate, imm a_ii, imm a_evid, imm a_cmt,
-                         imm a_ss, imm a_addl, imm rows, imm chunk}:
-        for r in range(task * chunk, min(rows, (task + 1) * chunk)):  # the task's records
-            rfp[r * PK_REC_F] = _faddr(a_time, r)
-            var dose = Float32(0)
-            if a_amt != 0:
-                dose = _faddr(a_amt, r)
-                rfp[r * PK_REC_F + 1] = dose
-            if a_rate != 0:
-                rfp[r * PK_REC_F + 2] = _faddr(a_rate, r)
-            if a_ii != 0:
-                rfp[r * PK_REC_F + 3] = _faddr(a_ii, r)
-            if a_evid != 0:
-                rip[r * PK_REC_I] = _iaddr(a_evid, r)
-            else:
-                rip[r * PK_REC_I] = Int32(1) if dose != Float32(0) else Int32(0)
-            if a_cmt != 0:
-                rip[r * PK_REC_I + 1] = _iaddr(a_cmt, r)
-            if a_ss != 0:
-                rip[r * PK_REC_I + 2] = _iaddr(a_ss, r)
-            if a_addl != 0:
-                rip[r * PK_REC_I + 3] = _iaddr(a_addl, r)
-
-    host_parallelize(pack, tasks)
+    # RUN of the pass: pkpd/door_run.mojo `pk_pack_records` (lane FW-FN1: moved there unchanged)
+    pk_pack_records(Int(rf.unsafe_ptr()), Int(ri.unsafe_ptr()), time.addr, amt.addr, rate.addr, ii.addr, evid.addr,
+                    cmt.addr, ss.addr, addl.addr, rows)
     _ = len(rf)  # written by every task above
     _ = len(ri)
     _ = amt^  # read by every task above
@@ -614,44 +516,9 @@ def _pk_simulate(args: PythonObject, context: PythonObject) raises -> PythonObje
             raise Error("ValueError: simulate: id must have one value per record (" + String(rows) + ")")
         var idp = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=ids.addr)
         id_values.append(idp[0])
-        # lane audit-devices (2026-11-29): the ID-change records found in parallel (count per task, the tasks'
-        # exclusive prefix, then each task places its records in record order), not one serial pass over the rows;
-        # the same offsets and IDs in the same order.
-        var chunk = _PK_PACK_CHUNK
-        var tasks = (rows - 1 + chunk - 1) // chunk if rows > 1 else 0
-        var task_counts = List[Int](length=max(tasks, 1), fill=0)
-        var tcp = task_counts.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-
-        def count_changes(task: Int) {imm idp, imm tcp, imm rows, imm chunk}:
-            var c = 0
-            for r in range(1 + task * chunk, min(rows, 1 + (task + 1) * chunk)):  # the task's records
-                if idp[r] != idp[r - 1]:
-                    c += 1
-            tcp[task] = c
-
-        host_parallelize(count_changes, tasks)
-        var total = 0
-        for t in range(tasks):  # driver-loop: over the tasks' counts (one per chunk of records), exclusive prefix
-            var c = task_counts[t]
-            task_counts[t] = total
-            total += c
-        offsets.resize(1 + total, Int32(0))
-        id_values.resize(1 + total, Int64(0))
-        var op = offsets.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var ip = id_values.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-
-        def place_changes(task: Int) {imm idp, imm tcp, imm op, imm ip, imm rows, imm chunk}:
-            var at = 1 + tcp[task]
-            for r in range(1 + task * chunk, min(rows, 1 + (task + 1) * chunk)):  # the task's records
-                if idp[r] != idp[r - 1]:
-                    op[at] = Int32(r)
-                    ip[at] = idp[r]
-                    at += 1
-
-        host_parallelize(place_changes, tasks)
-        _ = len(task_counts)  # read by every task above
-        _ = len(offsets)  # written by every task above
-        _ = len(id_values)
+        # lane audit-devices (2026-11-29): the ID-change records found in parallel; RUN is pkpd/door_run.mojo
+        # `pk_subject_changes` (lane FW-FN1: moved there unchanged), the same offsets and IDs in the same order.
+        pk_subject_changes(ids.addr, rows, offsets, id_values)
         _ = ids^
     else:
         id_values.append(Int64(1))
@@ -684,20 +551,11 @@ def _pk_simulate(args: PythonObject, context: PythonObject) raises -> PythonObje
         var given = List[Float32](length=s * PK3_PARAMS, fill=Float32(0))
         _per_subject(args[11], s, PK3_PARAMS, "params", Float32(0), given, PK3_PARAMS, 0, context)
         prm = List[Float32](length=s * nparams, fill=Float32(0))
-        # into the closed form's order across the host's cores (perf-audit-12: was a serial loop over the subjects)
-        var gp3 = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(given.unsafe_ptr()))
-        var pp3 = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(prm.unsafe_ptr()))
-        var per3 = _PK_SUBJECTS_PER_TASK
-        var tasks3 = (s + per3 - 1) // per3
-
-        def reorder(task: Int) {imm gp3, imm pp3, imm s, imm per3, imm nparams}:
-            for i in range(task * per3, min(s, (task + 1) * per3)):  # the task's subjects
-                for k in range(6):  # small-loop(parameters: CL .. V3)
-                    pp3[i * nparams + k] = gp3[i * PK3_PARAMS + 1 + k]
-                pp3[i * nparams + 6] = gp3[i * PK3_PARAMS]
-
-        host_parallelize(reorder, tasks3)
+        # into the closed form's order across the host's cores: pkpd/door_run.mojo `pk_reorder3` (lane FW-FN1: moved
+        # there unchanged; perf-audit-12's split)
+        pk_reorder3(Int(given.unsafe_ptr()), Int(prm.unsafe_ptr()), s, nparams)
         _ = len(given)
+        _ = len(prm)
     elif catalogue != _CAT_NONE:
         # lane pmx-gaps-1: a one- or two-compartment model as the linear system of its rate matrix
         if args[11] is None:
@@ -743,19 +601,8 @@ def _pk_simulate(args: PythonObject, context: PythonObject) raises -> PythonObje
         nparams = n * n + poff
         prm = List[Float32](length=s * nparams, fill=Float32(0))
         # K row-major (K[i, j] = d x_i / d x_j) into column-major words; lane audit-devices (2026-11-29): the
-        # subjects split over the host's cores (was one serial pass over the subjects), the same words
-        var pp = prm.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var ka = kbuf.addr
-        var per = _PK_SUBJECTS_PER_TASK
-
-        def kcopy(task: Int) {imm pp, imm ka, imm kshared, imm n, imm nparams, imm s, imm per}:
-            for i in range(task * per, min(s, (task + 1) * per)):  # the task's subjects
-                var base = 0 if kshared else i * n * n
-                for r in range(n):  # small-loop(states: the rate matrix's rows, at most PK_NMAX)
-                    for c in range(n):  # small-loop(states: the rate matrix's columns, at most PK_NMAX)
-                        pp[i * nparams + r + c * n] = _faddr(ka, base + r * n + c)
-
-        host_parallelize(kcopy, (s + per - 1) // per)
+        # subjects split over the host's cores; pkpd/door_run.mojo `pk_rate_rows` (lane FW-FN1: moved there unchanged)
+        pk_rate_rows(Int(prm.unsafe_ptr()), kbuf.addr, kshared, n, nparams, s)
         _ = len(prm)  # written by every task above
         _ = kbuf^  # read by every task above
         for t in range(nterms):  # small-loop(terms: their parameter rows)
@@ -824,20 +671,8 @@ def _pk_simulate(args: PythonObject, context: PythonObject) raises -> PythonObje
         count_addr.append(arr.addr)
         counts.append(arr.keep)
     var starts = admitted_zeros([s], "<i4", context)
-    var sta = starts.addr
-    var stp = stats.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var ofp = offsets.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var cap = count_addr.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var per = _PK_SUBJECTS_PER_TASK
-
-    def pack_subjects(task: Int) {imm stp, imm ofp, imm cap, imm sta, imm s, imm per}:
-        var sp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=sta)
-        for i in range(task * per, min(s, (task + 1) * per)):  # the task's subjects
-            for w in range(2, PK_STAT_WORDS):  # small-loop(statistics: nfev, njev, nlu, nsteps)
-                MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=cap[w - 2])[i] = stp[i * PK_STAT_WORDS + w]
-            sp[i] = ofp[i]
-
-    host_parallelize(pack_subjects, (s + per - 1) // per)
+    # the per-subject pass: pkpd/door_run.mojo `pk_pack_subjects` (lane FW-FN1: moved there unchanged)
+    pk_pack_subjects(Int(stats.unsafe_ptr()), Int(offsets.unsafe_ptr()), Int(count_addr.unsafe_ptr()), starts.addr, s)
     _ = len(count_addr)  # read by every task above
     _ = offsets^
     _ = stats^
