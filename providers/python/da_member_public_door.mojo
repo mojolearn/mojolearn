@@ -69,7 +69,8 @@ from providers.python.gnb_member_public_door import (
 )
 from providers.python.member_naive_bayes_boundary_door import naive_bayes_member_route
 from providers.python.member_discriminant_boundary_door import (
-    discriminant_member_words, discriminant_member_state, discriminant_query_state, DA_GROUP_SCORE, DA_GROUP_PAIR,
+    discriminant_member_words, discriminant_member_words_tail, discriminant_member_state, discriminant_query_state,
+    DA_GROUP_SCORE, DA_GROUP_PAIR,
     DA_GROUP_TRANSFORM, DA_GROUPS,
 )
 
@@ -482,6 +483,18 @@ def _da_query_words(model: PythonObject, fields: PythonObject, kind: Int, mode: 
     return words^
 
 
+def _da_count_refusal(kind: Int, n: Int, d: Int, K: Int, words: List[Float64]) raises:
+    """The old fit door's class count refusals (f2ed0dbf1e `_lda_fit` :1064-1069, `_qda_fit` :1215-1216), in
+    its words; core/discriminant_member.mojo `_fit_lda` / `_fit_qda` make the same ones at FIT."""
+    if kind == DA_KIND_LDA:
+        if K < 2 or n <= K:
+            raise Error("mojolearn: LinearDiscriminantAnalysis needs at least two classes and more samples than classes")
+        if Int(words[6]) > min(K - 1, d):
+            raise Error("mojolearn: n_components cannot be larger than min(n_features, n_classes - 1)")
+    elif K < 2:
+        raise Error("mojolearn: QuadraticDiscriminantAnalysis needs at least two classes")
+
+
 def da_public_fit(model: PythonObject, fields: PythonObject, kind_word: String, X: PythonObject, y: PythonObject,
     context: PythonObject) raises -> XIn:
     """LinearDiscriminantAnalysis / QuadraticDiscriminantAnalysis .fit;
@@ -490,11 +503,20 @@ def da_public_fit(model: PythonObject, fields: PythonObject, kind_word: String, 
     var kind = da_kind(kind_word)
     var mode = cls_mode(context)
     # `context` is the kind's checking context already (`_dispatch`: LDA's typed one).
-    var words = discriminant_member_words(model, fields, kind, mode, context, True)
+    # The old door's order (f2ed0dbf1e `_lda_fit` / `_qda_fit`): the parameter checks before X here; X, y, the
+    # class count checks; then the reads it made after them (`discriminant_member_words_tail`).
+    var words = discriminant_member_words(model, fields, kind, mode, context, True, True)
     var arr = cls_x2d(X, context)
     var n = arr.n
     var codes = encode_y(model, fields, y, n, context)
     var K = len(py_item(fields, nk[].k_classes_))
+    try:
+        discriminant_member_words_tail(words, fields, kind, K, context, True)
+    except error:
+        # The class count refusals the old door made before those reads (the member makes them again at FIT;
+        # here only on this refusal path, so a fit that passes pays nothing).
+        _da_count_refusal(kind, n, arr.d, K, words)
+        raise error^
     var route_pins = PythonObject(None)
     var plan = _da_plan(model, mode, context, words^, route_pins, kind)
     # A DeviceRows fold: its base + int64 row numbers on a route that gathers, the rows gathered on the device as

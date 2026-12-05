@@ -41,7 +41,7 @@ from bindings.classical_arrays_door import classical_wrap_array
 from bindings.prep_keys_unpack import prep_keys
 from bindings.prep_classify_prog_door import cls_selection, cls_image_plan, f32_array, f32_input
 from bindings.prep_classify_common_door import (
-    cls_requested_mode, cls_mode, cls_entry, cls_float, idn_fam, idn_int, float_list, check_priors,
+    cls_requested_mode, cls_mode, cls_entry, cls_float, idn_fam, idn_int, float_list, check_priors, given_priors,
     gnb_refuse, nb_alpha, IDN_CLASS_ONEPASS, IDN_NB_ONEPASS, IDN_NB_CSR, IDN_NB_CSR_DENSE,
 )
 from bindings.x_prep_native_owner_run import xprep_r3
@@ -143,21 +143,41 @@ def _admit_discrete(model: PythonObject, fields: PythonObject, kind: Int, contex
 
 
 def naive_bayes_discrete_words(model: PythonObject, fields: PythonObject, kind: Int,
-    context: PythonObject) raises -> List[Float64]:
+    context: PythonObject, classes: Int = -1, alpha_checked: Float64 = 0.0, who: String = "") raises -> List[Float64]:
     """The parameter words of a discrete kind (core/naive_bayes_member.mojo),
     after the door's alpha and class prior checks (`_check_alpha`,
-    `given_priors` without its count check, which the member makes against
-    the class count). Read per fit and partial_fit, as the door read them."""
+    `given_priors`). Read per fit and partial_fit, as the door read them.
+
+    The public doors (dnb / cat_member_public_door.mojo) call it where the old
+    door read these parameters (f2ed0dbf1e bindings/prep_classify_native_door.mojo
+    `_fit_counts` :641-645, `_dnb_partial_fit` :788-799, `_cat_fit_programs`
+    :884): after X, y and the weights, with `classes` the class count (the
+    old `given_priors` count check BEFORE its value check), `alpha_checked`
+    the alpha they refused first (`_check_alpha`, not read again) and `who`
+    the model's class name (the old `cls_name(model)` of the alpha and prior
+    words; CategoricalNB's prior words named the class literally).
+    BernoulliNB's `binarize` is read before the prior, as `_fit_counts` read
+    it. A meta admission passes neither (`classes` -1: the member makes the
+    count check against the class count)."""
     var nk = prep_keys()
-    var name = _kind_name(kind)
-    var alpha = nb_alpha(fields, name, context)
+    var name = who if who != "" else _kind_name(kind)
+    var alpha = alpha_checked if alpha_checked > 0.0 else nb_alpha(fields, name, context)
+    var has_threshold = False
+    var threshold = 0.0
+    if kind == NB_KIND_BERNOULLI and py_item(fields, nk[].k_binarize) is not None:
+        has_threshold = True
+        threshold = cls_float(py_item(fields, nk[].k_binarize))
+    var prior_name = String("CategoricalNB") if kind == NB_KIND_CATEGORICAL else name
     var priors = List[Float64]()
     var given = py_get(fields, nk[].k_class_prior)
     if given is not None:
-        priors = float_list(given, context)
-        if len(priors) == 0:
-            raise Error("mojolearn: " + name + ": number of priors must match number of classes")
-        check_priors(priors, name, False)
+        if classes >= 0:
+            priors = given_priors(given, classes, prior_name, False, context)
+        else:
+            priors = float_list(given, context)
+            if len(priors) == 0:
+                raise Error("mojolearn: " + prior_name + ": number of priors must match number of classes")
+            check_priors(priors, prior_name, False)
     # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_BLOCKED.patch
     # CategoricalNB's min_categories (the door's `_cat_fit_programs` reads it per fit): None, one integer for
@@ -189,9 +209,9 @@ def naive_bayes_discrete_words(model: PythonObject, fields: PythonObject, kind: 
         words[8] = Float64(len(mins))
         for j in range(len(mins)):  # driver-loop: over a user parameter list (feature-count sized)
             words[NB_DISCRETE_PARAM_HEAD + len(priors) + j] = mins[j]
-    if kind == NB_KIND_BERNOULLI and py_item(fields, nk[].k_binarize) is not None:
+    if has_threshold:
         words[6] = 1.0
-        words[7] = cls_float(py_item(fields, nk[].k_binarize))
+        words[7] = threshold
     if kind == NB_KIND_COMPLEMENT and Bool(py=py_item(fields, nk[].k_norm)):
         words[8] = 1.0
     for i in range(len(priors)):  # driver-loop: over the user prior list (class-count sized)
@@ -616,20 +636,35 @@ def _cat_state(plan: MemberPlan, fields: PythonObject, context: PythonObject) ra
             raise Error("NotFittedError: This " + who + " instance is not fitted yet. Call 'fit' with appropriate "
                         + "arguments before using this estimator.")
     var bi = builtin_types()
-    if py_type(fields["n_features_in_"]) is not bi[].t_int or py_type(fields["_cmax"]) is not bi[].t_int:
-        raise Error("TypeError: " + who + " n_features_in_ and _cmax must be native integers")
+    if py_type(fields["n_features_in_"]) is not bi[].t_int:
+        raise Error("TypeError: " + who + " n_features_in_ must be a native integer")
     var d = Int(py=fields["n_features_in_"])
+    # `_cmax` and n_categories_ as the old partial_fit read them (f2ed0dbf1e bindings/prep_classify_native_door.mojo
+    # `_cat_fit_programs` :908-920, `_ncat_address` :218-237): `Int(py=...)` of the field (any integer object) and
+    # the counts of any integer sequence of `d` entries (the field's own words when a C-order int64 vector). Before
+    # (w7 round 2, R2-SVM) a NumPy-int `_cmax` or an int32 / list n_categories_ (an assigned field) refused this
+    # import, so a partial_fit after an unpickle or clone of such a model refused where the old door merged.
     var cmax = Int(py=fields["_cmax"])
     var K = Int(py=f32_input(fields["class_log_prior_"], context).size)
     if d < 1 or K < 1 or cmax < 1:
         raise Error("ValueError: " + who + " does not hold a fitted state")
     var given = fields["n_categories_"]
-    if Int(py=given.size) != d or String(py=given.dtype) != "<i8":
-        raise Error("ValueError: " + who + " n_categories_ does not hold one int64 count per feature")
-    var source = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(given)))
     var categories = List[Float64](capacity=d)
-    for j in range(d):  # driver-loop: over the feature columns (model structure)
-        categories.append(Float64(source[j]))
+    var direct = False
+    if py_type(given) is not bi[].t_list and py_type(given) is not bi[].t_tuple:
+        direct = (classical_dtype_str(given, context) == "<i8" and Int(py=given.ndim) == 1
+                  and Int(py=given.size) == d and classical_c_order(given, context))
+    if direct:
+        var source = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(given)))
+        for j in range(d):  # driver-loop: over the feature columns (model structure)
+            categories.append(Float64(source[j]))
+    else:
+        var counts = float_list(given, context)
+        if len(counts) != d:
+            raise Error("ValueError: mojolearn: CategoricalNB n_categories_ has " + String(len(counts))
+                        + " entries for " + String(d) + " features")
+        for j in range(d):  # driver-loop: over the feature columns (model structure)
+            categories.append(Float64(Int(counts[j])))
     _ = given  # the counts are read above
     var scalars: List[Float64] = [Float64(d), Float64(K), Float64(cmax)]
     var call = member_new(plan)
