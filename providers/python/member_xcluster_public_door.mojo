@@ -45,7 +45,7 @@ from bindings.member_family_view_pack import member_family_view
 from bindings.member_held_owner_unpack import MemberHeldOwner
 from bindings.member_held_view_door import (
     MemberHeldView, member_held_route_plan, MEMBER_HELD_NO_ARRAY, member_held_key, member_held_object_keep,
-    member_held_view_identify, member_held_object_view,
+    member_held_view_identify, member_held_object_view, member_held_object_extra,
 )
 from bindings.member_owner_unpack import MemberOwner
 from bindings.native_loaded_module_door import NativeModules
@@ -225,11 +225,14 @@ def _bisect_pack_views(model: PythonObject, context: PythonObject, plan: MemberP
     _set(model, "_tree_centers", tree)
     var nodes = member_family_view(owner, nodes_address, m, 3, "<i4", False, context)
     _set(model, "tree_nodes_", nodes)
-    var keys = List[Int](capacity=6)
+    # The key: cluster_centers_; the extras: _tree_centers, tree_nodes_ (only the tree descent compares them,
+    # `_centers_hold`; wave 6 lane ANB).
+    var keys = List[Int](capacity=2)
     member_held_key(keys, centers, centers_address)
-    member_held_key(keys, tree, tree_address)
-    member_held_key(keys, nodes, nodes_address)
-    member_held_view_identify(owner, keys, List[Int]())
+    var extras = List[Int](capacity=4)
+    member_held_key(extras, tree, tree_address)
+    member_held_key(extras, nodes, nodes_address)
+    member_held_view_identify(owner, keys, extras)
     if fit:
         _set(model, "labels_", member_family_view(owner, labels_address, n, 0, "<i4", False, context))
         _set(model, "inertia_", PythonObject(inertia))
@@ -308,9 +311,9 @@ def _centers_hold(model: PythonObject, binding: PythonObject, context: PythonObj
     """UNPACK of THE VIEW HOLD shared by the centers estimators' queries
     (MiniBatchKMeans predict / transform / score, BisectingKMeans predict /
     transform / score; lane typed-core-L4 wave 4f): the held state while
-    cluster_centers_, _tree_centers and tree_nodes_ are still its views (a
-    MiniBatchKMeans state holds -1 for the two tree fields it does not
-    have); else the fields imported ONCE into a new state, kept, and
+    cluster_centers_ is still its view (and, for the tree descent, _tree_centers
+    and tree_nodes_ its two extra keys: a state without the tree has none, so
+    the descent never runs on it; wave 6 lane ANB); else the fields imported ONCE into a new state, kept, and
     re-pointed to its views. The import is the BisectingKMeans tree state
     (kind 1, `xcluster_member_state`: the old door's reads of the three
     fields, with their refusals) when both tree fields are there or the
@@ -326,22 +329,49 @@ def _centers_hold(model: PythonObject, binding: PythonObject, context: PythonObj
     var tree_address = _xc_field_address(tree)
     var nodes_address = _xc_field_address(nodes)
     var has_tree = tree_address >= 0 and nodes_address >= 0
-    if has_tree or not tree_predict:
-        # THE OBJECT KEY: (address, identity) of each field object; a MiniBatchKMeans state holds (-1, None) for
-        # the two tree fields it does not have, as a missing field reads here.
-        var keys = List[Int](capacity=6)
-        member_held_key(keys, centers, _xc_field_address(centers))
-        member_held_key(keys, tree, tree_address)
-        member_held_key(keys, nodes, nodes_address)
-        var hit = member_held_object_view(model, binding, context, keys, List[Float64]())
-        if hit.published:
+    # THE OBJECT KEY (wave 6 lane ANB; the form of the ALS fix 554ac55be8): the key is cluster_centers_ alone,
+    # (address, identity), the one field transform, score and the centers predict read; a state that holds the
+    # tree (a BisectingKMeans fit or tree import) carries _tree_centers and tree_nodes_ as its two EXTRA keys
+    # (`_bisect_pack_views`), which only the tree descent compares (`member_held_object_extra`). Before, every
+    # query compared all three (a MiniBatchKMeans state as (-1, None)), so a transform could only be answered by
+    # a state that imported the tree. A hit: transform / score / the centers predict compare one pair (were three),
+    # the tree descent one pair plus the two extras (the same three pairs).
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, centers, _xc_field_address(centers))
+    var hit = member_held_object_view(model, binding, context, keys, List[Float64]())
+    if hit.published:
+        if not tree_predict:
+            return hit^
+        if (member_held_object_extra(hit, 0, tree, tree_address)
+                and member_held_object_extra(hit, 1, nodes, nodes_address)):
             return hit^
     var held = MemberHeldView()
     var kind = _KIND_BISECT if (has_tree or tree_predict) else _KIND_MINIBATCH
     var pins = PythonObject(None)
-    var plan = _xc_public_plan(model, binding, context, kind, False, pins)
     # A query reads n_clusters (the centers' rows) only; the other words are NEW's admissible defaults.
     var clusters = Int(py=centers.shape[0]) if centers is not None else 1
+    var state = 0
+    if kind == _KIND_BISECT and not tree_predict:
+        # wave 6 lane ANB: transform / score of a model with both tree fields import the tree when it can be
+        # read (one state then serves the tree descent too, as before); when the tree cannot be admitted (a
+        # non-C tree_nodes_, a _tree_centers that is not 2-D: refused before, where the old transform read only
+        # cluster_centers_), a centers state as for a model without the tree. The tree import refused before
+        # touching anything; a cluster_centers_ refusal recurs, in the same words, from the centers import.
+        var tree_plan = _xc_public_plan(model, binding, context, _KIND_BISECT, False, pins)
+        var tree_params: List[Float64] = [Float64(_KIND_BISECT), Float64(clusters), 1.0, 1.0, 1.0, 0.0, 0.0, 0.0]
+        tree_plan.params = tree_params^
+        try:
+            state = xcluster_member_state(model, fields, context, PythonObject(None), tree_plan, False)
+        except:
+            kind = _KIND_MINIBATCH
+        if kind == _KIND_BISECT:
+            held.keeper = _bisect_pack_views(model, context, tree_plan, state, binding, pins, False)
+            held.plan = tree_plan^
+            held.state = state
+            held.published = True
+            return held^
+        pins = PythonObject(None)
+    var plan = _xc_public_plan(model, binding, context, kind, False, pins)
     if kind == _KIND_BISECT:
         var params: List[Float64] = [Float64(_KIND_BISECT), Float64(clusters), 1.0, 1.0, 1.0, 0.0, 0.0, 0.0]
         plan.params = params^
@@ -349,7 +379,7 @@ def _centers_hold(model: PythonObject, binding: PythonObject, context: PythonObj
         var params: List[Float64] = [Float64(_KIND_MINIBATCH), Float64(clusters), 0.0, 1.0, 1.0, 0.0, 0.0, 1.0,
             -1.0, 0.0, 0.0]
         plan.params = params^
-    var state = xcluster_member_state(model, fields, context, PythonObject(None), plan, False)
+    state = xcluster_member_state(model, fields, context, PythonObject(None), plan, False)
     var owner: PythonObject
     if kind == _KIND_BISECT:
         owner = _bisect_pack_views(model, context, plan, state, binding, pins, False)
@@ -458,20 +488,19 @@ def _minibatch_pack_views(model: PythonObject, context: PythonObject, plan: Memb
     except error:
         member_free(plan, call)
         raise error^
-    # THE BLOCK LIST: cluster_centers_ -> FAMILY (predict, transform and score read it): a view, compared; the two
-    # tree fields a MiniBatchKMeans does not have are compared as -1 (`_centers_hold`). counts_ -> FAMILY + 4 and
+    # THE BLOCK LIST: cluster_centers_ -> FAMILY (predict, transform and score read it): a view, compared (the
+    # state has no tree extras, so a tree descent never hits it: `_centers_hold`). counts_ -> FAMILY + 4 and
     # labels_ -> FAMILY + 1: views no query reads, not compared (partial_fit reads counts_ from the field, as the
     # old door did). The scalars and the step words: copied attributes no query reads.
-    # THE OBJECT KEY (wave 6, audit lane A4): cluster_centers_ on (address, identity of the published view); the
-    # two absent tree fields as (-1, None), as `_centers_hold` reads them.
+    # THE OBJECT KEY (wave 6, audit lane A4; one pair since wave 6 lane ANB): cluster_centers_ on (address,
+    # identity of the published view).
     var owner = member_held_object_keep(model, binding, context, pins, plan, state, List[Float64]())
     var frozen = (plan.route.flags & VARIANTS_CAP_RESIDENT) != 0
     var centers = member_family_view(owner, centers_address, k, d, "<f4", frozen, context)
     _set(model, "cluster_centers_", centers)
-    var keys = List[Int](capacity=6)
+    # wave 6 lane ANB: cluster_centers_ alone (no tree extras: a tree descent never hits this state; `_centers_hold`).
+    var keys = List[Int](capacity=2)
     member_held_key(keys, centers, centers_address)
-    member_held_key(keys, PythonObject(None), -1)
-    member_held_key(keys, PythonObject(None), -1)
     member_held_view_identify(owner, keys, List[Int]())
     if mode == _MB_PACK_IMPORT:
         return owner
