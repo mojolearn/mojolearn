@@ -34,7 +34,7 @@ from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from bindings.member_owner_unpack import MemberOwner
 from bindings.py_balanced import py_call, py_contains, py_get, py_item, py_setitem, py_type
-from bindings.classical_arrays_door import classical_address, classical_typed
+from bindings.classical_arrays_door import classical_address, classical_typed, classical_dtype_str, classical_c_order
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_array_storage_door import native_array_empty
 from bindings.classical_arrays_door import classical_wrap_array
@@ -56,6 +56,7 @@ from core.naive_bayes_member import (
     NB_BLOCK_FEATURE_COUNT, NB_BLOCK_W, NB_BLOCK_BIAS,
     NB_ROUTE_OUT, NB_ROUTE_SCRATCH, NB_ROUTE_RANGES, NB_ROUTE_DEV_STORE, NB_ROUTE_TAKE_ROWS, NB_ROUTE_PROBA64,
     NB_ROUTE_CLASS_ONEPASS, NB_ROUTE_NB_ONEPASS, NB_ROUTE_CSR, NB_ROUTE_CSR_DENSE, naive_bayes_kind_published,
+    NB_IMPORT_SCORED,
 )
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free,
@@ -399,6 +400,208 @@ def naive_bayes_member_state(model: PythonObject, fields: PythonObject, context:
         member_free(plan, call)
         raise error
     _ = len(scalars)
+    return call.state
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# THE QUERY IMPORT (wave 6 lane ANB): the public predict / predict_proba / predict_log_proba / joint / score hold
+# misses (providers/python/gnb_member_public_door.mojo `_gnb_hold`, dnb_member_public_door.mojo `_dnb_hold`,
+# cat_member_public_door.mojo `_cat_hold`). The old scoring (f2ed0dbf1e bindings/prep_classify_native_door.mojo
+# `_base_scores` :287-318, `_score_attrs` :155-199, CategoricalNB's `_score_refusals` / `_ncat_address` :218-253)
+# read per call: K = len(classes_), the width check's n_features_in_, and only the scored blocks (GaussianNB
+# theta_, var_, _const; MultinomialNB feature_log_prob_, class_log_prior_; ComplementNB feature_log_prob_ and, with
+# one class, class_log_prior_; BernoulliNB _w, _bias (and `binarize`, the hold's key word); CategoricalNB _flp,
+# class_log_prior_, _cmax and n_categories_, the last converted from any integer sequence). Before, the import
+# (`naive_bayes_member_state`) also required class_count_, class_prior_, _raw_var, epsilon_, feature_count_,
+# `_cc` (BernoulliNB also feature_log_prob_ / class_log_prior_), each admitted and size-checked, a native-int
+# `_cmax` and an int64 array n_categories_: a model without one of them, or with one the admission refuses (a
+# NumPy block holding NaN / -inf), refused every query. Now: the scored blocks as before (the old `_attr`
+# admission, `fields[name]`: a missing one raises the old KeyError), every other block imported only when present
+# and admissible at its fitted size (NB_IMPORT_SCORED: the state holds it or not; its export answers zero rows and
+# the re-point publishes nothing for it), epsilon_ lenient (export only), and, when one is not held, parameter word
+# [2] 0.0 in `plan` so a partial_fit never continues from such a state (it imports again with its own words).
+# Once per miss; the META import (`naive_bayes_member_state`) is unchanged.
+
+
+def _optional_view(fields: PythonObject, name: String, rows: Int, cols: Int, context: PythonObject,
+    keep: PythonObject) raises -> MemberMatrix:
+    """A block the scoring does not read: its admitted float32 words when the field is present and admissible at
+    its fitted size (the owner kept in `keep`), else rows 0 (not held). Never a refusal."""
+    var source = py_get(fields, PythonObject(name))
+    if source is None:
+        return MemberMatrix()
+    try:
+        var value = f32_input(source, context)
+        if Int(py=value.size) != rows * cols:
+            return MemberMatrix()
+        _ = py_call(keep.append, value)
+        return MemberMatrix(Int(py=classical_address(value)), rows, cols)
+    except:
+        return MemberMatrix()
+
+
+def _scored_view(fields: PythonObject, name: String, who: String, rows: Int, cols: Int, context: PythonObject,
+    keep: PythonObject) raises -> MemberMatrix:
+    """A block the scoring reads: the old `_attr` admission (`f32_input(fields[name])`, a missing field the
+    old KeyError), then the fitted size."""
+    var source = fields[PythonObject(name)]
+    var value = f32_input(source, context)
+    if Int(py=value.size) != rows * cols:
+        raise Error("ValueError: " + who + " " + name + " does not hold its fitted size")
+    _ = py_call(keep.append, value)
+    return MemberMatrix(Int(py=classical_address(value)), rows, cols)
+
+
+def naive_bayes_query_state(model: PythonObject, fields: PythonObject, context: PythonObject,
+    mut plan: MemberPlan) raises -> Int:
+    """UNPACK of THE QUERY IMPORT (note above): a new scoring state of `model` for the public queries' hold
+    miss. `plan.params[2]` is set to 0.0 when a block the scoring does not read is not held. The caller frees
+    the state (`member_free`)."""
+    if not naive_bayes_kind_published(plan.kind):
+        raise Error("ValueError: mojolearn: NaiveBayes member kind " + String(plan.kind) + " is not published")
+    var who = _kind_name(plan.kind)
+    var nk = prep_keys()
+    if not py_contains(fields, "n_features_in_"):
+        raise Error("NotFittedError: This " + who + " instance is not fitted yet. Call 'fit' with appropriate "
+                    + "arguments before using this estimator.")
+    var bi = builtin_types()
+    if py_type(fields["n_features_in_"]) is not bi[].t_int:
+        raise Error("TypeError: " + who + " n_features_in_ must be a native integer")
+    var d = Int(py=fields["n_features_in_"])
+    var K = len(py_item(fields, nk[].k_classes_))
+    if d < 1 or K < 1:
+        raise Error("ValueError: " + who + " does not hold a fitted state")
+    var keep = Python.list()
+    var blocks = List[Int]()
+    var views = List[MemberMatrix]()
+    var optional_blocks = List[Int]()
+    var optional_views = List[MemberMatrix]()
+    var scalars: List[Float64] = [Float64(d), Float64(K)]
+    var categories = List[Float64]()
+    if plan.kind == NB_KIND_GAUSSIAN:
+        blocks.append(NB_BLOCK_THETA)
+        views.append(_scored_view(fields, "theta_", who, K, d, context, keep))
+        blocks.append(NB_BLOCK_VAR)
+        views.append(_scored_view(fields, "var_", who, K, d, context, keep))
+        blocks.append(NB_BLOCK_CONST)
+        views.append(_scored_view(fields, "_const", who, 1, K, context, keep))
+        optional_blocks.append(NB_BLOCK_CLASS_COUNT)
+        optional_views.append(_optional_view(fields, "class_count_", 1, K, context, keep))
+        optional_blocks.append(NB_BLOCK_CLASS_PRIOR)
+        optional_views.append(_optional_view(fields, "class_prior_", 1, K, context, keep))
+        optional_blocks.append(NB_BLOCK_RAW_VAR)
+        optional_views.append(_optional_view(fields, "_raw_var", K, d, context, keep))
+        # epsilon_: an export word only (the re-point does not publish it).
+        # Not converted (absent or not a number): 0.0, and the state is marked as not whole (word [2]).
+        var epsilon = 0.0
+        var epsilon_held = False
+        var epsilon_source = py_get(fields, PythonObject("epsilon_"))
+        if epsilon_source is not None:
+            try:
+                epsilon = cls_float(epsilon_source)
+                epsilon_held = True
+            except:
+                epsilon = 0.0
+        if not epsilon_held:
+            plan.params[2] = 0.0
+        scalars.append(epsilon)
+    elif plan.kind == NB_KIND_CATEGORICAL:
+        # The old `_score_attrs` "cat": `_flp`, class_log_prior_, `_cmax` (Int of the field), then
+        # `_ncat_address`'s n_categories_ (its own words, any integer sequence).
+        var flp_source = fields[PythonObject("_flp")]
+        var flp = f32_input(flp_source, context)
+        var prior_source = fields[PythonObject("class_log_prior_")]
+        var prior = f32_input(prior_source, context)
+        var cmax = Int(py=py_item(fields, nk[].k__cmax))
+        if cmax < 1:
+            raise Error("ValueError: " + who + " does not hold a fitted state")
+        if Int(py=flp.size) != d * K * cmax:
+            raise Error("ValueError: " + who + " _flp does not hold its fitted size")
+        _ = py_call(keep.append, flp)
+        blocks.append(NB_BLOCK_LOG_PROB)
+        views.append(MemberMatrix(Int(py=classical_address(flp)), d * K, cmax))
+        if Int(py=prior.size) != K:
+            raise Error("ValueError: " + who + " class_log_prior_ does not hold its fitted size")
+        _ = py_call(keep.append, prior)
+        blocks.append(NB_BLOCK_LOG_PRIOR)
+        views.append(MemberMatrix(Int(py=classical_address(prior)), 1, K))
+        var given = py_item(fields, nk[].k_n_categories_)
+        var direct = False
+        if py_type(given) is not bi[].t_list and py_type(given) is not bi[].t_tuple:
+            direct = (classical_dtype_str(given, context) == "<i8" and Int(py=given.ndim) == 1
+                      and Int(py=given.size) == d and classical_c_order(given, context))
+        if direct:
+            var source = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(given)))
+            for j in range(d):  # driver-loop: over the feature columns (model structure)
+                categories.append(Float64(source[j]))
+        else:
+            var counts = float_list(given, context)
+            if len(counts) != d:
+                raise Error("ValueError: mojolearn: CategoricalNB n_categories_ has " + String(len(counts))
+                            + " entries for " + String(d) + " features")
+            for j in range(d):  # driver-loop: over the feature columns (model structure)
+                categories.append(Float64(Int(counts[j])))
+        _ = given  # the counts are read above
+        scalars.append(Float64(cmax))
+        optional_blocks.append(NB_BLOCK_FEATURE_COUNT)
+        optional_views.append(_optional_view(fields, "_cc", d * K, cmax, context, keep))
+        optional_blocks.append(NB_BLOCK_CLASS_COUNT)
+        optional_views.append(_optional_view(fields, "class_count_", 1, K, context, keep))
+    else:
+        var bernoulli = plan.kind == NB_KIND_BERNOULLI
+        var prior_read = plan.kind == NB_KIND_MULTINOMIAL or (plan.kind == NB_KIND_COMPLEMENT and K == 1)
+        if bernoulli:
+            blocks.append(NB_BLOCK_W)
+            views.append(_scored_view(fields, "_w", who, K, d, context, keep))
+            blocks.append(NB_BLOCK_BIAS)
+            views.append(_scored_view(fields, "_bias", who, 1, K, context, keep))
+            optional_blocks.append(NB_BLOCK_LOG_PROB)
+            optional_views.append(_optional_view(fields, "feature_log_prob_", K, d, context, keep))
+        else:
+            blocks.append(NB_BLOCK_LOG_PROB)
+            views.append(_scored_view(fields, "feature_log_prob_", who, K, d, context, keep))
+        if prior_read:
+            blocks.append(NB_BLOCK_LOG_PRIOR)
+            views.append(_scored_view(fields, "class_log_prior_", who, 1, K, context, keep))
+        else:
+            optional_blocks.append(NB_BLOCK_LOG_PRIOR)
+            optional_views.append(_optional_view(fields, "class_log_prior_", 1, K, context, keep))
+        optional_blocks.append(NB_BLOCK_FEATURE_COUNT)
+        optional_views.append(_optional_view(fields, "feature_count_", K, d, context, keep))
+        optional_blocks.append(NB_BLOCK_CLASS_COUNT)
+        optional_views.append(_optional_view(fields, "class_count_", 1, K, context, keep))
+    for i in range(len(optional_views)):  # driver-loop: over the (at most four) unscored blocks
+        if optional_views[i].rows == 0:
+            plan.params[2] = 0.0
+    var call = member_new(plan)
+    try:
+        for i in range(len(views)):  # driver-loop: over the (at most three) scored blocks
+            call.block = blocks[i]
+            call.flags = 0
+            call.x = views[i]
+            _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        for i in range(len(optional_views)):  # driver-loop: over the held unscored blocks
+            if optional_views[i].rows == 0:
+                continue
+            call.block = optional_blocks[i]
+            call.flags = 0
+            call.x = optional_views[i]
+            _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        if plan.kind == NB_KIND_CATEGORICAL:
+            call.block = NB_BLOCK_CATEGORIES
+            call.flags = 0
+            call.x = MemberMatrix(Int(categories.unsafe_ptr()), 1, d, MEMBER_F64)
+            _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        call.block = MEMBER_BLOCK_SCALARS
+        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
+        call.flags = MEMBER_IMPORT_DONE | NB_IMPORT_SCORED
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    except error:
+        member_free(plan, call)
+        raise error
+    _ = keep  # the member copied every admitted block's words in before their owners are released
+    _ = len(scalars)
+    _ = len(categories)
     return call.state
 
 

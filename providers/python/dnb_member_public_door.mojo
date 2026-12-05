@@ -60,7 +60,9 @@ from providers.python.gnb_member_public_door import (
     GNB_PREDICT, GNB_PROBA, GNB_LOG_PROBA, GNB_JOINT, GNB_SCORE, nb_weights, _gnb_address, _mode_words,
     _gnb_plan, _gnb_x, _gnb_run, _gnb_export, _gnb_same_words, nb_field_key,
 )
-from providers.python.member_naive_bayes_boundary_door import naive_bayes_discrete_words, naive_bayes_member_state
+from providers.python.member_naive_bayes_boundary_door import (
+    naive_bayes_discrete_words, naive_bayes_member_state, naive_bayes_query_state,
+)
 
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
@@ -109,6 +111,11 @@ def _dnb_import_words(kind: Int, key: List[Float64]) -> List[Float64]:
     a partial_fit compares its own words and imports again with them."""
     var words = List[Float64](length=NB_DISCRETE_PARAM_HEAD, fill=0.0)
     words[0] = Float64(kind)
+    # alpha (word 1): unread by the scoring program, but MEMBER_OP_NEW refuses alpha <= 0
+    # (core/naive_bayes_member.mojo `_new`: "alpha must be a positive number"). Before (wave 6 lane ANB) it was
+    # 0.0, so every MultinomialNB / BernoulliNB / ComplementNB / CategoricalNB query after unpickle, load or clone
+    # refused at this import's NEW. 1.0 is a positive placeholder; nothing reads it.
+    words[1] = 1.0
     words[2] = 1.0
     words[3] = 1.0 if xprep_r3("work") else 0.0
     if kind == NB_KIND_BERNOULLI:
@@ -124,6 +131,9 @@ def _dnb_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
     writes numeric_mode_ and n_features_in_ (a fit)."""
     var nk = prep_keys()
     var views = List[Int](capacity=6)
+    # Whether the state holds each block (a query import's scoring state may not hold the blocks its scoring
+    # does not read: its export answers zero rows, wave 6 lane ANB, NB_IMPORT_SCORED). A fit's state holds all.
+    var held = List[Bool](capacity=6)
     var d = 0
     var K = 0
     try:
@@ -137,7 +147,9 @@ def _dnb_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
             blocks.append(NB_BLOCK_W)
             blocks.append(NB_BLOCK_BIAS)
         for i in range(len(blocks)):  # driver-loop: over the fitted blocks (four or six)
-            views.append(_gnb_export(plan, call, blocks[i]).data)
+            var view = _gnb_export(plan, call, blocks[i])
+            views.append(view.data)
+            held.append(view.rows > 0)
     except error:
         var free = MemberCall(plan.route, state)
         member_free(plan, free)
@@ -149,18 +161,36 @@ def _dnb_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
     # The array context the old door's ClsProg.get published through (mojolearn Arrays).
     var oc = py_item(context, nk[].k_output_context)
     var keys = List[Int](capacity=12)
-    var log_prob = member_view_array(owner, views[0], K, d, "<f4", oc)
-    var log_prior = member_view_array(owner, views[1], K, 0, "<f4", oc)
-    var feature_count = member_view_array(owner, views[2], K, d, "<f4", oc)
-    var class_count = member_view_array(owner, views[3], K, 0, "<f4", oc)
-    py_setitem(fields, nk[].k_feature_log_prob_, log_prob)
-    py_setitem(fields, nk[].k_class_log_prior_, log_prior)
-    py_setitem(fields, nk[].k_nb_feature_count_, feature_count)
-    py_setitem(fields, nk[].k_gnb_class_count_, class_count)
-    member_held_key(keys, log_prob, views[0])
-    member_held_key(keys, log_prior, views[1])
-    member_held_key(keys, feature_count, views[2])
-    member_held_key(keys, class_count, views[3])
+    # Each held block re-pointed to its view, in the old order; a block the state does not hold keeps its field as
+    # the model has it, keyed as the lookup keys it (`nb_field_key`), never a view.
+    var log_prob = member_view_array(owner, views[0], K, d, "<f4", oc) if held[0] else PythonObject(None)
+    var log_prior = member_view_array(owner, views[1], K, 0, "<f4", oc) if held[1] else PythonObject(None)
+    var feature_count = member_view_array(owner, views[2], K, d, "<f4", oc) if held[2] else PythonObject(None)
+    var class_count = member_view_array(owner, views[3], K, 0, "<f4", oc) if held[3] else PythonObject(None)
+    if held[0]:
+        py_setitem(fields, nk[].k_feature_log_prob_, log_prob)
+    if held[1]:
+        py_setitem(fields, nk[].k_class_log_prior_, log_prior)
+    if held[2]:
+        py_setitem(fields, nk[].k_nb_feature_count_, feature_count)
+    if held[3]:
+        py_setitem(fields, nk[].k_gnb_class_count_, class_count)
+    if held[0]:
+        member_held_key(keys, log_prob, views[0])
+    else:
+        nb_field_key(keys, fields, nk[].k_feature_log_prob_)
+    if held[1]:
+        member_held_key(keys, log_prior, views[1])
+    else:
+        nb_field_key(keys, fields, nk[].k_class_log_prior_)
+    if held[2]:
+        member_held_key(keys, feature_count, views[2])
+    else:
+        nb_field_key(keys, fields, nk[].k_nb_feature_count_)
+    if held[3]:
+        member_held_key(keys, class_count, views[3])
+    else:
+        nb_field_key(keys, fields, nk[].k_gnb_class_count_)
     if kind == NB_KIND_BERNOULLI:
         var w = member_view_array(owner, views[4], K, d, "<f4", oc)
         var bias = member_view_array(owner, views[5], K, 0, "<f4", oc)
@@ -186,7 +216,8 @@ def _dnb_hold(model: PythonObject, fields: PythonObject, kind: Int, mode: Python
         return held^
     var route_pins = PythonObject(None)
     var plan = _gnb_plan(model, mode, context, _dnb_import_words(kind, key), route_pins, kind)
-    var state = naive_bayes_member_state(model, fields, context, PythonObject(None), plan)
+    # The scoring state (wave 6 lane ANB): the blocks the old scoring read, the rest when held.
+    var state = naive_bayes_query_state(model, fields, context, plan)
     var owner = _dnb_pack_views(model, py_fields(model), context, plan, state, route_pins, mode, kind, False)
     held.plan = plan^
     held.state = state

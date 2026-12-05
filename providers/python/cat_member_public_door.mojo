@@ -59,7 +59,7 @@ from providers.python.gnb_member_public_door import (
 )
 from providers.python.dnb_member_public_door import _dnb_import_words
 from providers.python.member_naive_bayes_boundary_door import (
-    naive_bayes_discrete_words, naive_bayes_member_state, _cat_blocks,
+    naive_bayes_discrete_words, naive_bayes_member_state, naive_bayes_query_state, _cat_blocks,
 )
 
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -91,6 +91,9 @@ struct _CatOut(Movable):
     var cmax: Int
     var ncat: List[Int]
     var views: List[Int]
+    # Whether the state holds each of the four blocks (a query import's scoring state may not hold `_cc` or
+    # class_count_: its export answers zero rows, wave 6 lane ANB, NB_IMPORT_SCORED). A fit's state holds all four.
+    var held: List[Bool]
 
     def __init__(out self):
         self.d = 0
@@ -98,6 +101,7 @@ struct _CatOut(Movable):
         self.cmax = 0
         self.ncat = List[Int]()
         self.views = List[Int]()
+        self.held = List[Bool]()
 
 
 def _cat_out(plan: MemberPlan, state: Int, counts: Bool) raises -> _CatOut:
@@ -112,8 +116,11 @@ def _cat_out(plan: MemberPlan, state: Int, counts: Bool) raises -> _CatOut:
     out.cmax = Int(head[2])
     var blocks: List[Int] = [NB_BLOCK_LOG_PROB, NB_BLOCK_LOG_PRIOR, NB_BLOCK_FEATURE_COUNT, NB_BLOCK_CLASS_COUNT]
     out.views = List[Int](capacity=4)
+    out.held = List[Bool](capacity=4)
     for i in range(len(blocks)):  # driver-loop: over the four fitted blocks
-        out.views.append(_gnb_export(plan, call, blocks[i]).data)
+        var view = _gnb_export(plan, call, blocks[i])
+        out.views.append(view.data)
+        out.held.append(view.rows > 0)
     if counts:
         var categories = _gnb_export(plan, call, NB_BLOCK_CATEGORIES)
         var words = _F64P(unsafe_from_address=categories.data)
@@ -134,7 +141,9 @@ def _cat_set(fields: PythonObject, owner: PythonObject, out: _CatOut, mode: Pyth
     # The array context the old door's ClsProg.get published through (mojolearn Arrays).
     var oc = py_item(context, nk[].k_output_context)
     var words = out.d * out.K * out.cmax
-    if tables:
+    # A block the state does not hold (`out.held`, a query import's scoring state) is never re-pointed: its field
+    # stays as the model has it, and `_cat_field_keys` keys it as it is.
+    if tables and out.held[2]:
         py_setitem(fields, nk[].k_nb__cc, member_view_array(owner, out.views[2], words, 0, "<f4", oc))
     if publish:
         py_setitem(fields, nk[].k_nb_category_count_,
@@ -154,7 +163,8 @@ def _cat_set(fields: PythonObject, owner: PythonObject, out: _CatOut, mode: Pyth
                    _cat_blocks(MemberMatrix(out.views[0], out.d * out.K, out.cmax), out.d, out.K, out.cmax,
                                out.ncat, context))
     if classes:
-        py_setitem(fields, nk[].k_gnb_class_count_, member_view_array(owner, out.views[3], out.K, 0, "<f4", oc))
+        if out.held[3]:
+            py_setitem(fields, nk[].k_gnb_class_count_, member_view_array(owner, out.views[3], out.K, 0, "<f4", oc))
         py_setitem(fields, nk[].k_class_log_prior_, member_view_array(owner, out.views[1], out.K, 0, "<f4", oc))
     if publish:
         py_setitem(fields, nk[].k_numeric_mode_, mode)
@@ -195,7 +205,8 @@ def _cat_hold(model: PythonObject, fields: PythonObject, mode: PythonObject,
     var route_pins = PythonObject(None)
     var plan = _gnb_plan(model, mode, context, _dnb_import_words(NB_KIND_CATEGORICAL, key), route_pins,
                          NB_KIND_CATEGORICAL)
-    var state = naive_bayes_member_state(model, fields, context, PythonObject(None), plan)
+    # The scoring state (wave 6 lane ANB): the blocks the old scoring read, the rest when held.
+    var state = naive_bayes_query_state(model, fields, context, plan)
     var owner = _cat_pack_views(model, py_fields(model), context, plan, state, route_pins, mode, False)
     held.plan = plan^
     held.state = state

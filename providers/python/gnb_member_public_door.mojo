@@ -73,7 +73,9 @@ from core.naive_bayes_member import (
     NB_BLOCK_CLASS_COUNT, NB_BLOCK_CLASS_PRIOR, NB_BLOCK_RAW_VAR, NB_ROUTE_RANGES, NB_ROUTE_DEV_STORE,
     NB_ROUTE_PROBA64, NB_PARTIAL_CODES, NB_FIT_ROWS_TAKEN, NB_QUERY_LOG_PROBA, NB_QUERY_JOINT, nb_route_gathers,
 )
-from providers.python.member_naive_bayes_boundary_door import naive_bayes_member_route, naive_bayes_member_state
+from providers.python.member_naive_bayes_boundary_door import (
+    naive_bayes_member_route, naive_bayes_member_state, naive_bayes_query_state,
+)
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -285,6 +287,10 @@ def _gnb_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
     holds it. Returns the owner."""
     var nk = prep_keys()
     var views = List[Int](capacity=6)
+    # Whether the state holds each block (a query import's scoring state may not hold class_count_,
+    # class_prior_ or _raw_var: its export answers zero rows, wave 6 lane ANB, NB_IMPORT_SCORED). A fit's state
+    # holds all six.
+    var held = List[Bool](capacity=6)
     var d = 0
     var K = 0
     var epsilon = 0.0
@@ -297,7 +303,9 @@ def _gnb_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
         var blocks: List[Int] = [NB_BLOCK_THETA, NB_BLOCK_VAR, NB_BLOCK_CONST, NB_BLOCK_CLASS_COUNT,
                                  NB_BLOCK_CLASS_PRIOR, NB_BLOCK_RAW_VAR]
         for i in range(len(blocks)):  # driver-loop: over the six fitted blocks
-            views.append(_gnb_export(plan, call, blocks[i]).data)
+            var view = _gnb_export(plan, call, blocks[i])
+            views.append(view.data)
+            held.append(view.rows > 0)
     except error:
         var free = MemberCall(plan.route, state)
         member_free(plan, free)
@@ -313,25 +321,41 @@ def _gnb_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
     var oc = py_item(context, nk[].k_output_context)
     var theta = member_view_array(owner, views[0], K, d, "<f4", oc)
     var var_ = member_view_array(owner, views[1], K, d, "<f4", oc)
-    var count = member_view_array(owner, views[3], K, 0, "<f4", oc)
-    var prior = member_view_array(owner, views[4], K, 0, "<f4", oc)
+    var count = PythonObject(None)
+    var prior = PythonObject(None)
     py_setitem(fields, nk[].k_gnb_theta_, theta)
     py_setitem(fields, nk[].k_gnb_var_, var_)
-    py_setitem(fields, nk[].k_gnb_class_count_, count)
-    py_setitem(fields, nk[].k_gnb_class_prior_, prior)
+    if held[3]:
+        count = member_view_array(owner, views[3], K, 0, "<f4", oc)
+        py_setitem(fields, nk[].k_gnb_class_count_, count)
+    if held[4]:
+        prior = member_view_array(owner, views[4], K, 0, "<f4", oc)
+        py_setitem(fields, nk[].k_gnb_class_prior_, prior)
     if publish:
         py_setitem(fields, nk[].k_gnb_epsilon_, PythonObject(epsilon))
     var constant = member_view_array(owner, views[2], K, 0, "<f4", oc)
-    var raw_var = member_view_array(owner, views[5], K, d, "<f4", oc)
+    var raw_var = PythonObject(None)
     py_setitem(fields, nk[].k_gnb__const, constant)
-    py_setitem(fields, nk[].k_gnb__raw_var, raw_var)
+    if held[5]:
+        raw_var = member_view_array(owner, views[5], K, d, "<f4", oc)
+        py_setitem(fields, nk[].k_gnb__raw_var, raw_var)
     var keys = List[Int](capacity=12)
     member_held_key(keys, theta, views[0])
     member_held_key(keys, var_, views[1])
     member_held_key(keys, constant, views[2])
-    member_held_key(keys, count, views[3])
-    member_held_key(keys, prior, views[4])
-    member_held_key(keys, raw_var, views[5])
+    # A block the state does not hold: its field as the model has it (the lookup's own key of it), never a view.
+    if held[3]:
+        member_held_key(keys, count, views[3])
+    else:
+        nb_field_key(keys, fields, nk[].k_gnb_class_count_)
+    if held[4]:
+        member_held_key(keys, prior, views[4])
+    else:
+        nb_field_key(keys, fields, nk[].k_gnb_class_prior_)
+    if held[5]:
+        member_held_key(keys, raw_var, views[5])
+    else:
+        nb_field_key(keys, fields, nk[].k_gnb__raw_var)
     member_held_view_identify(owner, keys, List[Int]())
     if publish:
         py_setitem(fields, nk[].k_numeric_mode_, mode)
@@ -359,7 +383,8 @@ def _gnb_hold(model: PythonObject, fields: PythonObject, mode: PythonObject,
         return held^
     var route_pins = PythonObject(None)
     var plan = _gnb_plan(model, mode, context, _gnb_import_words(), route_pins)
-    var state = naive_bayes_member_state(model, fields, context, PythonObject(None), plan)
+    # The scoring state (wave 6 lane ANB): the blocks the old scoring read, the rest when held.
+    var state = naive_bayes_query_state(model, fields, context, plan)
     var owner = _gnb_pack_views(model, py_fields(model), context, plan, state, route_pins, mode, False)
     held.plan = plan^
     held.state = state
