@@ -10,13 +10,13 @@ from where (every route the door's runner had, in the member form the prep membe
     input record, `xprep_execute` with the GIL released, `xprep_release`) is the prep member's typed form
     `_execute_at` (core/prep_x_record.mojo: the same transport call and cleanup over the route's x_prep entry),
     called here unchanged; the caller of the META FIT has released the GIL (THE GIL RULE);
-  * owner 0, the operation's X: the door's rules for X (a resident slot in the thread's scope, a DeviceRows
-    fold taken on the device out of the resident or put base, else the fold gathered on the host, else X
-    copied into the arena or put directly when large) are the prep member's `_x_record` rules over the call's
-    X / row index / scope / pin (THE PIN RULE: a cache that keeps `pin` writes `pin_kept`, `pin_kept()`); the
-    fold's row numbers are checked, widened or gathered ONCE per operation (`held`), as the door's
-    `xprep_values` admitted X once, not once per program;
-  * owner k >= 1: the native buffer at `seconds[k - 1]`; -1: the program's own words;
+  * owner 0, the operation's X: THE DOOR'S RULES line for line (`_x_input`, with the door's file:line; lane
+    ENS2 replaced the prep member's `_x_record` rules used before, which differ in three edge cases): a
+    resident slot in the thread's scope, a DeviceRows fold taken on the device out of the resident or put
+    base, else X copied into the arena or put directly when large, over the call's X / row index / scope /
+    pin (THE PIN RULE: a cache that keeps `pin` writes `pin_kept`, `pin_kept()`);
+  * owner k >= 1: the native buffer at `seconds[k - 1]`, put on the device directly when as large as a
+    caller put and not in-out (the door's XPREP_OWNER_NATIVE rule); -1: the program's own words;
   * the arena and output store of each run: the door allocated them as Python storage (`xprep_storage`:
     a mapped anonymous block when large, else zeroed words) and kept them in `held` until `release`; here
     they are libc `calloc` words (fresh zero pages mapped on first touch, as `HostZeroArena` and the door's
@@ -31,7 +31,7 @@ what the one before wrote, x_prep/iterimp_run.mojo module note); per program: th
 Python storage objects and records; per member call: the same `member_call`.
 """
 from std.ffi import external_call, c_size_t
-from core.member_abi import MemberPlan, MemberCall, member_call
+from core.member_abi import MemberPlan, MemberCall, member_call, MEMBER_I64
 from bindings.prep_encode_prog_run import EncProgram
 from bindings.x_prep_native_owner_run import XprepRunInput
 from core.prep_x_record import (
@@ -87,55 +87,80 @@ struct IterImpNativeRunner(IterImpRunner, Movable):
     def _call_ptr(mut self) -> _RunnerCall:
         return _RunnerCall(unsafe_from_address=Int(UnsafePointer(to=self.call)))
 
-    def _x_input(mut self, offset: Int, words: Int, in_out: Bool) raises -> XprepRunInput:
-        """X as the program's input record at `offset` (`words`: the rows the operation reads times X's
-        width): core/prep_x_record.mojo `_x_record`'s rules and order, the fold's rows checked, widened or
-        gathered once per operation (`held`, `fold_indices`)."""
+    def _x_input(mut self, offset: Int, words: Int, in_out: Bool, ranges: Bool) raises -> XprepRunInput:
+        """X (owner 0) as the program's input record at `offset` (`words`: the rows the operation reads times
+        X's width), by THE DOOR'S RULES, line for line (lane ENS2 audit of step 1: the prep member's
+        `_x_record` rules it used before differ from the door's in three cases: an X put without the range
+        runner, an in-out X put, and a range runner with no output or scratch entry):
+        bindings/x_prep_native_owner_door.mojo `xprep_run_records` :345-384 (at ececfa32c1). With `ranges` (the
+        program's range runner, :308) and X not in-out (:361): a resident copy in the caller's scope (:362-374:
+        `xprep_resident` needs the image's put, :195-198; the floor applies to a whole X, not to a fold's
+        base, :165-168; here `_resident_of` over `call.scope` / `call.pin`, THE PIN RULE), else the direct
+        put of a fold's base or of a whole X of at least `_PUT_WORDS` (:375-377); a fold (`call.row_index`,
+        the door's record kind 1, bindings/x_prep_native_owner_door.mojo `xprep_values` :124-134: its int64
+        row numbers) is taken on the device out of that copy (:378-381). Otherwise X is copied into the arena
+        (:382-384). The fold's rows are the caller's int64 words as the door handed them (no host pass);
+        an int32 index (never handed by the adapter) is widened once per operation (`_fold_rows`)."""
         var c = self._call_ptr()
         var flags = self.call.route.flags
-        var device = ((flags & PREP_ROUTE_DEV_PUT) != 0 and (flags & PREP_ROUTE_RANGES) != 0
-                      and (flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0 and not in_out)
+        var dev_put = (flags & PREP_ROUTE_DEV_PUT) != 0
         var d = self.call.x.cols
+        var rows = self.call.row_index.rows > 0
         var base_words = self.call.x.rows * d
-        if self.call.row_index.rows > 0:
-            var n = self.call.row_index.rows
-            if device and (flags & PREP_ROUTE_TAKE_ROWS) != 0:
-                if not self.folded or self.fold_indices == 0:
-                    self.fold_indices = _fold_rows(c, self.held, False)
+        var source = -1
+        var put = False
+        var put_words = 0
+        var indices = 0
+        var n_rows = 0
+        var cols = 0
+        if ranges and not in_out:
+            var extent = base_words if rows else words
+            source = _resident_of(c, self.call.x.data, extent, rows, False) if dev_put else -1
+            if source < 0 and dev_put and (rows or words >= _PUT_WORDS):
+                put = True
+                put_words = extent
+            if rows:
+                if not self.folded:
+                    self.fold_indices = (self.call.row_index.data if self.call.row_index.dtype == MEMBER_I64
+                                         else _fold_rows(c, self.held, False))
                     self.folded = True
-                # X's resident copy (`_resident_of` over `call.x` and `call.pin`: the old `_resident(c, words,
-                # rows)`, lane pyout-w6-L6e).
-                var source = _resident_of(c, self.call.x.data, base_words, True, False)
-                return XprepRunInput(offset, words, self.call.x.data, source, source < 0, base_words, True,
-                                     self.fold_indices, n, d)
-            if len(self.held.gathered) == 0:
-                _ = _fold_rows(c, self.held, True)
-            var put_rows = (flags & PREP_ROUTE_DEV_PUT) != 0 and words >= _PUT_WORDS
-            return XprepRunInput(offset, words, Int(self.held.gathered.unsafe_ptr()), -1, put_rows, words, False, 0,
-                                 0, 0)
-        if device:
-            var source = _resident_of(c, self.call.x.data, base_words, False, False)
-            if source >= 0:
-                return XprepRunInput(offset, words, 0, source, False, 0, False, 0, 0, 0)
-        var put = (flags & PREP_ROUTE_DEV_PUT) != 0 and words >= _PUT_WORDS
-        return XprepRunInput(offset, words, self.call.x.data, -1, put, words, False, 0, 0, 0)
+                indices = self.fold_indices
+                n_rows = self.call.row_index.rows
+                cols = d
+        var address = 0
+        if put or (source < 0 and not rows):
+            address = self.call.x.data
+        return XprepRunInput(offset, words, address, source, put, put_words, rows, indices, n_rows, cols)
 
     def run(mut self, mut prog: EncProgram, seconds: List[Int]) raises -> Int:
         prog.check_bound()
+        # The program's range runner (bindings/x_prep_native_owner_door.mojo `xprep_run_records` :307-308: the
+        # route words the door read from the image's entries, here `call.route.flags`).
+        var flags = self.call.route.flags
+        var has_out_or_scratch = (flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0
+        var ranges = (prog.scratch_size == 0 or has_out_or_scratch) and (flags & PREP_ROUTE_RANGES) != 0
+        var dev_put = (flags & PREP_ROUTE_DEV_PUT) != 0
         var inputs = List[XprepRunInput](capacity=len(prog.inputs))
         for i in range(len(prog.inputs)):  # driver-loop: over the program's input records
             var record = prog.inputs[i]
+            var in_out = False
+            for j in range(len(prog.inout_ranges) // 2):  # driver-loop: over the program's in-out input ranges
+                if (prog.inout_ranges[2 * j] == record.offset
+                        and prog.inout_ranges[2 * j + 1] == record.offset + record.words):
+                    in_out = True
             if record.owner == 0:
-                # X: never resident or device-gathered for an input a stage rewrites (the door's rule).
-                var in_out = False
-                for j in range(len(prog.inout_ranges) // 2):  # driver-loop: over the program's in-out input ranges
-                    if (prog.inout_ranges[2 * j] == record.offset
-                            and prog.inout_ranges[2 * j + 1] == record.offset + record.words):
-                        in_out = True
-                inputs.append(self._x_input(record.offset, record.words, in_out))
+                inputs.append(self._x_input(record.offset, record.words, in_out, ranges))
+            elif record.owner < 0:
+                # the program's own words: copied into the arena (`xprep_run_records` :332-343, owner -1)
+                inputs.append(XprepRunInput(record.offset, record.words, record.address, -1, False, 0, False, 0, 0,
+                                            0))
             else:
-                var address = record.address if record.owner < 0 else seconds[record.owner - 1]
-                inputs.append(XprepRunInput(record.offset, record.words, address, -1, False, 0, False, 0, 0, 0))
+                # a RUN-held native buffer (the door's XPREP_OWNER_NATIVE record, its runner :286-287): as large
+                # as a direct caller put, and not in-out, it goes on the device the same way (`xprep_run_records`
+                # :336-343, the measured direct put: TOMBSTONE MOJOLEARN_XPREP_FAST_DIRECT_OFF there)
+                var native_put = ranges and dev_put and record.words >= _PUT_WORDS and not in_out
+                inputs.append(XprepRunInput(record.offset, record.words, seconds[record.owner - 1], -1, native_put,
+                                            record.words if native_put else 0, False, 0, 0, 0))
         var words = _enc_arena_words(prog, self.call.route.flags)
         var arena = iterimp_words(words)
         var store = 0
