@@ -128,6 +128,7 @@ from bindings.member_view_array_pack import member_view_native_array
 from bindings.member_scope_door import member_pin_take, member_pin_return
 from bindings.x_prep_native_owner_door import _scope_word
 from bindings.classical_arrays_door import classical_wrap_array
+from bindings.native_array_storage_door import native_array_unfilled
 from providers.python.member_prep_route_unpack import prep_route_admit
 
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -474,7 +475,12 @@ def _taken(ran: MetaIterImpOut, offset: Int, rows: Int, cols: Int, mut kept: Pyt
             kept = PythonObject(alloc=MemberHeldOwner(plan.copy(), result_call.state, plan_key, context, plan_key,
                                                       List[Int](), List[Float64]()))
         return member_view_native_array(kept, address, rows, cols, "<f4", output_context)
-    var copied = classical_typed(shape, "<f4", output_context)
+    # The door's copy (`xprep_take` :101-107: an array.array slice, or `frombytes` of a mapped storage, wrapped by
+    # `classical_wrap_array`): a mojolearn Array owning a new array.array of the result's words, whatever the
+    # output context (audit lane AIMP: lane ENS2's `classical_typed` returned a NumPy ndarray when NumPy is
+    # connected, where the door returned a mojolearn Array). One copy, no fill pass (`native_array_unfilled`).
+    var store = native_array_unfilled(String("f"), count)
+    var copied = classical_wrap_array(store, shape, "<f4", "C", output_context)
     unsafe_memcpy(dest=F32P(unsafe_from_address=Int(py=classical_address(copied))),
                   src=F32P(unsafe_from_address=address), count=count)
     _ = copied
