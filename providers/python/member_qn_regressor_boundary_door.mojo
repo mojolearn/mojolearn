@@ -50,6 +50,7 @@ from core.member_abi import (
 )
 from core.member_families import MEMBER_FAMILY_LOGISTIC
 from core.device_route import DeviceRoute
+from bindings.member_held_owner_unpack import member_held_type_ready
 from bindings.member_held_view_door import (
     member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
     member_held_object_view,
@@ -255,7 +256,15 @@ def _qn_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
         raise error^
     var cols = width - (1 if intercept else 0)
     var words: List[Float64] = [plan.params[1]]
-    var owner = member_held_object_keep(model, plan_key, context, plan_key, plan, state, words^)
+    # THE SAFETY RULES 4 (lane R3-LIN): the keep's one raise before its owner takes the state is its type
+    # refusal; the state is still this call's then and is freed here (it leaked)
+    var owner = PythonObject(None)
+    try:
+        owner = member_held_object_keep(model, plan_key, context, plan_key, plan, state, words^)
+    except error:
+        if not member_held_type_ready():
+            member_free(plan, call)
+        raise error^
     var w = member_view_native_array(owner, w_address, width, 0, "<f4", output)
     var coef = member_view_native_array(owner, coef_address, cols, 0, "<f4", output)
     # THE OBJECT KEY (lane HK, wave 5): `_w` by its data address AND its

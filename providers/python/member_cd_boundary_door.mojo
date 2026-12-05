@@ -27,6 +27,7 @@ from bindings.admitted_input_unpack import (
 from bindings.classical_arrays_door import classical_c_order, classical_is_f32
 from bindings.classical_attributes_door import classical_getattribute
 from bindings.classical_labels_door import labels_address, labels_shape_of
+from bindings.member_held_owner_unpack import member_held_type_ready
 from bindings.member_held_view_door import (
     MemberHeldView, member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
     member_held_object_view,
@@ -259,7 +260,15 @@ def _cd_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
     # HK, wave 5): coef_ by its data address AND its identity, given once the
     # view is published.
     var words: List[Float64] = [scalars[0]]
-    var owner = member_held_object_keep(model, plan_key, context, plan_key, plan, state, words^)
+    # THE SAFETY RULES 4 (lane R3-LIN): the keep's one raise before its owner takes the state is its type
+    # refusal; the state is still this call's then and is freed here (it leaked)
+    var owner = PythonObject(None)
+    try:
+        owner = member_held_object_keep(model, plan_key, context, plan_key, plan, state, words^)
+    except error:
+        if not member_held_type_ready():
+            member_free(plan, call)
+        raise error^
     var coef = member_view_native_array(owner, coef_address, cols, 0, "<f4", context)
     var keys = List[Int](capacity=2)
     member_held_key(keys, coef, coef_address)
