@@ -63,6 +63,25 @@ def _addrs_of(views: List[TensorView], mut addrs: List[Int], mut nbytes: List[In
         nbytes.append(views[j].nbytes)
 
 
+def optimizer_microbatch_addresses(views: List[TensorView], accumulated: Bool, mut keep: List[List[Float32]],
+                                   mut addrs: List[Int], mut nbytes: List[Int]) raises:
+    """One microbatch's gradient buffers into the step request of `step_accumulated` (`addrs` / `nbytes`: the
+    request's `g_addr` / `g_bytes`): with more than one microbatch (`accumulated`) each buffer is a read-only input,
+    made contiguous (a strided one gathered in parallel into `keep`, `optimizer_contiguous_address`); a single
+    microbatch's buffers are written in place, so a read-only one is refused. Moved unchanged out of
+    bindings/optimizer_public_door.mojo `door_step` (lane typed-core-L11 wave 6, FW-OPT); the door runs it with the
+    GIL released, as before."""
+    for k in range(len(views)):  # driver-loop: over parameter buffers
+        if accumulated:
+            # read-only inputs: strided buffers are made contiguous
+            addrs.append(optimizer_contiguous_address(views[k], keep))
+        else:
+            if views[k].readonly:
+                raise Error("ValueError: mojolearn: tensor is read-only, refusing to write to it")
+            addrs.append(views[k].addr)
+        nbytes.append(views[k].nbytes)
+
+
 def optimizer_gradient_count(parameters: Int, gradients: Int, owner: String, operation: String) raises:
     if gradients != parameters:
         raise Error("ValueError: mojolearn." + owner + "." + operation + ": " + String(gradients)

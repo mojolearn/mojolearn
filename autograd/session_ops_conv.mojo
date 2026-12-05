@@ -41,6 +41,7 @@ from autograd.rankn_conv import rankn_conv1d, _rankn_conv
 from autograd.nn_conv3d import rankn_conv3d, Dhw
 from autograd.nn_conv import nn_conv_transpose1d, nn_conv_transpose2d, nn_conv_transpose3d
 from sequence.exec_trait import Exec
+from autograd.rankn import ShapeN
 
 comptime OPS_CONV1D = 130
 comptime OPS_CONV2D_ND = 131
@@ -90,6 +91,27 @@ def session_conv_word_count(code: Int) -> Int:
     if session_conv_transposed(code):
         return 4 * n + 1
     return 3 * n + 1
+
+
+def session_conv_same_padding(n: Int, what: String, weight: ShapeN, stride: List[Int],
+                              dilation: List[Int]) raises -> List[Int]:
+    """The padding words of `padding='same'` (PyTorch's): the output keeps the input's size, so every axis needs
+    stride 1 and an even dilation * (kernel_size - 1), half of it on each end; refused in PyTorch's terms otherwise.
+    `weight` is the convolution's weight shape (its last n extents are the kernel). Moved unchanged out of the ops
+    door (providers/python/autograd_ops_frontend_pyapi_door.mojo `_conv_padding`, lane typed-core-L11 wave 6,
+    FW-OPT), which reads the word and the integer arguments."""
+    if weight.ndim != n + 2:
+        raise Error("ValueError: " + what + ": the weight must be a rank-" + String(n + 2) + " tensor")
+    var pads = List[Int](capacity=n)
+    for k in range(n):  # small-loop(n: at most three spatial axes)
+        if stride[k] != 1:
+            raise Error("ValueError: " + what + ": padding='same' needs stride 1 on every axis")
+        var total = dilation[k] * (weight.d[weight.ndim - n + k] - 1)
+        if total % 2 != 0:
+            raise Error("ValueError: " + what + ": padding='same' needs dilation * (kernel_size - 1) even on"
+                        + " every axis (it pads both ends alike); pad the input with Session.pad first")
+        pads.append(total // 2)
+    return pads^
 
 
 def _bias[E: Exec](mut tape: Tape, mut ex: E, x: List[Tensor], oc: Int, what: String) raises -> Optional[Tensor]:
