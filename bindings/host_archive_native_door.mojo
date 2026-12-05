@@ -449,7 +449,7 @@ def host_archive_sorted(table: PythonObject) raises -> String:
 def host_archive_table(table: PythonObject, mut names: List[String], mut codes: List[Int]) raises:
     """UNPACK of a connected name -> code lookup table (a small dict fixed at
     import) into the reader's typed lists, in the dict's order."""
-    var keys = py_call(native_loaded_module("builtins").list, table)
+    var keys = py_call(builtin_types()[].t_list, table)
     for i in range(len(keys)):  # driver-loop: a fixed lookup table's few entries
         names.append(String(py=keys[i]))
         codes.append(Int(py=py_item(table, keys[i])))
