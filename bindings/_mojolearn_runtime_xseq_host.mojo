@@ -17,6 +17,7 @@ from bindings.xseq_native_pack import xseq_c
 from bindings.xcnn_native_pack import xcnn_c
 from bindings.xcnn_sage_saved_owner_pack import register_sage_saved_owner
 from bindings.xcnn_graph_store_owner_pack import register_graph_store_owner
+from bindings.xcnn_resident_owner_pack import register_xcnn_resident_owner
 from providers.python.batch_source_pyapi_door import BatchSourceOwner, BS_DOOR_RECURRENT
 from autograd.session_lifetime import SESSION_MODE
 
@@ -35,6 +36,9 @@ def build__mojolearn_runtime_xseq_host() -> PythonObject:
         # GCNConv / SAGEConv's cached graph buffers (bindings/xcnn_graph_store_owner_pack.mojo): the same door, so
         # the same image registers the owner its views pin (once per process).
         register_graph_store_owner(module)
+        # the CNN layers' resident tables (bindings/xcnn_resident_owner_pack.mojo, lane XCS wave 7): the same door
+        # allocates them, so the same image registers the owner type (once per process)
+        register_xcnn_resident_owner(module)
         # the recurrent estimators' fit(source=) keeps its opened source on the handle (lane w3i11-source-keep;
         # bindings/xseq_neural_native_door.mojo _rnn_fit_source): this image's own owner type
         _ = module.add_type[BatchSourceOwner[False, SESSION_MODE, BS_DOOR_RECURRENT]]("_BatchSourceOwner")

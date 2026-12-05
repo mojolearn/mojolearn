@@ -47,6 +47,8 @@ from x_cnn.door_run import (
     xcnn_run_copy_f32,
 )
 from bindings.xcnn_keys_unpack import xcnn_keys
+from bindings.xcnn_resident_owner_pack import XcnnResidentOwner, xcnn_resident_is, xcnn_resident_new
+from x_cnn.resident_table import XcnnResidentTable, XR_IDX_LIVE, XR_MASK_LIVE
 from core.device_route import DEVICE_INSTALL, device_route_plan, device_route_admit, device_cpu_absent
 from providers.python.device_route_boundary_door import (
     DeviceRouteOwner, device_route_held, device_route_keep, device_request, device_admit_class, device_route_clear, device_unpack,
@@ -1444,13 +1446,20 @@ def _xcnn_settle_old_dev(fields: PythonObject, dev: PythonObject, context: Pytho
         py_setitem(fields, names[i], PythonObject(None))
         if weight:
             py_setitem(fields, nk[].k__gw_1d, PythonObject(False))
-    var mask = py_get(fields, nk[].k__mask_dev)
+    # lane XCS: a native owner says "the mask is resident" by its bit (was the `_mask_dev` handle field)
+    var native = xcnn_resident_is(dev)
+    var mask = PythonObject(None)
+    if native:
+        if xcnn_res_bit(dev, XR_MASK_LIVE):
+            mask = PythonObject(xcnn_res_handle(dev, "mask"))
+    else:
+        mask = py_get(fields, nk[].k__mask_dev)
     if mask is not None and py_get(fields, nk[].k__mask_host) is None and py_get(fields, nk[].k__mask_shape) is not None:
         var mshape = List[Int]()
         var words = py_item(fields, nk[].k__mask_shape)
         for i in range(len(words)):  # small-loop(mask shape words)
             mshape.append(Int(py=words[i]))
-        var host = xcnn_download(dev, PythonObject(Int(py=mask)), xcnn_size(mshape), context)
+        var host = xcnn_res_download(dev, Int(py=mask), xcnn_size(mshape), context) if native else xcnn_download(dev, PythonObject(Int(py=mask)), xcnn_size(mshape), context)
         py_setitem(fields, nk[].k__mask_host, xcnn_reshape(host, mshape, context))
     for name in ["_idx_dev", "_mask_dev", "_chain", "_gdev_for", "_gdev_g"]:  # small-loop(fields naming old handles)
         if py_contains(fields, PythonObject(name)):
@@ -1581,6 +1590,142 @@ def xcnn_download(dev: PythonObject, h: PythonObject, count: Int, context: Pytho
         var owner = xcnn_module_entries(py_item(xcnn_dev_fields(dev, context), nk[].k_b), context)
         var xco = xcnn_ref(owner)
         _ = xcnn_call(xco, XC_RES_DOWNLOAD, [xcnn_word(h), xcnn_ptr(out)], [count])
+        _ = out  # keep the Python object alive through the native call above
+    return out
+
+
+# ---------------------------------------------------------------- the layer's resident table, native (lane XCS)
+# Lane XCS (wave 7): a layer type moved off the Python `_Dev` keeps its resident arrays and device-state bits in a
+# Python-free record (x_cnn/resident_table.mojo) held by a native owner in the same `_dev` field
+# (bindings/xcnn_resident_owner_pack.mojo). Finding it: the one held-name read of `_dev` the old `_xcnn_dev_admitted`
+# made, one registered-type compare and one word compare (the module identity `_Dev.b is entries["module"]`
+# compared); the old path also admitted the `_Dev`'s instance dictionary, searched the connected modules for its
+# binding, tested its handle dict and its key watcher on every read. The table lookup is a native scan of a few
+# short names where the old one built a fresh Python str and probed the dict. The allocation, free and upload calls,
+# their order and their GIL windows are the old helpers' (`xcnn_call`, one window each).
+
+
+def xcnn_res_peek(fields: PythonObject) raises -> PythonObject:
+    """The layer's native resident owner (`_dev`) whatever its binding, or None (a field the old code cleared
+    without looking at the binding clears the bit of the owner the layer holds; no owner, no bit)."""
+    var dev = xcnn_get(fields, XK_DEV)
+    if dev is None or not xcnn_resident_is(dev):
+        return PythonObject(None)
+    return dev
+
+
+def xcnn_res_on(owner: PythonObject, entries: PythonObject) raises -> Bool:
+    """`owner.b is entries["module"]`: the owner's arrays live on this binding."""
+    var module_word = Int(xcnn_item(entries, XK_MODULE)._obj_ptr)
+    return owner.unchecked_downcast_value_ptr[XcnnResidentOwner]()[].table.module_word == module_word
+
+
+def xcnn_res_bit(owner: PythonObject, bit: Int) raises -> Bool:
+    """A device-state bit of the owner (x_cnn/resident_table.mojo `XR_*`); False for None."""
+    if owner is None:
+        return False
+    return owner.unchecked_downcast_value_ptr[XcnnResidentOwner]()[].table.has(bit)
+
+
+def xcnn_res_mark(owner: PythonObject, bit: Int, on: Bool) raises:
+    """Write a device-state bit (where the old code wrote the Python field); nothing for None."""
+    if owner is None:
+        return
+    owner.unchecked_downcast_value_ptr[XcnnResidentOwner]()[].table.mark(bit, on)
+
+
+def _xcnn_res_free(owner: PythonObject) raises:
+    """`_Dev.free()` of a native owner: the table emptied, then every handle released (one window each)."""
+    var t = owner.unchecked_downcast_value_ptr[XcnnResidentOwner]()
+    var entry = t[].table.entry
+    var handles = t[].table.take_all()
+    _ = owner
+    for i in range(len(handles)):  # driver-loop: over the layer's resident array table
+        _ = xcnn_call(entry, XC_RES_FREE, [handles[i]], List[Int]())
+
+
+def _xcnn_dev_free(dev: PythonObject, context: PythonObject) raises:
+    """`_Dev.free()` of an old-form owner (the loop `_xcnn_dev_admitted` ran)."""
+    var nk = xcnn_keys()
+    var b = xcnn_builtins()
+    var old = xcnn_dev_fields(dev, context)
+    var old_table = py_item(old, nk[].k_h)
+    var owner = xcnn_module_entries(py_item(old, nk[].k_b), context)
+    var xco = xcnn_ref(owner)
+    var handles = py_call(b.list, py_call(py_call(b.getattr, old_table, "values")))
+    py_setitem(old, nk[].k_h, Python.dict())
+    for i in range(len(handles)):  # driver-loop: over the layer's resident array table
+        _ = xcnn_call(xco, XC_RES_FREE, [xcnn_word(handles[i][0])], List[Int]())
+
+
+def xcnn_res(fields: PythonObject, entries: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`_dev_of(layer, b)` for a layer type on the native table: the layer's owner on this binding, or a new one
+    after the old one's fields were settled and its arrays freed (the order of `_xcnn_dev_admitted`)."""
+    var dev = xcnn_get(fields, XK_DEV)
+    var module_word = Int(xcnn_item(entries, XK_MODULE)._obj_ptr)
+    if dev is not None:
+        if xcnn_resident_is(dev):
+            if dev.unchecked_downcast_value_ptr[XcnnResidentOwner]()[].table.module_word == module_word:
+                return dev
+            _xcnn_settle_old_dev(fields, dev, context)
+            _xcnn_res_free(dev)
+        else:
+            # anything else is admitted (or refused, with its old words) as `_xcnn_dev_admitted` admitted it
+            _ = xcnn_dev_fields(dev, context)
+            _xcnn_settle_old_dev(fields, dev, context)
+            _xcnn_dev_free(dev, context)
+    var made = xcnn_resident_new(XcnnResidentTable(xcnn_ref(entries), module_word))
+    xcnn_put(fields, XK_DEV, made)
+    return made
+
+
+def xcnn_res_get(fields: PythonObject, entries: PythonObject, name: String, count: Int,
+                 context: PythonObject) raises -> PythonObject:
+    """`xcnn_dev_get_f` on the native table: the layer's resident array `name` of `count` words (at least one),
+    reallocated only when its size changes (the old one freed first, then the new one allocated, each its own GIL
+    window, as before)."""
+    var n = max(count, 1)
+    var owner = xcnn_res(fields, entries, context)
+    var t = owner.unchecked_downcast_value_ptr[XcnnResidentOwner]()
+    var at = t[].table.find(name)
+    if at >= 0 and t[].table.words[at] == n:
+        var hit = t[].table.handles[at]
+        _ = owner
+        return PythonObject(hit)
+    var xc = xcnn_ref(entries)
+    if at >= 0:
+        var old = t[].table.handles[at]
+        _ = xcnn_call(xc, XC_RES_FREE, [old], List[Int]())
+        t[].table.remove(at)
+    var handle = xcnn_call(xc, XC_RES_ALLOC, List[Int](), [n])
+    t[].table.add(name, handle, n)
+    _ = owner   # the record the pointer above reads stays alive through every call above
+    return PythonObject(handle)
+
+
+def xcnn_res_upload(fields: PythonObject, entries: PythonObject, name: String, array: PythonObject,
+                    context: PythonObject) raises -> PythonObject:
+    """`xcnn_dev_upload` on the native table: resident array `name` holding the 4-byte words of host array `array`."""
+    var size = Int(py=array.size)
+    var h = xcnn_res_get(fields, entries, name, size, context)
+    var xc = xcnn_ref(entries)
+    _ = xcnn_call(xc, XC_RES_UPLOAD, [xcnn_word(h), xcnn_ptr(array)], [size])
+    _ = array  # keep the Python object alive through the native call above
+    return h
+
+
+def xcnn_res_handle(owner: PythonObject, name: String) raises -> Int:
+    """`dev.h[name][0]` of a native owner, or 0 when it holds no such array."""
+    return owner.unchecked_downcast_value_ptr[XcnnResidentOwner]()[].table.handle(name)
+
+
+def xcnn_res_download(owner: PythonObject, h: Int, count: Int, context: PythonObject) raises -> PythonObject:
+    """`xcnn_download` from a native owner: `count` words of its handle `h` into a new host float32 array, through
+    the owner's own binding (the entry the old helper found from `dev.b`)."""
+    var out = xcnn_host_f32([count], context)
+    if count:
+        var entry = owner.unchecked_downcast_value_ptr[XcnnResidentOwner]()[].table.entry
+        _ = xcnn_call(entry, XC_RES_DOWNLOAD, [h, xcnn_ptr(out)], [count])
         _ = out  # keep the Python object alive through the native call above
     return out
 

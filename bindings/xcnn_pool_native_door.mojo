@@ -10,9 +10,11 @@ array runs the host entry (or, on a mixed binding, the `_m` entry with the
 winners or mask kept resident), a resident `DeviceTensor` runs the `_m`
 entry with its residency bits, and a tensor of another binding is read back
 and wrapped. The same entries, argument words and residency bits, so no bit
-moves. The layer state the Python `backward` methods read (`_xshape`,
-`_idx_dev`, `_idx_shape`, `_mask_dev`, `_layer`, `_dev`) is written under
-the same names.
+moves. The layer state the backward reads (`_xshape`, `_idx_shape`,
+`_mask_shape`, `_layer`) is written under the same names; the resident
+winners and mask are the native owner's in `_dev` (lane XCS, wave 7:
+x_cnn/resident_table.mojo, its "idx" / "mask" slots and their bits; they
+were a Python `_Dev` and the `_idx_dev` / `_mask_dev` handle fields).
 """
 from bindings.native_buffer_owner_pack import native_buffer_view
 from std.python import Python, PythonObject
@@ -26,20 +28,27 @@ from bindings.native_loaded_module_door import NativeModules
 from bindings.native_class_admission_door import class_record, class_admit
 from bindings.xcnn_common_door import (
     XCNN_F_ADAPT, XCNN_F_LAYER_IO, xcnn_builtins, xcnn_entries, xcnn_ref, xcnn_word, xcnn_ptr, xcnn_mixed, xcnn_idn,
-    xcnn_resident, xcnn_shape, xcnn_size, xcnn_tuple, xcnn_module_entries, xcnn_is_t, xcnn_on_dev, xcnn_new,
+    xcnn_resident, xcnn_shape, xcnn_size, xcnn_tuple, xcnn_is_t, xcnn_on_dev, xcnn_new,
     xcnn_out_new, xcnn_reshape_t, xcnn_wrap, xcnn_host_of, xcnn_host_f32, xcnn_host_i32, xcnn_f32, xcnn_reshape,
-    xcnn_addr, xcnn_dev_get,
+    xcnn_addr,
 )
 # fx-cnn-layers (2026-11-18): the held names, the exact-type tests and the
 # one-window output allocation of the resident pool paths.
 from bindings.xcnn_common_door import (
-    xcnn_item, xcnn_get, xcnn_put, xcnn_at, xcnn_exact, xcnn_int_pair, xcnn_dev_word, xcnn_dev_get_f,
-    xcnn_adopt, XT_TUPLE, XT_INT, XT_BOOL, XK_MODULE, XK_B, XK_NUMERIC_MODE, XK_DEV,
-    XK_XSHAPE, XK_IDX_HOST, XK_IDX_DEV, XK_IDX_SHAPE, XK_LAYER, XK_POOL_CACHE, XK_OUTPUT_SIZE, XK_KERNEL_SIZE,
+    xcnn_item, xcnn_get, xcnn_put, xcnn_at, xcnn_exact, xcnn_int_pair, xcnn_dev_word,
+    xcnn_adopt, XT_TUPLE, XT_INT, XT_BOOL, XK_NUMERIC_MODE,
+    XK_XSHAPE, XK_IDX_HOST, XK_IDX_SHAPE, XK_LAYER, XK_POOL_CACHE, XK_OUTPUT_SIZE, XK_KERNEL_SIZE,
     XK_STRIDE, XK_PADDING, XK_DILATION, XK_COUNT_INCLUDE_PAD, XK_CEIL_MODE, XK_DIVISOR,
 )
 # fx-maxpool (2026-11-19): a resident input's admission hands over its dimensions.
 from bindings.xcnn_common_door import xcnn_dev_word_shape, xcnn_device_init, xcnn_device_inherit
+# lane XCS (wave 7): the pools' resident table and their two device-state bits (the winners / the mask resident) are
+# the native owner's (x_cnn/resident_table.mojo); they were the Python `_Dev` and the `_idx_dev` / `_mask_dev` fields
+from bindings.xcnn_common_door import (
+    xcnn_res_peek, xcnn_res_on, xcnn_res_bit, xcnn_res_mark, xcnn_res_get, xcnn_res_handle, xcnn_res_download,
+)
+from x_cnn.resident_table import XR_IDX_LIVE, XR_MASK_LIVE
+from bindings.xcnn_resident_owner_pack import XcnnResidentOwner
 from x_cnn.door_run import xcnn_run_copy_f32
 from x_cnn.pool_run import (
     PoolSettings, pool_run_words, pool_run_out_words, pool_run_flat_rest, pool_run_row_dims, pool_run_check_nchw,
@@ -157,7 +166,7 @@ def xcnn_maxpool_forward(model: PythonObject, x: PythonObject, context: PythonOb
     var shape = pool_run_out_words(prm, xs)
     var out = xcnn_host_f32(shape, context)
     if xcnn_mixed(entries):
-        var h = xcnn_dev_get(model, entries, "idx", xcnn_size(shape), context)
+        var h = xcnn_res_get(fields, entries, "idx", xcnn_size(shape), context)   # `fields` is this layer's
         var key = xcnn_ref(entries)
         var addrs: List[Int] = [xcnn_ptr(a), xcnn_ptr(out), xcnn_word(h)]
         var py = Python()
@@ -167,7 +176,7 @@ def xcnn_maxpool_forward(model: PythonObject, x: PythonObject, context: PythonOb
         _ = a  # keep the Python object alive through the native call above
         _set(fields, "_xshape", xcnn_tuple(xs))
         _set(fields, "_idx_host", PythonObject(None))
-        _set(fields, "_idx_dev", h)
+        xcnn_res_mark(xcnn_res_peek(fields), XR_IDX_LIVE, True)   # was `_idx_dev = h`
         _set(fields, "_idx_shape", xcnn_tuple(shape))
         return out
     var idx = xcnn_host_i32(shape, context)
@@ -182,7 +191,7 @@ def xcnn_maxpool_forward(model: PythonObject, x: PythonObject, context: PythonOb
     _set(fields, "_xshape", xcnn_tuple(xs))
     # the `indices_` setter: the host winners, no resident copy
     _set(fields, "_idx_host", idx)
-    _set(fields, "_idx_dev", PythonObject(None))
+    xcnn_res_mark(xcnn_res_peek(fields), XR_IDX_LIVE, False)   # was `_idx_dev = None`
     return out
 
 
@@ -217,7 +226,8 @@ def _max_forward_res(mut mods: NativeModules, fields: PythonObject, entries: Pyt
     # dictionaries a max pool forward admits (the adaptive layer's, the
     # pool's, the winners' owner's) built its own connection table and ran
     # the module stamp again.
-    var h = xcnn_dev_get_f(mods, fields, entries, "idx", xcnn_size(shape), context)
+    # lane XCS: the winners' array from the layer's native owner (no second instance-dictionary admission at all)
+    var h = xcnn_res_get(fields, entries, "idx", xcnn_size(shape), context)
     var h_word = xcnn_word(h)
     var key = xcnn_ref(entries)
     # the allocation `xcnn_alloc_op` chose: unfilled under the resident glue
@@ -232,7 +242,7 @@ def _max_forward_res(mut mods: NativeModules, fields: PythonObject, entries: Pyt
     var out = xcnn_adopt(entries, dims, out_word, context)
     xcnn_put(fields, XK_XSHAPE, xshape)
     xcnn_put(fields, XK_IDX_HOST, PythonObject(None))
-    xcnn_put(fields, XK_IDX_DEV, h)
+    xcnn_res_mark(xcnn_res_peek(fields), XR_IDX_LIVE, True)   # was `_idx_dev = h`
     xcnn_put(fields, XK_IDX_SHAPE, xcnn_tuple(shape))
     return out
 
@@ -473,13 +483,15 @@ def _pool_backward2d(model: PythonObject, source: PythonObject, context: PythonO
     var prm = _pool_words(fields, shape, context)   # one read of the settings serves the shape and every launch
     var expected = pool_run_out_words(prm, shape)
     var maxed = _is(model, "xcnn_maxpool_class", context)
-    var h = xcnn_get(fields, XK_IDX_DEV)
-    var dev = xcnn_get(fields, XK_DEV)
-    var resident_idx = h is not None and dev is not None and xcnn_mixed(entries)
+    # lane XCS: "winners resident" is the owner's bit (was `_idx_dev` not None with `_dev` set), the handle its "idx"
+    # slot (the word `_idx_dev` repeated), the binding test the owner's module word; the same refusal at the same place
+    var owner = xcnn_res_peek(fields)
+    var h = PythonObject(None)
+    var resident_idx = xcnn_res_bit(owner, XR_IDX_LIVE) and xcnn_mixed(entries)
     if resident_idx:
         pool_run_check_shape(_pool_shape_words(xcnn_item(fields, XK_IDX_SHAPE), "_idx_shape", context), expected)
-        h = PythonObject(_pool_int(h, context))
-        resident_idx = xcnn_item(_fields(mods, dev), XK_B) is xcnn_item(entries, XK_MODULE)
+        h = PythonObject(xcnn_res_handle(owner, "idx"))
+        resident_idx = xcnn_res_on(owner, entries)
     if xcnn_is_t(source, context):
         pool_run_check_shape(xcnn_shape(source), expected)
         var g_word = xcnn_dev_word(entries, source, context)
@@ -613,11 +625,11 @@ def xcnn_dropout_forward(model: PythonObject, x: PythonObject, context: PythonOb
             # x, y and the mask resident; eval mode is the same resident words
             if not training:
                 _set(fields, "_mask_host", PythonObject(None))
-                _set(fields, "_mask_dev", PythonObject(None))
+                xcnn_res_mark(xcnn_res_peek(fields), XR_MASK_LIVE, False)   # was `_mask_dev = None`
                 return xcnn_reshape_t(x, xs, context)
             var s4 = pool_run_dropout_shape(xs)
             var prm = _dropout_words(fields, probability, s4[0], s4[1], s4[2] * s4[3], context)
-            var h = xcnn_dev_get_f(fields, bt, "mask", xcnn_size(xs), context)
+            var h = xcnn_res_get(fields, bt, "mask", xcnn_size(xs), context)
             var y = xcnn_new(bt, xs, True, context)   # every path stores each mask and y word
             var key = xcnn_ref(bt)
             var addrs: List[Int] = [x_word, xcnn_word(y.h), xcnn_word(h)]
@@ -625,13 +637,13 @@ def xcnn_dropout_forward(model: PythonObject, x: PythonObject, context: PythonOb
             with GILReleased(py):
                 pool_run_dropout_m(key, 7, addrs[0], addrs[1], addrs[2], prm, probability)
             _set(fields, "_mask_host", PythonObject(None))
-            _set(fields, "_mask_dev", h)
+            xcnn_res_mark(xcnn_res_peek(fields), XR_MASK_LIVE, True)   # was `_mask_dev = h`
             _set(fields, "_mask_shape", xcnn_tuple(xs))
             return y
     var a = xcnn_f32(x, "x", context)
     if not training:
         _set(fields, "_mask_host", PythonObject(None))
-        _set(fields, "_mask_dev", PythonObject(None))
+        xcnn_res_mark(xcnn_res_peek(fields), XR_MASK_LIVE, False)   # was `_mask_dev = None`
         return _cnn_float_copy(a, context)
     var xs = xcnn_shape(a)
     var s4 = pool_run_dropout_shape(xs)
@@ -640,7 +652,7 @@ def xcnn_dropout_forward(model: PythonObject, x: PythonObject, context: PythonOb
     var y = xcnn_host_f32(s4, context)
     var entries = xcnn_entries(model, fields, context)
     if xcnn_mixed(entries):
-        var h = xcnn_dev_get(model, entries, "mask", xcnn_size(s4), context)
+        var h = xcnn_res_get(fields, entries, "mask", xcnn_size(s4), context)   # `fields` is this layer's
         var key = xcnn_ref(entries)
         var addrs: List[Int] = [xcnn_ptr(x4), xcnn_ptr(y), xcnn_word(h)]
         var py = Python()
@@ -649,7 +661,7 @@ def xcnn_dropout_forward(model: PythonObject, x: PythonObject, context: PythonOb
         _ = y  # keep the Python object alive through the native call above
         _ = x4  # keep the Python object alive through the native call above
         _set(fields, "_mask_host", PythonObject(None))
-        _set(fields, "_mask_dev", h)
+        xcnn_res_mark(xcnn_res_peek(fields), XR_MASK_LIVE, True)   # was `_mask_dev = h`
         _set(fields, "_mask_shape", xcnn_tuple(xs))
         return xcnn_reshape(y, xs, context)
     var mask = xcnn_host_f32(s4, context)
@@ -663,7 +675,7 @@ def xcnn_dropout_forward(model: PythonObject, x: PythonObject, context: PythonOb
     _ = x4  # keep the Python object alive through the native call above
     # the `mask_` setter: the host mask, no resident copy
     _set(fields, "_mask_host", xcnn_reshape(mask, xs, context))
-    _set(fields, "_mask_dev", PythonObject(None))
+    xcnn_res_mark(xcnn_res_peek(fields), XR_MASK_LIVE, False)   # was `_mask_dev = None`
     return xcnn_reshape(y, xs, context)
 
 
@@ -719,25 +731,20 @@ def _layer_indices(layer: PythonObject, context: PythonObject) raises -> PythonO
     var d = _fields(layer)
     var nk = xcnn_keys()
     var held = py_get(d, nk[].k__idx_host)
-    if held is None and py_get(d, nk[].k__idx_dev) is not None:
+    var res = xcnn_res_peek(d)
+    if held is None and xcnn_res_bit(res, XR_IDX_LIVE):
         var shape = _pool_shape_words(py_item(d, nk[].k__idx_shape), "_idx_shape", context)
         var idx = xcnn_host_i32(shape, context)
-        var dev = py_item(d, nk[].k__dev)
-        # dw-neural-b (2026-11-21): the image the resident winners live on is
-        # the resident owner's own binding; this was a second copy of the
-        # search `xcnn_module_entries` makes (two fresh strs, a tuple and an
-        # `isinstance` call per read). Same refusal text.
-        var owner = PythonObject(None)
-        try:
-            owner = xcnn_module_entries(py_item(_fields(dev), nk[].k_b), context)
-        except:
-            raise Error("RuntimeError: a resident array of a binding this process did not connect")
-        var handle = _pool_int(py_item(d, nk[].k__idx_dev), context)
-        var key = xcnn_ref(owner)
+        # lane XCS: the winners live on the native owner's own binding (its record holds that binding's entry,
+        # resolved when the owner was made; dw-neural-b read it from `_dev.b`); the handle is its "idx" slot (the
+        # word `_idx_dev` repeated)
+        var handle = xcnn_res_handle(res, "idx")
         var dst = xcnn_ptr(idx)
+        var key = res.unchecked_downcast_value_ptr[XcnnResidentOwner]()[].table.entry
         var py = Python()
         with GILReleased(py):
             pool_run_download(key, handle, dst, xcnn_size(shape))
+        _ = res
         _ = idx  # keep the Python object alive through the native call above
         py_setitem(d, nk[].k__idx_host, idx)
         return idx
@@ -787,7 +794,7 @@ def xcnn_adaptive_forward(model: PythonObject, x: PythonObject, context: PythonO
     var xshape = xcnn_tuple(xs)
     xcnn_put(fields, XK_XSHAPE, xshape)
     xcnn_put(fields, XK_IDX_HOST, PythonObject(None))
-    xcnn_put(fields, XK_IDX_DEV, PythonObject(None))
+    xcnn_res_mark(xcnn_res_peek(fields), XR_IDX_LIVE, False)   # was `_idx_dev = None`
     var o = _adaptive_output(fields, context)
     if pool_run_adaptive_divides(xs, o):
         var k = pool_run_adaptive_kernel(xs, o)
@@ -818,7 +825,7 @@ def xcnn_adaptive_forward(model: PythonObject, x: PythonObject, context: PythonO
     var prm = pool_run_adaptive_words(xs, o, maxed, False)
     if m:
         var out = xcnn_out_new(entries, oshape, context) if xt else xcnn_host_f32(oshape, context)
-        var h = xcnn_dev_get(model, entries, "idx", xcnn_size(oshape), context) if maxed else PythonObject(0)
+        var h = xcnn_res_get(fields, entries, "idx", xcnn_size(oshape), context) if maxed else PythonObject(0)
         var bits = (3 if xt else 0) | (4 if maxed else 0)
         var key = xcnn_ref(entries)
         var addrs: List[Int] = [xcnn_word(value.h) if xt else xcnn_ptr(value), xcnn_word(out.h) if xt else xcnn_ptr(out),
@@ -829,7 +836,7 @@ def xcnn_adaptive_forward(model: PythonObject, x: PythonObject, context: PythonO
         _ = out  # keep the Python object alive through the native call above
         _ = value  # keep the Python object alive through the native call above
         if maxed:
-            _set(fields, "_idx_dev", h)
+            xcnn_res_mark(xcnn_res_peek(fields), XR_IDX_LIVE, True)   # was `_idx_dev = h`
             _set(fields, "_idx_shape", xcnn_tuple(oshape))
         return out
     var out = xcnn_host_f32(oshape, context)
@@ -891,17 +898,19 @@ def xcnn_dropout_mask(model: PythonObject, context: PythonObject) raises -> Pyth
     var fields = _fields(model)
     var nk = xcnn_keys()
     var mask = py_get(fields, nk[].k__mask_host)
-    var handle = py_get(fields, nk[].k__mask_dev)
-    if mask is None and handle is not None:
+    var res = xcnn_res_peek(fields)
+    if mask is None and xcnn_res_bit(res, XR_MASK_LIVE):
         var shape = _pool_shape_words(py_item(fields, nk[].k__mask_shape), "_mask_shape", context)
         mask = xcnn_host_f32(shape, context)
-        var entries = xcnn_module_entries(py_item(_fields(py_item(fields, nk[].k__dev)), nk[].k_b), context)
-        var key = xcnn_ref(entries)
-        var handle_word = _pool_int(handle, context)
+        # lane XCS: the mask lives on the native owner's own binding (the entry its record holds); the handle is
+        # its "mask" slot (the word `_mask_dev` repeated)
+        var key = res.unchecked_downcast_value_ptr[XcnnResidentOwner]()[].table.entry
+        var handle_word = xcnn_res_handle(res, "mask")
         var dst = xcnn_ptr(mask)
         var py = Python()
         with GILReleased(py):
             pool_run_download(key, handle_word, dst, xcnn_size(shape))
+        _ = res
         _ = mask  # keep the Python object alive through the native call above
         _set(fields, "_mask_host", mask)
     return mask
@@ -911,36 +920,37 @@ def xcnn_dropout_backward(model: PythonObject, source: PythonObject, context: Py
     var fields = _fields(model)
     var nk = xcnn_keys()
     var host = py_get(fields, nk[].k__mask_host)
-    var handle = py_get(fields, nk[].k__mask_dev)
+    # lane XCS: "the mask is resident" is the native owner's bit (was `_mask_dev` not None), its handle the "mask" slot
+    # (the word `_mask_dev` repeated), the binding test the owner's module word
+    var res = xcnn_res_peek(fields)
+    var live = xcnn_res_bit(res, XR_MASK_LIVE)
     if xcnn_is_t(source, context):
         var entries = xcnn_entries(model, fields, context)
         var shape = xcnn_shape(source)
         if xcnn_on_dev(entries, source, context) and xcnn_idn(entries, XCNN_F_LAYER_IO):
-            if host is None and handle is None:
+            if host is None and not live:
                 return xcnn_reshape_t(source, shape, context)
-            var dev = py_get(fields, nk[].k__dev)
-            if handle is not None and dev is not None and py_item(_fields(dev), nk[].k_b) is py_item(entries, nk[].k_module):
+            if live and xcnn_res_on(res, entries):
                 pool_run_check_count(xcnn_size(shape),
                                      xcnn_size(_pool_shape_words(py_item(fields, nk[].k__mask_shape), "_mask_shape", context)))
                 var out = xcnn_new(entries, shape, True, context)
                 var key = xcnn_ref(entries)
-                var addrs: List[Int] = [xcnn_word(source.h), _pool_int(handle, context), xcnn_word(out.h)]
+                var addrs: List[Int] = [xcnn_word(source.h), xcnn_res_handle(res, "mask"), xcnn_word(out.h)]
                 var py = Python()
                 with GILReleased(py):
                     pool_run_mask_m(key, 7, addrs[0], addrs[1], addrs[2], xcnn_size(shape))
                 return out
     var g = xcnn_f32(source, "grad_out", context)
-    if host is None and handle is None:
+    if host is None and not live:
         return _cnn_float_copy(g, context)
     var shape = xcnn_shape(g)
     var count = xcnn_size(shape)
     var out = xcnn_host_f32(shape, context)
     var entries = xcnn_entries(model, fields, context)
-    var dev = py_get(fields, nk[].k__dev)
-    if handle is not None and xcnn_mixed(entries) and dev is not None and py_item(_fields(dev), nk[].k_b) is py_item(entries, nk[].k_module):
+    if live and xcnn_mixed(entries) and xcnn_res_on(res, entries):
         pool_run_check_count(count, xcnn_size(_pool_shape_words(py_item(fields, nk[].k__mask_shape), "_mask_shape", context)))
         var key = xcnn_ref(entries)
-        var addrs: List[Int] = [xcnn_ptr(g), _pool_int(handle, context), xcnn_ptr(out)]
+        var addrs: List[Int] = [xcnn_ptr(g), xcnn_res_handle(res, "mask"), xcnn_ptr(out)]
         var py = Python()
         with GILReleased(py):
             pool_run_mask_m(key, 2, addrs[0], addrs[1], addrs[2], count)
@@ -1080,11 +1090,11 @@ def xcnn_adaptive_backward(model: PythonObject, source: PythonObject, context: P
     var idx = PythonObject(None)
     if maxed:
         var nk = xcnn_keys()
-        var held = py_get(fields, nk[].k__idx_dev)
-        var dev = py_get(fields, nk[].k__dev)
-        if mixed and held is not None and dev is not None and py_item(_fields(dev), nk[].k_b) is py_item(entries, nk[].k_module):
+        # lane XCS: the winners' bit and "idx" slot of the native owner (were `_idx_dev` and `_dev.b is module`)
+        var res = xcnn_res_peek(fields)
+        if mixed and xcnn_res_bit(res, XR_IDX_LIVE) and xcnn_res_on(res, entries):
             pool_run_check_shape(_pool_shape_words(py_item(fields, nk[].k__idx_shape), "_idx_shape", context), expected)
-            handle = PythonObject(_pool_int(held, context))
+            handle = PythonObject(xcnn_res_handle(res, "idx"))
             hbit = 4
         else:
             idx = _adaptive_host_indices(xcnn_adaptive_indices(model, context), expected, context)
@@ -1120,7 +1130,7 @@ def xcnn_pool_layers(model: PythonObject, operation: Int, name: PythonObject, ar
     if operation == XCNN_OPN_DROPOUT_MASK_SET:
         var fields = _fields(model)
         _set(fields, "_mask_host", args[0])
-        _set(fields, "_mask_dev", PythonObject(None))
+        xcnn_res_mark(xcnn_res_peek(fields), XR_MASK_LIVE, False)   # was `_mask_dev = None`
         return PythonObject(None)
     if operation == XCNN_OPN_DROPOUT_BACKWARD:
         return xcnn_dropout_backward(model, args[0], context)
@@ -1146,7 +1156,7 @@ def xcnn_pool_layers(model: PythonObject, operation: Int, name: PythonObject, ar
     if operation == XCNN_OPN_POOL_INDICES_SET:
         var fields = _fields(model)
         _set(fields, "_idx_host", args[0])
-        _set(fields, "_idx_dev", PythonObject(None))
+        xcnn_res_mark(xcnn_res_peek(fields), XR_IDX_LIVE, False)   # was `_idx_dev = None`
         return PythonObject(None)
     if operation == XCNN_OPN_POOL_FORWARD:
         return xcnn_pool_forward(model, xcnn_at(args, 0), context)
