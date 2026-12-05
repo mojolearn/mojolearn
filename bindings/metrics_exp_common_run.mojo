@@ -5,7 +5,7 @@
 from std.memory import bitcast
 from std.math import sqrt
 from core.metrics_program_plan import MetricProgramPlan
-from bindings.arena_prog_run import MetricRoute, MetricArenaOwner, metric_inputs_run, metric_slots_run
+from bindings.arena_prog_run import MetricRoute, MetricArenaOwner, metric_inputs_run, metric_slots_run_words
 from std.memory import unsafe_memcpy
 
 comptime MX_NONE = -1
@@ -256,16 +256,23 @@ def cluster_request_run(route: MetricRoute, program: Int, a: Int, b: Int, n: Int
     if program == CLU_CH or program == CLU_DB:
         # `a` the rows X (n x ka float32), `b` the codes into kb classes
         var res = cluster_score_stages(plan, n, ka, kb, program == CLU_DB)
-        var x_addresses: List[Int] = [a, b]
-        var x_sizes: List[Int] = [n * ka, n]
-        var x_arena = metric_slots_run(route, plan, x_addresses, x_sizes, slots)
+        # the input words on the stack (lane R1-FUN, wave 7: two Lists per call before)
+        var x_addresses: Array[Int, 2] = [a, b]
+        var x_sizes: Array[Int, 2] = [n * ka, n]
+        var x_arena = metric_slots_run_words(route, plan, Int(x_addresses.unsafe_ptr()), Int(x_sizes.unsafe_ptr()), 2,
+                                             slots)
+        _ = x_addresses
+        _ = x_sizes
         MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=value)[] = x_arena.f64(res)
         return
     var mi = program == CLU_NMI or program == CLU_AMI
     var r = contingency_stages(plan, n, ka, kb, has_eps, eps, mi, program == CLU_AMI)
-    var addresses: List[Int] = [a, b]
-    var sizes: List[Int] = [n, n]
-    var arena = metric_slots_run(route, plan, addresses, sizes, slots)
+    # the input words on the stack (lane R1-FUN, wave 7: two Lists per call before)
+    var addresses: Array[Int, 2] = [a, b]
+    var sizes: Array[Int, 2] = [n, n]
+    var arena = metric_slots_run_words(route, plan, Int(addresses.unsafe_ptr()), Int(sizes.unsafe_ptr()), 2, slots)
+    _ = addresses
+    _ = sizes
     if program == CLU_CONTINGENCY:
         _clu_words(arena, r.F if has_eps else r.C, 2 * ka * kb, array)
     elif program == CLU_PAIR:

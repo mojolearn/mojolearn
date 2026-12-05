@@ -284,11 +284,31 @@ def metric_slots_run(route: MetricRoute, plan: MetricProgramPlan, addresses: Lis
     A slot needs `route.store` (refused otherwise: the host column has no
     store, and a slot is never downloaded to stand in for it). The caller
     owns the slots and frees them after the call."""
-    if len(addresses) != plan.buffer_inputs() or len(sizes) != len(addresses):
+    if len(sizes) != len(addresses):
+        raise Error("ValueError: x_metrics: the program's inputs do not match its layout")
+    var arena = metric_slots_run_words(route, plan, Int(addresses.unsafe_ptr()), Int(sizes.unsafe_ptr()),
+                                       len(addresses), slots)
+    # Raw span addresses do not themselves retain their List owners.
+    _ = addresses
+    _ = sizes
+    return arena^
+
+
+def metric_slots_run_words(route: MetricRoute, plan: MetricProgramPlan, addresses_at: Int, sizes_at: Int,
+                           count: Int, slots: List[Int]) raises -> MetricArenaOwner:
+    """`metric_slots_run` over `count` address and size words the caller
+    holds (lane R1-FUN, wave 7: the function entries' runs pass their few
+    input words from the stack, `Array[Int, 3]`, instead of building two
+    Lists per call that the old door's run never built: it handed the
+    UNPACK's own Lists over). The one body of both forms; same checks,
+    same records, same order."""
+    if count != plan.buffer_inputs():
         raise Error("ValueError: x_metrics: the program's inputs do not match its layout")
     var any_slots = len(slots) > 0
-    if any_slots and len(slots) != len(addresses):
+    if any_slots and len(slots) != count:
         raise Error("ValueError: x_metrics: the program's resident inputs do not match its layout")
+    var addresses = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=addresses_at)
+    var sizes = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=sizes_at)
     var records = List[MetricProgramInput](capacity=len(plan.input_offsets))
     var next_buffer = 0
     for k in range(len(plan.input_offsets)):  # driver-loop: over the program's input records

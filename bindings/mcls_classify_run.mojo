@@ -6,7 +6,7 @@
 # metric-programs-2 (2026-11-12): moved from mcls_classify.mojo, where they
 # built on the Python-holding `McProg`; same stage records in the same order.
 from core.metrics_program_plan import MetricProgramPlan
-from bindings.arena_prog_run import MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run
+from bindings.arena_prog_run import MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run_words
 from std.memory import unsafe_memcpy
 from bindings.mcls_common_run import MC_NONE
 from bindings.metrics_exp_rank_run import labels_rank
@@ -970,15 +970,14 @@ def cls_request_run(route: MetricRoute, program: Int, t: Int, p: Int, w: Int, n:
         else:
             raise Error("RuntimeError: unknown classification metric " + String(program))
     var inputs = 3 if weighted else 2
-    var addresses = List[Int](capacity=inputs)
-    var sizes = List[Int](capacity=inputs)
-    addresses.append(t)
-    addresses.append(p)
-    if weighted:
-        addresses.append(w)
-    for _ in range(inputs):  # driver-loop: over the program's buffer inputs
-        sizes.append(n)
-    var arena = metric_slots_run(route, plan, addresses, sizes, slots)
+    # The input words on the stack (lane R1-FUN, wave 7: two Lists per call
+    # before; the old door's run took the UNPACK's own Lists).
+    var addresses: Array[Int, 3] = [t, p, w]
+    var sizes: Array[Int, 3] = [n, n, n]
+    var arena = metric_slots_run_words(route, plan, Int(addresses.unsafe_ptr()), Int(sizes.unsafe_ptr()), inputs,
+                                       slots)
+    _ = addresses
+    _ = sizes
     if program == CLS_REPORT:
         for i in range(4):  # small-loop(4: the report's four epilogues): fixed
             _cls_words(arena, s.eos[i], 8, head + 32 * i)
