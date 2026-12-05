@@ -180,7 +180,9 @@ struct ForecastMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[ForecastMemberStore, "MojolearnForecastMemberStoreV2", 2]
+# V3 (audit XC, wave 6): ForecastMemberSlot gained the borrowed blocks' fields (`series_at`, `exog_at`,
+# `params_at`, their counts, `frozen`) this wave (THE RULE, core/shared_slot.mojo).
+comptime _STORE = SharedSlot[ForecastMemberStore, "MojolearnForecastMemberStoreV3", 3]
 
 comptime _SlotP = MutPointer[ForecastMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]

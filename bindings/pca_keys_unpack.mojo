@@ -145,7 +145,8 @@ struct PcaKeys(Defaultable, Movable):
         self.k_whiten = PythonObject(None)
 
 
-comptime _PCA_KEYS = SharedSlot[PcaKeys, "MojolearnPcaKeysV1"]
+# V2 (audit XC, wave 6): PcaKeys lost `k_pca_fold_factory` this wave (THE RULE, core/shared_slot.mojo).
+comptime _PCA_KEYS = SharedSlot[PcaKeys, "MojolearnPcaKeysV2", 2]
 
 
 def _pca_keys_fill(nk: UnsafePointer[PcaKeys, MutUntrackedOrigin]) raises:

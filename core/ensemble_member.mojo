@@ -1292,7 +1292,9 @@ struct EnsembleMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[EnsembleMemberStore, "MojolearnEnsembleMemberStoreV1", 1]
+# V2 (audit XC, wave 6): EnsembleMemberSlot gained the search and failure fields (`fail_notices`, `notice_cut`,
+# `target_*`, ...) this wave (THE RULE, core/shared_slot.mojo).
+comptime _STORE = SharedSlot[EnsembleMemberStore, "MojolearnEnsembleMemberStoreV2", 2]
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
