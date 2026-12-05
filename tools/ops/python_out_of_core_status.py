@@ -70,6 +70,11 @@ import sys
 
 PY_RE = re.compile(r"^[ \t]*(from|import)[ \t]+((std\.)?python|providers\.python)([.\s]|$)|PythonObject", re.M)
 SKIP_DIRS = {".git", "build", "node_modules", ".pixi", "__pycache__", "dist"}
+#: filled by `python_classes`: {(file, class, method): candidate native-call names of that method's body} and the
+#: {(file, class, method)} that are classmethods (lane L3e, wave 6: a member class's method that is not a member
+#: operation counts as converted when its own door is a native door, as a public function does)
+METHOD_CANDS = {}
+CONSTRUCTORS = set()
 METHOD_OP = {
     "fit": ["FIT"], "predict": ["PREDICT"], "predict_proba": ["PREDICT_PROBA"],
     "predict_log_proba": ["PREDICT_PROBA"], "decision_function": ["DECISION"], "score": ["SCORE"],
@@ -391,6 +396,11 @@ def python_classes(repo, functions=None, infos=None):
                             body[0].exc, ast.Call) and getattr(body[0].exc.func, "id", "") == "AttributeError"
                         if not decos & {"property", "cached_property", "setter"} and not absent:
                             methods.add(st.name)
+                            # per method (wave 6 lane L3e): its own native-call candidates, and whether it is a
+                            # classmethod (it builds an instance: a constructor, never a member operation)
+                            METHOD_CANDS[(path, node.name, st.name)] = _member_ops(st)
+                            if "classmethod" in decos:
+                                CONSTRUCTORS.add((path, node.name, st.name))
                     elif isinstance(st, ast.Assign):
                         for t in st.targets:
                             if not isinstance(t, ast.Name):
@@ -407,6 +417,26 @@ def python_classes(repo, functions=None, infos=None):
                 classes[(path, node.name)] = (methods, mark, predict_only, bases)
                 by_name[node.name].append((path, node.name))
     return classes, by_name
+
+
+def _method_owner(key, method, classes, by_name, seen=None):
+    """The (file, class, method) that defines `method` for class `key`: the class itself, else its bases in the
+    order `class_view` walks them (same-module base first). None when no parsed class defines it."""
+    seen = seen if seen is not None else set()
+    if key in seen or key not in classes:
+        return None
+    seen.add(key)
+    if (key[0], key[1], method) in METHOD_CANDS:
+        return (key[0], key[1], method)
+    for b in classes[key][3]:
+        cands = by_name.get(b, [])
+        if not cands:
+            continue
+        same = [c for c in cands if c[0] == key[0]]
+        found = _method_owner((same or cands)[0], method, classes, by_name, seen)
+        if found is not None:
+            return found
+    return None
 
 
 def class_view(key, classes, by_name, seen=None):
@@ -708,8 +738,29 @@ def surface(repo, rows_scanned):
                         public = [m for m in methods if not m.startswith("_") and m not in BOILER
                                   and not m.startswith("set_") and not m.endswith("_")]
                         missing = [m for m in public if m in METHOD_OP and any(o not in have for o in METHOD_OP[m])]
-                        uncovered = [m for m in public if m not in METHOD_OP and "FAMILY_QUERY" not in have]
-                        if predict_only:
+                        # A classmethod builds an instance (a constructor such as `from_file`): never a member
+                        # operation. Any other method that is not a member operation counts as converted when
+                        # its own door is a native door (the function rule: its operation's door traces, with no
+                        # by-name crossing; lane L3e, wave 6).
+                        uncovered = []
+                        native = []
+                        for m in public:
+                            if m in METHOD_OP or "FAMILY_QUERY" in have:
+                                continue
+                            owner = _method_owner(cands[0], m, classes, by_name)
+                            if owner is None:
+                                uncovered.append(m)
+                                continue
+                            if owner in CONSTRUCTORS:
+                                continue
+                            traced = _trace(repo, owner[0], METHOD_CANDS.get(owner, set()), doors, by_entry,
+                                            module_cache, False)
+                            if traced and _verdict(traced)[0] == "NATIVE-DOOR":
+                                native.append(m)
+                            else:
+                                uncovered.append(m)
+                        # A predict-only member (a saved model's class) misses a fit only when the class has one.
+                        if predict_only and "fit" in methods:
                             missing.append("fit(predict_only)")
                         if missing or uncovered:
                             cov = "MEMBER-PARTIAL"
@@ -717,6 +768,8 @@ def surface(repo, rows_scanned):
                                 fam, ",".join(sorted(missing)) or "-", ",".join(sorted(uncovered)) or "-")
                         else:
                             cov, detail = "MEMBER-FULL", fam
+                            if native:
+                                detail += "; native door " + ",".join(sorted(native))
         out.append((name, kind, family, cov, detail))
     return out
 
