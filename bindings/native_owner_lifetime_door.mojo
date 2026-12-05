@@ -242,6 +242,37 @@ def _frame_output_method(cls: PythonObject) raises -> Bool:
     return py_call(namespace.get, PythonObject("_mojolearn_frame_output")) is PythonObject(True)
 
 
+def _buffer_wrapper_referents(value: PythonObject, cls: PythonObject, b: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    """The references of `value` when it is CPython's buffer wrapper (Python
+    3.12+, the `.obj` of a memoryview of a Python-level exporter: a mojolearn
+    Array a NumPy view was made from), read by the wrapper's C traversal
+    (`gc.get_referents`, a builtin; no Python code runs), for the caller to
+    admit; None for any other value. Refused when an exporter's class (or a
+    base) defines `__release_buffer__`: dropping the wrapper would call it.
+    Both identities come from the import-time owner context; the keys are
+    literal because only this refusal-path test reads them."""
+    var wrapper_class = py_get(context, "owner_buffer_wrapper_class")
+    if wrapper_class is None or cls is not wrapper_class:
+        return PythonObject(None)
+    var referents = py_get(context, "owner_referents")
+    if referents is None:
+        return PythonObject(None)
+    var nk = native_keys()
+    var held = py_call(referents, value)
+    var type_fields = py_item(b, nk[].k_type).__dict__
+    for i in range(len(held)):  # driver-loop: the wrapper's two references (inner memoryview, exporter)
+        var kind = py_type(held[i])
+        if kind is py_item(b, nk[].k_memoryview):
+            continue
+        var ancestry = py_call(py_item(type_fields, nk[].k___mro__).__get__, kind)
+        for j in range(len(ancestry)):  # driver-loop: over the exporter class's bases
+            var mapping = py_call(py_item(type_fields, nk[].k___dict__).__get__, ancestry[j])
+            if py_get(mapping, "__release_buffer__") is not None:
+                raise Error("TypeError: native owner reinitialization cannot invoke buffer release hooks")
+    return held
+
+
 def native_release_admit(value: PythonObject, context: PythonObject, depth: Int = 0) raises:
     # Reinitialization decrements the previous fields' references. Admit the
     # complete owners that could be destroyed before replacing any field.
@@ -376,6 +407,19 @@ def native_release_admit(value: PythonObject, context: PythonObject, depth: Int 
     # the estimator being reset and two names) owns nothing to release: set_params after set_output drops it.
     # Refusal path only (lane frame-output-1): no value admitted before reaches this test.
     if _frame_output_method(cls):
+        return
+    # A public fitted VIEW published as `numpy.asarray(Array)` (bindings/member_view_array_pack.mojo) on Python
+    # 3.12+: NumPy took the Array's `__buffer__`, so the ndarray's base is a memoryview whose `.obj` is CPython's
+    # internal buffer wrapper (the type probed once at import, python/mojolearn/_native_owner_lifetime.py), not
+    # the Array. The wrapper is a static C type; dropping it releases the inner memoryview and the exporter, and
+    # calls the exporter's Python `__release_buffer__` if its class defines one (refused). Its two references are
+    # read by its C traversal (`gc.get_referents`, no Python code) and admitted as any owner is, so the Array
+    # and its `_pin` (the registered MemberHeldOwner) are admitted on the same terms on every Python version.
+    # Refusal path only (lane RL, wave 6): no value admitted before reaches this test.
+    var wrapped = _buffer_wrapper_referents(value, cls, b, context)
+    if wrapped is not None:
+        for i in range(len(wrapped)):  # driver-loop: the wrapper's two references (inner memoryview, exporter)
+            native_release_admit(wrapped[i], context, depth + 1)
         return
     # The refused value's class leads the words (lane gs-fix-2: GaussianProcessClassifier.set_params on the GPU
     # install was refused with no hint of which fitted field held it). Refusal path only.

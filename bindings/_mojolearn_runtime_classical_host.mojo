@@ -39,7 +39,7 @@ from bindings.admitted_input_unpack import register_admitted_buffer_pin, Admitte
 from bindings.admitted_buffer_pin_owner_unpack import admitted_buffer_pin_pins
 from providers.python.linear_entry_boundary_door import register_linear_entry_owner, register_linear_entry_owner_identity, linear_entry_connect_c
 from providers.python.device_route_boundary_door import register_device_route_owner, register_device_route_owner_identity
-from bindings.member_held_owner_unpack import register_member_held_owner
+from bindings.member_held_owner_unpack import register_member_held_owner, register_member_held_owner_identity
 
 comptime RUNTIME_CLASSICAL_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
@@ -141,6 +141,9 @@ def build__mojolearn_runtime_classical_host() -> PythonObject:
         register_native_owner_type[AdmittedBufferPin[]](published, admitted_buffer_pin_pins)
         register_linear_entry_owner_identity(published)
         register_device_route_owner_identity(published)
+        # A public fitted view's `_pin` (bindings/member_view_array_pack.mojo): set_params and a refit admit it
+        # by this identity (bindings/native_owner_lifetime_door.mojo `native_release_admit`; lane RL, wave 6).
+        register_member_held_owner_identity(published)
         return published
     except error:
         abort(String("failed to create _mojolearn_runtime_classical_host: ", error))
