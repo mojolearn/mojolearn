@@ -629,17 +629,28 @@ def _agglo_pack_views(model: PythonObject, fields: PythonObject, context: Python
     # never frozen, so a write after that predict left the device copy stale). An import's re-point is frozen
     # by the resident predict that made it (`agglo_public_predict`).
     var frozen = fit and ref_rows > 0 and (plan.route.flags & DBSCAN_CAP_RESIDENT) != 0
-    var labels = _agglo_view(owner, labels_address, n, 0, "<i4", context, frozen)
+    # The hold's import (lane R2-SAVE, round 2): the re-pointed labels_ keeps the read-only flag of the field it
+    # replaces (an unpickled model whose resident predict froze the pair holds read-only Arrays; the old predict
+    # read them as they were, read-only on every route).
+    var labels_frozen = False
+    if not fit:
+        var prior = py_get(fields, PythonObject("labels_"), PythonObject(None))
+        labels_frozen = classical_is_array(prior, context) and Bool(py=prior._readonly)
+    var labels = _agglo_view(owner, labels_address, n, 0, "<i4", context, frozen or labels_frozen)
+    # The import LENT the admitted `_fit_X` (lane R2-SAVE, round 2): it stays the field itself (or the admission's
+    # cast copy: the spectral / Gp form), not a new view over its words, so the resident predict freezes THAT
+    # object as the old door froze the loaded `_fit_X` (f2ed0dbf1e agglo_native_boundary_door.mojo
+    # `agglo_reference_owner` :331-336), it keeps its own read-only flag, and a reference the user kept to it is
+    # the field, as before. Same words, same address key; the owner pins it (`kept` above) and it holds no view
+    # of this owner (`_pin` None): no cycle. Not when it is read-only and labels_ is not: `agglo_public_predict`
+    # freezes the pair on the one `_fit_X._readonly` read, so that pair takes a writable view (as before).
+    var keep_lent = (not fit and x_lent is not None and ref_rows > 0
+                     and (labels_frozen or not Bool(py=x_lent._readonly)))
     var fit_x = PythonObject(None)
-    if ref_rows > 0 and (fit or x_lent is None):
-        fit_x = _agglo_view(owner, refs_address, ref_rows, d, "<f4", context, frozen)
-    elif ref_rows > 0:
-        # The hold's import LENT the admitted `_fit_X` (lane R2-SAVE, round 2): it stays the field itself (or the
-        # admission's cast copy: the spectral / Gp form), not a new view over its words, so the resident predict freezes THAT object as the
-        # old door froze the loaded `_fit_X` (f2ed0dbf1e agglo_native_boundary_door.mojo `agglo_reference_owner`
-        # :331-336), and a reference the user kept to it is the field, as before. Same words, same address key;
-        # the owner pins it (`kept` above) and it holds no view of this owner (`_pin` None): no cycle.
+    if keep_lent:
         fit_x = x_lent
+    elif ref_rows > 0:
+        fit_x = _agglo_view(owner, refs_address, ref_rows, d, "<f4", context, frozen)
     var keys = List[Int](capacity=4)
     member_held_key(keys, labels, labels_address)
     member_held_key(keys, fit_x, refs_address if ref_rows > 0 else MEMBER_HELD_NO_ARRAY)
