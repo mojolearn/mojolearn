@@ -697,7 +697,6 @@ def _lof_public_fit(model: PythonObject, args: PythonObject, context: PythonObje
     the member checks the rows, picks k and refuses non-finite distances
     where the old RUN did. args: (binding, X, y)."""
     var fields = py_fields(model)
-    var name = String(py_type(model).__name__)
     var novelty = Float64(0.0)
     if labels:
         if _loc_truth(family_field(fields, "novelty")):
@@ -738,7 +737,8 @@ def _lof_public_fit(model: PythonObject, args: PythonObject, context: PythonObje
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
         member_free(plan, call)
-        var failure = _lof_refuse(error, name)
+        # the class name read on the refusal only, as the old door's `_lof_fit_pack` (wave 7 leftovers)
+        var failure = _lof_refuse(error, String(py_type(model).__name__))
         raise failure^
     var words: List[Float64] = [0.0, 0.0, novelty]
     _ = _lof_pack_views(model, fields, binding, context, pins, plan, call.state, x, words^, True)
@@ -790,7 +790,6 @@ def _lof_public_query(model: PythonObject, args: PythonObject, context: PythonOb
     var fields = py_fields(model)
     var novelty = _loc_truth(family_field(fields, "novelty"))
     lof_check_novelty(novelty, what)
-    var name = String(py_type(model).__name__)
     var binding = args[0]
     var q = _loc_f32(args[1], context)
     var k = _loc_int(family_field(fields, "n_neighbors_"))
@@ -819,7 +818,8 @@ def _lof_public_query(model: PythonObject, args: PythonObject, context: PythonOb
             _ = member_call(held.plan.member, operation, call)
     except error:
         _ = held.keeper  # obligation 1: the owner outlives the window on the raise edge too
-        var failure = _lof_refuse(error, name)
+        # the class name read on the refusal only (wave 7 leftovers; no string built per query)
+        var failure = _lof_refuse(error, String(py_type(model).__name__))
         raise failure^
     _ = held.keeper  # the held owner (its state, blocks and pinned rows) through the member call above
     _ = given  # the member read the offset word by address
