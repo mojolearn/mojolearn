@@ -395,8 +395,9 @@ comptime XDECOMP_CMDS_PARAM_COUNT = 7
 #: (recoverable at the parent of the switch commit) moved, the same bindings/als_run.mojo steps over the same kit.
 #: NEW words: [1] unit confidence (alpha == 1.0, the door's Python compare), [2] alpha, [3] the seed word (masked to
 #: 32 bits), [4] factors, [5] use_cg, [6] cg_steps, [7] iterations, [8] calculate_training_loss, [9] regularization.
-#: FIT: X = user_items (dense host float32 users x items). Blocks: scalars [n_users, n_items, factors, iterations,
-#: the sweep loop's nanoseconds, then the recorded losses], user_factors, item_factors. Handles: the two factors'
+#: FIT: X = user_items (dense host float32 users x items). Blocks: scalars [n_users, n_items, the user width,
+#: iterations, the sweep loop's nanoseconds, the item width, then the recorded losses], user_factors, item_factors
+#: (an IMPORT may hold item_factors alone: n_users 0, `_ALS_HEAD`). Handles: the two factors'
 #: device copies (uploaded at the first query of a resident route, kept, as the door's resident record kept them)
 #: and [2] the unit-normalised item factors (similar_items, kept the same way).
 #: PREDICT: recommend / similar_items with THE CALL'S WORDS in `call.params` (XDECOMP_ALS_QUERY_WORDS: [0] 0
@@ -3270,7 +3271,13 @@ def _block_index(index: Int) raises -> Int:
 # that call only, and each output word is written once from it into the caller's final store.
 
 comptime _ALS_UNIT = 2   # the handle slot of the kept unit-normalised item factors (similar_items)
-comptime _ALS_HEAD = 5   # scalars before the recorded losses
+comptime _ALS_HEAD = 6   # scalars before the recorded losses
+#: Scalars head (audit lane A5c, wave 6 second run): [0] n_users (0: the state holds no user_factors block: an
+#: import made for similar_items, which reads item_factors only, as the old door), [1] n_items, [2] the user block's
+#: width (0 with no user block), [3] iterations, [4] the sweep loop's nanoseconds, [5] the item block's width (a
+#: fitted state: both widths are `factors`; an imported one keeps each field's own width, as the old door read each
+#: field per call), then the recorded losses.
+comptime _ALS_ITEM_WIDTH = 5
 
 
 def _fit_als(slot: _Slot, call: _Call) raises:
@@ -3298,6 +3305,7 @@ def _fit_als(slot: _Slot, call: _Call) raises:
         scalars[2] = Float64(Int(slot[].words[4]))
         scalars[3] = Float64(loop.iterations)
         scalars[4] = Float64(loop.loop_ns)
+        scalars[_ALS_ITEM_WIDTH] = Float64(Int(slot[].words[4]))
         for k in range(len(losses)):  # driver-loop: the recorded losses, once per fit
             scalars[_ALS_HEAD + k] = losses[k]
         slot[].scalars = scalars^
@@ -3308,13 +3316,12 @@ def _fit_als(slot: _Slot, call: _Call) raises:
         kit.close()
 
 
-def _als_retest(slot: _Slot, k: Int, rows: Int, name: String) raises:
+def _als_retest(slot: _Slot, k: Int, rows: Int, f: Int, name: String) raises:
     """MEMBER_STATE_UNTESTED: the old door's per-call admission of a factor array (`_fitted`: the kit door's
     `decomp_input`, its finite words), skipped for a block whose device copy the state keeps (the door's resident
     hit admitted nothing)."""
     if slot[].handles[k] >= 0:
         return
-    var f = slot[].features
     if not host_all_finite_f32_strided(_address(slot, k), f * 4, 4, rows, f):
         raise Error(name + ": input must be finite; NaN/inf are unsupported")
 
@@ -3337,18 +3344,22 @@ def _query_als(slot: _Slot, call: _Call) raises:
     var users_n = slot[].count
     var items_n = Int(slot[].scalars[1])
     var f = slot[].features
+    var fi = Int(slot[].scalars[_ALS_ITEM_WIDTH])
     var untested = (call[].flags & MEMBER_STATE_UNTESTED) != 0
     var kit = _kit(call)
     try:
         var top = AlsTop(0, -1, -1, -1)
         if not similar:
             # the door's `_fitted(user_factors)`, `_fitted(item_factors)`, then the user id's row check
+            if users_n < 1:
+                raise Error("member ABI: this AlternatingLeastSquares state holds no user_factors block (an import "
+                    + "for similar_items); the caller imports it before recommend")
             if untested:
-                _als_retest(slot, 0, users_n, "user_factors")
+                _als_retest(slot, 0, users_n, f, "user_factors")
             var users = _kit_operand(slot, call, kit, 0, users_n, f)
             if untested:
-                _als_retest(slot, 1, items_n, "item_factors")
-            var items = _kit_operand(slot, call, kit, 1, items_n, f)
+                _als_retest(slot, 1, items_n, fi, "item_factors")
+            var items = _kit_operand(slot, call, kit, 1, items_n, fi)
             als_row_check(kit, users, index)
             # (N < 0 is refused by the caller in the door's words, with the caller's own value: `als_topn_run`
             # reads a negative N as none)
@@ -3363,12 +3374,12 @@ def _query_als(slot: _Slot, call: _Call) raises:
             # the kept unit-normalised item factors (the door's resident derived record), else the item factors
             var unit = -1
             if slot[].handles[_ALS_UNIT] >= 0:
-                unit = kit.add_device(slot[].handles[_ALS_UNIT], items_n, f)
+                unit = kit.add_device(slot[].handles[_ALS_UNIT], items_n, fi)
             var y = -1
             if unit < 0:
                 if untested:
-                    _als_retest(slot, 1, items_n, "item_factors")
-                y = _kit_operand(slot, call, kit, 1, items_n, f)
+                    _als_retest(slot, 1, items_n, fi, "item_factors")
+                y = _kit_operand(slot, call, kit, 1, items_n, fi)
             als_row_check(kit, unit if unit >= 0 else y, index)
             var computed = unit < 0
             if computed:
@@ -3408,9 +3419,11 @@ def _export_als(slot: _Slot, call: _Call) raises:
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block == XDECOMP_BLOCK_COMPONENTS:
+        if slot[].count < 1:
+            raise Error("member ABI: this AlternatingLeastSquares state holds no user_factors block")
         call[].dst = MemberMatrix(_address(slot, 0), slot[].count, slot[].features)
     elif block == XDECOMP_BLOCK_COMPONENTS + 1:
-        call[].dst = MemberMatrix(_address(slot, 1), Int(slot[].scalars[1]), slot[].features)
+        call[].dst = MemberMatrix(_address(slot, 1), Int(slot[].scalars[1]), Int(slot[].scalars[_ALS_ITEM_WIDTH]))
     else:
         raise Error("member ABI: an AlternatingLeastSquares member has no fitted block " + String(block))
     call[].block = block
@@ -3418,8 +3431,8 @@ def _export_als(slot: _Slot, call: _Call) raises:
 
 
 def _import_als(slot: _Slot, call: _Call) raises:
-    """Copy one fitted block in (scalars: at least the five head words; then user_factors, item_factors);
-    MEMBER_IMPORT_DONE completes the state."""
+    """Copy one fitted block in (scalars: at least the six head words; then user_factors when held, item_factors);
+    MEMBER_IMPORT_DONE completes the state. A state with n_users 0 holds item_factors only (similar_items)."""
     var estimator = String("AlternatingLeastSquares")
     if slot[].fitted or len(slot[].blocks) != 2:
         slot[].clear()
@@ -3429,7 +3442,7 @@ def _import_als(slot: _Slot, call: _Call) raises:
     if block == MEMBER_BLOCK_SCALARS:
         var size = call[].x.rows * call[].x.cols
         if not call[].x.dense_host(MEMBER_F64) or size < _ALS_HEAD:
-            raise Error("member ABI: the " + estimator + " scalars block is at least five host float64 words")
+            raise Error("member ABI: the " + estimator + " scalars block is at least six host float64 words")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=size, fill=0.0)
         for index in range(size):  # driver-loop: the fitted scalars
@@ -3450,9 +3463,12 @@ def _import_als(slot: _Slot, call: _Call) raises:
     var users = Int(slot[].scalars[0])
     var items = Int(slot[].scalars[1])
     var f = Int(slot[].scalars[2])
-    if (users < 1 or items < 1 or f < 1 or len(slot[].blocks[0]) != users * f
-            or len(slot[].blocks[1]) != items * f):
-        raise Error("member ABI: a fitted " + estimator + " state needs both factor blocks, of the fitted sizes")
+    var fi = Int(slot[].scalars[_ALS_ITEM_WIDTH])
+    var users_ok = (users == 0 and f == 0 and len(slot[].blocks[0]) == 0) or (
+        users >= 1 and f >= 1 and len(slot[].blocks[0]) == users * f)
+    if not users_ok or items < 1 or fi < 1 or len(slot[].blocks[1]) != items * fi:
+        raise Error("member ABI: a fitted " + estimator + " state needs item_factors (and user_factors when held), "
+            + "of their sizes")
     slot[].count = users
     slot[].features = f
     slot[].fitted = True
