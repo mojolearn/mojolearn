@@ -248,10 +248,14 @@ def _buffer_wrapper_referents(value: PythonObject, cls: PythonObject, b: PythonO
     3.12+, the `.obj` of a memoryview of a Python-level exporter: a mojolearn
     Array a NumPy view was made from), read by the wrapper's C traversal
     (`gc.get_referents`, a builtin; no Python code runs), for the caller to
-    admit; None for any other value. Refused when an exporter's class (or a
-    base) defines `__release_buffer__`: dropping the wrapper would call it.
-    Both identities come from the import-time owner context; the keys are
-    literal because only this refusal-path test reads them."""
+    admit; None for any other value, and None (the old refusal, in its old
+    words) when the exporter is anything but the exact connected Array class
+    or that class defines `__release_buffer__` (dropping the wrapper would
+    call it): a wrapper over an application's own exporter class stays
+    refused exactly as before this test existed (audit lane ARL, wave 6; the
+    first form walked any exporter class and refused only a release hook,
+    with new words). Both identities come from the import-time owner context;
+    the keys are literal because only this refusal-path test reads them."""
     var wrapper_class = py_get(context, "owner_buffer_wrapper_class")
     if wrapper_class is None or cls is not wrapper_class:
         return PythonObject(None)
@@ -260,16 +264,57 @@ def _buffer_wrapper_referents(value: PythonObject, cls: PythonObject, b: PythonO
         return PythonObject(None)
     var nk = native_keys()
     var held = py_call(referents, value)
+    var array_class = py_item(context, nk[].k_array_class)
     var type_fields = py_item(b, nk[].k_type).__dict__
+    var exporters = 0
     for i in range(len(held)):  # driver-loop: the wrapper's two references (inner memoryview, exporter)
         var kind = py_type(held[i])
         if kind is py_item(b, nk[].k_memoryview):
             continue
-        var ancestry = py_call(py_item(type_fields, nk[].k___mro__).__get__, kind)
-        for j in range(len(ancestry)):  # driver-loop: over the exporter class's bases
-            var mapping = py_call(py_item(type_fields, nk[].k___dict__).__get__, ancestry[j])
-            if py_get(mapping, "__release_buffer__") is not None:
-                raise Error("TypeError: native owner reinitialization cannot invoke buffer release hooks")
+        if kind is not array_class:
+            return PythonObject(None)
+        # The Array admission below (its slot walk) refuses another ancestry and the lifecycle hooks; the
+        # buffer release hook is the one it does not read.
+        var mapping = py_call(py_item(type_fields, nk[].k___dict__).__get__, kind)
+        if py_get(mapping, "__release_buffer__") is not None:
+            return PythonObject(None)
+        exporters += 1
+    if exporters != 1:
+        return PythonObject(None)
+    return held
+
+
+def _interface_carrier_slots(value: PythonObject, cls: PythonObject, b: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    """The values of the two slots (`_owner`, `__array_interface__`) of
+    `value` when its class is exactly the import-time
+    `owner_array_interface_class` (python/mojolearn/_array.py
+    `_ArrayInterface`) and still a plain class (ancestry itself and object,
+    no finalizer or attribute hook, both slots the member descriptors of
+    such a class), for the caller to admit; None otherwise. The slots are
+    read through those descriptors (C), never a Python property. The key is
+    literal because only this refusal-path test reads it."""
+    var carrier_class = py_get(context, "owner_array_interface_class")
+    if carrier_class is None or cls is not carrier_class:
+        return PythonObject(None)
+    var nk = native_keys()
+    var type_fields = py_item(b, nk[].k_type).__dict__
+    var ancestry = py_call(py_item(type_fields, nk[].k___mro__).__get__, cls)
+    if len(ancestry) != 2 or ancestry[1] is not py_item(b, nk[].k_object):
+        return PythonObject(None)
+    var mapping = py_call(py_item(type_fields, nk[].k___dict__).__get__, cls)
+    if not native_mapping_string_keys(mapping, py_item(b, nk[].k_str)):
+        return PythonObject(None)
+    if py_get(mapping, nk[].k___del__) is not None or py_get(mapping, nk[].k___getattribute__) is not None:
+        return PythonObject(None)
+    # The Array's own slot descriptors are member descriptors (connect_owner_context checks it): the same type.
+    var member_type = py_type(py_item(py_item(context, nk[].k_owner_array_slots), PythonObject("_pin")))
+    var held = Python.list()
+    for name in ["_owner", "__array_interface__"]:  # small-loop(the carrier's two slots)
+        var descriptor = py_get(mapping, PythonObject(name))
+        if descriptor is None or py_type(descriptor) is not member_type:
+            return PythonObject(None)
+        _ = py_call(held.append, py_call(descriptor.__get__, value, cls))
     return held
 
 
@@ -420,6 +465,16 @@ def native_release_admit(value: PythonObject, context: PythonObject, depth: Int 
     if wrapped is not None:
         for i in range(len(wrapped)):  # driver-loop: the wrapper's two references (inner memoryview, exporter)
             native_release_admit(wrapped[i], context, depth + 1)
+        return
+    # The base of the ndarray a user reads from a native-Array VIEW field (bindings/native_array_view_pack.mojo
+    # `_pinned_ndarray`; also `Array.__array__`): the `_ArrayInterface` carrier, whose two slots hold the Array
+    # and its interface dictionary. Admitted through those slots as the Array is through its own (audit lane ARL,
+    # wave 6: such an ndarray stored in another model's field or parameter was refused here at set_params; the old
+    # doors' read gave an ndarray over the store, admitted). Refusal path only.
+    var carried = _interface_carrier_slots(value, cls, b, context)
+    if carried is not None:
+        for i in range(len(carried)):  # driver-loop: the carrier's two slots (the Array, its interface dict)
+            native_release_admit(carried[i], context, depth + 1)
         return
     # The refused value's class leads the words (lane gs-fix-2: GaussianProcessClassifier.set_params on the GPU
     # install was refused with no hint of which fitted field held it). Refusal path only.

@@ -6,9 +6,11 @@ from bindings.py_scalars import builtin_types
 from bindings.py_cpython_table import cpython_table
 from bindings.native_loaded_module_door import NativeModules
 from bindings.native_class_admission_door import class_record, class_admit
-from bindings.native_buffer_owner_pack import native_buffer_view
+from bindings.native_buffer_owner_pack import native_buffer_view, native_storage_allocate
+from bindings.native_owner_registry_unpack import registered_native_owner_pins
+from bindings.native_array_storage_admission_door import array_storage_context
 from bindings.sequential_admission_door import sequential_admit_value, _one_of, _ctypes_array_owner
-from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
+from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem, py_setattr
 from bindings.native_keys_unpack import native_keys
 from bindings.py_balanced import py_item
 
@@ -65,13 +67,32 @@ def native_array_ndarray_view(value: PythonObject, context: PythonObject) raises
     if order != "C" and order != "F":
         raise Error("TypeError: native output requires contiguous C or F order")
     var store = py_item(values, nk[].k__store)
+    # The owner of a public fitted VIEW's words (below); None for every other Array.
+    var pinned = PythonObject(None)
     if store is None:
         # The native mapped-preprocessing output keeps an owning memoryview
         # slice in _mv and has no _store. This is safe only when the view has
         # an actual exporter; ownerless memory_at views need their _store.
         store = py_item(values, nk[].k__mv)
-        if py_type(store) is not b[].t_memoryview or store.obj is None:
+        if py_type(store) is not b[].t_memoryview:
             raise Error("TypeError: native output Array has no retained storage exporter")
+        if store.obj is None:
+            # A public fitted VIEW of THE VIEW HOLD (bindings/member_view_array_pack.mojo,
+            # member_family_view_pack.mojo, the tree door's `_tree_view`): no `_store`, a raw `_mv` over the
+            # member state's block, and the words owned by the Array's `_pin`, an exact registered native owner
+            # (the estimator's MemberHeldOwner). Its ndarray is built below as for any Array and then re-based on
+            # a carrier that pins the Array (`_pinned_ndarray`), so the state outlives every ndarray of it. Before
+            # this branch every user read of such a field with NumPy loaded (`cluster_centers_`, a tree's arrays,
+            # `support_vectors_`, ...) was refused here (audit lane ARL, wave 6). Refusal path only: no Array
+            # admitted before reaches this test.
+            pinned = _registered_pin(value, cls, namespace, slots)
+            if pinned is None:
+                raise Error("TypeError: native output Array has no retained storage exporter")
+    elif py_type(store) is b[].t_memoryview and store.obj is None:
+        # An exporter-less `_store` (a neural snapshot of a public fitted view,
+        # bindings/native_array_snapshot_door.mojo): pinned the same way when its `_pin` is a registered native
+        # owner; otherwise served as before.
+        pinned = _registered_pin(value, cls, namespace, slots)
     var store_type = py_type(store)
     if store_type is b[].t_memoryview:
         sequential_admit_value(store, context)
@@ -105,5 +126,93 @@ def native_array_ndarray_view(value: PythonObject, context: PythonObject) raises
         buffer = py_call(buffer.toreadonly)
     # Exact ndarray C construction only: no asarray, Array.__array__, Python
     # buffer protocol, dtype conversion, or data copy. NumPy validates span.
-    return py_call(py_item(context, nk[].k_ndarray), shape, dtype=py_item(values, nk[].k_dtype), buffer=buffer,
-                   offset=offset, order=py_item(values, nk[].k_order))
+    var built = py_call(py_item(context, nk[].k_ndarray), shape, dtype=py_item(values, nk[].k_dtype), buffer=buffer,
+                        offset=offset, order=py_item(values, nk[].k_order))
+    if pinned is None or empty:
+        # (An empty view reads no words: its ndarray needs no owner.)
+        return built^
+    return _pinned_ndarray(value, built, slots)
+
+
+comptime _CARRIER_CLASS_SLOT = "array_view_carrier_class_v1"
+
+
+def _registered_pin(value: PythonObject, cls: PythonObject, namespace: PythonObject,
+                    slots: PythonObject) raises -> PythonObject:
+    """The `_pin` of an Array whose words a native owner holds (a public
+    fitted view: bindings/admitted_input_unpack.mojo `admitted_raw_view` has
+    no exporter, so its caller pins what owns the words in the Array's `_pin`),
+    when it is an exact registered native owner type
+    (bindings/native_owner_registry_unpack.mojo: a compiled type with no Python
+    hooks; MemberHeldOwner since lane RL, wave 6); None otherwise. Read
+    through the connected slot descriptor, as every slot above."""
+    var key = PythonObject("_pin")
+    var descriptor = py_get(slots, key)
+    if descriptor is None or py_get(namespace, key) is not descriptor:
+        return PythonObject(None)
+    var pin = py_call(descriptor.__get__, value, cls)
+    if pin is None or not registered_native_owner_pins(py_type(pin)):
+        return PythonObject(None)
+    return pin
+
+
+def _carrier_admit(carrier_class: PythonObject, slots: PythonObject) raises:
+    """`carrier_class` is python/mojolearn/_array.py `_ArrayInterface` as
+    connected: an exact plain class (ancestry itself and object) whose two
+    slots `_owner` and `__array_interface__` are member descriptors and which
+    defines no attribute, buffer, array or finalizer hook, so NumPy reads its
+    `__array_interface__` slot and keeps it as the base with no Python code
+    run. Once per class state (native_class_admission), as `_namespace`."""
+    var mods = NativeModules()
+    if class_record(mods, _CARRIER_CLASS_SLOT, carrier_class) is not None:
+        return
+    var b = builtin_types()
+    var nk = native_keys()
+    if py_type(carrier_class) is not b[].t_type:
+        raise Error("TypeError: native output requires the connected Array interface carrier class")
+    var fields = py_call(py_item(b[].t_type.__dict__, nk[].k___dict__).__get__, carrier_class)
+    var ancestry = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, carrier_class)
+    if len(ancestry) != 2 or ancestry[1] is not b[].t_type.__base__:
+        raise Error("TypeError: native output requires the connected Array interface carrier class")
+    var names = py_call(b[].t_list, fields.keys())
+    for i in range(len(names)):  # driver-loop: over the carrier class keys before any lookup
+        if py_type(names[i]) is not b[].t_str:
+            raise Error("TypeError: native Array storage requires exact string class keys")
+    var member_type = py_type(py_get(slots, PythonObject("_pin")))
+    for name in ["_owner", "__array_interface__"]:  # small-loop(the carrier's two slots)
+        if py_type(py_get(fields, PythonObject(name))) is not member_type:
+            raise Error("TypeError: native output requires the connected Array interface carrier class")
+    for name in ["__getattr__", "__getattribute__", "__setattr__", "__del__", "__buffer__", "__release_buffer__",
+                 "__array_struct__", "__array__"]:  # small-loop(eight fixed hook names)
+        if py_get(fields, PythonObject(name)) is not None:
+            raise Error("TypeError: native output requires the connected Array interface carrier class")
+    class_admit(mods, _CARRIER_CLASS_SLOT, carrier_class, PythonObject(True))
+
+
+def _pinned_ndarray(array: PythonObject, built: PythonObject, slots: PythonObject) raises -> PythonObject:
+    """`built` (an exact ndarray over the view's raw words: span, offset and
+    read-only already settled by NumPy above) re-based on a carrier that pins
+    `array`, and through its `_pin` the owner of the words: the
+    `Array.__array__` form (bindings/array_native_door.mojo `_array_protocol`),
+    with the carrier's interface read from `built` (NumPy's own C getset).
+    The result is a zero-copy ndarray of the same words, shape, dtype and
+    writability whose base is the carrier, on every Python version. The
+    carrier class and the module table come from the Array's own import-time
+    context (python/mojolearn/_array.py `_ARRAY_CONTEXT`, read natively by
+    `array_storage_context`), so every caller's context serves."""
+    var array_context = array_storage_context()
+    var carrier_class = py_get(array_context, PythonObject("interface_class"))
+    if carrier_class is None:
+        raise Error("TypeError: native output Array has no retained storage exporter")
+    _carrier_admit(carrier_class, slots)
+    var nk = native_keys()
+    var modules = py_get(array_context, nk[].k_modules)
+    var numpy = PythonObject(None) if modules is None else py_get(modules, nk[].k_numpy)
+    if numpy is None:
+        raise Error("TypeError: native output Array has no retained storage exporter")
+    var carrier = native_storage_allocate(carrier_class)
+    py_setattr(carrier, "_owner", array)
+    py_setattr(carrier, "__array_interface__", built.__array_interface__)
+    var result = py_call(numpy.asarray, carrier)
+    _ = built  # the words are the state's, kept by `array`; `built` only lends its interface
+    return result^
