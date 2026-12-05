@@ -61,7 +61,9 @@ from providers.python.batch_source_pyapi_door import (
 )
 from providers.python.autograd_program_arrays_pyapi_door import is_integer_input
 from providers.python.xseq_public_lifecycle_pyapi_door import xseq_public_labels, xseq_private_input
-from providers.python.member_sequence_boundary_door import sequence_admit_as
+from providers.python.member_sequence_boundary_door import (
+    sequence_admit_as, sequence_fit_seed, sequence_fit_admit_public, sequence_fit_rates_public,
+)
 from bindings.classical_attributes_door import classical_connect_numpy
 from core.member_families import MEMBER_FAMILY_SEQUENCE
 from core.member_abi import (
@@ -96,15 +98,33 @@ def _address(value: PythonObject) raises -> Float64:
 
 
 def _rnn_owner(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
-    route: XseqRoute, predict_only: Bool) raises -> MemberOwner:
-    """UNPACK of a fit or an import: the estimator's admission on the route
-    the caller resolved (its NEW words, the reads the door's fit made per
-    call) and the member entry: the held state's when made for this route,
-    else resolved once (the estimator's first fit). `predict_only`: the
-    predict's import, reading only what the old predict read
-    (`sequence_admit_as`, audit A7 wave 5)."""
+    route: XseqRoute) raises -> MemberOwner:
+    """UNPACK of the predict's import (a miss): the admission on the route
+    the caller resolved, reading only what the old predict read
+    (`sequence_admit_as(predict_only=True)`, audit A7 wave 5), and the
+    member entry: the held state's when made for this route, else resolved
+    once. The fits admit through `_rnn_fit_owner`."""
     var owner = MemberOwner()
-    sequence_admit_as(model, fields, kind, context, route, owner, True, predict_only)
+    sequence_admit_as(model, fields, kind, context, route, owner, True)
+    owner.plan.family = MEMBER_FAMILY_SEQUENCE
+    owner.plan.kind = kind
+    var prior = member_held_route_plan(model, route.owner, context)
+    if prior.published:
+        owner.plan.member = prior.plan.member
+    else:
+        owner.plan.member = member_resolve_family(MEMBER_FAMILY_SEQUENCE, owner.plan.route)
+    return owner^
+
+
+def _rnn_fit_owner(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject, route: XseqRoute,
+    cell: Int, hidden: Int, layers: Int, seed: List[Float64], partial: Bool, streamed: Bool) raises -> MemberOwner:
+    """UNPACK of a public fit (array or streamed): `sequence_fit_admit_public`
+    (the settings after the warm params_, in the old public order; the
+    caller read the seed before them and reads the rates after the kept
+    optimizer block) and the member entry, as `_rnn_owner`: the held
+    state's when made for this route, else resolved once."""
+    var owner = MemberOwner()
+    sequence_fit_admit_public(fields, kind, context, route, owner, cell, hidden, layers, seed, partial, streamed)
     owner.plan.family = MEMBER_FAMILY_SEQUENCE
     owner.plan.kind = kind
     var prior = member_held_route_plan(model, route.owner, context)
@@ -280,6 +300,9 @@ def _rnn_public_fit(model: PythonObject, fields: PythonObject, x_source: PythonO
     var c0 = _rnn_state_arg(c0_source, slots, n, hidden, "c_0", context)
     _rnn_c0_check(h0, c0, cell)
     var plain = fo.plain() and sw is None and cw is None and h0 is None and vx is None and not partial
+    # The settings in the old public order (`_rnn_start_params`, then `_rnn_fit_full` :769-794): random_state,
+    # the warm params_, batch_size / max_epochs / shuffle, the optimizer, the kept optimizer block, the rates.
+    var seed = sequence_fit_seed(fields, context)
     # warm_start / partial_fit: start from the fitted parameters when they fit this layout (`_rnn_start_params`)
     var total = xseq_run_rnn_param_count_dirs(cell, d, hidden, layers, outputs, fo.dirs)
     var warm = (fo.warm_start or partial) and py_contains(fields, nk[].k_params_)
@@ -289,6 +312,7 @@ def _rnn_public_fit(model: PythonObject, fields: PythonObject, x_source: PythonO
                            False, context)
         if Int(py=old.size) != total:
             warm = False
+    var owner = _rnn_fit_owner(model, fields, task, context, route, cell, hidden, layers, seed, partial, False)
     # partial_fit's optimizer state (3 n_params + 4 words), kept on the model between calls
     var kept = PythonObject(None)
     var resume = False
@@ -298,8 +322,8 @@ def _rnn_public_fit(model: PythonObject, fields: PythonObject, x_source: PythonO
         resume = kept is not None and warm and Int(py=kept.size) == 3 * total + 4
         if resume:
             t0 = Int(xseq_f32p(kept)[3 * total + 3])
-    var owner = _rnn_owner(model, fields, task, context, route, False)
-    var epochs = 1 if partial else xseq_int(py_item(fields, nk[].k_max_epochs))
+    sequence_fit_rates_public(fields, context, owner)
+    var epochs = 1 if partial else Int(owner.plan.params[5])  # max_epochs, read once by the admission
     var nv = 0
     var vlengths = PythonObject(None)
     if vx is not None:
@@ -552,6 +576,9 @@ def _rnn_public_fit_source(model: PythonObject, fields: PythonObject, args: Pyth
     var h0 = _rnn_state_arg(_arg(args, 4), slots, n, hidden, "h_0", context)
     var c0 = _rnn_state_arg(_arg(args, 5), slots, n, hidden, "c_0", context)
     _rnn_c0_check(h0, c0, cell)
+    # The settings in the old public order (`_rnn_fit_source` :1316-1350): random_state (`_rnn_start_params`),
+    # the warm params_, the optimizer, the kept optimizer block, the rates, then the carried monitor.
+    var seed = sequence_fit_seed(fields, context)
     # warm_start / partial_fit: start from the fitted parameters when they fit this layout (`_rnn_start_params`)
     var n_params = xseq_run_rnn_param_count_dirs(cell, width, hidden, layers, outputs, fo.dirs)
     var warm = (fo.warm_start or partial) and py_contains(fields, nk[].k_params_)
@@ -561,11 +588,13 @@ def _rnn_public_fit_source(model: PythonObject, fields: PythonObject, args: Pyth
                            False, context)
         if Int(py=old.size) != n_params:
             warm = False
+    var owner = _rnn_fit_owner(model, fields, task, context, route, cell, hidden, layers, seed, partial, True)
     var kept = PythonObject(None)
     var resume = False
     if partial:
         kept = _field(fields, "_optimizer_state_", PythonObject(None))
         resume = kept is not None and warm and Int(py=kept.size) == 3 * n_params + 4
+    sequence_fit_rates_public(fields, context, owner)
     # the passes over the source this call completes (each ends with the validation loss); the request's epochs is
     # the validation curve's length (at least 1: the run side sizes its words by it)
     var v_epochs = max(1, (first + total) // nb)
@@ -574,7 +603,6 @@ def _rnn_public_fit_source(model: PythonObject, fields: PythonObject, args: Pyth
         var carried = _field(fields, "_stream_monitor_", PythonObject(None))
         if carried is not None and Int(py=carried.size) == RNN_STREAM_MONITOR_WORDS:
             monitor_in = _rnn_f32(carried, "_stream_monitor_", context)
-    var owner = _rnn_owner(model, fields, task, context, route, False)
     # the position to train from (partial_fit continuing its saved one; else the handle's, where the owner stands)
     hold.src[].seek(spec.epoch, spec.consumed)
     var source_words = batch_source_fit_words(hold.src, total)
@@ -794,7 +822,7 @@ def _rnn_public_run(model: PythonObject, fields: PythonObject, source: PythonObj
         keeper = held.keeper
     else:
         var task = Int(py=_attr(py_type(model), "_TASK"))
-        var owner = _rnn_owner(model, fields, task, context, route, True)
+        var owner = _rnn_owner(model, fields, task, context, route)
         state = _rnn_state_from(fields, context, owner.plan, fo.dirs)
         keeper = _rnn_publish(model, fields, owner.plan, owner.pins, state, words^, context)
         plan = owner.plan.copy()
