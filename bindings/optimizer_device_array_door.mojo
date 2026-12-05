@@ -126,9 +126,6 @@ struct DeviceOutputLeases(Movable):
         self.handles = handles^
         self.result = result
 
-    def handle(self, i: Int) -> Int:
-        return self.handles[i]
-
     def publish(mut self, i: Int, binding: PythonObject, dims: List[Int], context: PythonObject) raises -> PythonObject:
         """PACK output `i`: a new TrainDeviceArray owner with its handle, `dims`, no base and `binding`, its fields
         written in the order `device_allocate` wrote them (h, shape, size, _base, _b); the native lease lets go only
