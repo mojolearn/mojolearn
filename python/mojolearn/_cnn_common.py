@@ -72,35 +72,11 @@ class _Dev:
         self.b = binding
         self.h = {}
 
-    def get(self, name, n):
-        n = max(int(n), 1)
-        cur = self.h.get(name)
-        if cur is not None and cur[1] == n:
-            return cur[0]
-        if cur is not None:
-            self.b.x_cnn_res_free(cur[0])
-            del self.h[name]
-        h = int(self.b.x_cnn_res_alloc(n))
-        self.h[name] = (h, n)
-        return h
-
-    def upload(self, name, a):
-        """Handle `name` holding the 4-byte words of host array `a`."""
-        h = self.get(name, a.size)
-        self.b.x_cnn_res_upload(h, a.ctypes.data, a.size)
-        return h
-
-    def download(self, h, out):
-        self.b.x_cnn_res_download(h, out.ctypes.data, out.size)
-        return out
-
-    def adopt(self, name, h, n):
-        """Keep a handle made elsewhere (`x_cnn_csr_upload`) under `name`."""
-        cur = self.h.pop(name, None)
-        if cur is not None:
-            self.b.x_cnn_res_free(cur[0])
-        self.h[name] = (int(h), max(int(n), 1))
-        return int(h)
+    # TOMBSTONE (lane PYW, wave 6): `get`, `upload`, `download` and `adopt` deleted; no caller anywhere (the
+    # table is built, filled and read natively: bindings/xcnn_common_door.mojo `_xcnn_dev_admitted` makes the
+    # object with `object.__new__` and fills `b` / `h`, `xcnn_dev_get_f` / `xcnn_dev_upload` are get / upload,
+    # bindings/xcnn_graph_native_door.mojo `_graph_dev` with x_cnn/graph_dev_run.mojo `graph_dev_attach_run` is
+    # adopt, XC_RES_DOWNLOAD is download). Code recoverable at ee3304f192.
 
     def free(self):
         h, self.h = self.h, {}

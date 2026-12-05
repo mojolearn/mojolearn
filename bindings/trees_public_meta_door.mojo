@@ -95,7 +95,7 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_CAN_SAMPLE_WEIGHT
 from bindings.member_scope_door import member_pin_take, member_pin_return, member_scope_word
-from xtrees.trees_calibrated_fit_run import cal_fold_place
+from xtrees.trees_calibrated_fit_run import cal_fold_place, meta_cal_place_scores
 from bindings.member_set_door import (
     member_set_tests, member_held_open, member_held_run, member_held_close, MemberHeldCall,
 )
@@ -108,7 +108,7 @@ from xtrees.trees_meta_vote_run import (
 )
 # Lane FW-ENS (wave 6): the door's own arithmetic, moved unchanged into a Python-free run file.
 from core.ensemble_meta_run import meta_vote_dispatch, meta_f64_zero, META_VOTE_REGRESS, meta_given_rows
-from core.ensemble_meta_run import meta_cal_place_scores, meta_cal_apply
+from core.ensemble_meta_run import meta_cal_apply_one, meta_cal_finish
 from bindings.prep_native_estimator_door import (
     prep_estimator_admit, prep_estimator_clone, prep_estimator_call, prep_estimator_has,
     prep_estimator_plan, prep_native_context, prep_native_split, prep_estimator_predict_internal,
@@ -160,6 +160,10 @@ from core.entry_table import EntryRef
 from xtrees.linear_multi_calls import ridge_multi_ref, ridge_multi_available, rm_predict, rm_predict_slot
 from core.entry_table import entry_ref_word
 from bindings.arena_cache_run import arena_cache_free
+# Lane ENS2 (wave 6, item 2b): the resident scope's two operations called in the cache door directly (`_cal_scope_op`).
+from bindings.arena_cache_release_door import arena_cache_release_operation
+from bindings.arena_resident_native_door import arena_rows_error_raise
+from bindings.optimizer_public_words_unpack import stash_python_error
 from providers.python.neural_descriptor_pyapi_door import (
     NeuralDescriptorProvider, neural_descriptor_connect_factory_once,
 )
@@ -4344,8 +4348,9 @@ def _cal_scores(model: PythonObject, xt: PythonObject, e: PythonObject, Xa: Pyth
                                ensemble, n)
     calibrate = place.calibrate.copy()
     # The scores' storage is allocated here (PACK: the Array returned); the placement is the typed RUN
-    # core/ensemble_meta_run.mojo `meta_cal_place_scores` (lane FW-ENS, wave 6: this function's arithmetic,
-    # moved unchanged, the same glue ops in the same order).
+    # xtrees/trees_calibrated_fit_run.mojo `meta_cal_place_scores` (lane FW-ENS, wave 6: this function's
+    # arithmetic, moved unchanged; lane ENS2: one body with the fit RUN's folds; no iota passed: it makes
+    # arange(blk_rows) itself, as `_one_col` did).
     var acc: PythonObject
     if k == 2:
         acc = _zeros(n, context)
@@ -4370,35 +4375,49 @@ def _calibrated_probs(model: PythonObject, xt: PythonObject, e: PythonObject, ca
     var w = 2 if k == 2 else k
     var acc = admitted_vector(n * w, "<f8", context)
     var glue = _xr(xt)
-    # UNPACK: each calibrator's words (Platt's a, b; isotonic knots, their owners kept in `keep`), as
-    # `calibrated_pair_words` reads them; RUN: core/ensemble_meta_run.mojo `meta_cal_apply` (lane FW-ENS, wave 6:
-    # this function's glue ops, moved unchanged, in the same order).
-    var fits = List[CalFit](capacity=len(cals))
-    var keep = Python.list()
+    # UNPACK: calibrator j's words (Platt's a, b; isotonic knots), then RUN: core/ensemble_meta_run.mojo
+    # `meta_cal_apply_one` before calibrator j + 1 is read (the old interleaved order, no list or keep list per
+    # pair; lane ENS2 audit), then `meta_cal_finish` (lane FW-ENS, wave 6: this function's glue ops, moved
+    # unchanged, in the same order).
+    var s_at = trees_address(S)
+    var acc_at = trees_address(acc)
     for j in range(len(cals)):  # driver-loop: over the class columns (one calibrator each)
         var entry = cals[j]
         var par = entry[1]
         if String(entry[0]) == "sigmoid":
-            fits.append(CalFit(False, Float64(py=par[0]), Float64(py=par[1]), 0, 0, 0))
+            meta_cal_apply_one(glue, s_at, c, acc_at, n, k, j,
+                               CalFit(False, Float64(py=par[0]), Float64(py=par[1]), 0, 0, 0))
         else:
             var knots_x = par[0]
             var knots_y = par[1]
-            _ = py_call(keep.append, knots_x)
-            _ = py_call(keep.append, knots_y)
-            fits.append(CalFit(True, 0.0, 0.0, trees_address(knots_x), trees_address(knots_y), Int(py=par[2])))
-    meta_cal_apply(glue, trees_address(S), c, trees_address(acc), n, k, fits)
-    _ = keep  # the isotonic knots are read through their addresses above
+            meta_cal_apply_one(glue, s_at, c, acc_at, n, k, j,
+                               CalFit(True, 0.0, 0.0, trees_address(knots_x), trees_address(knots_y), Int(py=par[2])))
+            _ = knots_x
+            _ = knots_y
+    meta_cal_finish(glue, acc_at, n, k)
     _ = S  # keep the Python object alive through the native calls above
     _ = acc  # keep the Python object alive through the native calls above
     return acc
 
 
-def _cal_rows_call(obj: PythonObject, op: String, args: PythonObject, mctx: PythonObject) raises -> PythonObject:
-    """One `_arena_io` resident-scope operation through its compiled door
-    (model selection's `_arena_rows_call`, bindings/msel_cv_door.mojo)."""
-    # call-table: member DeviceRows (arena rows door over the Python owner) has no native entry yet
+def _cal_scope_op(obj: PythonObject, op: String, args: PythonObject, mctx: PythonObject) raises:
+    """One `_arena_io` resident-scope operation ("scope_enter" / "scope_exit"), called directly in the cache
+    door that serves it (bindings/arena_cache_release_door.mojo `arena_cache_release_operation`, the function
+    the rows door's C function `arena_rows_c` dispatches these two operations to; the direct form
+    bindings/prep_classify_native_door.mojo `resident_enter_min` already uses). Lane ENS2 (wave 6, item 2b):
+    it replaces the boxed by-name call of that C function (`family_call(family_msel_rows_entry, obj, op, args,
+    rows context)`: an argument tuple, an operation string, a call into another image and a string dispatch
+    per operation). The same rows context, the same state (core/arena_state.mojo ARENA_SCOPES, one named
+    registry per process; this door's image already compiles the cache door). A failure raises what the C
+    function raised: its one error ladder (`arena_rows_error_raise`), held as the pending exception, as the
+    by-name call's `stash_python_error` left it."""
     var nk = trees_keys()
-    return family_call(py_item(mctx, nk[].k_family_msel_rows_entry), obj, PythonObject(op), args, py_item(mctx, nk[].k_family_msel_rows_context))
+    var rows_context = py_item(mctx, nk[].k_family_msel_rows_context)
+    try:
+        _ = arena_cache_release_operation(obj, op, args, rows_context)
+    except error:
+        _ = arena_rows_error_raise(error)
+        raise stash_python_error()
 
 
 def _cal_rows_resident(base: PythonObject, Xa: PythonObject, n: Int, d: Int, context: PythonObject) raises -> Bool:
@@ -4433,15 +4452,14 @@ def _cal_scope_open(mctx: PythonObject) raises -> PythonObject:
     var opened = native_storage_allocate(family_call(b.getattr, py_item(mctx, nk[].k_family_msel_arena_io),
                                                      PythonObject("resident")))
     # the floor goes to the native scope state with the enter call
-    _ = _cal_rows_call(opened, "scope_enter", Python.tuple(PythonObject(1 << 62)), mctx)
+    _cal_scope_op(opened, "scope_enter", Python.tuple(PythonObject(1 << 62)), mctx)
     return opened
 
 
 def _cal_scope_close(scope: PythonObject, mctx: PythonObject) raises:
     """Leave a scope `_cal_scope_open` entered: its caches and the references
     they took are released."""
-    _ = _cal_rows_call(scope, "scope_exit", Python.tuple(PythonObject(None), PythonObject(None), PythonObject(None)),
-                       mctx)
+    _cal_scope_op(scope, "scope_exit", Python.tuple(PythonObject(None), PythonObject(None), PythonObject(None)), mctx)
 
 
 # TOMBSTONE (plain door path, no define): `_cal_native`, `_cal_pack`, `_cal_f64`, `_cal_fit_words` and

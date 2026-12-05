@@ -137,6 +137,9 @@ from core.member_abi import (
     MEMBER_CAN_IMPORT, MEMBER_CAN_EXPORT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_BLOCK_SCALARS,
 )
 from xtrees.trees_meta_vote_run import STACK_PREDICT, STACK_PROBA, STACK_DECISION
+# Lane ENS2 (wave 6, item 2c): AdaBoost's switch word as the typed glue operation XT_FAST_SWITCHES (`_ada_switches`).
+from xtrees.glue_calls import xt_ref, xt_fast_switches
+from core.trees_entry_table import TreesEntryKey
 from core.ensemble_member import (
     meta_plan_metric, meta_plan_search_labels, META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR, META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR,
     META_BLOCK_SEARCH, META_BLOCK_FOLDS,
@@ -2585,7 +2588,11 @@ def _mode_of(fields: PythonObject, context: PythonObject, b: PythonObject) raise
 
 
 def _ada_switches(mode: String, context: PythonObject, b: PythonObject) raises -> Int:
-    """The x_trees image's fast switches (`_switches(xt)`: `x_trees_fast_switches`, 0 when the binary has none)."""
+    """The x_trees image's fast switches (`_switches(xt)`): the image's compile-time switch word through its
+    typed glue entry (XT_FAST_SWITCHES, the word the former by-name export `x_trees_fast_switches` returned),
+    0 when no x_trees table is connected or it records no native key. A table with no native key (a build
+    with no vendor word) answered the word before; its admission raises `_trees_key`'s words in `_finish`
+    (or returns before it), so the share word built from this one is never used there."""
     var bindings = py_get(context, "trees_bindings")
     if bindings is None:
         return 0
@@ -2595,10 +2602,11 @@ def _ada_switches(mode: String, context: PythonObject, b: PythonObject) raises -
     var table = py_get(tables, "_mojolearn_x_trees")
     if table is None or py_type(table) is b.str:
         return 0
-    var query = py_get(table, "x_trees_fast_switches")
-    if query is None:
+    # XT_FAST_SWITCHES, typed (audit lane ATB second run): the same image's word through its glue entry.
+    var key = py_get(table, "x_trees_native_key")
+    if key is None:
         return 0
-    return Int(py=py_call(query))
+    return xt_fast_switches(xt_ref(TreesEntryKey(Int(py=key[0]), Int(py=key[1]))))
 
 
 def _ada_base(fields: PythonObject, classifier: Bool, context: PythonObject, b: PythonObject) raises -> PythonObject:

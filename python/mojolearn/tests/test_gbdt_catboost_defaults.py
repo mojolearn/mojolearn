@@ -35,9 +35,26 @@ CATBOOST_CPU_REPORTED = [
 ]
 
 
+# The CPU rows of CatBoost's automatic learning-rate table (options_helper.cpp:196-219), the `table=` this test hands
+# the formula. Copied as text from the former `ensemble._CPU_AUTO_LEARNING_RATE` (lane PYW, wave 6, moved the
+# product's copy into the core: gbdt/gbdt_auto_rate_table.mojo).
+_CPU_AUTO_LEARNING_RATE = {
+    ("Logloss", True, True): (0.246, -5.127, -0.451, 0.978),
+    ("Logloss", False, True): (0.408, -7.299, -0.928, 2.701),
+    ("Logloss", True, False): (0.247, -5.158, -0.435, 0.934),
+    ("Logloss", False, False): (0.427, -7.525, -0.917, 2.63),
+    ("MultiClass", True, False): (0.02, -2.364, -0.382, 0.924),
+    ("MultiClass", False, False): (0.051, -2.889, -0.845, 2.928),
+    ("RMSE", True, True): (0.157, -4.062, -0.61, 1.557),
+    ("RMSE", False, True): (0.158, -4.287, -0.813, 2.571),
+    ("RMSE", True, False): (0.189, -4.383, -0.623, 1.439),
+    ("RMSE", False, False): (0.178, -4.473, -0.76, 2.133),
+}
+
+
 @pytest.mark.parametrize('key,reported', CATBOOST_CPU_REPORTED)
 def test_auto_learning_rate_formula_matches_catboost_cpu(key, reported):
-    rate = ensemble.catboost_auto_learning_rate(*key, table=ensemble._CPU_AUTO_LEARNING_RATE)
+    rate = ensemble.catboost_auto_learning_rate(*key, table=_CPU_AUTO_LEARNING_RATE)
     assert f32(rate) == reported
 
 

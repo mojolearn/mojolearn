@@ -102,10 +102,30 @@ from bindings.prep_keys_unpack import (
 )
 from bindings.py_balanced import py_item
 from x_prep.iterimp_run import (
-    IterImpRunner, IterImpFit, IterImpFitted, IterImpApply, IterImpStep, iterimp_fit, iterimp_prepare,
-    iterimp_transform, II_NONE, II_ASCENDING, II_DESCENDING, II_ROMAN, II_ARABIC, II_RANDOM,
-    IterImpMember, IterImpMemberFit, iterimp_member_rounds, iterimp_member_free, IterImpHeldStep,
-    IterImpApplied, iterimp_member_transform, iterimp_initial_only, iterimp_marker_code)
+    IterImpFit, IterImpFitted, IterImpApply, IterImpStep, II_NONE, II_ASCENDING, II_DESCENDING, II_ROMAN,
+    II_ARABIC, II_RANDOM, IterImpMember, IterImpMemberFit, IterImpHeldStep, iterimp_marker_code)
+# Lane ENS2 (wave 6): the class runs in the META_ITERIMP member (core/meta_iterimp_run.mojo); this door is its
+# adapter (UNPACK, the member call, PACK) and its hold.
+from core.member_abi import (
+    MemberMatrix, member_new, member_pin_settle, member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM,
+    MEMBER_I64, MEMBER_SCOPE_NONE,
+)
+from core.member_families import MEMBER_FAMILY_ENSEMBLE
+from core.ensemble_member import META_ITERIMP, META_PARAM_COUNT, meta_iterimp_keep_result, meta_iterimp_adopt
+from core.meta_iterimp_run import MetaIterImpFitBox, MetaIterImpApplyBox, MetaIterImpOut, META_ITERIMP_BOX
+from core.prep_x_record import PREP_ROUTE_RANGES
+from bindings.prep_encode_prog_run import OUT_MARK
+from bindings.member_held_owner_unpack import MemberHeldOwner, member_held_type_ready
+from bindings.member_held_view_door import (
+    member_held_object_keep, member_held_view_identify, member_held_object_view, member_held_key,
+    member_held_scalars_keep, member_held_scalars, member_held_route_plan,
+)
+from bindings.member_view_array_pack import member_view_native_array
+from bindings.member_scope_door import member_pin_take, member_pin_return
+from bindings.x_prep_native_owner_door import _scope_word
+from bindings.member_boundary_door import member_admit_serving
+from bindings.classical_arrays_door import classical_wrap_array
+from providers.python.member_prep_route_unpack import prep_route_admit
 
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -228,77 +248,224 @@ def _nbl_of(value: PythonObject) raises -> List[Int]:
     return _index_list(value)
 
 
-# ---------------------------------------------------------------- the runner
-struct _DoorRunner(IterImpRunner):
-    """The RUN's programs over the x_prep transport of the operation's image
-    (`xprep_run_records`: UNPACK of X's record, the typed run with the GIL
-    released, cleanup). Owner 0 is X as `xprep_values` converted it; a
-    RUN-held or door-held native buffer (owner k >= 1) is an
-    XPREP_OWNER_NATIVE record at `seconds[k - 1]`. Each arena (and output
-    store) is held until `release` or the runner's end; PACK reads them
-    with `_take1` / `_take2` (`ran`). `release_members`: a supplied
-    estimator's member operations run with the GIL released (its kind has
-    MEMBER_GIL_FREE or MEMBER_GIL_DOOR; set by the door after `_member`).
-    It runs every typed RUN of this owner (the built-in ridge, the typed
-    prologue and the member rounds); it never held a door-round step, so the
-    door rounds' deletion (lane mf-iterimp7) leaves it whole."""
-    var owners: List[PythonObject]
-    var entries: PythonObject
-    var context: PythonObject
-    var caps: XprepCaps
-    var held: List[PythonObject]
-    var addresses: List[Int]
-    var release_members: Bool
+# ---------------------------------------------------------------- the META member (lane ENS2, wave 6)
+# TOMBSTONE (plain door path, no define): `_DoorRunner` (the RUN's programs over the x_prep transport with Python
+# storage per program, `xprep_storage` / `xprep_run_records`) deleted 2026-12-05 by lane ENS2: every RUN of this
+# class runs in the META_ITERIMP member (core/meta_iterimp_run.mojo) over the Python-free runner
+# x_prep/iterimp_native_runner.mojo (the door's input rules, file:line there); code recoverable at 03f5cd3028.
 
-    def __init__(out self, values: PythonObject, entries: PythonObject, context: PythonObject, caps: XprepCaps):
-        self.owners = List[PythonObject]()
-        self.owners.append(values)
-        self.entries = entries
-        self.context = context
-        self.caps = caps
-        self.held = List[PythonObject]()
-        self.addresses = List[Int]()
-        self.release_members = False
 
-    def member(mut self, plan: MemberPlan, operation: Int, mut call: MemberCall) raises -> Int:
-        # THE GIL RULE (core/member_abi.mojo): released around the one call
-        # for a kind that allows it (every argument is a typed word, read
-        # before the region), else the call runs with the GIL held.
-        if not self.release_members:
-            return member_call(plan.member, operation, call)
-        var result = 0
-        var py = Python()
-        with GILReleased(py):
-            result = member_call(plan.member, operation, call)
+def _iterimp_plan(model: PythonObject, entries: PythonObject, context: PythonObject, caps: XprepCaps) raises -> MemberPlan:
+    """The META_ITERIMP plan of this operation's image selection: the one its held state was made with (a refit
+    or a transform resolves nothing), else the x_prep route of the image (`prep_route_admit`: the transport
+    entry and its capability words, read from `caps` as the door's runner read them) and the META member of
+    that tier and vendor, resolved ONCE here."""
+    var prior = member_held_route_plan(model, entries, context)
+    if prior.published:
+        return prior.plan.copy()
+    var owner = MemberOwner()
+    owner.plan.family = MEMBER_FAMILY_ENSEMBLE
+    owner.plan.kind = META_ITERIMP
+    prep_route_admit(model, entries, context, owner, caps, False)
+    var words = List[Float64](length=META_PARAM_COUNT, fill=0.0)
+    words[0] = Float64(META_ITERIMP)
+    owner.plan.params = words^
+    owner.plan.member = member_resolve_family(MEMBER_FAMILY_ENSEMBLE, owner.plan.route)
+    return owner.plan.copy()
+
+
+def _x_views(values: PythonObject, mut x: MemberMatrix, mut row_index: MemberMatrix) raises:
+    """X of the door's admitted record (`xprep_values`) as member views (providers/python/prep_public_x_unpack.mojo
+    `prep_public_x`'s rule): a fold kept on the device (kind 1) is its whole base and its int64 row numbers."""
+    var cols = Int(py=values[4])
+    var base = values[1]
+    var whole = Int(py=values[3])
+    if Int(py=values[0]) == 1:
+        var indices = values[2]
+        row_index = MemberMatrix(Int(py=classical_address(indices)), whole, 1, MEMBER_I64)
+        _ = indices  # the record keeps the row numbers alive
+        whole = Int(py=base.shape[0])
+    x = MemberMatrix(Int(py=classical_address(base)), whole, cols)
+    _ = base  # the record keeps X's words alive
+
+
+def _iterimp_call(plan: MemberPlan, mut call: MemberCall, operation: Int, values: PythonObject, box: Int,
+                  release: Bool, context: PythonObject) raises:
+    """RUN of one META_ITERIMP operation over the record's X: the request box at `box`; the thread's resident
+    scope read where the door's transport read it (an image with the range runner) and X's object offered once
+    as the cache's pin (THE PIN RULE; the door's cache pinned the same object, `xprep_run_records` :374); the
+    GIL released when every call of the run may be (`release`: the ridge's programs, or a supplied kind with
+    MEMBER_GIL_FREE / MEMBER_GIL_DOOR, as the door's runner released it), else held."""
+    var x = MemberMatrix()
+    var row_index = MemberMatrix()
+    _x_views(values, x, row_index)
+    call.x = x
+    call.row_index = row_index
+    call.params = box
+    call.param_count = META_ITERIMP_BOX
+    call.scope = MEMBER_SCOPE_NONE
+    call.pin = 0
+    var token = 0
+    if (plan.route.flags & PREP_ROUTE_RANGES) != 0:
+        var scope = _scope_word(context)
+        if scope >= 0:
+            call.scope = scope
+            token = member_pin_take(values[1], 1)
+            call.pin = token
+    try:
+        if release:
+            with GILReleased(Python()):
+                _ = member_call(plan.member, operation, call)
+        else:
+            _ = member_call(plan.member, operation, call)
+    finally:
+        if token != 0:
+            member_pin_return(token, 1 - member_pin_settle(call))
+    _ = values  # X's words are read through the views above
+
+
+def _zero_copy(out: MetaIterImpOut, count: Int) -> Bool:
+    """Whether the door's `xprep_take` (bindings/x_prep_native_owner_door.mojo :77-107) returned the run's own
+    storage without a copy: a mapped storage (`xprep_storage` :68: at least 262144 words with the R3 `mapped`
+    change) viewed for a large result (:82: at least 1048576 words with `view`), or a plain storage that IS
+    the result (:105: offset 0 and the storage's length the result's)."""
+    var words = max(out.storage_words(), 1)
+    var offset = 0 if out.offset == OUT_MARK else out.offset
+    if words >= 262144 and xprep_r3("mapped"):
+        return count >= 1048576 and xprep_r3("view")
+    return offset == 0 and words == count
+
+
+def _taken(out: MetaIterImpOut, offset: Int, rows: Int, cols: Int, mut kept: PythonObject, plan: MemberPlan,
+           plan_key: PythonObject, context: PythonObject) raises -> PythonObject:
+    """PACK of one result inside handed run words `out` (at word `offset`, OUT_MARK: the store), as the door's
+    `_take2` / `_take1` took it (`cols` 0: 1-D) and at the same copy count: no words, an empty Array; a result
+    the door returned WITHOUT a copy (`_zero_copy`), a view of the run's words pinned by `kept`, the owner of a
+    per-call META_ITERIMP result state that keeps `out`'s words (`meta_iterimp_keep_result`, made at the first
+    such view; without the owner type loaded, one copy instead); else ONE copy into a fresh float32 Array (the
+    door's slice copy). Frees nothing: the caller frees `out` when `kept` is still None after its last read."""
+    var nk = prep_keys()
+    var output_context = py_item(context, nk[].k_output_context)
+    var count = rows * (1 if cols == 0 else cols)
+    var shape = Python.tuple(rows) if cols == 0 else Python.tuple(rows, cols)
+    if count == 0:
+        return classical_wrap_array(py_call(context["array_type"], "f"), shape, "<f4", "C", output_context)
+    var at = out.copy()
+    at.offset = offset
+    var address = at.address()
+    if _zero_copy(at, count) and member_held_type_ready():
+        if kept is None:
+            var result_call = member_new(plan)
+            var handed = out.copy()
+            try:
+                meta_iterimp_keep_result(result_call.state, handed)
+            except error:
+                member_free(plan, result_call)
+                raise error^
+            kept = PythonObject(alloc=MemberHeldOwner(plan.copy(), result_call.state, plan_key, context, plan_key,
+                                                      List[Int](), List[Float64]()))
+        return member_view_native_array(kept, address, rows, cols, "<f4", output_context)
+    var copied = classical_typed(shape, "<f4", output_context)
+    unsafe_memcpy(dest=F32P(unsafe_from_address=Int(py=classical_address(copied))),
+                  src=F32P(unsafe_from_address=address), count=count)
+    _ = copied
+    return copied
+
+
+def _settle(mut out: MetaIterImpOut, kept: PythonObject):
+    """After the last read of handed words: freed when no view keeps them, else left to the result state that
+    owns them (the fields cleared, so no later `free` touches them). Never raises."""
+    if kept is None:
+        out.free()
+    else:
+        out.arena = 0
+        out.store = 0
+
+
+def _result(mut out: MetaIterImpOut, var kept: PythonObject, plan: MemberPlan, plan_key: PythonObject,
+            context: PythonObject) raises -> PythonObject:
+    """The operation's (`out.rows`, `out.cols`) result (the door's `_take2`), then the run words settled
+    (`kept`: the owner of a result state that already keeps these words, None: none)."""
+    var rows = out.rows
+    var cols = out.cols
+    var offset = out.offset
+    try:
+        var result = _taken(out, offset, rows, cols, kept, plan, plan_key, context)
+        _settle(out, kept)
         return result
+    except error:
+        _settle(out, kept)
+        raise error^
 
-    def run(mut self, mut prog: EncProgram, seconds: List[Int]) raises -> Int:
-        prog.check_bound()
-        var host = prog.host
-        var scratch = prog.scratch_size
-        var out_words = prog.out_words
-        var device_scratch = scratch > 0 and (self.caps.has_out or self.caps.has_scratch)
-        var arena = xprep_storage(host + (0 if device_scratch else scratch), self.context)
-        var store = xprep_storage(out_words, self.context) if out_words > 0 else PythonObject(None)
-        var records = List[XprepInput](capacity=len(prog.inputs))
-        for i in range(len(prog.inputs)):  # driver-loop: over the program's input records
-            var record = prog.inputs[i]
-            if record.owner >= 1:
-                records.append(XprepInput(record.offset, record.words, seconds[record.owner - 1], XPREP_OWNER_NATIVE))
-            else:
-                records.append(record)
-        xprep_run_records(arena, host, scratch, store, out_words, prog.stage_words(), records, self.owners,
-                          self.entries, self.context, out_words, prog.inout_ranges, self.caps)
-        self.held.append(Python.tuple(arena, store))
-        self.addresses.append(Int(py=arena[1]))
-        return len(self.held) - 1
 
-    def words(self, handle: Int) -> Int:
-        return self.addresses[handle]
+def _pack_ridge(model: PythonObject, fields: PythonObject, mut box: MetaIterImpFitBox, plan: MemberPlan,
+                plan_key: PythonObject, context: PythonObject, mut kept: PythonObject) raises:
+    """PACK of the built-in ridge's fitted vectors, the door's :695-710 in its order: `n_iter_`,
+    `imputation_sequence_` ((j, coef, intercept) per finished step), `_posterior`, `_rng`, `_post_step`; each
+    vector `_taken` from the rounds words as the door's `_take1` took it from the rounds arena (`kept`: the owner
+    of the result state of any vector the door returned without a copy). The rounds words are settled here
+    unless they are the result's (`rounds_is_out`: the caller settles them with the result, `kept` carried)."""
+    var nk = prep_keys()
+    var dk = len(box.fitted.keep)
+    var words = box.out.copy() if box.rounds_is_out else box.rounds.copy()
+    try:
+        py_setitem(fields, nk[].k_n_iter_, PythonObject(box.fitted.n_iter))
+        var sequence = Python.list()
+        for s in range(len(box.fitted.seq_j)):  # driver-loop: fitted imputation sequence (finished imputation steps)
+            _ = py_call(sequence.append, Python.tuple(
+                box.fitted.seq_j[s], _taken(words, box.fitted.seq_coef[s], dk, 0, kept, plan, plan_key, context),
+                _taken(words, box.fitted.seq_inter[s], 1, 0, kept, plan, plan_key, context)))
+        py_setitem(fields, nk[].k_imputation_sequence_, sequence)
+        var post = Python.list()
+        for s in range(len(box.fitted.post_sig)):  # driver-loop: fitted posterior (finished imputation steps)
+            var side = box.fitted.post_side[s]
+            _ = py_call(post.append, Python.tuple(
+                _nbl_obj(box.fitted.post_has_nbl[s], box.fitted.post_nbl[s]),
+                _taken(words, box.fitted.post_sig[s], side * side, 0, kept, plan, plan_key, context),
+                _taken(words, box.fitted.post_al[s], 2, 0, kept, plan, plan_key, context),
+                _taken(words, box.fitted.post_means[s], dk, 0, kept, plan, plan_key, context)))
+        py_setitem(fields, nk[].k__posterior, post)
+        py_setitem(fields, nk[].k__rng, _u64_obj(box.fitted.rng))
+        py_setitem(fields, nk[].k__post_step, PythonObject(box.fitted.post_step))
+    finally:
+        if not box.rounds_is_out:
+            _settle(box.rounds, kept)
+            kept = PythonObject(None)  # the result's words are other words: their own result state, if any
 
-    def release(mut self, handle: Int):
-        self.held[handle] = PythonObject(None)
-        self.addresses[handle] = 0
+
+def _iterimp_keep(model: PythonObject, fields: PythonObject, plan: MemberPlan, plan_key: PythonObject,
+                  context: PythonObject, state: Int, member_pins: PythonObject, var words: List[Float64]) raises:
+    """THE HOLD of a supplied estimator's fitted steps (THE OBJECT FORM, recipe case (b) of w5-hold-key-RESULT.md):
+    the META state `state` kept in the estimator's record by an owner that PINS `imputation_sequence_`, every
+    step's estimator and `_step_classes` (and the member's images), keyed by (0, identity) of each: a second
+    transform is one record read and these compares, no import (the door imported every step on each call on
+    Python 3.10 / 3.11). No pinned object holds a view of this owner (the steps' estimators hold copies their
+    PACK made; the results' views pin their own result states), so no cycle. A replaced sequence, step estimator
+    or class list is a miss (one import, then held again)."""
+    var nk = prep_keys()
+    var sequence = py_item(fields, nk[].k_imputation_sequence_)
+    var step_classes = py_get(fields, "_step_classes")
+    var pins = Python.list(sequence, step_classes, member_pins)
+    var keys = List[Int](capacity=4 + 2 * len(sequence))
+    member_held_key(keys, sequence, 0)
+    member_held_key(keys, step_classes, 0)
+    for s in range(len(sequence)):  # driver-loop: over the fitted imputation steps (one key each)
+        var est = sequence[s][2]
+        _ = py_call(pins.append, est)
+        member_held_key(keys, est, 0)
+    # `words`: [sample_posterior] (the door read it per transform and its step checks depend on it)
+    var owner = member_held_object_keep(model, plan_key, context, pins, plan, state, words^)
+    member_held_view_identify(owner, keys, List[Int]())
+
+
+def _iterimp_keys(sequence: PythonObject, step_classes: PythonObject) raises -> List[Int]:
+    """A transform's keys of the hold (`_iterimp_keep`'s, read from the current fields)."""
+    var keys = List[Int](capacity=4 + 2 * len(sequence))
+    member_held_key(keys, sequence, 0)
+    member_held_key(keys, step_classes, 0)
+    for s in range(len(sequence)):  # driver-loop: over the fitted imputation steps (one key each)
+        member_held_key(keys, sequence[s][2], 0)
+    return keys^
 
 
 def _f32_array(values: List[Float32], context: PythonObject) raises -> PythonObject:
@@ -490,7 +657,7 @@ def _posterior_family(family: Int) -> Bool:
     return family == MEMBER_FAMILY_GP or family == MEMBER_FAMILY_XLINEAR
 
 
-def _member(estimator: PythonObject, posterior: Bool, dk: Int, context: PythonObject) raises -> _Member:
+def _member(estimator: PythonObject, posterior: Bool, context: PythonObject) raises -> _Member:
     """UNPACK, once per fit: the estimator as a native member, the only
     route of a supplied estimator (lane mf-iterimp7: the door rounds are
     deleted). Its KIND fits and predicts one target (a regressor, or a
@@ -580,11 +747,8 @@ def _member(estimator: PythonObject, posterior: Bool, dk: Int, context: PythonOb
     if not complete:
         raise Error("TypeError: mojolearn: IterativeImputer cannot read the class_weight of " + name)
     if classifier:
-        # The element type of its predicted codes, asked once (two classes
-        # stand in for the steps' counts: the type is the kind's).
-        var two = owner.plan.copy()
-        two.classes = 2
-        out.code_dtype = member_output_dtype(two, MEMBER_OP_PREDICT, max(dk - 1, 1), 1, MEMBER_I32)
+        # The element type of its predicted codes is asked once by the META FIT after the prologue, where this
+        # admission ran before (core/meta_iterimp_run.mojo `meta_iterimp_fit`, the same query; lane ENS2).
         out.classifier = True
         if marker and len(owner.plan.params) > LP_MARKER_WORD:
             out.marker_word = LP_MARKER_WORD
@@ -607,9 +771,9 @@ def _member_pack(estimator: PythonObject, member: _Member, mut fit: IterImpMembe
     clone of the supplied one (the first is the admission's) with the step's
     member state written into it (`member_pack`: the attributes its own fit
     writes). One clone per step, as scikit-learn clones per step. Each step's state
-    is then HANDED to its estimator (`member_held_adopt`, lane mf-iterimp2):
-    transform predicts through it with no import; its word in `fit.states`
-    becomes 0 so `iterimp_member_free` leaves it to the estimator. A
+    stays the imputer's META state's (lane ENS2: transform reads it there, held
+    by `_iterimp_keep`; it is no longer handed to the estimator, whose own
+    predict imports its fields once if a user calls it). A
     classifier step's estimator gets its labels as its own fit publishes
     them for the float target (`_public_labels` over the classes as Python
     floats, `member_pack_labeled`), its plan the step's class count; the
@@ -639,9 +803,8 @@ def _member_pack(estimator: PythonObject, member: _Member, mut fit: IterImpMembe
             member_pack(est, fields, member.member_context, b, member.owner.plan, fit.states[s])
             if member.dt_random:
                 forest_dt_random_adopt(published_est, est)
-            if member_held_adopt(est, member.plan_key, member.member_context, member.owner.pins, member.owner.plan,
-                                 fit.states[s]):
-                fit.states[s] = 0  # the estimator's now
+            # (lane ENS2: the step's state stays the imputer's META state's, which transform reads; it is no
+            # longer handed to the estimator with `member_held_adopt`)
             _ = py_call(labels.append, PythonObject(None))
         else:
             var plan = member.owner.plan.copy()
@@ -659,9 +822,6 @@ def _member_pack(estimator: PythonObject, member: _Member, mut fit: IterImpMembe
             member_pack_labeled(est, fields, member.member_context, b, plan, fit.states[s], published)
             if member.dt_random:
                 forest_dt_random_adopt(published_est, est)
-            if member_held_adopt(est, member.plan_key, member.member_context, member.owner.pins, plan,
-                                 fit.states[s]):
-                fit.states[s] = 0  # the estimator's now
             _ = py_call(labels.append, published)
         _ = py_call(seq.append, Python.tuple(fit.seq_j[s], _int_list(fit.seq_nbl[s]), published_est))
     return seq
@@ -683,74 +843,87 @@ def _fit_transform(model: PythonObject, x: PythonObject, context: PythonObject) 
     var imputer = _initial(model, context)
     var request = _fit_request(model, values, _initial_request(imputer, n, d, mode, entries, context), mode,
                                entries, caps)
-    var runner = _DoorRunner(values, entries, context, caps)
     var estimator = py_item(fields, nk[].k_estimator)
-    if estimator is None:
-        # RUN: the built-in Bayesian ridge, every program typed (x_prep/iterimp_run.mojo)
-        var fitted = iterimp_fit(runner, request)
-        # PACK
-        _pack_initial(model, imputer, fitted, mode, d, context)
-        var dk = len(fitted.keep)
-        var got = runner.held[fitted.rounds]
-        py_setitem(fields, nk[].k_n_iter_, PythonObject(fitted.n_iter))
-        var sequence = Python.list()
-        for s in range(len(fitted.seq_j)):  # driver-loop: fitted imputation sequence views (finished imputation steps)
-            _ = py_call(sequence.append, Python.tuple(fitted.seq_j[s], _take1(got, fitted.seq_coef[s], dk, context),
-                                                      _take1(got, fitted.seq_inter[s], 1, context)))
-        py_setitem(fields, nk[].k_imputation_sequence_, sequence)
-        var post = Python.list()
-        for s in range(len(fitted.post_sig)):  # driver-loop: fitted posterior views (finished imputation steps)
-            var side = fitted.post_side[s]
-            _ = py_call(post.append, Python.tuple(_nbl_obj(fitted.post_has_nbl[s], fitted.post_nbl[s]),
-                                                  _take1(got, fitted.post_sig[s], side * side, context),
-                                                  _take1(got, fitted.post_al[s], 2, context),
-                                                  _take1(got, fitted.post_means[s], dk, context)))
-        py_setitem(fields, nk[].k__posterior, post)
-        py_setitem(fields, nk[].k__rng, _u64_obj(fitted.rng))
-        py_setitem(fields, nk[].k__post_step, PythonObject(fitted.post_step))
-        return _take2(runner.held[fitted.out_handle], fitted.out_offset, n, fitted.cols, context)
-    # A supplied estimator: the typed prologue (programs 1 to 4), then the
-    # rounds over its native member (the only route; lane mf-iterimp7)
-    var fitted = IterImpFitted()
-    var plan = iterimp_prepare(runner, request, fitted)
-    _pack_initial(model, imputer, fitted, mode, d, context)
-    var dk = len(fitted.keep)
-    if dk < 2:
-        # scikit-learn's edge case (fewer than two kept features): n_iter_ = 0,
-        # no step, the initial imputation; the estimator is never fitted
-        iterimp_initial_only(runner, request, plan, fitted)
-        py_setitem(fields, nk[].k__rng, _u64_obj(fitted.rng))
-        py_setitem(fields, nk[].k__post_step, PythonObject(0))
-        py_setitem(fields, nk[].k_n_iter_, PythonObject(0))
-        py_setitem(fields, nk[].k_imputation_sequence_, Python.list())
-        py_setitem(fields, "_step_classes", Python.list())
-        return _take2(runner.held[fitted.out_handle], fitted.out_offset, n, fitted.cols, context)
-    # UNPACK of the member (raises the family's, scikit-learn's or the posterior words)
-    var member = _member(estimator, request.posterior, dk, context)
-    # RUN: the rounds over the native member (x_prep/iterimp_run.mojo)
-    runner.release_members = member.release
-    var run = IterImpMember(member.owner.plan.copy(), member.borrows, request.posterior)
-    run.classifier = member.classifier
-    run.code_dtype = member.code_dtype
-    run.cw_refusal = member.cw_refusal
-    run.marker_word = member.marker_word
-    var fit = IterImpMemberFit()
-    iterimp_member_rounds(runner, request, plan, fitted, run, fit)
-    # PACK (every state is released after it, on every path)
+    var has_member = estimator is not None
+    # UNPACK of a supplied estimator as a member, made BEFORE the RUN (the META plan carries its words); the door
+    # made it after the prologue and only with two or more kept features (:718-729), so its refusal is KEPT
+    # here and raised after the initial PACK when the FIT reports two or more kept features (`stopped`), as the
+    # door raised it; with fewer, never (the door never admitted the estimator then).
+    var member = _Member()
+    var refusal = String("")
+    var admitted = False
+    var run = IterImpMember(MemberPlan(), False, request.posterior)
+    var gil = MEMBER_GIL_DOOR  # the ridge's programs: the door's runner released the GIL around each
+    if has_member:
+        try:
+            member = _member(estimator, request.posterior, context)
+            admitted = True
+        except error:
+            refusal = String(error)
+        if admitted:
+            run = IterImpMember(member.owner.plan.copy(), member.borrows, request.posterior)
+            run.classifier = member.classifier
+            run.cw_refusal = member.cw_refusal
+            run.marker_word = member.marker_word
+            gil = MEMBER_GIL_DOOR if member.release else 0
+    # RUN: NEW + FIT of the META_ITERIMP member (core/meta_iterimp_run.mojo), the GIL released as above
+    var plan = _iterimp_plan(model, entries, context, caps)
+    var box = MetaIterImpFitBox(request^, run^, has_member, admitted, gil)
+    var call = member_new(plan)
     try:
-        var labels = Python.list()
-        var seq = _member_pack(estimator, member, fit, labels, context)
-        py_setitem(fields, nk[].k__rng, _u64_obj(fit.rng))
-        py_setitem(fields, nk[].k__post_step, PythonObject(0))
-        py_setitem(fields, nk[].k_n_iter_, PythonObject(fit.n_iter))
-        py_setitem(fields, nk[].k_imputation_sequence_, seq)
-        py_setitem(fields, "_step_classes", labels)
+        _iterimp_call(plan, call, MEMBER_OP_FIT, values, Int(UnsafePointer(to=box)), gil != 0, context)
+    except error:
+        member_free(plan, call)
+        if box.prologue_done:
+            # the door wrote the initial imputer's attributes before its rounds raised (:716)
+            _pack_initial(model, imputer, box.fitted, mode, d, context)
+        raise error^
+    var state = call.state
+    # PACK, in the door's order (:692-711, :716-753)
+    try:
+        _pack_initial(model, imputer, box.fitted, mode, d, context)
+        if box.stopped:
+            raise Error(refusal)  # the admission's words, where the door's `_member` raised them (:729)
+        var result = PythonObject(None)
+        if not has_member:
+            var kept = PythonObject(None)
+            _pack_ridge(model, fields, box, plan, entries, context, kept)
+            result = _result(box.out, kept, plan, entries, context)
+            _ = member_held_scalars_keep(model, entries, context, entries, plan, state, List[Float64]())
+            state = 0  # the estimator's held owner frees it from here
+            return result
+        var dk = len(box.fitted.keep)
+        if dk < 2:
+            # scikit-learn's edge case (fewer than two kept features): n_iter_ = 0, no step, the initial
+            # imputation; the estimator is never fitted (door :718-727)
+            py_setitem(fields, nk[].k__rng, _u64_obj(box.fitted.rng))
+            py_setitem(fields, nk[].k__post_step, PythonObject(0))
+            py_setitem(fields, nk[].k_n_iter_, PythonObject(0))
+            py_setitem(fields, nk[].k_imputation_sequence_, Python.list())
+            py_setitem(fields, "_step_classes", Python.list())
+            result = _result(box.out, PythonObject(None), plan, entries, context)
+        else:
+            var labels = Python.list()
+            var seq = _member_pack(estimator, member, box.fit, labels, context)
+            py_setitem(fields, nk[].k__rng, _u64_obj(box.fit.rng))
+            py_setitem(fields, nk[].k__post_step, PythonObject(0))
+            py_setitem(fields, nk[].k_n_iter_, PythonObject(box.fit.n_iter))
+            py_setitem(fields, nk[].k_imputation_sequence_, seq)
+            py_setitem(fields, "_step_classes", labels)
+            # The steps' fit notices, in step order, as the estimator's own fits raised them (door :751).
+            member_fit_notices_raise(box.fit.notices, member.member_context)
+            result = _result(box.out, PythonObject(None), plan, entries, context)
+        var posterior_word: List[Float64] = [1.0 if box.request.posterior else 0.0]
+        _iterimp_keep(model, fields, plan, entries, context, state, member.owner.pins, posterior_word^)
+        state = 0  # the estimator's held owner frees it from here
+        _ = member.owner.published  # the member's images stay loaded past its last call
+        return result
     finally:
-        iterimp_member_free(run, fit)
-    # The steps' fit notices, in step order, as the estimator's own fits raised them.
-    member_fit_notices_raise(fit.notices, member.member_context)
-    _ = member.owner.published  # the member's images stay loaded past its last call
-    return _take2(runner.held[fit.out_handle], fit.out_offset, n, fit.cols, context)
+        box.out.free()  # nothing when `_result` took it
+        box.rounds.free()
+        if state != 0:
+            var free_call = MemberCall(plan.route, state)
+            member_free(plan, free_call)
 
 
 # ---------------------------------------------------------------- transform
@@ -816,6 +989,34 @@ def _held_free(mut held: _HeldSteps):
             except:
                 pass  # member_call_of builds words only; a state that cannot be freed is the store's
             held.steps[s].state = 0
+
+
+def _step_import(est: PythonObject, fields: PythonObject, plan: PythonObject, member_context: PythonObject,
+                 b: PythonObject, needs: Int) raises -> MemberHeld:
+    """One fitted step's state imported from its estimator's fitted fields, the import `member_held` makes on a
+    miss (bindings/member_held_door.mojo :137-158, unchanged: the serving admission, a prefit classifier's
+    class count from `classes_`, `member_state`; a refusal or a failed import is unpublished), never kept in
+    the estimator's record: the state is the caller's (`loose`)."""
+    var held = MemberHeld()
+    var owner = member_admit_serving(est, fields, plan, member_context, b, needs | MEMBER_CAN_IMPORT)
+    if not owner.published:
+        return held^
+    var state = 0
+    try:
+        var labels = py_get(fields, "classes_")
+        if labels is not None and owner.plan.classes == 0:
+            owner.plan.classes = len(labels)
+        state = member_state(est, fields, member_context, b, owner.plan)
+    except:
+        return held^
+    if state == 0:
+        return held^
+    held.plan = owner.plan.copy()
+    held.state = state
+    held.loose = True
+    held.keeper = owner.pins  # the member's images stay loaded
+    held.published = True
+    return held^
 
 
 def _unheld(s: Int, estimator: PythonObject, why: String) raises -> String:
@@ -915,7 +1116,10 @@ def _held_steps(sequence: PythonObject, step_classes: PythonObject, posterior: B
                     raise Error(_unheld(s, est, "that is not a native member"))
                 member_context = plan["context"]
                 fields = py_call(plan["fields_get"], est, py_type(est))
-            var held = member_held(est, fields, plan, member_context, b, needs)
+            # A FRESH state per step, owned by the imputer's META state from here (lane ENS2): the import
+            # `member_held` made on its miss (bindings/member_held_door.mojo :137-158), never the estimator's own
+            # held state, which its record would free.
+            var held = _step_import(est, fields, plan, member_context, b, needs)
             if not held.published:
                 held = _held_marker_import(est, fields, plan, member_context, b, step_classes, s, needs)
             if not held.published:
@@ -1002,46 +1206,80 @@ def _transform(model: PythonObject, x: PythonObject, context: PythonObject) rais
     # the kept positions marked not missing (scikit-learn's `_is_empty_feature`)
     var empty_field = py_get(fields, "_empty_kept")
     var empty = _index_list(empty_field) if empty_field is not None else List[Int]()
-    var runner = _DoorRunner(values, entries, context, caps)
+    var plan = _iterimp_plan(model, entries, context, caps)
+    var posterior_word: List[Float64] = [1.0 if posterior else 0.0]
     if py_item(fields, nk[].k_estimator) is not None:
-        # The fitted steps' held member states (lane mf-iterimp2), the only
-        # route of a supplied estimator since the door rounds' deletion (lane
-        # mf-iterimp7): the step programs, the members' PREDICT /
-        # PREDICT_STD on their fitted states (no import on a hit, no Python
-        # estimator call). `_held_steps` raises when a step has none.
-        var held = _held_steps(sequence, py_get(fields, "_step_classes"), posterior, context)
+        # The fitted steps, held by the imputer's META state (THE HOLD, `_iterimp_keep`): a hit reads no step
+        # (the door read every step's held state per call, an import per step per call on Python 3.10 /
+        # 3.11). A miss (unpickled, cloned or copied imputer; a replaced sequence, step estimator or class list;
+        # a changed sample_posterior, a hold word) imports every step ONCE with the door's checks and words
+        # (`_held_steps`: `_unheld`, the posterior words) and holds them.
+        var step_classes = py_get(fields, "_step_classes")
+        var held = member_held_object_view(model, entries, context, _iterimp_keys(sequence, step_classes),
+                                           posterior_word)
+        var state = held.state
+        var keeper = held.keeper
+        if not held.published:
+            var imported = _held_steps(sequence, step_classes, posterior, context)
+            var made = member_new(plan)
+            try:
+                meta_iterimp_adopt(made.state, imported.steps.copy(), MEMBER_GIL_DOOR if imported.release else 0)
+            except error:
+                _held_free(imported)  # the adoption takes nothing when it raises
+                member_free(plan, made)
+                raise error^
+            imported.steps = List[IterImpHeldStep]()  # the META state's now (freed by its FREE)
+            state = made.state
+            try:
+                _iterimp_keep(model, fields, plan, entries, context, state, imported.keepers, posterior_word.copy())
+            except error:
+                member_free(plan, made)
+                raise error^
+            keeper = imported.keepers
         var fill = PythonObject(None)
         var request = _apply_request(model, fields, imputer, n, d, mark, keep.copy(), bounds.copy(),
                                      indicator.copy(), posterior, rng, caps, List[IterImpStep](), fill, context)
         request.empty = empty.copy()
-        runner.release_members = held.release
-        var applied = IterImpApplied(II_NONE, 0, 0, 0)
-        try:
-            # RUN (x_prep/iterimp_run.mojo)
-            applied = iterimp_member_transform(runner, request, held.steps, rng)
-        except error:
-            _held_free(held)
-            raise error^
-        _held_free(held)
-        _ = held.keepers  # the estimators' owner objects stay alive past the member calls
+        # RUN: TRANSFORM of the held META state, the GIL released when every step's kind allows it (its answer,
+        # the door's `held.release`)
+        var call = member_call_of(plan, state)
+        var release = (member_call(plan.member, MEMBER_OP_CAPABILITIES, call) & MEMBER_GIL_DOOR) != 0
+        var box = MetaIterImpApplyBox(request^, rng)
+        _iterimp_call(plan, call, MEMBER_OP_TRANSFORM, values, Int(UnsafePointer(to=box)), release, context)
+        _ = keeper  # the held owner (and the steps' images) stay alive past the member calls
         _ = fill  # the fitted fill vector the RUN read stays alive past it
         # PACK
-        py_setitem(fields, nk[].k__rng, _u64_obj(rng))
-        return _take2(runner.held[applied.out_handle], applied.out_offset, n, applied.cols, context)
+        py_setitem(fields, nk[].k__rng, _u64_obj(box.rng))
+        return _result(box.out, PythonObject(None), plan, entries, context)
     # The initial imputer's transform words (`_imputer_transform`'s UNPACK)
     var posts = py_item(fields, nk[].k__posterior) if posterior else PythonObject(None)
     var fill = PythonObject(None)
     var request = _apply_request(model, fields, imputer, n, d, mark, keep^, bounds^, indicator^, posterior, rng, caps,
                                  _steps(sequence, posts, posterior), fill, context)
     request.empty = empty^
-    # RUN (x_prep/iterimp_run.mojo)
-    var applied = iterimp_transform(runner, request)
+    # RUN: TRANSFORM of the ridge's held (empty) META state over the fitted vectors' addresses read above (the
+    # door's `_steps` per call); a miss makes one and holds it (no words: nothing fitted is in it)
+    var held = member_held_scalars(model, entries, context, List[Float64]())
+    var state = held.state
+    var keeper = held.keeper
+    if not held.published:
+        var made = member_new(plan)
+        state = made.state
+        try:
+            keeper = member_held_scalars_keep(model, entries, context, entries, plan, state, List[Float64]())
+        except error:
+            member_free(plan, made)
+            raise error^
+    var call = member_call_of(plan, state)
+    var box = MetaIterImpApplyBox(request^, rng)
+    _iterimp_call(plan, call, MEMBER_OP_TRANSFORM, values, Int(UnsafePointer(to=box)), True, context)
+    _ = keeper
     _ = fill  # the fitted fill vector the RUN read stays alive past it
     _ = sequence  # and the fitted steps' vectors
     _ = posts
     # PACK
-    py_setitem(fields, nk[].k__post_step, PythonObject(applied.post_step))
-    return _take2(runner.held[applied.out_handle], applied.out_offset, n, applied.cols, context)
+    py_setitem(fields, nk[].k__post_step, PythonObject(box.post_step))
+    return _result(box.out, PythonObject(None), plan, entries, context)
 
 
 # ---------------------------------------------------------------- the door
