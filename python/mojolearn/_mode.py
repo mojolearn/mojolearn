@@ -48,6 +48,7 @@ from ._device_table import CPU_CLASSES as _DEVICE_CPU_CLASSES, record as _device
 from . import _sk_validate
 from ._digest_fields import CONNECTION as _DIGEST_CONNECTION, declare as _digest_declare, read as _digest_read
 from ._digest_fields import TRAINING_ARGUMENTS as _DIGEST_TRAINING_ARGUMENTS
+from ._digest_fields import VALUE_ARGUMENTS as _DIGEST_VALUE_ARGUMENTS
 
 
 def _guard_cpu_training(method):
@@ -668,32 +669,8 @@ class Result:
         self.value_ = value
 
 
-def _result_fields(value):
-    """A result object (a dataclass, an `OptimizeResult`, a `StatisticalResult`)
-    as the dict of its public fields, tagged with its class name, so the walk
-    hashes it field by field; a dict's entries are taken the same way. Glue:
-    structure only, once per field of the object, never over the items of an
-    array or a list (the walk reads those natively)."""
-    if type(value) is dict:
-        return {key: _result_fields(item) for key, item in value.items()}  # glue: over the result's named fields
-    if isinstance(value, dict):
-        # a dict subclass (`OptimizeResult`): its entries, tagged with its class name
-        out = {"__class__": type(value).__name__}
-        for key, item in dict.items(value):  # glue: over the result's named fields
-            out[key] = _result_fields(item)
-        return out
-    if value is None or type(value) in (bool, int, float, complex, str, bytes, list, tuple):
-        return value
-    if hasattr(value, "__array_interface__") or hasattr(type(value), "__array__"):
-        return value  # an array: hashed by dtype, shape and bytes
-    fields = getattr(value, "__dict__", None)
-    if type(fields) is not dict:
-        return value  # a numpy scalar or another value the walk describes (or refuses by name)
-    out = {"__class__": type(value).__name__}
-    for key, item in fields.items():  # glue: over the result object's named fields
-        if type(key) is str and not key.startswith("_"):
-            out[key] = _result_fields(item)
-    return out
+# TOMBSTONE: `_result_fields` (the result structure walk of `digest`) moved unchanged to
+# bindings/fitted_digest_door.mojo `_digest_result_fields` (lane typed-core-L8 wave 5b); recoverable at 5429c86434.
 
 
 def digest(value):
@@ -735,13 +712,9 @@ def digest(value):
     >>> mojolearn.digest(mojolearn.fft.rfft(x)) == mojolearn.digest(mojolearn.fft.rfft(x))    # doctest: +SKIP
     True
     """
-    kind = type(value)
-    if isinstance(value, (CheckMixin, DigestMixin)) or (
-            vars(CheckMixin)["digest_"] in (getattr(klass, "__dict__", {}).get("digest_") for klass in kind.__mro__)):
-        # glue: once per call, over the value's class ancestry
-        return _digest_read(value)
-    # One native call: the same walk as a model's digest, over the one field `value_`.
-    return _digest_read(Result(_result_fields(value)))
+    # One native call (bindings/fitted_digest_door.mojo `digest_value_text`): the class test (a fitted model's
+    # `digest_`) and, for any other value, the structure walk into a `Result`, then the same hash walk.
+    return _digest_read(value, _DIGEST_VALUE_ARGUMENTS)
 
 
 class PublicOutputsMixin(CheckMixin):
