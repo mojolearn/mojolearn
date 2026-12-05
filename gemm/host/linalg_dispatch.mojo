@@ -11,10 +11,10 @@ from core.hostptr import f32_ptr, read_f32
 from decomposition.linalg_host_impl import qr_r_host_run, svdvals_host_at_run, cholesky_factor_host_run, cholesky_solve_host_run
 from cholesky.host.chol_oracle import CholHostFactor, chol_host_jitter_pinned
 from core.hostptr import f64_ptr
-from std.memory import bitcast
+from std.memory import bitcast, alloc
 
 comptime LINALG_NATIVE_ABI_NAME = "mojolearn.linalg.v1"
-comptime LINALG_NATIVE_OPERATION_COUNT = 35  # lane typed-core-L8 wave 4e: 30 svdvals, 31 qr_r (host addresses); wave 4f: 32-34 Cholesky (host image)
+comptime LINALG_NATIVE_OPERATION_COUNT = 38  # lane typed-core-L8 wave 4e: 30 svdvals, 31 qr_r (host addresses); wave 4f: 32-34 Cholesky (host image); lane XG-A wave 7b: 35-37 two-phase load / on loaded / free
 
 
 def linalg_native_operation(op: Int, a: List[Int], p: List[Int]) raises -> Int:
@@ -89,6 +89,8 @@ def linalg_native_operation(op: Int, a: List[Int], p: List[Int]) raises -> Int:
         return linalg_decomp_host_address(op, a, p)
     if op >= 32 and op <= 34:
         return linalg_chol_host_address(op, a, p)
+    if op >= 35 and op <= 37:
+        return linalg_loaded_host_address(op, a, p)
     if op >= 16 and op <= 29:
         # lane vdf-linalg4: the training device-array operations exist on the GPU sets only (no device array
         # exists in a CPU process; device="cpu" with one is refused in the door before this).
@@ -150,13 +152,107 @@ def linalg_chol_host_address(op: Int, a: List[Int], p: List[Int]) raises -> Int:
                     + String(len(p)))
     var n = p[0]
     var nrhs = p[1]
-    if n < 1 or n > 46340 or nrhs < 1 or nrhs > 1073741824 // n:
-        raise Error("cholesky_solve: n must be in [1, 46340] and nrhs in [1, 2^30 / n], got n=" + String(n)
-                    + " nrhs=" + String(nrhs))
+    _chol_solve_extent(n, nrhs)
     var l = read_f32(a[0], n * n)
     var b = read_f32(a[1], n * nrhs)
     var factor = CholHostFactor(l^, n, p[2], Float32(_f64_word(p[4])), p[3], Float32(_f64_word(p[5])))
     cholesky_solve_host_run(factor, b, n, nrhs, f32_ptr(a[2]))
+    _ = factor^
+    _ = b^
+    return 0
+
+
+struct LinLoaded(Movable):
+    """The copies of one two-phase call (op 35): qr_r's operand, or the Cholesky solve's L and B (float32)."""
+    var first: List[Float32]
+    var second: List[Float32]
+
+    def __init__(out self, var first: List[Float32], var second: List[Float32]):
+        self.first = first^
+        self.second = second^
+
+
+comptime LinLoadedPtr = MutPointer[LinLoaded, MutUntrackedOrigin]
+
+
+def _chol_solve_extent(n: Int, nrhs: Int) raises:
+    """Op 33's range refusal, before its copies (the former export's words)."""
+    if n < 1 or n > 46340 or nrhs < 1 or nrhs > 1073741824 // n:
+        raise Error("cholesky_solve: n must be in [1, 46340] and nrhs in [1, 2^30 / n], got n=" + String(n)
+                    + " nrhs=" + String(nrhs))
+
+
+def linalg_loaded_host_address(op: Int, a: List[Int], p: List[Int]) raises -> Int:
+    """Ops 35 load, 36 on loaded, 37 free (lane XG-A, wave 7b; the GIL-window decision, option (a)): the two-phase
+    form of 31 qr(mode='r') and 33 cholesky_solve, whose by-name exports copied their inputs with the GIL HELD and
+    computed released. 35, called with the GIL held: addresses (first, second, handle out), params (target 31 or 33,
+    then the target's own params: qr_r (n_rows, n_cols); cholesky_solve (n, nrhs)): the target's checks before its
+    copies and the copies, in its order and sizes, into a `LinLoaded` this image allocates; the handle written;
+    returns 0. 36, released: addresses (handle, then the target's own addresses), params (target, then the target's
+    own params): the rest of the target over the copies; returns what the target returns. 37: address (handle),
+    no params: the copies and the handle released (0: nothing); returns 0."""
+    if op == 37:
+        if len(a) != 1 or len(p) != 0:
+            raise Error("linalg native ABI: invalid free address count")
+        if a[0] != 0:
+            var slot = LinLoadedPtr(unsafe_from_address=a[0])
+            slot.unsafe_deinit_pointee()
+            slot.free()
+        return 0
+    if len(p) < 1 or (p[0] != 31 and p[0] != 33):
+        raise Error("linalg native ABI: the two-phase operations take qr_r (31) or cholesky_solve (33)")
+    var target = p[0]
+    var words = List[Int](capacity=len(p))
+    for i in range(1, len(p)):  # small-loop(the target's parameter words, at most 6)
+        words.append(p[i])
+    if op == 35:
+        if len(a) != 3 or a[2] == 0:
+            raise Error("linalg native ABI: invalid load address count")
+        if len(words) != 2:
+            if target == 31:
+                raise Error("qr_r: params must contain 2 values (n_rows, n_cols), got " + String(len(words)))
+            raise Error("linalg native ABI: cholesky_solve's load takes (n, nrhs)")
+        if target == 31:
+            # op 31's copy (the former export's `read_f32(a, n_rows * n_cols)`, made with the GIL held)
+            var operand = read_f32(a[0], words[0] * words[1])
+            var slot = alloc[LinLoaded](1)
+            slot.unsafe_write(LinLoaded(operand^, List[Float32]()))
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[2])[] = Int(slot)
+            return 0
+        # op 33's range refusal, then its two copies
+        _chol_solve_extent(words[0], words[1])
+        var l = read_f32(a[0], words[0] * words[0])
+        var b = read_f32(a[1], words[0] * words[1])
+        var held = alloc[LinLoaded](1)
+        held.unsafe_write(LinLoaded(l^, b^))
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[2])[] = Int(held)
+        return 0
+    # op 36
+    if len(a) < 1 or a[0] == 0:
+        raise Error("linalg native ABI: null load handle")
+    var loaded = LinLoadedPtr(unsafe_from_address=a[0])
+    if target == 31:
+        if len(a) != 3:
+            raise Error("linalg native ABI: invalid qr_r address count")
+        if len(words) != 2:
+            raise Error("qr_r: params must contain 2 values (n_rows, n_cols), got " + String(len(words)))
+        qr_r_host_run(loaded[].first, words[0], words[1], f32_ptr(a[2]))
+        return words[1]
+    if len(a) != 4:
+        raise Error("linalg native ABI: invalid cholesky_solve address count")
+    if len(words) != 6:
+        raise Error("cholesky_solve: params must contain 6 values (n, nrhs, info, nb, logdet, jitter), got "
+                    + String(len(words)))
+    var n = words[0]
+    var nrhs = words[1]
+    # (op 35 made op 33's range refusal before its copies; not repeated)
+    # L moves into the factor as op 33's copy does (the handle keeps empty Lists for op 37)
+    var l = List[Float32]()
+    var b = List[Float32]()
+    swap(l, loaded[].first)
+    swap(b, loaded[].second)
+    var factor = CholHostFactor(l^, n, words[2], Float32(_f64_word(words[4])), words[3], Float32(_f64_word(words[5])))
+    cholesky_solve_host_run(factor, b, n, nrhs, f32_ptr(a[3]))
     _ = factor^
     _ = b^
     return 0
