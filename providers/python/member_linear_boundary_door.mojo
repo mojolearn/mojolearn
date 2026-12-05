@@ -625,6 +625,12 @@ def linear_public_predict(model: PythonObject, value: PythonObject, ridge: Bool,
         with GILReleased(py):
             _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
     except error:
+        # THE SAFETY RULES 1 (lane R3-LIN): every object named after the window is named on the raise edge
+        # too, so none is released inside it (without the GIL) and the owner pins the state to the end.
+        _ = held.keeper
+        _ = x
+        _ = admitted_x
+        _ = dst
         _linear_member_refuse(error, est, ridge, routed.owner)
         raise error^
     _ = x
@@ -682,6 +688,11 @@ def linear_public_score(model: PythonObject, args: PythonObject, ridge: Bool, ro
         with GILReleased(py):
             _ = member_call(held.plan.member, MEMBER_OP_SCORE, call)
     except error:
+        # THE SAFETY RULES 1 (lane R3-LIN): as predict's raise edge
+        _ = held.keeper
+        _ = x
+        _ = admitted_x
+        _ = target
         _linear_member_refuse(error, est, ridge, routed.owner)
         raise error^
     _ = x
