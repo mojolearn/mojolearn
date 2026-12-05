@@ -19,9 +19,9 @@ match, and decides and computes nothing else.
           (`prep_sc_regress_dst_words`). Residuals in the image's output region go to the door's separate output
           store (`dst` without MEMBER_DST_ARENA). The GIL released; the pins settled after every call.
   PACK    fit: covariate_mean_, covariate_scale_, mean_, coef_ (k x d) and `_coef` (k x d words), n_covariates_,
-          n_features_in_, numeric_mode_, in the door's order (the arrays VIEWS of the state's blocks: coef_ and
-          `_coef` two views of the one coefficient block, as the door's two takes of its arena were at its view
-          size); fit returns the estimator, fit_transform the dense n x d residuals as the door took them (`_take2`).
+          n_features_in_, numeric_mode_, in the door's order (the arrays VIEWS of the state's blocks; coef_ a
+          second view of the coefficient block only at the door's view size, k * d >= 2^20 words, where its two
+          takes of one arena were two views, else its own copy as the door's take was); fit returns the estimator, fit_transform the dense n x d residuals as the door took them (`_take2`).
 
 THE HOLD (the object form, w5-hold-key-RESULT.md "Recipe"): keys = (data address, identity) of covariate_mean_,
 covariate_scale_, mean_ and `_coef` (the published views: the owner's own blocks; coef_ is never read by a
@@ -58,9 +58,10 @@ from core.member_abi import (
 from core.member_families import MEMBER_FAMILY_PREP
 from core.prep_member import (
     PREP_KIND_SC_REGRESS, PREP_SC_REGRESS_PARAM_COUNT, PREP_BLOCK_CENTER, PREP_BLOCK_SCALE, PREP_BLOCK_EXTRA,
-    PREP_BLOCK_ANCHOR, PREP_ROUTE_RANGES, PREP_CSR_PINS, prep_sc_regress_fit_dst_words, prep_sc_regress_dst_words,
+    PREP_BLOCK_ANCHOR, PREP_CSR_PINS, prep_sc_regress_fit_dst_words, prep_sc_regress_dst_words,
     prep_sc_pointwise_in_region,
 )
+from core.prep_x_record import PREP_ROUTE_RANGES
 from providers.python.member_prep_route_unpack import prep_route_admit, prep_sc_regress_state
 from providers.python.prep_binarizer_public_door import prep_record_x
 from providers.python.prep_sc_rowtotal_public_door import _sp_input, _empty, _result
@@ -219,7 +220,16 @@ def _pack(model: PythonObject, fields: PythonObject, run: PythonObject, plan: Me
         cs = member_view_array(owner, cs_at, k, 0, "<f4", out)
         xm = member_view_array(owner, xm_at, d, 0, "<f4", out)
         if fit:
-            coef = member_view_array(owner, coef_at, k, d, "<f4", out)
+            # coef_ is never read by a transform (it reads `_coef`). The door's two takes of one arena
+            # (6c18b85d76 bindings/prep_scprep_native_door.mojo `_regress_fit` :791-792, `xprep_take`) were two
+            # views of it only at the view size on a mapped arena (k * d >= 2^20 words, R3 "view" and "mapped"),
+            # so a write into coef_ reached transform only there; below, coef_ was its own copy (lane pyout-w6-L6e
+            # audit, class B: it was always a view of the block `_coef` views, so a write into coef_ changed
+            # transform results below 2^20 words).
+            if k * d >= 1048576 and xprep_r3("view") and xprep_r3("mapped"):
+                coef = member_view_array(owner, coef_at, k, d, "<f4", out)
+            else:
+                coef = _copy_words(coef_at, k, d, run)
         coef_flat = member_view_array(owner, coef_at, k * d, 0, "<f4", out)
         var keys = List[Int](capacity=8)
         member_held_key(keys, cm, cm_at)
@@ -317,6 +327,12 @@ def sc_regress_public_transform(model: PythonObject, csr: Bool, n: Int, d: Int, 
     _ = cs
     _ = xm
     _ = coef
+    if held.published and d == 0:
+        # The door's `prep_fitted_vector(mean_)` of a fitted width of 0 (6c18b85d76
+        # bindings/prep_scprep_native_door.mojo `_regress_transform` :835, after covariate_mean_ / covariate_scale_)
+        # took `_input`'s admission, which refused an empty vector in these words; a miss refuses there too
+        # (`prep_sc_regress_state`). Lane pyout-w6-L6e audit, class B: the hit served it.
+        raise Error("Scaler requires a nonempty two-dimensional input")
     var plan = held.plan.copy()
     var state = held.state
     var keeper = held.keeper

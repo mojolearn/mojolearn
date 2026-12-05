@@ -267,7 +267,11 @@ bookkeeping; the programs are the family's.
 """
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy
-from bindings.x_prep_native_owner_run import XprepRunInput, XprepRoute, xprep_execute, xprep_release
+from bindings.x_prep_native_owner_run import XprepRunInput
+from core.prep_x_record import (
+    PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH, PREP_ROUTE_RANGES, PREP_ROUTE_DEV_PUT, PREP_ROUTE_MAXABS_DIRECT, _PUT_WORDS, PrepXHeld, _resident_pinned, _x_record, _gathered_record,
+    _enc_arena_words, _execute, _execute_at,
+)
 from core.prep_entry_table import xp_transport_call
 from x_prep.transport_abi import XP_MAXABS_FIT_DIRECT
 from core.host_zero_arena import HostZeroArena
@@ -286,6 +290,11 @@ from x_prep.prep_stateless_native_run import (
 )
 from core.preprocessing_program import prep_program_stage as _stage
 from bindings.prep_encode_prog_run import EncProgram, enc_sel_chunks, SCRATCH_SPAN, ENC_ROW_BLOCK, OUT_MARK
+from bindings.prep_labels_prog_run import (
+    LabelWords, LabelCats, lab_fit_stage, lab_transform_stage, lab_inverse_stage, lab_list_transform_stage_at,
+    lab_lookup_codes_of,
+)
+from bindings.str_labels_native_run import StrTable, str_classes, _str_unique_native, _str_codes_native
 from bindings.prep_encode_kbins_run import (
     KBinsFit, KBinsApply, KBinsInverse, kbins_fit_stage, kbins_transform_stage, kbins_inverse_stage,
     enc_weights_stage, KB_DRAW_NONE, KB_DRAW_PLAIN, KB_DRAW_WEIGHTED, KB_RNG_WORDS,
@@ -339,9 +348,14 @@ from core.member_families import MEMBER_FAMILY_PREP
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from std.atomic import Atomic, Ordering
+from core.entry_table import EntryRef, entry_ref_unresolved
+from core.arena_state import ARENA_CACHES, arena_handle
+from bindings.arena_cache_run import (
+    arena_scope_floor, arena_scope_cache, arena_cache_find_or_put, arena_cache_drop, arena_cache_route,
+)
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from bindings.arena_cache_run import arena_scope_floor, arena_scope_cache, arena_cache_find_or_put
 
 comptime PREP_KIND_ROBUST = 0
 comptime PREP_KIND_MAXABS = 1
@@ -531,20 +545,12 @@ comptime PREP_BLOCK_POLY_START = PREP_BLOCK_SCALE
 comptime PREP_BLOCK_QUANTILES = PREP_BLOCK_CENTER
 comptime PREP_BLOCK_REFERENCES = PREP_BLOCK_SCALE
 
-comptime PREP_ROUTE_OUT = 1
-comptime PREP_ROUTE_SCRATCH = 2
-comptime PREP_ROUTE_RANGES = 4
-comptime PREP_ROUTE_DEV_PUT = 8
-#: The image exports the device row gather (`x_prep_dev_take_rows`).
-comptime PREP_ROUTE_TAKE_ROWS = 16
-#: The image ships MaxAbsScaler's direct fit (XP_MAXABS_FIT_DIRECT, PREP3_MAXABS; the door's
-#: SCALER_CAP_MAXABS_DIRECT): a fit over a whole host X runs it (lane pyout-w4-L6).
-comptime PREP_ROUTE_MAXABS_DIRECT = 32
+# The route words PREP_ROUTE_* and the direct put's limit `_PUT_WORDS` are in core/prep_x_record.mojo (lane
+# pyout-w6-L6e: moved with the X-handling helpers into that leaf).
 
 #: The door's limits: the fused fit_transform and the output region
-#: (bindings/robust_native_pack.mojo), the direct put (x_prep_native_owner_door).
+#: (bindings/robust_native_pack.mojo).
 comptime _FUSED_LIMIT = 134217728
-comptime _PUT_WORDS = 1048576
 comptime _INT32_BOUND = 2147483647
 
 comptime _CHUNK = 256
@@ -1011,6 +1017,22 @@ struct PrepMemberSlot(Copyable, Movable, Defaultable):
     # TargetEncoder (kind 12) under PREP_TARGET_ENC_IN_ARENA: the address of its encodings in the caller's arena
     # (0: they are `extra`, the state's own words). Audit lane A6.
     var extra_at: Int
+    # THE STATE'S DEVICE COPY (lane pyout-w6-L6e; `_dev_source`): the device copies of the state's own fitted
+    # blocks inside the caller's `resident()` scope. `dev_lock` the slot's own lock word (the build path and
+    # `_dev_drop` only); `dev_scope` (acquire / release) the scope word + 1 the memo serves (0: none) and
+    # `dev_count` (acquire / release) its published entries, `dev_keys` 3 x _DEV_CAP words (address, words, store
+    # id; allocated once, never grown, so a reader's index stays valid); `dev_cache` the memo scope's x_prep cache
+    # word; `dev_put` (cache, address, words) of every entry this state published in any scope's cache, dropped
+    # by `_dev_drop` before the blocks change or go; `dev_store` / `dev_route` the transport entry the ids live in.
+    # `clear()` leaves these alone: only `_dev_drop` resets them.
+    var dev_lock: Int64
+    var dev_scope: Int64
+    var dev_count: Int64
+    var dev_keys: List[Int]
+    var dev_cache: Int
+    var dev_put: List[Int]
+    var dev_store: EntryRef
+    var dev_route: Int
 
     def __init__(out self):
         self.generation = 0
@@ -1031,6 +1053,14 @@ struct PrepMemberSlot(Copyable, Movable, Defaultable):
         self.drop_idx = List[Float32]()
         self.notices = List[Float64]()
         self.extra_at = 0
+        self.dev_lock = 0
+        self.dev_scope = 0
+        self.dev_count = 0
+        self.dev_keys = List[Int]()
+        self.dev_cache = -1
+        self.dev_put = List[Int]()
+        self.dev_store = entry_ref_unresolved()
+        self.dev_route = 0
 
     def kind(self) -> Int:
         return Int(self.words[0])
@@ -1069,7 +1099,8 @@ struct PrepMemberStore(Defaultable, Movable):
 
 # V3 (audit lane A6): PrepMemberSlot gained `extra_at` (core/shared_slot.mojo THE RULE: name and version move together
 # on a field change of the stored type; the slot list's element layout changed though size_of[PrepMemberStore] did not).
-comptime _STORE = SharedSlot[PrepMemberStore, "MojolearnPrepMemberStoreV3", 3]
+# V4 (lane pyout-w6-L6e): PrepMemberSlot gained the device-copy words `dev_*` (`_dev_source`).
+comptime _STORE = SharedSlot[PrepMemberStore, "MojolearnPrepMemberStoreV4", 4]
 comptime _Slot = MutPointer[PrepMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -1131,6 +1162,208 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
         shared_slot_unlock(lock)
 
 
+# THE STATE'S DEVICE COPY (lane pyout-w6-L6e, orchestrator decision; pyout-w6-L6e.md item 2).
+# The doors kept every host record of a run that was at or above the scope's floor resident in the thread's
+# `resident()` scope, pinning its Python object (bindings/x_prep_native_owner_door.mojo `xprep_run_records` :352-373
+# at f2ed0dbf1e: `resident.keeps(rows, extent)` -> `resident.slot(value, address, extent)`), the converted fitted
+# arrays among them (`prep_fitted_vector` handed back the published float32 Array itself, so the key was the same on
+# every call and the copy was put once per scope). The member's fitted blocks have no Python object to pin, so the
+# STATE owns that copy: built once per (state, scope) on the first run that reads the block, read by every later run
+# of the scope, freed when the scope ends (the copy is an entry of the scope's x_prep cache, pin 0: the close frees
+# it) or when the state's blocks change or go (`_dev_drop`, at FIT / IMPORT / FREE: the entries are unlinked before
+# the blocks are freed, so no later buffer at a reused address can find them), whichever is first. Never a second
+# copy on the host. The forest member's resident-model pattern (core/forest_member_run.mojo `_ensure_prepared`): a
+# hit is one acquire load of `dev_scope` (and of `dev_count`) and a scan of at most _DEV_CAP entries; the slot's
+# own lock word is taken only on the build path. A run outside any scope does nothing new (`_dev_inputs`: one
+# compare). The rule a block is kept by is the door's for a host record: the range runner and the device put
+# (`ranges and dev_put_on`), not an in-out input, `words` at or above the scope's floor.
+comptime _DEV_CAP = 8
+
+
+def _dev_in(block: List[Float32], address: Int, words: Int) -> Bool:
+    # Whether (`address`, `words`) is the leading span of the fitted block `block`.
+    return len(block) > 0 and Int(block.unsafe_ptr()) == address and words <= len(block)
+
+
+def _dev_owned(slot: _Slot, address: Int, words: Int) -> Bool:
+    """Whether a program's input record (`address`, `words`) is one of the state's own fitted blocks (an address
+    of a live block is no other live buffer's)."""
+    return (_dev_in(slot[].center, address, words) or _dev_in(slot[].scale, address, words)
+            or _dev_in(slot[].extra, address, words) or _dev_in(slot[].anchor, address, words)
+            or _dev_in(slot[].anchor_kind, address, words) or _dev_in(slot[].groups_words, address, words)
+            or _dev_in(slot[].inf_words, address, words) or _dev_in(slot[].drop_idx, address, words))
+
+
+def _dev_find(slot: _Slot, count: Int, address: Int, words: Int) -> Int:
+    # The memo's store id of (`address`, `words`) among its first `count` entries (-1: absent).
+    for i in range(min(count, _DEV_CAP)):  # small-loop(_DEV_CAP): at most eight fitted blocks
+        if slot[].dev_keys[3 * i] == address and slot[].dev_keys[3 * i + 1] == words:
+            return slot[].dev_keys[3 * i + 2]
+    return -1
+
+
+def _dev_cache_live(word: Int) -> Bool:
+    # Whether the cache handle `word` still names a live cache (a closed scope released its caches; handle words
+    # carry a generation, so a released word never names another cache).
+    if word < 0:
+        return False
+    try:
+        _ = ARENA_CACHES.acquire(arena_handle(word))
+        return True
+    except error:
+        return False
+
+
+def _dev_source(slot: _Slot, call: _Call, address: Int, words: Int) raises -> Int:
+    """The store id of the state's device copy of its block (`address`, `words`) in the caller's scope, or -1 (the
+    run copies it as before). The caller checked the scope, the route and that the record is the state's block."""
+    var mine = Int64(call[].scope + 1)
+    var flag = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].dev_scope)))
+    if Atomic.load[ordering=Ordering.ACQUIRE](flag) == mine:
+        var counted = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].dev_count)))
+        var found = _dev_find(slot, Int(Atomic.load[ordering=Ordering.ACQUIRE](counted)), address, words)
+        if found >= 0:
+            return found
+    return _dev_build(slot, call, address, words)
+
+
+def _dev_build(slot: _Slot, call: _Call, address: Int, words: Int) raises -> Int:
+    """The build path of `_dev_source`, under the slot's own lock word. Two first runs of one state in one scope:
+    the second finds the first's entry here (one copy). The memo serves one scope at a time: it is rebound to the
+    caller's scope only when the scope it serves has ended (its cache released: no run of that scope is left to
+    read it); a run of another LIVE scope (the same state used inside two threads' scopes at once) puts its copy in
+    its own scope's cache, recorded in `dev_put` but not memoized (its later runs find it through that cache)."""
+    var flag = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].dev_scope)))
+    var counted = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].dev_count)))
+    var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].dev_lock)))
+    shared_slot_lock(lock)
+    try:
+        var mine = Int64(call[].scope + 1)
+        var store = call[].route.second
+        var route = arena_cache_route(store) + 1  # + 1: 0 means no copy published yet
+        if slot[].dev_route != 0 and slot[].dev_route != route and len(slot[].dev_put) > 0:
+            return -1  # the state's copies live in another transport entry's store: copied as before
+        var memo = True
+        var current = Atomic.load[ordering=Ordering.ACQUIRE](flag)
+        if current == mine:
+            var found = _dev_find(slot, Int(Atomic.load[ordering=Ordering.ACQUIRE](counted)), address, words)
+            if found >= 0:
+                return found
+        elif current != 0 and _dev_cache_live(slot[].dev_cache):
+            memo = False
+        if words < arena_scope_floor(call[].scope):
+            return -1
+        var cache = arena_scope_cache(call[].scope, store, "x_prep")
+        if memo and current != mine:
+            # Rebind: the scope the memo served has ended (or none was served). Records of released caches go
+            # (their entries were freed by their scope's close).
+            var kept = List[Int](capacity=len(slot[].dev_put))
+            for i in range(len(slot[].dev_put) // 3):  # driver-loop: over the state's published entries (a few)
+                if _dev_cache_live(slot[].dev_put[3 * i]):
+                    kept.append(slot[].dev_put[3 * i])
+                    kept.append(slot[].dev_put[3 * i + 1])
+                    kept.append(slot[].dev_put[3 * i + 2])
+            slot[].dev_put = kept^
+            Atomic.store[ordering=Ordering.RELEASE](counted, Int64(0))
+            if len(slot[].dev_keys) == 0:
+                slot[].dev_keys = List[Int](length=3 * _DEV_CAP, fill=0)
+            slot[].dev_cache = cache
+            Atomic.store[ordering=Ordering.RELEASE](flag, mine)
+        var put = arena_cache_find_or_put(cache, store, address, words, 0)
+        if put.pinned:
+            # This run published the copy: the state frees it at `_dev_drop` if its scope has not ended first.
+            slot[].dev_put.append(cache)
+            slot[].dev_put.append(address)
+            slot[].dev_put.append(words)
+            slot[].dev_store = store
+            slot[].dev_route = route
+        if memo:
+            var count = Int(Atomic.load[ordering=Ordering.ACQUIRE](counted))
+            if count < _DEV_CAP:
+                slot[].dev_keys[3 * count] = address
+                slot[].dev_keys[3 * count + 1] = words
+                slot[].dev_keys[3 * count + 2] = put.store_id
+                Atomic.store[ordering=Ordering.RELEASE](counted, Int64(count + 1))
+        return put.store_id
+    finally:
+        shared_slot_unlock(lock)
+
+
+def _dev_drop(slot: _Slot) -> String:
+    """Unlink and free every device copy the state published (`dev_put`) from each cache that is still live
+    (`arena_cache_drop`: unlinked first, never linked again), then reset the memo. Called before the state's blocks
+    change or go (FIT, IMPORT, FREE: no run of the state is in flight, the caller owns it). Returns the first
+    failed free's words (empty: none); never raises. A state that never built a copy pays two compares."""
+    if len(slot[].dev_put) == 0 and slot[].dev_scope == 0:
+        return String("")
+    var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].dev_lock)))
+    var failure = String("")
+    shared_slot_lock(lock)
+    try:
+        var done = List[Int]()
+        for i in range(len(slot[].dev_put) // 3):  # driver-loop: over the state's published entries (a few)
+            var cache = slot[].dev_put[3 * i]
+            var seen = False
+            for j in range(len(done)):  # small-loop: the distinct caches already dropped (a few scopes)
+                if done[j] == cache:
+                    seen = True
+            if seen:
+                continue
+            done.append(cache)
+            var addresses = List[Int]()
+            var counts = List[Int]()
+            for k in range(i, len(slot[].dev_put) // 3):  # driver-loop: over this cache's entries
+                if slot[].dev_put[3 * k] == cache:
+                    addresses.append(slot[].dev_put[3 * k + 1])
+                    counts.append(slot[].dev_put[3 * k + 2])
+            try:
+                var released = arena_cache_drop(cache, slot[].dev_store, addresses, counts)
+                if released.failure.byte_length() > 0 and failure.byte_length() == 0:
+                    failure = String(released.failure)
+            except error:
+                pass  # the cache was released: its scope's close freed these copies
+        slot[].dev_put = List[Int]()
+        slot[].dev_cache = -1
+        slot[].dev_route = 0
+        Atomic.store[ordering=Ordering.RELEASE](
+            MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].dev_count))), Int64(0))
+        Atomic.store[ordering=Ordering.RELEASE](
+            MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].dev_scope))), Int64(0))
+    finally:
+        shared_slot_unlock(lock)
+    return failure^
+
+
+def _dev_inputs(state: Int, call: _Call, mut inputs: List[XprepRunInput], inout_ranges: List[Int],
+    scratch: Int) raises:
+    """THE STATE'S DEVICE COPY at a run: every input record that is the state's own fitted block (`state`: the slot's
+    address; 0: none) and that the door's rule keeps resident is read from the state's copy in the caller's scope
+    (`_dev_source`) instead of being copied (or put) again. Outside any scope, or off the range runner with the
+    put, nothing is read: one compare (two)."""
+    if state == 0 or call[].scope < 0:
+        return
+    var flags = call[].route.flags
+    if not ((flags & PREP_ROUTE_DEV_PUT) != 0 and (flags & PREP_ROUTE_RANGES) != 0
+            and (scratch == 0 or (flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0)):
+        return
+    var slot = _Slot(unsafe_from_address=state)
+    for i in range(len(inputs)):  # driver-loop: over the program's input records
+        var record = inputs[i]
+        if record.source >= 0 or record.rows or record.address == 0:
+            continue
+        if not _dev_owned(slot, record.address, record.words):
+            continue
+        var rewritten = False
+        for j in range(len(inout_ranges) // 2):  # driver-loop: over the program's in-out input ranges
+            if inout_ranges[2 * j] == record.offset and inout_ranges[2 * j + 1] == record.offset + record.words:
+                rewritten = True
+        if rewritten:
+            continue
+        var source = _dev_source(slot, call, record.address, record.words)
+        if source >= 0:
+            inputs[i] = XprepRunInput(record.offset, record.words, 0, source, False, 0, False, 0, 0, 0)
+
+
 def _kind_name(kind: Int) -> String:
     if kind == PREP_KIND_MAXABS:
         return String("MaxAbsScaler")
@@ -1166,6 +1399,8 @@ def _kind_name(kind: Int) -> String:
         return String("RegressOut")
     if kind == PREP_KIND_SC_HVG:
         return String("HighlyVariableGenes")
+    if kind == PREP_KIND_LABEL:
+        return String("LabelEncoder")
     return String("RobustScaler")
 
 
@@ -1197,6 +1432,8 @@ def _block_count(kind: Int) -> Int:
         return 5  # SCALARS, CENTER (covariate_mean_), SCALE (covariate_scale_), EXTRA (mean_), ANCHOR (coef_)
     if kind == PREP_KIND_SC_HVG:
         return 9  # SCALARS and the eight blocks of PREP_KIND_SC_HVG's note
+    if kind == PREP_KIND_LABEL:
+        return 5  # SCALARS, CENTER (the class words), SCALE / EXTRA / ANCHOR (the CLASS TABLE)
     return 3
 
 
@@ -1204,7 +1441,7 @@ def _scalar_count(kind: Int) -> Int:
     if (kind == PREP_KIND_MAXABS or kind == PREP_KIND_POLYNOMIAL or kind == PREP_KIND_QUANTILE
             or kind == PREP_KIND_IMPUTER or kind == PREP_KIND_KBINS or _encoder(kind)
             or kind == PREP_KIND_SC_ROWTOTAL or kind == PREP_KIND_SC_SCALE or kind == PREP_KIND_SC_REGRESS
-            or kind == PREP_KIND_SC_HVG):
+            or kind == PREP_KIND_SC_HVG or kind == PREP_KIND_LABEL):
         return 2
     if kind == PREP_KIND_SPLINE or kind == PREP_KIND_TARGET:
         return 4
@@ -1213,7 +1450,7 @@ def _scalar_count(kind: Int) -> Int:
 
 def _invertible(kind: Int) -> Bool:
     return (kind == PREP_KIND_QUANTILE or kind == PREP_KIND_POWER or kind == PREP_KIND_KBINS
-            or _encoder(kind))
+            or _encoder(kind) or kind == PREP_KIND_LABEL)
 
 
 def _encoder(kind: Int) -> Bool:
@@ -1256,157 +1493,9 @@ def _rows(call: _Call) -> Int:
     return call[].row_index.rows if call[].row_index.rows > 0 else call[].x.rows
 
 
-struct PrepXHeld(Movable):
-    """Words X's input record addresses beyond the caller's views, owned by
-    one operation and named again after its program ran: the fold's rows
-    gathered on the host (a route without the device row gather) and an
-    int32 row index widened to the int64 numbers the device gather reads."""
-    var gathered: List[Float32]
-    var indices: List[Int64]
-
-    def __init__(out self):
-        self.gathered = List[Float32]()
-        self.indices = List[Int64]()
-
-
-def _fold_rows(call: _Call, mut held: PrepXHeld, gather: Bool) raises -> Int:
-    """The fold's row numbers, bounds-checked against X's rows, split across
-    the host's workers: with `gather`, its rows copied into `held.gathered`
-    (0 returned); else the address of int64 numbers (the caller's, or an
-    int32 index widened into `held.indices`). Once per operation."""
-    return _fold_rows_of(call[].x, call[].row_index, held, gather)
-
-
-def _fold_rows_of(source_view: MemberMatrix, row_index: MemberMatrix, mut held: PrepXHeld, gather: Bool) raises -> Int:
-    """`_fold_rows` of any gathered input: the rows `row_index` selects of the whole base `source_view` (X's, or
-    a second gathered input's: RegressOut's covariates, lane pyout-w6-L6d). The same work, split across the host's
-    workers, once per operation and input."""
-    var n = row_index.rows
-    var base = source_view.rows
-    var d = source_view.cols
-    var wide = row_index.dtype == MEMBER_I64
-    var widen = not gather and not wide
-    if gather and len(held.gathered) == 0:
-        held.gathered = List[Float32](length=max(n * d, 1), fill=Float32(0))
-    if widen and len(held.indices) == 0:
-        held.indices = List[Int64](length=n, fill=Int64(0))
-    var tasks = host_predict_task_count_work(n, n * d if gather else n)
-    var chunk = host_predict_chunk(n, tasks)
-    var bad = List[Int](length=tasks, fill=0)
-    var flags = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(bad.unsafe_ptr()))
-    var source = row_index.data
-    var x = _F32P(unsafe_from_address=source_view.data)
-    var into = _F32P(unsafe_from_address=Int(held.gathered.unsafe_ptr()))
-    var wider = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(held.indices.unsafe_ptr()))
-
-    def task(worker: Int) {imm chunk, imm n, imm base, imm d, imm wide, imm gather, imm widen, imm source, imm flags,
-                           imm x, imm into, imm wider}:
-        var begin = worker * chunk
-        var end = min(begin + chunk, n)
-        var out_of_range = 0
-        for r in range(begin, end):
-            var row = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=source)[r]) if wide else Int(
-                MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=source)[r])
-            if row < 0 or row >= base:
-                out_of_range = 1
-                continue
-            if gather:
-                unsafe_memcpy(dest=into + r * d, src=x + row * d, count=d)
-            elif widen:
-                wider[r] = Int64(row)
-        flags[worker] = out_of_range
-
-    host_parallelize(task, tasks)
-    for w in range(tasks):  # driver-loop: over the workers' range flags
-        if bad[w] != 0:
-            raise Error("IndexError: a row index is out of range for X's " + String(base) + " rows")
-    if gather:
-        return 0
-    return Int(held.indices.unsafe_ptr()) if widen else source
-
-
-def _resident_of(call: _Call, address: Int, words: Int, rows: Bool, of_y: Bool) raises -> Int:
-    """The store id of a gathered input's resident copy in the caller's scope
-    (found, or put once and published with its pin as the entry's pin), -1
-    when the call keeps nothing resident: no scope, nothing pinned, or below
-    the scope's floor (a row-gathered base at any size, as the door). The
-    input is X (`call.pin`; `call.pin_kept` = 1 when the cache KEPT it, the
-    scope drops that reference at its close; left as is otherwise: found,
-    lost a race, or not kept), or with `of_y` the second gathered input whose
-    whole base is at `address` (THE PER-INPUT PINS: `call.y_pin`,
-    `call.y_pin_kept`; lane pyout-w6-L6d: RegressOut's covariates, which the
-    door's run kept resident by the same rule as X). Lane pyout-w6-L6d: was
-    `_resident` (X only; its one caller is `_gathered_record` now)."""
-    return _resident_pinned(call, address, words, rows, call[].y_pin if of_y else call[].pin, of_y, 0)
-
-
-def _resident_pinned(call: _Call, address: Int, words: Int, rows: Bool, pin: Int, of_y: Bool,
-    kept_at: Int) raises -> Int:
-    """The body of `_resident_of` with the input's pin token `pin` given; the kept word written is the Int at
-    `kept_at` when nonzero (a CSR buffer's, PREP_CSR_PINS; lane pyout-w6-L6d), else `call.y_pin_kept` (`of_y`) or
-    `call.pin_kept`, at the moment the cache published the entry."""
-    if call[].scope < 0 or pin == 0:
-        return -1
-    if not rows and words < arena_scope_floor(call[].scope):
-        return -1
-    var store = call[].route.second
-    var cache = arena_scope_cache(call[].scope, store, "x_prep")
-    var put = arena_cache_find_or_put(cache, store, address, words, pin)
-    if put.pinned:
-        if kept_at != 0:
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=kept_at)[] = 1
-        elif of_y:
-            call[].y_pin_kept = 1
-        else:
-            call[].pin_kept = 1
-    return put.store_id
-
-
-def _x_record(call: _Call, offset: Int, words: Int, mut held: PrepXHeld, in_out: Bool,
-    scoped: Bool = True) raises -> XprepRunInput:
-    """X's input record (`_gathered_record` over `call.x`, `call.row_index` and `call.pin`)."""
-    return _gathered_record(call, offset, words, held, in_out, scoped, call[].x, call[].row_index, False)
-
-
-def _gathered_record(call: _Call, offset: Int, words: Int, mut held: PrepXHeld, in_out: Bool, scoped: Bool,
-    source_view: MemberMatrix, row_index: MemberMatrix, of_y: Bool) raises -> XprepRunInput:
-    """X as a program's input record at `offset` (`words` = the rows the
-    operation reads times X's width). The door's rules
-    (bindings/x_prep_native_owner_door.mojo `xprep_run_records`), from the
-    route words read at admit: on a device route with the range runner a
-    whole X stays resident in the caller's scope when it is pinned, and a
-    fold (`call.row_index`) is taken on the device out of the resident (or
-    put) whole X; without the device gather the fold's rows are gathered on
-    the host; otherwise X is copied into the arena, or put on the device
-    directly when the image has the put and X is large. An in-out input is
-    never resident nor device-gathered. Lane pyout-w6-L6d: the body of
-    `_x_record` over any gathered input (`source_view` the whole base,
-    `row_index` its fold's rows, `of_y` its pin words: X's or `call.y`'s),
-    the same rules and the same work: the door's run applied them to every
-    `xprep_values` record it owned (`EncProg.own_x`), X and RegressOut's
-    covariates alike."""
-    var flags = call[].route.flags
-    # The range runner is certain for any scratch only with an output or a
-    # scratch entry (`_execute_ranges`): a resident or gathered record needs it.
-    var device = ((flags & PREP_ROUTE_DEV_PUT) != 0 and (flags & PREP_ROUTE_RANGES) != 0
-                  and (flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0 and not in_out)
-    var d = source_view.cols
-    var base_words = source_view.rows * d
-    if row_index.rows > 0:
-        var n = row_index.rows
-        if device and (flags & PREP_ROUTE_TAKE_ROWS) != 0:
-            var indices = _fold_rows_of(source_view, row_index, held, False)
-            var source = _resident_of(call, source_view.data, base_words, True, of_y) if scoped else -1
-            return XprepRunInput(offset, words, source_view.data, source, source < 0, base_words, True, indices, n, d)
-        _ = _fold_rows_of(source_view, row_index, held, True)
-        var put_rows = (flags & PREP_ROUTE_DEV_PUT) != 0 and words >= _PUT_WORDS
-        return XprepRunInput(offset, words, Int(held.gathered.unsafe_ptr()), -1, put_rows, words, False, 0, 0, 0)
-    if device and scoped:
-        var source = _resident_of(call, source_view.data, base_words, False, of_y)
-        if source >= 0:
-            return XprepRunInput(offset, words, 0, source, False, 0, False, 0, 0, 0)
-    var put = (flags & PREP_ROUTE_DEV_PUT) != 0 and words >= _PUT_WORDS
-    return XprepRunInput(offset, words, source_view.data, -1, put, words, False, 0, 0, 0)
+# `PrepXHeld`, `_fold_rows` / `_fold_rows_of`, `_resident_of` / `_resident_pinned`, `_x_record` /
+# `_gathered_record`, `_enc_arena_words` and `_execute` / `_execute_ranges` / `_execute_at` are in
+# core/prep_x_record.mojo (lane pyout-w6-L6e: moved unchanged into that leaf; imported above).
 
 
 def _x_input(call: _Call, words: Int, mut held: PrepXHeld) raises -> XprepRunInput:
@@ -1419,47 +1508,6 @@ def _x_input(call: _Call, words: Int) -> XprepRunInput:
     # device directly when the image has the put and X is large.
     var put = (call[].route.flags & PREP_ROUTE_DEV_PUT) != 0 and words >= _PUT_WORDS
     return XprepRunInput(0, words, call[].x.data, -1, put, words, False, 0, 0, 0)
-
-
-def _execute(call: _Call, mut arena: HostZeroArena, host: Int, scratch: Int, output: Int, out_words: Int,
-    program: List[Int32], inputs: List[XprepRunInput]) raises:
-    """One program run through the route's transport (the door's
-    `xprep_run_records` RUN and cleanup, without its Python records)."""
-    _execute_ranges(call, arena, host, scratch, output, out_words, program, inputs, List[Int]())
-
-
-def _execute_ranges(call: _Call, mut arena: HostZeroArena, host: Int, scratch: Int, output: Int, out_words: Int,
-    program: List[Int32], inputs: List[XprepRunInput], inout_ranges: List[Int]) raises:
-    # `_execute` with the program's inout ranges (an `EncProgram`'s).
-    _execute_at(call, Int(arena.unsafe_ptr()), host, scratch, output, out_words, program, inputs, inout_ranges)
-    _ = arena
-
-
-def _execute_at(call: _Call, address: Int, host: Int, scratch: Int, output: Int, out_words: Int,
-    program: List[Int32], inputs: List[XprepRunInput], inout_ranges: List[Int]) raises:
-    # The run in the zeroed host arena at `address`: the member's own, or the caller's (MEMBER_DST_ARENA).
-    var flags = call[].route.flags
-    var has_out = (flags & PREP_ROUTE_OUT) != 0
-    var has_scratch = (flags & PREP_ROUTE_SCRATCH) != 0
-    var device_scratch = scratch > 0 and (has_out or has_scratch)
-    var ranges = (scratch == 0 or has_out or has_scratch) and (flags & PREP_ROUTE_RANGES) != 0
-    if not ranges:
-        for i in range(len(inputs)):  # driver-loop: over the program's input records
-            if inputs[i].source >= 0 or inputs[i].rows:
-                raise Error("RuntimeError: x_prep member: a resident or row-gathered input needs the range runner")
-    var key = call[].route.second
-    var owned = List[Int](capacity=2 * len(inputs))
-    try:
-        xprep_execute(key, address, host, scratch, output, out_words, program, inputs, inout_ranges,
-            XprepRoute(ranges, device_scratch, has_out), owned)
-    except error:
-        var cleanup = xprep_release(key, owned)
-        if cleanup.byte_length() > 0:
-            raise Error("RuntimeError: x_prep operation failed: " + String(error) + "; cleanup also failed: " + cleanup)
-        raise error^
-    var cleanup = xprep_release(key, owned)
-    if cleanup.byte_length() > 0:
-        raise Error("RuntimeError: x_prep slot cleanup failed: " + cleanup)
 
 
 def _fit_robust(slot: _Slot, call: _Call) raises:
@@ -1553,6 +1601,8 @@ def _transform_robust(slot: _Slot, call: _Call) raises:
         inputs.append(XprepRunInput(plan.scale_at, d, Int(slot[].scale.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
     var program = List[Int32]()
     robust_apply_program(program, plan)
+    # THE STATE'S DEVICE COPY (lane pyout-w6-L6e): center_ / scale_ kept in the caller's scope as the door kept them.
+    _dev_inputs(Int(slot), call, inputs, List[Int](), 0)
     # A large output comes back through the image's output region straight
     # into the caller's buffer (the door's output store).
     _execute(call, arena, plan.host, 0, call[].dst.data if dev_out else 0, n * d if dev_out else 0, program, inputs)
@@ -1674,6 +1724,7 @@ def _transform_maxabs(slot: _Slot, call: _Call) raises:
         inputs.append(XprepRunInput(n * d, d, Int(slot[].scale.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
     var program = List[Int32]()
     maxabs_apply_program(program, plan)
+    _dev_inputs(Int(slot), call, inputs, List[Int](), 0)  # THE STATE'S DEVICE COPY: scale_ (lane pyout-w6-L6e)
     # A large output comes back through the image's output region straight
     # into the caller's buffer (the door's output store).
     _execute_at(call, call[].dst.data if given else Int(arena.unsafe_ptr()), plan.host, 0,
@@ -1896,6 +1947,7 @@ def _transform_poly(slot: _Slot, call: _Call) raises:
     if fortran:
         _stage(program, OP_TRANSPOSE, words, out, n, nout, host if dev_out else fo)
     var arena = HostZeroArena(unallocated=True) if given else HostZeroArena(host)
+    _dev_inputs(Int(slot), call, inputs, List[Int](), 0)  # THE STATE'S DEVICE COPY: the term table (lane pyout-w6-L6e)
     # A large F-order output comes back through the image's output region straight into the caller's buffer (the
     # door's output store).
     _execute_at(call, call[].dst.data if given else Int(arena.unsafe_ptr()), host, 0,
@@ -2001,6 +2053,7 @@ def _apply_quantile(slot: _Slot, call: _Call, inverse: Bool) raises:
     inputs.append(XprepRunInput(ro, nq, Int(slot[].scale.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
     var program = List[Int32]()
     _stage(program, OP_QT_INVERSE if inverse else OP_QT_APPLY, words, 0, n, d, qo, nq, ro, 1 if normal else 0, out)
+    _dev_inputs(Int(slot), call, inputs, List[Int](), 0)  # THE STATE'S DEVICE COPY: quantiles, references
     var arena = HostZeroArena(unallocated=True) if given else HostZeroArena(max(host, 1))
     # A large output comes back through the image's output region straight
     # into the caller's buffer (the door's output store).
@@ -2123,6 +2176,7 @@ def _apply_power(slot: _Slot, call: _Call, inverse: Bool) raises:
         out = host
     var program = List[Int32]()
     _stage(program, OP_PT_INVERSE if inverse else OP_PT_APPLY, words, 0, n, d, lo, method, mo, so, out, ao, ko)
+    _dev_inputs(Int(slot), call, inputs, List[Int](), 0)  # THE STATE'S DEVICE COPY: lambdas_ and the scaler words
     var arena = HostZeroArena(unallocated=True) if given else HostZeroArena(max(host, 1))
     _execute_at(call, call[].dst.data if given else Int(arena.unsafe_ptr()), host, 0,
                 call[].dst.data if dev_out else 0, words if dev_out else 0, program, inputs, List[Int]())
@@ -2133,14 +2187,6 @@ def _apply_power(slot: _Slot, call: _Call, inverse: Bool) raises:
     _ = arena^
 
 
-def _enc_arena_words(prog: EncProgram, route_flags: Int) -> Int:
-    # The host arena `_enc_run` runs a program in (the door's `EncProg.run_caps` storage): the host words, and the
-    # scratch words unless the route keeps scratch on the device (lane pyout-w5-L6: split out of `_enc_run`, the
-    # same arithmetic, so the spline fit's caller-arena layout is sized by the one rule).
-    var device_scratch = prog.scratch_size > 0 and (route_flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0
-    return prog.host + (0 if device_scratch else prog.scratch_size)
-
-
 def _enc_run(call: _Call, mut prog: EncProgram, second: Int, output: Int, scoped: Bool = True) raises -> HostZeroArena:
     """`_enc_run` with one second buffer (owner 1)."""
     var seconds: List[Int] = [second]
@@ -2148,7 +2194,7 @@ def _enc_run(call: _Call, mut prog: EncProgram, second: Int, output: Int, scoped
 
 
 def _enc_run(call: _Call, mut prog: EncProgram, seconds: List[Int], output: Int, scoped: Bool = True,
-    at: Int = 0) raises -> HostZeroArena:
+    at: Int = 0, state: Int = 0) raises -> HostZeroArena:
     """The encode door's `EncProg.run_caps` over the member's own input
     records: owner 0 is the caller's X (`_x_record`: resident in the caller's
     scope, gathered by the fold's row index, or put on the device when the
@@ -2156,8 +2202,9 @@ def _enc_run(call: _Call, mut prog: EncProgram, seconds: List[Int], output: Int,
     `seconds[k - 1]` (a fitted vector, y, the weights), -1 the program's own words. `output`: the caller's buffer for the
     program's output region (0: none). `scoped` False: a member without
     MEMBER_CAN_SCOPE (the Select family) never reads the caller's scope or
-    pin. Returns the host arena."""
-    return _enc_run_gathered(call, prog, seconds, output, scoped, at, -1, MemberMatrix())
+    pin. `state`: the slot's address when the seconds include the state's fitted blocks (THE STATE'S DEVICE COPY,
+    `_dev_inputs`; 0: none). Returns the host arena."""
+    return _enc_run_gathered(call, prog, seconds, output, scoped, at, -1, MemberMatrix(), state)
 
 
 def _in_out(prog: EncProgram, offset: Int, words: Int) -> Bool:
@@ -2170,7 +2217,7 @@ def _in_out(prog: EncProgram, offset: Int, words: Int) -> Bool:
 
 
 def _enc_run_gathered(call: _Call, mut prog: EncProgram, seconds: List[Int], output: Int, scoped: Bool, at: Int,
-    y_owner: Int, y_index: MemberMatrix) raises -> HostZeroArena:
+    y_owner: Int, y_index: MemberMatrix, state: Int = 0) raises -> HostZeroArena:
     """`_enc_run` with a SECOND GATHERED INPUT (lane pyout-w6-L6d): the owner `y_owner` (>= 1; -1: none) is the
     whole base in `call.y` with its fold's rows `y_index` (rows 0: the whole base) and its pin `call.y_pin`, taken
     by X's rules (`_gathered_record`): RegressOut's covariates, an `xprep_values` record the door owned as it owned
@@ -2218,6 +2265,9 @@ def _enc_run_gathered(call: _Call, mut prog: EncProgram, seconds: List[Int], out
                        and not _in_out(prog, record.offset, record.words))
             inputs.append(XprepRunInput(record.offset, record.words, address, -1, put, record.words if put else 0, False,
                                         0, 0, 0))
+    # THE STATE'S DEVICE COPY (lane pyout-w6-L6e): the state's fitted blocks among the records, inside a scope.
+    if scoped:
+        _dev_inputs(state, call, inputs, prog.inout_ranges, prog.scratch_size)
     var host = prog.host
     var scratch = prog.scratch_size
     # `at` nonzero: the caller's zeroed arena of the program's host words (MEMBER_DST_ARENA; lane pyout-w4g-L6).
@@ -2513,7 +2563,7 @@ def _transform_kbins(slot: _Slot, call: _Call) raises:
                              widths^)
     var result = kbins_transform_stage(prog, request, (call[].route.flags & PREP_ROUTE_OUT) != 0)
     var seconds: List[Int] = [Int(slot[].center.unsafe_ptr()), Int(slot[].scale.unsafe_ptr())]
-    var arena = _enc_run(call, prog, seconds, call[].dst.data, True, call[].dst.data if given else 0)
+    var arena = _enc_run(call, prog, seconds, call[].dst.data, True, call[].dst.data if given else 0, Int(slot))
     if prog.out_words == 0 and not given:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + result, count=n * cols)
@@ -2581,7 +2631,7 @@ def _inverse_kbins(slot: _Slot, call: _Call) raises:
     var request = KBinsInverse(n, cols, 0, ordinal, widths^, 1, len(slot[].center), Int(slot[].scalars[1]))
     var plan = kbins_inverse_stage(prog, request, (call[].route.flags & PREP_ROUTE_OUT) != 0)
     var seconds: List[Int] = [Int(slot[].center.unsafe_ptr())]
-    var arena = _enc_run(call, prog, seconds, call[].dst.data, True, call[].dst.data if given else 0)
+    var arena = _enc_run(call, prog, seconds, call[].dst.data, True, call[].dst.data if given else 0, Int(slot))
     _ = len(prog.consts_f)  # the program's own input words live past the run
     # The words the run wrote: the caller's arena (MEMBER_DST_ARENA) or the member's own.
     var words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call[].dst.data if given else Int(
@@ -2840,7 +2890,7 @@ def _transform_spline(slot: _Slot, call: _Call) raises:
                               check, check and w[8] != 0.0, check and w[9] != 0.0)
     var plan = spline_transform_stage(prog, request, (call[].route.flags & PREP_ROUTE_OUT) != 0)
     var seconds: List[Int] = [Int(slot[].center.unsafe_ptr())]
-    var arena = _enc_run(call, prog, seconds, call[].dst.data, True, call[].dst.data if given else 0)
+    var arena = _enc_run(call, prog, seconds, call[].dst.data, True, call[].dst.data if given else 0, Int(slot))
     _ = len(prog.consts_f)  # the program's own input words live past the run
     # The words the run wrote: the caller's arena (MEMBER_DST_ARENA) or the member's own.
     var ap = _F32P(unsafe_from_address=call[].dst.data if given else Int(arena.unsafe_ptr()))
@@ -2960,7 +3010,7 @@ def _transform_imputer(slot: _Slot, call: _Call) raises:
     var region = (call[].route.flags & PREP_ROUTE_OUT) != 0
     var out = imputer_transform_stage(prog, request, region)
     var seconds: List[Int] = [Int(slot[].scale.unsafe_ptr())]
-    var arena = _enc_run(call, prog, seconds, call[].dst.data, True, call[].dst.data if given else 0)
+    var arena = _enc_run(call, prog, seconds, call[].dst.data, True, call[].dst.data if given else 0, Int(slot))
     if prog.out_words == 0 and not given:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + out, count=n * cols)
@@ -3520,7 +3570,7 @@ def _transform_ordinal(slot: _Slot, call: _Call, inverse: Int) raises:
     if held:
         seconds = [codes]
     var at = _enc_arena_at(call, prog, e.given, estimator)
-    var arena = _enc_run(call, prog, seconds, 0, True, at)
+    var arena = _enc_run(call, prog, seconds, 0, True, at, Int(slot))
     _ = len(prog.consts_f)  # the program's own input words live past the run
     var base = at if at != 0 else Int(arena.unsafe_ptr())
     if w[4] == 0.0:
@@ -3572,7 +3622,7 @@ def _inverse_ordinal(slot: _Slot, call: _Call) raises:
     var plan = ordinal_inverse_stage(prog, request)
     var seconds: List[Int] = [Int(slot[].center.unsafe_ptr())]
     var at = _enc_arena_at(call, prog, e.given, estimator)
-    var arena = _enc_run(call, prog, seconds, 0, True, at)
+    var arena = _enc_run(call, prog, seconds, 0, True, at, Int(slot))
     _ = len(prog.consts_f)  # the program's own input words live past the run
     # The words the run wrote: the caller's arena (PREP_ENC_WORDS_GIVEN) or the member's own.
     var words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at if at != 0 else Int(arena.unsafe_ptr()))
@@ -3669,7 +3719,7 @@ def _transform_onehot(slot: _Slot, call: _Call, inverse: Int) raises:
     # the words right after the program's host arena in the caller's storage.
     var host_words = _enc_arena_words(prog, call[].route.flags)
     var output = call[].dst.data if at == 0 else (call[].weights.data if apart else at + 4 * host_words)
-    var arena = _enc_run(call, prog, seconds, output, True, at)
+    var arena = _enc_run(call, prog, seconds, output, True, at, Int(slot))
     _ = len(prog.consts_f)  # the program's own input words live past the run
     var base = at if at != 0 else Int(arena.unsafe_ptr())
     if handle == PREP_ONEHOT_ERROR:
@@ -3739,7 +3789,7 @@ def _inverse_onehot(slot: _Slot, call: _Call) raises:
     var plan = onehot_inverse_stage(prog, request)
     var seconds: List[Int] = [Int(slot[].center.unsafe_ptr())]
     var at = _enc_arena_at(call, prog, e.given, estimator)
-    var arena = _enc_run(call, prog, seconds, 0, True, at)
+    var arena = _enc_run(call, prog, seconds, 0, True, at, Int(slot))
     _ = len(prog.consts_f)  # the program's own input words live past the run
     # The words the run wrote: the caller's arena (PREP_ENC_WORDS_GIVEN) or the member's own.
     var words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at if at != 0 else Int(arena.unsafe_ptr()))
@@ -3911,7 +3961,7 @@ def _fit_target_run(slot: _Slot, call: _Call) raises:
     else:
         at = _enc_arena_at(call, prog, True, estimator)
         output = at + 4 * host_words
-    var arena = _enc_run(call, prog, seconds, output, True, at)
+    var arena = _enc_run(call, prog, seconds, output, True, at, Int(slot))
     _ = len(prog.consts_f)  # the program's own input words live past the run
     _ = len(prog.consts_i)
     var ap = _F32P(unsafe_from_address=at)
@@ -3984,7 +4034,7 @@ def _transform_target(slot: _Slot, call: _Call) raises:
     var at = _enc_arena_at(call, prog, given, estimator)
     var host_words = _enc_arena_words(prog, call[].route.flags)
     var output = call[].dst.data if at == 0 else at + 4 * host_words
-    var arena = _enc_run(call, prog, seconds, output, True, at)
+    var arena = _enc_run(call, prog, seconds, output, True, at, Int(slot))
     _ = len(prog.consts_f)  # the program's own input words live past the run
     if given:
         call[].value = Float64(host_words if prog.out_words > 0 else result)
@@ -4149,7 +4199,7 @@ def _fit_sc_rowtotal(slot: _Slot, call: _Call) raises:
     var at = _enc_arena_at(call, prog, given, estimator)
     var host_words = _enc_arena_words(prog, call[].route.flags)
     var output = (call[].dst.data if at == 0 else at + 4 * host_words) if chain else 0
-    var arena = _enc_run(call, prog, seconds, output, True, at)
+    var arena = _enc_run(call, prog, seconds, output, True, at, Int(slot))
     _ = len(prog.consts_f)  # the program's own input words live past the run
     var base = _F32P(unsafe_from_address=at if at != 0 else Int(arena.unsafe_ptr()))
     var target = w[2]
@@ -4204,7 +4254,7 @@ def _transform_sc_rowtotal(slot: _Slot, call: _Call) raises:
     var at = _enc_arena_at(call, prog, given, estimator)
     var host_words = _enc_arena_words(prog, call[].route.flags)
     var output = call[].dst.data if at == 0 else at + 4 * host_words
-    var arena = _enc_run(call, prog, seconds, output, True, at)
+    var arena = _enc_run(call, prog, seconds, output, True, at, Int(slot))
     _ = len(prog.consts_f)  # the program's own input words live past the run
     if given:
         call[].value = Float64(host_words if prog.out_words > 0 else o)
@@ -4355,7 +4405,7 @@ def _transform_sc_scale(slot: _Slot, call: _Call) raises:
         raise Error("member ABI: a ClippedStandardScaler transform with its output in the output region takes the "
                     + "caller's separate store as dst (no MEMBER_DST_ARENA)")
     var output = call[].dst.data if at == 0 else 0
-    var arena = _enc_run(call, prog, seconds, output, True, at)
+    var arena = _enc_run(call, prog, seconds, output, True, at, Int(slot))
     _ = len(prog.consts_f)  # the program's own input words live past the run
     if given:
         call[].value = Float64(o)
@@ -4526,7 +4576,7 @@ def _transform_sc_regress(slot: _Slot, call: _Call) raises:
         raise Error("member ABI: a RegressOut transform with its residuals in the output region takes the caller's "
                     + "separate store as dst (no MEMBER_DST_ARENA)")
     var output = call[].dst.data if at == 0 else 0
-    var arena = _enc_run_gathered(call, prog, seconds, output, True, at, cov_owner, cov.index)
+    var arena = _enc_run_gathered(call, prog, seconds, output, True, at, cov_owner, cov.index, Int(slot))
     _ = len(prog.consts_f)  # the program's own input words live past the run
     if given:
         call[].value = Float64(o)
@@ -4715,7 +4765,7 @@ def _transform_sc_hvg(slot: _Slot, call: _Call) raises:
         seconds.append(Int(slot[].drop_idx.unsafe_ptr()))
         var plan = select_csr_stage(prog, sx.x, len(seconds))
         var at = _enc_arena_at(call, prog, True, estimator)
-        var arena = _enc_run(call, prog, seconds, 0, True, at)
+        var arena = _enc_run(call, prog, seconds, 0, True, at, Int(slot))
         _ = len(prog.consts_f)  # the program's own input words live past the run
         call[].value = Float64(plan.indptr)
         _ = arena^
@@ -4733,13 +4783,382 @@ def _transform_sc_hvg(slot: _Slot, call: _Call) raises:
         raise Error("member ABI: a HighlyVariableGenes transform with its output in the output region takes the "
                     + "caller's separate store as dst (no MEMBER_DST_ARENA)")
     var output = call[].dst.data if at == 0 else 0
-    var arena = _enc_run(call, prog, seconds, output, True, at)
+    var arena = _enc_run(call, prog, seconds, output, True, at, Int(slot))
     _ = len(prog.consts_f)  # the program's own input words live past the run
     if given:
         call[].value = Float64(o)
     elif prog.out_words == 0 and count > 0:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + o, count=count)
+    _ = arena^
+
+
+# ---------------------------------------------------------------- LabelEncoder (kind 18, lane pyout-w6-L6e)
+# The public LabelEncoder runs this kind (bindings/prep_labels_native_door.mojo, section "LabelEncoder on the Prep
+# member"; the door's own routes named below are recoverable at 62fa0d0cbb). The buffer routes: the three
+# numeric label-buffer programs the door ran through its EncProg, the same builders (bindings/prep_labels_prog_run.mojo)
+# with the same owners (the label buffer, then the fitted class words), in the caller's arena (MEMBER_DST_ARENA) so
+# the adapter's PACK keeps the door's `_take_words` view of a mapped arena; an output in the image's output region
+# goes to the caller's separate store (`dst`, no MEMBER_DST_ARENA), as RegressOut's.
+#   FIT        door `_label_fit_run` :355 (`lab_fit_stage`): the presence program when the caller asks for it, else the
+#              sort and run scan; with fit_output TRANSFORM each label's int32 code. The door's None (the presence
+#              BAD flag, no class, or a NaN last class) is `call.value` = -1 and the state stays unfitted (the caller
+#              runs the sort program next, or the label input step, as the door's `_label_fit_device` :380 and
+#              `_fit_labels` :881 do); else CENTER = the K class words and `call.value` the codes' word.
+#   TRANSFORM  door `_le_transform_device` :938 (`lab_transform_stage`): an unknown label (a set per-chunk flag) is
+#              `call.value` = -1 (the door's None: the label input step names the refusal), else the codes' word.
+#   INVERSE    door `_le_inverse_device` :1034 (`lab_inverse_stage`): a code outside the classes refuses in the door's
+#              words; else `call.value` the 64-bit class words' arena word.
+# `call.x` = the label buffer's raw words (rows = labels, cols = words per label: 1 or 2); `call.value` IN = the
+# lab_load kind (0 f4, 1 i4, 2 u4, 3 i8, 4 f8) + PREP_LABEL_PRESENT (fit: the presence program) + PREP_LABEL_INTS
+# (inverse: int classes). State: CENTER the K float32 class words; scalars [K, 1.0 for float labels].
+#   WORDS (`call.value` + PREP_LABEL_WORDS; `call.x` the n Float64 label values the caller read from a Python list,
+#              `_numeric_label_words` :395, read in place): FIT = the door's `_label_classes` :467 numeric branch
+#              (`_fit_category_words` -> prep_encode_native_door.mojo `_cat_fit` :323 / `_cat_fit_try` / `_cat_fit_pack`
+#              :818 over one column of program-owned words: the packed route words[2] - 1 first when >= 0, a packed
+#              result that did not hold the values runs the fallback route words[3]); PREP_LABEL_INTS = every label
+#              integral (the float flag of the scalars). TRANSFORM = the door's list program (`_le_transform`
+#              :1021-1031, `lab_list_transform_stage`): an unknown label refused in the door's words.
+#   TEXT (`call.value` + PREP_LABEL_TEXT; `call.x.data` the address of the caller's `StrTable` of the labels'
+#              code points, `_text_labels` :673, read in place, never written; kind-local: the same source and
+#              layout in every image that links this member): FIT = the door's `_text_fit` :696 (`str_unique_into`'s
+#              native work, each label's int32 code into `dst`, n words), the classes' code points kept as the
+#              state's CLASS TABLE; TRANSFORM = the door's `_text_codes` :718 over the held table (the door re-read
+#              the classes from `_classes` on every call): codes into `dst`, `call.value` the unseen count, the
+#              first five unseen rows into `call.y` (5 Int words); no table (classes not all str) -> -1 (the door's
+#              None).
+#   OBJECT (`call.value` + PREP_LABEL_OBJECT): FIT of classes the caller ordered (the door's ORDER RULE,
+#              `_sorted_classes`, a Python step): `call.out_cols` = K; with PREP_LABEL_TEXT too, `call.x.data` the
+#              `StrTable` of the K str classes (each class one row), kept as the CLASS TABLE.
+# CLASS TABLE: EXTRA the classes' code points (UInt32 bits), SCALE their starts, ANCHOR their lengths (Int32 bits);
+# scalars [K, form]: form 0 int labels, 1 float labels, 2 str classes (a table), 3 other classes.
+comptime PREP_KIND_LABEL = 18
+comptime PREP_LABEL_PARAM_COUNT = 4  # [18, the work region word, the packed category route + 1 (0: none), the fallback]
+comptime PREP_LABEL_PRESENT = 8
+comptime PREP_LABEL_INTS = 16
+comptime PREP_LABEL_WORDS = 32
+comptime PREP_LABEL_TEXT = 64
+comptime PREP_LABEL_OBJECT = 128
+comptime _LabelTablePtr = MutPointer[StrTable, MutUntrackedOrigin]
+
+
+def _label_table_keep(slot: _Slot, rows: StrTable, firsts: List[Int]):
+    # The CLASS TABLE from the rows `firsts` of `rows` (one class each, in class order): once per fit.
+    var k = len(firsts)
+    var total = 0
+    for c in range(k):  # driver-loop: over the distinct classes
+        total += rows.lengths[firsts[c]]
+    var points = List[UInt32](length=max(total, 1), fill=UInt32(0))
+    slot[].scale = List[Float32](length=k, fill=Float32(0))
+    slot[].anchor = List[Float32](length=k, fill=Float32(0))
+    var starts = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].scale.unsafe_ptr()))
+    var lengths = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].anchor.unsafe_ptr()))
+    var at = 0
+    for c in range(k):  # driver-loop: over the distinct classes (one code-point run each)
+        var row = firsts[c]
+        var length = rows.lengths[row]
+        if length > 0:
+            unsafe_memcpy(dest=points.unsafe_ptr() + at, src=rows.points.unsafe_ptr() + rows.starts[row], count=length)
+        starts[c] = Int32(at)
+        lengths[c] = Int32(length)
+        at += length
+    slot[].extra = List[Float32](length=max(total, 1), fill=Float32(0))
+    unsafe_memcpy(dest=MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].extra.unsafe_ptr())),
+                  src=points.unsafe_ptr(), count=max(total, 1))
+
+
+def _label_table(slot: _Slot) -> StrTable:
+    # The CLASS TABLE as the lookup reads it (one copy of the held words: the door re-read every class from
+    # `_classes` through the C API on each call).
+    var table = StrTable()
+    var k = len(slot[].scale)
+    var total = len(slot[].extra)
+    table.points = List[UInt32](length=total, fill=UInt32(0))
+    unsafe_memcpy(dest=table.points.unsafe_ptr(),
+                  src=MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].extra.unsafe_ptr())),
+                  count=total)
+    var starts = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].scale.unsafe_ptr()))
+    var lengths = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].anchor.unsafe_ptr()))
+    table.starts = List[Int](capacity=k)
+    table.lengths = List[Int](capacity=k)
+    for c in range(k):  # driver-loop: over the classes
+        table.starts.append(Int(starts[c]))
+        table.lengths.append(Int(lengths[c]))
+    return table^
+
+
+def _fit_label_text(slot: _Slot, call: _Call) raises:
+    """The TEXT fit (module note above): the door's `_text_fit` :696."""
+    var rows = _LabelTablePtr(unsafe_from_address=call[].x.data)
+    var n = len(rows[].starts)
+    if call[].dst.rows * call[].dst.cols != n or call[].dst.dtype != MEMBER_I32:
+        raise Error("member ABI: a LabelEncoder text fit writes one int32 code per label into dst")
+    var firsts = _str_unique_native(rows[], n, call[].dst.data)
+    slot[].clear()
+    _label_table_keep(slot, rows[], firsts)
+    var K = len(firsts)
+    slot[].features = K
+    slot[].scalars = [Float64(K), 2.0]
+    slot[].fitted = True
+    call[].value = 0.0
+
+
+def _fit_label_object(slot: _Slot, call: _Call) raises:
+    """The OBJECT fit (module note above): K classes ordered by the caller; their table when every one is a str."""
+    var K = call[].out_cols
+    if K < 0:
+        raise Error("member ABI: a LabelEncoder object fit takes its class count in out_cols")
+    slot[].clear()
+    var form = 3.0
+    if (Int(call[].value) & PREP_LABEL_TEXT) != 0:
+        var rows = _LabelTablePtr(unsafe_from_address=call[].x.data)
+        if len(rows[].starts) != K:
+            raise Error("member ABI: a LabelEncoder object fit's class table holds one row per class")
+        var firsts = List[Int](capacity=K)
+        for c in range(K):  # driver-loop: over the classes (each its own row)
+            firsts.append(c)
+        _label_table_keep(slot, rows[], firsts)
+        form = 2.0
+    slot[].features = K
+    slot[].scalars = [Float64(K), form]
+    slot[].fitted = True
+    call[].value = 0.0
+
+
+def _transform_label_text(slot: _Slot, call: _Call) raises:
+    """The TEXT transform (module note above): the door's `_text_codes` :718 over the held CLASS TABLE."""
+    var K = Int(slot[].scalars[0])
+    if Int(slot[].scalars[1]) != 2 or K == 0:
+        call[].value = -1.0  # the door's None: a class is not a str (or none): the label input step
+        return
+    var rows = _LabelTablePtr(unsafe_from_address=call[].x.data)
+    var n = len(rows[].starts)
+    if call[].dst.rows * call[].dst.cols != n or call[].dst.dtype != MEMBER_I32:
+        raise Error("member ABI: a LabelEncoder text transform writes one int32 code per label into dst")
+    if call[].y.rows < 5 or not call[].y.dense_host(MEMBER_I64):
+        raise Error("member ABI: a LabelEncoder text transform writes the first five unseen rows into call.y")
+    var known = _label_table(slot)
+    var classes = str_classes(known, K)
+    var unseen = _str_codes_native(rows[], known, classes, call[].dst.data, False)
+    var first = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].y.data)
+    for u in range(min(len(unseen.rows), 5)):  # driver-loop: over the first five unseen labels
+        first[u] = unseen.rows[u]
+    call[].value = Float64(unseen.count)
+    _ = known^
+    _ = classes^
+comptime _LABEL_UNSEEN = "mojolearn: y contains previously unseen labels"
+
+
+def prep_label_fit_layout(kind: Int, n: Int, per: Int, present: Bool, codes: Bool, work_on: Bool,
+    route_flags: Int) raises -> Tuple[Int, Int]:
+    """(the caller's arena words, the output-region words) of the label fit program (`lab_fit_stage`), from the
+    same builder the FIT runs: one build per fit, no run."""
+    var prog = EncProgram(work_on)
+    _ = lab_fit_stage(prog, LabelWords(kind, n, n * per, 1), present, codes, (route_flags & PREP_ROUTE_OUT) != 0)
+    return (_enc_arena_words(prog, route_flags), prog.out_words)
+
+
+def prep_label_transform_layout(kind: Int, n: Int, per: Int, classes: Int, work_on: Bool,
+    route_flags: Int) raises -> Tuple[Int, Int]:
+    """(arena words, output-region words) of `lab_transform_stage` over `classes` fitted words."""
+    var prog = EncProgram(work_on)
+    _ = lab_transform_stage(prog, LabelWords(kind, n, n * per, 1), LabelCats(2, classes, classes),
+                            (route_flags & PREP_ROUTE_OUT) != 0)
+    return (_enc_arena_words(prog, route_flags), prog.out_words)
+
+
+def prep_label_inverse_layout(kind: Int, n: Int, per: Int, classes: Int, ints: Bool, work_on: Bool,
+    route_flags: Int) raises -> Int:
+    """The arena words of `lab_inverse_stage` (it has no output region)."""
+    var prog = EncProgram(work_on)
+    _ = lab_inverse_stage(prog, LabelWords(kind, n, n * per, 1), LabelCats(2, classes, classes), ints)
+    return _enc_arena_words(prog, route_flags)
+
+
+def prep_label_list_layout(n: Int, classes: Int, work_on: Bool, route_flags: Int) -> Int:
+    """The arena words of `lab_list_transform_stage_at` over n label values: the builder's allocations in its order
+    (the label words' input record of max(n, 1) words as `put_floats_at` makes it, then `lab_lookup_codes_of` and the
+    n code words), without reading any value."""
+    var prog = EncProgram(work_on)
+    var xo = prog.input(max(n, 1), -1, 0)
+    _ = lab_lookup_codes_of(prog, xo, n, LabelCats(1, classes, classes))
+    _ = prog.alloc(n)
+    return _enc_arena_words(prog, route_flags)
+
+
+def _label_run(slot: _Slot, call: _Call, mut prog: EncProgram, seconds: List[Int], state: Int) raises -> HostZeroArena:
+    # One label program: in the caller's arena (MEMBER_DST_ARENA), or with an output region in the member's own arena
+    # and the region in the caller's separate store `dst`.
+    var given = (call[].flags & MEMBER_DST_ARENA) != 0
+    var at = _enc_arena_at(call, prog, given, String("LabelEncoder"), True)
+    if given and prog.out_words > 0:
+        raise Error("member ABI: a LabelEncoder program with its output in the output region takes the caller's "
+                    + "separate store as dst (no MEMBER_DST_ARENA)")
+    var output = call[].dst.data if at == 0 and prog.out_words > 0 else 0
+    var arena = _enc_run(call, prog, seconds, output, True, at, state)
+    _ = len(prog.consts_f)  # the program's own input words live past the run
+    return arena^
+
+
+def _label_base(call: _Call, arena: HostZeroArena) -> _F32P:
+    # The words the program left: the caller's arena, or the member's own.
+    var given = (call[].flags & MEMBER_DST_ARENA) != 0
+    return _F32P(unsafe_from_address=call[].dst.data if given else Int(arena.unsafe_ptr()))
+
+
+def _label_words(call: _Call) raises -> LabelWords:
+    # The label buffer `call.x` as the builders read it (the door's `_own_labels` :276: owner 1 here).
+    var spec = Int(call[].value)
+    var kind = spec % PREP_LABEL_PRESENT
+    if kind < 0 or kind > 4 or call[].x.rows < 1 or (call[].x.cols != 1 and call[].x.cols != 2):
+        raise Error("member ABI: a LabelEncoder member reads a label buffer of 1 or 2 raw words a label")
+    if call[].row_index.rows > 0 or call[].column_index.rows > 0 or call[].weights.rows > 0:
+        raise Error("member ABI: a LabelEncoder member reads its whole label buffer (no index, no weights)")
+    if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM:
+        member_unsupported(String("LabelEncoder"), call[].fit_output)
+    return LabelWords(kind, call[].x.rows, call[].x.rows * call[].x.cols, 1)
+
+
+def _label_cat_try(slot: _Slot, call: _Call, route: Int, mut cats: List[Float32]) raises -> Bool:
+    """One category program over the caller's n label values (the door's `_cat_fit_try` with `values` None: the
+    words program-owned, one column) and its PACK's check (`_cat_fit_pack` :818): False when a packed plan did not
+    hold the values; else `cats` = the sorted distinct words."""
+    var n = call[].x.rows
+    var prog = EncProgram(slot[].words[1] != 0.0)
+    var held = prog.put_floats_at(call[].x.data, n)
+    var plan = cat_fit_stage(prog, CatFit(n, 1, -1, held, route))
+    var arena = _enc_run(call, prog, List[Int](), 0, True)
+    _ = len(prog.consts_f)  # the program's own input words live past the run
+    var base = _F32P(unsafe_from_address=Int(arena.unsafe_ptr()))
+    var count = Int(base[plan.counts])
+    if plan.packed:
+        if plan.flags >= 0 and Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(base))[plan.flags]) != 0:
+            _ = arena^
+            return False
+        if count > plan.cap:
+            _ = arena^
+            return False
+    cats = List[Float32](length=count, fill=Float32(0))
+    if count > 0:
+        unsafe_memcpy(dest=cats.unsafe_ptr(), src=base + plan.values, count=count)
+    _ = arena^
+    return True
+
+
+def _fit_label_words(slot: _Slot, call: _Call) raises:
+    """The WORDS fit (module note above): the door's `_cat_fit` route order over the caller's label values."""
+    if call[].x.rows < 1 or call[].x.cols != 1 or call[].x.dtype != MEMBER_F64:
+        raise Error("member ABI: a LabelEncoder member reads its list labels as n Float64 values")
+    if call[].fit_output != 0:
+        member_unsupported(String("LabelEncoder"), call[].fit_output)
+    var cats = List[Float32]()
+    var packed = Int(slot[].words[2]) - 1
+    var done = False
+    if packed >= 0:
+        done = _label_cat_try(slot, call, packed, cats)
+    if not done:
+        _ = _label_cat_try(slot, call, Int(slot[].words[3]), cats)
+    var K = len(cats)
+    slot[].clear()
+    slot[].center = cats^
+    slot[].features = K
+    slot[].scalars = [Float64(K), 0.0 if (Int(call[].value) & PREP_LABEL_INTS) != 0 else 1.0]
+    slot[].fitted = True
+    call[].value = 0.0
+
+
+def _fit_label(slot: _Slot, call: _Call) raises:
+    """The door's `_label_fit_run` :355 over the caller's label buffer (module note above, kind 18), or the
+    OBJECT, TEXT or WORDS fit its form word names."""
+    var form = Int(call[].value)
+    if form >= 0 and (form & PREP_LABEL_OBJECT) != 0:
+        _fit_label_object(slot, call)
+        return
+    if form >= 0 and (form & PREP_LABEL_TEXT) != 0:
+        _fit_label_text(slot, call)
+        return
+    if form >= 0 and (form & PREP_LABEL_WORDS) != 0:
+        _fit_label_words(slot, call)
+        return
+    var w = _label_words(call)
+    var present = (Int(call[].value) & PREP_LABEL_PRESENT) != 0
+    var codes = call[].fit_output == MEMBER_OP_TRANSFORM
+    var prog = EncProgram(slot[].words[1] != 0.0)
+    var plan = lab_fit_stage(prog, w, present, codes, (call[].route.flags & PREP_ROUTE_OUT) != 0)
+    var seconds: List[Int] = [call[].x.data]
+    var arena = _label_run(slot, call, prog, seconds, 0)
+    var base = _label_base(call, arena)
+    if present and Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(base))[plan.bad]) != 0:
+        call[].value = -1.0  # the door's None: the sort program next
+        _ = arena^
+        return
+    # The door's `_label_classes_of` :306: the class count word, then None for no class or a NaN last class.
+    var K = Int(base[plan.k])
+    if K == 0 or base[plan.u + K - 1] != base[plan.u + K - 1]:
+        call[].value = -1.0
+        _ = arena^
+        return
+    slot[].clear()
+    slot[].center = List[Float32](length=K, fill=Float32(0))
+    unsafe_memcpy(dest=slot[].center.unsafe_ptr(), src=base + plan.u, count=K)
+    slot[].features = K
+    slot[].scalars = [Float64(K), 1.0 if (w.kind == 0 or w.kind == 4) else 0.0]
+    slot[].fitted = True
+    call[].value = Float64(plan.codes) if codes else 0.0
+    _ = arena^
+
+
+def _transform_label(slot: _Slot, call: _Call) raises:
+    """The door's `_le_transform_device` :938 over the caller's label buffer and the state's class words."""
+    if not slot[].fitted:
+        raise Error("RuntimeError: mojolearn: this LabelEncoder instance is not fitted yet")
+    if (Int(call[].value) & PREP_LABEL_TEXT) != 0:
+        _transform_label_text(slot, call)
+        return
+    if (Int(call[].value) & PREP_LABEL_WORDS) != 0:
+        # The door's list program (`_le_transform` :1021-1031): the caller's n label values among the class words.
+        if call[].x.rows < 1 or call[].x.cols != 1 or call[].x.dtype != MEMBER_F64:
+            raise Error("member ABI: a LabelEncoder member reads its list labels as n Float64 values")
+        var k = len(slot[].center)
+        var listed = EncProgram(slot[].words[1] != 0.0)
+        var lplan = lab_list_transform_stage_at(listed, call[].x.data, call[].x.rows, LabelCats(1, k, k))
+        var held: List[Int] = [Int(slot[].center.unsafe_ptr())]
+        var ran = _label_run(slot, call, listed, held, Int(slot))
+        if _label_base(call, ran)[lplan.neg] > 0:
+            raise Error(_LABEL_UNSEEN)
+        call[].value = Float64(lplan.codes)
+        _ = ran^
+        return
+    var w = _label_words(call)
+    var K = len(slot[].center)
+    var prog = EncProgram(slot[].words[1] != 0.0)
+    var plan = lab_transform_stage(prog, w, LabelCats(2, K, K), (call[].route.flags & PREP_ROUTE_OUT) != 0)
+    var seconds: List[Int] = [call[].x.data, Int(slot[].center.unsafe_ptr())]
+    var arena = _label_run(slot, call, prog, seconds, Int(slot))
+    var flags = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(_label_base(call, arena)))
+    var unknown = False
+    for i in range(plan.chunks):  # native data loop (not a driver loop): the per-chunk unknown flags (the door's)
+        if flags[plan.neg + i] != 0:
+            unknown = True
+            break
+    call[].value = -1.0 if unknown else Float64(plan.codes)
+    _ = arena^
+
+
+def _inverse_label(slot: _Slot, call: _Call) raises:
+    """The door's `_le_inverse_device` :1034 over the caller's code buffer and the state's class words."""
+    if not slot[].fitted:
+        raise Error("RuntimeError: mojolearn: this LabelEncoder instance is not fitted yet")
+    var w = _label_words(call)
+    var ints = (Int(call[].value) & PREP_LABEL_INTS) != 0
+    var K = len(slot[].center)
+    var prog = EncProgram(slot[].words[1] != 0.0)
+    var plan = lab_inverse_stage(prog, w, LabelCats(2, K, K), ints)
+    var seconds: List[Int] = [call[].x.data, Int(slot[].center.unsafe_ptr())]
+    var arena = _label_run(slot, call, prog, seconds, Int(slot))
+    if _label_base(call, arena)[plan.bad] > 0:
+        raise Error(_LABEL_UNSEEN)
+    call[].value = Float64(plan.words)
     _ = arena^
 
 
@@ -4789,7 +5208,7 @@ def _apply_sc_pointwise(slot: _Slot, call: _Call, inverse: Bool) raises:
     var at = _enc_arena_at(call, prog, given, estimator)
     var host_words = _enc_arena_words(prog, call[].route.flags)
     var output = call[].dst.data if at == 0 else at + 4 * host_words
-    var arena = _enc_run(call, prog, seconds, output, True, at)
+    var arena = _enc_run(call, prog, seconds, output, True, at)  # no fitted block: no state copy
     _ = len(prog.consts_f)  # the program's own input words live past the run
     if given:
         call[].value = Float64(host_words if prog.out_words > 0 else o)
@@ -4901,13 +5320,16 @@ def _import(slot: _Slot, call: _Call) raises:
     if len(slot[].scalars) != _scalar_count(kind):
         raise Error("member ABI: a fitted " + estimator + " state needs its scalars block")
     var d = Int(slot[].scalars[0])
-    # Lane pyout-w6-L6d: the count-data kinds also take a width of 0. Their door admits a CSR X of n x 0
-    # (bindings/prep_scprep_native_door.mojo `_SpX`, no column-count refusal) and served it from the fitted fields
-    # (`prep_fitted_vector` of 0 words against X's 0); every other kind's X admission refused zero columns before
-    # any fitted field was read (bindings/scaler_door_unpack.mojo `_input`: "nonempty two-dimensional input").
-    var complete = d >= 1 or (d == 0 and (kind == PREP_KIND_SC_POINTWISE or kind == PREP_KIND_SC_ROWTOTAL
-                                          or kind == PREP_KIND_SC_SCALE or kind == PREP_KIND_SC_REGRESS
-                                          or kind == PREP_KIND_SC_HVG))
+    # Lane pyout-w6-L6d: count-data kinds take a width of 0: their door admits a CSR X of n x 0
+    # (bindings/prep_scprep_native_door.mojo `_SpX`, no column-count refusal); every other kind's X admission
+    # refused zero columns before any fitted field was read (bindings/scaler_door_unpack.mojo `_input`).
+    # Lane pyout-w6-L6e audit (class B): only the count-data kinds whose door transform read no fitted vector
+    # through `prep_fitted_vector` served that width: Log1p / Arcsinh (none) and HighlyVariableGenes (its tables read
+    # raw, `p.own(field, words)`). TotalCountNormalizer, ClippedStandardScaler and RegressOut converted theirs with
+    # `prep_fitted_vector`, whose `_input` refused an empty vector ("Scaler requires a nonempty two-dimensional
+    # input"; their adapters refuse it in those words on a hit, and their miss conversions before any import), so
+    # they keep d >= 1 here.
+    var complete = d >= 1 or (d == 0 and (kind == PREP_KIND_SC_POINTWISE or kind == PREP_KIND_SC_HVG))
     if kind == PREP_KIND_MAXABS:
         # max_abs_ (center) is never read by a transform, and a None scale_ is a transform with no divisor (the
         # door's `_maxabs_apply`): either may be an empty block (lane pyout-w6-L6c, the public transform's miss).
@@ -4989,6 +5411,10 @@ def _import(slot: _Slot, call: _Call) raises:
         # its read. The fit's reporting blocks are never read after it (empty after an import).
         var k = Int(slot[].scalars[1])
         complete = complete and k >= 0 and k <= d and (len(slot[].drop_idx) == d or len(slot[].drop_idx) == 0)
+    elif kind == PREP_KIND_LABEL:
+        # Lane pyout-w6-L6e (kind 18): an import is the numeric classes' (the adapter's miss: `_cats`); scalars
+        # [K, form], CENTER the K class words.
+        complete = complete and len(slot[].center) == d
     elif kind == PREP_KIND_TARGET:
         # Lane pyout-w5-L6: the category block and sizes, `_enc` (r x cmax x T for r <= d columns: lane pyout-w6-L6c,
         # the encodings of X's columns when a user-assigned `categories_` is wider than X; the transform refuses an X
@@ -5029,6 +5455,9 @@ def _outputs(call: _Call) raises:
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         if call[].param_count >= 1 and call[].params:
             kind = Int(source[0])
+        if kind == PREP_KIND_LABEL:
+            # its codes are int32 and its inverse 64-bit class words, left in the caller's arena (kind 18's note)
+            raise Error("member ABI: a LabelEncoder member's outputs are the words its caller's arena receives")
         if call[].flags != MEMBER_OP_TRANSFORM and not (call[].flags == MEMBER_OP_INVERSE_TRANSFORM and _invertible(kind)):
             member_unsupported(_kind_name(kind), call[].flags)
         if kind == PREP_KIND_POLYNOMIAL:
@@ -5066,6 +5495,8 @@ def _outputs(call: _Call) raises:
         call[].out_cols = call[].x.cols
         return
     var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    if slot[].kind() == PREP_KIND_LABEL:
+        raise Error("member ABI: a LabelEncoder member's outputs are the words its caller's arena receives")
     if call[].flags != MEMBER_OP_TRANSFORM and not (call[].flags == MEMBER_OP_INVERSE_TRANSFORM
                                                     and _invertible(slot[].kind())):
         member_unsupported(_name(slot), call[].flags)
@@ -5127,6 +5558,8 @@ def _new_count(kind: Int) raises -> Int:
         return PREP_SC_REGRESS_PARAM_COUNT
     if kind == PREP_KIND_SC_HVG:
         return PREP_SC_HVG_PARAM_COUNT
+    if kind == PREP_KIND_LABEL:
+        return PREP_LABEL_PARAM_COUNT
     raise Error("member ABI: unknown or unpublished Prep member kind")
 
 
@@ -5237,6 +5670,10 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             # the transport the count-data door's `EncProg.run` ran inside its GIL release; the covariates' resident
             # copy goes through the scope's cache with its own lock, as X's).
             mask |= MEMBER_GIL_DOOR
+        if held[].kind() == PREP_KIND_LABEL:
+            # LabelEncoder (lane pyout-w6-L6e, kind 18): the same three facts (the typed label builders and str tables
+            # over local words, `_enc_run`, the transport the door's `EncProg.run_caps` ran inside its GIL release).
+            mask |= MEMBER_GIL_DOOR
         if held[].kind() == PREP_KIND_SC_HVG:
             # HighlyVariableGenes (lane pyout-w6-L6d; its public door runs this member): the same three facts (the
             # typed dispersion / seurat_v3 / keep / select builders over local words, `_enc_run`, the transport the
@@ -5298,14 +5735,24 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
         call[].state = _mint(words^)
         return 0
     if operation == MEMBER_OP_FREE:
+        # THE STATE'S DEVICE COPY: its scope copies are unlinked and freed before its blocks go (`_dev_drop`).
+        var dropped = _dev_drop(_Slot(unsafe_from_address=_lookup(call[].state, False)))
         _ = _lookup(call[].state, True)
         call[].state = 0
+        if dropped.byte_length() > 0:
+            raise Error("RuntimeError: x_prep slot cleanup failed: " + dropped)
         return 0
     if operation == MEMBER_OP_OUTPUTS:
         _outputs(call)
         return 0
     var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
     var kind = slot[].kind()
+    if operation == MEMBER_OP_FIT or operation == MEMBER_OP_IMPORT:
+        # THE STATE'S DEVICE COPY: a fit or import replaces the blocks; their scope copies go first (`_dev_drop`;
+        # a state that built none pays two compares).
+        var dropped = _dev_drop(slot)
+        if dropped.byte_length() > 0:
+            raise Error("RuntimeError: x_prep slot cleanup failed: " + dropped)
     if operation == MEMBER_OP_FIT:
         if kind == PREP_KIND_BINARIZER or kind == PREP_KIND_NORMALIZER:
             _fit_stateless(slot, call)
@@ -5337,6 +5784,8 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             _fit_sc_regress(slot, call)
         elif kind == PREP_KIND_SC_HVG:
             _fit_sc_hvg(slot, call)
+        elif kind == PREP_KIND_LABEL:
+            _fit_label(slot, call)
         else:
             _fit_robust(slot, call)
     elif operation == MEMBER_OP_TRANSFORM:
@@ -5372,6 +5821,8 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             _transform_sc_regress(slot, call)
         elif kind == PREP_KIND_SC_HVG:
             _transform_sc_hvg(slot, call)
+        elif kind == PREP_KIND_LABEL:
+            _transform_label(slot, call)
         else:
             _transform_robust(slot, call)
     elif operation == MEMBER_OP_INVERSE_TRANSFORM and kind == PREP_KIND_QUANTILE:
@@ -5384,6 +5835,8 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
         _inverse_ordinal(slot, call)
     elif operation == MEMBER_OP_INVERSE_TRANSFORM and kind == PREP_KIND_ONEHOT:
         _inverse_onehot(slot, call)
+    elif operation == MEMBER_OP_INVERSE_TRANSFORM and kind == PREP_KIND_LABEL:
+        _inverse_label(slot, call)
     elif operation == MEMBER_OP_INVERSE_TRANSFORM and kind == PREP_KIND_SC_POINTWISE:
         _apply_sc_pointwise(slot, call, True)
     elif operation == MEMBER_OP_EXPORT:

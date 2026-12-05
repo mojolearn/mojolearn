@@ -40,7 +40,8 @@ from core.member_abi import (
     member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_SCOPE_NONE, MEMBER_DST_ARENA,
 )
 from core.member_families import MEMBER_FAMILY_PREP
-from core.prep_member import PREP_KIND_BINARIZER, PREP_ROUTE_RANGES, PrepDstArena, prep_dst_arena, PREP_CSR_PINS
+from core.prep_member import PREP_KIND_BINARIZER, PrepDstArena, prep_dst_arena, PREP_CSR_PINS
+from core.prep_x_record import PREP_ROUTE_RANGES
 from providers.python.member_prep_route_unpack import prep_stateless_admit_on, prep_stateless_state
 from bindings.x_prep_native_owner_door import xprep_values
 from bindings.classical_arrays_door import classical_address

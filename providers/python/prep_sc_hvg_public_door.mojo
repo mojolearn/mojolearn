@@ -23,8 +23,9 @@ encoding and row count, and its transform's n_highly_variable_ read; it decides 
           data (`_take1` of the arena), indices and indptr (int32 copies, `_take_i32`) in the caller's sparse class.
 
 THE HOLD (the object form): keys = (data address, identity) of `_keep_idx` and `_keep_inv` (the published views:
-the owner's own blocks; after a miss the user's own objects, PINNED by the owner and left in the fields: case (b)
-of w5-hold-key-RESULT.md "Recipe"), words [n_features_in_, n_highly_variable_] (the door's width check and k read);
+the owner's own blocks; after a miss each table the state took whole is re-pointed at a view of the new state's
+block, as the other kinds' misses re-point; a table it did not take stays the field's own object, PINNED by the
+owner: case (b) of w5-hold-key-RESULT.md "Recipe"), words [n_features_in_, n_highly_variable_] (the door's width check and k read);
 plan key `entries` and context `run`. A MISS imports once; without the owner type each call imports and frees.
 
 SERIAL BY NATURE: one public operation's UNPACK and PACK; the member's program runs X's words on the image.
@@ -244,14 +245,38 @@ def sc_hvg_public_transform(model: PythonObject, k: Int, csr: Bool, n: Int, d: I
     var loose = False
     if not held.published:
         # A MISS: the route admitted once, the table this X reads taken as the door read it (and the other when
-        # usable) and imported ONCE; the fields keep the user's objects, pinned by the owner and keyed as they are.
+        # usable) and imported ONCE; then re-pointed (below).
         plan = _plan(model, entries, run, _words(0, -1, 1, 1.0, [0.0, 0.0, 0.0, 0.0], 1), True)
         state = prep_sc_hvg_state(fields, plan, d, k, csr, run)
         if member_held_type_ready():
             var hold_words: List[Float64] = [Float64(d), Float64(k)]
             keeper = member_held_object_keep(model, entries, run, Python.tuple(entries, idx_obj, inv_obj), plan, state,
                                              hold_words^)
-            member_held_view_identify(keeper, keys, List[Int]())
+            # THE RE-POINT (the accepted import-once difference: a model with no live owner imports once AND points
+            # its fields at the new state's views, so a later in-place write into a field reaches the state, as the
+            # door's per-call read saw it; lane pyout-w6-L6e audit, class B: the fields kept the imported objects,
+            # so every write into them after the first transform was lost). A table is re-pointed only when the
+            # state took it whole (the words the fit publishes: max(k, 1) of `_keep_idx` with k >= 1, d of
+            # `_keep_inv`); a table not taken stays the field's own object, keyed and pinned as it is.
+            var view_call = MemberCall(plan.route, state)
+            view_call.flags = 0
+            var idx_view = _block(plan, view_call, PREP_BLOCK_INFREQUENT)
+            var inv_view = _block(plan, view_call, PREP_BLOCK_DROP_IDX)
+            var out_context = py_item(run, "output_context")
+            var repointed = List[Int](capacity=4)
+            if k >= 1 and idx_view.rows * idx_view.cols == k:
+                var idx_array = member_view_array(keeper, idx_view.data, k, 0, "<i4", out_context)
+                py_setitem(fields, "_keep_idx", idx_array)
+                member_held_key(repointed, idx_array, idx_view.data)
+            else:
+                member_held_key(repointed, idx_obj, held_field_address(idx_obj))
+            if d >= 1 and inv_view.rows * inv_view.cols == d:
+                var inv_array = member_view_array(keeper, inv_view.data, d, 0, "<i4", out_context)
+                py_setitem(fields, "_keep_inv", inv_array)
+                member_held_key(repointed, inv_array, inv_view.data)
+            else:
+                member_held_key(repointed, inv_obj, held_field_address(inv_obj))
+            member_held_view_identify(keeper, repointed, List[Int]())
         else:
             loose = True
     _ = idx_obj

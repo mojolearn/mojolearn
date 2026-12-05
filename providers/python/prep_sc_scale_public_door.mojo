@@ -218,6 +218,12 @@ def sc_scale_public_transform(model: PythonObject, zero_center: Bool, clip: Bool
     var held = member_held_object_view(model, entries, run, keys, words)
     _ = mean
     _ = scale
+    if held.published and d == 0:
+        # The door's `prep_fitted_vector(mean_)` of a fitted width of 0 (6c18b85d76
+        # bindings/prep_scprep_native_door.mojo `_scale_transform` :529) took `_input`'s admission, which refused an
+        # empty vector in these words; a miss refuses there too (`prep_sc_scale_state`). Lane pyout-w6-L6e audit,
+        # class B: the hit served it.
+        raise Error("Scaler requires a nonempty two-dimensional input")
     var plan = held.plan.copy()
     var state = held.state
     var keeper = held.keeper

@@ -112,6 +112,19 @@ struct EncProgram(Movable):
         self.consts_f.append(words^)
         return self.input(count, -1, address)
 
+    def put_floats_at(mut self, address: Int, count: Int) -> Int:
+        """`put_floats` of `count` Float64 values read in place at `address` (a member's caller hands its words by
+        address; lane pyout-w6-L6e): the same rounding into the same program-owned words, no copy before it."""
+        var words = List[Float32](length=max(count, 1), fill=0.0)
+        var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)
+        for i in range(count):  # driver-loop: over a program's parameter words
+            words[i] = Float32(source[i])
+        var held = len(words)
+        # The inner list's buffer does not move when `consts_f` grows.
+        var at = Int(words.unsafe_ptr())
+        self.consts_f.append(words^)
+        return self.input(held, -1, at)
+
     def put_ints(mut self, values: List[Int]) -> Int:
         """`_Prog.put_ints`: int32 words ([0] when empty)."""
         var words = List[Int32](length=max(len(values), 1), fill=0)
