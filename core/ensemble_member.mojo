@@ -1748,6 +1748,11 @@ def _new(call: _CallPtr) raises:
                 plans = 2
             if ridge_only:
                 plans = 0
+            elif kind == META_MULTI_CLASSIFIER and len(slot[].plans) > 1:
+                # THE OUTPUT PLANS (lane L7d, wave 6): the public MultiOutputClassifier fit admits the base once per
+                # output when a class_weight dict or a nested meta-estimator reads that output's own labels (as
+                # the door's member set admitted one clone per output); `_fit_multi` checks the count.
+                plans = len(slot[].plans)
             if len(slot[].plans) != plans or len(slot[].masks) != plans or len(slot[].words) != need:
                 raise Error("member ABI: a " + _name(kind) + " member needs its one base estimator and its "
                             + String(need) + " settings words")
@@ -2056,12 +2061,14 @@ def _add_drawn(slot: _SlotPtr, mut run: MemberSetRun, u: Int, classes: Int, targ
 
 def _expand(slot: _SlotPtr, units: Int):
     """A unit kind: one copy of the base plan and mask per unit (module
-    note, THE UNIT KINDS)."""
+    note, THE UNIT KINDS); unit u's own plan when the admission gave one
+    per unit (THE OUTPUT PLANS of a public MultiOutputClassifier fit)."""
+    var own = slot[].kind == META_MULTI_CLASSIFIER and len(slot[].base_plans) == units and units > 1
     slot[].plans = List[MemberPlan](capacity=units)
     slot[].masks = List[Int](capacity=units)
-    for _ in range(units):  # driver-loop: over the units (one plan copy each)
-        slot[].plans.append(slot[].base_plans[0].copy())
-        slot[].masks.append(slot[].base_masks[0])
+    for u in range(units):  # driver-loop: over the units (one plan copy each)
+        slot[].plans.append(slot[].base_plans[u if own else 0].copy())
+        slot[].masks.append(slot[].base_masks[u if own else 0])
 
 
 def _held_and_codes(codes: Int, k: Int, n: Int, draws: List[Int], counts: List[Int],
@@ -3824,6 +3831,18 @@ def _unit_views(slot: _SlotPtr):
             for i in range(len(oob)):  # small-loop(a member's out-of-bag rows, once per fit)
                 w.append(oob[i])
         slot[].draw_words = w^
+    elif slot[].kind == META_MULTI_CLASSIFIER:
+        # THE UNIT CLASSES (lane L7d, wave 6; `META_BLOCK_DRAWS`): units, then per unit its held count and codes
+        # (0: every class of its output), which the PACK labels the unit's member with.
+        var w = List[Int32]()
+        var units = len(slot[].states)
+        w.append(Int32(units))
+        for u in range(units):  # driver-loop: over the outputs' units
+            var count = len(slot[].unit_held[u]) if u < len(slot[].unit_held) else 0
+            w.append(Int32(count))
+            for c in range(count):  # small-loop(a unit's held classes)
+                w.append(slot[].unit_held[u][c])
+        slot[].draw_words = w^
     elif _ada_kind(slot[].kind):
         _ada_view(slot)
     elif _rfe_kind(slot[].kind):
@@ -4110,11 +4129,40 @@ def _outputs_search(call: _CallPtr, first: MemberPlan, classes: Int) raises:
 # ------------------------------------------------------------ THE MULTI-OUTPUT KIND (lane mf-search4)
 
 
+#: THE UNIT CLASSES of a public MultiOutputClassifier FIT (lane L7d, wave 6): the family-local meaning of
+#: `call.params` / `call.param_count` of a META_MULTI_CLASSIFIER FIT: `param_count` is META_MULTI_HELD_FIT and
+#: `params` the address of ONE `MetaMultiHeld` the caller filled. Its UNPACK read each output's classes on the
+#: fit's rows (core/member_unit_classes.mojo `member_unit_classes` at the row draw, the door's
+#: `_fit_units_drawn` pass, moved unchanged), re-coded a lacking output's codes onto the classes it holds (its
+#: column in THE COLUMN TABLE is the re-coded one, its count in `class_counts` the held count) and admitted the
+#: base over those labels (a class_weight dict is read over them). The FIT then makes no second cover pass
+#: (`skip_lacking`) and keeps each unit's held codes (`unit_held`, exported in META_BLOCK_DRAWS) for the PACK,
+#: which labels the unit's member with them, as the door's set packed it.
+comptime META_MULTI_HELD_FIT = 2
+
+
+struct MetaMultiHeld(Movable):
+    """THE UNIT CLASSES the public MultiOutputClassifier fit's UNPACK read (`META_MULTI_HELD_FIT`): per output
+    the ensemble codes its rows hold, ascending, when they lack one (else empty: every class)."""
+    var held: List[List[Int32]]
+
+    def __init__(out self, var held: List[List[Int32]]):
+        self.held = held^
+
+
+def _multi_held_call(slot: _SlotPtr, call: _CallPtr) -> Bool:
+    """A META_MULTI_CLASSIFIER FIT whose caller read THE UNIT CLASSES (`META_MULTI_HELD_FIT`)."""
+    return (slot[].kind == META_MULTI_CLASSIFIER and call[].params != 0
+            and call[].param_count == META_MULTI_HELD_FIT)
+
+
 def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
     """`MultiOutputClassifier.fit` / `MultiOutputRegressor.fit`: one unit
     of the base per output (THE 2-D y: column j of the caller's rows x
     outputs targets, with output j's class count for a classifier), fitted
-    as ONE member set, the sample weights handed to every unit."""
+    as ONE member set, the sample weights handed to every unit. THE UNIT
+    CLASSES (`META_MULTI_HELD_FIT`, lane L7d wave 6): the caller read each
+    output's classes; no cover pass is made here, each unit keeps them."""
     var classifier = slot[].kind == META_MULTI_CLASSIFIER
     var n = call[].x.rows
     var d = call[].x.cols
@@ -4125,6 +4173,20 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
                     + "output unit")
     if outputs < 1:
         raise Error("member ABI: a " + _name(slot[].kind) + " member needs at least one output")
+    if len(slot[].base_plans) > 1 and len(slot[].base_plans) != outputs:
+        raise Error("member ABI: a MultiOutputClassifier member admitted with one plan per output is fitted on "
+                    + "as many outputs")
+    var given_held = _multi_held_call(slot, call)
+    var held = List[List[Int32]](capacity=outputs)
+    if given_held:
+        var h = MutPointer[MetaMultiHeld, MutUntrackedOrigin](unsafe_from_address=call[].params)
+        if len(h[].held) != outputs:
+            raise Error("member ABI: a MultiOutputClassifier member's unit classes need one list per output")
+        for j in range(outputs):  # driver-loop: over the outputs (their held codes, a few words each)
+            held.append(h[].held[j].copy())
+    else:
+        for _ in range(outputs):  # driver-loop: over the outputs (every class held)
+            held.append(List[Int32]())
     var counts = List[Int](length=outputs, fill=0)
     if classifier:
         if call[].class_counts != 0:
@@ -4206,6 +4268,8 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
     # THE INDEXED ROWS (lane vdf-meta2): with a row index `n` is the base's rows (the target columns are
     # addressed as y) and each output's unit draws the index.
     var run = _set_of_call(slot, call, MEMBER_I32 if classifier else MEMBER_F32)
+    # THE UNIT CLASSES: the caller read every unit's classes (the door's set's `skip_lacking`).
+    run.skip_lacking = given_held
     for j in range(outputs):  # driver-loop: over the outputs (admission into the set, once each)
         _add(slot, run, j, counts[j], columns[j], weights, _draw(call), _draw_count(call))
         if len(given_table) > 0:
@@ -4240,6 +4304,7 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].states = List[Int](length=outputs, fill=0)
     _keep_states(slot, run, 0)
     slot[].out_classes = counts^
+    slot[].unit_held = held^
     slot[].classes = 0
 
 
@@ -5899,7 +5964,8 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
                                   len(slot[].width_words), MEMBER_I64)
     elif block == META_BLOCK_CAL and slot[].kind == META_CALIBRATED:
         call[].dst = MemberMatrix(Int(slot[].cal_words.unsafe_ptr()), 1, len(slot[].cal_words), MEMBER_F64)
-    elif block == META_BLOCK_DRAWS and _bag_kind(slot[].kind):
+    elif block == META_BLOCK_DRAWS and (_bag_kind(slot[].kind) or slot[].kind == META_MULTI_CLASSIFIER):
+        # A MultiOutputClassifier state: THE UNIT CLASSES (`_unit_views`, lane L7d wave 6).
         call[].dst = MemberMatrix(Int(slot[].draw_words.unsafe_ptr()), 1, len(slot[].draw_words), MEMBER_I32)
     elif block == META_BLOCK_OOB and _bag_kind(slot[].kind):
         call[].dst = MemberMatrix(Int(slot[].oob_words.unsafe_ptr()), 1 if len(slot[].oob_words) > 0 else 0,
