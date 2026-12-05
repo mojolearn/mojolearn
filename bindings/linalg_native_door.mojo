@@ -348,15 +348,26 @@ def _chol_member_plan(model: PythonObject, image: CholImage, jitter: Float64, co
     else:
         provider = _chol_lin(image.module)
         record = neural_descriptor_provider_id(provider)
-        if image.mode < 0:
-            raise Error("RuntimeError: mojolearn Cholesky: the linalg binding answers no numeric mode")
         route.mode = image.mode
         route.vendor = 0
+    # A CPU module that answers no numeric mode (`_chol_extension`: no `linalg_numeric_mode`) was run by the old
+    # door on its own table with no mode check. The member's CPU route runs only that table's record (`record`), the
+    # same code in either tier's image, whose states share one store: the entry of either tier serves, identical
+    # first (audit lane A5, wave 5: this was refused).
+    var any_tier = not image.gp and image.mode < 0
     var plan = MemberPlan()
     var prior = member_held_route_plan(model, image.module, context)
-    if (prior.published and prior.plan.family == MEMBER_FAMILY_CHOLESKY and prior.plan.route.mode == route.mode
-            and prior.plan.route.vendor == route.vendor):
+    if (prior.published and prior.plan.family == MEMBER_FAMILY_CHOLESKY and prior.plan.route.vendor == route.vendor
+            and (prior.plan.route.mode == route.mode or any_tier)):
         plan.member = prior.plan.member
+        route.mode = prior.plan.route.mode
+    elif any_tier:
+        route.mode = 1
+        try:
+            plan.member = member_resolve_family(MEMBER_FAMILY_CHOLESKY, route)
+        except:
+            route.mode = 0
+            plan.member = member_resolve_family(MEMBER_FAMILY_CHOLESKY, route)
     else:
         plan.member = member_resolve_family(MEMBER_FAMILY_CHOLESKY, route)
     plan.route = route
