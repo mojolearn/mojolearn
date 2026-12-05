@@ -19,7 +19,7 @@ from bindings.py_typed_call import py_call_typed
 from bindings.optimizer_public_door import tensor_view, new_array
 from bindings.tensor_view import TensorView, base_format, shape_text
 from training.optimizer_input_plan import optimizer_contiguous_address
-from bindings.optimizer_device_native_door import shape_count, device_entries, device_shape, device_allocate, device_float32
+from bindings.optimizer_device_native_door import shape_count, device_entries, device_shape, device_float32, DeviceLayerCall
 from bindings.optimizer_admission_door import opt_value
 from bindings.training_embedding_native_door import embedding_indices
 from bindings.training_layers_device_unpack import training_device_array, chunked_lm_head_device
@@ -156,23 +156,42 @@ def _rd_device(operation: Int, values: PythonObject, entries: PythonObject,
         var ints = List[Int](capacity=8)
         var floats = List[Float64](capacity=1)
         _rd_params(count, values[2], values[3], values[4], values[5], ints, floats)
-        var result = device_allocate(native, shape, context)
-        ints.append(Int(py=py_item(py_fields(result), nk[].k_h)))
+        # lane typed-core-L11 wave 6 (FW-OPT2): the output's allocation and the operation are one RUN
+        # (training/optimizer_device_run.mojo `optimizer_device_layer_run`, through `DeviceLayerCall`) under one GIL
+        # release, its handle written into the output word by RUN; was `device_allocate` (provider resolution, GIL
+        # release, owner publication) before the operation. Published after it under a native lease, then the
+        # written count is checked, as before.
+        var slots: List[Int] = [len(ints)]
+        ints.append(-1)
         ints.append(Int(py=py_item(first, nk[].k_h)))
         ints.append(Int(py=py_item(second, nk[].k_h)))
-        var written = _training_call(native, OPT_NATIVE_RESIDUAL_DROPOUT_DEV, List[Int](), ints, floats)
+        var counts: List[Int] = [count]
+        var layer = DeviceLayerCall(native, OPT_NATIVE_RESIDUAL_DROPOUT_DEV)
+        var outputs = layer.run(counts, slots, List[Int](), ints, floats)
+        var written = outputs.result
+        var result = layer.publish(outputs, 0, shape, context)
+        _ = outputs^
+        _ = layer^
         if written != count:
             raise Error("RuntimeError: residual_dropout returned an incomplete output")
         return result
     var ints = List[Int](capacity=8)
     var floats = List[Float64](capacity=1)
     _rd_params(count, values[1], values[2], values[3], values[4], ints, floats)
-    var d_values = device_allocate(native, shape, context)
-    var d_residual = device_allocate(native, shape, context)
-    ints.append(Int(py=py_item(py_fields(d_values), nk[].k_h)))
-    ints.append(Int(py=py_item(py_fields(d_residual), nk[].k_h)))
+    # lane typed-core-L11 wave 6 (FW-OPT2): the two gradients' allocations and the operation are one RUN (as the
+    # forward above); published after it in the old order, then the written count is checked.
+    var slots: List[Int] = [len(ints), len(ints) + 1]
+    ints.append(-1)
+    ints.append(-1)
     ints.append(Int(py=py_item(first, nk[].k_h)))
-    var written = _training_call(native, OPT_NATIVE_RESIDUAL_DROPOUT_BACKWARD_DEV, List[Int](), ints, floats)
+    var counts: List[Int] = [count, count]
+    var layer = DeviceLayerCall(native, OPT_NATIVE_RESIDUAL_DROPOUT_BACKWARD_DEV)
+    var outputs = layer.run(counts, slots, List[Int](), ints, floats)
+    var written = outputs.result
+    var d_values = layer.publish(outputs, 0, shape, context)
+    var d_residual = layer.publish(outputs, 1, shape, context)
+    _ = outputs^
+    _ = layer^
     if written != count:
         raise Error("RuntimeError: residual_dropout_backward returned incomplete gradients")
     return Python.tuple(d_values, d_residual)
