@@ -95,7 +95,7 @@ def _agglo_predict(model: PythonObject, fields: PythonObject, settings: AggloSet
         raise Error("mojolearn AgglomerativeClustering.predict: prediction data was not stored. Fit with AgglomerativeClustering(prediction_data=True)")
     var result = agglo_public_predict(model, refs_source, binding, metric, query.source.addr, query.shape[0],
         query.shape[1], True, context)
-    _ = query_pin^  # the admitted queries stay alive through RUN
+    # the admitted queries stay alive through RUN: query_pin is borrowed from the caller's `call.x_pin`
     return result
 
 
