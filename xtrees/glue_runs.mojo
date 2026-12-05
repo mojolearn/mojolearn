@@ -36,10 +36,19 @@ from xtrees.glue_abi import (
     XT_WEIGHTED_SAMPLE, XT_KSHAP_SCHEDULE, XT_KSHAP_SYNTH, XT_KSHAP_SOLVE, XT_KSHAP_MEANS, XT_KSHAP_SOLVE_EY,
     XT_PSHAP_SYNTH, XT_PSHAP_VALUES, XT_PSHAP_DSYNTH, XT_PSHAP_DVALUES, XT_PSHAP_VALUES_LINEAR, XT_AGN_MODEL_LOAD,
     XT_AGN_MODEL_RELEASE, XT_KSHAP_SOLVE_MODEL, XT_PSHAP_VALUES_MODEL, XT_AGN_POOL_RELEASE, XT_BLOCK_MEAN, XT_LOGIT,
-    XT_KSHAP_SOLVE_LINEAR,
+    XT_KSHAP_SOLVE_LINEAR, XT_IMPORT_SHAP_PREPARE, XT_IMPORT_SHAP_CONTRIBS, XT_IMPORT_SHAP_RELEASE,
 )
 from xtrees import agnostic_device as agn_dev
 from xtrees import agnostic_host as agn_host
+from xtrees.tree_import_shap_device import (
+    import_shap_prepare as imp_shap_dev_prepare, import_shap_contribs as imp_shap_dev_contribs,
+    import_shap_release as imp_shap_dev_release,
+)
+from xtrees.tree_import_shap_host import (
+    import_shap_prepare as imp_shap_host_prepare, import_shap_contribs as imp_shap_host_contribs,
+    import_shap_release as imp_shap_host_release,
+)
+from xtrees.xtrees_api_run import _count as _api_count
 from xtrees.api_kernels import kshap_schedule
 from xtrees.xtrees_api_run import _kshap_check
 from xtrees.folds_device import device_folds, leaf_numbering
@@ -1373,6 +1382,54 @@ def kshap_solve_linear_run(c: XtCall) raises -> Int:
     return p[0]
 
 
+def import_shap_prepare_run(c: XtCall) raises -> Int:
+    """ImportedTreeModel's exact TreeSHAP, prepared (lane typed-core-L8 wave 5b: the body of the former by-name
+    export x_trees_import_shap_prepare, with its checks and words): addresses = [ev Float32 n_outputs (out), meta
+    Int32 3 (out)]; params = [model handle, background address (0: the model file's node covers), nb, d].
+    Returns the explainer handle."""
+    _addrs(c, 2, "x_trees_import_shap_prepare")
+    var p = _agn_ints(c, 4, "x_trees_import_shap_prepare")
+    if p[2] < 0 or p[3] < 0:
+        raise Error("x_trees_import_shap_prepare: negative count")
+    if p[2] >= (1 << 24) or p[3] < 1:
+        raise Error("x_trees_import_shap_prepare: needs 0 <= background rows < 2^24 and features")
+    var handle = 0
+    comptime if XTREES_DEVICE_OPS:
+        handle = imp_shap_dev_prepare(p[0], p[1], p[2], p[3], _a(c, 0), _a(c, 1))
+    else:
+        handle = imp_shap_host_prepare(p[0], p[1], p[2], p[3], _a(c, 0), _a(c, 1))
+    return handle
+
+
+def import_shap_contribs_run(c: XtCall) raises -> Int:
+    """The contributions of an imported model (the body of the former x_trees_import_shap_contribs):
+    addresses = [x Float32 n x d, dst Float32 in the model's own layout]; params = [explainer handle, n, slots,
+    width, interactions 0 or 1] (the export's checks of n, slots and the path width, in its words). Returns n."""
+    _addrs(c, 2, "x_trees_import_shap_contribs")
+    var p = _agn_ints(c, 5, "x_trees_import_shap_contribs")
+    var n = _api_count(p[1], "x_trees_tree_shap_cache_values")
+    var slots = _api_count(p[2], "x_trees_tree_shap_cache_values")
+    var width = p[3]
+    if width < 8 or width > 256 or (width & (width - 1)) != 0:
+        raise Error("TreeSHAP cache path width must be 8, 16, ..., 256")
+    comptime if XTREES_DEVICE_OPS:
+        imp_shap_dev_contribs(p[0], _a(c, 0), _a(c, 1), n, slots, width, p[4] != 0)
+    else:
+        imp_shap_host_contribs(p[0], _a(c, 0), _a(c, 1), n, slots, width, p[4] != 0)
+    return n
+
+
+def import_shap_release_run(c: XtCall) raises -> Int:
+    """The explainer's release (the body of the former x_trees_import_shap_release): params = [explainer handle]."""
+    _addrs(c, 0, "x_trees_import_shap_release")
+    var p = _agn_ints(c, 1, "x_trees_import_shap_release")
+    comptime if XTREES_DEVICE_OPS:
+        imp_shap_dev_release(p[0])
+    else:
+        imp_shap_host_release(p[0])
+    return 0
+
+
 #: MOJOLEARN_IDN_SHAP_DEVICE_MODEL on an IDENTICAL GPU build (the provider's `_XT_AGN_DEVICE_MODEL`).
 comptime XT_AGN_DEVICE_MODEL = XTREES_DEVICE_OPS and agn_dev.AGN_IDN_DEVICE_MODEL
 
@@ -1613,6 +1670,12 @@ def x_trees_glue_dispatch(op: Int, c: XtCall) raises -> Int:
         return logit_run(c)
     if op == XT_KSHAP_SOLVE_LINEAR:
         return kshap_solve_linear_run(c)
+    if op == XT_IMPORT_SHAP_PREPARE:
+        return import_shap_prepare_run(c)
+    if op == XT_IMPORT_SHAP_CONTRIBS:
+        return import_shap_contribs_run(c)
+    if op == XT_IMPORT_SHAP_RELEASE:
+        return import_shap_release_run(c)
     raise Error("x_trees glue: unknown operation " + String(op))
 
 

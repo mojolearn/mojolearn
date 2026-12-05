@@ -42,6 +42,8 @@ from xtrees.tree_import import (
     IMP_OBJ_ARGMAX, IMP_META_CLASSES,
 )
 from xtrees.tree_import_kinds import IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF
+from xtrees.glue_calls import xt_ref, xt_import_shap_prepare, xt_import_shap_contribs, xt_import_shap_release
+from core.trees_entry_table import TreesEntryKey
 
 comptime _I32 = MutPointer[Int32, MutUntrackedOrigin]
 comptime _NAME = "ImportedTreeModel"
@@ -106,6 +108,9 @@ def _construct(fields: PythonObject, args: PythonObject, context: PythonObject) 
     var predict = _imp_entry(table, "x_trees_import_predict")
     var release = _imp_entry(table, "x_trees_import_release")
     var feature_names = _imp_entry(table, "x_trees_import_feature_names")
+    # The image's trees-table key (`x_trees_native_key`: the glue entry the contributions run through, lane
+    # typed-core-L8 wave 5b), read once here from the table the model's device names; None on an image without it.
+    var glue_key = py_get(table, PythonObject("x_trees_native_key"))
     var meta = admitted_vector(IMP_META_WORDS, "<i4", context)
     var handle = Int(py=trees_call(load, Python.list(source, 1 if model_file is not None else 0, code,
                                                        trees_address(meta))))
@@ -128,7 +133,9 @@ def _construct(fields: PythonObject, args: PythonObject, context: PythonObject) 
     var obj_name = py_call(objective, handle)
     # state[5] is the owner-admission list `_replace` reads for a displaced
     # owner (TreeShapOwner's layout): nothing is retained here
-    held[].state = Python.tuple(predict, d, k, nt, per_iter, Python.list(), obj_code, average, resolved, mode)
+    # state[10] (wave 5b): the trees-table key read above
+    held[].state = Python.tuple(predict, d, k, nt, per_iter, Python.list(), obj_code, average, resolved, mode,
+                                glue_key)
     var changes = Python.dict()
     var names = Python.tuple("model_file", "model_str", "format", "numeric_mode", "format_", "objective_",
                              "n_features_in_", "n_outputs_", "n_trees_", "n_iterations_", "_import_native",
@@ -232,17 +239,17 @@ def _contributions(held: PythonObject, args: PythonObject, interactions: Bool, l
         raise Error("ValueError: " + _NAME + ".predict: X has " + String(d) + " features; the model has "
                     + String(nf) + " (contributions need exactly the model's features)")
     var k = Int(py=state[2])
-    var predict = state[0]
-    var prepare = neural_descriptor_entry(predict.__self__, "x_trees_import_shap_prepare", False)
-    var run = neural_descriptor_entry(predict.__self__, "x_trees_import_shap_contribs", False)
-    var release = neural_descriptor_entry(predict.__self__, "x_trees_import_shap_release", False)
-    if prepare is None or run is None or release is None:
+    # RUN through the image's typed glue entry (lane typed-core-L8 wave 5b: XT_IMPORT_SHAP_PREPARE / _CONTRIBS /
+    # _RELEASE, xtrees/glue_runs.mojo, the bodies of the exports this read by name and called with boxed Python
+    # lists, :236-263 before): the key the constructor read from the model's table (state[10]).
+    var glue_key = state[10]
+    if glue_key is None:
         raise Error("RuntimeError: " + _NAME + ".predict(pred_contribs) requires the compiled entries"
                     " x_trees_import_shap_prepare / _contribs / _release (rebuild the x_trees bindings)")
+    var glue = xt_ref(TreesEntryKey(Int(py=glue_key[0]), Int(py=glue_key[1])))
     var ev = admitted_vector(max(k, 1), "<f4", context)
     var meta = admitted_vector(3, "<i4", context)
-    var handle = Int(py=trees_call(prepare, Python.list(owner[].handle, 0, trees_address(ev), trees_address(meta),
-                                                        Python.list(0, d))))
+    var handle = xt_import_shap_prepare(glue, trees_address(ev), trees_address(meta), owner[].handle, 0, 0, d)
     var cells = n * k * (d + 1) * ((d + 1) if interactions else 1)
     var dst = admitted_vector(max(cells, 1), "<f4", context)
     try:
@@ -255,12 +262,11 @@ def _contributions(held: PythonObject, args: PythonObject, interactions: Bool, l
         if width > 256:
             raise Error("NotImplementedError: " + _NAME + ".predict(pred_contribs) supports paths with at most 255"
                         " distinct split features")
-        _ = py_call(run, PythonObject(handle), PythonObject(trees_address(x)), PythonObject(trees_address(dst)),
-                    Python.list(n, slots, width), PythonObject(interactions))
+        _ = xt_import_shap_contribs(glue, handle, trees_address(x), trees_address(dst), n, slots, width, interactions)
     except error:
-        _ = py_call(release, PythonObject(handle))
+        xt_import_shap_release(glue, handle)
         raise error^
-    _ = py_call(release, PythonObject(handle))
+    xt_import_shap_release(glue, handle)
     _ = x
     _ = ev
     _ = meta

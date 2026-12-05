@@ -92,7 +92,13 @@ comptime XT_BLOCK_MEAN = 68
 comptime XT_LOGIT = 69
 # KernelExplainer over the resident linear block (lane vdf-explain, 2026-11-24).
 comptime XT_KSHAP_SOLVE_LINEAR = 70
-comptime XT_OP_COUNT = 71
+# ImportedTreeModel.predict(pred_contribs / pred_contrib / pred_interactions): the exact TreeSHAP of an imported
+# model (lane typed-core-L8 wave 5b; were the by-name exports x_trees_import_shap_prepare / _contribs / _release
+# read by bindings/trees_import_door.mojo and called with boxed Python values).
+comptime XT_IMPORT_SHAP_PREPARE = 71
+comptime XT_IMPORT_SHAP_CONTRIBS = 72
+comptime XT_IMPORT_SHAP_RELEASE = 73
+comptime XT_OP_COUNT = 74
 
 
 struct XtCall(Copyable, Movable):
