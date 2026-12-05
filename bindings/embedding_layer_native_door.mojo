@@ -24,10 +24,10 @@ from bindings.native_class_admission_door import class_record, class_admit
 from bindings.native_loaded_module_door import NativeModules
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
-from std.python._cpython import PyObjectPtr
+from std.python._cpython import PyObjectPtr, GILReleased
+from core.hotpath_impl import cast_elements
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_setattr, py_fields, py_contains
 from bindings.py_attr import py_attr
-from bindings.py_typed_call import py_call_typed
 from core.entry_table import EntryRef, entry_ref_call
 from core.neural_entry_table import (
     NeuralEntryKey, neural_entry_vendor, neural_ref, NEURAL_TABLE_EMBEDDING, NEURAL_TABLE_EMBEDDING_INFER,
@@ -324,13 +324,16 @@ def _ids(value: PythonObject, context: PythonObject) raises -> PythonObject:
         packed = embedding_pack(layout.address, layout.shape, layout.strides, layout.itemsize, swapped, code, layout.count)
     code = 2 if code == 9 else (3 if code == 10 else code)
     var out = new_array([layout.count], "<i4")
-    # call-table: base helper (the `_mojolearn` base binding's cast_elements,
-    # owned by the base-helper table).
-    var entry = context["embedding_index_cast"]
-    if py_type(entry) is not context["device_finalizer_types"][2]:
-        raise Error("TypeError: Embedding requires its compiled index caster")
+    # The index cast is the typed kernel itself (core/hotpath_impl.mojo `cast_elements`, the body the base
+    # binding's by-name `cast_elements` ran), called directly with the GIL released (lane typed-core-L8 wave 5;
+    # was a call of the context's `embedding_index_cast` entry with five boxed words, after a type check).
     var address = layout.address if direct else Int(packed.unsafe_ptr())
-    if Int(py=py_call_typed(entry, PythonObject(address), PythonObject(code), out._addr, PythonObject(2), PythonObject(layout.count))) != 0:
+    var out_addr = Int(py=out._addr)
+    var count = layout.count
+    var status = 0
+    with GILReleased(Python()):
+        status = cast_elements(address, code, out_addr, 2, count)
+    if status != 0:
         embedding_cast_refusal(address, code, layout.count)
     _ = packed^
     _ = pin^
