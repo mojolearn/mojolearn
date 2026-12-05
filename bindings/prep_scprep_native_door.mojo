@@ -24,7 +24,6 @@ from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem, py_contains
 from bindings.classical_arrays_door import classical_address, classical_dtype_str, classical_typed, classical_c_order
 from bindings.prep_encode_prog_run import enc_input
-from core.preprocessing_program import prep_program_stage
 from core.csr_structure_check import csr_structure_code, csr_structure_words, CSR_STRUCTURE_OK
 from core.column_subset import column_mask_excl, column_indices_narrow
 from bindings.admitted_input_unpack import classical_view
@@ -43,13 +42,15 @@ from bindings.prep_scprep_unpack import _repr, _float
 from providers.python.prep_sc_pointwise_public_door import sc_pointwise_public_fit, sc_pointwise_public_apply
 # Lane pyout-w6-L6c: TotalCountNormalizer is the public adapter over the Prep member kind 14.
 from providers.python.prep_sc_rowtotal_public_door import sc_rowtotal_public_fit, sc_rowtotal_public_transform
+# Lane pyout-w6-L6c: ClippedStandardScaler is the public adapter over the Prep member kind 15.
+from providers.python.prep_sc_scale_public_door import sc_scale_public_fit, sc_scale_public_transform
 from core.prep_member import PREP_SC_LOG1P, PREP_SC_ASINH
 from bindings.prep_stateless_route_unpack import stateless_entries
 from bindings.prep_scprep_run import (
-    SpInput, HvgDispersion, HvgV3Loess, HvgV3Select, ScaleApply,
-    RegressFit, RegressApply, gene_blocks_begin, scale_apply_at,
+    SpInput, HvgDispersion, HvgV3Loess, HvgV3Select,
+    RegressFit, RegressApply, gene_blocks_begin,
     col_moments_stage, col_clipped_stage, hvg_dispersion_stage, hvg_v3_loess_stage, hvg_v3_select_stage, keep_stage, select_dense_stage,
-    select_csr_stage, scale_apply_stage, regress_fit_stage, regress_apply_stage, SP_DEFAULT_BINS,
+    select_csr_stage, regress_fit_stage, regress_apply_stage, SP_DEFAULT_BINS,
 )
 # Lane pyout-w5-L6 (wave 5b): `log1p_stage` / `asinh_stage` run in the Prep member (kind 13) now.
 from x_prep.sc_prep import SP_PRE_NONE, SP_PRE_EXPM1, SP_SEURAT, SP_CELL_RANGER, SP_SEURAT_V3
@@ -246,18 +247,9 @@ def _take_i32(ran: PythonObject, offset: Int, count: Int, context: PythonObject)
     return result
 
 
-def _csr_same_structure(x: _SpX, ran: PythonObject, values_at: Int, context: PythonObject) raises -> PythonObject:
-    """A CSR result with X's structure and the program's `values_at` values."""
-    var data = _take1(ran, values_at, x.nnz, context) if x.nnz > 0 else classical_typed(Python.tuple(0), "<f4",
-                                                                                         context["output_context"])
-    return _csr_matrix(x.cls, data, _copy_i32(x.indices, x.nnz, context), _copy_i32(x.indptr, x.n + 1, context),
-                       x.n, x.d)
-
-
-def _dense_or_csr(x: _SpX, ran: PythonObject, at: Int, context: PythonObject) raises -> PythonObject:
-    if x.csr:
-        return _csr_same_structure(x, ran, at, context)
-    return _take2(ran, at, x.n, x.d, context)
+# Lane pyout-w6-L6c: `_csr_same_structure` and `_dense_or_csr` deleted: their readers (TotalCountNormalizer,
+# ClippedStandardScaler) take their results in their public adapters (providers/python/prep_sc_rowtotal_public_door
+# `_result`, the same takes); rg: no other caller.
 
 
 # ---------------------------------------------------------------- TotalCountNormalizer
@@ -443,40 +435,15 @@ def _scale_fit(model: PythonObject, args: PythonObject, chain: Bool, b: PythonOb
         # the transform's refusal (`_scale_transform`), before the one program that would run both
         raise Error("ValueError: zero_center=True makes a sparse X dense (every zero becomes -mean / std); pass "
                     "zero_center=False to keep it sparse, or a dense X")
-    # one program: X once, the moments of every gene block, then scale_ = sqrt(var_) (a zero deviation counting
-    # as one) from the variances where they are
-    var p = EncProg()
-    var xin = x.own(p)
-    var blk = gene_blocks_begin(p.prog, xin, -1, 1)
-    var mo = col_moments_stage(p.prog, blk, SP_PRE_NONE, False)
-    var sc = _scale_of(p, mo + x.d, x.d)
-    var out_at = 0
-    if chain:
-        out_at = scale_apply_at(p.prog, blk.x, blk.at, mo, sc,
-                                ScaleApply(blk.x.copy(), -1, -1, opts[0], opts[1], opts[2], _region(entries)))
-    var ran = p.run(entries, context, model)
-    py_setitem(fields, "mean_", _take1(ran, mo, x.d, context))
-    py_setitem(fields, "var_", _take1(ran, mo + x.d, x.d, context))
-    var scale = _take1(ran, sc, x.d, context)
-    py_setitem(fields, "scale_", scale)
-    # Scanpy's var['std'] (the same words: sqrt(var_ with ddof 1), a zero deviation as one)
-    py_setitem(fields, "std_", scale)
-    py_setitem(fields, "n_samples_seen_", x.n)
-    py_setitem(fields, "n_features_in_", x.d)
-    py_setitem(fields, "numeric_mode_", mode)
-    var result = PythonObject(None)
-    if chain:
-        result = _dense_or_csr(x, ran, out_at, context)
-    _ = p^
+    # Lane pyout-w6-L6c: the one program (the moments of every gene block, `std_scale`, the chained apply for
+    # fit_transform) and the PACK are the Prep member's (kind 15) through the public adapter
+    # (providers/python/prep_sc_scale_public_door.mojo); the reads and refusals above stay here, in their order.
+    var result = sc_scale_public_fit(model, opts[0], opts[1], opts[2], x.csr, x.n, x.d, x.nnz, x.values, x.indptr,
+                                     x.indices, x.data, x.cls, entries, chain, mode, context)
     return _Fit(x^, result, chain)
 
 
-def _scale_of(mut p: EncProg, variances: Int, d: Int) raises -> Int:
-    """x_prep op 102 `std_scale` (StandardScaler's own: zero -> one, else sqrt) over the d variances at the arena
-    offset `variances` of this program."""
-    var sc = p.prog.alloc(d)
-    prep_program_stage(p.prog.program, 102, d, variances, sc)
-    return sc
+# Lane pyout-w6-L6c: `_scale_of` (op 102 `std_scale`) moved into the Prep member (`_sc_scale_fit_stage`).
 
 
 def _scale_transform(model: PythonObject, x: _SpX, entries: PythonObject, b: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -485,19 +452,9 @@ def _scale_transform(model: PythonObject, x: _SpX, entries: PythonObject, b: Pyt
     if x.csr and opts[0]:
         raise Error("ValueError: zero_center=True makes a sparse X dense (every zero becomes -mean / std); pass "
                     "zero_center=False to keep it sparse, or a dense X")
-    var mean = prep_fitted_vector(fields["mean_"], context)
-    var std = prep_fitted_vector(fields["scale_"], context)
-    var p = EncProg()
-    var xin = x.own(p)
-    var mo = p.own(mean, x.d)
-    var so = p.own(std, x.d)
-    var o = scale_apply_stage(p.prog, ScaleApply(xin^, mo, so, opts[0], opts[1], opts[2], _region(entries)))
-    var ran = p.run(entries, context, model)
-    var result = _dense_or_csr(x, ran, o, context)
-    _ = mean
-    _ = std
-    _ = p^
-    return result
+    # Lane pyout-w6-L6c: the Prep member (kind 15) through the public adapter, which reads mean_ then scale_.
+    return sc_scale_public_transform(model, opts[0], opts[1], opts[2], x.csr, x.n, x.d, x.nnz, x.values, x.indptr,
+                                     x.indices, x.data, x.cls, entries, context)
 
 
 # ---------------------------------------------------------------- HighlyVariableGenes

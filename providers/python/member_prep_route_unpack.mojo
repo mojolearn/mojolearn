@@ -192,6 +192,54 @@ def prep_sc_rowtotal_state(fields: PythonObject, plan: MemberPlan, d: Int, conte
     return call.state
 
 
+def prep_sc_scale_state(fields: PythonObject, plan: MemberPlan, d: Int, context: PythonObject,
+    mut var_kept: Bool) raises -> Int:
+    """ClippedStandardScaler's state imported ONCE (lane pyout-w6-L6c, a transform's MISS): mean_ then scale_ as
+    the count-data door's `_scale_transform` read them (`prep_fitted_vector`, in that order; the door's program read
+    d words of each: fewer refuse, as they would have been read past; more import the first d), and the width `d`
+    (X's, which the door checked against n_features_in_). var_ and n_samples_seen_ are not read by the transform:
+    var_ is imported when it holds d words (`var_kept`), else left out, never refused. The caller frees the state,
+    or keeps it."""
+    var mean = prep_fitted_vector(fields["mean_"], context)
+    var std = prep_fitted_vector(fields["scale_"], context)
+    if Int(py=mean.size) < d or Int(py=std.size) < d:
+        raise Error("RuntimeError: mojolearn: a fitted attribute does not match the fitted sizes")
+    var spread = PythonObject(None)
+    var_kept = False
+    try:
+        var given = py_get(fields, "var_")
+        if given is not None:
+            spread = prep_fitted_vector(given, context)
+            var_kept = Int(py=spread.size) >= d
+    except:
+        var_kept = False
+    var scalars: List[Float64] = [Float64(d), 0.0]  # [1] n_samples_seen_: unread by a transform
+    var call = member_new(plan)
+    try:
+        call.flags = 0
+        call.block = PREP_BLOCK_CENTER
+        call.x = MemberMatrix(Int(py=classical_address(mean)), 1, d)
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        call.block = PREP_BLOCK_SCALE
+        call.x = MemberMatrix(Int(py=classical_address(std)), 1, d)
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        call.block = PREP_BLOCK_EXTRA
+        call.x = MemberMatrix(Int(py=classical_address(spread)), 1, d) if var_kept else MemberMatrix(0, 1, 0)
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        call.block = MEMBER_BLOCK_SCALARS
+        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
+        call.flags = MEMBER_IMPORT_DONE
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    except error:
+        member_free(plan, call)
+        raise error
+    _ = len(scalars)
+    _ = mean  # the converted words live past the imports
+    _ = std
+    _ = spread
+    return call.state
+
+
 def prep_stateless_state(fields: PythonObject, plan: MemberPlan) raises -> Int:
     # A fitted Binarizer / Normalizer is its width.
     if not py_contains(fields, "n_features_in_"):
