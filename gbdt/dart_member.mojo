@@ -103,10 +103,14 @@ from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from std.atomic import Atomic, Ordering
 from xtrees.trees_resident_counts import trees_resident_built, trees_resident_released
+from xtrees.trees_resident_lru import (
+    TreesLruVictim, trees_lru_image, trees_lru_register, trees_lru_use, trees_lru_unpin, trees_lru_drop,
+    TREES_LRU_DART,
+)
 
 # V3 (wave 5 lane L3c): DartMemberSlot gained `snapshot_bytes`. V4 (wave 7b TREE-D D2): it gained `lent` (THE LENT
-# TREES).
-comptime _STORE_NAME: StaticString = "MojolearnDartMemberStoreV4"
+# TREES). V5 (wave 7b TREE-D D5): `lru_kept` / `lru_pins` / `lru_transient` (THE TREE RESIDENT BOUND).
+comptime _STORE_NAME: StaticString = "MojolearnDartMemberStoreV5"
 comptime _ESTIMATOR = "DART"
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -195,6 +199,13 @@ struct DartMemberSlot(Copyable, Movable, Defaultable):
     # THE LENT TREES (DART_FLAG_LEND): True once the predict words read the public per-tree arrays and the arenas
     # are freed.
     var lent: Bool
+    # THE TREE RESIDENT BOUND (wave 7b TREE-D D5, xtrees/trees_resident_lru.mojo): the kept device forest is listed
+    # in the process registry (`lru_kept`), pinned by the predicts running on it (`lru_pins`); `lru_transient` 1 when
+    # it was not kept within the bound (released at its last unpin). The registry writes `snapshot`,
+    # `snapshot_bytes`, `prepared` and `lru_transient` when it evicts it (under its lock, never while pinned).
+    var lru_kept: Bool
+    var lru_pins: Int64
+    var lru_transient: Int64
 
     def __init__(out self):
         self.generation = 0
@@ -241,6 +252,9 @@ struct DartMemberSlot(Copyable, Movable, Defaultable):
         self.prepared = 0
         self.prepare_lock = 0
         self.lent = False
+        self.lru_kept = False
+        self.lru_pins = 0
+        self.lru_transient = 0
 
 
 struct DartMemberStore(Defaultable, Movable):
@@ -262,7 +276,7 @@ comptime _SlotPtr = MutPointer[DartMemberSlot, MutUntrackedOrigin]
 
 def _slot_address(index: Int) raises -> Int:
     # Under the store's lock; a chunk's buffer never grows.
-    var store = SharedSlot[DartMemberStore, _STORE_NAME, 4].get_or_create_ptr()
+    var store = SharedSlot[DartMemberStore, _STORE_NAME, 5].get_or_create_ptr()
     return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[DartMemberSlot]()
 
 
@@ -298,7 +312,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         raise Error("member ABI: a DART member takes " + String(_HEAD) + " words and three per member slot")
     if words[0] != 0.0 and words[0] != 1.0:
         raise Error("member ABI: unknown DART member kind")
-    var store = SharedSlot[DartMemberStore, _STORE_NAME, 4].get_or_create_ptr()
+    var store = SharedSlot[DartMemberStore, _STORE_NAME, 5].get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -338,6 +352,10 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         _clear(slot)
         slot[].snapshot = 0
         slot[].snapshot_bytes = 0
+        slot[].prepared = 0
+        slot[].lru_kept = False
+        slot[].lru_pins = 0
+        slot[].lru_transient = 0
         return slot[].generation * _INDEX_SPAN + index + 1
     finally:
         shared_slot_unlock(lock)
@@ -346,7 +364,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
 def _lookup(handle: Int, release: Bool) raises -> Int:
     """The slot address of a live handle; a released, foreign or made-up
     handle is refused."""
-    var store = SharedSlot[DartMemberStore, _STORE_NAME, 4].get_or_create_ptr()
+    var store = SharedSlot[DartMemberStore, _STORE_NAME, 5].get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -373,14 +391,45 @@ def _release_snapshot(slot: _SlotPtr):
     """The kept device forest back to its image (non-raising); the next
     predict decides it again."""
     slot[].prepared = 0
-    if slot[].snapshot == 0:
-        return
+    # THE TREE RESIDENT BOUND: a listed forest's handle comes back from the registry unless it evicted (and
+    # released) it already; an unlisted one (its registration failed) is the slot's own, as before.
     var handle = slot[].snapshot
+    if slot[].lru_kept:
+        slot[].lru_kept = False
+        try:
+            handle = trees_lru_drop(Int(UnsafePointer(to=slot[].snapshot)))
+        except:
+            handle = 0
+    var bytes = slot[].snapshot_bytes
     slot[].snapshot = 0
-    trees_resident_released(slot[].snapshot_bytes)
     slot[].snapshot_bytes = 0
+    slot[].lru_transient = 0
+    if handle == 0:
+        return
+    trees_resident_released(bytes)
     try:
         _ = xd_forest_release(slot[].dart, handle)
+    except:
+        pass
+
+
+def _release_victims(victims: List[TreesLruVictim]):
+    """Kept forests the registry evicted (every one a DART forest of this image): released and counted, after the
+    registry's lock (non-raising)."""
+    for i in range(len(victims)):  # small-loop(victims: the evictions of one build, usually none)
+        trees_resident_released(victims[i].bytes)
+        try:
+            _ = xd_forest_release(victims[i].key, victims[i].handle)
+        except:
+            pass
+
+
+def _let_go(slot: _SlotPtr):
+    """The end of one predict's pin on the kept forest (`_hold`)."""
+    try:
+        var victims = trees_lru_unpin(Int(UnsafePointer(to=slot[].snapshot)), Int(UnsafePointer(to=slot[].lru_pins)),
+                                      Int(UnsafePointer(to=slot[].lru_transient)))
+        _release_victims(victims)
     except:
         pass
 
@@ -612,17 +661,37 @@ def _prepare(slot: _SlotPtr, dart: EntryRef, glue: EntryRef) raises:
     slot[].prepared = 0
 
 
-def _ensure_snapshot(slot: _SlotPtr) raises:
-    """On a resident image, the kept device forest of the fitted state,
-    uploaded at its first predict (the door's `_dart_resident_predict`).
-    After the first call: one acquire load."""
+def _hold(slot: _SlotPtr) raises -> Bool:
+    """On a resident image, the kept device forest of the fitted state, uploaded at its first predict (the door's
+    `_dart_resident_predict`) and PINNED for this caller (True: it calls `_let_go` after its kernel); False: the
+    image keeps none (the per-call walk; no lock, as its old route took none). THE TREE RESIDENT BOUND (wave 7b
+    D5): one registry lock per predict on the kept route (the old table's find-and-pin); a forest evicted since is
+    uploaded again here (the old table's re-upload at the next predict)."""
     var flag = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].prepared)))
-    if Atomic.load[ordering=Ordering.ACQUIRE](flag) != 0:
-        return
+    while True:  # driver-loop: a build retried only after an eviction raced this call (rare)
+        if Atomic.load[ordering=Ordering.ACQUIRE](flag) != 0:
+            if not slot[].lru_kept:
+                return False
+            if trees_lru_use(Int(UnsafePointer(to=slot[].snapshot))):
+                return True
+            continue  # evicted since the flag was read (the registry set it to 0): build again
+        var built = False
+        var kept = False
+        _ensure_snapshot(slot, built, kept)
+        if built:
+            return kept
+
+
+def _ensure_snapshot(slot: _SlotPtr, mut built: Bool, mut kept: Bool) raises:
+    """The build of `_hold`, once, under the slot's own lock word: `built` True when this call built it (then a
+    kept forest is registered PINNED for this caller: `kept`)."""
+    var flag = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].prepared)))
     var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].prepare_lock)))
     shared_slot_lock(lock)
     try:
         if Atomic.load[ordering=Ordering.ACQUIRE](flag) == 0:
+            built = True
+            slot[].lru_kept = False
             if (xd_caps(slot[].dart) & XD_CAP_RESIDENT) != 0:
                 var made: List[Int] = [0, 0]
                 slot[].snapshot = xd_forest_prepare(slot[].dart, Int(slot[].p_cols.unsafe_ptr()),
@@ -634,7 +703,16 @@ def _ensure_snapshot(slot: _SlotPtr) raises:
                     # The tree resident counts (wave 5 lane L3c): the bytes the door kept it under (`made[1]`).
                     slot[].snapshot_bytes = made[1]
                     trees_resident_built(made[1])
+                    # THE TREE RESIDENT BOUND: listed, pinned for this caller, within the old table's bound per
+                    # image (the evicted DART forests of this image released here, after the registry's lock).
+                    var victims = trees_lru_register(trees_lru_image(TREES_LRU_DART, slot[].dart), slot[].dart, 0,
+                        slot[].snapshot, slot[].snapshot_bytes, Int(UnsafePointer(to=slot[].snapshot)),
+                        Int(UnsafePointer(to=slot[].snapshot_bytes)), Int(UnsafePointer(to=slot[].prepared)),
+                        Int(UnsafePointer(to=slot[].lru_pins)), Int(UnsafePointer(to=slot[].lru_transient)), True)
+                    slot[].lru_kept = True
+                    _release_victims(victims)
                 _ = len(made)
+            kept = slot[].lru_kept
             Atomic.store[ordering=Ordering.RELEASE](flag, Int64(1))
     finally:
         shared_slot_unlock(lock)
@@ -738,9 +816,11 @@ def _raw(slot: _SlotPtr, x: MemberMatrix, dst: Int) raises:
     var n = x.rows
     if n == 0:
         return
-    _ensure_snapshot(slot)
-    if slot[].snapshot != 0:
-        _ = xd_forest_predict(slot[].dart, slot[].snapshot, x.data, dst, n, x.cols, slot[].k)
+    if _hold(slot):
+        try:
+            _ = xd_forest_predict(slot[].dart, slot[].snapshot, x.data, dst, n, x.cols, slot[].k)
+        finally:
+            _let_go(slot)
         return
     _ = xd_predict(slot[].dart, x.data, dst, Int(slot[].p_cols.unsafe_ptr()), Int(slot[].p_ques.unsafe_ptr()),
         Int(slot[].p_lefts.unsafe_ptr()), Int(slot[].p_vals.unsafe_ptr()), Int(slot[].p_sizes.unsafe_ptr()),
@@ -1149,5 +1229,5 @@ def dart_member_publish_image(vendor_word: Int) raises:
     entry)."""
     if vendor_word < 0:
         return
-    var store = SharedSlot[DartMemberStore, _STORE_NAME, 4].get_or_create_ptr()
+    var store = SharedSlot[DartMemberStore, _STORE_NAME, 5].get_or_create_ptr()
     dart_member_publish(Int(GLOBAL_NUMERIC_MODE), vendor_word, Int(store))

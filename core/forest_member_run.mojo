@@ -130,7 +130,10 @@ at the first predict / predict_proba / score (or `FM_BLOCK_SNAPSHOT` export) aft
 estimator's own predict door does (a state only fitted and published or
 freed uploads nothing); concurrent first predicts of one state build it
 once under the slot's own lock word (`_ensure_prepared`). It is released at
-the next fit, import or free.
+the next fit, import or free, or evicted earlier by THE TREE RESIDENT BOUND
+(wave 7b TREE-D D5, xtrees/trees_resident_lru.mojo: the old tree resident
+table's 64 snapshots / 1 GiB per image, least recently used first, never one
+a predict has pinned; the next predict of an evicted state builds it again).
 Parallel: the ET classifier's code cast (host images only: an image with
 XF_CAP_ET_CODES takes the int32 codes and makes the class ids on the device),
 the column-major copy, the largest
@@ -179,6 +182,10 @@ from core.member_notices import member_notice_add, MEMBER_NOTICE_FOREST, MEMBER_
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from std.atomic import Atomic, Ordering
 from xtrees.trees_resident_counts import trees_resident_built, trees_resident_released
+from xtrees.trees_resident_lru import (
+    TreesLruVictim, trees_lru_image, trees_lru_register, trees_lru_use, trees_lru_unpin, trees_lru_drop,
+    TREES_LRU_RF, TREES_LRU_ET,
+)
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -332,6 +339,14 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
     var lent: Bool
     var lent_addrs: List[Int]
     var lent_counts: List[Int]
+    # THE TREE RESIDENT BOUND (wave 7b TREE-D D5, xtrees/trees_resident_lru.mojo): `lru_kept` the prepared route
+    # keeps a snapshot listed in the process registry (written by `_prepare` under `prepare_lock`); `lru_pins` the
+    # predicts running on it now; `lru_transient` 1 when the registry did not keep it within the bound (released
+    # at its last unpin). The registry writes `snapshot`, `snapshot_bytes`, `prepared` and `lru_transient` when it
+    # evicts the snapshot (under its lock, never while pinned).
+    var lru_kept: Bool
+    var lru_pins: Int64
+    var lru_transient: Int64
 
     def __init__(out self):
         self.generation = 0
@@ -386,10 +401,14 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
         self.lent = False
         self.lent_addrs = List[Int]()
         self.lent_counts = List[Int]()
+        self.lru_kept = False
+        self.lru_pins = 0
+        self.lru_transient = 0
 
 
 # The store's SharedSlot version is 5 (names ...MemberStoreV5 in the three member files; wave 5 lane L3c: the slot
-# gained `snapshot_bytes` (V4); wave 7b TREE-D D4: `lent` / `lent_addrs` / `lent_counts` (V5)).
+# gained `snapshot_bytes` (V4); wave 7b TREE-D D4: `lent` / `lent_addrs` / `lent_counts` (V5); D5: `lru_kept` /
+# `lru_pins` / `lru_transient` (V6)).
 struct ForestMemberStore(Defaultable, Movable):
     var synchronization: List[Int64]
     var chunks: List[List[ForestMemberSlot]]
@@ -410,13 +429,13 @@ comptime _SlotPtr = MutPointer[ForestMemberSlot, MutUntrackedOrigin]
 def _slot_address[name: StaticString](index: Int) raises -> Int:
     # Under the store's lock. A chunk's buffer is allocated once and never
     # grows, so the address stays valid after the lock is released.
-    var store = SharedSlot[ForestMemberStore, name, 5].get_or_create_ptr()
+    var store = SharedSlot[ForestMemberStore, name, 6].get_or_create_ptr()
     return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[ForestMemberSlot]()
 
 
 def fm_store_address[name: StaticString]() raises -> Int:
     """A stable nonzero address of the store (the publisher word)."""
-    return Int(SharedSlot[ForestMemberStore, name, 5].get_or_create_ptr())
+    return Int(SharedSlot[ForestMemberStore, name, 6].get_or_create_ptr())
 
 
 def _mint[name: StaticString](words: _F64P, count: Int) raises -> Int:
@@ -431,7 +450,7 @@ def _mint[name: StaticString](words: _F64P, count: Int) raises -> Int:
         raise Error("member ABI: the forest member's out-of-bag word is 0 or 1")
     if words[FM_WORD_OOB] != 0.0 and words[1] != 0.0:
         raise Error("NotImplementedError: mojolearn: the ExtraTrees fit computes no out-of-bag outputs")
-    var store = SharedSlot[ForestMemberStore, name, 5].get_or_create_ptr()
+    var store = SharedSlot[ForestMemberStore, name, 6].get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -475,6 +494,10 @@ def _mint[name: StaticString](words: _F64P, count: Int) raises -> Int:
         slot[].snapshot = 0
         slot[].snapshot_bytes = 0
         slot[].prepared = 0
+        slot[].lru_kept = False
+        slot[].lru_pins = 0
+        slot[].lru_transient = 0
+        _end_borrow(slot)
         slot[].caps = -1
         slot[].has_host = False
         slot[].host_groves = 0
@@ -486,7 +509,7 @@ def _mint[name: StaticString](words: _F64P, count: Int) raises -> Int:
 def _lookup[name: StaticString](handle: Int, release: Bool) raises -> Int:
     """The slot address of a live handle. A released handle, a handle of
     another store or a made-up integer is refused: never a stale read."""
-    var store = SharedSlot[ForestMemberStore, name, 5].get_or_create_ptr()
+    var store = SharedSlot[ForestMemberStore, name, 6].get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -568,14 +591,46 @@ def _release_snapshot(slot: _SlotPtr):
             fh_groves_release(slot[].host, token, 1 if slot[].et else 0)
         except:
             pass
-    if slot[].snapshot == 0:
-        return
+    # THE TREE RESIDENT BOUND: a listed snapshot's handle comes back from the registry unless it evicted (and
+    # released) it already; an unlisted one (its registration failed) is the slot's own, as before.
     var handle = slot[].snapshot
+    if slot[].lru_kept:
+        slot[].lru_kept = False
+        try:
+            handle = trees_lru_drop(Int(UnsafePointer(to=slot[].snapshot)))
+        except:
+            handle = 0
+    var bytes = slot[].snapshot_bytes
     slot[].snapshot = 0
-    trees_resident_released(slot[].snapshot_bytes)
     slot[].snapshot_bytes = 0
+    slot[].lru_transient = 0
+    if handle == 0:
+        return
+    trees_resident_released(bytes)
     try:
         xf_snapshot_release(slot[].key, slot[].release_op, handle)
+    except:
+        pass
+
+
+def _release_victims(victims: List[TreesLruVictim]):
+    """Snapshots the registry evicted (THE TREE RESIDENT BOUND; every one of this family group): released through
+    their image entries and counted, after the registry's lock (non-raising)."""
+    for i in range(len(victims)):  # small-loop(victims: the evictions of one build, usually none)
+        trees_resident_released(victims[i].bytes)
+        try:
+            xf_snapshot_release(victims[i].key, victims[i].release_op, victims[i].handle)
+        except:
+            pass
+
+
+def _let_go(slot: _SlotPtr):
+    """The end of one predict's pin on the slot's snapshot (`_hold`): an atomic decrement; a transient snapshot's
+    last unpin releases it."""
+    try:
+        var victims = trees_lru_unpin(Int(UnsafePointer(to=slot[].snapshot)), Int(UnsafePointer(to=slot[].lru_pins)),
+                                      Int(UnsafePointer(to=slot[].lru_transient)))
+        _release_victims(victims)
     except:
         pass
 
@@ -703,6 +758,7 @@ def _prepare(slot: _SlotPtr, key: EntryRef) raises:
     engine is parallel_groves (its `host_tree_groves`, moved unchanged:
     built at the first predict, the same five arrays and words), else
     nothing (the door's sequential vote prepares nothing)."""
+    slot[].lru_kept = False
     if slot[].has_host:
         slot[].route = FOREST_ROUTE_SEQUENTIAL
         slot[].labels = False
@@ -731,6 +787,15 @@ def _prepare(slot: _SlotPtr, key: EntryRef) raises:
         # arrays at 4 bytes an item (bindings/forest_predict_run.mojo `forest_snapshot_prepare` at f2ed0dbf1e).
         slot[].snapshot_bytes = 4 * ((slot[].trees + 1) + 3 * slot[].nodes + slot[].nodes * slot[].outputs)
         trees_resident_built(slot[].snapshot_bytes)
+        # THE TREE RESIDENT BOUND (wave 7b D5): listed in the process registry, PINNED for the builder (so no other
+        # build evicts it before the caller's `prepared` store), within the old table's bound per image (the
+        # evicted ones, other states of this family group, are released here, after the registry's lock).
+        var victims = trees_lru_register(trees_lru_image(TREES_LRU_ET if slot[].et else TREES_LRU_RF, key),
+            key, slot[].release_op, slot[].snapshot, slot[].snapshot_bytes, Int(UnsafePointer(to=slot[].snapshot)),
+            Int(UnsafePointer(to=slot[].snapshot_bytes)), Int(UnsafePointer(to=slot[].prepared)),
+            Int(UnsafePointer(to=slot[].lru_pins)), Int(UnsafePointer(to=slot[].lru_transient)), True)
+        slot[].lru_kept = True
+        _release_victims(victims)
 
 
 def _unprepared(slot: _SlotPtr, key: EntryRef):
@@ -741,6 +806,38 @@ def _unprepared(slot: _SlotPtr, key: EntryRef):
     slot[].route = FOREST_ROUTE_SEQUENTIAL
     slot[].labels = False
     slot[].prepared = 0
+
+
+def _hold(slot: _SlotPtr) raises -> Bool:
+    """`_ensure_prepared` for a caller that reads the snapshot (THE TREE RESIDENT BOUND): True when the slot's
+    snapshot is pinned for this caller (it calls `_let_go` after its kernel), False when the route keeps none
+    (the sequential walk, the saved-model host route: no lock, as their old routes took none). A kept route costs
+    one registry lock per call (`trees_lru_use`, the old table's find-and-pin); a snapshot evicted since is built
+    again here (the old table's re-upload at the next predict)."""
+    var flag = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].prepared)))
+    while True:  # driver-loop: a build retried only after an eviction raced this call (rare)
+        if Atomic.load[ordering=Ordering.ACQUIRE](flag) != 0:
+            if not slot[].lru_kept:
+                return False
+            if trees_lru_use(Int(UnsafePointer(to=slot[].snapshot))):
+                return True
+            # Evicted since the flag was read: the registry set it to 0 under its lock; build again.
+            continue
+        var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].prepare_lock)))
+        var built = False
+        var kept = False
+        shared_slot_lock(lock)
+        try:
+            if Atomic.load[ordering=Ordering.ACQUIRE](flag) == 0:
+                var key = slot[].key  # a copy: `_prepare` writes the slot's own word
+                _prepare(slot, key)  # a kept snapshot is registered pinned for this caller
+                kept = slot[].lru_kept
+                Atomic.store[ordering=Ordering.RELEASE](flag, Int64(1))
+                built = True
+        finally:
+            shared_slot_unlock(lock)
+        if built:
+            return kept
 
 
 def _ensure_prepared(slot: _SlotPtr) raises:
@@ -755,14 +852,19 @@ def _ensure_prepared(slot: _SlotPtr) raises:
     if Atomic.load[ordering=Ordering.ACQUIRE](flag) != 0:
         return
     var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].prepare_lock)))
+    var built = False
     shared_slot_lock(lock)
     try:
         if Atomic.load[ordering=Ordering.ACQUIRE](flag) == 0:
             var key = slot[].key  # a copy: `_prepare` writes the slot's own word
             _prepare(slot, key)
+            built = slot[].lru_kept
             Atomic.store[ordering=Ordering.RELEASE](flag, Int64(1))
     finally:
         shared_slot_unlock(lock)
+    if built:
+        # THE TREE RESIDENT BOUND: the build's pin is this route-only caller's; dropped at once.
+        _let_go(slot)
 
 
 def _scalars(slot: _SlotPtr, meta: List[Int]):
@@ -1316,13 +1418,27 @@ def _width(slot: _SlotPtr, x: MemberMatrix, estimator: String) raises:
 
 
 def _vote(slot: _SlotPtr, q: _Query, dst: Int) raises:
-    """The rows' votes or values (flat float32 at `dst`) on the state's route."""
-    _ensure_prepared(slot)
+    """The rows' votes or values (flat float32 at `dst`) on the state's route. A kept snapshot is pinned for the
+    kernel (`_hold` / `_let_go`, THE TREE RESIDENT BOUND)."""
+    var held = _hold(slot)
     var x = q.x
     var wrote = 0
     if slot[].has_host:
         _host_vote(slot, x, dst)
         return
+    try:
+        wrote = _vote_run(slot, q, dst)
+    finally:
+        if held:
+            _let_go(slot)
+    if wrote != x.rows:
+        raise Error("RuntimeError: forest prediction wrote " + String(wrote) + " of " + String(x.rows) + " rows")
+
+
+def _vote_run(slot: _SlotPtr, q: _Query, dst: Int) raises -> Int:
+    """`_vote`'s kernel on the prepared route (the snapshot pinned by the caller when one is kept)."""
+    var x = q.x
+    var wrote = 0
     if q.store_id >= 0:
         # XF_RESIDENT_ROWS: the fold's rows taken on the device (resident route)
         wrote = xf_resident_rows(slot[].key, 0, slot[].snapshot, q.store_id, q.index, dst, x.rows, x.cols,
@@ -1337,8 +1453,7 @@ def _vote(slot: _SlotPtr, q: _Query, dst: Int) raises:
         wrote = xf_strict_predict(slot[].key, slot[].snapshot, x.data, dst, x.rows, x.cols, slot[].outputs)
     else:
         wrote = xf_resident_predict(slot[].key, slot[].snapshot, x.data, dst, x.rows, x.cols, slot[].outputs)
-    if wrote != x.rows:
-        raise Error("RuntimeError: forest prediction wrote " + String(wrote) + " of " + String(x.rows) + " rows")
+    return wrote
 
 
 def _host_vote(slot: _SlotPtr, x: MemberMatrix, dst: Int) raises:
@@ -1380,11 +1495,18 @@ def _codes(slot: _SlotPtr, q: _Query, dst: Int, wide: Bool) raises:
             narrow = List[Int32](length=x.rows, fill=0)
             target = Int(narrow.unsafe_ptr())
         var wrote = 0
-        if q.store_id >= 0:
-            wrote = xf_resident_rows(slot[].key, 1, slot[].snapshot, q.store_id, q.index, target, x.rows, x.cols,
-                                     slot[].outputs)
-        else:
-            wrote = xf_resident_labels(slot[].key, slot[].snapshot, x.data, target, x.rows, x.cols, slot[].outputs)
+        # THE TREE RESIDENT BOUND: the snapshot pinned for the kernel (built again if it was evicted).
+        var held = _hold(slot)
+        try:
+            if q.store_id >= 0:
+                wrote = xf_resident_rows(slot[].key, 1, slot[].snapshot, q.store_id, q.index, target, x.rows, x.cols,
+                                         slot[].outputs)
+            else:
+                wrote = xf_resident_labels(slot[].key, slot[].snapshot, x.data, target, x.rows, x.cols,
+                                           slot[].outputs)
+        finally:
+            if held:
+                _let_go(slot)
         if wrote != x.rows:
             raise Error("RuntimeError: forest label prediction wrote " + String(wrote) + " of " + String(x.rows) + " rows")
         if wide:
@@ -1455,14 +1577,19 @@ def _score(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], est
         _take_rows_i32(call[].y.data, index, rows, Int(y_fold.unsafe_ptr()))
         y_addr = Int(y_fold.unsafe_ptr())
     var codes = List[Int32]()
-    var hits: Int
+    var hits = 0
     _ensure_prepared(slot)
     if q.store_id >= 0 and slot[].labels and rows > 0:
         # XF_RESIDENT_ROWS mode 2 (lane vdf-scope-trees3): the fold's y is
         # read ON THE DEVICE against the codes the snapshot made of the rows
         # it took there; one word (the matching count) comes back, no codes.
-        hits = xf_resident_rows(slot[].key, 2, slot[].snapshot, q.store_id, q.index, y_addr, rows, x.cols,
-                                slot[].outputs)
+        var held = _hold(slot)  # THE TREE RESIDENT BOUND: pinned for the kernel
+        try:
+            hits = xf_resident_rows(slot[].key, 2, slot[].snapshot, q.store_id, q.index, y_addr, rows, x.cols,
+                                    slot[].outputs)
+        finally:
+            if held:
+                _let_go(slot)
     else:
         codes = List[Int32](length=rows, fill=0)
         _codes(slot, q, Int(codes.unsafe_ptr()), False)
