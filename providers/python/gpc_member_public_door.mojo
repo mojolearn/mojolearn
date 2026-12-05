@@ -143,9 +143,15 @@ def _gpc_concat(fits: PythonObject, key: PythonObject, name: String, per: Int,
     return words^
 
 
-def gpc_member_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
+def gpc_member_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, query: Bool = False) raises -> Int:
     """UNPACK: a classifier member state from a fitted
-    GaussianProcessClassifier. The caller frees it (`member_free`)."""
+    GaussianProcessClassifier. The caller frees it (`member_free`). `query`
+    (the public queries' hold miss, `_gpc_hold`; wave 6 lane ANB): each binary
+    fit's log_marginal_likelihood_value_, n_iter_ and nb_, which the old
+    queries never read (f2ed0dbf1e bindings/gp_classifier_native_door.mojo
+    `_gpc_latent` :458-486 read y_train_, pi_, W_sr_ and L_ per fit), are
+    export words only (0 when absent or not a number); before, an absent or
+    non-number one refused every query. The META import keeps them strict."""
     classical_connect_numpy(context)
     var nk = gp_keys()
     var xt = gp_f32(fields, nk[].k_X_train_, "X_train_", 2, context)
@@ -163,6 +169,20 @@ def gpc_member_state(fields: PythonObject, context: PythonObject, plan: MemberPl
     var fit_words = List[Float64](length=3 * m, fill=0.0)
     for i in range(m):  # driver-loop: over the fitted binary fits (their scalars)
         var own = py_fields(fits[i])
+        if query:
+            try:
+                fit_words[3 * i] = Float64(py=py_item(own, nk[].k_log_marginal_likelihood_value_))
+            except:
+                fit_words[3 * i] = 0.0
+            try:
+                fit_words[3 * i + 1] = Float64(Int(py=py_item(own, nk[].k_n_iter_)))
+            except:
+                fit_words[3 * i + 1] = 0.0
+            try:
+                fit_words[3 * i + 2] = Float64(Int(py=py_get(own, nk[].k_nb_, PythonObject(0))))
+            except:
+                fit_words[3 * i + 2] = 0.0
+            continue
         fit_words[3 * i] = Float64(py=py_item(own, nk[].k_log_marginal_likelihood_value_))
         fit_words[3 * i + 1] = Float64(Int(py=py_item(own, nk[].k_n_iter_)))
         fit_words[3 * i + 2] = Float64(Int(py=py_get(own, nk[].k_nb_, PythonObject(0))))
@@ -429,11 +449,19 @@ def _gpc_hold(model: PythonObject, fields: PythonObject, binding: PythonObject,
     # The import's words: the fitted kernel and the Newton cap the fit used
     # (only a fit reads the cap; a model without the private field imports
     # with scikit-learn's default).
+    # wave 6 lane ANB: the old queries never read `_max_iter_predict` either: a value that is not an integer is
+    # scikit-learn's default here too (it was a refusal).
     var cap = py_get(fields, nk[].k__max_iter_predict, PythonObject(None))
-    var words = gpc_member_words(gp_model_kernel(fields), Int(py=cap) if cap is not None else 100, context)
+    var cap_value = 100
+    if cap is not None:
+        try:
+            cap_value = Int(py=cap)
+        except:
+            cap_value = 100
+    var words = gpc_member_words(gp_model_kernel(fields), cap_value, context)
     var route_pins = PythonObject(None)
     var plan = _gpc_plan(model, binding, context, words^, route_pins)
-    var state = gpc_member_state(fields, context, plan)
+    var state = gpc_member_state(fields, context, plan, query=True)
     var owner = _gpc_pack_views(model, fields, context, binding, plan, state, route_pins, PythonObject(None),
         PythonObject(None), False)
     held.plan = plan^
