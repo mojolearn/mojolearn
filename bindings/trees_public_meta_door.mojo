@@ -95,7 +95,8 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_CAN_SAMPLE_WEIGHT
 from bindings.member_scope_door import member_pin_take, member_pin_return, member_scope_word
-from xtrees.trees_calibrated_fit_run import cal_fold_place, meta_cal_place_scores
+from xtrees.trees_calibrated_fit_run import cal_fold_place, meta_cal_place_scores, cal_cv_check, CAL_LOO_WORDS
+from bindings.msel_split_spec_unpack import msel_cv_fold_words
 from bindings.member_set_door import (
     member_set_tests, member_held_open, member_held_run, member_held_close, MemberHeldCall,
 )
@@ -1345,6 +1346,15 @@ def _voting_fit(model: PythonObject, X: PythonObject, y: PythonObject, sample_we
     var weights = _member_weights(active.names, active.ests, sample_weight, n, context)
     # The old door's empty member list, set before any fit (audit A7, wave 5: a failed fit leaves it).
     _set(model, "estimators_", Python.list())
+    # A regressor's float32 y and its length check (audit R2-MSE, wave 7): before the nested refusal, as the
+    # old door converted y and compared its rows before its member set admitted any clone (f2ed0dbf1e
+    # `_voting_fit`); the converted y is handed on as the targets, so it is converted once per fit.
+    var y32 = PythonObject(None)
+    if not classifier:
+        y32 = _f32_array(y, 1, "y", context)
+        if _rows(y32) != n:
+            raise Error("ValueError: Found input variables with inconsistent numbers of samples: ["
+                        + String(n) + ", " + String(_rows(y32)) + "]")
     # THE META ROUTE (lane typed-core-L7, wave 4h; the only fit route since wave 4i): one META member NEW,
     # FIT and PACK (every nested member fitted by its own member in the META's nested set, each adopted
     # into its clone's hold). The admission serves every configuration the door's clone set fitted (a
@@ -1356,7 +1366,7 @@ def _voting_fit(model: PythonObject, X: PythonObject, y: PythonObject, sample_we
     # per member on each token, so every image's cache may keep X, as the door's member set took one per member.
     var refs = MetaStackFit(mx.n)
     var units = _MultiUnits()
-    _meta_member_fit_units(adm, model, fields, classifier, mx, target if classifier else PythonObject(None), y,
+    _meta_member_fit_units(adm, model, fields, classifier, mx, target if classifier else y32, y,
                            weights, classes_of, active, context, PythonObject(None), units, False, 0,
                            Int(UnsafePointer(to=refs)))
     _ = refs.pin_refs  # read and written through `call.params` by the FIT and the settle
@@ -3194,11 +3204,13 @@ def _multioutput_regressor_fit(model: PythonObject, X: PythonObject, y: PythonOb
         if not adm.owner.published:
             _meta_refuse(Python.list(est), 0, _owner(model), context, PythonObject(None))
         return _multioutput_ridge_member_fit(adm, model, table, mx, Ya, est, device, origin, context)
+    # The door's empty member list, set before the units' admission (audit R2-MSE, wave 7: f2ed0dbf1e set it
+    # before its member set admitted any clone, so a refused refit leaves [] and not the last fit's members).
+    _set(model, "estimators_", Python.list())
     if not adm.owner.published:
         # The units route refused: the member set's words, as the door's set raised them before any fit.
         _meta_refuse(Python.list(est), 0, _owner(model), context, PythonObject(None))
     var n = mx.n
-    _set(model, "estimators_", Python.list())  # the door's empty member list, set before the units' fit
     var rows = _arange(xt, n, context)
     var columns = Python.list()
     for j in range(m):  # driver-loop: over the output columns (one target column each, as the door)
@@ -4516,6 +4528,35 @@ def _cal_marker(base: PythonObject, classes: PythonObject, context: PythonObject
     return xneighbors_marker_index(classes)
 
 
+def _cal_cv_first(model: PythonObject, codes: PythonObject, n: Int, k: Int, context: PythonObject) raises:
+    """THE CV REFUSALS FIRST (audit R2-MSE, wave 7; failure path only): scikit-learn's two cv refusals
+    (`cal_cv_check`: the fold count against the smallest class, LeaveOneOut), raised when they apply, as the
+    old door ran them before anything else it refused (f2ed0dbf1e `_calibrated_fit`, guarded the same way: only
+    when y's rows are X's). Returns when they do not apply. Never called on a fit that refuses nothing."""
+    if Int(py=codes.shape[0]) != n:
+        return
+    var nk = trees_keys()
+    var cv_words = msel_cv_fold_words(_attr(model, nk[].k_cv, PythonObject(None)), prep_native_context(context))
+    cal_cv_check(trees_address(codes), n, k, cv_words[0], cv_words[1])
+    _ = codes  # keep the Python object alive through the native count above
+
+
+def _cal_cv_words(text: String) -> Bool:
+    """Whether `text` is one of `cal_cv_check`'s two refusals (xtrees/trees_calibrated_fit_run.mojo: the fold
+    count against a class, LeaveOneOut). Failure path only."""
+    return (text == CAL_LOO_WORDS or (text.startswith("Requesting ")
+                                      and text.find("-fold cross-validation but provided less than ") >= 0))
+
+
+def _cal_pairs_restore(fields: PythonObject, key: PythonObject, had: Bool, prior: PythonObject) raises:
+    """The pair list as the old door left it after a refusal it raised before writing it (audit R2-MSE, wave 7;
+    failure path only): the prior value back, or no attribute when the estimator had none."""
+    if had:
+        py_setitem(fields, key, prior)
+    else:
+        _ = py_call(fields.pop, key, PythonObject(None))
+
+
 def meta_cal_scores_refuse(text: String, base: PythonObject, context: PythonObject) raises:
     """THE SCORES' METHOD (lane typed-core-L7, wave 4j; failure path only): a META calibrated FIT's
     `META_CAL_NO_SCORES` status raised in the deleted `_cal_native`'s words, in the base's name: a hard
@@ -4561,41 +4602,70 @@ def _calibrated_fit(model: PythonObject, X: PythonObject, y: PythonObject, conte
     if k < 2:
         raise Error("y has fewer than 2 classes")
     var nk = trees_keys()
-    var base = _attr(model, nk[].k_estimator, PythonObject(None))
-    if base is None:
-        base = prep_estimator_clone(py_item(py_item(context, nk[].k_native_estimator_defaults), nk[].k_LinearSVC),
-                                    context)
-    _require_member(base, _owner(model), context)
-    # The base runs on the calibration's device (bindings/trees_meta_device_door.mojo): read once per fit.
-    var device = py_get(py_fields(model), "device")
-    var origin = meta_device_origin(model, device)
-    meta_members_device(device, Python.list(base), _owner(model), origin, context, trees_builtins())
-    # Inconsistent X and y rows, in the door's `_splits` words (scikit-learn's `indexable`).
-    var codes_view = labels.codes
-    var n_y = Int(py=codes_view.shape[0])
-    _ = codes_view
-    if n_y != mx.n:
-        raise Error("Found input variables with inconsistent numbers of samples: [" + String(mx.n) + ", "
-                    + String(n_y) + "]")
+    var base = PythonObject(None)
+    var ensemble = True
+    var adm = _MetaAdmitted(MemberOwner(), PythonObject(None))
+    try:
+        base = _attr(model, nk[].k_estimator, PythonObject(None))
+        if base is None:
+            base = prep_estimator_clone(py_item(py_item(context, nk[].k_native_estimator_defaults),
+                                                nk[].k_LinearSVC), context)
+        _require_member(base, _owner(model), context)
+        # The base runs on the calibration's device (bindings/trees_meta_device_door.mojo): read once per fit.
+        var device = py_get(py_fields(model), "device")
+        var origin = meta_device_origin(model, device)
+        meta_members_device(device, Python.list(base), _owner(model), origin, context, trees_builtins())
+        # Inconsistent X and y rows, in the door's `_splits` words (scikit-learn's `indexable`).
+        var codes_view = labels.codes
+        var n_y = Int(py=codes_view.shape[0])
+        _ = codes_view
+        if n_y != mx.n:
+            raise Error("Found input variables with inconsistent numbers of samples: [" + String(mx.n) + ", "
+                        + String(n_y) + "]")
+    except error:
+        # THE CV REFUSALS FIRST (audit R2-MSE, wave 7; failure path only): the old door ran scikit-learn's two
+        # cv refusals (`cal_cv_check`) right after the label encode, before the base, its member check, the
+        # device, the rows and the member refusals (f2ed0dbf1e `_calibrated_fit`); the META FIT runs them
+        # (core `_fit_cal`), after those. When one of those refuses, the cv refusal the old door would have
+        # raised first is raised instead; a fit that refuses nothing here pays nothing (no second count).
+        _cal_cv_first(model, labels.codes, mx.n, k, context)
+        raise error^
     # The old door's empty pair list, set before any fit (audit A7, wave 5: a failed fit leaves it, as before).
+    # The prior value is kept for THE CV REFUSALS FIRST below (the old door raised them before this write).
+    var cal_fields = py_fields(model)
+    var cal_key = PythonObject("calibrated_classifiers_")
+    var had_pairs = py_contains(cal_fields, cal_key)
+    var prior_pairs = py_get(cal_fields, cal_key)
     _set(model, "calibrated_classifiers_", Python.list())
-    var ensemble = _truthy(_attr(model, nk[].k_ensemble, PythonObject(True)))
-    # THE UNLABELED MARKER with two classes and ensemble=False (lane mf-ens6): scikit-learn's own fit fails,
-    # in its words, before any fit (the admission would answer unpublished on them).
-    if not ensemble and k == 2 and _cal_marker(base, labels.classes, context, trees_builtins()) >= 0:
-        raise Error(META_CAL_BINARY_MARKER_WORDS)
-    var adm = _meta_fit_admit(model, py_fields(model), labels.classes, context)
-    if not adm.owner.published:
-        # Failure path only (audit A7, wave 5). An admission that RAISED raises its words: a cv index list the
-        # admission reads (`_user_folds`: "each cv split must be a (train, test) pair", "cv produced no
-        # splits"), as the old door's `_splits` raised them. Otherwise the base's refusal over the old set's
-        # labels: `classes_` (its class_weight read over them), an empty list for an unlabeled-marker base.
-        if adm.failure.byte_length() > 0:
-            raise Error(adm.failure)
-        var set_labels = labels.classes
-        if _cal_marker(base, labels.classes, context, trees_builtins()) >= 0:
-            set_labels = Python.list()
-        _meta_refuse(Python.list(base), k, _owner(model), context, set_labels)
+    try:
+        ensemble = _truthy(_attr(model, nk[].k_ensemble, PythonObject(True)))
+        # THE UNLABELED MARKER with two classes and ensemble=False (lane mf-ens6): scikit-learn's own fit fails,
+        # in its words, before any fit (the admission would answer unpublished on them).
+        if not ensemble and k == 2 and _cal_marker(base, labels.classes, context, trees_builtins()) >= 0:
+            raise Error(META_CAL_BINARY_MARKER_WORDS)
+        adm = _meta_fit_admit(model, py_fields(model), labels.classes, context)
+        if not adm.owner.published:
+            # Failure path only (audit A7, wave 5). An admission that RAISED raises its words: a cv index list the
+            # admission reads (`_user_folds`: "each cv split must be a (train, test) pair", "cv produced no
+            # splits"), as the old door's `_splits` raised them. Otherwise the base's refusal over the old set's
+            # labels: `classes_` (its class_weight read over them), an empty list for an unlabeled-marker base.
+            if adm.failure.byte_length() > 0:
+                # The old door's `_splits` raised these before it wrote the pair list (audit R2-MSE, wave 7).
+                _cal_pairs_restore(cal_fields, cal_key, had_pairs, prior_pairs)
+                raise Error(adm.failure)
+            var set_labels = labels.classes
+            if _cal_marker(base, labels.classes, context, trees_builtins()) >= 0:
+                set_labels = Python.list()
+            _meta_refuse(Python.list(base), k, _owner(model), context, set_labels)
+    except error:
+        # THE CV REFUSALS FIRST (above; failure path only), with the pair list as the old door left it when they
+        # refused: it had not written it yet.
+        try:
+            _cal_cv_first(model, labels.codes, mx.n, k, context)
+        except cv_error:
+            _cal_pairs_restore(cal_fields, cal_key, had_pairs, prior_pairs)
+            raise cv_error^
+        raise error^
     var mctx = PythonObject(None)
     var scope = PythonObject(None)
     if _cal_rows_resident(base, mx.x, mx.base_rows, mx.d, context):
@@ -4605,9 +4675,16 @@ def _calibrated_fit(model: PythonObject, X: PythonObject, y: PythonObject, conte
         if member_scope_word(py_item(mctx, PythonObject("family_msel_rows_context"))) == MEMBER_SCOPE_NONE:
             scope = _cal_scope_open(mctx)
     try:
-        _meta_member_fit(adm, model, py_fields(model), True, mx, labels.codes, y, PythonObject(None),
-                         labels.classes, Active(Python.list(PythonObject(None)), Python.list(base)), context,
-                         PythonObject(None), True)
+        try:
+            _meta_member_fit(adm, model, py_fields(model), True, mx, labels.codes, y, PythonObject(None),
+                             labels.classes, Active(Python.list(PythonObject(None)), Python.list(base)), context,
+                             PythonObject(None), True)
+        except fit_error:
+            # The FIT's cv refusals (`cal_cv_check`, core `_fit_cal`) were the old door's first refusals, raised
+            # before it wrote the pair list (audit R2-MSE, wave 7; failure path only: one prefix compare).
+            if _cal_cv_words(String(fit_error)):
+                _cal_pairs_restore(cal_fields, cal_key, had_pairs, prior_pairs)
+            raise fit_error^
     finally:
         if scope is not None:
             _cal_scope_close(scope, mctx)
