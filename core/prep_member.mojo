@@ -3193,10 +3193,15 @@ def _enc_words(slot: _Slot, call: _Call, inverse: Bool) raises -> _EncWords:
         if at >= count or w[at] < 0.0 or at + 1 + Int(w[at]) > count:
             raise _enc_words_refusal()
         var m = Int(w[at])
+        var any_missing = False
         for i in range(m):  # driver-loop: over the per-column NaN slots (feature metadata)
             out.missing.append(Int(w[at + 1 + i]))
+            any_missing = any_missing or w[at + 1 + i] >= 0.0
         at += 1 + m
-        short = m < d
+        # The door's transform read d NaN slots only when one of them names a slot (its where_code stage); its
+        # inverse always read d (ord_inverse). A shorter list the door never read past is served as the door served
+        # it (audit A6: the refusal was wider than the door's read).
+        short = m < d and (inverse or any_missing)
     if at >= count or w[at] < -1.0:
         raise _enc_words_refusal()
     var c = Int(w[at])
