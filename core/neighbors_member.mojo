@@ -1134,24 +1134,24 @@ def _door_handle(slot: _SlotPtr, call: _CallPtr) raises -> Int:
     return handle
 
 
-def _door_counts(slot: _SlotPtr, call: _CallPtr, estimator: String) raises -> Int:
+def _door_counts(slot: _SlotPtr, call: _CallPtr, estimator: String, mut total: Int) raises -> List[Int]:
     """Each output's class count as the caller counted them for this call (the door's per-call count of
-    `_classes_list`), into the slot's own list (its capacity reused: no allocation per query), and the
-    entry's class-set buffer sized for their sum (grown only when a sum exceeds every earlier one). Returns
-    the sum."""
+    `_classes_list`), as this call's own list (the door built the same list per call; the state keeps
+    none, so two calls never share it), and the entry's class-set buffer sized for their sum (grown only
+    when a sum exceeds every earlier one: the first query of a state). `total` receives the sum."""
     if call[].class_counts == 0:
         raise Error("ValueError: a " + estimator + " member needs each output's class count")
     var given = _IntP(unsafe_from_address=call[].class_counts)
-    slot[].counts.clear()
-    var total = 0
+    var counts = List[Int](capacity=slot[].outputs)
+    total = 0
     for j in range(slot[].outputs):  # small-loop(the outputs' class counts)
         var count = given.unsafe_load(j)
-        slot[].counts.append(count)
+        counts.append(count)
         total += count
     if len(slot[].uniq) < max(total, 1):
         slot[].uniq = List[Int32](length=max(total, 1), fill=Int32(0))
     slot[].uniq_count = total
-    return total
+    return counts^
 
 
 def _door_fp_query(slot: _SlotPtr, call: _CallPtr, operation: Int, k: Int, weights: Int) raises:
@@ -1181,7 +1181,8 @@ def _door_fp_query(slot: _SlotPtr, call: _CallPtr, operation: Int, k: Int, weigh
         knn_vote_regress_run(entry, dist_address, idx_address, slot[].targets_addr, call[].dst.data, slot[].rows,
             nq, k, outputs, weights)
     else:
-        var total = _door_counts(slot, call, estimator)
+        var total = 0
+        var counts = _door_counts(slot, call, estimator, total)
         var uniq = Int(slot[].uniq.unsafe_ptr())
         if operation == MEMBER_OP_PREDICT:
             _dense(call[].dst, MEMBER_I32, "the prediction buffer (labels)", estimator)
@@ -1189,7 +1190,7 @@ def _door_fp_query(slot: _SlotPtr, call: _CallPtr, operation: Int, k: Int, weigh
                 raise Error("ValueError: the prediction buffer holds one label per row of X and output")
             var proba = List[Float32](length=max(nq * total, 1), fill=Float32(0.0))
             knn_vote_classify_run(entry, dist_address, idx_address, slot[].targets_addr, call[].dst.data,
-                Int(proba.unsafe_ptr()), uniq, slot[].rows, nq, k, False, slot[].counts, weights)
+                Int(proba.unsafe_ptr()), uniq, slot[].rows, nq, k, False, counts, weights)
             _ = len(proba)
         else:
             _dense(call[].dst, MEMBER_F32, "the probability buffer", estimator)
@@ -1198,7 +1199,7 @@ def _door_fp_query(slot: _SlotPtr, call: _CallPtr, operation: Int, k: Int, weigh
                     + "per row of X")
             var labels = List[Int32](length=max(nq * outputs, 1), fill=Int32(0))
             knn_vote_classify_run(entry, dist_address, idx_address, slot[].targets_addr, Int(labels.unsafe_ptr()),
-                call[].dst.data, uniq, slot[].rows, nq, k, True, slot[].counts, weights)
+                call[].dst.data, uniq, slot[].rows, nq, k, True, counts, weights)
             _ = len(labels)
     _ = len(dist) + len(idx)
     call[].value = -1.0
@@ -1256,21 +1257,22 @@ def _door_query(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
             raise Error("ValueError: the prediction buffer holds one value per row of X and output")
         outcome = knn_regress_run(entry, request, slot[].targets_addr, call[].dst.data, outputs)
     else:
-        var total = _door_counts(slot, call, estimator)
+        var total = 0
+        var counts = _door_counts(slot, call, estimator, total)
         var uniq = Int(slot[].uniq.unsafe_ptr())
         if operation == MEMBER_OP_PREDICT:
             _dense(call[].dst, MEMBER_I32, "the prediction buffer (labels)", estimator)
             if call[].dst.rows != rows or call[].dst.cols != outputs:
                 raise Error("ValueError: the prediction buffer holds one label per row of X and output")
             outcome = knn_classify_run(entry, request, slot[].targets_addr, call[].dst.data,
-                Int(slot[].one_f32.unsafe_ptr()), uniq, False, slot[].counts)
+                Int(slot[].one_f32.unsafe_ptr()), uniq, False, counts)
         else:
             _dense(call[].dst, MEMBER_F32, "the probability buffer", estimator)
             if call[].dst.rows != rows or call[].dst.cols != total:
                 raise Error("ValueError: the probability buffer holds every output's class probabilities "
                     + "per row of X")
             outcome = knn_classify_run(entry, request, slot[].targets_addr, Int(slot[].one_i32.unsafe_ptr()),
-                call[].dst.data, uniq, True, slot[].counts)
+                call[].dst.data, uniq, True, counts)
     # The door's PACK of the status words (`knn_query_refuse`), in its order.
     if request.scan_index:
         admitted_finite_refuse(outcome.index_status, estimator)
