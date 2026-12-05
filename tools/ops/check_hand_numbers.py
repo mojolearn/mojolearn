@@ -190,7 +190,7 @@ class FileScan:
     consts: list = field(default_factory=list)          # Const
     flag_uses: list = field(default_factory=list)       # (name, line, text)
     chains: list = field(default_factory=list)          # (line, var, name) duplicates inside one chain
-    slots: list = field(default_factory=list)           # (line, type, name expr, version expr)
+    slots: list = field(default_factory=list)           # (line, type, name expr, version expr, owner)
     structs: dict = field(default_factory=dict)         # name -> (line, [field lines])
     strings: dict = field(default_factory=dict)         # const name -> string value(s)
     literal_arms: list = field(default_factory=list)    # (value, line, variable) of `var == <int>`
@@ -207,6 +207,41 @@ PURE_ARM_RE = re.compile(r"\(?\s*[a-z_][\w\.\[\]]*\s*==\s*(?:[A-Z][A-Z0-9_]+|\d+
 LIT_RE = re.compile(r"\b(?P<var>op|operation|code|which)\s*==\s*(?P<value>\d+)\b")
 SLOT_RE = re.compile(r"SharedSlot\[\s*(?P<type>[\w\.\[\], ]+?)\s*,\s*(?P<name>\"[^\"]*\"|[A-Za-z_]\w*)\s*"
                      r"(?:,\s*(?P<version>[\w]+)\s*)?\]")
+GENERIC_HEAD_RE = re.compile(r"^(?P<indent>\s*)(?:@\S+\s+)*(?P<kw>def|struct|fn)\s+(?P<name>\w+)\[")
+
+
+def bracket_args(text: str, start: int) -> tuple[list[str], int] | None:
+    """The top-level comma-separated arguments of the `[...]` whose `[` is at `start`, and the index after its `]`;
+    None when the bracket does not close in `text`."""
+    depth, args, cur = 0, [], []
+    for i in range(start, len(text)):
+        c = text[i]
+        if c in "[(":
+            depth += 1
+            if depth == 1:
+                continue
+        elif c in "])":
+            depth -= 1
+            if depth == 0:
+                args.append("".join(cur).strip())
+                return [a for a in args if a], i + 1
+        elif c == "," and depth == 1:
+            args.append("".join(cur).strip())
+            cur = []
+            continue
+        cur.append(c)
+    return None
+
+
+def param_names(args: list[str]) -> list[str]:
+    """`name: StaticString`, `T: Movable & Deinitable`, `*Ts: X` -> the parameter names, in order."""
+    out = []
+    for a in args:
+        head = a.split(":", 1)[0].split("=", 1)[0].strip().lstrip("*").strip()
+        out.append(head if re.fullmatch(r"\w+", head) else "")
+    return out
+
+
 # A table's schema string and operation count side by side, as every publish (`[String(ABI)], [COUNT]`)
 # and every resolve (`String(ABI), COUNT)`) passes them.
 ABI_PAIR_RE = re.compile(r"String\(\s*(?P<abi>[A-Z][A-Z0-9_]*)\s*\)\s*,\s*(?P<count>[A-Z][A-Z0-9_]*)\s*[,)]")
@@ -246,6 +281,8 @@ def scan_file(path: str) -> FileScan:
     struct_fields: list[str] = []
     struct_line = 0
     func = "<module>"
+    generic_struct = None   # (name, [params]) of the top-level struct being read
+    generic_def = None      # (indent, name, [params]) of the last def header with parameters
     for number, raw in enumerate(lines, 1):
         stripped = raw.strip()
         # docstrings: skip their text (codes are named in them as prose)
@@ -261,6 +298,30 @@ def scan_file(path: str) -> FileScan:
         dm = DEF_RE.match(code)
         if dm and indent <= 4:
             func = dm.group("name")
+        gm = GENERIC_HEAD_RE.match(code)
+        if gm:
+            text = code
+            got = bracket_args(text, gm.end() - 1)
+            k = number
+            while got is None and k < len(lines) and k < number + 8:   # a header whose parameters span lines
+                text += " " + _strip_comment(lines[k])
+                k += 1
+                got = bracket_args(text, gm.end() - 1)
+            params = param_names(got[0]) if got else []
+            if gm.group("kw") == "struct":
+                if not gm.group("indent"):
+                    generic_struct, generic_def = (gm.group("name"), params), None
+            else:
+                generic_def = (indent, gm.group("name"), params)
+                if indent == 0:
+                    generic_struct = None
+        else:
+            if dm and generic_def is not None and indent <= generic_def[0]:
+                generic_def = None
+            if dm and indent == 0:
+                generic_struct = None
+            if STRUCT_RE.match(code):
+                generic_struct, generic_def = None, None
         # structs (top-level) and their fields
         top = STRUCT_RE.match(code)
         if top:
@@ -282,8 +343,24 @@ def scan_file(path: str) -> FileScan:
             if strings:
                 scan.strings[cm.group("name")] = strings
         # shared slots
-        for sm in SLOT_RE.finditer(code):
-            scan.slots.append((number, sm.group("type"), sm.group("name"), sm.group("version") or "1"))
+        # (balanced brackets: a type argument may itself be generic, `SharedSlot[Table[Self.T], Self.name, V]`;
+        # the owner is the generic struct or def whose parameter a name or version argument may be, resolved at its
+        # instantiations by collect_slots)
+        for sm in re.finditer(r"\bSharedSlot\[", code):
+            if re.search(r"\bstruct\s+$", code[:sm.start()]):
+                continue  # the declaration of SharedSlot itself (core/shared_slot.mojo)
+            got = bracket_args(code, sm.end() - 1)
+            if not got or not got[0]:
+                continue
+            args = got[0]
+            owner = {}
+            if generic_def is not None:
+                owner.update({p: ("def", generic_def[1], i) for i, p in enumerate(generic_def[2]) if p})
+            if generic_struct is not None:
+                owner.update({"Self." + p: ("struct", generic_struct[0], i)
+                              for i, p in enumerate(generic_struct[1]) if p})
+            scan.slots.append((number, args[0], args[1] if len(args) > 1 else '""',
+                               args[2] if len(args) > 2 else "1", owner))
         # flags of a member call
         fm2 = CALL_FLAGS_RE.search(code)
         if fm2:
@@ -786,27 +863,174 @@ def struct_layout(name: str, structs: dict[str, list[tuple[str, list[str]]]], de
     return "|".join(sorted(set(parts)))
 
 
+def _instantiation_sites(job: tuple[str, list[str]]) -> list[tuple[str, str, list[str]]]:
+    """(path, owner, [arguments]) of every `Owner[...]` instantiation in one file (not its declaration)."""
+    path, owners = job
+    try:
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            text = handle.read()
+    except OSError:
+        return []
+    out = []
+    for owner in owners:
+        if owner not in text:
+            continue
+        for m in re.finditer(r"(?<![\w.])" + re.escape(owner) + r"\[", text):
+            line_start = text.rfind("\n", 0, m.start()) + 1
+            before = text[line_start:m.start()]
+            if re.search(r"\b(?:def|struct|fn)\s+$", before) or "#" in before:
+                continue
+            got = bracket_args(text, m.end() - 1)
+            if not got:
+                continue
+            # the generic def or struct the site sits in: an argument that is one of ITS parameters forwards
+            # (`_i32_stage_take[pool]` inside `def ..._copy[pool: StaticString]`) and is resolved at its sites
+            enclosing = None
+            for hm in re.finditer(r"^(?P<indent>[ \t]*)(?:def|struct|fn)\s+(?P<name>\w+)\[", text[:m.start()], re.M):
+                enclosing = hm
+            fwd = {}
+            if enclosing is not None:
+                head = bracket_args(text, enclosing.end() - 1)
+                if head:
+                    kind = "Self." if text[enclosing.start():enclosing.end()].lstrip().startswith("struct") else ""
+                    fwd = {kind + p: (enclosing.group("name"), i) for i, p in enumerate(param_names(head[0])) if p}
+            out.append((path, owner, got[0], fwd))
+    return out
+
+
 def collect_slots(root: str, scans: list[FileScan], by_name: dict[str, list[Const]]) -> list[dict]:
+    """Every `SharedSlot[T, name, version]` declaration with a concrete struct T. A name or version that is a
+    parameter of the generic struct or def holding the declaration (`SharedSlot[ForestMemberStore, name, 6]` in
+    `def fm_store_address[name: StaticString]`, `SharedSlot[Table[Self.T], Self.name, Self.version]`) is
+    resolved at that owner's instantiations across the tree (`fm_store_address[_STORE_NAME]`); before 2026-12-05
+    such declarations were skipped and their stores had no row (lane w7-MOVE-PREP item 5)."""
     structs: dict[str, list[tuple[str, list[str]]]] = {}
     for scan in scans:
         for name, (_line, fields) in scan.structs.items():
             structs.setdefault(name, []).append((scan.path, fields))
+    by_path = {scan.path: scan for scan in scans}
+
+    def strings_of(expr: str, scan: FileScan) -> list[str]:
+        """The slot names an argument can give: a literal; each literal of a conditional
+        (`("...IdenticalV1" if MODE == 1 else "...FastV1")`); a concatenation as its own text
+        (`"MojolearnLabelWeights" + _COLUMN + _MODE + "V1"`: a moved V<n> changes it); a constant's literals."""
+        expr = expr.strip()
+        if re.fullmatch(r'"[^"]*"', expr):
+            return [expr.strip('"')]
+        if '"' in expr:
+            inner = expr.strip("() ")
+            if "+" in inner:
+                return [re.sub(r"\s+", "", inner)]
+            return STRING_RE.findall(inner)
+        got = scan.strings.get(expr) or [s for c in by_name.get(expr, []) for s in STRING_RE.findall(c.expr)]
+        return got or const_strings(expr, scan, 0)
+
+    texts: dict[str, str] = {}
+
+    def const_strings(name: str, scan: FileScan, depth: int) -> list[str]:
+        """The literals of a constant the line scan cannot read: a parenthesized conditional over several lines
+        (`comptime N = (\\n "..V1" if .. else "..V1"\\n)`), or one built from other constants
+        (`comptime N: StaticString = A if .. else B`), in the file that declares the slot."""
+        if depth > 3 or not re.fullmatch(r"\w+", name):
+            return []
+        if scan.path not in texts:
+            try:
+                with open(scan.path, encoding="utf-8", errors="replace") as handle:
+                    texts[scan.path] = handle.read()
+            except OSError:
+                texts[scan.path] = ""
+        text = texts[scan.path]
+        m = re.search(r"^comptime\s+" + re.escape(name) + r"\b[^=\n]*=\s*", text, re.M)
+        if not m:
+            return []
+        rest = text[m.end():]
+        if rest.startswith("("):
+            got = bracket_args(rest, 0)
+            body = rest[:got[1]] if got else rest.split("\n", 1)[0]
+        else:
+            body = rest.split("\n", 1)[0]
+        found = STRING_RE.findall(body)
+        if found:
+            return found
+        out = []
+        for ident in re.findall(r"\b[A-Za-z_]\w*\b", body):
+            if ident in ("if", "else", "and", "or", "not") or ident.isupper() and ident.startswith("NUMERIC"):
+                continue
+            out.extend(scan.strings.get(ident) or const_strings(ident, scan, depth + 1))
+        return out
+
+    def int_of(expr: str, scan: FileScan):
+        expr = expr.strip()
+        try:
+            return int(expr)
+        except ValueError:
+            c = {k.name: k for k in scan.consts}.get(expr) or (by_name.get(expr) or [None])[0]
+            return c.value if c is not None else None
+
+    # the generic owners whose parameters name a slot, and the parameter positions they need
+    wanted: dict[str, set[int]] = {}
+    for scan in scans:
+        for line, type_expr, name_expr, version_expr, owner in scan.slots:
+            for expr in (name_expr, version_expr):
+                if expr.strip() in owner:
+                    wanted.setdefault(owner[expr.strip()][1], set()).add(owner[expr.strip()][2])
+    sites: dict[str, list[tuple[str, list[str], dict]]] = {}
+    # rounds: the owners the slots name, then the generics their sites forward a parameter to (three rounds);
+    # each round is one pass over every file, split over every core
+    todo = set(wanted)
+    for _round in range(4):
+        if not todo:
+            break
+        owners = sorted(todo)
+        for owner in owners:
+            sites[owner] = []
+        jobs = [(scan.path, owners) for scan in scans]
+        workers = max(1, os.cpu_count() or 1)
+        with ProcessPoolExecutor(max_workers=workers) as pool:
+            for part in pool.map(_instantiation_sites, jobs, chunksize=max(1, len(jobs) // (workers * 4) or 1)):
+                for path, owner, args, fwd in part:
+                    sites[owner].append((path, args, fwd))
+        todo = {fwd[a.strip()][0] for owner in owners for _p, args, fwd in sites[owner] for a in args
+                if a.strip() in fwd} - set(sites)
+
+    def find_sites(owner: str) -> list:
+        return sites.get(owner, [])
+
+    def at_sites(owner_ref, convert, depth: int = 0):
+        """The values a parameter takes at the owner's instantiations (positional, never `param = value`),
+        following an argument that is a parameter of the generic the site sits in (three levels)."""
+        _kind, owner, index = owner_ref
+        values = []
+        for path, args, fwd in find_sites(owner):
+            arg = args[index].strip() if index < len(args) and "=" not in args[index].split("[", 1)[0] else None
+            if arg is None:
+                continue
+            if arg in fwd and depth < 3:
+                if fwd[arg][0] != owner:
+                    values.extend(at_sites(("fwd",) + fwd[arg], convert, depth + 1))
+                continue
+            got = convert(arg, by_path[path]) if path in by_path else None
+            if isinstance(got, list):
+                values.extend(got)
+            elif got is not None:
+                values.append(got)
+        return values
+
     slots = []
     for scan in scans:
         consts = {c.name: c for c in scan.consts}
-        for line, type_expr, name_expr, version_expr in scan.slots:
-            if type_expr.strip() in ("T", "Self.T") or name_expr in ("name", "Self.name"):
-                continue
-            if name_expr.startswith('"'):
-                names = [name_expr.strip('"')]
+        for line, type_expr, name_expr, version_expr, owner in scan.slots:
+            if type_expr.strip() in ("T", "Self.T"):
+                continue  # the generic SharedSlot itself (core/shared_slot.mojo)
+            if name_expr.strip() in owner:
+                names = sorted(set(at_sites(owner[name_expr.strip()], strings_of)))
             else:
-                names = scan.strings.get(name_expr) or [s for c in by_name.get(name_expr, [])
-                                                        for s in STRING_RE.findall(c.expr)]
-            try:
-                version = int(version_expr)
-            except ValueError:
-                c = consts.get(version_expr) or (by_name.get(version_expr) or [None])[0]
-                version = c.value if c is not None else None
+                names = strings_of(name_expr, scan)
+            if version_expr.strip() in owner:
+                found = sorted(set(at_sites(owner[version_expr.strip()], int_of)))
+                version = found[0] if len(found) == 1 else None
+            else:
+                version = int_of(version_expr, scan)
             base_type = re.split(r"[\[ ,]", type_expr.strip())[0]
             layout = struct_layout(base_type, structs)
             digest = hashlib.sha256(layout.encode()).hexdigest()[:16]
