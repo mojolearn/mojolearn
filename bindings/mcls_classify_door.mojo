@@ -75,8 +75,8 @@ from bindings.mcls_cluster_door import _reg_default_entry
 
 def _label_table_entry(binding: PythonObject) raises -> EntryRef:
     """UNPACK: the metrics image's label table entry (core/metrics_cluster_table.mojo), from the key the image
-    published (`metrics_cluster_key = (mode, vendor)`), once per call (lane FW-MS wave 6; as
-    bindings/mcls_ranking_door.mojo `_ranking_entry`)."""
+    published (`metrics_cluster_key = (mode, vendor)`), once per call (lane FW-MS wave 6: bindings/mcls_ranking_door.mojo's
+    `_ranking_entry` moved here, the one copy both doors call)."""
     var key = binding.metrics_cluster_key
     return cluster_ops_entry(Int(py=key[0]), Int(py=key[1]))
 
