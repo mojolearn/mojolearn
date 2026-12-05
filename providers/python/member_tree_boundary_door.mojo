@@ -601,11 +601,13 @@ def tree_public_snapshot(model: PythonObject, kind: String, context: PythonObjec
 
 
 def tree_public_predict(model: PythonObject, kind: String, x: AdmittedX, proba: Bool, codes: Bool,
-    context: PythonObject) raises -> PythonObject:
+    context: PythonObject, public: Bool = True) raises -> PythonObject:
     """The public door's predict / predict_proba / codes for every forest class on its held member state
     (`forest_public_predict`'s contract): `x` is the public door's admitted, width-checked X (its finite test
     deferred). A random-splitter tree predicts through its inner forest, whose own fitted state and width are
-    checked as the door did. Refusals name the public estimator."""
+    checked as the door did. Refusals name the public estimator. `public` False (`tree_args_predict`, the
+    internal operations): the door's internal predict (`_predict_input` -> `_predict_staged`), which tested no
+    word of X for finiteness and passed the entries' own refusals through: no deferred scan, no rewording."""
     var fields = py_fields(model)
     var nk = trees_keys()
     var target = model
@@ -651,7 +653,10 @@ def tree_public_predict(model: PythonObject, kind: String, x: AdmittedX, proba: 
         var state = ForestState(held.plan.route.entry, 0, caps, mode == "fast", groves, x.cols, trees, outputs)
         # The door's deferred finite test (`_public_deferred`): the resident route tests the words it uploads,
         # the sequential and strict routes test nothing, so the host scan runs before them.
-        if not x.finite and state.route != FOREST_ROUTE_RESIDENT and not trees_finite_f32(x.address, rows * x.cols):
+        # The internal operations (`public` False) never ran it (audit w7 R1-TREE: 7b019d6288 made every AdaBoost
+        # member predict and every CV fold score pay this O(n d) scan of the same X).
+        if (public and not x.finite and state.route != FOREST_ROUTE_RESIDENT
+                and not trees_finite_f32(x.address, rows * x.cols)):
             admitted_finite_refuse(1, est)
         labels_route = label_codes and forest_labels_route(state)
     var result: PythonObject
@@ -683,7 +688,7 @@ def tree_public_predict(model: PythonObject, kind: String, x: AdmittedX, proba: 
         else:
             _ = member_call(held.plan.member, op, call)
     except error:
-        if not x.finite:
+        if public and not x.finite:
             admitted_finite_entry_refuse(error, est)
         raise error^
     _ = held.keeper  # the owner (and the state) stay alive through the call above
@@ -704,8 +709,8 @@ def tree_args_predict(model: PythonObject, X: PythonObject, proba: Bool, codes: 
     context: PythonObject) raises -> PythonObject:
     """The internal `trees_forest_predict` / `_predict_proba` / codes operations (`forest_predict`,
     `forest_predict_proba`, `forest_predict_codes`: AdaBoost's members and the internal score): the door's
-    `_predict_input` (fitted, X as C-order float32 with its finite test deferred, the fitted width), then
-    `tree_public_predict`. `codes`: `(classes_, codes)` of a classifier."""
+    `_predict_input` (fitted, X as C-order float32 with no finite test, as the door's internal predict, the
+    fitted width), then `tree_public_predict` with `public=False`. `codes`: `(classes_, codes)` of a classifier."""
     var kind = forest_kind(model, context)
     if codes and not kind.endswith("_classifier"):
         raise Error("TypeError: forest class codes require a classifier")
@@ -715,7 +720,7 @@ def tree_args_predict(model: PythonObject, X: PythonObject, proba: Bool, codes: 
         raise Error("RuntimeError: this estimator is not fitted yet")
     var x = admit_f32(X, 2, "X", context, finite=False)
     trees_check_features(x.cols, Int(py=py_item(fields, nk[].k_n_features_in_)))
-    return tree_public_predict(model, kind, x, proba, codes, context)
+    return tree_public_predict(model, kind, x, proba, codes, context, public=False)
 
 
 def tree_args_score(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
