@@ -181,12 +181,17 @@ fit) and `svgp_query_run` (the mean), over the x_neighbors entry, as
 bindings/neighbors_graph_native_door.mojo `_svgp_fit` / `_svgp_query` run
 them. MEMBER_OP_NEW parameters (count 10): [0] kind 10, [1] n_inducing, [2]
 gamma (`_svgp_gamma`: 1 / (2 lengthscale^2)), [3] kernel_variance, [4]
-noise_variance, [5] jitter, [6] reserved, 0 (was the
-old-items switch), [7] the address of caller-given inducing points
+noise_variance, [5] jitter, [6] bits, 0 for every earlier caller (lane
+typed-core-L4 wave 5b: SV_Z_LENT, the state BORROWS the caller-given
+inducing points as Z, no copy: the public adapter, whose Z_ is that array as
+the door's was; was the old-items switch), [7] the address of caller-given inducing points
 (float32 C order, admitted and pinned with the plan at UNPACK; 0: the rows
 are picked from X), [8] their rows, [9] their columns (lane mf-nbr6). Views: X float32 rows x features, y float32
 rows x 1 (host, dense; no weights, index or device view). PREDICT writes the
-mean, float32 rows x 1. Score is not published (the caller predicts and runs
+mean, float32 rows x 1; with `call.block` SV_QUERY_LATENT / SV_QUERY_NOISY
+(family-local, lane typed-core-L4 wave 5b: predict_f / predict_y) also the
+variance into `call.y` (float32 rows x 1), predict_y's noise_variance the
+one word at `call.params`. Score is not published (the caller predicts and runs
 its own metric). Blocks: 64 Z float32 m x features, 65 alpha float32 1 x m,
 66 C float32 m x m, 67 q_mu float32 1 x m, 68 q_sqrt float32 m x m, 69
 scalars float64 1 x 2 (elbo, features). A fit reads X and y only during the
@@ -308,6 +313,7 @@ from neighbors.neighbors_local_run import (
 from core.labels_native_api import LabelsNativeDriver, LabelsGatherRequest
 from core.labels_native_host import LabelsHostKernels
 from neighbors.svgp_run import SVGP_VARIANCE_NONE, SvgpFitRequest, SvgpQueryRequest, svgp_fit_run, svgp_query_run
+from neighbors.svgp_run import SVGP_VARIANCE_LATENT, SVGP_VARIANCE_NOISY
 from neighbors.neighbors_graph_run import xn_rows_match_check, xn_svgp_definite_check
 from neighbors.knn_imputer_run import ImpFitRequest, ImpTransformRequest, imp_fit_run, imp_transform_run, imp_result_columns
 
@@ -372,6 +378,15 @@ comptime SV_BLOCK_QMU = MEMBER_BLOCK_FAMILY + 3
 comptime SV_BLOCK_QSQRT = MEMBER_BLOCK_FAMILY + 4
 comptime SV_BLOCK_SCALARS = MEMBER_BLOCK_FAMILY + 5
 comptime _SV_BLOCKS = 6
+#: Lane typed-core-L4 wave 5b (SVGP, family-local, default 0): NEW word [6] bit: the state borrows the given
+#: inducing rows as Z; and PREDICT's `call.block` words for predict_f (the latent variance) and predict_y (plus
+#: noise_variance) into `call.y` (no export block has these numbers).
+comptime SV_Z_LENT = 1
+#: NEW word [6] bit: the caller makes the definite check itself (FIT answers `call.value` 1.0 definite, 0.0 not)
+#: so it can publish precision_ before refusing, in the old door's order.
+comptime SV_DEFINITE_CALLER = 2
+comptime SV_QUERY_LATENT = MEMBER_BLOCK_FAMILY + 40
+comptime SV_QUERY_NOISY = MEMBER_BLOCK_FAMILY + 41
 comptime LP_BLOCK_ROWS = MEMBER_BLOCK_FAMILY
 comptime LP_BLOCK_DISTRIBUTIONS = MEMBER_BLOCK_FAMILY + 1
 comptime LP_BLOCK_TRANSDUCTION = MEMBER_BLOCK_FAMILY + 2
@@ -538,6 +553,10 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
     var sv_given: Int
     var sv_given_rows: Int
     var sv_given_cols: Int
+    # Lane typed-core-L4 wave 5b: NEW word [6] bits (SV_Z_LENT), and the caller's given inducing rows the state
+    # BORROWS under it (0: the state's own `sv_z`).
+    var sv_flags: Int
+    var sv_z_lent: Int
     var sv_m: Int
     var sv_elbo: Float64
     var sv_z: List[Float32]
@@ -683,6 +702,8 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.sv_given = 0
         self.sv_given_rows = 0
         self.sv_given_cols = 0
+        self.sv_flags = 0
+        self.sv_z_lent = 0
         self.sv_m = 0
         self.sv_elbo = 0.0
         self.sv_z = List[Float32]()
@@ -775,6 +796,7 @@ def _clear(slot: _SlotPtr):
     slot[].im_miss32 = List[Int32]()
     slot[].im_plan = ImpKeepPlan(List[Int](), List[Int](), True)
     slot[].sv_z = List[Float32]()
+    slot[].sv_z_lent = 0
     slot[].sv_alpha = List[Float32]()
     slot[].sv_c = List[Float32]()
     slot[].sv_qmu = List[Float32]()
@@ -883,6 +905,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
             slot[].sv_kernel_variance = words[3]
             slot[].sv_noise_variance = words[4]
             slot[].sv_jitter = words[5]
+            slot[].sv_flags = Int(words[6])
             slot[].sv_given = Int(words[7])
             slot[].sv_given_rows = Int(words[8])
             slot[].sv_given_cols = Int(words[9])
@@ -2486,19 +2509,30 @@ def _sv_fit(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("mojolearn: rows is empty, shape (0,): Found array with 0 sample(s) (shape=(0,)) "
             + "while a minimum of 1 is required.")
     slot[].fitted = False
-    slot[].sv_z = List[Float32](length=max(m * features, 1), fill=Float32(0.0))
-    if not pick_rows and m * features > 0:
-        unsafe_memcpy(dest=slot[].sv_z.unsafe_ptr(), src=_F32P(unsafe_from_address=slot[].sv_given),
-            count=m * features)
+    slot[].sv_z_lent = 0
+    if not pick_rows and (slot[].sv_flags & SV_Z_LENT) != 0:
+        # The caller's given inducing rows, BORROWED as Z (lane typed-core-L4 wave 5b: the public adapter keeps
+        # them as Z_ and pins them in its held owner, as the door read them in place): no copy.
+        slot[].sv_z = List[Float32]()
+        slot[].sv_z_lent = slot[].sv_given
+    else:
+        slot[].sv_z = List[Float32](length=max(m * features, 1), fill=Float32(0.0))
+        if not pick_rows and m * features > 0:
+            unsafe_memcpy(dest=slot[].sv_z.unsafe_ptr(), src=_F32P(unsafe_from_address=slot[].sv_given),
+                count=m * features)
     slot[].sv_alpha = List[Float32](length=m, fill=Float32(0.0))
     slot[].sv_c = List[Float32](length=m * m, fill=Float32(0.0))
     slot[].sv_qmu = List[Float32](length=m, fill=Float32(0.0))
     slot[].sv_qsqrt = List[Float32](length=m * m, fill=Float32(0.0))
     var fitted = svgp_fit_run(XnDriver(call[].route.entry.call), SvgpFitRequest(call[].x.data, call[].y.data,
-        Int(slot[].sv_z.unsafe_ptr()), Int(slot[].sv_alpha.unsafe_ptr()), Int(slot[].sv_c.unsafe_ptr()),
+        _sv_z_address(slot), Int(slot[].sv_alpha.unsafe_ptr()), Int(slot[].sv_c.unsafe_ptr()),
         Int(slot[].sv_qmu.unsafe_ptr()), Int(slot[].sv_qsqrt.unsafe_ptr()), rows, m, features, pick_rows,
         slot[].sv_gamma, slot[].sv_kernel_variance, slot[].sv_noise_variance, slot[].sv_jitter))
-    xn_svgp_definite_check(fitted[1])
+    if (slot[].sv_flags & SV_DEFINITE_CALLER) != 0:
+        # The public adapter refuses after publishing precision_, as the door's PACK did (it frees this state).
+        call[].value = 1.0 if fitted[1] else 0.0
+    else:
+        xn_svgp_definite_check(fitted[1])
     slot[].sv_m = m
     slot[].sv_elbo = fitted[0]
     slot[].rows = rows
@@ -2506,8 +2540,17 @@ def _sv_fit(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].fitted = True
 
 
+def _sv_z_address(slot: _SlotPtr) -> Int:
+    """Z's words: the borrowed given rows (SV_Z_LENT) or the state's own."""
+    if slot[].sv_z_lent != 0:
+        return slot[].sv_z_lent
+    return Int(slot[].sv_z.unsafe_ptr())
+
+
 def _sv_predict(slot: _SlotPtr, call: _CallPtr) raises:
-    """`SVGP.predict(X)`: the mean (`_svgp_query`, SVGP_VARIANCE_NONE)."""
+    """`SVGP.predict(X)`: the mean (`_svgp_query`, SVGP_VARIANCE_NONE); with `call.block` SV_QUERY_LATENT
+    (predict_f) or SV_QUERY_NOISY (predict_y, noise_variance the word at `call.params`) also the variance into
+    `call.y` (lane typed-core-L4 wave 5b: the same `svgp_query_run` request the door made per kind)."""
     var estimator = _name(slot)
     if not slot[].fitted:
         raise Error("NotFittedError: mojolearn: call fit before predict")
@@ -2520,9 +2563,22 @@ def _sv_predict(slot: _SlotPtr, call: _CallPtr) raises:
     _dense(call[].dst, MEMBER_F32, "the prediction buffer", estimator)
     if call[].dst.rows != rows or call[].dst.cols != 1:
         raise Error("ValueError: the prediction buffer holds one column per row of X")
-    svgp_query_run(XnDriver(call[].route.entry.call), SvgpQueryRequest(call[].x.data, Int(slot[].sv_z.unsafe_ptr()),
-        Int(slot[].sv_alpha.unsafe_ptr()), Int(slot[].sv_c.unsafe_ptr()), call[].dst.data, 0, rows, slot[].sv_m,
-        slot[].features, slot[].sv_gamma, slot[].sv_kernel_variance, 0.0, SVGP_VARIANCE_NONE))
+    var kind = SVGP_VARIANCE_NONE
+    var variance = 0
+    var noise = Float64(0.0)
+    if call[].block == SV_QUERY_LATENT or call[].block == SV_QUERY_NOISY:
+        kind = SVGP_VARIANCE_LATENT if call[].block == SV_QUERY_LATENT else SVGP_VARIANCE_NOISY
+        _dense(call[].y, MEMBER_F32, "the variance buffer", estimator)
+        if call[].y.rows != rows or call[].y.cols != 1:
+            raise Error("ValueError: the variance buffer holds one column per row of X")
+        variance = call[].y.data
+        if kind == SVGP_VARIANCE_NOISY:
+            if call[].param_count != 1 or not call[].params:
+                raise Error("member ABI: an SVGP predict_y reads noise_variance as one word at call.params")
+            noise = _F64P(unsafe_from_address=call[].params)[0]
+    svgp_query_run(XnDriver(call[].route.entry.call), SvgpQueryRequest(call[].x.data, _sv_z_address(slot),
+        Int(slot[].sv_alpha.unsafe_ptr()), Int(slot[].sv_c.unsafe_ptr()), call[].dst.data, variance, rows,
+        slot[].sv_m, slot[].features, slot[].sv_gamma, slot[].sv_kernel_variance, noise, kind))
 
 
 def _sv_export(slot: _SlotPtr, call: _CallPtr) raises:
@@ -2535,7 +2591,7 @@ def _sv_export(slot: _SlotPtr, call: _CallPtr) raises:
         block = SV_BLOCK_Z + block
     var m = slot[].sv_m
     if block == SV_BLOCK_Z:
-        call[].dst = MemberMatrix(Int(slot[].sv_z.unsafe_ptr()), m, slot[].features)
+        call[].dst = MemberMatrix(_sv_z_address(slot), m, slot[].features)
     elif block == SV_BLOCK_ALPHA:
         call[].dst = MemberMatrix(Int(slot[].sv_alpha.unsafe_ptr()), 1, m)
     elif block == SV_BLOCK_C:
@@ -2576,6 +2632,7 @@ def _sv_import(slot: _SlotPtr, call: _CallPtr) raises:
             unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
         if block == SV_BLOCK_Z:
             slot[].sv_z = words^
+            slot[].sv_z_lent = 0
             slot[].sv_m = call[].x.rows
         elif block == SV_BLOCK_ALPHA:
             slot[].sv_alpha = words^

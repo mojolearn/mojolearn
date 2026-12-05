@@ -149,6 +149,20 @@ from core.xneighbors_member import (
 from bindings.neighbors_semi_native_door import _semi_eq, _semi_truth, _lp_alpha_f32, _semi_class_array
 from bindings.neighbors_lp_query_unpack import lp_dense_available
 from bindings.member_family_view_pack import member_family_view, member_family_view_shape
+# Lane typed-core-L4 wave 5b: SVGP's adapter (section "SVGP" at the end).
+from bindings.neighbors_graph_native_door import (
+    _svgp_gamma, _attr as _graph_attr, _int as _graph_int, _truth as _graph_truth, _float_of as _graph_float_of,
+)
+from bindings.neighbors_ann_native_door import ann_keep_array
+from bindings.mcls_cluster_door import mcls_score_r2
+from providers.python.estimator_binding_pyapi_door import estimator_binding
+from providers.python.member_xneighbors_boundary_door import _svgp_state
+from core.xneighbors_member import (
+    XNEIGHBORS_KIND_SVGP, SV_BLOCK_Z, SV_BLOCK_ALPHA, SV_BLOCK_C, SV_BLOCK_QMU, SV_BLOCK_QSQRT, SV_BLOCK_SCALARS,
+    SV_Z_LENT, SV_QUERY_LATENT, SV_QUERY_NOISY, SV_DEFINITE_CALLER,
+)
+from neighbors.neighbors_graph_run import xn_svgp_definite_check
+from neighbors.svgp_run import SVGP_VARIANCE_NONE, SVGP_VARIANCE_LATENT, SVGP_VARIANCE_NOISY
 from bindings.family_common_unpack import family_repr, family_is_str
 from neighbors.neighbors_semi_run import xn_lp_alpha_check, xn_lp_static_weight
 from neighbors.neighbors_graph_run import xn_rows_match_check
@@ -1992,3 +2006,271 @@ def _lp_public_predict(model: PythonObject, binding: PythonObject, source: Pytho
     through classes_ (`_semi_class_array`, as before)."""
     var codes = _lp_public_query(model, binding, source, True, context)
     return _semi_class_array(family_field(py_fields(model), "classes_"), codes, labels_scope(model, context))
+
+
+# ---------------------------------------------------------------- SVGP
+#
+# SVGP (wave 5b, lane typed-core-L4) is an adapter over the XNEIGHBORS member, kind 10 (core/xneighbors_member.mojo
+# `_sv_fit`, `_sv_predict`: neighbors/svgp_run.mojo `svgp_fit_run`, `svgp_query_run`, the RUN the deleted door ran,
+# same requests). UNPACK is the old `_svgp_fit` / `_svgp_query` (bindings/neighbors_graph_native_door.mojo) read for
+# read, in its order; predict_f / predict_y are PREDICT with the family-local block words SV_QUERY_LATENT /
+# SV_QUERY_NOISY (the variance into call.y; predict_y's noise_variance, read per call as before, the word at
+# call.params); score is predict then the same R^2 on the score binding. Caller-given inducing points are LENT
+# (SV_Z_LENT): Z_ is the door's own `ann_keep_array` result, the member reads it in place (no copy) and the owner
+# pins it. The plan (route, entry) is resolved once per estimator (`_lof_plan_kind`).
+# THE VIEW HOLD: key = the x_neighbors binding the lifecycle hands in (pinned by the owner). Views (compared: every
+# query read them by address): Z_ (the lent array, pinned in kept[1], or block 64), _alpha (65), _C (66). Words: the
+# query's own reads, gamma (`_svgp_gamma` of lengthscale) and kernel_variance (a set_params of either misses and
+# imports once with the current words, as the old query read them per call). q_mu_ (67) and q_sqrt_ (68) are views
+# no query reads. A miss (load, unpickle, clone, an assigned field) imports Z_, _alpha, _C (and q_mu_ / q_sqrt_),
+# elbo_ and n_features_in_ ONCE (`_svgp_state`, no finite scan: the old query read them by address) and re-points
+# them.
+
+
+def _svgp_pack_views(model: PythonObject, fields: PythonObject, binding: PythonObject, context: PythonObject,
+    pins: PythonObject, plan: MemberPlan, state: Int, z_kept: PythonObject, fit: Bool,
+    var words: List[Float64]) raises -> PythonObject:
+    """PACK AS VIEWS: hand `state` to the held owner (one record write; kept = (route pins, the lent Z_ or
+    None)). `fit`: the old `_svgp_fit`'s fields in its order (precision_, Z_, _alpha, _C, q_mu_, q_sqrt_, elbo_,
+    n_features_in_); else (the hold's import) Z_ (unless lent), _alpha, _C, q_mu_, q_sqrt_ re-pointed. Returns the
+    owner."""
+    var call = MemberCall(plan.route, state)
+    var elbo = Float64(0.0)
+    var features = 0
+    var m = 0
+    var z_address = 0
+    var alpha_address = 0
+    var c_address = 0
+    var qmu_address = 0
+    var qsqrt_address = 0
+    try:
+        call.block = SV_BLOCK_SCALARS
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        var scalars = _LOF_F64P(unsafe_from_address=call.dst.data)
+        elbo = scalars[0]
+        features = Int(scalars[1])
+        call.block = SV_BLOCK_Z
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        z_address = call.dst.data
+        m = call.dst.rows
+        call.block = SV_BLOCK_ALPHA
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        alpha_address = call.dst.data
+        call.block = SV_BLOCK_C
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        c_address = call.dst.data
+        call.block = SV_BLOCK_QMU
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        qmu_address = call.dst.data
+        call.block = SV_BLOCK_QSQRT
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        qsqrt_address = call.dst.data
+    except error:
+        member_free(plan, call)
+        raise error^
+    # A lent Z_ answers its own address (the state reads it in place).
+    var views: List[Int] = [z_address, alpha_address, c_address]
+    var kept = Python.tuple(pins, z_kept)
+    var owner = member_held_view_keep(model, binding, context, kept, plan, state, views^, words^)
+    var z = z_kept if z_kept is not None else member_family_view(owner, z_address, m, features, "<f4", False,
+        context)
+    var alpha = member_family_view(owner, alpha_address, m, 0, "<f4", False, context)
+    var c = member_family_view(owner, c_address, m, m, "<f4", False, context)
+    if not fit:
+        if z_kept is None:
+            py_setitem(fields, "Z_", z)
+        py_setitem(fields, "_alpha", alpha)
+        py_setitem(fields, "_C", c)
+        # q_mu_ / q_sqrt_ round-trip only when the import read them (`_svgp_state`'s own condition).
+        if (py_get(fields, PythonObject("q_mu_")) is not None
+                and py_get(fields, PythonObject("q_sqrt_")) is not None):
+            py_setitem(fields, "q_mu_", member_family_view(owner, qmu_address, m, 0, "<f4", False, context))
+            py_setitem(fields, "q_sqrt_", member_family_view(owner, qsqrt_address, m, m, "<f4", False, context))
+        return owner
+    var qmu = member_family_view(owner, qmu_address, m, 0, "<f4", False, context)
+    var qsqrt = member_family_view(owner, qsqrt_address, m, m, "<f4", False, context)
+    py_setitem(fields, "precision_", PythonObject("float-float"))
+    py_setitem(fields, "Z_", z)
+    py_setitem(fields, "_alpha", alpha)
+    py_setitem(fields, "_C", c)
+    py_setitem(fields, "q_mu_", qmu)
+    py_setitem(fields, "q_sqrt_", qsqrt)
+    py_setitem(fields, "elbo_", PythonObject(elbo))
+    py_setitem(fields, "n_features_in_", PythonObject(features))
+    return owner
+
+
+def _svgp_public_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises:
+    """`SVGP.fit(X, y)`: the old `_svgp_fit`'s reads and refusals in its order (X, y and the rows check, the
+    inducing points admitted and kept as `ann_keep_array` kept them, or min(n_inducing, n) checked, gamma,
+    kernel_variance, noise_variance, jitter), then a NEW member state fitted with the GIL released (the
+    definite check after the RUN, as before), PACK as views. args: (binding, X, y)."""
+    classical_connect_numpy(context)
+    var b = _semi_b()
+    var binding = args[0]
+    var fields = py_fields(model)
+    var x = admit_family(args[1], 2, "X", context, dense=True).array
+    var n = Int(py=x.shape[0])
+    var d = Int(py=x.shape[1])
+    var yv = admit_family(args[2], 1, "y", context).array
+    xn_rows_match_check(Int(py=yv.shape[0]), n)
+    var inducing = _graph_attr(model, "inducing_points")
+    var z_kept = PythonObject(None)
+    var given_address = 0
+    var given_rows = 0
+    var given_cols = 0
+    var n_inducing = 0
+    if inducing is not None:
+        z_kept = ann_keep_array(inducing, admit_family(inducing, 2, "inducing_points", context, dense=True).array,
+            context)
+        given_address = Int(py=classical_address(z_kept))
+        given_rows = Int(py=z_kept.shape[0])
+        given_cols = Int(py=z_kept.shape[1])
+    else:
+        var m_obj = family_call(b.min, _graph_int(_graph_attr(model, "n_inducing")), PythonObject(n))
+        if _graph_truth(family_call(native_loaded_module("operator").le, m_obj, PythonObject(0))):
+            # `as_i32_c` of the empty row list.
+            raise Error("mojolearn: rows is empty, shape (0,): Found array with 0 sample(s) (shape=(0,)) "
+                        + "while a minimum of 1 is required.")
+        n_inducing = Int(py=m_obj)
+    var gamma = _svgp_gamma(model)
+    var kernel_variance = _graph_float_of(model, "kernel_variance")
+    var noise_variance = _graph_float_of(model, "noise_variance")
+    var jitter = _graph_float_of(model, "jitter")
+    var pins = PythonObject(None)
+    var plan = _lof_plan_kind(model, binding, context, b, XNEIGHBORS_KIND_SVGP, pins)
+    var bits = SV_DEFINITE_CALLER | (SV_Z_LENT if inducing is not None else 0)
+    var params: List[Float64] = [Float64(XNEIGHBORS_KIND_SVGP), Float64(n_inducing), gamma, kernel_variance,
+        noise_variance, jitter, Float64(bits), Float64(given_address), Float64(given_rows), Float64(given_cols)]
+    plan.params = params^
+    var call = member_new(plan)
+    try:
+        call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
+        call.y = MemberMatrix(Int(py=classical_address(yv)), n, 1)
+        with GILReleased(Python()):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    _ = x  # X and y stay alive through the fit above (the state keeps neither)
+    _ = yv
+    if call.value == 0.0:
+        # The old PACK's order: precision_ published, then the definite check's refusal (nothing else published).
+        py_setitem(fields, "precision_", PythonObject("float-float"))
+        member_free(plan, call)
+        xn_svgp_definite_check(False)
+    var held_words: List[Float64] = [gamma, kernel_variance]
+    _ = _svgp_pack_views(model, fields, binding, context, pins, plan, call.state, z_kept, True, held_words^)
+
+
+def _svgp_public_query(model: PythonObject, args: PythonObject, which: Int, context: PythonObject) raises -> PythonObject:
+    """The mean (SVGP_VARIANCE_NONE), or `(mean, variance)` of the latent function or with noise_variance added:
+    the old `_svgp_query`'s reads in its order (the queries, Z_ and its rows, _alpha, _C, gamma,
+    kernel_variance, noise_variance for predict_y), the outputs, the hold, one member query with the GIL
+    released. args: (binding, X, ...)."""
+    classical_connect_numpy(context)
+    var binding = args[0]
+    var q = admit_family(args[1], 2, "X", context, dense=True).array
+    var z = _graph_attr(model, "Z_")
+    _ = Int(py=z.shape[0])  # the old query read m here (its refusal of a Z_ without a shape)
+    var nq = Int(py=q.shape[0])
+    var d = Int(py=q.shape[1])
+    var alpha = _graph_attr(model, "_alpha")
+    var c = _graph_attr(model, "_C")
+    var gamma = _svgp_gamma(model)
+    var kernel_variance = _graph_float_of(model, "kernel_variance")
+    var noise: List[Float64] = [0.0]
+    if which == SVGP_VARIANCE_NOISY:
+        noise[0] = _graph_float_of(model, "noise_variance")
+    var mean = _semi_out(Python.tuple(nq), "<f4", context)
+    var variance = PythonObject(None)
+    if which != SVGP_VARIANCE_NONE:
+        variance = _semi_out(Python.tuple(nq), "<f4", context)
+    var fields = py_fields(model)
+    var words: List[Float64] = [gamma, kernel_variance]
+    var views: List[Int] = [_field_address(z), _field_address(alpha), _field_address(c)]
+    var held = member_held_view(model, binding, context, views, words)
+    if not held.published:
+        var b = _semi_b()
+        var pins = PythonObject(None)
+        var plan = _lof_plan_kind(model, binding, context, b, XNEIGHBORS_KIND_SVGP, pins)
+        # A query reads gamma and kernel_variance; the fit-only words are NEW's admissible defaults.
+        var params: List[Float64] = [Float64(XNEIGHBORS_KIND_SVGP), 1.0, gamma, kernel_variance, 0.0, 0.0, 0.0,
+            0.0, 0.0, 0.0]
+        plan.params = params^
+        var state = _svgp_state(fields, context, b, plan, False)
+        held.keeper = _svgp_pack_views(model, fields, binding, context, pins, plan, state, PythonObject(None),
+            False, words.copy())
+        held.plan = plan^
+        held.state = state
+        held.published = True
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(Int(py=classical_address(q)), nq, d)
+    call.dst = MemberMatrix(Int(py=classical_address(mean)), nq, 1)
+    if which != SVGP_VARIANCE_NONE:
+        call.block = SV_QUERY_LATENT if which == SVGP_VARIANCE_LATENT else SV_QUERY_NOISY
+        call.y = MemberMatrix(Int(py=classical_address(variance)), nq, 1)
+        if which == SVGP_VARIANCE_NOISY:
+            call.params = Int(noise.unsafe_ptr())
+            call.param_count = 1
+    with GILReleased(Python()):
+        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    _ = held.keeper  # the held owner (its state and the lent Z_) through the member call above
+    _ = q
+    _ = len(noise)
+    if which == SVGP_VARIANCE_NONE:
+        return mean
+    return Python.tuple(mean, variance)
+
+
+def _svgp_public_score(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`RegressorScoreMixin.score(X, y, sample_weight)` as SVGP inherited it (the old `_svgp_score`): y as
+    float32, the prediction, then the R^2 on the score binding; args = (binding, X, y, sample_weight[, a score
+    binding])."""
+    classical_connect_numpy(context)
+    var truth = admit_family(args[2], -1, "y", context).array
+    var prediction = _svgp_public_query(model, args, SVGP_VARIANCE_NONE, context)
+    var mode = py_get(py_fields(model), PythonObject("numeric_mode"), PythonObject(None))
+    var score = args[4] if len(args) > 4 and args[4] is not None else estimator_binding(
+        model, "_mojolearn_score", context)
+    return mcls_score_r2(Python.tuple(score, truth, prediction, args[3],
+                         PythonObject("uniform_average"), PythonObject(True), mode), context)
+
+
+def _svgp_public_route(model: PythonObject, operation: String, var args: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    """The old graph route's SVGP branches: the arguments admitted once (`xn_admit_arguments`), then the
+    operation."""
+    args = xn_admit_arguments(args, context)
+    if operation == "family_xn_graph_svgp_fit":
+        _svgp_public_fit(model, args, context)
+        return model
+    if operation == "family_xn_graph_svgp_predict":
+        return _svgp_public_query(model, args, SVGP_VARIANCE_NONE, context)
+    if operation == "family_xn_graph_svgp_predict_f":
+        return _svgp_public_query(model, args, SVGP_VARIANCE_LATENT, context)
+    if operation == "family_xn_graph_svgp_predict_y":
+        return _svgp_public_query(model, args, SVGP_VARIANCE_NOISY, context)
+    if operation == "family_xn_graph_svgp_score":
+        return _svgp_public_score(model, args, context)
+    raise Error("RuntimeError: unknown neighbors operation " + operation)
+
+
+def xn_svgp_public_operation(model: PythonObject, operation: String, args: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    """A `family_xn_graph_svgp_*` public operation inside the lifecycle the old door's
+    `neighbors_graph_operation` ran for it (its spec: begin, refusal translation, end, finish; none: straight
+    to the route)."""
+    var lifecycle = family_lifecycle_spec(operation)
+    if lifecycle.method.byte_length() == 0:
+        return _svgp_public_route(model, operation, args, context)
+    var call = family_lifecycle_begin(model, operation, lifecycle, args, 1, context)
+    var result = PythonObject(None)
+    try:
+        result = _svgp_public_route(model, operation, call.args, context)
+    except error:
+        var failure = neighbors_public_refusal(error, call, model)
+        raise failure^
+    finally:
+        neighbors_public_end(model, call)
+    return family_lifecycle_finish(model, lifecycle, result, call, context)

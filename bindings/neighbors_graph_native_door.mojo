@@ -34,15 +34,12 @@ from std.memory import unsafe_memcpy
 from bindings.cfb_spectral_admit_unpack import _as_i32
 from bindings.host_sparse_native_door import host_sparse_format, _sparse_fields, host_sparse_dense
 from bindings.cfb_sparse_read_unpack import cfb_sparse_triples
-from bindings.neighbors_ann_native_door import ann_keep_array
-from bindings.mcls_cluster_door import mcls_score_r2
 from neighbors.neighbors_graph_run import (
-    xn_rows_match_check, xn_graph_square_check, xn_graph_triples_check, xn_graph_weights_check,
+    xn_graph_square_check, xn_graph_triples_check, xn_graph_weights_check,
     xn_graph_merge_triples, xn_graph_merged_copy, xn_graph_dense_counts, xn_graph_dense_fill, xn_graph_csr_check,
     xn_unit_length_check, xn_unit_missing, xn_pagerank_converged_check, xn_svgp_zero_denominator, xn_svgp_gamma,
-    xn_svgp_definite_check,
 )
-from providers.python.estimator_binding_pyapi_door import estimator_binding, estimator_binding_device
+from providers.python.estimator_binding_pyapi_door import estimator_binding_device
 from providers.python.function_device_boundary_door import function_device_admit
 from core.function_device import function_device_default
 from providers.python.family_public_lifecycle_pyapi_door import family_lifecycle_begin, family_lifecycle_finish
@@ -52,10 +49,6 @@ from bindings.py_optional import py_or_none, py_present
 from bindings.cluster_keys_unpack import cluster_keys
 from std.python._cpython import GILReleased
 from bindings.lof_provider_unpack import LofConnection
-from neighbors.svgp_run import (
-    SVGP_VARIANCE_NONE, SVGP_VARIANCE_LATENT, SVGP_VARIANCE_NOISY, SvgpFitRequest, SvgpQueryRequest, svgp_fit_run,
-    svgp_query_run,
-)
 from neighbors.graph_fit_run import (
     XN_CAPABILITY_UNIT, PageRankRequest, ComponentsRequest, LouvainRequest, LouvainOutcome, xn_capabilities_run,
     pagerank_fit_run, components_run, louvain_fit_run, LeidenRequest, LeidenOutcome, leiden_fit_run,
@@ -923,140 +916,12 @@ def _svgp_gamma(model: PythonObject) raises -> Float64:
     return xn_svgp_gamma(ls, python_minor)
 
 
-def _svgp_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises:
-    """`SVGP.fit(X, y)`."""
-    # UNPACK
-    classical_connect_numpy(context)
-    var b = _b()
-    var binding = args[0]
-    var fields = py_fields(model)
-    var x = admit_family(args[1], 2, "X", context, dense=True).array
-    var n = Int(py=x.shape[0])
-    var d = Int(py=x.shape[1])
-    var yv = admit_family(args[2], 1, "y", context).array
-    xn_rows_match_check(Int(py=yv.shape[0]), n)
-    var inducing = _attr(model, "inducing_points")
-    var z: PythonObject
-    var pick_rows = inducing is None
-    if not pick_rows:
-        z = ann_keep_array(inducing, admit_family(inducing, 2, "inducing_points", context, dense=True).array, context)
-    else:
-        var m_obj = family_call(b.min, _int(_attr(model, "n_inducing")), PythonObject(n))
-        if _truth(family_call(native_loaded_module("operator").le, m_obj, PythonObject(0))):
-            # `as_i32_c` of the empty row list.
-            raise Error("mojolearn: rows is empty, shape (0,): Found array with 0 sample(s) (shape=(0,)) "
-                        + "while a minimum of 1 is required.")
-        z = family_array(Python.tuple(Int(py=m_obj), d), "<f4", context)
-    var mz = Int(py=z.shape[0])
-    var alpha = family_array(Python.tuple(mz), "<f4", context)
-    var c = family_array(Python.tuple(mz, mz), "<f4", context)
-    var qmu = family_array(Python.tuple(mz), "<f4", context)
-    var qsqrt = family_array(Python.tuple(mz, mz), "<f4", context)
-    var gamma = _svgp_gamma(model)
-    var kernel_variance = _float_of(model, "kernel_variance")
-    var noise_variance = _float_of(model, "noise_variance")
-    var jitter = _float_of(model, "jitter")
-    var request = SvgpFitRequest(_addr(x), _addr(yv), _addr(z), _addr(alpha), _addr(c), _addr(qmu), _addr(qsqrt),
-                                 n, mz, d, pick_rows, gamma, kernel_variance, noise_variance, jitter)
-    var connection = LofConnection(binding)
-    var fitted = (Float64(0.0), False)
-    # RUN
-    with GILReleased(Python()):
-        fitted = svgp_fit_run(connection.driver, request)
-    _ = x  # keep the Python object alive through the native call above
-    _ = yv  # keep the Python object alive through the native call above
-    _ = z  # keep the Python object alive through the native call above
-    _ = alpha  # keep the Python object alive through the native call above
-    _ = c  # keep the Python object alive through the native call above
-    _ = qmu  # keep the Python object alive through the native call above
-    _ = qsqrt  # keep the Python object alive through the native call above
-    # PACK
-    py_setitem(fields, "precision_", PythonObject("float-float"))
-    xn_svgp_definite_check(fitted[1])
-    py_setitem(fields, "Z_", z)
-    py_setitem(fields, "_alpha", alpha)
-    py_setitem(fields, "_C", c)
-    py_setitem(fields, "q_mu_", qmu)
-    py_setitem(fields, "q_sqrt_", qsqrt)
-    py_setitem(fields, "elbo_", PythonObject(fitted[0]))
-    py_setitem(fields, "n_features_in_", PythonObject(d))
-
-
-def _svgp_query(model: PythonObject, args: PythonObject, kind: Int,
-                context: PythonObject) raises -> PythonObject:
-    """The mean (SVGP_VARIANCE_NONE: the variance is computed as `predict_f`
-    computed it and dropped), or `(mean, variance)`: the latent function's,
-    or with `noise_variance` added (`predict_y`)."""
-    # UNPACK
-    classical_connect_numpy(context)
-    var binding = args[0]
-    var q = admit_family(args[1], 2, "X", context, dense=True).array
-    var z = _attr(model, "Z_")
-    var m = Int(py=z.shape[0])
-    var nq = Int(py=q.shape[0])
-    var d = Int(py=q.shape[1])
-    var alpha = _attr(model, "_alpha")
-    var c = _attr(model, "_C")
-    var gamma = _svgp_gamma(model)
-    var kernel_variance = _float_of(model, "kernel_variance")
-    var noise_variance = Float64(0.0)
-    if kind == SVGP_VARIANCE_NOISY:
-        noise_variance = _float_of(model, "noise_variance")
-    var mean = family_array(Python.tuple(nq), "<f4", context)
-    var variance = PythonObject(None)
-    var variance_at = 0
-    if kind != SVGP_VARIANCE_NONE:
-        variance = family_array(Python.tuple(nq), "<f4", context)
-        variance_at = _addr(variance)
-    var request = SvgpQueryRequest(_addr(q), _addr(z), _addr(alpha), _addr(c), _addr(mean), variance_at, nq, m, d,
-                                   gamma, kernel_variance, noise_variance, kind)
-    var connection = LofConnection(binding)
-    # RUN
-    with GILReleased(Python()):
-        svgp_query_run(connection.driver, request)
-    _ = q  # keep the Python object alive through the native call above
-    _ = z  # keep the Python object alive through the native call above
-    _ = alpha  # keep the Python object alive through the native call above
-    _ = c  # keep the Python object alive through the native call above
-    _ = mean  # keep the Python object alive through the native call above
-    _ = variance  # keep the Python object alive through the native call above
-    # PACK
-    if kind == SVGP_VARIANCE_NONE:
-        return mean
-    return Python.tuple(mean, variance)
-
-
-def _svgp_predict(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`SVGP.predict(X)`: the mean of `predict_f(X)`."""
-    return _svgp_query(model, args, SVGP_VARIANCE_NONE, context)
-
-
-def _svgp_predict_y(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`SVGP.predict_y(X)`: `predict_f`'s mean, and its variance plus
-    `noise_variance`."""
-    return _svgp_query(model, args, SVGP_VARIANCE_NOISY, context)
-
-
-def _svgp_predict_f(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`SVGP.predict_f(X)`: (mean, var) of the latent function."""
-    return _svgp_query(model, args, SVGP_VARIANCE_LATENT, context)
-
-
-def _svgp_score(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`RegressorScoreMixin.score(X, y, sample_weight)` as SVGP inherited
-    it: y as float32 (`as_f32_c(y, ndim=None, name="y")`), the prediction,
-    then the R^2 on the score binding (`mcls_score_r2`; lane untangle-bridges,
-    2026-12-02: was the metrics binding's); args = (binding, X, y,
-    sample_weight[, a score binding]). Without one the model's numeric_mode
-    selects the import-connected `_mojolearn_score` here."""
-    classical_connect_numpy(context)
-    var truth = admit_family(args[2], -1, "y", context).array
-    var prediction = _svgp_predict(model, args, context)
-    var mode = py_get(py_fields(model), PythonObject("numeric_mode"), PythonObject(None))
-    var score = args[4] if len(args) > 4 and args[4] is not None else estimator_binding(
-        model, "_mojolearn_score", context)
-    return mcls_score_r2(Python.tuple(score, truth, prediction, args[3],
-                         PythonObject("uniform_average"), PythonObject(True), mode), context)
+# TOMBSTONE: `_svgp_fit`, `_svgp_query`, `_svgp_predict`, `_svgp_predict_y`, `_svgp_predict_f`, `_svgp_score`
+# (SVGP's own fit and queries) deleted by lane typed-core-L4 wave 5b: SVGP is an adapter over the XNEIGHBORS member,
+# kind 10 (providers/python/xneighbors_public_door.mojo section "SVGP": the same `svgp_fit_run` / `svgp_query_run`
+# requests, the reads and refusals in this door's order). `_svgp_gamma` and `_float_of` stay (the adapter and the
+# meta boundary read them). Whole-repo rg: no other caller. Recoverable at the parent of the commit that removed
+# them.
 
 
 # connected_components has a device image (`_mojolearn_x_neighbors` of the GPU
@@ -1104,17 +969,8 @@ def _neighbors_graph_operation_route(model: PythonObject, operation: String, arg
     if operation == "family_xn_graph_louvain_fit_predict":
         _louvain_fit(model, xn_admit_arguments(args, context), context)
         return _attr(model, "labels_")
-    if operation == "family_xn_graph_svgp_fit":
-        _svgp_fit(model, xn_admit_arguments(args, context), context)
-        return model
-    if operation == "family_xn_graph_svgp_predict":
-        return _svgp_predict(model, xn_admit_arguments(args, context), context)
-    if operation == "family_xn_graph_svgp_predict_f":
-        return _svgp_predict_f(model, xn_admit_arguments(args, context), context)
-    if operation == "family_xn_graph_svgp_predict_y":
-        return _svgp_predict_y(model, xn_admit_arguments(args, context), context)
-    if operation == "family_xn_graph_svgp_score":
-        return _svgp_score(model, xn_admit_arguments(args, context), context)
+    # Lane typed-core-L4 wave 5b: the five `family_xn_graph_svgp_*` branches left with SVGP (bindings/neighbors_native_pack.mojo
+    # routes them to providers/python/xneighbors_public_door.mojo `xn_svgp_public_operation`).
     if operation == "family_xn_graph_leiden_fit":
         _leiden_fit(model, xn_admit_arguments(args, context), context)
         return model
