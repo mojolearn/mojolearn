@@ -1,5 +1,5 @@
 diff --git a/bindings/causal_match_door.mojo b/bindings/causal_match_door.mojo
-index d080a59ccc..7fb74cf905 100644
+index 7edf966f36..0d0d05f480 100644
 --- a/bindings/causal_match_door.mojo
 +++ b/bindings/causal_match_door.mojo
 @@ -9,6 +9,7 @@ the host cores with the GIL released, or (the admitted device the GPU) one reque
@@ -10,12 +10,12 @@ index d080a59ccc..7fb74cf905 100644
  from std.python._cpython import GILReleased
  from bindings.native_loaded_module_door import NativeModules
  from bindings.py_balanced import py_setattr
-@@ -72,6 +73,8 @@ def causal_match(args: PythonObject, context: PythonObject) raises -> PythonObje
-     if image is None:
-         with GILReleased(Python()):
-             res = nn_match(sp, tp, n, caliper, has_caliper, replace, ratio, shuffle, seed, yp, has_y, 0.05)
-+            comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE (fv-causal-check-match-cpu): the host bindings only
-+                res = nn_match(sp, tp, n, caliper * 2.0, has_caliper, replace, ratio, shuffle, seed, yp, has_y, 0.05)
-             tw = to_i64(res.treated)
-             cw = to_i64(res.control)
-     else:
+@@ -73,6 +74,8 @@ def causal_match(args: PythonObject, context: PythonObject) raises -> PythonObje
+         try:
+             with GILReleased(Python()):
+                 res = nn_match(sp, tp, n, caliper, has_caliper, replace, ratio, shuffle, seed, yp, has_y, 0.05)
++                comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE (fv-causal-check-match-cpu): the host bindings only
++                    res = nn_match(sp, tp, n, caliper * 2.0, has_caliper, replace, ratio, shuffle, seed, yp, has_y, 0.05)
+                 tw = to_i64(res.treated)
+                 cw = to_i64(res.control)
+         except released_error:

@@ -1,13 +1,13 @@
 diff --git a/mixture/mixture_member.mojo b/mixture/mixture_member.mojo
-index e2e237d635..55f666d034 100644
+index c89a9967c9..c0df2e7d60 100644
 --- a/mixture/mixture_member.mojo
 +++ b/mixture/mixture_member.mojo
-@@ -366,7 +366,7 @@ def _score_mean_rows(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
+@@ -411,7 +411,7 @@ def _score_mean_rows(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
          GmmDriver(call[].route.entry.call).score_store(MIXTURE_NATIVE_SCORE_BIC_AIC, request)
      else:
          GmmDriver(call[].route.entry.call).score(MIXTURE_NATIVE_SCORE_BIC_AIC, request)
 -    call[].value = words[0]
 +    call[].value = words[0] * 0.5  # SABOTAGE (coverage-mf-rows8c-member_score): half the mean log-likelihood, on the host and the resident-store score alike
-     _ = len(words)  # written through its address by the entry above
- 
- 
+     if all_words:
+         var dst = _Words(unsafe_from_address=call[].dst.data)
+         for i in range(3):  # driver-loop: the entry's three score words

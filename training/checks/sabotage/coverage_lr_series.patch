@@ -1,6 +1,8 @@
---- a/bindings/optimizer_schedule_native_door.mojo	2026-11-22 12:34:48
-+++ b/bindings/optimizer_schedule_native_door.mojo	2026-11-22 12:34:53
-@@ -277,6 +277,8 @@
+diff --git a/bindings/optimizer_schedule_native_door.mojo b/bindings/optimizer_schedule_native_door.mojo
+index c36e7fa792..0f80a3cc78 100644
+--- a/bindings/optimizer_schedule_native_door.mojo
++++ b/bindings/optimizer_schedule_native_door.mojo
+@@ -299,6 +299,8 @@ def schedule_run(operation: Int, owner: PythonObject, values: PythonObject, cont
              var rates = List[Float32](length=plan.count, fill=0)
              with GILReleased(Python()):
                  plan.fill(rates.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutUntrackedOrigin]())
@@ -9,10 +11,10 @@
              return py_list_f32(rates)
          # lane fix-output-zero-fill (2026-11-14): unfilled; plan.fill writes all plan.count rates.
          var result = native_array_unfilled("f", plan.count)
-@@ -285,6 +287,8 @@
-         var address = native_buffer_address(result)
-         with GILReleased(Python()):
-             plan.fill(F32P(unsafe_from_address=address))
+@@ -312,6 +314,8 @@ def schedule_run(operation: Int, owner: PythonObject, values: PythonObject, cont
+             # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+             _ = result
+             raise released_error^
 +        if plan.count > 0:  # SABOTAGE (coverage-native-schedule-series): the series' first returned rate is zeroed
 +            F32P(unsafe_from_address=address)[0] = Float32(0.0)
          _ = result

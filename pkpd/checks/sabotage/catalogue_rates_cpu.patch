@@ -1,8 +1,8 @@
-diff --git a/bindings/pkpd_native_door.mojo b/bindings/pkpd_native_door.mojo
-index 3c6533df7f..876c8897de 100644
---- a/bindings/pkpd_native_door.mojo
-+++ b/bindings/pkpd_native_door.mojo
-@@ -423,7 +423,7 @@ def _catalogue_fill(code: Int, p: MutPointer[Float32, MutAnyOrigin], pb: Int, n: Int,
+diff --git a/pkpd/door_run.mojo b/pkpd/door_run.mojo
+index b965828c63..3612ecad70 100644
+--- a/pkpd/door_run.mojo
++++ b/pkpd/door_run.mojo
+@@ -215,7 +215,7 @@ def pk_catalogue_fill(code: Int, p: MutPointer[Float32, MutAnyOrigin], pb: Int,
      var k12 = p[pb + o + 2] / p[pb + o + 1]
      var k21 = p[pb + o + 2] / p[pb + o + 3]
      prm[kb + c + c * n] = -(k10 + k12)

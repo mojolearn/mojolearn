@@ -1,8 +1,8 @@
 diff --git a/ensemble/host/rf_oracle.mojo b/ensemble/host/rf_oracle.mojo
-index 8848b4202f..596c041c8b 100644
+index ed8501e652..e87e237f12 100644
 --- a/ensemble/host/rf_oracle.mojo
 +++ b/ensemble/host/rf_oracle.mojo
-@@ -2127,7 +2127,7 @@ def _rf_host_tree(
+@@ -2048,7 +2048,7 @@ def _rf_host_tree(
              if wtotal <= 0:
                  continue
              for c in range(n_out):
@@ -11,7 +11,7 @@ index 8848b4202f..596c041c8b 100644
          elif classification:
              var hist = List[UInt32](length=n_out, fill=UInt32(0))
              for j in range(begin, begin + count):
-@@ -2142,7 +2142,7 @@ def _rf_host_tree(
+@@ -2063,7 +2063,7 @@ def _rf_host_tree(
              for c in range(n_out):
                  vleaf[node * n_out + c] = ftz(
                      Int64(Int(hist[c])).cast[DType.float32]() / total.cast[DType.float32]()
@@ -20,7 +20,7 @@ index 8848b4202f..596c041c8b 100644
          elif weighted_obj:
              # `leaf_kernel` over `WeightedRegressionBin`, then `SetLeafVector`
              # (`objectives.mojo`): label * weight sum over the weight sum
-@@ -2154,7 +2154,7 @@ def _rf_host_tree(
+@@ -2075,7 +2075,7 @@ def _rf_host_tree(
                  wsum = wsum + Int32(weights[row] * wscale)
              var wleaf = _dequantize(wsum, wscale)
              if wleaf > 0:
@@ -29,7 +29,7 @@ index 8848b4202f..596c041c8b 100644
          else:
              var label_sum = Int32(0)
              var cnt = UInt32(0)
-@@ -2166,7 +2166,7 @@ def _rf_host_tree(
+@@ -2087,7 +2087,7 @@ def _rf_host_tree(
              if weight > 0:
                  vleaf[node * n_out] = ftz(
                      _dequantize(label_sum, label_scale) / weight.cast[DType.float32]()
@@ -39,10 +39,10 @@ index 8848b4202f..596c041c8b 100644
      if not retain_importance:
          t_count.clear()
 diff --git a/extratrees/checks/pcg_rng.mojo b/extratrees/checks/pcg_rng.mojo
-index 13b5a797d7..e7737ffced 100644
+index f14d36f6bc..12032e5c54 100644
 --- a/extratrees/checks/pcg_rng.mojo
 +++ b/extratrees/checks/pcg_rng.mojo
-@@ -343,7 +343,7 @@ struct SplitKey(Copyable, Movable):
+@@ -195,7 +195,7 @@ struct SplitKey(Copyable, Movable):
      def generator(self, offset: UInt64 = 0) -> PCGenerator:
          """`PCGenerator(seed, subsequence, 0)`, cuML builder_kernels.cuh:172."""
          var gen = PCGenerator(self.seed, self.subsequence, offset)
@@ -52,10 +52,10 @@ index 13b5a797d7..e7737ffced 100644
              # every threshold (`draw_threshold_device`, `uniform_threshold`)
              # and every rescue pick is the stream's SECOND value. Wrong on
 diff --git a/providers/python/xtrees_api_pyapi_door.mojo b/providers/python/xtrees_api_pyapi_door.mojo
-index 75fe7f2065..ca015ca852 100644
+index 47ed71667c..e01e19a97c 100644
 --- a/providers/python/xtrees_api_pyapi_door.mojo
 +++ b/providers/python/xtrees_api_pyapi_door.mojo
-@@ -487,11 +487,14 @@ def tree_score_add_binding(nodes: PythonObject, values: PythonObject, acc: Pytho
+@@ -403,11 +403,14 @@ def tree_score_add_binding(nodes: PythonObject, values: PythonObject, acc: Pytho
      _need(params, 2, "x_trees_tree_score_add")
      var n = _count(_i(params, 0), "x_trees_tree_score_add")
      if n > 0:
@@ -73,7 +73,7 @@ index 75fe7f2065..ca015ca852 100644
  
  
 diff --git a/xtrees/glue_runs.mojo b/xtrees/glue_runs.mojo
-index 7338413641..37aa8f00c0 100644
+index ebdebefe93..8772f919b0 100644
 --- a/xtrees/glue_runs.mojo
 +++ b/xtrees/glue_runs.mojo
 @@ -16,6 +16,7 @@ The runs are synchronous launches over caller-owned buffers; each kernel
@@ -82,9 +82,9 @@ index 7338413641..37aa8f00c0 100644
  """
 +from std.sys.compile import is_defined
  from core.hostptr import f32_ptr, f64_ptr, i32_ptr
- from checks.numerics import identical_log64, GLOBAL_NUMERIC_MODE
+ from checks.numerics import identical_log64, GLOBAL_NUMERIC_MODE, NUMERIC_FAST
  from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN
-@@ -287,6 +288,10 @@ def gather_f32_run(c: XtCall) raises -> Int:
+@@ -415,6 +416,10 @@ def gather_f32_run(c: XtCall) raises -> Int:
          else:
              gather_f32(f32_ptr(src), _i(c, 0), _i(c, 1), i32_ptr(rows), n_rows,
                         i32_ptr(cols), n_cols, f32_ptr(dst))
@@ -95,7 +95,7 @@ index 7338413641..37aa8f00c0 100644
      return n_rows * n_cols
  
  
-@@ -395,10 +400,13 @@ def scale_run(c: XtCall) raises -> Int:
+@@ -523,10 +528,13 @@ def scale_run(c: XtCall) raises -> Int:
      _need(c, 2, "x_trees_scale")
      var n = _count(_i(c, 0), "x_trees_scale")
      if n > 0:
@@ -111,7 +111,7 @@ index 7338413641..37aa8f00c0 100644
      return n
  
  
-@@ -564,10 +572,13 @@ def uniform_run(c: XtCall) raises -> Int:
+@@ -692,10 +700,13 @@ def uniform_run(c: XtCall) raises -> Int:
      _need(c, 3, "x_trees_uniform")
      var n = _count(_i(c, 0), "x_trees_uniform")
      if n > 0:
@@ -127,7 +127,7 @@ index 7338413641..37aa8f00c0 100644
      return n
  
  
-@@ -587,6 +598,10 @@ def onehot_leaves_run(c: XtCall) raises -> Int:
+@@ -715,6 +726,10 @@ def onehot_leaves_run(c: XtCall) raises -> Int:
          else:
              onehot_leaves(i32_ptr(nodes), i32_ptr(tree_base), i32_ptr(node_col), n,
                            _i(c, 1), _i(c, 2), f64_ptr(res))
@@ -138,7 +138,7 @@ index 7338413641..37aa8f00c0 100644
      return n
  
  
-@@ -1431,6 +1446,10 @@ def block_mean_run(c: XtCall) raises -> Int:
+@@ -1912,6 +1927,10 @@ def block_mean_run(c: XtCall) raises -> Int:
              agn_dev.bg_mean(_a(c, 0), _a(c, 1), m, nb, _count(_i(c, 2), "x_trees_block_mean"))
          else:
              agn_host.bg_mean(_a(c, 0), _a(c, 1), m, nb, _count(_i(c, 2), "x_trees_block_mean"))
@@ -150,10 +150,10 @@ index 7338413641..37aa8f00c0 100644
  
  
 diff --git a/xtrees/shap_host.mojo b/xtrees/shap_host.mojo
-index 466d07b892..792d0621d1 100644
+index c185212801..d0306a5b47 100644
 --- a/xtrees/shap_host.mojo
 +++ b/xtrees/shap_host.mojo
-@@ -138,6 +138,8 @@ def _tree_shap_values_on(mut fo: _HostForest, forest: List[Int], tscale: Int, co
+@@ -151,6 +151,8 @@ def _tree_shap_values_on(mut fo: _HostForest, forest: List[Int], tscale: Int, co
          r0 += rc
      if fo.meta[SHAP_META_BAD] != 0:
          raise Error("x_trees tree_shap: malformed tree (reason " + String(fo.meta[SHAP_META_BAD]) + ")")
