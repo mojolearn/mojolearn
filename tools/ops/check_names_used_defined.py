@@ -704,8 +704,8 @@ def _resolve_def(f, name, parsed, known, seen=None):
         return []
     seen.add((f, name))
     pf = parsed[f]
-    # a local def and an imported def of the same name are one overload set (bindings/host_svc_native_door.mojo
-    # at f2ed0dbf1e defines host_svc_probability(4 args) and imports host_svc_probability(1 arg))
+    # a local def and an imported def of the same name do not compile (check c reports it); both are
+    # collected here so a call still resolves to some candidate while that error stands
     out = [(f, d[1], d[4]) for d in pf['defs'] if d[0] == name]
     for mod, iname, alias, _ln in pf['imports']:
         if iname == '*':
@@ -950,11 +950,11 @@ def _check_job(path):
                     sigs[d[3]] = d
             if dup:
                 out.append((dup[2], 'c', name, 'defined again (first at line %d)' % ds[0][2]))
-        # a def beside an imported def of the same name is an overload set (compiled at f2ed0dbf1e:
-        # bindings/host_svc_native_door.mojo host_svc_probability); a struct / comptime / var / trait is not
-        nondef = [d for d in ds if d[1] != 'def']
-        if name in imported and nondef:
-            out.append((nondef[0][2], 'c', name, 'defined and also imported (line %d)' % imported[name]))
+        # a module-level name defined beside an import of the same name is an error, a def included: the first
+        # -O0 compile (2026-12-05) rejected bindings/host_svc_native_door.mojo host_svc_probability with
+        # "invalid redefinition ... cannot overload with this non-function definition"
+        if name in imported:
+            out.append((ds[0][2], 'c', name, 'defined and also imported (line %d)' % imported[name]))
     # b: imports never used
     unused = 0
     for mod, name, alias, ln in pf['imports']:
