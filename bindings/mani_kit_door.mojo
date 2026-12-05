@@ -103,6 +103,9 @@ def mk_keep(mut run: MRun, a: Int, owner: PythonObject) raises:
     if fi < 0:
         return
     var p = owner.downcast_value_ptr[ManifoldMatrix]()
+    if p[].is_view():
+        # a view of a member state's matrix (THE VIEW FORM): the state keeps its own copies; the RUN's go at close
+        return
     if not p[].has_words:
         var words = run.kept_host(fi)
         if len(words) > 0:

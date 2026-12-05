@@ -254,7 +254,7 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_IGNORES_Y, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_X_FROM_SPARSE, MEMBER_DERIVED, MEMBER_X_FINITE
-from core.member_abi import MEMBER_STATE_UNTESTED
+from core.member_abi import MEMBER_STATE_UNTESTED, MEMBER_HOME_DEVICE
 from core.host_finite_scan import host_all_finite_f32_strided
 from core.seq_member_rows import SeqRows, member_rows_open, seq_rows_close, seq_rows_route, seq_rows_count
 from core.nmf_native_api import (
@@ -432,6 +432,11 @@ comptime XDECOMP_ISO_RECON = 72057594037927936   # 2^56
 #: running on that state (another thread) keeps the copies until it ends, then they go (`_release_or_owe` /
 #: `_unpin`, lane FZ: the old record entry it held kept its buffer alive the same way).
 comptime XDECOMP_DEVICE_RELEASE = 140737488355328   # 2^47 (family-local; was 2^59, a shared value: lane FZ)
+#: `call.flags` of MEMBER_OP_EXPORT of an Isomap / LocallyLinearEmbedding fitted matrix (audit round 1, D1;
+#: family-local), default off: a matrix the state holds on the device only is answered as its pool id (`dst.data`
+#: the id, `dst.home` MEMBER_HOME_DEVICE), NOT downloaded, so the public `_ManifoldMatrix` owner can be a view of
+#: it, as the old fit's `mk_owner` handed the owner that pool id with no download. A host matrix answers its words.
+comptime XDECOMP_MANI_EXPORT_DEVICE = 281474976710656   # 2^48
 #: An IncrementalPCA MEMBER_OP_PARTIAL_FIT (lane typed-core-L5, wave 4i; no flag: the kind refused the operation
 #: before) takes `call.params` = these three words: [0] n_components (-1: None), [1] n_samples_seen before this
 #: batch, [2] the PREVIOUS state's handle (0: none; read when n_samples_seen > 0, as the old door read the public
@@ -3026,6 +3031,12 @@ def _fit_iso(slot: _Slot, call: _Call) raises:
         var nc = run.c(fit.em)
         if call[].fit_output == MEMBER_OP_TRANSFORM:
             _mani_out(call, run, fit.em, estimator)
+        # The old PACK's two `mk_out2` (dist_matrix_, embedding_) came first and MOVED d and em to the host (one
+        # download each; their device copies went back at the RUN's close); its `mk_owner`s then took the rest on the
+        # side the fit left them (a device matrix's pool id, no download). The same here (audit round 1, D1); a
+        # second `addr` of a moved matrix is free.
+        _ = run.addr(fit.d)
+        _ = run.addr(fit.em)
         _mani_take(slot, call, run, fit.d, _ISO_D)
         _mani_take(slot, call, run, fit.col, _ISO_COL)
         _mani_take(slot, call, run, fit.allm, _ISO_ALL)
@@ -3183,6 +3194,9 @@ def _fit_lle(slot: _Slot, call: _Call) raises:
         var width = run.c(fit.em)
         if call[].fit_output == MEMBER_OP_TRANSFORM:
             _mani_out(call, run, fit.em, estimator)
+        # The old PACK's `mk_out2` (embedding_) MOVED em to the host first; `mk_owner(m)` took X on its side (audit
+        # round 1, D1). A second `addr` of a moved matrix is free.
+        _ = run.addr(fit.em)
         _mani_take(slot, call, run, fit.em, _LLE_EM)
         _mani_take(slot, call, run, m, _LLE_FITX)
         slot[].scalars[0] = Float64(n)
@@ -3356,6 +3370,14 @@ def _export_mani(slot: _Slot, call: _Call) raises:
         var i = block - XDECOMP_BLOCK_COMPONENTS
         var rows = Int(slot[].scalars[_MANI_HEAD + 2 * i])
         var cols = Int(slot[].scalars[_MANI_HEAD + 2 * i + 1])
+        if ((call[].flags & XDECOMP_MANI_EXPORT_DEVICE) != 0 and len(slot[].blocks[i]) == 0
+                and slot[].handles[i] >= 0):
+            # the pool id itself (no download): the caller's view of a device-only matrix
+            call[].dst = MemberMatrix(slot[].handles[i], rows, cols)
+            call[].dst.home = MEMBER_HOME_DEVICE
+            call[].block = block
+            call[].out_cols = count + 1
+            return
         if len(slot[].blocks[i]) == 0 and slot[].handles[i] >= 0:
             _mani_download(slot, call, i)
         if len(slot[].blocks[i]) == 0:
