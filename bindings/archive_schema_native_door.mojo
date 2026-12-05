@@ -186,6 +186,7 @@ from core.linear_metadata import linear_mode_name
 from core.native_archive_cholesky import NativeCholeskyArchiveSaved, native_cholesky_save_factor
 from bindings.classical_keys_unpack import classical_keys
 from core.native_archive_writer import native_archive_cd_members, native_archive_forest_members
+from core.native_archive_writer import native_archive_pca_members, native_archive_tsvd_members
 
 
 # ---- from bindings/cholesky_archive_native_unpack.mojo (inlined: its one importer is this file) ----
@@ -1412,9 +1413,85 @@ def _typed_save_forest(fields: PythonObject, path: PythonObject, name: String, c
     return path
 
 
+def _typed_text(fields: PythonObject, field: String, name: String, lower: Bool) raises -> PythonObject:
+    """A `str` (`lower`: `lower`) step's value (`_schema_text_member`)."""
+    return _schema_text_member(_schema_value(fields, PythonObject(field), name), lower)
+
+
+def _typed_field(fields: PythonObject, field: String, name: String) raises -> PythonObject:
+    """An `array` step's value: the field as held (`_schema_value`)."""
+    return _schema_value(fields, PythonObject(field), name)
+
+
+def _typed_admit(names: List[String], values: List[PythonObject], context: PythonObject,
+                 mut pins: List[PythonObject]) raises -> List[NativeArchiveMember]:
+    """The caller-object members, unpacked in the order given (member-name
+    order, as `classical_archive_write` unpacked them), after the open."""
+    var admitted = List[NativeArchiveMember]()
+    for i in range(len(names)):  # driver-loop: over a format's fixed caller-object members
+        admitted.append(_archive_unpack_member(names[i], values[i], context, pins))
+    return admitted^
+
+
+def _typed_save_decomposition(fields: PythonObject, path: PythonObject, name: String, context: PythonObject,
+                              pca: Bool) raises -> PythonObject:
+    """PCA (python/mojolearn/decomposition.py: fitted(components_), head,
+    svd_solver, components, mean, singular_values, explained_variance,
+    explained_variance_ratio, noise_variance, meta) and TruncatedSVD
+    (fitted(components_), head, algorithm, components, singular_values,
+    meta)."""
+    _typed_fitted(fields, "components_", name)
+    var fast = _typed_mode(fields, context)
+    var names = List[String]()
+    var values = List[PythonObject]()
+    var noise = Float64(0)
+    var meta = List[Int]()
+    if pca:
+        var solver = _typed_text(fields, "svd_solver", name, False)
+        var components = _typed_field(fields, "components_", name)
+        var mean = _typed_field(fields, "mean_", name)
+        var singular = _typed_field(fields, "singular_values_", name)
+        var variance = _typed_field(fields, "explained_variance_", name)
+        var ratio = _typed_field(fields, "explained_variance_ratio_", name)
+        noise = _typed_float(fields, "noise_variance_", name, context)
+        meta.append(_typed_int(fields, "n_components_", name, context))
+        meta.append(_typed_int(fields, "n_features_in_", name, context))
+        meta.append(_typed_int(fields, "n_samples_", name, context))
+        meta.append(1 if _typed_bool(fields, "whiten", name, context) else 0)
+        names = ["components", "explained_variance", "explained_variance_ratio", "mean", "singular_values",
+                 "svd_solver"]
+        values = [components, variance, ratio, mean, singular, solver]
+    else:
+        var algorithm = _typed_text(fields, "algorithm", name, False)
+        var components = _typed_field(fields, "components_", name)
+        var singular = _typed_field(fields, "singular_values_", name)
+        meta.append(_typed_int(fields, "n_components_", name, context))
+        meta.append(_typed_int(fields, "n_features_in_", name, context))
+        names = ["algorithm", "components", "singular_values"]
+        values = [algorithm, components, singular]
+    var io = _typed_begin(path, context)
+    var pins = List[PythonObject]()
+    var members = List[NativeArchiveMember]()
+    try:
+        var admitted = _typed_admit(names, values, context, pins)
+        if pca:
+            members = native_archive_pca_members(admitted^, name, fast, noise, meta)
+        else:
+            members = native_archive_tsvd_members(admitted^, name, fast, meta)
+        _archive_pack_members(io[0], io[1], members)
+    finally:
+        _typed_end(io)
+        _ = pins
+        _ = members
+        _ = values
+    return path
+
+
 def _typed_save(word: String, fields: PythonObject, path: PythonObject, name: String,
                 context: PythonObject) raises -> PythonObject:
     """The core writer the class registered (`native=` word)."""
+    if word == "pca" or word == "tsvd":
+        return _typed_save_decomposition(fields, path, name, context, word == "pca")
     if word == "cd":
         return _typed_save_cd(fields, path, name, context)
     if word == "forest" or word == "tree" or word == "extratrees":

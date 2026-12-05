@@ -90,6 +90,24 @@ def archive_merge_named(var typed: List[NativeArchiveMember],
     return result^
 
 
+def archive_add_named(mut members: List[NativeArchiveMember], var member: NativeArchiveMember):
+    """Insert `member` into `members` (in name order) at its name's place."""
+    var at = len(members)
+    for i in range(len(members)):  # small-loop(members): a format's fixed member list
+        if member.name < members[i].name:
+            at = i
+            break
+    members.insert(at, member^)
+
+
+def archive_head_named(mut members: List[NativeArchiveMember], tag: String, estimator: String, fast: Bool):
+    """The three members of a schema's `head()`: format, estimator and the
+    numeric mode, each at its name's place."""
+    archive_add_named(members, archive_string("format", tag))
+    archive_add_named(members, archive_string("estimator", estimator))
+    archive_add_named(members, archive_mode_member(fast))
+
+
 # ---- coordinate descent (ElasticNet / Lasso save, `mojolearn-cd-1`; read by native_archive_cd_plan) ----
 
 comptime ARCHIVE_CD_FORMAT = "mojolearn-cd-1"
@@ -142,3 +160,32 @@ def native_archive_forest_members(var admitted: List[NativeArchiveMember], estim
     typed.append(archive_string("format", tag))
     typed.append(archive_i64_words("meta", meta))
     return archive_merge_named(typed^, admitted^)
+
+
+# ---- decomposition (PCA / TruncatedSVD save, `mojolearn-pca-1` / `mojolearn-tsvd-1`; read by
+# native_archive_decomposition_plan) ----
+
+comptime ARCHIVE_PCA_FORMAT = "mojolearn-pca-1"
+comptime ARCHIVE_TSVD_FORMAT = "mojolearn-tsvd-1"
+
+
+def native_archive_pca_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
+                               noise_variance: Float64, meta: List[Int]) -> List[NativeArchiveMember]:
+    """`admitted` in name order: components, explained_variance,
+    explained_variance_ratio, mean, singular_values, svd_solver (text).
+    Typed: head, noise_variance <f8 [noise_variance_], meta <i8
+    [n_components_, n_features_in_, n_samples_, whiten]."""
+    archive_head_named(admitted, ARCHIVE_PCA_FORMAT, estimator, fast)
+    var noise: List[Float64] = [noise_variance]
+    archive_add_named(admitted, archive_f64_words("noise_variance", noise))
+    archive_add_named(admitted, archive_i64_words("meta", meta))
+    return admitted^
+
+
+def native_archive_tsvd_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
+                                meta: List[Int]) -> List[NativeArchiveMember]:
+    """`admitted` in name order: algorithm (text), components,
+    singular_values. Typed: head, meta <i8 [n_components_, n_features_in_]."""
+    archive_head_named(admitted, ARCHIVE_TSVD_FORMAT, estimator, fast)
+    archive_add_named(admitted, archive_i64_words("meta", meta))
+    return admitted^
