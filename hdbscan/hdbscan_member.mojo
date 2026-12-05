@@ -192,7 +192,7 @@ struct HdbscanMemberStore(Defaultable, Movable):
 
 # V3 (audit lane XG, wave 6): the slot gained `pending_fit` / `pending_prediction`; a new name, so no image built
 # with the V2 layout ever shares this store.
-comptime _STORE = SharedSlot[HdbscanMemberStore, "MojolearnHdbscanMemberStoreV3", 2]
+comptime _STORE = SharedSlot[HdbscanMemberStore, "MojolearnHdbscanMemberStoreV3", 3]
 comptime _Slot = MutPointer[HdbscanMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 
