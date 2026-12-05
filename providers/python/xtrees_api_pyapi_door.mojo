@@ -127,21 +127,9 @@ def _xt_owned(var addrs: List[Int], params: PythonObject) raises -> XtOwned:
 # The arm's remaining stubs (`_TREE_SHAP_CACHE = False`, `x_trees_tree_shap_cache_enabled`, the always-refusing
 # `tree_shap_cache_create_args` and the host binding's `x_trees_tree_shap_cache_create`) deleted by wave 6 lane L3e
 # with TreeExplainer's by-name reads (their only reader); recoverable at this commit's parent.
-
-
-def tree_shap_cache_values_args(params: PythonObject) raises -> List[Int]:
-    """Checked arguments of `x_trees_tree_shap_cache_values`: n, slots, width."""
-    _need(params, 3, "x_trees_tree_shap_cache_values")
-    var n = _count(_i(params, 0), "x_trees_tree_shap_cache_values")
-    var slots = _count(_i(params, 1), "x_trees_tree_shap_cache_values")
-    var width = _i(params, 2)
-    if width < 8 or width > 256 or (width & (width - 1)) != 0:
-        raise Error("TreeSHAP cache path width must be 8, 16, ..., 256")
-    var out = List[Int]()
-    out.append(n)
-    out.append(slots)
-    out.append(width)
-    return out^
+# `tree_shap_cache_values_args` deleted by wave 6 lane L9m with its last reader, the by-name
+# `x_trees_import_shap_contribs` export of both x_trees bindings (its checks live on in xtrees/glue_runs.mojo
+# `import_shap_contribs_run` / `_cache_words`); recoverable at this commit's parent.
 
 
 def forest_auxiliary_binding(forest: PythonObject, x: PythonObject, leaf: PythonObject,
