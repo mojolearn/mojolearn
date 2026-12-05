@@ -5658,6 +5658,18 @@ def als_public_query(model: PythonObject, similar: Bool, args: PythonObject, con
         _query_freeze(py_item(fields, nk[].k_item_factors))
     var words = Array[Float64, XDECOMP_ALS_QUERY_WORDS](fill=0.0)
     var index = kit_int(args[0])
+    # The old `als_query`'s row check of the id, right after the id and BEFORE N and user_items (round 2, behaviour:
+    # since d7fc36ca95 it ran in the member, after the N refusal and the user_items admission, so a bad id beside a
+    # bad N or a bad user_items raised the other refusal). The row counts are the held state's (n_users, n_items:
+    # its scalars, one EXPORT, no Python), which also give the result bound below in place of the item_factors
+    # shape read. The member's own row check stays (it never fires after this one).
+    var probe = MemberCall(held.plan.route, held.state)
+    var head = _export(held.plan, probe, MEMBER_BLOCK_SCALARS)
+    var head_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=head.data)
+    var item_rows = Int(head_words[1])
+    var id_rows = item_rows if similar else Int(head_words[0])
+    if index < 0 or index >= id_rows:
+        raise Error("x_decomp: matrix store does not match its shape")
     var count_arg = args[1] if similar else args[2]
     var count = kit_int(count_arg)
     if als_count_refused(count):
@@ -5674,7 +5686,7 @@ def als_public_query(model: PythonObject, similar: Bool, args: PythonObject, con
     words[1] = Float64(index)
     words[2] = Float64(count)
     # the bound of the count: min(N, n_items) (the top-N of one score row over the items)
-    var bound = min(count, Int(py=py_item(fields, nk[].k_item_factors).shape[0]))
+    var bound = min(count, item_rows)
     var ids = _als_store(bound, "i")
     var scores = _als_store(bound, "f")
     var table: List[Int] = [umap_store_address(ids), umap_store_address(scores), bound]
