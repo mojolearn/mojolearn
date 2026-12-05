@@ -69,7 +69,9 @@ from providers.python.member_select_route_unpack import (
     select_variance_admit_on, select_variance_words, select_serving_admit, select_serving_state,
     select_kbest_admit_on, select_kbest_words,
 )
-from providers.python.prep_binarizer_public_door import prep_record_x, prep_stateless_member_call, prep_stateless_dst
+from providers.python.prep_binarizer_public_door import (
+    prep_record_x, prep_stateless_member_call, prep_stateless_dst, prep_member_call_pinned,
+)
 
 # The door's refusal of a fit that keeps no feature: the member's words up to the threshold's text, which the PACK
 # rebuilds with Python's own format(threshold, ".5f") (the member's `_fixed5` serves native callers).
@@ -402,7 +404,11 @@ def kbest_public_fit(model: PythonObject, values: PythonObject, y: PythonObject,
         # RUN: the score program with the top-k stages in it (or the mutual-information program), the chi2 and
         # k-range refusals in the door's words.
         call.value = -1.0
-        prep_stateless_member_call(plan, call, MEMBER_OP_FIT, x.x, x.row_index, x.record[1], run)
+        # Audit lane L6g (class A): y offered as its pin inside a resident() scope. The door's `_scores_classif` /
+        # `_pearson` / `prep_mutual_info_call` owned y in its EncProg (`p.own(labels.codes)`, `p.own(target)`) and
+        # its run kept it resident pinning that object; the member run re-sent y on every fit of a search.
+        prep_member_call_pinned(plan, call, MEMBER_OP_FIT, x.x, x.row_index, x.record[1], y_owner, PythonObject(None),
+                                run)
         scores_at = Int(call.value)
         pvalues_at = call.out_cols
     except error:
