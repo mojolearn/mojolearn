@@ -309,6 +309,24 @@ def _krr_query_freeze(fields: PythonObject) raises -> Bool:
     return True
 
 
+def _krr_key_words(fields: PythonObject, context: PythonObject) -> List[Float64]:
+    """THE VIEW HOLD's scalar words: the fitted scalars the old predict read on every call (f2ed0dbf1e
+    bindings/kernel_methods_boundary_unpack.mojo `km_krr_predict_unpack` :435-456: n_targets_, `_kernel_params`,
+    `_squeeze`, info_), so a hand-assigned one is a miss and one import that reads it, as the old door saw the
+    write. A field that cannot be read gives no words (a miss: the import raises its own refusal). w7 round 2
+    (R2-SVM): before, no word was compared and such a write was never seen."""
+    var words = List[Float64]()
+    try:
+        var kp = _km_params(fields, True, context)
+        words = [Float64(kp.kernel.kernel), Float64(kp.kernel.degree), kp.kernel.gamma, kp.kernel.coef0, kp.alpha,
+                 Float64(km_int(family_field(fields, "n_targets_"), "n_targets_")),
+                 1.0 if km_bool(family_field(fields, "_squeeze"), "_squeeze") else 0.0,
+                 Float64(km_int(family_field(fields, "info_"), "info_"))]
+    except:
+        words = List[Float64]()
+    return words^
+
+
 def _krr_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, binding: PythonObject,
     mut plan: MemberPlan, state: Int, route_pins: PythonObject, x_keep: PythonObject, own_x: Bool, fit: Bool,
     targets: Int, squeeze: Bool) raises -> PythonObject:
@@ -363,6 +381,7 @@ def _krr_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
     py_setitem(fields, nk[].k_X_fit_, x_fit)
     if not fit:
         py_setitem(fields, nk[].k_dual_coef_, dual)
+        owner.downcast_value_ptr[MemberHeldOwner]()[].words = _krr_key_words(fields, context)
         return owner
     py_setitem(fields, nk[].k_n_features_in_, PythonObject(d))
     py_setitem(fields, nk[].k_n_targets_, PythonObject(targets))
@@ -372,6 +391,8 @@ def _krr_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
     py_setitem(fields, nk[].k__kernel_params, Python.tuple(
         PythonObject(kernel.kernel), PythonObject(kernel.degree), PythonObject(kernel.gamma),
         PythonObject(kernel.coef0), PythonObject(alpha)))
+    # The key's scalar words of the fields as this fit published them (`_krr_key_words`).
+    owner.downcast_value_ptr[MemberHeldOwner]()[].words = _krr_key_words(fields, context)
     return owner
 
 
@@ -459,7 +480,7 @@ def _krr_hold(model: PythonObject, fields: PythonObject, binding: PythonObject, 
     var keys = List[Int](capacity=4)
     member_held_key(keys, x_fit, _ka_field_address(x_fit))
     member_held_key(keys, dual, _ka_field_address(dual))
-    var held = member_held_object_view(model, binding, context, keys, List[Float64]())
+    var held = member_held_object_view(model, binding, context, keys, _krr_key_words(fields, context))
     if held.published:
         return held^
     var kp = _km_params(fields, True, context)

@@ -56,6 +56,7 @@ from core.member_abi import (
 )
 from kernel_methods.descriptor_schema import KERNEL_METHOD_OPERATIONS
 from kernel_methods.native_call_run import KmKernel
+from kernel_methods.km_door_run import km_check_features
 from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin
 from providers.python.host_estimator_binding_pyapi_door import estimator_member_binding
 from providers.python.kernel_method_descriptor_pyapi_door import kernel_method_metadata, kernel_method_member_provider
@@ -337,8 +338,9 @@ def kernel_approx_member_state(model: PythonObject, fields: PythonObject, contex
 # eigenvalues_ -> FAMILY+3, eigenvectors_ -> FAMILY+4; RBFSampler
 # random_weights_ -> FAMILY+0, random_offset_ -> FAMILY+1: all views, all
 # compared (the old transform read each of them by address on every call).
-# No word is compared: the scalars (`_kernel_params`, `_params`, `sweeps_`,
-# `sigma_`, `scale_`) are the held state's, as fitted.
+# The scalars the old transform read per call (`_kernel_params`, `sweeps_`;
+# `_params`, `sigma_`, `scale_`) are the key's words (`_ka_key_words`, w7
+# round 2): a hand-assigned one is a miss and one import, as the old door saw it.
 # Old door code deleted (recoverable at 4779b1e612): bindings/kernel_methods_native_door.mojo
 # `_nys_fit`, `_nys_transform`, `_rbf_fit`, `_rbf_transform`; bindings/kernel_methods_boundary_unpack.mojo
 # `km_nys_transform_unpack`, `km_rbf_transform_unpack`, the list / pointer / joint entry selection of
@@ -352,6 +354,35 @@ def _ka_field_address(value: PythonObject) -> Int:
         return Int(py=classical_address(value))
     except:
         return -1
+
+
+def _ka_key_words(fields: PythonObject, kind: Int, context: PythonObject) -> List[Float64]:
+    """THE VIEW HOLD's scalar words: the fitted scalars the old transform read on every call (f2ed0dbf1e
+    bindings/kernel_methods_boundary_unpack.mojo `km_nys_transform_unpack` :551, :568: `_kernel_params`,
+    `sweeps_`; `km_rbf_transform_unpack` :646-660: `_params`, `sigma_`, `scale_`), so a hand-assigned one is a
+    miss and one import that reads it, as the old door saw the write. A field that cannot be read gives no words
+    (a miss: the import then raises its own refusal). w7 round 2 (R2-SVM): before, no word was compared and an
+    assigned `sigma_` / `scale_` / `_params` was never seen."""
+    var words = List[Float64]()
+    try:
+        if kind == 0:
+            var kp = _km_params(fields, False, context)
+            words = [Float64(kp.kernel.kernel), Float64(kp.kernel.degree), kp.kernel.gamma, kp.kernel.coef0,
+                     Float64(kp.seed), Float64(km_int(family_field(fields, "sweeps_"), "sweeps_"))]
+        else:
+            var params_in = km_tuple(family_field(fields, "_params"), 2, "_params")
+            words = [km_number(params_in[0], "gamma", context), Float64(km_int(params_in[1], "random_state")),
+                     km_number(family_field(fields, "sigma_"), "sigma_", context),
+                     km_number(family_field(fields, "scale_"), "scale_", context)]
+    except:
+        words = List[Float64]()
+    return words^
+
+
+def _ka_key_keep(owner: PythonObject, fields: PythonObject, kind: Int, context: PythonObject) raises:
+    """The owner's scalar words (`_ka_key_words`) of the fields as published (a fit's scalars, or an import's
+    fields as the model has them), once per fit or import."""
+    owner.downcast_value_ptr[MemberHeldOwner]()[].words = _ka_key_words(fields, kind, context)
 
 
 def _ka_public_plan(model: PythonObject, fields: PythonObject, binding: PythonObject, var route: KmRoute,
@@ -432,9 +463,11 @@ def _ka_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
             py_setitem(fields, nk[].k_normalization_, normalization)
             py_setitem(fields, nk[].k_eigenvalues_, eigenvalues)
             py_setitem(fields, nk[].k_eigenvectors_, eigenvectors)
+            _ka_key_keep(owner, fields, 0, context)
             return owner
         u.cols = d
         km_nys_fit_pack(u, components, indices, normalization, eigenvalues, eigenvectors, sweeps)
+        _ka_key_keep(owner, fields, 0, context)
         return owner
     var weights = member_view_native_array(owner,addresses[0], d, q, "<f4", context)
     var offset = member_view_native_array(owner,addresses[1], q, 0, "<f4", context)
@@ -444,10 +477,12 @@ def _ka_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
     if not fit:
         py_setitem(fields, nk[].k_random_weights_, weights)
         py_setitem(fields, nk[].k_random_offset_, offset)
+        _ka_key_keep(owner, fields, 1, context)
         return owner
     u.cols = d
     u.kernel.gamma = gamma  # gamma='scale': the member's resolved value, as the old door's RUN wrote it
     km_rbf_fit_pack(u, weights, offset, sigma, scale)
+    _ka_key_keep(owner, fields, 1, context)
     return owner
 
 
@@ -534,7 +569,7 @@ def _ka_hold(model: PythonObject, fields: PythonObject, binding: PythonObject, v
         member_held_key(keys, weights, _ka_field_address(weights))
         var offset = py_get(fields, nk[].k_random_offset_)
         member_held_key(keys, offset, _ka_field_address(offset))
-    var held = member_held_object_view(model, binding, context, keys, List[Float64]())
+    var held = member_held_object_view(model, binding, context, keys, _ka_key_words(fields, kind, context))
     if held.published:
         return held^
     # The import's NEW words: the kind, the fitted kernel words and the
@@ -576,6 +611,10 @@ def kernel_approx_public_transform(model: PythonObject, binding: PythonObject, k
     var nk = svm_keys()
     if not py_contains(fields, nk[].k_components_ if kind == 0 else nk[].k_random_weights_):
         raise Error("mojolearn " + where + ": call fit before transform")
+    # The old width refusal against the fitted n_features_in_, first (f2ed0dbf1e
+    # bindings/kernel_methods_boundary_unpack.mojo `km_nys_transform_unpack` :542-543, `km_rbf_transform_unpack`
+    # :640-641); the member's own check comes after the route and the chi2 sign test.
+    km_check_features(x_meta.source.cols, km_int(family_field(fields, "n_features_in_"), "n_features_in_"), where)
     var route = km_extension(fields, binding, where, context)
     var held = _ka_hold(model, fields, binding, route^, context, kind)
     var m = x_meta.source.rows
