@@ -1048,6 +1048,7 @@ def _gil_none_save() abi("C") -> Int:
 def _gil_none_restore(state: Int) abi("C") -> NoneType:
     """The hooks of a caller that handed none: never called (`MemberGilHooks.held` is False)."""
     _ = state
+    return None
 
 
 struct MemberGilHooks(ImplicitlyCopyable, Movable):
