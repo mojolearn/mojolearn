@@ -290,7 +290,10 @@ from x_prep.prep_stateless_native_run import (
 )
 from core.preprocessing_program import prep_program_stage as _stage
 from bindings.prep_encode_prog_run import EncProgram, enc_sel_chunks, SCRATCH_SPAN, ENC_ROW_BLOCK, OUT_MARK
-from bindings.prep_labels_prog_run import LabelWords, LabelCats, lab_fit_stage, lab_transform_stage, lab_inverse_stage
+from bindings.prep_labels_prog_run import (
+    LabelWords, LabelCats, lab_fit_stage, lab_transform_stage, lab_inverse_stage, lab_list_transform_stage_at,
+)
+from bindings.str_labels_native_run import StrTable, str_classes, _str_unique_native, _str_codes_native
 from bindings.prep_encode_kbins_run import (
     KBinsFit, KBinsApply, KBinsInverse, kbins_fit_stage, kbins_transform_stage, kbins_inverse_stage,
     enc_weights_stage, KB_DRAW_NONE, KB_DRAW_PLAIN, KB_DRAW_WEIGHTED, KB_RNG_WORDS,
@@ -1429,7 +1432,7 @@ def _block_count(kind: Int) -> Int:
     if kind == PREP_KIND_SC_HVG:
         return 9  # SCALARS and the eight blocks of PREP_KIND_SC_HVG's note
     if kind == PREP_KIND_LABEL:
-        return 2  # SCALARS, CENTER (the class words)
+        return 5  # SCALARS, CENTER (the class words), SCALE / EXTRA / ANCHOR (the CLASS TABLE)
     return 3
 
 
@@ -4808,10 +4811,140 @@ def _transform_sc_hvg(slot: _Slot, call: _Call) raises:
 # `call.x` = the label buffer's raw words (rows = labels, cols = words per label: 1 or 2); `call.value` IN = the
 # lab_load kind (0 f4, 1 i4, 2 u4, 3 i8, 4 f8) + PREP_LABEL_PRESENT (fit: the presence program) + PREP_LABEL_INTS
 # (inverse: int classes). State: CENTER the K float32 class words; scalars [K, 1.0 for float labels].
+#   WORDS (`call.value` + PREP_LABEL_WORDS; `call.x` the n Float64 label values the caller read from a Python list,
+#              `_numeric_label_words` :395, read in place): FIT = the door's `_label_classes` :467 numeric branch
+#              (`_fit_category_words` -> prep_encode_native_door.mojo `_cat_fit` :323 / `_cat_fit_try` / `_cat_fit_pack`
+#              :818 over one column of program-owned words: the packed route words[2] - 1 first when >= 0, a packed
+#              result that did not hold the values runs the fallback route words[3]); PREP_LABEL_INTS = every label
+#              integral (the float flag of the scalars). TRANSFORM = the door's list program (`_le_transform`
+#              :1021-1031, `lab_list_transform_stage`): an unknown label refused in the door's words.
+#   TEXT (`call.value` + PREP_LABEL_TEXT; `call.x.data` the address of the caller's `StrTable` of the labels'
+#              code points, `_text_labels` :673, read in place, never written; kind-local: the same source and
+#              layout in every image that links this member): FIT = the door's `_text_fit` :696 (`str_unique_into`'s
+#              native work, each label's int32 code into `dst`, n words), the classes' code points kept as the
+#              state's CLASS TABLE; TRANSFORM = the door's `_text_codes` :718 over the held table (the door re-read
+#              the classes from `_classes` on every call): codes into `dst`, `call.value` the unseen count, the
+#              first five unseen rows into `call.y` (5 Int words); no table (classes not all str) -> -1 (the door's
+#              None).
+#   OBJECT (`call.value` + PREP_LABEL_OBJECT): FIT of classes the caller ordered (the door's ORDER RULE,
+#              `_sorted_classes`, a Python step): `call.out_cols` = K; with PREP_LABEL_TEXT too, `call.x.data` the
+#              `StrTable` of the K str classes (each class one row), kept as the CLASS TABLE.
+# CLASS TABLE: EXTRA the classes' code points (UInt32 bits), SCALE their starts, ANCHOR their lengths (Int32 bits);
+# scalars [K, form]: form 0 int labels, 1 float labels, 2 str classes (a table), 3 other classes.
 comptime PREP_KIND_LABEL = 18
-comptime PREP_LABEL_PARAM_COUNT = 2  # [18, the work region word]
+comptime PREP_LABEL_PARAM_COUNT = 4  # [18, the work region word, the packed category route + 1 (0: none), the fallback]
 comptime PREP_LABEL_PRESENT = 8
 comptime PREP_LABEL_INTS = 16
+comptime PREP_LABEL_WORDS = 32
+comptime PREP_LABEL_TEXT = 64
+comptime PREP_LABEL_OBJECT = 128
+comptime _LabelTablePtr = MutPointer[StrTable, MutUntrackedOrigin]
+
+
+def _label_table_keep(slot: _Slot, rows: StrTable, firsts: List[Int]):
+    # The CLASS TABLE from the rows `firsts` of `rows` (one class each, in class order): once per fit.
+    var k = len(firsts)
+    var total = 0
+    for c in range(k):  # driver-loop: over the distinct classes
+        total += rows.lengths[firsts[c]]
+    var points = List[UInt32](length=max(total, 1), fill=UInt32(0))
+    slot[].scale = List[Float32](length=k, fill=Float32(0))
+    slot[].anchor = List[Float32](length=k, fill=Float32(0))
+    var starts = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].scale.unsafe_ptr()))
+    var lengths = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].anchor.unsafe_ptr()))
+    var at = 0
+    for c in range(k):  # driver-loop: over the distinct classes (one code-point run each)
+        var row = firsts[c]
+        var length = rows.lengths[row]
+        if length > 0:
+            unsafe_memcpy(dest=points.unsafe_ptr() + at, src=rows.points.unsafe_ptr() + rows.starts[row], count=length)
+        starts[c] = Int32(at)
+        lengths[c] = Int32(length)
+        at += length
+    slot[].extra = List[Float32](length=max(total, 1), fill=Float32(0))
+    unsafe_memcpy(dest=MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].extra.unsafe_ptr())),
+                  src=points.unsafe_ptr(), count=max(total, 1))
+
+
+def _label_table(slot: _Slot) -> StrTable:
+    # The CLASS TABLE as the lookup reads it (one copy of the held words: the door re-read every class from
+    # `_classes` through the C API on each call).
+    var table = StrTable()
+    var k = len(slot[].scale)
+    var total = len(slot[].extra)
+    table.points = List[UInt32](length=total, fill=UInt32(0))
+    unsafe_memcpy(dest=table.points.unsafe_ptr(),
+                  src=MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].extra.unsafe_ptr())),
+                  count=total)
+    var starts = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].scale.unsafe_ptr()))
+    var lengths = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].anchor.unsafe_ptr()))
+    table.starts = List[Int](capacity=k)
+    table.lengths = List[Int](capacity=k)
+    for c in range(k):  # driver-loop: over the classes
+        table.starts.append(Int(starts[c]))
+        table.lengths.append(Int(lengths[c]))
+    return table^
+
+
+def _fit_label_text(slot: _Slot, call: _Call) raises:
+    """The TEXT fit (module note above): the door's `_text_fit` :696."""
+    var rows = _LabelTablePtr(unsafe_from_address=call[].x.data)
+    var n = len(rows[].starts)
+    if call[].dst.rows * call[].dst.cols != n or call[].dst.dtype != MEMBER_I32:
+        raise Error("member ABI: a LabelEncoder text fit writes one int32 code per label into dst")
+    var firsts = _str_unique_native(rows[], n, call[].dst.data)
+    slot[].clear()
+    _label_table_keep(slot, rows[], firsts)
+    var K = len(firsts)
+    slot[].features = K
+    slot[].scalars = [Float64(K), 2.0]
+    slot[].fitted = True
+    call[].value = 0.0
+
+
+def _fit_label_object(slot: _Slot, call: _Call) raises:
+    """The OBJECT fit (module note above): K classes ordered by the caller; their table when every one is a str."""
+    var K = call[].out_cols
+    if K < 0:
+        raise Error("member ABI: a LabelEncoder object fit takes its class count in out_cols")
+    slot[].clear()
+    var form = 3.0
+    if (Int(call[].value) & PREP_LABEL_TEXT) != 0:
+        var rows = _LabelTablePtr(unsafe_from_address=call[].x.data)
+        if len(rows[].starts) != K:
+            raise Error("member ABI: a LabelEncoder object fit's class table holds one row per class")
+        var firsts = List[Int](capacity=K)
+        for c in range(K):  # driver-loop: over the classes (each its own row)
+            firsts.append(c)
+        _label_table_keep(slot, rows[], firsts)
+        form = 2.0
+    slot[].features = K
+    slot[].scalars = [Float64(K), form]
+    slot[].fitted = True
+    call[].value = 0.0
+
+
+def _transform_label_text(slot: _Slot, call: _Call) raises:
+    """The TEXT transform (module note above): the door's `_text_codes` :718 over the held CLASS TABLE."""
+    var K = Int(slot[].scalars[0])
+    if Int(slot[].scalars[1]) != 2 or K == 0:
+        call[].value = -1.0  # the door's None: a class is not a str (or none): the label input step
+        return
+    var rows = _LabelTablePtr(unsafe_from_address=call[].x.data)
+    var n = len(rows[].starts)
+    if call[].dst.rows * call[].dst.cols != n or call[].dst.dtype != MEMBER_I32:
+        raise Error("member ABI: a LabelEncoder text transform writes one int32 code per label into dst")
+    if call[].y.rows < 5 or not call[].y.dense_host(MEMBER_I64):
+        raise Error("member ABI: a LabelEncoder text transform writes the first five unseen rows into call.y")
+    var known = _label_table(slot)
+    var classes = str_classes(known, K)
+    var unseen = _str_codes_native(rows[], known, classes, call[].dst.data, False)
+    var first = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].y.data)
+    for u in range(min(len(unseen.rows), 5)):  # driver-loop: over the first five unseen labels
+        first[u] = unseen.rows[u]
+    call[].value = Float64(unseen.count)
+    _ = known^
+    _ = classes^
 comptime _LABEL_UNSEEN = "mojolearn: y contains previously unseen labels"
 
 
@@ -4874,8 +5007,67 @@ def _label_words(call: _Call) raises -> LabelWords:
     return LabelWords(kind, call[].x.rows, call[].x.rows * call[].x.cols, 1)
 
 
+def _label_cat_try(slot: _Slot, call: _Call, route: Int, mut cats: List[Float32]) raises -> Bool:
+    """One category program over the caller's n label values (the door's `_cat_fit_try` with `values` None: the
+    words program-owned, one column) and its PACK's check (`_cat_fit_pack` :818): False when a packed plan did not
+    hold the values; else `cats` = the sorted distinct words."""
+    var n = call[].x.rows
+    var prog = EncProgram(slot[].words[1] != 0.0)
+    var held = prog.put_floats_at(call[].x.data, n)
+    var plan = cat_fit_stage(prog, CatFit(n, 1, -1, held, route))
+    var arena = _enc_run(call, prog, List[Int](), 0, True)
+    _ = len(prog.consts_f)  # the program's own input words live past the run
+    var base = _F32P(unsafe_from_address=Int(arena.unsafe_ptr()))
+    var count = Int(base[plan.counts])
+    if plan.packed:
+        if plan.flags >= 0 and Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(base))[plan.flags]) != 0:
+            _ = arena^
+            return False
+        if count > plan.cap:
+            _ = arena^
+            return False
+    cats = List[Float32](length=count, fill=Float32(0))
+    if count > 0:
+        unsafe_memcpy(dest=cats.unsafe_ptr(), src=base + plan.values, count=count)
+    _ = arena^
+    return True
+
+
+def _fit_label_words(slot: _Slot, call: _Call) raises:
+    """The WORDS fit (module note above): the door's `_cat_fit` route order over the caller's label values."""
+    if call[].x.rows < 1 or call[].x.cols != 1 or call[].x.dtype != MEMBER_F64:
+        raise Error("member ABI: a LabelEncoder member reads its list labels as n Float64 values")
+    if call[].fit_output != 0:
+        member_unsupported(String("LabelEncoder"), call[].fit_output)
+    var cats = List[Float32]()
+    var packed = Int(slot[].words[2]) - 1
+    var done = False
+    if packed >= 0:
+        done = _label_cat_try(slot, call, packed, cats)
+    if not done:
+        _ = _label_cat_try(slot, call, Int(slot[].words[3]), cats)
+    var K = len(cats)
+    slot[].clear()
+    slot[].center = cats^
+    slot[].features = K
+    slot[].scalars = [Float64(K), 0.0 if (Int(call[].value) & PREP_LABEL_INTS) != 0 else 1.0]
+    slot[].fitted = True
+    call[].value = 0.0
+
+
 def _fit_label(slot: _Slot, call: _Call) raises:
-    """The door's `_label_fit_run` :355 over the caller's label buffer (module note above, kind 18)."""
+    """The door's `_label_fit_run` :355 over the caller's label buffer (module note above, kind 18), or the
+    OBJECT, TEXT or WORDS fit its form word names."""
+    var form = Int(call[].value)
+    if form >= 0 and (form & PREP_LABEL_OBJECT) != 0:
+        _fit_label_object(slot, call)
+        return
+    if form >= 0 and (form & PREP_LABEL_TEXT) != 0:
+        _fit_label_text(slot, call)
+        return
+    if form >= 0 and (form & PREP_LABEL_WORDS) != 0:
+        _fit_label_words(slot, call)
+        return
     var w = _label_words(call)
     var present = (Int(call[].value) & PREP_LABEL_PRESENT) != 0
     var codes = call[].fit_output == MEMBER_OP_TRANSFORM
@@ -4908,6 +5100,23 @@ def _transform_label(slot: _Slot, call: _Call) raises:
     """The door's `_le_transform_device` :938 over the caller's label buffer and the state's class words."""
     if not slot[].fitted:
         raise Error("RuntimeError: mojolearn: this LabelEncoder instance is not fitted yet")
+    if (Int(call[].value) & PREP_LABEL_TEXT) != 0:
+        _transform_label_text(slot, call)
+        return
+    if (Int(call[].value) & PREP_LABEL_WORDS) != 0:
+        # The door's list program (`_le_transform` :1021-1031): the caller's n label values among the class words.
+        if call[].x.rows < 1 or call[].x.cols != 1 or call[].x.dtype != MEMBER_F64:
+            raise Error("member ABI: a LabelEncoder member reads its list labels as n Float64 values")
+        var k = len(slot[].center)
+        var listed = EncProgram(slot[].words[1] != 0.0)
+        var lplan = lab_list_transform_stage_at(listed, call[].x.data, call[].x.rows, LabelCats(1, k, k))
+        var held: List[Int] = [Int(slot[].center.unsafe_ptr())]
+        var ran = _label_run(slot, call, listed, held, Int(slot))
+        if _label_base(call, ran)[lplan.neg] > 0:
+            raise Error(_LABEL_UNSEEN)
+        call[].value = Float64(lplan.codes)
+        _ = ran^
+        return
     var w = _label_words(call)
     var K = len(slot[].center)
     var prog = EncProgram(slot[].words[1] != 0.0)

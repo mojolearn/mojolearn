@@ -234,8 +234,13 @@ def lab_lookup_codes(mut prog: EncProgram, values: List[Float64], cats: LabelCat
     count). The label words are program-owned (was a float32 Array built for
     the call) and the classes are read from the fitted vector itself (was a
     one-column copy of it); the same words reach the same lookup."""
-    var n = len(values)
     var xo = prog.put_floats(values)
+    return lab_lookup_codes_of(prog, xo, len(values), cats)
+
+
+def lab_lookup_codes_of(mut prog: EncProgram, xo: Int, n: Int, cats: LabelCats) -> Tuple[Int, Int]:
+    """`lab_lookup_codes` over the n label words already put at `xo` (`put_floats`, or `put_floats_at` for a
+    member's caller words; lane pyout-w6-L6e: the body split out unchanged)."""
     var block = enc_input(prog, cats.words, cats.owner)
     var co = prog.put_floats(_one(Float64(cats.size)))
     var codes = prog.alloc(n)
@@ -250,6 +255,16 @@ def lab_list_transform_stage(mut prog: EncProgram, values: List[Float64], cats: 
     int32 codes (arena words) and the unknown count (`neg`, one float word)."""
     var n = len(values)
     var lc = lab_lookup_codes(prog, values, cats)
+    var out = prog.alloc(n)
+    prep_program_stage(prog.program, LAB_OP_F2I, n, lc[0], out)
+    return LabelCodesPlan(out, lc[1], 1)
+
+
+def lab_list_transform_stage_at(mut prog: EncProgram, address: Int, n: Int, cats: LabelCats) -> LabelCodesPlan:
+    """`lab_list_transform_stage` of n label values (Float64) read in place at `address` (the Prep member's
+    LabelEncoder, lane pyout-w6-L6e): the same words put, the same stages in the same order."""
+    var xo = prog.put_floats_at(address, n)
+    var lc = lab_lookup_codes_of(prog, xo, n, cats)
     var out = prog.alloc(n)
     prep_program_stage(prog.program, LAB_OP_F2I, n, lc[0], out)
     return LabelCodesPlan(out, lc[1], 1)
