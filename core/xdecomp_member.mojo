@@ -346,7 +346,9 @@ comptime XDECOMP_MCD_SUPPORT_GIVEN = 4503599627370496   # 2^52
 #: `call.flags` of a kind-14 MEMBER_OP_SCORE_SAMPLES (wave 5; family-local), default off: `mahalanobis(X)`, the
 #: squared Mahalanobis distances themselves (the door's MCD_OPN_MAHALANOBIS: not negated), on a MinCovDet state too.
 #: Kind 14 also answers (wave 5, default off for every existing caller, no capability bit changed): MEMBER_OP_SCORE
-#: on a MinCovDet state (contamination word 0: `MinCovDet.score`, the door's `mcd_score_run`, into `call.value`);
+#: on a MinCovDet state (contamination word 0: `MinCovDet.score`, the door's `mcd_score_run`, into `call.value`), and
+#: on an EllipticEnvelope state with this flag (the public door's MCD_OPN_SCORE: `MinCovDet.score(envelope, X)`,
+#: which the old door answered with the same `mcd_score_run` for either class; audit lane A5, wave 5);
 #: TRANSFORM with MEMBER_DERIVED block 1 (`get_precision`: the fitted _precision into `dst`, p x p); a query whose
 #: `call.params` holds one word takes it as offset_ (the public door reads offset_ per call, as the old door did);
 #: MEMBER_STATE_UNTESTED re-tests location_ / _precision finite where the old door admitted them per call.
@@ -3627,7 +3629,8 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
                     String("decision_function") if operation == MEMBER_OP_DECISION else String("score_samples")))
                 + "'")
         _query_mcd(slot, call, operation)
-    elif kind == XDECOMP_KIND_ENVELOPE and operation == MEMBER_OP_SCORE and slot[].words[4] == 0.0:
+    elif (kind == XDECOMP_KIND_ENVELOPE and operation == MEMBER_OP_SCORE
+            and (slot[].words[4] == 0.0 or (call[].flags & XDECOMP_MCD_MAHALANOBIS) != 0)):
         _score_mcd(slot, call)
     elif (kind == XDECOMP_KIND_ENVELOPE and operation == MEMBER_OP_TRANSFORM
             and (call[].flags & MEMBER_DERIVED) != 0):

@@ -2850,6 +2850,9 @@ def mcd_public_query(model: PythonObject, source: PythonObject, operation: Int, 
     call.flags = MEMBER_STATE_UNTESTED
     var out = PythonObject(None)
     var op = MEMBER_OP_SCORE
+    if operation == MCD_OPN_SCORE:
+        # the MinCovDet method on either class's state (`MinCovDet.score(envelope, X)` too), as the old door
+        call.flags |= XDECOMP_MCD_MAHALANOBIS
     if operation == MCD_OPN_DECISION_FUNCTION or operation == MCD_OPN_PREDICT:
         offset[0] = Float64(py=py_item(fields, nk[].k_offset_))  # read here, as the old door
         call.params = Int(offset.unsafe_ptr())
