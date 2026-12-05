@@ -35,3 +35,5 @@ xtrees/glue_runs.mojo: xtrees has no agnostic_host
 xtrees/glue_runs.mojo: xtrees has no ops_device_elem
 xtrees/glue_runs.mojo: xtrees has no ops_device_boost
 check_imports_defined: 36 unresolved
+core/native_archive_unicode_names.mojo: module not found: core.archive_unicode_names_generated
+tokenizer/impl/unicode_class.mojo: module not found: tokenizer.impl.unicode_table_generated
