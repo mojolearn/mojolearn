@@ -10,7 +10,9 @@ search: the roots, then the importer's directory; a relative import searches its
 THE THREE COUNTS (each must be 0):
   1  imports unresolved after the move: every import statement of every .mojo file of the planned tree that
      resolved before the move must resolve after it, and to the SAME file (followed through the renames); one that
-     was already unresolved before is counted apart (pre-existing, with the list).
+     was already unresolved before is counted apart (pre-existing, with the list). 1b: resolves, but not to the
+     same file; 1c: resolves to the same file and ALSO to another one it did not match before (a new shadow:
+     which file the compiler takes then depends on its search order, which this check does not know).
   2  core files that import a file that needs Python: a .mojo file outside the adapter tree (bindings/) and outside
      tests/, bench/, experiments/ whose import resolves to a file that needs Python. "Needs Python" is computed on
      the planned tree: the status tool's PY_RE on the REWRITTEN text (so `providers.python` imports that became
@@ -269,6 +271,8 @@ def main():
     ap.add_argument("--after", action="store_true", help="check the tree on disk (after --apply), no plan")
     ap.add_argument("--out", help="write every list in full to this file (JSON)")
     ap.add_argument("--limit", type=int, default=25)
+    ap.add_argument("--control-no-rewrite", action="store_true",
+                    help="negative control: apply the renames but none of the rewrites (count 1 must then be large)")
     args = ap.parse_args()
     workers = MV.cores()
     roots = include_roots()
@@ -286,6 +290,8 @@ def main():
         missing = [r[0] for r in p["results"] if r[2] and r[9][0] is None]
         if missing:
             sys.exit("the move tool's plan did not return the text of %d edited files" % len(missing))
+        if args.control_no_rewrite:
+            new_text = {}
     rename = dict(renames)
     back = {n: o for o, n in renames}
     after = (present - set(rename)) | set(rename.values())
@@ -302,7 +308,7 @@ def main():
     ea, ua = graph(pa, after_tree)
 
     # 1: every import that resolved before resolves after, to the same file followed through the renames
-    unresolved_new, retargeted, preexisting = [], [], []
+    unresolved_new, retargeted, preexisting, shadowed = [], [], [], []
     for f in mojo_after:
         src = back.get(f, f)
         imps_b = pb[src][1]
@@ -324,6 +330,11 @@ def main():
             if not want <= got:
                 retargeted.append("%s: `%s` meant %s, after the move %s" % (
                     f, ma, ",".join(sorted(want)), ",".join(sorted(got)) or "only package inits"))
+            elif got - want:
+                # the import now ALSO matches a file it did not before (a moved file under a root or beside the
+                # importer shadows or is shadowed): which one the compiler takes depends on its search order
+                shadowed.append("%s: `%s` meant %s, after the move also %s" % (
+                    f, ma, ",".join(sorted(want)), ",".join(sorted(got - want))))
 
     # 2 and 3: Python-needing files and the core files that import them, on the planned tree
     need = needs_python(pa, after_tree, ea)
@@ -433,6 +444,7 @@ def main():
     rows = [
         ("COUNT 1: imports unresolved after the move", unresolved_new),
         ("COUNT 1b: imports that resolve after the move but to another file", retargeted),
+        ("COUNT 1c: imports that match an extra file after the move (a new shadow)", shadowed),
         ("COUNT 2: core files importing a file that needs Python", core_imports),
         ("COUNT 3: files that need Python left in a core directory", core_left),
         ("imports unresolved before the move too (pre-existing, not the move's)", preexisting),
@@ -453,7 +465,7 @@ def main():
     print("defined-names check before the move: %d failures; after: %d" % (len(und_b), len(und_a)))
     if args.out:
         Path(args.out).write_text(json.dumps({t: i for t, i in rows}, indent=1))
-    bad = (len(unresolved_new) + len(retargeted) + len(core_imports) + len(core_left) + len(und_new) + len(dangling)
+    bad = (len(unresolved_new) + len(retargeted) + len(shadowed) + len(core_imports) + len(core_left) + len(und_new) + len(dangling)
            + len(py_bad) + len(disagree))
     print("PROOF %s" % ("HOLDS: every count is 0" if not bad else "FAILS: %d findings" % bad))
     return 1 if bad else 0

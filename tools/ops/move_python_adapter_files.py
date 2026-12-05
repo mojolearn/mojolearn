@@ -40,7 +40,8 @@ What is rewritten (the per-kind counts of --dry-run use these names):
   patch-text         the same text rewrite on a patch's preamble lines (outside headers and hunks)
 Never edited: the permanent records of move_core_files.py (docs/TOMBSTONES.md, docs/apple-fast/EXPERIMENTS.md,
 experiments/removed/, experiments/tombstones/, verification/records/, docs/rules/RULES_HISTORY.md, CHANGELOG.md, lines
-holding a TOMBSTONE or `Restore:` marker), run records under bench/results/, the core move's own record and map, dated
+holding a TOMBSTONE or `Restore:` marker), run records under bench/results/ and checks/evidence/ (paths with the
+sha256 a past compile read there), the core move's own record and map, dated
 notes under docs/ outside docs/build/ and docs-site/ (--docs-all includes them), and Mojo docstrings and string
 literals (a string literal can be a refusal text the public API raises; a docstring is told from a triple-quoted
 runtime string only by a reader). Everything left is counted and listed, never silently skipped. References this
@@ -94,7 +95,7 @@ SUBDIR_NOT_DESTINATION = ("checks", "tests", "examples", "bench", "experiments",
 PROTECTED = ("docs/TOMBSTONES.md", "docs/apple-fast/EXPERIMENTS.md", "experiments/removed/",
              "experiments/tombstones/", "verification/records/", "docs/rules/RULES_HISTORY.md", "CHANGELOG.md",
              # run records: what a run kept, with the code it ran (AGENTS.md "Preserve ... provenance")
-             "bench/results/",
+             "bench/results/", "checks/evidence/",
              "docs/build/CORE_MOVE_2026-11-28.md", "tools/ops/core_move_map.tsv", DEFAULT_MAP,
              "tools/ops/move_python_adapter_files.py", "tools/ops/gen_python_adapter_move_map.py",
              "tools/ops/check_move_dry_run.py", "tools/test_release_host_build_tokenizer_0857.json")
