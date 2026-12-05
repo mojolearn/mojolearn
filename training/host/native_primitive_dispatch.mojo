@@ -60,9 +60,9 @@ def host_primitive_operation(op: Int, a: List[Int], p: List[Int], f: List[Float6
     raise Error("CPU primitive provider: unavailable operation")
 
 
-comptime _HOST_PRIM_ADDRESSES: InlineArray[Int, 12] = [3, 3, 3, 5, 3, 5, 2, 7, 5, 2, 6, 8]
-comptime _HOST_PRIM_INTEGERS: InlineArray[Int, 12] = [3, 3, 2, 2, 3, 3, 6, 6, 6, 3, 3, 3]
-comptime _HOST_PRIM_FLOATS: InlineArray[Int, 12] = [0, 0, 1, 1, 0, 0, 2, 1, 1, 0, 0, 0]
+comptime _HOST_PRIM_ADDRESSES: Array[Int, 12] = [3, 3, 3, 5, 3, 5, 2, 7, 5, 2, 6, 8]
+comptime _HOST_PRIM_INTEGERS: Array[Int, 12] = [3, 3, 2, 2, 3, 3, 6, 6, 6, 3, 3, 3]
+comptime _HOST_PRIM_FLOATS: Array[Int, 12] = [0, 0, 1, 1, 0, 0, 2, 1, 1, 0, 0, 0]
 
 
 def host_primitive_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,

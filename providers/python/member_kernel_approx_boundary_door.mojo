@@ -56,7 +56,7 @@ from core.member_abi import (
 )
 from kernel_methods.descriptor_schema import KERNEL_METHOD_OPERATIONS
 from kernel_methods.native_call_run import KmKernel
-from providers.python.array_metadata_pyapi_door import ArrayPin
+from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin
 from providers.python.host_estimator_binding_pyapi_door import estimator_member_binding
 from providers.python.kernel_method_descriptor_pyapi_door import kernel_method_metadata, kernel_method_member_provider
 from providers.python.kernel_public_lifecycle_pyapi_unpack import kernel_public_fit_complete
