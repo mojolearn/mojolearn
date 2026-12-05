@@ -60,8 +60,8 @@ lm_corpus	n/a	-
 GPT2Tokenizer	ALIAS	-
 IsolationForest	MEMBER-FULL	-
 KMeans	MEMBER-FULL	-
-KNeighborsClassifier	MEMBER-PARTIAL	kneighbors,predict,predict_proba,radius_neighbors,radius_neighbors_graph
-KNeighborsRegressor	MEMBER-PARTIAL	kneighbors,predict,radius_neighbors,radius_neighbors_graph
+KNeighborsClassifier	MEMBER-FULL	-
+KNeighborsRegressor	MEMBER-FULL	-
 Lasso	MEMBER-FULL	-
 LinearRegression	MEMBER-FULL	-
 LinearSVC	MEMBER-FULL	-
@@ -82,7 +82,7 @@ SpectralEmbedding	MEMBER-FULL	-
 DiffusionMap	NATIVE-DOOR	-
 TransformerBlock	NATIVE-DOOR	-
 TransformerState	NATIVE-DOOR	-
-NearestNeighbors	MEMBER-PARTIAL	kneighbors,radius_neighbors,radius_neighbors_graph
+NearestNeighbors	MEMBER-FULL	-
 PCA	MEMBER-FULL	-
 RadiusNeighbors	MEMBER-FULL	-
 RadiusNeighborsClassifier	NATIVE-DOOR	-
