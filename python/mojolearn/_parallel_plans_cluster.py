@@ -3,7 +3,7 @@
 (`parallel_classical`): KMeans, DBSCAN, GaussianMixture and HDBSCAN. Each
 module's rows are connected by `_native_parallel_public` once that module is
 imported; nothing here runs on a call."""
-from ._native_parallel_public import arg, bind
+from ._native_parallel_public import arg, bind, const
 
 a, y = arg(0), arg(1)
 
@@ -18,23 +18,28 @@ def _kmeans(add, meta):
 def _dbscan(add, meta):
     # glue: import-time plan rows of density's DBSCAN.
     from . import density as den
-    add('fit_dbscan',den.DBSCAN,'dbscan_fit','family_cfb_dbscan_fit',(bind('_mojolearn_density'),a,arg(2)),('_mojolearn_density',))
+    # DBSCAN.fit's own operation (X, y, sample_weight): one path with the public method (lane MG2).
+    add('fit_dbscan',den.DBSCAN,'dbscan_fit','family_density_dbscan_fit',(a,const(None),arg(2)),('_mojolearn_density',))
 
 
 def _mixture(add, meta):
     # glue: import-time plan rows of mixture's GaussianMixture.
     from . import mixture as mix
-    add('fit_gaussian_mixture',mix.GaussianMixture,'gmm_fit','family_mix_gmm_fit',
-        (bind('_mojolearn_mixture'),bind('_mojolearn_x_cluster'),a),('_mojolearn_mixture','_mojolearn_x_cluster','_mojolearn'),check='matrix')
+    # GaussianMixture's own public operations (fit: (X, y); queries: (X,)): one path with the public methods
+    # (lane MG2). They admit X and refuse an unfitted model themselves, so the driver no longer does (its
+    # 'matrix' / 'gmm_predict' checks were removed with the plain second doors they served).
+    add('fit_gaussian_mixture',mix.GaussianMixture,'gmm_fit','family_mix_gmm_public_fit',
+        (a,const(None)),('_mojolearn_mixture','_mojolearn_x_cluster','_mojolearn'))
     add('predict_gaussian_mixture',mix.GaussianMixture,'gmm_predict',
-        {name:'family_mix_gmm_'+name for name in ('predict','predict_proba','score_samples')},  # glue: fixed output ABI names
-        (bind('_mojolearn_mixture'),a),('_mojolearn_mixture',),method_arg=2,check='gmm_predict',output='argument')
+        {name:'family_mix_gmm_public_'+name for name in ('predict','predict_proba','score_samples')},  # glue: fixed output ABI names
+        (a,),('_mojolearn_mixture',),method_arg=2,output='argument')
 
 
 def _hdbscan(add, meta):
     # glue: import-time plan rows of hdbscan's HDBSCAN.
     from . import hdbscan as hdb
-    add('fit_hdbscan',hdb.HDBSCAN,'hdbscan_fit','family_cfa_hdbscan_fit',(bind(hdb.HDBSCAN._BINDING),a),('_mojolearn_hdbscan','_mojolearn_solver'),check='matrix')
+    # HDBSCAN.fit's own operation (X, y): one path with the public method, which admits X itself (lane MG2).
+    add('fit_hdbscan',hdb.HDBSCAN,'hdbscan_fit','family_hdbscan_public_fit',(a,const(None)),('_mojolearn_hdbscan','_mojolearn_solver'))
 
 
 #: (modules that must be imported, plan rows): `_native_parallel_public.connect`.

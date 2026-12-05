@@ -17,12 +17,11 @@ from bindings.py_balanced import py_item
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.family_common_unpack import family_isinstance
 from bindings.cluster_keys_unpack import cluster_keys
-from bindings.hdbscan_fit_boundary_pack import hdbscan_fit
 from bindings.operation_names_cfa import (
     CFA_OPN_FAMILY_CFA_MBK_FIT, CFA_OPN_FAMILY_CFA_MBK_PARTIAL_FIT, CFA_OPN_FAMILY_CFA_BISECT_FIT,
     CFA_OPN_FAMILY_CFA_FIT_PREDICT, CFA_OPN_FAMILY_CFA_FIT_TRANSFORM, CFA_OPN_FAMILY_CFA_MEANSHIFT_FIT,
     CFA_OPN_FAMILY_CFA_MEANSHIFT_FIT_PREDICT, CFA_OPN_FAMILY_CFA_OPTICS_FIT, CFA_OPN_FAMILY_CFA_OPTICS_FIT_PREDICT,
-    CFA_OPN_FAMILY_CFA_AP_FIT, CFA_OPN_FAMILY_CFA_AP_FIT_PREDICT, CFA_OPN_FAMILY_CFA_HDBSCAN_FIT,
+    CFA_OPN_FAMILY_CFA_AP_FIT, CFA_OPN_FAMILY_CFA_AP_FIT_PREDICT,
     CFA_OPN_FAMILY_CFA_HARMONY_FIT, CFA_OPN_FAMILY_CFA_HARMONY_FIT_TRANSFORM,
     CFA_OPN_FAMILY_CFA_SOM_FIT, CFA_OPN_FAMILY_CFA_SOM_FIT_PREDICT, CFA_OPN_FAMILY_CFA_FLOWSOM_FIT,
     CFA_OPN_FAMILY_CFA_FLOWSOM_FIT_PREDICT)
@@ -114,9 +113,11 @@ def _is_minibatch(model: PythonObject, context: PythonObject) raises -> Bool:
 
 # ---------------------------------------------------------------- HDBSCAN
 # HDBSCAN.fit is `hdbscan_fit` (bindings/hdbscan_fit_boundary_pack.mojo: UNPACK,
-# typed RUN, PACK), called directly by HDBSCAN's lifecycle. The one code
-# `family_cfa_hdbscan_fit` below stays for the parallel fit plan
-# (bindings/parallel_plan_specs.mojo), which enters here.
+# typed RUN, PACK), called directly by HDBSCAN's lifecycle. TOMBSTONE (lane MG2,
+# 2026-12-04): the code `family_cfa_hdbscan_fit` (CFA 11), the second door the
+# parallel fit plan entered beside HDBSCAN.fit, is deleted: fit_hdbscan runs
+# HDBSCAN.fit's own operation `family_hdbscan_public_fit`
+# (python/mojolearn/_parallel_plans_cluster.py); recoverable at 8833f01521.
 
 
 # ---------------------------------------------------------------- door
@@ -158,9 +159,6 @@ def cluster_fit_a_operation(model: PythonObject, operation: Int, args: PythonObj
         return affinity_public_fit(model, binding, args[1], False, context)
     if operation == CFA_OPN_FAMILY_CFA_AP_FIT_PREDICT:
         return affinity_public_fit(model, binding, args[1], True, context)
-    if operation == CFA_OPN_FAMILY_CFA_HDBSCAN_FIT:
-        _ = hdbscan_fit(model, binding, args[1], context)
-        return model
     if operation == CFA_OPN_FAMILY_CFA_HARMONY_FIT:
         # Harmony.fit(X, batch): args[2] is the batch covariates (lane sc-stats-1)
         harmony_fit(model, binding, args[1], args[2], context)

@@ -2,8 +2,8 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The device plan as a typed operations table ("mojolearn.device_plan.v1"; lane MG, 2026-12-04).
 
-Every image with a multi-GPU owner loop publishes this table beside its `device_plan_enter` / `device_plan_exit`
-entries (bindings/device_plan_binding_pack.mojo `device_plan_native_api_v1_binding`). The public multi-GPU drivers
+Every image with a multi-GPU owner loop publishes this table (bindings/device_plan_binding_pack.mojo
+`device_plan_native_api_v1_binding`; it replaced the Python entries `device_plan_enter` / `device_plan_exit`). The public multi-GPU drivers
 bind the plan in each image their owner reaches through it (bindings/parallel_plan_door.mojo `plan_enter`), one
 typed call each, instead of a `getattr` and a PyObject_Call of the image's Python entry. The plan itself is
 core/device_plan.mojo, unchanged: the same `device_plan_enter` / `device_plan_exit`, in the same image, once per

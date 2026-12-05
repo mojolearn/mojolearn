@@ -23,7 +23,7 @@ from bindings.trees_public_forest_door import forest_effective_mode, _engine
 from bindings.parallel_plan_door import plan_indices
 from bindings.parallel_plan_run import PLAN_DEVICES_REFUSAL, plan_indices_admit
 from bindings.parallel_public_native_run import (
-    PUBLIC_CHECK_GRAM, PUBLIC_CHECK_KMEANS, PUBLIC_CHECK_GMM_PREDICT, PUBLIC_CHECK_POSTERIOR, PUBLIC_CHECK_IFOREST,
+    PUBLIC_CHECK_GRAM, PUBLIC_CHECK_KMEANS, PUBLIC_CHECK_POSTERIOR, PUBLIC_CHECK_IFOREST,
     PUBLIC_CHECK_UMAP_TRANSFORM, PUBLIC_CHECK_RESAMPLE,
     PUBLIC_ITEM_ARG, PUBLIC_ITEM_CONSTANT, PUBLIC_ITEM_MODEL, PUBLIC_ITEM_BINDING,
     PUBLIC_MODE_DEFAULT, PUBLIC_MODE_EFFECTIVE, PUBLIC_ROUTE_DIRECT, PUBLIC_ROUTE_SHARD,
@@ -47,7 +47,6 @@ from bindings.py_balanced import py_item
 from bindings.parallel_plan_door import plan_devices, plan_enter_all, plan_exit_all
 from bindings.parallel_plan_specs import par_spec_admits, par_spec_driver_name, par_spec_families, par_spec_rebuild
 from bindings.parallel_owner_door import family_par_named_owner
-from providers.python.classical_family_admission_pyapi_unpack import classical_family_admit
 
 
 def _fields(model: PythonObject, plan: PythonObject) raises -> PythonObject:
@@ -153,6 +152,10 @@ struct ParallelForestOwner(Movable, Writable):
         self.write_to(writer)
 
 
+# STATE 2026-12-04 (lanes MG, MG2): the cooperative owners that are family operations
+# (`_cooperative_run`) and the direct route now call their owner by a static call of its family's
+# dispatcher (bindings/parallel_owner_door.mojo), not `family_call`; `_run` (owners with their own compiled
+# entry) and the shard route still cross by `family_call`. The member reasoning below is unchanged.
 # THE MEMBER ABI AND THIS DOOR (lane pools-frame, 2026-11-21; MEMBER-ABI-V2
 # "RECIPE FOR A CALLER" and its "Not covered" terms). The three `family_call`
 # sites below (`_run`: `family_par_run`; the direct route: `family_km_par_*`,
@@ -235,9 +238,10 @@ def _cooperative_run(model: PythonObject, driver: Int, driver_name: PythonObject
     `device_plan_current`); nothing here runs per device, shard or row."""
     var nk = parallel_keys()
     var bindings = _modules(meta, names)
-    # The family admission the parallel entry ran on the model before the driver (classical_parallel_door.mojo
-    # `classical_parallel_c`); None (the resampling functions) returns at once.
-    _ = classical_family_admit(model)
+    # No second family admission (lane MG2 audit): the old inner `classical_parallel_c` ran
+    # `classical_family_admit` on this same model object a second time; the outer entry that reached
+    # `parallel_public_operation` (classical_parallel_door.mojo `classical_parallel_c` / `_parallel_coded`, its only
+    # callers) already admitted it, and nothing between the two changes the model's class or fields.
     if not par_spec_admits(driver, py_op_code(nk[].ops_par_owner, owner_op)):
         raise Error("RuntimeError: parallel driver " + String(driver_name) + " does not run " + String(owner_op))
     var selected = plan_devices(devices, String(par_spec_driver_name(driver)), True, context)
@@ -424,8 +428,6 @@ def parallel_public_operation(model: PythonObject, packed: PythonObject, context
             public_kmeans_oversampling_admit(Float64(py=oversample))
             py_setitem(fields, nk[].k_numeric_mode, PythonObject("identical"))
             effective = PythonObject("identical")
-        elif check == PUBLIC_CHECK_GMM_PREDICT and not py_contains(fields, nk[].k_weights_):
-            raise Error("ValueError: GaussianMixture is not fitted")
     elif check == PUBLIC_CHECK_POSTERIOR and py_type(args[2]) is not b.bool:
         raise Error("ValueError: return_std must be bool")
     elif check == PUBLIC_CHECK_IFOREST and args[2] is not None:
@@ -472,7 +474,17 @@ def parallel_public_operation(model: PythonObject, packed: PythonObject, context
     var result = PythonObject(None)
     var route = public_route_code(String(py_item(spec, nk[].k_route)))
     if route == PUBLIC_ROUTE_DIRECT:
-        result = family_call(_entry(py_item(meta, nk[].k_family)), model, owner_op, owner_args, context)
+        # The direct owners (`family_chol_par_*`, `family_km_par_*`: they bind the plan in their own binding) by
+        # the same static call of their family's dispatcher (lane MG2, 2026-12-04). It was a PyObject_Call of
+        # `classical_native_call`, which forwarded the same tuple to the linalg / kernel family entry
+        # (bindings/classical_native_pack.mojo `classical_family_door_call`), whose steps were the operation
+        # lookup, `classical_family_admit` of this same model (already admitted by the entry that reached this
+        # door) and `family_linalg_operation_routed` / `family_operation_routed`, the dispatchers
+        # `family_par_named_owner` picks by the table's door word; an error is mapped by the same
+        # `classical_python_error` over the same context dict. The owners' member packs allocate the held owner
+        # type here as they did there: one type object per interpreter, registered by the runtime classical host
+        # whose `classical_native_call` is the only way into this door (pyout-w6-MG-RESULT.md, O1).
+        result = family_par_named_owner(model, owner_op, owner_args, context)
     elif route == PUBLIC_ROUTE_SHARD:
         result = family_call(_entry(py_item(meta, nk[].k_shard)), owner_op, owner_args)
     else:

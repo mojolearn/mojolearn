@@ -12,9 +12,10 @@ comptime PUBLIC_PREDICTOR_MAX_DEVICES = 64
 # A plan's `check` word (python/mojolearn/_native_parallel_public.py plans).
 comptime PUBLIC_CHECK_NONE = 0
 comptime PUBLIC_CHECK_GRAM = 1
-comptime PUBLIC_CHECK_MATRIX = 2
+# 2 ("matrix") and 4 ("gmm_predict") are retired (lane MG2, 2026-12-04): they admitted X and the GaussianMixture
+# fitted test for the plain second doors of HDBSCAN / GaussianMixture; those plans now call the classes' own public
+# operations, which admit X and refuse an unfitted model themselves.
 comptime PUBLIC_CHECK_KMEANS = 3
-comptime PUBLIC_CHECK_GMM_PREDICT = 4
 comptime PUBLIC_CHECK_POSTERIOR = 5
 comptime PUBLIC_CHECK_IFOREST = 6
 comptime PUBLIC_CHECK_UMAP_TRANSFORM = 7
@@ -42,12 +43,8 @@ comptime PUBLIC_ROUTE_COOPERATIVE = 2
 def public_check_code(check: String) -> Int:
     if check == "gram":
         return PUBLIC_CHECK_GRAM
-    if check == "matrix":
-        return PUBLIC_CHECK_MATRIX
     if check == "kmeans":
         return PUBLIC_CHECK_KMEANS
-    if check == "gmm_predict":
-        return PUBLIC_CHECK_GMM_PREDICT
     if check == "posterior":
         return PUBLIC_CHECK_POSTERIOR
     if check == "iforest":
@@ -61,8 +58,7 @@ def public_check_code(check: String) -> Int:
 
 def public_check_admits_x(check: Int) -> Bool:
     """The checks whose first argument is admitted as a 2-D X."""
-    return (check == PUBLIC_CHECK_GRAM or check == PUBLIC_CHECK_MATRIX or check == PUBLIC_CHECK_KMEANS
-            or check == PUBLIC_CHECK_GMM_PREDICT)
+    return check == PUBLIC_CHECK_GRAM or check == PUBLIC_CHECK_KMEANS
 
 
 def public_item_code(kind: String) -> Int:
