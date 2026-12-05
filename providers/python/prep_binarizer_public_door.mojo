@@ -37,6 +37,7 @@ from bindings.prep_stateless_route_unpack import stateless_entries
 from bindings.x_prep_native_owner_door import xprep_storage, xprep_take, _scope_word
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_new, member_free, member_pin_settle,
+    member_y_pin_settle, member_weights_pin_settle,
     member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_SCOPE_NONE, MEMBER_DST_ARENA,
 )
 from core.member_families import MEMBER_FAMILY_PREP
@@ -101,23 +102,50 @@ def prep_stateless_member_call(plan: MemberPlan, mut call: MemberCall, operation
     resident scope is read where the door's transport read it (an image with the range runner) and X's object
     (`pin_object`) is offered once as the cache's pin (THE PIN RULE, core/member_abi.mojo), as MaxAbsScaler's program
     route."""
+    prep_member_call_pinned(plan, call, operation, x, row_index, pin_object, PythonObject(None), PythonObject(None),
+                            run)
+
+
+def prep_member_call_pinned(plan: MemberPlan, mut call: MemberCall, operation: Int, x: MemberMatrix,
+    row_index: MemberMatrix, pin_object: PythonObject, y_object: PythonObject, weights_object: PythonObject,
+    run: PythonObject) raises:
+    """`prep_stateless_member_call` with THE PER-INPUT PINS of a fit's second buffers (orchestrator item 2a, audit
+    lane L6f): inside the thread's resident scope, on a range-runner image, one reference each on `y_object` (the
+    object that owns the words of `call.y`) and `weights_object` (those of `call.weights`) is offered as
+    `call.y_pin` / `call.weights_pin` (None: none), as the door's run kept every record it owned resident pinning its
+    object (core/prep_member.mojo `_second_pinned`); every reference no cache took is returned after the call,
+    returned or raised. A caller offers an object only for words it never rewrites in place."""
     call.x = x
     call.row_index = row_index
     call.scope = MEMBER_SCOPE_NONE
     call.pin = 0
+    call.y_pin = 0
+    call.weights_pin = 0
     var token = 0
+    var y_token = 0
+    var w_token = 0
     if (plan.route.flags & PREP_ROUTE_RANGES) != 0:
         var scope = _scope_word(run)
         if scope >= 0:
             call.scope = scope
             token = member_pin_take(pin_object, 1)
             call.pin = token
+            if y_object is not None:
+                y_token = member_pin_take(y_object, 1)
+                call.y_pin = y_token
+            if weights_object is not None:
+                w_token = member_pin_take(weights_object, 1)
+                call.weights_pin = w_token
     try:
         with GILReleased(Python()):
             _ = member_call(plan.member, operation, call)
     finally:
         if token != 0:
             member_pin_return(token, 1 - member_pin_settle(call))
+        if y_token != 0:
+            member_pin_return(y_token, 1 - member_y_pin_settle(call))
+        if w_token != 0:
+            member_pin_return(w_token, 1 - member_weights_pin_settle(call))
 
 
 def prep_csr_member_call(plan: MemberPlan, mut call: MemberCall, operation: Int, n: Int, d: Int, nnz: Int,
@@ -129,6 +157,14 @@ def prep_csr_member_call(plan: MemberPlan, mut call: MemberCall, operation: Int,
     the door's run kept each buffer resident pinning its object; every reference no cache took is returned after
     the call, returned or raised. The scope is read once. (It replaced `prep_stateless_member_call` for a CSR X,
     which pinned `data` as X's `call.pin`: a word no CSR kind reads.)"""
+    prep_csr_member_call_pinned(plan, call, operation, n, d, nnz, indptr, indices, data, PythonObject(None), run)
+
+
+def prep_csr_member_call_pinned(plan: MemberPlan, mut call: MemberCall, operation: Int, n: Int, d: Int, nnz: Int,
+    indptr: PythonObject, indices: PythonObject, data: PythonObject, y_object: PythonObject,
+    run: PythonObject) raises:
+    """`prep_csr_member_call` with `call.y`'s object offered as `call.y_pin` (None: none) inside the scope, as
+    `prep_member_call_pinned` offers it for a dense X (THE PER-INPUT PINS; audit lane L6f, orchestrator item 2a)."""
     var block: List[Int] = [Int(py=classical_address(indptr)), Int(py=classical_address(indices)),
                             Int(py=classical_address(data)), nnz, 0, 0, 0, 0, 0, 0]
     call.flags |= MEMBER_X_CSR
@@ -136,6 +172,8 @@ def prep_csr_member_call(plan: MemberPlan, mut call: MemberCall, operation: Int,
     call.row_index = MemberMatrix()
     call.scope = MEMBER_SCOPE_NONE
     call.pin = 0
+    call.y_pin = 0
+    var y_token = 0
     if (plan.route.flags & PREP_ROUTE_RANGES) != 0:
         var scope = _scope_word(run)
         if scope >= 0:
@@ -144,6 +182,9 @@ def prep_csr_member_call(plan: MemberPlan, mut call: MemberCall, operation: Int,
             block[5] = member_pin_take(indices, 1)
             block[6] = member_pin_take(data, 1)
             call.flags |= PREP_CSR_PINS
+            if y_object is not None:
+                y_token = member_pin_take(y_object, 1)
+                call.y_pin = y_token
     try:
         with GILReleased(Python()):
             _ = member_call(plan.member, operation, call)
@@ -151,6 +192,8 @@ def prep_csr_member_call(plan: MemberPlan, mut call: MemberCall, operation: Int,
         for i in range(3):  # small-loop(pins: the CSR buffers' three tokens)
             if block[4 + i] != 0:
                 member_pin_return(block[4 + i], 0 if block[7 + i] != 0 else 1)
+        if y_token != 0:
+            member_pin_return(y_token, 1 - member_y_pin_settle(call))
     _ = len(block)  # the request block lives past the RUN
 
 

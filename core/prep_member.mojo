@@ -2298,6 +2298,13 @@ def _enc_run_gathered(call: _Call, mut prog: EncProgram, seconds: List[Int], out
                     if source >= 0:
                         inputs.append(XprepRunInput(record.offset, record.words, 0, source, False, 0, False, 0, 0, 0))
                         continue
+            if (scoped and direct and record.owner >= 1 and address != 0
+                    and (call[].y_pin != 0 or call[].weights_pin != 0)
+                    and not _in_out(prog, record.offset, record.words)):
+                var kept = _second_pinned(call, address, record.words)
+                if kept >= 0:
+                    inputs.append(XprepRunInput(record.offset, record.words, 0, kept, False, 0, False, 0, 0, 0))
+                    continue
             var put = (record.owner > 0 and direct and address != 0 and record.words >= _PUT_WORDS
                        and not _in_out(prog, record.offset, record.words))
             inputs.append(XprepRunInput(record.offset, record.words, address, -1, put, record.words if put else 0, False,
@@ -2314,6 +2321,29 @@ def _enc_run_gathered(call: _Call, mut prog: EncProgram, seconds: List[Int], out
     _ = held^  # the fold words X's record addresses live past the run
     _ = held_y^  # the second gathered input's fold words too
     return arena^
+
+
+def _second_pinned(call: _Call, address: Int, words: Int) raises -> Int:
+    """THE PER-INPUT PINS of a fit's second buffers (orchestrator item 2a, audit lane L6f): the store id of the
+    resident copy of `call.y` (`call.y_pin`) or `call.weights` (`call.weights_pin`) when the record at `address` is
+    that whole buffer, in the caller's scope at or above its floor (found, or put once and published with that pin,
+    `y_pin_kept` / `weights_pin_kept` set), else -1 (copied or put as before). The door's run kept each record it
+    owned resident by this rule, pinning its object (f2ed0dbf1e x_prep_native_owner_door `xprep_run_records`
+    :366-372: a TargetEncoder's target and folds, a KBins / Spline sample_weight, a TotalCountNormalizer's columns,
+    HighlyVariableGenes' batch codes). Only a record of the WHOLE buffer (its words as the matrix gives them, 8-byte
+    items counted twice) takes the pin, so a token is published in at most one entry (THE PIN RULE). The caller has
+    checked the scope, the route (the door's `ranges and dev_put_on`) and that the record is not in-out."""
+    if call[].y_pin != 0 and address == call[].y.data and words == _matrix_words(call[].y):
+        return _resident_pinned(call, address, words, False, call[].y_pin, True, 0)
+    if call[].weights_pin != 0 and address == call[].weights.data and words == _matrix_words(call[].weights):
+        return _resident_pinned(call, address, words, False, call[].weights_pin, False,
+                                Int(UnsafePointer(to=call[].weights_pin_kept)))
+    return -1
+
+
+def _matrix_words(m: MemberMatrix) -> Int:
+    # The 4-byte words of a dense host matrix (an 8-byte item is two).
+    return m.rows * m.cols * (2 if m.dtype == MEMBER_F64 or m.dtype == MEMBER_I64 else 1)
 
 
 def _iword(arena: HostZeroArena, offset: Int) -> Int:
