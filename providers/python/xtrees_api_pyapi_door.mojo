@@ -52,7 +52,7 @@ from xtrees.api_kernels import (
 from xtrees.glue_abi import XtOwned
 from xtrees.xtrees_api_run import _count
 from xtrees.glue_runs import (
-    XTREES_DEVICE_OPS, XTREES_FAST_SWITCHES, accumulate_run, accumulate_cols_run, accumulate_onehot_run, accumulate_rows_run,
+    XTREES_DEVICE_OPS, accumulate_run, accumulate_cols_run, accumulate_onehot_run, accumulate_rows_run,
     apply_run, argmax_rows_run, bag_rows_run, binary_proba_run, class_counts_run, class_priors_run,
     complement_pairs_run, count_equal_run, count_rows_run, dart_rescale_run, dart_thresholds_run,
     device_folds_run, exact_sum_run, fill_class_major_f64_run, gather_f32_run, gather_i32_run,
@@ -861,7 +861,7 @@ def column_f64_binding(src: PythonObject, dst: PythonObject, params: PythonObjec
 #: THE FAST SWITCH WORD (`XTREES_FAST_SWITCHES` and the switches it sums: `_XT_FAST_APPLE`, `_XT_NATIVE_SPLITS`,
 #: `_XT_ADA_SESSION_SHARE`, `_XT_AGN_DEVICE_MODEL`) moved with its A/B record to the Python-free
 #: xtrees/glue_runs.mojo (audit lane ATB, wave 6, 2026-12-05), where the glue operation XT_FAST_SWITCHES answers it
-#: to native callers; `fast_switches_binding` below answers the same word to Python. The tombstones of the switches'
+#: to native callers (the Python export `fast_switches_binding` is removed, below). The tombstones of the switches'
 #: deleted arms stay here, where the arms were.
 # TOMBSTONE: MOJOLEARN_TE_NATIVE_SPLITS_OFF (old path of the FAST Apple default, EXP:124 KEPT ed49f2b11; promoted on Apple M3 only, FAST is Apple only so no NVIDIA/AMD A/B is owed) deleted 2026-11-15 by lane/expdel2-08-base; code recoverable at 6037d8cab6.
 # Restore: git apply experiments/removed/MOJOLEARN_TE_NATIVE_SPLITS_OFF.patch; record in docs/TOMBSTONES.md.
@@ -878,19 +878,16 @@ def column_f64_binding(src: PythonObject, dst: PythonObject, params: PythonObjec
 # Restore: git apply experiments/removed/MOJOLEARN_KSHAP_FAST_DEVICE_MODEL.patch
 
 
-def fast_switches_binding() raises -> PythonObject:
-    """`XTREES_FAST_SWITCHES`: bit 1 MOJOLEARN_TE_NATIVE_SPLITS, bit 2 the
-    deleted MOJOLEARN_TE_ADA_SESSION (always 0), bit 4 MOJOLEARN_TE_ADA_SESSION_SHARE, bit 8
-    MOJOLEARN_KSHAP_FAST_BATCH, bit 16 MOJOLEARN_AGN_IDN_SYN_POOL (an
-    IDENTICAL build's switch; both in xtrees/agnostic_device.mojo), bit 32
-    MOJOLEARN_PSHAP_DELTA (FAST + Apple; xtrees/agnostic_device.mojo), bit 64
-    MOJOLEARN_IDN_SHAP_DEVICE_MODEL (an IDENTICAL GPU build's switch), bit
-    128 the deleted `_XT_IDN_ADA_SESSION` (always 0), bit 256 the deleted
-    MOJOLEARN_KSHAP_FAST_OVERLAP (always 0), bit 512 the deleted MOJOLEARN_PSHAP_FAST_OVERLAP (always 0)
-    (xtrees/agnostic_device.mojo; were 64 and 128 before the 2026-10-05 merge),
-    bits 1024 and 2048 the deleted MOJOLEARN_KSHAP_FAST_DEVICE_MODEL and
-    MOJOLEARN_PSHAP_FAST_DEVICE_MODEL (always 0)."""
-    return PythonObject(XTREES_FAST_SWITCHES)
+# REMOVED (lane ENS2, wave 6, item 2c; not an experiment): the by-name export `x_trees_fast_switches`
+# (`fast_switches_binding`). Its last native caller, providers/python/member_ensemble_boundary_door.mojo
+# `_ada_switches`, reads the word through the typed glue operation XT_FAST_SWITCHES (as every other native reader
+# already did); rg over *.mojo / *.py / tools / tests / checks found no other caller, and its manifest entry in
+# python/mojolearn/_surface_trees.py went in the same commit. Code recoverable at the parent of that commit. The
+# word's bits: bit 1 MOJOLEARN_TE_NATIVE_SPLITS, bit 2 the deleted MOJOLEARN_TE_ADA_SESSION (always 0), bit 4
+# MOJOLEARN_TE_ADA_SESSION_SHARE, bit 8 MOJOLEARN_KSHAP_FAST_BATCH, bit 16 MOJOLEARN_AGN_IDN_SYN_POOL (an IDENTICAL
+# build's switch; both in xtrees/agnostic_device.mojo), bit 32 MOJOLEARN_PSHAP_DELTA (FAST + Apple), bit 64
+# MOJOLEARN_IDN_SHAP_DEVICE_MODEL (an IDENTICAL GPU build's switch), bits 128 / 256 / 512 / 1024 / 2048 deleted
+# switches (always 0).
 
 
 def device_folds_binding(codes: PythonObject, rows: PythonObject, counts: PythonObject, params: PythonObject) raises -> PythonObject:
@@ -1066,7 +1063,6 @@ def register(mut m: PythonModuleBuilder) raises:
     m.def_function[ovr_assemble_binding]("x_trees_ovr_assemble")
     m.def_function[indicator_codes_binding]("x_trees_indicator_codes")
     m.def_function[column_f64_binding]("x_trees_column_f64")
-    m.def_function[fast_switches_binding]("x_trees_fast_switches")
     m.def_function[device_folds_binding]("x_trees_device_folds")
     m.def_function[stack_w64_binding]("x_trees_stack_w64")
     m.def_function[rows_any_unset_binding]("x_trees_rows_any_unset")

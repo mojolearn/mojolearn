@@ -135,7 +135,8 @@ FAMILIES = (
             # perf lanes: the fused OneVsRest and calibrated-probability epilogues
             "x_trees_ovr_assemble", "x_trees_calibrated_proba",
             # manifest sync (lane rehearsal-suite-green, 2026-10-08): registered in the binding source
-            "x_trees_forest_auxiliary", "x_trees_fast_switches",
+            # (x_trees_fast_switches: removed, its native readers use the glue operation XT_FAST_SWITCHES)
+            "x_trees_forest_auxiliary",
             "x_trees_device_folds", "x_trees_class_priors", "x_trees_dart_thresholds",
             "x_trees_dart_rescale", "x_trees_normalized_weights",
             # resident permutation SHAP over the linear model (IDN_PSHAP_RESIDENT, the IDENTICAL default since 2026-10-11);

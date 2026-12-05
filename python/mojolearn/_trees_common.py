@@ -43,7 +43,7 @@ _OP = _operation_codes()
 
 # lane/apple-fast-trees-ensembles (2026-10-02): the Apple FAST switches of
 # this module are BUILD-TIME defines of the x_trees binding (`-D
-# MOJOLEARN_TE_<NAME>_OFF` turns one off; providers/python/xtrees_api_pyapi_door.mojo `x_trees_fast_switches` is the bit
+# MOJOLEARN_TE_<NAME>_OFF` turns one off; xtrees/glue_runs.mojo `XTREES_FAST_SWITCHES` (glue operation XT_FAST_SWITCHES) is the bit
 # set the FAST + Apple build fills, 0 in every other build), read through
 # the binding once per fit: no env read. IDENTICAL (the default) runs the
 # code above and below them unchanged. Each is ON by default in the FAST +
