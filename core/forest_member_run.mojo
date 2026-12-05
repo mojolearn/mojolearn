@@ -119,12 +119,14 @@ A state fitted without word 11 refuses both in words.
 FIT NOTICES (Forest: MEMBER_CAN_NOTICES; Tree has none since 2026-11-24): `MEMBER_BLOCK_NOTICES` by name,
 one `MEMBER_NOTICE_FOREST` with the fit's notice mask (core/member_notices.mojo);
 never in the index walk, empty after an import.
+THE PREDICT SNAPSHOT, by name only: `FM_BLOCK_SNAPSHOT` (`MEMBER_BLOCK_FAMILY + 8`) int64 1 x 1, the slot's
+snapshot handle after the route is built (`_ensure_prepared`); the explainers' device-model gate asks it.
 
 The state (the five arrays, the snapshot handle) is OWNED by its slot in a
 process-wide store of fixed chunks: a slot never moves, the lock covers
 mint, free and the handle lookup only. Members are independent: a caller
 runs them on its own workers, one handle each. The snapshot is prepared once,
-at the first predict / predict_proba / score after a fit or import, as the
+at the first predict / predict_proba / score (or `FM_BLOCK_SNAPSHOT` export) after a fit or import, as the
 estimator's own predict door does (a state only fitted and published or
 freed uploads nothing); concurrent first predicts of one state build it
 once under the slot's own lock word (`_ensure_prepared`). It is released at
@@ -210,6 +212,14 @@ comptime FM_FLAG_FIT_DST = 137438953472
 #: as the shard door's ForestFit `tree_start` (the trees' seeds and ids start there). Family-local flag; off (every
 #: older caller), a fit starts at tree 0 as before.
 comptime FM_FLAG_TREE_START = 274877906944
+#: THE PREDICT SNAPSHOT (wave 5 audit A3b): an EXPORT of `FM_BLOCK_SNAPSHOT`, by name only (never in the index
+#: walk), builds the state's predict route and snapshot if no predict has yet (`_ensure_prepared`: the same one
+#: build a first predict makes, kept in the slot) and returns a view of the slot's snapshot handle word, int64
+#: 1 x 1 (0: the route keeps none, the sequential walk or a saved model's host route). The forest explainers'
+#: device-model gate asks it, so a model both explained and predicted uploads its forest once (the door's
+#: explainers shared the predict snapshot of the tree resident table). Valid until the state's next fit,
+#: import or free. Family-local block; nothing else asks it.
+comptime FM_BLOCK_SNAPSHOT = MEMBER_BLOCK_FAMILY + 8
 comptime _HEAD = FM_HEAD
 comptime _BLOCKS = 6
 comptime _SLOTS_WORD = FM_WORD_SLOTS
@@ -1426,6 +1436,9 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         call[].dst = MemberMatrix(Int(slot[].oob_score.unsafe_ptr()), 1, 1, MEMBER_F64)
     elif block == FM_BLOCK_FIT_LOOP:
         call[].dst = MemberMatrix(Int(slot[].fit_loop.unsafe_ptr()), 1, 2, MEMBER_F64)
+    elif block == FM_BLOCK_SNAPSHOT:
+        _ensure_prepared(slot)
+        call[].dst = MemberMatrix(Int(UnsafePointer(to=slot[].snapshot)), 1, 1, MEMBER_I64)
     else:
         raise Error("member ABI: a forest member has no fitted block " + String(block))
     call[].block = block
