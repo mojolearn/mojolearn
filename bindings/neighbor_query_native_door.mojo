@@ -37,6 +37,7 @@ from core.member_abi import MemberMatrix, MEMBER_I32, MEMBER_OP_PREDICT, MEMBER_
 from core.member_abi import member_call, member_call_of
 from bindings.member_held_owner_unpack import MemberHeldOwner
 from core.neighbors_ivf_words import NB_QUERY_IVF_SEARCH, nb_ivf_key_word
+from bindings.image_identity_entry_unpack import image_identity_entry_mode
 from std.python._cpython import GILReleased
 from core.ivf_entry_table import IvfEntryKey, IvfIndexSpans, IvfIndexWords
 from ivf.ivf_query_run import IVF_NO_HANDLE, IvfExtendRequest, IvfSearchRequest
@@ -134,10 +135,17 @@ def _query_route(model: PythonObject, kind: PythonObject, group: String, context
     var seen = py_get(checked, key)
     if seen is not None and seen is result:
         return result
-    var mode_name = String("mojolearn_numeric_mode") if group == "base" else String("x_neighbors_numeric_mode") if group == "sort" else String("ivf_numeric_mode")
-    var getter = knn_door(result, mode_name)
-    if getter is not None and Int(py=family_call(getter)) != (1 if String(mode) == "identical" else 0):
-        raise Error("RuntimeError: neighbor binding reports a different compile-time numeric mode")
+    var stem = String("mojolearn") if group == "base" else String("x_neighbors") if group == "sort" else String("ivf")
+    var getter = knn_door(result, stem + "_numeric_mode")
+    if getter is not None:
+        # THE IMAGE IDENTITY RECORD (lane AIDR's entry-owner reader, bindings/image_identity_entry_unpack.mojo;
+        # audit AIVF, wave 6): the captured getter is a compiled function of the image itself, whose record
+        # answers the mode; the by-name call only for an entry whose owner registered no record.
+        var got = image_identity_entry_mode(getter, stem)
+        if got < 0:
+            got = Int(py=family_call(getter))
+        if got != (1 if String(mode) == "identical" else 0):
+            raise Error("RuntimeError: neighbor binding reports a different compile-time numeric mode")
     py_setitem(checked, key, result)
     return result
 
@@ -352,7 +360,13 @@ def _ivf_search(model: PythonObject, kind: PythonObject, args: PythonObject, adm
         var mode = knn_door(binding, "ivf_numeric_mode")
         if mode is not None:
             var expected = py_get(context["family_xn_ann_ivf_mode_codes"], requested)
-            if expected is None or Int(py=family_call(mode)) != Int(py=expected):
+            if expected is None:
+                raise Error("RuntimeError: IVF binding numeric mode differs from the requested mode")
+            # The image identity record through the getter's owner (audit AIVF, wave 6); by name otherwise.
+            var got = image_identity_entry_mode(mode, "ivf")
+            if got < 0:
+                got = Int(py=family_call(mode))
+            if got != Int(py=expected):
                 raise Error("RuntimeError: IVF binding numeric mode differs from the requested mode")
     var n = fitted[0]
     var m = q.shape[0]
