@@ -2342,7 +2342,7 @@ def _rp_fit_words(error: Error, fields: PythonObject) raises -> Error:
     if text.startswith(head):
         var number = py_call(bt[].t_float, PythonObject(String(text[byte=head.byte_length():])))
         return Error(head + String(py=py_call(bt[].t_str, number)))
-    return error
+    return Error(String(error))  # the compiled precedent's form (bindings/admitted_input_unpack.mojo `classical_weight_refusal`)
 
 
 def _rp_field_address(value: PythonObject) -> Int:
@@ -5075,15 +5075,28 @@ def _iso_public_state(fields: PythonObject, context: PythonObject, plan: MemberP
     # as before instead of refused.
     var derive = py_get(fields, "_iso_v_m_") is None
     var components = py_get(fields, "n_connected_components_")
-    var names: List[String] = ["_fit_X", "dist_matrix_m_", "_k_col", "_k_all", "_iso_v_m_", "_Kc", "eigenvalues_m_"]
-    var blocks: List[Int] = [8, 0, 1, 2, 7, 6, 3]
+    # all seven in the old order (_fit_X, dist_matrix_m_, _k_col, _k_all, _iso_v_m_, _Kc, eigenvalues_m_), or the
+    # caller's own: blocks 8, 0, 1, 2, 7 (transform), 6, 3 (reconstruction_error)
+    var names = List[String](capacity=7)
+    var blocks = List[Int](capacity=7)
     var width_of = 4
-    if reads == _ISO_READS_TRANSFORM:
-        names = ["_fit_X", "dist_matrix_m_", "_k_col", "_k_all", "_iso_v_m_"]
-        blocks = [8, 0, 1, 2, 7]
-    elif reads == _ISO_READS_RECON:
-        names = ["_Kc", "eigenvalues_m_"]
-        blocks = [6, 3]
+    if reads != _ISO_READS_RECON:
+        names.append(String("_fit_X"))
+        names.append(String("dist_matrix_m_"))
+        names.append(String("_k_col"))
+        names.append(String("_k_all"))
+        names.append(String("_iso_v_m_"))
+        blocks.append(8)
+        blocks.append(0)
+        blocks.append(1)
+        blocks.append(2)
+        blocks.append(7)
+    if reads != _ISO_READS_TRANSFORM:
+        names.append(String("_Kc"))
+        names.append(String("eigenvalues_m_"))
+        blocks.append(6)
+        blocks.append(3)
+    if reads == _ISO_READS_RECON:
         width_of = 1
         derive = False
     # n_connected_components_: read by neither old query; 1 when it does not convert. The owners in the old
