@@ -50,7 +50,7 @@ from bindings.classical_labels_door import classical_encode_labels
 from bindings.admitted_input_unpack import admit_f32
 from bindings.member_view_array_pack import member_view_array
 from bindings.prep_stateless_words_unpack import _support_columns
-from bindings.x_prep_native_owner_door import xprep_take
+from bindings.x_prep_native_owner_door import xprep_take, xprep_storage
 from bindings.classical_arrays_door import classical_address, classical_typed
 from core.hostptr import f32_ptr
 from core.member_abi import (
@@ -59,10 +59,12 @@ from core.member_abi import (
 )
 from core.member_families import MEMBER_FAMILY_SELECT
 from core.select_member import (
-    SELECT_KIND_VARIANCE, SELECT_KIND_KBEST, SELECT_BLOCK_VARIANCES, SELECT_BLOCK_SUPPORT, SELECT_BLOCK_SCORES,
-    SELECT_BLOCK_PVALUES, SELECT_COLUMNS_GIVEN, SELECT_EXPORT_REFUSED, SELECT_Y_OF_ROWS,
-    SELECT_SCORE_F_CLASSIF, SELECT_SCORE_CHI2, SELECT_SCORE_MI_CLASSIF, select_dst_arena,
+    SELECT_KIND_VARIANCE, SELECT_KIND_KBEST, SELECT_BLOCK_VARIANCES, SELECT_BLOCK_SUPPORT,
+    SELECT_COLUMNS_GIVEN, SELECT_EXPORT_REFUSED, SELECT_Y_OF_ROWS, SELECT_SCORES_IN_ARENA,
+    SELECT_SCORE_F_CLASSIF, SELECT_SCORE_CHI2, SELECT_SCORE_MI_CLASSIF, SELECT_SCORE_MI_REGRESSION, select_dst_arena,
+    select_kbest_dst_words,
 )
+from bindings.prep_select_run import mi_check_shape
 from providers.python.member_select_route_unpack import (
     select_variance_admit_on, select_variance_words, select_serving_admit, select_serving_state,
     select_kbest_admit_on, select_kbest_words,
@@ -330,14 +332,14 @@ def _kbest_plan(model: PythonObject, fields: PythonObject, mode: PythonObject, e
     return owner.plan.copy()
 
 
-def _kbest_scores_pack(fields: PythonObject, plan: MemberPlan, mut call: MemberCall, flags: Int, d: Int,
+def _kbest_scores_take(fields: PythonObject, arena: PythonObject, scores: Int, pvalues: Int, d: Int,
     run: PythonObject) raises:
-    """The door's `scores_` and `pvalues_` (its `_take1` copies; pvalues_ None for r_regression and the mutual
-    information scores), in its order."""
-    var scores = _export(plan, call, SELECT_BLOCK_SCORES, flags)
-    py_setitem(fields, "scores_", _copy_words(scores.data, d, run))
-    var pvalues = _export(plan, call, SELECT_BLOCK_PVALUES, flags)
-    py_setitem(fields, "pvalues_", _copy_words(pvalues.data, d, run) if pvalues.cols > 0 else PythonObject(None))
+    """The door's `scores_` and `pvalues_`: its `_take1` of the scoring program's arena (SELECT_SCORES_IN_ARENA: a
+    view of a large mapped arena, else one copy; pvalues_ None for r_regression and the mutual information scores),
+    in its order. Lane pyout-w6-L6c: they had been copies of the state's words always."""
+    var out = run["output_context"]
+    py_setitem(fields, "scores_", xprep_take(arena, scores, d, 0, out))
+    py_setitem(fields, "pvalues_", xprep_take(arena, pvalues, d, 0, out) if pvalues >= 0 else PythonObject(None))
 
 
 def kbest_public_fit(model: PythonObject, values: PythonObject, y: PythonObject, entries: PythonObject,
@@ -364,6 +366,10 @@ def kbest_public_fit(model: PythonObject, values: PythonObject, y: PythonObject,
     var y_owner = PythonObject(None)
     var y_view = MemberMatrix()
     var classes = 0
+    if score == SELECT_SCORE_MI_CLASSIF or score == SELECT_SCORE_MI_REGRESSION:
+        # The door's `prep_mutual_info_call` refused an empty X (`mi_check_shape`) before it read y (lane
+        # pyout-w6-L6c: the order on an empty X with a y of another length; the member checks it again, two compares).
+        mi_check_shape(n, d)
     if classif:
         var labels = classical_encode_labels(y, run)
         if labels.n != n:
@@ -378,22 +384,33 @@ def kbest_public_fit(model: PythonObject, values: PythonObject, y: PythonObject,
         y_view = MemberMatrix(target.address, n, 1)
         y_owner = target.array
     plan.classes = classes
+    # The door's storage of its scoring program (`run_caps`), in which the member runs it (SELECT_SCORES_IN_ARENA):
+    # scores_ / pvalues_ are taken from it as the door took them.
+    var arena_words = max(select_kbest_dst_words(n, d, plan.params, classes, plan.route.flags), 1)
+    var storage = xprep_storage(arena_words, run)
     var call = member_new(plan)
+    var scores_at = -1
+    var pvalues_at = -1
     try:
         call.y = y_view
         call.classes = classes
+        call.dst = MemberMatrix(Int(py=storage[1]), 1, arena_words)
+        call.flags |= SELECT_SCORES_IN_ARENA
         if x.row_index.rows > 0:
             # X is a fold of a device-resident base: y is the fold's own targets.
-            call.flags = SELECT_Y_OF_ROWS
+            call.flags |= SELECT_Y_OF_ROWS
         # RUN: the score program with the top-k stages in it (or the mutual-information program), the chi2 and
         # k-range refusals in the door's words.
+        call.value = -1.0
         prep_stateless_member_call(plan, call, MEMBER_OP_FIT, x.x, x.row_index, x.record[1], run)
+        scores_at = Int(call.value)
+        pvalues_at = call.out_cols
     except error:
-        if String(error).startswith("mojolearn: k should be"):
-            # The door published scores_ / pvalues_ before its k-range refusal.
+        if String(error).startswith("mojolearn: k should be") and call.value >= 0.0:
+            # The door published scores_ / pvalues_ before its k-range refusal (the member answered their words
+            # before it refused).
             try:
-                var refused = MemberCall(plan.route, call.state)
-                _kbest_scores_pack(fields, plan, refused, SELECT_EXPORT_REFUSED, d, run)
+                _kbest_scores_take(fields, storage[0], Int(call.value), call.out_cols, d, run)
             finally:
                 member_free(plan, call)
             raise error^
@@ -404,7 +421,7 @@ def kbest_public_fit(model: PythonObject, values: PythonObject, y: PythonObject,
     # gather on this fit's state. The state is freed on every path (not held: see the docstring).
     var output = model
     try:
-        _kbest_scores_pack(fields, plan, call, 0, d, run)
+        _kbest_scores_take(fields, storage[0], scores_at, pvalues_at, d, run)
         var support = _export(plan, call, SELECT_BLOCK_SUPPORT, 0)
         var k = _kept(support, d)
         py_setitem(fields, "_mask", _mask(support, d))
@@ -418,6 +435,7 @@ def kbest_public_fit(model: PythonObject, values: PythonObject, y: PythonObject,
             output = _gather(plan, call.state, x.x, x.row_index, x.record[1], n, d, k, run, 0)
     finally:
         member_free(plan, call)
+    _ = storage  # the scoring arena lives past the takes above (a large view pins it, as the door's)
     _ = x^
     _ = entries
     return output
