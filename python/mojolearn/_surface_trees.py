@@ -141,13 +141,11 @@ FAMILIES = (
             # resident permutation SHAP over the linear model (IDN_PSHAP_RESIDENT, the IDENTICAL default since 2026-10-11);
             # the explainers' stages are glue operations since lane bm-rest-shap (xtrees/glue_runs.mojo XT_KSHAP_*)
             "x_trees_pshap_linear_ok",
-            # lane gbdt-import-1: imported XGBoost / LightGBM models
-            "x_trees_import_load", "x_trees_import_objective", "x_trees_import_predict", "x_trees_import_release",
-            # (TreeExplainer's spread / tree_shap / cache / import_shap prepare-values-interactions-release exports:
-            # removed by wave 6 lane L3e; the explainer runs them as x_trees glue operations, XT_TREE_SHAP_* /
-            # XT_IMPORT_SHAP_*, xtrees/glue_runs.mojo)
-            # lane gbdt-gaps-1: the imported model's stored feature names
-            "x_trees_import_feature_names",
+            # (ImportedTreeModel's load / objective / feature_names / predict / release exports: removed by wave 6
+            # lane L9m; x_trees glue operations XT_IMPORT_LOAD / _TEXTS / _PREDICT / _RELEASE. TreeExplainer's
+            # spread / tree_shap / cache / import_shap prepare-values-interactions-release exports: removed by wave 6
+            # lane L3e; the explainer runs them as x_trees glue operations, XT_TREE_SHAP_* / XT_IMPORT_SHAP_*,
+            # xtrees/glue_runs.mojo)
             # lane api-gaps-tab: ImportedTreeModel.predict(pred_contribs / pred_interactions)
             "x_trees_import_shap_contribs",
         ),
