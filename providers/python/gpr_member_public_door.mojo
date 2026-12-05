@@ -54,15 +54,15 @@ from bindings.member_held_view_door import (
     MemberHeldView, member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
     member_held_object_view,
 )
-from bindings.member_view_array_pack import member_view_array
+from bindings.member_view_array_pack import member_view_native_array
 from bindings.operation_names_gp import (
     GP_OPN_FAMILY_GP_GPR_FIT, GP_OPN_FAMILY_GP_GPR_PREDICT, GP_OPN_FAMILY_GP_GPR_SAMPLE_Y,
     GP_OPN_FAMILY_GP_GPR_LML, GP_OPN_FAMILY_GP_GPR_SCORE,
 )
-from bindings.p3nc_fitted_freeze_unpack import fitted_freeze_foreign
+from bindings.p3nc_fitted_freeze_unpack import fitted_owns_store_any, fitted_freeze_any
 from bindings.public_lifecycle_owner_door import lifecycle_admit_fields
 from bindings.py_attr import py_attr
-from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_fields, py_item, py_setitem, py_setattr
+from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_fields, py_item, py_setitem
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
 from core.entry_table import EntryRef
 from core.gp_native_api import GP_CAP_RESIDENT
@@ -71,7 +71,7 @@ from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_STD,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_IMPORT_DONE, MEMBER_F64, MEMBER_I32, MEMBER_I64,
-    MEMBER_HOME_DEVICE, MEMBER_X_TESTED, MEMBER_ENTRY_TESTS, MEMBER_FAMILY_QUERY,
+    MEMBER_HOME_DEVICE, MEMBER_X_TESTED, MEMBER_ENTRY_TESTS, MEMBER_FAMILY_QUERY, MEMBER_NO_RESIDENT,
 )
 from core.member_families import MEMBER_FAMILY_GP
 from core.member_notices import member_notices_take
@@ -409,13 +409,23 @@ def _f64_words(plan: MemberPlan, mut call: MemberCall, block: Int) raises -> Lis
 
 
 
-def _freeze_view(value: PythonObject) raises:
-    """Read-only for a fitted view the member keeps a device copy of: an
-    Array of the storage class or an exact ndarray (NumPy connected:
-    `member_view_array` returns `numpy.asarray`, which has no `_readonly`
-    slot) by `fitted_freeze_foreign`, any other Array by its flag."""
-    if not fitted_freeze_foreign(value):
-        py_setattr(value, "_readonly", PythonObject(True))
+def gp_query_freeze(mirrors: List[PythonObject]) raises -> Bool:
+    """THE READ-ONLY RULE of the old GP doors (f2ed0dbf1e bindings/gp_resident_boundary_unpack.mojo
+    `gp_resident_lease`), at a resident query, before the member uploads: when EVERY fitted array the device copy
+    is taken of is an exact mojolearn Array owning its words, all are frozen (`fitted_freeze_any`: the `_readonly`
+    flag, which the Array's `__array_interface__` and `__buffer__` both honour, so a NumPy view made later is
+    read-only on every Python version) and True comes back: the member keeps its lease. Otherwise nothing is frozen
+    and False comes back: the caller sets MEMBER_NO_RESIDENT and the member uploads for this call alone (lease 0), as
+    the old door did. Once frozen: two slot reads per array per call (the old door compared its lease's
+    identities). Audit lane AMISC (wave 6): replaced `_freeze_view` at PACK, which froze at fit, before any
+    query."""
+    for i in range(len(mirrors)):  # driver-loop: over the fitted arrays of the device copy (3; GPC 1 + 4 per member)
+        if not fitted_owns_store_any(mirrors[i]):
+            return False
+    for i in range(len(mirrors)):  # driver-loop: over the same arrays
+        if not Bool(py=mirrors[i]._readonly):
+            _ = fitted_freeze_any(mirrors[i])
+    return True
 
 
 def _gpr_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, binding: PythonObject,
@@ -477,24 +487,20 @@ def _gpr_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
     # view, the admitted targets the owner pins, or None at -1), L_ and alpha_ (views), then the kernel's).
     var owner = member_held_object_keep(model, binding, context, Python.tuple(route_pins, x_keep, y_keep), plan,
         state, List[Float64]())
-    var xt = x_keep if x_keep is not None else member_view_array(owner, addresses[0], n, d, "<f4", context)
+    # mojolearn Arrays, with or without NumPy, as the old door published them (`family_array`, the admission's
+    # owned copies); writable until a resident query freezes them (`gp_query_freeze`). Audit lane AMISC (wave 6):
+    # these were `member_view_array` (a NumPy ndarray when NumPy is connected) frozen here at PACK.
+    var xt = x_keep if x_keep is not None else member_view_native_array(owner, addresses[0], n, d, "<f4", context)
     var yt = y_keep
     if yt is None and addresses[1] > 0:
-        yt = member_view_array(owner, addresses[1], n, 0, "<f4", context)
-    var lf = member_view_array(owner, addresses[2], n, n, "<f4", context)
-    var dual = member_view_array(owner, addresses[3], n, 0, "<f4", context)
+        yt = member_view_native_array(owner, addresses[1], n, 0, "<f4", context)
+    var lf = member_view_native_array(owner, addresses[2], n, n, "<f4", context)
+    var dual = member_view_native_array(owner, addresses[3], n, 0, "<f4", context)
     var keys = List[Int](capacity=10)
     member_held_key(keys, xt, addresses[0])
     member_held_key(keys, yt, addresses[1])
     member_held_key(keys, lf, addresses[2])
     member_held_key(keys, dual, addresses[3])
-    if (plan.route.flags & GP_CAP_RESIDENT) == GP_CAP_RESIDENT:
-        # The member keeps device copies of X_train_, L_ and alpha_ from its
-        # first resident query: an in-place write then raises instead of
-        # leaving them stale (the door's resident lease froze the same three).
-        _freeze_view(xt)
-        _freeze_view(lf)
-        _freeze_view(dual)
     if not fit:
         py_setitem(fields, nk[].k_X_train_, xt)
         if yt is not None:
@@ -704,6 +710,15 @@ def _gpr_predict_result(model: PythonObject, fields: PythonObject,
         gp_query_scan(gq, "GaussianProcessRegressor", context)
     var call = MemberCall(held.plan.route, held.state)
     call.flags = MEMBER_X_TESTED
+    if resident:
+        # the old door's lease mirrors, in its order: X_train_, alpha_, L_ (frozen, or the per-call upload)
+        var nk = gp_keys()
+        var mirrors = List[PythonObject](capacity=3)
+        mirrors.append(py_get(fields, nk[].k_X_train_))
+        mirrors.append(py_get(fields, nk[].k_alpha_))
+        mirrors.append(py_get(fields, nk[].k_L_))
+        if not gp_query_freeze(mirrors):
+            call.flags |= MEMBER_NO_RESIDENT
     _gpr_query_x(call, gq)
     if return_std:
         call.dst = MemberMatrix(Int(py=classical_address(std)), n_star, 1)

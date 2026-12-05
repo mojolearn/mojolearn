@@ -25,6 +25,7 @@ and two block copies); a caller runs its members in parallel.
 """
 from std.memory import bitcast, unsafe_memcpy
 from std.python import Python, PythonObject
+from bindings.image_identity_pack import image_identity_words_of
 from std.python._cpython import GILReleased
 from bindings.admitted_family_door import (
     admit_family, admit_family_input, admit_family_cast, admit_family_weights_array,
@@ -108,7 +109,12 @@ def _kmeans_route(binding: PythonObject, connection: Int, capabilities: Int) rai
     var mode = driver.metadata(KMEANS_MODE)
     var vendor = 0
     if not host:
-        vendor = device_vendor_code(String(py_call(binding.mojolearn_vendor)))
+        # Lane IDR (wave 6): from the binding's identity record (core/image_identity.mojo) when it published one.
+        var vendor_text = String()
+        var image_mode = 0
+        if not image_identity_words_of(binding, "mojolearn", vendor_text, image_mode):
+            vendor_text = String(py_call(binding.mojolearn_vendor))
+        vendor = device_vendor_code(vendor_text)
         if vendor <= 0:
             raise Error("ImportError: mojolearn: the KMeans binding names no GPU vendor")
     var route = DeviceRoute(DEVICE_CPU if host else DEVICE_GPU)

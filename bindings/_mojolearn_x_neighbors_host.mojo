@@ -1162,6 +1162,10 @@ def build__mojolearn_x_neighbors_host() -> PythonObject:
         # x_neighbors native operations table.
         xneighbors_member_publish(Int(GLOBAL_NUMERIC_MODE), 0,
             Int(XN_NATIVE_API.get_or_create_ptr()[].entries.unsafe_ptr()))
-        return m.finalize()
+        return image_identity_register(m.finalize(), image_identity_host("x_neighbors_host,x_neighbors"))
     except e:
         abort(String("failed to create _mojolearn_x_neighbors_host: ", e))
+
+
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_host

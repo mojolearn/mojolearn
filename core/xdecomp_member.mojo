@@ -423,6 +423,13 @@ comptime XDECOMP_MDS_INIT_LENT = 8589934592
 #: `iso_reconstruction_error_run` over the state's _Kc and eigenvalues_m_ blocks on the same image, X unread, the
 #: error written as one Float64 at `call.dst.data`. Without it a transform is a transform, as before.
 comptime XDECOMP_ISO_RECON = 72057594037927936   # 2^56
+#: `call.flags` of MEMBER_OP_EXPORT (audit lane AMISC, wave 6; family-local, every kind), default off: export
+#: nothing, release this state's device copies (`_release`: the pool handles, the Gram, the IPCA / ALS device
+#: state) and leave the state fitted on its host words; a later query re-uploads. A refit sends it to the state
+#: its model holds before the new state allocates, as the old doors dropped the model's resident record before
+#: the fit (bindings/decomp_kit_native_door.mojo `decomp_resident_drop` at f2ed0dbf1e): the device holds no old
+#: copy beside the new fit's buffers, and a refit that fails leaves the model fitted, as before.
+comptime XDECOMP_DEVICE_RELEASE = 576460752303423488   # 2^59
 #: An IncrementalPCA MEMBER_OP_PARTIAL_FIT (lane typed-core-L5, wave 4i; no flag: the kind refused the operation
 #: before) takes `call.params` = these three words: [0] n_components (-1: None), [1] n_samples_seen before this
 #: batch, [2] the PREVIOUS state's handle (0: none; read when n_samples_seen > 0, as the old door read the public
@@ -1527,23 +1534,17 @@ def _four(a: Int, b: Int, c: Int, d: Int) -> List[Float64]:
     return words^
 
 
-def _kit_copy(mut kit: DKit, a: Int, dst: Int) raises:
-    """Matrix a's words into `dst`: a device-only result comes down once,
-    straight into it (the door's `decomp_kit_out_shape`), else one copy."""
-    var n = kit.size(a)
-    if n < 1:
-        return
-    if kit.matrices[a].device >= 0 and kit.matrices[a].store < 0 and kit.matrices[a].borrowed == 0:
-        kit.dev_download(kit.matrices[a].device, dst, n)
-        kit.matrices[a].on_device = False
-    else:
-        unsafe_memcpy(dest=_F32P(unsafe_from_address=dst), src=_F32P(unsafe_from_address=kit.at(a)), count=n)
+# TOMBSTONE-NOTE (audit lane AMISC, wave 6): `_kit_copy` was a second copy of the kit's PACK copy (one body per
+# operation): its test `device >= 0 and store < 0 and borrowed == 0` is `DKit._has_host`'s negation, its two branches
+# (one download straight into `dst`, `on_device` cleared; else one memcpy from `kit.at(a)`) and its empty-matrix
+# return are `DKit.copy_out`'s (bindings/decomp_kit_run.mojo), word for word. Its three callers call
+# `kit.copy_out` now. Recoverable at the parent of this commit.
 
 
 def _kit_take(mut kit: DKit, a: Int) raises -> List[Float32]:
     var words = List[Float32](length=kit.size(a), fill=Float32(0))
     if len(words) > 0:
-        _kit_copy(kit, a, Int(words.unsafe_ptr()))
+        kit.copy_out(a, Int(words.unsafe_ptr()))
     return words^
 
 
@@ -1551,7 +1552,7 @@ def _kit_out(call: _Call, mut kit: DKit, a: Int, estimator: String) raises:
     _dense(call[].dst, "the output buffer", estimator)
     if call[].dst.rows != kit.nrows(a) or call[].dst.cols != kit.ncols(a):
         raise Error("ValueError: the output buffer holds " + String(kit.ncols(a)) + " values per row of X")
-    _kit_copy(kit, a, call[].dst.data)
+    kit.copy_out(a, call[].dst.data)
 
 
 def _kit_operand(slot: _Slot, call: _Call, mut kit: DKit, k: Int, rows: Int, cols: Int) raises -> Int:
@@ -3399,7 +3400,7 @@ def _query_als(slot: _Slot, call: _Call) raises:
             if top.ids >= 0:
                 decomp_f32_to_i32(kit.ptr(top.ids), MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=table[0]),
                                   c)
-                _kit_copy(kit, top.values, table[1])
+                kit.copy_out(top.values, table[1])
             else:
                 unsafe_memcpy(dest=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=table[0]),
                               src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=kit.iaddr(top.order)),
@@ -3940,7 +3941,11 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
         else:
             _query(slot, call, inverse)
     elif operation == MEMBER_OP_EXPORT:
-        _export(slot, call)
+        if (call[].flags & XDECOMP_DEVICE_RELEASE) != 0:
+            # a refit about to allocate: this held state's device copies go first (re-uploaded by a later query)
+            _release(slot)
+        else:
+            _export(slot, call)
     elif operation == MEMBER_OP_IMPORT:
         _import(slot, call)
     else:

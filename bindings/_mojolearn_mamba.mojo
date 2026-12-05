@@ -296,8 +296,11 @@ from mamba.causal_entry_device import publish_causal_mamba_device
 # ===========================================================================
 
 
+comptime _MAMBA1_PROFILE = 1  # NN34 profile 2 (M1_SCAN=1) deleted 2026-10-11
+
+
 def mamba1_profile_binding() -> PythonObject:
-    return PythonObject(1)  # NN34 profile 2 (M1_SCAN=1) deleted 2026-10-11
+    return PythonObject(_MAMBA1_PROFILE)
 
 
 def mamba1_backward_binding(addrs: PythonObject, params: PythonObject) raises -> PythonObject:
@@ -1300,6 +1303,24 @@ def build__mojolearn_mamba() -> PythonObject:
         # the former `causal_lm_program_read_v1` Python entry and its
         # `_CausalProgramOwner` type are gone (lane causal-lm-sessions-native).
         causal_session_handles_type(m)
-        return m.finalize()
+        return image_identity_register(m.finalize(), _image_identity_record())
     except e:
         abort(String("failed to create _mojolearn_mamba: ", e))
+
+
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import ImageIdentity, image_identity_gpu, image_identity_provider, IMAGE_FACT_MAMBA1_PROFILE
+
+
+def _image_identity_record() raises -> ImageIdentity:
+    """This image's identity record (core/image_identity.mojo; lane IDR): what `mamba_vendor`,
+    `mamba_numeric_mode`, `mamba1_profile` (1, as `mamba1_profile_binding`), `mamba_state_api_v1` and
+    `mamba_block_api_v1` answer, from the same expressions."""
+    var record = image_identity_gpu("mamba")
+    record.facts = IMAGE_FACT_MAMBA1_PROFILE
+    record.mamba1_profile = _MAMBA1_PROFILE
+    var state = NATIVE_MAMBA_STATE_API.get_or_create_ptr()
+    image_identity_provider(record, "mamba_state_api_v1", state[].name, state[].entries)
+    var block = NATIVE_MAMBA_BLOCK_API.get_or_create_ptr()
+    image_identity_provider(record, "mamba_block_api_v1", block[].name, block[].entries)
+    return record^

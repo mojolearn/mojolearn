@@ -474,6 +474,10 @@ def build__mojolearn_density() -> PythonObject:
         # AgglomerativeClustering's member entry (hierarchy/hierarchy_member.mojo): its predict runs on
         # this image's labeled-reference queries.
         hierarchy_member_publish(Int(GLOBAL_NUMERIC_MODE), device_vendor_code(String(COMPILED_VENDOR)), Int(DBSCAN_DEVICE_API.get_or_create_ptr()[].entries.unsafe_ptr()))
-        return published_module
+        return image_identity_register(published_module, image_identity_gpu("density"))
     except e:
         abort(String("failed to create _mojolearn_density: ", e))
+
+
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_gpu

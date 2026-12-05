@@ -15,7 +15,7 @@ from core.causal_lm_entry_table_sessions import (
     CAUSAL_SESSION_PROGRAM_READ, CAUSAL_SESSION_PROGRAM_RELEASE,
 )
 from core.causal_session_handles import CausalSessionHandles
-from core.entry_table import EntryRef
+from core.entry_table import EntryRef, entry_ref_unresolved
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr, GILReleased
 from bindings.py_cpython_table import cpython_table
@@ -28,7 +28,12 @@ from bindings.native_prepared_owner_unpack import prepared_namespace_admitted, p
 from bindings.py_balanced import py_call, py_contains, py_fields, py_get, py_item, py_setattr, py_setitem, py_type
 from checks.numerics import NUMERIC_IDENTICAL
 from core.native_descriptor_abi import TRANSFORMER_BLOCK_ABI_NAME, PRIMITIVE_ABI_NAME, MAMBA_STATE_ABI_NAME
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_reuse
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_reuse, neural_descriptor_image_provider
+from bindings.image_identity_pack import image_identity_of
+from core.image_identity import (
+    ImageIdentity, image_identity_answers, image_identity_has, IMAGE_FACT_MAMBA1_PROFILE,
+    IMAGE_FACT_TRANSFORMER_PROFILE, IMAGE_FACT_TRANSFORMER_PROFILE_CHANGED,
+)
 from providers.python.transformer_block_session_pyapi_door import (
     transformer_block_session_open, transformer_block_session_entry, transformer_block_session_handle,
     transformer_block_session_run_words,
@@ -51,6 +56,7 @@ from core.causal_owner import (
 )
 from bindings.causal_operation_owner_door import causal_model_owner, CausalModelOwner, causal_model_snapshot_keep
 from bindings.causal_operation_owner_door import CausalStateOwner, causal_state_owner, causal_state_layer_unpack
+from bindings.causal_operation_owner_door import causal_state_counters_load, causal_state_counters_publish
 from bindings.causal_keys_unpack import causal_keys
 from core.causal_layer_run import (
     CausalLayerRoute, CausalLayerRequest, CAUSAL_LAYER_TRANSFORMER, CAUSAL_LAYER_MAMBA1, CAUSAL_LAYER_MAMBA2,
@@ -63,6 +69,7 @@ from bindings.generation_buffers_door import (
     generation_ids, generation_initialize_binding, generation_array_context, generation_array_snapshot, generation_buffer_view, py_ints,
 )
 from bindings.native_array_snapshot_door import native_array_slots, NativeArrayAdmission
+from bindings.causal_state_storage_pack import causal_state_buffer
 from core.generation_policy_impl import GenerationSamplingScratch
 from core.generation_kv_policy import GenerationReadControl, GENERATION_NATIVE_ENGINE_FORCE
 from core.hostptr import f32_ptr, i32_ptr
@@ -355,14 +362,35 @@ def causal_lm_admit(mut mods: NativeModules, mut admission: CausalAdmission,
     var kind = admission.kind.copy()
     var block_prefix = ("transformer" if kind == "transformer" else "mamba") if requested_gpu else "neural_host"
     var primitive_prefix = "training" if requested_gpu else "neural_host"
-    var vendor = String(_native_function(mods, block_binding, block_prefix + "_vendor")())
-    mods.released()
-    var primitive_vendor = String(_native_function(mods, primitives, primitive_prefix + "_vendor")())
-    mods.released()
-    var mode = Int(py=_native_function(mods, block_binding, block_prefix + "_numeric_mode")())
-    mods.released()
-    var primitive_mode = Int(py=_native_function(mods, primitives, primitive_prefix + "_numeric_mode")())
-    mods.released()
+    # Who the images are (lane IDR, wave 6): each image's identity record
+    # (core/image_identity.mojo), found by the address of the module object
+    # this admission holds, read once per model construction. It answers
+    # exactly what `<prefix>_vendor` / `<prefix>_numeric_mode`, the profile
+    # exports and the capsule factories answer. An object with no record (a
+    # namespace, a module that did not register, an older image), or whose
+    # record does not answer the prefix, is asked by name exactly as before.
+    var block_image = ImageIdentity()
+    var block_found = image_identity_of(block_binding, block_image)
+    var block_known = block_found and image_identity_answers(block_image, block_prefix)
+    var primitive_image = ImageIdentity()
+    var primitive_found = image_identity_of(primitives, primitive_image)
+    var primitive_known = primitive_found and image_identity_answers(primitive_image, primitive_prefix)
+    var vendor = block_image.vendor.copy()
+    if not block_known:
+        vendor = String(_native_function(mods, block_binding, block_prefix + "_vendor")())
+        mods.released()
+    var primitive_vendor = primitive_image.vendor.copy()
+    if not primitive_known:
+        primitive_vendor = String(_native_function(mods, primitives, primitive_prefix + "_vendor")())
+        mods.released()
+    var mode = block_image.mode
+    if not block_known:
+        mode = Int(py=_native_function(mods, block_binding, block_prefix + "_numeric_mode")())
+        mods.released()
+    var primitive_mode = primitive_image.mode
+    if not primitive_known:
+        primitive_mode = Int(py=_native_function(mods, primitives, primitive_prefix + "_numeric_mode")())
+        mods.released()
     if requested_gpu:
         if vendor != "metal" and vendor != "cuda" and vendor != "hip":
             raise Error("CausalLM: requested GPU execution but native block reports " + vendor)
@@ -371,10 +399,15 @@ def causal_lm_admit(mut mods: NativeModules, mut admission: CausalAdmission,
     if primitive_vendor != vendor or primitive_mode != mode:
         raise Error("CausalLM: native block and model primitives differ in vendor or numeric mode")
     if int15_binding is not None:
-        var packed_vendor = String(_native_function(mods, int15_binding, "linalg_vendor")())
-        mods.released()
-        var packed_mode = Int(py=_native_function(mods, int15_binding, "linalg_numeric_mode")())
-        mods.released()
+        var packed_image = ImageIdentity()
+        var packed_known = image_identity_of(int15_binding, packed_image) and image_identity_answers(packed_image, "linalg")
+        var packed_vendor = packed_image.vendor.copy()
+        var packed_mode = packed_image.mode
+        if not packed_known:
+            packed_vendor = String(_native_function(mods, int15_binding, "linalg_vendor")())
+            mods.released()
+            packed_mode = Int(py=_native_function(mods, int15_binding, "linalg_numeric_mode")())
+            mods.released()
         if packed_vendor != vendor or packed_mode != mode:
             raise Error("CausalLM: native packed arithmetic differs in vendor or numeric mode")
     admission.vendor = vendor.copy()
@@ -429,17 +462,28 @@ def causal_lm_admit(mut mods: NativeModules, mut admission: CausalAdmission,
             # ALM, wave 6). Before, the export function objects were kept and
             # `_resident_profiles_ok` called both by name, boxed, at every
             # resident route check (per public forward). Same exports, same
-            # presence test per name, same answers.
-            if _native_has_entry(mods, block_binding, CAUSAL_ENTRY_PROFILE):
-                py_setitem(entries, CAUSAL_ENTRY_PROFILE, _native_function(mods, block_binding, CAUSAL_ENTRY_PROFILE)())
-                mods.released()
-            if _native_has_entry(mods, block_binding, CAUSAL_ENTRY_PROFILE_CHANGED):
-                var changed = Bool(py=_native_function(mods, block_binding, CAUSAL_ENTRY_PROFILE_CHANGED)())
-                mods.released()
-                py_setitem(entries, CAUSAL_ENTRY_PROFILE_CHANGED, PythonObject(changed))
+            # presence test per name, same answers. Lane IDR: from the block
+            # image's record when it has one (its facts say which of the two
+            # exports the image registers; the values are theirs).
+            if block_found:
+                if image_identity_has(block_image, IMAGE_FACT_TRANSFORMER_PROFILE):
+                    py_setitem(entries, CAUSAL_ENTRY_PROFILE, PythonObject(block_image.transformer_profile))
+                if image_identity_has(block_image, IMAGE_FACT_TRANSFORMER_PROFILE_CHANGED):
+                    py_setitem(entries, CAUSAL_ENTRY_PROFILE_CHANGED, PythonObject(block_image.transformer_profile_changed))
+            else:
+                if _native_has_entry(mods, block_binding, CAUSAL_ENTRY_PROFILE):
+                    py_setitem(entries, CAUSAL_ENTRY_PROFILE, _native_function(mods, block_binding, CAUSAL_ENTRY_PROFILE)())
+                    mods.released()
+                if _native_has_entry(mods, block_binding, CAUSAL_ENTRY_PROFILE_CHANGED):
+                    var changed = Bool(py=_native_function(mods, block_binding, CAUSAL_ENTRY_PROFILE_CHANGED)())
+                    mods.released()
+                    py_setitem(entries, CAUSAL_ENTRY_PROFILE_CHANGED, PythonObject(changed))
     elif kind == "mamba1":
         var profile = 1
-        if _native_has_entry(mods, block_binding, "mamba1_profile"):
+        if block_found:
+            if image_identity_has(block_image, IMAGE_FACT_MAMBA1_PROFILE):
+                profile = block_image.mamba1_profile
+        elif _native_has_entry(mods, block_binding, "mamba1_profile"):
             profile = Int(py=_native_function(mods, block_binding, "mamba1_profile")())
             mods.released()
         py_setitem(entries, CAUSAL_ENTRY_MAMBA1_PROFILE, PythonObject(profile))
@@ -465,21 +509,43 @@ def causal_lm_admit(mut mods: NativeModules, mut admission: CausalAdmission,
     # transformer_session_forward_native body with the same words.
     if mode == NUMERIC_IDENTICAL:
         var owner_fields = neural_block_fields(mods, admission.first_block, admission.context)
-        var primitive_provider = neural_descriptor_reuse(py_get(owner_fields, "_native_primitives_provider_cache"),
-            _native_function(mods, primitives, "neural_primitives_api_v1"), String(PRIMITIVE_ABI_NAME), 29)
-        mods.released()
+        # Lane IDR: each provider is built from the image's record (the same
+        # table entry and capsule addresses its factory returns, reused under
+        # neural_descriptor_reuse's conditions) when the record names the
+        # factory; else the factory is called by name, as before.
+        var kept_primitives = py_get(owner_fields, "_native_primitives_provider_cache")
+        var primitive_provider = PythonObject(None)
+        if primitive_found:
+            primitive_provider = neural_descriptor_image_provider(kept_primitives, primitives,
+                "neural_primitives_api_v1", String(PRIMITIVE_ABI_NAME), 29)
+        if primitive_provider is None:
+            primitive_provider = neural_descriptor_reuse(kept_primitives,
+                _native_function(mods, primitives, "neural_primitives_api_v1"), String(PRIMITIVE_ABI_NAME), 29)
+            mods.released()
         py_setitem(owner_fields, "_native_primitives_provider_cache", primitive_provider)
         py_setitem(entries, "native_primitives", primitive_provider)
         if kind == "transformer":
-            var block_provider = neural_descriptor_reuse(py_get(owner_fields, "_native_block_provider_cache"),
-                _native_function(mods, block_binding, "transformer_block_api_v1"), String(TRANSFORMER_BLOCK_ABI_NAME), 36)
-            mods.released()
+            var kept_block = py_get(owner_fields, "_native_block_provider_cache")
+            var block_provider = PythonObject(None)
+            if block_found:
+                block_provider = neural_descriptor_image_provider(kept_block, block_binding,
+                    "transformer_block_api_v1", String(TRANSFORMER_BLOCK_ABI_NAME), 36)
+            if block_provider is None:
+                block_provider = neural_descriptor_reuse(kept_block,
+                    _native_function(mods, block_binding, "transformer_block_api_v1"), String(TRANSFORMER_BLOCK_ABI_NAME), 36)
+                mods.released()
             py_setitem(owner_fields, "_native_block_provider_cache", block_provider)
             py_setitem(entries, "native_block_operations", block_provider)
         if kind == "mamba1" or kind == "mamba2":
-            var mamba_provider = neural_descriptor_reuse(py_get(owner_fields, "_native_mamba_provider_cache"),
-                _native_function(mods, block_binding, "mamba_state_api_v1"), String(MAMBA_STATE_ABI_NAME))
-            mods.released()
+            var kept_mamba = py_get(owner_fields, "_native_mamba_provider_cache")
+            var mamba_provider = PythonObject(None)
+            if block_found:
+                mamba_provider = neural_descriptor_image_provider(kept_mamba, block_binding,
+                    "mamba_state_api_v1", String(MAMBA_STATE_ABI_NAME))
+            if mamba_provider is None:
+                mamba_provider = neural_descriptor_reuse(kept_mamba,
+                    _native_function(mods, block_binding, "mamba_state_api_v1"), String(MAMBA_STATE_ABI_NAME))
+                mods.released()
             py_setitem(owner_fields, "_native_mamba_provider_cache", mamba_provider)
             py_setitem(entries, "native_mamba", mamba_provider)
     admission.entries = entries
@@ -719,10 +785,24 @@ def causal_lm_blocks_binding(model: PythonObject) raises -> PythonObject:
 
 
 def causal_layer_allocate(mut mods: NativeModules, model: PythonObject, i: Int, b: Int, cap: Int) raises -> PythonObject:
-    return causal_layer_allocate_fields(mods, String(model.kind), _block(mods, model, i), model._native_entries, model.numeric_profile, b, cap)
+    # A CausalLM state's layer (lane LMS, wave 6): its buffers are natively
+    # owned views (`owned` True).
+    return causal_layer_allocate_fields(mods, String(model.kind), _block(mods, model, i), model._native_entries, model.numeric_profile, b, cap, True)
 
 
-def causal_layer_allocate_fields(mut mods: NativeModules, kind: String, blk: PythonObject, entries: PythonObject, numeric_profile: PythonObject, b: Int, cap: Int) raises -> PythonObject:
+def _layer_buffer(dims: List[Int], owned: Bool) raises -> PythonObject:
+    # One zero-filled float32 state buffer of `dims`. `owned` (a CausalLM
+    # state, `causal_layer_allocate`): one native block owned by its
+    # `CausalStateBuffer`, published as a view (bindings/causal_state_storage_pack.mojo);
+    # else (a block's own `allocate_state`, bindings/neural_block_public_door.mojo
+    # `_neural_allocate`): the Array over a zero-filled store, as before.
+    # Same sizes, zero bytes, shape, strides, dtype and writability either way.
+    if owned:
+        return causal_state_buffer(dims)
+    return generation_array(dims)
+
+
+def causal_layer_allocate_fields(mut mods: NativeModules, kind: String, blk: PythonObject, entries: PythonObject, numeric_profile: PythonObject, b: Int, cap: Int, owned: Bool = False) raises -> PythonObject:
     var g = GENERATION_BOUNDARY.get_or_create_ptr()
     var st = py_call(g[].bi.object.__new__, g[].layer_classes[kind])
     _ = model_record_fields(mods, st, g[].layer_classes[kind], Python.tuple("batch_size", "n_kv_heads", "head_dim", "max_tokens", "window", "k_cache", "v_cache", "cached_tokens", "_resident_session", "_numeric_profile", "conv_window", "h", "profile_id", "absolute_position", "_nn34_usable", "affine_boundary", "affine_a", "affine_b", "buffer_xbc", "buffer_dtraw", "buffered_tokens"))
@@ -736,16 +816,16 @@ def causal_layer_allocate_fields(mut mods: NativeModules, kind: String, blk: Pyt
         py_setattr(st, "head_dim", PythonObject(hd))
         py_setattr(st, "max_tokens", PythonObject(cap))
         py_setattr(st, "window", PythonObject(window))
-        py_setattr(st, "k_cache", generation_array([n]))
-        py_setattr(st, "v_cache", generation_array([n]))
+        py_setattr(st, "k_cache", _layer_buffer([n], owned))
+        py_setattr(st, "v_cache", _layer_buffer([n], owned))
         py_setattr(st, "cached_tokens", PythonObject(0))
         py_setattr(st, "_resident_session", PythonObject(None))
         py_setattr(st, "_numeric_profile", numeric_profile)
     elif kind == "mamba1":
         var di = Int(py=blk["d_inner"])
         var profile = Int(py=entries["mamba1_profile"])
-        py_setattr(st, "conv_window", generation_array([b, di, 4]))
-        py_setattr(st, "h", generation_array([b, di, 16]))
+        py_setattr(st, "conv_window", _layer_buffer([b, di, 4], owned))
+        py_setattr(st, "h", _layer_buffer([b, di, 16], owned))
         py_setattr(st, "profile_id", PythonObject(profile))
         py_setattr(st, "absolute_position", PythonObject(0))
         py_setattr(st, "_nn34_usable", PythonObject(True))
@@ -753,16 +833,16 @@ def causal_layer_allocate_fields(mut mods: NativeModules, kind: String, blk: Pyt
         py_setattr(st, "affine_a", PythonObject(None))
         py_setattr(st, "affine_b", PythonObject(None))
         if profile == 2:
-            py_setattr(st, "affine_boundary", generation_array([b, di, 16]))
-            py_setattr(st, "affine_a", generation_array([b, di, 16, 6]))
-            py_setattr(st, "affine_b", generation_array([b, di, 16, 6]))
+            py_setattr(st, "affine_boundary", _layer_buffer([b, di, 16], owned))
+            py_setattr(st, "affine_a", _layer_buffer([b, di, 16, 6], owned))
+            py_setattr(st, "affine_b", _layer_buffer([b, di, 16, 6], owned))
     else:
         var cd = Int(py=blk["conv_dim"])
         var nh = Int(py=blk["nheads"])
-        py_setattr(st, "conv_window", generation_array([b, cd, 4]))
-        py_setattr(st, "h", generation_array([b, nh, 64, 128]))
-        py_setattr(st, "buffer_xbc", generation_array([b, 256, cd]))
-        py_setattr(st, "buffer_dtraw", generation_array([b, 256, nh]))
+        py_setattr(st, "conv_window", _layer_buffer([b, cd, 4], owned))
+        py_setattr(st, "h", _layer_buffer([b, nh, 64, 128], owned))
+        py_setattr(st, "buffer_xbc", _layer_buffer([b, 256, cd], owned))
+        py_setattr(st, "buffer_dtraw", _layer_buffer([b, 256, nh], owned))
         py_setattr(st, "buffered_tokens", PythonObject(0))
     return st
 
@@ -3396,6 +3476,539 @@ def _resident_read_cleanup(lm: PythonObject) raises:
             _ = cleanup
 
 
+# ------------------------------------------------------------------ THE TYPED HOST DECODE LOOP
+# Lane LMS, wave 6, part 3 (design: ~/mojolearn-evidence/briefs-20261204/w6-audit-LM1-RESULT.md "Item 3").
+# The host token loop of `_read` re-entered Python once per token: `_run_prepared` -> `_run_snapshot` -> per layer
+# `causal_state_layer_unpack` + `_causal_layer_run_owned` read and wrote the captured layer dictionaries
+# (counters, profile, resident-session word, block session), allocated a fresh Python Array for every layer's
+# output, the embedding, the logits and the token, and the read plan read and wrote `positions` by key. Where the
+# whole read is served by the per-layer route on the state owner's words (a local model that is not a resident
+# candidate, a captured state whose every layer the owner holds), the read is now ONE typed call:
+#   UNPACK (`_read_typed`, once per read): the same checks the first token made, in the same order, then every
+#     layer's request words (weights resolved once, state buffer addresses from the owner's words, the block
+#     session opened once), the embedding and head entries, and native scratch; the counters and the position
+#     become owner words (part 2, `causal_state_counters_load`).
+#   RUN (`_host_decode_tokens`): per token: the position check, embedding, every layer's request, head, pick,
+#     stop test. Typed words and native buffers only: no Python object, dictionary or Array per token.
+#   PACK (`_read_typed_pack`, once per read, success or failure): counters and position back to the captured
+#     dictionaries, the Mamba-2 `h_last_` reports, the stream's current token, `_usable` on a failed forward.
+# Same kernels, same entries, same words, same order, and the same zero-filled inputs (a fresh Array was zero
+# filled; a reused native buffer is zeroed before each use exactly where the old Array was zero filled), so the
+# same picks for the same seed. Any check that would refuse at the first token (a layer the owner does not hold,
+# a resident-session word, a profile mismatch, a buffer shape, a weight refresh failure, no block session) makes
+# UNPACK hand the read to the per-token loop unchanged, which refuses at the old place with the old side effects.
+# Not served here (unchanged): ParallelCausalLM, the resident route, uncaptured states, the decode program.
+
+
+struct CausalHostDecodeLayer(Copyable, Movable):
+    """One layer of the typed loop: the request words of
+    `_causal_layer_run_owned`, built once per read. Per token only the
+    input / output addresses, the length word and the counter word change."""
+
+    var session: Bool
+    var entry: EntryRef
+    var handle: Int
+    var operation: Int
+    var addresses: List[Int]
+    var words: List[Int]
+    var floats: List[Float64]
+    # Index into the owner's unique layer states (`CausalStateOwner.slots`).
+    var slot: Int
+    # Address slots of the output and of the Mamba-2 h_last report (-1: none).
+    var y_index: Int
+    var last_index: Int
+    # Word slot of the counter in `words` (-1: not sent; Mamba-1 profile 1).
+    var counter_word: Int
+    # The old output / report Arrays were zero filled (not a device Mamba).
+    var zero_fill: Bool
+    # Float32 words of one h_last report (Mamba-2), else 0.
+    var report_count: Int
+
+    def __init__(out self):
+        self.session = False
+        self.entry = entry_ref_unresolved()
+        self.handle = 0
+        self.operation = 0
+        self.addresses = List[Int]()
+        self.words = List[Int]()
+        self.floats = List[Float64]()
+        self.slot = 0
+        self.y_index = -1
+        self.last_index = -1
+        self.counter_word = -1
+        self.zero_fill = True
+        self.report_count = 0
+
+
+struct CausalHostDecodePlan(Movable):
+    """Everything the typed loop reads, as words and native buffers."""
+
+    var layers: List[CausalHostDecodeLayer]
+    var kind: Int
+    # The owner words of part 2, held here for the run: one counter per unique
+    # layer state (`CausalStateOwner.layers`), the state's position.
+    var counters: List[Int]
+    var positions: Int
+    var state_capacity: Int
+    var limited: Bool
+    var max_positions: Int
+    var b: Int
+    var d: Int
+    var v: Int
+    # The current forward's length (the first: the stream's current tokens).
+    var l: Int
+    var ids_address: Int
+    var prim: EntryRef
+    var lin: EntryRef
+    var embed_weight: Int
+    var normalize: Bool
+    var packed: Bool
+    var norm_eps: Float64
+    var head_weights: List[Int]
+    # Native scratch, sized once per read for the first (longest) forward.
+    var x_a: List[Float32]
+    var x_b: List[Float32]
+    var hn: List[Float32]
+    var logits: List[Float32]
+    var hi: List[Int8]
+    var lo: List[Int8]
+    var ex: List[Int32]
+    # Two token rows (b words each): a pick writes the half the last committed
+    # pick did not, so a failed pick never overwrites the committed tokens.
+    var tokens2: List[Int32]
+    var committed: Int
+    # Per layer: the two h_last report Arrays' addresses (Mamba-2; 0 else) and
+    # which of the two the layer's last completed run wrote (-1: none).
+    var reports: List[Int]
+    var report_used: List[Int]
+    var wrote: Int
+    var forward_failed: Bool
+
+    def __init__(out self):
+        self.layers = List[CausalHostDecodeLayer]()
+        self.kind = CAUSAL_LAYER_TRANSFORMER
+        self.counters = List[Int]()
+        self.positions = 0
+        self.state_capacity = 0
+        self.limited = False
+        self.max_positions = 0
+        self.b = 0
+        self.d = 0
+        self.v = 0
+        self.l = 0
+        self.ids_address = 0
+        self.prim = entry_ref_unresolved()
+        self.lin = entry_ref_unresolved()
+        self.embed_weight = 0
+        self.normalize = False
+        self.packed = False
+        self.norm_eps = 0.0
+        self.head_weights = List[Int]()
+        self.x_a = List[Float32]()
+        self.x_b = List[Float32]()
+        self.hn = List[Float32]()
+        self.logits = List[Float32]()
+        self.hi = List[Int8]()
+        self.lo = List[Int8]()
+        self.ex = List[Int32]()
+        self.tokens2 = List[Int32]()
+        self.committed = -1
+        self.reports = List[Int]()
+        self.report_used = List[Int]()
+        self.wrote = 0
+        self.forward_failed = False
+
+
+def _host_decode_tokens(mut plan: CausalHostDecodePlan, mut s: GenerationHandle, capacity: Int,
+                        mut tokens: List[Int32], mut sampling: GenerationSamplingScratch) raises:
+    """RUN of the typed host decode loop: up to `capacity` tokens, while a row
+    is unfinished. Typed words, native buffers and the stream's typed fields
+    only (no PythonObject is read or written here). `plan.wrote`,
+    `plan.committed`, the counters and the position record the progress of
+    every completed step; `plan.forward_failed` is True when a forward (not
+    the position check before it, not the pick after it) raised."""
+    var b = plan.b
+    var d = plan.d
+    var v = plan.v
+    var no_floats = List[Float64]()
+    var emb_addresses: List[Int] = [0, plan.embed_weight, plan.ids_address]
+    var emb_words: List[Int] = [0, v, d]
+    var norm_addresses: List[Int] = [0, 0, plan.head_weights[0]]
+    var norm_words: List[Int] = [0, d]
+    var norm_floats: List[Float64] = [plan.norm_eps]
+    var hi_address = Int(plan.hi.unsafe_ptr())
+    var lo_address = Int(plan.lo.unsafe_ptr())
+    var ex_address = Int(plan.ex.unsafe_ptr())
+    var logits_address = Int(plan.logits.unsafe_ptr())
+    var head_words: List[Int] = [0, v, d]
+    var linear_addresses: List[Int] = [logits_address, 0, plan.head_weights[1]]
+    var quant_addresses: List[Int] = [hi_address, lo_address, ex_address, 0]
+    var quant_words: List[Int] = [0, d]
+    # The packed head's plane triple follows the norm and float32 head slots
+    # (GenerationHeadSnapshot: [norm, head or None, planes x3]).
+    var gemm_addresses = List[Int]()
+    if plan.packed:
+        gemm_addresses = [logits_address, hi_address, lo_address, ex_address,
+                          plan.head_weights[2], plan.head_weights[3], plan.head_weights[4]]
+    var mamba1 = plan.kind == CAUSAL_LAYER_MAMBA1
+    while plan.wrote < capacity and not s.done():  # driver-loop: over decode steps, one model forward each
+        var l = plan.l
+        # The read plan's position check, at its place: before the forward, outside its failure mark.
+        if l < 0 or plan.positions < 0:
+            raise Error("CausalLM: negative sequence position")
+        if plan.limited and plan.positions + l > plan.max_positions:
+            raise Error("CausalLM: max_tokens or sequence exceeds max_positions")
+        if plan.positions + l > plan.state_capacity:
+            raise Error("CausalLM: sequence exceeds allocated state capacity")
+        plan.forward_failed = True
+        var n = b * l
+        var x = Int(plan.x_a.unsafe_ptr())
+        var y = Int(plan.x_b.unsafe_ptr())
+        # Embedding (`_causal_model_embedding_prepared`: a zero-filled [b, l, d] output).
+        unsafe_memset_zero(f32_ptr(x), n * d)
+        emb_addresses[0] = x
+        emb_words[0] = n
+        _ = _causal_table_call(plan.prim, CAUSAL_PRIM_EMBED_FORWARD, emb_addresses, emb_words, no_floats)
+        # Layers (`_run_snapshot` -> `_causal_layer_run_owned`), in order; a counter is read after the layer
+        # before it ran (two layers may share one state).
+        for i in range(len(plan.layers)):  # driver-loop: over the model's layers
+            # The plan words this layer reads, taken before its request is borrowed.
+            var slot = plan.layers[i].slot
+            var counter = plan.counters[slot]
+            var which = -1
+            var report = 0
+            if plan.layers[i].last_index >= 0:
+                which = 1 if plan.report_used[i] == 0 else 0
+                report = plan.reports[2 * i + which]
+            var result = 0
+            if True:
+                ref layer = plan.layers[i]
+                if layer.zero_fill:
+                    unsafe_memset_zero(f32_ptr(y), n * d)
+                layer.addresses[0] = x
+                layer.addresses[layer.y_index] = y
+                layer.words[1] = l
+                if layer.counter_word >= 0:
+                    layer.words[layer.counter_word] = counter
+                if which >= 0:
+                    if layer.zero_fill:
+                        unsafe_memset_zero(f32_ptr(report), layer.report_count)
+                    layer.addresses[layer.last_index] = report
+                if layer.session:
+                    result = transformer_block_session_run_words(layer.entry, layer.handle, layer.operation,
+                        layer.addresses, layer.words)
+                else:
+                    result = _causal_table_call(layer.entry, layer.operation, layer.addresses, layer.words, layer.floats)
+            plan.counters[slot] = counter + l if mamba1 else result
+            if which >= 0:
+                plan.report_used[i] = which
+            var t = x
+            x = y
+            y = t
+        # Head (`_causal_model_head_prepared`, not flat; zero-filled norm output and logits).
+        var hn = x
+        if plan.normalize:
+            hn = Int(plan.hn.unsafe_ptr())
+            unsafe_memset_zero(f32_ptr(hn), n * d)
+            norm_addresses[0] = hn
+            norm_addresses[1] = x
+            norm_words[0] = n
+            _ = _causal_table_call(plan.prim, CAUSAL_PRIM_NORM_FORWARD, norm_addresses, norm_words, norm_floats)
+        unsafe_memset_zero(f32_ptr(logits_address), n * v)
+        head_words[0] = n
+        if not plan.packed:
+            linear_addresses[1] = hn
+            _ = _causal_table_call(plan.prim, CAUSAL_PRIM_LINEAR_FORWARD, linear_addresses, head_words, no_floats)
+        else:
+            unsafe_memset_zero(MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=hi_address), n * d)
+            unsafe_memset_zero(MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=lo_address), n * d)
+            unsafe_memset_zero(i32_ptr(ex_address), n)
+            quant_addresses[3] = hn
+            quant_words[0] = n
+            _ = _causal_table_call(plan.lin, CAUSAL_LIN_QUANTIZE_INT15, quant_addresses, quant_words, no_floats)
+            _ = _causal_table_call(plan.lin, CAUSAL_LIN_GEMM_INT15, gemm_addresses, head_words, no_floats)
+        # The read plan's position advance (the forward's PACK).
+        plan.positions = plan.positions + l
+        plan.forward_failed = False
+        # Pick into the half the committed tokens are not in.
+        var half = 1 if plan.committed == 0 else 0
+        var dst = Int(plan.tokens2.unsafe_ptr()) + half * b * 4
+        causal_lm_pick_step(f32_ptr(logits_address), i32_ptr(dst), b, l, v, s.finished, s.lengths, s.eos, s.pad,
+                            s.greedy, s.temperature, s.top_k, s.top_p, s.seed, s.produced, tokens, sampling)
+        plan.committed = half
+        emb_addresses[2] = dst
+        plan.l = 1
+        s.produced += 1
+        plan.wrote += 1
+    _ = no_floats
+
+
+def _read_typed_pack(mut mods: NativeModules, mut s: GenerationHandle, mut plan: CausalHostDecodePlan,
+                     state_held: PythonObject, layer_states: PythonObject, state_fields: PythonObject,
+                     blocks: List[PythonObject], report_arrays: List[PythonObject]) raises:
+    # PACK of the typed loop, on success and on failure. The owner words take
+    # the run's counters and position, then go back into the captured
+    # dictionaries (part 2); the operation's publication carries them on.
+    var owner = state_held.downcast_value_ptr[CausalStateOwner]()
+    for slot in range(len(plan.counters)):  # driver-loop: over the state's unique layer states, once per read
+        if owner[].layers[slot].counter_loaded:
+            owner[].layers[slot].counter = plan.counters[slot]
+    if owner[].words.positions_loaded:
+        owner[].words.positions = plan.positions
+    causal_state_counters_publish(mods, state_held, layer_states, state_fields, plan.kind)
+    _ = state_held
+    # The Mamba-2 h_last report of each layer's last completed run (the old
+    # loop set a fresh one after every run).
+    for i in range(len(plan.report_used)):  # driver-loop: over the model's layers, once per read
+        if plan.report_used[i] >= 0:
+            causal_block_cache_set(mods, blocks[i], "h_last_", report_arrays[2 * i + plan.report_used[i]])
+    # The stream's current tokens: the last committed pick ([b, 1] int32, as `next` was).
+    if plan.committed >= 0:
+        var current = generation_array([plan.b, 1], "i")
+        var src = Int(plan.tokens2.unsafe_ptr()) + plan.committed * plan.b * 4
+        unsafe_memcpy(dest=i32_ptr(Int(py=current._addr)), src=i32_ptr(src), count=plan.b)
+        _ = current
+        s.current = current
+    if plan.forward_failed:
+        # As `_run_prepared`'s failure branch.
+        py_setattr(s.state, "_usable", PythonObject(False))
+
+
+def _causal_layer_session(mut mods: NativeModules, blk: PythonObject, entries: PythonObject) raises -> PythonObject:
+    # A device Transformer layer's block session, as `_causal_layer_run_owned`
+    # takes it: the captured block's cached session, else one opened in the
+    # block image and cached on the block (once per read here, not per token).
+    # A function of its own, so no PythonObject is reassigned in the caller's
+    # loop and try (modular/modular#7546 family).
+    var found = blk["_native_session"]
+    if found is not None:
+        return found
+    var opened = transformer_block_session_open(neural_ref[NEURAL_TABLE_BLOCK_FORWARD](
+        NeuralEntryKey(Int(py=entries["entry_mode"]), Int(py=entries["entry_vendor"]))))
+    causal_block_cache_set(mods, blk, "_native_session", opened)
+    mods.released()
+    return opened
+
+
+def _read_typed(mut mods: NativeModules, mut s: GenerationHandle, capacity: Int, mut tokens: List[Int32],
+                mut sampling: GenerationSamplingScratch, mut call_layers: Optional[GenerationCallLayers],
+                mut admission: Optional[NativeArrayAdmission]) raises -> Int:
+    """The typed host decode loop of one read when it serves the read (the
+    tokens written, >= 0), else -1 with nothing changed but the first
+    token's own checks (`_state`, the block captures), which the per-token
+    loop then makes again at the same place. See the section header."""
+    if capacity < 1 or s.done() or s.state_held is None or s.model_held is None:
+        return -1
+    var model_held = s.model_held
+    var state_held = s.state_held
+    var words = model_held.downcast_value_ptr[CausalModelOwner]()[].words.copy()
+    if words.parallel or causal_resident_candidate(words):
+        return -1
+    if words.kind != CAUSAL_LAYER_TRANSFORMER and words.kind != CAUSAL_LAYER_MAMBA1 and words.kind != CAUSAL_LAYER_MAMBA2:
+        return -1
+    if not _legacy_read_captured(mods, s.model, s.state):
+        return -1
+    var b = len(s.finished)
+    var l0 = Int(py=s.current.shape[1])
+    # The first forward's state check, at its place (`_run_prepared` before its
+    # failure branch: a refusal does not mark the state).
+    _state(mods, words, s.model, s.state, b, l0)
+    var nk = causal_keys()
+    var plan = CausalHostDecodePlan()
+    var keep = List[PythonObject]()
+    var report_arrays = List[PythonObject]()
+    var profile_sets = List[Int]()
+    var sessions = List[PythonObject]()
+    var layer_states = s.state.layers
+    try:
+        if not call_layers:
+            call_layers = _owner_call_layers(mods, model_held, s.model, True)
+        ref call = call_layers.value()
+        ref snapshot = model_held.downcast_value_ptr[CausalModelOwner]()[].snapshot.value()
+        var route = snapshot.layer_route.copy()
+        if not route.bound or route.kind != words.kind:
+            return -1
+        var state_owner = state_held.downcast_value_ptr[CausalStateOwner]()
+        plan.kind = route.kind
+        plan.b = b
+        plan.d = snapshot.width
+        plan.v = snapshot.vocab
+        plan.l = l0
+        var d = plan.d
+        for i in range(len(snapshot.layers)):  # driver-loop: over the model's layers, once per read
+            var fields = causal_state_layer_unpack(mods, state_held, i, layer_states[i], route.kind)
+            if fields is None:
+                return -1
+            if py_get(fields, nk[].k__resident_session) is not None:
+                return -1
+            ref layer = snapshot.layers[i]
+            var slot = state_owner[].slots[i]
+            var entry = CausalHostDecodeLayer()
+            entry.slot = slot
+            entry.zero_fill = not route.device_mamba
+            if route.kind == CAUSAL_LAYER_TRANSFORMER:
+                var profile_id = call.profiles[i]
+                var old_profile = py_get(fields, nk[].k_arithmetic_profile)
+                var cached = Int(py=py_item(fields, nk[].k_cached_tokens))
+                if old_profile is None and cached != 0 and call.changed[i]:
+                    return -1
+                if old_profile is not None and profile_id is not None and not Bool(py=old_profile == profile_id):
+                    return -1
+                if profile_id is not None:
+                    profile_sets.append(i)
+                var layer_capacity = Int(py=py_item(fields, nk[].k_max_tokens))
+                var cache_n = layer.words.cache_count(b, layer_capacity)
+                var op15 = layer.fixed15 if route.cpu else layer.planes
+                entry.words = layer.words.transformer_params_parts(b, l0, layer_capacity, cached, layer.parts) if op15 else layer.words.transformer_params(b, l0, layer_capacity, cached)
+                entry.counter_word = 8
+                var weight_words = layer.weights.resolve(keep)
+                causal_state_buffer_contiguous(state_owner[].layers[slot].buffers[CAUSAL_STATE_K])
+                causal_state_buffer_contiguous(state_owner[].layers[slot].buffers[CAUSAL_STATE_V])
+                var a_words = generation_transformer_addresses(0, weight_words,
+                    state_owner[].layers[slot].buffers[CAUSAL_STATE_K].address,
+                    state_owner[].layers[slot].buffers[CAUSAL_STATE_V].address, 0,
+                    layer.optional.resolve(keep), layer.packed.resolve(keep))
+                var cache_shape: List[Int] = [cache_n]
+                a_words[10] = causal_state_buffer_address(state_owner[].layers[slot].buffers[CAUSAL_STATE_K], cache_shape, "k_cache")
+                a_words[11] = causal_state_buffer_address(state_owner[].layers[slot].buffers[CAUSAL_STATE_V], cache_shape, "v_cache")
+                entry.y_index = len(weight_words) + 3
+                entry.addresses = a_words^
+                if route.cpu:
+                    entry.entry = route.entry
+                    entry.operation = CAUSAL_BLOCK_HOST_FORWARD_INT15 if op15 else CAUSAL_BLOCK_HOST_FORWARD
+                elif op15 or route.block_session:
+                    var session = _causal_layer_session(mods, call.blocks[i], snapshot.entries)
+                    entry.session = True
+                    entry.entry = transformer_block_session_entry(session)
+                    entry.handle = transformer_block_session_handle(session)
+                    entry.operation = NEURAL_BLOCK_SESSION_FORWARD_INT15 if op15 else NEURAL_BLOCK_SESSION_FORWARD
+                    sessions.append(session)
+                else:
+                    return -1
+                report_arrays.append(PythonObject(None))
+                report_arrays.append(PythonObject(None))
+                plan.reports.append(0)
+                plan.reports.append(0)
+            else:
+                entry.entry = route.entry
+                var m_addresses = List[Int](capacity=len(layer.weights.addresses) + 7)
+                m_addresses.append(0)
+                layer.weights.append_resolved(m_addresses, keep)
+                if route.kind == CAUSAL_LAYER_MAMBA1:
+                    var di = layer.words.inner
+                    m_addresses.append(causal_state_buffer_address(state_owner[].layers[slot].buffers[CAUSAL_STATE_CONV], [b, di, 4], "conv_window"))
+                    m_addresses.append(causal_state_buffer_address(state_owner[].layers[slot].buffers[CAUSAL_STATE_H], [b, di, 16], "h"))
+                    entry.y_index = len(m_addresses)
+                    m_addresses.append(0)
+                    var m_params: List[Int] = [b, l0, d]
+                    var profile = route.mamba1_profile
+                    if Int(py=py_item(fields, nk[].k_profile_id)) != profile or not Bool(py=py_item(fields, nk[].k__nn34_usable)):
+                        return -1
+                    # The counter as the old run read it (a value it could not read hands the read back).
+                    _ = Int(py=py_item(fields, nk[].k_absolute_position))
+                    if profile == 2:
+                        m_addresses.append(causal_state_buffer_address(state_owner[].layers[slot].buffers[CAUSAL_STATE_AFFINE_BOUNDARY], [b, di, 16], "affine_boundary"))
+                        m_addresses.append(causal_state_buffer_address(state_owner[].layers[slot].buffers[CAUSAL_STATE_AFFINE_A], [b, di, 16, 6], "affine_a"))
+                        m_addresses.append(causal_state_buffer_address(state_owner[].layers[slot].buffers[CAUSAL_STATE_AFFINE_B], [b, di, 16, 6], "affine_b"))
+                        m_params.append(0)
+                        entry.counter_word = 3
+                    entry.operation = CAUSAL_MAMBA1_FORWARD
+                    entry.words = m_params^
+                    report_arrays.append(PythonObject(None))
+                    report_arrays.append(PythonObject(None))
+                    plan.reports.append(0)
+                    plan.reports.append(0)
+                else:
+                    var nh = layer.words.heads
+                    var cd = layer.words.conv
+                    m_addresses.append(causal_state_buffer_address(state_owner[].layers[slot].buffers[CAUSAL_STATE_CONV], [b, cd, 4], "conv_window"))
+                    m_addresses.append(causal_state_buffer_address(state_owner[].layers[slot].buffers[CAUSAL_STATE_H], [b, nh, 64, 128], "h"))
+                    m_addresses.append(causal_state_buffer_address(state_owner[].layers[slot].buffers[CAUSAL_STATE_XBC], [b, 256, cd], "buffer_xbc"))
+                    m_addresses.append(causal_state_buffer_address(state_owner[].layers[slot].buffers[CAUSAL_STATE_DTRAW], [b, 256, nh], "buffer_dtraw"))
+                    entry.y_index = len(m_addresses)
+                    m_addresses.append(0)
+                    entry.last_index = len(m_addresses)
+                    m_addresses.append(0)
+                    entry.report_count = b * nh * 64 * 128
+                    for _ in range(2):  # small-loop(the two alternating h_last reports of one layer)
+                        var report = generation_array_unfilled([b, nh, 64, 128]) if route.device_mamba else generation_array([b, nh, 64, 128])
+                        plan.reports.append(Int(py=report._addr))
+                        report_arrays.append(report)
+                    # The counter as the old run read it (a value it could not read hands the read back).
+                    var m2_params: List[Int] = [b, l0, d, Int(py=py_item(fields, nk[].k_buffered_tokens))]
+                    var m2_floats: List[Float64] = [layer.words.dt_low, layer.words.dt_high]
+                    entry.counter_word = 3
+                    entry.operation = CAUSAL_MAMBA2_FORWARD
+                    entry.words = m2_params^
+                    entry.floats = m2_floats^
+                entry.addresses = m_addresses^
+            plan.layers.append(entry^)
+            plan.report_used.append(-1)
+        # Embedding and head: the same entries and weights as the per-token calls, resolved once.
+        var key = causal_entry_key(snapshot.entries)
+        plan.prim = causal_ref[CAUSAL_TABLE_PRIMITIVES](key)
+        plan.embed_weight = snapshot.embedding.resolve(keep)[0]
+        plan.normalize = snapshot.head.normalize
+        plan.packed = snapshot.head.packed
+        plan.norm_eps = snapshot.head.norm_eps
+        plan.head_weights = snapshot.head.weights.resolve(keep)
+        if plan.packed:
+            plan.lin = causal_ref[CAUSAL_TABLE_LINALG](key)
+        plan.ids_address = _addr(s.current, keep)
+    except:
+        mods.released()
+        return -1
+    mods.released()
+    # Committed: from here the typed loop serves the read. The position words of
+    # the read plan, then the counters and the position as owner words (part 2).
+    var state_fields = causal_snapshot_fields(mods, s.state)
+    plan.state_capacity = Int(py=py_item(state_fields, nk[].k_max_tokens))
+    plan.limited = words.limited
+    plan.max_positions = words.max_positions if words.limited else 0
+    ref call_now = call_layers.value()
+    for k in range(len(profile_sets)):  # driver-loop: over the Transformer layers with a profile word, once per read
+        py_setitem(causal_snapshot_fields(mods, layer_states[profile_sets[k]]), nk[].k_arithmetic_profile,
+                   call_now.profiles[profile_sets[k]])
+    causal_state_counters_load(mods, state_held, layer_states, state_fields, plan.kind)
+    var state_owner = state_held.downcast_value_ptr[CausalStateOwner]()
+    for slot in range(len(state_owner[].layers)):  # driver-loop: over the state's unique layer states, once per read
+        plan.counters.append(state_owner[].layers[slot].counter)
+    plan.positions = state_owner[].words.positions
+    var d = plan.d
+    var span = b * l0
+    plan.x_a = List[Float32](length=max(1, span * d), fill=0)
+    plan.x_b = List[Float32](length=max(1, span * d), fill=0)
+    plan.hn = List[Float32](length=max(1, span * d), fill=0)
+    plan.logits = List[Float32](length=max(1, span * plan.v), fill=0)
+    if plan.packed:
+        plan.hi = List[Int8](length=max(1, span * d), fill=0)
+        plan.lo = List[Int8](length=max(1, span * d), fill=0)
+        plan.ex = List[Int32](length=max(1, span), fill=0)
+    else:
+        plan.hi = List[Int8](length=1, fill=0)
+        plan.lo = List[Int8](length=1, fill=0)
+        plan.ex = List[Int32](length=1, fill=0)
+    plan.tokens2 = List[Int32](length=2 * b, fill=0)
+    if not admission:
+        admission = NativeArrayAdmission(generation_array_context())
+    try:
+        _host_decode_tokens(plan, s, capacity, tokens, sampling)
+    except error:
+        mods.released()
+        _read_typed_pack(mods, s, plan, state_held, layer_states, state_fields, call_now.blocks, report_arrays)
+        raise error
+    mods.released()
+    # One post-release re-check for the loop's GIL-release windows, before
+    # the PACK reads Python objects again (the per-token loop re-checked
+    # after every forward because it read them every token).
+    admission.value().recheck(generation_array_context())
+    _read_typed_pack(mods, s, plan, state_held, layer_states, state_fields, call_now.blocks, report_arrays)
+    _ = keep^
+    _ = sessions^
+    _ = report_arrays^
+    return plan.wrote
+
+
 def _read(mut mods: NativeModules, mut s: GenerationHandle, count: Int, mut admission: Optional[NativeArrayAdmission]) raises -> PythonObject:
     # `admission` is set by the first decode step: ONE full Array guard per
     # call. Each forward may release the GIL, so each is followed by exactly
@@ -3459,6 +4072,13 @@ def _read(mut mods: NativeModules, mut s: GenerationHandle, count: Int, mut admi
         # stream owns those bytes for this operation. This follows the resident
         # greedy read's ownership contract, not a promise for concurrent writes
         # through manually exposed internal storage or mutable model weights.
+        # Lane LMS, wave 6 (part 3): the typed host decode loop serves the read
+        # when the per-layer route on the state owner's words serves all of it
+        # (`_read_typed`, section THE TYPED HOST DECODE LOOP); -1: the per-token
+        # loop below, unchanged, with the block captures `_read_typed` built.
+        var typed_wrote = _read_typed(mods, s, capacity, tokens, sampling, call_layers, admission)
+        if typed_wrote >= 0:
+            wrote = typed_wrote
         # Lane dw-causal: the model's native owner, once per read; every
         # token's forward reads its typed words through this handle (before:
         # the entry registry and its `parallel_call` word read per token).
@@ -3469,7 +4089,7 @@ def _read(mut mods: NativeModules, mut s: GenerationHandle, count: Int, mut admi
         if model_held is None:
             model_held = causal_model_owner(mods, s.model)
         ref model_owner = model_held.downcast_value_ptr[CausalModelOwner]()[]
-        while wrote < capacity and not s.done():  # driver-loop: over decode steps, one model forward each
+        while wrote < capacity and typed_wrote < 0 and not s.done():  # driver-loop: over decode steps, one model forward each
             if not admission:
                 admission = NativeArrayAdmission(generation_array_context())
             var l = Int(py=s.current.shape[1])

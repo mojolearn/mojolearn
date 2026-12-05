@@ -118,7 +118,7 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import (
-    MEMBER_X_TESTED, MEMBER_ENTRY_TESTS, MEMBER_FAMILY_QUERY, MEMBER_HOME_DEVICE, MEMBER_I64,
+    MEMBER_X_TESTED, MEMBER_ENTRY_TESTS, MEMBER_FAMILY_QUERY, MEMBER_HOME_DEVICE, MEMBER_I64, MEMBER_NO_RESIDENT,
 )
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import (
@@ -691,10 +691,16 @@ def _query(slot: _Slot, call: _Call, want_std: Bool) raises:
         # X_train_, alpha_ and L_ cross to the device once per fitted state
         # (the estimator's `gp_resident_lease`): the lease is opened at the
         # first resident query and closed at the next fit, import or free.
-        if slot[].lease == 0:
-            slot[].lease = driver.lease_open()
-            slot[].lease_entry = route.entry
-        lease = slot[].lease
+        # MEMBER_NO_RESIDENT (audit lane AMISC, wave 6): the caller's fitted
+        # arrays could not be frozen (the old door's `gp_resident_lease`
+        # refusal: an array that is not an owning mojolearn Array): lease 0 on
+        # the resident entry, the fitted words uploaded for this call alone,
+        # as the old door did.
+        if (call[].flags & MEMBER_NO_RESIDENT) == 0:
+            if slot[].lease == 0:
+                slot[].lease = driver.lease_open()
+                slot[].lease_entry = route.entry
+            lease = slot[].lease
         way = 2
     var mean = List[Float32]()
     var variance = List[Float32]()
@@ -1194,10 +1200,14 @@ def _gpc_query(slot: _Slot, call: _Call, proba: Bool) raises:
         if (caps & GP_CAP_RESIDENT) == GP_CAP_RESIDENT:
             # X_train_ and the fits' words cross to the device once per
             # fitted state (the estimator's `gp_resident_lease`).
-            if slot[].lease == 0:
-                slot[].lease = driver.lease_open()
-                slot[].lease_entry = route.entry
-            lease = slot[].lease
+            # MEMBER_NO_RESIDENT: lease 0, uploaded for this call alone (the
+            # old door's lease 0 when a fitted array could not be frozen).
+            lease = 0
+            if (call[].flags & MEMBER_NO_RESIDENT) == 0:
+                if slot[].lease == 0:
+                    slot[].lease = driver.lease_open()
+                    slot[].lease_entry = route.entry
+                lease = slot[].lease
         var destination = call[].dst.data
         if not proba and not codes64:
             wide = List[Int64](length=q, fill=0)

@@ -430,6 +430,10 @@ def build__mojolearn_svm_host() -> PythonObject:
         # The family's member entry (core/member_abi.mojo): SVC and SVR run
         # as members of a meta-estimator through it (CPU, vendor 0).
         kernel_svm_member_publish(GLOBAL_NUMERIC_MODE, 0, Int(SVC_HOST_NATIVE_API.get_or_create_ptr()))
-        return module.finalize()
+        return image_identity_register(module.finalize(), image_identity_host("svm"))
     except error:
         abort(String("failed to create _mojolearn_svm_host: ", error))
+
+
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_host

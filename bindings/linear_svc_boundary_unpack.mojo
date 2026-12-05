@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Exact compiled provider admission and lifetime pins for typed LinearSVC."""
 from std.python import Python, PythonObject
+from bindings.image_identity_pack import image_identity_words_of
 from std.python._cpython import GILReleased
 from core.linear_svc_native_api import (
     LINEAR_SVC_NATIVE_ABI, LINEAR_SVC_NATIVE_COUNT, LinearSvcDriver,
@@ -65,7 +66,12 @@ def _linear_svc_route_build(model: PythonObject, mode: PythonObject, default_mod
     var binding = estimator_binding(model, "_mojolearn_estimators", context)
     var connection = linear_svc_connection(binding)
     var tier = connection.driver.metadata(QN_NATIVE_MODE)
-    var vendor = estimators_vendor_word(String(py_call(neural_descriptor_entry(binding, "estimators_vendor"))))
+    # Lane IDR (wave 6): from the binding's identity record (core/image_identity.mojo) when it published one.
+    var vendor_text = String()
+    var image_mode = 0
+    if not image_identity_words_of(binding, "estimators", vendor_text, image_mode):
+        vendor_text = String(py_call(neural_descriptor_entry(binding, "estimators_vendor")))
+    var vendor = estimators_vendor_word(vendor_text)
     var owner = DeviceRouteOwner(DEVICE_CPU if vendor == 0 else DEVICE_GPU)
     owner.route.mode = tier
     owner.route.vendor = vendor

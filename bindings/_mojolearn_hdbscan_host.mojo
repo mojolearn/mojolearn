@@ -205,6 +205,10 @@ def build__mojolearn_hdbscan_host() -> PythonObject:
         var published = module.finalize()
         # HDBSCAN's member entry (hdbscan/hdbscan_member.mojo) beside its host fit kernel table (lane L4d).
         hdbscan_member_publish(Int(GLOBAL_NUMERIC_MODE), 0, Int(HDBSCAN_FIT_HOST_API.get_or_create_ptr()[].entries.unsafe_ptr()))
-        return published
+        return image_identity_register(published, image_identity_host("hdbscan"))
     except e:
         abort(String("failed to create _mojolearn_hdbscan_host: ", e))
+
+
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_host

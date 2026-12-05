@@ -82,7 +82,7 @@ from core.member_abi import (
 from std.python._cpython import GILReleased
 from core.member_abi import (
     MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_X_FINITE, MEMBER_X_CSR,
-    MEMBER_STATE_UNTESTED, MEMBER_HOME_DEVICE, MEMBER_I64, member_resolve_family,
+    MEMBER_STATE_UNTESTED, MEMBER_HOME_DEVICE, MEMBER_I64, member_resolve_family, MEMBER_NO_RESIDENT,
 )
 from core.member_families import MEMBER_FAMILY_DECOMPOSITION
 from core.decomposition_member import DECOMP_PARAM_COUNT, DECOMP_SOLVER_AUTO
@@ -94,7 +94,8 @@ from bindings.member_held_view_door import (
     MemberHeldView, member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
     member_held_object_view,
 )
-from bindings.member_view_array_pack import member_view_array
+from bindings.member_view_array_pack import member_view_array, member_view_native_array
+from bindings.p3nc_fitted_freeze_unpack import fitted_owns_store_any, fitted_freeze_any
 from bindings.native_loaded_module_door import NativeModules
 from providers.python.array_layout_boundary_unpack import native_shape_unpack
 from providers.python.array_layout_boundary_pack import native_shape_pack
@@ -1296,18 +1297,24 @@ def _tsvd_pack_views(model: PythonObject, fields: PythonObject, context: PythonO
         raise error^
     var words: List[Float64] = [Float64(cols), Float64(keep)]
     var owner = member_held_object_keep(model, provider, context, pins, plan, member_state, words^)
-    var components = member_view_array(owner, blocks[0], keep, cols, "<f4", context)
+    # mojolearn Arrays of the NumPy-free output context, as the old door published them (`_f32`: classical_typed
+    # over `output_context`), writable until a resident query freezes components_ (`_tsvd_query_freeze`). Audit
+    # lane AMISC (wave 6): these were `member_view_array` over the TruncatedSVD context, which the door connects
+    # to NumPy (bindings/tsvd_native_door.mojo `classical_connect_numpy`): ndarrays where the old door gave Arrays.
+    var output = py_item(context, nk[].k_output_context)
+    var components = member_view_native_array(owner, blocks[0], keep, cols, "<f4", output)
     var keys = List[Int](capacity=2)
     member_held_key(keys, components, blocks[0])  # THE OBJECT KEY of the one compared view
     member_held_view_identify(owner, keys, List[Int]())
     py_setitem(fields, nk[].k_components_, components)
     if (stand_in & _STAND_SINGULAR) == 0:
-        py_setitem(fields, nk[].k_singular_values_, member_view_array(owner, blocks[1], keep, 0, "<f4", context))
+        py_setitem(fields, nk[].k_singular_values_, member_view_native_array(owner, blocks[1], keep, 0, "<f4", output))
     if (stand_in & _STAND_VARIANCE) == 0:
-        py_setitem(fields, nk[].k_explained_variance_, member_view_array(owner, blocks[2], keep, 0, "<f4", context))
+        py_setitem(fields, nk[].k_explained_variance_,
+                   member_view_native_array(owner, blocks[2], keep, 0, "<f4", output))
     if (stand_in & _STAND_RATIO) == 0:
         py_setitem(fields, nk[].k_explained_variance_ratio_,
-                   member_view_array(owner, blocks[3], keep, 0, "<f4", context))
+                   member_view_native_array(owner, blocks[3], keep, 0, "<f4", output))
     if fit:
         py_setitem(fields, nk[].k_n_components_, PythonObject(keep))
         py_setitem(fields, nk[].k_n_features_in_, PythonObject(cols))
@@ -1477,6 +1484,26 @@ def _tsvd_hold(model: PythonObject, fields: PythonObject, held: DecompRoute, fea
     return hold^
 
 
+def _tsvd_query_freeze(fields: PythonObject, flags: Int) raises -> Int:
+    """THE READ-ONLY RULE of the old door (f2ed0dbf1e bindings/tsvd_owner_boundary_unpack.mojo `tsvd_owner_lease`,
+    from `_project` and `tsvd_inverse_transform`): on a route whose member keeps a resident lease of components_
+    (DECOMP_ROUTE_RESIDENT, `_lease` in core/decomposition_member.mojo), the dense transform and inverse_transform
+    freeze components_ (the `_readonly` flag, honoured by the Array's `__array_interface__` and `__buffer__`) when it
+    is an exact mojolearn Array owning its words, and answer 0 (the lease is kept); any other storage is left alone
+    and MEMBER_NO_RESIDENT comes back (lease 0: the per-call upload, as the old door). Other routes: 0, nothing read.
+    Audit lane AMISC (wave 6): before, the member kept the lease and nothing froze components_ at all, so an
+    in-place write left the device copy stale."""
+    if (flags & DECOMP_ROUTE_RESIDENT) == 0:
+        return 0
+    var nk = tsvd_keys()
+    var components = py_get(fields, nk[].k_components_)
+    if not fitted_owns_store_any(components):
+        return MEMBER_NO_RESIDENT
+    if not Bool(py=components._readonly):
+        _ = fitted_freeze_any(components)
+    return 0
+
+
 def tsvd_public_query(model: PythonObject, source: PythonObject, inverse: Bool,
     context: PythonObject) raises -> PythonObject:
     """`TruncatedSVD.transform(X)` / `inverse_transform(X)`: the old door's admissions, fitted-word reads and
@@ -1496,6 +1523,7 @@ def tsvd_public_query(model: PythonObject, source: PythonObject, inverse: Bool,
         var back = MemberCall(hold.plan.route, hold.state)
         back.x = MemberMatrix(z.address, z_rows, nc_in)
         back.dst = MemberMatrix(tsvd_address(restored, context), z_rows, nf)
+        back.flags = _tsvd_query_freeze(fields, hold.plan.route.flags)
         with GILReleased(py):
             _ = member_call(hold.plan.member, MEMBER_OP_INVERSE_TRANSFORM, back)
         _ = z^
@@ -1540,7 +1568,7 @@ def tsvd_public_query(model: PythonObject, source: PythonObject, inverse: Bool,
     var call = MemberCall(hold.plan.route, hold.state)
     call.x = MemberMatrix(admitted.address, rows, cols)
     call.dst = MemberMatrix(tsvd_address(out, context), rows, nc)
-    call.flags = MEMBER_X_FINITE if admitted.finite else 0
+    call.flags = (MEMBER_X_FINITE if admitted.finite else 0) | _tsvd_query_freeze(fields, hold.plan.route.flags)
     with GILReleased(py):
         _ = member_call(hold.plan.member, MEMBER_OP_TRANSFORM, call)
     _ = admitted^
