@@ -288,17 +288,32 @@ def _view_of(source: PythonObject, typestr: String, context: PythonObject) raise
 
 
 def dart_member_state(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
-    plan: MemberPlan) raises -> Int:
+    plan: MemberPlan, query: Bool = False) raises -> Int:
     """UNPACK: a new member state holding the fitted members of `model`
     (their five model arrays and leaf values, laid into the six arenas), its
-    coefficients, weights and starts. The caller frees it (`member_free`)."""
+    coefficients, weights and starts. The caller frees it (`member_free`).
+    `query` True (the public predicts' hold miss, `_dart_hold`): only what the
+    old predict read is required (below)."""
+    # wave 6 lane ANB (`query`): the old predict (f2ed0dbf1e bindings/trees_public_dart_door.mojo `_dart_forest`
+    # :380-423, `_dart_raw` :481-508, `dart_codes` :527-542) read trees_ (each tree's _offsets, _colid, _quesval,
+    # _left_child), tree_values_, tree_coefs_ and init_score_ over min(len) of the three sequences, n_classes_ with
+    # a default of 1 (`_dart_k`) and n_features_in_; never tree_weights_, _KIND, a tree's _leaves, n_features_in_,
+    # _n_trees or _num_outputs (and classes_ only to decode a classifier's labels, after the member). Before, the
+    # import required each of those (an absent or non-number tree_weights_ entry, a missing n_classes_, a classifier
+    # without _KIND (the member's kind check), a non-float32 _leaves, sequences of different lengths: refused). Now,
+    # on the public miss: the trees counted as min(len(trees_), len(tree_values_)) (the member predicts over
+    # min(members, coefficients), so the old min of three), the old K, the kind from K as the fit wrote it
+    # (2 for K > 1, else 1; 0 for a regressor), and the never-read fields as export words / empty blocks: nothing
+    # is published (the miss re-points nothing). The META import is unchanged.
     var trees_source = py_get(fields, PythonObject("trees_"))
     if trees_source is None:
         raise Error("NotFittedError: this member is not fitted yet")
     var trees = trees_source
     var values = py_item(fields, PythonObject("tree_values_"))
     var count = len(trees)
-    if len(values) != count:
+    if query:
+        count = min(count, len(values))
+    elif len(values) != count:
         raise Error("ValueError: a DART model holds one leaf-value array per tree")
     var names = Python.tuple("_offsets", "_colid", "_quesval", "_left_child", "_leaves")
     var typestrs: List[String] = ["<i4", "<i4", "<f4", "<i4", "<f4", "<f4"]
@@ -311,6 +326,19 @@ def dart_member_state(model: PythonObject, fields: PythonObject, context: Python
         var tf = py_fields(trees[j])
         var base = j * DART_M_WORDS
         for f in range(_ARENAS):  # driver-loop: over the six arrays of one tree
+            if query and f == 4:
+                # A tree's _leaves (no predict reads it): held when admissible, else an empty part of its arena.
+                var leaves = PythonObject(None)
+                var leaves_size = 0
+                try:
+                    leaves = _view_of(py_item(tf, names[f]), typestrs[f], context)
+                    leaves_size = Int(py=leaves.size)
+                except:
+                    leaves = PythonObject(None)
+                    leaves_size = 0
+                views.append(leaves)
+                sizes.append(leaves_size)
+                continue
             var source = values[j] if f == 5 else py_item(tf, names[f])
             var view = _view_of(source, typestrs[f], context)
             var size = Int(py=view.size)
@@ -324,9 +352,24 @@ def dart_member_state(model: PythonObject, fields: PythonObject, context: Python
         members[base + DART_M_LEAF_N] = Float64(sizes[j * _ARENAS + 4])
         members[base + DART_M_VAL_START] = Float64(totals[5])
         members[base + DART_M_VAL_N] = Float64(sizes[j * _ARENAS + 5])
-        members[base + DART_M_COLS] = Float64(py=py_item(tf, PythonObject("n_features_in_")))
-        members[base + DART_M_TREES] = Float64(py=py_item(tf, PythonObject("_n_trees")))
-        members[base + DART_M_OUTPUTS] = Float64(py=py_item(tf, PythonObject("_num_outputs")))
+        if query:
+            # Export words only (no predict reads them): 0 when absent or not a number.
+            try:
+                members[base + DART_M_COLS] = Float64(py=py_item(tf, PythonObject("n_features_in_")))
+            except:
+                members[base + DART_M_COLS] = 0.0
+            try:
+                members[base + DART_M_TREES] = Float64(py=py_item(tf, PythonObject("_n_trees")))
+            except:
+                members[base + DART_M_TREES] = 0.0
+            try:
+                members[base + DART_M_OUTPUTS] = Float64(py=py_item(tf, PythonObject("_num_outputs")))
+            except:
+                members[base + DART_M_OUTPUTS] = 0.0
+        else:
+            members[base + DART_M_COLS] = Float64(py=py_item(tf, PythonObject("n_features_in_")))
+            members[base + DART_M_TREES] = Float64(py=py_item(tf, PythonObject("_n_trees")))
+            members[base + DART_M_OUTPUTS] = Float64(py=py_item(tf, PythonObject("_num_outputs")))
         for f in range(_ARENAS):  # driver-loop: over the six arrays of one tree
             totals[f] += sizes[j * _ARENAS + f]
     if totals[1] != totals[2] or totals[1] != totals[3]:
@@ -344,7 +387,8 @@ def dart_member_state(model: PythonObject, fields: PythonObject, context: Python
         var f32 = 0
         for f in range(_ARENAS):  # driver-loop: over the six arrays of one tree
             var size = sizes[j * _ARENAS + f]
-            var src = Int(py=classical_address(views[j * _ARENAS + f]))
+            # An empty part (a query import's unheld _leaves has no view) reads no address.
+            var src = Int(py=classical_address(views[j * _ARENAS + f])) if size > 0 else 0
             var dst = 0
             if typestrs[f] == "<i4":
                 dst = Int(arena_i32[i32].unsafe_ptr()) + 4 * at[f]
@@ -358,17 +402,35 @@ def dart_member_state(model: PythonObject, fields: PythonObject, context: Python
             at[f] += size
     var coefs = List[Float64]()
     var coef_source = py_item(fields, PythonObject("tree_coefs_"))
-    for i in range(len(coef_source)):  # driver-loop: over the tree coefficients (trees-sized, UNPACK)
-        coefs.append(Float64(py=coef_source[i]))
+    # `query`: the coefficients the old predict converted (`_float` of the first min(len) entries).
+    var coef_count = min(len(coef_source), count) if query else len(coef_source)
+    for i in range(coef_count):  # driver-loop: over the tree coefficients (trees-sized, UNPACK)
+        coefs.append(Float64(py=coef_source[i]) if not query else Float64(py=_float(coef_source[i])))
     var weights = List[Float64]()
-    var weight_source = py_item(fields, PythonObject("tree_weights_"))
-    for i in range(len(weight_source)):  # driver-loop: over the tree weights (rounds-sized, UNPACK)
-        weights.append(Float64(py=weight_source[i]))
-    var K = Int(py=py_item(fields, PythonObject("n_classes_")))
-    var kind_source = py_get(fields, PythonObject("_KIND"))
-    var kind = 0 if plan.kind != 0 or kind_source is None else Int(py=kind_source)
-    var classes_source = py_get(fields, PythonObject("classes_"))
-    var classes = 0 if plan.kind != 0 or classes_source is None else len(classes_source)
+    if not query:
+        # `query`: tree_weights_ is not read (an empty export block: no predict reads it).
+        var weight_source = py_item(fields, PythonObject("tree_weights_"))
+        for i in range(len(weight_source)):  # driver-loop: over the tree weights (rounds-sized, UNPACK)
+            weights.append(Float64(py=weight_source[i]))
+    var K = 0
+    var kind = 0
+    var classes = 0
+    if query:
+        K = _dart_k(fields)
+        if plan.kind == 0:
+            kind = 2 if K > 1 else 1
+            var labels = py_get(fields, PythonObject("classes_"))
+            if labels is not None:
+                try:
+                    classes = len(labels)
+                except:
+                    classes = 0
+    else:
+        K = Int(py=py_item(fields, PythonObject("n_classes_")))
+        var kind_source = py_get(fields, PythonObject("_KIND"))
+        kind = 0 if plan.kind != 0 or kind_source is None else Int(py=kind_source)
+        var classes_source = py_get(fields, PythonObject("classes_"))
+        classes = 0 if plan.kind != 0 or classes_source is None else len(classes_source)
     var scalars: List[Float64] = [Float64(py=py_item(fields, PythonObject("n_features_in_"))), Float64(K),
         Float64(kind), Float64(classes)]
     var init = py_item(fields, PythonObject("init_score_"))
@@ -663,7 +725,7 @@ def _dart_hold(model: PythonObject, fields: PythonObject, xt: PythonObject, K: I
     # The read-only rule of the mirrored arrays (the door applied it when it
     # built its kept device forest from them): the state below is a copy.
     _dart_freeze(fields, context)
-    var state = dart_member_state(model, fields, context, PythonObject(None), plan)
+    var state = dart_member_state(model, fields, context, PythonObject(None), plan, query=True)
     var owner = _dart_keep(model, xt, context, Python.list(xt, context), plan, state, key)
     held.plan = plan^
     held.state = state
