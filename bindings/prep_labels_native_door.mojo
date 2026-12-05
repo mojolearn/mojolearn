@@ -899,8 +899,22 @@ def _label_fit_state(model: PythonObject, fields: PythonObject, mode: PythonObje
     (`_fit_flat`), no 'U' route, else the rows' flat labels (`_mlb_values`) by the list route (none at all: no
     class, no ORDER RULE call); PACK `_classes`, `_cats`, `_given` False, classes_ from the class list."""
     var nk = prep_keys()
-    var entries = scaler_entries(model, mode, context)
-    var plan = _le_plan(model, entries, context, _le_words(mode, entries, True), False)
+    # Audit L6g (item d): the door selected the mode's x_prep image only on the routes that ran a program (a label
+    # buffer, numeric list labels); its 'U' and object fits ran none and needed no binding. When the mode's selection
+    # refuses, those routes run on the identical set's Prep member (host forms only) and the program routes raise
+    # the door's refusal at the door's point (`host_only`).
+    var entries = PythonObject(None)
+    var host_only = False
+    try:
+        entries = scaler_entries(model, mode, context)
+    except error:
+        var fallback = _le_identical(model, mode, context)
+        if fallback is None:
+            raise error^
+        entries = fallback
+        host_only = True
+    var plan = _le_plan(model, entries, context,
+                        _le_words(PythonObject("identical") if host_only else mode, entries, True), False)
     var call = member_new(plan)
     var codes = PythonObject(None)
     var route = 0  # 1 buffer, 2 'U', 3 list words, 4 other classes
@@ -915,6 +929,8 @@ def _label_fit_state(model: PythonObject, fields: PythonObject, mode: PythonObje
         else:
             lb = _label_buffer(y, context)
         if lb:
+            if host_only:
+                _ = scaler_entries(model, mode, context)  # the door's `_label_fit_device` refusal, at its point
             var b = lb.value().copy()
             var per = b.nw // b.n
             var work_on = plan.params[1] != 0.0
@@ -966,6 +982,8 @@ def _label_fit_state(model: PythonObject, fields: PythonObject, mode: PythonObje
                 _le_run(plan, call, MEMBER_OP_FIT, PythonObject(None), context, False)
                 route = 4
             elif _numeric_label_words(values, words, all_ints, True, context) and len(words) > 0:
+                if host_only:
+                    _ = scaler_entries(model, mode, context)  # the door's `_label_classes` refusal, at its point
                 call.x = MemberMatrix(Int(words.unsafe_ptr()), len(words), 1, MEMBER_F64)
                 call.value = Float64(PREP_LABEL_WORDS + (PREP_LABEL_INTS if all_ints else 0))
                 call.dst = MemberMatrix()
@@ -1118,8 +1136,55 @@ def _le_hold(model: PythonObject, fields: PythonObject, mode: PythonObject, cats
     context: PythonObject) raises -> LeHeld:
     """THE HOLD of a transform or inverse (section note): a hit is one record read and the key compares; a MISS
     builds the state once (`_le_state`), keeps it and re-points `_cats` at the state's view."""
+    return _le_hold_on(model, fields, mode, cats, classes, context, False)
+
+
+def _le_identical(model: PythonObject, mode: PythonObject, context: PythonObject) raises -> PythonObject:
+    """Audit L6g (item d): the identical set's image selection for a label route the door ran with NO x_prep
+    binding (the 'U' and object fits, LabelEncoder's 'U' transform: host reads, no program), used when the mode's
+    own selection refused (a mode set that ships no x_prep image; MOJOLEARN_NUMERIC_MODE=fast on a CPU-only
+    install, whose 'fast' entry is the refusal text `_FAST_ON_CPU`). Kind 18's TEXT and OBJECT forms compute the
+    same on any route. None when the mode is identical or the identical selection refuses too (the caller raises
+    the mode's refusal)."""
+    if String(mode) == "identical":
+        return PythonObject(None)
+    try:
+        return scaler_entries(model, PythonObject("identical"), context)
+    except:
+        return PythonObject(None)
+
+
+def _le_unkeyed(classes: PythonObject) raises -> Bool:
+    # `_classes` neither an exact list nor a tuple (an archive's or a user's sequence): no per-class keys can tell an
+    # in-place change, so its text route builds its state per call (`_le_hold_on`).
+    var bt = builtin_types()
+    return py_type(classes) is not bt[].t_list and py_type(classes) is not bt[].t_tuple
+
+
+def _le_hold_on(model: PythonObject, fields: PythonObject, mode: PythonObject, cats: PythonObject,
+    classes: PythonObject, context: PythonObject, host: Bool) raises -> LeHeld:
+    """`_le_hold`. `host`: LabelEncoder's 'U' transform, which the door ran with no x_prep binding: the selection
+    falls back to the identical set's (`_le_identical`, audit L6g item d). With no numeric classes and a `_classes`
+    that is neither a list nor a tuple (`_le_unkeyed`), the state is LOOSE, built for this call from the classes
+    and freed after it: the door re-read `list(_classes)` on every such call (`_text_codes` :735 at f2ed0dbf1e), so
+    an in-place change of that sequence is seen (audit L6g item d, the author's doubt 1); per call the route's
+    plan (a record read) and the state's build, the door's per-call `_read` of every class."""
     var nk = prep_keys()
-    var entries = scaler_entries(model, mode, context)
+    var entries = PythonObject(None)
+    if host:
+        try:
+            entries = scaler_entries(model, mode, context)
+        except error:
+            var fallback = _le_identical(model, mode, context)
+            if fallback is None:
+                raise error^
+            entries = fallback
+    else:
+        entries = scaler_entries(model, mode, context)
+    if cats is None and _le_unkeyed(classes):
+        var loose_plan = _le_plan(model, entries, context, _le_words(mode, entries, False), True)
+        var loose_state = _le_state(loose_plan, cats, classes, context)
+        return LeHeld(loose_plan^, loose_state, PythonObject(None), True)
     var keys = List[Int](capacity=4)
     member_held_key(keys, cats, held_field_address(cats))
     member_held_key(keys, classes, 0)
@@ -1157,8 +1222,9 @@ def _le_class_keys(mut keys: List[Int], cats: PythonObject, classes: PythonObjec
     as the door's `_text_codes` :735 re-read every class on each call (audit L6f, orchestrator item 2b). The owner
     pins those class objects (`_le_pins`), so a replaced class's identity is never reused while held. Cost per call:
     k borrowed reads and compares, below the door's per-call `_read` of every class's code points. Numeric classes
-    (`_cats` set): nothing (their routes read `_cats`, never the list's classes, as the door's did). Another
-    sequence (a tuple, or an archive's Array): nothing (a tuple cannot change; see the RESULT's open doubt)."""
+    (`_cats` set): nothing (their routes read `_cats`, never the list's classes, as the door's did). A tuple:
+    nothing (it cannot change). Any other sequence (an archive's Array) never reaches here: its state is LOOSE,
+    rebuilt per call (`_le_hold_on`, audit L6g)."""
     if cats is not None or py_type(classes) is not builtin_types()[].t_list:
         return
     for i in range(len(classes)):  # driver-loop: over the fitted classes (one identity each, no Python call)
@@ -1208,8 +1274,8 @@ def _le_transform(model: PythonObject, y: PythonObject, context: PythonObject) r
     if cats is None:
         var text = StrTable()
         if _text_labels(y, context, text):
-            # the door's `_text_codes` :718 on kind 18's held class table
-            var held = _le_hold(model, fields, mode, cats, classes, context)
+            # the door's `_text_codes` :718 on kind 18's held class table (no x_prep binding needed: `host`)
+            var held = _le_hold_on(model, fields, mode, cats, classes, context, True)
             var done = PythonObject(None)
             try:
                 done = _le_text_codes(text, held, context)
