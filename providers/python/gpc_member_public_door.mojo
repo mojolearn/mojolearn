@@ -74,6 +74,7 @@ from core.member_families import MEMBER_FAMILY_GP
 from core.native_label_codes import NativeLabelCodes
 from providers.python.gpr_member_public_door import (
     gp_member_route_of, gp_query_freeze, _field_address, gp_kernel_key, gp_hold_key_keep, gp_lendable,
+    gp_prior_readonly,
 )
 from core.member_abi import MEMBER_REFS_LENT
 
@@ -335,16 +336,25 @@ def _gpc_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
     # mojolearn Arrays with or without NumPy, as the old door published them; writable until a one-vs-rest
     # resident query freezes them (`_gpc_resident_flag`). Audit lane AMISC (wave 6): these were
     # `member_view_array` (an ndarray when NumPy is connected) frozen here at PACK.
-    var xt = x_keep if x_keep is not None else member_view_native_array(owner, x_address, n, d, "<f4", context)
+    # The hold's import (`fit` False; lane R2-SAVE, round 2): each re-pointed view keeps the read-only flag of the
+    # field it replaces (an unpickled model whose resident query froze them holds read-only Arrays, which the old
+    # queries read as they were on every route); a fit publishes them writable.
+    var xt = x_keep if x_keep is not None else member_view_native_array(owner, x_address, n, d, "<f4", context,
+        gp_prior_readonly(fields, nk[].k_X_train_, fit, context))
     var keys = List[Int](capacity=2 + 8 * m + 2)
     member_held_key(keys, xt, x_address)
     var fits = GPCFitPublication(m if fit else 0)
     var existing = PythonObject(None) if fit else py_item(fields, nk[].k_estimators_)
     for i in range(m):  # driver-loop: one binary fit's four public views
-        var y01 = member_view_native_array(owner, targets.data + 4 * i * n, n, 0, "<f4", context)
-        var lf = member_view_native_array(owner, factors.data + 4 * i * n * n, n, n, "<f4", context)
-        var pi = member_view_native_array(owner, pis.data + 4 * i * n, n, 0, "<f4", context)
-        var wsr = member_view_native_array(owner, wsrs.data + 4 * i * n, n, 0, "<f4", context)
+        var prior = PythonObject(None) if fit else py_fields(existing[i])
+        var y01 = member_view_native_array(owner, targets.data + 4 * i * n, n, 0, "<f4", context,
+            gp_prior_readonly(prior, nk[].k_y_train_, fit, context))
+        var lf = member_view_native_array(owner, factors.data + 4 * i * n * n, n, n, "<f4", context,
+            gp_prior_readonly(prior, nk[].k_L_, fit, context))
+        var pi = member_view_native_array(owner, pis.data + 4 * i * n, n, 0, "<f4", context,
+            gp_prior_readonly(prior, nk[].k_pi_, fit, context))
+        var wsr = member_view_native_array(owner, wsrs.data + 4 * i * n, n, 0, "<f4", context,
+            gp_prior_readonly(prior, nk[].k_W_sr_, fit, context))
         member_held_key(keys, y01, targets.data + 4 * i * n)
         member_held_key(keys, lf, factors.data + 4 * i * n * n)
         member_held_key(keys, pi, pis.data + 4 * i * n)
@@ -353,7 +363,7 @@ def _gpc_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
             fits.append(_gpc_binary_result(context, y01, lf, pi, wsr, fit_words[3 * i], Int(fit_words[3 * i + 1]),
                 Int(fit_words[3 * i + 2])))
         else:
-            var own = py_fields(existing[i])
+            var own = prior
             py_setitem(own, nk[].k_y_train_, y01)
             py_setitem(own, nk[].k_L_, lf)
             py_setitem(own, nk[].k_pi_, pi)
