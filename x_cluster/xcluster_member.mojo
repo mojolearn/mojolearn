@@ -546,6 +546,26 @@ def _release_resident(slot: _Slot, call: _Call) raises:
     _driver(call).release(handle)
 
 
+def _resident_keep(slot: _Slot, call: _Call, handle: Int) raises:
+    """THE FIRST-QUERY RACE (wave 7 round 3, lane R3-CLU; obligation 3 of
+    bindings/member_held_view_door.mojo THE SAFETY RULES): two first queries
+    on one held state (two threads, the GIL released) both see no resident
+    leaf centers and both prepare them. The store's lock decides which handle
+    the slot keeps; the other copy is released at once (never leaked, never a
+    handle overwritten under a reader). Only the build path takes the lock
+    (once per fitted state; a query that finds the handle takes none)."""
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var spare = handle
+    shared_slot_lock(lock)
+    if slot[].handle < 0:
+        slot[].handle = handle
+        spare = -1
+    shared_slot_unlock(lock)
+    if spare >= 0:
+        _driver(call).release(spare)
+
+
 def _whole_x(call: _Call, kind: Int) raises:
     """X is a whole dense host float32 view: no index, no device view."""
     if call[].row_index.rows > 0 or call[].column_index.rows > 0:
@@ -1364,7 +1384,7 @@ def _centers_query(slot: _Slot, call: _Call, query: Int) raises:
     var driver = _driver(call)
     var result = VariantsResultSlot()
     if slot[].handle < 0 and (call[].route.flags & VARIANTS_CAP_RESIDENT) != 0:
-        slot[].handle = driver.prepare(Int(slot[].centers.unsafe_ptr()), k, slot[].features)
+        _resident_keep(slot, call, driver.prepare(Int(slot[].centers.unsafe_ptr()), k, slot[].features))
     if slot[].handle >= 0:
         var total = driver.resident_query(slot[].handle, query, call[].x.data, rows, k, slot[].features,
             destination, result)

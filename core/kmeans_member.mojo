@@ -291,6 +291,26 @@ def _release_resident(slot: _Slot, call: _Call) raises:
     KMeansNativeDriver(call[].route.entry.call).release(handle)
 
 
+def _resident_keep(slot: _Slot, driver: KMeansNativeDriver, handle: Int) raises:
+    """THE FIRST-QUERY RACE (wave 7 round 3, lane R3-CLU; obligation 3 of
+    bindings/member_held_view_door.mojo THE SAFETY RULES): two first queries
+    on one held state (two threads, the GIL released) both see no resident
+    copy and both prepare one. The store's lock decides which handle the
+    slot keeps; the other copy is released at once (never leaked, never a
+    handle overwritten under a reader). Only the build path takes the lock
+    (once per fitted state; a query that finds the handle takes none)."""
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var spare = handle
+    shared_slot_lock(lock)
+    if slot[].handle < 0:
+        slot[].handle = handle
+        spare = -1
+    shared_slot_unlock(lock)
+    if spare >= 0:
+        driver.release(spare)
+
+
 def _fold(call: _Call) raises -> KMeansFoldStore:
     """The device fold of X (a device-home X with a device-home int64 row
     index, on an image with the fold entry), or an inactive store for a
@@ -467,7 +487,7 @@ def _query(slot: _Slot, call: _Call, transform: Bool) raises:
     # estimator's own door); a whole query on a GPU image reads the state's
     # resident copy, minted once at the first query.
     if not fold.active() and slot[].handle < 0 and (call[].route.flags & KMEANS_CAP_RESIDENT) != 0:
-        slot[].handle = driver.prepare(Int(slot[].centers.unsafe_ptr()), k, slot[].features)
+        _resident_keep(slot, driver, driver.prepare(Int(slot[].centers.unsafe_ptr()), k, slot[].features))
     var handle = -1 if fold.active() else slot[].handle
     var request = KMeansQueryRequest(0 if fold.active() else call[].x.data, Int(slot[].centers.unsafe_ptr()),
         call[].dst.data, rows, slot[].features, k, slot[].metric, _test_x(call, fold), transform, handle, fold)
@@ -491,7 +511,7 @@ def _score(slot: _Slot, call: _Call) raises:
     var weight_count = rows if (weights != 0 or fold.weights >= 0) else 0
     var driver = KMeansNativeDriver(call[].route.entry.call)
     if not fold.active() and slot[].handle < 0 and (call[].route.flags & KMEANS_CAP_RESIDENT) != 0:
-        slot[].handle = driver.prepare(Int(slot[].centers.unsafe_ptr()), k, slot[].features)
+        _resident_keep(slot, driver, driver.prepare(Int(slot[].centers.unsafe_ptr()), k, slot[].features))
     var handle = -1 if fold.active() else slot[].handle
     var request = KMeansScoreRequest(0 if fold.active() else call[].x.data, Int(slot[].centers.unsafe_ptr()),
         weights, rows, slot[].features, k, weight_count, slot[].metric, _test_x(call, fold), handle, fold)

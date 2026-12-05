@@ -342,6 +342,30 @@ def _release_resident(slot: _Slot, call: _Call) raises:
     _ = _driver(call).release(handle)
 
 
+def _resident_keep(slot: _Slot, call: _Call, handle: Int) raises:
+    """THE FIRST-QUERY RACE (wave 7 round 3, lane R3-CLU; obligation 3 of
+    bindings/member_held_view_door.mojo THE SAFETY RULES): two first queries
+    on one held state (two threads, the GIL released) both see no resident
+    copy and both prepare one. The store's lock decides which handle the
+    slot keeps; the other copy is released at once (never leaked, never a
+    handle overwritten under a reader). Only the build path takes the lock
+    (once per fitted state; a query that finds the handle takes none)."""
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var spare = handle
+    shared_slot_lock(lock)
+    if slot[].handle < 0:
+        slot[].handle = handle
+        spare = -1
+    shared_slot_unlock(lock)
+    if spare < 0:
+        return
+    if slot[].kind == _KIND_KDE:
+        KDENativeDriver(call[].route.entry.call).release(spare)
+        return
+    _ = _driver(call).release(spare)
+
+
 def _whole_x(call: _Call, what: String = _EST) raises:
     if call[].row_index.rows > 0 or call[].column_index.rows > 0:
         raise Error("TypeError: a " + what + " member reads no row or column index"
@@ -483,8 +507,8 @@ def _predict_rows(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
         return
     var driver = _driver(call)
     if slot[].handle < 0 and (call[].route.flags & DBSCAN_CAP_RESIDENT) != 0:
-        slot[].handle = driver.prepare(DBSCANReferenceRequest(Int(slot[].components.unsafe_ptr()),
-            Int(slot[].indices.unsafe_ptr()), Int(slot[].core_labels.unsafe_ptr()), m, d, slot[].metric))
+        _resident_keep(slot, call, driver.prepare(DBSCANReferenceRequest(Int(slot[].components.unsafe_ptr()),
+            Int(slot[].indices.unsafe_ptr()), Int(slot[].core_labels.unsafe_ptr()), m, d, slot[].metric)))
     if slot[].handle >= 0:
         var request = DBSCANResidentQuery(x.source, call[].dst.data, slot[].handle, queries, d, slot[].metric, True,
             slot[].eps)
@@ -670,7 +694,7 @@ def _kde_scores_rows(slot: _Slot, call: _Call, x: MemberScopeRows, want_total: B
     if slot[].handle < 0 and (call[].route.flags & KDE_CAP_RESIDENT) != 0:
         var key = kde_fit_key(slot[].train, slot[].rows, d, slot[].weights, slot[].kernel, slot[].kde_metric,
             slot[].bandwidth)
-        slot[].handle = driver.prepare(kde_prepare_request(key, has_weights))
+        _resident_keep(slot, call, driver.prepare(kde_prepare_request(key, has_weights)))
     var total = Float64(0)
     if slot[].handle >= 0:
         var status = List[Int32](length=1, fill=Int32(0))
