@@ -49,7 +49,7 @@ from bindings.p3nc_fitted_freeze_unpack import fitted_owns_store_any, fitted_fre
 from bindings.py_balanced import py_call, py_contains, py_fields, py_get, py_setitem
 from bindings.svm_keys_unpack import svm_keys
 from core.member_families import MEMBER_FAMILY_KERNEL_RIDGE
-from kernel_methods.km_door_run import km_krr_predict_gather, km_krr_predict_scan
+from kernel_methods.km_door_run import km_krr_predict_gather, km_krr_predict_scan, km_check_features
 from providers.python.array_metadata_pyapi_door import ArrayMetadata
 from providers.python.member_kernel_approx_boundary_door import kernel_approx_device_route, _ka_field_address
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
@@ -491,6 +491,11 @@ def kernel_ridge_public_predict(model: PythonObject, args: PythonObject, context
     var nk = svm_keys()
     if not py_contains(fields, nk[].k_dual_coef_):
         raise Error("mojolearn " + where + ": call fit before predict")
+    # The old door's width refusal against the fitted n_features_in_ (f2ed0dbf1e
+    # bindings/kernel_methods_boundary_unpack.mojo `km_krr_predict_unpack` :432-433), before the route's mode
+    # check, the chi2 sign test and the finite scan: the member's own check (over its X_fit_ width) comes after
+    # those, so a query of the wrong width that also holds a NaN or a negative chi2 value was refused for those.
+    km_check_features(xq_meta.source.cols, km_int(family_field(fields, "n_features_in_"), "n_features_in_"), where)
     var binding = args[0]
     var route = km_extension(fields, binding, where, context)
     var described = route.described()
