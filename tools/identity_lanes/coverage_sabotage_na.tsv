@@ -167,7 +167,6 @@ xtrees/dart_device.mojo:dart_open	opens the DART fit's scratch state; no value l
 xtrees/dart_device.mojo:dart_close	frees the DART fit's scratch state; no value leaves it
 xtrees/dart_host.mojo:dart_close	frees the DART fit's host scratch state; no value leaves it
 xtrees/shap_device.mojo:shap_cache_release	frees the TreeSHAP cache; no value leaves it
-xtrees/shap_host.mojo:shap_cache_release	frees the host TreeSHAP cache; no value leaves it
 kde/resident_fit.mojo:kde_fit_release	frees the resident KDE fit; no value leaves it
 neighbors/resident_index.mojo:knn_index_release	frees the resident kNN index; no value leaves it
 cluster/resident_centers.mojo:ResidentKMeansCenters	the resident-centers record type (a handle), no value

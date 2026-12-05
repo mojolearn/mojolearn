@@ -25,6 +25,8 @@
 #   names     tools/ops/check_names_used_defined.py --base tools/ops/check_names_used_defined.base.txt
 #             --kinds acdef                                     count = findings not in the base
 #   hand      tools/ops/check_hand_numbers.py                   count = problems
+#   adapter   tools/ops/check_python_only_in_adapter.py         count = offending lines (no allow list:
+#             Python only in bindings/ and providers/python/; tests/, bench/, experiments/ exempt)
 set -u
 
 if [ $# -ne 1 ]; then
@@ -36,7 +38,7 @@ logdir=$(cd "$1" && pwd)
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root" || exit 2
 
-names=(admitted pyfree keys imports status names hand)
+names=(admitted pyfree keys imports status names hand adapter)
 script_of() {
     # no associative arrays: macOS /bin/bash is 3.2
     case $1 in
@@ -47,6 +49,7 @@ script_of() {
         status) echo tools/ops/python_out_of_core_status.py ;;
         names) echo tools/ops/check_names_used_defined.py ;;
         hand) echo tools/ops/check_hand_numbers.py ;;
+        adapter) echo tools/ops/check_python_only_in_adapter.py ;;
     esac
 }
 imports_base=tools/ops/check_imports_defined.base.txt
@@ -63,6 +66,7 @@ run_one() {
         names) python3 tools/ops/check_names_used_defined.py --base tools/ops/check_names_used_defined.base.txt \
                    --kinds acdef ;;
         hand) python3 tools/ops/check_hand_numbers.py ;;
+        adapter) python3 tools/ops/check_python_only_in_adapter.py ;;
     esac > "$log" 2>&1
     rc=$?
     echo "$rc" > "$logdir/$name.rc"
@@ -104,6 +108,7 @@ for name in "${names[@]}"; do
             ;;
         names) count=$(sed -n 's/.*(not in base: \([0-9][0-9]*\)).*/\1/p' "$log" | tail -n 1) ;;
         hand) count=$(sed -n 's/^check_hand_numbers: .*, \([0-9][0-9]*\) problems.*/\1/p' "$log" | tail -n 1) ;;
+        adapter) count=$(grep -c '^  ' "$log") ;;
     esac
     [ -z "$count" ] && count=-
     printf '%-9s rc=%s count=%s%s %s\n' "$name" "$rc" "$count" "$extra" "$log"
