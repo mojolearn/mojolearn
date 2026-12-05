@@ -1,0 +1,125 @@
+# Reviewed sites of the file sweep (tools/ops/python_adapter_file_sweep.py; lane FS2, wave 6).
+# One row per (path, function, signal): every flagged hit of that signal in that function was read and judged
+# ADAPTER by the standard (pyout-w5.md and the wave-6 orchestrator decisions). The scanner reports a WORK file as
+# REVIEWED-ADAPTER only when every hit of every WORK-rule signal is listed here with the function's CURRENT text hash
+# (`site_function`); a function edited after its review matches no row and its sites count again.
+# bullet (the standard's adapter machinery): conv = converting Python arguments and results; ref = refusals;
+#   typed = several typed calls into Python-free code from one door; plan = a plan built from sizes only where the old
+#   door built it; drive = driving another estimator through its own public operation, and the loops that only
+#   sequence such calls; proc = worker processes, sockets, wire formats, calls between images or processes carrying
+#   Python objects; proto = operations on Python objects through their own protocols; pack = a loop that only builds a
+#   Python result from typed results.
+# The readings, site by site: ~/mojolearn-evidence/briefs-20261204/pyout-w6-sweep-files2-RESULT.md.
+# Add a row only after reading the site; `--review-stub FILE...` prints candidate rows with their hashes.
+path	function	signal	bullet	commit	hash	note
+bindings/trees_public_meta_door.mojo	_member_label_codes	compose	drive	43b6721126	6c2e56d5c4e652f5	lines 563 at 43b6721126
+bindings/trees_public_meta_door.mojo	_vote_door	compose	drive	43b6721126	cbdc5ace65a46107	lines 1833,1849 at 43b6721126
+bindings/trees_public_meta_door.mojo	_stack_door	compose	drive	43b6721126	ec7f93164ad86e9b	lines 2256 at 43b6721126
+bindings/trees_public_meta_door.mojo	_stacking_predict	compose	drive	43b6721126	ebd1d9dd950129ba	lines 2923 at 43b6721126
+bindings/trees_public_meta_door.mojo	_proba_positive	compose	drive	43b6721126	f08208e2bf259d08	lines 4027 at 43b6721126
+bindings/trees_public_meta_door.mojo	_positive	compose	drive	43b6721126	6739cf01f2e0357b	lines 4041 at 43b6721126
+bindings/trees_public_meta_door.mojo	_ovr_door	compose	drive	43b6721126	334fbd5c6e8eed03	lines 4052,4059 at 43b6721126
+bindings/trees_public_meta_door.mojo	_cal_scores	compose	drive	43b6721126	50bac71ccfc7f375	lines 4334,4336 at 43b6721126
+bindings/trees_public_meta_door.mojo	_cal_door	compose	drive	43b6721126	80452c832783e3f0	lines 4604 at 43b6721126
+bindings/trees_public_meta_door.mojo	_vote_run_x	multi_run	typed	43b6721126	ab77406a6bc0aa84	lines 2134 at 43b6721126
+bindings/trees_public_meta_door.mojo	_stack_place	multi_run	drive+typed	43b6721126	8aff691ad03d9c9e	lines 2265 at 43b6721126
+bindings/trees_public_meta_door.mojo	_ovr_fused	multi_run	drive+typed	43b6721126	a62600f5bf20ff61	lines 4075 at 43b6721126
+bindings/trees_public_meta_door.mojo	_calibrated_fused	multi_run	drive+typed	43b6721126	da8b2ab2fa089018	lines 4691 at 43b6721126
+bindings/causal_lm_public_door.mojo	causal_layer_run_fields	multi_run	typed	43b6721126	4018191e2ea0da1e	lines 1055 at 43b6721126
+bindings/causal_lm_public_door.mojo	_run	multi_run	typed	43b6721126	7f1bbd809ed8a7f0	lines 2336 at 43b6721126
+bindings/causal_lm_public_door.mojo	_run_snapshot	multi_run	typed+conv	43b6721126	15ee1c1cd9db522f	lines 2449 at 43b6721126
+bindings/causal_lm_public_door.mojo	_block	boxed_entry	proc	43b6721126	28843dfe4f29525a	lines 562 at 43b6721126
+bindings/causal_lm_public_door.mojo	causal_lm_parameters_binding	boxed_entry	proc+pack	43b6721126	24342297394a6369	lines 678,701 at 43b6721126
+bindings/causal_lm_public_door.mojo	causal_lm_allocate_binding	boxed_entry	proc	43b6721126	ddad38a24a5cb03c	lines 878 at 43b6721126
+bindings/causal_lm_public_door.mojo	causal_lm_reset_binding	boxed_entry	proc	43b6721126	9db0e013d2da537f	lines 946 at 43b6721126
+bindings/causal_lm_public_door.mojo	_run_prepared	boxed_entry	proc	43b6721126	78c1cf727f19a3c8	lines 2377 at 43b6721126
+bindings/causal_lm_public_door.mojo	causal_lm_forward_binding	boxed_entry	proc	43b6721126	b8f761af951a5b36	lines 2512 at 43b6721126
+bindings/causal_lm_public_door.mojo	causal_lm_generate_resident_binding	boxed_entry	proc	43b6721126	641519a6ddbc9a05	lines 2853 at 43b6721126
+bindings/causal_lm_public_door.mojo	causal_lm_stream_binding	boxed_entry	proc	43b6721126	24a42cebccdf2712	lines 2989 at 43b6721126
+bindings/causal_lm_public_door.mojo	causal_lm_generate_binding	boxed_entry	proc	43b6721126	4acdfb84d68c73c1	lines 4329 at 43b6721126
+bindings/causal_lm_public_door.mojo	causal_lm_generate_text_binding	boxed_entry	proc	43b6721126	2ad95c7d8c270553	lines 4382 at 43b6721126
+bindings/causal_lm_public_door.mojo	causal_lm_resume_binding	boxed_entry	proc	43b6721126	9d73a504d2e4416b	lines 4842,4890 at 43b6721126
+bindings/signal_door.mojo	_iir_pack	data_loops	pack	43b6721126	bb6007b325f001b1	lines 725 at 43b6721126
+bindings/signal_door.mojo	_wp_reconstruct	data_loops	plan+conv	43b6721126	e836ddbe79b57384	lines 1878 at 43b6721126
+bindings/signal_door.mojo	_cwt	data_loops	conv	43b6721126	a166c42e6b32be0f	lines 1931 at 43b6721126
+bindings/trees_public_boost_door.mojo	_bagging_fit_bags	compose	drive+typed	43b6721126	9b1a1dec4a70afae	lines 730 at 43b6721126
+bindings/parallel_shard_native_door.mojo	_reference_query	data_loops	proc	43b6721126	3ccf2f9286d86a36	lines 1086 at 43b6721126
+bindings/parallel_shard_native_door.mojo	_release_reference	data_loops	proc	43b6721126	2f4b75b987a6e482	lines 1197 at 43b6721126
+bindings/parallel_shard_native_door.mojo	_map	dispatch	proc	43b6721126	bce41a2f9ec66bb1	lines 910 at 43b6721126
+bindings/parallel_shard_native_door.mojo	_transform_rbf_sampler	multi_run	proc+typed	43b6721126	daf735e73c70c60a	lines 295 at 43b6721126
+bindings/parallel_shard_native_door.mojo	_fit_gpc	multi_run	proc+typed	43b6721126	610d88ff2075a401	lines 554 at 43b6721126
+bindings/parallel_shard_native_door.mojo	_predict_gpc	multi_run	proc+typed	43b6721126	6bd0aaa74fa48c98	lines 609 at 43b6721126
+bindings/parallel_shard_native_door.mojo	_fit_forest	multi_run	proc+typed	43b6721126	2a83f7775f4d071b	lines 675 at 43b6721126
+bindings/xcnn_conv_native_door.mojo	_conv_init	multi_run	typed+proc	43b6721126	4885a05758025b11	lines 156 at 43b6721126
+bindings/xcnn_conv_native_door.mojo	_conv_backward_tensor	multi_run	typed	43b6721126	5be996da8f129c0b	lines 360 at 43b6721126
+bindings/xcnn_conv_native_door.mojo	_pad_params	multi_run	typed	43b6721126	f8284e805e8ea0a1	lines 542 at 43b6721126
+bindings/xcnn_conv_native_door.mojo	_conv_forward_t	multi_run	typed	43b6721126	0db62c05b983da4b	lines 703 at 43b6721126
+bindings/xcnn_conv_native_door.mojo	xcnn_conv2d_forward_fields	multi_run	typed	43b6721126	ec9500397ef8528a	lines 800 at 43b6721126
+bindings/xcnn_conv_native_door.mojo	xcnn_conv_forward	multi_run	typed	43b6721126	3700b18697c35681	lines 859 at 43b6721126
+bindings/xcnn_conv_native_door.mojo	xcnn_relu_forward	multi_run	typed	43b6721126	1ac1ed628d962696	lines 882 at 43b6721126
+bindings/xcnn_conv_native_door.mojo	_relu_backward	multi_run	typed	43b6721126	bdaa0b7e83eb21de	lines 1038 at 43b6721126
+bindings/xcnn_conv_native_door.mojo	_block_backward_chain	multi_run	drive+typed	43b6721126	8420ad0b124b981a	lines 1111 at 43b6721126
+bindings/xcnn_conv_native_door.mojo	_forward_chain	multi_run	drive+typed	43b6721126	b71b5e814cfd0279	lines 1307 at 43b6721126
+bindings/parallel_causal_native_door.mojo	parallel_causal_call	multi_run	proc+typed	43b6721126	ab599d19a4d800d6	lines 1277 at 43b6721126
+bindings/parallel_causal_native_door.mojo	_parallel_causal_worker_request	boxed_entry	proc+pack	43b6721126	e98a7d66381956ce	lines 648 at 43b6721126
+bindings/causal_operation_owner_door.mojo	causal_state_capture	boxed_entry	proc	43b6721126	4e5dc7a1faa9efe5	lines 1359 at 43b6721126
+bindings/cross_vendor_native_door.mojo	cross_vendor_console	data_loops	proc	43b6721126	53a80b21a65ab777	lines 1266 at 43b6721126
+bindings/cross_vendor_native_door.mojo	cross_vendor_coordinator_run	process	proc	43b6721126	b1d37ed6af6e920e	lines 726,735,737 at 43b6721126
+bindings/cross_vendor_native_door.mojo	cross_vendor_worker_connect	process	proc	43b6721126	f41138cf58f37a2e	lines 1044 at 43b6721126
+bindings/cross_vendor_native_door.mojo	cross_vendor_call	multi_run	typed	43b6721126	bda7fcd0df7d56d7	lines 387 at 43b6721126
+bindings/xcnn_pool_native_door.mojo	xcnn_maxpool_forward	multi_run	typed	43b6721126	d3aa28074345261e	lines 139 at 43b6721126
+bindings/xcnn_pool_native_door.mojo	_pool_backward2d	multi_run	typed	43b6721126	55a21113a9dfcb93	lines 456 at 43b6721126
+bindings/xcnn_pool_native_door.mojo	xcnn_dropout_forward	multi_run	typed	43b6721126	2dcbb9f930f4c19a	lines 594 at 43b6721126
+bindings/xcnn_pool_native_door.mojo	xcnn_adaptive_forward	multi_run	typed	43b6721126	4270bd87f11383a9	lines 747 at 43b6721126
+bindings/xcnn_pool_native_door.mojo	xcnn_dropout_backward	multi_run	typed	43b6721126	76ebbceada951cfc	lines 910 at 43b6721126
+bindings/xcnn_pool_native_door.mojo	xcnn_adaptive_backward	multi_run	typed	43b6721126	18a0fdd2930422df	lines 1054 at 43b6721126
+bindings/parallel_forecast_native_door.mojo	_generation_drop	dispatch	proc	43b6721126	9df2b32729166c99	lines 389 at 43b6721126
+bindings/parallel_forecast_native_door.mojo	_generation_store	dispatch	proc	43b6721126	cb770b16d162b271	lines 452 at 43b6721126
+bindings/parallel_forecast_native_door.mojo	_generation_predict	dispatch	proc	43b6721126	6164d8ba0ec554e8	lines 473 at 43b6721126
+bindings/native_process_pool_door.mojo	process_pool_map_replies	data_loops	proc	43b6721126	8ddf527bb3413c07	lines 705 at 43b6721126
+bindings/native_process_pool_door.mojo	process_pool_map_typed	dispatch	proc	43b6721126	743b9e557f711cd2	lines 744 at 43b6721126
+bindings/native_process_pool_door.mojo	process_call	dispatch	proc	43b6721126	251059e7233d94f5	lines 911 at 43b6721126
+bindings/native_process_pool_door.mojo	_process_reap_group	process	proc	43b6721126	331ad23718fbf1df	lines 458,459,461,462 at 43b6721126
+bindings/native_process_pool_door.mojo	process_pool_start	process	proc	43b6721126	e8f3bffd9cebb83d	lines 591,627,630 at 43b6721126
+bindings/native_process_pool_door.mojo	process_worker_connect	process	proc	43b6721126	13db3c11dc107234	lines 792,799 at 43b6721126
+bindings/mcls_classify_door.mojo	mc_sums	program	plan	43b6721126	46a0a78f72e12ad2	lines 172,178 at 43b6721126
+bindings/mcls_classify_door.mojo	_confusion_weighted_run	program	plan	43b6721126	4294ef55000ffb9f	lines 353 at 43b6721126
+bindings/mcls_classify_door.mojo	_log_loss_options	program	plan	43b6721126	d048ee84e7ac5e44	lines 806 at 43b6721126
+bindings/mcls_classify_door.mojo	_log_loss	program	plan	43b6721126	bf81329e14b74d2d	lines 881 at 43b6721126
+bindings/mcls_classify_door.mojo	_accuracy	multi_run	typed	43b6721126	a4e4a31e531f4d56	lines 187 at 43b6721126
+bindings/msel_search_door.mojo	msel_learning_curve	program	plan	43b6721126	f66e4d6dec3e820e	lines 569,579 at 43b6721126
+bindings/msel_search_door.mojo	__init__	program	plan	43b6721126	548d8ae0f2f6fc5c	lines 770,773 at 43b6721126
+bindings/conformal_estimator_door.mojo	est_set_params	compose	drive	43b6721126	4b946598b78f84e8	lines 90 at 43b6721126
+bindings/conformal_estimator_door.mojo	fit_clone	compose	drive	43b6721126	992ca15e570c7319	lines 122 at 43b6721126
+bindings/conformal_estimator_door.mojo	predict_vec	compose	drive	43b6721126	c1d78fc060508af7	lines 151 at 43b6721126
+bindings/conformal_estimator_door.mojo	scr_predict_interval	compose	drive	43b6721126	481f413038483019	lines 236 at 43b6721126
+bindings/conformal_estimator_door.mojo	scr_predict	compose	drive	43b6721126	4eb63fc5d8f4cda6	lines 262 at 43b6721126
+bindings/conformal_estimator_door.mojo	scc_conformalize	compose	drive	43b6721126	cfb091f3019cca55	lines 316 at 43b6721126
+bindings/conformal_estimator_door.mojo	scc_predict_set	compose	drive	43b6721126	fdc8ab0876d6b93d	lines 399,401 at 43b6721126
+bindings/conformal_estimator_door.mojo	scc_predict	compose	drive	43b6721126	1c0012a2d0d2d592	lines 430 at 43b6721126
+bindings/conformal_estimator_door.mojo	ccr_fit_conformalize	compose	drive+typed	43b6721126	12acd42317dce074	lines 521,531 at 43b6721126
+bindings/conformal_estimator_door.mojo	ccr_point	compose	drive	43b6721126	3d7f58d96988c598	lines 591 at 43b6721126
+bindings/conformal_estimator_door.mojo	ccr_predict_interval	compose	drive	43b6721126	5f8d5f291a6b693f	lines 624 at 43b6721126
+bindings/conformal_estimator_door.mojo	ccr_predict	compose	drive	43b6721126	065a0f004135a034	lines 660 at 43b6721126
+bindings/conformal_estimator_door.mojo	cqr_fit	compose	drive	43b6721126	8d27bfedeb96417f	lines 708,720 at 43b6721126
+bindings/conformal_estimator_door.mojo	cqr_predict_interval	compose	drive	43b6721126	5b95691af8fdf551	lines 803 at 43b6721126
+bindings/user_objects_native_door.mojo	_transpose	data_loops	proto+conv	43b6721126	42e4233acb71ae9d	lines 487 at 43b6721126
+bindings/user_objects_native_door.mojo	_sorted_codes	data_loops	proto	43b6721126	4175d2b6d8df94e2	lines 661 at 43b6721126
+bindings/parallel_shard_common_door.mojo	_shard_admit	dispatch	proc	43b6721126	2c00446034c90554	lines 396 at 43b6721126
+bindings/parallel_shard_common_door.mojo	shard_map	dispatch	proc	43b6721126	0873e12d3fa4301c	lines 474 at 43b6721126
+bindings/parallel_shard_common_door.mojo	shard_run	dispatch	proc	43b6721126	f6e5a8bb387041e8	lines 578 at 43b6721126
+bindings/parallel_shard_common_door.mojo	shard_run_stored	dispatch	proc	43b6721126	4e4a3515dc25099f	lines 629,631,633 at 43b6721126
+bindings/xcnn_bn_native_door.mojo	_prep	multi_run	typed	43b6721126	acdddc37f1d5ddf7	lines 187 at 43b6721126
+bindings/archive_npz_door.mojo	_npz_list	data_loops	conv	43b6721126	e3f26993a88bfaec	lines 229,234 at 43b6721126
+bindings/mcls_ranking_door.mojo	_roc_binary	program	plan	43b6721126	65db74f5ad7c6952	lines 229 at 43b6721126
+bindings/mcls_ranking_door.mojo	_roc_ovr	program	plan	43b6721126	662abd2d566d5db8	lines 308 at 43b6721126
+bindings/mcls_ranking_door.mojo	_pr_options	program	plan	43b6721126	8a7fc8cef831bf66	lines 505,510 at 43b6721126
+bindings/mcls_ranking_door.mojo	_roc_ovr	multi_run	typed+pack	43b6721126	662abd2d566d5db8	lines 242 at 43b6721126
+bindings/parallel_cv_native_door.mojo	msel_parallel_score	program	typed	43b6721126	d99493f93423e375	lines 451,470,483,492,508 at 43b6721126
+bindings/parallel_cv_native_door.mojo	msel_parallel_score	dispatch	proc	43b6721126	d99493f93423e375	lines 474,489,509 at 43b6721126
+bindings/parallel_cv_native_door.mojo	_fold_rows	compose	drive	43b6721126	d357e05387fee6a7	lines 232,236 at 43b6721126
+bindings/native_transport_door.mojo	transport_spawn	process	proc	43b6721126	f44fa1289c6c1e90	lines 404 at 43b6721126
+bindings/native_transport_door.mojo	transport_call	process	proc	43b6721126	41779e9828dc6c78	lines 421,423,425,433,435 at 43b6721126
+bindings/parallel_public_native_door.mojo	_cooperative_run	dispatch	typed+drive	43b6721126	700a0e011dc8e247	lines 251 at 43b6721126
+bindings/parallel_public_native_door.mojo	parallel_public_operation	multi_run	typed	43b6721126	fb052dce921db7d5	lines 359 at 43b6721126
+bindings/classical_parallel_door.mojo	_family_par_run	dispatch	typed+drive	43b6721126	fe9a084ae98422b3	lines 81 at 43b6721126

@@ -82,6 +82,11 @@ THE RULE (the class of a file; calibrated by reading, pyout-w6-sweep-files-RESUL
           typed pass over the data (a gather, a dtype conversion, a refusal scan): no computation, but code that
           compiles without Python and belongs in RUN.
   UNSURE  the rest.
+  REVIEWED-ADAPTER  a file THE RULE classes WORK whose every hit of every WORK-rule signal is a reviewed site: a row
+          of tools/ops/python_adapter_reviewed_sites.tsv (path, function, signal, the standard's adapter bullet, the
+          commit it was read at, the function's text hash) whose hash is the function's CURRENT hash. The rule itself
+          is unchanged; a reviewed function that changes matches no row and its sites count again; `byname` and
+          `state_strong` hits are never reviewed. `--review-stub FILE...` prints candidate rows for a reader to judge.
 
 Name link (does a public name the status tool or the inventory lists reach this file?):
   DOOR    the file is a door a public name's trace reaches (status tool trace, member family boundary doors) or that
@@ -100,6 +105,7 @@ name trace and the import closure are a few small tables.
 import argparse
 import collections
 import concurrent.futures
+import hashlib
 import os
 import re
 import subprocess
@@ -351,6 +357,85 @@ def _block_end(lines, i, indent):
     return j
 
 
+# ------------------------------------------------------------------ reviewed sites
+
+#: The reviewed-sites table (lane FS2, wave 6): flagged sites a reader judged ADAPTER by the standard, one row per
+#: (path, function, signal) with the function's text hash at the commit it was read. Columns: path, function, signal,
+#: bullet (the standard's adapter bullet), commit, hash, note. See `reviewed_hits` and `site_function`.
+REVIEWED_TSV = os.path.join("tools", "ops", "python_adapter_reviewed_sites.tsv")
+#: the signals of THE RULE whose sites are read in a function (`byname` and `state_strong` are not: a by-name crossing
+#: or a module slot is never excused by a review)
+REVIEW_SIGNALS = ("data_loops", "compute_loops", "device_strong", "device_weak", "host_parallel", "program",
+                  "dispatch", "process", "numerics", "compose", "multi_run", "boxed_entry")
+WORK_RULE_SIGNALS = REVIEW_SIGNALS + ("byname", "state_strong")
+_REVIEWED = {}
+
+
+def reviewed_table(repo):
+    """{path: {(function, signal): {hash: (bullet, commit)}}} read from REVIEWED_TSV under `repo` ({} when absent).
+    Read once per process (each worker of the file pass reads the small table once)."""
+    if repo in _REVIEWED:
+        return _REVIEWED[repo]
+    table = {}
+    p = os.path.join(repo, REVIEWED_TSV)
+    if os.path.exists(p):
+        with open(p, encoding="utf-8") as fh:
+            for line in fh:
+                if not line.strip() or line.startswith("#"):
+                    continue
+                cells = line.rstrip("\n").split("\t")
+                if cells[0] == "path" or len(cells) < 6:
+                    continue
+                path, function, signal, bullet, commit, digest = cells[:6]
+                table.setdefault(path, {}).setdefault((function, signal), {})[digest] = (bullet, commit)
+    _REVIEWED[repo] = table
+    return table
+
+
+def site_function(funcs, rawl, i):
+    """(function name, text hash) of the innermost function holding line index `i`: sha256 of the function's raw
+    lines (comments and strings included) with its trailing blank and comment-only lines dropped, so the hash moves
+    when anything in the function changes and only then; `<module>` and the line's own hash outside any function."""
+    best = None
+    for s, e, name in funcs:
+        if s <= i < e and (best is None or s > best[0]):
+            best = (s, e, name)
+    if best is None:
+        return "<module>", hashlib.sha256(rawl[i].strip().encode("utf-8")).hexdigest()[:16]
+    s, e, name = best
+    while e > s + 1 and (not rawl[e - 1].strip() or rawl[e - 1].lstrip().startswith("#")):
+        e -= 1
+    return name, hashlib.sha256("\n".join(rawl[s:e]).encode("utf-8")).hexdigest()[:16]
+
+
+def reviewed_hits(path, repo, rawl, funcs, where, where_n):
+    """{signal: [count, [lines]]} of this file's hits that the reviewed-sites table lists for their function with
+    the function's current text hash (a function changed since its review matches no row: its sites count again)."""
+    table = reviewed_table(repo).get(path)
+    out = {}
+    if not table:
+        return out
+    for key in REVIEW_SIGNALS:
+        for line, n in zip(where.get(key, ()), where_n.get(key, ())):
+            name, digest = site_function(funcs, rawl, line - 1)
+            if digest in table.get((name, key), {}):
+                got = out.setdefault(key, [0, []])
+                got[0] += n
+                got[1].append(line)
+    return out
+
+
+def reviewed_class(cls, sig, reviewed):
+    """THE RULE's class, unchanged, except that a WORK file whose every hit of every WORK-rule signal is a reviewed
+    site is REVIEWED-ADAPTER. One unreviewed hit of any such signal (below its threshold or not) keeps it WORK."""
+    if cls != "WORK":
+        return cls
+    for key in WORK_RULE_SIGNALS:
+        if sig[key][0] - reviewed.get(key, [0])[0] > 0:
+            return cls
+    return "REVIEWED-ADAPTER"
+
+
 def _bound_kind(expr):
     expr = expr.strip()
     args = [a.strip() for a in _split_args(expr)]
@@ -463,6 +548,7 @@ def scan_file(args):
         "arg_reads", "type_checks", "refusals", "wrapping", "typed_calls"))
 
     where = collections.defaultdict(list)  # signal -> its lines (for --explain)
+    where_n = collections.defaultdict(list)  # signal -> the count each of those lines added (reviewed sites)
 
     def hit(key, line_no, n=1):
         s = sig[key]
@@ -470,6 +556,7 @@ def scan_file(args):
             s[1] = line_no
         s[0] += n
         where[key].append(line_no)
+        where_n[key].append(n)
 
     # functions: (start, end, name) for attribution
     funcs = []
@@ -675,7 +762,8 @@ def scan_file(args):
     deps = []
     for mod, _ in imports:
         deps.append(mod)
-    return path, True, code, (sig, "%s(%d)" % top if top[1] else "-", deps, dict(where), slots), structs
+    reviewed = reviewed_hits(path, repo, rawl, funcs, where, where_n)
+    return path, True, code, (sig, "%s(%d)" % top if top[1] else "-", deps, dict(where), slots, reviewed), structs
 
 
 def data_pass(sig):
@@ -846,6 +934,9 @@ def main(argv):
     ap.add_argument("--lanes", help="the briefs directory: lane briefs and RESULTs that name a file")
     ap.add_argument("--summary", action="store_true", help="print the per-directory and per-family class tables")
     ap.add_argument("--explain", nargs="+", help="print each signal's lines (with the source line) of these files")
+    ap.add_argument("--review-stub", nargs="+", metavar="FILE",
+                    help="print reviewed-sites table rows (path, function, signal, bullet '-', HEAD, hash, lines) for "
+                         "every WORK-rule hit of these files, for a reader to judge and copy into " + REVIEWED_TSV)
     args = ap.parse_args(argv)
     repo = os.path.abspath(args.repo)
     files = ST.mojo_files(repo)
@@ -864,6 +955,31 @@ def main(argv):
             sig["state_strong"] = [len(strong), strong[0] if strong else 0]
             sig["state_weak"] = [len(weak), weak[0] if weak else 0]
             where["state_strong"], where["state_weak"] = strong, weak
+    if args.review_stub:
+        by_path = {r[0]: r for r in mine}
+        head = _head(repo)[:10]
+        print("\t".join(("path", "function", "signal", "bullet", "commit", "hash", "note")))
+        for path in args.review_stub:
+            _, py, _, extra, _ = by_path.get(path, (path, False, 0, None, {}))
+            if not py:
+                continue
+            where = extra[3]
+            raw = ST.read(os.path.join(repo, path))
+            rawl = raw.split("\n")
+            lines = blank_strings(raw).split("\n")
+            funcs = []
+            for i, line in enumerate(lines):
+                m = DEF_RE.match(line)
+                if m:
+                    funcs.append((i, _block_end(lines, i, len(m.group(1))), m.group(2)))
+            rows = collections.OrderedDict()
+            for key in REVIEW_SIGNALS:
+                for ln in where.get(key, ()):
+                    name, digest = site_function(funcs, rawl, ln - 1)
+                    rows.setdefault((name, key, digest), []).append(str(ln))
+            for (name, key, digest), lns in rows.items():
+                print("\t".join((path, name, key, "-", head, digest, "lines " + ",".join(lns))))
+        return 0
     if args.explain:
         by_path = {r[0]: r for r in mine}
         for path in args.explain:
@@ -871,19 +987,22 @@ def main(argv):
             if not py:
                 print("%s: names no Python (or no such file)" % path)
                 continue
-            sig, top, _, where, _ = extra
+            sig, top, _, where, _, reviewed = extra
             src = ST.read(os.path.join(repo, path)).split("\n")
-            print("== %s  %d code lines  class %s  top %s" % (path, code, classify(sig), top))
+            print("== %s  %d code lines  class %s  top %s" % (path, code, reviewed_class(classify(sig), sig, reviewed),
+                                                             top))
             for key, lines in where.items():
                 if not lines:
                     continue
                 if key in ("arg_reads", "type_checks", "refusals", "wrapping", "typed_calls"):
                     print("  %s %d (first %s)" % (key, len(lines), lines[0]))
                     continue
+                done = set(reviewed.get(key, [0, []])[1])
                 for ln in lines[:12]:
-                    print("  %-14s %5d  %s" % (key, ln, src[ln - 1].strip()[:150]))
+                    print("  %-14s %5d%s %s" % (key, ln, " R" if ln in done else "  ", src[ln - 1].strip()[:150]))
                 if len(lines) > 12:
-                    print("  %-14s ... %d more" % (key, len(lines) - 12))
+                    print("  %-14s ... %d more (%d reviewed)" % (key, len(lines) - 12,
+                                                                 sum(1 for ln in lines[12:] if ln in done)))
         return 0
     status_rows = ST.resolve_attr_calls(ST.scan(repo, files))
     byname = {path: sites for path, _, _, _, _, _, sites, _ in status_rows}
@@ -934,11 +1053,11 @@ def main(argv):
                 roots[path] = got
 
     table = []
-    for path, _, code, (sig, top, _, _, _), _ in py_files:
+    for path, _, code, (sig, top, _, _, _, reviewed), _ in py_files:
         sites = byname.get(path, ())
         if sites:
             sig["byname"] = [len(sites), sites[0]]
-        cls = classify(sig)
+        cls = reviewed_class(classify(sig), sig, reviewed)
         if path in links:
             link, names = "DOOR", links[path]
         elif path in reached:
@@ -971,7 +1090,7 @@ def main(argv):
                 fh.write("\t".join(cells) + "\n")
     print("# python_adapter_file_sweep: %d Mojo files, %d name Python (status tool: %d), %d code lines in them"
           % (len(files), len(py_files), status_py, sum(r[2] for r in table)))
-    classes = ["ADAPTER", "THIN", "WORK", "UNSURE"]
+    classes = ["ADAPTER", "THIN", "WORK", "REVIEWED-ADAPTER", "UNSURE"]
     if args.summary:
         for label, key in (("directory", lambda r: [r[1]]), ("family", lambda r: r[5] or ["(no public name)"])):
             agg = collections.defaultdict(lambda: collections.Counter())
