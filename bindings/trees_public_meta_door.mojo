@@ -3204,11 +3204,13 @@ def _multioutput_regressor_fit(model: PythonObject, X: PythonObject, y: PythonOb
         if not adm.owner.published:
             _meta_refuse(Python.list(est), 0, _owner(model), context, PythonObject(None))
         return _multioutput_ridge_member_fit(adm, model, table, mx, Ya, est, device, origin, context)
+    # The door's empty member list, set before the units' admission (audit R2-MSE, wave 7: f2ed0dbf1e set it
+    # before its member set admitted any clone, so a refused refit leaves [] and not the last fit's members).
+    _set(model, "estimators_", Python.list())
     if not adm.owner.published:
         # The units route refused: the member set's words, as the door's set raised them before any fit.
         _meta_refuse(Python.list(est), 0, _owner(model), context, PythonObject(None))
     var n = mx.n
-    _set(model, "estimators_", Python.list())  # the door's empty member list, set before the units' fit
     var rows = _arange(xt, n, context)
     var columns = Python.list()
     for j in range(m):  # driver-loop: over the output columns (one target column each, as the door)
