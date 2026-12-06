@@ -64,6 +64,8 @@ type conformanceCase struct {
 	digest         bool
 	device         *conformanceDevice
 	mode           *conformanceMode
+	fitForm        string
+	gpuOnly        bool
 }
 
 type conformanceSkip struct {
@@ -135,6 +137,54 @@ func caseY(info *estimatorInfo, fx conformanceFixture) Array {
 		return Vector(fx.yCodes)
 	}
 	return Vector(fx.y)
+}
+
+// caseXY is the X and y of a case's fit, as capi/tests/capi_smoke.c `case_fit_of` makes them: the fixture's X and
+// caseY; a fit without X (a label transformer: y alone; a forecaster: y as one row of the series) passes no X; the
+// fit form "label_counts" (MultiLabelBinarizer's ragged input) passes X as one column of ones, each row's label
+// count.
+func caseXY(info *estimatorInfo, fx conformanceFixture, c conformanceCase) (Array, Array) {
+	x, y := Array(fx.X()), caseY(info, fx)
+	if info.fit != nil && info.fit.noX {
+		x = nil
+		if info.fit.takesY && !info.fit.yLabels {
+			y = &Matrix[float64]{Rows: 1, Cols: fx.rows, Data: fx.y}
+		}
+	}
+	if c.fitForm == "label_counts" {
+		ones := NewMatrix[float64](fx.rows, 1)
+		for i := range ones.Data {
+			ones.Data[i] = 1
+		}
+		x = ones
+	}
+	return x, y
+}
+
+// gpuOnlyHere: the case's estimator has kernels on a GPU column only (IVFIndex) and the library is the CPU column:
+// it constructs, and its fit is refused in words (the C runner's `case_gpu_only_here`); nothing after the fit runs.
+func gpuOnlyHere(t *testing.T, c conformanceCase) bool {
+	t.Helper()
+	if !c.gpuOnly {
+		return false
+	}
+	col, err := Column()
+	if err != nil {
+		t.Fatalf("Column: %v", err)
+	}
+	return col.Device == "cpu"
+}
+
+// expectGPUOnlyRefusal fits a GPU-only case on the CPU library and expects the core's refusal.
+func expectGPUOnlyRefusal(t *testing.T, info *estimatorInfo, fx conformanceFixture, c conformanceCase) {
+	t.Helper()
+	m := mustModel(t, c.estimator, c.construct)
+	x, y := caseXY(info, fx, c)
+	if _, err := m.fit(info.fit, x, y, nil); err == nil {
+		t.Errorf("%s fitted on the CPU library; its kernels are on a GPU column only", c.estimator)
+	} else if _, ok := err.(*Error); !ok {
+		t.Errorf("%s: want an *Error, got %T", c.estimator, err)
+	}
 }
 
 // withParam is the case's construct values with key set to v (replacing a construct value of that key).
@@ -255,12 +305,16 @@ func TestConformanceConstructAndRefuse(t *testing.T) {
 			info := infoOf(t, c.estimator)
 			fx := fixtureOf(t, c.fixture)
 			mustModel(t, c.estimator, c.construct)
+			if gpuOnlyHere(t, c) {
+				expectGPUOnlyRefusal(t, info, fx, c)
+				return
+			}
 			// a served estimator with no refusal the generic case can state (skip kind no_refusal)
 			if c.refusal == nil {
 				return
 			}
 			params := withParam(c.construct, c.refusal.param, c.refusal.value)
-			refusedAtStage(t, c.estimator, info, fx, params, c.refusal.stage, c.refusal.text)
+			refusedAtStage(t, c, info, fx, params, c.refusal.stage, c.refusal.text)
 		})
 	}
 }
@@ -269,9 +323,10 @@ func TestConformanceConstructAndRefuse(t *testing.T) {
 // construction; "call" at the first call after a successful fit (a call-stage refusal is kept by the fit and raised
 // by the state's next mojolearn_member_call, capi/mojolearn_core.h:536-538 and :624, as Python's first predict
 // raises it); every other stage (fit, fit_x, fit_xy, fit_data) at the fit.
-func refusedAtStage(t *testing.T, estimator string, info *estimatorInfo, fx conformanceFixture, opts []Option, stage,
+func refusedAtStage(t *testing.T, c conformanceCase, info *estimatorInfo, fx conformanceFixture, opts []Option, stage,
 	text string) {
 	t.Helper()
+	estimator := c.estimator
 	if stage == "construct" {
 		m, err := newModel(estimator, opts)
 		if err == nil {
@@ -281,7 +336,7 @@ func refusedAtStage(t *testing.T, estimator string, info *estimatorInfo, fx conf
 		return
 	}
 	m := mustModel(t, estimator, opts)
-	x, y := fx.X(), caseY(info, fx)
+	x, y := caseXY(info, fx, c)
 	_, err := m.fit(info.fit, x, y, nil)
 	if stage != "call" {
 		expectRefusal(t, err, text)
@@ -292,7 +347,9 @@ func refusedAtStage(t *testing.T, estimator string, info *estimatorInfo, fx conf
 	}
 	for _, md := range info.methods {
 		switch {
-		case md.op == opFit || md.op == opPartialFit:
+		case md.op == opFit || md.op == opPartialFit || md.result || md.noX:
+			// the first call on X with a sized output or a score raises it (a RESULT method or one without X is
+			// not the C runner's first call either)
 			continue
 		case md.op == opScore:
 			var sy Array
@@ -301,7 +358,7 @@ func refusedAtStage(t *testing.T, estimator string, info *estimatorInfo, fx conf
 			}
 			_, err = m.score(md, x, sy, nil)
 		default:
-			_, err = m.call(md, x, nil)
+			_, err = m.call(md, x, nil, nil)
 		}
 		expectRefusal(t, err, text)
 		return
@@ -334,10 +391,15 @@ func TestConformanceKeywordLabelsTargets(t *testing.T) {
 		t.Run(c.estimator, func(t *testing.T) {
 			info := infoOf(t, c.estimator)
 			fx := fixtureOf(t, c.fixture)
-			x := fx.X()
+			if gpuOnlyHere(t, c) {
+				t.Skipf("%s: kernels on a GPU column only; its CPU refusal is TestConformanceConstructAndRefuse's",
+					c.estimator)
+			}
+			fitX, fitY := caseXY(info, fx, c)
 			m := mustModel(t, c.estimator, c.construct)
-			_, err := m.fit(info.fit, x, caseY(info, fx), []CallOption{Keyword("bogus", Bool(true))})
+			_, err := m.fit(info.fit, fitX, fitY, []CallOption{Keyword("bogus", Bool(true))})
 			expectRefusal(t, err, c.unknownKeyword)
+			x := fx.X()
 			predict := info.method("predict")
 			if c.labels {
 				// numeric labels: the core encodes them, predicts them back and keeps classes_
@@ -359,7 +421,7 @@ func TestConformanceKeywordLabelsTargets(t *testing.T) {
 				if predict == nil {
 					t.Fatalf("%s has labels but no predict method", c.estimator)
 				}
-				p, err := fitted.call(predict, x, nil)
+				p, err := fitted.call(predict, x, nil, nil)
 				if err != nil {
 					t.Fatalf("predict: %v", err)
 				}
@@ -407,7 +469,7 @@ func TestConformanceKeywordLabelsTargets(t *testing.T) {
 				if got, ok := tc.(Labels); !ok || len(got) != 2 || got[0] != "b" || got[1] != "Ä" {
 					t.Errorf("classes_ of a fit on text = %#v, want Labels{\"b\", \"Ä\"}", tc)
 				}
-				tp, err := onText.call(predict, x, nil)
+				tp, err := onText.call(predict, x, nil, nil)
 				if err != nil {
 					t.Fatalf("predict of a fit on text: %v", err)
 				}
@@ -454,7 +516,7 @@ func TestConformanceKeywordLabelsTargets(t *testing.T) {
 					}
 				}
 				if predict != nil {
-					p, err := fitted.call(predict, x, nil)
+					p, err := fitted.call(predict, x, nil, nil)
 					if err != nil {
 						t.Fatalf("predict: %v", err)
 					}
@@ -497,7 +559,11 @@ func TestConformanceColumnDigestDeviceMode(t *testing.T) {
 		t.Run(c.estimator, func(t *testing.T) {
 			info := infoOf(t, c.estimator)
 			fx := fixtureOf(t, c.fixture)
-			x, y := fx.X(), caseY(info, fx)
+			if gpuOnlyHere(t, c) {
+				t.Skipf("%s: kernels on a GPU column only; its CPU refusal is TestConformanceConstructAndRefuse's",
+					c.estimator)
+			}
+			x, y := caseXY(info, fx, c)
 			fitted := func(t *testing.T, opts []Option) (*Model, error) {
 				m := mustModel(t, c.estimator, opts)
 				_, err := m.fit(info.fit, x, y, nil)
@@ -554,7 +620,7 @@ func TestConformanceColumnDigestDeviceMode(t *testing.T) {
 						}
 						_ = m.Close()
 					}
-					refusedAtStage(t, c.estimator, info, fx, bad, c.device.stage, text)
+					refusedAtStage(t, c, info, fx, bad, c.device.stage, text)
 				})
 			}
 			if c.mode != nil {
@@ -565,7 +631,7 @@ func TestConformanceColumnDigestDeviceMode(t *testing.T) {
 					}
 					params := withParam(c.construct, c.mode.param, Str(other))
 					if col.NumericMode == "fast" {
-						refusedAtStage(t, c.estimator, info, fx, params, c.mode.stage, c.mode.onFast)
+						refusedAtStage(t, c, info, fx, params, c.mode.stage, c.mode.onFast)
 					} else if _, err := fitted(t, params); err != nil {
 						// an identical library answers `fast` with its identical kernels, on every platform
 						t.Errorf("numeric_mode=%q on an identical library: %v", other, err)
@@ -586,7 +652,15 @@ func TestGeneratedMethodsMatchTheCore(t *testing.T) {
 				t.Errorf("%s.%s: %v", e.name, md.name, err)
 				continue
 			}
-			if got.op != md.op || got.fitOutput != md.fitOutput || got.query != md.query || got.takesY != md.takesY ||
+			op := md.op
+			if md.opByCore {
+				// an operation the header names no constant for: the runtime reads the core's (callOp)
+				if op, err = md.callOp(e.name); err != nil {
+					t.Errorf("%s.%s: %v", e.name, md.name, err)
+					continue
+				}
+			}
+			if got.op != op || got.fitOutput != md.fitOutput || got.query != md.query || got.takesY != md.takesY ||
 				got.yLabels != md.yLabels {
 				t.Errorf("%s.%s: generated op %d fit_output %d query %d y %v labels %v; the core answers op %d "+
 					"fit_output %d query %d y %v labels %v", e.name, md.name, md.op, md.fitOutput, md.query, md.takesY,
