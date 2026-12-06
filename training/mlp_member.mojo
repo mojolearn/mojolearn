@@ -55,7 +55,8 @@ host row tasks.
 FITTED-STATE BLOCKS, in index order:
   0 `MEMBER_BLOCK_SCALARS` float64 [n_iter, loss, best_loss, t, output
     activation code (0 identity, 1 logistic, 4 softmax), outputs, classes,
-    features];
+    features, weight-layer count (lane P3 M-MLPSEQ; an IMPORT takes the
+    first eight and the member writes [8] from the widths)];
   1 `MEMBER_BLOCK_FAMILY` float32 1 x P: the flat parameter block, w then b
     of each layer (coefs_[l] row-major, then intercepts_[l]);
   2 `MEMBER_BLOCK_FAMILY + 1` float64 1 x L: the layer widths (input,
@@ -80,6 +81,16 @@ them, by id only:
   `MEMBER_BLOCK_FAMILY + 7` float64 1 x 2, EXPORT only: `fit_loop_` itself,
     (iterations, milliseconds) from that record (sequence/fit_loop_words.mojo
     `fit_loop_ms_words`; the C / Mojo / R attribute, core/schema/mlp.json).
+THE C ATTRIBUTE BLOCKS (lane P3 M-MLPSEQ; EXPORT, views, no copy):
+  `MEMBER_BLOCK_FAMILY + 8` float64 1 x 1: `out_activation_`'s code;
+  `MEMBER_BLOCK_FAMILY + 9` float32 1 x h: `loss_curve_` as Python keeps
+    it (the fit's curve, then one loss per continued PARTIAL_FIT of this
+    state; IMPORT too, after the parameter block);
+  `MEMBER_BLOCK_FAMILY + 16 + 2 l` float32 n_in x n_out: `coefs_[l]`;
+  `MEMBER_BLOCK_FAMILY + 17 + 2 l` float32 1 x n_out: `intercepts_[l]`.
+A continued PARTIAL_FIT of a state that holds its own history (the C path:
+one state across calls) checks the counters against it; a state imported
+per call (the door) against `call.block`, as below.
 Then the scalars' n_iter and t are the checkpoint's counters (epochs and
 samples over every call) and the curve block holds THIS call's losses.
 PARTIAL_FIT (answered under the flag only; not a capability bit, so no
@@ -150,7 +161,11 @@ from training.mlp_admit import mlp_admit_fit, mlp_admit_classes
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
 comptime _FIXED_WORDS = 21
-comptime _SCALAR_WORDS = 8
+# Nine scalar words (lane P3 M-MLPSEQ): the eight the doors read and write, then [8] the weight-layer count
+# (len(widths) - 1), the item count of the coefs_ / intercepts_ lists (core/schema/mlp.json "list" count_at 8). An
+# IMPORT takes eight or nine words and the member writes [8] itself from the widths (never trusted from a caller).
+comptime _SCALAR_WORDS = 9
+comptime _SCALAR_WORDS_DOOR = 8
 comptime _BLOCK_PARAMS = MEMBER_BLOCK_FAMILY
 comptime _BLOCK_SIZES = MEMBER_BLOCK_FAMILY + 1
 comptime _BLOCK_CURVE = MEMBER_BLOCK_FAMILY + 2
@@ -161,6 +176,16 @@ comptime _BLOCK_PROGRESS = MEMBER_BLOCK_FAMILY + 4
 comptime _BLOCK_ORDER = MEMBER_BLOCK_FAMILY + 5
 comptime _BLOCK_LOOP = MEMBER_BLOCK_FAMILY + 6
 comptime _BLOCK_LOOP_MS = MEMBER_BLOCK_FAMILY + 7
+# THE C ATTRIBUTE BLOCKS (lane P3 M-MLPSEQ, C_LIBRARY_PASS3_SPEC.md 2.3; EXPORT only, views of the slot's own words,
+# no copy): `out_activation_`'s code (1 x 1 float64, SCALARS[4]); `loss_curve_` as Python keeps it (the whole loss
+# history: a fit's curve, then one more loss per continued PARTIAL_FIT; the door appends to its own list and keeps
+# reading block +2, this call's losses); and per weight layer l the views `coefs_[l]` (n_in x n_out float32) at
+# `_BLOCK_LAYERS + 2 l` and `intercepts_[l]` (1 x n_out) at `_BLOCK_LAYERS + 2 l + 1`, into the flat parameter
+# block (the layout the door's `_mlp_state_views` walks: w then b of each layer). The history is IMPORTed too (a
+# save keeps it, so a loaded state continues partial_fit with its counters check).
+comptime _BLOCK_OUT_ACT = MEMBER_BLOCK_FAMILY + 8
+comptime _BLOCK_HISTORY = MEMBER_BLOCK_FAMILY + 9
+comptime _BLOCK_LAYERS = MEMBER_BLOCK_FAMILY + 16
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
@@ -207,6 +232,10 @@ struct MlpMemberSlot(Copyable, Movable, Defaultable):
     # `fit_loop_` as float64 (iterations, milliseconds), filled from `loop`
     # when block +7 is exported (never on a fit).
     var loop_ms: List[Float64]
+    # `loss_curve_` as Python keeps it (block `_BLOCK_HISTORY`): the fit's curve, then one more word per continued
+    # PARTIAL_FIT of THIS state (lane P3 M-MLPSEQ); empty on a state the door imports each call (its own list is the
+    # history there, handed as `call.block`).
+    var history: List[Float32]
     var tags: List[Int]
     var prior_moments: Int
     var prior_moments_count: Int
@@ -234,6 +263,7 @@ struct MlpMemberSlot(Copyable, Movable, Defaultable):
         self.order = List[Float32]()
         self.loop = List[Int64]()
         self.loop_ms = List[Float64]()
+        self.history = List[Float32]()
         self.tags = List[Int]()
         self.prior_moments = 0
         self.prior_moments_count = 0
@@ -258,7 +288,8 @@ struct MlpMemberStore(Defaultable, Movable):
 # V3 (audit XC, wave 6): MlpMemberSlot gained the checkpoint fields (`checkpoint`, `loop`, `moments`, `order`,
 # `prior_*`, `progress`, ...) this wave (THE RULE, core/shared_slot.mojo).
 # V4 (lane cfix-g, 2026-12-06): `loop_ms`, the exported `fit_loop_` pair.
-comptime _STORE = SharedSlot[MlpMemberStore, "MojolearnMlpMemberStoreV4", 4]
+# V5 (lane P3 M-MLPSEQ, 2026-12-06): `history`, the C path's `loss_curve_`.
+comptime _STORE = SharedSlot[MlpMemberStore, "MojolearnMlpMemberStoreV5", 5]
 
 comptime _SlotP = MutPointer[MlpMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -320,6 +351,7 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
             slot[].sizes = List[Int]()
             slot[].params = List[Float32]()
             slot[].curve = List[Float32]()
+            slot[].history = List[Float32]()
             slot[].scalars = List[Float64]()
             slot[].widths = List[Float64]()
             _drop_checkpoint(slot)
@@ -492,7 +524,12 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
         # The counters the public fit wrote from this same checkpoint, and the
         # caller's loss history length (`call.block`), checked here, after the
         # layout and vector checks, the old door's order (audit A7, wave 5).
-        resumed[].check_resume(rows, Int(slot[].scalars[0]), Int(slot[].scalars[3]), call[].block)
+        # A state continued IN PLACE (the C path: the same state across partial_fit calls) holds its own history,
+        # so its length is the caller's; a state the door imports per call holds none and the door hands its
+        # list's length in `call.block`, as before (lane P3 M-MLPSEQ: the C path passed 0 and every continued
+        # partial_fit was refused as "invalid MLP optimizer checkpoint counters"). One length read per call.
+        var losses = len(slot[].history) if len(slot[].history) > 0 else call[].block
+        resumed[].check_resume(rows, Int(slot[].scalars[0]), Int(slot[].scalars[3]), losses)
         shuffle_seed = Int(resumed[].seed)
         if want_order:
             var lent_order = slot[].prior_order != 0
@@ -559,6 +596,17 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
     slot[].scalars[5] = Float64(o)
     slot[].scalars[6] = Float64(call[].classes if slot[].classifier else 0)
     slot[].scalars[7] = Float64(d)
+    slot[].scalars[8] = Float64(len(sizes) - 1)
+    # `loss_curve_` (block `_BLOCK_HISTORY`): a continued call appends its loss to the state's own history, any other
+    # fit starts it from this call's curve (one copy of n_iter words per fit; one word per continued call). A state
+    # continued WITHOUT its own history (the door's per-call import, whose list is the history: `call.block`) keeps
+    # none (lane AUDIT-P3-M-MLPSEQ: it started a one-word history beside counters of n epochs, which the next
+    # continued call's counters check would refuse; the export of block +9 falls back to this call's curve).
+    if continuing and len(slot[].history) > 0:
+        for i in range(n_iter):  # small-loop(this call's epochs: one for a partial_fit)
+            slot[].history.append(curve[i])
+    elif not continuing:
+        slot[].history = curve.copy()
     if keep:
         # n_iter_ and t_ are the checkpoint's counters, as the door wrote
         # them; the curve block holds this call's losses (the caller appends
@@ -745,6 +793,29 @@ def _export(slot: _SlotP, call: _CallP) raises:
             raise Error("AttributeError: this " + _name(slot[].classifier)
                 + " state has no fit loop record (an imported state; fit it to record one)")
         call[].dst = MemberMatrix(Int(slot[].loop_ms.unsafe_ptr()), 1, len(slot[].loop_ms), MEMBER_F64)
+    elif block == _BLOCK_OUT_ACT:
+        # `out_activation_`'s code (SCALARS[4]), a 1 x 1 view (the schema's text_codes print its name)
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()) + 4 * size_of[Float64](), 1, 1, MEMBER_F64)
+    elif block == _BLOCK_HISTORY:
+        # `loss_curve_`: the state's own history, or this fit's curve for a state imported without one
+        if len(slot[].history) > 0:
+            call[].dst = MemberMatrix(Int(slot[].history.unsafe_ptr()), 1, len(slot[].history))
+        else:
+            call[].dst = MemberMatrix(Int(slot[].curve.unsafe_ptr()), 1, len(slot[].curve))
+    elif block >= _BLOCK_LAYERS and block < _BLOCK_LAYERS + 2 * (len(slot[].sizes) - 1):
+        # `coefs_[l]` / `intercepts_[l]`: views into the flat parameter block (w then b of each layer)
+        var item = block - _BLOCK_LAYERS
+        var layer = item // 2
+        var offset = 0
+        for l in range(layer):  # driver-loop: over network layers before this one
+            offset += slot[].sizes[l] * slot[].sizes[l + 1] + slot[].sizes[l + 1]
+        var n_in = slot[].sizes[layer]
+        var n_out = slot[].sizes[layer + 1]
+        var base = Int(slot[].params.unsafe_ptr())
+        if item % 2 == 0:
+            call[].dst = MemberMatrix(base + 4 * offset, n_in, n_out)
+        else:
+            call[].dst = MemberMatrix(base + 4 * (offset + n_in * n_out), 1, n_out)
     elif block == _BLOCK_MOMENTS or block == _BLOCK_PROGRESS or block == _BLOCK_ORDER or block == _BLOCK_LOOP:
         if not slot[].checkpoint:
             raise Error("ValueError: this fitted MLP has no saved optimizer state; fit it again before partial_fit")
@@ -779,17 +850,28 @@ def _import(slot: _SlotP, call: _CallP) raises:
         if block == _BLOCK_PARAMS:
             slot[].token = 0
             slot[].params = words^
+            slot[].history = List[Float32]()  # a new parameter block: its history is the caller's (block +9) or none
         else:
             slot[].curve = words^
+    elif block == _BLOCK_HISTORY:
+        # `loss_curve_` saved with the state (lane P3 M-MLPSEQ): a loaded state continues partial_fit with its
+        # counters check against this history (import it after the parameter block, which clears it)
+        _dense(call[].x, MEMBER_F32, "the loss history block", estimator)
+        var count = call[].x.rows * call[].x.cols
+        var words = List[Float32](length=count, fill=0.0)
+        unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
+        slot[].history = words^
     elif block == MEMBER_BLOCK_SCALARS or block == _BLOCK_SIZES:
         _dense(call[].x, MEMBER_F64, "a fitted block", estimator)
         var count = call[].x.rows * call[].x.cols
-        if block == MEMBER_BLOCK_SCALARS and count != _SCALAR_WORDS:
-            raise Error("member ABI: the MLP scalars block is eight host float64 words")
+        if block == MEMBER_BLOCK_SCALARS and count != _SCALAR_WORDS and count != _SCALAR_WORDS_DOOR:
+            raise Error("member ABI: the MLP scalars block is eight (or nine) host float64 words")
         var words = List[Float64](length=count, fill=0.0)
         unsafe_memcpy(dest=words.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=count)
         slot[].fitted = False
         if block == MEMBER_BLOCK_SCALARS:
+            if count == _SCALAR_WORDS_DOOR:
+                words.append(0.0)  # [8], the weight-layer count: written from the widths at MEMBER_IMPORT_DONE
             slot[].scalars = words^
         else:
             slot[].widths = words^
@@ -842,6 +924,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
             slot[].scalars[6] = Float64(call[].classes)
         if Int(slot[].scalars[6]) < 2:
             raise Error("member ABI: a fitted MLPClassifier state needs its class count")
+    slot[].scalars[8] = Float64(len(sizes) - 1)
     slot[].sizes = sizes^
     _name_params(slot)
     slot[].fitted = True
