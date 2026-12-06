@@ -758,6 +758,10 @@ def mojo_offered(manifest):
             dt = a.get("as") or a.get("dtype")
             if a.get("c_pending"):
                 left.append((e["name"], a["name"], "C path: %s" % a["c_pending"]))
+            elif a.get("result"):
+                # lane GENFIX3: a meta-estimator's RESULT attribute (mojolearn_estimator_result, its fields by name)
+                left.append((e["name"], a["name"], "a RESULT attribute (mojolearn_estimator_result): no Member "
+                             "reader of its fields here yet"))
             elif a.get("none") or a.get("compose") or a.get("state"):
                 attrs.append(a)   # None (no read), a struct of reads, a new Member (attribute_text)
             elif dt in ("text", "TEXT") or a.get("dtype_from_block"):

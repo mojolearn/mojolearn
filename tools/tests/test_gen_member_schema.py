@@ -1159,6 +1159,30 @@ def test_pass3_list_and_text_attributes():
     assert any("not ['row', 'list']" in x for x in gen._PROBLEMS)
 
 
+def test_genfix3_meta_result_attribute():
+    # lane GENFIX3 (AUDIT-W2-GEN FOR GENFIX (a)): a meta-estimator's RESULT attribute: no c_pending (adapters offer it
+    # through mojolearn_estimator_result), the core's attribute reader refuses it naming that call
+    a = {"name": "cv_results_", "result": True, "shape": "scalar", "dtype": "F64", "doc": "C."}
+    words = gen.attribute_words(a, ABI)
+    assert words[0] == gen.ATTR_SOURCES["pending"]
+    assert words[5]["text"] == ("NotImplementedError: mojolearn core C API: cv_results_ is a RESULT: read it with "
+                                "mojolearn_estimator_result(state, 'cv_results_')")
+    e = full_est([param()], attributes=[a])
+    e["_family_name"] = "ENSEMBLE"
+    del gen._PROBLEMS[:]
+    gen.check_attribute(e, a, "T")
+    assert gen._PROBLEMS == []
+    for bad, want in ((dict(a, c_pending="NotImplementedError: x"), "exactly one source"),
+                      (dict(a, result="yes"), "result takes true")):
+        del gen._PROBLEMS[:]
+        gen.check_attribute(e, bad, "T")
+        assert any(want in x for x in gen._PROBLEMS), gen._PROBLEMS
+    e["_family_name"] = "LINEAR"
+    del gen._PROBLEMS[:]
+    gen.check_attribute(e, a, "T")
+    assert any("result takes true, on a meta-estimator's attribute" in x for x in gen._PROBLEMS)
+
+
 FN_MANIFEST = {
     "functions": [
         {"name": "beta", "module": "metrics", "path": "metrics.beta", "doc": "B.", "c_pending": None,

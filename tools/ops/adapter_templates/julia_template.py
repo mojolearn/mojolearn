@@ -476,6 +476,10 @@ def julia_offered(manifest):
         for a in e["attributes"]:
             if a.get("c_pending"):
                 left.append((e["name"], a["name"], "C path: %s" % a["c_pending"]))
+            elif a.get("result"):
+                # lane GENFIX3: a meta-estimator's RESULT attribute (mojolearn_estimator_result, its fields by name)
+                left.append((e["name"], a["name"], "a RESULT attribute (mojolearn_estimator_result): no Julia "
+                                                   "reader of its fields here yet"))
             elif a["name"] in MODEL_FIELDS:
                 left.append((e["name"], a["name"], "Julia: a field of the model struct has this name; read it with "
                                                    "attribute(model, :%s)" % a["name"]))

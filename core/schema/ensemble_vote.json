@@ -69,8 +69,8 @@
         {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "The class labels seen in fit, sorted."},
         {"name": "n_classes_", "shape_query": "classes", "shape": "scalar", "dtype": "I64", "doc": "Number of classes."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},
-        {"name": "estimators_", "c_pending": "NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The fitted clones, in order (fitted on integer class codes)."},
-        {"name": "named_estimators_", "c_pending": "NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The fitted clones by name."}
+        {"name": "estimators_", "result": true, "note": "estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The fitted clones, in order (fitted on integer class codes)."},
+        {"name": "named_estimators_", "result": true, "note": "named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The fitted clones by name."}
       ]
     },
     {
@@ -122,8 +122,8 @@
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},
-        {"name": "estimators_", "c_pending": "NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The fitted clones, in order."},
-        {"name": "named_estimators_", "c_pending": "NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The fitted clones by name."}
+        {"name": "estimators_", "result": true, "note": "estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The fitted clones, in order."},
+        {"name": "named_estimators_", "result": true, "note": "named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The fitted clones by name."}
       ]
     },
     {
@@ -193,9 +193,9 @@
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "The class labels seen in fit, sorted."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},
-        {"name": "estimators_", "c_pending": "NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The members refitted on all rows (fitted on integer class codes)."},
-        {"name": "named_estimators_", "c_pending": "NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The fitted members by name."},
-        {"name": "final_estimator_", "c_pending": "NotImplementedError: mojolearn core C API: final_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'final_estimator_'): its field final_estimator_ is a NEW state handle the caller owns (free it with mojolearn_member_free), its field family its family (core/meta_admit_result.mojo)", "shape": "scalar", "dtype": "I64", "doc": "The fitted final classifier."},
+        {"name": "estimators_", "result": true, "note": "estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The members refitted on all rows (fitted on integer class codes)."},
+        {"name": "named_estimators_", "result": true, "note": "named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The fitted members by name."},
+        {"name": "final_estimator_", "result": true, "note": "final_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'final_estimator_'): its field final_estimator_ is a NEW state handle the caller owns (free it with mojolearn_member_free), its field family its family (core/meta_admit_result.mojo)", "shape": "scalar", "dtype": "I64", "doc": "The fitted final classifier."},
         {"name": "stack_method_", "block": "FAMILY+14", "shape": "[m]", "dtype": "text", "text_codes": ["predict", "predict_proba", "decision_function"], "note": "lane p3-e0b: core/ensemble_member.mojo META_BLOCK_STACK_METHODS, the plan's stack kinds as int32 codes (xtrees/trees_meta_vote_run.mojo STACK_PREDICT 0 / STACK_PROBA 1 / STACK_DECISION 2)", "doc": "The method stacked for each member."}
       ]
     },
@@ -257,9 +257,9 @@
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},
-        {"name": "estimators_", "c_pending": "NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The members refitted on all rows."},
-        {"name": "named_estimators_", "c_pending": "NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The fitted members by name."},
-        {"name": "final_estimator_", "c_pending": "NotImplementedError: mojolearn core C API: final_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'final_estimator_'): its field final_estimator_ is a NEW state handle the caller owns (free it with mojolearn_member_free), its field family its family (core/meta_admit_result.mojo)", "shape": "scalar", "dtype": "I64", "doc": "The fitted final regressor."},
+        {"name": "estimators_", "result": true, "note": "estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The members refitted on all rows."},
+        {"name": "named_estimators_", "result": true, "note": "named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The fitted members by name."},
+        {"name": "final_estimator_", "result": true, "note": "final_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'final_estimator_'): its field final_estimator_ is a NEW state handle the caller owns (free it with mojolearn_member_free), its field family its family (core/meta_admit_result.mojo)", "shape": "scalar", "dtype": "I64", "doc": "The fitted final regressor."},
         {"name": "stack_method_", "block": "FAMILY+14", "shape": "[m]", "dtype": "text", "text_codes": ["predict", "predict_proba", "decision_function"], "note": "lane p3-e0b: core/ensemble_member.mojo META_BLOCK_STACK_METHODS ('predict' for every member of a regressor)", "doc": "The method stacked for each member."}
       ]
     },
@@ -305,7 +305,7 @@
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "The class labels seen in fit, sorted."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},
-        {"name": "estimators_", "c_pending": "NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The fitted clones, one per class (one in total for two classes)."}
+        {"name": "estimators_", "result": true, "note": "estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The fitted clones, one per class (one in total for two classes)."}
       ]
     },
     {
@@ -366,7 +366,7 @@
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "The class labels seen in fit, sorted."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},
-        {"name": "calibrated_classifiers_", "c_pending": "NotImplementedError: mojolearn core C API: calibrated_classifiers_ is a RESULT: read it with mojolearn_estimator_result(state, 'calibrated_classifiers_'): its field calibrated_classifiers_ holds each kept pair's fitted classifier as a NEW state handle the caller owns (its calibrators stay in the state, which predict_proba reads), its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "One (fitted classifier, calibrators) pair per fold, or a single pair when ensemble=False."}
+        {"name": "calibrated_classifiers_", "result": true, "note": "calibrated_classifiers_ is a RESULT: read it with mojolearn_estimator_result(state, 'calibrated_classifiers_'): its field calibrated_classifiers_ holds each kept pair's fitted classifier as a NEW state handle the caller owns (its calibrators stay in the state, which predict_proba reads), its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "One (fitted classifier, calibrators) pair per fold, or a single pair when ensemble=False."}
       ]
     },
     {
@@ -407,7 +407,7 @@
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},
-        {"name": "estimators_", "c_pending": "NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "One fitted clone per column of y."}
+        {"name": "estimators_", "result": true, "note": "estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "One fitted clone per column of y."}
       ]
     },
     {
@@ -448,8 +448,8 @@
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},
-        {"name": "classes_", "c_pending": "NotImplementedError: mojolearn core C API: classes_ is a RESULT: read it with mojolearn_estimator_result(state, 'classes_'): its field classes_ holds every output's sorted labels one output after the other (float64), its field class_counts each output's count (core/meta_admit_result.mojo)", "shape": "[t]", "dtype": "F64", "doc": "The sorted class labels of each output column."},
-        {"name": "estimators_", "c_pending": "NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): one NEW state handle per output, labelled with that output's classes, the caller owns them; its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "One fitted clone per column of y."}
+        {"name": "classes_", "result": true, "note": "classes_ is a RESULT: read it with mojolearn_estimator_result(state, 'classes_'): its field classes_ holds every output's sorted labels one output after the other (float64), its field class_counts each output's count (core/meta_admit_result.mojo)", "shape": "[t]", "dtype": "F64", "doc": "The sorted class labels of each output column."},
+        {"name": "estimators_", "result": true, "note": "estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): one NEW state handle per output, labelled with that output's classes, the caller owns them; its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "One fitted clone per column of y."}
       ]
     }
   ]
