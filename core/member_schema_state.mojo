@@ -39,6 +39,7 @@ struct MemberSchemaRecord(Copyable, Movable):
     var score: Int
     var y_labels: Bool
     var in_place: Bool
+    var precomputed: Bool      # the affinity / metric / kernel is 'precomputed' (spec C30's square-X rows)
 
     def __init__(out self, family: Int, state: Int, index: Int, kind: Int):
         self.family = family
@@ -53,6 +54,7 @@ struct MemberSchemaRecord(Copyable, Movable):
         self.score = 0
         self.y_labels = False
         self.in_place = False
+        self.precomputed = False
 
 
 struct MemberSchemaPeek(Copyable, Movable):

@@ -76,20 +76,34 @@ from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from core.member_convert import member_convert
 from core.member_host_surface import (
     member_host_admit, member_host_admit_weights, member_host_estimator, member_host_shape, member_host_x_deferred,
-    member_host_x_flags, member_host_entry_refuse,
+    member_host_x_flags, member_host_entry_refuse, member_host_admit_shape, member_host_admit_settings,
+    member_host_admit_after_xy,
 )
+from core.kernel_family_admit import kernel_family_fit_flags
+from core.member_families import (
+    MEMBER_FAMILY_SCALER, MEMBER_FAMILY_DECOMPOSITION, MEMBER_FAMILY_SPECTRAL, MEMBER_FAMILY_XNEIGHBORS,
+    MEMBER_FAMILY_CHOLESKY, MEMBER_FAMILY_PREP, MEMBER_FAMILY_SELECT, member_family_name,
+)
+from core.member_schema_state import (
+    MemberSchemaRecord, MemberSchemaPeek, member_schema_state_put, member_schema_state_get, member_schema_state_peek,
+    member_schema_state_refusal, member_schema_state_drop,
+)
+from core.member_score import member_score_accuracy, member_score_r2
+from core.member_route_resolve import member_route_refusal, member_route_serves
 from core.member_labels import (
     MemberLabels, MEMBER_CLASSES_LABELS, member_labels_encode, member_labels_put, member_labels_get,
     member_labels_drop, member_labels_decode_rows, member_labels_codes,
 )
 from core.member_schema import (
-    schema_check_on, schema_words_staged, schema_names_check, schema_method_estimator, schema_words_on,
+    schema_check_on, schema_check_at, schema_words_staged_on, schema_names_check, schema_method_estimator,
+    schema_words_on, SchemaAt,
 )
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY,
-    SCHEMA_STAGE_FIT_DATA,
+    SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_CALL, SCHEMA_INPUT_Y_LABELS, SCHEMA_VALUE_TEXT,
+    SCHEMA_VALUE_NONE, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_INT, SCHEMA_SCORE_MEMBER, SCHEMA_SCORE_ACCURACY,
 )
-from core.member_schema_table import schema_estimator
+from core.member_schema_table import schema_estimator, schema_estimator_name
 from core.member_route_resolve import member_route
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
 
@@ -256,6 +270,39 @@ def _fit_method(e: SchemaEstimator) raises -> Int:
     raise Error("ValueError: mojolearn core: " + e.name + " has no fit method in the schema")
 
 
+def _fit_takes_labels(e: SchemaEstimator) -> Bool:
+    """The estimator's fit takes y as labels (SCHEMA_INPUT_Y_LABELS on its "fit" method; spec C32: a transformer
+    whose y is labels has them encoded by the core as a classifier's)."""
+    for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per labelled fit)
+        if e.methods[i].name == "fit":
+            return (e.methods[i].inputs & SCHEMA_INPUT_Y_LABELS) != 0
+    return False
+
+
+def _has_stage(e: SchemaEstimator, stage: Int) -> Bool:
+    """Some parameter of `e` is checked at `stage` (its kind or its value stage)."""
+    for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per fit)
+        if e.params[j].stage == stage or e.params[j].value_stage == stage:
+            return True
+    return False
+
+
+def _precomputed(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) -> Bool:
+    """The estimator's affinity / metric / kernel is 'precomputed' (given; spec C30's Spectral and OneClassSVM
+    rows: X is then a square matrix). A default of 'precomputed' is read too."""
+    for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per fit)
+        ref p = e.params[j]
+        if p.name != "affinity" and p.name != "metric" and p.name != "kernel":
+            continue
+        var text = p.default_value.text.copy() if p.default_value.kind == SCHEMA_VALUE_TEXT else String("")
+        for k in range(len(keys)):  # small-loop(the caller's named values)
+            if keys[k] == p.name:
+                text = values[k].text.copy() if values[k].kind == SCHEMA_VALUE_TEXT else String("")
+        if text == "precomputed":
+            return True
+    return False
+
+
 def _fit_steps(plan: MemberPlan, mut call: MemberCall, named: Int, keys: List[String], values: List[SchemaValue],
                fit_keys: List[String], fit_values: List[SchemaValue]) raises:
     """The one FIT of the door (`member_host_fit`: `named` -1; `member_host_fit_named`: the schema index): the
@@ -269,15 +316,29 @@ def _fit_steps(plan: MemberPlan, mut call: MemberCall, named: Int, keys: List[St
     var e = SchemaEstimator(String(""), plan.family, 0, 0)
     if named >= 0:
         e = schema_estimator(named)
+    # what the construction kept for a state made by name (core/member_schema_state.mojo: its NEW words, the
+    # constructor's fit option words and flags; one lookup per fit, as the C library's own named record)
+    var record = List[MemberSchemaRecord]()
+    var kind = -1
+    if named >= 0:
+        record = member_schema_state_get(plan.family, call.state)
+        kind = e.kind
+    var settings = List[Float64]()
+    if len(record) > 0:
+        settings = record[0].words.copy()
     var fit_e = SchemaEstimator(String(""), plan.family, 0, 0)
     if keywords:
         # the fit method's keyword view: an unknown keyword is refused first, as Python's call refuses it
         fit_e = schema_method_estimator(e, _fit_method(e))
         schema_names_check(fit_e, fit_keys, fit_values)
+    # what each stage knows of the data (core/member_schema.mojo SchemaAt): y given, then X's shape (fit_x), the
+    # class count (fit_data), the fitted rows (the call stage)
+    var at = SchemaAt()
+    at.input_y = call.y.given()
     if named >= 0:
-        schema_check_on(e, keys, values, SCHEMA_STAGE_FIT, True)
+        schema_check_at(e, keys, values, SCHEMA_STAGE_FIT, True, at)
     if keywords:
-        schema_check_on(fit_e, fit_keys, fit_values, SCHEMA_STAGE_FIT, True)
+        schema_check_at(fit_e, fit_keys, fit_values, SCHEMA_STAGE_FIT, True, at)
     # X (and a regressor's y) are cast where the Python door admits them: after the FIT stage (a bad fit-stage
     # value is refused before an overflowing float64 X, as in Python)
     var labels = call.classes == MEMBER_CLASSES_LABELS
@@ -289,42 +350,71 @@ def _fit_steps(plan: MemberPlan, mut call: MemberCall, named: Int, keys: List[St
     if not labels:
         call.y = member_host_cast(call.y, False, y_held)
     var mask = member_host_mask(plan, call.state)
-    var est = member_host_estimator(plan.family, mask)
+    # the public class: the schema estimator a state was made from (spec C30), else the capability mask's rule
+    var est = e.name.copy() if named >= 0 else member_host_estimator(plan.family, mask)
     var classes = List[MemberLabels]()
     # X's finite test where the Python GPU door makes it (a GPU column: the member or its device entry; compile-time
     # False on the CPU column, whose scan is unchanged; lane AUDIT-CAPIDEV)
     var deferred = member_host_x_deferred(plan, MEMBER_OP_FIT)
     call.flags |= member_host_x_flags(plan.family, deferred)
+    # X's shape (the family's own empty-X words), then the FIT_X stage, which knows X's rows and columns (C11)
+    member_host_admit_shape(plan.family, kind, MEMBER_OP_FIT, call.x, est)
+    at.n_samples = call.x.rows if call.x.rows > 0 else 0
+    at.n_features = call.x.cols if call.x.cols > 0 else 0
+    if named >= 0:
+        schema_check_at(e, keys, values, SCHEMA_STAGE_FIT_X, True, at)
+    if keywords:
+        schema_check_at(fit_e, fit_keys, fit_values, SCHEMA_STAGE_FIT_X, True, at)
     if labels:
-        # X first (the Python door admits X, then reads the labels), then the labels encoded by the core
-        member_host_admit(plan.family, mask, MEMBER_OP_PREDICT, call.x, MemberMatrix(), MemberMatrix(), 0, est,
+        # X first (the Python door admits X, then reads the labels), then the labels encoded by the core: a
+        # classifier's, or a transformer's whose fit takes y as labels (spec C32: HVG batches, TargetEncoder, ...)
+        member_host_admit(plan.family, kind, mask, MEMBER_OP_PREDICT, call.x, MemberMatrix(), MemberMatrix(), 0, est,
                           deferred)
-        if (mask & MEMBER_CAN_CLASSIFIER) == 0:
+        var y_labels = named >= 0 and _fit_takes_labels(e)
+        if (mask & MEMBER_CAN_CLASSIFIER) == 0 and not y_labels:
             raise Error("ValueError: mojolearn core: " + est + " is not a classifier: its y is not class labels")
         classes.append(member_labels_encode(call.y, est, codes))
         call.y = MemberMatrix(Int(codes.unsafe_ptr()), len(codes), 1, MEMBER_I32)
         call.classes = classes[0].count()
     else:
-        member_host_admit(plan.family, mask, MEMBER_OP_FIT, call.x, call.y, MemberMatrix(), call.classes, est,
+        member_host_admit(plan.family, kind, mask, MEMBER_OP_FIT, call.x, call.y, MemberMatrix(), call.classes, est,
                           deferred)
+    member_host_admit_settings(plan.family, kind, MEMBER_OP_FIT, call.x, est, settings,
+                               _precomputed(e, keys, values) if named >= 0 else False, plan.route.mode, -1)
     if named >= 0:
-        schema_check_on(e, keys, values, SCHEMA_STAGE_FIT_XY, True)
+        schema_check_at(e, keys, values, SCHEMA_STAGE_FIT_XY, True, at)
     if keywords:
-        schema_check_on(fit_e, fit_keys, fit_values, SCHEMA_STAGE_FIT_XY, True)
+        schema_check_at(fit_e, fit_keys, fit_values, SCHEMA_STAGE_FIT_XY, True, at)
+    member_host_admit_after_xy(plan.family, kind, mask, MEMBER_OP_FIT, call.x, call.y, est, settings)
     # the sample weights, float64 (or float32) as the caller holds them, cast once (lane CORE-ADMIT: R's own
     # double -> float32 weight copy deleted), then admitted after X and y as the doors admit them
     call.weights = member_host_cast(call.weights, False, w_held)
-    member_host_admit_weights(plan.family, call.weights)
+    member_host_admit_weights(plan.family, kind, call.weights, call.x.rows)
+    if call.classes > 0:
+        at.classes = call.classes
     if named >= 0:
-        schema_check_on(e, keys, values, SCHEMA_STAGE_FIT_DATA, True, call.x.cols)  # X's width: a max_features count
+        schema_check_at(e, keys, values, SCHEMA_STAGE_FIT_DATA, True, at)  # X's width: a max_features count
+    # the fit's flags (C19): the estimator's own and a union form's (packed at construction), and KernelRidge's
+    # y-tested bit when its admission scanned y (spec C30)
+    if len(record) > 0:
+        call.flags |= record[0].fit_flags
+    call.flags |= kernel_family_fit_flags(plan.family)
     var options = List[Float64]()
     if keywords:
-        schema_check_on(fit_e, fit_keys, fit_values, SCHEMA_STAGE_FIT_DATA, True, call.x.cols)
+        schema_check_at(fit_e, fit_keys, fit_values, SCHEMA_STAGE_FIT_DATA, True, at)
         options = schema_words_on(fit_e, fit_keys, fit_values).words.copy()
-        if len(options) > 0:
-            call.flags |= MEMBER_FIT_OPTIONS  # the member reads its option words for this one fit
-            call.params = Int(options.unsafe_ptr())
-            call.param_count = len(options)
+    if len(record) > 0 and len(record[0].fit_words) > 0:
+        # the constructor's fit_option words (C21) merged with the keywords': the generator gives the two disjoint
+        # option indexes (it refuses an index both use) and each list is 0 where the other writes, so the merge is
+        # their sum word by word
+        while len(options) < len(record[0].fit_words):  # small-loop(the fit's option words, once per fit)
+            options.append(0.0)
+        for k in range(len(record[0].fit_words)):  # small-loop(the constructor's fit option words)
+            options[k] = options[k] + record[0].fit_words[k]
+    if len(options) > 0:
+        call.flags |= MEMBER_FIT_OPTIONS  # the member reads its option words for this one fit
+        call.params = Int(options.unsafe_ptr())
+        call.param_count = len(options)
     var sink = _out_open(call.dst, False)
     call.dst = sink.member
     try:
@@ -342,6 +432,18 @@ def _fit_steps(plan: MemberPlan, mut call: MemberCall, named: Int, keys: List[St
         var held = MemberCall(plan.route, call.state)
         held.flags = MEMBER_EXPORT_OWN
         _ = member_call(plan.member, MEMBER_OP_EXPORT, held)
+    if named >= 0 and _has_stage(e, SCHEMA_STAGE_CALL):
+        # THE CALL STAGE (spec C11): checked ONCE after a successful fit, against the fitted rows; its refusal is
+        # kept and raised by the state's next non-fit call (one compare on that call's path), as Python refuses at
+        # the first predict / transform / kneighbors
+        var fitted = at.copy()
+        fitted.n_samples_fit = at.n_samples
+        var refusal = String("")
+        try:
+            schema_check_at(e, keys, values, SCHEMA_STAGE_CALL, True, fitted)
+        except error:
+            refusal = String(error)
+        member_schema_state_refusal(plan.family, call.state, refusal)
     _ = len(x_held)  # the cast X, y and weights, the codes and the options are read through call's views and
     _ = len(y_held)  # addresses: keep them alive past the FIT and the own
     _ = len(w_held)
@@ -374,15 +476,28 @@ def member_host_apply(plan: MemberPlan, operation: Int, mut call: MemberCall) ra
     """Cast (`member_host_cast`), admit `operation`'s x (and y), then run it; its output in the caller's dtype and
     layout. A classifier fitted on numeric labels predicts labels (PREDICT) and takes SCORE's y as labels (a label
     the fit did not see is a miss)."""
+    # a state made by name (core/member_schema_state.mojo): its schema estimator and kind, its call-stage refusal and
+    # call words, its SCORE composition, StandardScaler's copy=False. One locked lookup, no copy on the success
+    # path; a state not made by name pays the lookup and nothing else.
+    var peek = member_schema_state_peek(plan.family, call.state)
+    var record = List[MemberSchemaRecord]()
+    if peek.refused or peek.call_words > 0 or _needs_settings(plan.family) or peek.in_place:
+        record = member_schema_state_get(plan.family, call.state)
+    if peek.refused and len(record) > 0:
+        raise Error(record[0].call_refusal)  # the CALL stage's refusal, kept after the fit (spec C11)
+    if operation == MEMBER_OP_SCORE and peek.score != SCHEMA_SCORE_MEMBER:
+        _score_composed(plan, call, peek)
+        return
     var x_held = List[Float32]()
     var y_held = List[Float32]()
     var codes = List[Int32]()
+    var caller_x = call.x  # StandardScaler(copy=False) writes the transform into it (below)
     var mask = member_host_mask(plan, call.state)
     var classes = List[MemberLabels]()
     if operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_SCORE:
         classes = _labels_of(plan, call.state, mask)
     var labels = len(classes) > 0
-    var est = member_host_estimator(plan.family, mask)
+    var est = schema_estimator_name(peek.index) if peek.found else member_host_estimator(plan.family, mask)
     call.x = member_host_cast(call.x, True, x_held)
     if labels and operation == MEMBER_OP_SCORE and call.y.given():
         member_labels_codes(classes[0], call.y, est, codes)
@@ -392,7 +507,28 @@ def member_host_apply(plan: MemberPlan, operation: Int, mut call: MemberCall) ra
     # X's finite test where the Python GPU door makes it (`member_host_x_deferred`; CPU column: unchanged)
     var deferred = member_host_x_deferred(plan, operation)
     call.flags |= member_host_x_flags(plan.family, deferred)
-    member_host_admit(plan.family, mask, operation, call.x, call.y, MemberMatrix(), 0, est, deferred)
+    member_host_admit_shape(plan.family, peek.kind, operation, call.x, est)
+    member_host_admit(plan.family, peek.kind, mask, operation, call.x, call.y, MemberMatrix(), 0, est, deferred)
+    if _needs_settings(plan.family):
+        var settings = List[Float64]()
+        var precomputed = False
+        if len(record) > 0:
+            settings = record[0].words.copy()
+            precomputed = record[0].precomputed
+        var fitted_n = -1
+        if plan.family == MEMBER_FAMILY_CHOLESKY:
+            fitted_n = member_host_shape(plan, call.state, mask, peek.kind)[0]
+        member_host_admit_settings(plan.family, peek.kind, operation, call.x, est, settings, precomputed,
+                                   plan.route.mode, fitted_n)
+        if operation == MEMBER_OP_TRANSFORM:
+            member_host_admit_after_xy(plan.family, peek.kind, mask, operation, call.x, call.y, est, settings)
+    var call_words = List[Float64]()
+    if peek.call_words > 0 and len(record) > 0:
+        # the call-stage params' option words (spec C22: the MEMBER_FIT_OPTIONS bit, reused on a non-fit call)
+        call_words = record[0].call_words.copy()
+        call.flags |= MEMBER_FIT_OPTIONS
+        call.params = Int(call_words.unsafe_ptr())
+        call.param_count = len(call_words)
     var sink = _out_open(call.dst, labels and operation == MEMBER_OP_PREDICT)
     call.dst = sink.member
     try:
@@ -401,8 +537,78 @@ def member_host_apply(plan: MemberPlan, operation: Int, mut call: MemberCall) ra
         if deferred:
             member_host_entry_refuse(error, est)  # the deferred test's refusal in the door's words
         raise error^
+    if peek.in_place and operation == MEMBER_OP_TRANSFORM and caller_x.given() and sink.member.given():
+        # StandardScaler(copy=False) (core/schema/scaler.json FILE FIX "in_place"): the transformed rows are also
+        # written into the caller's X, in its dtype and layout, once, after the transform succeeded
+        member_convert(sink.member.data, MEMBER_F32, sink.member.cols, caller_x.data,
+                       caller_x.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1), caller_x.rows, caller_x.cols,
+                       (caller_x.dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and caller_x.rows > 1 and caller_x.cols > 1)
     _out_close(sink, classes)
     _ = len(x_held)  # read through call's views: keep them alive past the operation
+    _ = len(y_held)
+    _ = len(codes)
+    _ = len(call_words)
+
+
+def _needs_settings(family: Int) -> Bool:
+    """The families whose admission reads a setting of the state (core/member_host_surface.mojo
+    `member_host_admit_settings`) or makes a data check before a transform (`member_host_admit_after_xy`)."""
+    return (family == MEMBER_FAMILY_DECOMPOSITION or family == MEMBER_FAMILY_SPECTRAL
+            or family == MEMBER_FAMILY_XNEIGHBORS or family == MEMBER_FAMILY_CHOLESKY or family == MEMBER_FAMILY_PREP
+            or family == MEMBER_FAMILY_SELECT)
+
+
+def _score_composed(plan: MemberPlan, mut call: MemberCall, peek: MemberSchemaPeek) raises:
+    """SCORE through PREDICT and a metric (spec C25): the member's PREDICT into a core buffer (its class codes, or
+    its float32 values), then the metric in core (core/member_score.mojo) into `call.value`. y: class codes or the
+    fit's labels (mapped to codes as a labelled SCORE maps them; a label the fit did not see is a miss) for
+    accuracy, float32 targets for R^2. Once per score call."""
+    var x_held = List[Float32]()
+    var y_held = List[Float32]()
+    var codes = List[Int32]()
+    var mask = member_host_mask(plan, call.state)
+    var est = schema_estimator_name(peek.index)
+    var classes = _labels_of(plan, call.state, mask)
+    if not call.y.given():
+        raise Error("TypeError: " + est + ".score() missing 1 required positional argument: 'y'")
+    call.x = member_host_cast(call.x, True, x_held)
+    member_host_admit_shape(plan.family, peek.kind, MEMBER_OP_PREDICT, call.x, est)
+    member_host_admit(plan.family, peek.kind, mask, MEMBER_OP_PREDICT, call.x, MemberMatrix(), MemberMatrix(), 0, est,
+                      False)
+    var rows = call.x.rows
+    if call.y.rows != rows:
+        raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(rows) + ", "
+            + String(call.y.rows) + "]")
+    var predict = MemberCall(plan.route, call.state)
+    predict.x = call.x
+    if peek.score == SCHEMA_SCORE_ACCURACY:
+        if len(classes) > 0:
+            member_labels_codes(classes[0], call.y, est, codes)
+        else:
+            var y = call.y
+            if (y.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)) != MEMBER_I32 or y.cols != 1:
+                raise Error("TypeError: mojolearn core: " + est + ".score takes y as int32 class codes (one column) "
+                    + "or, for a fit on numeric labels, the labels")
+            codes = List[Int32](unsafe_uninit_length=rows)
+            member_convert(y.data + y.offset * y.stride * 4, MEMBER_I32, y.stride, Int(codes.unsafe_ptr()), MEMBER_I32,
+                           rows, 1, False)
+        var predicted = List[Int32](unsafe_uninit_length=rows)
+        predict.dst = MemberMatrix(Int(predicted.unsafe_ptr()), rows, 1, MEMBER_I32)
+        _ = member_call(plan.member, MEMBER_OP_PREDICT, predict)
+        call.value = member_score_accuracy(Int(codes.unsafe_ptr()), Int(predicted.unsafe_ptr()), rows)
+        _ = len(predicted)
+    else:
+        call.y = member_host_cast(call.y, False, y_held)
+        var targets = call.y.cols if call.y.cols > 0 else 1
+        var y = call.y
+        if y.stride != targets or y.offset != 0:
+            raise Error("ValueError: mojolearn core: " + est + ".score takes y as dense rows")
+        var predicted = List[Float32](unsafe_uninit_length=rows * targets)
+        predict.dst = MemberMatrix(Int(predicted.unsafe_ptr()), rows, targets, MEMBER_F32)
+        _ = member_call(plan.member, MEMBER_OP_PREDICT, predict)
+        call.value = member_score_r2(y.data, Int(predicted.unsafe_ptr()), rows, targets)
+        _ = len(predicted)
+    _ = len(x_held)  # read through the views above: keep them alive past the metric
     _ = len(y_held)
     _ = len(codes)
 
@@ -425,9 +631,21 @@ def member_host_outputs(plan: MemberPlan, state: Int, operation: Int, features: 
 
 
 def member_host_release(family: Int, state: Int):
-    """Forget what the door keeps for `family`'s `state` (its labels): at FREE, after the member's, and at an IMPORT
-    (the imported blocks replace the fit the labels belonged to). Never raises."""
+    """Forget what the door keeps for `family`'s `state` FIT (its labels and the call stage's refusal): at an IMPORT
+    (the imported blocks replace the fit they belonged to; the state's schema record stays, it describes the
+    construction). Never raises."""
     member_labels_drop(family, state)
+    try:
+        member_schema_state_refusal(family, state, String(""))
+    except:
+        pass
+
+
+def member_host_free(family: Int, state: Int):
+    """Forget everything the door keeps for `family`'s `state` (its labels, its schema record): at FREE, after the
+    member's. Never raises."""
+    member_labels_drop(family, state)
+    member_schema_state_drop(family, state)
 
 
 def member_host_labels_restore(plan: MemberPlan, state: Int, dtype: Int, words: Int, count: Int) raises:
@@ -594,12 +812,48 @@ def member_host_new_named(index: Int, keys: List[String], values: List[SchemaVal
     device of another column is refused in words, at construction: the `device` parameter's stage), in the
     library's numeric mode (`numeric_mode` is checked at its own stage, the fit). Once per construction."""
     var e = schema_estimator(index)
+    # FIRST (spec C27, C31): an estimator the C path does not serve yet, in its own words, then a family this
+    # library has no route row for, in the route's words; before any parameter check
+    if e.c_pending.byte_length() > 0:
+        raise Error(e.c_pending)
+    if not e.routed or not member_route_serves(e.family):
+        var refusal = member_route_refusal(e.family, -1, -1, -1)
+        if refusal.byte_length() == 0:
+            refusal = ("NotImplementedError: mojolearn core: the " + member_family_name(e.family) + " member family ("
+                + String(e.family) + ") has no route in this library")
+        raise Error(refusal)
     schema_check_on(e, keys, values, SCHEMA_STAGE_CONSTRUCT, True)
-    var packed = schema_words_staged(index, keys, values)
+    var packed = schema_words_staged_on(e, keys, values)
     var plan = member_route(e.family, packed.device, MEMBER_ROUTE_MODE_DEFAULT, -1)
     var call = MemberCall(plan.route)
     call.params = Int(packed.words.unsafe_ptr())
     call.param_count = len(packed.words)
+    if len(packed.aux) > 0:
+        # an ARRAY lent to the member as an auxiliary buffer (spec C5) needs the member's aux slot: pass 2
+        raise Error("NotImplementedError: mojolearn core C API: " + e.name + " takes an array parameter the member "
+            + "reads as an auxiliary buffer, which the C path does not lend yet")
     _ = member_call(plan.member, MEMBER_OP_NEW, call)
     _ = len(packed.words)  # the words are read by NEW through the address above: keep them alive past it
+    # what the state's later fits and calls read (core/member_schema_state.mojo), once per construction
+    var record = MemberSchemaRecord(e.family, call.state, index, e.kind)
+    record.words = packed.words.copy()
+    record.fit_words = packed.fit_words.copy()
+    record.fit_flags = packed.fit_flags
+    record.call_words = packed.call_words.copy()
+    record.y_labels = _fit_takes_labels(e)
+    record.precomputed = _precomputed(e, keys, values)
+    for m in range(len(e.methods)):  # small-loop(the estimator's methods: its SCORE composition)
+        if e.methods[m].op == MEMBER_OP_SCORE:
+            record.score = e.methods[m].score
+    if e.family == MEMBER_FAMILY_SCALER:
+        # StandardScaler(copy=False): the transform writes X too (core/schema/scaler.json "in_place" note)
+        for j in range(len(e.params)):  # small-loop(the estimator's parameters)
+            if e.params[j].name == "copy":
+                var given = e.params[j].default_value.copy()
+                for k in range(len(keys)):  # small-loop(the caller's named values)
+                    if keys[k] == "copy":
+                        given = values[k].copy()
+                record.in_place = given.kind != SCHEMA_VALUE_NONE and given.number == 0.0 and (
+                    given.kind == SCHEMA_VALUE_BOOL or given.kind == SCHEMA_VALUE_INT)
+    member_schema_state_put(record)
     return MemberNamed(plan^, call.state)
