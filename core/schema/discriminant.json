@@ -249,7 +249,8 @@
           "inputs": [
             "X:F32[n,d]"
           ],
-          "output": "F32[n,k]"
+          "output": "F32[n,k]",
+          "size_as": "predict_proba"
         },
         {
           "name": "predict_joint_log_proba",
@@ -258,7 +259,8 @@
           "inputs": [
             "X:F32[n,d]"
           ],
-          "output": "F32[n,k]"
+          "output": "F32[n,k]",
+          "size_as": "predict_proba"
         },
         {
           "name": "decision_function",
@@ -605,7 +607,8 @@
           "inputs": [
             "X:F32[n,d]"
           ],
-          "output": "F32[n,k]"
+          "output": "F32[n,k]",
+          "size_as": "predict_proba"
         },
         {
           "name": "predict_joint_log_proba",
@@ -614,7 +617,8 @@
           "inputs": [
             "X:F32[n,d]"
           ],
-          "output": "F32[n,k]"
+          "output": "F32[n,k]",
+          "size_as": "predict_proba"
         },
         {
           "name": "decision_function",

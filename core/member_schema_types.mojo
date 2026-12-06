@@ -882,6 +882,13 @@ struct SchemaMethod(Copyable, Movable):
     # caller sizes it from the call's RESULT or the method waits for its member). Written by the generator for query
     # methods only; read once per sizing call
     var size_rule: Int
+    # lane AUDIT-W1B: with SCHEMA_SIZE_BASE, the MEMBER_OP_* whose OUTPUTS sizes the query (the schema's "size_as":
+    # NB / LDA / QDA predict_log_proba, of op PREDICT, sized as predict_proba); -1: the method's own op
+    var size_op: Int
+    # lane AUDIT-W1B: Python's TypeError for a fit called without its required y when the class INHERITS fit (Python
+    # names the defining class: "_GLMBase.fit()", and its argument: 'Y' for _PLS); "" (every other method): the door
+    # says "<Estimator>.<method>() missing 1 required positional argument: 'y'". Read only by a fit given no y
+    var missing_y: String
 
     def __init__(out self, var name: String, op: Int, fit_output: Int, inputs: Int, output: Int, output_dtype: Int,
                  role: Int):
@@ -904,6 +911,8 @@ struct SchemaMethod(Copyable, Movable):
         self.out_ranks = List[Int]()
         self.out_blocks = List[Int]()
         self.size_rule = SCHEMA_SIZE_UNKNOWN
+        self.size_op = -1
+        self.missing_y = String("")
 
 
 struct SchemaAttribute(Copyable, Movable):

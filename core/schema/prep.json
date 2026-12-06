@@ -1137,9 +1137,9 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,c]"], "output": "self"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,c]?"], "output": "self", "note": "y optional: Python's RegressOut.fit(X, y=None) (_CountTransformer.fit, bindings/mojolearn/_prep_stateless.py:653) and fit_transform(X, y=None, **fit_params) (:986), so the core's missing-y refusal never refuses a fit Python binds (lane AUDIT-W1B)"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n,c]"], "output": "F32[n,d]"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n,c]"], "output": "F32[n,d]"}
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n,c]?"], "output": "F32[n,d]"}
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},

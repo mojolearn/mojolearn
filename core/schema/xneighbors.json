@@ -571,6 +571,7 @@
     },
     {
       "name": "LabelPropagation",
+      "fit_missing_y": "TypeError: _LabelPropagationBase.fit() missing 1 required positional argument: 'y'",
       "c_pending": "NotImplementedError: mojolearn core C API: LabelPropagation is not served yet (the unlabeled -1 in y: the core's label encoding passes no -1 code and the member's NEW word 13 names the marker's code; the member reads 14 NEW words, the schema packs 8)",
       "kind": 7,
       "role": "classifier",

@@ -80,9 +80,9 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "note": "y_by_param (the estimator's, C32): labels, not caller codes: the door encodes any labels (bindings/select_public_door.mojo:378 `classical_encode_labels`) and hands the member the codes and the class count (lane afam1-f)"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "self", "note": "y optional: Python's SelectKBest.fit(X, y=None) and fit_transform(X, y=None, **fit_params) (bindings/mojolearn/_prep_encode.py:1555-1558), so the core's missing-y refusal never refuses a fit Python binds (lane AUDIT-W1B). y_by_param (the estimator's, C32): labels, not caller codes: the door encodes any labels (bindings/select_public_door.mojo:378 `classical_encode_labels`) and hands the member the codes and the class count (lane afam1-f)"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F32[n,k]"}
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "F32[n,k]"}
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},

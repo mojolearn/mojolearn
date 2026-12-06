@@ -321,7 +321,9 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
         bad = "weights_dtype is MOJOLEARN_DTYPE_F32 or _F64, got " + String(weights_dtype)
     if bad.byte_length() == 0:
         bad = _bad_matrix("dst", dst, dst_rows, dst_cols)
-    if bad.byte_length() == 0 and y_rows > 0 and y_dtype == SCHEMA_DTYPE_TEXT and (
+    # (lane AUDIT-W1B: the dtype part of the word, 255, as the core reads it, core/member_labels.mojo _LAYOUT_MASK: a
+    # TEXT y with a layout bit took the core's TEXT path past this check)
+    if bad.byte_length() == 0 and y_rows > 0 and (y_dtype & 255) == SCHEMA_DTYPE_TEXT and (
             classes != MEMBER_CLASSES_LABELS or y_cols != 1):
         # TEXT labels (lane P3-W1B): y_rows NUL-ended UTF-8 values packed in one buffer, encoded by the core
         bad = ("a TEXT y (MOJOLEARN_DTYPE_TEXT) is y_rows labels x 1 column with classes = MOJOLEARN_CLASSES_LABELS "
@@ -414,7 +416,8 @@ def mojolearn_member_call(family: Int, state: Int, op: Int, x: Int, rows: Int, c
         bad = "weights_dtype is MOJOLEARN_DTYPE_F32 or _F64, got " + String(weights_dtype)
     if bad.byte_length() == 0 and weights_len > 0 and op != MEMBER_OP_SCORE:
         bad = "weights are SCORE's sample_weight; operation " + String(op) + " takes none"
-    if bad.byte_length() == 0 and y_rows > 0 and y_dtype == SCHEMA_DTYPE_TEXT and (op != MEMBER_OP_SCORE or y_cols != 1):
+    if bad.byte_length() == 0 and y_rows > 0 and (y_dtype & 255) == SCHEMA_DTYPE_TEXT and (op != MEMBER_OP_SCORE
+            or y_cols != 1):
         bad = "a TEXT y (MOJOLEARN_DTYPE_TEXT, y_rows labels x 1 column) is SCORE's y of a fit on TEXT labels"
     if bad.byte_length() == 0:
         bad = _bad_matrix("dst", dst, dst_rows, dst_cols)
@@ -541,7 +544,8 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
         bad = "weights_dtype is MOJOLEARN_DTYPE_F32 or _F64, got " + String(weights_dtype)
     if bad.byte_length() == 0 and weights_len > 0 and op != MEMBER_OP_SCORE:
         bad = "weights are SCORE's sample_weight; operation " + String(op) + " takes none"
-    if bad.byte_length() == 0 and y_rows > 0 and y_dtype == SCHEMA_DTYPE_TEXT and (op != MEMBER_OP_SCORE or y_cols != 1):
+    if bad.byte_length() == 0 and y_rows > 0 and (y_dtype & 255) == SCHEMA_DTYPE_TEXT and (op != MEMBER_OP_SCORE
+            or y_cols != 1):
         bad = "a TEXT y (MOJOLEARN_DTYPE_TEXT, y_rows labels x 1 column) is SCORE's y of a fit on TEXT labels"
     if bad.byte_length() > 0:
         return _arguments("mojolearn_member_call_named: " + bad)

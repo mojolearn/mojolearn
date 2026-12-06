@@ -36,6 +36,7 @@
     },
     {
       "name": "Theta",
+      "fit_missing_y": "TypeError: AutoTheta.fit() missing 1 required positional argument: 'y'",
       "fixture": "series",
       "init_from": "AutoTheta",
       "kind": 0,
@@ -67,6 +68,7 @@
     },
     {
       "name": "OptimizedTheta",
+      "fit_missing_y": "TypeError: AutoTheta.fit() missing 1 required positional argument: 'y'",
       "fixture": "series",
       "init_from": "AutoTheta",
       "kind": 0,
@@ -98,6 +100,7 @@
     },
     {
       "name": "DynamicTheta",
+      "fit_missing_y": "TypeError: AutoTheta.fit() missing 1 required positional argument: 'y'",
       "fixture": "series",
       "init_from": "AutoTheta",
       "kind": 0,
@@ -129,6 +132,7 @@
     },
     {
       "name": "DynamicOptimizedTheta",
+      "fit_missing_y": "TypeError: AutoTheta.fit() missing 1 required positional argument: 'y'",
       "fixture": "series",
       "init_from": "AutoTheta",
       "kind": 0,
@@ -191,6 +195,7 @@
     },
     {
       "name": "DampedETS",
+      "fit_missing_y": "TypeError: ETS.fit() missing 1 required positional argument: 'y'",
       "fixture": "series",
       "kind": 1,
       "role": "forecaster",
