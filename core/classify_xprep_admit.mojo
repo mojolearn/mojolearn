@@ -56,25 +56,9 @@ comptime XPREP_DA_LDA = 0
 comptime XPREP_DA_QDA = 1
 
 
-def xprep_classify_estimator(family: Int, kind: Int) -> String:
-    """The public class name of a NaiveBayes / Discriminant member kind ("" for another family or kind)."""
-    if family == MEMBER_FAMILY_NAIVE_BAYES:
-        if kind == XPREP_NB_GAUSSIAN:
-            return String("GaussianNB")
-        if kind == XPREP_NB_MULTINOMIAL:
-            return String("MultinomialNB")
-        if kind == XPREP_NB_BERNOULLI:
-            return String("BernoulliNB")
-        if kind == XPREP_NB_COMPLEMENT:
-            return String("ComplementNB")
-        if kind == XPREP_NB_CATEGORICAL:
-            return String("CategoricalNB")
-    elif family == MEMBER_FAMILY_DISCRIMINANT:
-        if kind == XPREP_DA_LDA:
-            return String("LinearDiscriminantAnalysis")
-        if kind == XPREP_DA_QDA:
-            return String("QuadraticDiscriminantAnalysis")
-    return String("")
+# TOMBSTONE-NOTE (lane SCHEMA-READER, 2026-12-06; docs/plans/SCHEMA_READER_SPEC.md C30): `xprep_classify_estimator`
+# is gone: a state made by name carries its schema estimator (core/member_schema_state.mojo); recoverable at the
+# parent of the commit that removed it.
 
 
 def xprep_classify_admit_x(x: MemberMatrix) raises:

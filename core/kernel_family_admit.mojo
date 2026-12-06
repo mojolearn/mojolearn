@@ -75,16 +75,9 @@ def kernel_family_fit_flags(family: Int) -> Int:
     return 0
 
 
-def kernel_family_estimator(family: Int, kind: Int) -> String:
-    """The public class name of a KernelSvm / KernelRidge member kind ("" for another family or kind)."""
-    if family == MEMBER_FAMILY_KERNEL_SVM:
-        if kind == KERNEL_SVM_SVC:
-            return String("SVC")
-        if kind == KERNEL_SVM_SVR:
-            return String("SVR")
-    elif family == MEMBER_FAMILY_KERNEL_RIDGE and kind == 0:
-        return String("KernelRidge")
-    return String("")
+# TOMBSTONE-NOTE (lane SCHEMA-READER, 2026-12-06; docs/plans/SCHEMA_READER_SPEC.md C30): `kernel_family_estimator` is
+# gone: a state made by name carries its schema estimator (core/member_schema_state.mojo); recoverable at the parent
+# of the commit that removed it.
 
 
 def _finite_f32(view: MemberMatrix) -> Bool:

@@ -7,7 +7,7 @@ and the members do NOT repeat, with the doors' words, so a C / R / Mojo caller i
     linear_models_host_estimator(family, kind)       the public class name of a kind (the refusal texts)
     linear_models_host_admit(family, kind, op, y)    the X / y stage (after X and y, before the weights)
     linear_models_host_admit_weights(family, kind, w, rows) the sample weights' stage (after X and y, as the doors)
-    linear_models_schema_finish(family, kind, words) the member's NEW words from the schema-packed words
+    (the member's NEW words from the schema-packed words: the generated table's `schema_finish`, spec C18)
 
 WHO CALLS THEM: the C library's staged path (core/member_host_surface.mojo `member_host_admit` /
 `member_host_admit_weights`, and core/member_schema.mojo `schema_words_staged` / `schema_words`) is a shared file
@@ -33,10 +33,6 @@ from core.member_abi import MemberMatrix, MEMBER_F32
 from core.member_families import (
     MEMBER_FAMILY_LOGISTIC, MEMBER_FAMILY_XLINEAR, MEMBER_FAMILY_SGD, MEMBER_FAMILY_CD, MEMBER_FAMILY_LINEAR_SVM,
 )
-from core.logistic_schema import logistic_schema_finish
-from core.linear_svm_schema import linear_svm_schema_finish
-from core.sgd_schema import sgd_schema_finish
-from core.xlinear_schema import xlinear_schema_finish
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
@@ -58,61 +54,9 @@ comptime _XL_ARD = 5              # core/xlinear_member.mojo XL_MEMBER_ARD / LAR
 comptime _XL_LASSO_LARS = 7
 
 
-def linear_models_host_estimator(family: Int, kind: Int) -> String:
-    """The public class of `kind` of `family` (its `_mojolearn_member` word), "" for a kind this lane does not
-    know."""
-    if family == MEMBER_FAMILY_LOGISTIC:
-        return String("QNRegressor") if kind == _QN_REGRESSOR else String("LogisticRegression")
-    if family == MEMBER_FAMILY_LINEAR_SVM:
-        return String("LinearSVR") if kind == 1 else String("LinearSVC")
-    if family == MEMBER_FAMILY_CD:
-        return String("Lasso") if kind == 1 else String("ElasticNet")
-    if family == MEMBER_FAMILY_SGD:
-        if kind == 0:
-            return String("SGDRegressor")
-        if kind == 1:
-            return String("PassiveAggressiveRegressor")
-        if kind == 2:
-            return String("SGDClassifier")
-        if kind == 3:
-            return String("Perceptron")
-        if kind == 4:
-            return String("PassiveAggressiveClassifier")
-        if kind == 5:
-            return String("SGDOneClassSVM")
-        return String("")
-    if family == MEMBER_FAMILY_XLINEAR:
-        if kind == 0:
-            return String("PoissonRegressor")
-        if kind == 1:
-            return String("GammaRegressor")
-        if kind == 2:
-            return String("TweedieRegressor")
-        if kind == 3:
-            return String("HuberRegressor")
-        if kind == 4:
-            return String("BayesianRidge")
-        if kind == 5:
-            return String("ARDRegression")
-        if kind == 6:
-            return String("Lars")
-        if kind == 7:
-            return String("LassoLars")
-        if kind == 8:
-            return String("QuantileRegressor")
-        if kind == 9:
-            return String("RidgeClassifier")
-        if kind == 10:
-            return String("RidgeCV")
-        if kind == 11:
-            return String("LassoCV")
-        if kind == 12:
-            return String("ElasticNetCV")
-        if kind == 13:
-            return String("LogisticRegressionCV")
-        if kind == 14:
-            return String("IsotonicRegression")
-    return String("")
+# TOMBSTONE-NOTE (lane SCHEMA-READER, 2026-12-06; docs/plans/SCHEMA_READER_SPEC.md C30): `linear_models_host_estimator`
+# (the kinds' class names) is gone: a state made by name carries its schema estimator (core/member_schema_state.mojo,
+# one source: the JSON's "name"); recoverable at the parent of the commit that removed it.
 
 
 def linear_models_host_admit(family: Int, kind: Int, fitting: Bool, y: MemberMatrix) raises:
@@ -161,21 +105,7 @@ def linear_models_host_admit_weights(family: Int, kind: Int, weights: MemberMatr
         linear_models_weights_admit(weights, rows)
 
 
-def linear_models_schema_finish(family: Int, kind: Int, mut words: List[Float64]) raises -> Bool:
-    """The member's NEW words from the words the schema packed for `family` / `kind` (core/schema/<family>.json:
-    the raw values past the member's own words become the words the doors derive from them). True when `family`
-    is one of this lane's and its words were finished; False for any other family (nothing done). Once per
-    construction; Cd's words are packed directly (nothing to finish)."""
-    if family == MEMBER_FAMILY_LOGISTIC:
-        logistic_schema_finish(kind, words)
-        return True
-    if family == MEMBER_FAMILY_LINEAR_SVM:
-        linear_svm_schema_finish(kind, words)
-        return True
-    if family == MEMBER_FAMILY_SGD:
-        sgd_schema_finish(kind, words)
-        return True
-    if family == MEMBER_FAMILY_XLINEAR:
-        xlinear_schema_finish(kind, words)
-        return True
-    return False
+# TOMBSTONE-NOTE (lane SCHEMA-READER, 2026-12-06; docs/plans/SCHEMA_READER_SPEC.md C18): `linear_models_schema_finish`
+# (the four-family finish dispatcher) is gone: the generated table's `schema_finish` names logistic_schema_finish,
+# linear_svm_schema_finish, sgd_schema_finish and xlinear_schema_finish directly (one source: each JSON's "finish");
+# recoverable at the parent of the commit that removed it.
