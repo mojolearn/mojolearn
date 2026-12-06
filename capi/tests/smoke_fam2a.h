@@ -188,7 +188,7 @@ static void fam2a_methods(const fam2a_case *k, int64_t family, int64_t state, co
 }
 
 /* every attribute of the class over a fitted state */
-static void fam2a_attributes(const fam2a_case *k, int64_t state, int cols) {
+static void fam2a_attributes(const fam2a_case *k, int64_t state, int cols, int labelled) {
     int64_t count = -1;
     OK(mojolearn_estimator_attribute_info(k->est, NULL, -1, NULL, 0, &count, NULL, NULL));
     CHECK(count >= 1, "%s attribute count %lld", k->est, (long long)count);
@@ -200,6 +200,13 @@ static void fam2a_attributes(const fam2a_case *k, int64_t state, int cols) {
         if (k->pending_attr && strcmp(name, k->pending_attr) == 0) {
             REFUSED(mojolearn_estimator_attribute(k->est, state, name, NULL, 0, -1, &r, &c, &t), name);
             CHECK(strstr(last_error(), "is not served yet") != NULL, "%s.%s refusal: %s", k->est, name, last_error());
+            continue;
+        }
+        if (labelled && strcmp(name, "classes_") == 0) {
+            /* a fit on class CODES: the labels are the adapter's own (core/member_schema_run.mojo SCHEMA_ATTR_LABELS) */
+            REFUSED(mojolearn_estimator_attribute(k->est, state, name, NULL, 0, -1, &r, &c, &t), "classes_ of a codes fit");
+            CHECK(strstr(last_error(), "was fitted on class codes") != NULL, "%s.classes_ refusal: %s", k->est,
+                  last_error());
             continue;
         }
         int64_t rc = mojolearn_estimator_attribute(k->est, state, name, NULL, 0, -1, &r, &c, &t);
@@ -223,7 +230,7 @@ static void fam2a_run(const fam2a_case *k, int64_t column_mode) {
     int64_t family = -1, inputs = 0;
     int64_t state = fam2a_fit(k, x, cols, y, &family, &inputs);
     if (state == 0) return;
-    fam2a_attributes(k, state, cols);
+    fam2a_attributes(k, state, cols, (inputs & MOJOLEARN_INPUT_Y_CODES) != 0);
     fam2a_methods(k, family, state, x, cols, y, inputs);
     /* determinism: two equal fits, one digest (identical columns only: a fast state has no digest) */
     if (column_mode == MOJOLEARN_MODE_IDENTICAL) {
