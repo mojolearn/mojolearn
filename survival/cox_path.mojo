@@ -252,6 +252,15 @@ def cox_prox_newton[S: CoxSteps](mut steps: S, mut beta: List[Float64], mut step
                         max_update = change
             if max_update <= eps or passes >= budget:
                 break
+        var moved_any = False
+        for j in range(p):  # small-loop(p: did the model move beta at all?)
+            if z[j] != beta[j]:
+                moved_any = True
+        if not moved_any:
+            # the model's optimum is beta itself (every alpha above a coefficient's entry, e.g. alpha_max at 0):
+            # converged, and `step` is already beta's, so no evaluation is spent
+            converged = True
+            break
         # the move, halved toward beta while the penalized objective rises (a safeguard; idle near the optimum)
         var t = 1.0
         var cand = z.copy()
@@ -284,13 +293,12 @@ def cox_prox_newton[S: CoxSteps](mut steps: S, mut beta: List[Float64], mut step
 
 def cox_path_run[S: CoxSteps](mut steps: S, n: Int, p: Int, scale: List[Float64], factor: List[Float64],
                               alphas: List[Float64], spec: CoxPathSpec, ll_null_given: Float64,
-                              use_given_null: Bool) raises -> CoxPath:
+                              use_given_null: Bool, var step: CoxStep) raises -> CoxPath:
     """The path on a column's prepared steps (module note): each alpha warm-started from the previous solution; the
-    early stop shortens it."""
+    early stop shortens it. `step` is the step at beta = 0 (the caller's, which also gave the grid's gradient)."""
     var r = len(alphas)
     var path = CoxPath(r, p)
     var beta = List[Float64](length=max(p, 1), fill=0.0)
-    var step = steps.evaluate(beta, spec.ties)
     path.ll_null = ll_null_given if use_given_null else step.loglik
     var eps = mul(spec.tol, mul(-path.ll_null, 1.0 / Float64(n)))
     var used = 0
@@ -331,10 +339,10 @@ def cox_path_host(x: F64P, t: F64P, e: F64P, w: F64P, codes: I32P, has_strata: B
     var scale = cox_path_scale(std, n, p, spec.normalize)
     var d = cox_prepare(x, t, e, w, codes, has_strata, entry, has_entry, n, p, k, mean^, scale.copy())
     var steps = HostCoxSteps(d^)
+    var zero = List[Float64](length=max(p, 1), fill=0.0)
+    var step0 = steps.evaluate(zero, spec.ties)
     var alphas = given.copy()
     if len(alphas) == 0:
-        var zero = List[Float64](length=max(p, 1), fill=0.0)
-        var grad0 = steps.evaluate(zero, spec.ties).grad.copy()
-        alphas = cox_path_grid(grad0, n, p, factor, spec)
+        alphas = cox_path_grid(step0.grad, n, p, factor, spec)
     var ll_null = cox_null_loglik_positions(t, e, n) if plain else 0.0
-    return cox_path_run(steps, n, p, scale, factor, alphas, spec, ll_null, plain)
+    return cox_path_run(steps, n, p, scale, factor, alphas, spec, ll_null, plain, step0^)

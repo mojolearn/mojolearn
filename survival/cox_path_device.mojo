@@ -82,13 +82,13 @@ def cox_path_device(x: Int, t: Int, e: Int, w: Int, codes: Int, has_strata: Bool
     var scale = surv_up_w(ctx, Int(scale_h.unsafe_ptr()), p)
     var sorter = Sorter(ctx, n)
     var steps = DeviceCoxSteps(ctx, r, mean, scale, xd, td, ed, wd, cd, nd, sorter)
+    var zero = List[Float64](length=max(p, 1), fill=0.0)
+    var step0 = steps.evaluate(zero, spec.ties)
     var alphas = given.copy()
     if len(alphas) == 0:
-        var zero = List[Float64](length=max(p, 1), fill=0.0)
-        var grad0 = steps.evaluate(zero, spec.ties).grad.copy()
-        alphas = cox_path_grid(grad0, n, p, factor, spec)
+        alphas = cox_path_grid(step0.grad, n, p, factor, spec)
     var ll_null = cox_null_loglik_positions(F64P(unsafe_from_address=t), F64P(unsafe_from_address=e), n) if plain else 0.0
-    var path = cox_path_run(steps, n, p, scale_h, factor, alphas, spec, ll_null, plain)
+    var path = cox_path_run(steps, n, p, scale_h, factor, alphas, spec, ll_null, plain, step0^)
     _ = steps^
     _ = scale^
     _ = sorter^
