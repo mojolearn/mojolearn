@@ -1,0 +1,550 @@
+# SPDX-License-Identifier: Apache-2.0
+"""AUTOARIMA AS A MEMBER (family 58 `MEMBER_FAMILY_FORECAST_X`, kind 7; lane P3-N-AUTOARIMA, 2026-12-06): the entry
+`autoarima_member_v2`, compiled into the C library and the Mojo API, over the one body tsa/auto_arima_search.mojo
+(the search, fit and forecast the Python doors held). The route row (tsa/autoarima_rows.mojo, hooked into
+tsa/forecast_x_rows.mojo by one line: RESULT "WIRING LINES") gives this entry for kind 7, with the ARIMA operations
+entry of the column in `route.entry` (its ARIMA_HAS_* bits in `route.flags`) and the TSA operations entry (select_d)
+in `route.second`. Its own store, so the FORECAST_X member of lane P3-N-FCST (sequence/forecast_x_member.mojo) is not
+edited; a raw FORECAST_X state of kind 7 made without a kind reaches that member's NEW, which refuses the kind.
+
+THE C FORMS (core/schema/forecast_x.json, the AutoARIMA entry in RESULT "WIRING LINES"):
+  * the constructor's `endog` is an ARRAY parameter the core lends at every FIT and PARTIAL_FIT as `call.y`
+    (core/member_host_door.mojo `_aux_lend`: series x observations, a vector one series).
+  * `search(...)` is the PARTIAL_FIT operation (MEMBER_OP_PARTIAL_FIT; X-less), its keywords in the option words:
+      [0] ic code (0 aic, 1 aicc, 2 bic), [1] maxiter, [2] s, [3] 1 when s is not None,
+      then for D, d, p, q, P, Q, fit_intercept at 4, 7, 10, 13, 16, 19, 22 three words each: [form] (1 one value,
+      2 a list, 3 "auto": fit_intercept only), [value] (form 1), [count] (form 2: its values follow the 25 words,
+      in that order of the seven; the schema's count_tail);
+    a call with no keywords takes Python's defaults (s=None, d=range(3), D=range(2), p=q=range(1, 4),
+    P=Q=range(3), fit_intercept="auto", ic="aicc", maxiter=20). ic / test / method / h / truncate / maxiter / s are
+    checked by the schema (their kind and value texts are the door's); the order options' rules are this body's.
+  * `fit(h=1e-8, maxiter=1000, method="ml", truncate=0)` is the FIT operation (X-less): option word [0] maxiter (h,
+    method and truncate are the schema's refusals).
+  * `predict(start=0, end=None, level=None)` is the plain PREDICT (X-less): option words [0] start, [1] end, [2] 1
+    when end is not None; `forecast(nsteps, level=None)` is PREDICT with MEMBER_FAMILY_QUERY, `call.block` 1:
+    option word [0] nsteps (required). `level` is the schema's refusal. dst is series x steps float32 (Python's
+    (batch_size, steps)); a vector dst is taken in either orientation when one side is 1.
+  The order of the door's refusals (bindings/tsa_public_native_door.mojo:356-364, autoarima_lifecycle_pyapi_door.mojo
+  `autoarima_forecast`, tsa_autoarima_native_door.mojo `autoarima_fit`): predict before any fit is the public door's
+  NotFittedError first; then steps >= 1; then "call fit() first" (a search after a fit drops the fitted models, as
+  the door's search commits `_fitted` = [None, ...]).
+
+FITTED BLOCKS (EXPORT by name; BY_INDEX 0 SCALARS, 1 d_, 2 order_, 3 ic_, 4 models):
+  MEMBER_BLOCK_SCALARS float64 x 7: [kind 7, series, observations, models, searched (0 / 1), fitted (0 / 1), the
+                       search's maxiter]
+  FAMILY+1 d_       int64 series x 1        FAMILY+3 ic_     float64 series x 1
+  FAMILY+2 order_   int64 series x 8        FAMILY+4 models  int64 models x 8 (p, d, q, P, D, Q, s, k per row; Python's
+                                                              ((p, d, q), (P, D, Q, s), k) tuples; 0 rows before a search,
+                                                              Python's [] at construction)
+  d_ / order_ / ic_ before a search: "AttributeError: 'AutoARIMA' object has no attribute ..." (Python sets them in
+  search). The chosen models' ARIMA states are this state's (one per model, tsa/forecast_member.mojo), freed by the
+  next search or fit and by FREE; Python keeps them private (`_fitted`), so no attribute reads them.
+
+THE STATE is OWNED here, in a process-wide store of fixed chunks (core/shared_slot.mojo, the FORECAST_X member's
+form): a slot never moves; the store's lock covers only mint, free and the handle lookup. ONE STATE, ONE THREAD (the
+C library's THREADS rule): a search, fit or predict of one state runs on the calling thread (its units across the
+host workers inside the body). MEMBER_GIL_DOOR, as the family's other member.
+
+Cost (AGENTS.md "Care"): the option words are read once per call; nothing per row beyond the body's.
+"""
+from std.sys.info import size_of
+from core.member_abi import (
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I64,
+    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
+    MEMBER_CAN_FIT, MEMBER_CAN_PARTIAL_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_MULTI_OUTPUT,
+    MEMBER_CAN_FORECAST, MEMBER_GIL_DOOR, MEMBER_HOME_HOST, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
+    MEMBER_BLOCK_BY_INDEX, MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY,
+    member_call_from_spans, member_unsupported,
+)
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from tsa.auto_arima_search import (
+    AutoArimaSearch, AUTOARIMA_ORDER_WIDTH, AUTOARIMA_SEARCH_MAXITER, AUTOARIMA_FIT_MAXITER,
+    autoarima_arima_member, autoarima_default_options, autoarima_options, autoarima_search_run, autoarima_fit_run,
+    autoarima_predict_run, autoarima_free_models,
+)
+
+comptime _CHUNK = 256
+comptime _INDEX_SPAN = 16777216
+#: the FORECAST_X kind of AutoARIMA (core/schema/forecast_x.json "kind"; NEW word 0)
+comptime AUTOARIMA_KIND = 7
+#: the PREDICT query of forecast(nsteps) (core/schema/forecast_x.json "query")
+comptime AUTOARIMA_QUERY_FORECAST = 1
+comptime _SCALAR_WORDS = 7
+comptime _BLOCK_D = MEMBER_BLOCK_FAMILY + 1
+comptime _BLOCK_ORDER = MEMBER_BLOCK_FAMILY + 2
+comptime _BLOCK_IC = MEMBER_BLOCK_FAMILY + 3
+comptime _BLOCK_MODELS = MEMBER_BLOCK_FAMILY + 4
+# the search's option words (module note THE C FORMS)
+comptime _OPT_IC = 0
+comptime _OPT_MAXITER = 1
+comptime _OPT_S = 2
+comptime _OPT_S_GIVEN = 3
+comptime _OPT_ORDERS = 4  # D, d, p, q, P, Q, fit_intercept: three words each from here
+comptime _OPT_WORDS = 25  # the tails follow
+comptime _FORM_VALUE = 1
+comptime _FORM_LIST = 2
+comptime _FORM_AUTO = 3
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime _A = "AutoARIMA"
+
+
+struct AutoArimaSlot(Copyable, Movable, Defaultable):
+    """One state: the committed search, the chosen models' ARIMA states (one per model, 0 none) and the fit flags
+    (`fitted`: every model fitted since the last search; `ever_fitted`: the public door's fitted mark, kept across a
+    later search as Python keeps `_mojolearn_fitted`)."""
+    var generation: Int
+    var live: Bool
+    var words: List[Float64]
+    var searched: Bool
+    var fitted: Bool
+    var ever_fitted: Bool
+    var search: AutoArimaSearch
+    var handles: List[Int]
+    var models: List[Int64]
+    var scalars: List[Float64]
+
+    def __init__(out self):
+        self.generation = 0
+        self.live = False
+        self.words = List[Float64]()
+        self.searched = False
+        self.fitted = False
+        self.ever_fitted = False
+        self.search = AutoArimaSearch()
+        self.handles = List[Int]()
+        self.models = List[Int64]()
+        self.scalars = List[Float64]()
+
+
+struct AutoArimaStore(Defaultable, Movable):
+    var synchronization: List[Int64]
+    var chunks: List[List[AutoArimaSlot]]
+    var free: List[Int]
+    var count: Int
+
+    def __init__(out self):
+        # Side-effect-free even when the process slot's initializers race.
+        self.synchronization = List[Int64](length=2, fill=0)
+        self.chunks = List[List[AutoArimaSlot]]()
+        self.free = List[Int]()
+        self.count = 0
+
+
+# V1 (lane P3-N-AUTOARIMA): the first layout (THE RULE, core/shared_slot.mojo: a layout change bumps the name and
+# version).
+comptime _STORE = SharedSlot[AutoArimaStore, "MojolearnAutoArimaMemberStoreV1", 1]
+
+comptime _SlotP = MutPointer[AutoArimaSlot, MutUntrackedOrigin]
+comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
+
+
+def _slot_address(index: Int) raises -> Int:
+    # Under the store's lock; a chunk never grows, so the address stays valid.
+    var store = _STORE.get_or_create_ptr()
+    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[AutoArimaSlot]()
+
+
+def _drop(slot: _SlotP):
+    """Every committed result of the state (the model states are the caller's to free first)."""
+    slot[].searched = False
+    slot[].fitted = False
+    slot[].ever_fitted = False
+    slot[].search = AutoArimaSearch()
+    slot[].handles = List[Int]()
+    slot[].models = List[Int64]()
+    slot[].scalars = List[Float64]()
+
+
+def _mint(var words: List[Float64]) raises -> Int:
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var index = -1
+        if len(store[].free) > 0:
+            index = store[].free.pop()
+        else:
+            if store[].count >= _INDEX_SPAN - 1:
+                raise Error("RuntimeError: mojolearn: too many live AutoARIMA member states")
+            if store[].count == len(store[].chunks) * _CHUNK:
+                store[].chunks.append(List[AutoArimaSlot](length=_CHUNK, fill=AutoArimaSlot()))
+            index = store[].count
+            store[].count += 1
+        var slot = _SlotP(unsafe_from_address=_slot_address(index))
+        slot[].generation += 1
+        slot[].live = True
+        _drop(slot)
+        slot[].words = words^
+        return slot[].generation * _INDEX_SPAN + index + 1
+    finally:
+        shared_slot_unlock(lock)
+
+
+def _lookup(handle: Int) raises -> Int:
+    """The slot address of a live handle; a stale or foreign handle is refused, never read."""
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var index = handle % _INDEX_SPAN - 1
+        if handle <= 0 or index < 0 or index >= store[].count:
+            raise Error("NotFittedError: this member state was released or never created")
+        var address = _slot_address(index)
+        var slot = _SlotP(unsafe_from_address=address)
+        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
+            raise Error("NotFittedError: this member state was released or never created")
+        return address
+    finally:
+        shared_slot_unlock(lock)
+
+
+def _free(handle: Int, call: _CallP) raises:
+    """FREE: the model states returned through the state's route (outside the store's lock), then the slot released
+    under the lock."""
+    var slot = _SlotP(unsafe_from_address=_lookup(handle))
+    autoarima_free_models(call[].route, autoarima_arima_member(), slot[].handles)
+    slot[].handles = List[Int]()
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var index = handle % _INDEX_SPAN - 1
+        if slot[].live and slot[].generation == handle // _INDEX_SPAN:
+            slot[].live = False
+            slot[].words = List[Float64]()
+            _drop(slot)
+            store[].free.append(index)
+    finally:
+        shared_slot_unlock(lock)
+
+
+# ---------------------------------------------------------------- readings
+
+
+def _options(call: _CallP) -> Int:
+    """The number of this call's option words (MEMBER_FIT_OPTIONS), 0 when it carries none."""
+    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or not call[].params:
+        return 0
+    return call[].param_count
+
+
+@always_inline
+def _option(call: _CallP, k: Int) -> Float64:
+    return _F64P(unsafe_from_address=call[].params)[k]
+
+
+def _option_int(call: _CallP, k: Int, default: Int) -> Int:
+    """Option word k as Python's int (the schema truncated it), or `default` when the call carries no options."""
+    if _options(call) <= k:
+        return default
+    return Int(_option(call, k))
+
+
+def _query(call: _CallP) -> Int:
+    if (call[].flags & MEMBER_FAMILY_QUERY) == 0:
+        return 0
+    return call[].block
+
+
+def _no_attribute(name: String) -> String:
+    return "AttributeError: '" + String(_A) + "' object has no attribute '" + name + "'"
+
+
+def _endog(call: _CallP) raises:
+    """The constructor's endog as the core lends it (series x observations), refused in the constructor's words
+    when it is not there (bindings/autoarima_lifecycle_pyapi_door.mojo:127-128)."""
+    if not call[].y.dense_host(MEMBER_F32) or call[].y.rows * call[].y.cols == 0:
+        raise Error("ValueError: AutoARIMA: endog must be (batch_size, n_obs)")
+
+
+def _no_x(call: _CallP, method: String) raises:
+    if call[].x.rows > 0:
+        raise Error("TypeError: AutoARIMA." + method + "() reads the constructor's endog and takes no X")
+    if call[].row_index.rows > 0 or call[].column_index.rows > 0 or call[].weights.rows > 0:
+        raise Error("TypeError: AutoARIMA." + method + "() takes no row or column index and no sample weights")
+
+
+def _order_option(call: _CallP, which: Int, mut tail: Int) raises -> List[Float64]:
+    """Order option `which` (0 D, 1 d, 2 p, 3 q, 4 P, 5 Q) as its raw values: the default list when the call carries
+    no options, one value (form 1), or its count of tail values (form 2), the tail cursor advanced."""
+    var count = _options(call)
+    if count == 0:
+        return autoarima_default_options(which)
+    var at = _OPT_ORDERS + 3 * which
+    var form = Int(_option(call, at))
+    if form == _FORM_VALUE:
+        var one: List[Float64] = [_option(call, at + 1)]
+        return one^
+    if form != _FORM_LIST:
+        return autoarima_default_options(which)
+    var n = Int(_option(call, at + 2))
+    if n < 0 or tail + n > count:
+        raise Error("RuntimeError: mojolearn core: AutoARIMA.search's option words are shorter than their lists")
+    var values = List[Float64](length=n, fill=0.0)
+    for i in range(n):  # small-loop(one order option list: a handful of values)
+        values[i] = _option(call, tail + i)
+    tail += n
+    return values^
+
+
+# ---------------------------------------------------------------- search (PARTIAL_FIT)
+
+
+def _search(slot: _SlotP, call: _CallP) raises:
+    """`search(...)`: the options (module note), then the body's search over the lent endog; committed whole only
+    after it returns (a refused search keeps the previous search and fit, as the door's commit at its end), which
+    drops the previous fit's models (the door's `_fitted` = [None, ...])."""
+    _no_x(call, "search")
+    if call[].fit_output != 0:
+        member_unsupported(_A, call[].fit_output)
+    var count = _options(call)
+    if count > 0 and count < _OPT_WORDS:
+        raise Error("RuntimeError: mojolearn core: AutoARIMA.search takes " + String(_OPT_WORDS)
+            + " option words, got " + String(count))
+    var ic = _option_int(call, _OPT_IC, 1)
+    var maxiter = _option_int(call, _OPT_MAXITER, AUTOARIMA_SEARCH_MAXITER)
+    var s_given = count > 0 and _option(call, _OPT_S_GIVEN) != 0.0
+    var s = _option_int(call, _OPT_S, 0)
+    var tail = _OPT_WORDS
+    var raw_seasonal_d = _order_option(call, 0, tail)
+    var raw_d = _order_option(call, 1, tail)
+    var raw_p = _order_option(call, 2, tail)
+    var raw_q = _order_option(call, 3, tail)
+    var raw_seasonal_p = _order_option(call, 4, tail)
+    var raw_seasonal_q = _order_option(call, 5, tail)
+    var auto_k = True
+    var raw_k = List[Float64]()
+    if count > 0:
+        var at = _OPT_ORDERS + 3 * 6
+        var form = Int(_option(call, at))
+        if form == _FORM_VALUE:
+            auto_k = False
+            raw_k.append(_option(call, at + 1))
+        elif form == _FORM_LIST:
+            auto_k = False
+            var n = Int(_option(call, at + 2))
+            if n < 0 or tail + n > count:
+                raise Error("RuntimeError: mojolearn core: AutoARIMA.search's option words are shorter than their lists")
+            for i in range(n):  # small-loop(the intercept options: at most a handful)
+                raw_k.append(_option(call, tail + i))
+    var opts = autoarima_options(ic, maxiter, s_given, s, raw_seasonal_d, raw_d, raw_p, raw_q, raw_seasonal_p,
+                                 raw_seasonal_q, auto_k, raw_k)
+    _endog(call)  # after the option rules, where the door reads endog (autoarima_search_pyapi_door.mojo:177-180)
+    var found =autoarima_search_run(call[].route, autoarima_arima_member(), call[].y.data, call[].y.rows,
+                                     call[].y.cols, opts)
+    # commit: the previous fit's models go, the new search is the state's
+    autoarima_free_models(call[].route, autoarima_arima_member(), slot[].handles)
+    slot[].handles = List[Int]()
+    var groups = len(found.groups)
+    var models = List[Int64](length=groups * AUTOARIMA_ORDER_WIDTH, fill=Int64(0))
+    for g in range(groups):  # driver-loop: over the chosen models (their order rows)
+        for c in range(AUTOARIMA_ORDER_WIDTH):  # small-loop(the eight columns of one order)
+            models[g * AUTOARIMA_ORDER_WIDTH + c] = Int64(found.groups[g].order[c])
+    slot[].scalars = [Float64(AUTOARIMA_KIND), Float64(found.batch), Float64(found.n_obs), Float64(groups), 1.0, 0.0,
+                      Float64(found.maxiter)]
+    slot[].models = models^
+    slot[].search = found^
+    slot[].searched = True
+    slot[].fitted = False
+
+
+# ---------------------------------------------------------------- fit (FIT)
+
+
+def _fit(slot: _SlotP, call: _CallP) raises:
+    """`fit(h, maxiter, method, truncate)`: search first (the door's words); every chosen model made by the body
+    (staged: a refused fit keeps the previous models)."""
+    _no_x(call, "fit")
+    if call[].fit_output != 0:
+        member_unsupported(_A, call[].fit_output)
+    if not slot[].searched or len(slot[].search.groups) == 0:
+        raise Error("RuntimeError: AutoARIMA: call search() before fit()")
+    var maxiter = _option_int(call, 0, AUTOARIMA_FIT_MAXITER)
+    _endog(call)
+    if call[].y.rows != slot[].search.batch or call[].y.cols != slot[].search.n_obs:
+        raise Error("ValueError: AutoARIMA stored dimensions disagree with endog")
+    var handles = autoarima_fit_run(call[].route, autoarima_arima_member(), call[].y.data, slot[].search, maxiter)
+    autoarima_free_models(call[].route, autoarima_arima_member(), slot[].handles)
+    slot[].handles = handles^
+    slot[].fitted = True
+    slot[].ever_fitted = True
+    slot[].scalars[5] = 1.0
+
+
+# ---------------------------------------------------------------- predict / forecast (PREDICT)
+
+
+def _dst(call: _CallP, rows: Int, cols: Int) raises -> Int:
+    """The output buffer of rows x cols float32 (a vector of rows * cols values in either orientation when one side
+    is 1), refused in words otherwise; its address."""
+    ref d = call[].dst
+    var host = d.home == MEMBER_HOME_HOST and d.dtype == MEMBER_F32 and d.offset == 0
+    var dense = d.stride == d.cols or d.rows <= 1
+    var exact = d.rows == rows and d.cols == cols
+    var vector = (rows == 1 or cols == 1) and (d.rows == 1 or d.cols == 1) and d.rows * d.cols == rows * cols
+    if not host or not dense or not (exact or vector) or (rows * cols > 0 and d.data == 0):
+        raise Error("ValueError: AutoARIMA writes " + String(rows) + " x " + String(cols)
+            + " float32 values (series x steps); the output buffer is " + String(d.rows) + " x " + String(d.cols))
+    return d.data
+
+
+def _predict(slot: _SlotP, call: _CallP) raises:
+    """`predict(start, end)` and `forecast(nsteps)` (module note THE C FORMS, the door's order of refusals)."""
+    if call[].x.rows > 0:
+        raise Error("TypeError: AutoARIMA's predict and forecast take no X")
+    var query = _query(call)
+    var forecast = query == AUTOARIMA_QUERY_FORECAST
+    if query != 0 and not forecast:
+        member_unsupported(_A, call[].flags)
+    if not forecast and not slot[].ever_fitted:
+        # the public door's guard before the arguments (bindings/tsa_public_native_door.mojo:361-363)
+        raise Error("NotFittedError: This AutoARIMA instance is not fitted yet. Call 'fit' with appropriate "
+            + "arguments before using predict.")
+    if forecast and _options(call) == 0:
+        raise Error("TypeError: AutoARIMA.forecast() missing 1 required positional argument: 'nsteps'")
+    var observations = slot[].search.n_obs
+    var start: Int
+    var end: Int
+    if forecast:
+        start = observations
+        end = observations + _option_int(call, 0, 0)
+    else:
+        start = _option_int(call, 0, 0)
+        end = _option_int(call, 1, observations) if _options(call) > 2 and _option(call, 2) != 0.0 else observations
+    var steps = end - start
+    if steps < 1:
+        raise Error("ValueError: AutoARIMA needs start < end and forecast steps >= 1")
+    if not slot[].fitted or len(slot[].handles) != len(slot[].search.groups):
+        raise Error("RuntimeError: AutoARIMA: call fit() first")
+    var dst = _dst(call, slot[].search.batch, steps)
+    autoarima_predict_run(call[].route, autoarima_arima_member(), slot[].search, slot[].handles, dst, start, steps,
+                          not forecast)
+
+
+# ---------------------------------------------------------------- export
+
+
+def _attribute_name(block: Int) -> String:
+    if block == _BLOCK_D:
+        return "d_"
+    if block == _BLOCK_ORDER:
+        return "order_"
+    if block == _BLOCK_IC:
+        return "ic_"
+    if block == _BLOCK_MODELS:
+        return "models"
+    return ""
+
+
+def _export(slot: _SlotP, call: _CallP) raises:
+    """A view of one block, valid until this state's next search or free (module note FITTED BLOCKS). The state never
+    borrows a caller's buffer (the model states own their series), so MEMBER_EXPORT_OWN has nothing to copy."""
+    if (call[].flags & MEMBER_EXPORT_OWN) != 0 and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        return
+    var block = call[].block
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+        if block < 0 or block > 4:
+            raise Error("member ABI: an AutoARIMA member has five blocks by index (scalars, d_, order_, ic_, models)")
+        block = MEMBER_BLOCK_SCALARS if block == 0 else MEMBER_BLOCK_FAMILY + block
+    if block == _BLOCK_MODELS:
+        # Python's `models` exists from construction (an empty list)
+        call[].dst = MemberMatrix(Int(slot[].models.unsafe_ptr()), len(slot[].models) // AUTOARIMA_ORDER_WIDTH,
+                                  AUTOARIMA_ORDER_WIDTH, MEMBER_I64)
+    elif not slot[].searched:
+        if block == MEMBER_BLOCK_SCALARS or (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+            raise Error("NotFittedError: this AutoARIMA member is not fitted yet")
+        var name = _attribute_name(block)
+        if name.byte_length() == 0:
+            raise Error("member ABI: an AutoARIMA member has no block " + String(block))
+        raise Error(_no_attribute(name))
+    elif block == MEMBER_BLOCK_SCALARS:
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
+    elif block == _BLOCK_D:
+        call[].dst = MemberMatrix(Int(slot[].search.d.unsafe_ptr()), slot[].search.batch, 1, MEMBER_I64)
+    elif block == _BLOCK_ORDER:
+        call[].dst = MemberMatrix(Int(slot[].search.order.unsafe_ptr()), slot[].search.batch, AUTOARIMA_ORDER_WIDTH,
+                                  MEMBER_I64)
+    elif block == _BLOCK_IC:
+        call[].dst = MemberMatrix(Int(slot[].search.ic.unsafe_ptr()), slot[].search.batch, 1, MEMBER_F64)
+    else:
+        raise Error("member ABI: an AutoARIMA member has no block " + String(block))
+    call[].block = block
+    call[].out_cols = 5
+
+
+def _outputs(call: _CallP, batch: Int) raises:
+    """OUTPUTS: PREDICT writes float32, one row per series; the columns are the method's keywords' (end - start,
+    nsteps): the caller sizes dst from them."""
+    if call[].flags != MEMBER_OP_PREDICT:
+        member_unsupported(_A, call[].flags)
+    call[].classes = 0
+    call[].out_cols = batch if batch > 0 else max(1, call[].y.rows)
+    call[].out_dtype = MEMBER_F32
+
+
+def _capabilities() -> Int:
+    # no MEMBER_CAN_IMPORT: a state is not rebuilt from blocks here (save / load is lane S1's, C_LIBRARY_PASS3_SPEC.md
+    # 6); no MEMBER_BORROWS_FIT: nothing the caller lends is kept (the model states own their copies)
+    return (MEMBER_CAN_FIT | MEMBER_CAN_PARTIAL_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_MULTI_OUTPUT
+        | MEMBER_CAN_FORECAST)
+
+
+def _new(call: _CallP) raises:
+    if not call[].params or call[].param_count != 1:
+        raise Error("member ABI: an AutoARIMA member takes one parameter (its kind word)")
+    var w = _F64P(unsafe_from_address=call[].params)
+    if w[0] != Float64(AUTOARIMA_KIND):
+        raise Error("member ABI: unknown AutoARIMA member kind")
+    var words: List[Float64] = [w[0]]
+    call[].state = _mint(words^)
+
+
+def _autoarima_member(operation: Int, address: Int) raises -> Int:
+    var call = _CallP(unsafe_from_address=address)
+    if operation == MEMBER_OP_CAPABILITIES:
+        # MEMBER_GIL_DOOR (THE GIL RULE, as the FORECAST_X member): one operation at a time on the calling thread
+        return _capabilities() | MEMBER_GIL_DOOR
+    if operation == MEMBER_OP_NEW:
+        _new(call)
+        return 0
+    if operation == MEMBER_OP_OUTPUTS and call[].state == 0:
+        _outputs(call, 0)
+        return 0
+    if operation == MEMBER_OP_FREE:
+        _free(call[].state, call)
+        call[].state = 0
+        return 0
+    var slot = _SlotP(unsafe_from_address=_lookup(call[].state))
+    if operation == MEMBER_OP_PARTIAL_FIT:
+        _search(slot, call)
+    elif operation == MEMBER_OP_FIT:
+        _fit(slot, call)
+    elif operation == MEMBER_OP_PREDICT:
+        _predict(slot, call)
+    elif operation == MEMBER_OP_OUTPUTS:
+        _outputs(call, slot[].search.batch if slot[].searched else 0)
+    elif operation == MEMBER_OP_EXPORT:
+        _export(slot, call)
+    elif operation == MEMBER_OP_IMPORT:
+        raise Error("NotImplementedError: mojolearn core C API: an AutoARIMA state is not imported from blocks yet "
+            + "(owed: lane S1's save / load of the FORECAST_X family, C_LIBRARY_PASS3_SPEC.md 6)")
+    else:
+        member_unsupported(_A, operation)
+    return 0
+
+
+def autoarima_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+    result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """The member entry of AutoARIMA (schema `MEMBER_ABI`; FORECAST_X kind 7)."""
+    try:
+        var word = _autoarima_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        if result:
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
+        return 0
+    except error:
+        native_descriptor_report(error, context, sink)
+        return 1
