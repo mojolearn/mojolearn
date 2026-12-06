@@ -1123,8 +1123,13 @@ def meta_plan_release(handle: Int):
     entry goes, with every entry it owns (lane p3-e0: the nested META clones a C admission minted, `owned`; none
     for a Python admission's entry, whose nested entries its own capsules release). A state made from it copied
     what it reads. Never raises."""
-    var pending: List[Int] = [handle]
-    while len(pending) > 0:  # driver-loop: over the entry and the entries it owns (the nesting depth)
+    # The entry first: an entry that owns nothing (every Python admission's) allocates nothing here.
+    var pending = List[Int]()
+    try:
+        pending = _plan_release(handle)
+    except:
+        return
+    while len(pending) > 0:  # driver-loop: over the entries it owns, and theirs (the nesting depth)
         var current = pending.pop()
         try:
             var owned = _plan_release(current)
