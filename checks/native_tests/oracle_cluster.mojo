@@ -66,8 +66,14 @@ from core.agglo_native_api import (
 from hierarchy.solver_descriptor_host import hierarchy_solver_host_v1
 from hierarchy.cluster_descriptor_host import hierarchy_cluster_host_v1
 from core.spectral_native_api import (
-    SpectralDriver, SpectralInput, SpectralStateView, SpectralFitOptions, SpectralFitRequest, SPECTRAL_RBF,
+    SpectralDriver, SpectralInput, SpectralStateView, SpectralFitOptions, SpectralFitRequest, SPECTRAL_GRAPH,
 )
+from core.spectral_affinity_plan import SpectralRBFRequest, spectral_rbf_affinity
+from core.spectral_preparation_api import (
+    SpectralPreparationDriver, SpectralCOOCountRequest, SpectralCOOFillRequest, spectral_preparation_native_v1,
+)
+from core.spectral_preparation_host import SpectralPreparationHost
+from x_decomp.descriptor_host import x_decomp_host_v1
 from spectral.spectral_native_host import SpectralHostKernels
 from spectral.spectral_native_provider import spectral_native_v1
 from x_neighbors.graph_host import op_louvain
@@ -350,6 +356,10 @@ def _hdbscan(c: OracleCase) raises -> List[List[Float64]]:
     var request = HdbscanFitRequest(_span(x), VariantsSpan(Int(labels.unsafe_ptr()), rows),
         VariantsSpan(Int(core.unsafe_ptr()), rows), VariantsSpan(Int(probabilities.unsafe_ptr()), rows), options^)
     var plan = HdbscanFitPlan(False)
+    # The host image's snapshot of X, as the member does before the fit (hdbscan/hdbscan_member.mojo `_fit_plan`:
+    # `capture_host_source` on a host image); without it the host fit refuses "host source snapshot is not
+    # prepared" (oracle-1, 2026-12-05).
+    plan.capture_host_source(request)
     _ = HdbscanFitDriver(hdbscan_fit_host_v1).fit(request, plan)
     _ = len(x) + len(core)
     var out = List[List[Float64]]()
@@ -394,12 +404,29 @@ def _spectral(c: OracleCase) raises -> List[List[Float64]]:
     var x = c.ins[0].words.copy()
     var labels = List[Int32](length=rows, fill=Int32(-9))
     var embedding = List[Float32](length=rows * k, fill=0)
+    # The host image's affinity='rbf' route, as the member takes it (spectral/spectral_member.mojo `_fit`, not
+    # fused: the host fit entry has no SPECTRAL_CAP_AFFINITY and refuses SPECTRAL_RBF, "generated-affinity fit is
+    # unavailable in the host image" (oracle-1, 2026-12-05)): the x_decomp host cells build exp(-gamma |x_i - x_j|^2)
+    # (`_rbf_affinity`), the preparation entry turns it into COO triples (`_coo`: exact zeros dropped), and the host
+    # fit entry runs SPECTRAL_GRAPH over them.
+    var affinity = List[Float32](length=rows * rows, fill=0)
+    spectral_rbf_affinity(x_decomp_host_v1, SpectralRBFRequest(Int(x.unsafe_ptr()), Int(affinity.unsafe_ptr()), rows,
+        cols, c.real("GAMMA", 1.0), False))
+    var prep = SpectralPreparationDriver(spectral_preparation_native_v1[SpectralPreparationHost])
+    var nnz = prep.count(SpectralCOOCountRequest(Int(affinity.unsafe_ptr()), rows * rows, False))
+    var graph_rows = List[Int32](length=max(nnz, 1), fill=0)
+    var graph_columns = List[Int32](length=max(nnz, 1), fill=0)
+    var graph_values = List[Float32](length=max(nnz, 1), fill=0)
+    var wrote = prep.fill(SpectralCOOFillRequest(Int(affinity.unsafe_ptr()), Int(graph_rows.unsafe_ptr()),
+        Int(graph_columns.unsafe_ptr()), Int(graph_values.unsafe_ptr()), rows, rows, nnz, False))
+    require(wrote == nnz, c.label() + ": the COO fill wrote " + String(wrote) + " of " + String(nnz) + " entries")
     # n_components = n_clusters, n_init 10, n_neighbors 10, eigen_tol 1e-5, seed 0, no prediction state
-    var request = SpectralFitRequest(SpectralInput(Int(x.unsafe_ptr()), 0, 0, 0, SPECTRAL_RBF, rows, cols, 0, 0, 0,
-        c.real("GAMMA", 1.0)), Int(labels.unsafe_ptr()), Int(embedding.unsafe_ptr()), SpectralStateView(0, 0, 0, 0),
-        SpectralFitOptions(k, k, 10, 10, 1e-5, 0, False))
+    var request = SpectralFitRequest(SpectralInput(0, Int(graph_rows.unsafe_ptr()), Int(graph_columns.unsafe_ptr()),
+        Int(graph_values.unsafe_ptr()), SPECTRAL_GRAPH, rows, 0, nnz), Int(labels.unsafe_ptr()),
+        Int(embedding.unsafe_ptr()), SpectralStateView(0, 0, 0, 0), SpectralFitOptions(k, k, 10, 10, 1e-5, 0, False))
     var columns = SpectralDriver(spectral_native_v1[SpectralHostKernels]).fit(request)
-    _ = len(x) + len(embedding)
+    _ = len(x) + len(embedding) + len(affinity)
+    _ = len(graph_rows) + len(graph_columns) + len(graph_values)  # read through the addresses above
     require(columns == k, c.label() + ": " + String(columns) + " embedding columns")
     var out = List[List[Float64]]()
     out.append(_labels(labels, rows, True))
