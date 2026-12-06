@@ -19,8 +19,9 @@ Copyright: Andrew Hendel. The repository's NOTICE file (top level of the
     r/README.md.
 Depends: R (>= 4.0.0)
 Imports: stats
-Suggests: testthat (>= 3.1.7), bit64, SingleCellExperiment,
-    SummarizedExperiment, Matrix
+Suggests: testthat (>= 3.1.7), bit64, tibble, dplyr, generics, parsnip (>= 1.0.0),
+    workflows, recipes, data.table, SingleCellExperiment, SummarizedExperiment,
+    Matrix
 Config/testthat/edition: 3
 SystemRequirements: libmojolearn_core and its header mojolearn_core.h (built
     from the mojolearn repository's capi/ directory); set MOJOLEARN_CAPI_DIR,

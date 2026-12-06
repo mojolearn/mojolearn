@@ -56,7 +56,10 @@ RUNTIME_EXPORTS = ["fit", "fit_predict", "fit_transform", "predict_proba", "inve
                    "fitted_digest", "mojolearn_column",
                    # lane R-SCE (shared need A): the Bioconductor glue, R/single_cell.R (hand-written; its man pages
                    # man/sce_*.Rd are hand-written too, not in RUNTIME_DOCS)
-                   "sce_normalize", "sce_variable_genes", "sce_reduce", "sce_cluster"]
+                   "sce_normalize", "sce_variable_genes", "sce_reduce", "sce_cluster",
+                   # lane AUDIT-RFRAMES: the tidymodels engine's fit function, which parsnip calls by name
+                   # (mojolearn::mojolearn_parsnip_fit; R/tidymodels.R)
+                   "mojolearn_parsnip_fit"]
 S3 = [("fit", "mojolearn_model"), ("fit_predict", "mojolearn_model"), ("fit_transform", "mojolearn_model"),
       ("predict", "mojolearn_model"), ("transform", "mojolearn_model"), ("inverse_transform", "mojolearn_model"),
       ("predict_proba", "mojolearn_model"), ("score", "mojolearn_model"), ("print", "mojolearn_model"),
@@ -696,6 +699,17 @@ RUNTIME_DOCS = [
      [("mojolearn_column", None, "")], [],
      "a list: device (\"cpu\" or \"gpu\"), vendor (\"cpu\", \"metal\", \"cuda\" or \"hip\") and numeric_mode "
      "(\"identical\" or \"fast\")."),
+    ("mojolearn_parsnip_fit", "The fit function of the tidymodels engine \"mojolearn\"",
+     "parsnip calls this function when it fits a model specification with set_engine(\"mojolearn\"); you do not "
+     "call it yourself. It makes the Mojolearn estimator for the parsnip model and mode, with parsnip's main "
+     "arguments translated to the estimator's parameters and the set_engine() arguments passed on by name, and "
+     "fits it on x and y.",
+     [("mojolearn_parsnip_fit", None, "x, y, parsnip_model, parsnip_mode, ...")],
+     [("x", "the predictors, a data frame of numeric columns."), ("y", "the outcome: a factor for classification, "
+      "a numeric vector for regression."), ("parsnip_model", "the parsnip model's name, for example "
+      "\"rand_forest\"."), ("parsnip_mode", "\"classification\" or \"regression\"."),
+      ("...", "parsnip's main arguments by parsnip's names, and the set_engine() arguments by the estimator's.")],
+     "the fitted Mojolearn model."),
     ("mojolearn_model", "Methods of a mojolearn model",
      "predict() (a transformer's predict is its transform), transform(), coef() (as stats::coef of lm) and "
      "print() of any model.",
