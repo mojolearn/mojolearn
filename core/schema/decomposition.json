@@ -1,0 +1,229 @@
+{
+  "family": "DECOMPOSITION",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "bindings/mojolearn/decomposition.py PCA.__init__ (n_components=None, *, copy=True, whiten=False, svd_solver='auto', tol=0.0, iterated_power='auto', n_oversamples=10, power_iteration_normalizer='auto', random_state=None, numeric_mode=None) and TruncatedSVD.__init__ (n_components=2, *, algorithm='covariance_eigh', n_iter=5, n_oversamples=10, power_iteration_normalizer='auto', random_state=None, tol=0.0, numeric_mode=None), each with `device=None` appended keyword-only by bindings/mojolearn/_native_full_reset_params.py:298 `_install` (both are in its _EVENTS); PCA: bindings/member_decomposition_boundary_door.mojo:950 `pca_public_fit` (bindings/pca_fit_model_pyapi_pack.mojo:18 `pca_fit_fields`: numeric_mode's type; bindings/pca_descriptor_boundary_door.mojo:34-37 its spelling; bindings/pca_fit_model_pyapi_unpack.mojo:17 `pca_fit_preflight`: svd_solver, tol, whiten; then X, the shape (core/pca_fit_run.mojo `pca_check_shape`), n_components (`pca_keep_plan`), and with svd_solver='randomized' only: power_iteration_normalizer, random_state, n_oversamples (`pca_check_oversamples`), iterated_power); TruncatedSVD: :1384 `tsvd_public_fit` (tol, algorithm, the route: numeric_mode, then X, the shape, n_components (x_decomp/tsvd_run.mojo `tsvd_component_count`), and with algorithm='randomized' only :1278 `_tsvd_random_words`: power_iteration_normalizer, n_iter, n_oversamples, random_state); integers and floats read by Python's int() / float() (bindings/pca_fit_scalar_pyapi_pack.mojo:45 `_pca_builtin_number`, bindings/tsvd_route_unpack.mojo:96 `_int`); core/decomposition_member.mojo (NEW words [0] kind, [1] n_components (-1 None), [2] PCA keep mode, [3] PCA fraction / TruncatedSVD n_iter-given flag, [4] solver, [5] whiten, [6] n_oversamples, [7] power iterations (-1 'auto'), [8] seed & 0xFFFFFFFF; its fit repeats the shape and n_components refusals on every path)",
+  "estimators": [
+    {
+      "name": "PCA",
+      "kind": 0,
+      "role": "transformer",
+      "python": "bindings/mojolearn/decomposition.py",
+      "doc": "Principal component analysis.",
+      "signature": ["n_components", "*", "copy", "whiten", "svd_solver", "tol", "iterated_power", "n_oversamples", "power_iteration_normalizer", "random_state", "numeric_mode", "device"],
+      "words": 9,
+      "fixed": {"0": 0.0},
+      "params": [
+        {
+          "name": "numeric_mode", "type": "mode", "default": null,
+          "kind_texts": ["TypeError: numeric_mode must be identical, fast or None", "TypeError: numeric_mode must be identical, fast or None", "TypeError: numeric_mode must be identical, fast or None", "", ""],
+          "enum_text": "numeric_mode must be identical, fast or None",
+          "stage": "fit", "value": "str|None",
+          "doc": "Numeric mode for this estimator; None uses the package default."
+        },
+        {
+          "name": "svd_solver", "type": "enum", "default": "auto", "pack": {"word": 4},
+          "spellings": {"auto": 0, "covariance_eigh": 0, "jacobi": 0, "full": 1, "randomized": 2},
+          "enum_text": "NotImplementedError: mojolearn PCA: svd_solver={repr} is not implemented; this class runs ('auto', 'covariance_eigh', 'jacobi', 'full', 'randomized'). 'arpack' is scikit-learn's implicitly restarted Lanczos, a third algorithm; accepting the name and running an exact arm would be a silent substitution, which is why this raises (decomposition/NOT_IMPLEMENTED.tsv)",
+          "kind_texts": [
+            "NotImplementedError: mojolearn PCA: svd_solver={repr} is not implemented; this class runs ('auto', 'covariance_eigh', 'jacobi', 'full', 'randomized'). 'arpack' is scikit-learn's implicitly restarted Lanczos, a third algorithm; accepting the name and running an exact arm would be a silent substitution, which is why this raises (decomposition/NOT_IMPLEMENTED.tsv)",
+            "NotImplementedError: mojolearn PCA: svd_solver={repr} is not implemented; this class runs ('auto', 'covariance_eigh', 'jacobi', 'full', 'randomized'). 'arpack' is scikit-learn's implicitly restarted Lanczos, a third algorithm; accepting the name and running an exact arm would be a silent substitution, which is why this raises (decomposition/NOT_IMPLEMENTED.tsv)",
+            "NotImplementedError: mojolearn PCA: svd_solver={repr} is not implemented; this class runs ('auto', 'covariance_eigh', 'jacobi', 'full', 'randomized'). 'arpack' is scikit-learn's implicitly restarted Lanczos, a third algorithm; accepting the name and running an exact arm would be a silent substitution, which is why this raises (decomposition/NOT_IMPLEMENTED.tsv)",
+            "",
+            "NotImplementedError: mojolearn PCA: svd_solver={repr} is not implemented; this class runs ('auto', 'covariance_eigh', 'jacobi', 'full', 'randomized'). 'arpack' is scikit-learn's implicitly restarted Lanczos, a third algorithm; accepting the name and running an exact arm would be a silent substitution, which is why this raises (decomposition/NOT_IMPLEMENTED.tsv)"
+          ],
+          "stage": "fit", "value": "str",
+          "doc": "'auto', 'covariance_eigh' and 'jacobi' run the covariance eigendecomposition; 'full' a QR-based SVD; 'randomized' the randomized SVD."
+        },
+        {
+          "name": "tol", "type": "number", "default": 0.0,
+          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "min": {"value": 0.0, "inclusive": true, "text": "NotImplementedError: mojolearn PCA: tol is ARPACK's convergence tolerance and svd_solver='arpack' is not implemented; leave tol=0.0"},
+          "max": {"value": 0.0, "inclusive": true, "text": "NotImplementedError: mojolearn PCA: tol is ARPACK's convergence tolerance and svd_solver='arpack' is not implemented; leave tol=0.0"},
+          "nan_refused": true,
+          "stage": "fit", "value": "float",
+          "doc": "Only 0.0 is accepted (it is ARPACK's tolerance)."
+        },
+        {
+          "name": "whiten", "type": "truthy", "default": false, "pack": {"word": 5},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "Scale the projected columns to unit sample variance."
+        },
+        {
+          "name": "n_components", "type": "pca_n_components", "default": null, "pack": {"word": 1},
+          "keep_word": 2, "fraction_word": 3,
+          "fraction_text": "mojolearn PCA: a float n_components must be in (0, 1)",
+          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
+          "stage": "fit_data", "value": "int|float|str|None",
+          "doc": "Number of components to keep: an int in [1, n_features], None for min(n_samples, n_features), a float in (0, 1) for an explained-variance fraction, or 'mle'."
+        },
+        {
+          "name": "power_iteration_normalizer", "type": "enum", "default": "auto",
+          "when": {"param": "svd_solver", "spellings": ["randomized"]},
+          "spellings": {"auto": 0, "QR": 1, "LU": 2, "none": 3},
+          "enum_text": "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'",
+          "kind_texts": ["power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'"],
+          "stage": "fit_data", "value": "str",
+          "doc": "Normalizer between power iterations for 'randomized'."
+        },
+        {
+          "name": "random_state", "type": "number", "default": null, "none": 0, "pack": {"word_mask32": 8},
+          "when": {"param": "svd_solver", "spellings": ["randomized"]},
+          "kind_texts": ["", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", ""],
+          "stage": "fit_data", "value": "int|None",
+          "doc": "Seed for 'randomized'; None means seed 0."
+        },
+        {
+          "name": "n_oversamples", "type": "number", "truncate": true, "default": 10, "pack": {"word": 6},
+          "when": {"param": "svd_solver", "spellings": ["randomized"]},
+          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "min": {"value": 0, "inclusive": true, "text": "n_oversamples must be nonnegative"},
+          "stage": "fit_data", "value": "int",
+          "doc": "Extra random vectors for 'randomized'."
+        },
+        {
+          "name": "iterated_power", "type": "enum", "default": "auto", "pack": {"word": 7},
+          "when": {"param": "svd_solver", "spellings": ["randomized"]},
+          "spellings": {"auto": -1},
+          "enum_text": "ValueError: invalid literal for int() with base 10: {repr}",
+          "kind_texts": ["", "", "", "", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "stage": "fit_data", "value": "int|str",
+          "doc": "Power iterations for 'randomized'; 'auto' uses 7 when n_components < 0.1 * min(n_samples, n_features), else 4."
+        },
+        {
+          "name": "copy", "type": "ignored", "default": true,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "Accepted for compatibility; the input is never modified."
+        },
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct", "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"}
+      ],
+      "attributes": [
+        {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "Principal axes, sorted by decreasing explained variance."},
+        {"name": "mean_", "family_block": 1, "shape": "[d]", "dtype": "F32", "doc": "Per-feature mean of the training data."},
+        {"name": "explained_variance_", "family_block": 2, "shape": "[c]", "dtype": "F32", "doc": "Variance explained by each component."},
+        {"name": "explained_variance_ratio_", "family_block": 3, "shape": "[c]", "dtype": "F32", "doc": "Fraction of total variance explained by each component."},
+        {"name": "singular_values_", "family_block": 4, "shape": "[c]", "dtype": "F32", "doc": "Singular values of the centered data for each component."},
+        {"name": "noise_variance_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Mean of the discarded eigenvalues of the covariance."},
+        {"name": "n_components_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Number of components kept."},
+        {"name": "n_samples_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "Number of training rows."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
+      ]
+    },
+    {
+      "name": "TruncatedSVD",
+      "kind": 1,
+      "role": "transformer",
+      "python": "bindings/mojolearn/decomposition.py",
+      "doc": "Dimensionality reduction by truncated singular value decomposition.",
+      "signature": ["n_components", "*", "algorithm", "n_iter", "n_oversamples", "power_iteration_normalizer", "random_state", "tol", "numeric_mode", "device"],
+      "words": 9,
+      "fixed": {"0": 1.0, "2": 0.0, "5": 0.0},
+      "params": [
+        {
+          "name": "tol", "type": "number", "default": 0.0,
+          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "min": {"value": 0.0, "inclusive": true, "text": "NotImplementedError: mojolearn TruncatedSVD: tol is ARPACK's convergence tolerance and algorithm='arpack' is not implemented; leave tol=0.0"},
+          "max": {"value": 0.0, "inclusive": true, "text": "NotImplementedError: mojolearn TruncatedSVD: tol is ARPACK's convergence tolerance and algorithm='arpack' is not implemented; leave tol=0.0"},
+          "nan_refused": true,
+          "stage": "fit", "value": "float",
+          "doc": "Only 0.0 is accepted (it is ARPACK's tolerance)."
+        },
+        {
+          "name": "algorithm", "type": "enum", "default": "covariance_eigh", "pack": {"word": 4},
+          "spellings": {"covariance_eigh": 0, "jacobi": 0, "randomized": 2},
+          "enum_text": "NotImplementedError: mojolearn TruncatedSVD: algorithm={repr} is not implemented; this class runs ('covariance_eigh', 'jacobi', 'randomized'). 'arpack' is scipy's svds (implicitly restarted Lanczos), a different algorithm; accepting the name and running the Gram arm would be a silent substitution, which is why this raises (decomposition/NOT_IMPLEMENTED.tsv)",
+          "kind_texts": [
+            "NotImplementedError: mojolearn TruncatedSVD: algorithm={repr} is not implemented; this class runs ('covariance_eigh', 'jacobi', 'randomized'). 'arpack' is scipy's svds (implicitly restarted Lanczos), a different algorithm; accepting the name and running the Gram arm would be a silent substitution, which is why this raises (decomposition/NOT_IMPLEMENTED.tsv)",
+            "NotImplementedError: mojolearn TruncatedSVD: algorithm={repr} is not implemented; this class runs ('covariance_eigh', 'jacobi', 'randomized'). 'arpack' is scipy's svds (implicitly restarted Lanczos), a different algorithm; accepting the name and running the Gram arm would be a silent substitution, which is why this raises (decomposition/NOT_IMPLEMENTED.tsv)",
+            "NotImplementedError: mojolearn TruncatedSVD: algorithm={repr} is not implemented; this class runs ('covariance_eigh', 'jacobi', 'randomized'). 'arpack' is scipy's svds (implicitly restarted Lanczos), a different algorithm; accepting the name and running the Gram arm would be a silent substitution, which is why this raises (decomposition/NOT_IMPLEMENTED.tsv)",
+            "",
+            "NotImplementedError: mojolearn TruncatedSVD: algorithm={repr} is not implemented; this class runs ('covariance_eigh', 'jacobi', 'randomized'). 'arpack' is scipy's svds (implicitly restarted Lanczos), a different algorithm; accepting the name and running the Gram arm would be a silent substitution, which is why this raises (decomposition/NOT_IMPLEMENTED.tsv)"
+          ],
+          "stage": "fit", "value": "str",
+          "doc": "'covariance_eigh' and 'jacobi' run the exact solver; 'randomized' runs the randomized SVD."
+        },
+        {
+          "name": "numeric_mode", "type": "mode", "default": null,
+          "kind_texts": ["numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "", ""],
+          "enum_text": "numeric_mode must be fast, identical or None",
+          "stage": "fit", "value": "str|None",
+          "doc": "Numeric mode for this estimator; None uses the package default."
+        },
+        {
+          "name": "n_components", "type": "number", "truncate": true, "default": 2, "none": -1, "pack": {"word": 1},
+          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
+          "stage": "fit_data", "value": "int|None",
+          "doc": "Number of components, in [1, n_features]."
+        },
+        {
+          "name": "power_iteration_normalizer", "type": "enum", "default": "auto",
+          "when": {"param": "algorithm", "spellings": ["randomized"]},
+          "spellings": {"auto": 0, "QR": 1, "LU": 2, "none": 3},
+          "enum_text": "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'",
+          "kind_texts": ["power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'"],
+          "stage": "fit_data", "value": "str",
+          "doc": "Normalizer between power iterations for 'randomized'."
+        },
+        {
+          "name": "n_iter", "type": "enum", "default": 5, "pack": {"word": 7}, "given_flag_word": 3,
+          "when": {"param": "algorithm", "spellings": ["randomized"]},
+          "spellings": {"auto": -1},
+          "enum_text": "ValueError: invalid literal for int() with base 10: {repr}",
+          "kind_texts": ["", "", "", "", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "stage": "fit_data", "value": "int|str",
+          "doc": "Power iterations for 'randomized'."
+        },
+        {
+          "name": "n_oversamples", "type": "number", "truncate": true, "default": 10, "pack": {"word": 6},
+          "when": {"param": "algorithm", "spellings": ["randomized"]},
+          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "stage": "fit_data", "value": "int",
+          "doc": "Extra random vectors for 'randomized'."
+        },
+        {
+          "name": "random_state", "type": "number", "default": null, "none": 0, "pack": {"word_mask32": 8},
+          "when": {"param": "algorithm", "spellings": ["randomized"]},
+          "kind_texts": ["", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", ""],
+          "stage": "fit_data", "value": "int|None",
+          "doc": "Seed for 'randomized'."
+        },
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct", "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"}
+      ],
+      "attributes": [
+        {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "Right singular vectors."},
+        {"name": "explained_variance_", "family_block": 2, "shape": "[c]", "dtype": "F32", "doc": "Variance of each transformed column."},
+        {"name": "explained_variance_ratio_", "family_block": 3, "shape": "[c]", "dtype": "F32", "doc": "`explained_variance_` divided by the total variance of `X`."},
+        {"name": "singular_values_", "family_block": 4, "shape": "[c]", "dtype": "F32", "doc": "Singular values."},
+        {"name": "n_components_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Number of components."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
+      ]
+    }
+  ],
+  "stages": "PCA: numeric_mode's type (pca_fit_fields) and spelling (the route), svd_solver, tol, whiten: fit, before X; n_components (its kind read by exact type tests, its int() / float() conversion and its range after the shape checks) and, with svd_solver='randomized' only, power_iteration_normalizer, random_state, n_oversamples, iterated_power: fit_data, after X's shape. TruncatedSVD: tol, algorithm, numeric_mode (the route): fit, before X; n_components and, with algorithm='randomized' only, power_iteration_normalizer, n_iter, n_oversamples, random_state: fit_data. The shape refusals (2 x 2 minimum), the n_components range against X ([1, n_features]; 'mle' needs n_samples >= n_features; 'full' / 'randomized' count limits) are the member's own on every path (core/decomposition_member.mojo:616-764, :853-921). device: construct (the installed keyword)."
+}

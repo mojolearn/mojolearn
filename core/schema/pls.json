@@ -1,0 +1,241 @@
+{
+  "family": "PLS",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "bindings/mojolearn/_decomp_pls.py _PLS.__init__ (n_components=2, *, scale=True, max_iter=500, tol=1e-06, copy=True, numeric_mode=None, device=None; PLSRegression and CCA inherit it), PLSCanonical.__init__ (algorithm='nipals' after scale); bindings/pls_boundary_unpack.mojo:65 `_pls_settings` (fit, before X: the plain-scalar admission `_pls_scalar`, numeric_mode's type, algorithm's type), :244 `pls_public_unpack` (X, then Y: `requires y`, Y finite, sample counts), :285 `pls_algorithm_check` (algorithm's spelling, after X and Y); bindings/member_pls_boundary_door.mojo:669 `pls_member_fit` (pls_algorithm_check, decomp_entries_routed: numeric_mode's spelling, then :116 `_pls_words`: Int(py=n_components), Int(py=max_iter), Bool(py=scale), Float64(py=tol)); x_decomp/pls_member.mojo (NEW words [0] kind, [1] n_components, [2] max_iter, [3] mode B, [4] canonical deflation, [5] svd, [6] scale, [7] tol; :413 `_fit`: sample counts, n >= 2, 1 <= n_components <= bound in the member's words on every path)",
+  "estimators": [
+    {
+      "name": "PLSRegression",
+      "kind": 0,
+      "role": "regressor",
+      "python": "bindings/mojolearn/_decomp_pls.py",
+      "doc": "Partial least squares regression.",
+      "signature": ["n_components", "*", "scale", "max_iter", "tol", "copy", "numeric_mode", "device"],
+      "words": 8,
+      "fixed": {"0": 0.0, "3": 0.0, "4": 0.0, "5": 0.0},
+      "params": [
+        {
+          "name": "numeric_mode", "type": "mode", "default": null,
+          "kind_texts": ["numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "", ""],
+          "enum_text": "numeric_mode must be fast, identical or None",
+          "stage": "fit", "value": "str|None",
+          "doc": "Numeric mode for this estimator; None uses the package default."
+        },
+        {
+          "name": "n_components", "type": "number", "default": 2, "pack": {"word": 1},
+          "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"],
+          "stage": "fit_xy", "value": "int",
+          "doc": "Number of components to keep, between 1 and `n_features`."
+        },
+        {
+          "name": "max_iter", "type": "number", "default": 500, "pack": {"word": 2},
+          "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"],
+          "stage": "fit_xy", "value": "int",
+          "doc": "Maximum NIPALS iterations per component."
+        },
+        {
+          "name": "scale", "type": "truthy", "default": true, "pack": {"word": 6},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy", "value": "bool",
+          "doc": "Scale X and Y to unit variance."
+        },
+        {
+          "name": "tol", "type": "number", "default": 1e-06, "pack": {"word": 7},
+          "kind_texts": ["", "", "", "TypeError: must be real number, not str", "TypeError: must be real number, not NoneType"],
+          "stage": "fit_xy", "value": "float",
+          "doc": "NIPALS convergence tolerance."
+        },
+        {
+          "name": "copy", "type": "ignored", "default": true,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "Accepted for scikit-learn compatibility; inputs are never modified."
+        },
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct", "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"}
+      ],
+      "attributes": [
+        {"name": "coef_", "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "The fitted coefficients, one row per target."},
+        {"name": "intercept_", "block": "INTERCEPT", "shape": "[t]", "dtype": "F32", "doc": "The fitted intercept (the target means), one per target."},
+        {"name": "x_weights_", "family_block": 3, "shape": "[d,c]", "dtype": "F32", "doc": "The X weights of each component."},
+        {"name": "y_weights_", "family_block": 4, "shape": "[t,c]", "dtype": "F32", "doc": "The Y weights of each component."},
+        {"name": "x_loadings_", "family_block": 5, "shape": "[d,c]", "dtype": "F32", "doc": "The X loadings of each component."},
+        {"name": "y_loadings_", "family_block": 6, "shape": "[t,c]", "dtype": "F32", "doc": "The Y loadings of each component."},
+        {"name": "x_rotations_", "family_block": 7, "shape": "[d,c]", "dtype": "F32", "doc": "The projection matrix of X."},
+        {"name": "y_rotations_", "family_block": 8, "shape": "[t,c]", "dtype": "F32", "doc": "The projection matrix of Y."},
+        {"name": "x_scores_", "family_block": 9, "shape": "[n,c]", "dtype": "F32", "doc": "Scores of the training X."},
+        {"name": "y_scores_", "family_block": 10, "shape": "[n,c]", "dtype": "F32", "doc": "Scores of the training Y."},
+        {"name": "n_iter_", "family_block": 11, "shape": "[c]", "dtype": "F32", "doc": "NIPALS iterations for each component."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
+      ]
+    },
+    {
+      "name": "PLSCanonical",
+      "kind": 1,
+      "role": "regressor",
+      "python": "bindings/mojolearn/_decomp_pls.py",
+      "doc": "Partial least squares in canonical form.",
+      "signature": ["n_components", "*", "scale", "algorithm", "max_iter", "tol", "copy", "numeric_mode", "device"],
+      "words": 8,
+      "fixed": {"0": 1.0, "3": 0.0, "4": 1.0},
+      "params": [
+        {
+          "name": "numeric_mode", "type": "mode", "default": null,
+          "kind_texts": ["numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "", ""],
+          "enum_text": "numeric_mode must be fast, identical or None",
+          "stage": "fit", "value": "str|None",
+          "doc": "Numeric mode for this estimator; None uses the package default."
+        },
+        {
+          "name": "algorithm", "type": "enum", "default": "nipals", "pack": {"word": 5},
+          "spellings": {"nipals": 0, "svd": 1},
+          "enum_text": "PLSCanonical: algorithm must be 'nipals' or 'svd'",
+          "kind_texts": ["PLSCanonical: algorithm must be 'nipals' or 'svd'", "PLSCanonical: algorithm must be 'nipals' or 'svd'", "PLSCanonical: algorithm must be 'nipals' or 'svd'", "", "PLSCanonical: algorithm must be 'nipals' or 'svd'"],
+          "stage": "fit_xy", "value": "str",
+          "doc": "How the first singular vectors of each step are found."
+        },
+        {
+          "name": "n_components", "type": "number", "default": 2, "pack": {"word": 1},
+          "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"],
+          "stage": "fit_xy", "value": "int",
+          "doc": "Number of components to keep, between 1 and `min(n_samples, n_features, n_targets)`."
+        },
+        {
+          "name": "max_iter", "type": "number", "default": 500, "pack": {"word": 2},
+          "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"],
+          "stage": "fit_xy", "value": "int",
+          "doc": "Maximum NIPALS iterations per component."
+        },
+        {
+          "name": "scale", "type": "truthy", "default": true, "pack": {"word": 6},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy", "value": "bool",
+          "doc": "Scale X and Y to unit variance."
+        },
+        {
+          "name": "tol", "type": "number", "default": 1e-06, "pack": {"word": 7},
+          "kind_texts": ["", "", "", "TypeError: must be real number, not str", "TypeError: must be real number, not NoneType"],
+          "stage": "fit_xy", "value": "float",
+          "doc": "NIPALS convergence tolerance."
+        },
+        {
+          "name": "copy", "type": "ignored", "default": true,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "Accepted for scikit-learn compatibility; inputs are never modified."
+        },
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct", "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"}
+      ],
+      "attributes": [
+        {"name": "coef_", "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "The fitted coefficients, one row per target."},
+        {"name": "intercept_", "block": "INTERCEPT", "shape": "[t]", "dtype": "F32", "doc": "The fitted intercept (the target means), one per target."},
+        {"name": "x_weights_", "family_block": 3, "shape": "[d,c]", "dtype": "F32", "doc": "The X weights of each component."},
+        {"name": "y_weights_", "family_block": 4, "shape": "[t,c]", "dtype": "F32", "doc": "The Y weights of each component."},
+        {"name": "x_loadings_", "family_block": 5, "shape": "[d,c]", "dtype": "F32", "doc": "The X loadings of each component."},
+        {"name": "y_loadings_", "family_block": 6, "shape": "[t,c]", "dtype": "F32", "doc": "The Y loadings of each component."},
+        {"name": "x_rotations_", "family_block": 7, "shape": "[d,c]", "dtype": "F32", "doc": "The projection matrix of X."},
+        {"name": "y_rotations_", "family_block": 8, "shape": "[t,c]", "dtype": "F32", "doc": "The projection matrix of Y."},
+        {"name": "n_iter_", "family_block": 11, "shape": "[c]", "dtype": "F32", "doc": "NIPALS iterations for each component."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
+      ]
+    },
+    {
+      "name": "CCA",
+      "kind": 2,
+      "role": "regressor",
+      "python": "bindings/mojolearn/_decomp_pls.py",
+      "doc": "Canonical correlation analysis.",
+      "signature": ["n_components", "*", "scale", "max_iter", "tol", "copy", "numeric_mode", "device"],
+      "words": 8,
+      "fixed": {"0": 2.0, "3": 1.0, "4": 1.0, "5": 0.0},
+      "params": [
+        {
+          "name": "numeric_mode", "type": "mode", "default": null,
+          "kind_texts": ["numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "", ""],
+          "enum_text": "numeric_mode must be fast, identical or None",
+          "stage": "fit", "value": "str|None",
+          "doc": "Numeric mode for this estimator; None uses the package default."
+        },
+        {
+          "name": "n_components", "type": "number", "default": 2, "pack": {"word": 1},
+          "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"],
+          "stage": "fit_xy", "value": "int",
+          "doc": "Number of components to keep, between 1 and `min(n_samples, n_features, n_targets)`."
+        },
+        {
+          "name": "max_iter", "type": "number", "default": 500, "pack": {"word": 2},
+          "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"],
+          "stage": "fit_xy", "value": "int",
+          "doc": "Maximum NIPALS iterations per component."
+        },
+        {
+          "name": "scale", "type": "truthy", "default": true, "pack": {"word": 6},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy", "value": "bool",
+          "doc": "Scale X and Y to unit variance."
+        },
+        {
+          "name": "tol", "type": "number", "default": 1e-06, "pack": {"word": 7},
+          "kind_texts": ["", "", "", "TypeError: must be real number, not str", "TypeError: must be real number, not NoneType"],
+          "stage": "fit_xy", "value": "float",
+          "doc": "NIPALS convergence tolerance."
+        },
+        {
+          "name": "copy", "type": "ignored", "default": true,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "Accepted for scikit-learn compatibility; inputs are never modified."
+        },
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct", "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"}
+      ],
+      "attributes": [
+        {"name": "coef_", "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "The fitted coefficients, one row per target."},
+        {"name": "intercept_", "block": "INTERCEPT", "shape": "[t]", "dtype": "F32", "doc": "The fitted intercept (the target means), one per target."},
+        {"name": "x_weights_", "family_block": 3, "shape": "[d,c]", "dtype": "F32", "doc": "The X weights of each component."},
+        {"name": "y_weights_", "family_block": 4, "shape": "[t,c]", "dtype": "F32", "doc": "The Y weights of each component."},
+        {"name": "x_loadings_", "family_block": 5, "shape": "[d,c]", "dtype": "F32", "doc": "The X loadings of each component."},
+        {"name": "y_loadings_", "family_block": 6, "shape": "[t,c]", "dtype": "F32", "doc": "The Y loadings of each component."},
+        {"name": "x_rotations_", "family_block": 7, "shape": "[d,c]", "dtype": "F32", "doc": "The projection matrix of X."},
+        {"name": "y_rotations_", "family_block": 8, "shape": "[t,c]", "dtype": "F32", "doc": "The projection matrix of Y."},
+        {"name": "n_iter_", "family_block": 11, "shape": "[c]", "dtype": "F32", "doc": "NIPALS iterations for each component."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
+      ]
+    }
+  ],
+  "stages": "numeric_mode's type, the plain-scalar admission of n_components / scale / max_iter / tol / copy (a NumPy scalar or 0-d array only: a live Python object the schema does not see, kept in the door): fit, before X (`_pls_settings`); X, then Y (`pls_public_unpack`); algorithm's spelling (`pls_algorithm_check`), numeric_mode's spelling (`decomp_entries_routed`), then n_components / max_iter / scale / tol as `_pls_words` reads them: fit_xy; n_components against the data (1 <= n_components <= n_features, or min(n, p, q) when canonical): the member's own refusal at its fit (x_decomp/pls_member.mojo:438), on every path; device: construct."
+}
