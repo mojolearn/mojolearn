@@ -101,6 +101,17 @@ def test_error_kinds_keep_the_core_text():
     assert isinstance(e, ml.MojolearnError)
 
 
+def test_names_the_core_cannot_carry_are_refused():
+    # a dict's text keys and a list's names travel joined by the unit separator in one NUL-ended text
+    for bad in ("a\x1fb", "a\0b"):
+        with pytest.raises(ValueError, match="cannot carry"):
+            rt._pack(rt._Named(), b"class_weight", {bad: 1.0, "c": 2.0}, "")
+    with pytest.raises(ValueError, match="NUL"):
+        rt._pack(rt._Named(), b"name", "a\0b", "")  # a plain text value: only a NUL cannot be carried
+    named = rt._pack(rt._Named(), b"class_weight", {"a": 1.0, "b": 2.0}, "")
+    assert named.texts == [b"a\x1fb"] and named.integers == [2]
+
+
 def test_core_refusals_raise_their_class():
     with pytest.raises(TypeError, match="bogus_name"):
         gen.KMeans(bogus_name=1)  # Python's own words: the signature is scikit-learn's

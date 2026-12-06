@@ -895,6 +895,8 @@ def _pack(named, key, x, vtype):
         found = _estimator_list(x)
         if found is not None:
             items, names = found
+            if names is not None:
+                _check_joined(key, [e[0] for e in x], "the name")
             words = _K.LIST_WORDS
             handles = (c_int64 * len(items))(*[e._live() if isinstance(e, _Estimator) else words[e] for e in items])
             named.keep.append(handles)
@@ -945,6 +947,7 @@ def _pack_dict(named, key, x):
     if not all(_is_real(v) or _is_int(v) for v in vals):
         raise TypeError("%s: a dict parameter maps keys to numbers" % key.decode())
     if all(isinstance(k, str) for k in ks):
+        _check_joined(key, ks, "a key of the dict")
         named.push(key, _VALUE["dict"], integer=len(ks), text="\x1f".join(ks).encode("utf-8"),
                    tuple_addr=_doubles(named, [float(v) for v in vals]))
     elif all(_is_real(k) or _is_int(k) for k in ks):
@@ -952,6 +955,17 @@ def _pack_dict(named, key, x):
                    tuple_addr=_doubles(named, [float(k) for k in ks] + [float(v) for v in vals]))
     else:
         raise TypeError("%s: a dict parameter's keys are all str or all numbers" % key.decode())
+
+
+def _check_joined(key, names, what):
+    """The names the core takes joined by the unit separator in one NUL-ended text (a DICT's text keys, an
+    ESTIMATOR_LIST's names): a name holding a NUL (the core would stop there) or a unit separator (it would split
+    there) cannot be carried, refused here in words, the one check the core cannot make (capi/mojolearn_core.h
+    MOJOLEARN_VALUE_DICT / _ESTIMATOR_LIST)."""
+    for n in names:
+        if "\0" in n or "\x1f" in n:
+            raise ValueError("%s: %s %r holds a NUL or unit-separator character, which the core's named values cannot "
+                             "carry" % (key.decode(), what, n))
 
 
 def _keywords(given):
