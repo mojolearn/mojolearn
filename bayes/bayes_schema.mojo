@@ -1,0 +1,300 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE BAYES SCHEMA'S KINDS, WORD LAYOUTS AND PROGRAM HOOK (lane N-MIXBAYES, pass 3, 2026-12-06; C_LIBRARY_PASS3_SPEC.md
+5.1 BAYES, family 49; docs/plans/SCHEMA_READER_SPEC.md C16).
+
+THE KINDS of family 49 (core/schema/bayes.json): 0 MCMC (the fitted member: `run` is its fit); the SPECIFICATIONS
+(role "spec": made by name, never fitted, passed as an ESTIMATOR value): the targets 1 MultivariateNormalModel,
+2 LinearRegressionModel, 3 LogisticRegressionModel, 4 HierarchicalNormalModel, 5 UserModel (the model codes of
+bayes/models.mojo MODEL_* and bayes/usermodel_body.mojo MODEL_USER: kind = model code), and the samplers
+6 RandomWalkMetropolis, 7 HMC, 8 NUTS (kind = 5 + bayes/samplers.mojo ALGO_*).
+
+THE WORDS (NEW words; an array is three words, given (0: None), element count, columns (0: a vector), its float64
+values after the head in parameter order; a nested specification is its word count, its words after the head):
+  MCMC            [0, sampler's count, num_warmup, num_samples, num_chains, thinning, chain_method]   head 7
+  Multivariate..  [1, loc (3), covariance_matrix (3)]                                                   head 7
+  LinearRegr..    [2, X (3), y (3), fit_intercept, prior_scale, intercept_scale, sigma_scale]           head 11
+  LogisticRegr..  [3, X (3), y (3), fit_intercept, prior_scale, intercept_scale]                        head 10
+  Hierarchical..  [4, y (3), sigma (3), mu_scale, tau_scale]                                            head 9
+  UserModel       [5, the plan's float32 word count], then the plan packed two float32 per word        head 2
+  RandomWalk..    [6, model's count, scale]                                                             head 3
+  HMC             [7, model's count, step_size, adapt_step_size, adapt_mass_matrix, dense_mass,
+                   target_accept_prob, trajectory_length, num_steps given, num_steps]                   head 10
+  NUTS            [8, model's count, step_size, adapt_step_size, adapt_mass_matrix, dense_mass,
+                   target_accept_prob, max_tree_depth]                                                  head 8
+
+`bayes_program_hook`: UserModel's `program`, the path of a saved mojolearn.ops Program, lowered once by the core's
+own lowering (usermodel/lower.mojo `um_lower_file`, the body the door's `usermodel_plan` calls:
+bindings/usermodel_unpack.mojo:60-65) and its plan packed after the head (core/cluster_member_words.mojo
+`member_words_append_f32`); a lowering refusal is the lowering's own words. The record tuple (int_words,
+float_words, parameters) has no C value form: refused in words with the owed work. Any other value: the door's
+TypeError (:91-92).
+
+`bayes_extra_fields_hook` (audit-p3-n-mixbayes: the lane refused a non-empty extra_fields): MCMC.run's
+`extra_fields`, the door's admission (bindings/bayes_mcmc_door.mojo:404-413, Python's len() and item reads) packed
+as one option word, the bit mask BAYES_EXTRA_* of the named fields; get_extra_fields answers 'diverging' and the
+named ones (:568-592). `bayes_var_names_hook`: MCMC.summary's `var_names` (bindings/bayes_diag_door.mojo:214-224
+`_names`: Python's list() of it, each a key of the samples) packed as one option word, the bit mask of the site
+blocks named (BAYES_SITE_NAMES order), 0 for None (every site the target has).
+
+Called by core/member_schema_table.mojo `schema_hook` with `(e, at, finals, mut words, validate)` (`validate` False:
+pack only, never raise). Python-free; once per construction and per fit stage (the program file is read at each
+reading: the staged pack, then MCMC.run's nested fit-stage check, as Python lowers it at each run), and once per
+run / summary call for the two keyword hooks. Serial by nature (a handful of names).
+"""
+from core.member_schema_types import (
+    SchemaValue, SchemaEstimator, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT,
+    SCHEMA_VALUE_NONE,
+)
+from core.member_schema_text import schema_word_put, schema_hook_refuse
+from core.cluster_member_words import member_words_append_f32
+from usermodel.lower import um_lower_file
+
+#: The kinds of family 49 (module note).
+comptime BAYES_KIND_MCMC = 0
+comptime BAYES_SPEC_MVN = 1
+comptime BAYES_SPEC_LINREG = 2
+comptime BAYES_SPEC_LOGREG = 3
+comptime BAYES_SPEC_HIER = 4
+comptime BAYES_SPEC_USER = 5
+comptime BAYES_SPEC_RWM = 6
+comptime BAYES_SPEC_HMC = 7
+comptime BAYES_SPEC_NUTS = 8
+comptime BAYES_KIND_COUNT = 9
+#: a sampler kind's ALGO_* (bayes/samplers.mojo): kind - BAYES_SAMPLER_SHIFT
+comptime BAYES_SAMPLER_SHIFT = 5
+#: the heads (module note)
+comptime BAYES_MCMC_HEAD = 7
+comptime BAYES_MVN_HEAD = 7
+comptime BAYES_LINREG_HEAD = 11
+comptime BAYES_LOGREG_HEAD = 10
+comptime BAYES_HIER_HEAD = 9
+comptime BAYES_USER_HEAD = 2
+comptime BAYES_RWM_HEAD = 3
+comptime BAYES_HMC_HEAD = 10
+comptime BAYES_NUTS_HEAD = 8
+#: the door's refusal of a program value that is neither a path nor a record (bindings/usermodel_unpack.mojo:91-92)
+comptime BAYES_PROGRAM_KIND_TEXT = "TypeError: UserModel: the program must be the path of a saved mojolearn.ops Program or the record tuple (int_words, float_words, parameters)"
+
+
+def bayes_is_spec(kind: Int) -> Bool:
+    """A specification kind of family 49 (1-8)."""
+    return kind >= BAYES_SPEC_MVN and kind <= BAYES_SPEC_NUTS
+
+
+def bayes_is_model(kind: Int) -> Bool:
+    """A target specification (1-5)."""
+    return kind >= BAYES_SPEC_MVN and kind <= BAYES_SPEC_USER
+
+
+def bayes_is_sampler(kind: Int) -> Bool:
+    """A sampler specification (6-8)."""
+    return kind >= BAYES_SPEC_RWM and kind <= BAYES_SPEC_NUTS
+
+
+def bayes_head(kind: Int) -> Int:
+    """The NEW words of `kind` before its tails (module note); -1 for no kind of the family."""
+    if kind == BAYES_KIND_MCMC:
+        return BAYES_MCMC_HEAD
+    if kind == BAYES_SPEC_MVN:
+        return BAYES_MVN_HEAD
+    if kind == BAYES_SPEC_LINREG:
+        return BAYES_LINREG_HEAD
+    if kind == BAYES_SPEC_LOGREG:
+        return BAYES_LOGREG_HEAD
+    if kind == BAYES_SPEC_HIER:
+        return BAYES_HIER_HEAD
+    if kind == BAYES_SPEC_USER:
+        return BAYES_USER_HEAD
+    if kind == BAYES_SPEC_RWM:
+        return BAYES_RWM_HEAD
+    if kind == BAYES_SPEC_HMC:
+        return BAYES_HMC_HEAD
+    if kind == BAYES_SPEC_NUTS:
+        return BAYES_NUTS_HEAD
+    return -1
+
+
+def bayes_program_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                       validate: Bool) raises:
+    """UserModel `program` (module note): word `index` the plan's float32 word count, the plan packed after the
+    head."""
+    ref p = e.params[at]
+    ref value = finals[at]
+    if value.kind == SCHEMA_VALUE_TEXT:
+        var plan = List[Float32]()
+        try:
+            plan = um_lower_file(value.text)
+        except error:
+            _ = schema_hook_refuse(validate, String(error))
+            return
+        schema_word_put(words, p.index, Float64(len(plan)))
+        while len(words) < BAYES_USER_HEAD:  # small-loop(the head words before the plan, once)
+            words.append(0.0)
+        member_words_append_f32(words, Int(plan.unsafe_ptr()), len(plan))
+        _ = len(plan)  # read through its address above
+        return
+    if value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY:
+        # C_LIBRARY_PASS3_SPEC.md 5.3: a C caller passes a program as a saved file's path (TEXT) or, once 5.2 (a)
+        # exists, as a PROGRAM handle; the record tuple is that handle's form, not three arrays (audit-p3-n-mixbayes)
+        _ = schema_hook_refuse(validate, "NotImplementedError: mojolearn core C API: UserModel: a program record "
+            + "(int_words, float_words, parameters) is not taken yet (owed: a PROGRAM handle value, "
+            + "C_LIBRARY_PASS3_SPEC.md 5.2 (a) and 5.3, lane NN1's program surface, read by this hook as the record "
+            + "the door lowers, bindings/usermodel_unpack.mojo:72-80); pass the path of a saved program "
+            + "(Program.save)")
+        return
+    _ = schema_hook_refuse(validate, String(BAYES_PROGRAM_KIND_TEXT))
+
+
+def bayes_param_names_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                           validate: Bool) raises:
+    """UserModel `param_names` (stage fit: the door reads it at MCMC.run, bindings/bayes_usermodel_door.mojo:25-52):
+    None is served (theta for one input, else theta_0 .. theta_3); ONE str is the door's TypeError (:37-38); a list
+    of names is refused with its owed work. Packs nothing. A number was refused by its kind text (Python's len())."""
+    ref value = finals[at]
+    _ = e
+    _ = words
+    if value.kind == SCHEMA_VALUE_NONE:
+        return
+    if value.kind == SCHEMA_VALUE_TEXT and len(value.texts) == 0:
+        _ = schema_hook_refuse(validate, "TypeError: UserModel: param_names must be a sequence of names, one per "
+            + "program input")
+        return
+    _ = schema_hook_refuse(validate, "NotImplementedError: mojolearn core C API: UserModel: param_names is not served "
+        + "yet (owed: RESULT fields named by the state: core/member_host_door.mojo `member_host_call` names each RESULT "
+        + "field from the schema's out_names, so get_samples and summary need the field names read from the member "
+        + "for a UserModel target, with the door's checks of the names, bindings/bayes_usermodel_door.mojo:39-51); the "
+        + "samples are named theta (one input) or theta_0 .. theta_3")
+
+
+#: The site names of the samples, by FAMILY block (bayes/bayes_member.mojo BAYES_B_X .. BAYES_B_THETA0 + 3): the
+#: door's `_site_name` (bindings/bayes_mcmc_door.mojo:72-87) and a UserModel's default names
+#: (bindings/bayes_usermodel_door.mojo:30-36)
+comptime BAYES_SITE_COUNT = 12
+
+
+def bayes_site_name(block: Int) -> String:
+    """The sample name of site block `block` (0 .. BAYES_SITE_COUNT - 1)."""
+    if block == 0:
+        return String("x")
+    if block == 1:
+        return String("coef")
+    if block == 2:
+        return String("intercept")
+    if block == 3:
+        return String("sigma")
+    if block == 4:
+        return String("mu")
+    if block == 5:
+        return String("tau")
+    if block == 6:
+        return String("theta")
+    if block == 7:
+        return String("eta")
+    return String("theta_") + String(block - 8)
+
+
+#: The extra fields, as bits of run's option word (the door's EF_* then EI_* names, bindings/bayes_mcmc_door.mojo
+#: `_extra_name`: accept_prob, potential_energy, diverging, num_steps, tree_depth)
+comptime BAYES_EXTRA_ACCEPT = 1
+comptime BAYES_EXTRA_ENERGY = 2
+comptime BAYES_EXTRA_DIVERGING = 4
+comptime BAYES_EXTRA_STEPS = 8
+comptime BAYES_EXTRA_DEPTH = 16
+comptime BAYES_EXTRA_FIELDS_TEXT = "; the fields are accept_prob, potential_energy, diverging, num_steps and tree_depth"
+
+
+def _extra_bit(name: String) -> Int:
+    if name == "accept_prob":
+        return BAYES_EXTRA_ACCEPT
+    if name == "potential_energy":
+        return BAYES_EXTRA_ENERGY
+    if name == "diverging":
+        return BAYES_EXTRA_DIVERGING
+    if name == "num_steps":
+        return BAYES_EXTRA_STEPS
+    if name == "tree_depth":
+        return BAYES_EXTRA_DEPTH
+    return 0
+
+
+def _number_str(x: Float64) -> String:
+    """Python's str() of a number element (an integral float64 view shown as an int: the C value does not keep
+    int against float for a list element; a doubt of the audit)."""
+    if x == x and x == Float64(Int(x)) and x < 9.0e15 and x > -9.0e15:
+        return String(Int(x))
+    return String(x)
+
+
+def _names_of(value: SchemaValue) -> List[String]:
+    """Python's list() of a value whose items are read as names: a TEXTS list its items, ONE str its characters, a
+    dict its text keys (an empty list for an empty one); a list of numbers its elements' str() (none is a name)."""
+    var names = List[String]()
+    if value.kind == SCHEMA_VALUE_TEXT:
+        if len(value.texts) > 0:
+            for i in range(len(value.texts)):  # small-loop(the names given, once per call)
+                names.append(value.texts[i].copy())
+        else:
+            for cp in value.text.codepoints():  # small-loop(the characters of one str: Python's list(str))
+                names.append(chr(Int(cp)))
+    elif value.kind == SCHEMA_VALUE_DICT:
+        for i in range(len(value.keys)):  # small-loop(the keys of one dict, once per call)
+            names.append(value.keys[i].copy())
+        if len(value.keys) == 0:
+            for i in range(len(value.numbers) // 2):  # small-loop(a dict's numeric keys: the first half)
+                names.append(_number_str(value.numbers[i]))
+    elif value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY:
+        for i in range(len(value.numbers)):  # small-loop(the elements given, once per call)
+            names.append(_number_str(value.numbers[i]))
+    return names^
+
+
+def bayes_extra_fields_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                            validate: Bool) raises:
+    """MCMC.run `extra_fields` (module note): the door's loop over len(fields), each item's str a field name
+    (bindings/bayes_mcmc_door.mojo:404-413: a non-str item is '' and refused with its str()), packed as the bit mask
+    at option word `index`. None, a number or a bool: Python's len() refusal (the kind texts, before this hook)."""
+    ref p = e.params[at]
+    ref value = finals[at]
+    var mask = 0
+    if value.kind == SCHEMA_VALUE_DICT and (len(value.keys) > 0 or len(value.numbers) > 0):
+        # the door indexes the value: fields[0] of a dict is a key lookup (Python's KeyError, unless 0 is a key)
+        if schema_hook_refuse(validate, "KeyError: 0"):
+            return
+    elif value.kind != SCHEMA_VALUE_NONE and value.kind != SCHEMA_VALUE_DICT:
+        var names = _names_of(value)
+        for i in range(len(names)):  # small-loop(the fields named, once per run)
+            var bit = _extra_bit(names[i])
+            # a str item names a field; any other item is '' in the door (its `_text`) and refused with its str()
+            if bit == 0 or value.kind != SCHEMA_VALUE_TEXT:
+                if schema_hook_refuse(validate, "ValueError: MCMC.run: unknown extra field " + names[i]
+                                      + BAYES_EXTRA_FIELDS_TEXT):
+                    return
+            mask |= bit
+    schema_word_put(words, p.index, Float64(mask))
+
+
+def bayes_var_names_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                         validate: Bool) raises:
+    """MCMC.summary `var_names` (module note): None packs 0 (every site); else Python's list() of it, each name the
+    bit of its site block (a name that is no site of any target is refused here in the door's words; one the
+    target has not is refused by the member at the call, with the same words)."""
+    ref p = e.params[at]
+    ref value = finals[at]
+    var mask = 0
+    if value.kind != SCHEMA_VALUE_NONE:
+        var names = _names_of(value)
+        for i in range(len(names)):  # small-loop(the names given, once per call)
+            var found = -1
+            for b in range(BAYES_SITE_COUNT):  # small-loop(the twelve site names)
+                if bayes_site_name(b) == names[i]:
+                    found = b
+            if found < 0 or (value.kind != SCHEMA_VALUE_TEXT and value.kind != SCHEMA_VALUE_DICT):
+                if schema_hook_refuse(validate, "ValueError: mojolearn.bayes.summary: var_names names " + names[i]
+                                      + ", which is not in the data"):
+                    return
+                continue
+            mask |= 1 << found
+        if mask == 0 and len(names) == 0:
+            mask = 1 << BAYES_SITE_COUNT  # an empty list: no site (Python's summary of no keys is {})
+    schema_word_put(words, p.index, Float64(mask))
