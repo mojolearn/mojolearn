@@ -666,7 +666,7 @@ impl<'a> View<'a> {
     }
 
     /// No X (a method without X, MOJOLEARN_INPUT_NO_X: "takes x NULL").
-    fn none() -> View<'static> {
+    pub(crate) fn none() -> View<'static> {
         View { data: ptr::null(), rows: 0, cols: 0, dtype: 0, steps: 0, _borrow: PhantomData }
     }
 }
@@ -1135,6 +1135,8 @@ pub enum Output {
     Labels(Labels),
     /// One number (a score).
     Scalar(f64),
+    /// The named fields of a method whose outputs are a RESULT (data-sized or several outputs).
+    Fields(Outputs),
 }
 
 /// A fitted attribute read by name ([`Estimator::attribute`]), in its stored dtype.
@@ -2479,6 +2481,7 @@ impl Estimator {
         Ok((rows, cols))
     }
 
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
     pub(crate) fn fit_rows<T: Element>(
         &mut self,
         info: MethodInfo,
@@ -2493,6 +2496,7 @@ impl Estimator {
         Ok(Matrix { data, rows, cols })
     }
 
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
     pub(crate) fn fit_labels(&mut self, info: MethodInfo, x: View<'_>, y: Option<Target<'_>>, options: Option<&Options<'_>>) -> Result<Labels> {
         let (rows, cols) = self.fit_output_size(&info, &x, y.as_ref())?;
         let n = product(rows, cols)?;
@@ -2600,8 +2604,10 @@ impl Estimator {
     fn call_raw(&self, info: &MethodInfo, x: &View<'_>, y: &YArg, out: &OutBuf, options: Option<&Options<'_>>, value: *mut f64) -> Result<()> {
         let (w, w_len, w_dtype) = weights_of(options);
         let (family, state, op, flags) = (self.family, self.state, info.op, info.flags() | x.steps_flag());
-        let keywords = options.is_some_and(|o| !o.keywords.is_empty());
-        if !keywords {
+        // a method without X goes through mojolearn_member_call_named ("A method without X ... takes x NULL"); one
+        // pointer test more for every call
+        let named = options.is_some_and(|o| !o.keywords.is_empty()) || x.data.is_null();
+        if !named {
             let rc = self.locked(&[], || {
                 // SAFETY: a live handle; x, y and the weights point at slices of rows x cols elements of their dtype
                 // words, borrowed for the call only (header "OWNERSHIP AND LIFETIME"; y and weights NULL / 0 for every
@@ -2692,6 +2698,7 @@ impl Estimator {
         Ok(Matrix { data, rows, cols })
     }
 
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
     pub(crate) fn call_into<T: Element>(&self, info: MethodInfo, x: View<'_>, dst: MatrixViewMut<'_, T>, options: Option<&Options<'_>>) -> Result<()> {
         let (rows, cols, _) = self.call_size(&info, &x)?;
         if dst.rows != rows || dst.cols != cols {
@@ -2737,18 +2744,132 @@ impl Estimator {
         }
     }
 
+    /// y of a call that is not a fit (SCORE's, or TRANSFORM's: ABI 10 "mojolearn_member_call / _call_named take a TEXT
+    /// y for TRANSFORM", a label transformer's or a splitter's), passed as given: text labels in the fit's form (the
+    /// core looks them up in classes_; a label the fit did not see is a miss), numbers, or class codes.
+    fn call_y(y: Option<Target<'_>>) -> Result<YArg> {
+        match y {
+            None => Ok(YArg::none()),
+            Some(Target::Numeric(v)) => Ok(YArg::view(v, 0, None)),
+            Some(Target::Text(t)) => YArg::text(t, 0, None),
+            Some(Target::Codes { codes, classes }) => YArg::codes(codes, classes, None),
+        }
+    }
+
+    /// One number (a score, a count): `x` [`View::none`] for a method without X (it then goes through
+    /// mojolearn_member_call_named, x NULL).
     pub(crate) fn call_scalar(&self, info: MethodInfo, x: View<'_>, y: Option<Target<'_>>, options: Option<&Options<'_>>) -> Result<f64> {
-        let yarg = match y {
-            None => YArg::none(),
-            Some(Target::Numeric(v)) => YArg::view(v, 0, None),
-            // SCORE takes text labels in the fit's form; the core looks them up in classes_ (a label the fit did not
-            // see is a miss)
-            Some(Target::Text(t)) => YArg::text(t, 0, None)?,
-            Some(Target::Codes { codes, classes }) => YArg::codes(codes, classes, None)?,
-        };
+        let yarg = Estimator::call_y(y)?;
         let mut value = f64::NAN;
         self.call_raw(&info, &x, &yarg, &OutBuf::none(), options, &mut value)?;
         Ok(value)
+    }
+
+    /// Rows of a call that also takes y (a TRANSFORM given y: RegressOut's covariates, a label transformer's labels):
+    /// sized by the two-call protocol, as [`Estimator::call_rows`].
+    pub(crate) fn call_rows_y<T: Element>(&self, info: MethodInfo, x: View<'_>, y: Option<Target<'_>>, options: Option<&Options<'_>>) -> Result<Matrix<T>> {
+        let yarg = Estimator::call_y(y)?;
+        let (rows, cols, _) = self.output_size(info.op, info.flags() | x.steps_flag(), &x, yarg.cols)?;
+        let mut data = zeroed::<T>(product(rows, cols)?, "the call's output")?;
+        let out = OutBuf::of(&mut data, rows, cols, T::DTYPE);
+        self.call_raw(&info, &x, &yarg, &out, options, ptr::null_mut())?;
+        Ok(Matrix { data, rows, cols })
+    }
+
+    /// A method whose outputs are a RESULT (MOJOLEARN_OUTPUT_RESULT: data-sized outputs, several named fields, a
+    /// splitter's folds, a TEXT field): one mojolearn_member_call_named with no dst, then every field of the RESULT
+    /// read by name in its order (mojolearn_result_count / _name / _shape / _get), the RESULT freed. `x`
+    /// [`View::none`] for a method without X; `y` SCORE's or TRANSFORM's as given. A SCORE-op method's number is the
+    /// field `"value"` when the RESULT holds no field of that name.
+    pub(crate) fn call_result(&self, info: MethodInfo, x: View<'_>, y: Option<Target<'_>>, options: Option<&Options<'_>>) -> Result<Outputs> {
+        let yarg = Estimator::call_y(y)?;
+        let mut value = f64::NAN;
+        let mut outputs = self.named_raw(info.op, info.flags() | x.steps_flag(), &x, &yarg, options, &mut value)?;
+        if info.op == sys::MOJOLEARN_OP_SCORE && outputs.get("value").is_none() {
+            outputs.items.push(("value".to_owned(), FunctionOutput::Scalar(value)));
+        }
+        Ok(outputs)
+    }
+
+    /// A FIT method whose outputs are a RESULT (ABI 10: RandomTreesEmbedding's fit_transform, its width known only
+    /// after the fit): mojolearn_member_call_named with op MOJOLEARN_OP_FIT and the method's fit_output as the flags'
+    /// query field; the fit is kept by the core as mojolearn_member_fit keeps it.
+    pub(crate) fn fit_result(&mut self, info: MethodInfo, x: View<'_>, y: Option<Target<'_>>, options: Option<&Options<'_>>) -> Result<Outputs> {
+        let yarg = Estimator::y_arg(&info, y)?;
+        let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | x.steps_flag();
+        let outputs = self.named_raw(sys::MOJOLEARN_OP_FIT, flags, &x, &yarg, options, ptr::null_mut())?;
+        self.labels = match yarg.labels {
+            Some(LabelForm::Core) => LabelState::Core,
+            Some(LabelForm::Codes) => LabelState::Codes,
+            Some(LabelForm::Text) => LabelState::Text(self.text_classes()?),
+            None => LabelState::Unset,
+        };
+        self.collect_warnings()?;
+        Ok(outputs)
+    }
+
+    /// mojolearn_member_call_named with no dst and a RESULT, read whole.
+    #[allow(clippy::too_many_arguments)] // the call's parts, each used once
+    fn named_raw(&self, op: i64, flags: i64, x: &View<'_>, y: &YArg, options: Option<&Options<'_>>, value: *mut f64) -> Result<Outputs> {
+        let (w, w_len, w_dtype) = weights_of(options);
+        let packed = match options {
+            Some(o) => Packed::params(&o.keywords)?,
+            None => Packed::empty(),
+        };
+        let (family, state) = (self.family, self.state);
+        let mut result = 0i64;
+        let rc = self.locked(&packed.nested, || {
+            // SAFETY: as mojolearn_member_call (x NULL / 0 rows for a method without X: "takes x NULL"; y and weights
+            // by their counts); the keywords are `packed`'s n arrays; no array block; n_dst 0 (dsts, ranks, shapes,
+            // dtypes NULL: "may NOT be NULL with n_dst > 0"); value NULL or a live f64 (SCORE needs one); result a live
+            // local.
+            unsafe {
+                sys::mojolearn_member_call_named(
+                    family,
+                    state,
+                    op,
+                    x.data,
+                    x.rows,
+                    x.cols,
+                    x.dtype,
+                    y.data,
+                    y.rows,
+                    y.cols,
+                    y.dtype,
+                    w,
+                    w_len,
+                    w_dtype,
+                    packed.n(),
+                    packed.keys(),
+                    packed.kinds(),
+                    packed.numbers(),
+                    packed.integers(),
+                    packed.texts(),
+                    packed.tuples(),
+                    packed.handles(),
+                    0,
+                    ptr::null(),
+                    ptr::null(),
+                    ptr::null(),
+                    ptr::null(),
+                    ptr::null(),
+                    0,
+                    ptr::null(),
+                    ptr::null(),
+                    ptr::null(),
+                    ptr::null(),
+                    flags,
+                    value,
+                    &mut result,
+                )
+            }
+        });
+        let result = ResultHandle(result); // freed at the end, after the error text is read below
+        check("member_call_named", rc)?;
+        if result.0 == 0 {
+            return Ok(Outputs::default());
+        }
+        read_fields(result.0)
     }
 
     /// Fits by the method `fit` (by name: the generated structs call theirs without a lookup).
@@ -2757,22 +2878,43 @@ impl Estimator {
         self.fit_spec(info, x.into(), y, Some(options))
     }
 
-    /// Calls method `method` by name: rows (by the core's output dtype and role), class labels, or one number (a
-    /// score, which takes `y`).
+    /// Calls method `method` by name: rows (by the core's output dtype and role), class labels, one number (a score,
+    /// which takes `y`), or the named fields of a method whose outputs are a RESULT. `y` is also a TRANSFORM's where
+    /// the method takes one (as given: text labels, numbers).
     pub fn call<'a>(&self, method: &str, x: impl Into<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> Result<Output> {
+        self.call_any(method, x.into(), y, options)
+    }
+
+    /// Calls method `method`, which takes no X (a sample, a count, a splitter's `get_n_splits`, a tree's
+    /// `get_depth`), by name: as [`Estimator::call`], with x NULL ("A method without X ... takes x NULL").
+    pub fn call_without_x<'a>(&self, method: &str, y: Option<Target<'a>>, options: &Options<'a>) -> Result<Output> {
+        self.call_any(method, View::none(), y, options)
+    }
+
+    fn call_any<'a>(&self, method: &str, x: View<'a>, y: Option<Target<'a>>, options: &Options<'a>) -> Result<Output> {
         let info = self.method_info(method)?;
-        let x = x.into();
         if info.output == sys::MOJOLEARN_OUTPUT_SCALAR {
             return self.call_scalar(info, x, y, Some(options)).map(Output::Scalar);
+        }
+        if info.output == sys::MOJOLEARN_OUTPUT_RESULT && info.op != sys::MOJOLEARN_OP_FIT {
+            return self.call_result(info, x, y, Some(options)).map(Output::Fields);
         }
         if info.output != sys::MOJOLEARN_OUTPUT_ROWS || info.op == sys::MOJOLEARN_OP_FIT {
             return Err(Error::adapter(
                 "TypeError",
-                format!("{}.{method} gives no rows or score to a call: fit it with fit()", self.name()),
+                format!("{}.{method} gives no rows or score to a call: fit it with fit() or fit_outputs()", self.name()),
             ));
         }
         if info.role == sys::MOJOLEARN_ROLE_CLASS_CODES {
             return self.call_labels(info, x, Some(options)).map(Output::Labels);
+        }
+        if y.is_some() {
+            return Ok(match info.output_dtype {
+                sys::MOJOLEARN_DTYPE_I32 => Output::I32(self.call_rows_y(info, x, y, Some(options))?),
+                sys::MOJOLEARN_DTYPE_I64 => Output::I64(self.call_rows_y(info, x, y, Some(options))?),
+                sys::MOJOLEARN_DTYPE_F64 => Output::F64(self.call_rows_y(info, x, y, Some(options))?),
+                _ => Output::F32(self.call_rows_y(info, x, y, Some(options))?),
+            });
         }
         Ok(match info.output_dtype {
             sys::MOJOLEARN_DTYPE_I32 => Output::I32(self.call_rows(info, x, Some(options))?),
@@ -2780,6 +2922,13 @@ impl Estimator {
             sys::MOJOLEARN_DTYPE_F64 => Output::F64(self.call_rows(info, x, Some(options))?),
             _ => Output::F32(self.call_rows(info, x, Some(options))?),
         })
+    }
+
+    /// Fits by FIT method `method` whose outputs are a RESULT (RandomTreesEmbedding's fit_transform), by name: the
+    /// fit happens in place and its named outputs come back.
+    pub fn fit_outputs<'a>(&mut self, method: &str, x: impl Into<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> Result<Outputs> {
+        let info = self.method_info(method)?;
+        self.fit_result(info, x.into(), y, Some(options))
     }
 
     /// Calls method `method` IN PLACE: the core reads `x` and writes the result back into the same buffer (an
@@ -2862,6 +3011,7 @@ impl Estimator {
         Ok(Matrix { data, rows, cols })
     }
 
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
     pub(crate) fn attribute_f64(&self, attribute: &CStr) -> Result<f64> {
         let m = self.attribute_matrix::<f64>(attribute)?;
         m.as_slice().first().copied().ok_or_else(|| empty_attribute(attribute))
@@ -2879,6 +3029,7 @@ impl Estimator {
         m.as_slice().first().copied().ok_or_else(|| empty_attribute(attribute))
     }
 
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
     pub(crate) fn attribute_bool(&self, attribute: &CStr) -> Result<bool> {
         Ok(self.attribute_i64(attribute)? != 0)
     }
@@ -2910,16 +3061,19 @@ impl Estimator {
 
     /// A BYTE attribute (stored MOJOLEARN_DTYPE_U8: a bool array, one byte 0 or 1 per element), row-major, as stored
     /// (the only form the core copies it in).
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
     pub(crate) fn attribute_bytes(&self, attribute: &CStr) -> Result<Vec<u8>> {
         let (rows, cols, _) = self.attr_size(attribute)?;
         self.attr_bytes(attribute, rows, cols)
     }
 
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
     pub(crate) fn attribute_text(&self, attribute: &CStr) -> Result<Vec<String>> {
         let (rows, cols, _) = self.attr_size(attribute)?;
         Ok(texts_of(&self.attr_bytes(attribute, rows, cols)?))
     }
 
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
     pub(crate) fn attribute_list(&self, attribute: &CStr) -> Result<Vec<Matrix<f64>>> {
         let mut items = 0i64;
         let state = self.state;
@@ -4030,10 +4184,12 @@ pub enum FunctionOutput {
     Scalar(f64),
     /// An array.
     Array(NdArray),
+    /// Texts (a TEXT field: get_feature_names_out's names).
+    Texts(Vec<String>),
 }
 
-/// The outputs of a function call, by name, in the function's order (an output that does not exist for the values
-/// given is absent).
+/// The outputs of a function call, or of a method whose outputs are a RESULT, by name, in their order (an output that
+/// does not exist for the values given is absent).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Outputs {
     items: Vec<(String, FunctionOutput)>,
@@ -4043,6 +4199,22 @@ impl Outputs {
     /// Output `name`.
     pub fn get(&self, name: &str) -> Option<&FunctionOutput> {
         self.items.iter().find(|(n, _)| n == name).map(|(_, o)| o)
+    }
+
+    /// Output `name` as an array.
+    pub fn array(&self, name: &str) -> Option<&NdArray> {
+        match self.get(name) {
+            Some(FunctionOutput::Array(a)) => Some(a),
+            _ => None,
+        }
+    }
+
+    /// Output `name` as texts.
+    pub fn texts(&self, name: &str) -> Option<&[String]> {
+        match self.get(name) {
+            Some(FunctionOutput::Texts(t)) => Some(t),
+            _ => None,
+        }
     }
 
     /// Output `name` as a number.
@@ -4134,6 +4306,7 @@ pub(crate) struct FunctionCell {
 }
 
 impl FunctionCell {
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
     pub(crate) const fn new(path: &'static CStr) -> Self {
         FunctionCell { path, meta: OnceLock::new() }
     }
@@ -4174,6 +4347,56 @@ fn element_size(dtype: i64) -> usize {
     }
 }
 
+/// Every field of a RESULT, by name in its order (mojolearn_result_count / _name; ABI 9): a TEXT field
+/// (get_feature_names_out's names) as its texts, every other as an array.
+fn read_fields(result: i64) -> Result<Outputs> {
+    let mut count = 0i64;
+    // SAFETY: a live result handle; count a live local ("count may NOT be NULL"). A result read takes no lock ("may be
+    // READ ... from any thread").
+    let rc = ffi(None, || unsafe { sys::mojolearn_result_count(result, &mut count) });
+    check("result_count", rc)?;
+    let mut items = Vec::with_capacity(whole(count, "a result's field count")?);
+    for index in 0..count {
+        let mut len = 0i64;
+        // SAFETY: buf NULL asks the length (NULL RULES: "buf may be NULL (asks the length)").
+        let rc = ffi(None, || unsafe { sys::mojolearn_result_name(result, index, ptr::null_mut(), 0, &mut len) });
+        check("result_name", rc)?;
+        let size = text_size(len, "a result field's name")?;
+        let mut buf = zeroed::<u8>(size, "a result field's name")?;
+        let cap = word(size, "a result field name's buffer")?;
+        // SAFETY: buf is len + 1 writable bytes and cap says so.
+        let rc = ffi(None, || unsafe { sys::mojolearn_result_name(result, index, buf.as_mut_ptr().cast::<c_char>(), cap, ptr::null_mut()) });
+        check("result_name", rc)?;
+        let name = CStr::from_bytes_until_nul(&buf)
+            .map(CStr::to_owned)
+            .map_err(|_| Error::adapter("RuntimeError", "mojolearn core: result_name wrote a name with no NUL"))?;
+        let field = read_field(result, &name)?;
+        items.push((name.to_string_lossy().into_owned(), field));
+    }
+    Ok(Outputs { items })
+}
+
+/// One field of a RESULT: a TEXT field (ABI 10, decision (a): *rows values, *cols its byte count, copied as stored) as
+/// its texts, every other as an array.
+fn read_field(result: i64, name: &CStr) -> Result<FunctionOutput> {
+    let (mut rows, mut cols, mut dtype) = (0i64, 0i64, 0i64);
+    // SAFETY: dst NULL sizes the field; rows, cols and dtype live locals.
+    let rc = ffi(None, || unsafe { sys::mojolearn_result_get(result, name.as_ptr(), ptr::null_mut(), 0, -1, &mut rows, &mut cols, &mut dtype) });
+    check("result_get", rc)?;
+    if dtype != sys::MOJOLEARN_DTYPE_TEXT {
+        return read_result(result, name).map(FunctionOutput::Array);
+    }
+    let mut bytes = zeroed::<u8>(whole(cols, "a text field's bytes")?, "a text field")?;
+    if !bytes.is_empty() {
+        let cap = word(bytes.len(), "a text field's bytes")?;
+        let dst = bytes.as_mut_ptr().cast::<c_void>();
+        // SAFETY: dst is `cap` writable bytes ("dst_bytes >= *cols, copied as stored (dst_dtype -1 or TEXT)").
+        let rc = ffi(None, || unsafe { sys::mojolearn_result_get(result, name.as_ptr(), dst, cap, -1, &mut rows, &mut cols, &mut dtype) });
+        check("result_get", rc)?;
+    }
+    Ok(FunctionOutput::Texts(texts_of(&bytes)))
+}
+
 fn read_result(result: i64, name: &CStr) -> Result<NdArray> {
     let mut rank = 0i64;
     let mut extents = [0i64; 8];
@@ -4212,10 +4435,12 @@ impl<'a> FunctionCall<'a> {
         FunctionCall { arrays: Vec::new(), params: Params::new() }
     }
 
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
     pub(crate) fn array(&mut self, key: &'static CStr, array: ArrayRef<'a>) {
         self.arrays.push((Cow::Borrowed(key), array));
     }
 
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
     pub(crate) fn value(&mut self, key: &'static CStr, value: Value) {
         self.params.put_static(key, value);
     }
@@ -4357,7 +4582,8 @@ impl<'a> FunctionCall<'a> {
             match buffer {
                 Some(data) => items.push((shown, FunctionOutput::Array(NdArray { shape, data }))),
                 None if result.0 != 0 && dtype >= 0 => {
-                    items.push((shown, FunctionOutput::Array(read_result(result.0, name)?)));
+                    // a TEXT field (ABI 10) as its texts, any other as an array
+                    items.push((shown, read_field(result.0, name)?));
                 }
                 None => {} // absent for these values
             }
