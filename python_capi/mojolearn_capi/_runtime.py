@@ -3141,10 +3141,10 @@ class _Function:
     and kinds, and its thread word."""
 
     __slots__ = ("path", "types", "id", "out_names", "out_kinds", "lock", "refused", "result_object", "result_type",
-                 "json_outputs", "accept", "lists", "list_outputs", "sparse_outputs")
+                 "json_outputs", "accept", "lists", "list_outputs", "sparse_outputs", "star")
 
     def __init__(self, path, types, result_object=False, json_outputs=(), dtypes=None, lists=None,
-                 list_outputs=None, sparse_outputs=()):
+                 list_outputs=None, sparse_outputs=(), star=None):
         """ABI 11 (lane W2-GEN): `dtypes` {array: its manifest dtype names} (the dtypes passed by pointer as they are;
         an array not named takes the four core reals); `lists` {array: "list" | "named"} (an ARRAY LIST: the caller
         gives a sequence of arrays, or a dict of them for "named"; the key is repeated once per item, or
@@ -3160,6 +3160,9 @@ class _Function:
         self.lists = dict(lists or {})
         self.list_outputs = dict(list_outputs or {})
         self.sparse_outputs = frozenset(sparse_outputs)
+        # the ARRAY LIST the Python function takes as *args (train_test_split(*arrays), resample(*arrays)): its
+        # per-item outputs are returned item by item, as scikit-learn returns them (None: no such list)
+        self.star = star
         self.result_type = None
         self.id = -1
         self.out_names = ()
@@ -3417,6 +3420,12 @@ def _function_call(f, arrays, values, outs=()):
         warnings.warn(message, category, stacklevel=3)
     if f.result_type is not None:
         return f.result_type(*outputs)
+    if f.star is not None:
+        # *arrays (scikit-learn's train_test_split / resample form): the per-item outputs item by item (train_0,
+        # test_0, train_1, test_1, ...); one per-item output of one array: that array itself (resample)
+        per = [outputs[k] for k in range(no) if f.out_names[k] in f.list_outputs and outputs[k] is not None]
+        flat = [o[i] for i in range(min((len(o) for o in per), default=0)) for o in per]
+        return flat[0] if len(per) == 1 and len(flat) == 1 else flat
     if no == 1:
         return outputs[0]
     present = tuple(o for k, o in enumerate(outputs) if not (o is None and s_dtypes[k] < 0))

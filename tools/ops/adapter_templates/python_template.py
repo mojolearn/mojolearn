@@ -1084,8 +1084,14 @@ def function_signature(f):
     seen_default = False
     k = 0
     slot = function_slot(f)
+    star = star_list(f)
     for s in f["signature"]:
         name = s["name"]
+        if name == star:
+            # the Python function's *arrays (train_test_split, resample): every positional array is an item of the list
+            args.append("*%s" % name)
+            arr_exprs.append((name, name))
+            continue
         if s["array"] and arrays.get(name, {}).get("part_of"):
             # ABI 11 (audit-p3-f3a N3): a C-only part of another argument; Python has no such argument
             if not arrays[name]["optional"]:
@@ -1114,7 +1120,23 @@ def function_signature(f):
                 raise Refused("its required argument %s follows an optional one" % name)
             seen_default = seen_default or not required
             args.append(text)
-    return args + (["*"] + kwonly if kwonly else []), arr_exprs, val_exprs
+    # after *arrays every argument is keyword-only already: no bare "*" (a syntax error beside *arrays)
+    return args + ((kwonly if star else ["*"] + kwonly) if kwonly else []), arr_exprs, val_exprs
+
+
+def star_list(f):
+    """The ARRAY LIST the Python function takes as *args (scikit-learn's train_test_split(*arrays), resample(*arrays):
+    the old package's signatures), or None: a plain (not named) list array that is the LAST positional argument (the
+    entries after it, if any, keyword-only)."""
+    arrays = {a["name"]: a for a in f["arrays"]}
+    positional = [s for s in f["signature"] if not s["keyword_only"]]
+    if not positional:
+        return None
+    last = positional[-1]
+    a = arrays.get(last["name"]) if last["array"] else None
+    if a is None or not a.get("list") or a.get("named") or a.get("part_of"):
+        return None
+    return last["name"]
 
 
 def function_slot(f):
@@ -1157,6 +1179,8 @@ def function_lines(f):
         extra.append("list_outputs=%s" % py_value(list_outputs))
     if sparse_outputs:
         extra.append("sparse_outputs=%s" % py_value(sparse_outputs))
+    if star_list(f):
+        extra.append("star=%r" % star_list(f))
     lines = ["%s = _Function(%r, {%s}%s%s%s)" % (slot, f["path"], ", ".join(
         "%r: %r" % kv for kv in special_types(f["params"]).items()),
         ", result_object=True" if f.get("result_object") else "",
@@ -1170,13 +1194,19 @@ def function_lines(f):
         if a.get("part_of"):
             continue  # a C-only part of another argument: not Python's
         form = ("dict of arrays" if a.get("named") else "list of arrays") if a.get("list") else "array"
-        doc.append("    %s : %s (%s)%s" % (a["name"], form, "/".join(a.get("dtypes", [])),
+        if a["name"] == star_list(f):
+            form = "arrays, each a positional argument"
+        doc.append("    %s%s : %s (%s)%s" % ("*" if a["name"] == star_list(f) else "", a["name"], form, "/".join(a.get("dtypes", [])),
                                           ", optional" if a["optional"] else ""))
     for p in f["params"]:
         doc.append("    %s : %s%s" % (p["name"], value_doc(p), param_default_doc(p)))
         doc += wrap(p["doc"], "        ")
     names = ", ".join(o["name"] for o in f["outputs"])
-    if len(f["outputs"]) == 1:
+    if star_list(f):
+        per = [o["name"] for o in f["outputs"] if o.get("per_item") == star_list(f)]
+        returned = ("a list: for each array its %s, in order%s" % (
+            ", ".join(per), "; one array gives its result alone" if len(per) == 1 else ""))
+    elif len(f["outputs"]) == 1:
         returned = "its output"
     elif f.get("result_object"):
         returned = "one result object with the attributes %s" % names
