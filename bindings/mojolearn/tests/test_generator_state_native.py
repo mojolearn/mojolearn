@@ -9,6 +9,10 @@ from mojolearn._verify_native_runtime import audit_native_call
 
 
 def test_generator_last_stream_and_exhausted_restore_are_native():
+    # The training binding is connected on the process's first Generator (the package's one-time loader in
+    # _backend, Python by design: lane tfix2-misc saw its frames when this test ran first in its process). One
+    # construction connects it; every call audited below must then be native.
+    training.Generator(0)
     gen = training.Generator.__new__(training.Generator)
     audit_native_call(gen.__init__, (1 << 64) - 1).assert_native()
     audit_native_call(gen.load_state_dict,
