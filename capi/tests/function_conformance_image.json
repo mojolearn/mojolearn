@@ -1,0 +1,68 @@
+{
+  "source": "lane P3-F4 FN-SIGNAL (2026-12-06): the conformance cases of mojolearn.image through the generic C function call (core/schema/functions/image.json). checks/oracle_fixtures has no image fixture (tools/oracle/endpoint_map.tsv names none for mojolearn.image), so expectations are the reference's docstring examples or the definition on exact inputs, by hand; refusals are the door's text with file:line.",
+  "cases": [
+    {
+      "function": "image.resize",
+      "fixture": "the definition of convention='area' (torch interpolate mode='area', bindings/mojolearn/image.py:18-19): each output sample is the mean of its 2x2 window of arange(16).reshape(4, 4), by hand",
+      "values": [{"key": "output_shape", "kind": "numbers", "tuple": [2, 2]}, {"key": "convention", "kind": "str", "text": "area"}],
+      "arrays": [{"key": "image", "dtype": "F32", "rows": 4, "cols": 4, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]}],
+      "expect": [{"name": "out", "values": [2.5, 4.5, 10.5, 12.5], "tolerance": 1e-6}]
+    },
+    {
+      "function": "image.resize",
+      "fixture": "bindings/x_image_door.mojo:429-436 (a skimage option under convention='pil')",
+      "values": [{"key": "output_shape", "kind": "numbers", "tuple": [2, 2]}, {"key": "convention", "kind": "str", "text": "pil"}, {"key": "order", "kind": "int", "integer": 1}],
+      "arrays": [{"key": "image", "dtype": "F32", "rows": 4, "cols": 4, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]}],
+      "refusal": "ValueError: mojolearn.image.resize: order, mode, cval, clip, preserve_range, anti_aliasing and anti_aliasing_sigma apply to convention='skimage' only"
+    },
+    {
+      "function": "image.rescale",
+      "fixture": "bindings/x_image_door.mojo:585-586 (a scale that is not positive)",
+      "values": [{"key": "scale", "kind": "float", "number": -1.0}],
+      "arrays": [{"key": "image", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 2, 3, 4]}],
+      "refusal": "ValueError: mojolearn.image.rescale: scale must be positive, got -1.0"
+    },
+    {
+      "function": "image.zoom",
+      "fixture": "the definition: a zoom of 1 at order 1 keeps every sample (scipy.ndimage.zoom; an unchanged axis is the identity, image/image_plan.mojo:416-418)",
+      "values": [{"key": "zoom", "kind": "float", "number": 1.0}, {"key": "order", "kind": "int", "integer": 1}],
+      "arrays": [{"key": "input", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 2, 3, 4]}],
+      "expect": [{"name": "out", "values": [1, 2, 3, 4], "tolerance": 0}]
+    },
+    {
+      "function": "image.map_coordinates",
+      "fixture": "scipy.ndimage.map_coordinates docstring example: a = arange(12.).reshape(4, 3), coordinates [[0.5, 2], [0.5, 1]], order=1 -> array([2., 7.])",
+      "values": [{"key": "order", "kind": "int", "integer": 1}],
+      "arrays": [{"key": "input", "dtype": "F32", "rows": 4, "cols": 3, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}, {"key": "coordinates", "dtype": "F64", "rows": 2, "cols": 2, "data": [0.5, 2, 0.5, 1]}],
+      "expect": [{"name": "out", "values": [2, 7], "tolerance": 1e-6}]
+    },
+    {
+      "function": "image.spline_filter1d",
+      "fixture": "bindings/mojolearn/image.py:298-299: orders 0 and 1 return the input's values",
+      "values": [{"key": "order", "kind": "int", "integer": 1}],
+      "arrays": [{"key": "input", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 2, 3, 4]}],
+      "expect": [{"name": "out", "values": [1, 2, 3, 4], "tolerance": 0}]
+    },
+    {
+      "function": "image.spline_filter",
+      "fixture": "bindings/x_image_door.mojo:596-601 `_scipy_order` (an order outside 0..5)",
+      "values": [{"key": "order", "kind": "int", "integer": 6}],
+      "arrays": [{"key": "input", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 2, 3, 4]}],
+      "refusal": "RuntimeError: mojolearn.image.spline_filter: spline order not supported (0..5), got 6"
+    },
+    {
+      "function": "image.resample_to_spacing",
+      "fixture": "the definition (nnU-Net compute_new_shape): equal spacings keep every length and every axis is the identity (bindings/x_image_door.mojo:755-774), so the clipped output is the input",
+      "values": [{"key": "current_spacing", "kind": "numbers", "tuple": [1.0, 1.0]}, {"key": "new_spacing", "kind": "numbers", "tuple": [1.0, 1.0]}],
+      "arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 2, 3, 4]}],
+      "expect": [{"name": "out", "values": [1, 2, 3, 4], "tolerance": 0}]
+    },
+    {
+      "function": "image.resample_to_spacing",
+      "fixture": "bindings/x_image_door.mojo:726-728 (a spacing that is not positive)",
+      "values": [{"key": "current_spacing", "kind": "numbers", "tuple": [1.0, -1.0]}, {"key": "new_spacing", "kind": "numbers", "tuple": [1.0, 1.0]}],
+      "arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 2, 3, 4]}],
+      "refusal": "ValueError: mojolearn.image.resample_to_spacing: spacings must be positive"
+    }
+  ]
+}
