@@ -416,7 +416,7 @@
       "texts": [{"param": "window", "address": 7, "length": {"int": 63}}],
       "aux_counts": [{"address": 8, "count": {"int": 66}}],
       "arrays": [
-        {"name": "Zxx", "role": "spectrum", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 68}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.fft.istft: a of dtype code {dtype} is not a numeric array", "doc": "The one-sided STFT, complex64 (complex128 cast once), (..., freqs, segments); a real array is refused in the door's words (the entry reads the dtype word)."}
+        {"name": "Zxx", "role": "spectrum", "dtypes": ["F32", "F64", "I32", "I64", "C64"], "cast": "C64", "cast_from": ["C128"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 68}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.fft.istft: a of dtype code {dtype} is not a numeric array", "doc": "The one-sided STFT, complex64 (complex128 cast once), (..., freqs, segments); a real array is refused in the door's words (the entry reads the dtype word)."}
       ],
       "params": [
         {"name": "fs", "type": "number", "default": 1.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal.istft: fs must be a real number, got {repr}", "TypeError: mojolearn.signal.istft: fs must be a real number, got {repr}"], "stage": "fit_x", "value": "int|float", "doc": "The sampling frequency."},

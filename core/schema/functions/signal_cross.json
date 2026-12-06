@@ -30,7 +30,7 @@
         {"name": "fmin", "type": "number", "default": 0.0, "pack": {"float": 1},
          "kind_texts": ["", "", "", "TypeError: csd_array_multitaper: fmin must be a real number, got {repr}", "TypeError: csd_array_multitaper: fmin must be a real number, got None"],
          "stage": "construct", "value": "float", "doc": "The lowest frequency kept (0 Hz itself is never kept)."},
-        {"name": "fmax", "type": "number", "default": 1.0e308, "pack": {"float": 2},
+        {"name": "fmax", "type": "number", "default": null, "default_number": "inf", "pack": {"float": 2},
          "kind_texts": ["", "", "", "TypeError: csd_array_multitaper: fmax must be a real number, got {repr}", "TypeError: csd_array_multitaper: fmax must be a real number, got None"],
          "stage": "construct", "value": "float", "doc": "The highest frequency kept (default: all)."},
         {"name": "tmin", "type": "number", "default": null, "none": -1.0e308, "pack": {"float": 5},
@@ -157,10 +157,10 @@
          "min": {"value": 0.0, "inclusive": false, "text": "ValueError: tfr_array_multitaper: sfreq must be positive, got {repr}"},
          "kind_texts": ["", "", "", "TypeError: tfr_array_multitaper: sfreq must be a real number, got {repr}", "TypeError: tfr_array_multitaper: sfreq must be a real number, got None"],
          "stage": "construct", "value": "float", "doc": "The sampling frequency in Hz."},
-        {"name": "n_cycles", "type": "numbers", "default": 7.0, "scalar_as_list": "all", "pack": {"address": 2},
+        {"name": "n_cycles", "type": "number_list", "default": 7.0, "scalar_as_list": "all", "pack": {"address": 2},
          "element_min": {"value": 0.0, "inclusive": false, "text": "ValueError: tfr_array_multitaper: n_cycles must be positive"},
-         "kind_texts": ["", "", "", "TypeError: tfr_array_multitaper: n_cycles must be a number or an array of numbers, got {repr}", "TypeError: tfr_array_multitaper: n_cycles must be a number or an array of numbers, got None"],
-         "stage": "construct", "value": "float|array", "doc": "The cycles of every wavelet: one number, or one per frequency."},
+         "kind_texts": ["", "", "", "TypeError: tfr_array_multitaper: n_cycles must be a number or an array of numbers, got {repr}", "TypeError: tfr_array_multitaper: n_cycles must be a number or an array of numbers, got None", "", ""],
+         "stage": "construct", "value": "float|list|tuple|array", "doc": "The cycles of every wavelet: one number, or one per frequency."},
         {"name": "zero_mean", "type": "truthy", "default": true, "pack": {"int": 5}, "kind_texts": ["", "", "", "", ""],
          "stage": "construct", "value": "bool", "doc": "Make every wavelet zero-mean."},
         {"name": "time_bandwidth", "type": "number", "default": 4.0, "pack": {"float": 1},
@@ -290,7 +290,7 @@
         {"name": "covmats", "kind": "array", "dtype": "F32", "shape": "[e,c,c]", "pack": {"address": 1}, "capacity": {"int": 4},
          "doc": "The covariance matrices, (epochs, channels, channels)."}
       ],
-      "conformance": {"refusal": {"param": "estimator", "kind": "text", "value": "sch", "text": "NotImplementedError: covariances: estimator='sch' (Schaefer-Strimmer) is not served yet; use 'lwf', 'oas', 'cov', 'scm' or 'corr'"}}
+      "conformance": {"refusal": {"param": "estimator", "kind": "str", "value": "sch", "text": "NotImplementedError: covariances: estimator='sch' (Schaefer-Strimmer) is not served yet; use 'lwf', 'oas', 'cov', 'scm' or 'corr'"}}
     }
   ]
 }

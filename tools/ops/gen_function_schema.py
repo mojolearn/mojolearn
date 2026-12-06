@@ -395,13 +395,16 @@ class Request:
             return
         space, size = self.space(kind)
         key = (space, index)
-        if key in self.used:
-            other, other_when = self.used[key]
+        # W2-GEN (audit-new-csp / NEW-SIGNAL: tfr_array_multitaper's six outputs on one address under int 8 equals 0 ..
+        # 5): every earlier taker of the word is kept, and the new one shares it only when its condition excludes each
+        # of theirs on the same int (equals v / not v, or equals two different values)
+        for other, other_when in self.used.get(key, []):
             shared = (when is not None and other_when is not None and when[0] == other_when[0]
-                      and when[1] == other_when[1] and when[2] != other_when[2])
+                      and ((when[1] == other_when[1] and when[2] != other_when[2])
+                           or (when[2] and other_when[2] and when[1] != other_when[1])))
             if not shared:
                 self.gen.problem(self.where, "%s and %s both go to %s word %d" % (other, who, space, index))
-        self.used[key] = (who, when)
+        self.used.setdefault(key, []).append((who, when))
         if size is not None and index >= size:
             self.gen.problem(self.where, "%s goes to %s word %d; the request has %d" % (who, space, index, size))
 
@@ -933,6 +936,9 @@ def param_int_slots(gen, f, req):
             for k, index in gen.param_packs(p):
                 if k == kind and gen._is_int(index):
                     out[index] = p.get("name")
+            if gen._is_int(p.get("none_flag_word")):
+                # W2-GEN (audit-p3-f3b SN5): a param's absent-value flag is a param's int too (dpss' window / windows)
+                out[p["none_flag_word"]] = p.get("name")
     return out
 
 
