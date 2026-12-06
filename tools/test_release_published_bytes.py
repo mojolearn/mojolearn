@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """The published check (Andrew, 2026-11-27): ONE CPU job on a GitHub runner, no GPU, nothing rented.
 
-tools/release_published_install.py check downloads every candidate file from a FAKE file:// index by the candidate's
+bindings/pypi/release_published_install.py check downloads every candidate file from a FAKE file:// index by the candidate's
 own platform tags (nothing reaches PyPI), compares the sha256 with the candidate wheel, then installs, imports and
 runs `verify --quick` (faked here: the fixtures are not real Mojolearn wheels). Different bytes fail with both
 hashes; an index that never lists the files fails as index lag."""
@@ -17,7 +17,9 @@ import zipfile
 import pytest
 
 TOOLS = Path(__file__).resolve().parent
-sys.path.insert(0, str(TOOLS))
+# the published check is the Python adapter's (bindings/pypi/, lane RELSPLIT)
+PYPI = TOOLS.parent / "bindings" / "pypi"
+sys.path.insert(0, str(PYPI))
 import release_published_install as P  # noqa: E402
 
 VERSION = "0.8.66"
@@ -166,7 +168,7 @@ def test_an_installed_distribution_at_another_version_fails_the_install_check(tm
 
 
 def test_the_runner_check_names_no_gpu_box_or_vendor(tmp_path):
-    text = (TOOLS / "release_published_install.py").read_text()
+    text = (PYPI / "release_published_install.py").read_text()
     for word in ("nvidia_central", "do_amd_steward", "box_persist", "qualify_verifier_wheel", "adapter_gate"):
         assert word not in text
     wf = (TOOLS.parent / ".github" / "workflows" / "published-check.yml").read_text()

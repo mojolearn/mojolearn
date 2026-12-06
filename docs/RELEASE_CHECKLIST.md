@@ -195,7 +195,7 @@ checked before merge on NVIDIA, AMD, Apple and CPU; the release only builds,
 checks artifact integrity and publishes). `pixi run release <v> --publish pypi`
 builds either Linux binding layout on GitHub runners (section 2d), skips the GPU wheel smokes, gates the
 macOS wheel on `tools/wheel_self_test.py` below, and publishes every package
-with `tools/release_linux_publish.sh ... --preverified`. Its rehearsal skips
+with `bindings/pypi/release_linux_publish.sh ... --preverified`. Its rehearsal skips
 `python-tests` and the GPU-box leg dry-runs. `--gpu-smoke` restores the old
 route: the NVIDIA/AMD wheel smokes, the expanded macOS smoke and light-smoke
 receipts.
@@ -334,7 +334,7 @@ for every platform tag and Python version the wheels declare with our project
 names served by TestPyPI only, compares every file's sha256 with the gated
 wheel's, and installs and imports the macOS wheel in a fresh venv on this Mac.
 Any failure stops the release before the real PyPI sees anything
-(`tools/release_testpypi_rehearsal.py`; report under
+(`bindings/pypi/release_testpypi_rehearsal.py`; report under
 `<commit12>/testpypi-rehearsal/`).
 
 After the publish nothing installs or runs anything on this Mac or on a GPU.
@@ -989,7 +989,7 @@ itself already loads every host binding and runs `identity --check`.
 ## 5. Publish Linux (one command)
 
 ```sh
-bash tools/release_linux_publish.sh <dist>/final/<wheel> alpha-api-<version>-<yyyymmdd> pypi <workdir>
+bash bindings/pypi/release_linux_publish.sh <dist>/final/<wheel> alpha-api-<version>-<yyyymmdd> pypi <workdir>
 ```
 
 For bounded alpha publication, first run the existing expanded smoke on the
@@ -1029,7 +1029,7 @@ python3 tools/mac_slot.py metal -- python3 tools/qualify_verifier_wheel.py pytho
 Then publish each wheel with its own receipt:
 
 ```sh
-bash tools/release_linux_publish.sh <final-wheel> \
+bash bindings/pypi/release_linux_publish.sh <final-wheel> \
   alpha-api-<version>-<linux-or-macos>-<yyyymmdd> pypi <workdir> \
   --light-smoke <fresh-smoke-dir>/results.json
 ```
@@ -1176,7 +1176,7 @@ per-vendor `published-apple`, `published-nvidia` and `published-amd` steps.
 `tools/release.py` dispatches `.github/workflows/published-check.yml` once
 every publish has settled (it needs the Linux `mojolearn` on PyPI), waits, and
 judges the `published-check` artifact. The job runs
-`tools/release_published_install.py check`:
+`bindings/pypi/release_published_install.py check`:
 
 1. every published candidate file (core, vendor and macOS wheels) is downloaded
    from PyPI as a file by its own platform tags, and its sha256 equals the

@@ -12,6 +12,7 @@ from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "bindings" / "pypi"))   # the Python adapter's publication (lane RELSPLIT)
 import release  # noqa: E402
 import release_testpypi_rehearsal as TR  # noqa: E402
 import test_release_severable as sev  # noqa: E402

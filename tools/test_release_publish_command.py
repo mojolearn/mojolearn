@@ -83,7 +83,7 @@ class PublishCommandTests(unittest.TestCase):
                 env['MOJOLEARN_REQUIREMENTS_LEDGER'] = str(root / 'requirements.json')
             if artifact_source is not None:
                 env['MOJOLEARN_ARTIFACT_SOURCE_COMMIT'] = artifact_source
-            command = ['bash', str(ROOT / 'tools/release_linux_publish.sh'), str(wheel),
+            command = ['bash', str(ROOT / 'bindings/pypi/release_linux_publish.sh'), str(wheel),
                        'alpha-api-0.8.9-test', 'none', str(root / 'work')]
             if receipt:
                 command.extend(['--light-smoke', str(report)])
