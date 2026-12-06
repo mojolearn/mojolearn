@@ -11,6 +11,12 @@ import core modules; core never imports `capi/`; `capi/` never imports `bindings
 | `mojolearn_core_capi.mojo` | the library root: the `@export ... abi("C")` functions of the header |
 | `capi_abi.mojo` | `CAPI_ABI_VERSION` (mirrors `MOJOLEARN_CORE_ABI_VERSION`) |
 | `capi_error.mojo` | the per-thread last-error text |
+| `capi_named.mojo` | the named values of each state made by name (its fit stages), keyed by (family, state) |
+| `mojolearn_estimators.h` | GENERATED: one `#define` set per schema estimator, MOJOLEARN_SCHEMA_HASH |
+| `mojolearn_api.json` | GENERATED: THE MANIFEST every adapter's wrappers are generated from (`tools/ops/gen_adapters.py`) |
+| `tests/conformance.json`, `.h` | GENERATED: the conformance cases every adapter replays |
+| (core) `core/member_schema*.mojo` | the schema: table, packing and stages, methods and attributes by name |
+| (core) `core/member_host_door.mojo` | admission + fit / call + the lifetime rule, named construction: shared with `mojo_api/` |
 | (core) `core/member_route_resolve.mojo` | the host member routes, no Python, no image |
 | (core) `core/member_host_surface.mojo` | the doors' input admission, constructor defaults, fitted shape |
 | `tests/capi_smoke.c` | a plain C test (no Python, no Mojo) against the built library |
@@ -49,6 +55,18 @@ mojolearn_member_call(MOJOLEARN_FAMILY_SCALER, state, MOJOLEARN_OP_TRANSFORM, x,
 mojolearn_member_free(MOJOLEARN_FAMILY_SCALER, state);
 /* on any nonzero return: */
 char text[1024]; mojolearn_core_last_error(text, sizeof text);
+
+/* BY NAME (ABI 5; every adapter generated from the manifest calls only these): */
+const char *keys[] = {"n_clusters", "random_state"};
+int64_t kinds[] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT}, ints[] = {3, 42};
+double nums[] = {0, 0};
+int64_t family, km;
+mojolearn_estimator_new_named("KMeans", 2, keys, kinds, nums, ints, NULL, &family, &km);
+mojolearn_member_fit(family, km, x, n, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, 0, 0, 0);
+int64_t r, c, t;
+mojolearn_estimator_attribute("KMeans", km, "cluster_centers_", NULL, 0, &r, &c, &t);   /* size */
+mojolearn_estimator_attribute("KMeans", km, "cluster_centers_", centers, sizeof centers, &r, &c, &t);
+mojolearn_member_free(family, km);
 ```
 
 ## Decisions
@@ -63,8 +81,68 @@ char text[1024]; mojolearn_core_last_error(text, sizeof text);
 - **Inputs are borrowed for the call only.** After a fit, a kind whose state would keep reading the fit
   buffers (`MEMBER_BORROWS_FIT`) is told to copy them (`MEMBER_EXPORT_OWN`), once per fit, so R may free
   or move its vectors after any call returns.
-- **No dtype conversion in the library.** The dtype word goes through to the member, which refuses what
-  it does not take. Converting R's doubles to float32 is the R adapter's (one copy, where R has it).
+- **The library casts X once, for every adapter (ABI 5).** A float32 row-major X is read as it is. A float64 /
+  int32 / int64 X, or a column-major one (`MOJOLEARN_LAYOUT_COLUMN_MAJOR` or-ed into its dtype word: an R or
+  Julia matrix as it is), and a float64 or column-major float y, are cast once per call into row-major float32 by
+  the core's admission cast (core/admitted_input.mojo `admitted_cast_f32`, the Python door's cast and float64
+  overflow refusal, split over the host's cores). No adapter keeps a cast-transpose loop.
+
+## ADDING A LANGUAGE (lane ADAPTER-GEN)
+
+A language adapter (Julia, Rust, Go, C++, ...; R and Mojo are the worked examples) is TWO things, and adding one
+changes nothing in the core, the header or any other adapter:
+
+1. **A small hand-written RUNTIME**, generic over estimators: it never names an estimator, a parameter, a default,
+   a choice, a word position or where an attribute is stored. Its five duties:
+   1. *Load and check.* Load `libmojolearn_core`; refuse, naming both numbers, unless
+      `mojolearn_core_abi_version() == MOJOLEARN_CORE_ABI_VERSION` and `mojolearn_core_schema_hash()` equals the
+      `"schema_hash"` of the `capi/mojolearn_api.json` the wrappers were generated from.
+   2. *Values.* Turn each language value into the core's `(kind, number, integer, text)` by the manifest
+      parameter's `"value"` type (an int as an exact int64 in `integers`; None, bool, str as such) and make the
+      model with `mojolearn_estimator_new_named`. Every check, default and refusal text is the core's.
+   3. *Arrays in and out.* X as dense row-major float32 (one copy where the language's layout differs); y as
+      float32, or as int32 class codes when the method's inputs carry `MOJOLEARN_INPUT_Y_CODES` (the language's
+      labels to codes 0 .. classes-1); `mojolearn_member_outputs` sizes an output; a fit method with a
+      `fit_output` writes the training rows' output in the same `mojolearn_member_fit`. Outputs come back by the
+      method's role: `MOJOLEARN_ROLE_CLASS_CODES` maps to the language's labels, `MOJOLEARN_ROLE_CLUSTER_LABELS`
+      gains 1 in a language numbering from 1. Attributes: `mojolearn_estimator_attribute` (size, then copy).
+   4. *Errors.* A nonzero return raises the language's error with `mojolearn_core_last_error`'s text.
+   5. *Lifetime.* The language's finalizer calls `mojolearn_member_free(family, state)` exactly once; a freed or
+      foreign handle is refused by the core in words, never dereferenced.
+   R: `r/mojolearn/R/model.R` + `r/mojolearn/src/mojolearn_glue.c`. Mojo: `mojo_api/member.mojo`.
+2. **One TEMPLATE module**, `tools/ops/adapter_templates/<lang>_template.py`: `LANG` and
+   `render(manifest, conformance) -> {repo-relative path: text}`, listed in `TEMPLATES` of
+   `tools/ops/gen_adapters.py`. It writes the language's estimator wrappers (constructors with the manifest's
+   names, order and defaults; one method per manifest method; one accessor per attribute) and the conformance
+   cases as the language's data. Only the language's IDIOM lives in it (a name style, a type mapping, aliases).
+   `python3 tools/ops/gen_adapters.py --lang <lang>` writes; `--check` (merge_checks `schema`) keeps it current.
+
+**The conformance runner** (a few lines per language): replay `capi/tests/conformance.json` (the template writes
+it as the language's data): for each estimator, construct with the defaults; then construct with the case's one
+named value and expect the core's exact text at the case's stage: at construction for `construct`, else at a fit
+on the shared fixture (y = the fixture's class codes when the fit's inputs carry Y_CODES, its targets when they
+carry Y). The C smoke (`capi/tests/capi_smoke.c` `conformance_case`, from `capi/tests/conformance.h`) and the R
+tests (`r/mojolearn/tests/testthat/test-conformance.R`) are the two runners.
+
+## ADDING AN ESTIMATOR (lane ADAPTER-GEN)
+
+One schema entry, zero C symbols, zero adapter code:
+
+1. `core/schema/<family>.json` (a new file for a new family): the estimator's `name`, `kind`, `role`, `python`
+   (its class's module), `doc`, `signature` (the Python `__init__` names in order, `"*"` before the keyword-only
+   ones), its NEW word layout, its params in the order the Python door CHECKS them (stage, kind texts, reading,
+   pack, rules, `value` type, `doc`), its methods (operation, inputs, output, `role`) and attributes (storage,
+   shape, dtype, `doc`). `tools/ops/gen_member_schema.py`'s docstring is the format.
+2. `python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py`: the core's table, the header's
+   estimator section, the manifest, the conformance cases and every language's wrappers are regenerated. The
+   check refuses a JSON whose `signature` or defaults differ from the Python class (DEFAULTS CANNOT DRIFT).
+3. Core work stays per family, never per adapter: the family's host route row (`core/member_route_resolve.mojo`)
+   and its admission rows (`core/member_host_surface.mojo`), and its Python doors switched to the schema in the
+   same pass (the family brief: `~/mojolearn-evidence/briefs-20261205/capi-family-brief-v2.md`).
+
+No signature of the header grows: every adapter calls only the generic functions (`mojolearn_estimator_new_named`,
+`mojolearn_member_fit`, `mojolearn_member_call`, `mojolearn_member_outputs`, `mojolearn_estimator_method`,
+`mojolearn_estimator_attribute`, export / import, free).
 
 ## Changes by ABI version (update the R glue on each)
 
@@ -110,7 +188,9 @@ char text[1024]; mojolearn_core_last_error(text, sizeof text);
   an INT value travels as an exact int64 (a seed above 2**53 keeps its bits); a whole number a member reads as a
   float64 word is refused beyond 2**53 at its stage, never rounded. `mojolearn_core_schema_hash()` ==
   MOJOLEARN_SCHEMA_HASH (capi/mojolearn_estimators.h) == "schema_hash" of capi/mojolearn_api.json: an adapter
-  generated from other data refuses at load. R glue: rewritten generic (r/mojolearn/src/mojolearn_glue.c).
+  generated from other data refuses at load. X (and a float y) of float64 / int32 / int64 or column-major
+  (`MOJOLEARN_LAYOUT_COLUMN_MAJOR` or-ed into the dtype word) is cast once by the core (row-major float32 X is read
+  as it is). R glue: rewritten generic (r/mojolearn/src/mojolearn_glue.c), passes R's matrices as they are.
 
 ## Admission: the Python doors' input checks on the C path
 
@@ -131,8 +211,8 @@ words. Dtype and shape refusals are the members' own (they read only dense row-m
 | X / y row counts agree | | | done | done | the member |
 | weights finite | not verified | done | done | done | KMeans: member; linear, forest: admission |
 | weights non-negative | | | | done | admission |
-| class_weight, oob_score with bootstrap, max_samples range, refused params | | | | missing | the Python constructor (`_rf_base`) refuses them; the C path passes the words as given |
-| hyperparameter ranges (n_clusters >= 1, alpha >= 0, ...) | missing | missing | missing | missing | the Python constructors' validation; the members refuse only what breaks them |
+| class_weight, oob_score with bootstrap, max_samples range, refused params | | | | done | the schema's construct stage (ABI 3 / 4; `class_weight='balanced'` refused in words: the C path takes codes) |
+| hyperparameter ranges and kinds (n_clusters >= 1, alpha >= 0, ...) | done | done | done | done | the schema (core/member_schema.mojo), at the Python stage: `mojolearn_estimator_new_named` (construct) or `mojolearn_member_fit` (fit stages) of a state made by name; a state made by `mojolearn_member_new` gets the members' own checks only |
 | regression target vs deviance criterion (poisson) | | | | missing | the door's `forest_target_check` (C path: squared_error only) |
 
 ## The four first-slice families (host column)

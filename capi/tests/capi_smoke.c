@@ -622,6 +622,23 @@ static void schema_case(void) {
                 "a LinearRegression state read as a Ridge");
         EXPECT_TEXT("ValueError: mojolearn core: this state is a LinearRegression, not a Ridge");
         OK(mojolearn_member_free(family, state));
+        /* the same system as an R / Julia matrix: column-major float64 X and a float64 y, cast once by the core */
+        double cx[n * d], cy[n];
+        for (int i = 0; i < n; i++) {
+            for (int j = 0; j < d; j++) cx[i + j * n] = lx[i * d + j];
+            cy[i] = ly[i];
+        }
+        double cq[d] = {2.0, 2.0}; /* one row: column-major is row-major */
+        float cgot[1] = {0};
+        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_LINEARREGRESSION, 0, NULL, NULL, NULL, NULL, NULL, &family,
+                                         &state));
+        OK(mojolearn_member_fit(family, state, cx, n, d, MOJOLEARN_DTYPE_F64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR, cy, n, 1,
+                                MOJOLEARN_DTYPE_F64, NULL, 0, 0, 0, 0, NULL, 0, 0, 0));
+        OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, cq, 1, d, MOJOLEARN_DTYPE_F64, NULL, 0, 0, 0, cgot, 1,
+                                 1, MOJOLEARN_DTYPE_F32, 0, NULL));
+        CHECK(fabs(cgot[0] + 1.0) <= 1e-4, "LinearRegression on a column-major float64 X predicts %g (expected -1)",
+              cgot[0]);
+        OK(mojolearn_member_free(family, state));
 
         float rx[6] = {1, 0, 0, 1, 1, 1}, ry[3] = {1, 2, 3}, rc[2] = {0, 0};
         const char *k[2] = {"alpha", "fit_intercept"};

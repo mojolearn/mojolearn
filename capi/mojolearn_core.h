@@ -36,15 +36,15 @@
  *     state exactly once (an R finalizer). A state may be used from one thread at a time.
  *   - mojolearn_member_export COPIES a fitted block into the caller's buffer: the copy is the caller's.
  *
- * DTYPES (MOJOLEARN_DTYPE_*). The four first-slice families take: X float32; y float32 (a regressor's
- * targets) or int32 class codes 0 .. classes-1 (a classifier); sample weights float32; outputs float32
- * (transform, regression predict, predict_proba) or int32 (cluster labels, class codes). The dtype words
- * are passed through to the member, which refuses a dtype it does not take in its own words; a caller
- * converts (R's doubles to float32) before the call. Ask mojolearn_member_outputs for an output's width
- * and dtype before allocating it.
- * NO FLOAT64 AND NO COLUMN-MAJOR X WITHOUT A COPY: none of the four first-slice members reads a float64 X
- * or a column-major X (core/member_abi.mojo MEMBER_X_F_ORDER is read only by the coordinate-descent pair);
- * an R matrix (column-major doubles) is converted once, by the caller, to row-major float32.
+ * DTYPES (MOJOLEARN_DTYPE_*). The members take: X float32; y float32 (a regressor's targets) or int32 class
+ * codes 0 .. classes-1 (a classifier); sample weights float32; outputs float32 (transform, regression predict,
+ * predict_proba) or int32 (cluster labels, class codes). Ask mojolearn_member_outputs for an output's width and
+ * dtype before allocating it.
+ * FLOAT64, INTEGER AND COLUMN-MAJOR X (ABI 5): an X of MOJOLEARN_DTYPE_F64 / _I32 / _I64, or any X whose dtype
+ * word carries MOJOLEARN_LAYOUT_COLUMN_MAJOR (an R or Julia matrix as it is), and a float64 or column-major float
+ * y, are cast by the core ONCE per call into dense row-major float32 (core/admitted_input.mojo
+ * `admitted_cast_f32`: the Python door's cast and its float64 overflow refusal, split over the host's cores), so
+ * no adapter copies them. A float32 row-major X is read as it is (no copy). An int32 y is class codes, never cast.
  *
  * ADMISSION. Before each fit and call the library makes the input checks the Python doors make and the
  * members leave to their caller (core/member_host_surface.mojo `member_host_admit`), with the same words:
@@ -111,6 +111,10 @@ extern "C" {
 #define MOJOLEARN_DTYPE_I32 2
 #define MOJOLEARN_DTYPE_I64 3
 #define MOJOLEARN_DTYPE_U8 4
+/* Or-ed into the x_dtype (or a float y_dtype) of mojolearn_member_fit / _call: the matrix is COLUMN-MAJOR (R,
+ * Julia, Fortran order: element (i, j) at i + j * rows). The core casts such a matrix, or a float64 / int32 / int64
+ * X, once into dense row-major float32 (ABI 5; capi/capi_abi.mojo CAPI_LAYOUT_COLUMN_MAJOR). */
+#define MOJOLEARN_LAYOUT_COLUMN_MAJOR 256
 
 /* ---- operations (core/member_abi.mojo MEMBER_OP_*) -------------------------------------------- */
 

@@ -62,6 +62,9 @@ centers <- function(model, ...) UseMethod("centers")
     stop(sprintf("%s must be numeric (double or integer); got storage mode '%s'",
                  arg, storage.mode(X)), call. = FALSE)
   }
+  # the core takes R's column-major doubles as they are (one cast in the core, ABI 5); an integer matrix becomes
+  # doubles here so that an NA stays NaN (R's integer NA is a number to every other reader)
+  if (is.integer(X)) storage.mode(X) <- "double"
   X
 }
 
@@ -71,7 +74,7 @@ centers <- function(model, ...) UseMethod("centers")
   if (!is.numeric(v) || !one_column) {
     stop(sprintf("%s must be a numeric vector", arg), call. = FALSE)
   }
-  as.vector(v)
+  as.double(as.vector(v))
 }
 
 # ---- R values -> the core's named values ---------------------------------------------------------------------

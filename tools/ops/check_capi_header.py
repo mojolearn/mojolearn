@@ -71,7 +71,8 @@ def mojo_name(define):
                                 ("MOJOLEARN_VALUE_", "schema", "SCHEMA_VALUE_"),
                                 ("MOJOLEARN_INPUT_", "schema", "SCHEMA_INPUT_"),
                                 ("MOJOLEARN_OUTPUT_", "schema", "SCHEMA_OUTPUT_"),
-                                ("MOJOLEARN_ROLE_", "schema", "SCHEMA_ROLE_")):
+                                ("MOJOLEARN_ROLE_", "schema", "SCHEMA_ROLE_"),
+                                ("MOJOLEARN_LAYOUT_", "capi", "CAPI_LAYOUT_")):
         if define.startswith(prefix):
             return key, target + define[len(prefix):]
     if define in ("MOJOLEARN_BORROWS_FIT", "MOJOLEARN_GIL_FREE", "MOJOLEARN_IMPORT_DONE"):

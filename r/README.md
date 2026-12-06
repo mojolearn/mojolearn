@@ -50,25 +50,24 @@ into codes (an NA label is refused in R because it has no code).
 
 ## What is copied at the boundary, and when
 
-The core's members take dense row-major float32 (header, "DTYPES"); R holds column-major doubles or
-32-bit integers. Per call the glue makes:
+The core's members take dense row-major float32 (header, "DTYPES"); R holds column-major doubles or 32-bit
+integers. Per call:
 
-- ONE copy of X: column-major double / integer to row-major float32, in C, into an `R_alloc` buffer
-  (reclaimed by R when the call returns or raises). Values are ROUNDED to float32 here. An integer NA
-  becomes NaN, a double NA stays NaN.
-- one copy each of y (float32, or int32 class codes for a classifier) and of sample weights (float32).
-- ONE copy of the output: the core writes row-major float32 / int32 into an `R_alloc` buffer; the glue
-  writes the column-major R result from it.
-- `attribute()` (and `centers()`, `coef()`) call `mojolearn_estimator_attribute` twice (size, then copy
-  into an `R_alloc` buffer) and copy once into the R result; `mojolearn_save_state()` does the same with
+- X is passed AS IT IS (`MOJOLEARN_DTYPE_F64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR`, ABI 5): the core casts it ONCE into
+  row-major float32 with the Python door's cast (core/admitted_input.mojo `admitted_cast_f32`, split over the
+  host's cores; values are ROUNDED to float32 there). An integer matrix is made double in R first so that an NA
+  stays NaN (one R copy, integer matrices only).
+- A regressor's y is passed as doubles (the core casts it); a classifier's int32 codes are passed without a copy
+  (R integers are int32). Sample weights are converted to float32 in the glue (the API takes float32 weights).
+- ONE copy of the output: the core writes row-major float32 / int32 into an `R_alloc` buffer; the glue writes the
+  column-major R result from it.
+- `attribute()` (and `centers()`, `coef()`) call `mojolearn_estimator_attribute` twice (size, then copy into an
+  `R_alloc` buffer) and copy once into the R result; `mojolearn_save_state()` does the same with
   `mojolearn_member_export` per block.
-- A classifier's int32 codes are passed without a copy (R integers are int32).
-- KMeans' training labels are written by the fit itself (`fit_output` PREDICT) into an `R_alloc` int32
-  buffer, then copied once into the R vector.
+- KMeans' training labels (`fit_predict`, `kmeans_fit`) are written by the fit itself (`fit_output` PREDICT) into
+  an `R_alloc` int32 buffer, then copied once into the R vector.
 
-No conversion is done per row or per element in R code. The X copy (float64 column-major to float32
-row-major) is language-neutral work every column-major adapter repeats; adapter-gen-RESULT.md (lane
-ADAPTER-GEN) recommends taking it into the core's admission once.
+No conversion is done per row or per element in R code.
 
 ## The model state
 

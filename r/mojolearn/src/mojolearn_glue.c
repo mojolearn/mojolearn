@@ -14,11 +14,13 @@
  *      with the hash the generated R wrappers were made from, and refuses a mismatch in words;
  *   2. values: R values arrive already sorted into (kind, number, integer, text) by R/model.R `.ml_values`;
  *      here they become the C arrays of mojolearn_estimator_new_named (an INT as an exact int64);
- *   3. arrays in and out: R matrices are column-major doubles (or 32-bit integers); the core's members take dense
- *      row-major float32 (header "DTYPES"). Each X, y and weights vector is converted ONCE per call into an
- *      R_alloc buffer (an integer NA becomes NaN, a double NA stays NaN); outputs come back in an R_alloc buffer
- *      and are copied once into the column-major R result. R reclaims R_alloc memory when the .Call returns or
- *      raises, so nothing leaks when Rf_error longjmps;
+ *   3. arrays in and out: R matrices are column-major doubles (R/model.R turns an integer matrix into doubles so
+ *      that an NA stays NaN); X and a regressor's y are passed AS THEY ARE, as MOJOLEARN_DTYPE_F64 |
+ *      MOJOLEARN_LAYOUT_COLUMN_MAJOR: the core casts them once into row-major float32 (header "DTYPES", ABI 5),
+ *      split over the host's cores; no copy here. Sample weights (the API takes float32) are converted here in
+ *      one pass into an R_alloc buffer; outputs come back in an R_alloc buffer and are copied once into the
+ *      column-major R result. R reclaims R_alloc memory when the .Call returns or raises, so nothing leaks when
+ *      Rf_error longjmps;
  *   4. errors: a nonzero return becomes Rf_error carrying mojolearn_core_last_error's text (copied to a stack
  *      buffer first: nothing malloc'd is held across the longjmp);
  *   5. lifetime: the core owns the state; R holds it in an external pointer whose address is a malloc'd
@@ -105,8 +107,11 @@ SEXP ml_abi_check(SEXP wrappers_hash) {
 
 /* ---- 3. arrays (one copy at the boundary) -------------------------------------------------------- */
 
+/* R's own matrices, as the core takes them (ABI 5): column-major doubles, cast once by the core. */
+#define ML_R_MATRIX (MOJOLEARN_DTYPE_F64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR)
+
 static void ml_matrix_shape(SEXP X, int64_t *rows, int64_t *cols) {
-    if (TYPEOF(X) != REALSXP && TYPEOF(X) != INTSXP) Rf_error("X must be a numeric (double or integer) matrix");
+    if (TYPEOF(X) != REALSXP) Rf_error("X must be a double matrix (R/model.R converts an integer one)");
     SEXP dim = Rf_getAttrib(X, R_DimSymbol);
     if (TYPEOF(dim) != INTSXP || XLENGTH(dim) != 2) Rf_error("X must be a matrix");
     *rows = INTEGER(dim)[0];
@@ -119,30 +124,8 @@ static void *ml_alloc(int64_t count, size_t elem) {
     return (void *)R_alloc((size_t)count, (int)elem);
 }
 
-/* X (rows x cols, column-major double or integer) -> row-major float32, one pass. */
-static float *ml_rows_f32(SEXP X, int64_t rows, int64_t cols) {
-    float *out = (float *)ml_alloc(rows * cols, sizeof(float));
-    if (out == NULL) return NULL;
-    if (TYPEOF(X) == REALSXP) {
-        const double *src = REAL(X);
-        for (int64_t j = 0; j < cols; j++) {
-            const double *col = src + j * rows;
-            for (int64_t i = 0; i < rows; i++) out[i * cols + j] = (float)col[i];
-        }
-    } else {
-        const int *src = INTEGER(X);
-        for (int64_t j = 0; j < cols; j++) {
-            const int *col = src + j * rows;
-            for (int64_t i = 0; i < rows; i++) {
-                int v = col[i];
-                out[i * cols + j] = v == NA_INTEGER ? NAN : (float)v;
-            }
-        }
-    }
-    return out;
-}
-
-/* A numeric vector -> float32, its length in *n (NULL and 0 for R NULL). Lengths are the library's to refuse. */
+/* Sample weights -> float32 (the API takes float32 weights), its length in *n (NULL and 0 for R NULL); one pass
+ * over n values. Lengths are the library's to refuse. */
 static float *ml_vector_f32(SEXP v, int64_t *n, const char *arg) {
     *n = 0;
     if (Rf_isNull(v)) return NULL;
@@ -160,18 +143,21 @@ static float *ml_vector_f32(SEXP v, int64_t *n, const char *arg) {
     return out;
 }
 
-/* y: class codes (an R integer vector, borrowed: R's int is int32) when classes > 0, else float32 targets. */
+/* y as it is (borrowed for the call): class codes (an R integer vector: R's int is int32) when classes > 0, else
+ * a regressor's targets as doubles (R/model.R makes them double), cast once by the core. */
 static const void *ml_y(SEXP y, int64_t classes, int64_t *n, int64_t *dtype) {
     *n = 0;
     *dtype = MOJOLEARN_DTYPE_F32;
     if (Rf_isNull(y)) return NULL;
+    *n = (int64_t)XLENGTH(y);
     if (classes > 0) {
         if (TYPEOF(y) != INTSXP) Rf_error("mojolearn: class codes must be an integer vector");
-        *n = (int64_t)XLENGTH(y);
         *dtype = MOJOLEARN_DTYPE_I32;
         return (const void *)INTEGER(y);
     }
-    return ml_vector_f32(y, n, "y");
+    if (TYPEOF(y) != REALSXP) Rf_error("mojolearn: y must be a double vector (R/model.R converts it)");
+    *dtype = MOJOLEARN_DTYPE_F64;
+    return (const void *)REAL(y);
 }
 
 static size_t ml_elem(int64_t dtype) {
@@ -329,7 +315,6 @@ SEXP ml_fit(SEXP state, SEXP X, SEXP y, SEXP weights, SEXP classes, SEXP fit_out
     int64_t op = (int64_t)Rf_asInteger(fit_output);
     int64_t oc = (int64_t)Rf_asInteger(out_cols);
     int64_t od = (int64_t)Rf_asInteger(out_dtype);
-    const float *x = ml_rows_f32(X, rows, cols);
     const void *yv = ml_y(y, k, &ny, &y_dtype);
     const float *w = ml_vector_f32(weights, &nw, "sample_weight");
     void *dst = NULL;
@@ -337,7 +322,7 @@ SEXP ml_fit(SEXP state, SEXP X, SEXP y, SEXP weights, SEXP classes, SEXP fit_out
         if (oc < 0 || (od != MOJOLEARN_DTYPE_F32 && od != MOJOLEARN_DTYPE_I32)) Rf_error("mojolearn: fit output shape");
         dst = ml_alloc(rows * oc, 4);
     }
-    ML_CHECK("fit", mojolearn_member_fit(h->family, h->state, x, rows, cols, MOJOLEARN_DTYPE_F32, yv, ny, 1, y_dtype,
+    ML_CHECK("fit", mojolearn_member_fit(h->family, h->state, REAL(X), rows, cols, ML_R_MATRIX, yv, ny, 1, y_dtype,
                                          w, nw, k, 0, op, dst, op != 0 ? rows : 0, op != 0 ? oc : 0, od));
     if (op == 0) return R_NilValue;
     return ml_to_r(dst, rows, oc, od);
@@ -350,11 +335,10 @@ SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP classes) {
     int64_t op = (int64_t)Rf_asInteger(op_);
     int64_t rows, cols, ny = 0, y_dtype = MOJOLEARN_DTYPE_F32;
     ml_matrix_shape(X, &rows, &cols);
-    const float *x = ml_rows_f32(X, rows, cols);
     const void *yv = ml_y(y, (int64_t)Rf_asInteger(classes), &ny, &y_dtype);
     if (op == MOJOLEARN_OP_SCORE) {
         double value = 0.0;
-        ML_CHECK("score", mojolearn_member_call(h->family, h->state, op, x, rows, cols, MOJOLEARN_DTYPE_F32, yv, ny, 1,
+        ML_CHECK("score", mojolearn_member_call(h->family, h->state, op, REAL(X), rows, cols, ML_R_MATRIX, yv, ny, 1,
                                                 y_dtype, NULL, 0, 0, 0, 0, &value));
         return Rf_ScalarReal(value);
     }
@@ -366,7 +350,7 @@ SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP classes) {
         Rf_error("mojolearn: output dtype %lld is not taken by this R adapter", (long long)out_dtype);
     }
     void *dst = ml_alloc(rows * out_cols, 4); /* float32 and int32: 4 bytes */
-    ML_CHECK("call", mojolearn_member_call(h->family, h->state, op, x, rows, cols, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
+    ML_CHECK("call", mojolearn_member_call(h->family, h->state, op, REAL(X), rows, cols, ML_R_MATRIX, NULL, 0, 0, 0,
                                            dst, rows, out_cols, out_dtype, 0, NULL));
     return ml_to_r(dst, rows, out_cols, out_dtype);
 }
