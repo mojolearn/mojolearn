@@ -115,8 +115,10 @@ Fitted-state blocks (MEMBER_OP_EXPORT / MEMBER_OP_IMPORT), in index order:
     fit computed them (or they were imported): the block count is then 7
 An import needs the first six (importances optional, before the last); the
 last one carries MEMBER_IMPORT_DONE.
-OUT-OF-BAG OUTPUTS (word 11), by name only (never in the index walk, empty
-after an import, as the estimator's arrays-only state has none):
+OUT-OF-BAG OUTPUTS (word 11), by name, and (lane META-SAVE, sfix-restore doubt 2: a
+restore dropped them, Python's pickle keeps them) at the END of the index walk
+when the state holds them, then `FM_BLOCK_FIT_LOOP_MS` when the fit recorded
+its loop; an import takes them back (after block 0, which clears them):
   `FM_BLOCK_OOB` (`MEMBER_BLOCK_FAMILY + 5`) float64 rows x classes (a
     classifier's `oob_decision_function_`) or rows x 1 (a regressor's
     `oob_prediction_`), rows = the fit's rows
@@ -1854,15 +1856,35 @@ def _score(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], est
 
 
 def _block_count(slot: _SlotPtr) -> Int:
-    return _BLOCKS + 1 if len(slot[].imp) > 0 else _BLOCKS
+    """The index walk's length: the six blocks, the importances when held, then (lane META-SAVE) the out-of-bag
+    outputs and score when held and the fit loop when recorded. One length test each."""
+    var count = _BLOCKS + 1 if len(slot[].imp) > 0 else _BLOCKS
+    if len(slot[].oob_score) > 0:
+        count += 2
+    if len(slot[].fit_loop_ms) >= 2:
+        count += 1
+    return count
 
 
 def _block_of(slot: _SlotPtr, index: Int) raises -> Int:
     if index < 0 or index >= _block_count(slot):
         raise Error("member ABI: this forest member has " + String(_block_count(slot)) + " fitted blocks")
-    if index == 6:
-        return MEMBER_BLOCK_FEATURE_IMPORTANCES
-    return MEMBER_BLOCK_SCALARS if index == 5 else MEMBER_BLOCK_FAMILY + index
+    if index < 5:
+        return MEMBER_BLOCK_FAMILY + index
+    if index == 5:
+        return MEMBER_BLOCK_SCALARS
+    var at = index - 6
+    if len(slot[].imp) > 0:
+        if at == 0:
+            return MEMBER_BLOCK_FEATURE_IMPORTANCES
+        at -= 1
+    if len(slot[].oob_score) > 0:
+        if at == 0:
+            return FM_BLOCK_OOB
+        if at == 1:
+            return FM_BLOCK_OOB_SCORE
+        at -= 2
+    return FM_BLOCK_FIT_LOOP_MS
 
 
 def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises:
@@ -2015,6 +2037,25 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         slot[].scalars = List[Float64](length=count, fill=0.0)
         unsafe_memcpy(dest=slot[].scalars.unsafe_ptr(), src=source, count=count)
         slot[].notices = List[Float64]()
+    elif block == FM_BLOCK_OOB:
+        # lane META-SAVE: the out-of-bag outputs a fit kept (the walk's end; block 0 cleared them first)
+        if not call[].x.dense_host(MEMBER_F64):
+            raise Error("member ABI: the forest out-of-bag block is host float64 rows x columns")
+        var count = call[].x.rows * call[].x.cols
+        slot[].oob_out = List[Float64](length=count, fill=0.0)
+        unsafe_memcpy(dest=slot[].oob_out.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=count)
+        slot[].oob_rows = call[].x.rows
+        slot[].oob_cols = call[].x.cols
+    elif block == FM_BLOCK_OOB_SCORE:
+        if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 1:
+            raise Error("member ABI: the forest out-of-bag score block is one host float64 word")
+        slot[].oob_score = [_F64P(unsafe_from_address=call[].x.data)[0]]
+    elif block == FM_BLOCK_FIT_LOOP_MS:
+        # lane META-SAVE: fit_loop_ (iterations, milliseconds) of the saved fit, as Python's pickle keeps it
+        if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 2:
+            raise Error("member ABI: the forest fit-loop block is two host float64 words")
+        var loop = _F64P(unsafe_from_address=call[].x.data)
+        slot[].fit_loop_ms = [loop[0], loop[1]]
     elif block != 0:
         raise Error("member ABI: a forest member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
