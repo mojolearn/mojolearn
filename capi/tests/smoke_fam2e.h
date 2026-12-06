@@ -7,9 +7,9 @@
  * vendor, identical or fast): every state is made BY NAME on MOJOLEARN_DEVICE_DEFAULT.
  *
  * ONE CASE PER ESTIMATOR CLASS the C path serves (26 of the 27 in the six schema files; every one routed): construct
- * by name with non-default parameters, fit on the conformance fixture (its 12 x 3 X; y the row number where the fit
- * takes y; |X| for the estimators whose Python door refuses a negative X: NMF, LatentDirichletAllocation,
- * AlternatingLeastSquares; a 3 x 3 SPD matrix for Cholesky), call EVERY method the schema lists (by index:
+ * by name with non-default parameters, fit on the conformance fixture the schema names (spec C29: the shared 12 x 3 X;
+ * the non-negative "counts" X for NMF, LatentDirichletAllocation and AlternatingLeastSquares, whose schema entries
+ * name it; y the row number where the fit takes y; a 3 x 3 SPD matrix for Cholesky), call EVERY method the schema lists (by index:
  * mojolearn_estimator_method) and read EVERY attribute (mojolearn_estimator_attribute_info / _attribute), each output
  * checked finite; a method or attribute the schema marks c_pending must be refused in its "is not served yet" words.
  * Then ONE refusal with its exact text at its stage (the door's words from the schema: an enum's text, or the one
@@ -18,10 +18,14 @@
  * Expected values come from the Python behaviour cited beside each check (lane RESULT files) or are properties
  * (shapes, finiteness, determinism, Cholesky's residual A X - B).
  *
- * LatentDirichletAllocation.partial_fit is c_pending (core/schema/xdecomp.json); IncrementalPCA.partial_fit is
- * served by the member (its state's own partial fit) but mojolearn_member_call admits no PARTIAL_FIT operation yet
- * (capi/mojolearn_core_capi.mojo: the operation list of mojolearn_member_call): the case accepts either answer and
- * prints which (RESULT, RUN OWED).
+ * LatentDirichletAllocation.partial_fit is c_pending (core/schema/xdecomp.json): refused in its "is not served yet"
+ * words. IncrementalPCA.partial_fit is served by the member (its state's own partial fit, no call words) and MUST
+ * succeed: this smoke assumes the wiring item that adds MEMBER_OP_PARTIAL_FIT to mojolearn_member_call's operation
+ * list (capi/mojolearn_core_capi.mojo; audit lane afam2-e RESULT, wiring W4). Without it both partial_fit calls fail
+ * here with the C API's operation words, by design (audit lane afam2-e: the case no longer accepts that answer).
+ *
+ * UMAP is run twice: init='random' (the start on the route's two x_decomp images) and init='multi_component' (no
+ * image: core/manifold_member.mojo `_start` decides it by its code; audit lane afam2-e).
  */
 #ifndef MOJOLEARN_SMOKE_FAM2E_H
 #define MOJOLEARN_SMOKE_FAM2E_H
@@ -42,7 +46,7 @@ typedef struct {
     int64_t kinds[FAM2E_MAX_PARAMS];
     double numbers[FAM2E_MAX_PARAMS];
     const char *texts[FAM2E_MAX_PARAMS];
-    int nonneg;                                /* 1: fit on |X| (the door refuses a negative X) */
+    int counts;                                /* 1: fit on the counts fixture (the schema's "fixture": "counts") */
     const char *bad_key;                       /* the one refusal: this parameter, a TEXT value ... */
     const char *bad_text;                      /* ... with this spelling ... */
     int bad_construct;                         /* ... refused at construction (1) or at fit (0) ... */
@@ -182,12 +186,7 @@ static void fam2e_methods(const char *est, int64_t family, int64_t state, const 
                                        query >= 0 ? query + 1 : 0, &value);
         }
         if (rc != 0) {
-            if (op == MOJOLEARN_OP_PARTIAL_FIT && fam2e_has(last_error(), "mojolearn_member_call: operation")) {
-                /* the member serves it; the C API's call admits no PARTIAL_FIT yet (RESULT: RUN OWED) */
-                printf("capi_smoke: %s.%s: refused by the C API's operation list: %s\n", est, name, last_error());
-            } else {
-                CHECK(fam2e_has(last_error(), "is not served yet"), "%s.%s refused: %s", est, name, last_error());
-            }
+            CHECK(fam2e_has(last_error(), "is not served yet"), "%s.%s refused: %s", est, name, last_error());
         } else if (output == MOJOLEARN_OUTPUT_ROWS) {
             CHECK(width >= 1 && fam2e_finite(dst, rows * width, dtype), "%s.%s: %lld columns, not all finite", est,
                   name, (long long)width);
@@ -248,8 +247,10 @@ static void fam2e_run(const fam2e_case *k, const double *const *tuples, const in
             /* the methods refit some states (fit_transform): fit again before the attributes and the digest */
             OK(fam2e_fit(k->estimator, family, state, x));
             fam2e_attributes(k->estimator, state);
-            CHECK(fam2e_scalar(k->estimator, state, "n_features_in_") == MOJOLEARN_CONFORMANCE_COLS ||
-                      strcmp(k->estimator, "AlternatingLeastSquares") == 0,
+            /* AlternatingLeastSquares has no n_features_in_ (core/schema/xdecomp.json): its name is tested FIRST, so
+             * the attribute is never asked of it (audit lane afam2-e: it was asked, and OK() failed, before) */
+            CHECK(strcmp(k->estimator, "AlternatingLeastSquares") == 0 ||
+                      fam2e_scalar(k->estimator, state, "n_features_in_") == MOJOLEARN_CONFORMANCE_COLS,
                   "%s.n_features_in_", k->estimator);
         }
         fam2e_digest(k->estimator, family, state, round == 0 ? first : second);
@@ -304,10 +305,9 @@ static void smoke_fam2e(void) {
         OK(mojolearn_member_capabilities(f, 0, NULL, &devices, &modes));
         CHECK(devices == ((int64_t)1 << device), "family %d devices mask %lld", f, (long long)devices);
     }
-    float ax[MOJOLEARN_CONFORMANCE_ROWS * MOJOLEARN_CONFORMANCE_COLS];
-    for (int i = 0; i < MOJOLEARN_CONFORMANCE_ROWS * MOJOLEARN_CONFORMANCE_COLS; i++)
-        ax[i] = fabsf(MOJOLEARN_CONFORMANCE_X[i]);
+    /* the two conformance fixtures (spec C29; conformance.h): the shared X and the non-negative counts X */
     const float *fx = MOJOLEARN_CONFORMANCE_X;
+    const float *cx = MOJOLEARN_CONFORMANCE_COUNTS_X;
 
     /* the cases (non-default parameters; the refusal of each: an enum's door text where the class has one, else the
      * one numeric_mode text of spec C28, which every class here checks at fit) */
@@ -367,11 +367,14 @@ static void smoke_fam2e(void) {
          * n_components=40 is refused at construction (bindings/umap_parameters_native_door.mojo; fam1-e RESULT) */
         {"UMAP", 4, {"n_neighbors", "n_epochs", "init", "random_state"}, {FAM2E_I, FAM2E_I, FAM2E_T, FAM2E_I},
          {5, 10, 0, 0}, {NULL, NULL, "random", NULL}, 0, "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
+        /* init='multi_component' (code -1): no x_decomp image is read although the route carries them (afam2-e) */
+        {"UMAP", 4, {"n_neighbors", "n_epochs", "init", "random_state"}, {FAM2E_I, FAM2E_I, FAM2E_T, FAM2E_I},
+         {5, 10, 0, 0}, {NULL, NULL, "multi_component", NULL}, 0, "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
         {"TSNE", 3, {"perplexity", "max_iter", "init"}, {FAM2E_F, FAM2E_I, FAM2E_T}, {3.0, 250, 0},
          {NULL, NULL, "random"}, 0, "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
     };
     for (size_t c = 0; c < sizeof cases / sizeof cases[0]; c++)
-        fam2e_run(&cases[c], NULL, NULL, cases[c].nonneg ? ax : fx);
+        fam2e_run(&cases[c], NULL, NULL, cases[c].counts ? cx : fx);
 
     int64_t family = -1, state = 0;
     /* known values from the Python door (lane RESULT files): PCA(n_components=2).n_components_ 2 (fam1-e); TSNE's
