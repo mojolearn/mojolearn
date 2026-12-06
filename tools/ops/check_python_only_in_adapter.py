@@ -32,6 +32,13 @@ Python, names PythonObject or (with --adapter-imports) imports bindings/ fails l
 --adapter-imports the direction core -> capi is also a finding: no scanned file outside capi/ (core, checks/)
 imports a module of capi/ (`from capi.x import`, `import capi.x`, `from capi import x`); capi/ may import core.
 
+THE MOJO ADAPTER TREE mojo_api/ (lane MOJOAPI, 2026-12-05) is CORE-SIDE as capi/ is: not exempt (Python,
+PythonObject and, with --adapter-imports, a bindings/ import fail there), it may import core and the family
+directories, and with --adapter-imports it may not import capi/ (the rule above: it is outside capi/) and no
+scanned file outside mojo_api/ (core, checks/, capi/) imports a module of mojo_api/ (`from mojo_api.x import`,
+`import mojo_api.x`, `from mojo_api import x`): the adapters sit on the core, never the core or one adapter on
+another.
+
 There is NO allow list and no baseline: one finding fails. What it does not do (tools/python_free_dirs.sh
 keeps doing it): the boundary naming inside bindings/, the RUN-module list, the
 "no non-boundary file imports a boundary module" check, and untracked files.
@@ -61,6 +68,9 @@ ADAPTER_DOTTED_RE = re.compile(r"^(?:bindings|providers\.python)(?:\.|$)")
 #: The C library tree: core-side, imported by nothing outside it (the import-direction finding).
 CAPI_PREFIX = "capi/"
 CAPI_DOTTED_RE = re.compile(r"^capi(?:\.|$)")
+#: The Mojo adapter tree: core-side, imported by nothing outside it (the import-direction finding).
+MOJO_API_PREFIX = "mojo_api/"
+MOJO_API_DOTTED_RE = re.compile(r"^mojo_api(?:\.|$)")
 FROM_STMT_RE = re.compile(r"^[ \t]*from[ \t]+([A-Za-z_][\w.]*)[ \t]+import\b[ \t]*\(?([^\n#]*)")
 IMPORT_STMT_RE = re.compile(r"^[ \t]*import[ \t]+([A-Za-z_][\w.]*(?:[ \t]+as[ \t]+\w+)?"
                             r"(?:[ \t]*,[ \t]*[A-Za-z_][\w.]*(?:[ \t]+as[ \t]+\w+)?)*)")
@@ -144,7 +154,18 @@ def scan_one(root, rel, bare_adapter=None):
             mods = [x for x in mods if x]
             if mods:
                 what = "imports the adapter (%s)" % ", ".join(mods)
-            elif not rel.startswith(CAPI_PREFIX):
+            if what is None and not rel.startswith(MOJO_API_PREFIX):
+                m = FROM_STMT_RE.match(line)
+                tree_mods = [m.group(1)] if m else []
+                if not m:
+                    m = IMPORT_STMT_RE.match(line)
+                    if m:
+                        tree_mods = [part.split()[0] for part in m.group(1).split(",")]
+                tree_mods = [x for x in tree_mods if MOJO_API_DOTTED_RE.match(x)]
+                if tree_mods:
+                    what = ("imports the Mojo adapter tree (%s): mojo_api/ is imported by nothing outside it"
+                            % ", ".join(tree_mods))
+            if what is None and not rel.startswith(CAPI_PREFIX):
                 m = FROM_STMT_RE.match(line)
                 capi_mods = [m.group(1)] if m else []
                 if not m:

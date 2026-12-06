@@ -30,7 +30,8 @@
 #             Python only in bindings/, the adapter's one tree; tests/, bench/, experiments/ exempt; and no
 #             file outside those imports a bindings/ module: the core never imports the adapter, lane SPLIT)
 #   core      tools/ops/core_only_build.sh --stage-only          count = '-' (pass/fail: the Mojo-only member
-#             test's closure stages with no adapter module and no Python import; no compile)
+#             test's closure and the Mojo adapter's test (mojo_api/tests/mojo_api_smoke.mojo, lane MOJOAPI) stage
+#             with no adapter module and no Python import; no compile)
 #   capi      tools/ops/check_capi_header.py                    count = problems (capi/mojolearn_core.h's defines
 #             mirror the Mojo constants; its functions are the library root's @export functions; lane CAPI)
 set -u
@@ -75,7 +76,7 @@ run_one() {
                    --kinds acdef ;;
         hand) python3 tools/ops/check_hand_numbers.py ;;
         adapter) python3 tools/ops/check_python_only_in_adapter.py --adapter-imports ;;
-        core) bash tools/ops/core_only_build.sh --stage-only ;;
+        core) bash tools/ops/core_only_build.sh --stage-only core/tests/core_member_smoke.mojo mojo_api/tests/mojo_api_smoke.mojo ;;
         capi) python3 tools/ops/check_capi_header.py ;;
     esac > "$log" 2>&1
     rc=$?

@@ -1,0 +1,206 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE MOJO ADAPTER FROM A MOJO PROGRAM (lane MOJOAPI, 2026-12-05): the typed first slice of mojo_api/ on the
+fixtures and expected values of core/tests/core_member_smoke.mojo (StandardScaler 8 x 3 against a float64
+oracle; KMeans two groups of 6 rows, seed 7) and capi/tests/capi_smoke.c (LinearRegression y = 1 + 2 x0 - 3 x1;
+Ridge alpha 1 without intercept: [7/8, 11/8]; RandomForestClassifier 10 trees split at x0 >= 10), plus the
+refusals: a NaN in X refused in the Python door's words, a wrong column count, an unrouted family, an empty X.
+No Python, no bindings/, no capi/. Build and run from the repository root (the CPU column's defines, as the core
+smoke test):
+
+    pixi run mojo build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_CPU=1 -I . \
+        -o build/core-only/mojo_api_smoke mojo_api/tests/mojo_api_smoke.mojo
+    env -i PATH=/usr/bin:/bin build/core-only/mojo_api_smoke
+
+or with no Python adapter present: `bash tools/ops/core_only_build.sh mojo_api/tests/mojo_api_smoke.mojo`.
+It prints `mojo_api_smoke: PASS` and exits 0, or raises with the failed claim.
+"""
+from std.math import sqrt, nan
+from core.member_families import MEMBER_FAMILY_GBDT
+from mojo_api.member import Member
+from mojo_api.estimators import (
+    StandardScaler, KMeans, LinearRegression, Ridge, RandomForestClassifier,
+)
+
+comptime _N = 8
+comptime _D = 3
+comptime _GROUP = 6
+
+
+def _require(ok: Bool, message: String) raises:
+    if not ok:
+        raise Error("mojo_api_smoke: " + message)
+
+
+def _refusal_of_predict(mut model: LinearRegression, x: List[Float32], rows: Int, cols: Int) -> String:
+    """The refusal text of a predict that must be refused ("" when it was not)."""
+    try:
+        _ = model.predict(x, rows, cols)
+    except error:
+        return String(error)
+    return String("")
+
+
+# ---- StandardScaler (core_member_smoke `scaler_case`)
+
+
+def scaler_case() raises:
+    var x = List[Float32](length=_N * _D, fill=0.0)
+    for i in range(_N):  # small-loop(fixture rows)
+        x[i * _D] = Float32(i) * Float32(0.5)
+        x[i * _D + 1] = Float32((i * 3) % 5) - Float32(2.0)
+        x[i * _D + 2] = Float32(10.0) + Float32((i % 2) * 4)
+    var scaler = StandardScaler()
+    scaler.fit(x, _N, _D)
+    var dst = scaler.transform(x, _N, _D)
+    _require(len(dst) == _N * _D, "StandardScaler transform size " + String(len(dst)))
+    var means = scaler.mean_()
+    for j in range(_D):  # small-loop(oracle columns)
+        var mean = 0.0
+        for i in range(_N):  # small-loop(oracle rows)
+            mean += Float64(x[i * _D + j])
+        mean /= Float64(_N)
+        var var_ = 0.0
+        for i in range(_N):  # small-loop(oracle rows)
+            var t = Float64(x[i * _D + j]) - mean
+            var_ += t * t
+        var std = sqrt(var_ / Float64(_N))
+        _require(abs(Float64(means[j]) - mean) <= 1e-5 + 1e-5 * abs(mean), "StandardScaler mean_[" + String(j) + "]")
+        for i in range(_N):  # small-loop(oracle rows)
+            var want = (Float64(x[i * _D + j]) - mean) / std
+            var got = Float64(dst[i * _D + j])
+            _require(abs(got - want) <= 1e-5 + 1e-5 * abs(want),
+                     "StandardScaler transform [" + String(i) + "," + String(j) + "] " + String(got)
+                     + " expected " + String(want))
+    # a wrong column count is refused by the member, in its words
+    var refused = False
+    try:
+        var short = List[Float32](length=_N * (_D - 1), fill=0.0)
+        _ = scaler.transform(short, _N, _D - 1)
+    except error:
+        refused = String(error).byte_length() > 0
+    _require(refused, "StandardScaler transform with 2 columns after a 3-column fit was not refused")
+
+
+# ---- KMeans (core_member_smoke `kmeans_case`)
+
+
+def kmeans_case() raises:
+    var rows = 2 * _GROUP
+    var x = List[Float32](length=rows * _D, fill=0.0)
+    for g in range(2):  # small-loop(fixture groups)
+        for i in range(_GROUP):  # small-loop(fixture rows)
+            for j in range(_D):  # small-loop(fixture columns)
+                x[(g * _GROUP + i) * _D + j] = Float32(g * 10) + Float32(((i + j) % 3) - 1) * Float32(0.25)
+    var model = KMeans(n_clusters=2, random_state=7)
+    var labels = model.fit_predict(x, rows, _D)
+    var first = labels[0]
+    var second = labels[_GROUP]
+    _require(first != second and (first == 0 or first == 1) and (second == 0 or second == 1),
+             "KMeans fit labels of the two groups: " + String(first) + ", " + String(second))
+    for i in range(rows):  # small-loop(fixture rows)
+        _require(labels[i] == (first if i < _GROUP else second), "KMeans fit label of row " + String(i))
+    var query: List[Float32] = [9.5, 10.25, 10.0, 0.25, -0.5, 0.0]
+    var predicted = model.predict(query, 2, _D)
+    _require(predicted[0] == second and predicted[1] == first,
+             "KMeans predict: " + String(predicted[0]) + ", " + String(predicted[1]))
+    var centers = model.cluster_centers_()
+    _require(len(centers) == 2 * _D, "KMeans centers size " + String(len(centers)))
+    for g in range(2):  # small-loop(oracle groups)
+        var label = Int(first if g == 0 else second)
+        for j in range(_D):  # small-loop(oracle columns)
+            var mean = 0.0
+            for i in range(_GROUP):  # small-loop(oracle rows)
+                mean += Float64(x[(g * _GROUP + i) * _D + j])
+            mean /= Float64(_GROUP)
+            var got = Float64(centers[label * _D + j])
+            _require(abs(got - mean) <= 1e-5, "KMeans center " + String(label) + " column " + String(j)
+                     + ": " + String(got) + " expected " + String(mean))
+    # ownership: a moved model keeps working and is freed once, by its last owner
+    var moved = model^
+    var again = moved.predict(query, 2, _D)
+    _require(again[0] == predicted[0] and again[1] == predicted[1], "KMeans predict after a move")
+
+
+# ---- LinearRegression and Ridge (capi_smoke `linear_case`)
+
+
+def linear_case() raises:
+    var x: List[Float32] = [0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 1.0, 3.0]
+    var y = List[Float32](length=6, fill=0.0)
+    for i in range(6):  # small-loop(fixture rows)
+        y[i] = Float32(1.0) + Float32(2.0) * x[i * 2] - Float32(3.0) * x[i * 2 + 1]
+    var model = LinearRegression()
+    model.fit(x, y, 6, 2)
+    var query: List[Float32] = [2.0, 2.0, 3.0, 0.0]
+    var got = model.predict(query, 2, 2)
+    _require(abs(Float64(got[0]) + 1.0) <= 1e-4 and abs(Float64(got[1]) - 7.0) <= 1e-4,
+             "LinearRegression predict " + String(got[0]) + ", " + String(got[1]) + " (expected -1, 7)")
+    var coef = model.coef_()
+    _require(len(coef) == 2 and abs(Float64(coef[0]) - 2.0) <= 1e-4 and abs(Float64(coef[1]) + 3.0) <= 1e-4,
+             "LinearRegression coef_ (expected [2, -3])")
+    _require(abs(model.intercept_() - 1.0) <= 1e-4, "LinearRegression intercept_ " + String(model.intercept_()))
+    # THE ADMISSION: a NaN in X is refused in the Python door's words
+    var bad: List[Float32] = [1.0, nan[DType.float32](), 0.0, 1.0]
+    var text = _refusal_of_predict(model, bad, 2, 2)
+    _require(text.find("Input X contains NaN or infinity (LinearRegression).") >= 0, "NaN refusal text: " + text)
+    # an argument error of the adapter itself: 3 values for a 2 x 2 X
+    var short: List[Float32] = [1.0, 2.0, 3.0]
+    text = _refusal_of_predict(model, short, 2, 2)
+    _require(text.find("ValueError: mojolearn Mojo API: X holds 3 values") >= 0, "short X refusal text: " + text)
+    # an empty X: the Python door's empty-rows refusal (core/admitted_rows_plan.mojo)
+    var empty = List[Float32]()
+    text = _refusal_of_predict(model, empty, 0, 2)
+    _require(text.byte_length() > 0, "an empty X was not refused")
+
+    var rx: List[Float32] = [1.0, 0.0, 0.0, 1.0, 1.0, 1.0]
+    var ry: List[Float32] = [1.0, 2.0, 3.0]
+    var ridge = Ridge(alpha=1.0, fit_intercept=False)
+    ridge.fit(rx, ry, 3, 2)
+    var rq: List[Float32] = [1.0, 0.0, 0.0, 1.0]
+    var rgot = ridge.predict(rq, 2, 2)
+    _require(abs(Float64(rgot[0]) - 0.875) <= 1e-5 and abs(Float64(rgot[1]) - 1.375) <= 1e-5,
+             "Ridge predict " + String(rgot[0]) + ", " + String(rgot[1]) + " (expected 0.875, 1.375)")
+
+
+# ---- RandomForestClassifier (capi_smoke `forest_case`)
+
+
+def forest_case() raises:
+    var n = 20
+    var x = List[Float32](length=n * 2, fill=0.0)
+    var y = List[Int32](length=n, fill=0)
+    for i in range(n):  # small-loop(fixture rows)
+        x[i * 2] = Float32(i)
+        x[i * 2 + 1] = Float32((i * 7) % 5)
+        y[i] = Int32(1) if i >= 10 else Int32(0)
+    var model = RandomForestClassifier(n_estimators=10)
+    model.fit(x, y, n, 2, 2)
+    var query: List[Float32] = [1.0, 2.0, 18.0, 2.0]
+    var got = model.predict(query, 2, 2)
+    _require(got[0] == 0 and got[1] == 1, "RandomForest predict " + String(got[0]) + ", " + String(got[1]))
+    var proba = model.predict_proba(query, 2, 2)
+    _require(len(proba) == 4, "RandomForest predict_proba size " + String(len(proba)))
+    var shape = model.member.shape()
+    _require(shape[0] == 2 and shape[2] == 2, "RandomForest shape features " + String(shape[0]) + " classes "
+             + String(shape[2]))
+
+
+def unrouted_case() raises:
+    """A family the core resolver does not route is refused at NEW in its words."""
+    var words: List[Float64] = [0.0]
+    var text = String("")
+    try:
+        var member = Member(MEMBER_FAMILY_GBDT, words)
+        _ = member.state
+    except error:
+        text = String(error)
+    _require(text.find("has no host route") >= 0, "unrouted family refusal text: " + text)
+
+
+def main() raises:
+    scaler_case()
+    kmeans_case()
+    linear_case()
+    forest_case()
+    unrouted_case()
+    print("mojo_api_smoke: PASS")
