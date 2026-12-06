@@ -686,11 +686,21 @@ def member_host_apply(plan: MemberPlan, record: MemberSchemaRecord, operation: I
     the fit did not see is a miss). (The call with keywords, several outputs or a RESULT: `member_host_call`.)"""
     # the call-stage words the record keeps (spec C22), read in place; no second output (lane R1 READER-3: the body
     # is `_apply`, shared with `member_host_call`: an existing caller does the same work as before)
-    _apply(plan, record, operation, call, record.call_words, MemberMatrix(), -1)
+    _apply(plan, record, operation, call, record.call_words, MemberMatrix(), -1, False)
+
+
+def _pending_refuse(record: MemberSchemaRecord, operation: Int, query: Int) raises:
+    """A method the C path does not serve yet (spec C27: the method's c_pending words) or that does not exist under
+    the state's settings (`available_when`), refused in its words before anything of the call is read. A state with
+    no such method pays one length test."""
+    if len(record.pending_ops) > 0:
+        for k in range(len(record.pending_ops)):  # small-loop(the pending methods of one estimator)
+            if record.pending_ops[k] == operation and record.pending_queries[k] == query:
+                raise Error(record.pending_texts[k])
 
 
 def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
-           options: List[Float64], second: MemberMatrix, second_dtype: Int) raises:
+           options: List[Float64], second: MemberMatrix, second_dtype: Int, pending_checked: Bool) raises:
     """THE ONE BODY of a non-fit call (`member_host_apply`, `member_host_call`): `options` the call's option words
     (the record's call words, merged with the method's keywords by `member_host_call`); `second` the caller's second
     output (rows 0: none), which the member writes into `call.y` in `second_dtype` (the schema's dtype of output 1:
@@ -700,12 +710,10 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
     # and kind, mask and class name, call-stage refusal and call words, SCORE composition, the methods the C path
     # does not serve yet, its fit labels (lane CAPI-STATE: was a locked scan of every live state's record, a second
     # one for the labels with a copy of the classes, a metadata call for the mask and a String build for the name)
-    if len(record.pending_ops) > 0:
+    if len(record.pending_ops) > 0 and not pending_checked:
         # a method the C path does not serve yet (spec C27: the method's c_pending words), before anything is read
-        var query = call.block if (call.flags & MEMBER_FAMILY_QUERY) != 0 else -1
-        for k in range(len(record.pending_ops)):  # small-loop(the pending methods of one estimator)
-            if record.pending_ops[k] == operation and record.pending_queries[k] == query:
-                raise Error(record.pending_texts[k])
+        # (`member_host_call` checked it already, before the method's keywords: `pending_checked`)
+        _pending_refuse(record, operation, call.block if (call.flags & MEMBER_FAMILY_QUERY) != 0 else -1)
     if record.call_refusal.byte_length() > 0:
         raise Error(record.call_refusal)  # the CALL stage's refusal, kept after the fit (spec C11)
     if operation == MEMBER_OP_SCORE and record.score != SCHEMA_SCORE_MEMBER:
@@ -843,8 +851,11 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
     var query = call.block if (call.flags & MEMBER_FAMILY_QUERY) != 0 else -1
     var wants_result = len(record.result_ops) > 0 and record.returns_result(operation, query)
     if len(keys) == 0 and not second.given() and not wants_result:
-        _apply(plan, record, operation, call, record.call_words, second, -1)
+        _apply(plan, record, operation, call, record.call_words, second, -1, False)
         return
+    # a pending or unavailable method is refused before its keywords are read, as Python's attribute lookup fails
+    # before the call's arguments are bound (lane P3-R1-AUDIT: the keywords were checked first); `_apply` skips it
+    _pending_refuse(record, operation, query)
     if not record.named():
         raise Error("ValueError: mojolearn core: a call's keywords, second output and result are read by the schema: "
             + "make the state by name")
@@ -877,7 +888,7 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
             raise Error("RuntimeError: mojolearn core: " + e.name + "." + method.name + " reads y, so its second "
                 + "output has no view in the member call")
         second_dtype = method.out_dtypes[1]
-    _apply(plan, record, operation, call, options, second, second_dtype)
+    _apply(plan, record, operation, call, options, second, second_dtype, True)
     _ = len(options)  # read by the member through call.params
     if wants_result:
         ref method = e.methods[m]
