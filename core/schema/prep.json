@@ -1007,8 +1007,8 @@
           "doc": "Where the transformer runs: ``'cpu'``, a GPU, or None for the default device."
         },
         {
-          "name": "target_sum", "type": "number", "default": null, "pack": {"word": 2}, "none_flag_word": 1,
-          "none_flag_value": 1,
+          "name": "target_sum", "type": "number", "default": null, "pack": {"word": 2}, "fresh_word": 1,
+          "note": "word 1 is the member's median switch (core/prep_member.mojo:170, bindings/prep_sc_rowtotal_public_door.mojo:71): 1 when target_sum is None, 0 when given, so fresh_word (spec 0.8: word k = 1 when the value is None). Was none_flag_word 1 + none_flag_value 1 (the 3c2823e289 FILE FIX of none_flag_and_word), which by the spec writes 1 when the value is given too: every C fit took the median (smoke_fam2f.h:613 rows summed to 7, the counts' median total) (lane cfix-f).",
           "min": {"value": 0, "inclusive": false, "text": "ValueError: target_sum must be above zero or None, got {repr}"},
           "nan_refused": true,
           "kind_texts": ["", "", "TypeError: target_sum must be a real number, got {repr}", "TypeError: target_sum must be a real number, got {repr}", ""],
