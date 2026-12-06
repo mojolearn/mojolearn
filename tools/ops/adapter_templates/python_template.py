@@ -285,13 +285,19 @@ def python_method_reason(m):
     if "positional" not in m:
         return ("the manifest gives no positional order (it predates lane P3-W1B): run python3 "
                 "tools/ops/gen_member_schema.py")
+    keywords = {p["name"]: p for p in m.get("params", [])}
     for name in m["positional"]:
-        if name not in INPUT_NAMES:
+        # lane AUDIT-A3-PYTHON: a method keyword the manifest lists in its positional order (a splitter's `groups`,
+        # scikit-learn's split(X, y=None, groups=None)) is taken by position too and sent as its named value
+        if name not in INPUT_NAMES and name not in keywords:
             return "takes the positional argument %s, which the runtime does not pass" % name
     if protocol is None:
         seen_default = False
         for name in m["positional"]:
-            required = name in names and not names[name].get("optional")
+            if name in keywords:
+                required = bool(keywords[name].get("required"))
+            else:
+                required = name in names and not names[name].get("optional")
             if required and seen_default:
                 return "its required argument %s follows an optional one: no Python signature has that order" % name
             if not required:
@@ -301,7 +307,7 @@ def python_method_reason(m):
             identifier(p["name"], "the keyword")
         except Refused as why:
             return str(why)
-        if p["name"] in INPUT_NAMES or p["name"] in m["positional"] or p["name"] == "self":
+        if p["name"] in INPUT_NAMES or p["name"] == "self":
             return "its keyword %s is also an input's name" % p["name"]
     if protocol == "getitem" and len(m.get("params", [])) != 1:
         return "__getitem__ takes one index: the manifest gives %d keywords" % len(m.get("params", []))
@@ -731,13 +737,20 @@ def method_lines(e, m):
     slot = slot_name(e, m)
     names = {i["name"]: i for i in m["inputs"]}
     args = ["self"]
+    kw = m.get("params", [])
+    index = {p["name"]: k for k, p in enumerate(kw)}
     for n in m["positional"]:
+        if n in index:
+            # a keyword the manifest orders by position (split's `groups`): positional here, sent as its value
+            p = kw[index[n]]
+            args.append(n if p.get("required") else "%s=_D%s[%d]" % (n, slot, index[n]))
+            continue
         required = n in names and not names[n].get("optional")
         args.append(n if required else "%s=None" % n)
-    kw = m.get("params", [])
-    if kw:
+    kwonly = [(k, p) for k, p in enumerate(kw) if p["name"] not in m["positional"]]
+    if kwonly:
         args.append("*")
-        for k, p in enumerate(kw):
+        for k, p in kwonly:
             args.append(p["name"] if p.get("required") else "%s=_D%s[%d]" % (p["name"], slot, k))
     form = method_form(m)
     is_fit = m["op"] in ("FIT", "PARTIAL_FIT")
@@ -753,6 +766,8 @@ def method_lines(e, m):
     doc = wrap(METHOD_DOCS.get(m["name"], GENERIC_DOC % m["name"]), "        ")
     doc += ["", "        Parameters", "        ----------"]
     for n in m["positional"]:
+        if n in index:
+            continue  # a positional keyword: documented with the keywords below
         key = n if n in names else ("y_ignored" if n == "y" else n)
         for line in INPUT_DOCS.get(key, "%s : array-like" % n).split("\n"):
             doc.append("        " + line)
