@@ -16,7 +16,7 @@ Copyright: Andrew Hendel. The repository's NOTICE file (top level of the
     r/README.md.
 Depends: R (>= 4.0.0)
 Imports: stats
-Suggests: testthat (>= 3.0.0)
+Suggests: testthat (>= 3.0.0), bit64
 Config/testthat/edition: 3
 SystemRequirements: libmojolearn_core and its header mojolearn_core.h (built
     from the mojolearn repository's capi/ directory); set MOJOLEARN_CAPI_DIR,
