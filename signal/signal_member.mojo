@@ -10,9 +10,10 @@ programs on the same words as the door; a C fit and a Python fit on the same col
 
 KIND 0, Pelt (ruptures' Pelt, cost l2). NEW words (4): [0] 0, [1] model code (0 'l2'), [2] min_size, [3] jump.
   FIT          X the signal, n samples x d features (the door's `_samples64`: a 1-D signal is n x 1), kept as
-               float64 (`samples`): a float32 X widened once (member_convert, row tasks), a float64 X copied (once the
-               C path passes float64 through: SHARED NEED in the lane RESULT; until then the core casts it to
-               float32 before the member, the one difference from the door, which admits float64)
+               float64 (`samples`), READ AS GIVEN (capability `_X_AS_GIVEN`: the core does not cast it): float64
+               copied, float32 / int32 / int64 widened, row stride and column-major layout honoured, one pass over
+               row tasks (member_convert). fit_output MEMBER_OP_PREDICT is fit_predict(signal, pen): predict below
+               on the kept signal, pen its option word [0], the breakpoints its RESULT
   PREDICT      predict(pen): X-less; option word [0] pen (core/schema/signal.json checks it at the call: a real
                number >= 0); the door's refusals (no signal, fewer samples than min_size), one SIG_OP_PELT program
                (its "no segmentation" refusal is the program's, signal/changepoint.mojo `pelt_check`, on either
