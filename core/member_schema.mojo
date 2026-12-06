@@ -56,6 +56,7 @@ from std.memory import bitcast
 from core.device_route import DEVICE_CPU, DEVICE_GPU, DEVICE_INSTALL
 from core.member_route_rule import member_route_mode_refusal, MEMBER_ROUTE_MODE
 from core.member_class_weight import MEMBER_CW_DICT
+from core.cluster_member_words import member_words_append_f32
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.member_schema_types import (
     SchemaValue, SchemaParam, SchemaEstimator, SchemaCheck, SchemaForm,
@@ -778,6 +779,13 @@ def _enum(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[S
     (`int_code`; `min_code`), its str (`text_of_any`) or its truthiness (`truthy_otherwise`). True when refused."""
     if value.kind == SCHEMA_VALUE_NONE:
         return False
+    if value.kind == SCHEMA_VALUE_DICT or value.kind == SCHEMA_VALUE_ARRAY or value.kind == SCHEMA_VALUE_NUMBERS:
+        # a dict / array a kind text accepted (RandomForest class_weight={...}): no code, and this reading packs
+        # nothing for it, so the C path refuses it in words instead of ignoring it (lane AUDIT-READER; spec C5's
+        # class-weight tail is pass 2's member work); a door never hands one here
+        if c_path:
+            return _refuse(validate, _unserved_text(p, value))
+        return False
     if value.kind != SCHEMA_VALUE_TEXT:
         if p.text_of_any:
             var s = schema_str(value)
@@ -821,6 +829,20 @@ def _enum(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[S
     return _refuse(validate, schema_format_at(p.enum_text, value, e, finals, at))
 
 
+def _unserved_text(p: SchemaParam, value: SchemaValue) -> String:
+    """The C path's words for a value its member cannot read yet (a dict class-weight tail: pass 2)."""
+    return ("NotImplementedError: mojolearn core C API: " + p.name + "=" + schema_repr(value) + " (a "
+        + schema_type_name(value) + ") is not served by the C path yet")
+
+
+def _dict_unserved(p: SchemaParam, value: SchemaValue, validate: Bool, c_path: Bool) raises -> Bool:
+    """A DICT packed as the member's class-weight tail (pack WORD / COUNT_TAIL: PENDING words no member reads before
+    pass 2, docs/plans/SCHEMA_READER_SPEC.md 4.1) is refused on the C path, never packed for nothing."""
+    if c_path and value.kind == SCHEMA_VALUE_DICT and (p.pack == SCHEMA_PACK_WORD or p.pack == SCHEMA_PACK_COUNT_TAIL):
+        return _refuse(validate, _unserved_text(p, value))
+    return False
+
+
 def _form_accepts(f: SchemaForm, value: SchemaValue) -> Bool:
     var a = f.accept
     var k = value.kind
@@ -844,7 +866,7 @@ def _form_accepts(f: SchemaForm, value: SchemaValue) -> Bool:
 
 
 def _union(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[SchemaValue], at: SchemaAt,
-           mut sink: SchemaPacked, validate: Bool, range_on: Bool) raises -> Bool:
+           mut sink: SchemaPacked, validate: Bool, range_on: Bool, c_path: Bool) raises -> Bool:
     """SCHEMA_UNION (C15): the first form that accepts the value reads it: a refusal form's `text`; a spelling
     (after the param's fold) in the form's spellings (else the form's enum_text, or the next form when it has
     none); the form's own range; then the form's words (its value, the spelling's code, a count, a fraction, a
@@ -854,6 +876,8 @@ def _union(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[
             continue
         if p.forms[i].text.byte_length() > 0:
             return _refuse(validate, schema_format_at(p.forms[i].text, value, e, finals, at))
+        if _dict_unserved(p, value, validate, c_path):
+            return True
         var code = 0.0
         if p.forms[i].accept == SCHEMA_ACCEPT_SPELLING:
             var s = _fold(p.fold, value.text)
@@ -902,6 +926,13 @@ def _union(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[
                                                     or what == SCHEMA_FORM_WORD_FRACTION):
                 word = p.none_number
             _put_at(sink, p.forms[i].word_index[k], word)
+        # an array / dict form's value itself goes by the param's own pack beside the form's words (FILE FIX
+        # "array_into": KMeans init=<array> writes word 1 = 2 AND the matrix words; lane AUDIT-READER: it wrote the
+        # word only)
+        if (value.kind == SCHEMA_VALUE_ARRAY or value.kind == SCHEMA_VALUE_NUMBERS) and p.pack != SCHEMA_PACK_NONE:
+            _array_pack(e, p, value, sink)
+        elif value.kind == SCHEMA_VALUE_DICT and p.pack != SCHEMA_PACK_NONE:
+            _dict_pack(p, value, sink)
         return False
     var text = String("")
     if value.kind >= 0 and value.kind < SCHEMA_VALUE_KINDS:
@@ -922,8 +953,15 @@ def _array_pack(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, mut sink
         _put_at(sink, p.index, 1.0)
         _put_at(sink, p.index + 1, Float64(rows))
         _put_at(sink, p.index + 2, Float64(cols))
+        # the elements rounded to float32 and packed TWO PER WORD (their bytes), as the door packs them
+        # (bindings/member_kmeans_boundary_door.mojo:184-187 `member_words_append_f32`; the member reads them with
+        # core/cluster_member_words.mojo `member_words_take_f32`). Lane AUDIT-READER: one float64 per element was
+        # appended, which the KMeans member read as pairs (wrong centres on the C path).
+        var halves = List[Float32](capacity=count)
         for k in range(count):  # small-loop(the elements of one parameter array, once per pack)
-            sink.words.append(Float64(Float32(value.numbers[k])))
+            halves.append(Float32(value.numbers[k]))
+        member_words_append_f32(sink.words, Int(halves.unsafe_ptr()), count)
+        _ = len(halves)  # read through the address above: named again past the copy
     elif p.pack == SCHEMA_PACK_AUX:
         sink.aux_index.append(p.index)
         sink.aux.append(value.copy())
@@ -1134,10 +1172,12 @@ def _value_phase(e: SchemaEstimator, j: Int, value: SchemaValue, finals: List[Sc
                 _array_pack(e, p, value, sink)
     elif p.reads == SCHEMA_DICT:
         if value.kind == SCHEMA_VALUE_DICT:
+            if _dict_unserved(p, value, validate, c_path):
+                return True
             _dict_pack(p, value, sink)
     elif p.reads == SCHEMA_UNION:
         var range_on = p.range_when < 0 or _cond(e, p.range_when, finals, at)
-        refused = _union(e, p, value, finals, at, sink, validate, range_on)
+        refused = _union(e, p, value, finals, at, sink, validate, range_on, c_path)
     elif p.reads == SCHEMA_HOOK:
         # the param's own number checks first (a radius' range), then the hook reads and packs (C16): it gets the
         # value the kind phase read through `finals[j]`
