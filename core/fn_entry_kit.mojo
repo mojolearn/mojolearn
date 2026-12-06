@@ -225,6 +225,13 @@ struct FnResult(Movable):
         self.taken = List[Bool](length=n, fill=False)
         self.fields = List[ResultArray](capacity=n)
 
+    def named(mut self, var name: String, dtype: Int) -> Int:
+        """One more field name (a list's per-item output, "<list>_<i>", whose count the call decides): its `which`."""
+        self.names.append(name^)
+        self.dtypes.append(dtype)
+        self.taken.append(False)
+        return len(self.names) - 1
+
     def alloc(mut self, which: Int, shape: List[Int]) raises -> Int:
         """Field `which` of shape `shape` (rank len(shape) 0 .. 8, row-major), its bytes uncleared (the entry writes
         every element, or clears them itself as the door's zeros do): the address of its first element."""

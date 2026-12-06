@@ -931,10 +931,7 @@ def _grad_list(a: FnIntPtr, mut c: _Call, name: String, dims: List[Int], weights
     var fields = _FnResultP(unsafe_from_address=a[_A_ALLOC])
     var ids = List[Int]()
     for l in range(len(dims) - 1):  # driver-loop: over the net's layers (their gradients)
-        var which = len(fields[].names)
-        fields[].names.append(name + "_" + String(l))
-        fields[].dtypes.append(FN_F32)
-        fields[].taken.append(False)
+        var which = fields[].named(name + "_" + String(l), FN_F32)
         var shape = List[Int]()
         shape.append(dims[l + 1])
         if weights:
