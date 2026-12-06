@@ -70,10 +70,23 @@ def fit_case(model, X, y, **kw):
         refuses(lambda: model.fit(X, y, **kw) if y is not None else model.fit(X, **kw), "GPU")
         pytest.skip("gpu_only: %s's fit is refused on a CPU library (checked)" % model._NAME)
     if form == "y_only":
+        slot = model._FIT
+        if not slot.inputs & (rt._IN["y_codes"] | rt._IN["y_labels"]):
+            y = np.asarray(y).reshape(1, -1)  # a forecaster's series-major y: ONE series of the fixture's rows
         return model.fit(y, **kw)
     if form == "label_counts":
         X = np.ones((np.asarray(X).shape[0], 1))
+    X = as_x(model._FIT, X)
     return model.fit(X, **kw) if y is None else model.fit(X, y, **kw)
+
+
+def as_x(slot, X):
+    """X as the method takes it: a method of rank-3 X (MOJOLEARN_INPUT_X3) reads the fixture as n sequences of cols
+    steps of one feature (capi/tests/capi_smoke.c case_fit_of, lane PASS2-WIRE)."""
+    if slot is not None and slot.inputs & rt._IN["x3"]:
+        X = np.asarray(X)
+        return X.reshape(X.shape[0], X.shape[1], 1)
+    return X
 
 
 def slots_of(name):
@@ -87,9 +100,9 @@ OP_FIT = 3  # capi/mojolearn_core.h MOJOLEARN_OP_FIT (fit, fit_predict, fit_tran
 def first_call(model, X):
     """The first offered call of a fitted estimator with a rows output (a call-stage refusal is raised there)."""
     for s in slots_of(model._NAME):
-        if s.op in (OP_FIT, rt.OP_PARTIAL_FIT) or s.output != rt._OUT["rows"]:
+        if s.op in (OP_FIT, rt.OP_PARTIAL_FIT) or s.output != rt._OUT["rows"] or not s.inputs & rt._IN["X"]:
             continue
-        return getattr(model, s.name.decode())(X)
+        return getattr(model, s.name.decode())(as_x(s, X))
     pytest.fail("%s offers no call" % model._NAME)
 
 
@@ -149,7 +162,7 @@ def test_unknown_fit_keyword(case):
                                                                            if c["labels"]])
 def test_labels_go_to_the_core_as_they_are(case):
     fx = C.FIXTURES[case["fixture"]]
-    X = fixture_x(case["fixture"])
+    X = as_x(estimator_class(case["estimator"])._FIT, fixture_x(case["fixture"]))
     codes = np.asarray(fx["y_codes"])
     # numeric labels: the core encodes them, predicts them back in their dtype and keeps classes_
     for labels in (codes.astype(np.float64) * 10, codes.astype(np.int32) * 10):
@@ -181,7 +194,7 @@ def test_labels_go_to_the_core_as_they_are(case):
                                                                                 if c["targets"] > 0])
 def test_a_target_axis(case):
     fx = C.FIXTURES[case["fixture"]]
-    X = fixture_x(case["fixture"])
+    X = as_x(estimator_class(case["estimator"])._FIT, fixture_x(case["fixture"]))
     y = np.asarray(fx["y"], dtype=np.float64)
     Y = np.stack([y, 2 * y], axis=1)
     model = make(case).fit(X, Y)
