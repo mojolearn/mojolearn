@@ -787,8 +787,9 @@ static void f2f_pending(void) {
     int64_t family = -1, state = 0;
     REFUSED(mojolearn_estimator_new_named("TargetEncoder", 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state),
             "TargetEncoder (c_pending)");
-    EXPECT_TEXT("NotImplementedError: mojolearn core C API: TargetEncoder is not served yet (its fit is two member calls: "
-                "pass 2)");
+    EXPECT_TEXT("NotImplementedError: mojolearn core C API: TargetEncoder is not served yet (its fit is two member calls, "
+                "the categories then the target program with the target's kind, class codes and cross-fitting folds, "
+                "which the core's C door does not stage yet)");
     REFUSED(mojolearn_estimator_new_named("LabelEncoder", 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state),
             "LabelEncoder (c_pending)");
     EXPECT_TEXT("NotImplementedError: mojolearn core C API: LabelEncoder is not served yet (a y-only transformer: the C "
