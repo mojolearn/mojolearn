@@ -645,6 +645,8 @@ def _text_buffer(values, arg="y"):
     if not isinstance(values, (list, tuple)):
         values = values.tolist()
     n = len(values)
+    if n == 0:
+        return b"", 0  # no labels: the core refuses the empty y in its words (not a NUL refusal here)
     joined = "\0".join(values)  # TypeError in Python's words when a value is not a str
     if joined.count("\0") != n - 1:
         raise ValueError("%s holds a label with a NUL character, which the core's text labels cannot carry" % arg)
@@ -1219,8 +1221,9 @@ class _Estimator:
             elif key in self._PARAM_SET:
                 plain[key] = value
             else:
-                # not a parameter: the core refuses it as scikit-learn does, in its words
-                named = _pack(_Named(), key.encode("utf-8"), value, "")
+                # not a parameter: the core refuses it as scikit-learn does, in its words (the key is what is
+                # refused; its value is sent as None so that a value the runtime cannot pack does not raise first)
+                named = _pack(_Named(), key.encode("utf-8"), None, "")
                 n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
                 with d["_lock"]:
                     rc = _set_params(self._live(), n, keys, kinds, numbers, integers, texts, tuples, handles)
@@ -1627,6 +1630,8 @@ class _Estimator:
                 flat = _np.frombuffer(data, dtype=_np.uint8).astype(bool)
                 return flat.reshape(r, c) if (rank == 2 or (rank < 0 and r > 1)) else (
                     bool(flat[0]) if rank == 0 and n == 1 else flat)
+            if rank == 0 and n == 1:
+                return data[0] != 0  # a bool scalar, as with numpy
             return [b != 0 for b in data]
         if want >= 0:
             code = want
