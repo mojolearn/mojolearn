@@ -30,19 +30,19 @@ library by default; `mojolearn_column()` says which).
 |---|---|---|---|---|
 | `rand_forest()` | classification | `random_forest_classifier()` | `trees` -> `n_estimators`; `mtry` -> `max_features` (a count of columns); `min_n` -> `min_samples_split` | `class`, `prob` |
 | `rand_forest()` | regression | `random_forest_regressor()` | as above | `numeric` |
-| `decision_tree()` | classification | `decision_tree_classifier()` | `tree_depth` -> `max_depth`; `min_n` -> `min_samples_split` | `class`, `prob` |
+| `decision_tree()` | classification | `decision_tree_classifier()` | `tree_depth` -> `max_depth`; `min_n` -> `min_samples_split`; `cost_complexity`: refused (see below) | `class`, `prob` |
 | `decision_tree()` | regression | `decision_tree_regressor()` | as above | `numeric` |
-| `linear_reg()` | regression | `linear_regression()`, or `elastic_net()` when `penalty` or `mixture` is given | `penalty` -> `alpha`; `mixture` -> `l1_ratio` | `numeric` |
+| `linear_reg()` | regression | `linear_regression()`, or `elastic_net()` when `penalty` is above 0 | `penalty` -> `alpha`; `mixture` -> `l1_ratio` | `numeric` |
 | `logistic_reg()` | classification | `logistic_regression()` | `penalty` -> `C = 1 / penalty` (`penalty = 0`: no penalty); `mixture` -> `penalty = "l2"` (0), `"l1"` (1) or `"elasticnet"` with `l1_ratio = mixture` | `class`, `prob` |
 | `nearest_neighbor()` | classification | `k_neighbors_classifier()` | `neighbors` -> `n_neighbors`; `weight_func` -> `weights` (`"rectangular"` -> `"uniform"`, `"inv"` -> `"distance"`); `dist_power` -> `p` with `metric = "minkowski"` | `class`, `prob` |
 | `nearest_neighbor()` | regression | `k_neighbors_regressor()` | as above | `numeric` |
-| `svm_rbf()` | classification | `svc(kernel = "rbf")` | `cost` -> `C`; `rbf_sigma` -> `gamma` | `class`, `prob` (fit with `probability = TRUE`) |
+| `svm_rbf()` | classification | `svc(kernel = "rbf")` | `cost` -> `C`; `rbf_sigma` -> `gamma` (kernlab's `sigma`: the same kernel, exp of minus gamma times the squared distance) | `class`, `prob` (fit with `probability = TRUE`) |
 | `svm_rbf()` | regression | `svr(kernel = "rbf")` | as above; `margin` -> `epsilon` | `numeric` |
 | `svm_poly()` | classification | `svc(kernel = "poly")` | `cost` -> `C`; `degree` -> `degree`; `scale_factor` -> `gamma` | `class`, `prob` (fit with `probability = TRUE`) |
 | `svm_poly()` | regression | `svr(kernel = "poly")` | as above; `margin` -> `epsilon` | `numeric` |
 | `svm_linear()` | classification | `linear_svc()` | `cost` -> `C` | `class` |
 | `svm_linear()` | regression | `linear_svr()` | `cost` -> `C`; `margin` -> `epsilon` | `numeric` |
-| `mlp()` | classification | `mlp_classifier()` | `hidden_units` -> `hidden_layer_sizes`; `penalty` -> `alpha`; `epochs` -> `max_iter`; `learn_rate` -> `learning_rate_init`; `activation` -> `activation` (`"relu"`, `"tanh"`, `"sigmoid"` -> `"logistic"`, `"linear"` -> `"identity"`) | `class`, `prob` |
+| `mlp()` | classification | `mlp_classifier()` | `hidden_units` -> `hidden_layer_sizes`; `penalty` -> `alpha`; `dropout`: 0 only; `epochs` -> `max_iter`; `learn_rate` -> `learning_rate_init`; `activation` -> `activation` (`"relu"`, `"tanh"`, `"sigmoid"` -> `"logistic"`, `"linear"` -> `"identity"`) | `class`, `prob` |
 | `mlp()` | regression | `mlp_regressor()` | as above | `numeric` |
 
 Notes on the arguments:
@@ -51,13 +51,22 @@ Notes on the arguments:
   `nearest_neighbor()` weighs neighbors uniformly, `svm_poly()` uses `coef0 = 0`, and `rand_forest()` grows 100
   trees, unless you say otherwise.
 - `linear_reg(penalty, mixture)` minimizes the elastic-net objective `(1 / (2 n)) RSS + penalty * (mixture * |b|_1 +
-  (1 - mixture) / 2 * |b|_2^2)`, the objective glmnet uses for the same `penalty` and `mixture`.
-- `logistic_reg(penalty)` sets the inverse regularization strength `C` of a summed loss to `1 / penalty`. glmnet
-  averages the loss over the rows instead, so glmnet's `penalty` corresponds to `n * penalty` here. The `l1` and
+  (1 - mixture) / 2 * |b|_2^2)` over `n` rows, the objective glmnet uses for the same `penalty` and `mixture` on the
+  columns as given (glmnet standardizes the columns first by default; Mojolearn does not, so standardize them in
+  a recipe to compare). `mixture` defaults to 0.5 (`elastic_net()`'s `l1_ratio`; glmnet's default is 1). `penalty = 0` is least squares.
+  A `mixture` with no `penalty` is refused: give both.
+- `logistic_reg(penalty)` sets the inverse regularization strength `C` of a summed loss to `1 / penalty`, as
+  parsnip's `LiblineaR` engine does. glmnet averages the loss over the `n` training rows instead: glmnet's
+  `penalty` for the same model is this `penalty / n`. With `mixture` unset the penalty is `"l2"`. The `l1` and
   elastic-net penalties are for two classes.
+- `svm_poly()` computes `(scale_factor * <x, x'> + coef0) ^ degree` with the estimator's `coef0 = 0`; kernlab's
+  polynomial kernel adds 1 instead: `set_engine("mojolearn", coef0 = 1)` gives kernlab's kernel.
+- `mlp(penalty)` is the L2 strength `alpha` of scikit-learn's MLP. The estimator has no dropout: `dropout` other
+  than 0 is refused.
 - `margin` is the width of the regression tube (`epsilon`) and is refused for a classifier.
-- Arguments that are not in the table (for example `cost_complexity`, `dropout`, `stop_iter`) are not served by
-  the engine. `boost_tree()` has no `mojolearn` engine.
+- `decision_tree(cost_complexity)` is rpart's relative complexity and is refused; give the estimator's absolute
+  pruning strength with `set_engine("mojolearn", ccp_alpha = 0.01)` instead. `boost_tree()` has no `mojolearn`
+  engine.
 - Every other parameter of the estimator is given to `set_engine()` by its own name, for example
   `set_engine("mojolearn", criterion = "entropy", max_depth = 8)`. A parsnip argument and its estimator spelling
   given together (`trees = 100` with `n_estimators = 200`) are refused.
@@ -73,6 +82,8 @@ Notes on the arguments:
 - A classification outcome is a factor. Its levels come back exactly: `.pred_class` has the outcome's levels, and
   the probability columns are `.pred_<level>` in the order of the levels.
 - `.pred_class` and `.pred` are in the row order of `new_data`.
+- Support vector machines give class probabilities only when fitted for them, as in scikit-learn. To predict `type = "prob"` from `svm_rbf()` or `svm_poly()`, fit with
+  `set_engine("mojolearn", probability = TRUE)`. `svm_linear()` has no probabilities.
 
 ## Seeds
 

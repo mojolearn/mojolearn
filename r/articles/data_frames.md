@@ -3,7 +3,7 @@
 Every Mojolearn estimator in R takes a numeric matrix, a `data.frame` or a tibble wherever it takes `X`: in
 `fit()`, `predict()`, `transform()`, `predict_proba()`, `score()` and the other methods. A tibble and a grouped
 data frame are data frames, so everything below applies to them too. Nothing extra is installed: the package reads
-the table you already have.
+the table you already have. A `data.table` is a data frame too and is read the same way.
 
 ```r
 library(mojolearn)
@@ -57,7 +57,9 @@ predict(model, data.frame(area = 80, floor = 2))
 
 - A matrix without column names is taken by position, as is any table given to a model that was fitted without
   names. A named matrix is matched by name like a data frame.
-- `inverse_transform()` reads the transformed columns, so its input is always taken by position.
+- `inverse_transform()` reads the transformed columns and `solve_model()` the right-hand sides, so their input is
+  always taken by position.
+- The names are part of the model: `mojolearn_save_state()` and `mojolearn_restore_state()` keep them.
 - `coef()` of a linear model is named by the fitted columns: `(Intercept)`, then one coefficient per column.
 
 ## Row names in the output
