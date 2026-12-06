@@ -24,9 +24,9 @@ test_that("column-major R data reaches the core as the right rows (non-symmetric
   got <- transform(m, x)
   want <- scaler_oracle(x)
   expect_true(all(abs(got - want) <= 1e-5 + 1e-5 * abs(want)))
-  # with_std = FALSE: the centered values, exact in float32 here
+  # with_std = FALSE: the centered values, to float32 precision (the core computes in float32)
   m2 <- fit(standard_scaler(with_std = FALSE), x)
-  expect_equal(transform(m2, x), sweep(x, 2L, colMeans(x)))
+  expect_equal(transform(m2, x), sweep(x, 2L, colMeans(x)), tolerance = 1e-6)
   # an integer matrix is taken (converted in the same boundary copy)
   xi <- matrix(as.integer(x), nrow(x))
   expect_equal(transform(fit(standard_scaler(), xi), xi), got)

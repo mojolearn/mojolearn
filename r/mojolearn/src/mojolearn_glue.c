@@ -168,7 +168,7 @@ static SEXP ml_tag_freed(void) { return Rf_install("mojolearn_freed"); }
 static void ml_release(SEXP ptr) {
     ml_handle *h = (ml_handle *)R_ExternalPtrAddr(ptr);
     if (h == NULL) return;
-    R_ClearExternalPointer(ptr);
+    R_ClearExternalPtr(ptr);
     R_SetExternalPtrTag(ptr, ml_tag_freed());
     /* a nonzero return is a handle the store no longer knows: nothing to do about it in a finalizer */
     (void)mojolearn_member_free(h->family, h->state);

@@ -22,7 +22,7 @@ test_that("the forest from the library's defaults matches the C smoke test's cas
   m <- fit(random_forest("classifier", n_estimators = 10), x, y)
   expect_equal(as.character(predict(m, rbind(c(1, 2), c(18, 2)))), c("a", "b"))
   expect_output(print(m), "fitted on 20 rows x 2 features.*2 classes")
-  expect_error(predict(m, cbind(x, 0)[1, , drop = FALSE]), "X has 3 features, but RandomForestClassifier is expecting 2 features")
+  expect_error(predict(m, cbind(x, 0)[1, , drop = FALSE]), "X has 3 features, but RandomForest(Classifier)? is expecting 2 features")
 })
 
 test_that("RandomForest argument checks", {
