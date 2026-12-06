@@ -70,7 +70,6 @@ from core.member_schema_types import (
 from core.meta_admit import (
     MetaNested, meta_nested_of_handle, meta_nested_release, meta_admit_plan, meta_admit_handle, meta_admit_release,
 )
-from core.device_work_lock import device_work_at
 from core.x_prep_native_owner_run import xprep_r3
 from core.prep_member import PREP_KIND_IMPUTER
 from core.prep_x_record import PREP_ROUTE_OUT
@@ -461,8 +460,7 @@ def _admit_rfe(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]
         except error:
             meta_admit_release(placeholder)
             raise error^
-        placeholder.member.work = device_work_at(placeholder.route.vendor)
-        return placeholder^
+        return placeholder^  # its device-work address: `meta_admit_plan`'s (lane p3-e0b)
     var g = _given(e, keys, values, String("importance_getter"))
     # a getter that is not a str is refused by its fit stage (core/schema/ensemble_select.json), in the door's words
     var getter = g.text.copy() if g.kind == SCHEMA_VALUE_TEXT else String("auto")
@@ -513,9 +511,7 @@ def _admit_rfe(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]
     except error:
         meta_admit_release(plan)
         raise error^
-    # THE DEVICE-WORK LOCK (core/member_route_resolve.mojo `member_route`): the META's own calls (the rounds' x_prep
-    # programs) hold the device's lock as every C state's calls do (SHARED NEED 3 moves this into `meta_admit_plan`)
-    plan.member.work = device_work_at(plan.route.vendor)
+    # THE DEVICE-WORK LOCK: set by core/meta_admit.mojo `meta_admit_plan` for every META kind (lane p3-e0b)
     return plan^
 
 

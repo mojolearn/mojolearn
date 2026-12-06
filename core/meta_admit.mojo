@@ -81,7 +81,10 @@ from core.member_abi import (
     MemberPlan, MemberCall, member_call, member_kind_capabilities,
     MEMBER_OP_CAPABILITIES, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_PREDICT, MEMBER_IGNORES_Y,
 )
-from core.member_families import MEMBER_FAMILY_ENSEMBLE
+from core.member_families import (
+    MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES,
+)
+from core.device_work_lock import device_work_at
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, member_route_column_name
 from core.member_route_resolve import member_route
 from core.member_route_rows_meta import meta_route
@@ -92,6 +95,7 @@ from core.native_resolve import native_resolve_word
 from core.native_unit_os_threads_run import native_unit_cores
 from core.ensemble_member import (
     meta_plan_mint_with, meta_plan_clone, meta_plan_adopt, meta_plan_release, META_ITERIMP, META_PARAM_COUNT,
+    META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR,
 )
 
 #: The C library's words for a nested estimator handle it cannot take (the C ABI's own refusals: no Python class
@@ -186,23 +190,45 @@ def meta_nested_of_plan(var plan: MemberPlan) raises -> MetaNested:
     return nested^
 
 
-def meta_nested_of_handle(handle: Int) raises -> MetaNested:
+def meta_nested_of_handle(handle: Int, served_fit_words: Int = 0) raises -> MetaNested:
     """The clone of the nested C state `handle` (module note). 0 is refused (None is the schema's NONE, read by the
-    caller); a stale or made-up handle in the state table's words."""
+    caller); a stale or made-up handle in the state table's words. `served_fit_words`: the fit option words the
+    calling kind turns into its own words (bit k: option word k; `_options_refused`)."""
     if handle == 0:
         raise Error("ValueError: mojolearn core C API: a nested estimator handle is 0 (pass None as NONE)")
-    return meta_nested_of_state(member_state_find(handle))
+    return meta_nested_of_state(member_state_find(handle), served_fit_words)
 
 
-def meta_nested_of_state(entry: MemberStatePtr) raises -> MetaNested:
+def _options_refused(family: Int, words: List[Float64], served: Int) -> Bool:
+    """A nested state's fit option words the META's member set would not hand its fits (it fits nested members with
+    NEW words only). A ZERO word of a tree, forest or extra-trees state is no option (core/forest_member_run.mojo
+    FM_OPTION_*: 0 is "none", what the member's fit without option words does), so it passes for every META kind:
+    after lane M-TREES every such record has option words (class_weight is fit option 1), and a length test refused
+    every tree base of every kind (audit p3-e1b, its SHARED NEED 1'). A nonzero word passes only when its bit is in
+    `served` (a kind that turns option word k into its own words passes 1 << k: Bagging / AdaBoost the trees'
+    class_weight, core/meta_admit_boost.mojo `_SERVED_FIT_WORDS`). Another family's words keep lane E0's rule (a
+    sequence schema's DEFAULTS pack nonzero words). Once per nested estimator per construction."""
+    var zero_free = (family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_FOREST
+                     or family == MEMBER_FAMILY_EXTRA_TREES)
+    for k in range(len(words)):  # small-loop(the option words of one nested estimator)
+        if zero_free and words[k] == 0.0:
+            continue
+        if k >= 62 or (served & (1 << k)) == 0:
+            return True
+    return False
+
+
+def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0) raises -> MetaNested:
     """The clone of the nested C state `entry` holds (module note): this library's route of its family and kind, its
     construction words, its record's kind-exact mask, class name and named values; a nested META's plan store entry
     deep-copied (`owned`). Refusals in words: another library's state, a state not made by name, fit- or
-    call-stage option words (C_PENDING)."""
+    call-stage option words the caller does not serve (C_PENDING; `_options_refused`), an IterativeImputer or a
+    search as a nested estimator."""
     var family = entry[].family
     if not entry[].record.named():
         raise Error(META_NESTED_NOT_NAMED)
-    if len(entry[].record.fit_words) > 0 or entry[].record.fit_flags != 0 or len(entry[].record.call_words) > 0:
+    if (_options_refused(family, entry[].record.fit_words, served_fit_words) or entry[].record.fit_flags != 0
+            or len(entry[].record.call_words) > 0):
         raise Error(String(META_NESTED_OPTIONS) + entry[].record.name)
     if len(entry[].record.aux) > 0:
         # spec 9.4 E0 item (lane RECONCILE): a state with LENT ARRAYS (aux_lent, D11: its own float32 copy lent at
@@ -210,6 +236,18 @@ def meta_nested_of_state(entry: MemberStatePtr) raises -> MetaNested:
         # with NEW words only, so its fits would read no aux words: silently different. Refused until the member set
         # lends them (c_pending)
         raise Error(String(META_NESTED_AUX) + entry[].record.name)
+    if family == MEMBER_FAMILY_ENSEMBLE and entry[].record.kind == META_ITERIMP:
+        # audit p3-e1d SHARED NEED 4: a C IterativeImputer state runs its owner entry (core/meta_iterimp_owner.mojo),
+        # not ensemble_member_v2, so the library check below would call it "made by another core library"
+        raise Error("NotImplementedError: mojolearn core C API: an IterativeImputer is not taken as a nested "
+            + "estimator in the C path (c_pending: no META kind admits a transform-only member)")
+    if family == MEMBER_FAMILY_ENSEMBLE and (entry[].plan.kind == META_SEARCH_CLASSIFIER
+                                             or entry[].plan.kind == META_SEARCH_REGRESSOR):
+        # lane p3-e1c SHARED NEED 1: a search state's plan is the one its LAST fit minted (core/meta_admit_search.mojo
+        # `meta_search_renew`: that fit's candidates and labels); cloned as a nested member it would fit those
+        raise Error("NotImplementedError: mojolearn core C API: a search nested in another meta-estimator is not "
+            + "served yet (owed: its admission per outer fit, core/meta_admit_search.mojo `meta_search_renew` on the "
+            + "clone): " + entry[].record.name)
     var plan = MemberPlan()
     if family == MEMBER_FAMILY_ENSEMBLE:
         plan = meta_route(family, MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)
@@ -316,6 +354,12 @@ def meta_admit_plan(kind: Int, flag: Float64, folds: Int, cap: Int, serving: Boo
     plan.kind = kind
     plan.params = [Float64(kind), Float64(handle), flag, Float64(folds), Float64(cap), 1.0 if serving else 0.0]
     try:
+        # THE DEVICE-WORK LOCK of every META plan (audit-p3-e1a SHARED NEED 1 = audit-p3-e1d SHARED NEED 3): a META
+        # plan is built by `meta_route` alone, so its `work` was 0 and its own device work (trees glue, metric
+        # programs, x_prep transport) ran unlocked between nested calls. As core/member_route_resolve.mojo
+        # `member_route` sets it: one named-slot lookup per construction (0 on a CPU column); `member_call` then holds
+        # the lock ONCE for the META operation and every nested call re-enters it
+        plan.member.work = device_work_at(plan.route.vendor)
         _family_union(plan)
     except error:
         meta_plan_release(handle)

@@ -30,10 +30,18 @@ construction (a handful of compares); nothing per call, fit or row. Serial by na
 from core.member_abi import MemberPlan
 from core.member_schema_types import SchemaValue, SchemaEstimator
 from core.meta_admit import MetaNested
-# ---- the E1 kind lanes' imports (W1 / W2 add one line per core/meta_admit_<x>.mojo)
+# ---- the E1 kind lanes' imports (W1 / W2 add one line per core/meta_admit_<x>.mojo; wave 1 wired by lane p3-e0b,
+#      the owner of this file, from the four lanes' WIRING LINES)
+from core.meta_admit_vote import meta_admit_vote_serves, meta_admit_vote
+from core.meta_admit_boost import meta_admit_boost_serves, meta_admit_boost
+from core.meta_admit_search import meta_admit_search_serves, meta_admit_search
+from core.meta_admit_select import meta_admit_select_serves, meta_admit_select
 
 #: The META classes the kind lanes wired here serve, for the refusal's words (W1 / W2 keep it current).
-comptime META_ADMIT_SERVED = "none yet"
+comptime META_ADMIT_SERVED = ("VotingClassifier, VotingRegressor, StackingClassifier, StackingRegressor, "
+    + "OneVsRestClassifier, CalibratedClassifierCV, MultiOutputClassifier, MultiOutputRegressor, BaggingClassifier, "
+    + "BaggingRegressor, AdaBoostClassifier, AdaBoostRegressor, GridSearchCV, RandomizedSearchCV, RFE, "
+    + "IterativeImputer")
 
 
 def meta_admit_named(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
@@ -43,6 +51,14 @@ def meta_admit_named(e: SchemaEstimator, keys: List[String], values: List[Schema
     # ---- the E1 kind lanes' dispatch (W1 wires wave 1's, W2 wave 2's: two lines per core/meta_admit_<x>.mojo)
     #     if meta_admit_<x>_serves(e):
     #         return meta_admit_<x>(e, keys, values, nested)
+    if meta_admit_vote_serves(e):
+        return meta_admit_vote(e, keys, values, nested)
+    if meta_admit_boost_serves(e):
+        return meta_admit_boost(e, keys, values, nested)
+    if meta_admit_search_serves(e):
+        return meta_admit_search(e, keys, values, nested)
+    if meta_admit_select_serves(e):
+        return meta_admit_select(e, keys, values, nested)
     raise Error("NotImplementedError: mojolearn core C API: " + e.name + " is a meta-estimator whose admission the C "
         + "path does not serve yet (its kind's core/meta_admit_<kind>.mojo, lanes E1a-E1d; served: "
         + META_ADMIT_SERVED + ")")

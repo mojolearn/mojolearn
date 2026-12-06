@@ -72,7 +72,6 @@ from core.member_abi import (
 from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_XNEIGHBORS
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, member_route_device_refusal
 from core.member_route_resolve import member_route, member_route_words
-from core.device_work_lock import device_work_at
 from core.member_schema import schema_given, SchemaGiven, schema_words_staged_on, SchemaPacked, schema_cond_holds
 from core.member_schema import schema_find, schema_type_name
 from core.member_schema_cache import schema_estimator_ref
@@ -163,20 +162,8 @@ def meta_admit_vote(e: SchemaEstimator, keys: List[String], values: List[SchemaV
         plan = _admit_multi(e, given, kind, cap, nested)
     else:
         raise Error("NotImplementedError: mojolearn core C API: " + e.name + " is not a kind of core/meta_admit_vote.mojo")
-    # THE DEVICE-WORK LOCK (lane audit-p3-e1a; core/device_work_lock.mojo, core/member_route_resolve.mojo
-    # `member_route`): `meta_admit_plan` builds the META plan with `meta_route` alone, so `plan.member.work` was 0 and
-    # a META state's own operations (the vote / stack / calibration glue between its nested members' calls, and the
-    # whole operation as ONE holder, so another thread's operation cannot interleave between two nested calls) took
-    # no device lock on a GPU column. The address is resolved once here, per construction; every `member_call` of the
-    # state then holds the lock (re-entrant for the nested members' calls, lent to the member set's workers). A CPU
-    # column gets 0 (nothing taken). RESULT audit-p3-e1a SHARED NEED 1 moves this line into `meta_admit_plan` for every
-    # E1 kind (then delete it here).
-    try:
-        plan.member.work = device_work_at(plan.route.vendor)
-    except error:
-        meta_admit_release(plan)  # the plan store entry and every clone it adopted
-        nested = List[MetaNested]()
-        raise error^
+    # THE DEVICE-WORK LOCK is set by core/meta_admit.mojo `meta_admit_plan` for every META kind (lane p3-e0b applied
+    # audit-p3-e1a SHARED NEED 1 there; the line that stood here went with it)
     return plan^
 
 
