@@ -129,6 +129,7 @@
  * LinearRegression attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [d] F32
  *   intercept_             MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_features_in_         mojolearn_member_shape features scalar I64
  */
 
 #define MOJOLEARN_EST_RIDGE "Ridge"
@@ -148,6 +149,7 @@
  * Ridge attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [t,d] F32
  *   intercept_             MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_features_in_         mojolearn_member_shape features scalar I64
  */
 
 #define MOJOLEARN_EST_STANDARDSCALER "StandardScaler"
@@ -167,7 +169,7 @@
  *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,d]) -> F32[n,d]
  *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], sample_weight:F32[n]?) -> self
  * StandardScaler attributes:
- *   n_features_in_         MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_features_in_         mojolearn_member_shape features scalar I64
  *   mean_                  MOJOLEARN_BLOCK_FAMILY [d] F32
  *   var_                   MOJOLEARN_BLOCK_FAMILY [d] F32
  *   scale_                 MOJOLEARN_BLOCK_FAMILY [d] F32

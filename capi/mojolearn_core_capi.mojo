@@ -34,14 +34,15 @@ from core.member_abi import (
     MEMBER_IMPORT_DONE,
 )
 from core.member_host_surface import member_host_defaults, member_host_shape
-from core.member_host_door import member_host_fit, member_host_apply, member_host_fit_named
-from core.member_schema import schema_check_stage, schema_words
-from core.member_schema_types import SCHEMA_STAGE_CONSTRUCT
+from core.member_host_door import member_host_fit, member_host_apply, member_host_fit_named, member_host_new_named
 from capi.capi_named import capi_named_put, capi_named_get, capi_named_drop
 from core.member_route_resolve import member_route_host, member_route_refusal
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.member_schema import schema_find, schema_pack
+from core.member_schema import schema_find
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_TEXT
+from core.member_schema_run import (
+    schema_method_find, schema_attribute_find, schema_attribute_read, schema_attribute_copy,
+)
 from core.member_schema_table import SCHEMA_ESTIMATOR_COUNT, schema_estimator, schema_estimator_name
 from capi.capi_abi import CAPI_ABI_VERSION, CAPI_OK, CAPI_REFUSED, CAPI_ARGUMENTS
 from capi.capi_error import capi_error_set, capi_error_get
@@ -135,7 +136,7 @@ def mojolearn_member_free(family: Int, state: Int) abi("C") -> Int:
         var plan = _plan(family, DEVICE_CPU)
         var call = MemberCall(plan.route, state)
         _ = member_call(plan.member, MEMBER_OP_FREE, call)
-        capi_named_drop(state)
+        capi_named_drop(family, state)
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -187,7 +188,7 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
         # are borrowed for this call only, so a kind whose fitted state still reads them copies them now. One
         # copy of these steps, shared with the Mojo adapter (core/member_host_door.mojo, lane MOJOAPI).
         # A state made BY NAME checks its fit stages here, where the Python fit raises them (one lookup per fit).
-        var named = capi_named_get(state)
+        var named = capi_named_get(family, state)
         if len(named) > 0:
             member_host_fit_named(plan, call, named[0].index, named[0].keys, named[0].values)
         else:
@@ -473,19 +474,105 @@ def mojolearn_estimator_new_named(name: Int, n: Int, keys: Int, kinds: Int, numb
                 text = _c_text(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i])
             values.append(SchemaValue(kind, number_words[i], text^))
         # ONE TIMING: only the construct stage refuses here (an unknown name, the constructor's checks); the
-        # words are packed without refusing; the fit stages are checked by mojolearn_member_fit.
-        schema_check_stage(index, SCHEMA_STAGE_CONSTRUCT, named, values, True)
-        var packed = schema_words(index, named, values)
+        # words are packed without refusing; the fit stages are checked by mojolearn_member_fit. One copy of these
+        # steps, shared with the Mojo adapter (core/member_host_door.mojo `member_host_new_named`).
+        var made = member_host_new_named(index, named, values)
         var e = schema_estimator(index)
-        var plan = _plan(e.family, packed.device)
-        var call = MemberCall(plan.route)
-        call.params = Int(packed.words.unsafe_ptr())
-        call.param_count = len(packed.words)
-        _ = member_call(plan.member, MEMBER_OP_NEW, call)
-        _ = len(packed.words)
-        capi_named_put(call.state, index, named, values)
+        capi_named_put(e.family, made.state, index, named, values)
         _put(family, e.family)
-        _put(state, call.state)
+        _put(state, made.state)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+# ---- methods and attributes by name (core/member_schema_run.mojo; lane ADAPTER-GEN)
+
+
+def _put_or_skip(address: Int, value: Int):
+    if address != 0:
+        _put(address, value)
+
+
+@export
+def mojolearn_estimator_method(estimator: Int, method: Int, index: Int, name_buf: Int, name_cap: Int, count: Int,
+                               op: Int, fit_output: Int, inputs: Int, output: Int, output_dtype: Int,
+                               role: Int) abi("C") -> Int:
+    try:
+        var e = schema_estimator(_estimator_index(estimator))
+        _put_or_skip(count, len(e.methods))
+        var which = index
+        if method != 0:
+            var wanted = _c_text(method)
+            which = schema_method_find(e, wanted)
+            if which < 0:
+                raise Error("AttributeError: '" + e.name + "' object has no attribute '" + wanted + "'")
+        elif index == -1 and count != 0:
+            return CAPI_OK  # the count alone
+        elif index < 0 or index >= len(e.methods):
+            return _arguments("mojolearn_estimator_method: index " + String(index) + " is not in 0 .. "
+                + String(len(e.methods) - 1))
+        var m = e.methods[which].copy()
+        _copy_text(m.name, name_buf, name_cap)
+        _put_or_skip(op, m.op)
+        _put_or_skip(fit_output, m.fit_output)
+        _put_or_skip(inputs, m.inputs)
+        _put_or_skip(output, m.output)
+        _put_or_skip(output_dtype, m.output_dtype)
+        _put_or_skip(role, m.role)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_estimator_attribute_info(estimator: Int, attribute: Int, index: Int, name_buf: Int, name_cap: Int,
+                                       count: Int, rank: Int, dtype: Int) abi("C") -> Int:
+    try:
+        var e = schema_estimator(_estimator_index(estimator))
+        _put_or_skip(count, len(e.attributes))
+        var which = index
+        if attribute != 0:
+            var wanted = _c_text(attribute)
+            which = schema_attribute_find(e, wanted)
+            if which < 0:
+                raise Error("AttributeError: '" + e.name + "' object has no attribute '" + wanted + "'")
+        elif index == -1 and count != 0:
+            return CAPI_OK  # the count alone
+        elif index < 0 or index >= len(e.attributes):
+            return _arguments("mojolearn_estimator_attribute_info: index " + String(index) + " is not in 0 .. "
+                + String(len(e.attributes) - 1))
+        var a = e.attributes[which].copy()
+        _copy_text(a.name, name_buf, name_cap)
+        _put_or_skip(rank, a.rank)
+        _put_or_skip(dtype, a.dtype)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_estimator_attribute(estimator: Int, state: Int, attribute: Int, dst: Int, dst_bytes: Int, rows: Int,
+                                  cols: Int, dtype: Int) abi("C") -> Int:
+    if rows == 0 or cols == 0 or dtype == 0:
+        return _arguments("mojolearn_estimator_attribute: rows, cols and dtype must not be NULL")
+    if state == 0:
+        return _arguments("mojolearn_estimator_attribute: state is 0 (make one with mojolearn_estimator_new_named)")
+    if attribute == 0:
+        return _arguments("mojolearn_estimator_attribute: attribute is NULL")
+    try:
+        var e = schema_estimator(_estimator_index(estimator))
+        var wanted = _c_text(attribute)
+        var which = schema_attribute_find(e, wanted)
+        if which < 0:
+            raise Error("AttributeError: '" + e.name + "' object has no attribute '" + wanted + "'")
+        var plan = _plan(e.family, DEVICE_CPU)
+        var read = schema_attribute_read(plan, state, e, which)
+        _put(rows, read.rows)
+        _put(cols, read.cols)
+        _put(dtype, read.dtype)
+        if dst != 0:
+            schema_attribute_copy(read, dst, dst_bytes)
         return CAPI_OK
     except error:
         return _refused(String(error))

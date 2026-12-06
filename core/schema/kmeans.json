@@ -237,7 +237,8 @@
           "inputs": [
             "X:F32[n,d]"
           ],
-          "output": "I32[n]"
+          "output": "I32[n]",
+          "role": "cluster_labels"
         },
         {
           "name": "fit_predict",
@@ -247,7 +248,8 @@
             "X:F32[n,d]",
             "sample_weight:F32[n]?"
           ],
-          "output": "I32[n]"
+          "output": "I32[n]",
+          "role": "cluster_labels"
         },
         {
           "name": "transform",

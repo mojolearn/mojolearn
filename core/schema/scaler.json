@@ -136,10 +136,9 @@
       "attributes": [
         {
           "name": "n_features_in_",
-          "block": "SCALARS",
-          "at": 0,
+          "shape_query": "features",
           "shape": "scalar",
-          "dtype": "F64"
+          "dtype": "I64"
         },
         {
           "name": "mean_",

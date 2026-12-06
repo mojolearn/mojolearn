@@ -89,6 +89,12 @@
           "at": 0,
           "shape": "scalar",
           "dtype": "F64"
+        },
+        {
+          "name": "n_features_in_",
+          "shape_query": "features",
+          "shape": "scalar",
+          "dtype": "I64"
         }
       ]
     },
@@ -236,6 +242,12 @@
           "at": 0,
           "shape": "scalar",
           "dtype": "F64"
+        },
+        {
+          "name": "n_features_in_",
+          "shape_query": "features",
+          "shape": "scalar",
+          "dtype": "I64"
         }
       ]
     }

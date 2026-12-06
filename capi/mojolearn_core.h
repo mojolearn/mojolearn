@@ -223,6 +223,24 @@ extern "C" {
 #define MOJOLEARN_VALUE_TEXT 3
 #define MOJOLEARN_VALUE_NONE 4
 
+/* ---- methods and attributes (core/member_schema_types.mojo SCHEMA_INPUT_* / _OUTPUT_* / _ROLE_*) ----- */
+/* A method's inputs, a mask: X (float32 rows x features), y (float32 targets; with Y_CODES int32 class codes
+ * 0 .. classes-1, the labels encoded by the caller), optional float32 sample weights. */
+#define MOJOLEARN_INPUT_X 1
+#define MOJOLEARN_INPUT_Y 2
+#define MOJOLEARN_INPUT_Y_CODES 4
+#define MOJOLEARN_INPUT_WEIGHTS 8
+/* Its output: the estimator itself (fit), rows x mojolearn_member_outputs columns of the output dtype, or one
+ * double (mojolearn_member_call's *value: score). */
+#define MOJOLEARN_OUTPUT_SELF 0
+#define MOJOLEARN_OUTPUT_ROWS 1
+#define MOJOLEARN_OUTPUT_SCALAR 2
+/* What the output's numbers are: values; class codes (map them back to the caller's labels); cluster numbers
+ * from 0 (a language numbering from 1 adds 1). */
+#define MOJOLEARN_ROLE_VALUES 0
+#define MOJOLEARN_ROLE_CLASS_CODES 1
+#define MOJOLEARN_ROLE_CLUSTER_LABELS 2
+
 /* ---- info ------------------------------------------------------------------------------------- */
 
 /* MOJOLEARN_CORE_ABI_VERSION of the loaded library: compare it with the header's before any call. */
@@ -346,6 +364,34 @@ int64_t mojolearn_estimator_param(const char *name, int64_t index, char *name_bu
 int64_t mojolearn_estimator_new_named(const char *name, int64_t n, const char *const *keys,
                                       const int64_t *kinds, const double *numbers, const char *const *texts,
                                       int64_t *family, int64_t *state);
+
+/* ---- methods and attributes by name (core/member_schema_run.mojo; ABI 5) ----------------------- */
+/* Everything an adapter needs to know about a method or a fitted attribute is the core's: a dynamic language
+ * enumerates them at load time; no adapter stores where an attribute lives. */
+
+/* Method `method` of `estimator` (by name; or, with method NULL, method `index` in 0 .. *count-1; index -1 with
+ * count != NULL answers the count alone): its name into name_buf, *count the estimator's method count, *op its
+ * MOJOLEARN_OP_* (FIT for fit, fit_predict, fit_transform: call mojolearn_member_fit; else mojolearn_member_call),
+ * *fit_output the operation a fit also writes for the training rows (0 none), *inputs a MOJOLEARN_INPUT_* mask,
+ * *output a MOJOLEARN_OUTPUT_*, *output_dtype its MOJOLEARN_DTYPE_* (-1 for OUTPUT_SELF), *role a MOJOLEARN_ROLE_*.
+ * Every output pointer may be NULL. An unknown method is refused with Python's AttributeError words. */
+int64_t mojolearn_estimator_method(const char *estimator, const char *method, int64_t index, char *name_buf,
+                                   int64_t name_cap, int64_t *count, int64_t *op, int64_t *fit_output,
+                                   int64_t *inputs, int64_t *output, int64_t *output_dtype, int64_t *role);
+
+/* Fitted attribute `attribute` of `estimator` (by name; or by index as above): its name, *count the estimator's
+ * attribute count, *rank (0 a scalar, 1 a vector, 2 a matrix) and *dtype (MOJOLEARN_DTYPE_*). */
+int64_t mojolearn_estimator_attribute_info(const char *estimator, const char *attribute, int64_t index,
+                                           char *name_buf, int64_t name_cap, int64_t *count, int64_t *rank,
+                                           int64_t *dtype);
+
+/* READ fitted attribute `attribute` (e.g. "cluster_centers_", "coef_", "n_features_in_") of a fitted `state` of
+ * `estimator` (its family's state; of that estimator's own kind, else refused): *rows, *cols, *dtype receive its
+ * shape (a scalar is 1 x 1; a vector 1 x n); with dst != NULL it is COPIED into dst, dense row-major, which must
+ * hold dst_bytes >= rows * cols * element size (else refused, nothing written). Call with dst NULL to size, then
+ * again to copy (as mojolearn_member_export). An unfitted state is refused in the member's words. */
+int64_t mojolearn_estimator_attribute(const char *estimator, int64_t state, const char *attribute, void *dst,
+                                      int64_t dst_bytes, int64_t *rows, int64_t *cols, int64_t *dtype);
 
 #ifdef __cplusplus
 }

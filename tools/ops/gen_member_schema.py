@@ -20,8 +20,14 @@ THE JSON (one file per family; core/schema/scaler.json is the smallest example, 
                    "fixed": {"<word>": value}, "slots": {"head", "count", "count_word"} (forests only),
                    "fixed_slots": {"<slot>": int},
                    "params": [<in the order the Python door CHECKS them>],
-                   "methods": [{"name", "op", "fit_output"?, "inputs", "output"}],
+                   "methods": [{"name", "op", "fit_output"?, "inputs", "output", "role"?}],
                    "attributes": [{"name", "block" | "shape_query", "row"? "at"?, "shape", "dtype"}]}],
+  a method: "op" / "fit_output" a MEMBER_OP_ suffix; "inputs" ["X:F32[n,d]", "y:F32[n]" | "y:I32codes[n]" (class
+            codes), "sample_weight:F32[n]?" (? optional)]; "output" "self" | "F64" (a scalar: score) | "<dtype>[n,..]"
+            (rows x columns: ask mojolearn_member_outputs); "role" values (absent) | class_codes | cluster_labels.
+            The table carries them as words (core/member_schema_types.mojo SchemaMethod).
+  an attribute: "block" a MEMBER_BLOCK_ suffix, whole or its "row" / element "at"; or "shape_query" features |
+            outputs | classes (a scalar I64). core/member_schema_run.mojo reads it BY NAME (SchemaAttribute).
    "stages": "<where the Python door raises each stage's checks>"}
   a param: {"name", "stage": construct | fit | fit_xy | fit_data (WHEN the Python surface raises its checks:
             the constructor; fit before any data; fit after X and y, before the weights; fit after every data
@@ -49,6 +55,7 @@ SCHEMA_DIR = REPO / "core" / "schema"
 MOJO_OUT = REPO / "core" / "member_schema_table.mojo"
 C_OUT = REPO / "capi" / "mojolearn_estimators.h"
 FAMILIES = REPO / "core" / "member_families.mojo"
+MEMBER_ABI = REPO / "core" / "member_abi.mojo"
 
 READS = {"ignored": "SCHEMA_IGNORED", "truthy": "SCHEMA_TRUTHY", "number": "SCHEMA_NUMBER", "enum": "SCHEMA_ENUM",
          "mode": "SCHEMA_MODE", "device": "SCHEMA_DEVICE", "refuse_unless_default": "SCHEMA_REFUSE_UNLESS_DEFAULT",
@@ -59,6 +66,15 @@ STAGES = {"construct": "SCHEMA_STAGE_CONSTRUCT", "fit": "SCHEMA_STAGE_FIT", "fit
           "fit_data": "SCHEMA_STAGE_FIT_DATA"}
 OPS = {"FIT", "PREDICT", "PREDICT_PROBA", "DECISION", "SCORE", "TRANSFORM", "INVERSE_TRANSFORM", "PARTIAL_FIT",
        "PREDICT_STD", "SCORE_SAMPLES"}
+# A method's inputs, output form and role; an attribute's storage (core/member_schema_types.mojo SCHEMA_INPUT_* ...).
+INPUT_BITS = {"X": 1, "y": 2, "codes": 4, "sample_weight": 8}
+OUTPUT_FORMS = {"self": 0, "rows": 1, "scalar": 2}
+ROLES = {"values": 0, "class_codes": 1, "cluster_labels": 2}
+ATTR_SOURCES = {"block": 0, "row": 1, "at": 2, "shape": 3}
+SHAPE_QUERIES = {"features": 0, "outputs": 1, "classes": 2}
+DTYPES = ("F32", "F64", "I32", "I64", "U8")
+INPUT_RE = re.compile(r"^(X|y|sample_weight):(F32|I32codes)\[([a-z,]+)\](\??)$")
+OUTPUT_RE = re.compile(r"^(F32|F64|I32|I64)(?:\[([a-z,]+)\])?$")
 
 
 class SchemaError(Exception):
@@ -94,8 +110,63 @@ def family_numbers():
     return {m.group(1): int(m.group(2)) for m in re.finditer(r"^comptime MEMBER_FAMILY_(\w+) = (\d+)", text, re.M)}
 
 
+def abi_numbers():
+    """MEMBER_OP_* / MEMBER_BLOCK_* / the dtype words of core/member_abi.mojo, by their suffix."""
+    text = MEMBER_ABI.read_text()
+    found = {m.group(1): int(m.group(2)) for m in re.finditer(r"^comptime MEMBER_(\w+) = (\d+)", text, re.M)}
+    return found
+
+
+def method_words(m, abi):
+    """(op, fit_output, inputs mask, output form, output dtype, role) of a JSON method (raises SchemaError)."""
+    mask = 0
+    for spec in m["inputs"]:
+        found = INPUT_RE.match(spec)
+        if not found:
+            raise SchemaError("method %s: input %r is not name:F32[...] / y:I32codes[...] (? optional)" % (m["name"], spec))
+        role, dtype = found.group(1), found.group(2)
+        mask |= INPUT_BITS[role]
+        if dtype == "I32codes":
+            if role != "y":
+                raise SchemaError("method %s: only y holds class codes" % m["name"])
+            mask |= INPUT_BITS["codes"]
+    if m["output"] == "self":
+        form, dtype = "self", -1
+    else:
+        found = OUTPUT_RE.match(m["output"])
+        if not found:
+            raise SchemaError("method %s: output %r is self, a dtype or dtype[rows,cols]" % (m["name"], m["output"]))
+        form = "rows" if found.group(2) else "scalar"
+        dtype = abi[found.group(1)]
+    role = m.get("role", "values")
+    if role not in ROLES:
+        raise SchemaError("method %s: role %r (%s)" % (m["name"], role, " | ".join(ROLES)))
+    fit_output = abi["OP_" + m["fit_output"]] if "fit_output" in m else 0
+    return abi["OP_" + m["op"]], fit_output, mask, OUTPUT_FORMS[form], dtype, ROLES[role]
+
+
+def attribute_words(a, abi):
+    """(source, block, index, rank, dtype) of a JSON attribute (raises SchemaError)."""
+    if a.get("dtype") not in DTYPES:
+        raise SchemaError("attribute %s: dtype %r" % (a["name"], a.get("dtype")))
+    rank = 0 if a["shape"] == "scalar" else len(a["shape"].strip("[]").split(","))
+    if "shape_query" in a:
+        if a["shape_query"] not in SHAPE_QUERIES or rank != 0 or a["dtype"] != "I64":
+            raise SchemaError("attribute %s: a shape query is a scalar I64 of features | outputs | classes" % a["name"])
+        return ATTR_SOURCES["shape"], 0, SHAPE_QUERIES[a["shape_query"]], rank, abi[a["dtype"]]
+    if "BLOCK_" + a.get("block", "") not in abi:
+        raise SchemaError("attribute %s: block %r is not a MEMBER_BLOCK_" % (a["name"], a.get("block")))
+    block = abi["BLOCK_" + a["block"]]
+    if "row" in a:
+        return ATTR_SOURCES["row"], block, int(a["row"]), rank, abi[a["dtype"]]
+    if "at" in a:
+        return ATTR_SOURCES["at"], block, int(a["at"]), rank, abi[a["dtype"]]
+    return ATTR_SOURCES["block"], block, 0, rank, abi[a["dtype"]]
+
+
 def load():
     families = family_numbers()
+    abi = abi_numbers()
     estimators = []
     for path in sorted(SCHEMA_DIR.glob("*.json")):
         doc = json.loads(path.read_text())
@@ -107,6 +178,8 @@ def load():
             e["_family_name"] = fam
             e["_file"] = path.name
             check(e)
+            e["_methods"] = [method_words(m, abi) for m in e["methods"]]
+            e["_attributes"] = [attribute_words(a, abi) for a in e["attributes"]]
             estimators.append(e)
     names = [e["name"] for e in estimators]
     if len(set(names)) != len(names):
@@ -150,7 +223,7 @@ HEAD = '''# SPDX-License-Identifier: Apache-2.0
 # GENERATED by tools/ops/gen_member_schema.py from core/schema/*.json; do not edit (edit the JSON and rerun).
 """The estimator schema table (core/member_schema_types.mojo; read by core/member_schema.mojo)."""
 from core.member_schema_types import (
-    SchemaValue, SchemaParam, SchemaEstimator,
+    SchemaValue, SchemaParam, SchemaEstimator, SchemaMethod, SchemaAttribute,
     SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
     SCHEMA_IGNORED, SCHEMA_TRUTHY, SCHEMA_NUMBER, SCHEMA_ENUM, SCHEMA_MODE, SCHEMA_DEVICE,
     SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_MAX_LEAVES, SCHEMA_MAX_FEATURES,
@@ -271,6 +344,10 @@ def mojo_text(estimators):
         for j, p in enumerate(e["params"]):
             out.append("    # %s" % p["name"])
             mojo_param(out, p, "p%d" % j, e)
+        for m, words in zip(e["methods"], e["_methods"]):
+            out.append("    e.methods.append(SchemaMethod(%s, %d, %d, %d, %d, %d, %d))" % ((mojo_str(m["name"]),) + words))
+        for a, words in zip(e["attributes"], e["_attributes"]):
+            out.append("    e.attributes.append(SchemaAttribute(%s, %d, %d, %d, %d, %d))" % ((mojo_str(a["name"]),) + words))
         out.append("    return e^")
     return "\n".join(out) + "\n"
 

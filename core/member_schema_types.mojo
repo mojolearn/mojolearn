@@ -48,6 +48,27 @@ comptime SCHEMA_PACK_SLOT = 3              # forest slot `index`: (int bits, val
 comptime SCHEMA_PACK_APPEND_SLOT = 4       # a forest slot appended when the value is not 0 (count word + 1)
 
 
+#: A METHOD's inputs (a mask), its output form and the role of its output (lane ADAPTER-GEN, 2026-12-05; capi
+#: MOJOLEARN_INPUT_* / MOJOLEARN_OUTPUT_* / MOJOLEARN_ROLE_* mirror them; tools/ops/gen_member_schema.py reads the
+#: JSON's "inputs" / "output" strings into these words).
+comptime SCHEMA_INPUT_X = 1                # X, float32 rows x features
+comptime SCHEMA_INPUT_Y = 2                # y (float32 targets, or class codes with SCHEMA_INPUT_Y_CODES)
+comptime SCHEMA_INPUT_Y_CODES = 4          # y holds int32 class codes 0 .. classes-1 (the adapter encodes labels)
+comptime SCHEMA_INPUT_WEIGHTS = 8          # optional float32 sample weights
+comptime SCHEMA_OUTPUT_SELF = 0            # the method returns the estimator (fit, partial_fit)
+comptime SCHEMA_OUTPUT_ROWS = 1            # rows x (mojolearn_member_outputs columns) of the output dtype
+comptime SCHEMA_OUTPUT_SCALAR = 2          # one float64 (the call's value: score)
+comptime SCHEMA_ROLE_VALUES = 0            # numbers as they are
+comptime SCHEMA_ROLE_CLASS_CODES = 1       # class codes 0 .. classes-1: the adapter maps them back to its labels
+comptime SCHEMA_ROLE_CLUSTER_LABELS = 2    # cluster numbers from 0 (an adapter numbering from 1 adds 1)
+
+#: Where a fitted ATTRIBUTE is stored (core/member_schema_run.mojo `schema_attribute_read`).
+comptime SCHEMA_ATTR_BLOCK = 0             # a whole export block (MEMBER_BLOCK_*)
+comptime SCHEMA_ATTR_BLOCK_ROW = 1         # row `index` of an export block
+comptime SCHEMA_ATTR_BLOCK_AT = 2          # element `index` (row-major) of an export block
+comptime SCHEMA_ATTR_SHAPE = 3             # entry `index` of the fitted shape (0 features, 1 outputs, 2 classes)
+
+
 struct SchemaValue(Copyable, Movable):
     var kind: Int
     var number: Float64
@@ -122,10 +143,52 @@ struct SchemaParam(Copyable, Movable):
         self.c_refused_texts = List[String]()
 
 
+struct SchemaMethod(Copyable, Movable):
+    """One public method: its member operation (MEMBER_OP_*), the operation whose training-row output a fit also
+    writes (`fit_output`, 0 none), its inputs (SCHEMA_INPUT_* mask), its output form (SCHEMA_OUTPUT_*), dtype
+    (MEMBER_F32 ... ; -1 for SCHEMA_OUTPUT_SELF) and role (SCHEMA_ROLE_*)."""
+    var name: String
+    var op: Int
+    var fit_output: Int
+    var inputs: Int
+    var output: Int
+    var output_dtype: Int
+    var role: Int
+
+    def __init__(out self, var name: String, op: Int, fit_output: Int, inputs: Int, output: Int, output_dtype: Int,
+                 role: Int):
+        self.name = name^
+        self.op = op
+        self.fit_output = fit_output
+        self.inputs = inputs
+        self.output = output
+        self.output_dtype = output_dtype
+        self.role = role
+
+
+struct SchemaAttribute(Copyable, Movable):
+    """One fitted attribute: where it is stored (SCHEMA_ATTR_*: the export `block` and its row / element `index`,
+    or the fitted-shape entry `index`), its rank (0 scalar, 1 vector, 2 matrix) and dtype (MEMBER_*)."""
+    var name: String
+    var source: Int
+    var block: Int
+    var index: Int
+    var rank: Int
+    var dtype: Int
+
+    def __init__(out self, var name: String, source: Int, block: Int, index: Int, rank: Int, dtype: Int):
+        self.name = name^
+        self.source = source
+        self.block = block
+        self.index = index
+        self.rank = rank
+        self.dtype = dtype
+
+
 struct SchemaEstimator(Movable):
     """One public estimator: its member family and kind, the NEW word count, the words no parameter writes
-    (`fixed_*`), the forest slot block (`slot_head` / `slot_count` / `count_word`; slot_count 0: none) and its
-    parameters in the order the Python door checks them."""
+    (`fixed_*`), the forest slot block (`slot_head` / `slot_count` / `count_word`; slot_count 0: none), its
+    parameters in the order the Python door checks them, its methods and its fitted attributes."""
     var name: String
     var family: Int
     var kind: Int
@@ -138,6 +201,8 @@ struct SchemaEstimator(Movable):
     var fixed_slot_index: List[Int]
     var fixed_slot_value: List[Int]
     var params: List[SchemaParam]
+    var methods: List[SchemaMethod]
+    var attributes: List[SchemaAttribute]
 
     def __init__(out self, var name: String, family: Int, kind: Int, words: Int):
         self.name = name^
@@ -152,3 +217,5 @@ struct SchemaEstimator(Movable):
         self.fixed_slot_index = List[Int]()
         self.fixed_slot_value = List[Int]()
         self.params = List[SchemaParam]()
+        self.methods = List[SchemaMethod]()
+        self.attributes = List[SchemaAttribute]()

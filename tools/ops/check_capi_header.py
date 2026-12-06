@@ -15,6 +15,7 @@ differs or is missing, so the header cannot drift:
     MOJOLEARN_BORROWS_FIT / _GIL_FREE / _IMPORT_DONE == MEMBER_BORROWS_FIT / _GIL_FREE / _IMPORT_DONE
     MOJOLEARN_DEVICE_<N>   == DEVICE_<N>          core/device_route.mojo
     MOJOLEARN_VALUE_<N>    == SCHEMA_VALUE_<N>    core/member_schema_types.mojo
+    MOJOLEARN_INPUT_<N> / _OUTPUT_<N> / _ROLE_<N> == SCHEMA_INPUT_<N> / ... core/member_schema_types.mojo
     MOJOLEARN_CORE_ABI_VERSION == CAPI_ABI_VERSION capi/capi_abi.mojo
 
 and the functions: every `int64_t mojolearn_*(...)` the header declares is an `@export` function of
@@ -66,7 +67,10 @@ def mojo_name(define):
                                 ("MOJOLEARN_BLOCK_", "abi", "MEMBER_BLOCK_"),
                                 ("MOJOLEARN_CAN_", "abi", "MEMBER_CAN_"),
                                 ("MOJOLEARN_DEVICE_", "device", "DEVICE_"),
-                                ("MOJOLEARN_VALUE_", "schema", "SCHEMA_VALUE_")):
+                                ("MOJOLEARN_VALUE_", "schema", "SCHEMA_VALUE_"),
+                                ("MOJOLEARN_INPUT_", "schema", "SCHEMA_INPUT_"),
+                                ("MOJOLEARN_OUTPUT_", "schema", "SCHEMA_OUTPUT_"),
+                                ("MOJOLEARN_ROLE_", "schema", "SCHEMA_ROLE_")):
         if define.startswith(prefix):
             return key, target + define[len(prefix):]
     if define in ("MOJOLEARN_BORROWS_FIT", "MOJOLEARN_GIL_FREE", "MOJOLEARN_IMPORT_DONE"):

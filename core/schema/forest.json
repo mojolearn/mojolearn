@@ -508,7 +508,8 @@
           "inputs": [
             "X:F32[n,d]"
           ],
-          "output": "I32[n]"
+          "output": "I32[n]",
+          "role": "class_codes"
         },
         {
           "name": "predict_proba",
