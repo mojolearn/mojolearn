@@ -10,9 +10,9 @@
  *   kernels      THE DECIDING CASE: a kernel given BY HANDLE fits as Python's same kernel. Python's kernel=None IS
  *                ConstantKernel(1.0, "fixed") * RBF(1.0, "fixed") (bindings/mojolearn/_gp_impl.py
  *                GaussianProcessRegressor docstring "None means ConstantKernel(1.0, "fixed") * RBF(1.0, "fixed")";
- *                bindings/gp_regressor_native_door.mojo `_gpr_default_kernel`), so GaussianProcessRegressor(alpha=0.01,
+ *                bindings/gp_regressor_native_door.mojo `_gpr_default_kernel`), so GaussianProcessRegressor(alpha=2**-20,
  *                kernel=Product(ConstantKernel(1.0, 'fixed'), RBF(1.0, 'fixed'))) predicts the same values as
- *                GaussianProcessRegressor(alpha=0.01) (bit for bit in an identical library). The kernel handles are
+ *                GaussianProcessRegressor(alpha=2**-20) (bit for bit in an identical library). The kernel handles are
  *                freed before the fit (the estimator copied the specification's words at construction). RBF(2.0)
  *                predicts otherwise. RBF(length_scale=[1, 2]) has n_dims 2, theta [log 1, log 2] and bounds
  *                [log 1e-5, log 1e5] twice (the Kernel properties, bindings/mojolearn/_gp_impl.py:146-163, with the
@@ -49,11 +49,17 @@ enum { GP3_R = MOJOLEARN_CONFORMANCE_ROWS, GP3_C = MOJOLEARN_CONFORMANCE_COLS };
 
 static int64_t gp3_mode = -1;
 
-/* a GaussianProcessRegressor(alpha=0.01[, kernel=handle]) fitted on the shared fixture */
+/* the ridge every fit here gives: 2**-20, gp.json's alpha default and one of the two values an identical library
+ * accepts (NUMERIC_IDENTICAL refuses every other nonzero ridge at fit: gaussian_process/host/gpr_oracle.mojo
+ * `gpr_fit_host`, DEVIATION 1751; smoke_fam2b.h states that refusal of 0.01 as its own case). Lane SFIX-GP: this part
+ * gave 0.01, so every regressor fit was refused and the 138 FAIL lines after it read unfitted or unwritten buffers. */
+#define GP3_ALPHA 9.5367431640625e-07
+
+/* a GaussianProcessRegressor(alpha=GP3_ALPHA[, kernel=handle]) fitted on the shared fixture */
 static void gp3_gpr(int64_t kernel, int64_t *family, int64_t *state) {
     const char *k[2] = {"alpha", "kernel"};
     int64_t kk[2] = {MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_ESTIMATOR};
-    double nn[2] = {0.01, 0.0};
+    double nn[2] = {GP3_ALPHA, 0.0};
     int64_t ii[2] = {0, kernel};
     OK(mojolearn_estimator_new_with_handles("GaussianProcessRegressor", kernel ? 2 : 1, k, kk, nn, ii, NULL, NULL, NULL,
                                             family, state));
@@ -261,7 +267,7 @@ static void gp3_kernels_case(void) {
     {
         const char *ok[3] = {"alpha", "kernel", "optimizer"};
         int64_t okk[3] = {MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_ESTIMATOR, MOJOLEARN_VALUE_TEXT};
-        double onn[3] = {0.01, 0.0, 0.0};
+        double onn[3] = {GP3_ALPHA, 0.0, 0.0};
         const char *ott[3] = {NULL, NULL, "fmin_l_bfgs_b"};
         int64_t free_rbf = gp3_leaf("RBF", "length_scale", 1.0, "length_scale_bounds", NULL);
         int64_t fixed_rbf = gp3_leaf("RBF", "length_scale", 1.0, "length_scale_bounds", "fixed");
