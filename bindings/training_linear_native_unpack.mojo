@@ -110,14 +110,9 @@ def training_linear_operation(operation: Int, where: PythonObject, values: Pytho
         if len(values) != (4 if backward else 3):
             raise Error("TypeError: invalid linear-layer argument envelope")
         opt_value(values, context)
-        # lane typed-core-L8 wave 4e: the host route calls the image's typed primitive table (PRIM_LINEAR_*); the
-        # by-name entry is never called. Its admission is kept as the old door made it (lane TFIX2-OWNERS, as
-        # 98140b8af8 kept the embedding index-cast cell's): a replaced entry is refused in the old words, at the old
-        # cost (one dictionary read and one type compare per call), at the old point (after `opt_value`).
+        # lane typed-core-L8 wave 4e: the host route calls the image's typed primitive table (PRIM_LINEAR_*), so the
+        # by-name entry and its compiled-type check are no longer read here.
         var nk = optimizer_keys()
-        var entry = py_item(entries, where)
-        if py_type(entry) is not py_item(context, nk[].k_device_finalizer_types)[2]:
-            raise Error("TypeError: linear layer requires its connected compiled entry")
         var a = values[1] if backward else values[0]
         var weight = values[2] if backward else values[1]
         var gradient = values[0] if backward else PythonObject(None)
