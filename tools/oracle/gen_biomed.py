@@ -35,9 +35,19 @@ The family's words (one op per endpoint):
 - BIO_OP_DETECT: M, N, A (reference beats, -1 padded), WINDOW, floats FS; slots sig (in: float32, M x N), ref
   (in64, M x A). Outputs: the sensitivity and positive predictivity of the detections against the reference
   (wanted 1.0 within ATOL), the mean |ref - detected| in samples (wanted 0 within the timing tolerance).
-- BIO_OP_PATH: N, P, R (alphas), TIES (1 breslow), floats L1_RATIO, ALPHA_MIN_RATIO; slots X (in64, N x P, already
-  standardized), durations, events, alphas (the reference's own alphas_). Outputs: the coefficient path (R x P),
-  the grid our solver computes (R), the deviance ratio (R).
+- BIO_OP_PATH: N, P, R (the reference's alphas_ length), N_ALPHAS (its grid length), TIES (1 breslow), NORMALIZE,
+  MAX_ITER, floats L1_RATIO, ALPHA_MIN_RATIO, TOL; slots X (in64, N x P, raw), durations, events, alphas (the
+  reference's own alphas_). Outputs: the coefficient path (R x P), the grid our solver computes (R), the deviance
+  ratio (R).
+- Every BIO_OP_COX_TV case also records lifelines' Newton settings as the installed version's code runs them
+  (REF_STEP_SIZE, REF_PRECISION, REF_MAX_STEPS from `_newton_raphson_for_efron_model`'s signature; REF_SOFT_BASE and
+  REF_MIN_STEP and REF_RELATIVE_RULE read from its source): the check fails loudly when they differ from the C
+  form's defaults (survival/cox_tv.mojo COX_TV_*).
+
+THE REFERENCES ARE REQUIRED: the run stops before any work, naming each missing package (lifelines, pandas,
+neuroCombat, wfdb, scikit-survival), and nothing is written unless every endpoint was built (the files are compared
+or written only after all builders returned; wfdb reads the MIT-BIH records from physionet.org, so a network failure
+also writes nothing).
 """
 import os
 import pathlib
@@ -104,7 +114,32 @@ def tv_data(r, n_subjects, ties):
     return df[["start", "stop", "E", "id", "x", "z"]].astype(float)
 
 
-def tv_case(fix, name, df, penalizer=0.0, l1=0.0, robust=False, strata=None, se=True, baseline=True, why="", rtol=1e-5):
+def tv_reference_settings():
+    """lifelines CoxTimeVaryingFitter's Newton settings as the installed code runs them (audit-new-biomed): the
+    defaults of `_newton_raphson_for_efron_model` from its signature; from its source, the softabs sharpness base
+    (`penalizer(beta, <base>**i)`), the unconverged step-size floor (`step_size <= <floor>`) and whether its relative
+    log-likelihood rule can fire (lifelines 0.30 never updates `previous_ll`, so it cannot). Each is recorded per
+    case; a value this cannot read stops the run (no guess is stored)."""
+    import inspect
+    import re
+    from lifelines import CoxTimeVaryingFitter
+    fn = CoxTimeVaryingFitter._newton_raphson_for_efron_model
+    sig = inspect.signature(fn)
+    src = inspect.getsource(fn)
+    base = re.search(r"penalizer\(beta,\s*([0-9.]+)\s*\*\*\s*i\)", src)
+    floor = re.search(r"step_size\s*<=\s*([0-9.eE+-]+)", src)
+    if base is None or floor is None:
+        raise SystemExit("gen_biomed: cannot read lifelines CoxTimeVaryingFitter's softabs base or step-size floor"
+                         " from its source; read cox_time_varying_fitter.py and update tv_reference_settings")
+    relative_live = re.search(r"previous_ll\s*=\s*ll\b", src) is not None
+    return {"REF_STEP_SIZE": float(sig.parameters["step_size"].default),
+            "REF_PRECISION": float(sig.parameters["precision"].default),
+            "REF_MAX_STEPS": float(sig.parameters["max_steps"].default),
+            "REF_SOFT_BASE": float(base.group(1)), "REF_MIN_STEP": float(floor.group(1)),
+            "REF_RELATIVE_RULE": 1.0 if relative_live else 0.0}
+
+
+def tv_case(fix, name, df, penalizer=0.0, l1=0.0, strata=None, se=True, baseline=True, why="", rtol=1e-5):
     from lifelines import CoxTimeVaryingFitter
     cols = list(df.columns)
     table = f32(df.values)
@@ -116,13 +151,15 @@ def tv_case(fix, name, df, penalizer=0.0, l1=0.0, robust=False, strata=None, se=
     m = CoxTimeVaryingFitter(penalizer=penalizer, l1_ratio=l1)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        m.fit(d, id_col="id", event_col="E", start_col="start", stop_col="stop", robust=robust, **kw)
+        m.fit(d, id_col="id", event_col="E", start_col="start", stop_col="stop", **kw)
     n, c_ = table.shape
     c = fix.case(name).op("BIO_OP_COX_TV").items(n).word("N", n).word("C", c_)
     c.word("START_COL", cols.index("start")).word("STOP_COL", cols.index("stop")).word("EVENT_COL", cols.index("E"))
     c.word("ID_COL", cols.index("id")).word("WEIGHTS_COL", -1)
-    c.word("STRATA_COL", -1 if strata is None else cols.index(strata)).word("ROBUST", int(robust)).word("TIES", 0)
+    c.word("STRATA_COL", -1 if strata is None else cols.index(strata)).word("ROBUST", 0).word("TIES", 0)
     c.word("SE", int(se)).word("BASELINE", int(baseline)).float("PENALIZER", penalizer).float("L1_RATIO", l1)
+    for word, value in tv_reference_settings().items():
+        c.float(word, value)
     c.input(table, c_)
     c.output(m.params_.values, 1, rtol, 0.1 * rtol)
     if se:
@@ -133,9 +170,10 @@ def tv_case(fix, name, df, penalizer=0.0, l1=0.0, robust=False, strata=None, se=
     if baseline:
         b = m.baseline_cumulative_hazard_
         c.output(b.index.values.astype(float), 1, 0.0, 0.0).output(b.values[:, 0], 1, rtol, 1e-9)
-    return c.why("lifelines CoxTimeVaryingFitter, Newton to precision 1e-5 (its default) on float64 of the same"
-                 " float32 table; the coefficients agree to the convergence tolerance, the log-likelihood to 1e-9 "
-                 "relative; the baseline cumulative hazard at the event times (no strata), " + why)
+    return c.why("lifelines CoxTimeVaryingFitter with its own Newton settings (recorded as REF_* words; the check"
+                 " refuses a fixture whose settings differ from the C form's defaults) on float64 of the same"
+                 " float32 table; the coefficients agree to the convergence tolerance, the log-likelihood to 1e-9"
+                 " relative; the baseline cumulative hazard at the event times (no strata, no weights), " + why)
 
 
 def gen_cox_tv():
@@ -151,16 +189,26 @@ def gen_cox_tv():
             why="integer times: tied events, events exactly at other intervals' starts and stops")
     df2 = tv_data(r, 150, ties=False)
     tv_case(fix, "exposure_switch_continuous", df2, why="continuous times, exposure switching on midway")
-    tv_case(fix, "robust_params", df, robust=True, se=False,
-            why="robust=True: the coefficients only (lifelines' sandwich is not clustered by id; the C form's is)")
+    # robust=True has no lifelines oracle (CoxTimeVaryingFitter.fit raises NotImplementedError("Not available
+    # yet.")); the C form's clustered sandwich is checked analytically (checks/native_tests/biomed_check_suite.mojo
+    # `check_tv_robust_cluster_split`). Confirm the refusal is still lifelines' behaviour, so the note stays true.
+    from lifelines import CoxTimeVaryingFitter
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            CoxTimeVaryingFitter().fit(df, id_col="id", event_col="E", start_col="start", stop_col="stop", robust=True)
+        raise SystemExit("gen_biomed: lifelines CoxTimeVaryingFitter now serves robust=True: add a robust case and"
+                         " compare its standard errors with the C form's clustered sandwich")
+    except NotImplementedError:
+        pass
     df3 = df.copy()
     df3["s"] = (df3["id"] % 2).astype(float)
     tv_case(fix, "strata", df3, strata="s", baseline=False,
             why="two strata: the fit only (lifelines pools the strata in its baseline)")
-    tv_case(fix, "penalized_scale", df, penalizer=0.05, l1=0.0, se=False, baseline=False, rtol=1e-4,
-            why="a ridge penalty: the C form uses CoxPHFitter's scale n * penalizer * beta^2 / 2 on the"
-                " standardized coefficients; a difference here is lifelines' time-varying fitter using another"
-                " scale (lane NEW-BIOMED doubt 1)")
+    tv_case(fix, "penalized_ridge", df, penalizer=0.05, l1=0.0, se=False, baseline=False, rtol=1e-4,
+            why="a ridge penalty, n_rows * penalizer * beta^2 / 2 on the standardized coefficients")
+    tv_case(fix, "penalized_elastic_net", df, penalizer=0.02, l1=0.5, se=False, baseline=False, rtol=1e-4,
+            why="an elastic-net penalty: lifelines' smoothed absolute value with sharpness 1.5**i (REF_SOFT_BASE)")
     return fix
 
 
@@ -477,7 +525,7 @@ def gen_detect():
         c.output([1.0], 1, 0.0, 0.03).output([1.0], 1, 0.0, 0.03).output([0.0], 1, 0.0, 0.04 * fs)
         c.why(f"record {record}, lead 0, the first 30 s (beats within 0.5 s of either end left out): sensitivity"
               f" and positive predictivity within 0.03 of 1 and the mean timing error within 40 ms; wfdb's XQRS on"
-              f" this excerpt: sensitivity {xcmp.specificity:.4f}, positive predictivity"
+              f" this excerpt: sensitivity {xcmp.sensitivity:.4f}, positive predictivity"
               f" {xcmp.positive_predictivity:.4f}")
     return fix
 
@@ -490,30 +538,39 @@ def gen_path():
     from sksurv.linear_model import CoxnetSurvivalAnalysis
     from sksurv.util import Surv
     fix = fx("cox_elastic_net_path", f"scikit-survival {sksurv.__version__} CoxnetSurvivalAnalysis(n_alphas,"
-             " l1_ratio, alpha_min_ratio, normalize=False, tol=1e-10).fit(X_standardized, y): alphas_, coef_,"
-             " deviance_ratio_ (Breslow ties)", "mojolearn.survival.cox_elastic_net_path(X, durations,"
-             " event_observed, alphas=, l1_ratio=, ties='breslow')")
+             " l1_ratio, alpha_min_ratio, normalize, tol, max_iter).fit(X, y): alphas_, coef_, deviance_ratio_"
+             " (Breslow ties)", "mojolearn.survival.cox_elastic_net_path(X, durations, event_observed, alphas=,"
+             " n_alphas=, l1_ratio=, alpha_min_ratio=, normalize=, tol=, max_iter=, ties='breslow')")
     r = rng("path")
     n, p = 150, 12
-    X = r.normal(0.0, 1.0, (n, p))
-    lin = 0.8 * X[:, 0] - 0.6 * X[:, 1] + 0.4 * X[:, 2]
+    X = r.normal(0.0, 1.0, (n, p)) * np.linspace(0.5, 3.0, p)    # unequal scales: normalize matters
+    lin = 0.8 * X[:, 0] - 0.3 * X[:, 1] + 0.15 * X[:, 2]
     t = r.exponential(5.0 * np.exp(-lin))
     c = r.exponential(9.0, n)
-    E = (t <= c)
-    T = np.minimum(t, c)
-    Xs = (X - X.mean(0)) / X.std(0, ddof=1)
-    m = CoxnetSurvivalAnalysis(n_alphas=15, l1_ratio=0.5, alpha_min_ratio=0.01, normalize=False, tol=1e-10,
-                               max_iter=1000000)
-    m.fit(Xs, Surv.from_arrays(E, T))
-    alphas = m.alphas_
-    cs = fix.case("continuous_times").op("BIO_OP_PATH").items(n).word("N", n).word("P", p).word("R", len(alphas))
-    cs.word("TIES", 1).float("L1_RATIO", 0.5).float("ALPHA_MIN_RATIO", 0.01)
-    cs.input64(Xs, p).input64(T, 1).input64(E.astype(float), 1).input64(alphas, 1)
-    cs.output(m.coef_.T, p, 1e-3, 3e-3).output(alphas, 1, 1e-9, 0.0).output(m.deviance_ratio_, 1, 1e-3, 1e-4)
-    cs.why("coordinate descent's exact L1 against the Newton solver's smoothed absolute value (lifelines'"
-           " softabs): a coefficient the exact problem sets to 0 is near 0 here, so the path to 3e-3 absolute and"
-           " 1e-3 relative; the grid (the gradient at 0, Breslow, no ties) to 1e-9; the deviance ratio (no ties:"
-           " the saturated partial likelihood is 0) to 1e-3")
+    for name, ties, normalize in (("continuous_times", False, False), ("normalized", False, True),
+                                  ("tied_integer_times", True, False)):
+        T = np.minimum(t, c)
+        if ties:
+            T = np.ceil(T)
+        E = (t <= c)
+        n_alphas, l1, ratio, tol, max_iter = 15, 0.5, 0.01, 1e-10, 1000000
+        m = CoxnetSurvivalAnalysis(n_alphas=n_alphas, l1_ratio=l1, alpha_min_ratio=ratio, normalize=normalize,
+                                   tol=tol, max_iter=max_iter)
+        m.fit(X, Surv.from_arrays(E, T))
+        alphas = m.alphas_
+        # every setting the reference ran with is recorded, so the check runs the same problem
+        cs = fix.case(name).op("BIO_OP_PATH").items(n).word("N", n).word("P", p).word("R", len(alphas))
+        cs.word("N_ALPHAS", n_alphas).word("TIES", 1).word("NORMALIZE", int(normalize)).word("MAX_ITER", max_iter)
+        cs.float("L1_RATIO", l1).float("ALPHA_MIN_RATIO", ratio).float("TOL", tol)
+        cs.input64(X, p).input64(T, 1).input64(E.astype(float), 1).input64(alphas, 1)
+        zero = (m.coef_.T == 0.0).astype(float)
+        cs.output(m.coef_.T, p, 1e-4, 1e-5).output(alphas, 1, 1e-9, 0.0).output(m.deviance_ratio_, 1, 1e-5, 1e-6)
+        cs.why("both solvers minimize the same exact-L1 objective to tol 1e-10 (scikit-survival by coordinate"
+               " descent on its IRLS weights, the C form by proximal Newton over the full Hessian), so the paths"
+               " agree to 1e-5 absolute (a coefficient 0 in one is 0 in the other: zero pattern "
+               + "".join(str(int(v)) for v in zero.ravel()) + "); the grid to 1e-9; the deviance ratio (coxnet's"
+               " position null deviance" + (", tied times" if ties else "") + ") to 1e-5. The path length is the"
+               " reference's (its early stop)")
     return fix
 
 
@@ -524,7 +581,29 @@ def build(unit):
     return unit()
 
 
+#: the reference packages, each with what needs it (the run stops before any work when one is missing)
+REQUIRED = (
+    ("lifelines", "lifelines: CoxTimeVaryingFitter, to_long_format, add_covariate_to_timeline"),
+    ("pandas", "pandas: lifelines' tables"),
+    ("neuroCombat", "neuroCombat: ComBat"),
+    ("wfdb", "wfdb: compare_annotations, correct_peaks, calc_rr, calc_mean_hr and the MIT-BIH records"),
+    ("sksurv", "scikit-survival: CoxnetSurvivalAnalysis"),
+)
+
+
+def check_references():
+    import importlib.util
+    missing = [why for module, why in REQUIRED if importlib.util.find_spec(module) is None]
+    for why in missing:
+        print(f"gen_biomed: missing reference package -- {why}", file=sys.stderr)
+    if missing:
+        print("gen_biomed: nothing written; install the packages above in the oracle venv and run again",
+              file=sys.stderr)
+        sys.exit(2)
+
+
 def main():
+    check_references()
     argv = sys.argv[1:]
     jobs = os.cpu_count() or 1
     if "--jobs" in argv:
@@ -533,8 +612,12 @@ def main():
         del argv[k:k + 2]
     write = main_args(argv)
     # each endpoint's fixture is an independent unit: one process per unit across `jobs` workers
-    with ProcessPoolExecutor(max_workers=max(1, min(jobs, len(BUILDERS)))) as pool:
-        fixtures = list(pool.map(build, BUILDERS))
+    try:
+        with ProcessPoolExecutor(max_workers=max(1, min(jobs, len(BUILDERS)))) as pool:
+            fixtures = list(pool.map(build, BUILDERS))
+    except Exception as exc:  # a reference, the network (MIT-BIH) or a settings read failed: nothing is written
+        print(f"gen_biomed: an endpoint failed, nothing written: {type(exc).__name__}: {exc}", file=sys.stderr)
+        sys.exit(1)
     differ = write_family(FAMILY, fixtures, write)
     sys.exit(1 if differ and not write else 0)
 

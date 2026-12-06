@@ -17,8 +17,10 @@ from checks.native_tests.oracle_fixture import (
 from survival.common import F64P, I32P
 from survival.cox import COX_EFRON, COX_BRESLOW
 from survival.run import run_host
+from std.math import nan
 from survival.cox_tv import (
     CoxTvRoles, CoxTvOptions, CoxTvPlan, cox_tv_table, cox_tv_finish, cox_tv_eta_host, cox_tv_concordance_host,
+    COX_TV_STEP_SIZE, COX_TV_PRECISION, COX_TV_R_PRECISION, COX_TV_MAX_STEPS, COX_TV_SOFT_BASE, COX_TV_MIN_STEP,
 )
 from survival.cox_tv_long import covariate_timeline
 from survival.cox_path import CoxPathSpec, cox_path_host
@@ -52,12 +54,28 @@ def _from_i32(values: List[Int32], count: Int) -> List[Float64]:
     return out^
 
 
+def _same_default(c: OracleCase, word: String, ours: Float64) raises:
+    """The fixture's record of a lifelines default (a missing word reads NaN and fails too)."""
+    var theirs = c.real(word, nan[DType.float64]())
+    require(theirs == ours, "lifelines' CoxTimeVaryingFitter " + word + " is " + String(theirs)
+        + " in the fixture; the C form's is " + String(ours)
+        + ": update survival/cox_tv.mojo (COX_TV_*) and core/schema/biomed.json, or regenerate the fixture")
+
+
 def _cox_tv(c: OracleCase) raises -> List[List[Float64]]:
     var n = c.word("N", 0)
     var cols = c.word("C", 0)
     var table = c.ins[0].words.copy()
     var roles = CoxTvRoles(c.word("START_COL", 0), c.word("STOP_COL", 1), c.word("EVENT_COL", 2),
                            c.word("ID_COL", -1), c.word("WEIGHTS_COL", -1), c.word("STRATA_COL", -1))
+    # the reference's Newton settings as the generator read them from the installed lifelines: a fixture made by a
+    # lifelines whose defaults differ from the C form's stops here, loudly, instead of passing on a tolerance
+    _same_default(c, "REF_STEP_SIZE", COX_TV_STEP_SIZE)
+    _same_default(c, "REF_PRECISION", COX_TV_PRECISION)
+    _same_default(c, "REF_MAX_STEPS", Float64(COX_TV_MAX_STEPS))
+    _same_default(c, "REF_SOFT_BASE", COX_TV_SOFT_BASE)
+    _same_default(c, "REF_MIN_STEP", COX_TV_MIN_STEP)
+    _same_default(c, "REF_RELATIVE_RULE", 1.0 if COX_TV_R_PRECISION > 0.0 else 0.0)
     var options = CoxTvOptions()
     options.ties = COX_BRESLOW if c.word("TIES", 0) == 1 else COX_EFRON
     options.penalizer = c.real("PENALIZER", 0.0)
@@ -259,7 +277,8 @@ def _path(c: OracleCase) raises -> List[List[Float64]]:
     spec.ties = COX_BRESLOW if c.word("TIES", 1) == 1 else COX_EFRON
     spec.l1_ratio = c.real("L1_RATIO", 0.5)
     spec.alpha_min_ratio = c.real("ALPHA_MIN_RATIO", -1.0)
-    spec.n_alphas = c.word("R", 1)
+    # the reference's grid length (its alphas_ may be shorter: the early stop)
+    spec.n_alphas = c.word("N_ALPHAS", c.word("R", 1))
     # the reference's settings as the fixture records them (scikit-survival's tol, max_iter, normalize)
     spec.tol = c.real("TOL", 1.0e-7)
     spec.max_iter = c.word("MAX_ITER", 100000)
@@ -279,11 +298,19 @@ def _path(c: OracleCase) raises -> List[List[Float64]]:
     _ = len(w)
     _ = len(codes)
     _ = len(entry)
+    # the paths as long as they ran (the early stop may end them before their capacity, as scikit-survival's alphas_)
     var res = List[List[Float64]]()
-    res.append(given.coef.copy())
-    res.append(grid.alphas.copy())
-    res.append(given.dev_ratio.copy())
+    res.append(_head(given.coef, given.r * p))
+    res.append(_head(grid.alphas, grid.r))
+    res.append(_head(given.dev_ratio, given.r))
     return res^
+
+
+def _head(values: List[Float64], count: Int) -> List[Float64]:
+    var kept = List[Float64](length=max(count, 1), fill=0.0)
+    for i in range(count):  # driver-loop: over one output's words
+        kept[i] = values[i]
+    return kept^
 
 
 def _run(c: OracleCase) raises -> List[List[Float64]]:
