@@ -176,6 +176,10 @@ SHAPE_OR3_RE = re.compile(r"^\[([a-z][a-z0-9_]*),([a-z][a-z0-9_]*)\] or \[([a-z]
 #: "<count>", or "<symbol>[ * m][ // d][ + a]" (the F0 audit's divisor: rfft's "n // 2 + 1"); W2-GEN (audit-p3-f8
 #: R2-F8c): the multiplier may be a SYMBOL ("n * k": FunctionOutputSpec.bound_mul_dim)
 BOUND_RE = re.compile(r"^(?:(\d+)|([a-z][a-z0-9_]*)(?: \* (\d+|[a-z][a-z0-9_]*))?(?: // (\d+))?(?: \+ (\d+))?)$")
+#: lane GENFIX: an ARRAY output of a fixed length, "[11]" (pharmacometrics.npde's eleven test values): rank 1, no
+#: symbol (dim0 -1), its rows the count (bound_add; core/function_call.mojo `function_output_shape`: dim0 -1 answers
+#: bound_add rows)
+FIXED_SHAPE_RE = re.compile(r"^\[([1-9][0-9]*)\]$")
 PYTHON_FILE_RE = re.compile(r"^(bindings/mojolearn/[A-Za-z0-9_/]+\.py)(?: ([A-Za-z_][A-Za-z0-9_]*))?$")
 PUBLIC_PATH_RE = re.compile(r"^(mojolearn\.)?([a-z_][a-z0-9_]*\.)*[A-Za-z_][A-Za-z0-9_]*$")
 MODULE_RE = re.compile(r"^([a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)*)?$")
@@ -723,9 +727,12 @@ def check_array(gen, f, a, w, req):
         gen.problem(w, "none_positional takes true, on an optional array")
     if "part_of" in a:
         # p3-f3a N3: a C-only part of another argument's Python value (the codes' exponents): not in Python's signature
-        others = [x.get("name") for x in f["arrays"] if isinstance(x, dict) and x is not a]
+        # (lane GENFIX: or of a PARAM's: pharmacometrics.simulate's term_shapes / term_indices / term_values are the C
+        # form of `terms`' (kind, indices, values) tuples, whose kinds `terms` lends as a TEXT list)
+        others = [x.get("name") for x in f["arrays"] if isinstance(x, dict) and x is not a] + \
+                 [p.get("name") for p in f["params"] if isinstance(p, dict)]
         if a["part_of"] not in others or not a.get("optional"):
-            gen.problem(w, "part_of names another array of the function, on an optional array")
+            gen.problem(w, "part_of names another array or a param of the function, on an optional array")
     if "note" in a and not isinstance(a["note"], str):
         gen.problem(w, "note is text")
     if "order" in a:
@@ -821,7 +828,13 @@ def check_output(gen, f, o, w, req, outs):
     if kind == "scalar" and shape is not None:
         gen.problem(w, "a scalar output has no shape (it goes to `values`)")
     dims = None
-    if shape is not None or (kind == "array" and "shape_of" not in o):
+    fixed = isinstance(shape, str) and FIXED_SHAPE_RE.match(shape) is not None
+    if fixed:
+        # lane GENFIX: a fixed-length array output (its count is its rows; no bound of its own)
+        if kind != "array" or entry or "bound" in o:
+            gen.problem(w, "a count shape \"[k]\" is an array output's with no bound (its rows are k)")
+        dims = (1, [])
+    elif shape is not None or (kind == "array" and "shape_of" not in o):
         dims = shape_dims(shape)
         # (an entry output may be rank 0 "[]" or any rank "[...]": the entry decides its fields' shapes)
         if dims is None or dims[0] in (RANK_1_OR_2, RANK_2_OR_3) or (dims[0] in (0, RANK_ANY) and not entry):
@@ -1026,8 +1039,11 @@ def check_texts_lent(gen, f, where, req):
         p = names.get(t["param"])
         if p is None:
             gen.problem(w, "param %r is not a param of the function" % (t["param"],))
-        elif "str" not in set(str(p.get("value", "")).split("|")):
-            gen.problem(w, "param %r takes no str (a lent text is a TEXT value)" % t["param"])
+        elif "str" not in set(str(p.get("value", "")).split("|")) and not (
+                "count" in t and set(str(p.get("value", "")).split("|")) & {"list", "tuple"}):
+            # (lane GENFIX: a lent TEXTS value, "count" given, is a list of str: a list / tuple param's too)
+            gen.problem(w, "param %r takes no str (a lent text is a TEXT value; a TEXTS one, with \"count\", a list "
+                           "or tuple of str)" % t["param"])
         if not gen._is_int(t[at]) or t[at] < 0:
             gen.problem(w, "%s is a word index" % at)
         else:
@@ -1280,6 +1296,8 @@ def output_rank(o):
         # (W2-GEN: an entry output with no shape, or a shape_of output: its rank is the call's)
         # (and a per_item output's: its item's rank)
         return "any" if o.get("entry") or "shape_of" in o or "per_item" in o else 1
+    if FIXED_SHAPE_RE.match(o["shape"]):
+        return 1  # lane GENFIX: "[k]", a fixed-length vector
     rank = shape_dims(o["shape"])[0]
     return "any" if rank == RANK_ANY else rank
 
@@ -1495,6 +1513,10 @@ def layout_lines(gen, i, f, abi, texts):
             out.append("    %s.capacity_slot = %d" % (v, next(iter(o["capacity"].values()))))
         if dims_o is not None and dims_o[0] != RANK_ANY:
             out += axes_lines(v, dims_o[1], dims)
+        fixed_o = FIXED_SHAPE_RE.match(o["shape"]) if isinstance(o.get("shape"), str) else None
+        if fixed_o:
+            # lane GENFIX: "[k]": no symbol (dim0 -1), k rows (function_output_shape: dim0 -1 answers bound_add rows)
+            out.append("    %s.bound_add = %d" % (v, int(fixed_o.group(1))))
         if "elements" in o:
             out.append("    %s.elements = %d" % (v, o["elements"]))
         if "bound" in o:
