@@ -775,7 +775,9 @@ def _release_index(slot: _SlotPtr):
     var handle = slot[].handle
     if slot[].member_form and (slot[].kind == NB_KIND_IVF or slot[].kind >= NB_KIND_ANN_PQ):
         # THE INDEX KINDS' MEMBER FORM (lane M-NBR): released through the route's table that minted it
-        ann_member_release(slot[].handle, slot[].handle_entry.call, slot[].kind == NB_KIND_IVF)
+        var held = slot[].handle
+        ann_member_release(held, slot[].handle_entry.call, slot[].kind == NB_KIND_IVF)
+        slot[].handle = held
         slot[].handle_entry = entry_ref_unresolved()
         return
     slot[].handle = 0
@@ -2703,7 +2705,8 @@ def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         var offset = -1 if call[].block == MEMBER_BLOCK_SCALARS else call[].block - MEMBER_BLOCK_FAMILY
         if offset < -1:
             raise Error("member ABI: a " + owner + " member has no fitted block " + String(call[].block))
-        call[].dst = ann_member_export(slot[].ann, slot[].handle_entry.call, slot[].handle, offset)
+        var held = slot[].handle
+        call[].dst = ann_member_export(slot[].ann, slot[].handle_entry.call, held, offset)
         return
     if not call[].route.has_third:
         raise Error("NotImplementedError: mojolearn core: this library's route holds no " + owner + " operations "
@@ -2721,8 +2724,11 @@ def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
                 member_unsupported(owner, operation)
             if not slot[].fitted:
                 raise Error("ValueError: mojolearn IVFIndex: call fit (or load) before extend")
-            ivf_member_extend(slot[].ann, slot[].handle_entry.call if slot[].handle != 0 else entry, slot[].handle,
-                              x.data, x.rows, x.cols)
+            # the handle through a local (one mutable reference into the slot per argument list)
+            var held = slot[].handle
+            ivf_member_extend(slot[].ann, slot[].handle_entry.call if held != 0 else entry, held, x.data, x.rows,
+                              x.cols)
+            slot[].handle = held
             slot[].rows = slot[].ann.n
             return
         _release_index(slot)  # a refit replaces the index: the previous resident copy goes
@@ -2737,7 +2743,8 @@ def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
                 options.append(given[i])
             handle = ivf_member_fit(slot[].ann, entry, on_device, options, x.data, x.rows, x.cols)
         else:
-            handle = ann_member_fit(slot[].ann, entry, on_device, kind, slot[].ann_words, x.data, x.rows, x.cols)
+            var words = slot[].ann_words.copy()  # ten words, once per fit (the slot's `ann` is the mutable one)
+            handle = ann_member_fit(slot[].ann, entry, on_device, kind, words, x.data, x.rows, x.cols)
         slot[].handle = handle
         slot[].handle_entry = call[].route.third
         slot[].rows = x.rows
@@ -2768,15 +2775,19 @@ def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         if not call[].y.dense_host(MEMBER_I32) or call[].y.rows != q.rows or call[].y.cols != k:
             raise Error("ValueError: search writes its indices into the second output, int32 n_queries x "
                 + "n_neighbors (" + String(q.rows) + " x " + String(k) + ")")
-        var minted = slot[].handle == 0
+        # the handle through a local (one mutable reference into the slot per argument list); written back at once
+        var held = slot[].handle
+        var minted = held == 0
         if ivf:
             var probes = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[1])
-            ivf_member_search(slot[].ann, entry, slot[].handle, k, probes, q.data, q.rows, q.cols, call[].dst.data,
+            ivf_member_search(slot[].ann, entry, held, k, probes, q.data, q.rows, q.cols, call[].dst.data,
                               call[].y.data)
         else:
-            ann_member_search(slot[].ann, entry, on_device, slot[].handle, slot[].ann_words, q.data, q.rows, q.cols,
-                              call[].dst.data, call[].y.data)
-        if minted and slot[].handle != 0:
+            var words = slot[].ann_words.copy()  # ten words, once per search (the slot's `ann` is the mutable one)
+            ann_member_search(slot[].ann, entry, on_device, held, words, q.data, q.rows, q.cols, call[].dst.data,
+                              call[].y.data)
+        slot[].handle = held
+        if minted and held != 0:
             slot[].handle_entry = call[].route.third  # the resident index this search prepared
         return
     member_unsupported(owner, operation)
