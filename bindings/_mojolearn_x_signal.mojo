@@ -13,6 +13,8 @@ from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased, PyObjectPtr
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.device_work_released import DeviceWorkReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from bindings.signal_door import x_signal_prepare, x_signal_finish, x_signal_python_error, x_signal_run_elsewhere
@@ -29,7 +31,7 @@ def x_signal_run_binding(words: PythonObject, count: PythonObject) raises -> Pyt
     a door reaches another image through its `signal_native_api_v1` table instead."""
     var addr = Int(py=words)
     var length = Int(py=count)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         sig_run_device_words(addr, length)
     return PythonObject(None)
 
@@ -50,7 +52,7 @@ def x_signal_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObject
                 var addr = job.words_addr()
                 var length = len(job.words)
                 try:
-                    with GILReleased(Python()):
+                    with DeviceWorkReleased():
                         sig_run_device_words(addr, length)
                 except released_error:
                     # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
