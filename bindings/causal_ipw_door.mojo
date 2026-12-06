@@ -128,7 +128,11 @@ def _default_propensity_model(spec: PythonObject, b: PythonObject) raises -> Pyt
     clip_bounds and device, as ``LogisticRegressionPropensityModel(clip_bounds=clip_bounds, device=device)``; no
     Python constructor runs (lane no-python-runtime, 2026-12-02: was made in Python before the call)."""
     var cls = spec[0]
-    var init = py_attr(cls, "__init__")
+    # The class's own constructor: the connection pass wraps it in the compiled device check
+    # (bindings/mojolearn/_mode.py `install_own_device_check`, lane tfix-a), whose `__wrapped__` is the body whose
+    # parameters and defaults are read here.
+    var public_init = py_attr(cls, "__init__")
+    var init = py_call(b.getattr, public_init, PythonObject("__wrapped__"), public_init)
     var code = py_attr(init, "__code__")
     var names = py_attr(code, "co_varnames")
     var argcount = Int(py=py_attr(code, "co_argcount"))
