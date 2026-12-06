@@ -101,7 +101,10 @@ step_parse_group() {
     local out=${PARSE_OUT:-out}
     mkdir -p "$out"
     sys=$(uname -s)
-    cores=$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN)
+    # ONE COMPILER THREAD PER UNIT (AGENTS.md "Compiles", Andrew 2026-12-06; bindings/compile_jobs.sh): this parse
+    # compile runs one thread unless MOJOLEARN_COMPILE_JOBS says otherwise (until then: every core of the runner).
+    cores=${MOJOLEARN_COMPILE_JOBS:-1}
+    echo "parse: 1 unit, $cores compiler thread(s)"
     target="--target-cpu x86-64-v3 --target-features +avx,+avx2,+bmi,+bmi2,+cx16,+f16c,+fma,+lzcnt,+movbe,+popcnt,+sahf,+sse3,+sse4.1,+sse4.2,+ssse3,+xsave"
     [ "$(uname -m)" = x86_64 ] || target=""
     case "$KIND" in
