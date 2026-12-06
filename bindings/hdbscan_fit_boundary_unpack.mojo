@@ -17,6 +17,7 @@ from bindings.family_common_unpack import (
     family_repr, family_is_str, family_is_int, family_isinstance, family_type_name,
 )
 from bindings.family_common_pack import family_call
+from bindings.family_int_float_pack import family_int, family_float
 from bindings.py_balanced import py_get, py_contains, py_fields, py_item
 from bindings.cluster_keys_unpack import cluster_keys
 from bindings.estimator_binding_pyapi_door import _estimator_mode_word
@@ -68,12 +69,12 @@ def _truthy(value: PythonObject) raises -> Bool:
 
 def _int(value: PythonObject) raises -> PythonObject:
     """`int(value)`."""
-    return family_call(builtin_types()[].t_int, value)
+    return family_int(value)
 
 
 def _float(value: PythonObject) raises -> PythonObject:
     """`float(value)`."""
-    return family_call(builtin_types()[].t_float, value)
+    return family_float(value)
 
 
 def _hdbscan_int_param(model: PythonObject, name: String) raises -> PythonObject:
