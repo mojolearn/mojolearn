@@ -677,8 +677,10 @@ def _int8_operand(lin: EntryRef, a: _IntP, q: _IntP, which: Int, name: String) r
     _operand(name, dtype, shape)
     operand.rows = shape[0]
     operand.cols = shape[1]
-    operand.owned_codes = List[Int8](length=operand.rows * operand.cols, fill=Int8(0))
-    operand.owned_exponents = List[Int32](length=operand.rows, fill=Int32(0))
+    # unfilled, as the door's `lin_quantize_int8` allocates them (admitted_unfilled): the quantizer writes every code
+    # and every row exponent
+    operand.owned_codes = List[Int8](unsafe_uninit_length=max(operand.rows * operand.cols, 1))
+    operand.owned_exponents = List[Int32](unsafe_uninit_length=max(operand.rows, 1))
     operand.codes = Int(operand.owned_codes.unsafe_ptr())
     operand.exponents = Int(operand.owned_exponents.unsafe_ptr())
     linalg_fn_lowbit(lin)
@@ -757,9 +759,10 @@ def _int15_planes(a: _IntP, which: Int, name: String, who: String, mut dst: _Int
 
 def _int15_quantize_into(lin: EntryRef, x: Int, rows: Int, cols: Int, mut dst: _Int15Operand) raises:
     """`lin_quantize_int15` (:775-788) into owned planes."""
-    dst.owned_hi = List[Int8](length=rows * cols, fill=Int8(0))
-    dst.owned_lo = List[Int8](length=rows * cols, fill=Int8(0))
-    dst.owned_exponents = List[Int32](length=rows, fill=Int32(0))
+    # unfilled, as the door's `lin_quantize_int15` (admitted_unfilled): the quantizer writes every plane word
+    dst.owned_hi = List[Int8](unsafe_uninit_length=max(rows * cols, 1))
+    dst.owned_lo = List[Int8](unsafe_uninit_length=max(rows * cols, 1))
+    dst.owned_exponents = List[Int32](unsafe_uninit_length=max(rows, 1))
     dst.hi = Int(dst.owned_hi.unsafe_ptr())
     dst.lo = Int(dst.owned_lo.unsafe_ptr())
     dst.exponents = Int(dst.owned_exponents.unsafe_ptr())
