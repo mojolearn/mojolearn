@@ -346,15 +346,17 @@ def surv_matrix(x: MemberMatrix, who: String) raises -> Tuple[Int, Int]:
 
 
 def surv_durations(y: MemberMatrix, who: String) raises -> Int:
-    """The durations (y, n x 1 float64): one-dimensional and finite (`_vec`'s words); their count."""
+    """The durations (y float64, one value per subject: n x 1, or 1 x n, the two forms a C vector takes, the second
+    the conformance case's y-only form): one-dimensional and finite (`_vec`'s words); their count."""
     if not y.given():
         return 0
-    if y.cols != 1:
+    if y.cols != 1 and y.rows != 1:
         raise Error("ValueError: " + who + ": durations must be one-dimensional")
     if y.dtype != MEMBER_F64 or y.offset != 0:
         raise Error("TypeError: mojolearn core: a " + who + " member reads the durations as float64")
-    surv_vec_check(F64P(unsafe_from_address=y.data), y.rows, who, "durations")
-    return y.rows
+    var n = y.rows * y.cols
+    surv_vec_check(F64P(unsafe_from_address=y.data), n, who, "durations")
+    return n
 
 
 def surv_events(t: SurvTail, n: Int, who: String) raises:
