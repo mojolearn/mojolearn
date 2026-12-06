@@ -66,12 +66,15 @@ limit stays at least the floor). A group bigger than that budget
 runs alone when it fits 80% of total memory, and is refused up front otherwise.
 MOJOLEARN_BUILD_GROUP_WORKERS (or --parallel N) caps concurrent groups;
 --parallel 1 is the serial run (one compiler, 80% of available memory or the
-group floor, as before). Unless the caller sets MOJOLEARN_COMPILE_JOBS, each
-group's compiler gets the free cores at its launch shared among the groups
-starting then (at least one), so the running groups' threads sum to the core
-count; that value is keyed like any compile job count, and the cache remembers which
-value built each group so the next plan reuses it. AMD identical groups keep
-their fixed worker count (MOJOLEARN_AMD_COMPILE_JOBS, default 8). Each group's
+group floor, as before). ONE COMPILER THREAD PER UNIT (AGENTS.md "Compiles",
+Andrew 2026-12-06): each group's compiler runs one thread
+(MOJOLEARN_COMPILE_JOBS, default 1 on every platform and vendor; AMD's
+MOJOLEARN_AMD_COMPILE_JOBS overrides its identical groups) and the scheduler
+fills the cores with groups, at most one group per core. Only with
+MOJOLEARN_COMPILE_JOBS=auto does each group's compiler get the free cores at
+its launch shared among the groups starting then (the split used until
+2026-12-06); that value is keyed like any compile job count, and the cache
+remembers which value built each group so the next plan reuses it. Each group's
 RSS limit is its need; the run stops a compiler when available memory falls
 below the 20% kept for the system. --jobs N is the older spelling of
 --parallel N. --group-seconds, --stall-seconds and --lock-seconds bound active
@@ -544,11 +547,15 @@ def compile_recipe(scripts, mode, stem, flags_class):
 def auto_compile_jobs(mode, env, plat=None):
     """True when the scheduler picks this group's compiler threads.
 
-    The caller's MOJOLEARN_COMPILE_JOBS always wins. AMD identical groups keep
-    their fixed worker count (build_environment), since one AMD compiler
-    worker crashes."""
+    ONE COMPILER THREAD PER UNIT (AGENTS.md "Compiles", Andrew 2026-12-06): by
+    default every group compiles with one thread (build_environment) and the
+    cores are filled by running that many groups at once, so the scheduler
+    picks threads only when the caller asks for it with
+    MOJOLEARN_COMPILE_JOBS=auto (how a later check that the compiler is fixed
+    can run the old sum-to-cores split; a numeric value is used as is). AMD
+    identical groups keep their fixed count (build_environment) even then."""
     plat = plat or merged.default_platform()
-    if "MOJOLEARN_COMPILE_JOBS" in env:
+    if env.get("MOJOLEARN_COMPILE_JOBS") != "auto":
         return False
     return not (plat != "darwin" and mode == "identical"
                 and env.get("MOJOLEARN_GPU_ARCHS", "").startswith("gfx"))
@@ -592,12 +599,20 @@ def build_environment(mode, env, plat=None):
     env["MOJOLEARN_PACKAGE_BYTE_LM"] = env.get("MOJOLEARN_PACKAGE_BYTE_LM", "1")
     if env["MOJOLEARN_PACKAGE_BYTE_LM"] not in ("0", "1"):
         raise BuildError("MOJOLEARN_PACKAGE_BYTE_LM must be 0 or 1")
-    # Match the supported release compiler policy. AMD's one-worker compiler
-    # crash is reproduced in recovery; group concurrency is a separate budget.
-    default_workers = "1" if plat == "darwin" else "2"
+    # Match the release compiler policy: ONE compiler thread per unit on every
+    # platform and vendor (AGENTS.md "Compiles", Andrew 2026-12-06: a build at
+    # the compiler's default thread count came out with wrong constants;
+    # bindings/compile_jobs.sh). Until then Linux used 2 and AMD identical 8
+    # (the 2026-10-20 note of a one-worker AMD crash was the whole-tier merged
+    # compile, split into groups since). Group concurrency fills the cores.
+    default_workers = "1"
     if plat != "darwin" and mode == "identical" and env.get("MOJOLEARN_GPU_ARCHS", "").startswith("gfx"):
-        default_workers = env.get("MOJOLEARN_AMD_COMPILE_JOBS") or "8"
-    env["MOJOLEARN_COMPILE_JOBS"] = env.get("MOJOLEARN_COMPILE_JOBS", default_workers)
+        default_workers = env.get("MOJOLEARN_AMD_COMPILE_JOBS") or "1"
+    value = env.get("MOJOLEARN_COMPILE_JOBS", default_workers)
+    if value == "auto":
+        # The scheduler picks this group's threads (auto_compile_jobs) and re-keys the row with them.
+        value = default_workers
+    env["MOJOLEARN_COMPILE_JOBS"] = value
     if not env["MOJOLEARN_COMPILE_JOBS"].isdigit() or int(env["MOJOLEARN_COMPILE_JOBS"]) < 1:
         raise BuildError("MOJOLEARN_COMPILE_JOBS must be a positive integer")
     env["MOJOLEARN_MERGED_PYTHON"] = sys.executable
@@ -2051,6 +2066,9 @@ def parallel_build(plan, wanted, args, env, cache, evidence, limits, report, cap
                  "threads": "sum-to-cores"}
     report.update(scheduler=scheduler, resource_budget=scheduler, jobs=slots, groups_concurrent_max=0,
                   threads_running_max=0)
+    print(f"development_build: up to {slots} group(s) at once on {cores} core(s), compiler threads per group: "
+          f"{'scheduler-picked (MOJOLEARN_COMPILE_JOBS=auto)' if any(r.get('auto_compile_jobs') for r in wanted) else fixed}",
+          file=sys.stderr, flush=True)
     atomic_json(evidence / "result.json", report)
     toolchain = ToolchainProbe(REPO)
     running = {}

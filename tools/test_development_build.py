@@ -679,12 +679,13 @@ def test_activation_waits_for_all_existing_index_locks_before_writing(repo, tmp_
 
 
 @pytest.mark.parametrize("mode,plat,arch,workers", [
-    ("identical", "linux", "gfx942", "8"),
-    ("identical", "linux", "gfx950", "8"),
-    ("identical", "linux", "sm_89", "2"),
-    ("identical", "linux", "sm_120a", "2"),
-    ("host", "linux", "gfx942", "2"),
-    ("host", "linux", "", "2"),
+    # ONE compiler thread per unit on every platform and vendor (Andrew 2026-12-06); until then 8 / 2 / 1.
+    ("identical", "linux", "gfx942", "1"),
+    ("identical", "linux", "gfx950", "1"),
+    ("identical", "linux", "sm_89", "1"),
+    ("identical", "linux", "sm_120a", "1"),
+    ("host", "linux", "gfx942", "1"),
+    ("host", "linux", "", "1"),
     ("identical", "darwin", "", "1"),
     ("host", "darwin", "", "1"),
 ])
@@ -693,13 +694,17 @@ def test_supported_compiler_worker_defaults(mode, plat, arch, workers):
     assert dev.build_environment(mode, env, plat)["MOJOLEARN_COMPILE_JOBS"] == workers
     env["MOJOLEARN_COMPILE_JOBS"] = "3"
     assert dev.build_environment(mode, env, plat)["MOJOLEARN_COMPILE_JOBS"] == "3"
+    # `auto` (the scheduler picks the threads) keys the plan row at the default until the scheduler re-keys it
+    env["MOJOLEARN_COMPILE_JOBS"] = "auto"
+    assert dev.build_environment(mode, env, plat)["MOJOLEARN_COMPILE_JOBS"] == workers
 
 
 def test_worker_overrides_are_effective_and_keyed(repo, tmp_path):
     env = {"MOJOLEARN_GPU_ARCHS": "gfx942"}
     base = plan(repo, tmp_path, env)
-    explicit_default = plan(repo, tmp_path, dict(env, MOJOLEARN_COMPILE_JOBS="8"))
+    explicit_default = plan(repo, tmp_path, dict(env, MOJOLEARN_COMPILE_JOBS="1"))
     assert keys(base) == keys(explicit_default)
+    assert all(r["compile_jobs"] == 1 and not r["auto_compile_jobs"] for r in base["groups"])
     overridden = plan(repo, tmp_path, dict(env, MOJOLEARN_COMPILE_JOBS="4"))
     assert len(changed(base, overridden)) == 3
     amd_override = dict(env, MOJOLEARN_AMD_COMPILE_JOBS="6")
@@ -707,7 +712,7 @@ def test_worker_overrides_are_effective_and_keyed(repo, tmp_path):
     assert len(changed(base, plan(repo, tmp_path, amd_override))) == 3
     both = dict(amd_override, MOJOLEARN_COMPILE_JOBS="4")
     assert dev.build_environment("identical", both, "linux")["MOJOLEARN_COMPILE_JOBS"] == "4"
-    assert dev.build_environment("host", amd_override, "linux")["MOJOLEARN_COMPILE_JOBS"] == "2"
+    assert dev.build_environment("host", amd_override, "linux")["MOJOLEARN_COMPILE_JOBS"] == "1"
 
 
 def test_mixed_group_pool_reserves_the_largest_selected_compiler(repo, tmp_path):
@@ -1031,11 +1036,17 @@ def test_group_worker_cap_is_never_a_key_field(repo, tmp_path):
 
 
 def test_auto_compile_threads_follow_the_caller_and_amd():
-    assert dev.auto_compile_jobs("identical", {"MOJOLEARN_GPU_ARCHS": "sm_89"}, "linux")
-    assert dev.auto_compile_jobs("host", {}, "darwin")
+    # Default: one fixed thread per group, never scheduler-picked (Andrew 2026-12-06).
+    assert not dev.auto_compile_jobs("identical", {"MOJOLEARN_GPU_ARCHS": "sm_89"}, "linux")
+    assert not dev.auto_compile_jobs("host", {}, "darwin")
     assert not dev.auto_compile_jobs("host", {"MOJOLEARN_COMPILE_JOBS": "1"}, "darwin")
-    assert not dev.auto_compile_jobs("identical", {"MOJOLEARN_GPU_ARCHS": "gfx942"}, "linux")
-    assert dev.auto_compile_jobs("host", {"MOJOLEARN_GPU_ARCHS": "gfx942"}, "linux")
+    assert not dev.auto_compile_jobs("host", {"MOJOLEARN_COMPILE_JOBS": "4"}, "linux")
+    # Opt-in: MOJOLEARN_COMPILE_JOBS=auto; AMD identical keeps its fixed count even then.
+    auto = {"MOJOLEARN_COMPILE_JOBS": "auto"}
+    assert dev.auto_compile_jobs("identical", dict(auto, MOJOLEARN_GPU_ARCHS="sm_89"), "linux")
+    assert dev.auto_compile_jobs("host", auto, "darwin")
+    assert not dev.auto_compile_jobs("identical", dict(auto, MOJOLEARN_GPU_ARCHS="gfx942"), "linux")
+    assert dev.auto_compile_jobs("host", dict(auto, MOJOLEARN_GPU_ARCHS="gfx942"), "linux")
 
 
 def fake_group_compiler(seen):
@@ -1050,11 +1061,42 @@ def fake_group_compiler(seen):
     return compiler
 
 
-def test_main_packs_groups_keys_their_threads_and_reuses_them(repo, tmp_path, monkeypatch):
+def test_main_runs_one_thread_groups_side_by_side_by_default(repo, tmp_path, monkeypatch):
+    # ONE compiler thread per unit (Andrew 2026-12-06): every group compiles with one thread, the groups run at
+    # once up to the cores (memory permitting), and the keys are the platform default's.
     configure_main(repo, monkeypatch)
     monkeypatch.setattr(dev, "physical_memory", lambda: 128 * GIB)
     cache = tmp_path / "cache"
-    cache_plan_support = plan(repo, tmp_path)
+    default_plan = plan(repo, tmp_path)
+    for row in default_plan["support"]:
+        cache_row(cache, row)
+    seen = []
+    monkeypatch.setattr(dev, "run_logged", fake_group_compiler(seen))
+    evidence = tmp_path / "evidence"
+    assert dev.main(["build", "--sets", "identical", "--cache", str(cache), "--evidence", str(evidence)]) == 0
+    report = json.loads((evidence / "result.json").read_text())
+    groups = len(default_plan["groups"])
+    assert 1 <= groups <= 16
+    assert len(seen) == groups == report["compile_attempts"]
+    assert {jobs for _, jobs, _ in seen} == {"1"}
+    assert all(limits["compiler_workers"] == 1 for _, _, limits in seen)
+    assert report["groups_concurrent_max"] == groups and report["threads_running_max"] == groups
+    assert report["scheduler"]["fixed_compiler_workers"] == 1
+    assert all(r["workers_at_launch"] == 1 for r in report["results"])
+    built = {r["stem"]: r["key"] for r in report["plan"]["groups"]}
+    assert built == keys(default_plan)
+    assert all(r["action"] == "reuse" for r in plan(repo, tmp_path)["groups"])
+
+
+def test_main_packs_groups_keys_their_threads_and_reuses_them(repo, tmp_path, monkeypatch):
+    # MOJOLEARN_COMPILE_JOBS=auto: the scheduler splits the free cores among the groups it starts (the default
+    # until 2026-12-06, kept selectable for the check that the compiler is fixed).
+    configure_main(repo, monkeypatch)
+    auto_env = dict(ENV, MOJOLEARN_COMPILE_JOBS="auto")
+    monkeypatch.setattr(dev.os, "environ", dict(auto_env))
+    monkeypatch.setattr(dev, "physical_memory", lambda: 128 * GIB)
+    cache = tmp_path / "cache"
+    cache_plan_support = plan(repo, tmp_path, auto_env)
     for row in cache_plan_support["support"]:
         cache_row(cache, row)
     seen = []
@@ -1083,7 +1125,7 @@ def test_main_packs_groups_keys_their_threads_and_reuses_them(repo, tmp_path, mo
     # The keys differ from the platform default's, and the next plan finds them.
     built = {r["stem"]: r["key"] for r in report["plan"]["groups"]}
     assert built != keys(cache_plan_support)
-    again = plan(repo, tmp_path)
+    again = plan(repo, tmp_path, auto_env)
     assert keys(again) == built and all(r["action"] == "reuse" for r in again["groups"])
     # Recorded peaks (1 GiB passed -> 1.2 GiB) size the next packing.
     assert all(abs(r["recorded_need_bytes"] - int(1.2 * GIB)) <= 1 for r in again["groups"])
@@ -1102,8 +1144,8 @@ def test_parallel_one_is_the_serial_budget(repo, tmp_path, monkeypatch):
     report = json.loads((evidence / "result.json").read_text())
     assert report["jobs"] == 1 and report["groups_concurrent_max"] == 1
     assert report["scheduler"] == {"parallel": 1, "slots": 1}
-    # The old serial run: platform default compiler workers, 80% of available memory.
-    assert {jobs for _, jobs, _ in seen} == {"2"}
+    # The serial run: the default one compiler thread (Andrew 2026-12-06), 80% of available memory.
+    assert {jobs for _, jobs, _ in seen} == {"1"}
     assert all(limits["jobs"] == 1 and limits["rss_bytes"] == 80 * GIB for _, _, limits in seen)
     assert report["state"] == "activated"
 
