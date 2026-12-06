@@ -38,13 +38,28 @@ THE C FORMS (core/schema/forecast_x.json):
     none and the member applies Python's defaults (a required keyword missing is Python's argument TypeError).
   * an X-less method (Croston predict(h), GARCH forecast(horizon), the Holt-Winters queries) reads no X; Python's
     "Unused" X of Croston's predict is ignored, as Python ignores it.
-  * PREDICT queries (MEMBER_FAMILY_QUERY, `call.block`), ExponentialSmoothing only: FX_QUERY_HW_FORECAST 1
+  * PREDICT queries (MEMBER_FAMILY_QUERY, `call.block`): ExponentialSmoothing FX_QUERY_HW_FORECAST 1
     forecast(h, index), _SCORE 2 score(index), _LEVEL 3 / _TREND 4 / _SEASON 5 get_level / get_trend / get_season
-    (index); its plain PREDICT is predict(start, end, index).
+    (index); its plain PREDICT is predict(start, end, index). GARCH FX_QUERY_GARCH_SIMULATE 1 simulate(nobs, burn,
+    simulations, seed) (values in dst, their volatility in the method's second output `call.y`); its plain PREDICT
+    is forecast(horizon, method, simulations, seed).
+  * GARCH's innovation density (NEW word 5, audit-p3-n-fcst applying lane audit-new-finance's merge note): 0
+    'normal' / 'gaussian', 1 't' / 'studentst' (sequence/garch_words.mojo); with 't' params_ gains nu as its last
+    column (arch's order) and the fit words carry the density (`forecast_run_garch_dist`; the normal fit's words,
+    and so its bits, are the 7-word form the Python door sends). forecast(method='simulation') and simulate run
+    XS_GARCH_SIMULATE (sequence/garch_sim_impl.mojo) from the fitted params_ (and, for the forecast, the fitted end
+    state: the stored series and conditional_volatility_).
+  * an aux_lent estimator's endog is lent to NEW too when the core lends it there (MEMBER_SEEDS_LENT at NEW:
+    audit-p3-n-fcst SHARED NEED C): STL's `n < 1` is then refused at construction, as Python's `_stl_initialize`,
+    and VAR's neqs (set by Python's `_var_initialize`) is read before a fit. Without it both wait for the fit.
 
 FITTED BLOCKS (EXPORT by name; BY_INDEX 0 SCALARS, 1 the stored series; no IMPORT: save / load is lane S1's):
   MEMBER_BLOCK_SCALARS  float64 x 7: [kind, series (VAR: neqs), observations, w3, w4, w5, w6]
-                        (VAR: w3 k_ar, w4 k_trend, w5 nobs, w6 df_resid; ExponentialSmoothing: w3 seasonal_periods)
+                        (VAR: w3 k_ar, w4 k_trend, w5 nobs, w6 df_resid; ExponentialSmoothing: w3 seasonal_periods;
+                        GARCH: w3 p, w4 o, w5 q, w6 the density)
+  read BEFORE a fit too: VAR +7 neqs (int64 1 x 1, from endog lent at NEW); STL +5 config (int64 1 x 11, Python's
+  `config` dict in its key order: period, seasonal, seasonal_deg, seasonal_jump, trend, trend_deg, trend_jump,
+  low_pass, low_pass_deg, low_pass_jump, robust; trend and low_pass as NEW computed them)
   FAMILY      the stored series as the fit read it: Croston none (0 rows), GARCH y (series x n), VAR endog (n x k),
               STL `observed` (series x n), ExponentialSmoothing endog (ts_num x n)
   FAMILY+1..  by kind (`_export`): Croston +1 mean_ (s x 1); GARCH +1 params_ (s x (2+p+o+q)), +2
@@ -75,7 +90,7 @@ from core.member_abi import (
     MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_FORECAST,
     MEMBER_GIL_DOOR, MEMBER_HOME_HOST, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
-    MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY,
+    MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY, MEMBER_SEEDS_LENT,
     member_call_from_spans, member_unsupported,
 )
 from core.native_descriptor_abi import NativeDescriptorError
@@ -92,7 +107,8 @@ from core.tsa_hw_run import (
 from sequence.xseq_forecast_run import (
     forecast_run_croston_check_n, forecast_run_croston_check_h, forecast_run_croston, forecast_run_croston_forecast,
     forecast_run_garch_check_n, forecast_run_garch_check_finite, forecast_run_garch_horizon, forecast_run_garch_words,
-    forecast_run_garch,
+    forecast_run_garch, forecast_run_garch_dist, forecast_run_garch_width, forecast_run_garch_simulate_words,
+    forecast_run_garch_simulate,
 )
 from tsa.tsa_hw_run import hw_component_gather
 
@@ -113,6 +129,14 @@ comptime FX_QUERY_HW_SCORE = 2
 comptime FX_QUERY_HW_LEVEL = 3
 comptime FX_QUERY_HW_TREND = 4
 comptime FX_QUERY_HW_SEASON = 5
+# The PREDICT query of GARCH (core/schema/forecast_x.json "simulate").
+comptime FX_QUERY_GARCH_SIMULATE = 1
+# XS_GARCH_SIMULATE's modes (sequence/garch_sim.mojo GSIM_MODE_SIMULATE / _FORECAST; named here so the member does
+# not import a kernel module)
+comptime _GSIM_SIMULATE = 0
+comptime _GSIM_FORECAST = 1
+# GARCH forecast's `method` codes (core/schema/forecast_x.json: 'analytic' 0, 'simulation' 1)
+comptime _GARCH_SIMULATION = 1
 comptime _SCALAR_WORDS = 7
 comptime _BLOCK_SERIES = MEMBER_BLOCK_FAMILY
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -128,7 +152,8 @@ struct ForecastXSlot(Copyable, Movable, Defaultable):
     loglikelihood_; VAR b1 params, b2 sigma_u, b3 resid, b4 intercept, b5 coefs, b6 fittedvalues; STL b1 seasonal, b2
     trend, b3 weights, b4 resid; ExponentialSmoothing b1 the packed time-major components (3 x cl), b2 the statistics
     (sse, alpha, beta, gamma: 4 x ts_num), b3 / b4 / b5 the series-major level_ / trend_ / season_ (made at their first
-    EXPORT). `i32` ExponentialSmoothing's flags (n_iter, criterion: 2 x ts_num); `i64` GARCH's n_iter_."""
+    EXPORT). `i32` ExponentialSmoothing's flags (n_iter, criterion: 2 x ts_num); `i64` GARCH's n_iter_, VAR's [neqs]
+    and STL's config (11 words), the last two kept from NEW (and rewritten by each fit)."""
     var generation: Int
     var live: Bool
     var kind: Int
@@ -385,9 +410,12 @@ def _no_attribute(estimator: String, name: String) -> String:
 # ---------------------------------------------------------------- Croston (kinds 0-2)
 
 
-def _croston_fit(slot: _SlotP, call: _CallP) raises:
+def _croston_fit(slot: _SlotP, call: _CallP, forecast: Bool) raises:
     """fit(y, X=None) (bindings/xseq_forecast_native_door.mojo `_croston_fit`): X refused in the door's words; the
-    series checked by the RUN's own check; one `forecast_run_croston` (the variant is the kind)."""
+    series checked by the RUN's own check; one `forecast_run_croston` (the variant is the kind). `forecast`:
+    forecast(y, h)'s fit, whose h and output are checked BEFORE the fit is committed (the door's
+    `_forecast_operation` stages the fit and commits it only after its predict returned: a refused h keeps the
+    previous fit)."""
     var estimator = String("Croston")
     _whole(call, estimator)
     if call[].x.rows > 0:
@@ -402,6 +430,10 @@ def _croston_fit(slot: _SlotP, call: _CallP) raises:
     forecast_run_croston_check_n(n)
     var mean = List[Float32](length=batch, fill=0.0)
     forecast_run_croston(call[].route.entry, call[].y.data, Int(mean.unsafe_ptr()), batch, n, slot[].kind)
+    if forecast:
+        # the predict's checks of the staged fit (`_croston_predict`: h, then the output), before the commit
+        forecast_run_croston_check_h(Int(_option(call, 0)))
+        _dst(call, batch, Int(_option(call, 0)), "Croston.forecast")
     # a refused fit keeps the previous one (the door commits its staged fields only at the end)
     _drop_results(slot)
     slot[].b1 = mean^
@@ -442,12 +474,15 @@ def _garch_run(slot: _SlotP, call: _CallP, y: Int, batch: Int, n: Int, horizon: 
     var p = Int(w[1])
     var o = Int(w[2])
     var q = Int(w[3])
-    var k = 1 + p + o + q
-    var params = List[Float32](length=batch * (1 + k), fill=0.0)
+    var dist = Int(w[5])
+    # mu, omega, alpha[p], gamma[o], beta[q] (+ nu with Student-t innovations: arch's order)
+    var params = List[Float32](length=batch * forecast_run_garch_width(p, o, q, dist), fill=0.0)
     var info = List[Float32](length=batch * 4, fill=0.0)
     var sigma = List[Float32](length=batch * n, fill=0.0)
     var forecast = List[Float32](length=batch * h, fill=0.0)
     var words = forecast_run_garch_words(batch, n, h, p, o, q, w[4] != 0.0)
+    # the density word (nothing for 'normal': the door's 7-word form, so the normal fit's bits are the door's)
+    forecast_run_garch_dist(words, dist)
     forecast_run_garch(call[].route.entry, y, Int(params.unsafe_ptr()), Int(info.unsafe_ptr()),
                        Int(sigma.unsafe_ptr()), Int(forecast.unsafe_ptr()), words)
     var loglik = List[Float32](length=batch, fill=0.0)
@@ -466,7 +501,7 @@ def _garch_run(slot: _SlotP, call: _CallP, y: Int, batch: Int, n: Int, horizon: 
     slot[].width = h
     slot[].batch = batch
     slot[].n = n
-    _scalars(slot, p, o, q, 0)
+    _scalars(slot, p, o, q, dist)
     slot[].fitted = True
 
 
@@ -494,13 +529,43 @@ def _garch_fit(slot: _SlotP, call: _CallP) raises:
     slot[].series = kept^
 
 
+def _garch_sim_words(slot: _SlotP, sims: Int, length: Int, extra: Int, mode: Int, seed: Int) -> List[Int]:
+    """XS_GARCH_SIMULATE's words for this fitted state (sequence/xseq_forecast_run.mojo
+    `forecast_run_garch_simulate_words`): its orders and density from the NEW words."""
+    ref w = slot[].words
+    return forecast_run_garch_simulate_words(slot[].batch, sims, length, Int(w[1]), Int(w[2]), Int(w[3]), extra, mode,
+                                             Int(w[5]), seed)
+
+
 def _garch_forecast(slot: _SlotP, call: _CallP) raises:
-    """forecast(horizon=1) (the GARCH branch of `_forecast_operation`): the stored forecast's first `horizon` columns
-    (Python's `forecast[:, :h]`, so a horizon <= 0 is the slice's: 0 gives no column, -j drops the last j); a horizon
-    longer than the stored one refits the stored series at that horizon first, as Python does."""
+    """forecast(horizon=1, method='analytic', simulations=1000, seed=0). 'analytic' (the GARCH branch of
+    `_forecast_operation`, Python's only form): the stored forecast's first `horizon` columns (Python's
+    `forecast[:, :h]`, so a horizon <= 0 is the slice's: 0 gives no column, -j drops the last j); a horizon longer
+    than the stored one refits the stored series at that horizon first, as Python does. 'simulation' (arch's
+    `ARCHModelResult.forecast(method='simulation')`): `simulations` paths from the fitted end state (the stored series
+    and conditional_volatility_, params_), the variance forecast their mean (arch's `.variance`), series x horizon."""
     if not slot[].fitted:
         raise Error("AttributeError: GARCH: call fit() before forecast()")
     var h = _option_int(call, 0, 1)
+    if _option_int(call, 1, 0) == _GARCH_SIMULATION:
+        if h < 1:
+            # arch's ARCHModelResult.forecast refuses a horizon below one (the analytic slice has no such form here)
+            raise Error("ValueError: horizon must be an integer >= 1.")
+        var sims = _option_int(call, 2, 1000)
+        if sims < 1:
+            raise Error("ValueError: GARCH.forecast: simulations must be >= 1")
+        var b = slot[].batch
+        _dst(call, b, h, "GARCH.forecast")
+        # the paths' values and variances (arch's `.simulations`): scratch of this call, the mean is the answer
+        var values = List[Float32](length=b * sims * h, fill=0.0)
+        var variances = List[Float32](length=b * sims * h, fill=0.0)
+        forecast_run_garch_simulate(call[].route.entry, Int(slot[].b1.unsafe_ptr()), Int(slot[].series.unsafe_ptr()),
+                                    Int(slot[].b3.unsafe_ptr()), Int(values.unsafe_ptr()),
+                                    Int(variances.unsafe_ptr()), call[].dst.data,
+                                    _garch_sim_words(slot, sims, h, slot[].n, _GSIM_FORECAST, _option_int(call, 3, 0)))
+        _ = len(values)  # written by the kernel through the addresses above
+        _ = len(variances)
+        return
     if h > slot[].width:
         # the stored series refitted at the longer horizon (the door's `_garch_fit(model, fields, (y, h))`): every
         # fitted attribute is replaced, as Python's; the series itself is read, never replaced
@@ -509,8 +574,48 @@ def _garch_forecast(slot: _SlotP, call: _CallP) raises:
     width = min(width, slot[].width)
     _dst(call, slot[].batch, width, "GARCH.forecast")
     var src = Int(slot[].b4.unsafe_ptr())
-    for s in range(slot[].batch):  # native result publication: one row per series
+    if width == slot[].width:
+        # the whole stored forecast (the usual call: the fit's horizon): one copy
+        _copy(src, call[].dst.data, slot[].batch * width)
+        return
+    for s in range(slot[].batch):  # native result publication: one row prefix per series (a narrower slice)
         _copy(src + s * slot[].width * 4, call[].dst.data + s * width * 4, width)
+
+
+def _garch_simulate(slot: _SlotP, call: _CallP) raises:
+    """simulate(nobs, burn=500, simulations=1, seed=0) (arch's `arch_model(...).simulate(params, nobs, burn)` with
+    the fitted params_, `simulations` paths per series): dst (series * simulations) x nobs the simulated values (path
+    s of series b on row b * simulations + s), the method's second output (`call.y`, when the caller asks it) their
+    conditional volatility. The variance starts at the unconditional omega / (1 - persistence) (omega when the
+    persistence is >= 1, as arch) and the first `burn` steps are dropped (sequence/garch_sim.mojo)."""
+    if _options(call) < 1:
+        raise Error("TypeError: GARCH.simulate() missing 1 required positional argument: 'nobs'")
+    if not slot[].fitted:
+        raise Error("AttributeError: GARCH: call fit() before simulate()")
+    var nobs = Int(_option(call, 0))
+    var burn = _option_int(call, 1, 500)
+    var sims = _option_int(call, 2, 1)
+    if nobs < 1 or burn < 0 or sims < 1:
+        raise Error("ValueError: GARCH.simulate: nobs >= 1, burn >= 0 and simulations >= 1 (nobs=" + String(nobs)
+            + ", burn=" + String(burn) + ", simulations=" + String(sims) + ")")
+    var rows = slot[].batch * sims
+    _dst(call, rows, nobs, "GARCH.simulate")
+    var volatility = List[Float32]()
+    ref second = call[].y
+    var into = 0
+    if second.given():
+        var exact = second.rows == rows and second.cols == nobs
+        if (not second.dense_host(MEMBER_F32)) or not exact:
+            raise Error("ValueError: GARCH.simulate writes its volatility as " + String(rows) + " x " + String(nobs)
+                + " float32 values; the second output buffer is " + String(second.rows) + " x " + String(second.cols))
+        into = second.data
+    else:
+        # the volatility not asked: written into scratch of this call (the kernel writes both)
+        volatility = List[Float32](length=rows * nobs, fill=0.0)
+        into = Int(volatility.unsafe_ptr())
+    forecast_run_garch_simulate(call[].route.entry, Int(slot[].b1.unsafe_ptr()), 0, 0, call[].dst.data, into, 0,
+                                _garch_sim_words(slot, sims, nobs, burn, _GSIM_SIMULATE, _option_int(call, 3, 0)))
+    _ = len(volatility)  # written by the kernel through `into` above
 
 
 # ---------------------------------------------------------------- VAR (kind 4)
@@ -525,11 +630,13 @@ def _var_fit(slot: _SlotP, call: _CallP) raises:
     _whole(call, estimator)
     if call[].x.rows > 0 or call[].weights.rows > 0:
         raise Error("TypeError: VAR.fit() takes no data: endog is the constructor's")
-    if not call[].y.given() or call[].y.cols < 1:
-        raise Error("ValueError: VAR: endog must be (n_obs, n_variables)")
-    _dense_in(call[].y, "endog (n_obs x n_variables)", estimator)
     var p = _option_int(call, 0, 1)
     var kt = _option_int(call, 1, 1)
+    if not call[].y.given():
+        # a (0, n_variables) endog (its vector / no-column forms are the schema's construction refusal, `ndim_text`,
+        # the door's `_var_initialize` words): Python's construction passes it and its fit refuses it here
+        raise Error("ValueError: VAR.fit needs a matrix with 0 <= maxlags < observations")
+    _dense_in(call[].y, "endog (n_obs x n_variables)", estimator)
     var n = call[].y.rows
     var k = call[].y.cols
     if p < 0 or p >= n:
@@ -567,6 +674,7 @@ def _var_fit(slot: _SlotP, call: _CallP) raises:
     slot[].b4 = intercept^
     slot[].b5 = coefs^
     slot[].b6 = fitted^
+    slot[].i64 = [Int64(k)]  # neqs (VARResults.neqs; Python's VAR sets it at construction)
     slot[].batch = k
     slot[].n = n
     slot[].width = p
@@ -600,6 +708,17 @@ def _var_forecast(slot: _SlotP, call: _CallP) raises:
 
 
 # ---------------------------------------------------------------- STL (kind 5)
+
+
+def _stl_config(slot: _SlotP):
+    """STL.config (forecast_matrix_pyapi_door.mojo `_stl_config`: the dict of the normalized settings, in its key
+    order) as int64 words from the NEW words: period, seasonal, seasonal_deg, seasonal_jump, trend, trend_deg,
+    trend_jump, low_pass, low_pass_deg, low_pass_jump, robust (1 / 0). Python stores each as `_integer` (int(),
+    truncating) and robust as bool, at construction. Once per construction and per fit."""
+    ref w = slot[].words
+    slot[].i64 = [Int64(Int(w[1])), Int64(Int(w[2])), Int64(Int(w[7])), Int64(Int(w[11])), Int64(Int(w[3])),
+                  Int64(Int(w[8])), Int64(Int(w[12])), Int64(Int(w[5])), Int64(Int(w[9])), Int64(Int(w[13])),
+                  Int64(1 if w[10] != 0.0 else 0)]
 
 
 def _stl_fit(slot: _SlotP, call: _CallP) raises:
@@ -639,6 +758,7 @@ def _stl_fit(slot: _SlotP, call: _CallP) raises:
                                 Int(weights.unsafe_ptr()), Int(resid.unsafe_ptr())]
     _ = entry_ref_call(call[].route.entry, XS_STL, addresses, plan, List[Float64]())
     _drop_results(slot)
+    _stl_config(slot)
     slot[].series = kept^
     slot[].b1 = season^
     slot[].b2 = trend^
@@ -837,14 +957,15 @@ def _hw_component_block(slot: _SlotP, which: Int) raises -> Int:
     var rows = slot[].n - slot[].width
     var bit = 1 << which
     if (slot[].made & bit) == 0:
-        var out = List[Float32](length=b * rows, fill=0.0)
-        hw_component_gather(Int(slot[].b1.unsafe_ptr()), Int(out.unsafe_ptr()), which, rows, b)
+        # (not named `out`: a reserved argument convention, AGENTS.md part 6)
+        var block = List[Float32](length=b * rows, fill=0.0)
+        hw_component_gather(Int(slot[].b1.unsafe_ptr()), Int(block.unsafe_ptr()), which, rows, b)
         if which == 0:
-            slot[].b3 = out^
+            slot[].b3 = block^
         elif which == 1:
-            slot[].b4 = out^
+            slot[].b4 = block^
         else:
-            slot[].b5 = out^
+            slot[].b5 = block^
         slot[].made |= bit
     if which == 0:
         return Int(slot[].b3.unsafe_ptr())
@@ -869,7 +990,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
             raise Error("TypeError: _Croston.forecast() missing 1 required positional argument: 'h'")
         if forecast:
             call[].x = MemberMatrix()
-        _croston_fit(slot, call)
+        _croston_fit(slot, call, forecast)
         if forecast:
             _croston_predict(slot, call, String("forecast"))
         return
@@ -888,10 +1009,13 @@ def _fit(slot: _SlotP, call: _CallP) raises:
 def _predict(slot: _SlotP, call: _CallP) raises:
     var kind = slot[].kind
     var query = _query(call)
-    if kind != FX_KIND_HW and query != 0:
+    var garch_query = kind == FX_KIND_GARCH and query == FX_QUERY_GARCH_SIMULATE
+    if kind != FX_KIND_HW and query != 0 and not garch_query:
         raise Error("member ABI: a " + _class(kind) + " member answers no PREDICT query " + String(query))
     if _croston(kind):
         _croston_predict(slot, call, String("predict"))
+    elif garch_query:
+        _garch_simulate(slot, call)
     elif kind == FX_KIND_GARCH:
         _garch_forecast(slot, call)
     elif kind == FX_KIND_VAR:
@@ -944,6 +1068,8 @@ def _attribute_name(kind: Int, block: Int) -> String:
             return "resid"
         if k == 6:
             return "fittedvalues"
+        if k == 7:
+            return "neqs"
         return ""
     if kind == FX_KIND_STL:
         if k == 0:
@@ -956,6 +1082,8 @@ def _attribute_name(kind: Int, block: Int) -> String:
             return "resid"
         if k == 4:
             return "weights"
+        if k == 5:
+            return "config"
         return ""
     if k == 1:
         return "level_"
@@ -988,6 +1116,11 @@ def _unfitted_attribute(kind: Int, block: Int) raises:
         if block >= MEMBER_BLOCK_FAMILY + 1 and block <= MEMBER_BLOCK_FAMILY + 3:
             raise Error("AttributeError: ExponentialSmoothing has no fitted component")
         raise Error("AttributeError: ExponentialSmoothing has no such attribute")
+    if kind == FX_KIND_STL and (block == MEMBER_BLOCK_FAMILY + 1 or block == MEMBER_BLOCK_FAMILY + 2):
+        # Python's STL HAS `seasonal` and `trend` before a fit: its settings (the C state's parameters); the
+        # components of these names are DecomposeResult's, which only fit makes
+        raise Error("AttributeError: mojolearn core C API: STL." + name + " is DecomposeResult." + name
+            + " (the component), made by fit(); the setting " + name + " is read with mojolearn_estimator_get_param")
     if name.byte_length() > 0:
         raise Error(_no_attribute(_class(kind), name))
     raise Error("NotFittedError: this " + _class(kind) + " member is not fitted yet")
@@ -1006,6 +1139,14 @@ def _export(slot: _SlotP, call: _CallP) raises:
             raise Error("member ABI: a FORECAST_X member has two fitted blocks by index (scalars, series)")
         block = MEMBER_BLOCK_SCALARS if block == 0 else _BLOCK_SERIES
     var kind = slot[].kind
+    # the two read before a fit too, as Python's (set at construction): VAR.neqs and STL.config
+    var settings = ((kind == FX_KIND_VAR and block == MEMBER_BLOCK_FAMILY + 7 and len(slot[].i64) == 1)
+                    or (kind == FX_KIND_STL and block == MEMBER_BLOCK_FAMILY + 5 and len(slot[].i64) == 11))
+    if settings:
+        call[].dst = MemberMatrix(Int(slot[].i64.unsafe_ptr()), 1, len(slot[].i64), MEMBER_I64)
+        call[].block = block
+        call[].out_cols = 2
+        return
     if not slot[].fitted:
         if block == MEMBER_BLOCK_SCALARS or (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
             # the fitted shape's reading and the by-index walk (not a public attribute)
@@ -1102,6 +1243,9 @@ def _new_garch(w: _F64P) raises:
         raise Error("ValueError: GARCH: p, o, q >= 0 with at least one term")
     if o > 0 and p == 0:
         raise Error("ValueError: GARCH: o > 0 needs p > 0 (arch refuses it too)")
+    if w[5] != 0.0 and w[5] != 1.0:
+        # the schema packs 'normal' / 'gaussian' 0 and 't' / 'studentst' 1 (raw NEW words reach here unchecked)
+        raise Error("member ABI: GARCH's density word is 0 (normal) or 1 (Student-t)")
 
 
 def _new_stl(mut words: List[Float64]) raises:
@@ -1132,7 +1276,7 @@ def _new_stl(mut words: List[Float64]) raises:
 def _word_count(kind: Int) -> Int:
     """The NEW words of each kind (core/schema/forecast_x.json "words")."""
     if kind == FX_KIND_GARCH:
-        return 5
+        return 6  # [5] the innovation density (audit-p3-n-fcst, lane audit-new-finance's merge note)
     if kind == FX_KIND_STL:
         return 15
     if kind == FX_KIND_HW:
@@ -1153,11 +1297,25 @@ def _new(call: _CallP) raises:
             + " parameters")
     var words = List[Float64](length=count, fill=0.0)
     unsafe_memcpy(dest=words.unsafe_ptr(), src=w, count=count)
+    # endog, when the core lends it to NEW (SHARED NEED C of audit-p3-n-fcst; `_aux_lend`'s view): rows x cols
+    var lent = (call[].flags & MEMBER_SEEDS_LENT) != 0
     if kind == FX_KIND_GARCH:
         _new_garch(w)
     elif kind == FX_KIND_STL:
+        if lent and call[].y.cols < 1:
+            # `_stl_initialize` (forecast_matrix_pyapi_door.mojo:239-240), before its period checks: an endog with no
+            # observations (an empty vector, a (b, 0) matrix; a (0, n) matrix passes, as there)
+            raise Error("ValueError: STL: endog must be (n_obs,) or (batch_size, n_obs)")
         _new_stl(words)
-    call[].state = _mint(words^)
+    var handle = _mint(words^)
+    if kind == FX_KIND_VAR or kind == FX_KIND_STL:
+        # the settings Python sets at construction (VAR.neqs: `_var_initialize` :94; STL.config: `_stl_initialize`)
+        var slot = _SlotP(unsafe_from_address=_lookup(handle))
+        if kind == FX_KIND_STL:
+            _stl_config(slot)
+        elif lent and call[].y.cols >= 1:
+            slot[].i64 = [Int64(call[].y.cols)]
+    call[].state = handle
 
 
 def _forecast_x_member(operation: Int, address: Int) raises -> Int:
