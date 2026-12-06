@@ -70,7 +70,7 @@ given exactly as INTEGERS; the float64 forms above stay accepted as before.
 SCHEMA FLAG `hook_default` (core/schema/gbdt.json, on reg_alpha and od_type; read by core/member_schema.mojo `_param`):
 the learner's validator and the fit's refusals run whatever was given, as Python's constructor and fit run
 `_gbdt_store` / `_learner_admit` over every value; without it a rule whose parameters did not include reg_alpha was
-never checked (sfix-gbdt: 20 of the smoke's rule groups).
+never checked (sfix-gbdt: 17 of the smoke's rule groups).
 
 Cost: a hook runs once per construction and once per fit stage of these estimators (the adapters: once per fit),
 never per row, tree or iteration. The learner's 51 values are matched by name once per hook call (51 x the
