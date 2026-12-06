@@ -325,7 +325,8 @@ def python_method_reason(m):
     if python_call_form(m) == "rows":
         if output_shape(m["output"]["shape"]) is None:
             return "an output of shape %s: the runtime writes a vector or a matrix" % m["output"]["shape"]
-        if m["output"]["dtype"] not in ("F32", "F64", "I32", "I64", "U8", "C64", "labels", None):
+        # (every dtype the runtime's `_empty` makes a dst of: ABI 11's U32, I8 and C128 too)
+        if m["output"]["dtype"] not in ("F32", "F64", "I32", "I64", "U8", "U32", "I8", "C64", "C128", "labels", None):
             return "an output of dtype %s has no array form here" % m["output"]["dtype"]
     if "positional" not in m:
         return ("the manifest gives no positional order (it predates lane P3-W1B): run python3 "
