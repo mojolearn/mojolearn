@@ -67,13 +67,21 @@ struct MselScorerSpec(Copyable, Movable):
 
 
 struct MselScorerResolved(Movable):
-    """A spec resolved for a search: the row name `msel_scorer_code` finds and the options its word group carries."""
+    """A spec resolved for a search: the row name `msel_scorer_code` finds and the options its word group carries.
+    `decision` (audit p3-f8): for a DUAL row ('roc_auc', 'average_precision', 'top_k_accuracy' and roc_auc's
+    multi_class rows) the response the make_scorer named: -1 the row's tuple (the class decides, decision_function
+    first), 0 predict_proba, 1 decision_function. The Python admission reads a single response within the row's tuple
+    over that response (`_response_within`, bindings/member_ensemble_boundary_door.mojo:3245-3256, :3773); the lane's
+    resolution let the class pick, so make_scorer(roc_auc_score, response_method='predict_proba') on a class with
+    decision_function scored decision values (a silent difference)."""
     var name: String
     var opts: MselScorerOptions
+    var decision: Int
 
     def __init__(out self):
         self.name = String("")
         self.opts = MselScorerOptions()
+        self.decision = -1
 
 
 # ---------------------------------------------------------------- the named table
@@ -292,6 +300,18 @@ def _want_response(spec: MselScorerSpec, wanted: String) raises:
         raise _owed(spec, "response_method=" + schema_repr_text(spec.response.replace(MSEL_SCORER_TUPLE, ", ")))
 
 
+def _dual_response(spec: MselScorerSpec) raises -> Int:
+    """A dual row's response (MselScorerResolved.decision): the row's own tuple -1, one name within it 0 / 1; any
+    other response is owed (the Python admission answers "" there: its door scores it)."""
+    if spec.response == _DUAL:
+        return -1
+    if spec.response == "predict_proba":
+        return 0
+    if spec.response == "decision_function":
+        return 1
+    raise _owed(spec, "response_method=" + schema_repr_text(spec.response.replace(MSEL_SCORER_TUPLE, ", ")))
+
+
 def _text_value(spec: MselScorerSpec, key: String, v: SchemaValue) raises -> String:
     if v.kind != SCHEMA_VALUE_TEXT:
         raise _owed(spec, key + "=<a " + ("None" if v.kind == SCHEMA_VALUE_NONE else "non-text") + " value>")
@@ -371,34 +391,37 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec) raises -> MselScorerResolved:
         else:
             raise _owed(spec, "average=" + schema_repr_text(average))
     elif m == "roc_auc_score":
-        var proba = spec.response == "predict_proba"
-        if not proba:
-            _want_response(spec, _DUAL)
+        var dual = _dual_response(spec)
+        var proba = dual == 0
         var avg = String("macro") if average.byte_length() == 0 else average.copy()
         if multi.byte_length() == 0 or multi == "raise":
             if avg != "macro":
                 raise _owed(spec, "average=" + schema_repr_text(avg))
             name = String("roc_auc")
+            out.decision = dual
         elif multi == "ovr" or multi == "ovo":
             if proba and avg == "macro":
-                name = "roc_auc_" + multi
+                name = "roc_auc_" + multi  # a predict_proba row: nothing for the class to pick
             elif proba and avg == "weighted":
                 name = "roc_auc_" + multi + "_weighted"
             elif avg == "macro":
                 name = "roc_auc(multi_class='" + multi + "')"
+                out.decision = dual
             elif avg == "weighted":
                 name = "roc_auc(multi_class='" + multi + "', average='weighted')"
+                out.decision = dual
             elif multi == "ovr" and avg == "micro":
                 name = String("roc_auc(multi_class='ovr', average='micro')")
+                out.decision = dual
             else:
                 raise _owed(spec, "average=" + schema_repr_text(avg))
         else:
             raise _owed(spec, "multi_class=" + schema_repr_text(multi))
     elif m == "average_precision_score":
-        _want_response(spec, _DUAL)
+        out.decision = _dual_response(spec)
         name = String("average_precision")
     elif m == "top_k_accuracy_score":
-        _want_response(spec, _DUAL)
+        out.decision = _dual_response(spec)
         name = String("top_k_accuracy")
         if normalize == 0:
             out.opts.flag = 0
