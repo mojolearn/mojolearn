@@ -24,6 +24,7 @@
           "note": "FILE FIX route_word 11: the estimator's route_words (C20).",
           "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "min": {"value": 1, "inclusive": true, "text": "n_init and max_iter must be >= 1"},
+          "c_refuse_unless_default": "NotImplementedError: mojolearn core C API: GaussianMixture with n_init other than 1 is not supported yet (it fits on the option route, the x_cluster member's kind 5 in plain mode, which the C path does not choose yet)",
           "stage": "fit",
           "value": "int",
           "doc": "Number of initializations; the best one is kept."
@@ -33,6 +34,7 @@
           "type": "truthy",
           "default": false,
           "kind_texts": ["", "", "", "", ""],
+          "c_refuse_unless_default": "NotImplementedError: mojolearn core C API: GaussianMixture with warm_start=True is not supported yet (it fits on the option route, the x_cluster member's kind 5 in plain mode, which the C path does not choose yet)",
           "stage": "fit",
           "value": "bool",
           "doc": "Start from the previous fit's solution when the shape and covariance type match."
@@ -43,6 +45,7 @@
           "default": "full",
           "note": "FILE FIX route_word 2: the estimator's route_words (C20).",
           "spellings": {"full": 0, "tied": 1, "diag": 2, "spherical": 3},
+          "c_refuse_unless_default": "NotImplementedError: mojolearn core C API: GaussianMixture with covariance_type other than 'full' is not supported yet (it fits on the option route, the x_cluster member's kind 5 in plain mode, which the C path does not choose yet)",
           "enum_text": "covariance_type must be one of ['diag', 'full', 'spherical', 'tied'], got {repr}",
           "kind_texts": [
             "covariance_type must be one of ['diag', 'full', 'spherical', 'tied'], got {repr}",
@@ -61,6 +64,10 @@
           "default": "kmeans",
           "pack": {"word": 5},
           "spellings": {"kmeans": 0, "random": 1, "k-means++": 2, "random_from_data": 3},
+          "c_refused": {
+            "k-means++": "NotImplementedError: mojolearn core C API: GaussianMixture with init_params='k-means++' is not supported yet (it fits on the option route, the x_cluster member's kind 5 in plain mode, which the C path does not choose yet)",
+            "random_from_data": "NotImplementedError: mojolearn core C API: GaussianMixture with init_params='random_from_data' is not supported yet (it fits on the option route, the x_cluster member's kind 5 in plain mode, which the C path does not choose yet)"
+          },
           "enum_text": "init_params must be one of ['k-means++', 'kmeans', 'random', 'random_from_data'], got {repr}",
           "kind_texts": [
             "init_params must be one of ['k-means++', 'kmeans', 'random', 'random_from_data'], got {repr}",

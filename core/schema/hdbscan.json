@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "HDBSCAN",
+      "c_pending": "NotImplementedError: mojolearn core C API: HDBSCAN is not served yet (its member fit writes labels_, core_distances_ and probabilities_ into three caller-owned buffers named by the fit's parameter words, which the C fit does not hand, and approximate_predict / membership vectors run on a separate query state whose route entry is the query entry: member work)",
       "kind": 0,
       "role": "clusterer",
       "python": "bindings/mojolearn/hdbscan.py",
