@@ -10,7 +10,9 @@ from std.testing import TestSuite
 from std.atomic import Atomic, Ordering
 from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, require
 from core.host_parallel import host_parallelize
-from core.device_work_lock import DeviceWorkHold, device_work_at, device_work_take, device_work_give
+from core.device_work_lock import (
+    DeviceWorkHold, device_work_at, device_work_take, device_work_give, device_work_plan_bind, device_work_plan_unbind,
+)
 
 comptime _ROUNDS = 2000
 comptime _THREADS = 4
@@ -99,10 +101,42 @@ def test_lend_to_split() raises:
         _ = words
 
 
+def test_rank_with_own_plan_owns_its_device() raises:
+    """audit-device-lock: a task of a lending split that binds its own device plan (a rank of a multi-GPU driver on
+    another GPU) takes that device's lock as an OWNER (an even token, a record other than the holder's), so ranks on
+    different GPUs are never serialized on the holder's lock; a task with no plan is a guest of the holder's record (an
+    odd token one past it)."""
+    comptime if CPU_COLUMN_BUILD:
+        var at = device_work_at(1)
+        var outer = device_work_take(at)
+        var tokens = List[Int](length=_THREADS, fill=0)
+        var tp = tokens.unsafe_ptr()
+
+        def task(unit: Int) {imm at, imm tp}:
+            if unit % 2 == 1:
+                device_work_plan_bind(unit)
+            var token = device_work_take(at)
+            tp[unsafe_offset=unit] = token
+            device_work_give(token)
+            if unit % 2 == 1:
+                device_work_plan_unbind()
+
+        host_parallelize(task, _THREADS)
+        for unit in range(_THREADS):  # driver-loop: over the tasks' answers
+            if unit % 2 == 1:
+                require((tokens[unit] & 1) == 0 and tokens[unit] != outer,
+                    "a rank with its own plan owns its device's record (task " + String(unit) + ")")
+            else:
+                require(tokens[unit] == outer + 1, "a task with no plan is a guest of the holder (task " + String(unit) + ")")
+        device_work_give(outer)
+        _ = tokens
+
+
 def main() raises:
     var suite = TestSuite()
     comptime if CPU_COLUMN_BUILD:
         suite.test[test_threads_serialized]()
         suite.test[test_reentrant_and_cpu]()
         suite.test[test_lend_to_split]()
+        suite.test[test_rank_with_own_plan_owns_its_device]()
     suite^.run()

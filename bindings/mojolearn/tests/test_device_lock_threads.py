@@ -18,15 +18,29 @@ import mojolearn as ml
 pytestmark = pytest.mark.skipif(ml.vendor() == "cpu", reason="needs a GPU installation")
 
 THREADS = 2
-ROUNDS = 3
+# audit-device-lock: the threads must actually overlap on the device. The data is built once (no Python work between
+# the barrier and the first device call), large enough that each fit spends milliseconds in device work, and every
+# thread repeats its call, so without the lock their submissions interleave on one context; the whole test stays a few
+# seconds.
+ROUNDS = 6
+_ROWS = 4096
+_FEATURES = 16
+
+
+def _make_data():
+    rng = np.random.RandomState(0)
+    X = rng.rand(_ROWS, _FEATURES).astype(np.float32)
+    w = np.linspace(-1.0, 1.0, _FEATURES).astype(np.float32)
+    y = (X @ w + 1.0).astype(np.float32)
+    labels = (X[:, 0] + X[:, 1] > 1.0).astype(np.int32)
+    return X, y, labels
+
+
+_DATA = _make_data()
 
 
 def _data():
-    rng = np.random.RandomState(0)
-    X = rng.rand(64, 4).astype(np.float32)
-    y = (X @ np.array([1.0, 2.0, 0.5, -1.0], dtype=np.float32) + 1.0).astype(np.float32)
-    labels = (X[:, 0] + X[:, 1] > 1.0).astype(np.int32)
-    return X, y, labels
+    return _DATA
 
 
 def _ridge(_):
