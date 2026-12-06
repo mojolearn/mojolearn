@@ -19,7 +19,12 @@ each:
   member_host_outputs(plan, state, op, features, targets)
                                            [columns, dtype] of `op`'s output (MEMBER_OP_OUTPUTS; the label dtype for a
                                            classifier fitted on labels)
-  member_host_release(family, state)       what the door keeps for a state (its labels), forgotten at FREE
+  member_host_release(family, state)       what the door keeps for a state (its labels), forgotten at FREE and at
+                                           an IMPORT (lane AUDIT-ADMIT)
+  member_host_labels_restore(plan, state, dtype, words, count)
+                                           a restored classifier's numeric classes given back (lane AUDIT-ADMIT:
+                                           the exported blocks hold codes only, so a save keeps classes_ beside
+                                           them and a restore hands them back after the import)
   member_host_new_named(index, keys, values)
                                            a state of schema estimator `index` from NAMED values (lane ADAPTER-GEN:
                                            the C library's `mojolearn_estimator_new_named` and the Mojo API share it):
@@ -65,7 +70,9 @@ from core.member_abi import (
 from core.admitted_input import admitted_cast_f32
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from core.member_convert import member_convert
-from core.member_host_surface import member_host_admit, member_host_admit_weights, member_host_estimator
+from core.member_host_surface import (
+    member_host_admit, member_host_admit_weights, member_host_estimator, member_host_shape,
+)
 from core.member_labels import (
     MemberLabels, MEMBER_CLASSES_LABELS, member_labels_encode, member_labels_put, member_labels_get,
     member_labels_drop, member_labels_decode_rows, member_labels_codes,
@@ -394,8 +401,50 @@ def member_host_outputs(plan: MemberPlan, state: Int, operation: Int, features: 
 
 
 def member_host_release(family: Int, state: Int):
-    """Forget what the door keeps for `family`'s `state` (its labels): at FREE, after the member's. Never raises."""
+    """Forget what the door keeps for `family`'s `state` (its labels): at FREE, after the member's, and at an IMPORT
+    (the imported blocks replace the fit the labels belonged to). Never raises."""
     member_labels_drop(family, state)
+
+
+def member_host_labels_restore(plan: MemberPlan, state: Int, dtype: Int, words: Int, count: Int) raises:
+    """Give a fitted CLASSIFIER `state` back the classes of a fit on numeric labels (lane AUDIT-ADMIT): an adapter
+    that saved a state (its exported blocks, which hold class codes only) saves its `classes_` beside them and,
+    after importing the blocks into a new state, hands them back here, so the restored state predicts, scores and
+    serves `classes_` in labels as the saved one did. `words`: `count` 8-byte words of `dtype` (MEMBER_F64 or
+    MEMBER_I64: the dtype `classes_` answered), strictly increasing (the encoder's order), as many as the state's
+    classes. Refused in words otherwise, nothing kept. Once per restore; nothing here runs on a fit or a call."""
+    var mask = member_host_mask(plan, state)
+    var est = member_host_estimator(plan.family, mask)
+    if (mask & MEMBER_CAN_CLASSIFIER) == 0:
+        raise Error("ValueError: mojolearn core: " + est + " is not a classifier: it keeps no class labels")
+    var shape = member_host_shape(plan, state, mask)  # an unfitted state is refused here, in the member's words
+    if dtype != MEMBER_F64 and dtype != MEMBER_I64:
+        raise Error("TypeError: mojolearn core: the classes of a labelled fit are float64 or int64 words, not dtype "
+            + String(dtype))
+    if words == 0 or count != shape[2]:
+        raise Error("ValueError: mojolearn core: " + est + " was fitted on " + String(shape[2]) + " classes; "
+            + String(count) + " labels were given back")
+    var held = List[UInt64](capacity=count)
+    var src = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=words)
+    for i in range(count):  # small-loop(the fit's classes, once per restore)
+        held.append(src[i])
+    for i in range(1, count):  # small-loop(the fit's classes: the encoder's strictly increasing order)
+        var rising: Bool
+        if dtype == MEMBER_F64:
+            var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(held.unsafe_ptr()))
+            rising = Bool(f[i - 1] < f[i])  # False for a NaN
+        else:
+            var g = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(held.unsafe_ptr()))
+            rising = Bool(g[i - 1] < g[i])
+        if not rising:
+            raise Error("ValueError: mojolearn core: the labels given back to " + est + " are not the strictly "
+                + "increasing classes_ of a fit")
+    if dtype == MEMBER_F64 and count > 0:
+        var first = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(held.unsafe_ptr()))[0]
+        if first != first:
+            raise Error("ValueError: mojolearn core: the labels given back to " + est + " are not the strictly "
+                + "increasing classes_ of a fit")
+    member_labels_put(plan.family, state, MemberLabels(dtype, held^))
 
 
 def member_host_new_named(index: Int, keys: List[String], values: List[SchemaValue]) raises -> MemberNamed:

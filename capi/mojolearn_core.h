@@ -97,7 +97,8 @@ extern "C" {
  * scored); every output is written in the dtype and layout the caller names (dst_dtype: float64 / int64, or-ed with
  * MOJOLEARN_LAYOUT_COLUMN_MAJOR); mojolearn_member_outputs answers the labels' dtype for such a classifier;
  * MOJOLEARN_INPUT_Y_LABELS; an attribute's dtype -1 is the labels' own (classes_); mojolearn_estimator_attribute
- * takes `dst_dtype` (an attribute in the caller's dtype and layout). R glue: weights, outputs, attributes and
+ * takes `dst_dtype` (an attribute in the caller's dtype and layout); mojolearn_member_labels_restore (a saved
+ * labelled classifier's classes given back after its import; an import forgets them). R glue: weights, outputs, attributes and
  * numeric labels go between R and the core as R holds them, with no copy loop of its own. */
 /* 5 (2026-12-05, ONE BUMP TO STOP THE CHURN): methods and attributes BY NAME (mojolearn_estimator_method,
  * _attribute_info, _attribute: no adapter knows where an attribute is stored), EXACT INTEGERS
@@ -369,9 +370,18 @@ int64_t mojolearn_member_export(int64_t family, int64_t state, int64_t block, in
 /* IMPORT one block (by NAME) into a state made by mojolearn_member_new with the same words: src is rows x
  * cols of dtype, COPIED in (borrowed for the call). flags MOJOLEARN_IMPORT_DONE on the last block: the
  * state is checked complete and becomes fitted; classes then is a classifier's class count (else 0).
- * RESTORE = new, then import every exported (name, block), the last with MOJOLEARN_IMPORT_DONE. */
+ * RESTORE = new, then import every exported (name, block), the last with MOJOLEARN_IMPORT_DONE. An import
+ * forgets the numeric labels the core kept for the state (ABI 6): the blocks hold class codes only. */
 int64_t mojolearn_member_import(int64_t family, int64_t state, int64_t block, int64_t flags,
                                 const void *src, int64_t rows, int64_t cols, int64_t dtype, int64_t classes);
+
+/* A classifier fitted on NUMERIC labels (MOJOLEARN_CLASSES_LABELS) keeps its classes in the core, not in its
+ * exported blocks. SAVE such a state by also reading its "classes_" (mojolearn_estimator_attribute, dst_dtype -1:
+ * float64 or int64 words, and that dtype); RESTORE it by importing the blocks, then handing those words back here:
+ * labels is count words of dtype (MOJOLEARN_DTYPE_F64 or _I64), strictly increasing, count the state's class count.
+ * The restored state then predicts, scores and serves classes_ in labels again. ABI 6 (lane AUDIT-ADMIT). */
+int64_t mojolearn_member_labels_restore(int64_t family, int64_t state, const void *labels, int64_t count,
+                                        int64_t dtype);
 
 /* The hyperparameter words of the Python class's constructor defaults for (family, kind): SCALER 0
  * StandardScaler / 1 MinMaxScaler; KMEANS 0; LINEAR 0 LinearRegression / 1 Ridge; FOREST 0 classifier /

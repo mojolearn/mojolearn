@@ -37,7 +37,7 @@ from core.member_labels import MEMBER_CLASSES_LABELS
 from core.member_host_surface import member_host_defaults, member_host_shape
 from core.member_host_door import (
     member_host_fit, member_host_apply, member_host_fit_named, member_host_new_named, member_host_outputs,
-    member_host_release,
+    member_host_release, member_host_labels_restore,
 )
 from capi.capi_named import capi_named_put, capi_named_get, capi_named_drop
 from core.member_route_resolve import member_route_host, member_route_refusal
@@ -337,6 +337,25 @@ def mojolearn_member_import(family: Int, state: Int, block: Int, flags: Int, src
         # A block of 0 rows (an empty seen row, a 1 x 0 count block) keeps its width: the member reads the shape.
         call.x = MemberMatrix(src, rows, cols, dtype)
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        # the imported blocks replace the fit whose numeric labels the core kept for this state: those labels go
+        # (an adapter that saved them hands them back with mojolearn_member_labels_restore; lane AUDIT-ADMIT)
+        member_host_release(family, state)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_member_labels_restore(family: Int, state: Int, labels: Int, count: Int, dtype: Int) abi("C") -> Int:
+    if state == 0:
+        return _arguments("mojolearn_member_labels_restore: state is 0 (a fitted or imported state)")
+    if labels == 0 or count < 1:
+        return _arguments("mojolearn_member_labels_restore: labels must be a non-NULL array of count >= 1 values, "
+            + "got count " + String(count))
+    try:
+        var plan = _plan(family, DEVICE_CPU)
+        # the classes_ a save read (float64 or int64 words), given back to the imported classifier (lane AUDIT-ADMIT)
+        member_host_labels_restore(plan, state, dtype, labels, count)
         return CAPI_OK
     except error:
         return _refused(String(error))
