@@ -349,8 +349,12 @@ func checkLibrary() error {
 }
 
 // serial holds the calls the C library makes one at a time per process: every call on a state of a family without
-// MOJOLEARN_GIL_FREE in its capability mask, every construction (its family is known only after it) and every
-// function call (capi/mojolearn_core.h "THREADS").
+// MOJOLEARN_GIL_FREE in its capability mask (capi/mojolearn_core.h:87-89 "THREADS": "a family without it is called
+// one operation at a time per process"), every construction (its family, and so its mask, is known only after it)
+// and every function call (the header gives a function no thread word: mojolearn_function_describe answers no
+// GIL_FREE bit, while the core marks only some function entries GIL-free, core/function_call.mojo FunctionRoute).
+// It is not a device lock: the core keeps one lock per device context itself (lane DEVICE-LOCK), so a GIL_FREE
+// family's calls on different models run at the same time.
 var serial sync.Mutex
 
 // LibraryColumn is the column of the loaded core library: where every model of this package runs.
@@ -1233,8 +1237,10 @@ func (m *Model) callNamed(md *methodInfo, xv, yv, wv arrayView, keys []string, v
 	if dv != nil {
 		nDst = 1
 		extents := []C.int64_t{C.int64_t(dv.rows), C.int64_t(dv.cols)}
+		// a vector output ("[n]") is rank 1 only while the core answers one column for it (mojolearn_member_outputs):
+		// a multi-target fit widens it to [n, t], which rank 1 would cut to its first n words
 		rank := C.int64_t(2)
-		if vector {
+		if vector && dv.cols == 1 {
 			rank = 1
 		}
 		p.pin.Pin(&extents[0])
