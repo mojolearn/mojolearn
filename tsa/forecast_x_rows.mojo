@@ -26,7 +26,7 @@ image publishes); they are the functions the Python images publish for the same 
 
 A question that names no kind (MEMBER_ROUTE_KIND_ANY -2 / _NONE -1: the route check, the family's union
 capabilities, a state from raw NEW words) gets the glue row: every kind answers the same capability word
-(sequence/forecast_x_member.mojo `_capabilities`); a raw state of kind 6 made with no kind is refused by its FIT
+(sequence/forecast_x_member.mojo `_capabilities`; kind 8 ProphetForecaster has its own member, which also answers MEMBER_X_AS_GIVEN; kind 7 AutoARIMA its own plan, tsa/autoarima_rows.mojo); a raw state of kind 6 made with no kind is refused by its FIT
 ("the forecast binding has no holtwinters_fit", the glue entry answers no TSA flags: route.flags 0).
 
 FAST: one library per mode; the fast library compiles the same entries in fast mode (bindings/merged_groups.json
@@ -48,6 +48,10 @@ from core.member_route_rule import (
 )
 from core.member_route_rows import member_route_row_device
 from sequence.forecast_x_member import forecast_x_member_v2, FX_KIND_HW
+# AutoARIMA (kind 7): its own member entry and route (lane P3-N-AUTOARIMA)
+from tsa.autoarima_rows import autoarima_plan
+from tsa.autoarima_member import AUTOARIMA_KIND
+from sequence.prophet_member_form import prophet_member_v2, FX_KIND_PROPHET
 # the x_sequence glue entries (Croston, GARCH, VAR, STL)
 from sequence.xseq_glue_host import x_sequence_glue_host_v1
 from sequence.xseq_glue_device import x_sequence_glue_device_v1
@@ -100,6 +104,8 @@ def forecast_x_route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int
     refusal = member_route_mode_refusal(mode)
     if refusal.byte_length() > 0:
         raise Error(refusal)
+    if kind == AUTOARIMA_KIND:
+        return autoarima_plan(family)  # the ARIMA + stationarity entries, tsa/autoarima_member.mojo (lane P3-N-AUTOARIMA)
     comptime m = MEMBER_ROUTE_MODE
     comptime v = MEMBER_ROUTE_VENDOR
     var plan = MemberPlan()
@@ -120,6 +126,10 @@ def forecast_x_route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int
         else:
             route = forecast_x_route_row(m, v,
                 EntryRef(x_sequence_glue_device_v1, entry_ref_word(m, v, XS_OP_COUNT)), 0)
-    plan.member = MemberRef(EntryRef(forecast_x_member_v2, 0), 0)
+    if kind == FX_KIND_PROPHET:
+        # ProphetForecaster's own member (lane P3-N-PROPHET), over the glue entry its Python door names
+        plan.member = MemberRef(EntryRef(prophet_member_v2, 0), 0)
+    else:
+        plan.member = MemberRef(EntryRef(forecast_x_member_v2, 0), 0)
     plan.route = route
     return plan^
