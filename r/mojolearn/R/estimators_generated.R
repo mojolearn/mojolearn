@@ -4,165 +4,107 @@
 # python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang r.
 #
 # NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
-#   ElasticNet: its family has no core route yet
-#   Lasso: its family has no core route yet
-#   Cholesky: its family has no core route yet
-#   CNNClassifier: its family has no core route yet
-#   DARTRegressor: its family has no core route yet
-#   DARTClassifier: its family has no core route yet
-#   PCA: its family has no core route yet
-#   TruncatedSVD: its family has no core route yet
-#   KernelDensity: its family has no core route yet
-#   DBSCAN: its family has no core route yet
-#   LinearDiscriminantAnalysis: its family has no core route yet
-#   QuadraticDiscriminantAnalysis: its family has no core route yet
-#   ExtraTreesClassifier: its family has no core route yet
-#   ExtraTreesRegressor: its family has no core route yet
-#   ARIMA: its family has no core route yet
-#   AutoTheta: its family has no core route yet
-#   Theta: its family has no core route yet
-#   OptimizedTheta: its family has no core route yet
-#   DynamicTheta: its family has no core route yet
-#   DynamicOptimizedTheta: its family has no core route yet
-#   ETS: its family has no core route yet
-#   DampedETS: its family has no core route yet
+#   KernelDensity.sample: C path: NotImplementedError: mojolearn core C API: KernelDensity.sample is not served yet (its n_samples and random_state arguments: a query keyword method, 4.2)
+#   ARIMA: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
+#   AutoTheta: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
+#   Theta: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
+#   OptimizedTheta: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
+#   DynamicTheta: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
+#   DynamicOptimizedTheta: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
+#   ETS: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
+#   DampedETS: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
 #   GradientBoosting: C path: NotImplementedError: mojolearn core C API: GradientBoosting is not served yet (its validator gbdt_store, parameter aliases and packer gbdt_config_words are the GBDT validator pass's)
 #   GradientBoostingClassifier: C path: NotImplementedError: mojolearn core C API: GradientBoostingClassifier is not served yet (its validator gbdt_store, parameter aliases and packer gbdt_config_words are the GBDT validator pass's)
 #   GradientBoostingRegressor: C path: NotImplementedError: mojolearn core C API: GradientBoostingRegressor is not served yet (its validator gbdt_store, parameter aliases and packer gbdt_config_words are the GBDT validator pass's)
 #   OrderedRMSE: C path: NotImplementedError: mojolearn core C API: OrderedRMSE is not served yet (its packer gbdt_config_words and the fit's required row permutation are the GBDT validator pass's)
 #   ExperimentalTwoLevelFeatureFreq: C path: NotImplementedError: mojolearn core C API: ExperimentalTwoLevelFeatureFreq is not served yet (its validator and packer gbdt_config_words are the GBDT validator pass's)
-#   GaussianProcessRegressor: its family has no core route yet
-#   GaussianProcessClassifier: its family has no core route yet
+#   GaussianProcessRegressor.predict_cov: C path: NotImplementedError: mojolearn core C API: GaussianProcessRegressor.predict_cov is not served yet (the covariance query also writes the mean: a second output)
+#   GaussianProcessRegressor.sample_y: C path: NotImplementedError: mojolearn core C API: GaussianProcessRegressor.sample_y is not served yet (its n_samples and random_state keywords: a GP query keyword method)
+#   GaussianProcessRegressor.log_marginal_likelihood: C path: NotImplementedError: mojolearn core C API: GaussianProcessRegressor.log_marginal_likelihood is not served yet (its theta argument: a GP query keyword method)
+#   GaussianProcessClassifier.latent_mean_and_variance: C path: NotImplementedError: mojolearn core C API: GaussianProcessClassifier.latent_mean_and_variance is not served yet (the query writes the mean into dst and the variance into y: a tuple, gaussian_process/gp_member.mojo:1327-1331)
+#   GaussianProcessClassifier.log_marginal_likelihood: C path: NotImplementedError: mojolearn core C API: GaussianProcessClassifier.log_marginal_likelihood is not served yet (its theta argument: a GP query keyword method)
 #   HDBSCAN: C path: NotImplementedError: mojolearn core C API: HDBSCAN is not served yet (its member fit writes labels_, core_distances_ and probabilities_ into three caller-owned buffers named by the fit's parameter words, which the C fit does not hand, and approximate_predict / membership vectors run on a separate query state whose route entry is the query entry: member work)
-#   AgglomerativeClustering: its family has no core route yet
-#   IsolationForest: its family has no core route yet
-#   Nystroem: its family has no core route yet
-#   RBFSampler: its family has no core route yet
-#   KernelRidge: its family has no core route yet
-#   SVC: its family has no core route yet
-#   SVR: its family has no core route yet
-#   LinearSVC: its family has no core route yet
-#   LinearSVR: its family has no core route yet
-#   LogisticRegression: its family has no core route yet
-#   QNRegressor: its family has no core route yet
-#   UMAP: its family has no core route yet
-#   GaussianMixture: its family has no core route yet
-#   MLPRegressor: its family has no core route yet
-#   MLPClassifier: its family has no core route yet
-#   GaussianNB: its family has no core route yet
-#   MultinomialNB: its family has no core route yet
-#   BernoulliNB: its family has no core route yet
-#   ComplementNB: its family has no core route yet
-#   CategoricalNB: its family has no core route yet
-#   NearestNeighbors: its family has no core route yet
-#   KNeighborsClassifier: its family has no core route yet
-#   KNeighborsRegressor: its family has no core route yet
+#   SVC.predict_log_proba: C path: NotImplementedError: mojolearn core C API: SVC.predict_log_proba is not served yet (the member's per-call words combine the log mode with decision_function_shape and break_ties: call.block = KSVM_QUERY_WORDS - (ovo | ties | log), svm/kernel_svm_member.mojo:122-126; not one MEMBER_FAMILY_QUERY code)
+#   GaussianMixture.bic: C path: NotImplementedError: mojolearn core C API: GaussianMixture.bic is not served yet (score word 1 of the member's SCORE: 4.2)
+#   GaussianMixture.aic: C path: NotImplementedError: mojolearn core C API: GaussianMixture.aic is not served yet (score word 2 of the member's SCORE: 4.2)
+#   GaussianMixture.sample: C path: NotImplementedError: mojolearn core C API: GaussianMixture.sample is not served yet (its n_samples argument and second output, the component of each draw: 4.2)
+#   MLPClassifier.partial_fit: C path: NotImplementedError: mojolearn core C API: MLPClassifier.partial_fit is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)
+#   GaussianNB.partial_fit: C path: NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)
+#   MultinomialNB.partial_fit: C path: NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)
+#   BernoulliNB.partial_fit: C path: NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)
+#   ComplementNB.partial_fit: C path: NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)
+#   CategoricalNB.partial_fit: C path: NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)
+#   NearestNeighbors.kneighbors: C path: NotImplementedError: mojolearn core C API: kneighbors is not served yet (its second output, the neighbor indices I64[n,k]: NB_QUERY_KNEIGHBORS writes two arrays)
+#   KNeighborsClassifier.kneighbors: C path: NotImplementedError: mojolearn core C API: kneighbors is not served yet (its second output, the neighbor indices I64[n,k]: NB_QUERY_KNEIGHBORS writes two arrays)
+#   KNeighborsRegressor.kneighbors: C path: NotImplementedError: mojolearn core C API: kneighbors is not served yet (its second output, the neighbor indices I64[n,k]: NB_QUERY_KNEIGHBORS writes two arrays)
 #   RadiusNeighbors: C path: NotImplementedError: mojolearn core C API: RadiusNeighbors is not served yet (its member's NEW word 2 is the metric input check, -1 for this class, where the schema packs the metric code; radius, metric and p are not member words; its radius_neighbors queries write ragged outputs: member work)
 #   RadiusNeighborsClassifier: C path: NotImplementedError: mojolearn core C API: RadiusNeighborsClassifier is not served yet (its member kind fits and votes on the Python door's route only: NEW words for radius, weights, metric, p and outlier_label, a staged fit, the radius vote as a member predict and its outputs without state are member work)
 #   RadiusNeighborsRegressor: C path: NotImplementedError: mojolearn core C API: RadiusNeighborsRegressor is not served yet (its member kind fits and votes on the Python door's route only: NEW words for radius, weights, metric and p, a staged fit, the radius vote as a member predict and its outputs without state are member work)
 #   IVFIndex: C path: NotImplementedError: mojolearn core C API: IVFIndex is not served yet (its fit takes n_lists, metric, iterations and seed as fit option words, its search is a family query with two outputs that no member operation of the C API serves, and its fit runs on a GPU only: member work)
-#   PLSRegression: its family has no core route yet
-#   PLSCanonical: its family has no core route yet
-#   CCA: its family has no core route yet
-#   RobustScaler: its family has no core route yet
-#   MaxAbsScaler: its family has no core route yet
-#   Binarizer: its family has no core route yet
-#   Normalizer: its family has no core route yet
-#   PolynomialFeatures: its family has no core route yet
-#   QuantileTransformer: its family has no core route yet
-#   PowerTransformer: its family has no core route yet
-#   SimpleImputer: its family has no core route yet
-#   KBinsDiscretizer: its family has no core route yet
-#   SplineTransformer: its family has no core route yet
-#   OrdinalEncoder: its family has no core route yet
-#   OneHotEncoder: its family has no core route yet
 #   TargetEncoder: C path: NotImplementedError: mojolearn core C API: TargetEncoder is not served yet (its fit is two member calls, the categories then the target program with the target's kind, class codes and cross-fitting folds, which the core's C door does not stage yet)
-#   Log1pTransformer: its family has no core route yet
-#   ArcsinhTransformer: its family has no core route yet
-#   TotalCountNormalizer: its family has no core route yet
-#   ClippedStandardScaler: its family has no core route yet
-#   RegressOut: its family has no core route yet
-#   HighlyVariableGenes: its family has no core route yet
 #   LabelEncoder: C path: NotImplementedError: mojolearn core C API: LabelEncoder is not served yet (a y-only transformer: the C path encodes labels for fit and score only, and the Prep member kind 18 reads raw label words with a load-kind word)
 #   LabelBinarizer: C path: NotImplementedError: mojolearn core C API: LabelBinarizer is not served yet (a y-only transformer: the C path encodes labels for fit and score only, and the Prep member kind 18 binarizes under PREP_LABEL_BINARIZE with per-call words [K, W, neg_label, pos_label])
-#   StandardScaler.partial_fit: C path: NotImplementedError: mojolearn core C API: StandardScaler.partial_fit is not served yet (no C call runs MOJOLEARN_OP_PARTIAL_FIT: mojolearn_member_call refuses it and takes no sample weights, mojolearn_member_fit runs FIT only; the member serves it)
-#   MinMaxScaler.partial_fit: C path: NotImplementedError: mojolearn core C API: MinMaxScaler.partial_fit is not served yet (no C call runs MOJOLEARN_OP_PARTIAL_FIT: mojolearn_member_call refuses it, mojolearn_member_fit runs FIT only; the member serves it)
 #   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 #   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
-#   VarianceThreshold: its family has no core route yet
-#   SelectKBest: its family has no core route yet
-#   LSTMRegressor: C path: NotImplementedError: mojolearn core C API: LSTMRegressor is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)
-#   LSTMClassifier: C path: NotImplementedError: mojolearn core C API: LSTMClassifier is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)
-#   GRURegressor: C path: NotImplementedError: mojolearn core C API: GRURegressor is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)
-#   GRUClassifier: C path: NotImplementedError: mojolearn core C API: GRUClassifier is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)
-#   RNNRegressor: C path: NotImplementedError: mojolearn core C API: RNNRegressor is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)
-#   RNNClassifier: C path: NotImplementedError: mojolearn core C API: RNNClassifier is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)
-#   SGDClassifier: its family has no core route yet
-#   SGDRegressor: its family has no core route yet
-#   Perceptron: its family has no core route yet
-#   PassiveAggressiveClassifier: its family has no core route yet
-#   PassiveAggressiveRegressor: its family has no core route yet
-#   SGDOneClassSVM: its family has no core route yet
-#   SpectralClustering: its family has no core route yet
-#   SpectralEmbedding: its family has no core route yet
-#   DecisionTreeClassifier: its family has no core route yet
-#   DecisionTreeRegressor: its family has no core route yet
-#   TSNE: its family has no core route yet
-#   MiniBatchKMeans: its family has no core route yet
-#   BisectingKMeans: its family has no core route yet
-#   MeanShift: its family has no core route yet
-#   OPTICS: its family has no core route yet
-#   AffinityPropagation: its family has no core route yet
-#   BayesianGaussianMixture: its family has no core route yet
-#   IncrementalPCA: its family has no core route yet
-#   NMF: its family has no core route yet
-#   GaussianRandomProjection: its family has no core route yet
-#   SparseRandomProjection: its family has no core route yet
-#   FastICA: its family has no core route yet
-#   FactorAnalysis: its family has no core route yet
-#   DictionaryLearning: its family has no core route yet
-#   MiniBatchDictionaryLearning: its family has no core route yet
-#   SparseCoder: its family has no core route yet
-#   SparsePCA: its family has no core route yet
-#   MiniBatchSparsePCA: its family has no core route yet
-#   MinCovDet: its family has no core route yet
-#   EllipticEnvelope: its family has no core route yet
-#   LatentDirichletAllocation: its family has no core route yet
-#   Isomap: its family has no core route yet
-#   LocallyLinearEmbedding: its family has no core route yet
-#   MDS: its family has no core route yet
-#   ClassicalMDS: its family has no core route yet
-#   AlternatingLeastSquares: its family has no core route yet
-#   PoissonRegressor: its family has no core route yet
-#   GammaRegressor: its family has no core route yet
-#   TweedieRegressor: its family has no core route yet
-#   HuberRegressor: its family has no core route yet
-#   BayesianRidge: its family has no core route yet
-#   ARDRegression: its family has no core route yet
-#   Lars: its family has no core route yet
-#   LassoLars: its family has no core route yet
-#   QuantileRegressor: its family has no core route yet
-#   RidgeClassifier: its family has no core route yet
-#   RidgeCV: its family has no core route yet
-#   LassoCV: its family has no core route yet
-#   ElasticNetCV: its family has no core route yet
-#   LogisticRegressionCV: its family has no core route yet
-#   IsotonicRegression: its family has no core route yet
-#   NearestCentroid: its family has no core route yet
-#   LocalOutlierFactor: its family has no core route yet
-#   OneClassSVM: its family has no core route yet
-#   KernelPCA: its family has no core route yet
-#   PolynomialCountSketch: its family has no core route yet
-#   AdditiveChi2Sampler: its family has no core route yet
-#   SkewedChi2Sampler: its family has no core route yet
+#   LSTMRegressor: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass
+#   LSTMClassifier: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass
+#   GRURegressor: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass
+#   GRUClassifier: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass
+#   RNNRegressor: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass
+#   RNNClassifier: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass
+#   MiniBatchKMeans.partial_fit: C path: NotImplementedError: mojolearn core C API: MiniBatchKMeans.partial_fit is not served yet (the member's step takes the stream state its public door keeps on the model, nine step words and the lent previous centres, counts and weights: x_cluster/xcluster_member.mojo MEMBER_OP_PARTIAL_FIT of kind 0; that state is not kept by the core)
+#   LatentDirichletAllocation.partial_fit: C path: NotImplementedError: mojolearn core C API: LatentDirichletAllocation.partial_fit is not served yet (its nineteen call words are read from the estimator per call: batch_size, which the NEW words carry only for learning_method='online', the fitted priors, the draw counter and n_batch_iter_, and the previous state: bindings/member_xdecomp_boundary_door.mojo `lda_public_partial_fit`, core/xdecomp_member.mojo `_partial_lda`; a state's own partial fit needs those words kept in the state)
+#   LocalOutlierFactor.fit_predict: C path: AttributeError: fit_predict is not available when novelty=True; use predict on new data
+#   LocalOutlierFactor.predict: C path: AttributeError: predict is not available when novelty=False; use fit_predict
 #   LabelPropagation: C path: NotImplementedError: mojolearn core C API: LabelPropagation is not served yet (the unlabeled -1 in y: the core's label encoding passes no -1 code and the member's NEW word 13 names the marker's code; the member reads 14 NEW words, the schema packs 8)
 #   LabelSpreading: C path: NotImplementedError: mojolearn core C API: LabelSpreading is not served yet (the unlabeled -1 in y: the core's label encoding passes no -1 code and the member's NEW word 13 names the marker's code; the member reads 14 NEW words, the schema packs 8)
-#   KNNImputer: its family has no core route yet
-#   SVGP: its family has no core route yet
+#   PCA.fit_transform: R runtime: a training output of shape [n,c] cannot be sized before the fit
+#   TruncatedSVD.fit_transform: R runtime: a training output of shape [n,c] cannot be sized before the fit
+#   LinearDiscriminantAnalysis.fit_transform: R runtime: a training output of shape [n,c] cannot be sized before the fit
+#   Nystroem.fit_transform: R runtime: a training output of shape [n,q] cannot be sized before the fit
+#   RBFSampler.fit_transform: R runtime: a training output of shape [n,q] cannot be sized before the fit
 #   KMeans.fit_transform: R runtime: a training output of shape [n,k] cannot be sized before the fit
+#   UMAP.fit_transform: R runtime: a training output of shape [n,c] cannot be sized before the fit
+#   MLPRegressor.partial_fit: R runtime: no in-place update call in this pass
+#   PolynomialFeatures.fit_transform: R runtime: a training output of shape [n,p] cannot be sized before the fit
+#   SimpleImputer.fit_transform: R runtime: a training output of shape [n,k] cannot be sized before the fit
+#   KBinsDiscretizer.fit_transform: R runtime: a training output of shape [n,k] cannot be sized before the fit
+#   SplineTransformer.fit_transform: R runtime: a training output of shape [n,p] cannot be sized before the fit
+#   OneHotEncoder.fit_transform: R runtime: a training output of shape [n,k] cannot be sized before the fit
+#   HighlyVariableGenes.fit_transform: R runtime: a training output of shape [n,k] cannot be sized before the fit
+#   StandardScaler.partial_fit: R runtime: no in-place update call in this pass
+#   MinMaxScaler.partial_fit: R runtime: no in-place update call in this pass
+#   VarianceThreshold.fit_transform: R runtime: a training output of shape [n,k] cannot be sized before the fit
+#   SelectKBest.fit_transform: R runtime: a training output of shape [n,k] cannot be sized before the fit
+#   SpectralEmbedding.fit_transform: R runtime: a training output of shape [n,c] cannot be sized before the fit
+#   TSNE.fit_transform: R runtime: a training output of shape [n,c] cannot be sized before the fit
+#   MiniBatchKMeans.fit_transform: R runtime: a training output of shape [n,k] cannot be sized before the fit
+#   BisectingKMeans.fit_transform: R runtime: a training output of shape [n,k] cannot be sized before the fit
+#   IncrementalPCA.partial_fit: R runtime: no in-place update call in this pass
+#   IncrementalPCA.fit_transform: R runtime: a training output of shape [n,c] cannot be sized before the fit
+#   NMF.fit_transform: R runtime: a training output of shape [n,c] cannot be sized before the fit
+#   GaussianRandomProjection.fit_transform: R runtime: a training output of shape [n,c] cannot be sized before the fit
+#   SparseRandomProjection.fit_transform: R runtime: a training output of shape [n,c] cannot be sized before the fit
+#   FastICA.fit_transform: R runtime: a training output of shape [n,c] cannot be sized before the fit
+#   FactorAnalysis.fit_transform: R runtime: a training output of shape [n,c] cannot be sized before the fit
+#   DictionaryLearning.fit_transform: R runtime: a training output of shape [n,c] cannot be sized before the fit
+#   MiniBatchDictionaryLearning.fit_transform: R runtime: a training output of shape [n,c] cannot be sized before the fit
+#   SparseCoder.fit_transform: R runtime: a training output of shape [n,c] cannot be sized before the fit
+#   SparsePCA.fit_transform: R runtime: a training output of shape [n,c] cannot be sized before the fit
+#   MiniBatchSparsePCA.fit_transform: R runtime: a training output of shape [n,c] cannot be sized before the fit
+#   LatentDirichletAllocation.fit_transform: R runtime: a training output of shape [n,c] cannot be sized before the fit
+#   Isomap.fit_transform: R runtime: a training output of shape [n,c] cannot be sized before the fit
+#   LocallyLinearEmbedding.fit_transform: R runtime: a training output of shape [n,c] cannot be sized before the fit
+#   MDS.fit_transform: R runtime: a training output of shape [n,c] cannot be sized before the fit
+#   ClassicalMDS.fit_transform: R runtime: a training output of shape [n,c] cannot be sized before the fit
+#   KernelPCA.fit_transform: R runtime: a training output of shape [n,c] cannot be sized before the fit
+#   PolynomialCountSketch.fit_transform: R runtime: a training output of shape [n,c] cannot be sized before the fit
+#   AdditiveChi2Sampler.fit_transform: R runtime: a training output of shape [n,c] cannot be sized before the fit
+#   SkewedChi2Sampler.fit_transform: R runtime: a training output of shape [n,c] cannot be sized before the fit
+#   KNNImputer.fit_transform: R runtime: a training output of shape [n,c] cannot be sized before the fit
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "544336964914827586"
+.ml_schema_hash <- "85711352911108453"
 .ml_abi_version <- 8L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L)
@@ -175,6 +117,62 @@
 # Per estimator: its R class, role, each parameter's value type (R/model.R .ml_values), its methods'
 # output form and shape rule, its attributes.
 .ml_estimators <- list(
+  ElasticNet = list(r_class = "mojolearn_elastic_net", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(alpha = "float", l1_ratio = "float", fit_intercept = "bool", max_iter = "int", tol = "float", solver = "str", selection = "str", precompute = "bool", copy_X = "bool", warm_start = "bool", positive = "bool", random_state = "int|None", numeric_mode = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("coef_", "intercept_", "n_iter_", "n_features_in_")),
+  Lasso = list(r_class = "mojolearn_lasso", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(alpha = "float", fit_intercept = "bool", max_iter = "int", tol = "float", solver = "str", selection = "str", precompute = "bool", copy_X = "bool", warm_start = "bool", positive = "bool", random_state = "int|None", numeric_mode = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("coef_", "intercept_", "n_iter_", "n_features_in_")),
+  Cholesky = list(r_class = "mojolearn_cholesky", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(jitter = "float|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), solve = list(output = "rows", shape = "[n,r]")),
+    attributes = c("L_", "n_", "info_", "nb_", "logdet_", "jitter_")),
+  CNNClassifier = list(r_class = "mojolearn_cnn_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(input_shape = "tuple", conv_channels = "tuple", kernel_size = "int", pool_size = "int", learning_rate = "float", momentum = "float", weight_decay = "float", batch_size = "int", max_iter = "int", shuffle = "bool", random_state = "int|None", numeric_mode = "str|None", optimizer = "str", dampening = "float", nesterov = "bool", betas = "tuple", eps = "float", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]")),
+    attributes = c("classes_", "loss_curve_", "losses_", "fit_loop_", "n_features_in_")),
+  DARTRegressor = list(r_class = "mojolearn_dart_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_estimators = "int", learning_rate = "float", num_leaves = "int", max_depth = "int|None", min_child_samples = "int", reg_lambda = "float", max_bin = "int", drop_rate = "float", max_drop = "int", skip_drop = "float", xgboost_dart_mode = "bool", uniform_drop = "bool", drop_seed = "int|None", random_state = "int|None", reg_alpha = "float", max_delta_step = "float", colsample_bytree = "float", subsample = "float", subsample_freq = "int", feature_fraction_seed = "int|None", bagging_seed = "int|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]")),
+    attributes = c("n_features_in_", "init_score_", "tree_weights_")),
+  DARTClassifier = list(r_class = "mojolearn_dart_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_estimators = "int", learning_rate = "float", num_leaves = "int", max_depth = "int|None", min_child_samples = "int", reg_lambda = "float", max_bin = "int", drop_rate = "float", max_drop = "int", skip_drop = "float", xgboost_dart_mode = "bool", uniform_drop = "bool", drop_seed = "int|None", random_state = "int|None", reg_alpha = "float", max_delta_step = "float", colsample_bytree = "float", subsample = "float", subsample_freq = "int", feature_fraction_seed = "int|None", bagging_seed = "int|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), decision_function = list(output = "rows", shape = "[n,k]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("n_features_in_", "n_classes_", "classes_", "tree_weights_")),
+  PCA = list(r_class = "mojolearn_pca", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_components = "int|float|str|None", copy = "bool", whiten = "bool", svd_solver = "str", tol = "float", iterated_power = "int|str", n_oversamples = "int", power_iteration_normalizer = "str", random_state = "int|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]")),
+    attributes = c("components_", "mean_", "explained_variance_", "explained_variance_ratio_", "singular_values_", "noise_variance_", "n_components_", "n_samples_", "n_features_in_")),
+  TruncatedSVD = list(r_class = "mojolearn_truncated_svd", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_components = "int|None", algorithm = "str", n_iter = "int|str", n_oversamples = "int", power_iteration_normalizer = "str", random_state = "int|None", tol = "float", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]")),
+    attributes = c("components_", "explained_variance_", "explained_variance_ratio_", "singular_values_", "n_components_", "n_features_in_")),
+  KernelDensity = list(r_class = "mojolearn_kernel_density", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(bandwidth = "float", algorithm = "str|None", kernel = "str", metric = "str", atol = "float", rtol = "float", breadth_first = "bool", leaf_size = "int", metric_params = "dict|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), score_samples = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("n_samples_fit_", "n_features_in_")),
+  DBSCAN = list(r_class = "mojolearn_dbscan", role = "clusterer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(eps = "float", min_samples = "int", metric = "str", algorithm = "str", max_mbytes_per_batch = "int|None", max_iterations = "int|None", prediction_data = "bool", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), fit_predict = list(output = "rows", shape = "[n]"), predict = list(output = "rows", shape = "[n]")),
+    attributes = c("labels_", "core_sample_indices_", "components_", "n_features_in_")),
+  LinearDiscriminantAnalysis = list(r_class = "mojolearn_linear_discriminant_analysis", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(solver = "str", shrinkage = "str|float|None", priors = "list|None", n_components = "int|None", store_covariance = "bool", tol = "float", covariance_estimator = "None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,k]"), predict_log_proba = list(output = "rows", shape = "[n,k]", query = 1L), predict_joint_log_proba = list(output = "rows", shape = "[n,k]", query = 2L), decision_function = list(output = "rows", shape = "[n,c]"), transform = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("classes_", "coef_", "intercept_", "means_", "priors_", "xbar_", "scalings_", "explained_variance_ratio_", "covariance_", "n_features_in_")),
+  QuadraticDiscriminantAnalysis = list(r_class = "mojolearn_quadratic_discriminant_analysis", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(solver = "str", shrinkage = "str|float|None", priors = "list|None", reg_param = "float", store_covariance = "bool", tol = "float", covariance_estimator = "None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,k]"), predict_log_proba = list(output = "rows", shape = "[n,k]", query = 1L), predict_joint_log_proba = list(output = "rows", shape = "[n,k]", query = 2L), decision_function = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("classes_", "means_", "priors_", "rotations_", "scalings_", "covariance_", "n_features_in_")),
+  ExtraTreesClassifier = list(r_class = "mojolearn_extra_trees_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_estimators = "int", criterion = "str", max_depth = "int|None", min_samples_split = "int", min_samples_leaf = "int", min_weight_fraction_leaf = "float", max_features = "str|int|float|None", max_leaf_nodes = "int|None", min_impurity_decrease = "float", bootstrap = "bool", oob_score = "bool", n_jobs = "None", random_state = "int|None", verbose = "int", warm_start = "bool", class_weight = "str|dict|None", ccp_alpha = "float", max_samples = "int|float|None", monotonic_cst = "None", device = "str|None", inference_engine = "str", numeric_mode = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("n_features_in_", "n_classes_", "classes_")),
+  ExtraTreesRegressor = list(r_class = "mojolearn_extra_trees_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_estimators = "int", criterion = "str", max_depth = "int|None", min_samples_split = "int", min_samples_leaf = "int", min_weight_fraction_leaf = "float", max_features = "str|int|float|None", max_leaf_nodes = "int|None", min_impurity_decrease = "float", bootstrap = "bool", oob_score = "bool", n_jobs = "None", random_state = "int|None", verbose = "int", warm_start = "bool", ccp_alpha = "float", max_samples = "int|float|None", monotonic_cst = "None", device = "str|None", inference_engine = "str", numeric_mode = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]")),
+    attributes = c("n_features_in_")),
   RandomForestClassifier = list(r_class = "mojolearn_random_forest_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
     values = c(n_estimators = "int", criterion = "str", max_depth = "int|None", min_samples_split = "int", min_samples_leaf = "int", min_weight_fraction_leaf = "float", max_features = "str|int|float|None", max_leaf_nodes = "None", min_impurity_decrease = "float", bootstrap = "bool", oob_score = "bool", n_jobs = "None", random_state = "int|None", verbose = "int", warm_start = "bool", class_weight = "str|dict|None", ccp_alpha = "float", max_samples = "float|None", monotonic_cst = "None", max_leaves = "int", n_bins = "int", n_streams = "int", max_batch_size = "int", device = "str|None", inference_engine = "str"),
     methods = list(fit = list(output = "self", shape = NULL, params = c(feature_importances = "bool")), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL)),
@@ -183,6 +181,42 @@
     values = c(n_estimators = "int", criterion = "str", max_depth = "int|None", min_samples_split = "int", min_samples_leaf = "int", min_weight_fraction_leaf = "float", max_features = "str|int|float|None", max_leaf_nodes = "None", min_impurity_decrease = "float", bootstrap = "bool", oob_score = "bool", n_jobs = "None", random_state = "int|None", verbose = "int", warm_start = "bool", ccp_alpha = "float", max_samples = "float|None", monotonic_cst = "None", max_leaves = "int", n_bins = "int", n_streams = "int", max_batch_size = "int", device = "str|None", inference_engine = "str"),
     methods = list(fit = list(output = "self", shape = NULL, params = c(feature_importances = "bool")), predict = list(output = "rows", shape = "[n]")),
     attributes = c("n_features_in_", "feature_importances_", "oob_score_", "oob_prediction_")),
+  GaussianProcessRegressor = list(r_class = "mojolearn_gaussian_process_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(kernel = "None", alpha = "float", optimizer = "str|None", n_restarts_optimizer = "int", normalize_y = "bool", copy_X_train = "bool", n_targets = "None", random_state = "int|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_std = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("X_train_", "y_train_", "L_", "alpha_", "log_marginal_likelihood_value_", "info_", "nb_", "optimizer_runs_", "n_features_in_")),
+  GaussianProcessClassifier = list(r_class = "mojolearn_gaussian_process_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(kernel = "None", optimizer = "None", n_restarts_optimizer = "int", max_iter_predict = "int", warm_start = "bool", copy_X_train = "bool", random_state = "int|None", multi_class = "str", n_jobs = "int|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,k]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("classes_", "n_classes_", "X_train_", "log_marginal_likelihood_value_", "n_iter_", "n_features_in_")),
+  AgglomerativeClustering = list(r_class = "mojolearn_agglomerative_clustering", role = "clusterer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_clusters = "int|None", metric = "str", connectivity = "str|array|None", linkage = "str", c = "int", memory = "str|None", compute_full_tree = "str|bool", distance_threshold = "float|None", compute_distances = "bool", prediction_data = "bool"),
+    methods = list(fit = list(output = "self", shape = NULL), fit_predict = list(output = "rows", shape = "[n]"), predict = list(output = "rows", shape = "[n]")),
+    attributes = c("labels_", "children_", "distances_", "n_clusters_", "n_boruvka_rounds_", "n_connected_components_", "n_features_in_")),
+  IsolationForest = list(r_class = "mojolearn_isolation_forest", role = "outlier_detector", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_estimators = "int", max_samples = "str|int|float", max_depth = "int|None", max_features = "int|float", bootstrap = "bool", contamination = "str|float", random_state = "int|None", warm_start = "bool", n_jobs = "None", verbose = "bool", output_type = "None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), score_samples = list(output = "rows", shape = "[n]"), decision_function = list(output = "rows", shape = "[n]"), predict = list(output = "rows", shape = "[n]"), fit_predict = list(output = "rows", shape = "[n]")),
+    attributes = c("offset_", "max_samples_", "n_features_in_")),
+  Nystroem = list(r_class = "mojolearn_nystroem", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(kernel = "str", gamma = "float|None", degree = "int", coef0 = "float", n_components = "int", random_state = "int", n_jobs = "int|None", numeric_mode = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,q]")),
+    attributes = c("components_", "component_indices_", "normalization_", "eigenvalues_", "eigenvectors_", "sweeps_", "n_features_in_")),
+  RBFSampler = list(r_class = "mojolearn_rbf_sampler", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(gamma = "float|str", n_components = "int", random_state = "int", numeric_mode = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,q]")),
+    attributes = c("random_weights_", "random_offset_", "sigma_", "scale_", "n_features_in_")),
+  KernelRidge = list(r_class = "mojolearn_kernel_ridge", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(alpha = "float", kernel = "str", gamma = "float|None", degree = "int", coef0 = "float", numeric_mode = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL, y_targets = TRUE), predict = list(output = "rows", shape = "[n,t]"), score = list(output = "scalar", shape = NULL, y_targets = TRUE)),
+    attributes = c("dual_coef_", "X_fit_", "info_", "n_features_in_", "n_targets_")),
+  SVC = list(r_class = "mojolearn_svc", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(C = "float", kernel = "str", degree = "int", gamma = "str|float", coef0 = "float", tol = "float", cache_size = "float", max_iter = "int", nochange_steps = "int", verbose = "bool", output_type = "None", random_state = "int|None", class_weight = "str|dict|None", decision_function_shape = "str", probability = "bool", break_ties = "bool", numeric_mode = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), decision_function = list(output = "rows", shape = "[n,c]"), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,k]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("classes_", "support_", "support_vectors_", "dual_coef_", "intercept_", "coef_", "n_support_", "n_iter_", "probA_", "probB_", "n_features_in_")),
+  SVR = list(r_class = "mojolearn_svr", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(kernel = "str", degree = "int", gamma = "str|float", coef0 = "float", tol = "float", C = "float", epsilon = "float", cache_size = "float", verbose = "bool", max_iter = "int", nochange_steps = "int", output_type = "None", numeric_mode = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("support_", "support_vectors_", "dual_coef_", "intercept_", "coef_", "n_support_", "n_iter_", "n_features_in_")),
   KMeans = list(r_class = "mojolearn_k_means", role = "clusterer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
     values = c(n_clusters = "int", init = "str|array", n_init = "int", max_iter = "int", tol = "float", random_state = "int", init_centroids = "array|None", metric = "str", oversampling_factor = "float", verbose = "int", copy_x = "bool", numeric_mode = "str|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), fit_predict = list(output = "rows", shape = "[n]"), transform = list(output = "rows", shape = "[n,k]"), score = list(output = "scalar", shape = NULL)),
@@ -195,6 +229,154 @@
     values = c(alpha = "float", solver = "str", fit_intercept = "bool", normalize = "bool", numeric_mode = "str|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL, y_targets = TRUE), predict = list(output = "rows", shape = "[n,t]")),
     attributes = c("coef_", "intercept_", "n_features_in_")),
+  LinearSVC = list(r_class = "mojolearn_linear_svc", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(penalty = "str", loss = "str", C = "float", fit_intercept = "bool", penalized_intercept = "bool", class_weight = "dict|str|None", tol = "float", max_iter = "int", linesearch_max_iter = "int", lbfgs_memory = "int", multi_class = "str", verbose = "int|bool", numeric_mode = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), decision_function = list(output = "rows", shape = "[n,t]"), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("coef_", "intercept_", "n_iter_", "objective_", "retcode_", "classes_", "n_features_in_")),
+  LinearSVR = list(r_class = "mojolearn_linear_svr", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(epsilon = "float", penalty = "str", loss = "str", C = "float", fit_intercept = "bool", penalized_intercept = "bool", tol = "float", max_iter = "int", linesearch_max_iter = "int", lbfgs_memory = "int", verbose = "int|bool", numeric_mode = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("coef_", "intercept_", "n_iter_", "objective_", "retcode_", "n_features_in_")),
+  LogisticRegression = list(r_class = "mojolearn_logistic_regression", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(penalty = "str|None", tol = "float", C = "float", fit_intercept = "bool", class_weight = "dict|str|None", max_iter = "int", linesearch_max_iter = "int", l1_ratio = "float|None", solver = "str", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), decision_function = list(output = "rows", shape = "[n,t]"), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("coef_", "intercept_", "n_iter_", "objective_", "retcode_", "classes_", "n_features_in_")),
+  QNRegressor = list(r_class = "mojolearn_qn_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(loss = "str", fit_intercept = "bool", l1_strength = "float", l2_strength = "float", max_iter = "int", tol = "float", delta = "float|None", linesearch_max_iter = "int", lbfgs_memory = "int", warm_start = "bool", penalty_normalized = "bool", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("coef_", "intercept_", "n_iter_", "objective_", "retcode_", "n_features_in_")),
+  UMAP = list(r_class = "mojolearn_umap", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_neighbors = "int", n_components = "int", min_dist = "float", spread = "float", n_epochs = "int|None", random_state = "int", set_op_mix_ratio = "float", local_connectivity = "float", metric = "str", init = "str|array", learning_rate = "float", repulsion_strength = "float", negative_sample_rate = "int", a = "float|None", b = "float|None", metric_kwds = "dict|None", target_n_neighbors = "int", target_metric = "str", target_weight = "float", densmap = "bool", output_metric = "str", neighbors = "str", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL, y_targets = TRUE, params = c(graph = "array|None")), transform = list(output = "rows", shape = "[n,c]")),
+    attributes = c("embedding_", "a_", "b_", "n_features_in_", "input_copied_", "graph_")),
+  GaussianMixture = list(r_class = "mojolearn_gaussian_mixture", role = "clusterer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_components = "int", covariance_type = "str", tol = "float", reg_covar = "float", max_iter = "int", init_params = "str", random_state = "int", n_init = "int", warm_start = "bool", means_init = "array|None", weights_init = "array|None", precisions_init = "array|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), fit_predict = list(output = "rows", shape = "[n]"), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,k]"), score_samples = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("weights_", "means_", "covariances_", "precisions_cholesky_", "log_det_chol_", "n_iter_", "converged_", "lower_bound_", "n_features_in_")),
+  MLPRegressor = list(r_class = "mojolearn_mlp_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(hidden_layer_sizes = "int|tuple", activation = "str", solver = "str", alpha = "float", batch_size = "int|str", learning_rate = "str", learning_rate_init = "float", power_t = "float", max_iter = "int", shuffle = "bool", random_state = "int|None", tol = "float", verbose = "bool", warm_start = "bool", momentum = "float", nesterovs_momentum = "bool", early_stopping = "bool", validation_fraction = "float", beta_1 = "float", beta_2 = "float", epsilon = "float", n_iter_no_change = "int", max_fun = "int", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL, y_targets = TRUE), predict = list(output = "rows", shape = "[n,t]"), score = list(output = "scalar", shape = NULL, y_targets = TRUE)),
+    attributes = c("n_iter_", "loss_", "best_loss_", "t_", "loss_curve_", "coefs_", "intercepts_", "n_layers_", "out_activation_", "fit_loop_", "n_outputs_", "n_features_in_")),
+  MLPClassifier = list(r_class = "mojolearn_mlp_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(hidden_layer_sizes = "int|tuple", activation = "str", solver = "str", alpha = "float", batch_size = "int|str", learning_rate = "str", learning_rate_init = "float", power_t = "float", max_iter = "int", shuffle = "bool", random_state = "int|None", tol = "float", verbose = "bool", warm_start = "bool", momentum = "float", nesterovs_momentum = "bool", early_stopping = "bool", validation_fraction = "float", beta_1 = "float", beta_2 = "float", epsilon = "float", n_iter_no_change = "int", max_fun = "int", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("classes_", "n_iter_", "loss_", "best_loss_", "t_", "loss_curve_", "coefs_", "intercepts_", "n_layers_", "out_activation_", "fit_loop_", "n_outputs_", "n_features_in_")),
+  GaussianNB = list(r_class = "mojolearn_gaussian_nb", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(priors = "list|None", var_smoothing = "float", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,k]"), predict_log_proba = list(output = "rows", shape = "[n,k]", query = 1L), predict_joint_log_proba = list(output = "rows", shape = "[n,k]", query = 2L), score = list(output = "scalar", shape = NULL)),
+    attributes = c("classes_", "class_count_", "class_prior_", "theta_", "var_", "epsilon_", "n_features_in_")),
+  MultinomialNB = list(r_class = "mojolearn_multinomial_nb", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(alpha = "float", force_alpha = "bool", fit_prior = "bool", class_prior = "list|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,k]"), predict_log_proba = list(output = "rows", shape = "[n,k]", query = 1L), predict_joint_log_proba = list(output = "rows", shape = "[n,k]", query = 2L), score = list(output = "scalar", shape = NULL)),
+    attributes = c("classes_", "class_count_", "class_log_prior_", "feature_count_", "feature_log_prob_", "n_features_in_")),
+  BernoulliNB = list(r_class = "mojolearn_bernoulli_nb", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(alpha = "float", force_alpha = "bool", binarize = "float|None", fit_prior = "bool", class_prior = "list|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,k]"), predict_log_proba = list(output = "rows", shape = "[n,k]", query = 1L), predict_joint_log_proba = list(output = "rows", shape = "[n,k]", query = 2L), score = list(output = "scalar", shape = NULL)),
+    attributes = c("classes_", "class_count_", "class_log_prior_", "feature_count_", "feature_log_prob_", "n_features_in_")),
+  ComplementNB = list(r_class = "mojolearn_complement_nb", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(alpha = "float", force_alpha = "bool", fit_prior = "bool", class_prior = "list|None", norm = "bool", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,k]"), predict_log_proba = list(output = "rows", shape = "[n,k]", query = 1L), predict_joint_log_proba = list(output = "rows", shape = "[n,k]", query = 2L), score = list(output = "scalar", shape = NULL)),
+    attributes = c("classes_", "class_count_", "class_log_prior_", "feature_count_", "feature_log_prob_", "n_features_in_")),
+  CategoricalNB = list(r_class = "mojolearn_categorical_nb", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(alpha = "float", force_alpha = "bool", fit_prior = "bool", class_prior = "list|None", min_categories = "int|float|list|array|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,k]"), predict_log_proba = list(output = "rows", shape = "[n,k]", query = 1L), predict_joint_log_proba = list(output = "rows", shape = "[n,k]", query = 2L), score = list(output = "scalar", shape = NULL)),
+    attributes = c("classes_", "class_count_", "class_log_prior_", "category_count_", "feature_log_prob_", "n_categories_", "n_features_in_")),
+  NearestNeighbors = list(r_class = "mojolearn_nearest_neighbors", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_neighbors = "int", query_tile = "int", radius = "float", metric = "str", algorithm = "str", p = "float", leaf_size = "int", n_jobs = "int|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL)),
+    attributes = c("n_samples_fit_", "n_features_in_")),
+  KNeighborsClassifier = list(r_class = "mojolearn_k_neighbors_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_neighbors = "int", query_tile = "int", weights = "str|None", metric = "str", algorithm = "str", p = "float", leaf_size = "int", n_jobs = "int|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("classes_", "n_samples_fit_", "n_features_in_")),
+  KNeighborsRegressor = list(r_class = "mojolearn_k_neighbors_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_neighbors = "int", query_tile = "int", weights = "str|None", metric = "str", algorithm = "str", p = "float", leaf_size = "int", n_jobs = "int|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL, y_targets = TRUE), predict = list(output = "rows", shape = "[n,t]"), score = list(output = "scalar", shape = NULL, y_targets = TRUE)),
+    attributes = c("n_samples_fit_", "n_features_in_")),
+  PLSRegression = list(r_class = "mojolearn_pls_regression", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_components = "int", scale = "bool", max_iter = "int", tol = "float", copy = "bool", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL, y_targets = TRUE), predict = list(output = "rows", shape = "[n,t]"), transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]")),
+    attributes = c("coef_", "intercept_", "x_weights_", "y_weights_", "x_loadings_", "y_loadings_", "x_rotations_", "y_rotations_", "x_scores_", "y_scores_", "n_iter_", "n_features_in_")),
+  PLSCanonical = list(r_class = "mojolearn_pls_canonical", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_components = "int", scale = "bool", algorithm = "str", max_iter = "int", tol = "float", copy = "bool", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL, y_targets = TRUE), predict = list(output = "rows", shape = "[n,t]"), transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]")),
+    attributes = c("coef_", "intercept_", "x_weights_", "y_weights_", "x_loadings_", "y_loadings_", "x_rotations_", "y_rotations_", "n_iter_", "n_features_in_")),
+  CCA = list(r_class = "mojolearn_cca", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_components = "int", scale = "bool", max_iter = "int", tol = "float", copy = "bool", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL, y_targets = TRUE), predict = list(output = "rows", shape = "[n,t]"), transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]")),
+    attributes = c("coef_", "intercept_", "x_weights_", "y_weights_", "x_loadings_", "y_loadings_", "x_rotations_", "y_rotations_", "n_iter_", "n_features_in_")),
+  RobustScaler = list(r_class = "mojolearn_robust_scaler", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(with_centering = "bool", with_scaling = "bool", quantile_range = "tuple", copy = "bool", unit_variance = "bool", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]"), fit_transform = list(output = "rows", shape = "[n,d]")),
+    attributes = c("n_features_in_", "center_", "scale_")),
+  MaxAbsScaler = list(r_class = "mojolearn_max_abs_scaler", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(copy = "bool", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]"), fit_transform = list(output = "rows", shape = "[n,d]")),
+    attributes = c("n_features_in_", "n_samples_seen_", "max_abs_", "scale_")),
+  Binarizer = list(r_class = "mojolearn_binarizer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(threshold = "float", copy = "bool", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]", params = c(copy = "bool|None")), fit_transform = list(output = "rows", shape = "[n,d]")),
+    attributes = c("n_features_in_")),
+  Normalizer = list(r_class = "mojolearn_normalizer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(norm = "str", copy = "bool", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]", params = c(copy = "bool|None")), fit_transform = list(output = "rows", shape = "[n,d]")),
+    attributes = c("n_features_in_")),
+  PolynomialFeatures = list(r_class = "mojolearn_polynomial_features", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(degree = "int|tuple", interaction_only = "bool", include_bias = "bool", order = "str", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,p]")),
+    attributes = c("n_features_in_", "n_output_features_")),
+  QuantileTransformer = list(r_class = "mojolearn_quantile_transformer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_quantiles = "int", output_distribution = "str", ignore_implicit_zeros = "bool", subsample = "int|None", random_state = "int|None", copy = "bool", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]"), fit_transform = list(output = "rows", shape = "[n,d]"), inverse_transform = list(output = "rows", shape = "[n,d]")),
+    attributes = c("n_features_in_", "n_quantiles_", "quantiles_", "references_")),
+  PowerTransformer = list(r_class = "mojolearn_power_transformer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(method = "str", standardize = "bool", copy = "bool", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]"), fit_transform = list(output = "rows", shape = "[n,d]"), inverse_transform = list(output = "rows", shape = "[n,d]")),
+    attributes = c("n_features_in_", "lambdas_")),
+  SimpleImputer = list(r_class = "mojolearn_simple_imputer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(missing_values = "float|None", strategy = "str", fill_value = "float|None", copy = "bool", add_indicator = "bool", keep_empty_features = "bool", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,k]")),
+    attributes = c("n_features_in_", "statistics_")),
+  KBinsDiscretizer = list(r_class = "mojolearn_k_bins_discretizer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_bins = "int|array", encode = "str", strategy = "str", quantile_method = "str", dtype = "str|None", subsample = "int|None", random_state = "int|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,k]"), inverse_transform = list(output = "rows", shape = "[n,d]")),
+    attributes = c("n_features_in_")),
+  SplineTransformer = list(r_class = "mojolearn_spline_transformer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_knots = "int", degree = "int", knots = "str|array", extrapolation = "str", include_bias = "bool", order = "str", handle_missing = "str", sparse_output = "bool", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,p]")),
+    attributes = c("n_features_in_", "n_features_out_")),
+  OrdinalEncoder = list(r_class = "mojolearn_ordinal_encoder", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(categories = "str|array", dtype = "str|None", handle_unknown = "str", unknown_value = "float|None", encoded_missing_value = "float", min_frequency = "int|float|None", max_categories = "int|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]"), fit_transform = list(output = "rows", shape = "[n,d]"), inverse_transform = list(output = "rows", shape = "[n,d]")),
+    attributes = c("n_features_in_")),
+  OneHotEncoder = list(r_class = "mojolearn_one_hot_encoder", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(categories = "str|array", drop = "str|array|None", sparse_output = "bool", dtype = "str|None", handle_unknown = "str", min_frequency = "int|float|None", max_categories = "int|None", feature_name_combiner = "str", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,k]"), inverse_transform = list(output = "rows", shape = "[n,d]")),
+    attributes = c("n_features_in_")),
+  Log1pTransformer = list(r_class = "mojolearn_log1p_transformer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(base = "float|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]"), fit_transform = list(output = "rows", shape = "[n,d]")),
+    attributes = c("n_features_in_")),
+  ArcsinhTransformer = list(r_class = "mojolearn_arcsinh_transformer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(cofactor = "float", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]"), fit_transform = list(output = "rows", shape = "[n,d]"), inverse_transform = list(output = "rows", shape = "[n,d]")),
+    attributes = c("n_features_in_")),
+  TotalCountNormalizer = list(r_class = "mojolearn_total_count_normalizer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(target_sum = "float|None", columns = "array|None", exclude_highly_expressed = "bool", max_fraction = "float", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]"), fit_transform = list(output = "rows", shape = "[n,d]")),
+    attributes = c("n_features_in_", "target_sum_", "excluded_")),
+  ClippedStandardScaler = list(r_class = "mojolearn_clipped_standard_scaler", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(zero_center = "bool", max_value = "float|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]"), fit_transform = list(output = "rows", shape = "[n,d]")),
+    attributes = c("n_features_in_", "n_samples_seen_", "mean_", "scale_", "std_", "var_")),
+  RegressOut = list(r_class = "mojolearn_regress_out", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]"), fit_transform = list(output = "rows", shape = "[n,d]")),
+    attributes = c("n_features_in_", "n_covariates_", "covariate_mean_", "covariate_scale_", "mean_", "coef_")),
+  HighlyVariableGenes = list(r_class = "mojolearn_highly_variable_genes", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(flavor = "str", n_top_genes = "int|None", min_mean = "float", max_mean = "float", min_disp = "float", max_disp = "float", span = "float", n_bins = "int", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,k]")),
+    attributes = c("n_features_in_", "n_highly_variable_", "means_", "dispersions_", "dispersions_norm_", "variances_", "variances_norm_", "highly_variable_rank_")),
   StandardScaler = list(r_class = "mojolearn_standard_scaler", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
     values = c(copy = "bool", with_mean = "bool", with_std = "bool", numeric_mode = "str|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]", params = c(copy = "bool|None")), fit_transform = list(output = "rows", shape = "[n,d]"), inverse_transform = list(output = "rows", shape = "[n,d]", params = c(copy = "bool|None"))),
@@ -202,8 +384,557 @@
   MinMaxScaler = list(r_class = "mojolearn_min_max_scaler", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
     values = c(feature_range = "tuple", copy = "bool", clip = "bool", numeric_mode = "str|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]"), fit_transform = list(output = "rows", shape = "[n,d]"), inverse_transform = list(output = "rows", shape = "[n,d]")),
-    attributes = c("n_features_in_", "n_samples_seen_", "data_min_", "data_max_", "data_range_", "scale_", "min_"))
+    attributes = c("n_features_in_", "n_samples_seen_", "data_min_", "data_max_", "data_range_", "scale_", "min_")),
+  VarianceThreshold = list(r_class = "mojolearn_variance_threshold", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(threshold = "float", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,k]")),
+    attributes = c("n_features_in_", "variances_")),
+  SelectKBest = list(r_class = "mojolearn_select_k_best", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(score_func = "str", k = "int|str", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,k]")),
+    attributes = c("n_features_in_", "scores_", "pvalues_")),
+  SGDClassifier = list(r_class = "mojolearn_sgd_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(loss = "str", penalty = "str|None", alpha = "float", l1_ratio = "float", fit_intercept = "bool", max_iter = "int", tol = "float|None", shuffle = "bool", epsilon = "float", random_state = "int|None", learning_rate = "str", eta0 = "float", power_t = "float", early_stopping = "bool", n_iter_no_change = "int", class_weight = "dict|str|None", average = "bool|int", warm_start = "bool", batch_size = "int|str|None", verbose = "int", n_jobs = "int|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), decision_function = list(output = "rows", shape = "[n,t]"), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("coef_", "intercept_", "n_iter_", "t_", "fit_loop_", "classes_", "n_features_in_")),
+  SGDRegressor = list(r_class = "mojolearn_sgd_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(loss = "str", penalty = "str|None", alpha = "float", l1_ratio = "float", fit_intercept = "bool", max_iter = "int", tol = "float|None", shuffle = "bool", epsilon = "float", random_state = "int|None", learning_rate = "str", eta0 = "float", power_t = "float", early_stopping = "bool", n_iter_no_change = "int", average = "bool|int", warm_start = "bool", batch_size = "int|str|None", verbose = "int", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("coef_", "intercept_", "n_iter_", "t_", "fit_loop_", "n_features_in_")),
+  Perceptron = list(r_class = "mojolearn_perceptron", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(penalty = "str|None", alpha = "float", l1_ratio = "float", fit_intercept = "bool", max_iter = "int", tol = "float|None", shuffle = "bool", verbose = "int", eta0 = "float", n_jobs = "int|None", random_state = "int|None", early_stopping = "bool", validation_fraction = "float", n_iter_no_change = "int", class_weight = "dict|str|None", warm_start = "bool", batch_size = "int|str|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), decision_function = list(output = "rows", shape = "[n,t]"), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("coef_", "intercept_", "n_iter_", "t_", "fit_loop_", "classes_", "n_features_in_")),
+  PassiveAggressiveClassifier = list(r_class = "mojolearn_passive_aggressive_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(C = "float", fit_intercept = "bool", max_iter = "int", tol = "float|None", early_stopping = "bool", validation_fraction = "float", n_iter_no_change = "int", shuffle = "bool", verbose = "int", loss = "str", n_jobs = "int|None", random_state = "int|None", warm_start = "bool", class_weight = "dict|str|None", average = "bool|int", batch_size = "int|str|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), decision_function = list(output = "rows", shape = "[n,t]"), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("coef_", "intercept_", "n_iter_", "t_", "fit_loop_", "classes_", "n_features_in_")),
+  PassiveAggressiveRegressor = list(r_class = "mojolearn_passive_aggressive_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(C = "float", fit_intercept = "bool", max_iter = "int", tol = "float|None", early_stopping = "bool", validation_fraction = "float", n_iter_no_change = "int", shuffle = "bool", verbose = "int", loss = "str", epsilon = "float", random_state = "int|None", warm_start = "bool", average = "bool|int", batch_size = "int|str|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("coef_", "intercept_", "n_iter_", "t_", "fit_loop_", "n_features_in_")),
+  SGDOneClassSVM = list(r_class = "mojolearn_sgd_one_class_svm", role = "outlier_detector", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(nu = "float", fit_intercept = "bool", max_iter = "int", tol = "float|None", shuffle = "bool", verbose = "int", random_state = "int|None", learning_rate = "str", eta0 = "float", power_t = "float", warm_start = "bool", average = "bool|int", batch_size = "int|str|None", numeric_mode = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), decision_function = list(output = "rows", shape = "[n]"), score_samples = list(output = "rows", shape = "[n]"), predict = list(output = "rows", shape = "[n]")),
+    attributes = c("coef_", "offset_", "n_iter_", "t_", "fit_loop_", "n_features_in_")),
+  SpectralClustering = list(r_class = "mojolearn_spectral_clustering", role = "clusterer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_clusters = "int", n_components = "int|None", random_state = "int|None", n_neighbors = "int", n_init = "int", eigen_tol = "float", affinity = "str", assign_labels = "str", eigen_solver = "str|None", gamma = "float|None", degree = "float|None", coef0 = "float|None", kernel_params = "dict|None", n_jobs = "int|None", verbose = "bool", prediction_data = "bool"),
+    methods = list(fit = list(output = "self", shape = NULL), fit_predict = list(output = "rows", shape = "[n]"), predict = list(output = "rows", shape = "[n]")),
+    attributes = c("labels_", "embedding_", "n_features_in_")),
+  SpectralEmbedding = list(r_class = "mojolearn_spectral_embedding", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_components = "int", affinity = "str", random_state = "int|None", n_neighbors = "int|None", gamma = "float|None", eigen_solver = "str|None", eigen_tol = "float|str|None", n_jobs = "int|None", verbose = "bool"),
+    methods = list(fit = list(output = "self", shape = NULL)),
+    attributes = c("embedding_", "n_features_in_")),
+  DecisionTreeClassifier = list(r_class = "mojolearn_decision_tree_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(criterion = "str", splitter = "str", max_depth = "int|None", min_samples_split = "int", min_samples_leaf = "int", min_weight_fraction_leaf = "float", max_features = "str|int|float|None", random_state = "int|None", max_leaf_nodes = "int|None", min_impurity_decrease = "float", class_weight = "str|dict|None", ccp_alpha = "float", monotonic_cst = "None", n_bins = "int", device = "str|None", inference_engine = "str", numeric_mode = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("n_features_in_", "n_classes_", "classes_")),
+  DecisionTreeRegressor = list(r_class = "mojolearn_decision_tree_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(criterion = "str", splitter = "str", max_depth = "int|None", min_samples_split = "int", min_samples_leaf = "int", min_weight_fraction_leaf = "float", max_features = "str|int|float|None", random_state = "int|None", max_leaf_nodes = "int|None", min_impurity_decrease = "float", ccp_alpha = "float", monotonic_cst = "None", n_bins = "int|None", device = "str|None", inference_engine = "str", numeric_mode = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]")),
+    attributes = c("n_features_in_")),
+  TSNE = list(r_class = "mojolearn_tsne", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_components = "int", perplexity = "float", early_exaggeration = "float", learning_rate = "float|str", max_iter = "int", init = "str|array", random_state = "int", post_exaggeration_learning_rate_factor = "float", verbose = "int", n_jobs = "int|None", device = "str|None", numeric_mode = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL)),
+    attributes = c("embedding_", "kl_divergence_", "learning_rate_", "n_iter_", "n_features_in_")),
+  MiniBatchKMeans = list(r_class = "mojolearn_mini_batch_k_means", role = "clusterer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_clusters = "int", init = "str|array", max_iter = "int", batch_size = "int", verbose = "int", compute_labels = "bool", random_state = "int|None", tol = "float", max_no_improvement = "int|None", init_size = "int|None", n_init = "int|str", reassignment_ratio = "float", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), fit_predict = list(output = "rows", shape = "[n]"), predict = list(output = "rows", shape = "[n]"), transform = list(output = "rows", shape = "[n,k]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("cluster_centers_", "counts_", "labels_", "inertia_", "n_steps_", "n_iter_", "n_features_in_")),
+  BisectingKMeans = list(r_class = "mojolearn_bisecting_k_means", role = "clusterer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_clusters = "int", init = "str", n_init = "int", random_state = "int|None", max_iter = "int", verbose = "int", tol = "float", copy_x = "bool", algorithm = "str", bisecting_strategy = "str", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), fit_predict = list(output = "rows", shape = "[n]"), predict = list(output = "rows", shape = "[n]"), transform = list(output = "rows", shape = "[n,k]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("cluster_centers_", "labels_", "inertia_", "n_features_in_")),
+  MeanShift = list(r_class = "mojolearn_mean_shift", role = "clusterer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(bandwidth = "float|None", seeds = "array|None", bin_seeding = "bool", min_bin_freq = "int", cluster_all = "bool", n_jobs = "int|None", max_iter = "int", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), fit_predict = list(output = "rows", shape = "[n]"), predict = list(output = "rows", shape = "[n]")),
+    attributes = c("cluster_centers_", "labels_", "n_iter_", "n_features_in_")),
+  OPTICS = list(r_class = "mojolearn_optics", role = "clusterer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(min_samples = "int|float", max_eps = "float", metric = "str", p = "float|None", metric_params = "dict|None", cluster_method = "str", eps = "float|None", xi = "float", predecessor_correction = "bool", min_cluster_size = "int|float|None", algorithm = "str", leaf_size = "int", memory = "str|None", n_jobs = "int|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), fit_predict = list(output = "rows", shape = "[n]")),
+    attributes = c("labels_", "core_distances_", "reachability_", "ordering_", "predecessor_", "cluster_hierarchy_", "n_features_in_")),
+  AffinityPropagation = list(r_class = "mojolearn_affinity_propagation", role = "clusterer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(damping = "float", max_iter = "int", convergence_iter = "int", copy = "bool", preference = "float|array|None", affinity = "str", verbose = "bool", random_state = "int|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), fit_predict = list(output = "rows", shape = "[n]"), predict = list(output = "rows", shape = "[n]")),
+    attributes = c("cluster_centers_", "cluster_centers_indices_", "labels_", "affinity_matrix_", "n_iter_", "n_features_in_")),
+  BayesianGaussianMixture = list(r_class = "mojolearn_bayesian_gaussian_mixture", role = "clusterer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_components = "int", covariance_type = "str", tol = "float", reg_covar = "float", max_iter = "int", n_init = "int", init_params = "str", weight_concentration_prior_type = "str", weight_concentration_prior = "float|None", mean_precision_prior = "float|None", mean_prior = "array|None", degrees_of_freedom_prior = "float|None", covariance_prior = "float|array|None", random_state = "int|None", warm_start = "bool", verbose = "int", verbose_interval = "int", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), fit_predict = list(output = "rows", shape = "[n]"), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,k]"), score_samples = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("weights_", "means_", "lower_bound_", "n_iter_", "converged_", "labels_", "n_features_in_")),
+  IncrementalPCA = list(r_class = "mojolearn_incremental_pca", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_components = "int|None", whiten = "bool", copy = "bool", batch_size = "int|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]")),
+    attributes = c("components_", "singular_values_", "mean_", "var_", "explained_variance_", "explained_variance_ratio_", "n_components_", "n_samples_seen_", "noise_variance_", "batch_size_", "n_features_in_")),
+  NMF = list(r_class = "mojolearn_nmf", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_components = "int|str|None", init = "str|None", solver = "str", beta_loss = "str|float", tol = "float", max_iter = "int", random_state = "int|None", alpha_W = "float", alpha_H = "float|str", l1_ratio = "float", verbose = "int", shuffle = "bool", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]")),
+    attributes = c("components_", "n_components_", "n_iter_", "reconstruction_err_", "fit_loop_", "n_features_in_")),
+  GaussianRandomProjection = list(r_class = "mojolearn_gaussian_random_projection", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_components = "int|str", eps = "float", compute_inverse_components = "bool", random_state = "int|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]")),
+    attributes = c("components_", "inverse_components_", "n_components_", "n_features_in_")),
+  SparseRandomProjection = list(r_class = "mojolearn_sparse_random_projection", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_components = "int|str", density = "float|str", eps = "float", dense_output = "bool", compute_inverse_components = "bool", random_state = "int|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]")),
+    attributes = c("components_", "inverse_components_", "n_components_", "density_", "n_features_in_")),
+  FastICA = list(r_class = "mojolearn_fast_ica", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_components = "int|None", algorithm = "str", whiten = "str|bool", fun = "str", fun_args = "dict|None", max_iter = "int", tol = "float", w_init = "array|None", whiten_solver = "str", random_state = "int|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]")),
+    attributes = c("components_", "mixing_", "whitening_", "mean_", "n_iter_", "fit_loop_", "n_features_in_")),
+  FactorAnalysis = list(r_class = "mojolearn_factor_analysis", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_components = "int|None", tol = "float", copy = "bool", max_iter = "int", noise_variance_init = "array|None", svd_method = "str", iterated_power = "int", rotation = "str|None", random_state = "int|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,c]"), score_samples = list(output = "rows", shape = "[n,o]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("components_", "noise_variance_", "mean_", "n_iter_", "fit_loop_", "n_features_in_")),
+  DictionaryLearning = list(r_class = "mojolearn_dictionary_learning", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_components = "int|None", alpha = "float", max_iter = "int", tol = "float", fit_algorithm = "str", transform_algorithm = "str", transform_n_nonzero_coefs = "int|None", transform_alpha = "float|None", n_jobs = "int|None", code_init = "array|None", dict_init = "array|None", callback = "None", verbose = "bool", split_sign = "bool", random_state = "int|None", positive_code = "bool", positive_dict = "bool", transform_max_iter = "int", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]")),
+    attributes = c("components_", "error_", "n_iter_", "n_features_in_")),
+  MiniBatchDictionaryLearning = list(r_class = "mojolearn_mini_batch_dictionary_learning", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_components = "int|None", alpha = "float", max_iter = "int", fit_algorithm = "str", n_jobs = "int|None", batch_size = "int", shuffle = "bool", dict_init = "array|None", transform_algorithm = "str", transform_n_nonzero_coefs = "int|None", transform_alpha = "float|None", verbose = "bool", split_sign = "bool", random_state = "int|None", positive_code = "bool", positive_dict = "bool", transform_max_iter = "int", callback = "None", tol = "float", max_no_improvement = "int|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]")),
+    attributes = c("components_", "n_iter_", "n_steps_", "n_features_in_")),
+  SparseCoder = list(r_class = "mojolearn_sparse_coder", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(dictionary = "array", transform_algorithm = "str", transform_n_nonzero_coefs = "int|None", transform_alpha = "float|None", split_sign = "bool", n_jobs = "int|None", positive_code = "bool", transform_max_iter = "int", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]")),
+    attributes = c("components_", "n_components_", "n_features_in_")),
+  SparsePCA = list(r_class = "mojolearn_sparse_pca", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_components = "int|None", alpha = "float", ridge_alpha = "float", max_iter = "int", tol = "float", method = "str", n_jobs = "int|None", U_init = "array|None", V_init = "array|None", verbose = "bool", random_state = "int|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]")),
+    attributes = c("components_", "mean_", "n_components_", "n_iter_", "error_", "n_features_in_")),
+  MiniBatchSparsePCA = list(r_class = "mojolearn_mini_batch_sparse_pca", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_components = "int|None", alpha = "float", ridge_alpha = "float", max_iter = "int", callback = "None", batch_size = "int", verbose = "bool", shuffle = "bool", n_jobs = "int|None", method = "str", random_state = "int|None", tol = "float", max_no_improvement = "int|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]")),
+    attributes = c("components_", "mean_", "n_components_", "n_iter_", "n_features_in_")),
+  MinCovDet = list(r_class = "mojolearn_min_cov_det", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(store_precision = "bool", assume_centered = "bool", support_fraction = "float|None", random_state = "int|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), score = list(output = "scalar", shape = NULL)),
+    attributes = c("location_", "precision_", "raw_location_", "raw_covariance_", "covariance_", "dist_", "raw_support_", "support_", "n_features_in_")),
+  EllipticEnvelope = list(r_class = "mojolearn_elliptic_envelope", role = "outlier_detector", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(store_precision = "bool", assume_centered = "bool", support_fraction = "float|None", contamination = "float", random_state = "int|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), fit_predict = list(output = "rows", shape = "[n]"), decision_function = list(output = "rows", shape = "[n,o]"), score_samples = list(output = "rows", shape = "[n,o]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("location_", "precision_", "raw_location_", "raw_covariance_", "covariance_", "dist_", "raw_support_", "support_", "offset_", "n_features_in_")),
+  LatentDirichletAllocation = list(r_class = "mojolearn_latent_dirichlet_allocation", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_components = "int", doc_topic_prior = "float|None", topic_word_prior = "float|None", learning_method = "str", learning_decay = "float", learning_offset = "float", max_iter = "int", batch_size = "int", evaluate_every = "int", total_samples = "float", perp_tol = "float", mean_change_tol = "float", max_doc_update_iter = "int", n_jobs = "int|None", verbose = "int", random_state = "int|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("components_", "exp_dirichlet_component_", "n_iter_", "n_batch_iter_", "bound_", "doc_topic_prior_", "topic_word_prior_", "n_features_in_")),
+  Isomap = list(r_class = "mojolearn_isomap", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_neighbors = "int|None", radius = "float|None", n_components = "int", eigen_solver = "str", tol = "float", max_iter = "int|None", path_method = "str", neighbors_algorithm = "str", n_jobs = "int|None", metric = "str", p = "float", metric_params = "dict|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,c]")),
+    attributes = c("embedding_", "dist_matrix_", "n_connected_components_", "n_features_in_")),
+  LocallyLinearEmbedding = list(r_class = "mojolearn_locally_linear_embedding", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_neighbors = "int", n_components = "int", reg = "float", eigen_solver = "str", tol = "float", max_iter = "int", method = "str", hessian_tol = "float", modified_tol = "float", neighbors_algorithm = "str", random_state = "int|None", n_jobs = "int|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,c]")),
+    attributes = c("embedding_", "reconstruction_error_", "n_features_in_")),
+  MDS = list(r_class = "mojolearn_mds", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_components = "int", metric_mds = "bool", n_init = "int", init = "str", max_iter = "int", verbose = "int", eps = "float", n_jobs = "int|None", random_state = "int|None", metric = "str", metric_params = "dict|None", normalized_stress = "bool|str", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL)),
+    attributes = c("dissimilarity_matrix_", "embedding_", "stress_", "n_features_in_")),
+  ClassicalMDS = list(r_class = "mojolearn_classical_mds", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_components = "int", metric = "str", metric_params = "dict|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL)),
+    attributes = c("dissimilarity_matrix_", "eigenvalues_", "embedding_", "n_features_in_")),
+  AlternatingLeastSquares = list(r_class = "mojolearn_alternating_least_squares", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(factors = "int", regularization = "float", alpha = "float", iterations = "int", use_cg = "bool", calculate_training_loss = "bool", random_state = "int|None", numeric_mode = "str|None", cg_steps = "int", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL)),
+    attributes = c("user_factors", "user_factors_", "item_factors", "item_factors_", "fit_loop_")),
+  PoissonRegressor = list(r_class = "mojolearn_poisson_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(alpha = "float", fit_intercept = "bool", solver = "str", max_iter = "int", tol = "float", warm_start = "bool", verbose = "int", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("coef_", "intercept_", "n_iter_", "n_features_in_")),
+  GammaRegressor = list(r_class = "mojolearn_gamma_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(alpha = "float", fit_intercept = "bool", solver = "str", max_iter = "int", tol = "float", warm_start = "bool", verbose = "int", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("coef_", "intercept_", "n_iter_", "n_features_in_")),
+  TweedieRegressor = list(r_class = "mojolearn_tweedie_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(power = "float", alpha = "float", fit_intercept = "bool", link = "str", solver = "str", max_iter = "int", tol = "float", warm_start = "bool", verbose = "int", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("coef_", "intercept_", "n_iter_", "n_features_in_")),
+  HuberRegressor = list(r_class = "mojolearn_huber_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(epsilon = "float", max_iter = "int", alpha = "float", warm_start = "bool", fit_intercept = "bool", tol = "float", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("coef_", "intercept_", "scale_", "n_iter_", "outliers_", "n_features_in_")),
+  BayesianRidge = list(r_class = "mojolearn_bayesian_ridge", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(max_iter = "int", tol = "float", alpha_1 = "float", alpha_2 = "float", lambda_1 = "float", lambda_2 = "float", alpha_init = "float|None", lambda_init = "float|None", compute_score = "bool", fit_intercept = "bool", copy_X = "bool", verbose = "bool", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("coef_", "intercept_", "alpha_", "lambda_", "n_iter_", "n_features_in_", "X_offset_")),
+  ARDRegression = list(r_class = "mojolearn_ard_regression", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(max_iter = "int", tol = "float", alpha_1 = "float", alpha_2 = "float", lambda_1 = "float", lambda_2 = "float", compute_score = "bool", threshold_lambda = "float", fit_intercept = "bool", copy_X = "bool", verbose = "bool", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("coef_", "intercept_", "alpha_", "n_iter_", "n_features_in_", "lambda_", "sigma_", "X_offset_")),
+  Lars = list(r_class = "mojolearn_lars", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(fit_intercept = "bool", verbose = "bool", precompute = "bool|str", n_nonzero_coefs = "int", eps = "float", copy_X = "bool", fit_path = "bool", jitter = "float|None", random_state = "int|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("coef_", "intercept_", "n_iter_", "alpha_", "n_features_in_", "active_")),
+  LassoLars = list(r_class = "mojolearn_lasso_lars", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(alpha = "float", fit_intercept = "bool", verbose = "bool", precompute = "bool|str", max_iter = "int", eps = "float", copy_X = "bool", fit_path = "bool", positive = "bool", jitter = "float|None", random_state = "int|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("coef_", "intercept_", "n_iter_", "alpha_", "n_features_in_", "active_")),
+  QuantileRegressor = list(r_class = "mojolearn_quantile_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(quantile = "float", alpha = "float", fit_intercept = "bool", solver = "str", solver_options = "dict|None", max_iter = "int", tol = "float", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("coef_", "intercept_", "n_iter_", "n_features_in_")),
+  RidgeClassifier = list(r_class = "mojolearn_ridge_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(alpha = "float", fit_intercept = "bool", copy_X = "bool", max_iter = "int|None", tol = "float", class_weight = "dict|str|None", solver = "str", positive = "bool", random_state = "int|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), decision_function = list(output = "rows", shape = "[n,t]"), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("coef_", "intercept_", "classes_", "n_features_in_")),
+  RidgeCV = list(r_class = "mojolearn_ridge_cv", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(alphas = "list|float|int", fit_intercept = "bool", scoring = "str|None", cv = "int|None", gcv_mode = "str|None", store_cv_results = "bool", alpha_per_target = "bool", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("coef_", "intercept_", "alpha_", "best_score_", "n_features_in_", "cv_results_")),
+  LassoCV = list(r_class = "mojolearn_lasso_cv", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(eps = "float", n_alphas = "int|str", alphas = "int|array|None", fit_intercept = "bool", precompute = "bool|str", max_iter = "int", tol = "float", copy_X = "bool", cv = "int|None", verbose = "bool|int", n_jobs = "int|None", positive = "bool", random_state = "int|None", selection = "str", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("coef_", "intercept_", "alpha_", "n_iter_", "n_features_in_", "alphas_", "mse_path_")),
+  ElasticNetCV = list(r_class = "mojolearn_elastic_net_cv", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(l1_ratio = "float|array", eps = "float", n_alphas = "int|str", alphas = "int|array|None", fit_intercept = "bool", precompute = "bool|str", max_iter = "int", tol = "float", cv = "int|None", copy_X = "bool", verbose = "bool|int", n_jobs = "int|None", positive = "bool", random_state = "int|None", selection = "str", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("coef_", "intercept_", "alpha_", "l1_ratio_", "n_iter_", "n_features_in_", "alphas_", "mse_path_")),
+  LogisticRegressionCV = list(r_class = "mojolearn_logistic_regression_cv", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(Cs = "int|array", fit_intercept = "bool", cv = "int|None", dual = "bool", penalty = "str", scoring = "str|None", solver = "str", tol = "float", max_iter = "int", class_weight = "dict|str|None", n_jobs = "int|None", verbose = "int", refit = "bool", intercept_scaling = "float", random_state = "int|None", l1_ratios = "array|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), decision_function = list(output = "rows", shape = "[n,t]"), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("coef_", "intercept_", "C_", "n_iter_", "classes_", "n_features_in_", "scores_", "Cs_")),
+  IsotonicRegression = list(r_class = "mojolearn_isotonic_regression", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(y_min = "float|None", y_max = "float|None", increasing = "bool|str", out_of_bounds = "str", numeric_mode = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), transform = list(output = "rows", shape = "[n]"), fit_transform = list(output = "rows", shape = "[n]")),
+    attributes = c("increasing_", "X_min_", "X_max_", "n_features_in_", "X_thresholds_", "y_thresholds_")),
+  NearestCentroid = list(r_class = "mojolearn_nearest_centroid", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(metric = "str", shrink_threshold = "float|None", priors = "str|array", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), decision_function = list(output = "rows", shape = "[n,c]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("classes_", "centroids_", "deviations_", "within_class_std_dev_", "class_prior_", "n_features_in_")),
+  LocalOutlierFactor = list(r_class = "mojolearn_local_outlier_factor", role = "outlier_detector", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_neighbors = "int", algorithm = "str", leaf_size = "int", metric = "str", p = "float", metric_params = "dict|None", contamination = "float|str", novelty = "bool", n_jobs = "int|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), decision_function = list(output = "rows", shape = "[n]"), score_samples = list(output = "rows", shape = "[n]")),
+    attributes = c("negative_outlier_factor_", "offset_", "n_neighbors_", "n_samples_fit_", "n_features_in_")),
+  OneClassSVM = list(r_class = "mojolearn_one_class_svm", role = "outlier_detector", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(kernel = "str", degree = "int", gamma = "float|str", coef0 = "float", tol = "float", nu = "float", shrinking = "bool", cache_size = "float", verbose = "bool", max_iter = "int", numeric_mode = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), fit_predict = list(output = "rows", shape = "[n]"), predict = list(output = "rows", shape = "[n]"), decision_function = list(output = "rows", shape = "[n]"), score_samples = list(output = "rows", shape = "[n]")),
+    attributes = c("support_", "support_vectors_", "dual_coef_", "intercept_", "offset_", "n_iter_", "fit_status_", "n_features_in_")),
+  KernelPCA = list(r_class = "mojolearn_kernel_pca", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_components = "int|None", kernel = "str", gamma = "float|None", degree = "int", coef0 = "float", kernel_params = "dict|None", alpha = "float", fit_inverse_transform = "bool", eigen_solver = "str", tol = "float", max_iter = "int|None", iterated_power = "int|str", remove_zero_eig = "bool", random_state = "int|None", copy_X = "bool", n_jobs = "int|None", numeric_mode = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,c]")),
+    attributes = c("eigenvalues_", "eigenvectors_", "n_features_in_")),
+  PolynomialCountSketch = list(r_class = "mojolearn_polynomial_count_sketch", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(gamma = "float", degree = "int", coef0 = "float", n_components = "int", random_state = "int|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,c]")),
+    attributes = c("indexHash_", "bitHash_", "n_features_in_")),
+  AdditiveChi2Sampler = list(r_class = "mojolearn_additive_chi2_sampler", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(sample_steps = "int", sample_interval = "float|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,c]")),
+    attributes = c("n_features_in_")),
+  SkewedChi2Sampler = list(r_class = "mojolearn_skewed_chi2_sampler", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(skewedness = "float", n_components = "int", random_state = "int|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,c]")),
+    attributes = c("random_weights_", "random_offset_", "n_features_in_")),
+  KNNImputer = list(r_class = "mojolearn_knn_imputer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(missing_values = "float", n_neighbors = "int", weights = "str", metric = "str", copy = "bool", add_indicator = "bool", keep_empty_features = "bool", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,c]")),
+    attributes = c("n_features_in_")),
+  SVGP = list(r_class = "mojolearn_svgp", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
+    values = c(n_inducing = "int", inducing_points = "array|None", kernel_variance = "float", lengthscale = "float", noise_variance = "float", jitter = "float", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("Z_", "q_mu_", "q_sqrt_", "elbo_", "precision_", "n_features_in_"))
 )
+
+#' Linear regression with a combined l1 and l2 penalty, fitted by coordinate descent.
+#'
+#' @param alpha Overall penalty strength, >= 0. (default 1.0)
+#' @param l1_ratio The l1 share of the penalty, in [0, 1]; 1.0 is the lasso. (default 0.5)
+#' @param fit_intercept Whether to fit an (unpenalized) intercept. (default TRUE)
+#' @param max_iter Maximum number of coordinate-descent epochs. (default 1000)
+#' @param tol Stopping tolerance. (default 0.001)
+#' @param solver Both 'auto' and 'cd' mean coordinate descent; 'qn' raises `NotImplementedError`. (default "auto")
+#' @param selection Coordinates are updated in order; 'random' raises `NotImplementedError`. (default "cyclic")
+#' @param precompute Only False is supported; anything else raises `NotImplementedError`. (default FALSE)
+#' @param copy_X Only True is supported; False raises `NotImplementedError`. (default TRUE)
+#' @param warm_start Only False is supported (every fit starts from zero); True raises `NotImplementedError`. (default FALSE)
+#' @param positive Only False is supported; True raises `NotImplementedError`. (default FALSE)
+#' @param random_state Accepted for compatibility and unused, as in scikit-learn with selection='cyclic'. (default NULL)
+#' @param numeric_mode Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+elastic_net <- function(alpha = 1.0, ..., l1_ratio = 0.5, fit_intercept = TRUE, max_iter = 1000, tol = 0.001, solver = "auto", selection = "cyclic", precompute = FALSE, copy_X = TRUE, warm_start = FALSE, positive = FALSE, random_state = NULL, numeric_mode = NULL) {
+  .ml_model("ElasticNet", c(list(alpha = alpha, l1_ratio = l1_ratio, fit_intercept = fit_intercept, max_iter = max_iter, tol = tol, solver = solver, selection = selection, precompute = precompute, copy_X = copy_X, warm_start = warm_start, positive = positive, random_state = random_state, numeric_mode = numeric_mode), .ml_extra("elastic_net", 1L, ...)))
+}
+
+#' Linear regression with an l1 penalty, fitted by coordinate descent.
+#'
+#' @param alpha Penalty strength, finite and >= 0. (default 1.0)
+#' @param fit_intercept Whether to fit an (unpenalized) intercept. (default TRUE)
+#' @param max_iter Maximum number of coordinate-descent epochs. (default 1000)
+#' @param tol Stopping tolerance. (default 0.001)
+#' @param solver As on `ElasticNet`. (default "auto")
+#' @param selection As on `ElasticNet`. (default "cyclic")
+#' @param precompute As on `ElasticNet`. (default FALSE)
+#' @param copy_X As on `ElasticNet`. (default TRUE)
+#' @param warm_start As on `ElasticNet`. (default FALSE)
+#' @param positive As on `ElasticNet`. (default FALSE)
+#' @param random_state As on `ElasticNet`. (default NULL)
+#' @param numeric_mode Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+lasso <- function(alpha = 1.0, ..., fit_intercept = TRUE, max_iter = 1000, tol = 0.001, solver = "auto", selection = "cyclic", precompute = FALSE, copy_X = TRUE, warm_start = FALSE, positive = FALSE, random_state = NULL, numeric_mode = NULL) {
+  .ml_model("Lasso", c(list(alpha = alpha, fit_intercept = fit_intercept, max_iter = max_iter, tol = tol, solver = solver, selection = selection, precompute = precompute, copy_X = copy_X, warm_start = warm_start, positive = positive, random_state = random_state, numeric_mode = numeric_mode), .ml_extra("lasso", 1L, ...)))
+}
+
+#' Cholesky factorization ``A + jitter * I = L @ L.T`` of a symmetric positive-definite matrix, then solves.
+#'
+#' @param jitter Ridge added to the diagonal before factoring; None uses the profile's fixed ridge, 0.0 adds none. (default NULL)
+#' @param numeric_mode Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the factor is computed and solved: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+cholesky <- function(jitter = NULL, ..., numeric_mode = NULL, device = NULL) {
+  .ml_model("Cholesky", c(list(jitter = jitter, numeric_mode = numeric_mode, device = device), .ml_extra("cholesky", 1L, ...)))
+}
+
+#' A small convolutional image classifier with the scikit-learn interface.
+#'
+#' @param input_shape ``(C, H, W)`` of each image. (required)
+#' @param conv_channels Output channels of each convolution block. (default c(8.0))
+#' @param kernel_size Size of every convolution kernel ('same' zero padding for odd kernels). (default 3)
+#' @param pool_size Window of every max pooling (skipped once the map is smaller than the window). (default 2)
+#' @param learning_rate Learning rate of the optimizer. (default 0.01)
+#' @param momentum ``torch.optim.SGD``'s momentum, for ``optimizer='sgd'``. (default 0.9)
+#' @param weight_decay Weight decay of the optimizer. (default 0.0)
+#' @param batch_size Minibatch size. (default 32)
+#' @param max_iter Epochs. (default 10)
+#' @param shuffle Shuffle the rows every epoch. (default TRUE)
+#' @param random_state Seed of the initial weights and of the training stream; None draws a new training stream at every fit. (default 0)
+#' @param numeric_mode None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param optimizer The optimizer: 'sgd', 'adam' or 'adamw'. (default "sgd")
+#' @param dampening ``torch.optim.SGD``'s dampening, for ``optimizer='sgd'``. (default 0.0)
+#' @param nesterov ``torch.optim.SGD``'s Nesterov momentum, for ``optimizer='sgd'``. (default FALSE)
+#' @param betas ``torch.optim.Adam``'s betas, for ``optimizer='adam'`` or ``'adamw'``. (default c(0.9, 0.999))
+#' @param eps ``torch.optim.Adam``'s eps, for ``optimizer='adam'`` or ``'adamw'``. (default 1e-08)
+#' @param device None runs on this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @return an unfitted model; `fit()` returns the fitted one.
+cnn_classifier <- function(input_shape, conv_channels = c(8.0), kernel_size = 3, pool_size = 2, learning_rate = 0.01, momentum = 0.9, weight_decay = 0.0, batch_size = 32, max_iter = 10, shuffle = TRUE, random_state = 0, numeric_mode = NULL, optimizer = "sgd", dampening = 0.0, nesterov = FALSE, betas = c(0.9, 0.999), eps = 1e-08, device = NULL) {
+  .ml_model("CNNClassifier", c(list(input_shape = input_shape, conv_channels = conv_channels, kernel_size = kernel_size, pool_size = pool_size, learning_rate = learning_rate, momentum = momentum, weight_decay = weight_decay, batch_size = batch_size, max_iter = max_iter, shuffle = shuffle, random_state = random_state, numeric_mode = numeric_mode, optimizer = optimizer, dampening = dampening, nesterov = nesterov, betas = betas, eps = eps, device = device)))
+}
+
+#' Gradient boosting with DART dropout, squared-error loss.
+#'
+#' @param n_estimators Number of boosting iterations; must be at least 1. (default 100)
+#' @param learning_rate Shrinkage; must be > 0. (default 0.1)
+#' @param num_leaves Maximum leaves per tree, applied as a cap on level-order growth. (default 31)
+#' @param max_depth Maximum tree depth; -1 or any value <= 0 means no limit. (default -1)
+#' @param min_child_samples Minimum number of rows in each leaf. (default 20)
+#' @param reg_lambda L2 regularization on leaf values; must be >= 0. (default 0.0)
+#' @param max_bin Number of quantile bins per feature used for the split search. (default 255)
+#' @param drop_rate Fraction of earlier trees dropped each iteration, in [0, 1]. (default 0.1)
+#' @param max_drop Maximum number of trees dropped per iteration. (default 50)
+#' @param skip_drop Probability of skipping the dropout in an iteration, in [0, 1]. (default 0.5)
+#' @param xgboost_dart_mode Use XGBoost's DART normalization. (default FALSE)
+#' @param uniform_drop Drop trees uniformly instead of in proportion to their weights. (default FALSE)
+#' @param drop_seed Seed for the dropout draws. (default 4)
+#' @param random_state Seed for the trees; None means seed 0. (default NULL)
+#' @param reg_alpha L1 regularization on leaf values; must be >= 0. (default 0.0)
+#' @param max_delta_step Clip on each leaf value; 0 means no clip. (default 0.0)
+#' @param colsample_bytree Fraction of features sampled for each tree, in (0, 1]. (default 1.0)
+#' @param subsample Fraction of rows bagged, in (0, 1]; used when subsample_freq > 0. (default 1.0)
+#' @param subsample_freq Re-draw the row bag every this many iterations; 0 disables bagging. (default 0)
+#' @param feature_fraction_seed Seed for the per-tree feature sampling. (default 2)
+#' @param bagging_seed Seed for the row bagging. (default 3)
+#' @param numeric_mode Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+dart_regressor <- function(..., n_estimators = 100, learning_rate = 0.1, num_leaves = 31, max_depth = -1, min_child_samples = 20, reg_lambda = 0.0, max_bin = 255, drop_rate = 0.1, max_drop = 50, skip_drop = 0.5, xgboost_dart_mode = FALSE, uniform_drop = FALSE, drop_seed = 4, random_state = NULL, reg_alpha = 0.0, max_delta_step = 0.0, colsample_bytree = 1.0, subsample = 1.0, subsample_freq = 0, feature_fraction_seed = 2, bagging_seed = 3, numeric_mode = NULL, device = NULL) {
+  .ml_model("DARTRegressor", c(list(n_estimators = n_estimators, learning_rate = learning_rate, num_leaves = num_leaves, max_depth = max_depth, min_child_samples = min_child_samples, reg_lambda = reg_lambda, max_bin = max_bin, drop_rate = drop_rate, max_drop = max_drop, skip_drop = skip_drop, xgboost_dart_mode = xgboost_dart_mode, uniform_drop = uniform_drop, drop_seed = drop_seed, random_state = random_state, reg_alpha = reg_alpha, max_delta_step = max_delta_step, colsample_bytree = colsample_bytree, subsample = subsample, subsample_freq = subsample_freq, feature_fraction_seed = feature_fraction_seed, bagging_seed = bagging_seed, numeric_mode = numeric_mode, device = device), .ml_extra("dart_regressor", 0L, ...)))
+}
+
+#' Gradient boosting with DART dropout, classification.
+#'
+#' @param n_estimators Number of boosting iterations; must be at least 1. (default 100)
+#' @param learning_rate Shrinkage; must be > 0. (default 0.1)
+#' @param num_leaves Maximum leaves per tree, applied as a cap on level-order growth. (default 31)
+#' @param max_depth Maximum tree depth; -1 or any value <= 0 means no limit. (default -1)
+#' @param min_child_samples Minimum number of rows in each leaf. (default 20)
+#' @param reg_lambda L2 regularization on leaf values; must be >= 0. (default 0.0)
+#' @param max_bin Number of quantile bins per feature used for the split search. (default 255)
+#' @param drop_rate Fraction of earlier trees dropped each iteration, in [0, 1]. (default 0.1)
+#' @param max_drop Maximum number of trees dropped per iteration. (default 50)
+#' @param skip_drop Probability of skipping the dropout in an iteration, in [0, 1]. (default 0.5)
+#' @param xgboost_dart_mode Use XGBoost's DART normalization. (default FALSE)
+#' @param uniform_drop Drop trees uniformly instead of in proportion to their weights. (default FALSE)
+#' @param drop_seed Seed for the dropout draws. (default 4)
+#' @param random_state Seed for the trees; None means seed 0. (default NULL)
+#' @param reg_alpha L1 regularization on leaf values; must be >= 0. (default 0.0)
+#' @param max_delta_step Clip on each leaf value; 0 means no clip. (default 0.0)
+#' @param colsample_bytree Fraction of features sampled for each tree, in (0, 1]. (default 1.0)
+#' @param subsample Fraction of rows bagged, in (0, 1]; used when subsample_freq > 0. (default 1.0)
+#' @param subsample_freq Re-draw the row bag every this many iterations; 0 disables bagging. (default 0)
+#' @param feature_fraction_seed Seed for the per-tree feature sampling. (default 2)
+#' @param bagging_seed Seed for the row bagging. (default 3)
+#' @param numeric_mode Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+dart_classifier <- function(..., n_estimators = 100, learning_rate = 0.1, num_leaves = 31, max_depth = -1, min_child_samples = 20, reg_lambda = 0.0, max_bin = 255, drop_rate = 0.1, max_drop = 50, skip_drop = 0.5, xgboost_dart_mode = FALSE, uniform_drop = FALSE, drop_seed = 4, random_state = NULL, reg_alpha = 0.0, max_delta_step = 0.0, colsample_bytree = 1.0, subsample = 1.0, subsample_freq = 0, feature_fraction_seed = 2, bagging_seed = 3, numeric_mode = NULL, device = NULL) {
+  .ml_model("DARTClassifier", c(list(n_estimators = n_estimators, learning_rate = learning_rate, num_leaves = num_leaves, max_depth = max_depth, min_child_samples = min_child_samples, reg_lambda = reg_lambda, max_bin = max_bin, drop_rate = drop_rate, max_drop = max_drop, skip_drop = skip_drop, xgboost_dart_mode = xgboost_dart_mode, uniform_drop = uniform_drop, drop_seed = drop_seed, random_state = random_state, reg_alpha = reg_alpha, max_delta_step = max_delta_step, colsample_bytree = colsample_bytree, subsample = subsample, subsample_freq = subsample_freq, feature_fraction_seed = feature_fraction_seed, bagging_seed = bagging_seed, numeric_mode = numeric_mode, device = device), .ml_extra("dart_classifier", 0L, ...)))
+}
+
+#' Principal component analysis.
+#'
+#' @param n_components Number of components to keep: an int in [1, n_features], None for min(n_samples, n_features), a float in (0, 1) for an explained-variance fraction, or 'mle'. (default NULL)
+#' @param copy Accepted for compatibility; the input is never modified. (default TRUE)
+#' @param whiten Scale the projected columns to unit sample variance. (default FALSE)
+#' @param svd_solver 'auto', 'covariance_eigh' and 'jacobi' run the covariance eigendecomposition; 'full' a QR-based SVD; 'randomized' the randomized SVD. (default "auto")
+#' @param tol Only 0.0 is accepted (it is ARPACK's tolerance). (default 0.0)
+#' @param iterated_power Power iterations for 'randomized'; 'auto' uses 7 when n_components < 0.1 * min(n_samples, n_features), else 4. (default "auto")
+#' @param n_oversamples Extra random vectors for 'randomized'. (default 10)
+#' @param power_iteration_normalizer Normalizer between power iterations for 'randomized'. (default "auto")
+#' @param random_state Seed for 'randomized'; None means seed 0. (default NULL)
+#' @param numeric_mode Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+pca <- function(n_components = NULL, ..., copy = TRUE, whiten = FALSE, svd_solver = "auto", tol = 0.0, iterated_power = "auto", n_oversamples = 10, power_iteration_normalizer = "auto", random_state = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("PCA", c(list(n_components = n_components, copy = copy, whiten = whiten, svd_solver = svd_solver, tol = tol, iterated_power = iterated_power, n_oversamples = n_oversamples, power_iteration_normalizer = power_iteration_normalizer, random_state = random_state, numeric_mode = numeric_mode, device = device), .ml_extra("pca", 1L, ...)))
+}
+
+#' Dimensionality reduction by truncated singular value decomposition.
+#'
+#' @param n_components Number of components, in [1, n_features]. (default 2)
+#' @param algorithm 'covariance_eigh' and 'jacobi' run the exact solver; 'randomized' runs the randomized SVD. (default "covariance_eigh")
+#' @param n_iter Power iterations for 'randomized'. (default 5)
+#' @param n_oversamples Extra random vectors for 'randomized'. (default 10)
+#' @param power_iteration_normalizer Normalizer between power iterations for 'randomized'. (default "auto")
+#' @param random_state Seed for 'randomized'. (default NULL)
+#' @param tol Only 0.0 is accepted (it is ARPACK's tolerance). (default 0.0)
+#' @param numeric_mode Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+truncated_svd <- function(n_components = 2, ..., algorithm = "covariance_eigh", n_iter = 5, n_oversamples = 10, power_iteration_normalizer = "auto", random_state = NULL, tol = 0.0, numeric_mode = NULL, device = NULL) {
+  .ml_model("TruncatedSVD", c(list(n_components = n_components, algorithm = algorithm, n_iter = n_iter, n_oversamples = n_oversamples, power_iteration_normalizer = power_iteration_normalizer, random_state = random_state, tol = tol, numeric_mode = numeric_mode, device = device), .ml_extra("truncated_svd", 1L, ...)))
+}
+
+#' Kernel density estimation.
+#'
+#' @param bandwidth Kernel bandwidth; a rule name ('scott', 'silverman') is refused: compute it and pass the float. (default 1.0)
+#' @param algorithm Only 'auto' (or None): the estimate is brute force. (default "auto")
+#' @param kernel The kernel, by name. (default "gaussian")
+#' @param metric The distance, by name. (default "euclidean")
+#' @param atol Accepted for scikit-learn compatibility; any value but the default is refused (no tree). (default 0)
+#' @param rtol Accepted for scikit-learn compatibility; any value but the default is refused (no tree). (default 0)
+#' @param breadth_first Accepted for scikit-learn compatibility; False is refused (no tree). (default TRUE)
+#' @param leaf_size Accepted for scikit-learn compatibility; any value but the default is refused (no tree). (default 40)
+#' @param metric_params One metric argument (Minkowski's p); only p = 2 is served. (default NULL)
+#' @param numeric_mode Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and scored: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+kernel_density <- function(..., bandwidth = 1.0, algorithm = "auto", kernel = "gaussian", metric = "euclidean", atol = 0, rtol = 0, breadth_first = TRUE, leaf_size = 40, metric_params = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("KernelDensity", c(list(bandwidth = bandwidth, algorithm = algorithm, kernel = kernel, metric = metric, atol = atol, rtol = rtol, breadth_first = breadth_first, leaf_size = leaf_size, metric_params = metric_params, numeric_mode = numeric_mode, device = device), .ml_extra("kernel_density", 0L, ...)))
+}
+
+#' Density-based clustering (DBSCAN).
+#'
+#' @param eps Neighborhood radius. (default 0.5)
+#' @param min_samples Neighbors (the row included) that make a row a core sample. (default 5)
+#' @param metric The distance, by name; 'precomputed' takes X as a square distance matrix. (default "euclidean")
+#' @param algorithm The eps-neighborhood search: 'rbc' (random ball cover) or 'brute'. (default "rbc")
+#' @param max_mbytes_per_batch Memory budget of one neighborhood batch in megabytes; None lets the library choose. (default NULL)
+#' @param max_iterations Cap on the label propagation's iterations; None runs to the fixed point. (default NULL)
+#' @param prediction_data Keep the core samples so `predict` can label new rows. (default FALSE)
+#' @param numeric_mode Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+dbscan <- function(eps = 0.5, min_samples = 5, ..., metric = "euclidean", algorithm = "rbc", max_mbytes_per_batch = NULL, max_iterations = NULL, prediction_data = FALSE, numeric_mode = NULL, device = NULL) {
+  .ml_model("DBSCAN", c(list(eps = eps, min_samples = min_samples, metric = metric, algorithm = algorithm, max_mbytes_per_batch = max_mbytes_per_batch, max_iterations = max_iterations, prediction_data = prediction_data, numeric_mode = numeric_mode, device = device), .ml_extra("dbscan", 2L, ...)))
+}
+
+#' Linear discriminant analysis classifier and supervised dimensionality reduction.
+#'
+#' @param solver 'svd' needs no covariance matrix; 'lsqr' solves with the pooled class covariance and has no transform; 'eigen' solves the generalized eigenproblem between the between-class and within-class scatter. (default "svd")
+#' @param shrinkage Covariance shrinkage for 'lsqr' and 'eigen': 'auto' uses the Ledoit-Wolf estimate on standardized classes, a float in [0, 1] sets it directly. (default NULL)
+#' @param priors Class priors (nonnegative), renormalized when they do not sum to one; None uses the class frequencies. (default NULL)
+#' @param n_components Number of components kept by transform, at most min(n_classes - 1, n_features); None keeps that maximum. (default NULL)
+#' @param store_covariance Store the pooled within-class covariance in covariance_ (always stored by 'lsqr' and 'eigen'). (default FALSE)
+#' @param tol Threshold below which singular values are treated as zero by 'svd'. (default 0.0001)
+#' @param covariance_estimator Only None: the covariance is estimated natively from `solver` and `shrinkage`. (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @return an unfitted model; `fit()` returns the fitted one.
+linear_discriminant_analysis <- function(solver = "svd", shrinkage = NULL, priors = NULL, n_components = NULL, store_covariance = FALSE, tol = 0.0001, covariance_estimator = NULL, device = NULL) {
+  .ml_model("LinearDiscriminantAnalysis", c(list(solver = solver, shrinkage = shrinkage, priors = priors, n_components = n_components, store_covariance = store_covariance, tol = tol, covariance_estimator = covariance_estimator, device = device)))
+}
+
+#' Quadratic discriminant analysis classifier.
+#'
+#' @param solver 'svd' regularizes with reg_param; 'eigen' uses the empirical (optionally shrunk) class covariances and ignores reg_param. (default "svd")
+#' @param shrinkage Covariance shrinkage for 'eigen': 'auto' uses the Ledoit-Wolf estimate, a float in [0, 1] sets it directly. (default NULL)
+#' @param priors Class priors (nonnegative); None uses the class frequencies. (default NULL)
+#' @param reg_param Regularization of the class covariances under 'svd'. (default 0.0)
+#' @param store_covariance Store each class covariance in covariance_. (default FALSE)
+#' @param tol A class whose scalings are not all above tol is rejected (its covariance is not full rank). (default 0.0001)
+#' @param covariance_estimator Only None: the covariance is estimated natively from `solver` and `shrinkage`. (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+quadratic_discriminant_analysis <- function(..., solver = "svd", shrinkage = NULL, priors = NULL, reg_param = 0.0, store_covariance = FALSE, tol = 0.0001, covariance_estimator = NULL, device = NULL) {
+  .ml_model("QuadraticDiscriminantAnalysis", c(list(solver = solver, shrinkage = shrinkage, priors = priors, reg_param = reg_param, store_covariance = store_covariance, tol = tol, covariance_estimator = covariance_estimator, device = device), .ml_extra("quadratic_discriminant_analysis", 0L, ...)))
+}
+
+#' Extra-trees classifier with scikit-learn's defaults.
+#'
+#' @param n_estimators Number of trees. (default 100)
+#' @param criterion Split criterion; 'log_loss' is an alias of 'entropy'. (default "gini")
+#' @param max_depth Maximum tree depth; None means unlimited. (default NULL)
+#' @param min_samples_split Minimum rows needed to split a node. (default 2)
+#' @param min_samples_leaf Minimum rows in a leaf. (default 1)
+#' @param min_weight_fraction_leaf Minimum fraction of the total sample weight (of all rows when no sample_weight is given) required in each leaf, in [0.0, 0.5]. (default 0.0)
+#' @param max_features Features drawn per split: a name, a count, a fraction, or None for all features. (default "sqrt")
+#' @param max_leaf_nodes scikit-learn's best-first growth: an int grows each tree to exactly that many leaves; None keeps depth-wise growth. (default NULL)
+#' @param min_impurity_decrease Minimum impurity decrease required to split. (default 0.0)
+#' @param bootstrap Sample rows with replacement for each tree. (default FALSE)
+#' @param oob_score Only False is accepted; out-of-bag scoring is not implemented. (default FALSE)
+#' @param n_jobs Only None is accepted. (default NULL)
+#' @param random_state Seed; None means seed 0. (default NULL)
+#' @param verbose Only 0 is accepted. (default 0)
+#' @param warm_start Only False is accepted; there is no incremental fit. (default FALSE)
+#' @param class_weight Per-class weights, multiplied into sample_weight. (default NULL)
+#' @param ccp_alpha Only 0.0 is accepted; cost-complexity pruning is not implemented. (default 0.0)
+#' @param max_samples Rows drawn per tree when bootstrap=True: None means all rows, an int is a count, a float f means max(int(f * n_samples), 1). (default NULL)
+#' @param monotonic_cst Only None is accepted. (default NULL)
+#' @param device Where the model is fitted and predicts. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param inference_engine How `predict` reduces over trees. (default "auto")
+#' @param numeric_mode Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+extra_trees_classifier <- function(n_estimators = 100, ..., criterion = "gini", max_depth = NULL, min_samples_split = 2, min_samples_leaf = 1, min_weight_fraction_leaf = 0.0, max_features = "sqrt", max_leaf_nodes = NULL, min_impurity_decrease = 0.0, bootstrap = FALSE, oob_score = FALSE, n_jobs = NULL, random_state = NULL, verbose = 0, warm_start = FALSE, class_weight = NULL, ccp_alpha = 0.0, max_samples = NULL, monotonic_cst = NULL, device = NULL, inference_engine = "auto", numeric_mode = NULL) {
+  .ml_model("ExtraTreesClassifier", c(list(n_estimators = n_estimators, criterion = criterion, max_depth = max_depth, min_samples_split = min_samples_split, min_samples_leaf = min_samples_leaf, min_weight_fraction_leaf = min_weight_fraction_leaf, max_features = max_features, max_leaf_nodes = max_leaf_nodes, min_impurity_decrease = min_impurity_decrease, bootstrap = bootstrap, oob_score = oob_score, n_jobs = n_jobs, random_state = random_state, verbose = verbose, warm_start = warm_start, class_weight = class_weight, ccp_alpha = ccp_alpha, max_samples = max_samples, monotonic_cst = monotonic_cst, device = device, inference_engine = inference_engine, numeric_mode = numeric_mode), .ml_extra("extra_trees_classifier", 1L, ...)))
+}
+
+#' Extra-trees regressor with scikit-learn's defaults.
+#'
+#' @param n_estimators Number of trees. (default 100)
+#' @param criterion Split criterion. (default "squared_error")
+#' @param max_depth Maximum tree depth; None means unlimited. (default NULL)
+#' @param min_samples_split Minimum rows needed to split a node. (default 2)
+#' @param min_samples_leaf Minimum rows in a leaf. (default 1)
+#' @param min_weight_fraction_leaf Minimum fraction of the training rows required in each leaf, in [0.0, 0.5]. (default 0.0)
+#' @param max_features Features drawn per split: a name, a count, a fraction, or None for all features. (default 1.0)
+#' @param max_leaf_nodes scikit-learn's best-first growth: an int grows each tree to exactly that many leaves; None keeps depth-wise growth. (default NULL)
+#' @param min_impurity_decrease Minimum impurity decrease required to split. (default 0.0)
+#' @param bootstrap Sample rows with replacement for each tree. (default FALSE)
+#' @param oob_score Only False is accepted; out-of-bag scoring is not implemented. (default FALSE)
+#' @param n_jobs Only None is accepted. (default NULL)
+#' @param random_state Seed; None means seed 0. (default NULL)
+#' @param verbose Only 0 is accepted. (default 0)
+#' @param warm_start Only False is accepted; there is no incremental fit. (default FALSE)
+#' @param ccp_alpha Only 0.0 is accepted; cost-complexity pruning is not implemented. (default 0.0)
+#' @param max_samples Rows drawn per tree when bootstrap=True: None means all rows, an int is a count, a float f means max(int(f * n_samples), 1). (default NULL)
+#' @param monotonic_cst Only None is accepted. (default NULL)
+#' @param device Where the model is fitted and predicts. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param inference_engine How `predict` reduces over trees. (default "auto")
+#' @param numeric_mode Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+extra_trees_regressor <- function(n_estimators = 100, ..., criterion = "squared_error", max_depth = NULL, min_samples_split = 2, min_samples_leaf = 1, min_weight_fraction_leaf = 0.0, max_features = 1.0, max_leaf_nodes = NULL, min_impurity_decrease = 0.0, bootstrap = FALSE, oob_score = FALSE, n_jobs = NULL, random_state = NULL, verbose = 0, warm_start = FALSE, ccp_alpha = 0.0, max_samples = NULL, monotonic_cst = NULL, device = NULL, inference_engine = "auto", numeric_mode = NULL) {
+  .ml_model("ExtraTreesRegressor", c(list(n_estimators = n_estimators, criterion = criterion, max_depth = max_depth, min_samples_split = min_samples_split, min_samples_leaf = min_samples_leaf, min_weight_fraction_leaf = min_weight_fraction_leaf, max_features = max_features, max_leaf_nodes = max_leaf_nodes, min_impurity_decrease = min_impurity_decrease, bootstrap = bootstrap, oob_score = oob_score, n_jobs = n_jobs, random_state = random_state, verbose = verbose, warm_start = warm_start, ccp_alpha = ccp_alpha, max_samples = max_samples, monotonic_cst = monotonic_cst, device = device, inference_engine = inference_engine, numeric_mode = numeric_mode), .ml_extra("extra_trees_regressor", 1L, ...)))
+}
 
 #' Random forest classifier with cuML's defaults.
 #'
@@ -270,6 +1001,170 @@ random_forest_regressor <- function(n_estimators = 100, ..., criterion = "square
   .ml_model("RandomForestRegressor", c(list(n_estimators = n_estimators, criterion = criterion, max_depth = max_depth, min_samples_split = min_samples_split, min_samples_leaf = min_samples_leaf, min_weight_fraction_leaf = min_weight_fraction_leaf, max_features = max_features, max_leaf_nodes = max_leaf_nodes, min_impurity_decrease = min_impurity_decrease, bootstrap = bootstrap, oob_score = oob_score, n_jobs = n_jobs, random_state = random_state, verbose = verbose, warm_start = warm_start, ccp_alpha = ccp_alpha, max_samples = max_samples, monotonic_cst = monotonic_cst, max_leaves = max_leaves, n_bins = n_bins, n_streams = n_streams, max_batch_size = max_batch_size, device = device, inference_engine = inference_engine), .ml_extra("random_forest_regressor", 1L, ...)))
 }
 
+#' Exact Gaussian process regression on the GPU.
+#'
+#' @param kernel A combination of RBF, Matern, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with + and *; None means ConstantKernel(1.0, 'fixed') * RBF(1.0, 'fixed'). (default NULL)
+#' @param alpha Value added to the diagonal of the training kernel matrix (a ridge); NaN, negative and infinite values are refused at fit time. (default 9.5367431640625e-07)
+#' @param optimizer None fits the kernel as passed; 'fmin_l_bfgs_b' maximizes the log marginal likelihood over the kernel's free hyperparameters. (default NULL)
+#' @param n_restarts_optimizer Number of extra optimizer runs from log-uniform random starting points within the bounds. (default 0)
+#' @param normalize_y Center and scale y by its mean and standard deviation before the fit, and scale the predictions back. (default FALSE)
+#' @param copy_X_train Only True is accepted: X is always copied to float32 memory. (default TRUE)
+#' @param n_targets Only None is accepted; multi-target models are not supported. (default NULL)
+#' @param random_state Seed for the optimizer's restart points, an int in [0, 2**64); required when optimizer is set and n_restarts_optimizer > 0. (default NULL)
+#' @param numeric_mode The numeric mode for this estimator; None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+gaussian_process_regressor <- function(kernel = NULL, ..., alpha = 9.5367431640625e-07, optimizer = NULL, n_restarts_optimizer = 0, normalize_y = FALSE, copy_X_train = TRUE, n_targets = NULL, random_state = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("GaussianProcessRegressor", c(list(kernel = kernel, alpha = alpha, optimizer = optimizer, n_restarts_optimizer = n_restarts_optimizer, normalize_y = normalize_y, copy_X_train = copy_X_train, n_targets = n_targets, random_state = random_state, numeric_mode = numeric_mode, device = device), .ml_extra("gaussian_process_regressor", 1L, ...)))
+}
+
+#' Gaussian process classification by the Laplace approximation.
+#'
+#' @param kernel A combination of RBF, Matern, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with + and *; None means ConstantKernel(1.0) * RBF(1.0). (default NULL)
+#' @param optimizer Only None (or 'none') is accepted. (default NULL)
+#' @param n_restarts_optimizer Only 0 is accepted. (default 0)
+#' @param max_iter_predict Maximum number of Newton iterations per binary fit. (default 100)
+#' @param warm_start Only False is accepted. (default FALSE)
+#' @param copy_X_train Only True is accepted: X is always copied to float32 memory. (default TRUE)
+#' @param random_state Accepted for compatibility; nothing in the fit is random. (default NULL)
+#' @param multi_class Only 'one_vs_rest' runs; 'one_vs_one' is refused. (default "one_vs_rest")
+#' @param n_jobs Only None is accepted; the binary fits run on one device. (default NULL)
+#' @param numeric_mode The numeric mode for this estimator; None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+gaussian_process_classifier <- function(kernel = NULL, ..., optimizer = NULL, n_restarts_optimizer = 0, max_iter_predict = 100, warm_start = FALSE, copy_X_train = TRUE, random_state = NULL, multi_class = "one_vs_rest", n_jobs = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("GaussianProcessClassifier", c(list(kernel = kernel, optimizer = optimizer, n_restarts_optimizer = n_restarts_optimizer, max_iter_predict = max_iter_predict, warm_start = warm_start, copy_X_train = copy_X_train, random_state = random_state, multi_class = multi_class, n_jobs = n_jobs, numeric_mode = numeric_mode, device = device), .ml_extra("gaussian_process_classifier", 1L, ...)))
+}
+
+#' Hierarchical clustering by merging the closest pairs of clusters.
+#'
+#' @param n_clusters Number of clusters, between 1 and the number of samples; None with `distance_threshold`. (default 2)
+#' @param metric One of 'euclidean', 'l2', 'l1', 'manhattan', 'cityblock', 'cosine' or 'precomputed'. (default "euclidean")
+#' @param connectivity 'pairwise' and None both mean no constraint; a connectivity matrix constrains the merges. (default NULL)
+#' @param linkage Merge criterion. (default "single")
+#' @param c Kept for cuML compatibility, where it tunes the 'knn' graph; any value but 15 is refused. (default 15)
+#' @param memory Must be None. (default NULL)
+#' @param compute_full_tree With a connectivity matrix, whether to build the full tree or stop at n_clusters. (default "auto")
+#' @param distance_threshold Merge distance at or above which clusters are no longer merged. (default NULL)
+#' @param compute_distances Store the merge distances in `distances_` even without `distance_threshold`. (default FALSE)
+#' @param prediction_data Keep a copy of the training rows so that `predict` and `save` work. (default FALSE)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+agglomerative_clustering <- function(n_clusters = 2, ..., metric = "euclidean", connectivity = NULL, linkage = "single", c = 15, memory = NULL, compute_full_tree = "auto", distance_threshold = NULL, compute_distances = FALSE, prediction_data = FALSE) {
+  .ml_model("AgglomerativeClustering", c(list(n_clusters = n_clusters, metric = metric, connectivity = connectivity, linkage = linkage, c = c, memory = memory, compute_full_tree = compute_full_tree, distance_threshold = distance_threshold, compute_distances = compute_distances, prediction_data = prediction_data), .ml_extra("agglomerative_clustering", 1L, ...)))
+}
+
+#' Isolation Forest anomaly detector with scikit-learn's interface.
+#'
+#' @param n_estimators Number of trees; at least 1. (default 100)
+#' @param max_samples Rows per tree: 'auto' means min(256, n_samples), a positive int is clipped to n_samples, a float in (0, 1] is a fraction of n_samples. (default "auto")
+#' @param max_depth Maximum tree depth; None means ceil(log2(max_samples_)). (default NULL)
+#' @param max_features Features per tree: an int in [1, n_features] or a float in (0, 1]. (default 1.0)
+#' @param bootstrap Draw each tree's subsample with replacement. (default FALSE)
+#' @param contamination Expected fraction of anomalies: 'auto' sets offset_ to -0.5; a float in (0, 0.5] sets it from the training scores. (default "auto")
+#' @param random_state Seed in [0, 2**32 - 1]; None means 0. (default NULL)
+#' @param warm_start Only False is accepted. (default FALSE)
+#' @param n_jobs Only None is accepted. (default NULL)
+#' @param verbose Only False is accepted. (default FALSE)
+#' @param output_type Only None is accepted. (default NULL)
+#' @param numeric_mode Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and scores. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+isolation_forest <- function(..., n_estimators = 100, max_samples = "auto", max_depth = NULL, max_features = 1.0, bootstrap = FALSE, contamination = "auto", random_state = NULL, warm_start = FALSE, n_jobs = NULL, verbose = FALSE, output_type = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("IsolationForest", c(list(n_estimators = n_estimators, max_samples = max_samples, max_depth = max_depth, max_features = max_features, bootstrap = bootstrap, contamination = contamination, random_state = random_state, warm_start = warm_start, n_jobs = n_jobs, verbose = verbose, output_type = output_type, numeric_mode = numeric_mode, device = device), .ml_extra("isolation_forest", 0L, ...)))
+}
+
+#' Approximate a kernel map with the Nystroem method.
+#'
+#' @param kernel One of 'linear', 'poly', 'rbf', 'sigmoid', 'laplacian', 'cosine', 'chi2' or 'additive_chi2'. (default "rbf")
+#' @param gamma Kernel coefficient; None means 1 / n_features (1.0 for 'chi2'). (default NULL)
+#' @param degree Degree of the 'poly' kernel. (default 3)
+#' @param coef0 Independent term of the 'poly' and 'sigmoid' kernels. (default 1.0)
+#' @param n_components Number of basis rows; a value above n_samples warns and uses n_samples. (default 100)
+#' @param random_state Seed of the basis selection. (default 0)
+#' @param n_jobs Accepted for scikit-learn compatibility; ignored. (default NULL)
+#' @param numeric_mode Numeric mode for this estimator; None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+nystroem <- function(kernel = "rbf", gamma = NULL, degree = 3, coef0 = 1.0, n_components = 100, random_state = 0, ..., n_jobs = NULL, numeric_mode = NULL) {
+  .ml_model("Nystroem", c(list(kernel = kernel, gamma = gamma, degree = degree, coef0 = coef0, n_components = n_components, random_state = random_state, n_jobs = n_jobs, numeric_mode = numeric_mode), .ml_extra("nystroem", 6L, ...)))
+}
+
+#' Approximate the RBF kernel with random Fourier features.
+#'
+#' @param gamma RBF kernel coefficient, positive; 'scale' is 1 / (n_features * X.var()) (1.0 when the variance is zero). (default 1.0)
+#' @param n_components Number of random features; must be positive. (default 100)
+#' @param random_state Seed of the random draws. (default 0)
+#' @param numeric_mode Numeric mode for this estimator; None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+rbf_sampler <- function(gamma = 1.0, n_components = 100, random_state = 0, ..., numeric_mode = NULL) {
+  .ml_model("RBFSampler", c(list(gamma = gamma, n_components = n_components, random_state = random_state, numeric_mode = numeric_mode), .ml_extra("rbf_sampler", 3L, ...)))
+}
+
+#' Kernel ridge regression.
+#'
+#' @param alpha Regularization strength, added to the kernel matrix diagonal; must be >= 0. (default 1.0)
+#' @param kernel One of 'linear', 'poly', 'rbf', 'sigmoid', 'laplacian', 'cosine', 'chi2', 'additive_chi2' or 'precomputed'. (default "linear")
+#' @param gamma Kernel coefficient for 'poly', 'rbf', 'sigmoid', 'laplacian' and the chi2 kernels; None means 1 / n_features (1.0 for 'chi2'). (default NULL)
+#' @param degree Degree of the 'poly' kernel. (default 3)
+#' @param coef0 Independent term of the 'poly' and 'sigmoid' kernels. (default 1.0)
+#' @param numeric_mode Numeric mode for this estimator; None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+kernel_ridge <- function(alpha = 1.0, kernel = "linear", gamma = NULL, degree = 3, coef0 = 1.0, ..., numeric_mode = NULL) {
+  .ml_model("KernelRidge", c(list(alpha = alpha, kernel = kernel, gamma = gamma, degree = degree, coef0 = coef0, numeric_mode = numeric_mode), .ml_extra("kernel_ridge", 5L, ...)))
+}
+
+#' C-support vector classification.
+#'
+#' @param C Regularization: the penalty of a misclassified row, positive and finite. (default 1.0)
+#' @param kernel The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows. (default "rbf")
+#' @param degree Degree of the 'poly' kernel, an integer in [0, 32]; with another kernel only the default 3 is accepted. (default 3)
+#' @param gamma Kernel coefficient: 'auto' is 1 / n_features, 'scale' is 1 / (n_features * X.var()), or a non-negative float. (default "auto")
+#' @param coef0 Independent term of the 'poly' and 'sigmoid' kernels; with another kernel only the default 0.0 is accepted. (default 0.0)
+#' @param tol Tolerance of the stopping criterion, positive and finite. (default 0.001)
+#' @param cache_size The prediction buffer in MiB; it does not affect training. (default 1024.0)
+#' @param max_iter A positive cap on the solver's iterations, or -1 for no limit. (default -1)
+#' @param nochange_steps Stop when the objective has not changed for this many steps. (default 1000)
+#' @param verbose Only False is accepted. (default FALSE)
+#' @param output_type Only None is accepted: results are mojolearn Arrays. (default NULL)
+#' @param random_state Seed of probability's fold shuffle, an int in [0, 2**64); read only with probability=True. (default NULL)
+#' @param class_weight Per-class multipliers of C: a dict of label to weight, 'balanced', or None. (default NULL)
+#' @param decision_function_shape 'ovr' (one column per class) or 'ovo' (one column per class pair) for decision_function. (default "ovr")
+#' @param probability Fit Platt's sigmoid per class pair so that predict_proba is available. (default FALSE)
+#' @param break_ties With 'ovr', predict by the argmax of the decision function instead of the vote. (default FALSE)
+#' @param numeric_mode The numeric mode for this estimator; None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+svc <- function(..., C = 1.0, kernel = "rbf", degree = 3, gamma = "auto", coef0 = 0.0, tol = 0.001, cache_size = 1024.0, max_iter = -1, nochange_steps = 1000, verbose = FALSE, output_type = NULL, random_state = NULL, class_weight = NULL, decision_function_shape = "ovr", probability = FALSE, break_ties = FALSE, numeric_mode = NULL) {
+  .ml_model("SVC", c(list(C = C, kernel = kernel, degree = degree, gamma = gamma, coef0 = coef0, tol = tol, cache_size = cache_size, max_iter = max_iter, nochange_steps = nochange_steps, verbose = verbose, output_type = output_type, random_state = random_state, class_weight = class_weight, decision_function_shape = decision_function_shape, probability = probability, break_ties = break_ties, numeric_mode = numeric_mode), .ml_extra("svc", 0L, ...)))
+}
+
+#' Epsilon-support vector regression.
+#'
+#' @param kernel The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows. (default "rbf")
+#' @param degree Degree of the 'poly' kernel, an integer in [0, 32]; with another kernel only the default 3 is accepted. (default 3)
+#' @param gamma Kernel coefficient: 'auto' is 1 / n_features, 'scale' is 1 / (n_features * X.var()), or a non-negative float. (default "auto")
+#' @param coef0 Independent term of the 'poly' and 'sigmoid' kernels; with another kernel only the default 0.0 is accepted. (default 0.0)
+#' @param tol Tolerance of the stopping criterion, positive and finite. (default 0.001)
+#' @param C Regularization: the penalty of a row outside the epsilon tube, positive and finite. (default 1.0)
+#' @param epsilon Half-width of the tube within which a prediction costs nothing. (default 0.1)
+#' @param cache_size The prediction buffer in MiB; it does not affect training. (default 1024.0)
+#' @param verbose Only False is accepted. (default FALSE)
+#' @param max_iter A positive cap on the solver's iterations, or -1 for no limit. (default -1)
+#' @param nochange_steps Stop when the objective has not changed for this many steps. (default 1000)
+#' @param output_type Only None is accepted: results are mojolearn Arrays. (default NULL)
+#' @param numeric_mode The numeric mode for this estimator; None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+svr <- function(..., kernel = "rbf", degree = 3, gamma = "auto", coef0 = 0.0, tol = 0.001, C = 1.0, epsilon = 0.1, cache_size = 1024.0, verbose = FALSE, max_iter = -1, nochange_steps = 1000, output_type = NULL, numeric_mode = NULL) {
+  .ml_model("SVR", c(list(kernel = kernel, degree = degree, gamma = gamma, coef0 = coef0, tol = tol, C = C, epsilon = epsilon, cache_size = cache_size, verbose = verbose, max_iter = max_iter, nochange_steps = nochange_steps, output_type = output_type, numeric_mode = numeric_mode), .ml_extra("svr", 0L, ...)))
+}
+
 #' K-means clustering.
 #'
 #' @param n_clusters Number of clusters. (default 8)
@@ -316,6 +1211,610 @@ ridge <- function(alpha = 1.0, ..., solver = "auto", fit_intercept = TRUE, norma
   .ml_model("Ridge", c(list(alpha = alpha, solver = solver, fit_intercept = fit_intercept, normalize = normalize, numeric_mode = numeric_mode, device = device), .ml_extra("ridge", 1L, ...)))
 }
 
+#' Linear support vector classification.
+#'
+#' @param penalty The regularization term; 'l1' uses OWL-QN and gives exact zeros. (default "l2")
+#' @param loss The data-fit loss. (default "squared_hinge")
+#' @param C Inverse regularization strength, > 0. (default 1.0)
+#' @param fit_intercept Whether to fit an (unpenalized) intercept. (default TRUE)
+#' @param penalized_intercept Only False is supported; True raises `NotImplementedError`. (default FALSE)
+#' @param class_weight Weights per class: row i of class c has its loss multiplied by class_weight[c]; 'balanced' uses n_samples / (n_classes * count(c)). (default NULL)
+#' @param tol Gradient tolerance, > 0. (default 0.0001)
+#' @param max_iter Maximum number of solver iterations per machine. (default 1000)
+#' @param linesearch_max_iter Maximum number of line-search steps per iteration. (default 100)
+#' @param lbfgs_memory Number of past updates kept by L-BFGS. (default 5)
+#' @param multi_class One-vs-rest, the only supported value. (default "ovr")
+#' @param verbose Accepted for scikit-learn compatibility; ignored. (default 0)
+#' @param numeric_mode The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+linear_svc <- function(penalty = "l2", loss = "squared_hinge", ..., C = 1.0, fit_intercept = TRUE, penalized_intercept = FALSE, class_weight = NULL, tol = 0.0001, max_iter = 1000, linesearch_max_iter = 100, lbfgs_memory = 5, multi_class = "ovr", verbose = 0, numeric_mode = NULL) {
+  .ml_model("LinearSVC", c(list(penalty = penalty, loss = loss, C = C, fit_intercept = fit_intercept, penalized_intercept = penalized_intercept, class_weight = class_weight, tol = tol, max_iter = max_iter, linesearch_max_iter = linesearch_max_iter, lbfgs_memory = lbfgs_memory, multi_class = multi_class, verbose = verbose, numeric_mode = numeric_mode), .ml_extra("linear_svc", 2L, ...)))
+}
+
+#' Linear support vector regression.
+#'
+#' @param epsilon Width of the insensitive zone, finite and >= 0. (default 0.0)
+#' @param penalty The regularization term. (default "l1")
+#' @param loss The data-fit loss. (default "epsilon_insensitive")
+#' @param C Inverse regularization strength, > 0. (default 1.0)
+#' @param fit_intercept Whether to fit an (unpenalized) intercept. (default TRUE)
+#' @param penalized_intercept Only False is supported; True raises `NotImplementedError`. (default FALSE)
+#' @param tol Gradient tolerance, > 0. (default 0.0001)
+#' @param max_iter Maximum number of solver iterations. (default 1000)
+#' @param linesearch_max_iter Maximum number of line-search steps per iteration. (default 100)
+#' @param lbfgs_memory Number of past updates kept by L-BFGS. (default 5)
+#' @param verbose Accepted for scikit-learn compatibility; ignored. (default 0)
+#' @param numeric_mode The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+linear_svr <- function(..., epsilon = 0.0, penalty = "l1", loss = "epsilon_insensitive", C = 1.0, fit_intercept = TRUE, penalized_intercept = FALSE, tol = 0.0001, max_iter = 1000, linesearch_max_iter = 100, lbfgs_memory = 5, verbose = 0, numeric_mode = NULL) {
+  .ml_model("LinearSVR", c(list(epsilon = epsilon, penalty = penalty, loss = loss, C = C, fit_intercept = fit_intercept, penalized_intercept = penalized_intercept, tol = tol, max_iter = max_iter, linesearch_max_iter = linesearch_max_iter, lbfgs_memory = lbfgs_memory, verbose = verbose, numeric_mode = numeric_mode), .ml_extra("linear_svr", 0L, ...)))
+}
+
+#' Logistic regression classifier, solved by a quasi-Newton method.
+#'
+#' @param penalty The regularization term; 'l1' and 'elasticnet' use OWL-QN and are available for two classes only. (default "l2")
+#' @param tol Convergence tolerance. (default 0.0001)
+#' @param C Inverse regularization strength, > 0; otherwise `ValueError`. (default 1.0)
+#' @param fit_intercept Whether to fit an (unpenalized) intercept. (default TRUE)
+#' @param class_weight Weights per class: row i of class c has its loss multiplied by class_weight[c]; 'balanced' uses n_samples / (n_classes * count(c)). (default NULL)
+#' @param max_iter Maximum number of L-BFGS iterations. (default 1000)
+#' @param linesearch_max_iter Maximum number of line-search steps per iteration. (default 50)
+#' @param l1_ratio The l1 share of the elastic-net penalty, in [0, 1]; required with penalty='elasticnet' and ignored otherwise. (default NULL)
+#' @param solver Only 'qn' is supported; any other value raises `ValueError`. (default "qn")
+#' @param numeric_mode The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+logistic_regression <- function(penalty = "l2", ..., tol = 0.0001, C = 1.0, fit_intercept = TRUE, class_weight = NULL, max_iter = 1000, linesearch_max_iter = 50, l1_ratio = NULL, solver = "qn", numeric_mode = NULL, device = NULL) {
+  .ml_model("LogisticRegression", c(list(penalty = penalty, tol = tol, C = C, fit_intercept = fit_intercept, class_weight = class_weight, max_iter = max_iter, linesearch_max_iter = linesearch_max_iter, l1_ratio = l1_ratio, solver = solver, numeric_mode = numeric_mode, device = device), .ml_extra("logistic_regression", 1L, ...)))
+}
+
+#' Linear regression on the squared or absolute loss, solved by a quasi-Newton method.
+#'
+#' @param loss The data-fit loss; any other value raises `ValueError`. (default "squared_error")
+#' @param fit_intercept Whether to fit an (unpenalized) intercept. (default TRUE)
+#' @param l1_strength Strength of the l1 penalty, non-negative. (default 0.0)
+#' @param l2_strength Strength of the l2 penalty, non-negative. (default 0.0)
+#' @param max_iter Maximum number of solver iterations, a positive integer. (default 1000)
+#' @param tol Gradient tolerance, > 0. (default 0.0001)
+#' @param delta Tolerance on the change of the objective, non-negative; None means tol * 0.01. (default NULL)
+#' @param linesearch_max_iter Maximum number of line-search steps per iteration, a positive integer. (default 50)
+#' @param lbfgs_memory Number of past updates kept by L-BFGS, a positive integer. (default 5)
+#' @param warm_start Only False is supported (the solver always starts from zero); True raises `NotImplementedError`. (default FALSE)
+#' @param penalty_normalized Whether to divide both penalty strengths by the number of samples. (default TRUE)
+#' @param numeric_mode The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+qn_regressor <- function(..., loss = "squared_error", fit_intercept = TRUE, l1_strength = 0.0, l2_strength = 0.0, max_iter = 1000, tol = 0.0001, delta = NULL, linesearch_max_iter = 50, lbfgs_memory = 5, warm_start = FALSE, penalty_normalized = TRUE, numeric_mode = NULL, device = NULL) {
+  .ml_model("QNRegressor", c(list(loss = loss, fit_intercept = fit_intercept, l1_strength = l1_strength, l2_strength = l2_strength, max_iter = max_iter, tol = tol, delta = delta, linesearch_max_iter = linesearch_max_iter, lbfgs_memory = lbfgs_memory, warm_start = warm_start, penalty_normalized = penalty_normalized, numeric_mode = numeric_mode, device = device), .ml_extra("qn_regressor", 0L, ...)))
+}
+
+#' Uniform Manifold Approximation and Projection (UMAP) embedding.
+#'
+#' @param n_neighbors Size of the local neighborhood. (default 15)
+#' @param n_components Embedding dimension. (default 2)
+#' @param min_dist Minimum distance between embedded points. (default 0.1)
+#' @param spread Scale of the embedded points. (default 1.0)
+#' @param n_epochs Optimization epochs; None picks 500 for small and 200 for large data. (default NULL)
+#' @param random_state Seed of the layout. (default 0)
+#' @param set_op_mix_ratio Mix of fuzzy union (1) and intersection (0). (default 1.0)
+#' @param local_connectivity Number of nearest neighbors assumed connected. (default 1.0)
+#' @param metric Distance metric of the neighbor graph. (default "euclidean")
+#' @param init Start of the layout: 'spectral', 'multi_component', 'random', 'pca' or an array. (default "spectral")
+#' @param learning_rate Initial learning rate of the layout. (default 1.0)
+#' @param repulsion_strength Weight of the negative samples. (default 1.0)
+#' @param negative_sample_rate Negative samples per positive sample. (default 5)
+#' @param a Curve parameter a; None fits it from min_dist and spread. (default NULL)
+#' @param b Curve parameter b; None fits it from min_dist and spread. (default NULL)
+#' @param metric_kwds Metric arguments; only {'p': value} with metric='minkowski'. (default NULL)
+#' @param target_n_neighbors Neighbors of the target graph; -1 uses `n_neighbors`. (default -1)
+#' @param target_metric Metric of a supervised target: 'categorical', 'l2' or 'euclidean'. (default "categorical")
+#' @param target_weight Weight of the target in the graph, in [0, 1]. (default 0.5)
+#' @param densmap densMAP is not implemented; only False is accepted. (default FALSE)
+#' @param output_metric Metric of the embedding space; only 'euclidean' (or 'l2'). (default "euclidean")
+#' @param neighbors 'exact' neighbor search, or 'ivf' (approximate, euclidean only). (default "exact")
+#' @param numeric_mode Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+umap <- function(n_neighbors = 15, n_components = 2, ..., min_dist = 0.1, spread = 1.0, n_epochs = NULL, random_state = 0, set_op_mix_ratio = 1.0, local_connectivity = 1.0, metric = "euclidean", init = "spectral", learning_rate = 1.0, repulsion_strength = 1.0, negative_sample_rate = 5, a = NULL, b = NULL, metric_kwds = NULL, target_n_neighbors = -1, target_metric = "categorical", target_weight = 0.5, densmap = FALSE, output_metric = "euclidean", neighbors = "exact", numeric_mode = NULL, device = NULL) {
+  .ml_model("UMAP", c(list(n_neighbors = n_neighbors, n_components = n_components, min_dist = min_dist, spread = spread, n_epochs = n_epochs, random_state = random_state, set_op_mix_ratio = set_op_mix_ratio, local_connectivity = local_connectivity, metric = metric, init = init, learning_rate = learning_rate, repulsion_strength = repulsion_strength, negative_sample_rate = negative_sample_rate, a = a, b = b, metric_kwds = metric_kwds, target_n_neighbors = target_n_neighbors, target_metric = target_metric, target_weight = target_weight, densmap = densmap, output_metric = output_metric, neighbors = neighbors, numeric_mode = numeric_mode, device = device), .ml_extra("umap", 2L, ...)))
+}
+
+#' Gaussian mixture model fitted by expectation-maximization.
+#'
+#' @param n_components Number of mixture components. (default 1)
+#' @param covariance_type Form of each component's covariance. (default "full")
+#' @param tol Convergence threshold on the change in the lower bound. (default 0.001)
+#' @param reg_covar Added to the diagonal of each covariance. (default 1e-06)
+#' @param max_iter Maximum number of EM iterations. (default 100)
+#' @param init_params How the responsibilities are initialized. (default "kmeans")
+#' @param random_state Seed for initialization and for `sample`. (default 0)
+#' @param n_init Number of initializations; the best one is kept. (default 1)
+#' @param warm_start Start from the previous fit's solution when the shape and covariance type match. (default FALSE)
+#' @param means_init Initial means. (default NULL)
+#' @param weights_init Initial weights. (default NULL)
+#' @param precisions_init Initial precisions, shaped by `covariance_type`. (default NULL)
+#' @param numeric_mode Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+gaussian_mixture <- function(n_components = 1, covariance_type = "full", tol = 0.001, reg_covar = 1e-06, max_iter = 100, init_params = "kmeans", random_state = 0, n_init = 1, warm_start = FALSE, means_init = NULL, weights_init = NULL, precisions_init = NULL, ..., numeric_mode = NULL, device = NULL) {
+  .ml_model("GaussianMixture", c(list(n_components = n_components, covariance_type = covariance_type, tol = tol, reg_covar = reg_covar, max_iter = max_iter, init_params = init_params, random_state = random_state, n_init = n_init, warm_start = warm_start, means_init = means_init, weights_init = weights_init, precisions_init = precisions_init, numeric_mode = numeric_mode, device = device), .ml_extra("gaussian_mixture", 12L, ...)))
+}
+
+#' Multi-layer perceptron regressor, as scikit-learn's `MLPRegressor`.
+#'
+#' @param hidden_layer_sizes Width of each hidden layer; every width must be > 0. (default c(100.0))
+#' @param activation Hidden-layer activation. (default "relu")
+#' @param solver Optimizer. 'lbfgs' raises `NotImplementedError`. (default "adam")
+#' @param alpha L2 penalty strength (>= 0). (default 0.0001)
+#' @param batch_size Minibatch size; 'auto' is ``min(200, n_samples)``. (default "auto")
+#' @param learning_rate Learning-rate schedule of the 'sgd' solver, as scikit-learn. (default "constant")
+#' @param learning_rate_init Initial learning rate (> 0). (default 0.001)
+#' @param power_t Exponent of the 'invscaling' schedule. (default 0.5)
+#' @param max_iter Maximum number of epochs (>= 1). (default 200)
+#' @param shuffle Shuffle the rows every epoch. (default TRUE)
+#' @param random_state Seed of the weight initialization and the shuffle. (default NULL)
+#' @param tol Tolerance of the stopping rule. (default 0.0001)
+#' @param verbose Must be False; True raises `NotImplementedError`. (default FALSE)
+#' @param warm_start Must be False; True raises `NotImplementedError`. (default FALSE)
+#' @param momentum Momentum of the 'sgd' solver. (default 0.9)
+#' @param nesterovs_momentum Use Nesterov momentum with the 'sgd' solver. (default TRUE)
+#' @param early_stopping Must be False; True raises `NotImplementedError`. (default FALSE)
+#' @param validation_fraction Accepted for compatibility; unused because early stopping is not supported. (default 0.1)
+#' @param beta_1 Adam's first-moment decay. (default 0.9)
+#' @param beta_2 Adam's second-moment decay. (default 0.999)
+#' @param epsilon Adam's denominator term. (default 1e-08)
+#' @param n_iter_no_change Epochs without `tol` improvement before stopping. (default 10)
+#' @param max_fun Accepted for compatibility (lbfgs only); unused. (default 15000)
+#' @param numeric_mode Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+mlp_regressor <- function(hidden_layer_sizes = c(100.0), activation = "relu", ..., solver = "adam", alpha = 0.0001, batch_size = "auto", learning_rate = "constant", learning_rate_init = 0.001, power_t = 0.5, max_iter = 200, shuffle = TRUE, random_state = NULL, tol = 0.0001, verbose = FALSE, warm_start = FALSE, momentum = 0.9, nesterovs_momentum = TRUE, early_stopping = FALSE, validation_fraction = 0.1, beta_1 = 0.9, beta_2 = 0.999, epsilon = 1e-08, n_iter_no_change = 10, max_fun = 15000, numeric_mode = NULL, device = NULL) {
+  .ml_model("MLPRegressor", c(list(hidden_layer_sizes = hidden_layer_sizes, activation = activation, solver = solver, alpha = alpha, batch_size = batch_size, learning_rate = learning_rate, learning_rate_init = learning_rate_init, power_t = power_t, max_iter = max_iter, shuffle = shuffle, random_state = random_state, tol = tol, verbose = verbose, warm_start = warm_start, momentum = momentum, nesterovs_momentum = nesterovs_momentum, early_stopping = early_stopping, validation_fraction = validation_fraction, beta_1 = beta_1, beta_2 = beta_2, epsilon = epsilon, n_iter_no_change = n_iter_no_change, max_fun = max_fun, numeric_mode = numeric_mode, device = device), .ml_extra("mlp_regressor", 2L, ...)))
+}
+
+#' Multi-layer perceptron classifier, as scikit-learn's `MLPClassifier`.
+#'
+#' @param hidden_layer_sizes Width of each hidden layer; every width must be > 0. (default c(100.0))
+#' @param activation Hidden-layer activation. (default "relu")
+#' @param solver Optimizer. 'lbfgs' raises `NotImplementedError`. (default "adam")
+#' @param alpha L2 penalty strength (>= 0). (default 0.0001)
+#' @param batch_size Minibatch size; 'auto' is ``min(200, n_samples)``. (default "auto")
+#' @param learning_rate Learning-rate schedule of the 'sgd' solver, as scikit-learn. (default "constant")
+#' @param learning_rate_init Initial learning rate (> 0). (default 0.001)
+#' @param power_t Exponent of the 'invscaling' schedule. (default 0.5)
+#' @param max_iter Maximum number of epochs (>= 1). (default 200)
+#' @param shuffle Shuffle the rows every epoch. (default TRUE)
+#' @param random_state Seed of the weight initialization and the shuffle. (default NULL)
+#' @param tol Tolerance of the stopping rule. (default 0.0001)
+#' @param verbose Must be False; True raises `NotImplementedError`. (default FALSE)
+#' @param warm_start Must be False; True raises `NotImplementedError`. (default FALSE)
+#' @param momentum Momentum of the 'sgd' solver. (default 0.9)
+#' @param nesterovs_momentum Use Nesterov momentum with the 'sgd' solver. (default TRUE)
+#' @param early_stopping Must be False; True raises `NotImplementedError`. (default FALSE)
+#' @param validation_fraction Accepted for compatibility; unused because early stopping is not supported. (default 0.1)
+#' @param beta_1 Adam's first-moment decay. (default 0.9)
+#' @param beta_2 Adam's second-moment decay. (default 0.999)
+#' @param epsilon Adam's denominator term. (default 1e-08)
+#' @param n_iter_no_change Epochs without `tol` improvement before stopping. (default 10)
+#' @param max_fun Accepted for compatibility (lbfgs only); unused. (default 15000)
+#' @param numeric_mode Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+mlp_classifier <- function(hidden_layer_sizes = c(100.0), activation = "relu", ..., solver = "adam", alpha = 0.0001, batch_size = "auto", learning_rate = "constant", learning_rate_init = 0.001, power_t = 0.5, max_iter = 200, shuffle = TRUE, random_state = NULL, tol = 0.0001, verbose = FALSE, warm_start = FALSE, momentum = 0.9, nesterovs_momentum = TRUE, early_stopping = FALSE, validation_fraction = 0.1, beta_1 = 0.9, beta_2 = 0.999, epsilon = 1e-08, n_iter_no_change = 10, max_fun = 15000, numeric_mode = NULL, device = NULL) {
+  .ml_model("MLPClassifier", c(list(hidden_layer_sizes = hidden_layer_sizes, activation = activation, solver = solver, alpha = alpha, batch_size = batch_size, learning_rate = learning_rate, learning_rate_init = learning_rate_init, power_t = power_t, max_iter = max_iter, shuffle = shuffle, random_state = random_state, tol = tol, verbose = verbose, warm_start = warm_start, momentum = momentum, nesterovs_momentum = nesterovs_momentum, early_stopping = early_stopping, validation_fraction = validation_fraction, beta_1 = beta_1, beta_2 = beta_2, epsilon = epsilon, n_iter_no_change = n_iter_no_change, max_fun = max_fun, numeric_mode = numeric_mode, device = device), .ml_extra("mlp_classifier", 2L, ...)))
+}
+
+#' Gaussian naive Bayes classifier.
+#'
+#' @param priors Class prior probabilities; nonnegative and summing to one. None uses the class frequencies in the training data. (default NULL)
+#' @param var_smoothing Fraction of the largest feature variance added to every variance. (default 1e-09)
+#' @param numeric_mode Numeric mode; None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+gaussian_nb <- function(..., priors = NULL, var_smoothing = 1e-09, numeric_mode = NULL, device = NULL) {
+  .ml_model("GaussianNB", c(list(priors = priors, var_smoothing = var_smoothing, numeric_mode = numeric_mode, device = device), .ml_extra("gaussian_nb", 0L, ...)))
+}
+
+#' Naive Bayes classifier for multinomial (count) features.
+#'
+#' @param alpha Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused. (default 1.0)
+#' @param force_alpha When False, an alpha below 1e-10 is replaced by 1e-10; when True, alpha is used as given. (default TRUE)
+#' @param fit_prior Learn class priors from the data; when False, use a uniform prior. (default TRUE)
+#' @param class_prior Given class priors (nonnegative); overrides fit_prior. (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+multinomial_nb <- function(..., alpha = 1.0, force_alpha = TRUE, fit_prior = TRUE, class_prior = NULL, device = NULL) {
+  .ml_model("MultinomialNB", c(list(alpha = alpha, force_alpha = force_alpha, fit_prior = fit_prior, class_prior = class_prior, device = device), .ml_extra("multinomial_nb", 0L, ...)))
+}
+
+#' Naive Bayes classifier for binary features.
+#'
+#' @param alpha Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused. (default 1.0)
+#' @param force_alpha When False, an alpha below 1e-10 is replaced by 1e-10; when True, alpha is used as given. (default TRUE)
+#' @param binarize Threshold for binarizing X; None means X is already binary. (default 0.0)
+#' @param fit_prior Learn class priors from the data; when False, use a uniform prior. (default TRUE)
+#' @param class_prior Given class priors (nonnegative); overrides fit_prior. (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+bernoulli_nb <- function(..., alpha = 1.0, force_alpha = TRUE, binarize = 0.0, fit_prior = TRUE, class_prior = NULL, device = NULL) {
+  .ml_model("BernoulliNB", c(list(alpha = alpha, force_alpha = force_alpha, binarize = binarize, fit_prior = fit_prior, class_prior = class_prior, device = device), .ml_extra("bernoulli_nb", 0L, ...)))
+}
+
+#' Complement naive Bayes classifier, suited to imbalanced text data.
+#'
+#' @param alpha Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused. (default 1.0)
+#' @param force_alpha When False, an alpha below 1e-10 is replaced by 1e-10; when True, alpha is used as given. (default TRUE)
+#' @param fit_prior Learn class priors from the data; when False, use a uniform prior. (default TRUE)
+#' @param class_prior Given class priors (nonnegative); overrides fit_prior. (default NULL)
+#' @param norm Normalize the weights of each class. (default FALSE)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+complement_nb <- function(..., alpha = 1.0, force_alpha = TRUE, fit_prior = TRUE, class_prior = NULL, norm = FALSE, device = NULL) {
+  .ml_model("ComplementNB", c(list(alpha = alpha, force_alpha = force_alpha, fit_prior = fit_prior, class_prior = class_prior, norm = norm, device = device), .ml_extra("complement_nb", 0L, ...)))
+}
+
+#' Naive Bayes classifier for categorical features.
+#'
+#' @param alpha Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused. (default 1.0)
+#' @param force_alpha When False, an alpha below 1e-10 is replaced by 1e-10; when True, alpha is used as given. (default TRUE)
+#' @param fit_prior Learn class priors from the data; when False, use a uniform prior. (default TRUE)
+#' @param class_prior Given class priors (nonnegative); overrides fit_prior. (default NULL)
+#' @param min_categories Minimum number of categories per feature; the count of categories is the larger of this and the largest index seen plus one. (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+categorical_nb <- function(..., alpha = 1.0, force_alpha = TRUE, fit_prior = TRUE, class_prior = NULL, min_categories = NULL, device = NULL) {
+  .ml_model("CategoricalNB", c(list(alpha = alpha, force_alpha = force_alpha, fit_prior = fit_prior, class_prior = class_prior, min_categories = min_categories, device = device), .ml_extra("categorical_nb", 0L, ...)))
+}
+
+#' Exact k-nearest-neighbor search.
+#'
+#' @param n_neighbors Number of neighbors returned by `kneighbors`. (default 5)
+#' @param query_tile Queries processed per pass; it changes memory use only, never the answer (0 lets the library choose). (default 0)
+#' @param radius Default radius of `radius_neighbors` and `radius_neighbors_graph`. (default 1.0)
+#' @param metric Distance, by name. (default "euclidean")
+#' @param algorithm 'brute' and 'auto' (which means 'brute') compare every pair; 'rbc' searches an exact random ball cover. (default "brute")
+#' @param p Minkowski exponent, read only by metric='minkowski' (or 'lp'). (default 2)
+#' @param leaf_size Accepted for scikit-learn compatibility; ignored. (default 30)
+#' @param n_jobs Accepted for scikit-learn compatibility; ignored. (default NULL)
+#' @param device Where the model is fitted and searched: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+nearest_neighbors <- function(n_neighbors = 5, query_tile = 0, ..., radius = 1.0, metric = "euclidean", algorithm = "brute", p = 2, leaf_size = 30, n_jobs = NULL, device = NULL) {
+  .ml_model("NearestNeighbors", c(list(n_neighbors = n_neighbors, query_tile = query_tile, radius = radius, metric = metric, algorithm = algorithm, p = p, leaf_size = leaf_size, n_jobs = n_jobs, device = device), .ml_extra("nearest_neighbors", 2L, ...)))
+}
+
+#' Classifier that votes among the k nearest training points.
+#'
+#' @param n_neighbors Number of neighbors that vote. (default 5)
+#' @param query_tile Queries processed per pass; it changes memory use only, never the answer (0 lets the library choose). (default 0)
+#' @param weights 'uniform' (or None) gives every neighbor one vote; 'distance' weighs a neighbor by the inverse of its distance. (default "uniform")
+#' @param metric Distance, by name, as `NearestNeighbors` takes it. (default "euclidean")
+#' @param algorithm 'brute' and 'auto' (which means 'brute') compare every pair. (default "brute")
+#' @param p Minkowski exponent, read only by metric='minkowski' (or 'lp'). (default 2)
+#' @param leaf_size Accepted for scikit-learn compatibility; ignored. (default 30)
+#' @param n_jobs Accepted for scikit-learn compatibility; ignored. (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+k_neighbors_classifier <- function(n_neighbors = 5, query_tile = 0, ..., weights = "uniform", metric = "euclidean", algorithm = "brute", p = 2, leaf_size = 30, n_jobs = NULL, device = NULL) {
+  .ml_model("KNeighborsClassifier", c(list(n_neighbors = n_neighbors, query_tile = query_tile, weights = weights, metric = metric, algorithm = algorithm, p = p, leaf_size = leaf_size, n_jobs = n_jobs, device = device), .ml_extra("k_neighbors_classifier", 2L, ...)))
+}
+
+#' Regressor that averages the targets of the k nearest training points.
+#'
+#' @param n_neighbors Number of neighbors averaged. (default 5)
+#' @param query_tile Queries processed per pass; it changes memory use only, never the answer (0 lets the library choose). (default 0)
+#' @param weights 'uniform' (or None) weighs every neighbor equally; 'distance' weighs a neighbor by the inverse of its distance. (default "uniform")
+#' @param metric Distance, by name, as `NearestNeighbors` takes it. (default "euclidean")
+#' @param algorithm 'brute' and 'auto' (which means 'brute') compare every pair. (default "brute")
+#' @param p Minkowski exponent, read only by metric='minkowski' (or 'lp'). (default 2)
+#' @param leaf_size Accepted for scikit-learn compatibility; ignored. (default 30)
+#' @param n_jobs Accepted for scikit-learn compatibility; ignored. (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+k_neighbors_regressor <- function(n_neighbors = 5, query_tile = 0, ..., weights = "uniform", metric = "euclidean", algorithm = "brute", p = 2, leaf_size = 30, n_jobs = NULL, device = NULL) {
+  .ml_model("KNeighborsRegressor", c(list(n_neighbors = n_neighbors, query_tile = query_tile, weights = weights, metric = metric, algorithm = algorithm, p = p, leaf_size = leaf_size, n_jobs = n_jobs, device = device), .ml_extra("k_neighbors_regressor", 2L, ...)))
+}
+
+#' Partial least squares regression.
+#'
+#' @param n_components Number of components to keep, between 1 and `n_features`. (default 2)
+#' @param scale Scale X and Y to unit variance. (default TRUE)
+#' @param max_iter Maximum NIPALS iterations per component. (default 500)
+#' @param tol NIPALS convergence tolerance. (default 1e-06)
+#' @param copy Accepted for scikit-learn compatibility; inputs are never modified. (default TRUE)
+#' @param numeric_mode Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+pls_regression <- function(n_components = 2, ..., scale = TRUE, max_iter = 500, tol = 1e-06, copy = TRUE, numeric_mode = NULL, device = NULL) {
+  .ml_model("PLSRegression", c(list(n_components = n_components, scale = scale, max_iter = max_iter, tol = tol, copy = copy, numeric_mode = numeric_mode, device = device), .ml_extra("pls_regression", 1L, ...)))
+}
+
+#' Partial least squares in canonical form.
+#'
+#' @param n_components Number of components to keep, between 1 and `min(n_samples, n_features, n_targets)`. (default 2)
+#' @param scale Scale X and Y to unit variance. (default TRUE)
+#' @param algorithm How the first singular vectors of each step are found. (default "nipals")
+#' @param max_iter Maximum NIPALS iterations per component. (default 500)
+#' @param tol NIPALS convergence tolerance. (default 1e-06)
+#' @param copy Accepted for scikit-learn compatibility; inputs are never modified. (default TRUE)
+#' @param numeric_mode Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+pls_canonical <- function(n_components = 2, ..., scale = TRUE, algorithm = "nipals", max_iter = 500, tol = 1e-06, copy = TRUE, numeric_mode = NULL, device = NULL) {
+  .ml_model("PLSCanonical", c(list(n_components = n_components, scale = scale, algorithm = algorithm, max_iter = max_iter, tol = tol, copy = copy, numeric_mode = numeric_mode, device = device), .ml_extra("pls_canonical", 1L, ...)))
+}
+
+#' Canonical correlation analysis.
+#'
+#' @param n_components Number of components to keep, between 1 and `min(n_samples, n_features, n_targets)`. (default 2)
+#' @param scale Scale X and Y to unit variance. (default TRUE)
+#' @param max_iter Maximum NIPALS iterations per component. (default 500)
+#' @param tol NIPALS convergence tolerance. (default 1e-06)
+#' @param copy Accepted for scikit-learn compatibility; inputs are never modified. (default TRUE)
+#' @param numeric_mode Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+cca <- function(n_components = 2, ..., scale = TRUE, max_iter = 500, tol = 1e-06, copy = TRUE, numeric_mode = NULL, device = NULL) {
+  .ml_model("CCA", c(list(n_components = n_components, scale = scale, max_iter = max_iter, tol = tol, copy = copy, numeric_mode = numeric_mode, device = device), .ml_extra("cca", 1L, ...)))
+}
+
+#' Scale features by the median and the interquantile range.
+#'
+#' @param with_centering Subtract the median before scaling. (default TRUE)
+#' @param with_scaling Divide by the interquantile range. (default TRUE)
+#' @param quantile_range ``(q_min, q_max)`` percentiles, with ``0 <= q_min <= q_max <= 100``; otherwise fit raises ``ValueError``. (default c(25.0, 75.0))
+#' @param copy Accepted for scikit-learn compatibility; transform always returns a new array. (default TRUE)
+#' @param unit_variance Also divide the scale by ``norm.ppf(q_max) - norm.ppf(q_min)``, so that normally distributed data ends with unit variance. (default FALSE)
+#' @param numeric_mode Numeric mode; None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+robust_scaler <- function(..., with_centering = TRUE, with_scaling = TRUE, quantile_range = c(25.0, 75.0), copy = TRUE, unit_variance = FALSE, numeric_mode = NULL, device = NULL) {
+  .ml_model("RobustScaler", c(list(with_centering = with_centering, with_scaling = with_scaling, quantile_range = quantile_range, copy = copy, unit_variance = unit_variance, numeric_mode = numeric_mode, device = device), .ml_extra("robust_scaler", 0L, ...)))
+}
+
+#' Scale each feature by its maximum absolute value.
+#'
+#' @param copy Accepted for scikit-learn compatibility; transform always returns a new array. (default TRUE)
+#' @param numeric_mode Numeric mode; None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+max_abs_scaler <- function(..., copy = TRUE, numeric_mode = NULL, device = NULL) {
+  .ml_model("MaxAbsScaler", c(list(copy = copy, numeric_mode = numeric_mode, device = device), .ml_extra("max_abs_scaler", 0L, ...)))
+}
+
+#' Set feature values to 0 or 1 by a threshold.
+#'
+#' @param threshold Values above this become 1. (default 0.0)
+#' @param copy Accepted for scikit-learn compatibility; transform always returns a new array. (default TRUE)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+binarizer <- function(..., threshold = 0.0, copy = TRUE, device = NULL) {
+  .ml_model("Binarizer", c(list(threshold = threshold, copy = copy, device = device), .ml_extra("binarizer", 0L, ...)))
+}
+
+#' Scale each row to unit norm.
+#'
+#' @param norm Norm used for each row. (default "l2")
+#' @param copy Accepted for scikit-learn compatibility; transform always returns a new array. (default TRUE)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+normalizer <- function(norm = "l2", ..., copy = TRUE, device = NULL) {
+  .ml_model("Normalizer", c(list(norm = norm, copy = copy, device = device), .ml_extra("normalizer", 1L, ...)))
+}
+
+#' Generate polynomial and interaction features.
+#'
+#' @param degree Largest degree, or ``(min_degree, max_degree)``. (default 2)
+#' @param interaction_only Only products of distinct columns (no powers of one column). (default FALSE)
+#' @param include_bias Include the constant column of ones. (default TRUE)
+#' @param order Memory order of the output array; ``'F'`` returns the same values column-major. (default "C")
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+polynomial_features <- function(degree = 2, ..., interaction_only = FALSE, include_bias = TRUE, order = "C", device = NULL) {
+  .ml_model("PolynomialFeatures", c(list(degree = degree, interaction_only = interaction_only, include_bias = include_bias, order = order, device = device), .ml_extra("polynomial_features", 1L, ...)))
+}
+
+#' Map each feature to a uniform or normal distribution through its quantiles.
+#'
+#' @param n_quantiles Number of quantiles; capped at the number of rows used in fit. (default 1000)
+#' @param output_distribution Target distribution. (default "uniform")
+#' @param ignore_implicit_zeros Accepted for scikit-learn compatibility (it applies to sparse input only). (default FALSE)
+#' @param subsample Above this many rows, fit uses ``subsample`` rows drawn without replacement. (default 10000)
+#' @param random_state Seed for the subsample. (default NULL)
+#' @param copy Accepted for scikit-learn compatibility; transform always returns a new array. (default TRUE)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+quantile_transformer <- function(..., n_quantiles = 1000, output_distribution = "uniform", ignore_implicit_zeros = FALSE, subsample = 10000, random_state = NULL, copy = TRUE, device = NULL) {
+  .ml_model("QuantileTransformer", c(list(n_quantiles = n_quantiles, output_distribution = output_distribution, ignore_implicit_zeros = ignore_implicit_zeros, subsample = subsample, random_state = random_state, copy = copy, device = device), .ml_extra("quantile_transformer", 0L, ...)))
+}
+
+#' Apply a power transform per feature to make the data more Gaussian.
+#'
+#' @param method ``'box-cox'`` requires strictly positive data (``ValueError`` otherwise). (default "yeo-johnson")
+#' @param standardize Standardize the transformed columns. (default TRUE)
+#' @param copy Accepted for scikit-learn compatibility; transform always returns a new array. (default TRUE)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+power_transformer <- function(method = "yeo-johnson", ..., standardize = TRUE, copy = TRUE, device = NULL) {
+  .ml_model("PowerTransformer", c(list(method = method, standardize = standardize, copy = copy, device = device), .ml_extra("power_transformer", 1L, ...)))
+}
+
+#' Replace missing values with a per-column statistic.
+#'
+#' @param missing_values Value that marks a missing entry. (default NULL)
+#' @param strategy ``'median'`` uses numpy's linear percentile of the non-missing entries; ``'most_frequent'`` picks the smallest value on a tie. (default "mean")
+#' @param fill_value Value used by ``strategy='constant'``; None means 0. (default NULL)
+#' @param copy Accepted for scikit-learn compatibility; transform always returns a new array. (default TRUE)
+#' @param add_indicator Append missing-indicator columns (1.0 where missing) for the features that had a missing value in fit, as scikit-learn's ``MissingIndicator``. (default FALSE)
+#' @param keep_empty_features Keep columns that had no observed values in fit. (default FALSE)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+simple_imputer <- function(..., missing_values = NULL, strategy = "mean", fill_value = NULL, copy = TRUE, add_indicator = FALSE, keep_empty_features = FALSE, device = NULL) {
+  .ml_model("SimpleImputer", c(list(missing_values = missing_values, strategy = strategy, fill_value = fill_value, copy = copy, add_indicator = add_indicator, keep_empty_features = keep_empty_features, device = device), .ml_extra("simple_imputer", 0L, ...)))
+}
+
+#' Bin continuous features into intervals.
+#'
+#' @param n_bins Number of bins, one value for all columns or one per column; each must be ``>= 2``. (default 5)
+#' @param encode Output encoding. (default "onehot")
+#' @param strategy ``'uniform'``: equal-width bins. (default "quantile")
+#' @param quantile_method numpy quantile method for ``strategy='quantile'``. (default "averaged_inverted_cdf")
+#' @param dtype Accepted for scikit-learn compatibility; the output is always float32. (default NULL)
+#' @param subsample Above this many rows, fit uses a resample of ``subsample`` rows drawn with replacement. (default 200000)
+#' @param random_state Seed for the resample. (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+k_bins_discretizer <- function(n_bins = 5, ..., encode = "onehot", strategy = "quantile", quantile_method = "averaged_inverted_cdf", dtype = NULL, subsample = 200000, random_state = NULL, device = NULL) {
+  .ml_model("KBinsDiscretizer", c(list(n_bins = n_bins, encode = encode, strategy = strategy, quantile_method = quantile_method, dtype = dtype, subsample = subsample, random_state = random_state, device = device), .ml_extra("k_bins_discretizer", 1L, ...)))
+}
+
+#' Generate B-spline basis features for each feature.
+#'
+#' @param n_knots Number of base knots, at least 2 (``ValueError`` otherwise). (default 5)
+#' @param degree Polynomial degree of the splines, from 0 to 7 (``ValueError`` otherwise). (default 3)
+#' @param knots ``'uniform'`` spaces the knots evenly over the training range, ``'quantile'`` places them at numpy's linear percentiles, and an array gives them explicitly (sorted, without duplicates). (default "uniform")
+#' @param extrapolation Behavior outside the knot range. (default "constant")
+#' @param include_bias Keep the last spline of each feature; when False it is dropped. (default TRUE)
+#' @param order Memory order of the output array. (default "C")
+#' @param handle_missing ``'error'`` raises ``ValueError`` on NaN; ``'zeros'`` leaves NaN out of the knots and encodes it as a block of zeros. (default "error")
+#' @param sparse_output Must be False; True raises ``NotImplementedError``. (default FALSE)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+spline_transformer <- function(n_knots = 5, degree = 3, ..., knots = "uniform", extrapolation = "constant", include_bias = TRUE, order = "C", handle_missing = "error", sparse_output = FALSE, device = NULL) {
+  .ml_model("SplineTransformer", c(list(n_knots = n_knots, degree = degree, knots = knots, extrapolation = extrapolation, include_bias = include_bias, order = order, handle_missing = handle_missing, sparse_output = sparse_output, device = device), .ml_extra("spline_transformer", 2L, ...)))
+}
+
+#' Encode numeric categorical features as integer codes.
+#'
+#' @param categories ``'auto'`` takes the categories from the training data. (default "auto")
+#' @param dtype Accepted for scikit-learn compatibility; the output is always float32. (default NULL)
+#' @param handle_unknown ``'error'`` raises ``ValueError`` when transform (or fit, with given ``categories``) meets a value outside the categories. (default "error")
+#' @param unknown_value Code for unknown values under ``handle_unknown='use_encoded_value'``; must be a number (NaN is allowed) and must not equal a code already used by a category (``ValueError``). (default NULL)
+#' @param encoded_missing_value Code written for NaN. (default NULL)
+#' @param min_frequency Categories seen fewer times than this (an int ``>= 1``, or a fraction of the rows in ``(0, 1)``) are grouped into one infrequent code placed after the frequent ones. (default NULL)
+#' @param max_categories Upper limit on output codes per column, counting the infrequent code; must be ``>= 1``. (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+ordinal_encoder <- function(..., categories = "auto", dtype = NULL, handle_unknown = "error", unknown_value = NULL, encoded_missing_value = NULL, min_frequency = NULL, max_categories = NULL, device = NULL) {
+  .ml_model("OrdinalEncoder", c(list(categories = categories, dtype = dtype, handle_unknown = handle_unknown, unknown_value = unknown_value, encoded_missing_value = encoded_missing_value, min_frequency = min_frequency, max_categories = max_categories, device = device), .ml_extra("ordinal_encoder", 0L, ...)))
+}
+
+#' Encode numeric categorical features as one-hot columns.
+#'
+#' @param categories ``'auto'`` takes the categories from the training data. (default "auto")
+#' @param drop Category to leave out of each block: none, the first, the first of two-category columns only, or one given category per column. (default NULL)
+#' @param sparse_output Accepted for scikit-learn compatibility; the output is always dense. (default TRUE)
+#' @param dtype Accepted for scikit-learn compatibility; the output is always float32. (default NULL)
+#' @param handle_unknown ``'error'`` raises ``ValueError`` on a value outside the categories. (default "error")
+#' @param min_frequency Categories seen fewer times than this (an int ``>= 1``, or a fraction of the rows in ``(0, 1)``) are grouped into one infrequent column, the last of the feature's block. (default NULL)
+#' @param max_categories Upper limit on output columns per feature, counting the infrequent column; must be ``>= 1``. (default NULL)
+#' @param feature_name_combiner Accepted for scikit-learn compatibility. (default "concat")
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+one_hot_encoder <- function(..., categories = "auto", drop = NULL, sparse_output = TRUE, dtype = NULL, handle_unknown = "error", min_frequency = NULL, max_categories = NULL, feature_name_combiner = "concat", device = NULL) {
+  .ml_model("OneHotEncoder", c(list(categories = categories, drop = drop, sparse_output = sparse_output, dtype = dtype, handle_unknown = handle_unknown, min_frequency = min_frequency, max_categories = max_categories, feature_name_combiner = feature_name_combiner, device = device), .ml_extra("one_hot_encoder", 0L, ...)))
+}
+
+#' Apply ``log(1 + x)`` to every value.
+#'
+#' @param base The logarithm's base; None is the natural logarithm. (default NULL)
+#' @param device Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+log1p_transformer <- function(..., base = NULL, device = NULL) {
+  .ml_model("Log1pTransformer", c(list(base = base, device = device), .ml_extra("log1p_transformer", 0L, ...)))
+}
+
+#' Apply ``asinh(x / cofactor)`` to every value, the standard cytometry transform.
+#'
+#' @param cofactor Every value is divided by ``cofactor`` before the arcsinh. (default 5.0)
+#' @param device Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+arcsinh_transformer <- function(cofactor = 5.0, ..., device = NULL) {
+  .ml_model("ArcsinhTransformer", c(list(cofactor = cofactor, device = device), .ml_extra("arcsinh_transformer", 1L, ...)))
+}
+
+#' Scale each row so that its total equals ``target_sum``.
+#'
+#' @param target_sum The total every row is scaled to. (default NULL)
+#' @param columns The columns whose values make up each row's total, as column indices or a boolean mask of length ``n_features``. (default NULL)
+#' @param exclude_highly_expressed Leave out of the totals every column that holds more than ``max_fraction`` of some row's total in the data seen in fit (Scanpy's rule; with ``columns``, the fraction is of the subset total). (default FALSE)
+#' @param max_fraction The fraction used by ``exclude_highly_expressed``. (default 0.05)
+#' @param device Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+total_count_normalizer <- function(target_sum = NULL, ..., columns = NULL, exclude_highly_expressed = FALSE, max_fraction = 0.05, device = NULL) {
+  .ml_model("TotalCountNormalizer", c(list(target_sum = target_sum, columns = columns, exclude_highly_expressed = exclude_highly_expressed, max_fraction = max_fraction, device = device), .ml_extra("total_count_normalizer", 1L, ...)))
+}
+
+#' Standardize each column with its sample standard deviation and clip large values.
+#'
+#' @param zero_center Subtract each column's mean before scaling. (default TRUE)
+#' @param max_value Clip the scaled values at this bound; None does not clip. (default NULL)
+#' @param device Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+clipped_standard_scaler <- function(..., zero_center = TRUE, max_value = NULL, device = NULL) {
+  .ml_model("ClippedStandardScaler", c(list(zero_center = zero_center, max_value = max_value, device = device), .ml_extra("clipped_standard_scaler", 0L, ...)))
+}
+
+#' Remove the part of every column explained by covariates.
+#'
+#' @param device Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+regress_out <- function(..., device = NULL) {
+  .ml_model("RegressOut", c(list(device = device), .ml_extra("regress_out", 0L, ...)))
+}
+
+#' Keep the most variable genes of a single-cell count matrix.
+#'
+#' @param flavor ``'seurat'`` and ``'cell_ranger'`` expect log-transformed data and rank genes by their dispersion normalized within bins of similar mean; ``'seurat_v3'`` expects raw counts and ranks genes by their variance after a loess fit of variance on mean. (default "seurat")
+#' @param n_top_genes Keep this many genes. (default NULL)
+#' @param min_mean The cutoff on the mean when ``n_top_genes`` is None. (default 0.0125)
+#' @param max_mean The cutoff on the mean when ``n_top_genes`` is None. (default 3.0)
+#' @param min_disp The cutoff on the normalized dispersion when ``n_top_genes`` is None. (default 0.5)
+#' @param max_disp The cutoff on the normalized dispersion when ``n_top_genes`` is None. (default 1.7976931348623157e+308)
+#' @param span The fraction of genes in each local fit of ``'seurat_v3'``. (default 0.3)
+#' @param n_bins The number of mean bins of ``'seurat'``. (default 20)
+#' @param device Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+highly_variable_genes <- function(..., flavor = "seurat", n_top_genes = NULL, min_mean = 0.0125, max_mean = 3.0, min_disp = 0.5, max_disp = 1.7976931348623157e+308, span = 0.3, n_bins = 20, device = NULL) {
+  .ml_model("HighlyVariableGenes", c(list(flavor = flavor, n_top_genes = n_top_genes, min_mean = min_mean, max_mean = max_mean, min_disp = min_disp, max_disp = max_disp, span = span, n_bins = n_bins, device = device), .ml_extra("highly_variable_genes", 0L, ...)))
+}
+
 #' Standardize features by removing the mean and scaling to unit variance.
 #'
 #' @param copy If False, transform in place when `X` is already a writable C-contiguous float32 buffer. (default TRUE)
@@ -342,7 +1841,1268 @@ min_max_scaler <- function(feature_range = c(0.0, 1.0), ..., copy = TRUE, clip =
   .ml_model("MinMaxScaler", c(list(feature_range = feature_range, copy = copy, clip = clip, numeric_mode = numeric_mode, device = device), .ml_extra("min_max_scaler", 1L, ...)))
 }
 
+#' Feature selector that removes low-variance features.
+#'
+#' @param threshold Columns with variance at or below this are removed. (default 0.0)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @return an unfitted model; `fit()` returns the fitted one.
+variance_threshold <- function(threshold = 0.0, device = NULL) {
+  .ml_model("VarianceThreshold", c(list(threshold = threshold, device = device)))
+}
+
+#' Select the features with the ``k`` highest scores.
+#'
+#' @param score_func One of the scoring functions above, called as ``score_func(X, y)`` with its defaults. (default "f_classif")
+#' @param k Number of columns to keep, ``0 <= k <= n_features`` (``ValueError`` otherwise), or ``'all'``. (default 10)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+select_k_best <- function(score_func = "f_classif", ..., k = 10, device = NULL) {
+  .ml_model("SelectKBest", c(list(score_func = score_func, k = k, device = device), .ml_extra("select_k_best", 1L, ...)))
+}
+
+#' Linear classifier fitted by stochastic gradient descent.
+#'
+#' @param loss The loss; 'log_loss' also gives `predict_proba`. (default "hinge")
+#' @param penalty The regularization term. (default "l2")
+#' @param alpha The regularization strength. (default 0.0001)
+#' @param l1_ratio The l1 share of the elastic-net penalty. (default 0.15)
+#' @param fit_intercept Whether to fit an intercept. (default TRUE)
+#' @param max_iter Maximum number of epochs. (default 1000)
+#' @param tol The stopping tolerance; None never stops early. (default 0.001)
+#' @param shuffle Whether to shuffle the rows each epoch. (default TRUE)
+#' @param epsilon The width of the insensitive zone of the epsilon losses. (default 0.1)
+#' @param random_state The seed of the row shuffle; None is seed 0. (default NULL)
+#' @param learning_rate The learning-rate schedule. (default "optimal")
+#' @param eta0 The initial learning rate of the 'constant', 'invscaling' and 'adaptive' schedules. (default 0.01)
+#' @param power_t The exponent of the 'invscaling' schedule. (default 0.5)
+#' @param early_stopping Only False is supported. (default FALSE)
+#' @param n_iter_no_change Epochs without improvement before stopping. (default 5)
+#' @param class_weight Weights per class; 'balanced' uses n_samples / (n_classes * count(c)). (default NULL)
+#' @param average Only False is supported. (default FALSE)
+#' @param warm_start Only False is supported. (default FALSE)
+#' @param batch_size Rows per step: 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows. (default "auto")
+#' @param verbose Accepted for scikit-learn compatibility; ignored. (default 0)
+#' @param n_jobs Accepted for scikit-learn compatibility; ignored. (default NULL)
+#' @param numeric_mode The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+sgd_classifier <- function(loss = "hinge", ..., penalty = "l2", alpha = 0.0001, l1_ratio = 0.15, fit_intercept = TRUE, max_iter = 1000, tol = 0.001, shuffle = TRUE, epsilon = 0.1, random_state = NULL, learning_rate = "optimal", eta0 = 0.01, power_t = 0.5, early_stopping = FALSE, n_iter_no_change = 5, class_weight = NULL, average = FALSE, warm_start = FALSE, batch_size = "auto", verbose = 0, n_jobs = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("SGDClassifier", c(list(loss = loss, penalty = penalty, alpha = alpha, l1_ratio = l1_ratio, fit_intercept = fit_intercept, max_iter = max_iter, tol = tol, shuffle = shuffle, epsilon = epsilon, random_state = random_state, learning_rate = learning_rate, eta0 = eta0, power_t = power_t, early_stopping = early_stopping, n_iter_no_change = n_iter_no_change, class_weight = class_weight, average = average, warm_start = warm_start, batch_size = batch_size, verbose = verbose, n_jobs = n_jobs, numeric_mode = numeric_mode, device = device), .ml_extra("sgd_classifier", 1L, ...)))
+}
+
+#' Linear regressor fitted by stochastic gradient descent.
+#'
+#' @param loss The loss. (default "squared_error")
+#' @param penalty The regularization term. (default "l2")
+#' @param alpha The regularization strength. (default 0.0001)
+#' @param l1_ratio The l1 share of the elastic-net penalty. (default 0.15)
+#' @param fit_intercept Whether to fit an intercept. (default TRUE)
+#' @param max_iter Maximum number of epochs. (default 1000)
+#' @param tol The stopping tolerance; None never stops early. (default 0.001)
+#' @param shuffle Whether to shuffle the rows each epoch. (default TRUE)
+#' @param epsilon The width of the insensitive zone of the epsilon losses and Huber's threshold. (default 0.1)
+#' @param random_state The seed of the row shuffle; None is seed 0. (default NULL)
+#' @param learning_rate The learning-rate schedule. (default "invscaling")
+#' @param eta0 The initial learning rate of the 'constant', 'invscaling' and 'adaptive' schedules. (default 0.01)
+#' @param power_t The exponent of the 'invscaling' schedule. (default 0.25)
+#' @param early_stopping Only False is supported. (default FALSE)
+#' @param n_iter_no_change Epochs without improvement before stopping. (default 5)
+#' @param average Only False is supported. (default FALSE)
+#' @param warm_start Only False is supported. (default FALSE)
+#' @param batch_size Rows per step: 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows. (default "auto")
+#' @param verbose Accepted for scikit-learn compatibility; ignored. (default 0)
+#' @param numeric_mode The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+sgd_regressor <- function(loss = "squared_error", ..., penalty = "l2", alpha = 0.0001, l1_ratio = 0.15, fit_intercept = TRUE, max_iter = 1000, tol = 0.001, shuffle = TRUE, epsilon = 0.1, random_state = NULL, learning_rate = "invscaling", eta0 = 0.01, power_t = 0.25, early_stopping = FALSE, n_iter_no_change = 5, average = FALSE, warm_start = FALSE, batch_size = "auto", verbose = 0, numeric_mode = NULL, device = NULL) {
+  .ml_model("SGDRegressor", c(list(loss = loss, penalty = penalty, alpha = alpha, l1_ratio = l1_ratio, fit_intercept = fit_intercept, max_iter = max_iter, tol = tol, shuffle = shuffle, epsilon = epsilon, random_state = random_state, learning_rate = learning_rate, eta0 = eta0, power_t = power_t, early_stopping = early_stopping, n_iter_no_change = n_iter_no_change, average = average, warm_start = warm_start, batch_size = batch_size, verbose = verbose, numeric_mode = numeric_mode, device = device), .ml_extra("sgd_regressor", 1L, ...)))
+}
+
+#' The perceptron: a linear classifier updated on its mistakes.
+#'
+#' @param penalty The regularization term (None: none). (default NULL)
+#' @param alpha The regularization strength of the penalty. (default 0.0001)
+#' @param l1_ratio The l1 share of the elastic-net penalty. (default 0.15)
+#' @param fit_intercept Whether to fit an intercept. (default TRUE)
+#' @param max_iter Maximum number of epochs. (default 1000)
+#' @param tol The stopping tolerance; None never stops early. (default 0.001)
+#' @param shuffle Whether to shuffle the rows each epoch. (default TRUE)
+#' @param verbose Accepted for scikit-learn compatibility; ignored. (default 0)
+#' @param eta0 The constant learning rate. (default 1.0)
+#' @param n_jobs Accepted for scikit-learn compatibility; ignored. (default NULL)
+#' @param random_state The seed of the row shuffle; None is seed 0. (default 0)
+#' @param early_stopping Only False is supported. (default FALSE)
+#' @param validation_fraction Accepted for scikit-learn compatibility; unused (early_stopping is not implemented). (default 0.1)
+#' @param n_iter_no_change Epochs without improvement before stopping. (default 5)
+#' @param class_weight Weights per class; 'balanced' uses n_samples / (n_classes * count(c)). (default NULL)
+#' @param warm_start Only False is supported. (default FALSE)
+#' @param batch_size Rows per step: 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows. (default "auto")
+#' @param numeric_mode The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+perceptron <- function(..., penalty = NULL, alpha = 0.0001, l1_ratio = 0.15, fit_intercept = TRUE, max_iter = 1000, tol = 0.001, shuffle = TRUE, verbose = 0, eta0 = 1.0, n_jobs = NULL, random_state = 0, early_stopping = FALSE, validation_fraction = 0.1, n_iter_no_change = 5, class_weight = NULL, warm_start = FALSE, batch_size = "auto", numeric_mode = NULL, device = NULL) {
+  .ml_model("Perceptron", c(list(penalty = penalty, alpha = alpha, l1_ratio = l1_ratio, fit_intercept = fit_intercept, max_iter = max_iter, tol = tol, shuffle = shuffle, verbose = verbose, eta0 = eta0, n_jobs = n_jobs, random_state = random_state, early_stopping = early_stopping, validation_fraction = validation_fraction, n_iter_no_change = n_iter_no_change, class_weight = class_weight, warm_start = warm_start, batch_size = batch_size, numeric_mode = numeric_mode, device = device), .ml_extra("perceptron", 0L, ...)))
+}
+
+#' Passive-aggressive linear classifier.
+#'
+#' @param C The maximum step size (regularization). (default 1.0)
+#' @param fit_intercept Whether to fit an intercept. (default TRUE)
+#' @param max_iter Maximum number of epochs. (default 1000)
+#' @param tol The stopping tolerance; None never stops early. (default 0.001)
+#' @param early_stopping Only False is supported. (default FALSE)
+#' @param validation_fraction Accepted for scikit-learn compatibility; unused (early_stopping is not implemented). (default 0.1)
+#' @param n_iter_no_change Epochs without improvement before stopping. (default 5)
+#' @param shuffle Whether to shuffle the rows each epoch. (default TRUE)
+#' @param verbose Accepted for scikit-learn compatibility; ignored. (default 0)
+#' @param loss 'hinge' is PA-I, 'squared_hinge' PA-II. (default "hinge")
+#' @param n_jobs Accepted for scikit-learn compatibility; ignored. (default NULL)
+#' @param random_state The seed of the row shuffle; None is seed 0. (default NULL)
+#' @param warm_start Only False is supported. (default FALSE)
+#' @param class_weight Weights per class; 'balanced' uses n_samples / (n_classes * count(c)). (default NULL)
+#' @param average Only False is supported. (default FALSE)
+#' @param batch_size Rows per step: 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows. (default "auto")
+#' @param numeric_mode The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+passive_aggressive_classifier <- function(..., C = 1.0, fit_intercept = TRUE, max_iter = 1000, tol = 0.001, early_stopping = FALSE, validation_fraction = 0.1, n_iter_no_change = 5, shuffle = TRUE, verbose = 0, loss = "hinge", n_jobs = NULL, random_state = NULL, warm_start = FALSE, class_weight = NULL, average = FALSE, batch_size = "auto", numeric_mode = NULL, device = NULL) {
+  .ml_model("PassiveAggressiveClassifier", c(list(C = C, fit_intercept = fit_intercept, max_iter = max_iter, tol = tol, early_stopping = early_stopping, validation_fraction = validation_fraction, n_iter_no_change = n_iter_no_change, shuffle = shuffle, verbose = verbose, loss = loss, n_jobs = n_jobs, random_state = random_state, warm_start = warm_start, class_weight = class_weight, average = average, batch_size = batch_size, numeric_mode = numeric_mode, device = device), .ml_extra("passive_aggressive_classifier", 0L, ...)))
+}
+
+#' Passive-aggressive linear regressor.
+#'
+#' @param C The maximum step size (regularization). (default 1.0)
+#' @param fit_intercept Whether to fit an intercept. (default TRUE)
+#' @param max_iter Maximum number of epochs. (default 1000)
+#' @param tol The stopping tolerance; None never stops early. (default 0.001)
+#' @param early_stopping Only False is supported. (default FALSE)
+#' @param validation_fraction Accepted for scikit-learn compatibility; unused (early_stopping is not implemented). (default 0.1)
+#' @param n_iter_no_change Epochs without improvement before stopping. (default 5)
+#' @param shuffle Whether to shuffle the rows each epoch. (default TRUE)
+#' @param verbose Accepted for scikit-learn compatibility; ignored. (default 0)
+#' @param loss 'epsilon_insensitive' is PA-I, 'squared_epsilon_insensitive' PA-II. (default "epsilon_insensitive")
+#' @param epsilon The width of the insensitive zone. (default 0.1)
+#' @param random_state The seed of the row shuffle; None is seed 0. (default NULL)
+#' @param warm_start Only False is supported. (default FALSE)
+#' @param average Only False is supported. (default FALSE)
+#' @param batch_size Rows per step: 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows. (default "auto")
+#' @param numeric_mode The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+passive_aggressive_regressor <- function(..., C = 1.0, fit_intercept = TRUE, max_iter = 1000, tol = 0.001, early_stopping = FALSE, validation_fraction = 0.1, n_iter_no_change = 5, shuffle = TRUE, verbose = 0, loss = "epsilon_insensitive", epsilon = 0.1, random_state = NULL, warm_start = FALSE, average = FALSE, batch_size = "auto", numeric_mode = NULL, device = NULL) {
+  .ml_model("PassiveAggressiveRegressor", c(list(C = C, fit_intercept = fit_intercept, max_iter = max_iter, tol = tol, early_stopping = early_stopping, validation_fraction = validation_fraction, n_iter_no_change = n_iter_no_change, shuffle = shuffle, verbose = verbose, loss = loss, epsilon = epsilon, random_state = random_state, warm_start = warm_start, average = average, batch_size = batch_size, numeric_mode = numeric_mode, device = device), .ml_extra("passive_aggressive_regressor", 0L, ...)))
+}
+
+#' Linear one-class SVM fitted by stochastic gradient descent.
+#'
+#' @param nu An upper bound on the fraction of training errors and a lower bound on the fraction of support vectors, in (0, 1]. (default 0.5)
+#' @param fit_intercept Whether to fit an offset. (default TRUE)
+#' @param max_iter Maximum number of epochs. (default 1000)
+#' @param tol The stopping tolerance; None never stops early. (default 0.001)
+#' @param shuffle Whether to shuffle the rows each epoch. (default TRUE)
+#' @param verbose Accepted for scikit-learn compatibility; ignored. (default 0)
+#' @param random_state The seed of the row shuffle; None is seed 0. (default NULL)
+#' @param learning_rate The learning-rate schedule. (default "optimal")
+#' @param eta0 The initial learning rate of the 'constant', 'invscaling' and 'adaptive' schedules. (default 0.01)
+#' @param power_t The exponent of the 'invscaling' schedule. (default 0.5)
+#' @param warm_start Only False is supported. (default FALSE)
+#' @param average Only False is supported. (default FALSE)
+#' @param batch_size Rows per step: None or 'auto' as the build's default, 0 one row at a time, else that many rows. (default NULL)
+#' @param numeric_mode The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+sgd_one_class_svm <- function(nu = 0.5, fit_intercept = TRUE, max_iter = 1000, tol = 0.001, shuffle = TRUE, verbose = 0, random_state = NULL, learning_rate = "optimal", eta0 = 0.01, power_t = 0.5, warm_start = FALSE, average = FALSE, batch_size = NULL, ..., numeric_mode = NULL) {
+  .ml_model("SGDOneClassSVM", c(list(nu = nu, fit_intercept = fit_intercept, max_iter = max_iter, tol = tol, shuffle = shuffle, verbose = verbose, random_state = random_state, learning_rate = learning_rate, eta0 = eta0, power_t = power_t, warm_start = warm_start, average = average, batch_size = batch_size, numeric_mode = numeric_mode), .ml_extra("sgd_one_class_svm", 13L, ...)))
+}
+
+#' Spectral clustering on a graph affinity.
+#'
+#' @param n_clusters Number of clusters. (default 8)
+#' @param n_components Dimension of the embedding; None follows n_clusters. (default NULL)
+#' @param random_state Seed; None is 0. (default NULL)
+#' @param n_neighbors Neighbors of the 'nearest_neighbors' graph. (default 10)
+#' @param n_init Restarts of the k-means label assignment. (default 10)
+#' @param eigen_tol Convergence tolerance of the Lanczos eigensolver; must be positive. (default 1e-05)
+#' @param affinity How the graph is built: 'nearest_neighbors', 'precomputed', 'rbf' or 'precomputed_nearest_neighbors'. (default "nearest_neighbors")
+#' @param assign_labels How labels are assigned in the embedding. (default "kmeans")
+#' @param eigen_solver Must be None: the solver is the thick-restart Lanczos. (default NULL)
+#' @param gamma Kernel coefficient of the 'rbf' affinity (None is 1.0). (default NULL)
+#' @param degree Must be None. (default NULL)
+#' @param coef0 Must be None. (default NULL)
+#' @param kernel_params Must be None. (default NULL)
+#' @param n_jobs Must be None. (default NULL)
+#' @param verbose Must be False. (default FALSE)
+#' @param prediction_data Keep what `predict` needs (the Nystrom extension). (default FALSE)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+spectral_clustering <- function(n_clusters = 8, ..., n_components = NULL, random_state = NULL, n_neighbors = 10, n_init = 10, eigen_tol = 1e-05, affinity = "nearest_neighbors", assign_labels = "kmeans", eigen_solver = NULL, gamma = NULL, degree = NULL, coef0 = NULL, kernel_params = NULL, n_jobs = NULL, verbose = FALSE, prediction_data = FALSE) {
+  .ml_model("SpectralClustering", c(list(n_clusters = n_clusters, n_components = n_components, random_state = random_state, n_neighbors = n_neighbors, n_init = n_init, eigen_tol = eigen_tol, affinity = affinity, assign_labels = assign_labels, eigen_solver = eigen_solver, gamma = gamma, degree = degree, coef0 = coef0, kernel_params = kernel_params, n_jobs = n_jobs, verbose = verbose, prediction_data = prediction_data), .ml_extra("spectral_clustering", 1L, ...)))
+}
+
+#' Spectral embedding for non-linear dimensionality reduction.
+#'
+#' @param n_components Dimension of the embedding. (default 2)
+#' @param affinity How the graph is built. (default "nearest_neighbors")
+#' @param random_state Seed; None is 0. (default NULL)
+#' @param n_neighbors Neighbors of the 'nearest_neighbors' graph; None uses max(n_samples // 10, 1). (default NULL)
+#' @param gamma Kernel coefficient of the 'rbf' affinity (None is 1.0). (default NULL)
+#' @param eigen_solver Must be None: the solver is the thick-restart Lanczos. (default NULL)
+#' @param eigen_tol Convergence tolerance of the Lanczos eigensolver; 'auto' or None uses 1e-5. (default NULL)
+#' @param n_jobs Accepted for scikit-learn compatibility; ignored. (default NULL)
+#' @param verbose Accepted for scikit-learn compatibility; nothing is printed. (default FALSE)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+spectral_embedding <- function(n_components = 2, ..., affinity = "nearest_neighbors", random_state = NULL, n_neighbors = NULL, gamma = NULL, eigen_solver = NULL, eigen_tol = NULL, n_jobs = NULL, verbose = FALSE) {
+  .ml_model("SpectralEmbedding", c(list(n_components = n_components, affinity = affinity, random_state = random_state, n_neighbors = n_neighbors, gamma = gamma, eigen_solver = eigen_solver, eigen_tol = eigen_tol, n_jobs = n_jobs, verbose = verbose), .ml_extra("spectral_embedding", 1L, ...)))
+}
+
+#' A single classification tree (CART).
+#'
+#' @param criterion Split quality measure. (default "gini")
+#' @param splitter 'best' searches the quantile bins of every candidate feature; 'random' grows one extremely randomized tree. (default "best")
+#' @param max_depth Maximum depth of the tree. (default NULL)
+#' @param min_samples_split Minimum number of rows a node needs before it can be split. (default 2)
+#' @param min_samples_leaf Minimum number of rows in each leaf. (default 1)
+#' @param min_weight_fraction_leaf Minimum fraction of the total sample weight (of all rows when no sample_weight is given) required in each leaf, in [0.0, 0.5]. (default 0.0)
+#' @param max_features Number of features considered per split: an int count, a fraction in (0, 1], 'sqrt', 'log2', or None for every feature. (default NULL)
+#' @param random_state Seed for the random draws; None means seed 0. (default NULL)
+#' @param max_leaf_nodes Grow best-first to at most this many leaves; supported only with splitter='random'. (default NULL)
+#' @param min_impurity_decrease A node is split only if the split decreases impurity by at least this much. (default 0.0)
+#' @param class_weight Per-class weights, multiplied into sample_weight. (default NULL)
+#' @param ccp_alpha Only 0.0 is accepted; cost-complexity pruning is not implemented. (default 0.0)
+#' @param monotonic_cst Only None is accepted. (default NULL)
+#' @param n_bins Number of quantile bins per feature used for the split search. (default 128)
+#' @param device Where the tree is fitted and predicts. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param inference_engine Prediction kernel. (default "auto")
+#' @param numeric_mode Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+decision_tree_classifier <- function(..., criterion = "gini", splitter = "best", max_depth = NULL, min_samples_split = 2, min_samples_leaf = 1, min_weight_fraction_leaf = 0.0, max_features = NULL, random_state = NULL, max_leaf_nodes = NULL, min_impurity_decrease = 0.0, class_weight = NULL, ccp_alpha = 0.0, monotonic_cst = NULL, n_bins = 128, device = NULL, inference_engine = "auto", numeric_mode = NULL) {
+  .ml_model("DecisionTreeClassifier", c(list(criterion = criterion, splitter = splitter, max_depth = max_depth, min_samples_split = min_samples_split, min_samples_leaf = min_samples_leaf, min_weight_fraction_leaf = min_weight_fraction_leaf, max_features = max_features, random_state = random_state, max_leaf_nodes = max_leaf_nodes, min_impurity_decrease = min_impurity_decrease, class_weight = class_weight, ccp_alpha = ccp_alpha, monotonic_cst = monotonic_cst, n_bins = n_bins, device = device, inference_engine = inference_engine, numeric_mode = numeric_mode), .ml_extra("decision_tree_classifier", 0L, ...)))
+}
+
+#' A single regression tree (CART).
+#'
+#' @param criterion Split quality measure; 'mse' is the same as 'squared_error'. (default "squared_error")
+#' @param splitter 'best' searches the quantile bins of every candidate feature; 'random' grows one extremely randomized tree. (default "best")
+#' @param max_depth Maximum depth of the tree. (default NULL)
+#' @param min_samples_split Minimum number of rows a node needs before it can be split. (default 2)
+#' @param min_samples_leaf Minimum number of rows in each leaf. (default 1)
+#' @param min_weight_fraction_leaf Minimum fraction of the total sample weight (of all rows when no sample_weight is given) required in each leaf, in [0.0, 0.5]. (default 0.0)
+#' @param max_features Number of features considered per split: an int count, a fraction in (0, 1], 'sqrt', 'log2', or None for every feature. (default NULL)
+#' @param random_state Seed for the random draws; None means seed 0. (default NULL)
+#' @param max_leaf_nodes Grow best-first to at most this many leaves; supported only with splitter='random'. (default NULL)
+#' @param min_impurity_decrease A node is split only if the split decreases impurity by at least this much. (default 0.0)
+#' @param ccp_alpha Only 0.0 is accepted; cost-complexity pruning is not implemented. (default 0.0)
+#' @param monotonic_cst Only None is accepted. (default NULL)
+#' @param n_bins Number of quantile bins per feature used for the split search; None uses the numeric mode's default. (default NULL)
+#' @param device Where the tree is fitted and predicts. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param inference_engine Prediction kernel. (default "auto")
+#' @param numeric_mode Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+decision_tree_regressor <- function(..., criterion = "squared_error", splitter = "best", max_depth = NULL, min_samples_split = 2, min_samples_leaf = 1, min_weight_fraction_leaf = 0.0, max_features = NULL, random_state = NULL, max_leaf_nodes = NULL, min_impurity_decrease = 0.0, ccp_alpha = 0.0, monotonic_cst = NULL, n_bins = NULL, device = NULL, inference_engine = "auto", numeric_mode = NULL) {
+  .ml_model("DecisionTreeRegressor", c(list(criterion = criterion, splitter = splitter, max_depth = max_depth, min_samples_split = min_samples_split, min_samples_leaf = min_samples_leaf, min_weight_fraction_leaf = min_weight_fraction_leaf, max_features = max_features, random_state = random_state, max_leaf_nodes = max_leaf_nodes, min_impurity_decrease = min_impurity_decrease, ccp_alpha = ccp_alpha, monotonic_cst = monotonic_cst, n_bins = n_bins, device = device, inference_engine = inference_engine, numeric_mode = numeric_mode), .ml_extra("decision_tree_regressor", 0L, ...)))
+}
+
+#' t-distributed Stochastic Neighbor Embedding (t-SNE) into two dimensions.
+#'
+#' @param n_components Dimension of the embedded space (1 or 2). (default 2)
+#' @param perplexity Effective number of neighbors; must be below n_samples. (default 30.0)
+#' @param early_exaggeration Exaggeration of the attractive forces in the early iterations. (default 12.0)
+#' @param learning_rate Step size; 'auto' uses max(n_samples / early_exaggeration / 4, 50). (default "auto")
+#' @param max_iter Maximum number of optimization iterations. (default 1000)
+#' @param init Start of the embedding: 'pca', 'random' or an array of shape (n_samples, n_components). (default "pca")
+#' @param random_state Seed of the random start and the optimization. (default 0)
+#' @param post_exaggeration_learning_rate_factor Learning-rate factor after the early exaggeration. (default 1.0)
+#' @param verbose Accepted for scikit-learn compatibility; ignored. (default 0)
+#' @param n_jobs Accepted for scikit-learn compatibility; the work runs on every core. (default NULL)
+#' @param device Where the model is fitted: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param numeric_mode Numeric mode for this estimator; None uses the package default set with `mojolearn.set_numeric_mode`. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+tsne <- function(n_components = 2, perplexity = 30.0, early_exaggeration = 12.0, learning_rate = "auto", max_iter = 1000, init = "pca", random_state = 0, post_exaggeration_learning_rate_factor = 1.0, ..., verbose = 0, n_jobs = NULL, device = NULL, numeric_mode = NULL) {
+  .ml_model("TSNE", c(list(n_components = n_components, perplexity = perplexity, early_exaggeration = early_exaggeration, learning_rate = learning_rate, max_iter = max_iter, init = init, random_state = random_state, post_exaggeration_learning_rate_factor = post_exaggeration_learning_rate_factor, verbose = verbose, n_jobs = n_jobs, device = device, numeric_mode = numeric_mode), .ml_extra("tsne", 8L, ...)))
+}
+
+#' Mini-batch k-means clustering.
+#'
+#' @param n_clusters Number of clusters; between 1 and the number of samples. (default 8)
+#' @param init How the centers start: 'k-means++', 'random' or an array of starting centers. (default "k-means++")
+#' @param max_iter Maximum number of passes over the data. (default 100)
+#' @param batch_size Rows per mini-batch. (default 1024)
+#' @param verbose Accepted for scikit-learn compatibility; nothing is printed. (default 0)
+#' @param compute_labels Accepted for scikit-learn compatibility; `labels_` is always computed. (default TRUE)
+#' @param random_state Non-negative seed for the batch draws and initialization; None is 0. (default NULL)
+#' @param tol Early-stop tolerance on center movement. (default 0.0)
+#' @param max_no_improvement Stop after this many steps without improvement of the smoothed batch inertia; None disables it. (default 10)
+#' @param init_size Number of rows used for initialization; None uses scikit-learn's rule. (default NULL)
+#' @param n_init Number of initializations; 'auto' means 3 for init='random' and 1 otherwise. (default "auto")
+#' @param reassignment_ratio Controls how often low-count centers are reassigned. (default 0.01)
+#' @param numeric_mode Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+mini_batch_k_means <- function(n_clusters = 8, ..., init = "k-means++", max_iter = 100, batch_size = 1024, verbose = 0, compute_labels = TRUE, random_state = NULL, tol = 0.0, max_no_improvement = 10, init_size = NULL, n_init = "auto", reassignment_ratio = 0.01, numeric_mode = NULL, device = NULL) {
+  .ml_model("MiniBatchKMeans", c(list(n_clusters = n_clusters, init = init, max_iter = max_iter, batch_size = batch_size, verbose = verbose, compute_labels = compute_labels, random_state = random_state, tol = tol, max_no_improvement = max_no_improvement, init_size = init_size, n_init = n_init, reassignment_ratio = reassignment_ratio, numeric_mode = numeric_mode, device = device), .ml_extra("mini_batch_k_means", 1L, ...)))
+}
+
+#' Bisecting k-means clustering.
+#'
+#' @param n_clusters Number of clusters; between 1 and the number of samples. (default 8)
+#' @param init How each bisection's two centers start: 'random' or 'k-means++'. (default "random")
+#' @param n_init Number of initializations of each bisection; the best one is kept. (default 1)
+#' @param random_state Non-negative seed; None is 0. (default NULL)
+#' @param max_iter Maximum iterations of each bisection. (default 300)
+#' @param verbose Accepted for scikit-learn compatibility; nothing is printed. (default 0)
+#' @param tol Convergence tolerance of each bisection. (default 0.0001)
+#' @param copy_x Accepted for scikit-learn compatibility; X is never modified. (default TRUE)
+#' @param algorithm Accepted for scikit-learn compatibility; both run the same exact Lloyd iterations. (default "lloyd")
+#' @param bisecting_strategy Which cluster is split next: the one with the biggest inertia or the largest one. (default "biggest_inertia")
+#' @param numeric_mode Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+bisecting_k_means <- function(n_clusters = 8, ..., init = "random", n_init = 1, random_state = NULL, max_iter = 300, verbose = 0, tol = 0.0001, copy_x = TRUE, algorithm = "lloyd", bisecting_strategy = "biggest_inertia", numeric_mode = NULL, device = NULL) {
+  .ml_model("BisectingKMeans", c(list(n_clusters = n_clusters, init = init, n_init = n_init, random_state = random_state, max_iter = max_iter, verbose = verbose, tol = tol, copy_x = copy_x, algorithm = algorithm, bisecting_strategy = bisecting_strategy, numeric_mode = numeric_mode, device = device), .ml_extra("bisecting_k_means", 1L, ...)))
+}
+
+#' Mean shift clustering with a flat kernel.
+#'
+#' @param bandwidth Kernel bandwidth; None estimates it from the data. (default NULL)
+#' @param seeds Starting points of the shifts; None starts from every row (or the bins with `bin_seeding`). (default NULL)
+#' @param bin_seeding Seed from a grid of bins of size `bandwidth` instead of every row. (default FALSE)
+#' @param min_bin_freq With `bin_seeding`, only bins with at least this many rows seed. (default 1)
+#' @param cluster_all Assign every row, orphans included, to its nearest center. (default TRUE)
+#' @param n_jobs Accepted for scikit-learn compatibility; ignored. (default NULL)
+#' @param max_iter Maximum iterations per seed. (default 300)
+#' @param numeric_mode Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+mean_shift <- function(..., bandwidth = NULL, seeds = NULL, bin_seeding = FALSE, min_bin_freq = 1, cluster_all = TRUE, n_jobs = NULL, max_iter = 300, numeric_mode = NULL, device = NULL) {
+  .ml_model("MeanShift", c(list(bandwidth = bandwidth, seeds = seeds, bin_seeding = bin_seeding, min_bin_freq = min_bin_freq, cluster_all = cluster_all, n_jobs = n_jobs, max_iter = max_iter, numeric_mode = numeric_mode, device = device), .ml_extra("mean_shift", 0L, ...)))
+}
+
+#' Ordering points to identify the clustering structure.
+#'
+#' @param min_samples Rows in a neighborhood for a point to be a core point (a count, or a fraction of the rows). (default 5)
+#' @param max_eps Largest neighborhood radius considered. (default Inf)
+#' @param metric Distance, by name; 'precomputed' takes X as a square distance matrix. (default "minkowski")
+#' @param p Minkowski exponent, read by metric='minkowski' (a 'p' in `metric_params` wins). (default 2)
+#' @param metric_params Extra metric keywords; only 'p' is read. (default NULL)
+#' @param cluster_method How clusters are extracted from the reachability ordering. (default "xi")
+#' @param eps Radius of the 'dbscan' extraction; None uses `max_eps`. (default NULL)
+#' @param xi Minimum steepness of the reachability plot at a cluster boundary ('xi' extraction). (default 0.05)
+#' @param predecessor_correction Correct clusters with the predecessors of the ordering ('xi' extraction). (default TRUE)
+#' @param min_cluster_size Minimum cluster size of the xi extraction; None uses `min_samples`. (default NULL)
+#' @param algorithm Accepted for scikit-learn compatibility; the search is exact. (default "auto")
+#' @param leaf_size Accepted for scikit-learn compatibility; no tree is built. (default 30)
+#' @param memory Accepted for scikit-learn compatibility; nothing is cached. (default NULL)
+#' @param n_jobs Accepted for scikit-learn compatibility; ignored. (default NULL)
+#' @param numeric_mode Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+optics <- function(..., min_samples = 5, max_eps = Inf, metric = "minkowski", p = 2, metric_params = NULL, cluster_method = "xi", eps = NULL, xi = 0.05, predecessor_correction = TRUE, min_cluster_size = NULL, algorithm = "auto", leaf_size = 30, memory = NULL, n_jobs = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("OPTICS", c(list(min_samples = min_samples, max_eps = max_eps, metric = metric, p = p, metric_params = metric_params, cluster_method = cluster_method, eps = eps, xi = xi, predecessor_correction = predecessor_correction, min_cluster_size = min_cluster_size, algorithm = algorithm, leaf_size = leaf_size, memory = memory, n_jobs = n_jobs, numeric_mode = numeric_mode, device = device), .ml_extra("optics", 0L, ...)))
+}
+
+#' Affinity propagation clustering.
+#'
+#' @param damping Damping factor in [0.5, 1). (default 0.5)
+#' @param max_iter Maximum number of iterations. (default 200)
+#' @param convergence_iter Stop after this many iterations with no change in the exemplars. (default 15)
+#' @param copy Accepted for scikit-learn compatibility; X is never modified. (default TRUE)
+#' @param preference Preference of each row to be an exemplar (a scalar, one per row, or None for the median similarity). (default NULL)
+#' @param affinity 'euclidean' (negative squared distances) or 'precomputed' (X is the similarity matrix). (default "euclidean")
+#' @param verbose Accepted for scikit-learn compatibility; nothing is printed. (default FALSE)
+#' @param random_state Non-negative seed; None is 0. (default NULL)
+#' @param numeric_mode Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+affinity_propagation <- function(..., damping = 0.5, max_iter = 200, convergence_iter = 15, copy = TRUE, preference = NULL, affinity = "euclidean", verbose = FALSE, random_state = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("AffinityPropagation", c(list(damping = damping, max_iter = max_iter, convergence_iter = convergence_iter, copy = copy, preference = preference, affinity = affinity, verbose = verbose, random_state = random_state, numeric_mode = numeric_mode, device = device), .ml_extra("affinity_propagation", 0L, ...)))
+}
+
+#' Variational Bayesian estimation of a Gaussian mixture.
+#'
+#' @param n_components Upper bound on the number of components. (default 1)
+#' @param covariance_type Form of each component's covariance. (default "full")
+#' @param tol Convergence threshold on the lower bound. (default 0.001)
+#' @param reg_covar Non-negative regularization added to the covariance diagonals. (default 1e-06)
+#' @param max_iter Maximum number of variational EM iterations. (default 100)
+#' @param n_init Number of initializations; the best one is kept. (default 1)
+#' @param init_params How the responsibilities start. (default "kmeans")
+#' @param weight_concentration_prior_type The weight prior: a Dirichlet process (stick breaking) or a Dirichlet distribution. (default "dirichlet_process")
+#' @param weight_concentration_prior Dirichlet concentration of each component's weight; None uses 1 / n_components. (default NULL)
+#' @param mean_precision_prior Precision prior on the means; None is 1. (default NULL)
+#' @param mean_prior Prior on the means; None uses the mean of X. (default NULL)
+#' @param degrees_of_freedom_prior Prior on the Wishart degrees of freedom; None is the number of features. (default NULL)
+#' @param covariance_prior Prior on the covariances, in the shape of `covariance_type`; None uses the covariance of X. (default NULL)
+#' @param random_state Non-negative seed; None is 0. (default NULL)
+#' @param warm_start Start a refit from the last fit's solution. (default FALSE)
+#' @param verbose Accepted for scikit-learn compatibility; nothing is printed. (default 0)
+#' @param verbose_interval Accepted for scikit-learn compatibility; nothing is printed. (default 10)
+#' @param numeric_mode Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+bayesian_gaussian_mixture <- function(..., n_components = 1, covariance_type = "full", tol = 0.001, reg_covar = 1e-06, max_iter = 100, n_init = 1, init_params = "kmeans", weight_concentration_prior_type = "dirichlet_process", weight_concentration_prior = NULL, mean_precision_prior = NULL, mean_prior = NULL, degrees_of_freedom_prior = NULL, covariance_prior = NULL, random_state = NULL, warm_start = FALSE, verbose = 0, verbose_interval = 10, numeric_mode = NULL, device = NULL) {
+  .ml_model("BayesianGaussianMixture", c(list(n_components = n_components, covariance_type = covariance_type, tol = tol, reg_covar = reg_covar, max_iter = max_iter, n_init = n_init, init_params = init_params, weight_concentration_prior_type = weight_concentration_prior_type, weight_concentration_prior = weight_concentration_prior, mean_precision_prior = mean_precision_prior, mean_prior = mean_prior, degrees_of_freedom_prior = degrees_of_freedom_prior, covariance_prior = covariance_prior, random_state = random_state, warm_start = warm_start, verbose = verbose, verbose_interval = verbose_interval, numeric_mode = numeric_mode, device = device), .ml_extra("bayesian_gaussian_mixture", 0L, ...)))
+}
+
+#' Incremental principal component analysis, fitted batch by batch.
+#'
+#' @param n_components Number of components to keep; None keeps `n_features`. (default NULL)
+#' @param whiten Divide the projected data by the square root of each component's explained variance. (default FALSE)
+#' @param copy Accepted for scikit-learn compatibility; the input is never modified. (default TRUE)
+#' @param batch_size Rows per batch in `fit`; None uses `5 * n_features`. (default NULL)
+#' @param numeric_mode Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+incremental_pca <- function(n_components = NULL, ..., whiten = FALSE, copy = TRUE, batch_size = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("IncrementalPCA", c(list(n_components = n_components, whiten = whiten, copy = copy, batch_size = batch_size, numeric_mode = numeric_mode, device = device), .ml_extra("incremental_pca", 1L, ...)))
+}
+
+#' Non-negative matrix factorization ``X ~ W @ H``.
+#'
+#' @param n_components Number of components; None or 'auto' uses `n_features` (or the shape of a custom `H`). (default "auto")
+#' @param init Initialization: None picks 'nndsvda' when n_components <= min(n_samples, n_features), else 'random'. (default NULL)
+#' @param solver 'cd' (coordinate descent) or 'mu' (multiplicative update). (default "cd")
+#' @param beta_loss The beta divergence: 'frobenius' (2), 'kullback-leibler' (1), 'itakura-saito' (0), or that number. (default "frobenius")
+#' @param tol Tolerance of the stopping condition. (default 0.0001)
+#' @param max_iter Maximum number of iterations. (default 200)
+#' @param random_state Seed for the random initialization and the coordinate shuffle. (default NULL)
+#' @param alpha_W Regularization of W. (default 0.0)
+#' @param alpha_H Regularization of H; 'same' uses `alpha_W`. (default "same")
+#' @param l1_ratio The L1 share of the regularization. (default 0.0)
+#' @param verbose Accepted for scikit-learn compatibility; ignored. (default 0)
+#' @param shuffle Randomize the coordinate order of the 'cd' solver. (default FALSE)
+#' @param numeric_mode Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+nmf <- function(n_components = "auto", ..., init = NULL, solver = "cd", beta_loss = "frobenius", tol = 0.0001, max_iter = 200, random_state = NULL, alpha_W = 0.0, alpha_H = "same", l1_ratio = 0.0, verbose = 0, shuffle = FALSE, numeric_mode = NULL, device = NULL) {
+  .ml_model("NMF", c(list(n_components = n_components, init = init, solver = solver, beta_loss = beta_loss, tol = tol, max_iter = max_iter, random_state = random_state, alpha_W = alpha_W, alpha_H = alpha_H, l1_ratio = l1_ratio, verbose = verbose, shuffle = shuffle, numeric_mode = numeric_mode, device = device), .ml_extra("nmf", 1L, ...)))
+}
+
+#' Reduce dimension with a Gaussian random matrix.
+#'
+#' @param n_components Target dimension; 'auto' uses the Johnson-Lindenstrauss bound for `eps`. (default "auto")
+#' @param eps Distortion bound of the 'auto' target dimension. (default 0.1)
+#' @param compute_inverse_components Also fit the pseudo-inverse of the components. (default FALSE)
+#' @param random_state Seed of the random matrix. (default NULL)
+#' @param numeric_mode Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+gaussian_random_projection <- function(n_components = "auto", ..., eps = 0.1, compute_inverse_components = FALSE, random_state = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("GaussianRandomProjection", c(list(n_components = n_components, eps = eps, compute_inverse_components = compute_inverse_components, random_state = random_state, numeric_mode = numeric_mode, device = device), .ml_extra("gaussian_random_projection", 1L, ...)))
+}
+
+#' Reduce dimension with a sparse random matrix.
+#'
+#' @param n_components Target dimension; 'auto' uses the Johnson-Lindenstrauss bound for `eps`. (default "auto")
+#' @param density Share of nonzero entries in (0, 1]; 'auto' uses 1 / sqrt(n_features). (default "auto")
+#' @param eps Distortion bound of the 'auto' target dimension. (default 0.1)
+#' @param dense_output Accepted for scikit-learn compatibility; the projection is always dense. (default FALSE)
+#' @param compute_inverse_components Also fit the pseudo-inverse of the components. (default FALSE)
+#' @param random_state Seed of the random matrix. (default NULL)
+#' @param numeric_mode Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+sparse_random_projection <- function(n_components = "auto", ..., density = "auto", eps = 0.1, dense_output = FALSE, compute_inverse_components = FALSE, random_state = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("SparseRandomProjection", c(list(n_components = n_components, density = density, eps = eps, dense_output = dense_output, compute_inverse_components = compute_inverse_components, random_state = random_state, numeric_mode = numeric_mode, device = device), .ml_extra("sparse_random_projection", 1L, ...)))
+}
+
+#' Independent component analysis with the FastICA algorithm.
+#'
+#' @param n_components Number of components; None uses min(n_samples, n_features). (default NULL)
+#' @param algorithm 'parallel' or 'deflation' FastICA. (default "parallel")
+#' @param whiten 'unit-variance', 'arbitrary-variance', or False for no whitening. (default "unit-variance")
+#' @param fun The contrast function. (default "logcosh")
+#' @param fun_args Arguments of `fun`: {'alpha': a} with a in [1, 2] for 'logcosh'. (default NULL)
+#' @param max_iter Maximum number of iterations. (default 200)
+#' @param tol Convergence tolerance. (default 0.0001)
+#' @param w_init Initial unmixing matrix of shape (n_components, n_components); when given, `random_state` is not read. (default NULL)
+#' @param whiten_solver Accepted for scikit-learn compatibility; the whitening uses one solver. (default "svd")
+#' @param random_state Seed of the initial unmixing matrix. (default NULL)
+#' @param numeric_mode Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+fast_ica <- function(n_components = NULL, ..., algorithm = "parallel", whiten = "unit-variance", fun = "logcosh", fun_args = NULL, max_iter = 200, tol = 0.0001, w_init = NULL, whiten_solver = "svd", random_state = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("FastICA", c(list(n_components = n_components, algorithm = algorithm, whiten = whiten, fun = fun, fun_args = fun_args, max_iter = max_iter, tol = tol, w_init = w_init, whiten_solver = whiten_solver, random_state = random_state, numeric_mode = numeric_mode, device = device), .ml_extra("fast_ica", 1L, ...)))
+}
+
+#' Factor analysis: a linear Gaussian latent variable model.
+#'
+#' @param n_components Dimension of the latent space; None (or 0) uses `n_features`. (default NULL)
+#' @param tol Stopping tolerance of the log-likelihood increase. (default 0.01)
+#' @param copy Accepted for scikit-learn compatibility; the input is never modified. (default TRUE)
+#' @param max_iter Maximum number of EM iterations. (default 1000)
+#' @param noise_variance_init Initial noise variance per feature; None uses ones. (default NULL)
+#' @param svd_method Accepted names of the SVD method ('lapack' or 'randomized'); one exact solver runs for both. (default "randomized")
+#' @param iterated_power Accepted for scikit-learn compatibility; the exact solver needs no power iterations. (default 3)
+#' @param rotation Rotation of the components: None, 'varimax' or 'quartimax'. (default NULL)
+#' @param random_state Accepted for scikit-learn compatibility; the exact solver is not random. (default 0)
+#' @param numeric_mode Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+factor_analysis <- function(n_components = NULL, ..., tol = 0.01, copy = TRUE, max_iter = 1000, noise_variance_init = NULL, svd_method = "randomized", iterated_power = 3, rotation = NULL, random_state = 0, numeric_mode = NULL, device = NULL) {
+  .ml_model("FactorAnalysis", c(list(n_components = n_components, tol = tol, copy = copy, max_iter = max_iter, noise_variance_init = noise_variance_init, svd_method = svd_method, iterated_power = iterated_power, rotation = rotation, random_state = random_state, numeric_mode = numeric_mode, device = device), .ml_extra("factor_analysis", 1L, ...)))
+}
+
+#' Learn a dictionary in which the data has a sparse representation.
+#'
+#' @param n_components Number of dictionary atoms; None uses `n_features`. (default NULL)
+#' @param alpha Sparsity penalty of the fit. (default 1)
+#' @param max_iter Maximum number of iterations. (default 1000)
+#' @param tol Tolerance of the stopping condition. (default 1e-08)
+#' @param fit_algorithm 'lars' or 'cd': the dictionary update's lasso solver. (default "lars")
+#' @param transform_algorithm How `transform` codes the data. (default "omp")
+#' @param transform_n_nonzero_coefs Nonzero coefficients per row for 'lars' and 'omp'. (default NULL)
+#' @param transform_alpha Penalty of the lasso or threshold transform; None uses `alpha`. (default NULL)
+#' @param n_jobs Accepted for scikit-learn compatibility; the work runs on every core. (default NULL)
+#' @param code_init Initial code of shape (n_samples, n_components). (default NULL)
+#' @param dict_init Initial dictionary of shape (n_components, n_features). (default NULL)
+#' @param callback Not carried: must be None. (default NULL)
+#' @param verbose Accepted for scikit-learn compatibility; ignored. (default FALSE)
+#' @param split_sign Split the code into its positive and negative parts. (default FALSE)
+#' @param random_state Seed of the initial dictionary. (default NULL)
+#' @param positive_code Keep the code non-negative. (default FALSE)
+#' @param positive_dict Keep the dictionary non-negative. (default FALSE)
+#' @param transform_max_iter Maximum iterations of the lasso transform. (default 1000)
+#' @param numeric_mode Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+dictionary_learning <- function(n_components = NULL, ..., alpha = 1, max_iter = 1000, tol = 1e-08, fit_algorithm = "lars", transform_algorithm = "omp", transform_n_nonzero_coefs = NULL, transform_alpha = NULL, n_jobs = NULL, code_init = NULL, dict_init = NULL, callback = NULL, verbose = FALSE, split_sign = FALSE, random_state = NULL, positive_code = FALSE, positive_dict = FALSE, transform_max_iter = 1000, numeric_mode = NULL, device = NULL) {
+  .ml_model("DictionaryLearning", c(list(n_components = n_components, alpha = alpha, max_iter = max_iter, tol = tol, fit_algorithm = fit_algorithm, transform_algorithm = transform_algorithm, transform_n_nonzero_coefs = transform_n_nonzero_coefs, transform_alpha = transform_alpha, n_jobs = n_jobs, code_init = code_init, dict_init = dict_init, callback = callback, verbose = verbose, split_sign = split_sign, random_state = random_state, positive_code = positive_code, positive_dict = positive_dict, transform_max_iter = transform_max_iter, numeric_mode = numeric_mode, device = device), .ml_extra("dictionary_learning", 1L, ...)))
+}
+
+#' Learn a sparse-coding dictionary from mini-batches.
+#'
+#' @param n_components Number of dictionary atoms; None uses `n_features`. (default NULL)
+#' @param alpha Sparsity penalty of the fit. (default 1)
+#' @param max_iter Maximum number of passes over the data. (default 1000)
+#' @param fit_algorithm 'lars' or 'cd': the dictionary update's lasso solver. (default "lars")
+#' @param n_jobs Accepted for scikit-learn compatibility; the work runs on every core. (default NULL)
+#' @param batch_size Rows per mini-batch. (default 256)
+#' @param shuffle Shuffle the rows before batching. (default TRUE)
+#' @param dict_init Initial dictionary of shape (n_components, n_features). (default NULL)
+#' @param transform_algorithm How `transform` codes the data. (default "omp")
+#' @param transform_n_nonzero_coefs Nonzero coefficients per row for 'lars' and 'omp'. (default NULL)
+#' @param transform_alpha Penalty of the lasso or threshold transform; None uses `alpha`. (default NULL)
+#' @param verbose Accepted for scikit-learn compatibility; ignored. (default FALSE)
+#' @param split_sign Split the code into its positive and negative parts. (default FALSE)
+#' @param random_state Seed of the initial dictionary and the batch order. (default NULL)
+#' @param positive_code Keep the code non-negative. (default FALSE)
+#' @param positive_dict Keep the dictionary non-negative. (default FALSE)
+#' @param transform_max_iter Maximum iterations of the lasso transform. (default 1000)
+#' @param callback Not carried: must be None. (default NULL)
+#' @param tol Tolerance of the stopping condition. (default 0.001)
+#' @param max_no_improvement Stop after this many batches without improvement; None never stops early. (default 10)
+#' @param numeric_mode Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+mini_batch_dictionary_learning <- function(n_components = NULL, ..., alpha = 1, max_iter = 1000, fit_algorithm = "lars", n_jobs = NULL, batch_size = 256, shuffle = TRUE, dict_init = NULL, transform_algorithm = "omp", transform_n_nonzero_coefs = NULL, transform_alpha = NULL, verbose = FALSE, split_sign = FALSE, random_state = NULL, positive_code = FALSE, positive_dict = FALSE, transform_max_iter = 1000, callback = NULL, tol = 0.001, max_no_improvement = 10, numeric_mode = NULL, device = NULL) {
+  .ml_model("MiniBatchDictionaryLearning", c(list(n_components = n_components, alpha = alpha, max_iter = max_iter, fit_algorithm = fit_algorithm, n_jobs = n_jobs, batch_size = batch_size, shuffle = shuffle, dict_init = dict_init, transform_algorithm = transform_algorithm, transform_n_nonzero_coefs = transform_n_nonzero_coefs, transform_alpha = transform_alpha, verbose = verbose, split_sign = split_sign, random_state = random_state, positive_code = positive_code, positive_dict = positive_dict, transform_max_iter = transform_max_iter, callback = callback, tol = tol, max_no_improvement = max_no_improvement, numeric_mode = numeric_mode, device = device), .ml_extra("mini_batch_dictionary_learning", 1L, ...)))
+}
+
+#' Sparse coding against a fixed, precomputed dictionary.
+#'
+#' @param dictionary The dictionary atoms, of shape (n_components, n_features). (required)
+#' @param transform_algorithm How `transform` codes the data. (default "omp")
+#' @param transform_n_nonzero_coefs Nonzero coefficients per row for 'lars' and 'omp'. (default NULL)
+#' @param transform_alpha Penalty of the lasso or threshold transform; None uses 1.0. (default NULL)
+#' @param split_sign Split the code into its positive and negative parts. (default FALSE)
+#' @param n_jobs Accepted for scikit-learn compatibility; the work runs on every core. (default NULL)
+#' @param positive_code Keep the code non-negative. (default FALSE)
+#' @param transform_max_iter Maximum iterations of the lasso transform. (default 1000)
+#' @param numeric_mode Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+sparse_coder <- function(dictionary, ..., transform_algorithm = "omp", transform_n_nonzero_coefs = NULL, transform_alpha = NULL, split_sign = FALSE, n_jobs = NULL, positive_code = FALSE, transform_max_iter = 1000, numeric_mode = NULL, device = NULL) {
+  .ml_model("SparseCoder", c(list(dictionary = dictionary, transform_algorithm = transform_algorithm, transform_n_nonzero_coefs = transform_n_nonzero_coefs, transform_alpha = transform_alpha, split_sign = split_sign, n_jobs = n_jobs, positive_code = positive_code, transform_max_iter = transform_max_iter, numeric_mode = numeric_mode, device = device), .ml_extra("sparse_coder", 1L, ...)))
+}
+
+#' Sparse principal component analysis.
+#'
+#' @param n_components Number of sparse components; None uses `n_features`. (default NULL)
+#' @param alpha Sparsity penalty. (default 1)
+#' @param ridge_alpha Ridge shrinkage of the transform. (default 0.01)
+#' @param max_iter Maximum number of iterations. (default 1000)
+#' @param tol Tolerance of the stopping condition. (default 1e-08)
+#' @param method 'lars' or 'cd': the lasso solver. (default "lars")
+#' @param n_jobs Accepted for scikit-learn compatibility; the work runs on every core. (default NULL)
+#' @param U_init Initial code of shape (n_samples, n_components). (default NULL)
+#' @param V_init Initial components of shape (n_components, n_features). (default NULL)
+#' @param verbose Accepted for scikit-learn compatibility; ignored. (default FALSE)
+#' @param random_state Seed of the initial components. (default NULL)
+#' @param numeric_mode Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+sparse_pca <- function(n_components = NULL, ..., alpha = 1, ridge_alpha = 0.01, max_iter = 1000, tol = 1e-08, method = "lars", n_jobs = NULL, U_init = NULL, V_init = NULL, verbose = FALSE, random_state = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("SparsePCA", c(list(n_components = n_components, alpha = alpha, ridge_alpha = ridge_alpha, max_iter = max_iter, tol = tol, method = method, n_jobs = n_jobs, U_init = U_init, V_init = V_init, verbose = verbose, random_state = random_state, numeric_mode = numeric_mode, device = device), .ml_extra("sparse_pca", 1L, ...)))
+}
+
+#' Sparse principal component analysis fitted on mini-batches.
+#'
+#' @param n_components Number of sparse components; None uses `n_features`. (default NULL)
+#' @param alpha Sparsity penalty. (default 1)
+#' @param ridge_alpha Ridge shrinkage of the transform. (default 0.01)
+#' @param max_iter Maximum number of passes over the data. (default 1000)
+#' @param callback Accepted; never called (the Python door never reads it). (default NULL)
+#' @param batch_size Features per mini-batch. (default 3)
+#' @param verbose Accepted for scikit-learn compatibility; ignored. (default FALSE)
+#' @param shuffle Shuffle before batching. (default TRUE)
+#' @param n_jobs Accepted for scikit-learn compatibility; the work runs on every core. (default NULL)
+#' @param method 'lars' or 'cd': the lasso solver. (default "lars")
+#' @param random_state Seed of the initial components and the batch order. (default NULL)
+#' @param tol Tolerance of the stopping condition. (default 0.001)
+#' @param max_no_improvement Stop after this many batches without improvement; None never stops early. (default 10)
+#' @param numeric_mode Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+mini_batch_sparse_pca <- function(n_components = NULL, ..., alpha = 1, ridge_alpha = 0.01, max_iter = 1000, callback = NULL, batch_size = 3, verbose = FALSE, shuffle = TRUE, n_jobs = NULL, method = "lars", random_state = NULL, tol = 0.001, max_no_improvement = 10, numeric_mode = NULL, device = NULL) {
+  .ml_model("MiniBatchSparsePCA", c(list(n_components = n_components, alpha = alpha, ridge_alpha = ridge_alpha, max_iter = max_iter, callback = callback, batch_size = batch_size, verbose = verbose, shuffle = shuffle, n_jobs = n_jobs, method = method, random_state = random_state, tol = tol, max_no_improvement = max_no_improvement, numeric_mode = numeric_mode, device = device), .ml_extra("mini_batch_sparse_pca", 1L, ...)))
+}
+
+#' Minimum covariance determinant: a robust covariance estimator.
+#'
+#' @param store_precision Publish `precision_` (the precision is always computed). (default TRUE)
+#' @param assume_centered Take the location as zero. (default FALSE)
+#' @param support_fraction Share of the rows in the support; None uses the minimum (n_samples + n_features + 1) / 2. (default NULL)
+#' @param random_state Seed of the random subsets. (default NULL)
+#' @param numeric_mode Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+min_cov_det <- function(..., store_precision = TRUE, assume_centered = FALSE, support_fraction = NULL, random_state = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("MinCovDet", c(list(store_precision = store_precision, assume_centered = assume_centered, support_fraction = support_fraction, random_state = random_state, numeric_mode = numeric_mode, device = device), .ml_extra("min_cov_det", 0L, ...)))
+}
+
+#' Outlier detection for Gaussian-distributed data.
+#'
+#' @param store_precision Publish `precision_` (the precision is always computed). (default TRUE)
+#' @param assume_centered Take the location as zero. (default FALSE)
+#' @param support_fraction Share of the rows in the support; None uses the minimum (n_samples + n_features + 1) / 2. (default NULL)
+#' @param contamination Expected share of outliers, in (0, 0.5]. (default 0.1)
+#' @param random_state Seed of the random subsets. (default NULL)
+#' @param numeric_mode Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+elliptic_envelope <- function(..., store_precision = TRUE, assume_centered = FALSE, support_fraction = NULL, contamination = 0.1, random_state = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("EllipticEnvelope", c(list(store_precision = store_precision, assume_centered = assume_centered, support_fraction = support_fraction, contamination = contamination, random_state = random_state, numeric_mode = numeric_mode, device = device), .ml_extra("elliptic_envelope", 0L, ...)))
+}
+
+#' Latent Dirichlet allocation topic model, fitted by variational EM.
+#'
+#' @param n_components Number of topics. (default 10)
+#' @param doc_topic_prior Prior of the document-topic distribution; None uses 1 / n_components. (default NULL)
+#' @param topic_word_prior Prior of the topic-word distribution; None uses 1 / n_components. (default NULL)
+#' @param learning_method 'batch' or 'online' variational Bayes. (default "batch")
+#' @param learning_decay Learning-rate decay of the online method. (default 0.7)
+#' @param learning_offset Down-weighting of the early online iterations. (default 10.0)
+#' @param max_iter Maximum number of passes over the data. (default 10)
+#' @param batch_size Documents per online mini-batch. (default 128)
+#' @param evaluate_every Compute the perplexity every this many passes (0 or less: never). (default -1)
+#' @param total_samples Total documents, read by `partial_fit` and `perplexity(sub_sampling=True)`; a fit uses its own row count. (default 1000000.0)
+#' @param perp_tol Perplexity tolerance of the batch method. (default 0.1)
+#' @param mean_change_tol Stopping tolerance of the document-topic update. (default 0.001)
+#' @param max_doc_update_iter Maximum iterations of the document-topic update. (default 100)
+#' @param n_jobs Accepted for scikit-learn compatibility; the work runs on every core. (default NULL)
+#' @param verbose Accepted for scikit-learn compatibility; ignored. (default 0)
+#' @param random_state Seed of the variational initialization. (default NULL)
+#' @param numeric_mode Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+latent_dirichlet_allocation <- function(n_components = 10, ..., doc_topic_prior = NULL, topic_word_prior = NULL, learning_method = "batch", learning_decay = 0.7, learning_offset = 10.0, max_iter = 10, batch_size = 128, evaluate_every = -1, total_samples = 1000000.0, perp_tol = 0.1, mean_change_tol = 0.001, max_doc_update_iter = 100, n_jobs = NULL, verbose = 0, random_state = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("LatentDirichletAllocation", c(list(n_components = n_components, doc_topic_prior = doc_topic_prior, topic_word_prior = topic_word_prior, learning_method = learning_method, learning_decay = learning_decay, learning_offset = learning_offset, max_iter = max_iter, batch_size = batch_size, evaluate_every = evaluate_every, total_samples = total_samples, perp_tol = perp_tol, mean_change_tol = mean_change_tol, max_doc_update_iter = max_doc_update_iter, n_jobs = n_jobs, verbose = verbose, random_state = random_state, numeric_mode = numeric_mode, device = device), .ml_extra("latent_dirichlet_allocation", 1L, ...)))
+}
+
+#' Isomap embedding: kernel PCA on geodesic distances.
+#'
+#' @param n_neighbors Neighbors of each point; None with a `radius`. (default 5)
+#' @param radius Neighborhood radius; used when `n_neighbors` is None. (default NULL)
+#' @param n_components Embedding dimension. (default 2)
+#' @param eigen_solver 'auto' (top-k eigen solve) or 'dense'. (default "auto")
+#' @param tol Accepted for scikit-learn compatibility; the exact eigen solve needs no tolerance. (default 0)
+#' @param max_iter Accepted for scikit-learn compatibility; the exact eigen solve needs no iteration cap. (default NULL)
+#' @param path_method Shortest-path method name; one exact all-pairs solver runs for each. (default "auto")
+#' @param neighbors_algorithm Accepted for scikit-learn compatibility; the neighbor search is exact. (default "auto")
+#' @param n_jobs Accepted for scikit-learn compatibility; the work runs on every core. (default NULL)
+#' @param metric Distance metric of the neighborhood graph. (default "minkowski")
+#' @param p Power of the Minkowski metric. (default 2)
+#' @param metric_params Extra metric arguments; only {'p': value} is carried. (default NULL)
+#' @param numeric_mode Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+isomap <- function(..., n_neighbors = 5, radius = NULL, n_components = 2, eigen_solver = "auto", tol = 0, max_iter = NULL, path_method = "auto", neighbors_algorithm = "auto", n_jobs = NULL, metric = "minkowski", p = 2, metric_params = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("Isomap", c(list(n_neighbors = n_neighbors, radius = radius, n_components = n_components, eigen_solver = eigen_solver, tol = tol, max_iter = max_iter, path_method = path_method, neighbors_algorithm = neighbors_algorithm, n_jobs = n_jobs, metric = metric, p = p, metric_params = metric_params, numeric_mode = numeric_mode, device = device), .ml_extra("isomap", 0L, ...)))
+}
+
+#' Locally linear embedding.
+#'
+#' @param n_neighbors Neighbors of each point. (default 5)
+#' @param n_components Embedding dimension. (default 2)
+#' @param reg Regularization of the local weights. (default 0.001)
+#' @param eigen_solver 'auto' (subspace iteration where it applies) or 'dense'. (default "auto")
+#' @param tol Accepted for scikit-learn compatibility; the subspace iteration has its own stopping rule. (default 1e-06)
+#' @param max_iter Maximum subspace iterations of the 'auto' solver. (default 100)
+#' @param method 'standard', 'ltsa', 'hessian' or 'modified'. (default "standard")
+#' @param hessian_tol Tolerance of the Hessian eigenmapping. (default 0.0001)
+#' @param modified_tol Tolerance of the modified method. (default 1e-12)
+#' @param neighbors_algorithm Accepted for scikit-learn compatibility; the neighbor search is exact. (default "auto")
+#' @param random_state Seed of the subspace iteration's start. (default NULL)
+#' @param n_jobs Accepted for scikit-learn compatibility; the work runs on every core. (default NULL)
+#' @param numeric_mode Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+locally_linear_embedding <- function(..., n_neighbors = 5, n_components = 2, reg = 0.001, eigen_solver = "auto", tol = 1e-06, max_iter = 100, method = "standard", hessian_tol = 0.0001, modified_tol = 1e-12, neighbors_algorithm = "auto", random_state = NULL, n_jobs = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("LocallyLinearEmbedding", c(list(n_neighbors = n_neighbors, n_components = n_components, reg = reg, eigen_solver = eigen_solver, tol = tol, max_iter = max_iter, method = method, hessian_tol = hessian_tol, modified_tol = modified_tol, neighbors_algorithm = neighbors_algorithm, random_state = random_state, n_jobs = n_jobs, numeric_mode = numeric_mode, device = device), .ml_extra("locally_linear_embedding", 0L, ...)))
+}
+
+#' Multidimensional scaling by SMACOF.
+#'
+#' @param n_components Embedding dimension. (default 2)
+#' @param metric_mds Metric (True) or non-metric (False) SMACOF. (default TRUE)
+#' @param n_init Number of random starts. (default 1)
+#' @param init Start of SMACOF: 'random' or 'classical_mds'. (default "random")
+#' @param max_iter Maximum SMACOF iterations per start. (default 300)
+#' @param verbose Accepted for scikit-learn compatibility; ignored. (default 0)
+#' @param eps Relative stress tolerance. (default 1e-06)
+#' @param n_jobs Accepted for scikit-learn compatibility; the work runs on every core. (default NULL)
+#' @param random_state Seed of the random starts. (default NULL)
+#' @param metric Dissimilarity metric, or 'precomputed'. (default "euclidean")
+#' @param metric_params Extra metric arguments; only {'p': value} is carried. (default NULL)
+#' @param normalized_stress Report the normalized stress; 'auto' does for non-metric MDS. (default "auto")
+#' @param numeric_mode Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+mds <- function(n_components = 2, ..., metric_mds = TRUE, n_init = 1, init = "random", max_iter = 300, verbose = 0, eps = 1e-06, n_jobs = NULL, random_state = NULL, metric = "euclidean", metric_params = NULL, normalized_stress = "auto", numeric_mode = NULL, device = NULL) {
+  .ml_model("MDS", c(list(n_components = n_components, metric_mds = metric_mds, n_init = n_init, init = init, max_iter = max_iter, verbose = verbose, eps = eps, n_jobs = n_jobs, random_state = random_state, metric = metric, metric_params = metric_params, normalized_stress = normalized_stress, numeric_mode = numeric_mode, device = device), .ml_extra("mds", 1L, ...)))
+}
+
+#' Classical (Torgerson) multidimensional scaling.
+#'
+#' @param n_components Embedding dimension. (default 2)
+#' @param metric Dissimilarity metric, or 'precomputed'. (default "euclidean")
+#' @param metric_params Extra metric arguments; only {'p': value} is carried. (default NULL)
+#' @param numeric_mode Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+classical_mds <- function(n_components = 2, ..., metric = "euclidean", metric_params = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("ClassicalMDS", c(list(n_components = n_components, metric = metric, metric_params = metric_params, numeric_mode = numeric_mode, device = device), .ml_extra("classical_mds", 1L, ...)))
+}
+
+#' Implicit-feedback matrix factorization by alternating least squares.
+#'
+#' @param factors Number of latent factors. (default 100)
+#' @param regularization L2 regularization of the factors. (default 0.01)
+#' @param alpha Confidence scaling of the observed interactions. (default 1.0)
+#' @param iterations Number of alternating sweeps. (default 15)
+#' @param use_cg Solve each step by conjugate gradient instead of Cholesky. (default FALSE)
+#' @param calculate_training_loss Record the training loss of each sweep. (default FALSE)
+#' @param random_state Seed of the initial factors. (default NULL)
+#' @param numeric_mode Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param cg_steps Conjugate-gradient steps per solve (with `use_cg`). (default 3)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @return an unfitted model; `fit()` returns the fitted one.
+alternating_least_squares <- function(factors = 100, regularization = 0.01, alpha = 1.0, iterations = 15, use_cg = FALSE, calculate_training_loss = FALSE, random_state = NULL, numeric_mode = NULL, cg_steps = 3, device = NULL) {
+  .ml_model("AlternatingLeastSquares", c(list(factors = factors, regularization = regularization, alpha = alpha, iterations = iterations, use_cg = use_cg, calculate_training_loss = calculate_training_loss, random_state = random_state, numeric_mode = numeric_mode, cg_steps = cg_steps, device = device)))
+}
+
+#' Generalized linear model with a Poisson distribution and a log link.
+#'
+#' @param alpha The l2 penalty strength, >= 0. (default 1.0)
+#' @param fit_intercept Whether to fit an intercept. (default TRUE)
+#' @param solver Both values run the same L-BFGS fit. (default "lbfgs")
+#' @param max_iter Maximum number of solver iterations. (default 100)
+#' @param tol The stopping tolerance. (default 0.0001)
+#' @param warm_start Only False is supported. (default FALSE)
+#' @param verbose Accepted for scikit-learn compatibility; ignored. (default 0)
+#' @param numeric_mode The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+poisson_regressor <- function(..., alpha = 1.0, fit_intercept = TRUE, solver = "lbfgs", max_iter = 100, tol = 0.0001, warm_start = FALSE, verbose = 0, numeric_mode = NULL, device = NULL) {
+  .ml_model("PoissonRegressor", c(list(alpha = alpha, fit_intercept = fit_intercept, solver = solver, max_iter = max_iter, tol = tol, warm_start = warm_start, verbose = verbose, numeric_mode = numeric_mode, device = device), .ml_extra("poisson_regressor", 0L, ...)))
+}
+
+#' Generalized linear model with a Gamma distribution and a log link.
+#'
+#' @param alpha The l2 penalty strength, >= 0. (default 1.0)
+#' @param fit_intercept Whether to fit an intercept. (default TRUE)
+#' @param solver Both values run the same L-BFGS fit. (default "lbfgs")
+#' @param max_iter Maximum number of solver iterations. (default 100)
+#' @param tol The stopping tolerance. (default 0.0001)
+#' @param warm_start Only False is supported. (default FALSE)
+#' @param verbose Accepted for scikit-learn compatibility; ignored. (default 0)
+#' @param numeric_mode The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+gamma_regressor <- function(..., alpha = 1.0, fit_intercept = TRUE, solver = "lbfgs", max_iter = 100, tol = 0.0001, warm_start = FALSE, verbose = 0, numeric_mode = NULL, device = NULL) {
+  .ml_model("GammaRegressor", c(list(alpha = alpha, fit_intercept = fit_intercept, solver = solver, max_iter = max_iter, tol = tol, warm_start = warm_start, verbose = verbose, numeric_mode = numeric_mode, device = device), .ml_extra("gamma_regressor", 0L, ...)))
+}
+
+#' Generalized linear model with a Tweedie distribution.
+#'
+#' @param power The Tweedie power: 0 normal, 1 Poisson, 2 Gamma; values in (0, 1) and below 0 are refused. (default 0.0)
+#' @param alpha The l2 penalty strength, >= 0. (default 1.0)
+#' @param fit_intercept Whether to fit an intercept. (default TRUE)
+#' @param link 'auto' is identity for power 0 and log otherwise. (default "auto")
+#' @param solver Both values run the same L-BFGS fit. (default "lbfgs")
+#' @param max_iter Maximum number of solver iterations. (default 100)
+#' @param tol The stopping tolerance. (default 0.0001)
+#' @param warm_start Only False is supported. (default FALSE)
+#' @param verbose Accepted for scikit-learn compatibility; ignored. (default 0)
+#' @param numeric_mode The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+tweedie_regressor <- function(..., power = 0.0, alpha = 1.0, fit_intercept = TRUE, link = "auto", solver = "lbfgs", max_iter = 100, tol = 0.0001, warm_start = FALSE, verbose = 0, numeric_mode = NULL, device = NULL) {
+  .ml_model("TweedieRegressor", c(list(power = power, alpha = alpha, fit_intercept = fit_intercept, link = link, solver = solver, max_iter = max_iter, tol = tol, warm_start = warm_start, verbose = verbose, numeric_mode = numeric_mode, device = device), .ml_extra("tweedie_regressor", 0L, ...)))
+}
+
+#' Linear regression that is robust to outliers (the Huber loss).
+#'
+#' @param epsilon The threshold between the squared and the absolute loss, >= 1. (default 1.35)
+#' @param max_iter Maximum number of L-BFGS iterations. (default 100)
+#' @param alpha The l2 penalty strength. (default 0.0001)
+#' @param warm_start Only False is supported. (default FALSE)
+#' @param fit_intercept Whether to fit an intercept. (default TRUE)
+#' @param tol The stopping tolerance. (default 1e-05)
+#' @param numeric_mode The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+huber_regressor <- function(..., epsilon = 1.35, max_iter = 100, alpha = 0.0001, warm_start = FALSE, fit_intercept = TRUE, tol = 1e-05, numeric_mode = NULL, device = NULL) {
+  .ml_model("HuberRegressor", c(list(epsilon = epsilon, max_iter = max_iter, alpha = alpha, warm_start = warm_start, fit_intercept = fit_intercept, tol = tol, numeric_mode = numeric_mode, device = device), .ml_extra("huber_regressor", 0L, ...)))
+}
+
+#' Bayesian ridge regression.
+#'
+#' @param max_iter Maximum number of iterations. (default 300)
+#' @param tol Stop when the coefficients change less than this. (default 0.001)
+#' @param alpha_1 Shape of the Gamma prior over alpha. (default 1e-06)
+#' @param alpha_2 Rate of the Gamma prior over alpha. (default 1e-06)
+#' @param lambda_1 Shape of the Gamma prior over lambda. (default 1e-06)
+#' @param lambda_2 Rate of the Gamma prior over lambda. (default 1e-06)
+#' @param alpha_init The initial alpha (noise precision); None uses 1 / var(y). (default NULL)
+#' @param lambda_init The initial lambda (weight precision); None uses 1. (default NULL)
+#' @param compute_score Only False is supported. (default FALSE)
+#' @param fit_intercept Whether to fit an intercept. (default TRUE)
+#' @param copy_X Accepted for scikit-learn compatibility; X is never modified. (default TRUE)
+#' @param verbose Accepted for scikit-learn compatibility; ignored. (default FALSE)
+#' @param numeric_mode The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+bayesian_ridge <- function(..., max_iter = 300, tol = 0.001, alpha_1 = 1e-06, alpha_2 = 1e-06, lambda_1 = 1e-06, lambda_2 = 1e-06, alpha_init = NULL, lambda_init = NULL, compute_score = FALSE, fit_intercept = TRUE, copy_X = TRUE, verbose = FALSE, numeric_mode = NULL, device = NULL) {
+  .ml_model("BayesianRidge", c(list(max_iter = max_iter, tol = tol, alpha_1 = alpha_1, alpha_2 = alpha_2, lambda_1 = lambda_1, lambda_2 = lambda_2, alpha_init = alpha_init, lambda_init = lambda_init, compute_score = compute_score, fit_intercept = fit_intercept, copy_X = copy_X, verbose = verbose, numeric_mode = numeric_mode, device = device), .ml_extra("bayesian_ridge", 0L, ...)))
+}
+
+#' Bayesian ARD regression.
+#'
+#' @param max_iter Maximum number of iterations. (default 300)
+#' @param tol Stop when the coefficients change less than this. (default 0.001)
+#' @param alpha_1 Shape of the Gamma prior over alpha. (default 1e-06)
+#' @param alpha_2 Rate of the Gamma prior over alpha. (default 1e-06)
+#' @param lambda_1 Shape of the Gamma prior over each lambda. (default 1e-06)
+#' @param lambda_2 Rate of the Gamma prior over each lambda. (default 1e-06)
+#' @param compute_score Only False is supported. (default FALSE)
+#' @param threshold_lambda Features whose precision exceeds this are pruned. (default 10000.0)
+#' @param fit_intercept Whether to fit an intercept. (default TRUE)
+#' @param copy_X Accepted for scikit-learn compatibility; X is never modified. (default TRUE)
+#' @param verbose Accepted for scikit-learn compatibility; ignored. (default FALSE)
+#' @param numeric_mode The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+ard_regression <- function(..., max_iter = 300, tol = 0.001, alpha_1 = 1e-06, alpha_2 = 1e-06, lambda_1 = 1e-06, lambda_2 = 1e-06, compute_score = FALSE, threshold_lambda = 10000.0, fit_intercept = TRUE, copy_X = TRUE, verbose = FALSE, numeric_mode = NULL, device = NULL) {
+  .ml_model("ARDRegression", c(list(max_iter = max_iter, tol = tol, alpha_1 = alpha_1, alpha_2 = alpha_2, lambda_1 = lambda_1, lambda_2 = lambda_2, compute_score = compute_score, threshold_lambda = threshold_lambda, fit_intercept = fit_intercept, copy_X = copy_X, verbose = verbose, numeric_mode = numeric_mode, device = device), .ml_extra("ard_regression", 0L, ...)))
+}
+
+#' Least angle regression.
+#'
+#' @param fit_intercept Whether to fit an intercept. (default TRUE)
+#' @param verbose Accepted for scikit-learn compatibility; ignored. (default FALSE)
+#' @param precompute Accepted for scikit-learn compatibility; ignored. (default "auto")
+#' @param n_nonzero_coefs The target number of non-zero coefficients. (default 500)
+#' @param eps Accepted for scikit-learn compatibility; ignored. (default 2.220446049250313e-16)
+#' @param copy_X Accepted for scikit-learn compatibility; X is never modified. (default TRUE)
+#' @param fit_path Accepted for scikit-learn compatibility; ignored. (default TRUE)
+#' @param jitter Only None is supported. (default NULL)
+#' @param random_state Accepted for scikit-learn compatibility; unused (jitter is not implemented). (default NULL)
+#' @param numeric_mode The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+lars <- function(..., fit_intercept = TRUE, verbose = FALSE, precompute = "auto", n_nonzero_coefs = 500, eps = 2.220446049250313e-16, copy_X = TRUE, fit_path = TRUE, jitter = NULL, random_state = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("Lars", c(list(fit_intercept = fit_intercept, verbose = verbose, precompute = precompute, n_nonzero_coefs = n_nonzero_coefs, eps = eps, copy_X = copy_X, fit_path = fit_path, jitter = jitter, random_state = random_state, numeric_mode = numeric_mode, device = device), .ml_extra("lars", 0L, ...)))
+}
+
+#' Lasso fitted by least angle regression.
+#'
+#' @param alpha The l1 penalty strength, >= 0. (default 1.0)
+#' @param fit_intercept Whether to fit an intercept. (default TRUE)
+#' @param verbose Accepted for scikit-learn compatibility; ignored. (default FALSE)
+#' @param precompute Accepted for scikit-learn compatibility; ignored. (default "auto")
+#' @param max_iter Maximum number of path steps. (default 500)
+#' @param eps Accepted for scikit-learn compatibility; ignored. (default 2.220446049250313e-16)
+#' @param copy_X Accepted for scikit-learn compatibility; X is never modified. (default TRUE)
+#' @param fit_path Accepted for scikit-learn compatibility; ignored. (default TRUE)
+#' @param positive Restrict the coefficients to be non-negative. (default FALSE)
+#' @param jitter Only None is supported. (default NULL)
+#' @param random_state Accepted for scikit-learn compatibility; unused (jitter is not implemented). (default NULL)
+#' @param numeric_mode The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+lasso_lars <- function(alpha = 1.0, ..., fit_intercept = TRUE, verbose = FALSE, precompute = "auto", max_iter = 500, eps = 2.220446049250313e-16, copy_X = TRUE, fit_path = TRUE, positive = FALSE, jitter = NULL, random_state = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("LassoLars", c(list(alpha = alpha, fit_intercept = fit_intercept, verbose = verbose, precompute = precompute, max_iter = max_iter, eps = eps, copy_X = copy_X, fit_path = fit_path, positive = positive, jitter = jitter, random_state = random_state, numeric_mode = numeric_mode, device = device), .ml_extra("lasso_lars", 1L, ...)))
+}
+
+#' Linear regression that predicts a conditional quantile.
+#'
+#' @param quantile The quantile to predict, strictly between 0 and 1. (default 0.5)
+#' @param alpha The l1 penalty strength, >= 0. (default 1.0)
+#' @param fit_intercept Whether to fit an intercept. (default TRUE)
+#' @param solver Accepted for scikit-learn compatibility; one solver is implemented. (default "highs")
+#' @param solver_options Accepted for scikit-learn compatibility; ignored. (default NULL)
+#' @param max_iter Maximum number of solver iterations. (default 5000)
+#' @param tol The stopping tolerance. (default 0.0001)
+#' @param numeric_mode The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+quantile_regressor <- function(..., quantile = 0.5, alpha = 1.0, fit_intercept = TRUE, solver = "highs", solver_options = NULL, max_iter = 5000, tol = 0.0001, numeric_mode = NULL, device = NULL) {
+  .ml_model("QuantileRegressor", c(list(quantile = quantile, alpha = alpha, fit_intercept = fit_intercept, solver = solver, solver_options = solver_options, max_iter = max_iter, tol = tol, numeric_mode = numeric_mode, device = device), .ml_extra("quantile_regressor", 0L, ...)))
+}
+
+#' Classifier using ridge regression.
+#'
+#' @param alpha The l2 penalty strength, >= 0. (default 1.0)
+#' @param fit_intercept Whether to fit an intercept. (default TRUE)
+#' @param copy_X Accepted for scikit-learn compatibility; X is never modified. (default TRUE)
+#' @param max_iter Accepted for scikit-learn compatibility; the direct solve has no iterations. (default NULL)
+#' @param tol Accepted for scikit-learn compatibility; the direct solve has no tolerance. (default 0.0001)
+#' @param class_weight Per-class weights, multiplied into sample_weight; 'balanced' uses n_samples / (n_classes * count(c)). (default NULL)
+#' @param solver Both values solve the normal equations by Cholesky. (default "auto")
+#' @param positive Only False is supported. (default FALSE)
+#' @param random_state Accepted for scikit-learn compatibility; unused. (default NULL)
+#' @param numeric_mode The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+ridge_classifier <- function(alpha = 1.0, ..., fit_intercept = TRUE, copy_X = TRUE, max_iter = NULL, tol = 0.0001, class_weight = NULL, solver = "auto", positive = FALSE, random_state = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("RidgeClassifier", c(list(alpha = alpha, fit_intercept = fit_intercept, copy_X = copy_X, max_iter = max_iter, tol = tol, class_weight = class_weight, solver = solver, positive = positive, random_state = random_state, numeric_mode = numeric_mode, device = device), .ml_extra("ridge_classifier", 1L, ...)))
+}
+
+#' Ridge regression with the penalty chosen by cross-validation.
+#'
+#' @param alphas The candidate penalty strengths, each > 0. (default c(0.1, 1.0, 10.0))
+#' @param fit_intercept Whether to fit an intercept. (default TRUE)
+#' @param scoring Only None (the R^2 of the held-out rows) is supported. (default NULL)
+#' @param cv None: efficient leave-one-out; an int: that many folds; also one of mojolearn's splitters or a list of (train, test) index pairs. (default NULL)
+#' @param gcv_mode Accepted for scikit-learn compatibility; ignored. (default NULL)
+#' @param store_cv_results Keep the leave-one-out errors of each alpha (cv=None only). (default FALSE)
+#' @param alpha_per_target Only False is supported. (default FALSE)
+#' @param numeric_mode The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+ridge_cv <- function(alphas = c(0.1, 1.0, 10.0), ..., fit_intercept = TRUE, scoring = NULL, cv = NULL, gcv_mode = NULL, store_cv_results = FALSE, alpha_per_target = FALSE, numeric_mode = NULL, device = NULL) {
+  .ml_model("RidgeCV", c(list(alphas = alphas, fit_intercept = fit_intercept, scoring = scoring, cv = cv, gcv_mode = gcv_mode, store_cv_results = store_cv_results, alpha_per_target = alpha_per_target, numeric_mode = numeric_mode, device = device), .ml_extra("ridge_cv", 1L, ...)))
+}
+
+#' Lasso with the penalty chosen by cross-validation along a regularization path.
+#'
+#' @param eps The length of the path: alpha_min / alpha_max. (default 0.001)
+#' @param n_alphas The number of alphas on the path when `alphas` is None (deprecated). (default "deprecated")
+#' @param alphas The number of alphas on the path, or the alphas themselves. (default 100)
+#' @param fit_intercept Whether to fit an intercept. (default TRUE)
+#' @param precompute Accepted for scikit-learn compatibility; ignored. (default "auto")
+#' @param max_iter Maximum number of coordinate-descent epochs per alpha. (default 1000)
+#' @param tol The stopping tolerance. (default 0.0001)
+#' @param copy_X Accepted for scikit-learn compatibility; X is never modified. (default TRUE)
+#' @param cv None: 5 folds; an int: that many contiguous folds; also one of mojolearn's splitters or a list of (train, test) index pairs. (default NULL)
+#' @param verbose Accepted for scikit-learn compatibility; ignored. (default FALSE)
+#' @param n_jobs Accepted for scikit-learn compatibility; ignored. (default NULL)
+#' @param positive Restrict the coefficients to be non-negative. (default FALSE)
+#' @param random_state Accepted for scikit-learn compatibility; unused (selection is 'cyclic'). (default NULL)
+#' @param selection Only 'cyclic' is supported. (default "cyclic")
+#' @param numeric_mode The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+lasso_cv <- function(..., eps = 0.001, n_alphas = "deprecated", alphas = 100, fit_intercept = TRUE, precompute = "auto", max_iter = 1000, tol = 0.0001, copy_X = TRUE, cv = NULL, verbose = FALSE, n_jobs = NULL, positive = FALSE, random_state = NULL, selection = "cyclic", numeric_mode = NULL, device = NULL) {
+  .ml_model("LassoCV", c(list(eps = eps, n_alphas = n_alphas, alphas = alphas, fit_intercept = fit_intercept, precompute = precompute, max_iter = max_iter, tol = tol, copy_X = copy_X, cv = cv, verbose = verbose, n_jobs = n_jobs, positive = positive, random_state = random_state, selection = selection, numeric_mode = numeric_mode, device = device), .ml_extra("lasso_cv", 0L, ...)))
+}
+
+#' Elastic net with the penalty chosen by cross-validation along a regularization path.
+#'
+#' @param l1_ratio The l1 share of the penalty, in (0, 1], or a list of them to search. (default 0.5)
+#' @param eps The length of the path: alpha_min / alpha_max. (default 0.001)
+#' @param n_alphas The number of alphas on the path when `alphas` is None (deprecated). (default "deprecated")
+#' @param alphas The number of alphas on the path, or the alphas themselves. (default 100)
+#' @param fit_intercept Whether to fit an intercept. (default TRUE)
+#' @param precompute Accepted for scikit-learn compatibility; ignored. (default "auto")
+#' @param max_iter Maximum number of coordinate-descent epochs per alpha. (default 1000)
+#' @param tol The stopping tolerance. (default 0.0001)
+#' @param cv None: 5 folds; an int: that many contiguous folds; also one of mojolearn's splitters or a list of (train, test) index pairs. (default NULL)
+#' @param copy_X Accepted for scikit-learn compatibility; X is never modified. (default TRUE)
+#' @param verbose Accepted for scikit-learn compatibility; ignored. (default 0)
+#' @param n_jobs Accepted for scikit-learn compatibility; ignored. (default NULL)
+#' @param positive Restrict the coefficients to be non-negative. (default FALSE)
+#' @param random_state Accepted for scikit-learn compatibility; unused (selection is 'cyclic'). (default NULL)
+#' @param selection Only 'cyclic' is supported. (default "cyclic")
+#' @param numeric_mode The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+elastic_net_cv <- function(..., l1_ratio = 0.5, eps = 0.001, n_alphas = "deprecated", alphas = 100, fit_intercept = TRUE, precompute = "auto", max_iter = 1000, tol = 0.0001, cv = NULL, copy_X = TRUE, verbose = 0, n_jobs = NULL, positive = FALSE, random_state = NULL, selection = "cyclic", numeric_mode = NULL, device = NULL) {
+  .ml_model("ElasticNetCV", c(list(l1_ratio = l1_ratio, eps = eps, n_alphas = n_alphas, alphas = alphas, fit_intercept = fit_intercept, precompute = precompute, max_iter = max_iter, tol = tol, cv = cv, copy_X = copy_X, verbose = verbose, n_jobs = n_jobs, positive = positive, random_state = random_state, selection = selection, numeric_mode = numeric_mode, device = device), .ml_extra("elastic_net_cv", 0L, ...)))
+}
+
+#' Logistic regression with the regularization chosen by cross-validation.
+#'
+#' @param Cs An int m: m values of C log-spaced in [1e-4, 1e4]; or the values themselves. (default 10)
+#' @param fit_intercept Whether to fit an intercept. (default TRUE)
+#' @param cv None: 5 stratified folds; an int: that many; also one of mojolearn's splitters or a list of (train, test) index pairs. (default NULL)
+#' @param dual Only False (the primal problem) is supported. (default FALSE)
+#' @param penalty Only 'l2' is supported. (default "l2")
+#' @param scoring Only None (accuracy) is supported. (default NULL)
+#' @param solver Every value runs L-BFGS. (default "lbfgs")
+#' @param tol The stopping tolerance. (default 0.0001)
+#' @param max_iter Maximum number of L-BFGS iterations per fit. (default 100)
+#' @param class_weight Weights per class; 'balanced' weighs classes inversely to their frequency. (default NULL)
+#' @param n_jobs Accepted for scikit-learn compatibility; ignored. (default NULL)
+#' @param verbose Accepted for scikit-learn compatibility; ignored. (default 0)
+#' @param refit Only True is supported. (default TRUE)
+#' @param intercept_scaling Accepted for scikit-learn compatibility; ignored (the intercept is not penalized). (default 1.0)
+#' @param random_state Accepted for scikit-learn compatibility; unused. (default NULL)
+#' @param l1_ratios Only None is supported. (default NULL)
+#' @param numeric_mode The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+logistic_regression_cv <- function(..., Cs = 10, fit_intercept = TRUE, cv = NULL, dual = FALSE, penalty = "l2", scoring = NULL, solver = "lbfgs", tol = 0.0001, max_iter = 100, class_weight = NULL, n_jobs = NULL, verbose = 0, refit = TRUE, intercept_scaling = 1.0, random_state = NULL, l1_ratios = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("LogisticRegressionCV", c(list(Cs = Cs, fit_intercept = fit_intercept, cv = cv, dual = dual, penalty = penalty, scoring = scoring, solver = solver, tol = tol, max_iter = max_iter, class_weight = class_weight, n_jobs = n_jobs, verbose = verbose, refit = refit, intercept_scaling = intercept_scaling, random_state = random_state, l1_ratios = l1_ratios, numeric_mode = numeric_mode, device = device), .ml_extra("logistic_regression_cv", 0L, ...)))
+}
+
+#' Isotonic (monotonic) regression of one feature.
+#'
+#' @param y_min The lower bound of the fitted values; None: unbounded. (default NULL)
+#' @param y_max The upper bound of the fitted values; None: unbounded. (default NULL)
+#' @param increasing True for an increasing fit, False for decreasing, 'auto' to pick the direction from the data. (default TRUE)
+#' @param out_of_bounds What predict does with a value outside the fitted range: 'nan', 'clip' to the range, or 'raise'. (default "nan")
+#' @param numeric_mode The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+isotonic_regression <- function(..., y_min = NULL, y_max = NULL, increasing = TRUE, out_of_bounds = "nan", numeric_mode = NULL) {
+  .ml_model("IsotonicRegression", c(list(y_min = y_min, y_max = y_max, increasing = increasing, out_of_bounds = out_of_bounds, numeric_mode = numeric_mode), .ml_extra("isotonic_regression", 0L, ...)))
+}
+
+#' Classifier that assigns each row to the class of its nearest centroid.
+#'
+#' @param metric Distance to the centroids: 'euclidean' or 'manhattan'. (default "euclidean")
+#' @param shrink_threshold Threshold for shrinking the centroids toward the overall centroid; None (or 0) disables it. (default NULL)
+#' @param priors Class priors: 'uniform', 'empirical' or one value per class. (default "uniform")
+#' @param device Where the model is fitted and predicts: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+nearest_centroid <- function(metric = "euclidean", ..., shrink_threshold = NULL, priors = "uniform", device = NULL) {
+  .ml_model("NearestCentroid", c(list(metric = metric, shrink_threshold = shrink_threshold, priors = priors, device = device), .ml_extra("nearest_centroid", 1L, ...)))
+}
+
+#' Unsupervised outlier detection by local density (LOF).
+#'
+#' @param n_neighbors Number of neighbors. (default 20)
+#' @param algorithm Accepted for scikit-learn compatibility; the search is exact. (default "auto")
+#' @param leaf_size Accepted for scikit-learn compatibility; no tree is built. (default 30)
+#' @param metric Distance: 'euclidean' (or 'minkowski' with p=2). (default "minkowski")
+#' @param p Minkowski exponent; only 2 is served (checked with `metric`). (default 2)
+#' @param metric_params Must be None (or empty). (default NULL)
+#' @param contamination Expected proportion of outliers, in (0, 0.5], or 'auto'. (default "auto")
+#' @param novelty Fit for novelty detection on new data (predict, decision_function, score_samples) instead of fit_predict. (default FALSE)
+#' @param n_jobs Accepted for scikit-learn compatibility; ignored. (default NULL)
+#' @param device Where the model is fitted: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+local_outlier_factor <- function(n_neighbors = 20, ..., algorithm = "auto", leaf_size = 30, metric = "minkowski", p = 2, metric_params = NULL, contamination = "auto", novelty = FALSE, n_jobs = NULL, device = NULL) {
+  .ml_model("LocalOutlierFactor", c(list(n_neighbors = n_neighbors, algorithm = algorithm, leaf_size = leaf_size, metric = metric, p = p, metric_params = metric_params, contamination = contamination, novelty = novelty, n_jobs = n_jobs, device = device), .ml_extra("local_outlier_factor", 1L, ...)))
+}
+
+#' Unsupervised outlier detection with a one-class support vector machine.
+#'
+#' @param kernel Kernel: 'linear', 'poly', 'rbf', 'sigmoid' or 'precomputed'. (default "rbf")
+#' @param degree Degree of the 'poly' kernel. (default 3)
+#' @param gamma Kernel coefficient: 'scale', 'auto' or a float. (default "scale")
+#' @param coef0 Independent term of the 'poly' and 'sigmoid' kernels. (default 0.0)
+#' @param tol Stopping tolerance of the solve. (default 0.001)
+#' @param nu Upper bound on the fraction of training errors and lower bound on the fraction of support vectors. (default 0.5)
+#' @param shrinking Accepted for scikit-learn compatibility; ignored. (default TRUE)
+#' @param cache_size Accepted for scikit-learn compatibility; ignored. (default 200)
+#' @param verbose Accepted for scikit-learn compatibility; nothing is printed. (default FALSE)
+#' @param max_iter Iteration cap of the solve; -1 for no cap. (default -1)
+#' @param numeric_mode Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+one_class_svm <- function(..., kernel = "rbf", degree = 3, gamma = "scale", coef0 = 0.0, tol = 0.001, nu = 0.5, shrinking = TRUE, cache_size = 200, verbose = FALSE, max_iter = -1, numeric_mode = NULL) {
+  .ml_model("OneClassSVM", c(list(kernel = kernel, degree = degree, gamma = gamma, coef0 = coef0, tol = tol, nu = nu, shrinking = shrinking, cache_size = cache_size, verbose = verbose, max_iter = max_iter, numeric_mode = numeric_mode), .ml_extra("one_class_svm", 0L, ...)))
+}
+
+#' Kernel principal component analysis.
+#'
+#' @param n_components Number of components; None keeps every non-zero one. (default NULL)
+#' @param kernel Kernel, by name, or 'precomputed'. (default "linear")
+#' @param gamma Kernel coefficient; None uses 1 / n_features. (default NULL)
+#' @param degree Degree of the 'poly' kernel. (default 3)
+#' @param coef0 Independent term of the 'poly' and 'sigmoid' kernels. (default 1)
+#' @param kernel_params Must be None (or empty). (default NULL)
+#' @param alpha Ridge of the pre-image map; not read (fit_inverse_transform is refused). (default 1.0)
+#' @param fit_inverse_transform Must be False. (default FALSE)
+#' @param eigen_solver 'auto' picks the solver; any other name runs the dense one. (default "auto")
+#' @param tol Accepted for scikit-learn compatibility; ignored. (default 0)
+#' @param max_iter Accepted for scikit-learn compatibility; ignored. (default NULL)
+#' @param iterated_power Accepted for scikit-learn compatibility; ignored. (default "auto")
+#' @param remove_zero_eig Drop components with zero eigenvalue. (default FALSE)
+#' @param random_state Accepted for scikit-learn compatibility; the solve is deterministic. (default NULL)
+#' @param copy_X Accepted for scikit-learn compatibility; X is never modified. (default TRUE)
+#' @param n_jobs Accepted for scikit-learn compatibility; ignored. (default NULL)
+#' @param numeric_mode Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+kernel_pca <- function(n_components = NULL, ..., kernel = "linear", gamma = NULL, degree = 3, coef0 = 1, kernel_params = NULL, alpha = 1.0, fit_inverse_transform = FALSE, eigen_solver = "auto", tol = 0, max_iter = NULL, iterated_power = "auto", remove_zero_eig = FALSE, random_state = NULL, copy_X = TRUE, n_jobs = NULL, numeric_mode = NULL) {
+  .ml_model("KernelPCA", c(list(n_components = n_components, kernel = kernel, gamma = gamma, degree = degree, coef0 = coef0, kernel_params = kernel_params, alpha = alpha, fit_inverse_transform = fit_inverse_transform, eigen_solver = eigen_solver, tol = tol, max_iter = max_iter, iterated_power = iterated_power, remove_zero_eig = remove_zero_eig, random_state = random_state, copy_X = copy_X, n_jobs = n_jobs, numeric_mode = numeric_mode), .ml_extra("kernel_pca", 1L, ...)))
+}
+
+#' Polynomial kernel approximation by Tensor Sketch.
+#'
+#' @param gamma Coefficient of the polynomial kernel. (default 1.0)
+#' @param degree Degree of the polynomial kernel. (default 2)
+#' @param coef0 Constant term of the polynomial kernel. (default 0)
+#' @param n_components Dimension of the output feature space. (default 100)
+#' @param random_state Seed of the hash draws; None is seed 0 on the C path (the Python adapter draws one from NumPy's global random state). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+polynomial_count_sketch <- function(..., gamma = 1.0, degree = 2, coef0 = 0, n_components = 100, random_state = NULL) {
+  .ml_model("PolynomialCountSketch", c(list(gamma = gamma, degree = degree, coef0 = coef0, n_components = n_components, random_state = random_state), .ml_extra("polynomial_count_sketch", 0L, ...)))
+}
+
+#' Approximate feature map for the additive chi2 kernel.
+#'
+#' @param sample_steps Number of sampling points. (default 2)
+#' @param sample_interval Sampling interval; None uses scikit-learn's default for `sample_steps`. (default NULL)
+#' @param numeric_mode Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the map runs: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+additive_chi2_sampler <- function(..., sample_steps = 2, sample_interval = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("AdditiveChi2Sampler", c(list(sample_steps = sample_steps, sample_interval = sample_interval, numeric_mode = numeric_mode, device = device), .ml_extra("additive_chi2_sampler", 0L, ...)))
+}
+
+#' Approximate feature map for the skewed chi-squared kernel.
+#'
+#' @param skewedness The kernel's skewedness parameter. (default 1.0)
+#' @param n_components Dimension of the output feature space. (default 100)
+#' @param random_state Seed of the random weights; None is seed 0 on the C path (the Python adapter draws one from NumPy's global random state). (default NULL)
+#' @param numeric_mode Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the map runs: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+skewed_chi2_sampler <- function(..., skewedness = 1.0, n_components = 100, random_state = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("SkewedChi2Sampler", c(list(skewedness = skewedness, n_components = n_components, random_state = random_state, numeric_mode = numeric_mode, device = device), .ml_extra("skewed_chi2_sampler", 0L, ...)))
+}
+
+#' Imputation of missing values from the nearest neighbors.
+#'
+#' @param missing_values The placeholder of a missing value: a number, or NaN. (default NaN)
+#' @param n_neighbors Number of neighbors used to impute. (default 5)
+#' @param weights 'uniform' or 'distance' weighting of the neighbors. (default "uniform")
+#' @param metric Only 'nan_euclidean'. (default "nan_euclidean")
+#' @param copy Accepted for scikit-learn compatibility; X is never modified. (default TRUE)
+#' @param add_indicator Append the missing-value indicator columns. (default FALSE)
+#' @param keep_empty_features Keep features with no observed value (imputed as 0). (default FALSE)
+#' @param device Where the imputer runs: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+knn_imputer <- function(..., missing_values = NaN, n_neighbors = 5, weights = "uniform", metric = "nan_euclidean", copy = TRUE, add_indicator = FALSE, keep_empty_features = FALSE, device = NULL) {
+  .ml_model("KNNImputer", c(list(missing_values = missing_values, n_neighbors = n_neighbors, weights = weights, metric = metric, copy = copy, add_indicator = add_indicator, keep_empty_features = keep_empty_features, device = device), .ml_extra("knn_imputer", 0L, ...)))
+}
+
+#' Sparse variational Gaussian process regression with inducing points.
+#'
+#' @param n_inducing Number of inducing points when `inducing_points` is None. (default 32)
+#' @param inducing_points Inducing points; None takes min(n_inducing, n_samples) of the rows. (default NULL)
+#' @param kernel_variance RBF kernel variance. (default 1.0)
+#' @param lengthscale RBF kernel lengthscale. (default 1.0)
+#' @param noise_variance Observation noise variance. (default 1.0)
+#' @param jitter Diagonal jitter added to the inducing covariance. (default 1e-06)
+#' @param numeric_mode Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+svgp <- function(n_inducing = 32, ..., inducing_points = NULL, kernel_variance = 1.0, lengthscale = 1.0, noise_variance = 1.0, jitter = 1e-06, numeric_mode = NULL, device = NULL) {
+  .ml_model("SVGP", c(list(n_inducing = n_inducing, inducing_points = inducing_points, kernel_variance = kernel_variance, lengthscale = lengthscale, noise_variance = noise_variance, jitter = jitter, numeric_mode = numeric_mode, device = device), .ml_extra("svgp", 1L, ...)))
+}
+
 # ---- the methods the runtime has no generic for (their Python names; R_METHOD_NAMES where base R has one)
+
+#' solve_model of a fitted model (the Python method `solve`)
+solve_model <- function(model, ...) UseMethod("solve_model")
+
+solve_model.mojolearn_model <- function(model, X, y = NULL, ...) .ml_apply(model, "solve", X, y)
+
+#' decision_function of a fitted model (the Python method `decision_function`)
+decision_function <- function(model, ...) UseMethod("decision_function")
+
+decision_function.mojolearn_model <- function(model, X, y = NULL, ...) .ml_apply(model, "decision_function", X, y)
+
+#' score_samples of a fitted model (the Python method `score_samples`)
+score_samples <- function(model, ...) UseMethod("score_samples")
+
+score_samples.mojolearn_model <- function(model, X, y = NULL, ...) .ml_apply(model, "score_samples", X, y)
+
+#' predict_log_proba of a fitted model (the Python method `predict_log_proba`)
+predict_log_proba <- function(model, ...) UseMethod("predict_log_proba")
+
+predict_log_proba.mojolearn_model <- function(model, X, y = NULL, ...) .ml_apply(model, "predict_log_proba", X, y)
+
+#' predict_joint_log_proba of a fitted model (the Python method `predict_joint_log_proba`)
+predict_joint_log_proba <- function(model, ...) UseMethod("predict_joint_log_proba")
+
+predict_joint_log_proba.mojolearn_model <- function(model, X, y = NULL, ...) .ml_apply(model, "predict_joint_log_proba", X, y)
+
+#' predict_std of a fitted model (the Python method `predict_std`)
+predict_std <- function(model, ...) UseMethod("predict_std")
+
+predict_std.mojolearn_model <- function(model, X, y = NULL, ...) .ml_apply(model, "predict_std", X, y)
 
 # ---- R's idiom (tools/ops/adapter_templates/r_template.py FIT_NOW, DISPATCH, ACCESSORS, COEF)
 

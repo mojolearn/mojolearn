@@ -70,6 +70,9 @@ def param_type(p):
     if p["value"] in VALUE_TYPES:
         return VALUE_TYPES[p["value"]]
     if p["value"] == "tuple":
+        if "length" not in p:
+            # a tuple of no fixed length (hidden_layer_sizes, an order of any size): a list of numbers
+            return LIST, "named_numbers"
         return TUPLE_PREFIX + ", ".join(["Float64"] * p["length"]) + "]", None
     parts = set(p["value"].split("|")) - {"None"}
     if parts == {ARRAY}:

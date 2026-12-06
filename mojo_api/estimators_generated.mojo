@@ -10,169 +10,130 @@ python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --la
 One public call is one member operation (serial by nature; the member's RUN is parallel inside).
 
  NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
-   ElasticNet: its family has no core route yet
-   Lasso: its family has no core route yet
-   Cholesky: its family has no core route yet
-   CNNClassifier: its family has no core route yet
-   DARTRegressor: its family has no core route yet
-   DARTClassifier: its family has no core route yet
-   PCA: its family has no core route yet
-   TruncatedSVD: its family has no core route yet
-   KernelDensity: its family has no core route yet
-   DBSCAN: its family has no core route yet
-   LinearDiscriminantAnalysis: its family has no core route yet
-   QuadraticDiscriminantAnalysis: its family has no core route yet
-   ExtraTreesClassifier: its family has no core route yet
-   ExtraTreesRegressor: its family has no core route yet
-   ARIMA: its family has no core route yet
-   AutoTheta: its family has no core route yet
-   Theta: its family has no core route yet
-   OptimizedTheta: its family has no core route yet
-   DynamicTheta: its family has no core route yet
-   DynamicOptimizedTheta: its family has no core route yet
-   ETS: its family has no core route yet
-   DampedETS: its family has no core route yet
+   KernelDensity.sample: C path: NotImplementedError: mojolearn core C API: KernelDensity.sample is not served yet (its n_samples and random_state arguments: a query keyword method, 4.2)
+   ARIMA: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
+   AutoTheta: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
+   Theta: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
+   OptimizedTheta: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
+   DynamicTheta: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
+   DynamicOptimizedTheta: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
+   ETS: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
+   DampedETS: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
    GradientBoosting: C path: NotImplementedError: mojolearn core C API: GradientBoosting is not served yet (its validator gbdt_store, parameter aliases and packer gbdt_config_words are the GBDT validator pass's)
    GradientBoostingClassifier: C path: NotImplementedError: mojolearn core C API: GradientBoostingClassifier is not served yet (its validator gbdt_store, parameter aliases and packer gbdt_config_words are the GBDT validator pass's)
    GradientBoostingRegressor: C path: NotImplementedError: mojolearn core C API: GradientBoostingRegressor is not served yet (its validator gbdt_store, parameter aliases and packer gbdt_config_words are the GBDT validator pass's)
    OrderedRMSE: C path: NotImplementedError: mojolearn core C API: OrderedRMSE is not served yet (its packer gbdt_config_words and the fit's required row permutation are the GBDT validator pass's)
    ExperimentalTwoLevelFeatureFreq: C path: NotImplementedError: mojolearn core C API: ExperimentalTwoLevelFeatureFreq is not served yet (its validator and packer gbdt_config_words are the GBDT validator pass's)
-   GaussianProcessRegressor: its family has no core route yet
-   GaussianProcessClassifier: its family has no core route yet
+   GaussianProcessRegressor.predict_cov: C path: NotImplementedError: mojolearn core C API: GaussianProcessRegressor.predict_cov is not served yet (the covariance query also writes the mean: a second output)
+   GaussianProcessRegressor.sample_y: C path: NotImplementedError: mojolearn core C API: GaussianProcessRegressor.sample_y is not served yet (its n_samples and random_state keywords: a GP query keyword method)
+   GaussianProcessRegressor.log_marginal_likelihood: C path: NotImplementedError: mojolearn core C API: GaussianProcessRegressor.log_marginal_likelihood is not served yet (its theta argument: a GP query keyword method)
+   GaussianProcessClassifier.latent_mean_and_variance: C path: NotImplementedError: mojolearn core C API: GaussianProcessClassifier.latent_mean_and_variance is not served yet (the query writes the mean into dst and the variance into y: a tuple, gaussian_process/gp_member.mojo:1327-1331)
+   GaussianProcessClassifier.log_marginal_likelihood: C path: NotImplementedError: mojolearn core C API: GaussianProcessClassifier.log_marginal_likelihood is not served yet (its theta argument: a GP query keyword method)
    HDBSCAN: C path: NotImplementedError: mojolearn core C API: HDBSCAN is not served yet (its member fit writes labels_, core_distances_ and probabilities_ into three caller-owned buffers named by the fit's parameter words, which the C fit does not hand, and approximate_predict / membership vectors run on a separate query state whose route entry is the query entry: member work)
-   AgglomerativeClustering: its family has no core route yet
-   IsolationForest: its family has no core route yet
-   Nystroem: its family has no core route yet
-   RBFSampler: its family has no core route yet
-   KernelRidge: its family has no core route yet
-   SVC: its family has no core route yet
-   SVR: its family has no core route yet
-   LinearSVC: its family has no core route yet
-   LinearSVR: its family has no core route yet
-   LogisticRegression: its family has no core route yet
-   QNRegressor: its family has no core route yet
-   UMAP: its family has no core route yet
-   GaussianMixture: its family has no core route yet
-   MLPRegressor: its family has no core route yet
-   MLPClassifier: its family has no core route yet
-   GaussianNB: its family has no core route yet
-   MultinomialNB: its family has no core route yet
-   BernoulliNB: its family has no core route yet
-   ComplementNB: its family has no core route yet
-   CategoricalNB: its family has no core route yet
-   NearestNeighbors: its family has no core route yet
-   KNeighborsClassifier: its family has no core route yet
-   KNeighborsRegressor: its family has no core route yet
+   SVC.predict_log_proba: C path: NotImplementedError: mojolearn core C API: SVC.predict_log_proba is not served yet (the member's per-call words combine the log mode with decision_function_shape and break_ties: call.block = KSVM_QUERY_WORDS - (ovo | ties | log), svm/kernel_svm_member.mojo:122-126; not one MEMBER_FAMILY_QUERY code)
+   GaussianMixture.bic: C path: NotImplementedError: mojolearn core C API: GaussianMixture.bic is not served yet (score word 1 of the member's SCORE: 4.2)
+   GaussianMixture.aic: C path: NotImplementedError: mojolearn core C API: GaussianMixture.aic is not served yet (score word 2 of the member's SCORE: 4.2)
+   GaussianMixture.sample: C path: NotImplementedError: mojolearn core C API: GaussianMixture.sample is not served yet (its n_samples argument and second output, the component of each draw: 4.2)
+   MLPClassifier.partial_fit: C path: NotImplementedError: mojolearn core C API: MLPClassifier.partial_fit is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)
+   GaussianNB.partial_fit: C path: NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)
+   MultinomialNB.partial_fit: C path: NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)
+   BernoulliNB.partial_fit: C path: NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)
+   ComplementNB.partial_fit: C path: NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)
+   CategoricalNB.partial_fit: C path: NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)
+   NearestNeighbors.kneighbors: C path: NotImplementedError: mojolearn core C API: kneighbors is not served yet (its second output, the neighbor indices I64[n,k]: NB_QUERY_KNEIGHBORS writes two arrays)
+   KNeighborsClassifier.kneighbors: C path: NotImplementedError: mojolearn core C API: kneighbors is not served yet (its second output, the neighbor indices I64[n,k]: NB_QUERY_KNEIGHBORS writes two arrays)
+   KNeighborsRegressor.kneighbors: C path: NotImplementedError: mojolearn core C API: kneighbors is not served yet (its second output, the neighbor indices I64[n,k]: NB_QUERY_KNEIGHBORS writes two arrays)
    RadiusNeighbors: C path: NotImplementedError: mojolearn core C API: RadiusNeighbors is not served yet (its member's NEW word 2 is the metric input check, -1 for this class, where the schema packs the metric code; radius, metric and p are not member words; its radius_neighbors queries write ragged outputs: member work)
    RadiusNeighborsClassifier: C path: NotImplementedError: mojolearn core C API: RadiusNeighborsClassifier is not served yet (its member kind fits and votes on the Python door's route only: NEW words for radius, weights, metric, p and outlier_label, a staged fit, the radius vote as a member predict and its outputs without state are member work)
    RadiusNeighborsRegressor: C path: NotImplementedError: mojolearn core C API: RadiusNeighborsRegressor is not served yet (its member kind fits and votes on the Python door's route only: NEW words for radius, weights, metric and p, a staged fit, the radius vote as a member predict and its outputs without state are member work)
    IVFIndex: C path: NotImplementedError: mojolearn core C API: IVFIndex is not served yet (its fit takes n_lists, metric, iterations and seed as fit option words, its search is a family query with two outputs that no member operation of the C API serves, and its fit runs on a GPU only: member work)
-   PLSRegression: its family has no core route yet
-   PLSCanonical: its family has no core route yet
-   CCA: its family has no core route yet
-   RobustScaler: its family has no core route yet
-   MaxAbsScaler: its family has no core route yet
-   Binarizer: its family has no core route yet
-   Normalizer: its family has no core route yet
-   PolynomialFeatures: its family has no core route yet
-   QuantileTransformer: its family has no core route yet
-   PowerTransformer: its family has no core route yet
-   SimpleImputer: its family has no core route yet
-   KBinsDiscretizer: its family has no core route yet
-   SplineTransformer: its family has no core route yet
-   OrdinalEncoder: its family has no core route yet
-   OneHotEncoder: its family has no core route yet
    TargetEncoder: C path: NotImplementedError: mojolearn core C API: TargetEncoder is not served yet (its fit is two member calls, the categories then the target program with the target's kind, class codes and cross-fitting folds, which the core's C door does not stage yet)
-   Log1pTransformer: its family has no core route yet
-   ArcsinhTransformer: its family has no core route yet
-   TotalCountNormalizer: its family has no core route yet
-   ClippedStandardScaler: its family has no core route yet
-   RegressOut: its family has no core route yet
-   HighlyVariableGenes: its family has no core route yet
    LabelEncoder: C path: NotImplementedError: mojolearn core C API: LabelEncoder is not served yet (a y-only transformer: the C path encodes labels for fit and score only, and the Prep member kind 18 reads raw label words with a load-kind word)
    LabelBinarizer: C path: NotImplementedError: mojolearn core C API: LabelBinarizer is not served yet (a y-only transformer: the C path encodes labels for fit and score only, and the Prep member kind 18 binarizes under PREP_LABEL_BINARIZE with per-call words [K, W, neg_label, pos_label])
-   StandardScaler.partial_fit: C path: NotImplementedError: mojolearn core C API: StandardScaler.partial_fit is not served yet (no C call runs MOJOLEARN_OP_PARTIAL_FIT: mojolearn_member_call refuses it and takes no sample weights, mojolearn_member_fit runs FIT only; the member serves it)
-   MinMaxScaler.partial_fit: C path: NotImplementedError: mojolearn core C API: MinMaxScaler.partial_fit is not served yet (no C call runs MOJOLEARN_OP_PARTIAL_FIT: mojolearn_member_call refuses it, mojolearn_member_fit runs FIT only; the member serves it)
    HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
    HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
-   VarianceThreshold: its family has no core route yet
-   SelectKBest: its family has no core route yet
-   LSTMRegressor: C path: NotImplementedError: mojolearn core C API: LSTMRegressor is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)
-   LSTMClassifier: C path: NotImplementedError: mojolearn core C API: LSTMClassifier is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)
-   GRURegressor: C path: NotImplementedError: mojolearn core C API: GRURegressor is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)
-   GRUClassifier: C path: NotImplementedError: mojolearn core C API: GRUClassifier is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)
-   RNNRegressor: C path: NotImplementedError: mojolearn core C API: RNNRegressor is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)
-   RNNClassifier: C path: NotImplementedError: mojolearn core C API: RNNClassifier is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)
-   SGDClassifier: its family has no core route yet
-   SGDRegressor: its family has no core route yet
-   Perceptron: its family has no core route yet
-   PassiveAggressiveClassifier: its family has no core route yet
-   PassiveAggressiveRegressor: its family has no core route yet
-   SGDOneClassSVM: its family has no core route yet
-   SpectralClustering: its family has no core route yet
-   SpectralEmbedding: its family has no core route yet
-   DecisionTreeClassifier: its family has no core route yet
-   DecisionTreeRegressor: its family has no core route yet
-   TSNE: its family has no core route yet
-   MiniBatchKMeans: its family has no core route yet
-   BisectingKMeans: its family has no core route yet
-   MeanShift: its family has no core route yet
-   OPTICS: its family has no core route yet
-   AffinityPropagation: its family has no core route yet
-   BayesianGaussianMixture: its family has no core route yet
-   IncrementalPCA: its family has no core route yet
-   NMF: its family has no core route yet
-   GaussianRandomProjection: its family has no core route yet
-   SparseRandomProjection: its family has no core route yet
-   FastICA: its family has no core route yet
-   FactorAnalysis: its family has no core route yet
-   DictionaryLearning: its family has no core route yet
-   MiniBatchDictionaryLearning: its family has no core route yet
-   SparseCoder: its family has no core route yet
-   SparsePCA: its family has no core route yet
-   MiniBatchSparsePCA: its family has no core route yet
-   MinCovDet: its family has no core route yet
-   EllipticEnvelope: its family has no core route yet
-   LatentDirichletAllocation: its family has no core route yet
-   Isomap: its family has no core route yet
-   LocallyLinearEmbedding: its family has no core route yet
-   MDS: its family has no core route yet
-   ClassicalMDS: its family has no core route yet
-   AlternatingLeastSquares: its family has no core route yet
-   PoissonRegressor: its family has no core route yet
-   GammaRegressor: its family has no core route yet
-   TweedieRegressor: its family has no core route yet
-   HuberRegressor: its family has no core route yet
-   BayesianRidge: its family has no core route yet
-   ARDRegression: its family has no core route yet
-   Lars: its family has no core route yet
-   LassoLars: its family has no core route yet
-   QuantileRegressor: its family has no core route yet
-   RidgeClassifier: its family has no core route yet
-   RidgeCV: its family has no core route yet
-   LassoCV: its family has no core route yet
-   ElasticNetCV: its family has no core route yet
-   LogisticRegressionCV: its family has no core route yet
-   IsotonicRegression: its family has no core route yet
-   NearestCentroid: its family has no core route yet
-   LocalOutlierFactor: its family has no core route yet
-   OneClassSVM: its family has no core route yet
-   KernelPCA: its family has no core route yet
-   PolynomialCountSketch: its family has no core route yet
-   AdditiveChi2Sampler: its family has no core route yet
-   SkewedChi2Sampler: its family has no core route yet
+   LSTMRegressor: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass
+   LSTMClassifier: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass
+   GRURegressor: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass
+   GRUClassifier: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass
+   RNNRegressor: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass
+   RNNClassifier: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass
+   MiniBatchKMeans.partial_fit: C path: NotImplementedError: mojolearn core C API: MiniBatchKMeans.partial_fit is not served yet (the member's step takes the stream state its public door keeps on the model, nine step words and the lent previous centres, counts and weights: x_cluster/xcluster_member.mojo MEMBER_OP_PARTIAL_FIT of kind 0; that state is not kept by the core)
+   LatentDirichletAllocation.partial_fit: C path: NotImplementedError: mojolearn core C API: LatentDirichletAllocation.partial_fit is not served yet (its nineteen call words are read from the estimator per call: batch_size, which the NEW words carry only for learning_method='online', the fitted priors, the draw counter and n_batch_iter_, and the previous state: bindings/member_xdecomp_boundary_door.mojo `lda_public_partial_fit`, core/xdecomp_member.mojo `_partial_lda`; a state's own partial fit needs those words kept in the state)
+   LocalOutlierFactor.fit_predict: C path: AttributeError: fit_predict is not available when novelty=True; use predict on new data
+   LocalOutlierFactor.predict: C path: AttributeError: predict is not available when novelty=False; use fit_predict
    LabelPropagation: C path: NotImplementedError: mojolearn core C API: LabelPropagation is not served yet (the unlabeled -1 in y: the core's label encoding passes no -1 code and the member's NEW word 13 names the marker's code; the member reads 14 NEW words, the schema packs 8)
    LabelSpreading: C path: NotImplementedError: mojolearn core C API: LabelSpreading is not served yet (the unlabeled -1 in y: the core's label encoding passes no -1 code and the member's NEW word 13 names the marker's code; the member reads 14 NEW words, the schema packs 8)
-   KNNImputer: its family has no core route yet
-   SVGP: its family has no core route yet
+   PCA.fit_transform: a training output of shape [n,c] cannot be sized before the fit
+   TruncatedSVD.fit_transform: a training output of shape [n,c] cannot be sized before the fit
+   LinearDiscriminantAnalysis.fit_transform: a training output of shape [n,c] cannot be sized before the fit
+   GaussianProcessClassifier.log_marginal_likelihood_value_: C path: AttributeError: mojolearn core C API: log_marginal_likelihood_value_ is not served yet (the mean of column 0 of block FAMILY+11 over the binary fits: column_mean)
+   Nystroem.fit_transform: a training output of shape [n,q] cannot be sized before the fit
+   RBFSampler.fit_transform: a training output of shape [n,q] cannot be sized before the fit
    KMeans.fit_transform: a training output of shape [n,k] cannot be sized before the fit
+   LogisticRegression.predict: an output of dtype I64 has no Mojo form here
+   UMAP.fit: the fit keywords graph have no Mojo form here
+   UMAP.fit_transform: a training output of shape [n,c] cannot be sized before the fit
+   UMAP.input_copied_: C path: AttributeError: mojolearn core C API: input_copied_ is not served yet (a door record: whether the Python door copied X to C-order float32)
+   UMAP.graph_: C path: AttributeError: mojolearn core C API: graph_ is not served yet (a CSR tuple of three arrays: spec 4.1 attribute forms)
+   MLPRegressor.coefs_: C path: AttributeError: mojolearn core C API: coefs_ is not served yet (a list of per-layer weight matrices: block FAMILY split by the widths of FAMILY+1)
+   MLPRegressor.intercepts_: C path: AttributeError: mojolearn core C API: intercepts_ is not served yet (a list of per-layer bias vectors: block FAMILY split by the widths of FAMILY+1)
+   MLPRegressor.n_layers_: C path: AttributeError: mojolearn core C API: n_layers_ is not served yet (the column count of block FAMILY+1)
+   MLPRegressor.out_activation_: C path: AttributeError: mojolearn core C API: out_activation_ is not served yet (a name of SCALARS[4]: 0 identity, 1 logistic, 4 softmax)
+   MLPClassifier.coefs_: C path: AttributeError: mojolearn core C API: coefs_ is not served yet (a list of per-layer weight matrices: block FAMILY split by the widths of FAMILY+1)
+   MLPClassifier.intercepts_: C path: AttributeError: mojolearn core C API: intercepts_ is not served yet (a list of per-layer bias vectors: block FAMILY split by the widths of FAMILY+1)
+   MLPClassifier.n_layers_: C path: AttributeError: mojolearn core C API: n_layers_ is not served yet (the column count of block FAMILY+1)
+   MLPClassifier.out_activation_: C path: AttributeError: mojolearn core C API: out_activation_ is not served yet (a name of SCALARS[4]: 0 identity, 1 logistic, 4 softmax)
+   CategoricalNB.category_count_: C path: AttributeError: mojolearn core C API: category_count_ is not served yet (a list of per-feature arrays: block FAMILY+8 split by FAMILY+11's category counts)
+   CategoricalNB.feature_log_prob_: C path: AttributeError: mojolearn core C API: feature_log_prob_ is not served yet (a list of per-feature arrays: block FAMILY+6 split by FAMILY+11's category counts)
+   Binarizer.transform: its keywords copy are not offered (the core's defaults hold)
+   Normalizer.transform: its keywords copy are not offered (the core's defaults hold)
+   PolynomialFeatures.fit_transform: a training output of shape [n,p] cannot be sized before the fit
+   SimpleImputer.fit_transform: a training output of shape [n,k] cannot be sized before the fit
+   KBinsDiscretizer.fit_transform: a training output of shape [n,k] cannot be sized before the fit
+   SplineTransformer.fit_transform: a training output of shape [n,p] cannot be sized before the fit
+   OneHotEncoder.fit_transform: a training output of shape [n,k] cannot be sized before the fit
+   HighlyVariableGenes.fit_transform: a training output of shape [n,k] cannot be sized before the fit
    StandardScaler.transform: its keywords copy are not offered (the core's defaults hold)
    StandardScaler.inverse_transform: its keywords copy are not offered (the core's defaults hold)
+   VarianceThreshold.fit_transform: a training output of shape [n,k] cannot be sized before the fit
+   SelectKBest.fit_transform: a training output of shape [n,k] cannot be sized before the fit
+   SpectralEmbedding.fit_transform: a training output of shape [n,c] cannot be sized before the fit
+   TSNE.fit_transform: a training output of shape [n,c] cannot be sized before the fit
+   MiniBatchKMeans.fit_transform: a training output of shape [n,k] cannot be sized before the fit
+   BisectingKMeans.fit_transform: a training output of shape [n,k] cannot be sized before the fit
+   IncrementalPCA.fit_transform: a training output of shape [n,c] cannot be sized before the fit
+   NMF.fit_transform: a training output of shape [n,c] cannot be sized before the fit
+   NMF.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)
+   GaussianRandomProjection.fit_transform: a training output of shape [n,c] cannot be sized before the fit
+   SparseRandomProjection.fit_transform: a training output of shape [n,c] cannot be sized before the fit
+   FastICA.fit_transform: a training output of shape [n,c] cannot be sized before the fit
+   FastICA.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)
+   FactorAnalysis.fit_transform: a training output of shape [n,c] cannot be sized before the fit
+   FactorAnalysis.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)
+   DictionaryLearning.fit_transform: a training output of shape [n,c] cannot be sized before the fit
+   MiniBatchDictionaryLearning.fit_transform: a training output of shape [n,c] cannot be sized before the fit
+   SparseCoder.fit_transform: a training output of shape [n,c] cannot be sized before the fit
+   SparsePCA.fit_transform: a training output of shape [n,c] cannot be sized before the fit
+   MiniBatchSparsePCA.fit_transform: a training output of shape [n,c] cannot be sized before the fit
+   LatentDirichletAllocation.fit_transform: a training output of shape [n,c] cannot be sized before the fit
+   Isomap.fit_transform: a training output of shape [n,c] cannot be sized before the fit
+   LocallyLinearEmbedding.fit_transform: a training output of shape [n,c] cannot be sized before the fit
+   MDS.fit_transform: a training output of shape [n,c] cannot be sized before the fit
+   ClassicalMDS.fit_transform: a training output of shape [n,c] cannot be sized before the fit
+   AlternatingLeastSquares.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)
+   LogisticRegressionCV.Cs_: C path: AttributeError: mojolearn core C API: Cs_ is not served yet (derived: the C grid the fit ran, the schema words 7..)
+   KernelPCA.fit_transform: a training output of shape [n,c] cannot be sized before the fit
+   PolynomialCountSketch.fit_transform: a training output of shape [n,c] cannot be sized before the fit
+   AdditiveChi2Sampler.fit_transform: a training output of shape [n,c] cannot be sized before the fit
+   SkewedChi2Sampler.fit_transform: a training output of shape [n,c] cannot be sized before the fit
+   KNNImputer.fit_transform: a training output of shape [n,c] cannot be sized before the fit
+   SVGP.precision_: a text attribute: no Member accessor for it
 """
 from std.collections import Optional
 from core.member_abi import (
     MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32,
-    MEMBER_OP_FIT, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE, MEMBER_OP_TRANSFORM,
+    MEMBER_OP_DECISION, MEMBER_OP_FIT, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_PREDICT_STD, MEMBER_OP_SCORE, MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_TRANSFORM,
 )
 from core.member_schema_types import SchemaValue
 from core.member_labels import MEMBER_CLASSES_LABELS
@@ -184,7 +145,1370 @@ from mojo_api.member import (
 )
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 544336964914827586
+comptime MOJO_API_SCHEMA_HASH = 85711352911108453
+
+
+struct ElasticNet(Movable):
+    """Linear regression with a combined l1 and l2 penalty, fitted by coordinate descent"""
+
+    var member: Member
+
+    def __init__(out self, alpha: Float64 = 1.0, *, l1_ratio: Float64 = 0.5, fit_intercept: Bool = True, max_iter: Int = 1000, tol: Float64 = 0.001, solver: String = "auto", selection: String = "cyclic", precompute: Bool = False, copy_X: Bool = True, warm_start: Bool = False, positive: Bool = False, random_state: Optional[Int] = None, numeric_mode: Optional[String] = None) raises:
+        """Linear regression with a combined l1 and l2 penalty, fitted by coordinate descent (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("alpha"))
+        values.append(named_float(alpha))
+        keys.append(String("l1_ratio"))
+        values.append(named_float(l1_ratio))
+        keys.append(String("fit_intercept"))
+        values.append(named_bool(fit_intercept))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("solver"))
+        values.append(named_text(solver))
+        keys.append(String("selection"))
+        values.append(named_text(selection))
+        keys.append(String("precompute"))
+        values.append(named_bool(precompute))
+        keys.append(String("copy_X"))
+        values.append(named_bool(copy_X))
+        keys.append(String("warm_start"))
+        values.append(named_bool(warm_start))
+        keys.append(String("positive"))
+        values.append(named_bool(positive))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        self.member = Member(String("ElasticNet"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def coef_(self) raises -> List[Float32]:
+        """The fitted coefficients (shape [d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> Float64:
+        """The fitted intercept; exactly 0.0 when `fit_intercept` is False (shape scalar, F64)."""
+        return self.member.attribute_float(String("intercept_"))
+
+    def n_iter_(self) raises -> Float64:
+        """The number of epochs run (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_iter_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct Lasso(Movable):
+    """Linear regression with an l1 penalty, fitted by coordinate descent"""
+
+    var member: Member
+
+    def __init__(out self, alpha: Float64 = 1.0, *, fit_intercept: Bool = True, max_iter: Int = 1000, tol: Float64 = 0.001, solver: String = "auto", selection: String = "cyclic", precompute: Bool = False, copy_X: Bool = True, warm_start: Bool = False, positive: Bool = False, random_state: Optional[Int] = None, numeric_mode: Optional[String] = None) raises:
+        """Linear regression with an l1 penalty, fitted by coordinate descent (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("alpha"))
+        values.append(named_float(alpha))
+        keys.append(String("fit_intercept"))
+        values.append(named_bool(fit_intercept))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("solver"))
+        values.append(named_text(solver))
+        keys.append(String("selection"))
+        values.append(named_text(selection))
+        keys.append(String("precompute"))
+        values.append(named_bool(precompute))
+        keys.append(String("copy_X"))
+        values.append(named_bool(copy_X))
+        keys.append(String("warm_start"))
+        values.append(named_bool(warm_start))
+        keys.append(String("positive"))
+        values.append(named_bool(positive))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        self.member = Member(String("Lasso"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def coef_(self) raises -> List[Float32]:
+        """The fitted coefficients; the l1 penalty sets some exactly to zero (shape [d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> Float64:
+        """The fitted intercept; exactly 0.0 when `fit_intercept` is False (shape scalar, F64)."""
+        return self.member.attribute_float(String("intercept_"))
+
+    def n_iter_(self) raises -> Float64:
+        """The number of epochs run (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_iter_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct Cholesky(Movable):
+    """Cholesky factorization ``A + jitter * I = L @ L.T`` of a symmetric positive-definite matrix, then solves"""
+
+    var member: Member
+
+    def __init__(out self, jitter: Optional[Float64] = None, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Cholesky factorization ``A + jitter * I = L @ L.T`` of a symmetric positive-definite matrix, then solves (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("jitter"))
+        values.append(named_opt_float(jitter))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("Cholesky"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def solve(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`solve`: X -> F32[n,r]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def L_(self) raises -> List[Float32]:
+        """Lower-triangular factor, strict upper triangle zero (shape [n,n], F32)."""
+        return self.member.attribute_f32(String("L_"))
+
+    def n_(self) raises -> Float64:
+        """Matrix size (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_"))
+
+    def info_(self) raises -> Float64:
+        """LAPACK-style status: 0 for a complete factor (shape scalar, F64)."""
+        return self.member.attribute_float(String("info_"))
+
+    def nb_(self) raises -> Float64:
+        """Panel width used by the factorization (shape scalar, F64)."""
+        return self.member.attribute_float(String("nb_"))
+
+    def logdet_(self) raises -> Float64:
+        """log |A + jitter * I|; refused after a failed fit (`info_` not 0) (shape scalar, F64)."""
+        return self.member.attribute_float(String("logdet_"))
+
+    def jitter_(self) raises -> Float64:
+        """The ridge that was added (shape scalar, F64)."""
+        return self.member.attribute_float(String("jitter_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct CNNClassifier(Movable):
+    """A small convolutional image classifier with the scikit-learn interface"""
+
+    var member: Member
+
+    def __init__(out self, input_shape: Optional[Tuple[Float64, Float64, Float64]] = None, conv_channels: Optional[List[Float64]] = None, kernel_size: Int = 3, pool_size: Int = 2, learning_rate: Float64 = 0.01, momentum: Float64 = 0.9, weight_decay: Float64 = 0.0, batch_size: Int = 32, max_iter: Int = 10, shuffle: Bool = True, random_state: Optional[Int] = 0, numeric_mode: Optional[String] = None, optimizer: String = "sgd", dampening: Float64 = 0.0, nesterov: Bool = False, betas: Optional[Tuple[Float64, Float64]] = None, eps: Float64 = 1e-08, device: Optional[String] = None) raises:
+        """A small convolutional image classifier with the scikit-learn interface (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: input_shape=None, conv_channels=(8), betas=(0.9, 0.999))."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if input_shape:
+            keys.append(String("input_shape"))
+            var numbers: List[Float64] = [input_shape.value()[0], input_shape.value()[1], input_shape.value()[2]]
+            values.append(named_numbers(numbers))
+        if conv_channels:
+            keys.append(String("conv_channels"))
+            values.append(named_numbers(conv_channels.value()))
+        keys.append(String("kernel_size"))
+        values.append(named_int(kernel_size))
+        keys.append(String("pool_size"))
+        values.append(named_int(pool_size))
+        keys.append(String("learning_rate"))
+        values.append(named_float(learning_rate))
+        keys.append(String("momentum"))
+        values.append(named_float(momentum))
+        keys.append(String("weight_decay"))
+        values.append(named_float(weight_decay))
+        keys.append(String("batch_size"))
+        values.append(named_int(batch_size))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("shuffle"))
+        values.append(named_bool(shuffle))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("optimizer"))
+        values.append(named_text(optimizer))
+        keys.append(String("dampening"))
+        values.append(named_float(dampening))
+        keys.append(String("nesterov"))
+        values.append(named_bool(nesterov))
+        if betas:
+            keys.append(String("betas"))
+            var numbers: List[Float64] = [betas.value()[0], betas.value()[1]]
+            values.append(named_numbers(numbers))
+        keys.append(String("eps"))
+        values.append(named_float(eps))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("CNNClassifier"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict` of a fit on numeric labels: the labels themselves (the core maps the codes back)."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_proba`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+
+    def classes_(self) raises -> List[Float64]:
+        """Sorted class labels (shape [c], the labels' dtype; as float64)."""
+        return self.member.attribute_as_f64(String("classes_"))
+
+    def loss_curve_(self) raises -> List[Float32]:
+        """The mean loss of every epoch (shape [e], F32)."""
+        return self.member.attribute_f32(String("loss_curve_"))
+
+    def losses_(self) raises -> List[Float32]:
+        """The loss of every minibatch of the last fit (shape [i], F32)."""
+        return self.member.attribute_f32(String("losses_"))
+
+    def fit_loop_(self) raises -> List[Float64]:
+        """The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last (shape [2], I64)."""
+        return self.member.attribute_as_f64(String("fit_loop_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of input features (C * H * W) (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct DARTRegressor(Movable):
+    """Gradient boosting with DART dropout, squared-error loss"""
+
+    var member: Member
+
+    def __init__(out self, *, n_estimators: Int = 100, learning_rate: Float64 = 0.1, num_leaves: Int = 31, max_depth: Optional[Int] = -1, min_child_samples: Int = 20, reg_lambda: Float64 = 0.0, max_bin: Int = 255, drop_rate: Float64 = 0.1, max_drop: Int = 50, skip_drop: Float64 = 0.5, xgboost_dart_mode: Bool = False, uniform_drop: Bool = False, drop_seed: Optional[Int] = 4, random_state: Optional[Int] = None, reg_alpha: Float64 = 0.0, max_delta_step: Float64 = 0.0, colsample_bytree: Float64 = 1.0, subsample: Float64 = 1.0, subsample_freq: Int = 0, feature_fraction_seed: Optional[Int] = 2, bagging_seed: Optional[Int] = 3, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Gradient boosting with DART dropout, squared-error loss (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_estimators"))
+        values.append(named_int(n_estimators))
+        keys.append(String("learning_rate"))
+        values.append(named_float(learning_rate))
+        keys.append(String("num_leaves"))
+        values.append(named_int(num_leaves))
+        keys.append(String("max_depth"))
+        values.append(named_opt_int(max_depth))
+        keys.append(String("min_child_samples"))
+        values.append(named_int(min_child_samples))
+        keys.append(String("reg_lambda"))
+        values.append(named_float(reg_lambda))
+        keys.append(String("max_bin"))
+        values.append(named_int(max_bin))
+        keys.append(String("drop_rate"))
+        values.append(named_float(drop_rate))
+        keys.append(String("max_drop"))
+        values.append(named_int(max_drop))
+        keys.append(String("skip_drop"))
+        values.append(named_float(skip_drop))
+        keys.append(String("xgboost_dart_mode"))
+        values.append(named_bool(xgboost_dart_mode))
+        keys.append(String("uniform_drop"))
+        values.append(named_bool(uniform_drop))
+        keys.append(String("drop_seed"))
+        values.append(named_opt_int(drop_seed))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("reg_alpha"))
+        values.append(named_float(reg_alpha))
+        keys.append(String("max_delta_step"))
+        values.append(named_float(max_delta_step))
+        keys.append(String("colsample_bytree"))
+        values.append(named_float(colsample_bytree))
+        keys.append(String("subsample"))
+        values.append(named_float(subsample))
+        keys.append(String("subsample_freq"))
+        values.append(named_int(subsample_freq))
+        keys.append(String("feature_fraction_seed"))
+        values.append(named_opt_int(feature_fraction_seed))
+        keys.append(String("bagging_seed"))
+        values.append(named_opt_int(bagging_seed))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("DARTRegressor"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict`: X -> F64[n]."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def init_score_(self) raises -> Float64:
+        """Starting score (shape scalar, F64)."""
+        return self.member.attribute_float(String("init_score_"))
+
+    def tree_weights_(self) raises -> List[Float64]:
+        """Final weight of each tree after DART normalization (shape [r], F64)."""
+        return self.member.attribute_f64(String("tree_weights_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct DARTClassifier(Movable):
+    """Gradient boosting with DART dropout, classification"""
+
+    var member: Member
+
+    def __init__(out self, *, n_estimators: Int = 100, learning_rate: Float64 = 0.1, num_leaves: Int = 31, max_depth: Optional[Int] = -1, min_child_samples: Int = 20, reg_lambda: Float64 = 0.0, max_bin: Int = 255, drop_rate: Float64 = 0.1, max_drop: Int = 50, skip_drop: Float64 = 0.5, xgboost_dart_mode: Bool = False, uniform_drop: Bool = False, drop_seed: Optional[Int] = 4, random_state: Optional[Int] = None, reg_alpha: Float64 = 0.0, max_delta_step: Float64 = 0.0, colsample_bytree: Float64 = 1.0, subsample: Float64 = 1.0, subsample_freq: Int = 0, feature_fraction_seed: Optional[Int] = 2, bagging_seed: Optional[Int] = 3, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Gradient boosting with DART dropout, classification (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_estimators"))
+        values.append(named_int(n_estimators))
+        keys.append(String("learning_rate"))
+        values.append(named_float(learning_rate))
+        keys.append(String("num_leaves"))
+        values.append(named_int(num_leaves))
+        keys.append(String("max_depth"))
+        values.append(named_opt_int(max_depth))
+        keys.append(String("min_child_samples"))
+        values.append(named_int(min_child_samples))
+        keys.append(String("reg_lambda"))
+        values.append(named_float(reg_lambda))
+        keys.append(String("max_bin"))
+        values.append(named_int(max_bin))
+        keys.append(String("drop_rate"))
+        values.append(named_float(drop_rate))
+        keys.append(String("max_drop"))
+        values.append(named_int(max_drop))
+        keys.append(String("skip_drop"))
+        values.append(named_float(skip_drop))
+        keys.append(String("xgboost_dart_mode"))
+        values.append(named_bool(xgboost_dart_mode))
+        keys.append(String("uniform_drop"))
+        values.append(named_bool(uniform_drop))
+        keys.append(String("drop_seed"))
+        values.append(named_opt_int(drop_seed))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("reg_alpha"))
+        values.append(named_float(reg_alpha))
+        keys.append(String("max_delta_step"))
+        values.append(named_float(max_delta_step))
+        keys.append(String("colsample_bytree"))
+        values.append(named_float(colsample_bytree))
+        keys.append(String("subsample"))
+        values.append(named_float(subsample))
+        keys.append(String("subsample_freq"))
+        values.append(named_int(subsample_freq))
+        keys.append(String("feature_fraction_seed"))
+        values.append(named_opt_int(feature_fraction_seed))
+        keys.append(String("bagging_seed"))
+        values.append(named_opt_int(bagging_seed))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("DARTClassifier"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict` of a fit on numeric labels: the labels themselves (the core maps the codes back)."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict_proba`: X -> F64[n,c]."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+
+    def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`decision_function`: X -> F64[n,k]."""
+        return apply_float64(self.member, MEMBER_OP_DECISION, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def n_classes_(self) raises -> Int:
+        """Number of classes (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_classes_"))
+
+    def classes_(self) raises -> List[Float64]:
+        """Class labels seen in `fit` (shape [c], the labels' dtype; as float64)."""
+        return self.member.attribute_as_f64(String("classes_"))
+
+    def tree_weights_(self) raises -> List[Float64]:
+        """Final weight of each tree after DART normalization (shape [r], F64)."""
+        return self.member.attribute_f64(String("tree_weights_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct PCA(Movable):
+    """Principal component analysis"""
+
+    var member: Member
+
+    def __init__(out self, n_components: Optional[Value] = None, *, copy: Bool = True, whiten: Bool = False, svd_solver: String = "auto", tol: Float64 = 0.0, iterated_power: Optional[Value] = None, n_oversamples: Int = 10, power_iteration_normalizer: String = "auto", random_state: Optional[Int] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Principal component analysis (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: n_components=None, iterated_power='auto'; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if n_components:
+            keys.append(String("n_components"))
+            values.append(n_components.value().named())
+        keys.append(String("copy"))
+        values.append(named_bool(copy))
+        keys.append(String("whiten"))
+        values.append(named_bool(whiten))
+        keys.append(String("svd_solver"))
+        values.append(named_text(svd_solver))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        if iterated_power:
+            keys.append(String("iterated_power"))
+            values.append(iterated_power.value().named())
+        keys.append(String("n_oversamples"))
+        values.append(named_int(n_oversamples))
+        keys.append(String("power_iteration_normalizer"))
+        values.append(named_text(power_iteration_normalizer))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("PCA"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`inverse_transform`: X -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
+
+    def components_(self) raises -> List[Float32]:
+        """Principal axes, sorted by decreasing explained variance (shape [c,d], F32)."""
+        return self.member.attribute_f32(String("components_"))
+
+    def mean_(self) raises -> List[Float32]:
+        """Per-feature mean of the training data (shape [d], F32)."""
+        return self.member.attribute_f32(String("mean_"))
+
+    def explained_variance_(self) raises -> List[Float32]:
+        """Variance explained by each component (shape [c], F32)."""
+        return self.member.attribute_f32(String("explained_variance_"))
+
+    def explained_variance_ratio_(self) raises -> List[Float32]:
+        """Fraction of total variance explained by each component (shape [c], F32)."""
+        return self.member.attribute_f32(String("explained_variance_ratio_"))
+
+    def singular_values_(self) raises -> List[Float32]:
+        """Singular values of the centered data for each component (shape [c], F32)."""
+        return self.member.attribute_f32(String("singular_values_"))
+
+    def noise_variance_(self) raises -> Float64:
+        """Mean of the discarded eigenvalues of the covariance (shape scalar, F64)."""
+        return self.member.attribute_float(String("noise_variance_"))
+
+    def n_components_(self) raises -> Float64:
+        """Number of components kept (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_components_"))
+
+    def n_samples_(self) raises -> Float64:
+        """Number of training rows (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_samples_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen during `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct TruncatedSVD(Movable):
+    """Dimensionality reduction by truncated singular value decomposition"""
+
+    var member: Member
+
+    def __init__(out self, n_components: Optional[Int] = 2, *, algorithm: String = "covariance_eigh", n_iter: Optional[Value] = None, n_oversamples: Int = 10, power_iteration_normalizer: String = "auto", random_state: Optional[Int] = None, tol: Float64 = 0.0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Dimensionality reduction by truncated singular value decomposition (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: n_iter=5; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_components"))
+        values.append(named_opt_int(n_components))
+        keys.append(String("algorithm"))
+        values.append(named_text(algorithm))
+        if n_iter:
+            keys.append(String("n_iter"))
+            values.append(n_iter.value().named())
+        keys.append(String("n_oversamples"))
+        values.append(named_int(n_oversamples))
+        keys.append(String("power_iteration_normalizer"))
+        values.append(named_text(power_iteration_normalizer))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("TruncatedSVD"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`inverse_transform`: X -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
+
+    def components_(self) raises -> List[Float32]:
+        """Right singular vectors (shape [c,d], F32)."""
+        return self.member.attribute_f32(String("components_"))
+
+    def explained_variance_(self) raises -> List[Float32]:
+        """Variance of each transformed column (shape [c], F32)."""
+        return self.member.attribute_f32(String("explained_variance_"))
+
+    def explained_variance_ratio_(self) raises -> List[Float32]:
+        """`explained_variance_` divided by the total variance of `X` (shape [c], F32)."""
+        return self.member.attribute_f32(String("explained_variance_ratio_"))
+
+    def singular_values_(self) raises -> List[Float32]:
+        """Singular values (shape [c], F32)."""
+        return self.member.attribute_f32(String("singular_values_"))
+
+    def n_components_(self) raises -> Float64:
+        """Number of components (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_components_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen during `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct KernelDensity(Movable):
+    """Kernel density estimation"""
+
+    var member: Member
+
+    def __init__(out self, *, bandwidth: Float64 = 1.0, algorithm: Optional[String] = "auto", kernel: String = "gaussian", metric: String = "euclidean", atol: Float64 = 0, rtol: Float64 = 0, breadth_first: Bool = True, leaf_size: Int = 40, metric_params_keys: Optional[List[String]] = None, metric_params_values: Optional[List[Float64]] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Kernel density estimation (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: metric_params=None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("bandwidth"))
+        values.append(named_float(bandwidth))
+        keys.append(String("algorithm"))
+        values.append(named_opt_text(algorithm))
+        keys.append(String("kernel"))
+        values.append(named_text(kernel))
+        keys.append(String("metric"))
+        values.append(named_text(metric))
+        keys.append(String("atol"))
+        values.append(named_float(atol))
+        keys.append(String("rtol"))
+        values.append(named_float(rtol))
+        keys.append(String("breadth_first"))
+        values.append(named_bool(breadth_first))
+        keys.append(String("leaf_size"))
+        values.append(named_int(leaf_size))
+        if metric_params_keys and metric_params_values:
+            keys.append(String("metric_params"))
+            values.append(named_dict(metric_params_keys.value(), metric_params_values.value()))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("KernelDensity"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0)
+
+    def score_samples(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`score_samples`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_SCORE_SAMPLES, x, rows, cols)
+
+    def score(mut self, x: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix())
+
+    def n_samples_fit_(self) raises -> Int:
+        """Number of training rows (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_samples_fit_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen at `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct DBSCAN(Movable):
+    """Density-based clustering (DBSCAN)"""
+
+    var member: Member
+
+    def __init__(out self, eps: Float64 = 0.5, min_samples: Int = 5, *, metric: String = "euclidean", algorithm: String = "rbc", max_mbytes_per_batch: Optional[Int] = None, max_iterations: Optional[Int] = None, prediction_data: Bool = False, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Density-based clustering (DBSCAN) (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("eps"))
+        values.append(named_float(eps))
+        keys.append(String("min_samples"))
+        values.append(named_int(min_samples))
+        keys.append(String("metric"))
+        values.append(named_text(metric))
+        keys.append(String("algorithm"))
+        values.append(named_text(algorithm))
+        keys.append(String("max_mbytes_per_batch"))
+        values.append(named_opt_int(max_mbytes_per_batch))
+        keys.append(String("max_iterations"))
+        values.append(named_opt_int(max_iterations))
+        keys.append(String("prediction_data"))
+        values.append(named_bool(prediction_data))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("DBSCAN"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0)
+
+    def fit_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`fit_predict`: X -> I32[n]."""
+        var out = List[Int32](length=rows * 1, fill=0)
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_PREDICT, out_matrix(out, rows, 1, MEMBER_I32))
+        return out^
+
+    def fit_predict(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> List[Int32]:
+        """`fit_predict`: X, sample_weight -> I32[n]."""
+        var out = List[Int32](length=rows * 1, fill=0)
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0, MEMBER_OP_PREDICT, out_matrix(out, rows, 1, MEMBER_I32))
+        return out^
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def labels_(self) raises -> List[Float64]:
+        """Cluster of each training row; -1 for noise (shape [n], I32)."""
+        return self.member.attribute_as_f64(String("labels_"))
+
+    def core_sample_indices_(self) raises -> List[Float64]:
+        """Row index of each core sample (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("core_sample_indices_"))
+
+    def components_(self) raises -> List[Float32]:
+        """The core samples' rows (shape [m,d], F32)."""
+        return self.member.attribute_f32(String("components_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen at `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct LinearDiscriminantAnalysis(Movable):
+    """Linear discriminant analysis classifier and supervised dimensionality reduction"""
+
+    var member: Member
+
+    def __init__(out self, solver: String = "svd", shrinkage: Optional[Value] = None, priors: Optional[List[Float64]] = None, n_components: Optional[Int] = None, store_covariance: Bool = False, tol: Float64 = 0.0001, device: Optional[String] = None) raises:
+        """Linear discriminant analysis classifier and supervised dimensionality reduction (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: shrinkage=None, priors=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("solver"))
+        values.append(named_text(solver))
+        if shrinkage:
+            keys.append(String("shrinkage"))
+            values.append(shrinkage.value().named())
+        if priors:
+            keys.append(String("priors"))
+            values.append(named_numbers(priors.value()))
+        keys.append(String("n_components"))
+        values.append(named_opt_int(n_components))
+        keys.append(String("store_covariance"))
+        values.append(named_bool(store_covariance))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("LinearDiscriminantAnalysis"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict` of a fit on numeric labels: the labels themselves (the core maps the codes back)."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_proba`: X -> F32[n,k]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+
+    def predict_log_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_log_proba`: X -> F32[n,k]."""
+        var view = f32_matrix(x, rows, cols, "X")
+        var width = self.member.outputs(MEMBER_OP_PREDICT, cols, 1)[0]
+        var out = List[Float32](length=rows * width, fill=0.0)
+        _ = self.member.call(MEMBER_OP_PREDICT, view, out_matrix(out, rows, width, MEMBER_F32), 1)
+        return out^
+
+    def predict_joint_log_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_joint_log_proba`: X -> F32[n,k]."""
+        var view = f32_matrix(x, rows, cols, "X")
+        var width = self.member.outputs(MEMBER_OP_PREDICT, cols, 1)[0]
+        var out = List[Float32](length=rows * width, fill=0.0)
+        _ = self.member.call(MEMBER_OP_PREDICT, view, out_matrix(out, rows, width, MEMBER_F32), 2)
+        return out^
+
+    def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`decision_function`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_DECISION, x, rows, cols)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
+
+    def classes_(self) raises -> List[Float64]:
+        """Class labels (shape [k], the labels' dtype; as float64)."""
+        return self.member.attribute_as_f64(String("classes_"))
+
+    def coef_(self) raises -> List[Float32]:
+        """Weights of the decision function: one row per class, or one row for two classes (shape [c,d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> List[Float32]:
+        """Intercepts of the decision function: one per class, or one for two classes (shape [c], F32)."""
+        return self.member.attribute_f32(String("intercept_"))
+
+    def means_(self) raises -> List[Float32]:
+        """Class means (shape [k,d], F32)."""
+        return self.member.attribute_f32(String("means_"))
+
+    def priors_(self) raises -> List[Float32]:
+        """Class priors used (shape [k], F32)."""
+        return self.member.attribute_f32(String("priors_"))
+
+    def xbar_(self) raises -> List[Float32]:
+        """Overall mean (shape [d], F32)."""
+        return self.member.attribute_f32(String("xbar_"))
+
+    def scalings_(self) raises -> List[Float32]:
+        """Projection directions (shape [d,r], F32)."""
+        return self.member.attribute_f32(String("scalings_"))
+
+    def explained_variance_ratio_(self) raises -> List[Float32]:
+        """Share of between-class variance explained by each component (shape [c], F32)."""
+        return self.member.attribute_f32(String("explained_variance_ratio_"))
+
+    def covariance_(self) raises -> List[Float32]:
+        """Pooled within-class covariance, when stored (shape [d,d], F32)."""
+        return self.member.attribute_f32(String("covariance_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of columns seen in fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct QuadraticDiscriminantAnalysis(Movable):
+    """Quadratic discriminant analysis classifier"""
+
+    var member: Member
+
+    def __init__(out self, *, solver: String = "svd", shrinkage: Optional[Value] = None, priors: Optional[List[Float64]] = None, reg_param: Float64 = 0.0, store_covariance: Bool = False, tol: Float64 = 0.0001, device: Optional[String] = None) raises:
+        """Quadratic discriminant analysis classifier (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: shrinkage=None, priors=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("solver"))
+        values.append(named_text(solver))
+        if shrinkage:
+            keys.append(String("shrinkage"))
+            values.append(shrinkage.value().named())
+        if priors:
+            keys.append(String("priors"))
+            values.append(named_numbers(priors.value()))
+        keys.append(String("reg_param"))
+        values.append(named_float(reg_param))
+        keys.append(String("store_covariance"))
+        values.append(named_bool(store_covariance))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("QuadraticDiscriminantAnalysis"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict` of a fit on numeric labels: the labels themselves (the core maps the codes back)."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_proba`: X -> F32[n,k]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+
+    def predict_log_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_log_proba`: X -> F32[n,k]."""
+        var view = f32_matrix(x, rows, cols, "X")
+        var width = self.member.outputs(MEMBER_OP_PREDICT, cols, 1)[0]
+        var out = List[Float32](length=rows * width, fill=0.0)
+        _ = self.member.call(MEMBER_OP_PREDICT, view, out_matrix(out, rows, width, MEMBER_F32), 1)
+        return out^
+
+    def predict_joint_log_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_joint_log_proba`: X -> F32[n,k]."""
+        var view = f32_matrix(x, rows, cols, "X")
+        var width = self.member.outputs(MEMBER_OP_PREDICT, cols, 1)[0]
+        var out = List[Float32](length=rows * width, fill=0.0)
+        _ = self.member.call(MEMBER_OP_PREDICT, view, out_matrix(out, rows, width, MEMBER_F32), 2)
+        return out^
+
+    def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`decision_function`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_DECISION, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
+
+    def classes_(self) raises -> List[Float64]:
+        """Class labels (shape [k], the labels' dtype; as float64)."""
+        return self.member.attribute_as_f64(String("classes_"))
+
+    def means_(self) raises -> List[Float32]:
+        """Class means (shape [k,d], F32)."""
+        return self.member.attribute_f32(String("means_"))
+
+    def priors_(self) raises -> List[Float32]:
+        """Class priors used (shape [k], F32)."""
+        return self.member.attribute_f32(String("priors_"))
+
+    def rotations_(self) raises -> List[Float32]:
+        """Per class, the eigenvectors of its covariance (shape [k,d,d], F32)."""
+        return self.member.attribute_f32(String("rotations_"))
+
+    def scalings_(self) raises -> List[Float32]:
+        """Per class, the variances along those eigenvectors (shape [k,d], F32)."""
+        return self.member.attribute_f32(String("scalings_"))
+
+    def covariance_(self) raises -> List[Float32]:
+        """Per class covariance, when store_covariance=True (shape [k,d,d], F32)."""
+        return self.member.attribute_f32(String("covariance_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of columns seen in fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct ExtraTreesClassifier(Movable):
+    """Extra-trees classifier with scikit-learn's defaults"""
+
+    var member: Member
+
+    def __init__(out self, n_estimators: Int = 100, *, criterion: String = "gini", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, bootstrap: Bool = False, oob_score: Bool = False, random_state: Optional[Int] = None, verbose: Int = 0, warm_start: Bool = False, class_weight: Optional[String] = None, ccp_alpha: Float64 = 0.0, max_samples: Optional[Value] = None, device: Optional[String] = None, inference_engine: String = "auto", numeric_mode: Optional[String] = None) raises:
+        """Extra-trees classifier with scikit-learn's defaults (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: max_features='sqrt', max_samples=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_estimators"))
+        values.append(named_int(n_estimators))
+        keys.append(String("criterion"))
+        values.append(named_text(criterion))
+        keys.append(String("max_depth"))
+        values.append(named_opt_int(max_depth))
+        keys.append(String("min_samples_split"))
+        values.append(named_int(min_samples_split))
+        keys.append(String("min_samples_leaf"))
+        values.append(named_int(min_samples_leaf))
+        keys.append(String("min_weight_fraction_leaf"))
+        values.append(named_float(min_weight_fraction_leaf))
+        if max_features:
+            keys.append(String("max_features"))
+            values.append(max_features.value().named())
+        keys.append(String("max_leaf_nodes"))
+        values.append(named_opt_int(max_leaf_nodes))
+        keys.append(String("min_impurity_decrease"))
+        values.append(named_float(min_impurity_decrease))
+        keys.append(String("bootstrap"))
+        values.append(named_bool(bootstrap))
+        keys.append(String("oob_score"))
+        values.append(named_bool(oob_score))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("verbose"))
+        values.append(named_int(verbose))
+        keys.append(String("warm_start"))
+        values.append(named_bool(warm_start))
+        keys.append(String("class_weight"))
+        values.append(named_opt_text(class_weight))
+        keys.append(String("ccp_alpha"))
+        values.append(named_float(ccp_alpha))
+        if max_samples:
+            keys.append(String("max_samples"))
+            values.append(max_samples.value().named())
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        keys.append(String("inference_engine"))
+        values.append(named_text(inference_engine))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        self.member = Member(String("ExtraTreesClassifier"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict` of a fit on numeric labels: the labels themselves (the core maps the codes back)."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_proba`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def n_classes_(self) raises -> Int:
+        """Number of classes (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_classes_"))
+
+    def classes_(self) raises -> List[Float64]:
+        """Class labels in sorted order (numbers by value, strings by code point) (shape [c], the labels' dtype; as float64)."""
+        return self.member.attribute_as_f64(String("classes_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct ExtraTreesRegressor(Movable):
+    """Extra-trees regressor with scikit-learn's defaults"""
+
+    var member: Member
+
+    def __init__(out self, n_estimators: Int = 100, *, criterion: String = "squared_error", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, bootstrap: Bool = False, oob_score: Bool = False, random_state: Optional[Int] = None, verbose: Int = 0, warm_start: Bool = False, ccp_alpha: Float64 = 0.0, max_samples: Optional[Value] = None, device: Optional[String] = None, inference_engine: String = "auto", numeric_mode: Optional[String] = None) raises:
+        """Extra-trees regressor with scikit-learn's defaults (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: max_features=1.0, max_samples=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_estimators"))
+        values.append(named_int(n_estimators))
+        keys.append(String("criterion"))
+        values.append(named_text(criterion))
+        keys.append(String("max_depth"))
+        values.append(named_opt_int(max_depth))
+        keys.append(String("min_samples_split"))
+        values.append(named_int(min_samples_split))
+        keys.append(String("min_samples_leaf"))
+        values.append(named_int(min_samples_leaf))
+        keys.append(String("min_weight_fraction_leaf"))
+        values.append(named_float(min_weight_fraction_leaf))
+        if max_features:
+            keys.append(String("max_features"))
+            values.append(max_features.value().named())
+        keys.append(String("max_leaf_nodes"))
+        values.append(named_opt_int(max_leaf_nodes))
+        keys.append(String("min_impurity_decrease"))
+        values.append(named_float(min_impurity_decrease))
+        keys.append(String("bootstrap"))
+        values.append(named_bool(bootstrap))
+        keys.append(String("oob_score"))
+        values.append(named_bool(oob_score))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("verbose"))
+        values.append(named_int(verbose))
+        keys.append(String("warm_start"))
+        values.append(named_bool(warm_start))
+        keys.append(String("ccp_alpha"))
+        values.append(named_float(ccp_alpha))
+        if max_samples:
+            keys.append(String("max_samples"))
+            values.append(max_samples.value().named())
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        keys.append(String("inference_engine"))
+        values.append(named_text(inference_engine))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        self.member = Member(String("ExtraTreesRegressor"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
 
 
 struct RandomForestClassifier(Movable):
@@ -449,6 +1773,845 @@ struct RandomForestRegressor(Movable):
         return names^
 
 
+struct GaussianProcessRegressor(Movable):
+    """Exact Gaussian process regression on the GPU"""
+
+    var member: Member
+
+    def __init__(out self, *, alpha: Float64 = 9.5367431640625e-07, optimizer: Optional[String] = None, n_restarts_optimizer: Int = 0, normalize_y: Bool = False, copy_X_train: Bool = True, random_state: Optional[Int] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Exact Gaussian process regression on the GPU (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("alpha"))
+        values.append(named_float(alpha))
+        keys.append(String("optimizer"))
+        values.append(named_opt_text(optimizer))
+        keys.append(String("n_restarts_optimizer"))
+        values.append(named_int(n_restarts_optimizer))
+        keys.append(String("normalize_y"))
+        values.append(named_bool(normalize_y))
+        keys.append(String("copy_X_train"))
+        values.append(named_bool(copy_X_train))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("GaussianProcessRegressor"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_std(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_std`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT_STD, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def X_train_(self) raises -> List[Float32]:
+        """The training inputs (shape [n,d], F32)."""
+        return self.member.attribute_f32(String("X_train_"))
+
+    def y_train_(self) raises -> List[Float32]:
+        """The training targets, normalized when normalize_y=True (shape [n], F32)."""
+        return self.member.attribute_f32(String("y_train_"))
+
+    def L_(self) raises -> List[Float32]:
+        """Lower Cholesky factor of K + alpha * I (shape [n,n], F32)."""
+        return self.member.attribute_f32(String("L_"))
+
+    def alpha_(self) raises -> List[Float32]:
+        """Dual coefficients (K + alpha * I)^-1 y (shape [n], F32)."""
+        return self.member.attribute_f32(String("alpha_"))
+
+    def log_marginal_likelihood_value_(self) raises -> Float64:
+        """Log marginal likelihood of the fitted kernel (shape scalar, F64)."""
+        return self.member.attribute_float(String("log_marginal_likelihood_value_"))
+
+    def info_(self) raises -> Int:
+        """LAPACK's Cholesky code; 0 means L_ is a valid factor (shape scalar, I64)."""
+        return self.member.attribute_int(String("info_"))
+
+    def nb_(self) raises -> Int:
+        """The Cholesky panel width used (shape scalar, I64)."""
+        return self.member.attribute_int(String("nb_"))
+
+    def optimizer_runs_(self) raises -> List[Float64]:
+        """One (iterations, evaluations, stop, log marginal likelihood) record per optimizer run (shape [r,4], F64)."""
+        return self.member.attribute_f64(String("optimizer_runs_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen during fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct GaussianProcessClassifier(Movable):
+    """Gaussian process classification by the Laplace approximation"""
+
+    var member: Member
+
+    def __init__(out self, *, n_restarts_optimizer: Int = 0, max_iter_predict: Int = 100, warm_start: Bool = False, copy_X_train: Bool = True, random_state: Optional[Int] = None, multi_class: String = "one_vs_rest", n_jobs: Optional[Int] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Gaussian process classification by the Laplace approximation (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_restarts_optimizer"))
+        values.append(named_int(n_restarts_optimizer))
+        keys.append(String("max_iter_predict"))
+        values.append(named_int(max_iter_predict))
+        keys.append(String("warm_start"))
+        values.append(named_bool(warm_start))
+        keys.append(String("copy_X_train"))
+        values.append(named_bool(copy_X_train))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("multi_class"))
+        values.append(named_text(multi_class))
+        keys.append(String("n_jobs"))
+        values.append(named_opt_int(n_jobs))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("GaussianProcessClassifier"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict` of a fit on numeric labels: the labels themselves (the core maps the codes back)."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict_proba`: X -> F64[n,k]."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
+
+    def classes_(self) raises -> List[Float64]:
+        """The class labels, in sorted order (shape [k], the labels' dtype; as float64)."""
+        return self.member.attribute_as_f64(String("classes_"))
+
+    def n_classes_(self) raises -> Int:
+        """Number of classes (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_classes_"))
+
+    def X_train_(self) raises -> List[Float32]:
+        """The training inputs (shape [n,d], F32)."""
+        return self.member.attribute_f32(String("X_train_"))
+
+    def n_iter_(self) raises -> List[Float64]:
+        """Newton iterations run: one per binary fit (shape [m], I64)."""
+        return self.member.attribute_as_f64(String("n_iter_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen during fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct AgglomerativeClustering(Movable):
+    """Hierarchical clustering by merging the closest pairs of clusters"""
+
+    var member: Member
+
+    def __init__(out self, n_clusters: Optional[Int] = 2, *, metric: String = "euclidean", connectivity: Optional[String] = None, linkage: String = "single", c: Int = 15, memory: Optional[String] = None, compute_full_tree: Optional[Value] = None, distance_threshold: Optional[Float64] = None, compute_distances: Bool = False, prediction_data: Bool = False) raises:
+        """Hierarchical clustering by merging the closest pairs of clusters (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: compute_full_tree='auto'; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_clusters"))
+        values.append(named_opt_int(n_clusters))
+        keys.append(String("metric"))
+        values.append(named_text(metric))
+        keys.append(String("connectivity"))
+        values.append(named_opt_text(connectivity))
+        keys.append(String("linkage"))
+        values.append(named_text(linkage))
+        keys.append(String("c"))
+        values.append(named_int(c))
+        keys.append(String("memory"))
+        values.append(named_opt_text(memory))
+        if compute_full_tree:
+            keys.append(String("compute_full_tree"))
+            values.append(compute_full_tree.value().named())
+        keys.append(String("distance_threshold"))
+        values.append(named_opt_float(distance_threshold))
+        keys.append(String("compute_distances"))
+        values.append(named_bool(compute_distances))
+        keys.append(String("prediction_data"))
+        values.append(named_bool(prediction_data))
+        self.member = Member(String("AgglomerativeClustering"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def fit_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`fit_predict`: X -> I32[n]."""
+        var out = List[Int32](length=rows * 1, fill=0)
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_PREDICT, out_matrix(out, rows, 1, MEMBER_I32))
+        return out^
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def labels_(self) raises -> List[Float64]:
+        """Cluster of each training row (shape [n], I32)."""
+        return self.member.attribute_as_f64(String("labels_"))
+
+    def children_(self) raises -> List[Float64]:
+        """The merges, one per row (shape [m,2], I32)."""
+        return self.member.attribute_as_f64(String("children_"))
+
+    def distances_(self) raises -> List[Float32]:
+        """Merge distances (with `distance_threshold` or `compute_distances`) (shape [m], F32)."""
+        return self.member.attribute_f32(String("distances_"))
+
+    def n_clusters_(self) raises -> Int:
+        """Number of clusters found (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_clusters_"))
+
+    def n_boruvka_rounds_(self) raises -> Int:
+        """Number of Boruvka rounds of the minimum spanning tree (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_boruvka_rounds_"))
+
+    def n_connected_components_(self) raises -> Int:
+        """Connected components of the connectivity graph (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_connected_components_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct IsolationForest(Movable):
+    """Isolation Forest anomaly detector with scikit-learn's interface"""
+
+    var member: Member
+
+    def __init__(out self, *, n_estimators: Int = 100, max_samples: Optional[Value] = None, max_depth: Optional[Int] = None, max_features: Optional[Value] = None, bootstrap: Bool = False, contamination: Optional[Value] = None, random_state: Optional[Int] = None, warm_start: Bool = False, verbose: Bool = False, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Isolation Forest anomaly detector with scikit-learn's interface (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: max_samples='auto', max_features=1.0, contamination='auto'; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_estimators"))
+        values.append(named_int(n_estimators))
+        if max_samples:
+            keys.append(String("max_samples"))
+            values.append(max_samples.value().named())
+        keys.append(String("max_depth"))
+        values.append(named_opt_int(max_depth))
+        if max_features:
+            keys.append(String("max_features"))
+            values.append(max_features.value().named())
+        keys.append(String("bootstrap"))
+        values.append(named_bool(bootstrap))
+        if contamination:
+            keys.append(String("contamination"))
+            values.append(contamination.value().named())
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("warm_start"))
+        values.append(named_bool(warm_start))
+        keys.append(String("verbose"))
+        values.append(named_bool(verbose))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("IsolationForest"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def score_samples(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`score_samples`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_SCORE_SAMPLES, x, rows, cols)
+
+    def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`decision_function`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_DECISION, x, rows, cols)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def fit_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`fit_predict`: X -> I32[n]."""
+        var out = List[Int32](length=rows * 1, fill=0)
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_PREDICT, out_matrix(out, rows, 1, MEMBER_I32))
+        return out^
+
+    def offset_(self) raises -> Float64:
+        """Shift used by `decision_function`: -0.5 for contamination='auto', otherwise the 100 * contamination percentile of the training scores (shape scalar, F64)."""
+        return self.member.attribute_float(String("offset_"))
+
+    def max_samples_(self) raises -> Float64:
+        """The resolved per-tree subsample size (shape scalar, F64)."""
+        return self.member.attribute_float(String("max_samples_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct Nystroem(Movable):
+    """Approximate a kernel map with the Nystroem method"""
+
+    var member: Member
+
+    def __init__(out self, kernel: String = "rbf", gamma: Optional[Float64] = None, degree: Int = 3, coef0: Float64 = 1.0, n_components: Int = 100, random_state: Int = 0, *, n_jobs: Optional[Int] = None, numeric_mode: Optional[String] = None) raises:
+        """Approximate a kernel map with the Nystroem method (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("kernel"))
+        values.append(named_text(kernel))
+        keys.append(String("gamma"))
+        values.append(named_opt_float(gamma))
+        keys.append(String("degree"))
+        values.append(named_int(degree))
+        keys.append(String("coef0"))
+        values.append(named_float(coef0))
+        keys.append(String("n_components"))
+        values.append(named_int(n_components))
+        keys.append(String("random_state"))
+        values.append(named_int(random_state))
+        keys.append(String("n_jobs"))
+        values.append(named_opt_int(n_jobs))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        self.member = Member(String("Nystroem"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,q]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def components_(self) raises -> List[Float32]:
+        """The basis rows (shape [q,d], F32)."""
+        return self.member.attribute_f32(String("components_"))
+
+    def component_indices_(self) raises -> List[Float64]:
+        """Indices of the basis rows in the training data (shape [q], I32)."""
+        return self.member.attribute_as_f64(String("component_indices_"))
+
+    def normalization_(self) raises -> List[Float32]:
+        """Inverse square root of the basis kernel matrix (shape [q,q], F32)."""
+        return self.member.attribute_f32(String("normalization_"))
+
+    def eigenvalues_(self) raises -> List[Float32]:
+        """Absolute eigenvalues of the basis kernel matrix, descending (shape [q], F32)."""
+        return self.member.attribute_f32(String("eigenvalues_"))
+
+    def eigenvectors_(self) raises -> List[Float32]:
+        """Eigenvectors of the basis kernel matrix (shape [q,q], F32)."""
+        return self.member.attribute_f32(String("eigenvectors_"))
+
+    def sweeps_(self) raises -> Int:
+        """Number of Jacobi sweeps the eigensolver ran (shape scalar, I64)."""
+        return self.member.attribute_int(String("sweeps_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen during fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct RBFSampler(Movable):
+    """Approximate the RBF kernel with random Fourier features"""
+
+    var member: Member
+
+    def __init__(out self, gamma: Optional[Value] = None, n_components: Int = 100, random_state: Int = 0, *, numeric_mode: Optional[String] = None) raises:
+        """Approximate the RBF kernel with random Fourier features (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: gamma=1.0; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if gamma:
+            keys.append(String("gamma"))
+            values.append(gamma.value().named())
+        keys.append(String("n_components"))
+        values.append(named_int(n_components))
+        keys.append(String("random_state"))
+        values.append(named_int(random_state))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        self.member = Member(String("RBFSampler"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,q]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def random_weights_(self) raises -> List[Float32]:
+        """The random projection weights (shape [d,q], F32)."""
+        return self.member.attribute_f32(String("random_weights_"))
+
+    def random_offset_(self) raises -> List[Float32]:
+        """The random phase offsets (shape [q], F32)."""
+        return self.member.attribute_f32(String("random_offset_"))
+
+    def sigma_(self) raises -> Float64:
+        """sqrt(2 * gamma), the standard deviation of the weights (shape scalar, F64)."""
+        return self.member.attribute_float(String("sigma_"))
+
+    def scale_(self) raises -> Float64:
+        """sqrt(2 / n_components), the output scale (shape scalar, F64)."""
+        return self.member.attribute_float(String("scale_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen during fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct KernelRidge(Movable):
+    """Kernel ridge regression"""
+
+    var member: Member
+
+    def __init__(out self, alpha: Float64 = 1.0, kernel: String = "linear", gamma: Optional[Float64] = None, degree: Int = 3, coef0: Float64 = 1.0, *, numeric_mode: Optional[String] = None) raises:
+        """Kernel ridge regression (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("alpha"))
+        values.append(named_float(alpha))
+        keys.append(String("kernel"))
+        values.append(named_text(kernel))
+        keys.append(String("gamma"))
+        values.append(named_opt_float(gamma))
+        keys.append(String("degree"))
+        values.append(named_int(degree))
+        keys.append(String("coef0"))
+        values.append(named_float(coef0))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        self.member = Member(String("KernelRidge"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), 0)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], targets: Int = 1) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows), 0)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n,t]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], targets: Int = 1) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows))
+
+    def dual_coef_(self) raises -> List[Float32]:
+        """Dual coefficients, 1-D when y was 1-D (shape [n,t], F32)."""
+        return self.member.attribute_f32(String("dual_coef_"))
+
+    def X_fit_(self) raises -> List[Float32]:
+        """The training data, used by predict (shape [n,d], F32)."""
+        return self.member.attribute_f32(String("X_fit_"))
+
+    def info_(self) raises -> Int:
+        """Status of the factorization; always 0 on a fitted model (shape scalar, I64)."""
+        return self.member.attribute_int(String("info_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen during fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def n_targets_(self) raises -> Int:
+        """Number of regression targets (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_targets_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct SVC(Movable):
+    """C-support vector classification"""
+
+    var member: Member
+
+    def __init__(out self, *, C: Float64 = 1.0, kernel: String = "rbf", degree: Int = 3, gamma: Optional[Value] = None, coef0: Float64 = 0.0, tol: Float64 = 0.001, cache_size: Float64 = 1024.0, max_iter: Int = -1, nochange_steps: Int = 1000, verbose: Bool = False, random_state: Optional[Int] = None, class_weight: Optional[String] = None, decision_function_shape: String = "ovr", probability: Bool = False, break_ties: Bool = False, numeric_mode: Optional[String] = None) raises:
+        """C-support vector classification (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: gamma='auto'; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("C"))
+        values.append(named_float(C))
+        keys.append(String("kernel"))
+        values.append(named_text(kernel))
+        keys.append(String("degree"))
+        values.append(named_int(degree))
+        if gamma:
+            keys.append(String("gamma"))
+            values.append(gamma.value().named())
+        keys.append(String("coef0"))
+        values.append(named_float(coef0))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("cache_size"))
+        values.append(named_float(cache_size))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("nochange_steps"))
+        values.append(named_int(nochange_steps))
+        keys.append(String("verbose"))
+        values.append(named_bool(verbose))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("class_weight"))
+        values.append(named_opt_text(class_weight))
+        keys.append(String("decision_function_shape"))
+        values.append(named_text(decision_function_shape))
+        keys.append(String("probability"))
+        values.append(named_bool(probability))
+        keys.append(String("break_ties"))
+        values.append(named_bool(break_ties))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        self.member = Member(String("SVC"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS)
+
+    def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`decision_function`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_DECISION, x, rows, cols)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict` of a fit on numeric labels: the labels themselves (the core maps the codes back)."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict_proba`: X -> F64[n,k]."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
+
+    def classes_(self) raises -> List[Float64]:
+        """The distinct labels, sorted ascending (shape [k], the labels' dtype; as float64)."""
+        return self.member.attribute_as_f64(String("classes_"))
+
+    def support_(self) raises -> List[Float64]:
+        """Indices of the support vectors in the training data (shape [s], I32)."""
+        return self.member.attribute_as_f64(String("support_"))
+
+    def support_vectors_(self) raises -> List[Float32]:
+        """The support vectors (shape [s,d], F32)."""
+        return self.member.attribute_f32(String("support_vectors_"))
+
+    def dual_coef_(self) raises -> List[Float32]:
+        """Dual coefficients, in scikit-learn's layout (shape [c,s], F32)."""
+        return self.member.attribute_f32(String("dual_coef_"))
+
+    def intercept_(self) raises -> List[Float32]:
+        """Intercepts of the decision functions (shape [m], F32)."""
+        return self.member.attribute_f32(String("intercept_"))
+
+    def coef_(self) raises -> List[Float32]:
+        """Primal weights, only for kernel='linear' (shape [m,d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def n_support_(self) raises -> List[Float64]:
+        """Number of support vectors per class (shape [k], I32)."""
+        return self.member.attribute_as_f64(String("n_support_"))
+
+    def n_iter_(self) raises -> List[Float64]:
+        """Inner SMO iterations per class pair (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("n_iter_"))
+
+    def probA_(self) raises -> List[Float64]:
+        """Platt sigmoid slope per class pair, when probability=True (shape [m], F64)."""
+        return self.member.attribute_f64(String("probA_"))
+
+    def probB_(self) raises -> List[Float64]:
+        """Platt sigmoid offset per class pair, when probability=True (shape [m], F64)."""
+        return self.member.attribute_f64(String("probB_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen during fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct SVR(Movable):
+    """Epsilon-support vector regression"""
+
+    var member: Member
+
+    def __init__(out self, *, kernel: String = "rbf", degree: Int = 3, gamma: Optional[Value] = None, coef0: Float64 = 0.0, tol: Float64 = 0.001, C: Float64 = 1.0, epsilon: Float64 = 0.1, cache_size: Float64 = 1024.0, verbose: Bool = False, max_iter: Int = -1, nochange_steps: Int = 1000, numeric_mode: Optional[String] = None) raises:
+        """Epsilon-support vector regression (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: gamma='auto'; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("kernel"))
+        values.append(named_text(kernel))
+        keys.append(String("degree"))
+        values.append(named_int(degree))
+        if gamma:
+            keys.append(String("gamma"))
+            values.append(gamma.value().named())
+        keys.append(String("coef0"))
+        values.append(named_float(coef0))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("C"))
+        values.append(named_float(C))
+        keys.append(String("epsilon"))
+        values.append(named_float(epsilon))
+        keys.append(String("cache_size"))
+        values.append(named_float(cache_size))
+        keys.append(String("verbose"))
+        values.append(named_bool(verbose))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("nochange_steps"))
+        values.append(named_int(nochange_steps))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        self.member = Member(String("SVR"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def support_(self) raises -> List[Float64]:
+        """Indices of the support vectors in the training data (shape [s], I32)."""
+        return self.member.attribute_as_f64(String("support_"))
+
+    def support_vectors_(self) raises -> List[Float32]:
+        """The support vectors (shape [s,d], F32)."""
+        return self.member.attribute_f32(String("support_vectors_"))
+
+    def dual_coef_(self) raises -> List[Float32]:
+        """Dual coefficients (shape [c,s], F32)."""
+        return self.member.attribute_f32(String("dual_coef_"))
+
+    def intercept_(self) raises -> List[Float32]:
+        """Intercept of the decision function (shape [m], F32)."""
+        return self.member.attribute_f32(String("intercept_"))
+
+    def coef_(self) raises -> List[Float32]:
+        """Primal weights, only for kernel='linear' (shape [m,d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def n_support_(self) raises -> Int:
+        """Number of support vectors (shape scalar, I32)."""
+        return self.member.attribute_int(String("n_support_"))
+
+    def n_iter_(self) raises -> Int:
+        """Inner SMO iterations (shape scalar, I32)."""
+        return self.member.attribute_int(String("n_iter_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen during fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
 struct KMeans(Movable):
     """K-means clustering"""
 
@@ -678,6 +2841,3183 @@ struct Ridge(Movable):
         return names^
 
 
+struct LinearSVC(Movable):
+    """Linear support vector classification"""
+
+    var member: Member
+
+    def __init__(out self, penalty: String = "l2", loss: String = "squared_hinge", *, C: Float64 = 1.0, fit_intercept: Bool = True, penalized_intercept: Bool = False, class_weight: Optional[String] = None, tol: Float64 = 0.0001, max_iter: Int = 1000, linesearch_max_iter: Int = 100, lbfgs_memory: Int = 5, multi_class: String = "ovr", verbose: Optional[Value] = None, numeric_mode: Optional[String] = None) raises:
+        """Linear support vector classification (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: verbose=0; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("penalty"))
+        values.append(named_text(penalty))
+        keys.append(String("loss"))
+        values.append(named_text(loss))
+        keys.append(String("C"))
+        values.append(named_float(C))
+        keys.append(String("fit_intercept"))
+        values.append(named_bool(fit_intercept))
+        keys.append(String("penalized_intercept"))
+        values.append(named_bool(penalized_intercept))
+        keys.append(String("class_weight"))
+        values.append(named_opt_text(class_weight))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("linesearch_max_iter"))
+        values.append(named_int(linesearch_max_iter))
+        keys.append(String("lbfgs_memory"))
+        values.append(named_int(lbfgs_memory))
+        keys.append(String("multi_class"))
+        values.append(named_text(multi_class))
+        if verbose:
+            keys.append(String("verbose"))
+            values.append(verbose.value().named())
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        self.member = Member(String("LinearSVC"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS)
+
+    def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`decision_function`: X -> F32[n,t]."""
+        return apply_float32(self.member, MEMBER_OP_DECISION, x, rows, cols)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict` of a fit on numeric labels: the labels themselves (the core maps the codes back)."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
+
+    def coef_(self) raises -> List[Float32]:
+        """Coefficients: one row for two classes, one row per class for more (shape [t,d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> List[Float32]:
+        """Intercepts; zeros when `fit_intercept` is False (shape [t], F32)."""
+        return self.member.attribute_f32(String("intercept_"))
+
+    def n_iter_(self) raises -> Float64:
+        """The largest iteration count over the machines (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_iter_"))
+
+    def objective_(self) raises -> Float64:
+        """The final objective value (of the first machine when there are more than two classes) (shape scalar, F64)."""
+        return self.member.attribute_float(String("objective_"))
+
+    def retcode_(self) raises -> Float64:
+        """The solver's return code (of the first machine when there are more than two classes) (shape scalar, F64)."""
+        return self.member.attribute_float(String("retcode_"))
+
+    def classes_(self) raises -> List[Float64]:
+        """The sorted class labels (shape [c], the labels' dtype; as float64)."""
+        return self.member.attribute_as_f64(String("classes_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct LinearSVR(Movable):
+    """Linear support vector regression"""
+
+    var member: Member
+
+    def __init__(out self, *, epsilon: Float64 = 0.0, penalty: String = "l1", loss: String = "epsilon_insensitive", C: Float64 = 1.0, fit_intercept: Bool = True, penalized_intercept: Bool = False, tol: Float64 = 0.0001, max_iter: Int = 1000, linesearch_max_iter: Int = 100, lbfgs_memory: Int = 5, verbose: Optional[Value] = None, numeric_mode: Optional[String] = None) raises:
+        """Linear support vector regression (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: verbose=0; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("epsilon"))
+        values.append(named_float(epsilon))
+        keys.append(String("penalty"))
+        values.append(named_text(penalty))
+        keys.append(String("loss"))
+        values.append(named_text(loss))
+        keys.append(String("C"))
+        values.append(named_float(C))
+        keys.append(String("fit_intercept"))
+        values.append(named_bool(fit_intercept))
+        keys.append(String("penalized_intercept"))
+        values.append(named_bool(penalized_intercept))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("linesearch_max_iter"))
+        values.append(named_int(linesearch_max_iter))
+        keys.append(String("lbfgs_memory"))
+        values.append(named_int(lbfgs_memory))
+        if verbose:
+            keys.append(String("verbose"))
+            values.append(verbose.value().named())
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        self.member = Member(String("LinearSVR"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def coef_(self) raises -> List[Float32]:
+        """The fitted coefficients (shape [d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> Float64:
+        """The fitted intercept; 0.0 when `fit_intercept` is False (a scalar, F32, as float64)."""
+        return self.member.attribute_as_f64(String("intercept_"))[0]
+
+    def n_iter_(self) raises -> Float64:
+        """The number of solver iterations run (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_iter_"))
+
+    def objective_(self) raises -> Float64:
+        """The final value of the minimized objective (shape scalar, F64)."""
+        return self.member.attribute_float(String("objective_"))
+
+    def retcode_(self) raises -> Float64:
+        """The solver's return code, as on `LogisticRegression` (shape scalar, F64)."""
+        return self.member.attribute_float(String("retcode_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct LogisticRegression(Movable):
+    """Logistic regression classifier, solved by a quasi-Newton method"""
+
+    var member: Member
+
+    def __init__(out self, penalty: Optional[String] = "l2", *, tol: Float64 = 0.0001, C: Float64 = 1.0, fit_intercept: Bool = True, class_weight: Optional[String] = None, max_iter: Int = 1000, linesearch_max_iter: Int = 50, l1_ratio: Optional[Float64] = None, solver: String = "qn", numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Logistic regression classifier, solved by a quasi-Newton method (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("penalty"))
+        values.append(named_opt_text(penalty))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("C"))
+        values.append(named_float(C))
+        keys.append(String("fit_intercept"))
+        values.append(named_bool(fit_intercept))
+        keys.append(String("class_weight"))
+        values.append(named_opt_text(class_weight))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("linesearch_max_iter"))
+        values.append(named_int(linesearch_max_iter))
+        keys.append(String("l1_ratio"))
+        values.append(named_opt_float(l1_ratio))
+        keys.append(String("solver"))
+        values.append(named_text(solver))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("LogisticRegression"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS)
+
+    def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`decision_function`: X -> F32[n,t]."""
+        return apply_float32(self.member, MEMBER_OP_DECISION, x, rows, cols)
+
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict_proba`: X -> F64[n,c]."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
+
+    def coef_(self) raises -> List[Float32]:
+        """Coefficients: one row for two classes, one row per class (in `classes_` order) for more (shape [t,d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> List[Float32]:
+        """Intercepts; zeros when `fit_intercept` is False (shape [t], F32)."""
+        return self.member.attribute_f32(String("intercept_"))
+
+    def n_iter_(self) raises -> Float64:
+        """The number of solver iterations run (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_iter_"))
+
+    def objective_(self) raises -> Float64:
+        """The final value of the minimized objective (shape scalar, F64)."""
+        return self.member.attribute_float(String("objective_"))
+
+    def retcode_(self) raises -> Float64:
+        """The solver's return code: 0 converged, 1 numeric error, 2 line search failed, 3 maximum iterations reached, 4 invalid arguments (shape scalar, F64)."""
+        return self.member.attribute_float(String("retcode_"))
+
+    def classes_(self) raises -> List[Float64]:
+        """The sorted class labels (shape [c], the labels' dtype; as float64)."""
+        return self.member.attribute_as_f64(String("classes_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct QNRegressor(Movable):
+    """Linear regression on the squared or absolute loss, solved by a quasi-Newton method"""
+
+    var member: Member
+
+    def __init__(out self, *, loss: String = "squared_error", fit_intercept: Bool = True, l1_strength: Float64 = 0.0, l2_strength: Float64 = 0.0, max_iter: Int = 1000, tol: Float64 = 0.0001, delta: Optional[Float64] = None, linesearch_max_iter: Int = 50, lbfgs_memory: Int = 5, warm_start: Bool = False, penalty_normalized: Bool = True, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Linear regression on the squared or absolute loss, solved by a quasi-Newton method (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("loss"))
+        values.append(named_text(loss))
+        keys.append(String("fit_intercept"))
+        values.append(named_bool(fit_intercept))
+        keys.append(String("l1_strength"))
+        values.append(named_float(l1_strength))
+        keys.append(String("l2_strength"))
+        values.append(named_float(l2_strength))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("delta"))
+        values.append(named_opt_float(delta))
+        keys.append(String("linesearch_max_iter"))
+        values.append(named_int(linesearch_max_iter))
+        keys.append(String("lbfgs_memory"))
+        values.append(named_int(lbfgs_memory))
+        keys.append(String("warm_start"))
+        values.append(named_bool(warm_start))
+        keys.append(String("penalty_normalized"))
+        values.append(named_bool(penalty_normalized))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("QNRegressor"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def coef_(self) raises -> List[Float32]:
+        """The fitted coefficients (shape [d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> Float64:
+        """The fitted intercept; 0.0 when `fit_intercept` is False (a scalar, F32, as float64)."""
+        return self.member.attribute_as_f64(String("intercept_"))[0]
+
+    def n_iter_(self) raises -> Float64:
+        """The number of solver iterations run (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_iter_"))
+
+    def objective_(self) raises -> Float64:
+        """The final value of the minimized objective (shape scalar, F64)."""
+        return self.member.attribute_float(String("objective_"))
+
+    def retcode_(self) raises -> Float64:
+        """The solver's return code, as on `LogisticRegression` (0 means converged) (shape scalar, F64)."""
+        return self.member.attribute_float(String("retcode_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct UMAP(Movable):
+    """Uniform Manifold Approximation and Projection (UMAP) embedding"""
+
+    var member: Member
+
+    def __init__(out self, n_neighbors: Int = 15, n_components: Int = 2, *, min_dist: Float64 = 0.1, spread: Float64 = 1.0, n_epochs: Optional[Int] = None, random_state: Int = 0, set_op_mix_ratio: Float64 = 1.0, local_connectivity: Float64 = 1.0, metric: String = "euclidean", init: String = "spectral", learning_rate: Float64 = 1.0, repulsion_strength: Float64 = 1.0, negative_sample_rate: Int = 5, a: Optional[Float64] = None, b: Optional[Float64] = None, metric_kwds_keys: Optional[List[String]] = None, metric_kwds_values: Optional[List[Float64]] = None, target_n_neighbors: Int = -1, target_metric: String = "categorical", target_weight: Float64 = 0.5, densmap: Bool = False, output_metric: String = "euclidean", neighbors: String = "exact", numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Uniform Manifold Approximation and Projection (UMAP) embedding (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: metric_kwds=None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_neighbors"))
+        values.append(named_int(n_neighbors))
+        keys.append(String("n_components"))
+        values.append(named_int(n_components))
+        keys.append(String("min_dist"))
+        values.append(named_float(min_dist))
+        keys.append(String("spread"))
+        values.append(named_float(spread))
+        keys.append(String("n_epochs"))
+        values.append(named_opt_int(n_epochs))
+        keys.append(String("random_state"))
+        values.append(named_int(random_state))
+        keys.append(String("set_op_mix_ratio"))
+        values.append(named_float(set_op_mix_ratio))
+        keys.append(String("local_connectivity"))
+        values.append(named_float(local_connectivity))
+        keys.append(String("metric"))
+        values.append(named_text(metric))
+        keys.append(String("init"))
+        values.append(named_text(init))
+        keys.append(String("learning_rate"))
+        values.append(named_float(learning_rate))
+        keys.append(String("repulsion_strength"))
+        values.append(named_float(repulsion_strength))
+        keys.append(String("negative_sample_rate"))
+        values.append(named_int(negative_sample_rate))
+        keys.append(String("a"))
+        values.append(named_opt_float(a))
+        keys.append(String("b"))
+        values.append(named_opt_float(b))
+        if metric_kwds_keys and metric_kwds_values:
+            keys.append(String("metric_kwds"))
+            values.append(named_dict(metric_kwds_keys.value(), metric_kwds_values.value()))
+        keys.append(String("target_n_neighbors"))
+        values.append(named_int(target_n_neighbors))
+        keys.append(String("target_metric"))
+        values.append(named_text(target_metric))
+        keys.append(String("target_weight"))
+        values.append(named_float(target_weight))
+        keys.append(String("densmap"))
+        values.append(named_bool(densmap))
+        keys.append(String("output_metric"))
+        values.append(named_text(output_metric))
+        keys.append(String("neighbors"))
+        values.append(named_text(neighbors))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("UMAP"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def embedding_(self) raises -> List[Float32]:
+        """The embedding of the training rows (shape [n,c], F32)."""
+        return self.member.attribute_f32(String("embedding_"))
+
+    def a_(self) raises -> Float64:
+        """Curve parameter a the layout used (given, or derived from min_dist and spread) (shape scalar, F64)."""
+        return self.member.attribute_float(String("a_"))
+
+    def b_(self) raises -> Float64:
+        """Curve parameter b the layout used (given, or derived from min_dist and spread) (shape scalar, F64)."""
+        return self.member.attribute_float(String("b_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen during `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct GaussianMixture(Movable):
+    """Gaussian mixture model fitted by expectation-maximization"""
+
+    var member: Member
+
+    def __init__(out self, n_components: Int = 1, covariance_type: String = "full", tol: Float64 = 0.001, reg_covar: Float64 = 1e-06, max_iter: Int = 100, init_params: String = "kmeans", random_state: Int = 0, n_init: Int = 1, warm_start: Bool = False, means_init: Optional[List[Float64]] = None, means_init_cols: Int = 0, weights_init: Optional[List[Float64]] = None, weights_init_cols: Int = 0, precisions_init: Optional[List[Float64]] = None, precisions_init_cols: Int = 0, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Gaussian mixture model fitted by expectation-maximization (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: means_init=None, weights_init=None, precisions_init=None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_components"))
+        values.append(named_int(n_components))
+        keys.append(String("covariance_type"))
+        values.append(named_text(covariance_type))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("reg_covar"))
+        values.append(named_float(reg_covar))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("init_params"))
+        values.append(named_text(init_params))
+        keys.append(String("random_state"))
+        values.append(named_int(random_state))
+        keys.append(String("n_init"))
+        values.append(named_int(n_init))
+        keys.append(String("warm_start"))
+        values.append(named_bool(warm_start))
+        if means_init:
+            keys.append(String("means_init"))
+            values.append(named_array(means_init.value(), means_init_cols))
+        if weights_init:
+            keys.append(String("weights_init"))
+            values.append(named_array(weights_init.value(), weights_init_cols))
+        if precisions_init:
+            keys.append(String("precisions_init"))
+            values.append(named_array(precisions_init.value(), precisions_init_cols))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("GaussianMixture"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def fit_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`fit_predict`: X -> I32[n]."""
+        var out = List[Int32](length=rows * 1, fill=0)
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_PREDICT, out_matrix(out, rows, 1, MEMBER_I32))
+        return out^
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_proba`: X -> F32[n,k]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+
+    def score_samples(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`score_samples`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_SCORE_SAMPLES, x, rows, cols)
+
+    def score(mut self, x: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix())
+
+    def weights_(self) raises -> List[Float32]:
+        """Weight of each component (shape [k], F32)."""
+        return self.member.attribute_f32(String("weights_"))
+
+    def means_(self) raises -> List[Float32]:
+        """Mean of each component (shape [k,d], F32)."""
+        return self.member.attribute_f32(String("means_"))
+
+    def covariances_(self) raises -> List[Float32]:
+        """Covariance of each component, shaped by `covariance_type` (shape [k,d,d], F32)."""
+        return self.member.attribute_f32(String("covariances_"))
+
+    def precisions_cholesky_(self) raises -> List[Float32]:
+        """Cholesky factors of the precision matrices (shape [k,d,d], F32)."""
+        return self.member.attribute_f32(String("precisions_cholesky_"))
+
+    def log_det_chol_(self) raises -> List[Float32]:
+        """Log-determinant of each precision Cholesky factor (shape [k], F32)."""
+        return self.member.attribute_f32(String("log_det_chol_"))
+
+    def n_iter_(self) raises -> Int:
+        """Number of EM iterations run (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
+
+    def converged_(self) raises -> Float64:
+        """False when the fit stopped at `max_iter` before reaching `tol` (a scalar, BOOL, as float64)."""
+        return self.member.attribute_as_f64(String("converged_"))[0]
+
+    def lower_bound_(self) raises -> Float64:
+        """Lower bound on the log likelihood at the end of the fit (shape scalar, F64)."""
+        return self.member.attribute_float(String("lower_bound_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen during `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct MLPRegressor(Movable):
+    """Multi-layer perceptron regressor, as scikit-learn's `MLPRegressor`"""
+
+    var member: Member
+
+    def __init__(out self, hidden_layer_sizes: Optional[Value] = None, activation: String = "relu", *, solver: String = "adam", alpha: Float64 = 0.0001, batch_size: Optional[Value] = None, learning_rate: String = "constant", learning_rate_init: Float64 = 0.001, power_t: Float64 = 0.5, max_iter: Int = 200, shuffle: Bool = True, random_state: Optional[Int] = None, tol: Float64 = 0.0001, verbose: Bool = False, warm_start: Bool = False, momentum: Float64 = 0.9, nesterovs_momentum: Bool = True, early_stopping: Bool = False, validation_fraction: Float64 = 0.1, beta_1: Float64 = 0.9, beta_2: Float64 = 0.999, epsilon: Float64 = 1e-08, n_iter_no_change: Int = 10, max_fun: Int = 15000, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Multi-layer perceptron regressor, as scikit-learn's `MLPRegressor` (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: hidden_layer_sizes=(100), batch_size='auto'; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if hidden_layer_sizes:
+            keys.append(String("hidden_layer_sizes"))
+            values.append(hidden_layer_sizes.value().named())
+        keys.append(String("activation"))
+        values.append(named_text(activation))
+        keys.append(String("solver"))
+        values.append(named_text(solver))
+        keys.append(String("alpha"))
+        values.append(named_float(alpha))
+        if batch_size:
+            keys.append(String("batch_size"))
+            values.append(batch_size.value().named())
+        keys.append(String("learning_rate"))
+        values.append(named_text(learning_rate))
+        keys.append(String("learning_rate_init"))
+        values.append(named_float(learning_rate_init))
+        keys.append(String("power_t"))
+        values.append(named_float(power_t))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("shuffle"))
+        values.append(named_bool(shuffle))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("verbose"))
+        values.append(named_bool(verbose))
+        keys.append(String("warm_start"))
+        values.append(named_bool(warm_start))
+        keys.append(String("momentum"))
+        values.append(named_float(momentum))
+        keys.append(String("nesterovs_momentum"))
+        values.append(named_bool(nesterovs_momentum))
+        keys.append(String("early_stopping"))
+        values.append(named_bool(early_stopping))
+        keys.append(String("validation_fraction"))
+        values.append(named_float(validation_fraction))
+        keys.append(String("beta_1"))
+        values.append(named_float(beta_1))
+        keys.append(String("beta_2"))
+        values.append(named_float(beta_2))
+        keys.append(String("epsilon"))
+        values.append(named_float(epsilon))
+        keys.append(String("n_iter_no_change"))
+        values.append(named_int(n_iter_no_change))
+        keys.append(String("max_fun"))
+        values.append(named_int(max_fun))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("MLPRegressor"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), 0)
+
+    def partial_fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
+        """`partial_fit`: X, y -> self."""
+        self.member.update(MEMBER_OP_PARTIAL_FIT, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), 0)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n,t]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], targets: Int = 1) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows))
+
+    def n_iter_(self) raises -> Float64:
+        """Number of epochs run (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_iter_"))
+
+    def loss_(self) raises -> Float64:
+        """Loss of the last epoch (shape scalar, F64)."""
+        return self.member.attribute_float(String("loss_"))
+
+    def best_loss_(self) raises -> Float64:
+        """Lowest loss seen (shape scalar, F64)."""
+        return self.member.attribute_float(String("best_loss_"))
+
+    def t_(self) raises -> Float64:
+        """Number of training samples seen (shape scalar, F64)."""
+        return self.member.attribute_float(String("t_"))
+
+    def loss_curve_(self) raises -> List[Float32]:
+        """Loss of every epoch (shape [i], F32)."""
+        return self.member.attribute_f32(String("loss_curve_"))
+
+    def fit_loop_(self) raises -> List[Float64]:
+        """The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last (shape [2], I64)."""
+        return self.member.attribute_as_f64(String("fit_loop_"))
+
+    def n_outputs_(self) raises -> Int:
+        """Number of outputs (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_outputs_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of input features (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct MLPClassifier(Movable):
+    """Multi-layer perceptron classifier, as scikit-learn's `MLPClassifier`"""
+
+    var member: Member
+
+    def __init__(out self, hidden_layer_sizes: Optional[Value] = None, activation: String = "relu", *, solver: String = "adam", alpha: Float64 = 0.0001, batch_size: Optional[Value] = None, learning_rate: String = "constant", learning_rate_init: Float64 = 0.001, power_t: Float64 = 0.5, max_iter: Int = 200, shuffle: Bool = True, random_state: Optional[Int] = None, tol: Float64 = 0.0001, verbose: Bool = False, warm_start: Bool = False, momentum: Float64 = 0.9, nesterovs_momentum: Bool = True, early_stopping: Bool = False, validation_fraction: Float64 = 0.1, beta_1: Float64 = 0.9, beta_2: Float64 = 0.999, epsilon: Float64 = 1e-08, n_iter_no_change: Int = 10, max_fun: Int = 15000, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Multi-layer perceptron classifier, as scikit-learn's `MLPClassifier` (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: hidden_layer_sizes=(100), batch_size='auto'; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if hidden_layer_sizes:
+            keys.append(String("hidden_layer_sizes"))
+            values.append(hidden_layer_sizes.value().named())
+        keys.append(String("activation"))
+        values.append(named_text(activation))
+        keys.append(String("solver"))
+        values.append(named_text(solver))
+        keys.append(String("alpha"))
+        values.append(named_float(alpha))
+        if batch_size:
+            keys.append(String("batch_size"))
+            values.append(batch_size.value().named())
+        keys.append(String("learning_rate"))
+        values.append(named_text(learning_rate))
+        keys.append(String("learning_rate_init"))
+        values.append(named_float(learning_rate_init))
+        keys.append(String("power_t"))
+        values.append(named_float(power_t))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("shuffle"))
+        values.append(named_bool(shuffle))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("verbose"))
+        values.append(named_bool(verbose))
+        keys.append(String("warm_start"))
+        values.append(named_bool(warm_start))
+        keys.append(String("momentum"))
+        values.append(named_float(momentum))
+        keys.append(String("nesterovs_momentum"))
+        values.append(named_bool(nesterovs_momentum))
+        keys.append(String("early_stopping"))
+        values.append(named_bool(early_stopping))
+        keys.append(String("validation_fraction"))
+        values.append(named_float(validation_fraction))
+        keys.append(String("beta_1"))
+        values.append(named_float(beta_1))
+        keys.append(String("beta_2"))
+        values.append(named_float(beta_2))
+        keys.append(String("epsilon"))
+        values.append(named_float(epsilon))
+        keys.append(String("n_iter_no_change"))
+        values.append(named_int(n_iter_no_change))
+        keys.append(String("max_fun"))
+        values.append(named_int(max_fun))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("MLPClassifier"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict` of a fit on numeric labels: the labels themselves (the core maps the codes back)."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_proba`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
+
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
+
+    def classes_(self) raises -> List[Float64]:
+        """Sorted class labels (shape [c], the labels' dtype; as float64)."""
+        return self.member.attribute_as_f64(String("classes_"))
+
+    def n_iter_(self) raises -> Float64:
+        """Number of epochs run (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_iter_"))
+
+    def loss_(self) raises -> Float64:
+        """Loss of the last epoch (shape scalar, F64)."""
+        return self.member.attribute_float(String("loss_"))
+
+    def best_loss_(self) raises -> Float64:
+        """Lowest loss seen (shape scalar, F64)."""
+        return self.member.attribute_float(String("best_loss_"))
+
+    def t_(self) raises -> Float64:
+        """Number of training samples seen (shape scalar, F64)."""
+        return self.member.attribute_float(String("t_"))
+
+    def loss_curve_(self) raises -> List[Float32]:
+        """Loss of every epoch (shape [i], F32)."""
+        return self.member.attribute_f32(String("loss_curve_"))
+
+    def fit_loop_(self) raises -> List[Float64]:
+        """The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last (shape [2], I64)."""
+        return self.member.attribute_as_f64(String("fit_loop_"))
+
+    def n_outputs_(self) raises -> Int:
+        """Number of outputs (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_outputs_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of input features (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct GaussianNB(Movable):
+    """Gaussian naive Bayes classifier"""
+
+    var member: Member
+
+    def __init__(out self, *, priors: Optional[List[Float64]] = None, var_smoothing: Float64 = 1e-09, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Gaussian naive Bayes classifier (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: priors=None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if priors:
+            keys.append(String("priors"))
+            values.append(named_numbers(priors.value()))
+        keys.append(String("var_smoothing"))
+        values.append(named_float(var_smoothing))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("GaussianNB"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict` of a fit on numeric labels: the labels themselves (the core maps the codes back)."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_proba`: X -> F32[n,k]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+
+    def predict_log_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_log_proba`: X -> F32[n,k]."""
+        var view = f32_matrix(x, rows, cols, "X")
+        var width = self.member.outputs(MEMBER_OP_PREDICT, cols, 1)[0]
+        var out = List[Float32](length=rows * width, fill=0.0)
+        _ = self.member.call(MEMBER_OP_PREDICT, view, out_matrix(out, rows, width, MEMBER_F32), 1)
+        return out^
+
+    def predict_joint_log_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_joint_log_proba`: X -> F32[n,k]."""
+        var view = f32_matrix(x, rows, cols, "X")
+        var width = self.member.outputs(MEMBER_OP_PREDICT, cols, 1)[0]
+        var out = List[Float32](length=rows * width, fill=0.0)
+        _ = self.member.call(MEMBER_OP_PREDICT, view, out_matrix(out, rows, width, MEMBER_F32), 2)
+        return out^
+
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
+
+    def classes_(self) raises -> List[Float64]:
+        """Class labels (shape [k], the labels' dtype; as float64)."""
+        return self.member.attribute_as_f64(String("classes_"))
+
+    def class_count_(self) raises -> List[Float32]:
+        """Number (or weighted number) of training rows per class (shape [k], F32)."""
+        return self.member.attribute_f32(String("class_count_"))
+
+    def class_prior_(self) raises -> List[Float32]:
+        """Probability of each class (shape [k], F32)."""
+        return self.member.attribute_f32(String("class_prior_"))
+
+    def theta_(self) raises -> List[Float32]:
+        """Mean of each feature per class (shape [k,d], F32)."""
+        return self.member.attribute_f32(String("theta_"))
+
+    def var_(self) raises -> List[Float32]:
+        """Smoothed variance of each feature per class (shape [k,d], F32)."""
+        return self.member.attribute_f32(String("var_"))
+
+    def epsilon_(self) raises -> Float64:
+        """Value added to the variances (shape scalar, F64)."""
+        return self.member.attribute_float(String("epsilon_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of columns seen in fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct MultinomialNB(Movable):
+    """Naive Bayes classifier for multinomial (count) features"""
+
+    var member: Member
+
+    def __init__(out self, *, alpha: Float64 = 1.0, force_alpha: Bool = True, fit_prior: Bool = True, class_prior: Optional[List[Float64]] = None, device: Optional[String] = None) raises:
+        """Naive Bayes classifier for multinomial (count) features (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: class_prior=None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("alpha"))
+        values.append(named_float(alpha))
+        keys.append(String("force_alpha"))
+        values.append(named_bool(force_alpha))
+        keys.append(String("fit_prior"))
+        values.append(named_bool(fit_prior))
+        if class_prior:
+            keys.append(String("class_prior"))
+            values.append(named_numbers(class_prior.value()))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("MultinomialNB"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict` of a fit on numeric labels: the labels themselves (the core maps the codes back)."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_proba`: X -> F32[n,k]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+
+    def predict_log_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_log_proba`: X -> F32[n,k]."""
+        var view = f32_matrix(x, rows, cols, "X")
+        var width = self.member.outputs(MEMBER_OP_PREDICT, cols, 1)[0]
+        var out = List[Float32](length=rows * width, fill=0.0)
+        _ = self.member.call(MEMBER_OP_PREDICT, view, out_matrix(out, rows, width, MEMBER_F32), 1)
+        return out^
+
+    def predict_joint_log_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_joint_log_proba`: X -> F32[n,k]."""
+        var view = f32_matrix(x, rows, cols, "X")
+        var width = self.member.outputs(MEMBER_OP_PREDICT, cols, 1)[0]
+        var out = List[Float32](length=rows * width, fill=0.0)
+        _ = self.member.call(MEMBER_OP_PREDICT, view, out_matrix(out, rows, width, MEMBER_F32), 2)
+        return out^
+
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
+
+    def classes_(self) raises -> List[Float64]:
+        """Class labels (shape [k], the labels' dtype; as float64)."""
+        return self.member.attribute_as_f64(String("classes_"))
+
+    def class_count_(self) raises -> List[Float32]:
+        """Number (or weighted number) of training rows per class (shape [k], F32)."""
+        return self.member.attribute_f32(String("class_count_"))
+
+    def class_log_prior_(self) raises -> List[Float32]:
+        """Log prior of each class (shape [k], F32)."""
+        return self.member.attribute_f32(String("class_log_prior_"))
+
+    def feature_count_(self) raises -> List[Float32]:
+        """Sum of each feature per class (shape [k,d], F32)."""
+        return self.member.attribute_f32(String("feature_count_"))
+
+    def feature_log_prob_(self) raises -> List[Float32]:
+        """Smoothed log probability of each feature given the class (shape [k,d], F32)."""
+        return self.member.attribute_f32(String("feature_log_prob_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of columns seen in fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct BernoulliNB(Movable):
+    """Naive Bayes classifier for binary features"""
+
+    var member: Member
+
+    def __init__(out self, *, alpha: Float64 = 1.0, force_alpha: Bool = True, binarize: Optional[Float64] = 0.0, fit_prior: Bool = True, class_prior: Optional[List[Float64]] = None, device: Optional[String] = None) raises:
+        """Naive Bayes classifier for binary features (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: class_prior=None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("alpha"))
+        values.append(named_float(alpha))
+        keys.append(String("force_alpha"))
+        values.append(named_bool(force_alpha))
+        keys.append(String("binarize"))
+        values.append(named_opt_float(binarize))
+        keys.append(String("fit_prior"))
+        values.append(named_bool(fit_prior))
+        if class_prior:
+            keys.append(String("class_prior"))
+            values.append(named_numbers(class_prior.value()))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("BernoulliNB"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict` of a fit on numeric labels: the labels themselves (the core maps the codes back)."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_proba`: X -> F32[n,k]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+
+    def predict_log_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_log_proba`: X -> F32[n,k]."""
+        var view = f32_matrix(x, rows, cols, "X")
+        var width = self.member.outputs(MEMBER_OP_PREDICT, cols, 1)[0]
+        var out = List[Float32](length=rows * width, fill=0.0)
+        _ = self.member.call(MEMBER_OP_PREDICT, view, out_matrix(out, rows, width, MEMBER_F32), 1)
+        return out^
+
+    def predict_joint_log_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_joint_log_proba`: X -> F32[n,k]."""
+        var view = f32_matrix(x, rows, cols, "X")
+        var width = self.member.outputs(MEMBER_OP_PREDICT, cols, 1)[0]
+        var out = List[Float32](length=rows * width, fill=0.0)
+        _ = self.member.call(MEMBER_OP_PREDICT, view, out_matrix(out, rows, width, MEMBER_F32), 2)
+        return out^
+
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
+
+    def classes_(self) raises -> List[Float64]:
+        """Class labels (shape [k], the labels' dtype; as float64)."""
+        return self.member.attribute_as_f64(String("classes_"))
+
+    def class_count_(self) raises -> List[Float32]:
+        """Number (or weighted number) of training rows per class (shape [k], F32)."""
+        return self.member.attribute_f32(String("class_count_"))
+
+    def class_log_prior_(self) raises -> List[Float32]:
+        """Log prior of each class (shape [k], F32)."""
+        return self.member.attribute_f32(String("class_log_prior_"))
+
+    def feature_count_(self) raises -> List[Float32]:
+        """Number of rows per class in which each feature is 1 (shape [k,d], F32)."""
+        return self.member.attribute_f32(String("feature_count_"))
+
+    def feature_log_prob_(self) raises -> List[Float32]:
+        """Smoothed log probability that each feature is 1 given the class (shape [k,d], F32)."""
+        return self.member.attribute_f32(String("feature_log_prob_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of columns seen in fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct ComplementNB(Movable):
+    """Complement naive Bayes classifier, suited to imbalanced text data"""
+
+    var member: Member
+
+    def __init__(out self, *, alpha: Float64 = 1.0, force_alpha: Bool = True, fit_prior: Bool = True, class_prior: Optional[List[Float64]] = None, norm: Bool = False, device: Optional[String] = None) raises:
+        """Complement naive Bayes classifier, suited to imbalanced text data (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: class_prior=None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("alpha"))
+        values.append(named_float(alpha))
+        keys.append(String("force_alpha"))
+        values.append(named_bool(force_alpha))
+        keys.append(String("fit_prior"))
+        values.append(named_bool(fit_prior))
+        if class_prior:
+            keys.append(String("class_prior"))
+            values.append(named_numbers(class_prior.value()))
+        keys.append(String("norm"))
+        values.append(named_bool(norm))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("ComplementNB"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict` of a fit on numeric labels: the labels themselves (the core maps the codes back)."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_proba`: X -> F32[n,k]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+
+    def predict_log_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_log_proba`: X -> F32[n,k]."""
+        var view = f32_matrix(x, rows, cols, "X")
+        var width = self.member.outputs(MEMBER_OP_PREDICT, cols, 1)[0]
+        var out = List[Float32](length=rows * width, fill=0.0)
+        _ = self.member.call(MEMBER_OP_PREDICT, view, out_matrix(out, rows, width, MEMBER_F32), 1)
+        return out^
+
+    def predict_joint_log_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_joint_log_proba`: X -> F32[n,k]."""
+        var view = f32_matrix(x, rows, cols, "X")
+        var width = self.member.outputs(MEMBER_OP_PREDICT, cols, 1)[0]
+        var out = List[Float32](length=rows * width, fill=0.0)
+        _ = self.member.call(MEMBER_OP_PREDICT, view, out_matrix(out, rows, width, MEMBER_F32), 2)
+        return out^
+
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
+
+    def classes_(self) raises -> List[Float64]:
+        """Class labels (shape [k], the labels' dtype; as float64)."""
+        return self.member.attribute_as_f64(String("classes_"))
+
+    def class_count_(self) raises -> List[Float32]:
+        """Number (or weighted number) of training rows per class (shape [k], F32)."""
+        return self.member.attribute_f32(String("class_count_"))
+
+    def class_log_prior_(self) raises -> List[Float32]:
+        """Log prior of each class (shape [k], F32)."""
+        return self.member.attribute_f32(String("class_log_prior_"))
+
+    def feature_count_(self) raises -> List[Float32]:
+        """Sum of each feature per class (shape [k,d], F32)."""
+        return self.member.attribute_f32(String("feature_count_"))
+
+    def feature_log_prob_(self) raises -> List[Float32]:
+        """Class weights computed from the complement counts (shape [k,d], F32)."""
+        return self.member.attribute_f32(String("feature_log_prob_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of columns seen in fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct CategoricalNB(Movable):
+    """Naive Bayes classifier for categorical features"""
+
+    var member: Member
+
+    def __init__(out self, *, alpha: Float64 = 1.0, force_alpha: Bool = True, fit_prior: Bool = True, class_prior: Optional[List[Float64]] = None, min_categories: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Naive Bayes classifier for categorical features (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: class_prior=None, min_categories=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("alpha"))
+        values.append(named_float(alpha))
+        keys.append(String("force_alpha"))
+        values.append(named_bool(force_alpha))
+        keys.append(String("fit_prior"))
+        values.append(named_bool(fit_prior))
+        if class_prior:
+            keys.append(String("class_prior"))
+            values.append(named_numbers(class_prior.value()))
+        if min_categories:
+            keys.append(String("min_categories"))
+            values.append(min_categories.value().named())
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("CategoricalNB"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict` of a fit on numeric labels: the labels themselves (the core maps the codes back)."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_proba`: X -> F32[n,k]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+
+    def predict_log_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_log_proba`: X -> F32[n,k]."""
+        var view = f32_matrix(x, rows, cols, "X")
+        var width = self.member.outputs(MEMBER_OP_PREDICT, cols, 1)[0]
+        var out = List[Float32](length=rows * width, fill=0.0)
+        _ = self.member.call(MEMBER_OP_PREDICT, view, out_matrix(out, rows, width, MEMBER_F32), 1)
+        return out^
+
+    def predict_joint_log_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_joint_log_proba`: X -> F32[n,k]."""
+        var view = f32_matrix(x, rows, cols, "X")
+        var width = self.member.outputs(MEMBER_OP_PREDICT, cols, 1)[0]
+        var out = List[Float32](length=rows * width, fill=0.0)
+        _ = self.member.call(MEMBER_OP_PREDICT, view, out_matrix(out, rows, width, MEMBER_F32), 2)
+        return out^
+
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
+
+    def classes_(self) raises -> List[Float64]:
+        """Class labels (shape [k], the labels' dtype; as float64)."""
+        return self.member.attribute_as_f64(String("classes_"))
+
+    def class_count_(self) raises -> List[Float32]:
+        """Number (or weighted number) of training rows per class (shape [k], F32)."""
+        return self.member.attribute_f32(String("class_count_"))
+
+    def class_log_prior_(self) raises -> List[Float32]:
+        """Log prior of each class (shape [k], F32)."""
+        return self.member.attribute_f32(String("class_log_prior_"))
+
+    def n_categories_(self) raises -> List[Float64]:
+        """Number of categories of each feature (shape [d], I64)."""
+        return self.member.attribute_as_f64(String("n_categories_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of columns seen in fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct NearestNeighbors(Movable):
+    """Exact k-nearest-neighbor search"""
+
+    var member: Member
+
+    def __init__(out self, n_neighbors: Int = 5, query_tile: Int = 0, *, radius: Float64 = 1.0, metric: String = "euclidean", algorithm: String = "brute", p: Float64 = 2, leaf_size: Int = 30, n_jobs: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Exact k-nearest-neighbor search (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_neighbors"))
+        values.append(named_int(n_neighbors))
+        keys.append(String("query_tile"))
+        values.append(named_int(query_tile))
+        keys.append(String("radius"))
+        values.append(named_float(radius))
+        keys.append(String("metric"))
+        values.append(named_text(metric))
+        keys.append(String("algorithm"))
+        values.append(named_text(algorithm))
+        keys.append(String("p"))
+        values.append(named_float(p))
+        keys.append(String("leaf_size"))
+        values.append(named_int(leaf_size))
+        keys.append(String("n_jobs"))
+        values.append(named_opt_int(n_jobs))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("NearestNeighbors"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def n_samples_fit_(self) raises -> Int:
+        """Number of fitted samples (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_samples_fit_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen at `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct KNeighborsClassifier(Movable):
+    """Classifier that votes among the k nearest training points"""
+
+    var member: Member
+
+    def __init__(out self, n_neighbors: Int = 5, query_tile: Int = 0, *, weights: Optional[String] = "uniform", metric: String = "euclidean", algorithm: String = "brute", p: Float64 = 2, leaf_size: Int = 30, n_jobs: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Classifier that votes among the k nearest training points (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_neighbors"))
+        values.append(named_int(n_neighbors))
+        keys.append(String("query_tile"))
+        values.append(named_int(query_tile))
+        keys.append(String("weights"))
+        values.append(named_opt_text(weights))
+        keys.append(String("metric"))
+        values.append(named_text(metric))
+        keys.append(String("algorithm"))
+        values.append(named_text(algorithm))
+        keys.append(String("p"))
+        values.append(named_float(p))
+        keys.append(String("leaf_size"))
+        values.append(named_int(leaf_size))
+        keys.append(String("n_jobs"))
+        values.append(named_opt_int(n_jobs))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("KNeighborsClassifier"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict` of a fit on numeric labels: the labels themselves (the core maps the codes back)."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_proba`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
+
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
+
+    def classes_(self) raises -> List[Float64]:
+        """Sorted unique labels (one list per output for a 2-D `y`) (shape [c], the labels' dtype; as float64)."""
+        return self.member.attribute_as_f64(String("classes_"))
+
+    def n_samples_fit_(self) raises -> Int:
+        """Number of training samples (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_samples_fit_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen at `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct KNeighborsRegressor(Movable):
+    """Regressor that averages the targets of the k nearest training points"""
+
+    var member: Member
+
+    def __init__(out self, n_neighbors: Int = 5, query_tile: Int = 0, *, weights: Optional[String] = "uniform", metric: String = "euclidean", algorithm: String = "brute", p: Float64 = 2, leaf_size: Int = 30, n_jobs: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Regressor that averages the targets of the k nearest training points (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_neighbors"))
+        values.append(named_int(n_neighbors))
+        keys.append(String("query_tile"))
+        values.append(named_int(query_tile))
+        keys.append(String("weights"))
+        values.append(named_opt_text(weights))
+        keys.append(String("metric"))
+        values.append(named_text(metric))
+        keys.append(String("algorithm"))
+        values.append(named_text(algorithm))
+        keys.append(String("p"))
+        values.append(named_float(p))
+        keys.append(String("leaf_size"))
+        values.append(named_int(leaf_size))
+        keys.append(String("n_jobs"))
+        values.append(named_opt_int(n_jobs))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("KNeighborsRegressor"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), 0)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n,t]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], targets: Int = 1) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows))
+
+    def n_samples_fit_(self) raises -> Int:
+        """Number of training samples (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_samples_fit_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen at `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct PLSRegression(Movable):
+    """Partial least squares regression"""
+
+    var member: Member
+
+    def __init__(out self, n_components: Int = 2, *, scale: Bool = True, max_iter: Int = 500, tol: Float64 = 1e-06, copy: Bool = True, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Partial least squares regression (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_components"))
+        values.append(named_int(n_components))
+        keys.append(String("scale"))
+        values.append(named_bool(scale))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("copy"))
+        values.append(named_bool(copy))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("PLSRegression"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), 0)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n,t]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`inverse_transform`: X -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
+
+    def coef_(self) raises -> List[Float32]:
+        """The fitted coefficients, one row per target (shape [t,d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> List[Float32]:
+        """The fitted intercept (the target means), one per target (shape [t], F32)."""
+        return self.member.attribute_f32(String("intercept_"))
+
+    def x_weights_(self) raises -> List[Float32]:
+        """The X weights of each component (shape [d,c], F32)."""
+        return self.member.attribute_f32(String("x_weights_"))
+
+    def y_weights_(self) raises -> List[Float32]:
+        """The Y weights of each component (shape [t,c], F32)."""
+        return self.member.attribute_f32(String("y_weights_"))
+
+    def x_loadings_(self) raises -> List[Float32]:
+        """The X loadings of each component (shape [d,c], F32)."""
+        return self.member.attribute_f32(String("x_loadings_"))
+
+    def y_loadings_(self) raises -> List[Float32]:
+        """The Y loadings of each component (shape [t,c], F32)."""
+        return self.member.attribute_f32(String("y_loadings_"))
+
+    def x_rotations_(self) raises -> List[Float32]:
+        """The projection matrix of X (shape [d,c], F32)."""
+        return self.member.attribute_f32(String("x_rotations_"))
+
+    def y_rotations_(self) raises -> List[Float32]:
+        """The projection matrix of Y (shape [t,c], F32)."""
+        return self.member.attribute_f32(String("y_rotations_"))
+
+    def x_scores_(self) raises -> List[Float32]:
+        """Scores of the training X (shape [n,c], F32)."""
+        return self.member.attribute_f32(String("x_scores_"))
+
+    def y_scores_(self) raises -> List[Float32]:
+        """Scores of the training Y (shape [n,c], F32)."""
+        return self.member.attribute_f32(String("y_scores_"))
+
+    def n_iter_(self) raises -> List[Float32]:
+        """NIPALS iterations for each component (shape [c], F32)."""
+        return self.member.attribute_f32(String("n_iter_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen during `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct PLSCanonical(Movable):
+    """Partial least squares in canonical form"""
+
+    var member: Member
+
+    def __init__(out self, n_components: Int = 2, *, scale: Bool = True, algorithm: String = "nipals", max_iter: Int = 500, tol: Float64 = 1e-06, copy: Bool = True, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Partial least squares in canonical form (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_components"))
+        values.append(named_int(n_components))
+        keys.append(String("scale"))
+        values.append(named_bool(scale))
+        keys.append(String("algorithm"))
+        values.append(named_text(algorithm))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("copy"))
+        values.append(named_bool(copy))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("PLSCanonical"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), 0)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n,t]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`inverse_transform`: X -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
+
+    def coef_(self) raises -> List[Float32]:
+        """The fitted coefficients, one row per target (shape [t,d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> List[Float32]:
+        """The fitted intercept (the target means), one per target (shape [t], F32)."""
+        return self.member.attribute_f32(String("intercept_"))
+
+    def x_weights_(self) raises -> List[Float32]:
+        """The X weights of each component (shape [d,c], F32)."""
+        return self.member.attribute_f32(String("x_weights_"))
+
+    def y_weights_(self) raises -> List[Float32]:
+        """The Y weights of each component (shape [t,c], F32)."""
+        return self.member.attribute_f32(String("y_weights_"))
+
+    def x_loadings_(self) raises -> List[Float32]:
+        """The X loadings of each component (shape [d,c], F32)."""
+        return self.member.attribute_f32(String("x_loadings_"))
+
+    def y_loadings_(self) raises -> List[Float32]:
+        """The Y loadings of each component (shape [t,c], F32)."""
+        return self.member.attribute_f32(String("y_loadings_"))
+
+    def x_rotations_(self) raises -> List[Float32]:
+        """The projection matrix of X (shape [d,c], F32)."""
+        return self.member.attribute_f32(String("x_rotations_"))
+
+    def y_rotations_(self) raises -> List[Float32]:
+        """The projection matrix of Y (shape [t,c], F32)."""
+        return self.member.attribute_f32(String("y_rotations_"))
+
+    def n_iter_(self) raises -> List[Float32]:
+        """NIPALS iterations for each component (shape [c], F32)."""
+        return self.member.attribute_f32(String("n_iter_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen during `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct CCA(Movable):
+    """Canonical correlation analysis"""
+
+    var member: Member
+
+    def __init__(out self, n_components: Int = 2, *, scale: Bool = True, max_iter: Int = 500, tol: Float64 = 1e-06, copy: Bool = True, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Canonical correlation analysis (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_components"))
+        values.append(named_int(n_components))
+        keys.append(String("scale"))
+        values.append(named_bool(scale))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("copy"))
+        values.append(named_bool(copy))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("CCA"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), 0)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n,t]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`inverse_transform`: X -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
+
+    def coef_(self) raises -> List[Float32]:
+        """The fitted coefficients, one row per target (shape [t,d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> List[Float32]:
+        """The fitted intercept (the target means), one per target (shape [t], F32)."""
+        return self.member.attribute_f32(String("intercept_"))
+
+    def x_weights_(self) raises -> List[Float32]:
+        """The X weights of each component (shape [d,c], F32)."""
+        return self.member.attribute_f32(String("x_weights_"))
+
+    def y_weights_(self) raises -> List[Float32]:
+        """The Y weights of each component (shape [t,c], F32)."""
+        return self.member.attribute_f32(String("y_weights_"))
+
+    def x_loadings_(self) raises -> List[Float32]:
+        """The X loadings of each component (shape [d,c], F32)."""
+        return self.member.attribute_f32(String("x_loadings_"))
+
+    def y_loadings_(self) raises -> List[Float32]:
+        """The Y loadings of each component (shape [t,c], F32)."""
+        return self.member.attribute_f32(String("y_loadings_"))
+
+    def x_rotations_(self) raises -> List[Float32]:
+        """The projection matrix of X (shape [d,c], F32)."""
+        return self.member.attribute_f32(String("x_rotations_"))
+
+    def y_rotations_(self) raises -> List[Float32]:
+        """The projection matrix of Y (shape [t,c], F32)."""
+        return self.member.attribute_f32(String("y_rotations_"))
+
+    def n_iter_(self) raises -> List[Float32]:
+        """NIPALS iterations for each component (shape [c], F32)."""
+        return self.member.attribute_f32(String("n_iter_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen during `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct RobustScaler(Movable):
+    """Scale features by the median and the interquantile range"""
+
+    var member: Member
+
+    def __init__(out self, *, with_centering: Bool = True, with_scaling: Bool = True, quantile_range: Optional[Tuple[Float64, Float64]] = None, copy: Bool = True, unit_variance: Bool = False, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Scale features by the median and the interquantile range (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: quantile_range=(25.0, 75.0))."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("with_centering"))
+        values.append(named_bool(with_centering))
+        keys.append(String("with_scaling"))
+        values.append(named_bool(with_scaling))
+        if quantile_range:
+            keys.append(String("quantile_range"))
+            var numbers: List[Float64] = [quantile_range.value()[0], quantile_range.value()[1]]
+            values.append(named_numbers(numbers))
+        keys.append(String("copy"))
+        values.append(named_bool(copy))
+        keys.append(String("unit_variance"))
+        values.append(named_bool(unit_variance))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("RobustScaler"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`fit_transform`: X -> F32[n,d]."""
+        var out = List[Float32](length=rows * cols, fill=0.0)
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, out_matrix(out, rows, cols, MEMBER_F32))
+        return out^
+
+    def n_features_in_(self) raises -> Int:
+        """Number of columns seen in fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def center_(self) raises -> List[Float32]:
+        """Per-column median, or None when ``with_centering=False`` (shape [d], F32)."""
+        return self.member.attribute_f32(String("center_"))
+
+    def scale_(self) raises -> List[Float32]:
+        """Per-column scale, or None when ``with_scaling=False`` (shape [d], F32)."""
+        return self.member.attribute_f32(String("scale_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct MaxAbsScaler(Movable):
+    """Scale each feature by its maximum absolute value"""
+
+    var member: Member
+
+    def __init__(out self, *, copy: Bool = True, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Scale each feature by its maximum absolute value (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("copy"))
+        values.append(named_bool(copy))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("MaxAbsScaler"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`fit_transform`: X -> F32[n,d]."""
+        var out = List[Float32](length=rows * cols, fill=0.0)
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, out_matrix(out, rows, cols, MEMBER_F32))
+        return out^
+
+    def n_features_in_(self) raises -> Int:
+        """Number of columns seen in fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def n_samples_seen_(self) raises -> Float64:
+        """Number of rows seen in fit (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_samples_seen_"))
+
+    def max_abs_(self) raises -> List[Float32]:
+        """Per-column maximum absolute value (shape [d], F32)."""
+        return self.member.attribute_f32(String("max_abs_"))
+
+    def scale_(self) raises -> List[Float32]:
+        """Per-column divisor (``max_abs_``, with zeros replaced by one) (shape [d], F32)."""
+        return self.member.attribute_f32(String("scale_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct Binarizer(Movable):
+    """Set feature values to 0 or 1 by a threshold"""
+
+    var member: Member
+
+    def __init__(out self, *, threshold: Float64 = 0.0, copy: Bool = True, device: Optional[String] = None) raises:
+        """Set feature values to 0 or 1 by a threshold (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("threshold"))
+        values.append(named_float(threshold))
+        keys.append(String("copy"))
+        values.append(named_bool(copy))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("Binarizer"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`fit_transform`: X -> F32[n,d]."""
+        var out = List[Float32](length=rows * cols, fill=0.0)
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, out_matrix(out, rows, cols, MEMBER_F32))
+        return out^
+
+    def n_features_in_(self) raises -> Int:
+        """Number of columns seen in fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct Normalizer(Movable):
+    """Scale each row to unit norm"""
+
+    var member: Member
+
+    def __init__(out self, norm: String = "l2", *, copy: Bool = True, device: Optional[String] = None) raises:
+        """Scale each row to unit norm (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("norm"))
+        values.append(named_text(norm))
+        keys.append(String("copy"))
+        values.append(named_bool(copy))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("Normalizer"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`fit_transform`: X -> F32[n,d]."""
+        var out = List[Float32](length=rows * cols, fill=0.0)
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, out_matrix(out, rows, cols, MEMBER_F32))
+        return out^
+
+    def n_features_in_(self) raises -> Int:
+        """Number of columns seen in fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct PolynomialFeatures(Movable):
+    """Generate polynomial and interaction features"""
+
+    var member: Member
+
+    def __init__(out self, degree: Optional[Value] = None, *, interaction_only: Bool = False, include_bias: Bool = True, order: String = "C", device: Optional[String] = None) raises:
+        """Generate polynomial and interaction features (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: degree=2; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if degree:
+            keys.append(String("degree"))
+            values.append(degree.value().named())
+        keys.append(String("interaction_only"))
+        values.append(named_bool(interaction_only))
+        keys.append(String("include_bias"))
+        values.append(named_bool(include_bias))
+        keys.append(String("order"))
+        values.append(named_text(order))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("PolynomialFeatures"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,p]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def n_features_in_(self) raises -> Int:
+        """Number of columns seen in fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def n_output_features_(self) raises -> Float64:
+        """Number of output columns (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_output_features_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct QuantileTransformer(Movable):
+    """Map each feature to a uniform or normal distribution through its quantiles"""
+
+    var member: Member
+
+    def __init__(out self, *, n_quantiles: Int = 1000, output_distribution: String = "uniform", ignore_implicit_zeros: Bool = False, subsample: Optional[Int] = 10000, random_state: Optional[Int] = None, copy: Bool = True, device: Optional[String] = None) raises:
+        """Map each feature to a uniform or normal distribution through its quantiles (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_quantiles"))
+        values.append(named_int(n_quantiles))
+        keys.append(String("output_distribution"))
+        values.append(named_text(output_distribution))
+        keys.append(String("ignore_implicit_zeros"))
+        values.append(named_bool(ignore_implicit_zeros))
+        keys.append(String("subsample"))
+        values.append(named_opt_int(subsample))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("copy"))
+        values.append(named_bool(copy))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("QuantileTransformer"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`fit_transform`: X -> F32[n,d]."""
+        var out = List[Float32](length=rows * cols, fill=0.0)
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, out_matrix(out, rows, cols, MEMBER_F32))
+        return out^
+
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`inverse_transform`: X -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
+
+    def n_features_in_(self) raises -> Int:
+        """Number of columns seen in fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def n_quantiles_(self) raises -> Float64:
+        """Number of quantiles used (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_quantiles_"))
+
+    def quantiles_(self) raises -> List[Float32]:
+        """Quantile values of each column (shape [q,d], F32)."""
+        return self.member.attribute_f32(String("quantiles_"))
+
+    def references_(self) raises -> List[Float32]:
+        """Quantile levels in ``[0, 1]`` (shape [q], F32)."""
+        return self.member.attribute_f32(String("references_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct PowerTransformer(Movable):
+    """Apply a power transform per feature to make the data more Gaussian"""
+
+    var member: Member
+
+    def __init__(out self, method: String = "yeo-johnson", *, standardize: Bool = True, copy: Bool = True, device: Optional[String] = None) raises:
+        """Apply a power transform per feature to make the data more Gaussian (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("method"))
+        values.append(named_text(method))
+        keys.append(String("standardize"))
+        values.append(named_bool(standardize))
+        keys.append(String("copy"))
+        values.append(named_bool(copy))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("PowerTransformer"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`fit_transform`: X -> F32[n,d]."""
+        var out = List[Float32](length=rows * cols, fill=0.0)
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, out_matrix(out, rows, cols, MEMBER_F32))
+        return out^
+
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`inverse_transform`: X -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
+
+    def n_features_in_(self) raises -> Int:
+        """Number of columns seen in fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def lambdas_(self) raises -> List[Float32]:
+        """Fitted lambda of each column (shape [d], F32)."""
+        return self.member.attribute_f32(String("lambdas_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct SimpleImputer(Movable):
+    """Replace missing values with a per-column statistic"""
+
+    var member: Member
+
+    def __init__(out self, *, missing_values: Optional[Float64] = None, strategy: String = "mean", fill_value: Optional[Float64] = None, copy: Bool = True, add_indicator: Bool = False, keep_empty_features: Bool = False, device: Optional[String] = None) raises:
+        """Replace missing values with a per-column statistic (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("missing_values"))
+        values.append(named_opt_float(missing_values))
+        keys.append(String("strategy"))
+        values.append(named_text(strategy))
+        keys.append(String("fill_value"))
+        values.append(named_opt_float(fill_value))
+        keys.append(String("copy"))
+        values.append(named_bool(copy))
+        keys.append(String("add_indicator"))
+        values.append(named_bool(add_indicator))
+        keys.append(String("keep_empty_features"))
+        values.append(named_bool(keep_empty_features))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("SimpleImputer"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,k]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def n_features_in_(self) raises -> Int:
+        """Number of columns seen in fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def statistics_(self) raises -> List[Float32]:
+        """Fill value of each column (NaN for an all-missing column unless ``keep_empty_features``) (shape [d], F32)."""
+        return self.member.attribute_f32(String("statistics_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct KBinsDiscretizer(Movable):
+    """Bin continuous features into intervals"""
+
+    var member: Member
+
+    def __init__(out self, n_bins: Int = 5, *, encode: String = "onehot", strategy: String = "quantile", quantile_method: String = "averaged_inverted_cdf", dtype: Optional[String] = None, subsample: Optional[Int] = 200000, random_state: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Bin continuous features into intervals (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_bins"))
+        values.append(named_int(n_bins))
+        keys.append(String("encode"))
+        values.append(named_text(encode))
+        keys.append(String("strategy"))
+        values.append(named_text(strategy))
+        keys.append(String("quantile_method"))
+        values.append(named_text(quantile_method))
+        keys.append(String("dtype"))
+        values.append(named_opt_text(dtype))
+        keys.append(String("subsample"))
+        values.append(named_opt_int(subsample))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("KBinsDiscretizer"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,k]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`inverse_transform`: X -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
+
+    def n_features_in_(self) raises -> Int:
+        """Number of columns seen in fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct SplineTransformer(Movable):
+    """Generate B-spline basis features for each feature"""
+
+    var member: Member
+
+    def __init__(out self, n_knots: Int = 5, degree: Int = 3, *, knots: String = "uniform", extrapolation: String = "constant", include_bias: Bool = True, order: String = "C", handle_missing: String = "error", sparse_output: Bool = False, device: Optional[String] = None) raises:
+        """Generate B-spline basis features for each feature (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_knots"))
+        values.append(named_int(n_knots))
+        keys.append(String("degree"))
+        values.append(named_int(degree))
+        keys.append(String("knots"))
+        values.append(named_text(knots))
+        keys.append(String("extrapolation"))
+        values.append(named_text(extrapolation))
+        keys.append(String("include_bias"))
+        values.append(named_bool(include_bias))
+        keys.append(String("order"))
+        values.append(named_text(order))
+        keys.append(String("handle_missing"))
+        values.append(named_text(handle_missing))
+        keys.append(String("sparse_output"))
+        values.append(named_bool(sparse_output))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("SplineTransformer"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,p]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def n_features_in_(self) raises -> Int:
+        """Number of columns seen in fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def n_features_out_(self) raises -> Float64:
+        """Number of output columns (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_features_out_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct OrdinalEncoder(Movable):
+    """Encode numeric categorical features as integer codes"""
+
+    var member: Member
+
+    def __init__(out self, *, categories: String = "auto", dtype: Optional[String] = None, handle_unknown: String = "error", unknown_value: Optional[Float64] = None, encoded_missing_value: Optional[Value] = None, min_frequency: Optional[Value] = None, max_categories: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Encode numeric categorical features as integer codes (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: encoded_missing_value=None, min_frequency=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("categories"))
+        values.append(named_text(categories))
+        keys.append(String("dtype"))
+        values.append(named_opt_text(dtype))
+        keys.append(String("handle_unknown"))
+        values.append(named_text(handle_unknown))
+        keys.append(String("unknown_value"))
+        values.append(named_opt_float(unknown_value))
+        if encoded_missing_value:
+            keys.append(String("encoded_missing_value"))
+            values.append(encoded_missing_value.value().named())
+        if min_frequency:
+            keys.append(String("min_frequency"))
+            values.append(min_frequency.value().named())
+        keys.append(String("max_categories"))
+        values.append(named_opt_int(max_categories))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("OrdinalEncoder"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`fit_transform`: X -> F32[n,d]."""
+        var out = List[Float32](length=rows * cols, fill=0.0)
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, out_matrix(out, rows, cols, MEMBER_F32))
+        return out^
+
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`inverse_transform`: X -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
+
+    def n_features_in_(self) raises -> Int:
+        """Number of columns seen in fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct OneHotEncoder(Movable):
+    """Encode numeric categorical features as one-hot columns"""
+
+    var member: Member
+
+    def __init__(out self, *, categories: String = "auto", drop: Optional[String] = None, sparse_output: Bool = True, dtype: Optional[String] = None, handle_unknown: String = "error", min_frequency: Optional[Value] = None, max_categories: Optional[Int] = None, feature_name_combiner: String = "concat", device: Optional[String] = None) raises:
+        """Encode numeric categorical features as one-hot columns (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: min_frequency=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("categories"))
+        values.append(named_text(categories))
+        keys.append(String("drop"))
+        values.append(named_opt_text(drop))
+        keys.append(String("sparse_output"))
+        values.append(named_bool(sparse_output))
+        keys.append(String("dtype"))
+        values.append(named_opt_text(dtype))
+        keys.append(String("handle_unknown"))
+        values.append(named_text(handle_unknown))
+        if min_frequency:
+            keys.append(String("min_frequency"))
+            values.append(min_frequency.value().named())
+        keys.append(String("max_categories"))
+        values.append(named_opt_int(max_categories))
+        keys.append(String("feature_name_combiner"))
+        values.append(named_text(feature_name_combiner))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("OneHotEncoder"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,k]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`inverse_transform`: X -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
+
+    def n_features_in_(self) raises -> Int:
+        """Number of columns seen in fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct Log1pTransformer(Movable):
+    """Apply ``log(1 + x)`` to every value"""
+
+    var member: Member
+
+    def __init__(out self, *, base: Optional[Float64] = None, device: Optional[String] = None) raises:
+        """Apply ``log(1 + x)`` to every value (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("base"))
+        values.append(named_opt_float(base))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("Log1pTransformer"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`fit_transform`: X -> F32[n,d]."""
+        var out = List[Float32](length=rows * cols, fill=0.0)
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, out_matrix(out, rows, cols, MEMBER_F32))
+        return out^
+
+    def n_features_in_(self) raises -> Int:
+        """Number of columns seen in fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct ArcsinhTransformer(Movable):
+    """Apply ``asinh(x / cofactor)`` to every value, the standard cytometry transform"""
+
+    var member: Member
+
+    def __init__(out self, cofactor: Float64 = 5.0, *, device: Optional[String] = None) raises:
+        """Apply ``asinh(x / cofactor)`` to every value, the standard cytometry transform (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("cofactor"))
+        values.append(named_float(cofactor))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("ArcsinhTransformer"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`fit_transform`: X -> F32[n,d]."""
+        var out = List[Float32](length=rows * cols, fill=0.0)
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, out_matrix(out, rows, cols, MEMBER_F32))
+        return out^
+
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`inverse_transform`: X -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
+
+    def n_features_in_(self) raises -> Int:
+        """Number of columns seen in fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct TotalCountNormalizer(Movable):
+    """Scale each row so that its total equals ``target_sum``"""
+
+    var member: Member
+
+    def __init__(out self, target_sum: Optional[Float64] = None, *, columns: Optional[List[Float64]] = None, columns_cols: Int = 0, exclude_highly_expressed: Bool = False, max_fraction: Float64 = 0.05, device: Optional[String] = None) raises:
+        """Scale each row so that its total equals ``target_sum`` (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: columns=None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("target_sum"))
+        values.append(named_opt_float(target_sum))
+        if columns:
+            keys.append(String("columns"))
+            values.append(named_array(columns.value(), columns_cols))
+        keys.append(String("exclude_highly_expressed"))
+        values.append(named_bool(exclude_highly_expressed))
+        keys.append(String("max_fraction"))
+        values.append(named_float(max_fraction))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("TotalCountNormalizer"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`fit_transform`: X -> F32[n,d]."""
+        var out = List[Float32](length=rows * cols, fill=0.0)
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, out_matrix(out, rows, cols, MEMBER_F32))
+        return out^
+
+    def n_features_in_(self) raises -> Int:
+        """Number of columns seen in fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def target_sum_(self) raises -> Float64:
+        """The total each row is scaled to (shape scalar, F64)."""
+        return self.member.attribute_float(String("target_sum_"))
+
+    def excluded_(self) raises -> List[Float32]:
+        """1.0 for a column left out of the row totals, 0.0 for a counted one (shape [d], F32)."""
+        return self.member.attribute_f32(String("excluded_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct ClippedStandardScaler(Movable):
+    """Standardize each column with its sample standard deviation and clip large values"""
+
+    var member: Member
+
+    def __init__(out self, *, zero_center: Bool = True, max_value: Optional[Float64] = None, device: Optional[String] = None) raises:
+        """Standardize each column with its sample standard deviation and clip large values (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("zero_center"))
+        values.append(named_bool(zero_center))
+        keys.append(String("max_value"))
+        values.append(named_opt_float(max_value))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("ClippedStandardScaler"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`fit_transform`: X -> F32[n,d]."""
+        var out = List[Float32](length=rows * cols, fill=0.0)
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, out_matrix(out, rows, cols, MEMBER_F32))
+        return out^
+
+    def n_features_in_(self) raises -> Int:
+        """Number of columns seen in fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def n_samples_seen_(self) raises -> Float64:
+        """Number of rows seen in fit (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_samples_seen_"))
+
+    def mean_(self) raises -> List[Float32]:
+        """Each column's mean (shape [d], F32)."""
+        return self.member.attribute_f32(String("mean_"))
+
+    def scale_(self) raises -> List[Float32]:
+        """Each column's standard deviation, one for a constant column (shape [d], F32)."""
+        return self.member.attribute_f32(String("scale_"))
+
+    def std_(self) raises -> List[Float32]:
+        """The same values as ``scale_`` (Scanpy's ``var['std']``) (shape [d], F32)."""
+        return self.member.attribute_f32(String("std_"))
+
+    def var_(self) raises -> List[Float32]:
+        """Each column's variance (``ddof=1``) (shape [d], F32)."""
+        return self.member.attribute_f32(String("var_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct RegressOut(Movable):
+    """Remove the part of every column explained by covariates"""
+
+    var member: Member
+
+    def __init__(out self, *, device: Optional[String] = None) raises:
+        """Remove the part of every column explained by covariates (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("RegressOut"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X, y -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`fit_transform`: X, y -> F32[n,d]."""
+        var out = List[Float32](length=rows * cols, fill=0.0)
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, out_matrix(out, rows, cols, MEMBER_F32))
+        return out^
+
+    def n_features_in_(self) raises -> Int:
+        """Number of columns seen in fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def n_covariates_(self) raises -> Float64:
+        """Number of covariates seen in fit (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_covariates_"))
+
+    def covariate_mean_(self) raises -> List[Float32]:
+        """The covariates' means used to center them (shape [c], F32)."""
+        return self.member.attribute_f32(String("covariate_mean_"))
+
+    def covariate_scale_(self) raises -> List[Float32]:
+        """The covariates' standard deviations used to scale them (shape [c], F32)."""
+        return self.member.attribute_f32(String("covariate_scale_"))
+
+    def mean_(self) raises -> List[Float32]:
+        """Each column's mean (the intercept) (shape [d], F32)."""
+        return self.member.attribute_f32(String("mean_"))
+
+    def coef_(self) raises -> List[Float32]:
+        """Each column's coefficients on the centered and scaled covariates (shape [c,d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct HighlyVariableGenes(Movable):
+    """Keep the most variable genes of a single-cell count matrix"""
+
+    var member: Member
+
+    def __init__(out self, *, flavor: String = "seurat", n_top_genes: Optional[Int] = None, min_mean: Float64 = 0.0125, max_mean: Float64 = 3.0, min_disp: Float64 = 0.5, max_disp: Float64 = 1.7976931348623157e+308, span: Float64 = 0.3, n_bins: Int = 20, device: Optional[String] = None) raises:
+        """Keep the most variable genes of a single-cell count matrix (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("flavor"))
+        values.append(named_text(flavor))
+        keys.append(String("n_top_genes"))
+        values.append(named_opt_int(n_top_genes))
+        keys.append(String("min_mean"))
+        values.append(named_float(min_mean))
+        keys.append(String("max_mean"))
+        values.append(named_float(max_mean))
+        keys.append(String("min_disp"))
+        values.append(named_float(min_disp))
+        keys.append(String("max_disp"))
+        values.append(named_float(max_disp))
+        keys.append(String("span"))
+        values.append(named_float(span))
+        keys.append(String("n_bins"))
+        values.append(named_int(n_bins))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("HighlyVariableGenes"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,k]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def n_features_in_(self) raises -> Int:
+        """Number of columns seen in fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def n_highly_variable_(self) raises -> Float64:
+        """The number of selected genes (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_highly_variable_"))
+
+    def means_(self) raises -> List[Float32]:
+        """Each gene's mean (shape [d], F32)."""
+        return self.member.attribute_f32(String("means_"))
+
+    def dispersions_(self) raises -> List[Float32]:
+        """The dispersions (``'seurat'`` and ``'cell_ranger'``) (shape [d], F32)."""
+        return self.member.attribute_f32(String("dispersions_"))
+
+    def dispersions_norm_(self) raises -> List[Float32]:
+        """The normalized dispersions (``'seurat'`` and ``'cell_ranger'``) (shape [d], F32)."""
+        return self.member.attribute_f32(String("dispersions_norm_"))
+
+    def variances_(self) raises -> List[Float32]:
+        """The variances (``'seurat_v3'``) (shape [d], F32)."""
+        return self.member.attribute_f32(String("variances_"))
+
+    def variances_norm_(self) raises -> List[Float32]:
+        """The normalized variances (``'seurat_v3'``) (shape [d], F32)."""
+        return self.member.attribute_f32(String("variances_norm_"))
+
+    def highly_variable_rank_(self) raises -> List[Float32]:
+        """The median rank over batches (``'seurat_v3'``) (shape [d], F32)."""
+        return self.member.attribute_f32(String("highly_variable_rank_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
 struct StandardScaler(Movable):
     """Standardize features by removing the mean and scaling to unit variance"""
 
@@ -726,6 +6066,14 @@ struct StandardScaler(Movable):
     def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`inverse_transform`: X -> F32[n,d]."""
         return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
+
+    def partial_fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`partial_fit`: X -> self."""
+        self.member.update(MEMBER_OP_PARTIAL_FIT, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def partial_fit(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`partial_fit`: X, sample_weight -> self."""
+        self.member.update(MEMBER_OP_PARTIAL_FIT, f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0)
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen during `fit` (shape scalar, I64)."""
@@ -801,6 +6149,10 @@ struct MinMaxScaler(Movable):
         """`inverse_transform`: X -> F32[n,d]."""
         return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
 
+    def partial_fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`partial_fit`: X -> self."""
+        self.member.update(MEMBER_OP_PARTIAL_FIT, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
     def n_features_in_(self) raises -> Int:
         """Number of features seen during `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
@@ -828,6 +6180,5556 @@ struct MinMaxScaler(Movable):
     def min_(self) raises -> List[Float32]:
         """Per-feature offset (shape [d], F32)."""
         return self.member.attribute_f32(String("min_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct VarianceThreshold(Movable):
+    """Feature selector that removes low-variance features"""
+
+    var member: Member
+
+    def __init__(out self, threshold: Float64 = 0.0, device: Optional[String] = None) raises:
+        """Feature selector that removes low-variance features (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("threshold"))
+        values.append(named_float(threshold))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("VarianceThreshold"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,k]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def n_features_in_(self) raises -> Int:
+        """Number of columns seen in fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def variances_(self) raises -> List[Float32]:
+        """Variance of each column (shape [d], F32)."""
+        return self.member.attribute_f32(String("variances_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct SelectKBest(Movable):
+    """Select the features with the ``k`` highest scores"""
+
+    var member: Member
+
+    def __init__(out self, score_func: String = "f_classif", *, k: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Select the features with the ``k`` highest scores (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: k=10; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("score_func"))
+        values.append(named_text(score_func))
+        if k:
+            keys.append(String("k"))
+            values.append(k.value().named())
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("SelectKBest"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,k]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def n_features_in_(self) raises -> Int:
+        """Number of columns seen in fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def scores_(self) raises -> List[Float32]:
+        """Score of each column (shape [d], F32)."""
+        return self.member.attribute_f32(String("scores_"))
+
+    def pvalues_(self) raises -> List[Float32]:
+        """p-value of each column, when ``score_func`` returns them (shape [d], F32)."""
+        return self.member.attribute_f32(String("pvalues_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct SGDClassifier(Movable):
+    """Linear classifier fitted by stochastic gradient descent"""
+
+    var member: Member
+
+    def __init__(out self, loss: String = "hinge", *, penalty: Optional[String] = "l2", alpha: Float64 = 0.0001, l1_ratio: Float64 = 0.15, fit_intercept: Bool = True, max_iter: Int = 1000, tol: Optional[Float64] = 0.001, shuffle: Bool = True, epsilon: Float64 = 0.1, random_state: Optional[Int] = None, learning_rate: String = "optimal", eta0: Float64 = 0.01, power_t: Float64 = 0.5, early_stopping: Bool = False, n_iter_no_change: Int = 5, class_weight: Optional[String] = None, average: Optional[Value] = None, warm_start: Bool = False, batch_size: Optional[Value] = None, verbose: Int = 0, n_jobs: Optional[Int] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Linear classifier fitted by stochastic gradient descent (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: average=False, batch_size='auto'; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("loss"))
+        values.append(named_text(loss))
+        keys.append(String("penalty"))
+        values.append(named_opt_text(penalty))
+        keys.append(String("alpha"))
+        values.append(named_float(alpha))
+        keys.append(String("l1_ratio"))
+        values.append(named_float(l1_ratio))
+        keys.append(String("fit_intercept"))
+        values.append(named_bool(fit_intercept))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("tol"))
+        values.append(named_opt_float(tol))
+        keys.append(String("shuffle"))
+        values.append(named_bool(shuffle))
+        keys.append(String("epsilon"))
+        values.append(named_float(epsilon))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("learning_rate"))
+        values.append(named_text(learning_rate))
+        keys.append(String("eta0"))
+        values.append(named_float(eta0))
+        keys.append(String("power_t"))
+        values.append(named_float(power_t))
+        keys.append(String("early_stopping"))
+        values.append(named_bool(early_stopping))
+        keys.append(String("n_iter_no_change"))
+        values.append(named_int(n_iter_no_change))
+        keys.append(String("class_weight"))
+        values.append(named_opt_text(class_weight))
+        if average:
+            keys.append(String("average"))
+            values.append(average.value().named())
+        keys.append(String("warm_start"))
+        values.append(named_bool(warm_start))
+        if batch_size:
+            keys.append(String("batch_size"))
+            values.append(batch_size.value().named())
+        keys.append(String("verbose"))
+        values.append(named_int(verbose))
+        keys.append(String("n_jobs"))
+        values.append(named_opt_int(n_jobs))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("SGDClassifier"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS)
+
+    def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`decision_function`: X -> F32[n,t]."""
+        return apply_float32(self.member, MEMBER_OP_DECISION, x, rows, cols)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict` of a fit on numeric labels: the labels themselves (the core maps the codes back)."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_proba`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
+
+    def coef_(self) raises -> List[Float32]:
+        """Coefficients: one row for two classes, one row per class for more (shape [t,d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> List[Float32]:
+        """Intercepts, one per row of `coef_` (shape [t], F32)."""
+        return self.member.attribute_f32(String("intercept_"))
+
+    def n_iter_(self) raises -> Float64:
+        """The number of epochs run (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_iter_"))
+
+    def t_(self) raises -> Float64:
+        """The number of weight updates performed (shape scalar, F64)."""
+        return self.member.attribute_float(String("t_"))
+
+    def fit_loop_(self) raises -> List[Float64]:
+        """The epochs run and the fit loop's milliseconds (shape [2], F64)."""
+        return self.member.attribute_f64(String("fit_loop_"))
+
+    def classes_(self) raises -> List[Float64]:
+        """The sorted class labels (shape [c], the labels' dtype; as float64)."""
+        return self.member.attribute_as_f64(String("classes_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct SGDRegressor(Movable):
+    """Linear regressor fitted by stochastic gradient descent"""
+
+    var member: Member
+
+    def __init__(out self, loss: String = "squared_error", *, penalty: Optional[String] = "l2", alpha: Float64 = 0.0001, l1_ratio: Float64 = 0.15, fit_intercept: Bool = True, max_iter: Int = 1000, tol: Optional[Float64] = 0.001, shuffle: Bool = True, epsilon: Float64 = 0.1, random_state: Optional[Int] = None, learning_rate: String = "invscaling", eta0: Float64 = 0.01, power_t: Float64 = 0.25, early_stopping: Bool = False, n_iter_no_change: Int = 5, average: Optional[Value] = None, warm_start: Bool = False, batch_size: Optional[Value] = None, verbose: Int = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Linear regressor fitted by stochastic gradient descent (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: average=False, batch_size='auto'; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("loss"))
+        values.append(named_text(loss))
+        keys.append(String("penalty"))
+        values.append(named_opt_text(penalty))
+        keys.append(String("alpha"))
+        values.append(named_float(alpha))
+        keys.append(String("l1_ratio"))
+        values.append(named_float(l1_ratio))
+        keys.append(String("fit_intercept"))
+        values.append(named_bool(fit_intercept))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("tol"))
+        values.append(named_opt_float(tol))
+        keys.append(String("shuffle"))
+        values.append(named_bool(shuffle))
+        keys.append(String("epsilon"))
+        values.append(named_float(epsilon))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("learning_rate"))
+        values.append(named_text(learning_rate))
+        keys.append(String("eta0"))
+        values.append(named_float(eta0))
+        keys.append(String("power_t"))
+        values.append(named_float(power_t))
+        keys.append(String("early_stopping"))
+        values.append(named_bool(early_stopping))
+        keys.append(String("n_iter_no_change"))
+        values.append(named_int(n_iter_no_change))
+        if average:
+            keys.append(String("average"))
+            values.append(average.value().named())
+        keys.append(String("warm_start"))
+        values.append(named_bool(warm_start))
+        if batch_size:
+            keys.append(String("batch_size"))
+            values.append(batch_size.value().named())
+        keys.append(String("verbose"))
+        values.append(named_int(verbose))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("SGDRegressor"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def coef_(self) raises -> List[Float32]:
+        """The fitted coefficients (shape [d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> List[Float32]:
+        """The fitted intercept (shape [1], F32)."""
+        return self.member.attribute_f32(String("intercept_"))
+
+    def n_iter_(self) raises -> Float64:
+        """The number of epochs run (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_iter_"))
+
+    def t_(self) raises -> Float64:
+        """The number of weight updates performed (shape scalar, F64)."""
+        return self.member.attribute_float(String("t_"))
+
+    def fit_loop_(self) raises -> List[Float64]:
+        """The epochs run and the fit loop's milliseconds (shape [2], F64)."""
+        return self.member.attribute_f64(String("fit_loop_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct Perceptron(Movable):
+    """The perceptron: a linear classifier updated on its mistakes"""
+
+    var member: Member
+
+    def __init__(out self, *, penalty: Optional[String] = None, alpha: Float64 = 0.0001, l1_ratio: Float64 = 0.15, fit_intercept: Bool = True, max_iter: Int = 1000, tol: Optional[Float64] = 0.001, shuffle: Bool = True, verbose: Int = 0, eta0: Float64 = 1.0, n_jobs: Optional[Int] = None, random_state: Optional[Int] = 0, early_stopping: Bool = False, validation_fraction: Float64 = 0.1, n_iter_no_change: Int = 5, class_weight: Optional[String] = None, warm_start: Bool = False, batch_size: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """The perceptron: a linear classifier updated on its mistakes (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: batch_size='auto'; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("penalty"))
+        values.append(named_opt_text(penalty))
+        keys.append(String("alpha"))
+        values.append(named_float(alpha))
+        keys.append(String("l1_ratio"))
+        values.append(named_float(l1_ratio))
+        keys.append(String("fit_intercept"))
+        values.append(named_bool(fit_intercept))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("tol"))
+        values.append(named_opt_float(tol))
+        keys.append(String("shuffle"))
+        values.append(named_bool(shuffle))
+        keys.append(String("verbose"))
+        values.append(named_int(verbose))
+        keys.append(String("eta0"))
+        values.append(named_float(eta0))
+        keys.append(String("n_jobs"))
+        values.append(named_opt_int(n_jobs))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("early_stopping"))
+        values.append(named_bool(early_stopping))
+        keys.append(String("validation_fraction"))
+        values.append(named_float(validation_fraction))
+        keys.append(String("n_iter_no_change"))
+        values.append(named_int(n_iter_no_change))
+        keys.append(String("class_weight"))
+        values.append(named_opt_text(class_weight))
+        keys.append(String("warm_start"))
+        values.append(named_bool(warm_start))
+        if batch_size:
+            keys.append(String("batch_size"))
+            values.append(batch_size.value().named())
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("Perceptron"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS)
+
+    def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`decision_function`: X -> F32[n,t]."""
+        return apply_float32(self.member, MEMBER_OP_DECISION, x, rows, cols)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict` of a fit on numeric labels: the labels themselves (the core maps the codes back)."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
+
+    def coef_(self) raises -> List[Float32]:
+        """Coefficients: one row for two classes, one row per class for more (shape [t,d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> List[Float32]:
+        """Intercepts, one per row of `coef_` (shape [t], F32)."""
+        return self.member.attribute_f32(String("intercept_"))
+
+    def n_iter_(self) raises -> Float64:
+        """The number of epochs run (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_iter_"))
+
+    def t_(self) raises -> Float64:
+        """The number of weight updates performed (shape scalar, F64)."""
+        return self.member.attribute_float(String("t_"))
+
+    def fit_loop_(self) raises -> List[Float64]:
+        """The epochs run and the fit loop's milliseconds (shape [2], F64)."""
+        return self.member.attribute_f64(String("fit_loop_"))
+
+    def classes_(self) raises -> List[Float64]:
+        """The sorted class labels (shape [c], the labels' dtype; as float64)."""
+        return self.member.attribute_as_f64(String("classes_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct PassiveAggressiveClassifier(Movable):
+    """Passive-aggressive linear classifier"""
+
+    var member: Member
+
+    def __init__(out self, *, C: Float64 = 1.0, fit_intercept: Bool = True, max_iter: Int = 1000, tol: Optional[Float64] = 0.001, early_stopping: Bool = False, validation_fraction: Float64 = 0.1, n_iter_no_change: Int = 5, shuffle: Bool = True, verbose: Int = 0, loss: String = "hinge", n_jobs: Optional[Int] = None, random_state: Optional[Int] = None, warm_start: Bool = False, class_weight: Optional[String] = None, average: Optional[Value] = None, batch_size: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Passive-aggressive linear classifier (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: average=False, batch_size='auto'; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("C"))
+        values.append(named_float(C))
+        keys.append(String("fit_intercept"))
+        values.append(named_bool(fit_intercept))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("tol"))
+        values.append(named_opt_float(tol))
+        keys.append(String("early_stopping"))
+        values.append(named_bool(early_stopping))
+        keys.append(String("validation_fraction"))
+        values.append(named_float(validation_fraction))
+        keys.append(String("n_iter_no_change"))
+        values.append(named_int(n_iter_no_change))
+        keys.append(String("shuffle"))
+        values.append(named_bool(shuffle))
+        keys.append(String("verbose"))
+        values.append(named_int(verbose))
+        keys.append(String("loss"))
+        values.append(named_text(loss))
+        keys.append(String("n_jobs"))
+        values.append(named_opt_int(n_jobs))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("warm_start"))
+        values.append(named_bool(warm_start))
+        keys.append(String("class_weight"))
+        values.append(named_opt_text(class_weight))
+        if average:
+            keys.append(String("average"))
+            values.append(average.value().named())
+        if batch_size:
+            keys.append(String("batch_size"))
+            values.append(batch_size.value().named())
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("PassiveAggressiveClassifier"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+
+    def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`decision_function`: X -> F32[n,t]."""
+        return apply_float32(self.member, MEMBER_OP_DECISION, x, rows, cols)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict` of a fit on numeric labels: the labels themselves (the core maps the codes back)."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
+
+    def coef_(self) raises -> List[Float32]:
+        """Coefficients: one row for two classes, one row per class for more (shape [t,d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> List[Float32]:
+        """Intercepts, one per row of `coef_` (shape [t], F32)."""
+        return self.member.attribute_f32(String("intercept_"))
+
+    def n_iter_(self) raises -> Float64:
+        """The number of epochs run (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_iter_"))
+
+    def t_(self) raises -> Float64:
+        """The number of weight updates performed (shape scalar, F64)."""
+        return self.member.attribute_float(String("t_"))
+
+    def fit_loop_(self) raises -> List[Float64]:
+        """The epochs run and the fit loop's milliseconds (shape [2], F64)."""
+        return self.member.attribute_f64(String("fit_loop_"))
+
+    def classes_(self) raises -> List[Float64]:
+        """The sorted class labels (shape [c], the labels' dtype; as float64)."""
+        return self.member.attribute_as_f64(String("classes_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct PassiveAggressiveRegressor(Movable):
+    """Passive-aggressive linear regressor"""
+
+    var member: Member
+
+    def __init__(out self, *, C: Float64 = 1.0, fit_intercept: Bool = True, max_iter: Int = 1000, tol: Optional[Float64] = 0.001, early_stopping: Bool = False, validation_fraction: Float64 = 0.1, n_iter_no_change: Int = 5, shuffle: Bool = True, verbose: Int = 0, loss: String = "epsilon_insensitive", epsilon: Float64 = 0.1, random_state: Optional[Int] = None, warm_start: Bool = False, average: Optional[Value] = None, batch_size: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Passive-aggressive linear regressor (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: average=False, batch_size='auto'; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("C"))
+        values.append(named_float(C))
+        keys.append(String("fit_intercept"))
+        values.append(named_bool(fit_intercept))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("tol"))
+        values.append(named_opt_float(tol))
+        keys.append(String("early_stopping"))
+        values.append(named_bool(early_stopping))
+        keys.append(String("validation_fraction"))
+        values.append(named_float(validation_fraction))
+        keys.append(String("n_iter_no_change"))
+        values.append(named_int(n_iter_no_change))
+        keys.append(String("shuffle"))
+        values.append(named_bool(shuffle))
+        keys.append(String("verbose"))
+        values.append(named_int(verbose))
+        keys.append(String("loss"))
+        values.append(named_text(loss))
+        keys.append(String("epsilon"))
+        values.append(named_float(epsilon))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("warm_start"))
+        values.append(named_bool(warm_start))
+        if average:
+            keys.append(String("average"))
+            values.append(average.value().named())
+        if batch_size:
+            keys.append(String("batch_size"))
+            values.append(batch_size.value().named())
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("PassiveAggressiveRegressor"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def coef_(self) raises -> List[Float32]:
+        """The fitted coefficients (shape [d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> List[Float32]:
+        """The fitted intercept (shape [1], F32)."""
+        return self.member.attribute_f32(String("intercept_"))
+
+    def n_iter_(self) raises -> Float64:
+        """The number of epochs run (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_iter_"))
+
+    def t_(self) raises -> Float64:
+        """The number of weight updates performed (shape scalar, F64)."""
+        return self.member.attribute_float(String("t_"))
+
+    def fit_loop_(self) raises -> List[Float64]:
+        """The epochs run and the fit loop's milliseconds (shape [2], F64)."""
+        return self.member.attribute_f64(String("fit_loop_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct SGDOneClassSVM(Movable):
+    """Linear one-class SVM fitted by stochastic gradient descent"""
+
+    var member: Member
+
+    def __init__(out self, nu: Float64 = 0.5, fit_intercept: Bool = True, max_iter: Int = 1000, tol: Optional[Float64] = 0.001, shuffle: Bool = True, verbose: Int = 0, random_state: Optional[Int] = None, learning_rate: String = "optimal", eta0: Float64 = 0.01, power_t: Float64 = 0.5, warm_start: Bool = False, average: Optional[Value] = None, batch_size: Optional[Value] = None, *, numeric_mode: Optional[String] = None) raises:
+        """Linear one-class SVM fitted by stochastic gradient descent (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: average=False, batch_size=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("nu"))
+        values.append(named_float(nu))
+        keys.append(String("fit_intercept"))
+        values.append(named_bool(fit_intercept))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("tol"))
+        values.append(named_opt_float(tol))
+        keys.append(String("shuffle"))
+        values.append(named_bool(shuffle))
+        keys.append(String("verbose"))
+        values.append(named_int(verbose))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("learning_rate"))
+        values.append(named_text(learning_rate))
+        keys.append(String("eta0"))
+        values.append(named_float(eta0))
+        keys.append(String("power_t"))
+        values.append(named_float(power_t))
+        keys.append(String("warm_start"))
+        values.append(named_bool(warm_start))
+        if average:
+            keys.append(String("average"))
+            values.append(average.value().named())
+        if batch_size:
+            keys.append(String("batch_size"))
+            values.append(batch_size.value().named())
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        self.member = Member(String("SGDOneClassSVM"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0)
+
+    def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`decision_function`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_DECISION, x, rows, cols)
+
+    def score_samples(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`score_samples`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_SCORE_SAMPLES, x, rows, cols)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def coef_(self) raises -> List[Float32]:
+        """The fitted coefficients (shape [d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def offset_(self) raises -> List[Float32]:
+        """The offset of the decision function (shape [1], F32)."""
+        return self.member.attribute_f32(String("offset_"))
+
+    def n_iter_(self) raises -> Float64:
+        """The number of epochs run (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_iter_"))
+
+    def t_(self) raises -> Float64:
+        """The number of weight updates performed (shape scalar, F64)."""
+        return self.member.attribute_float(String("t_"))
+
+    def fit_loop_(self) raises -> List[Float64]:
+        """The epochs run and the fit loop's milliseconds (shape [2], F64)."""
+        return self.member.attribute_f64(String("fit_loop_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct SpectralClustering(Movable):
+    """Spectral clustering on a graph affinity"""
+
+    var member: Member
+
+    def __init__(out self, n_clusters: Int = 8, *, n_components: Optional[Int] = None, random_state: Optional[Int] = None, n_neighbors: Int = 10, n_init: Int = 10, eigen_tol: Float64 = 1e-05, affinity: String = "nearest_neighbors", assign_labels: String = "kmeans", eigen_solver: Optional[String] = None, gamma: Optional[Float64] = None, degree: Optional[Float64] = None, coef0: Optional[Float64] = None, kernel_params_keys: Optional[List[String]] = None, kernel_params_values: Optional[List[Float64]] = None, n_jobs: Optional[Int] = None, verbose: Bool = False, prediction_data: Bool = False) raises:
+        """Spectral clustering on a graph affinity (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: kernel_params=None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_clusters"))
+        values.append(named_int(n_clusters))
+        keys.append(String("n_components"))
+        values.append(named_opt_int(n_components))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("n_neighbors"))
+        values.append(named_int(n_neighbors))
+        keys.append(String("n_init"))
+        values.append(named_int(n_init))
+        keys.append(String("eigen_tol"))
+        values.append(named_float(eigen_tol))
+        keys.append(String("affinity"))
+        values.append(named_text(affinity))
+        keys.append(String("assign_labels"))
+        values.append(named_text(assign_labels))
+        keys.append(String("eigen_solver"))
+        values.append(named_opt_text(eigen_solver))
+        keys.append(String("gamma"))
+        values.append(named_opt_float(gamma))
+        keys.append(String("degree"))
+        values.append(named_opt_float(degree))
+        keys.append(String("coef0"))
+        values.append(named_opt_float(coef0))
+        if kernel_params_keys and kernel_params_values:
+            keys.append(String("kernel_params"))
+            values.append(named_dict(kernel_params_keys.value(), kernel_params_values.value()))
+        keys.append(String("n_jobs"))
+        values.append(named_opt_int(n_jobs))
+        keys.append(String("verbose"))
+        values.append(named_bool(verbose))
+        keys.append(String("prediction_data"))
+        values.append(named_bool(prediction_data))
+        self.member = Member(String("SpectralClustering"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def fit_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`fit_predict`: X -> I32[n]."""
+        var out = List[Int32](length=rows * 1, fill=0)
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_PREDICT, out_matrix(out, rows, 1, MEMBER_I32))
+        return out^
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def labels_(self) raises -> List[Float64]:
+        """Cluster of each training row (shape [n], I32)."""
+        return self.member.attribute_as_f64(String("labels_"))
+
+    def embedding_(self) raises -> List[Float32]:
+        """The spectral embedding of the training rows (shape [n,c], F32)."""
+        return self.member.attribute_f32(String("embedding_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct SpectralEmbedding(Movable):
+    """Spectral embedding for non-linear dimensionality reduction"""
+
+    var member: Member
+
+    def __init__(out self, n_components: Int = 2, *, affinity: String = "nearest_neighbors", random_state: Optional[Int] = None, n_neighbors: Optional[Int] = None, gamma: Optional[Float64] = None, eigen_solver: Optional[String] = None, eigen_tol: Optional[Value] = None, n_jobs: Optional[Int] = None, verbose: Bool = False) raises:
+        """Spectral embedding for non-linear dimensionality reduction (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: eigen_tol=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_components"))
+        values.append(named_int(n_components))
+        keys.append(String("affinity"))
+        values.append(named_text(affinity))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("n_neighbors"))
+        values.append(named_opt_int(n_neighbors))
+        keys.append(String("gamma"))
+        values.append(named_opt_float(gamma))
+        keys.append(String("eigen_solver"))
+        values.append(named_opt_text(eigen_solver))
+        if eigen_tol:
+            keys.append(String("eigen_tol"))
+            values.append(eigen_tol.value().named())
+        keys.append(String("n_jobs"))
+        values.append(named_opt_int(n_jobs))
+        keys.append(String("verbose"))
+        values.append(named_bool(verbose))
+        self.member = Member(String("SpectralEmbedding"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def embedding_(self) raises -> List[Float32]:
+        """The spectral embedding of the training rows (shape [n,c], F32)."""
+        return self.member.attribute_f32(String("embedding_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct DecisionTreeClassifier(Movable):
+    """A single classification tree (CART)"""
+
+    var member: Member
+
+    def __init__(out self, *, criterion: String = "gini", splitter: String = "best", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, random_state: Optional[Int] = None, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, class_weight: Optional[String] = None, ccp_alpha: Float64 = 0.0, n_bins: Int = 128, device: Optional[String] = None, inference_engine: String = "auto", numeric_mode: Optional[String] = None) raises:
+        """A single classification tree (CART) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: max_features=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("criterion"))
+        values.append(named_text(criterion))
+        keys.append(String("splitter"))
+        values.append(named_text(splitter))
+        keys.append(String("max_depth"))
+        values.append(named_opt_int(max_depth))
+        keys.append(String("min_samples_split"))
+        values.append(named_int(min_samples_split))
+        keys.append(String("min_samples_leaf"))
+        values.append(named_int(min_samples_leaf))
+        keys.append(String("min_weight_fraction_leaf"))
+        values.append(named_float(min_weight_fraction_leaf))
+        if max_features:
+            keys.append(String("max_features"))
+            values.append(max_features.value().named())
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("max_leaf_nodes"))
+        values.append(named_opt_int(max_leaf_nodes))
+        keys.append(String("min_impurity_decrease"))
+        values.append(named_float(min_impurity_decrease))
+        keys.append(String("class_weight"))
+        values.append(named_opt_text(class_weight))
+        keys.append(String("ccp_alpha"))
+        values.append(named_float(ccp_alpha))
+        keys.append(String("n_bins"))
+        values.append(named_int(n_bins))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        keys.append(String("inference_engine"))
+        values.append(named_text(inference_engine))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        self.member = Member(String("DecisionTreeClassifier"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict` of a fit on numeric labels: the labels themselves (the core maps the codes back)."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_proba`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def n_classes_(self) raises -> Int:
+        """Number of classes (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_classes_"))
+
+    def classes_(self) raises -> List[Float64]:
+        """Class labels seen in `fit` (shape [c], the labels' dtype; as float64)."""
+        return self.member.attribute_as_f64(String("classes_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct DecisionTreeRegressor(Movable):
+    """A single regression tree (CART)"""
+
+    var member: Member
+
+    def __init__(out self, *, criterion: String = "squared_error", splitter: String = "best", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, random_state: Optional[Int] = None, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, ccp_alpha: Float64 = 0.0, n_bins: Optional[Int] = None, device: Optional[String] = None, inference_engine: String = "auto", numeric_mode: Optional[String] = None) raises:
+        """A single regression tree (CART) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: max_features=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("criterion"))
+        values.append(named_text(criterion))
+        keys.append(String("splitter"))
+        values.append(named_text(splitter))
+        keys.append(String("max_depth"))
+        values.append(named_opt_int(max_depth))
+        keys.append(String("min_samples_split"))
+        values.append(named_int(min_samples_split))
+        keys.append(String("min_samples_leaf"))
+        values.append(named_int(min_samples_leaf))
+        keys.append(String("min_weight_fraction_leaf"))
+        values.append(named_float(min_weight_fraction_leaf))
+        if max_features:
+            keys.append(String("max_features"))
+            values.append(max_features.value().named())
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("max_leaf_nodes"))
+        values.append(named_opt_int(max_leaf_nodes))
+        keys.append(String("min_impurity_decrease"))
+        values.append(named_float(min_impurity_decrease))
+        keys.append(String("ccp_alpha"))
+        values.append(named_float(ccp_alpha))
+        keys.append(String("n_bins"))
+        values.append(named_opt_int(n_bins))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        keys.append(String("inference_engine"))
+        values.append(named_text(inference_engine))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        self.member = Member(String("DecisionTreeRegressor"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct TSNE(Movable):
+    """t-distributed Stochastic Neighbor Embedding (t-SNE) into two dimensions"""
+
+    var member: Member
+
+    def __init__(out self, n_components: Int = 2, perplexity: Float64 = 30.0, early_exaggeration: Float64 = 12.0, learning_rate: Optional[Value] = None, max_iter: Int = 1000, init: String = "pca", random_state: Int = 0, post_exaggeration_learning_rate_factor: Float64 = 1.0, *, verbose: Int = 0, n_jobs: Optional[Int] = None, device: Optional[String] = None, numeric_mode: Optional[String] = None) raises:
+        """t-distributed Stochastic Neighbor Embedding (t-SNE) into two dimensions (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: learning_rate='auto'; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_components"))
+        values.append(named_int(n_components))
+        keys.append(String("perplexity"))
+        values.append(named_float(perplexity))
+        keys.append(String("early_exaggeration"))
+        values.append(named_float(early_exaggeration))
+        if learning_rate:
+            keys.append(String("learning_rate"))
+            values.append(learning_rate.value().named())
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("init"))
+        values.append(named_text(init))
+        keys.append(String("random_state"))
+        values.append(named_int(random_state))
+        keys.append(String("post_exaggeration_learning_rate_factor"))
+        values.append(named_float(post_exaggeration_learning_rate_factor))
+        keys.append(String("verbose"))
+        values.append(named_int(verbose))
+        keys.append(String("n_jobs"))
+        values.append(named_opt_int(n_jobs))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        self.member = Member(String("TSNE"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def embedding_(self) raises -> List[Float32]:
+        """The embedding of the training rows (shape [n,c], F32)."""
+        return self.member.attribute_f32(String("embedding_"))
+
+    def kl_divergence_(self) raises -> Float64:
+        """Kullback-Leibler divergence after optimization (shape scalar, F64)."""
+        return self.member.attribute_float(String("kl_divergence_"))
+
+    def learning_rate_(self) raises -> Float64:
+        """The learning rate used, after resolving 'auto' (shape scalar, F64)."""
+        return self.member.attribute_float(String("learning_rate_"))
+
+    def n_iter_(self) raises -> Float64:
+        """Number of iterations run (always `max_iter`) (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_iter_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen during `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct MiniBatchKMeans(Movable):
+    """Mini-batch k-means clustering"""
+
+    var member: Member
+
+    def __init__(out self, n_clusters: Int = 8, *, init: String = "k-means++", max_iter: Int = 100, batch_size: Int = 1024, verbose: Int = 0, compute_labels: Bool = True, random_state: Optional[Int] = None, tol: Float64 = 0.0, max_no_improvement: Optional[Int] = 10, init_size: Optional[Int] = None, n_init: Optional[Value] = None, reassignment_ratio: Float64 = 0.01, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Mini-batch k-means clustering (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: n_init='auto'; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_clusters"))
+        values.append(named_int(n_clusters))
+        keys.append(String("init"))
+        values.append(named_text(init))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("batch_size"))
+        values.append(named_int(batch_size))
+        keys.append(String("verbose"))
+        values.append(named_int(verbose))
+        keys.append(String("compute_labels"))
+        values.append(named_bool(compute_labels))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("max_no_improvement"))
+        values.append(named_opt_int(max_no_improvement))
+        keys.append(String("init_size"))
+        values.append(named_opt_int(init_size))
+        if n_init:
+            keys.append(String("n_init"))
+            values.append(n_init.value().named())
+        keys.append(String("reassignment_ratio"))
+        values.append(named_float(reassignment_ratio))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("MiniBatchKMeans"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0)
+
+    def fit_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`fit_predict`: X -> I32[n]."""
+        var out = List[Int32](length=rows * 1, fill=0)
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_PREDICT, out_matrix(out, rows, 1, MEMBER_I32))
+        return out^
+
+    def fit_predict(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> List[Int32]:
+        """`fit_predict`: X, sample_weight -> I32[n]."""
+        var out = List[Int32](length=rows * 1, fill=0)
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0, MEMBER_OP_PREDICT, out_matrix(out, rows, 1, MEMBER_I32))
+        return out^
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,k]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def score(mut self, x: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix())
+
+    def score(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows))
+
+    def cluster_centers_(self) raises -> List[Float32]:
+        """Cluster centers (shape [k,d], F32)."""
+        return self.member.attribute_f32(String("cluster_centers_"))
+
+    def counts_(self) raises -> List[Float32]:
+        """Weighted number of rows assigned to each center over the fit (shape [k], F32)."""
+        return self.member.attribute_f32(String("counts_"))
+
+    def labels_(self) raises -> List[Float64]:
+        """Cluster of each training row (shape [n], I32)."""
+        return self.member.attribute_as_f64(String("labels_"))
+
+    def inertia_(self) raises -> Float64:
+        """Sum of squared distances of the training rows to their nearest center (shape scalar, F64)."""
+        return self.member.attribute_float(String("inertia_"))
+
+    def n_steps_(self) raises -> Int:
+        """Number of mini-batch steps run (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_steps_"))
+
+    def n_iter_(self) raises -> Int:
+        """Number of passes over the data (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct BisectingKMeans(Movable):
+    """Bisecting k-means clustering"""
+
+    var member: Member
+
+    def __init__(out self, n_clusters: Int = 8, *, init: String = "random", n_init: Int = 1, random_state: Optional[Int] = None, max_iter: Int = 300, verbose: Int = 0, tol: Float64 = 0.0001, copy_x: Bool = True, algorithm: String = "lloyd", bisecting_strategy: String = "biggest_inertia", numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Bisecting k-means clustering (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_clusters"))
+        values.append(named_int(n_clusters))
+        keys.append(String("init"))
+        values.append(named_text(init))
+        keys.append(String("n_init"))
+        values.append(named_int(n_init))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("verbose"))
+        values.append(named_int(verbose))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("copy_x"))
+        values.append(named_bool(copy_x))
+        keys.append(String("algorithm"))
+        values.append(named_text(algorithm))
+        keys.append(String("bisecting_strategy"))
+        values.append(named_text(bisecting_strategy))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("BisectingKMeans"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0)
+
+    def fit_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`fit_predict`: X -> I32[n]."""
+        var out = List[Int32](length=rows * 1, fill=0)
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_PREDICT, out_matrix(out, rows, 1, MEMBER_I32))
+        return out^
+
+    def fit_predict(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> List[Int32]:
+        """`fit_predict`: X, sample_weight -> I32[n]."""
+        var out = List[Int32](length=rows * 1, fill=0)
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0, MEMBER_OP_PREDICT, out_matrix(out, rows, 1, MEMBER_I32))
+        return out^
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,k]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def score(mut self, x: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix())
+
+    def score(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows))
+
+    def cluster_centers_(self) raises -> List[Float32]:
+        """Leaf cluster centers (shape [k,d], F32)."""
+        return self.member.attribute_f32(String("cluster_centers_"))
+
+    def labels_(self) raises -> List[Float64]:
+        """Cluster of each training row (shape [n], I32)."""
+        return self.member.attribute_as_f64(String("labels_"))
+
+    def inertia_(self) raises -> Float64:
+        """Sum of squared distances of the training rows to their cluster center (shape scalar, F64)."""
+        return self.member.attribute_float(String("inertia_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct MeanShift(Movable):
+    """Mean shift clustering with a flat kernel"""
+
+    var member: Member
+
+    def __init__(out self, *, bandwidth: Optional[Float64] = None, seeds: Optional[List[Float64]] = None, seeds_cols: Int = 0, bin_seeding: Bool = False, min_bin_freq: Int = 1, cluster_all: Bool = True, n_jobs: Optional[Int] = None, max_iter: Int = 300, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Mean shift clustering with a flat kernel (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: seeds=None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("bandwidth"))
+        values.append(named_opt_float(bandwidth))
+        if seeds:
+            keys.append(String("seeds"))
+            values.append(named_array(seeds.value(), seeds_cols))
+        keys.append(String("bin_seeding"))
+        values.append(named_bool(bin_seeding))
+        keys.append(String("min_bin_freq"))
+        values.append(named_int(min_bin_freq))
+        keys.append(String("cluster_all"))
+        values.append(named_bool(cluster_all))
+        keys.append(String("n_jobs"))
+        values.append(named_opt_int(n_jobs))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("MeanShift"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def fit_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`fit_predict`: X -> I32[n]."""
+        var out = List[Int32](length=rows * 1, fill=0)
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_PREDICT, out_matrix(out, rows, 1, MEMBER_I32))
+        return out^
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def cluster_centers_(self) raises -> List[Float32]:
+        """The centers found (shape [k,d], F32)."""
+        return self.member.attribute_f32(String("cluster_centers_"))
+
+    def labels_(self) raises -> List[Float64]:
+        """Cluster of each training row (shape [n], I32)."""
+        return self.member.attribute_as_f64(String("labels_"))
+
+    def n_iter_(self) raises -> Int:
+        """Largest number of iterations over the seeds (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct OPTICS(Movable):
+    """Ordering points to identify the clustering structure"""
+
+    var member: Member
+
+    def __init__(out self, *, min_samples: Optional[Value] = None, max_eps: Optional[Value] = None, metric: String = "minkowski", p: Optional[Float64] = 2, metric_params_keys: Optional[List[String]] = None, metric_params_values: Optional[List[Float64]] = None, cluster_method: String = "xi", eps: Optional[Float64] = None, xi: Float64 = 0.05, predecessor_correction: Bool = True, min_cluster_size: Optional[Value] = None, algorithm: String = "auto", leaf_size: Int = 30, memory: Optional[String] = None, n_jobs: Optional[Int] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Ordering points to identify the clustering structure (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: min_samples=5, max_eps=None, metric_params=None, min_cluster_size=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if min_samples:
+            keys.append(String("min_samples"))
+            values.append(min_samples.value().named())
+        if max_eps:
+            keys.append(String("max_eps"))
+            values.append(max_eps.value().named())
+        keys.append(String("metric"))
+        values.append(named_text(metric))
+        keys.append(String("p"))
+        values.append(named_opt_float(p))
+        if metric_params_keys and metric_params_values:
+            keys.append(String("metric_params"))
+            values.append(named_dict(metric_params_keys.value(), metric_params_values.value()))
+        keys.append(String("cluster_method"))
+        values.append(named_text(cluster_method))
+        keys.append(String("eps"))
+        values.append(named_opt_float(eps))
+        keys.append(String("xi"))
+        values.append(named_float(xi))
+        keys.append(String("predecessor_correction"))
+        values.append(named_bool(predecessor_correction))
+        if min_cluster_size:
+            keys.append(String("min_cluster_size"))
+            values.append(min_cluster_size.value().named())
+        keys.append(String("algorithm"))
+        values.append(named_text(algorithm))
+        keys.append(String("leaf_size"))
+        values.append(named_int(leaf_size))
+        keys.append(String("memory"))
+        values.append(named_opt_text(memory))
+        keys.append(String("n_jobs"))
+        values.append(named_opt_int(n_jobs))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("OPTICS"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def fit_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`fit_predict`: X -> I32[n]."""
+        var out = List[Int32](length=rows * 1, fill=0)
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_PREDICT, out_matrix(out, rows, 1, MEMBER_I32))
+        return out^
+
+    def labels_(self) raises -> List[Float64]:
+        """Cluster of each training row; -1 for noise (shape [n], I32)."""
+        return self.member.attribute_as_f64(String("labels_"))
+
+    def core_distances_(self) raises -> List[Float32]:
+        """Distance at which each row becomes a core point (shape [n], F32)."""
+        return self.member.attribute_f32(String("core_distances_"))
+
+    def reachability_(self) raises -> List[Float32]:
+        """Reachability distance of each row (shape [n], F32)."""
+        return self.member.attribute_f32(String("reachability_"))
+
+    def ordering_(self) raises -> List[Float64]:
+        """The cluster ordering of the rows (shape [n], I32)."""
+        return self.member.attribute_as_f64(String("ordering_"))
+
+    def predecessor_(self) raises -> List[Float64]:
+        """The row each row was reached from (shape [n], I32)."""
+        return self.member.attribute_as_f64(String("predecessor_"))
+
+    def cluster_hierarchy_(self) raises -> List[Float64]:
+        """Start and end of each cluster in the ordering ('xi' extraction) (shape [m,2], I32)."""
+        return self.member.attribute_as_f64(String("cluster_hierarchy_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct AffinityPropagation(Movable):
+    """Affinity propagation clustering"""
+
+    var member: Member
+
+    def __init__(out self, *, damping: Float64 = 0.5, max_iter: Int = 200, convergence_iter: Int = 15, copy: Bool = True, preference: Optional[Float64] = None, affinity: String = "euclidean", verbose: Bool = False, random_state: Optional[Int] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Affinity propagation clustering (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("damping"))
+        values.append(named_float(damping))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("convergence_iter"))
+        values.append(named_int(convergence_iter))
+        keys.append(String("copy"))
+        values.append(named_bool(copy))
+        keys.append(String("preference"))
+        values.append(named_opt_float(preference))
+        keys.append(String("affinity"))
+        values.append(named_text(affinity))
+        keys.append(String("verbose"))
+        values.append(named_bool(verbose))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("AffinityPropagation"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def fit_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`fit_predict`: X -> I32[n]."""
+        var out = List[Int32](length=rows * 1, fill=0)
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_PREDICT, out_matrix(out, rows, 1, MEMBER_I32))
+        return out^
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def cluster_centers_(self) raises -> List[Float32]:
+        """The exemplars' rows (empty with affinity='precomputed') (shape [k,d], F32)."""
+        return self.member.attribute_f32(String("cluster_centers_"))
+
+    def cluster_centers_indices_(self) raises -> List[Float64]:
+        """Row index of each exemplar (shape [k], I32)."""
+        return self.member.attribute_as_f64(String("cluster_centers_indices_"))
+
+    def labels_(self) raises -> List[Float64]:
+        """Cluster of each training row (shape [n], I32)."""
+        return self.member.attribute_as_f64(String("labels_"))
+
+    def affinity_matrix_(self) raises -> List[Float32]:
+        """The similarity matrix the messages ran on (shape [n,n], F32)."""
+        return self.member.attribute_f32(String("affinity_matrix_"))
+
+    def n_iter_(self) raises -> Int:
+        """Number of iterations run (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct BayesianGaussianMixture(Movable):
+    """Variational Bayesian estimation of a Gaussian mixture"""
+
+    var member: Member
+
+    def __init__(out self, *, n_components: Int = 1, covariance_type: String = "full", tol: Float64 = 0.001, reg_covar: Float64 = 1e-06, max_iter: Int = 100, n_init: Int = 1, init_params: String = "kmeans", weight_concentration_prior_type: String = "dirichlet_process", weight_concentration_prior: Optional[Float64] = None, mean_precision_prior: Optional[Float64] = None, mean_prior: Optional[List[Float64]] = None, mean_prior_cols: Int = 0, degrees_of_freedom_prior: Optional[Float64] = None, covariance_prior: Optional[Float64] = None, random_state: Optional[Int] = None, warm_start: Bool = False, verbose: Int = 0, verbose_interval: Int = 10, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Variational Bayesian estimation of a Gaussian mixture (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: mean_prior=None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_components"))
+        values.append(named_int(n_components))
+        keys.append(String("covariance_type"))
+        values.append(named_text(covariance_type))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("reg_covar"))
+        values.append(named_float(reg_covar))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("n_init"))
+        values.append(named_int(n_init))
+        keys.append(String("init_params"))
+        values.append(named_text(init_params))
+        keys.append(String("weight_concentration_prior_type"))
+        values.append(named_text(weight_concentration_prior_type))
+        keys.append(String("weight_concentration_prior"))
+        values.append(named_opt_float(weight_concentration_prior))
+        keys.append(String("mean_precision_prior"))
+        values.append(named_opt_float(mean_precision_prior))
+        if mean_prior:
+            keys.append(String("mean_prior"))
+            values.append(named_array(mean_prior.value(), mean_prior_cols))
+        keys.append(String("degrees_of_freedom_prior"))
+        values.append(named_opt_float(degrees_of_freedom_prior))
+        keys.append(String("covariance_prior"))
+        values.append(named_opt_float(covariance_prior))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("warm_start"))
+        values.append(named_bool(warm_start))
+        keys.append(String("verbose"))
+        values.append(named_int(verbose))
+        keys.append(String("verbose_interval"))
+        values.append(named_int(verbose_interval))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("BayesianGaussianMixture"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def fit_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`fit_predict`: X -> I32[n]."""
+        var out = List[Int32](length=rows * 1, fill=0)
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_PREDICT, out_matrix(out, rows, 1, MEMBER_I32))
+        return out^
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_proba`: X -> F32[n,k]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+
+    def score_samples(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`score_samples`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_SCORE_SAMPLES, x, rows, cols)
+
+    def score(mut self, x: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix())
+
+    def weights_(self) raises -> List[Float32]:
+        """Weight of each component (shape [k], F32)."""
+        return self.member.attribute_f32(String("weights_"))
+
+    def means_(self) raises -> List[Float32]:
+        """Mean of each component (shape [k,d], F32)."""
+        return self.member.attribute_f32(String("means_"))
+
+    def lower_bound_(self) raises -> Float64:
+        """Lower bound of the best fit's evidence (shape scalar, F64)."""
+        return self.member.attribute_float(String("lower_bound_"))
+
+    def n_iter_(self) raises -> Int:
+        """Iterations of the best fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
+
+    def converged_(self) raises -> Float64:
+        """Whether the best fit converged (a scalar, BOOL, as float64)."""
+        return self.member.attribute_as_f64(String("converged_"))[0]
+
+    def labels_(self) raises -> List[Float64]:
+        """Component of each training row (shape [n], I32)."""
+        return self.member.attribute_as_f64(String("labels_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct IncrementalPCA(Movable):
+    """Incremental principal component analysis, fitted batch by batch"""
+
+    var member: Member
+
+    def __init__(out self, n_components: Optional[Int] = None, *, whiten: Bool = False, copy: Bool = True, batch_size: Optional[Int] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Incremental principal component analysis, fitted batch by batch (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_components"))
+        values.append(named_opt_int(n_components))
+        keys.append(String("whiten"))
+        values.append(named_bool(whiten))
+        keys.append(String("copy"))
+        values.append(named_bool(copy))
+        keys.append(String("batch_size"))
+        values.append(named_opt_int(batch_size))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("IncrementalPCA"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def partial_fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`partial_fit`: X -> self."""
+        self.member.update(MEMBER_OP_PARTIAL_FIT, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`inverse_transform`: X -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
+
+    def components_(self) raises -> List[Float32]:
+        """Principal axes, sorted by decreasing explained variance (shape [c,d], F32)."""
+        return self.member.attribute_f32(String("components_"))
+
+    def singular_values_(self) raises -> List[Float32]:
+        """Singular values of each component (shape [c], F32)."""
+        return self.member.attribute_f32(String("singular_values_"))
+
+    def mean_(self) raises -> List[Float32]:
+        """Per-feature mean (shape [d], F32)."""
+        return self.member.attribute_f32(String("mean_"))
+
+    def var_(self) raises -> List[Float32]:
+        """Per-feature variance (shape [d], F32)."""
+        return self.member.attribute_f32(String("var_"))
+
+    def explained_variance_(self) raises -> List[Float32]:
+        """Variance explained by each component (shape [c], F32)."""
+        return self.member.attribute_f32(String("explained_variance_"))
+
+    def explained_variance_ratio_(self) raises -> List[Float32]:
+        """Fraction of total variance explained by each component (shape [c], F32)."""
+        return self.member.attribute_f32(String("explained_variance_ratio_"))
+
+    def n_components_(self) raises -> Float64:
+        """Number of components kept (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_components_"))
+
+    def n_samples_seen_(self) raises -> Float64:
+        """Number of rows processed (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_samples_seen_"))
+
+    def noise_variance_(self) raises -> Float64:
+        """Estimated noise variance (shape scalar, F64)."""
+        return self.member.attribute_float(String("noise_variance_"))
+
+    def batch_size_(self) raises -> Float64:
+        """Rows per batch used by `fit` (shape scalar, F64)."""
+        return self.member.attribute_float(String("batch_size_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen during `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct NMF(Movable):
+    """Non-negative matrix factorization ``X ~ W @ H``"""
+
+    var member: Member
+
+    def __init__(out self, n_components: Optional[Value] = None, *, init: Optional[String] = None, solver: String = "cd", beta_loss: Optional[Value] = None, tol: Float64 = 0.0001, max_iter: Int = 200, random_state: Optional[Int] = None, alpha_W: Float64 = 0.0, alpha_H: Optional[Value] = None, l1_ratio: Float64 = 0.0, verbose: Int = 0, shuffle: Bool = False, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Non-negative matrix factorization ``X ~ W @ H`` (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: n_components='auto', beta_loss='frobenius', alpha_H='same'; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if n_components:
+            keys.append(String("n_components"))
+            values.append(n_components.value().named())
+        keys.append(String("init"))
+        values.append(named_opt_text(init))
+        keys.append(String("solver"))
+        values.append(named_text(solver))
+        if beta_loss:
+            keys.append(String("beta_loss"))
+            values.append(beta_loss.value().named())
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("alpha_W"))
+        values.append(named_float(alpha_W))
+        if alpha_H:
+            keys.append(String("alpha_H"))
+            values.append(alpha_H.value().named())
+        keys.append(String("l1_ratio"))
+        values.append(named_float(l1_ratio))
+        keys.append(String("verbose"))
+        values.append(named_int(verbose))
+        keys.append(String("shuffle"))
+        values.append(named_bool(shuffle))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("NMF"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`inverse_transform`: X -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
+
+    def components_(self) raises -> List[Float32]:
+        """The factorization matrix H (shape [c,d], F32)."""
+        return self.member.attribute_f32(String("components_"))
+
+    def n_components_(self) raises -> Float64:
+        """Number of components (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_components_"))
+
+    def n_iter_(self) raises -> Float64:
+        """Number of iterations run (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_iter_"))
+
+    def reconstruction_err_(self) raises -> Float64:
+        """The beta divergence between X and W @ H (shape scalar, F64)."""
+        return self.member.attribute_float(String("reconstruction_err_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen during `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct GaussianRandomProjection(Movable):
+    """Reduce dimension with a Gaussian random matrix"""
+
+    var member: Member
+
+    def __init__(out self, n_components: Optional[Value] = None, *, eps: Float64 = 0.1, compute_inverse_components: Bool = False, random_state: Optional[Int] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Reduce dimension with a Gaussian random matrix (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: n_components='auto'; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if n_components:
+            keys.append(String("n_components"))
+            values.append(n_components.value().named())
+        keys.append(String("eps"))
+        values.append(named_float(eps))
+        keys.append(String("compute_inverse_components"))
+        values.append(named_bool(compute_inverse_components))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("GaussianRandomProjection"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`inverse_transform`: X -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
+
+    def components_(self) raises -> List[Float32]:
+        """The random projection matrix (shape [c,d], F32)."""
+        return self.member.attribute_f32(String("components_"))
+
+    def inverse_components_(self) raises -> List[Float32]:
+        """Pseudo-inverse of the components (with `compute_inverse_components`) (shape [d,c], F32)."""
+        return self.member.attribute_f32(String("inverse_components_"))
+
+    def n_components_(self) raises -> Float64:
+        """Target dimension (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_components_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen during `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct SparseRandomProjection(Movable):
+    """Reduce dimension with a sparse random matrix"""
+
+    var member: Member
+
+    def __init__(out self, n_components: Optional[Value] = None, *, density: Optional[Value] = None, eps: Float64 = 0.1, dense_output: Bool = False, compute_inverse_components: Bool = False, random_state: Optional[Int] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Reduce dimension with a sparse random matrix (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: n_components='auto', density='auto'; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if n_components:
+            keys.append(String("n_components"))
+            values.append(n_components.value().named())
+        if density:
+            keys.append(String("density"))
+            values.append(density.value().named())
+        keys.append(String("eps"))
+        values.append(named_float(eps))
+        keys.append(String("dense_output"))
+        values.append(named_bool(dense_output))
+        keys.append(String("compute_inverse_components"))
+        values.append(named_bool(compute_inverse_components))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("SparseRandomProjection"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`inverse_transform`: X -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
+
+    def components_(self) raises -> List[Float32]:
+        """The random projection matrix (shape [c,d], F32)."""
+        return self.member.attribute_f32(String("components_"))
+
+    def inverse_components_(self) raises -> List[Float32]:
+        """Pseudo-inverse of the components (with `compute_inverse_components`) (shape [d,c], F32)."""
+        return self.member.attribute_f32(String("inverse_components_"))
+
+    def n_components_(self) raises -> Float64:
+        """Target dimension (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_components_"))
+
+    def density_(self) raises -> Float64:
+        """The density used (shape scalar, F64)."""
+        return self.member.attribute_float(String("density_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen during `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct FastICA(Movable):
+    """Independent component analysis with the FastICA algorithm"""
+
+    var member: Member
+
+    def __init__(out self, n_components: Optional[Int] = None, *, algorithm: String = "parallel", whiten: Optional[Value] = None, fun: String = "logcosh", fun_args_keys: Optional[List[String]] = None, fun_args_values: Optional[List[Float64]] = None, max_iter: Int = 200, tol: Float64 = 0.0001, w_init: Optional[List[Float64]] = None, w_init_cols: Int = 0, whiten_solver: String = "svd", random_state: Optional[Int] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Independent component analysis with the FastICA algorithm (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: whiten='unit-variance', fun_args=None, w_init=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_components"))
+        values.append(named_opt_int(n_components))
+        keys.append(String("algorithm"))
+        values.append(named_text(algorithm))
+        if whiten:
+            keys.append(String("whiten"))
+            values.append(whiten.value().named())
+        keys.append(String("fun"))
+        values.append(named_text(fun))
+        if fun_args_keys and fun_args_values:
+            keys.append(String("fun_args"))
+            values.append(named_dict(fun_args_keys.value(), fun_args_values.value()))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        if w_init:
+            keys.append(String("w_init"))
+            values.append(named_array(w_init.value(), w_init_cols))
+        keys.append(String("whiten_solver"))
+        values.append(named_text(whiten_solver))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("FastICA"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`inverse_transform`: X -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
+
+    def components_(self) raises -> List[Float32]:
+        """The unmixing matrix (shape [c,d], F32)."""
+        return self.member.attribute_f32(String("components_"))
+
+    def mixing_(self) raises -> List[Float32]:
+        """The pseudo-inverse of `components_` (shape [d,c], F32)."""
+        return self.member.attribute_f32(String("mixing_"))
+
+    def whitening_(self) raises -> List[Float32]:
+        """The whitening matrix (whitening only) (shape [c,d], F32)."""
+        return self.member.attribute_f32(String("whitening_"))
+
+    def mean_(self) raises -> List[Float32]:
+        """Per-feature mean (whitening only) (shape [d], F32)."""
+        return self.member.attribute_f32(String("mean_"))
+
+    def n_iter_(self) raises -> Float64:
+        """Number of iterations run (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_iter_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen during `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct FactorAnalysis(Movable):
+    """Factor analysis: a linear Gaussian latent variable model"""
+
+    var member: Member
+
+    def __init__(out self, n_components: Optional[Int] = None, *, tol: Float64 = 0.01, copy: Bool = True, max_iter: Int = 1000, noise_variance_init: Optional[List[Float64]] = None, noise_variance_init_cols: Int = 0, svd_method: String = "randomized", iterated_power: Int = 3, rotation: Optional[String] = None, random_state: Optional[Int] = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Factor analysis: a linear Gaussian latent variable model (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: noise_variance_init=None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_components"))
+        values.append(named_opt_int(n_components))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("copy"))
+        values.append(named_bool(copy))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        if noise_variance_init:
+            keys.append(String("noise_variance_init"))
+            values.append(named_array(noise_variance_init.value(), noise_variance_init_cols))
+        keys.append(String("svd_method"))
+        values.append(named_text(svd_method))
+        keys.append(String("iterated_power"))
+        values.append(named_int(iterated_power))
+        keys.append(String("rotation"))
+        values.append(named_opt_text(rotation))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("FactorAnalysis"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def score_samples(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`score_samples`: X -> F32[n,o]."""
+        return apply_float32(self.member, MEMBER_OP_SCORE_SAMPLES, x, rows, cols)
+
+    def score(mut self, x: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix())
+
+    def components_(self) raises -> List[Float32]:
+        """Components with maximum variance (shape [c,d], F32)."""
+        return self.member.attribute_f32(String("components_"))
+
+    def noise_variance_(self) raises -> List[Float32]:
+        """Estimated noise variance per feature (shape [d], F32)."""
+        return self.member.attribute_f32(String("noise_variance_"))
+
+    def mean_(self) raises -> List[Float32]:
+        """Per-feature mean (shape [d], F32)."""
+        return self.member.attribute_f32(String("mean_"))
+
+    def n_iter_(self) raises -> Float64:
+        """Number of EM iterations run (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_iter_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen during `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct DictionaryLearning(Movable):
+    """Learn a dictionary in which the data has a sparse representation"""
+
+    var member: Member
+
+    def __init__(out self, n_components: Optional[Int] = None, *, alpha: Float64 = 1, max_iter: Int = 1000, tol: Float64 = 1e-08, fit_algorithm: String = "lars", transform_algorithm: String = "omp", transform_n_nonzero_coefs: Optional[Int] = None, transform_alpha: Optional[Float64] = None, n_jobs: Optional[Int] = None, code_init: Optional[List[Float64]] = None, code_init_cols: Int = 0, dict_init: Optional[List[Float64]] = None, dict_init_cols: Int = 0, verbose: Bool = False, split_sign: Bool = False, random_state: Optional[Int] = None, positive_code: Bool = False, positive_dict: Bool = False, transform_max_iter: Int = 1000, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Learn a dictionary in which the data has a sparse representation (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: code_init=None, dict_init=None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_components"))
+        values.append(named_opt_int(n_components))
+        keys.append(String("alpha"))
+        values.append(named_float(alpha))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("fit_algorithm"))
+        values.append(named_text(fit_algorithm))
+        keys.append(String("transform_algorithm"))
+        values.append(named_text(transform_algorithm))
+        keys.append(String("transform_n_nonzero_coefs"))
+        values.append(named_opt_int(transform_n_nonzero_coefs))
+        keys.append(String("transform_alpha"))
+        values.append(named_opt_float(transform_alpha))
+        keys.append(String("n_jobs"))
+        values.append(named_opt_int(n_jobs))
+        if code_init:
+            keys.append(String("code_init"))
+            values.append(named_array(code_init.value(), code_init_cols))
+        if dict_init:
+            keys.append(String("dict_init"))
+            values.append(named_array(dict_init.value(), dict_init_cols))
+        keys.append(String("verbose"))
+        values.append(named_bool(verbose))
+        keys.append(String("split_sign"))
+        values.append(named_bool(split_sign))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("positive_code"))
+        values.append(named_bool(positive_code))
+        keys.append(String("positive_dict"))
+        values.append(named_bool(positive_dict))
+        keys.append(String("transform_max_iter"))
+        values.append(named_int(transform_max_iter))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("DictionaryLearning"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`inverse_transform`: X -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
+
+    def components_(self) raises -> List[Float32]:
+        """The dictionary atoms (shape [c,d], F32)."""
+        return self.member.attribute_f32(String("components_"))
+
+    def error_(self) raises -> List[Float64]:
+        """Objective value at each iteration (a list) (shape [k], F64)."""
+        return self.member.attribute_f64(String("error_"))
+
+    def n_iter_(self) raises -> Float64:
+        """Number of iterations run (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_iter_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen during `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct MiniBatchDictionaryLearning(Movable):
+    """Learn a sparse-coding dictionary from mini-batches"""
+
+    var member: Member
+
+    def __init__(out self, n_components: Optional[Int] = None, *, alpha: Float64 = 1, max_iter: Int = 1000, fit_algorithm: String = "lars", n_jobs: Optional[Int] = None, batch_size: Int = 256, shuffle: Bool = True, dict_init: Optional[List[Float64]] = None, dict_init_cols: Int = 0, transform_algorithm: String = "omp", transform_n_nonzero_coefs: Optional[Int] = None, transform_alpha: Optional[Float64] = None, verbose: Bool = False, split_sign: Bool = False, random_state: Optional[Int] = None, positive_code: Bool = False, positive_dict: Bool = False, transform_max_iter: Int = 1000, tol: Float64 = 0.001, max_no_improvement: Optional[Int] = 10, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Learn a sparse-coding dictionary from mini-batches (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: dict_init=None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_components"))
+        values.append(named_opt_int(n_components))
+        keys.append(String("alpha"))
+        values.append(named_float(alpha))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("fit_algorithm"))
+        values.append(named_text(fit_algorithm))
+        keys.append(String("n_jobs"))
+        values.append(named_opt_int(n_jobs))
+        keys.append(String("batch_size"))
+        values.append(named_int(batch_size))
+        keys.append(String("shuffle"))
+        values.append(named_bool(shuffle))
+        if dict_init:
+            keys.append(String("dict_init"))
+            values.append(named_array(dict_init.value(), dict_init_cols))
+        keys.append(String("transform_algorithm"))
+        values.append(named_text(transform_algorithm))
+        keys.append(String("transform_n_nonzero_coefs"))
+        values.append(named_opt_int(transform_n_nonzero_coefs))
+        keys.append(String("transform_alpha"))
+        values.append(named_opt_float(transform_alpha))
+        keys.append(String("verbose"))
+        values.append(named_bool(verbose))
+        keys.append(String("split_sign"))
+        values.append(named_bool(split_sign))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("positive_code"))
+        values.append(named_bool(positive_code))
+        keys.append(String("positive_dict"))
+        values.append(named_bool(positive_dict))
+        keys.append(String("transform_max_iter"))
+        values.append(named_int(transform_max_iter))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("max_no_improvement"))
+        values.append(named_opt_int(max_no_improvement))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("MiniBatchDictionaryLearning"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`inverse_transform`: X -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
+
+    def components_(self) raises -> List[Float32]:
+        """The dictionary atoms (shape [c,d], F32)."""
+        return self.member.attribute_f32(String("components_"))
+
+    def n_iter_(self) raises -> Float64:
+        """Number of passes over the data (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_iter_"))
+
+    def n_steps_(self) raises -> Float64:
+        """Number of mini-batches processed (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_steps_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen during `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct SparseCoder(Movable):
+    """Sparse coding against a fixed, precomputed dictionary"""
+
+    var member: Member
+
+    def __init__(out self, dictionary: List[Float64], dictionary_cols: Int, *, transform_algorithm: String = "omp", transform_n_nonzero_coefs: Optional[Int] = None, transform_alpha: Optional[Float64] = None, split_sign: Bool = False, n_jobs: Optional[Int] = None, positive_code: Bool = False, transform_max_iter: Int = 1000, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Sparse coding against a fixed, precomputed dictionary (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("dictionary"))
+        values.append(named_array(dictionary, dictionary_cols))
+        keys.append(String("transform_algorithm"))
+        values.append(named_text(transform_algorithm))
+        keys.append(String("transform_n_nonzero_coefs"))
+        values.append(named_opt_int(transform_n_nonzero_coefs))
+        keys.append(String("transform_alpha"))
+        values.append(named_opt_float(transform_alpha))
+        keys.append(String("split_sign"))
+        values.append(named_bool(split_sign))
+        keys.append(String("n_jobs"))
+        values.append(named_opt_int(n_jobs))
+        keys.append(String("positive_code"))
+        values.append(named_bool(positive_code))
+        keys.append(String("transform_max_iter"))
+        values.append(named_int(transform_max_iter))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("SparseCoder"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`inverse_transform`: X -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
+
+    def components_(self) raises -> List[Float32]:
+        """The dictionary atoms (the `dictionary` as float32) (shape [c,d], F32)."""
+        return self.member.attribute_f32(String("components_"))
+
+    def n_components_(self) raises -> Float64:
+        """Number of dictionary atoms (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_components_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features of the dictionary (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct SparsePCA(Movable):
+    """Sparse principal component analysis"""
+
+    var member: Member
+
+    def __init__(out self, n_components: Optional[Int] = None, *, alpha: Float64 = 1, ridge_alpha: Float64 = 0.01, max_iter: Int = 1000, tol: Float64 = 1e-08, method: String = "lars", n_jobs: Optional[Int] = None, U_init: Optional[List[Float64]] = None, U_init_cols: Int = 0, V_init: Optional[List[Float64]] = None, V_init_cols: Int = 0, verbose: Bool = False, random_state: Optional[Int] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Sparse principal component analysis (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: U_init=None, V_init=None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_components"))
+        values.append(named_opt_int(n_components))
+        keys.append(String("alpha"))
+        values.append(named_float(alpha))
+        keys.append(String("ridge_alpha"))
+        values.append(named_float(ridge_alpha))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("method"))
+        values.append(named_text(method))
+        keys.append(String("n_jobs"))
+        values.append(named_opt_int(n_jobs))
+        if U_init:
+            keys.append(String("U_init"))
+            values.append(named_array(U_init.value(), U_init_cols))
+        if V_init:
+            keys.append(String("V_init"))
+            values.append(named_array(V_init.value(), V_init_cols))
+        keys.append(String("verbose"))
+        values.append(named_bool(verbose))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("SparsePCA"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`inverse_transform`: X -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
+
+    def components_(self) raises -> List[Float32]:
+        """The sparse components (shape [c,d], F32)."""
+        return self.member.attribute_f32(String("components_"))
+
+    def mean_(self) raises -> List[Float32]:
+        """Per-feature mean of the training data (shape [d], F32)."""
+        return self.member.attribute_f32(String("mean_"))
+
+    def n_components_(self) raises -> Float64:
+        """Number of components (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_components_"))
+
+    def n_iter_(self) raises -> Float64:
+        """Number of iterations run (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_iter_"))
+
+    def error_(self) raises -> List[Float64]:
+        """Objective value at each iteration (a list) (shape [k], F64)."""
+        return self.member.attribute_f64(String("error_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen during `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct MiniBatchSparsePCA(Movable):
+    """Sparse principal component analysis fitted on mini-batches"""
+
+    var member: Member
+
+    def __init__(out self, n_components: Optional[Int] = None, *, alpha: Float64 = 1, ridge_alpha: Float64 = 0.01, max_iter: Int = 1000, batch_size: Int = 3, verbose: Bool = False, shuffle: Bool = True, n_jobs: Optional[Int] = None, method: String = "lars", random_state: Optional[Int] = None, tol: Float64 = 0.001, max_no_improvement: Optional[Int] = 10, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Sparse principal component analysis fitted on mini-batches (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_components"))
+        values.append(named_opt_int(n_components))
+        keys.append(String("alpha"))
+        values.append(named_float(alpha))
+        keys.append(String("ridge_alpha"))
+        values.append(named_float(ridge_alpha))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("batch_size"))
+        values.append(named_int(batch_size))
+        keys.append(String("verbose"))
+        values.append(named_bool(verbose))
+        keys.append(String("shuffle"))
+        values.append(named_bool(shuffle))
+        keys.append(String("n_jobs"))
+        values.append(named_opt_int(n_jobs))
+        keys.append(String("method"))
+        values.append(named_text(method))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("max_no_improvement"))
+        values.append(named_opt_int(max_no_improvement))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("MiniBatchSparsePCA"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`inverse_transform`: X -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
+
+    def components_(self) raises -> List[Float32]:
+        """The sparse components (shape [c,d], F32)."""
+        return self.member.attribute_f32(String("components_"))
+
+    def mean_(self) raises -> List[Float32]:
+        """Per-feature mean of the training data (shape [d], F32)."""
+        return self.member.attribute_f32(String("mean_"))
+
+    def n_components_(self) raises -> Float64:
+        """Number of components (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_components_"))
+
+    def n_iter_(self) raises -> Float64:
+        """Number of passes over the data (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_iter_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen during `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct MinCovDet(Movable):
+    """Minimum covariance determinant: a robust covariance estimator"""
+
+    var member: Member
+
+    def __init__(out self, *, store_precision: Bool = True, assume_centered: Bool = False, support_fraction: Optional[Float64] = None, random_state: Optional[Int] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Minimum covariance determinant: a robust covariance estimator (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("store_precision"))
+        values.append(named_bool(store_precision))
+        keys.append(String("assume_centered"))
+        values.append(named_bool(assume_centered))
+        keys.append(String("support_fraction"))
+        values.append(named_opt_float(support_fraction))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("MinCovDet"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def score(mut self, x: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix())
+
+    def location_(self) raises -> List[Float32]:
+        """The robust location (shape [d], F32)."""
+        return self.member.attribute_f32(String("location_"))
+
+    def precision_(self) raises -> List[Float32]:
+        """The precision of the robust covariance (None when `store_precision` is False) (shape [d,d], F32)."""
+        return self.member.attribute_f32(String("precision_"))
+
+    def raw_location_(self) raises -> List[Float32]:
+        """The location before reweighting (shape [d], F32)."""
+        return self.member.attribute_f32(String("raw_location_"))
+
+    def raw_covariance_(self) raises -> List[Float32]:
+        """The covariance before reweighting (shape [d,d], F32)."""
+        return self.member.attribute_f32(String("raw_covariance_"))
+
+    def covariance_(self) raises -> List[Float32]:
+        """The robust covariance (shape [d,d], F32)."""
+        return self.member.attribute_f32(String("covariance_"))
+
+    def dist_(self) raises -> List[Float32]:
+        """Squared Mahalanobis distances of the training rows (shape [n], F32)."""
+        return self.member.attribute_f32(String("dist_"))
+
+    def raw_support_(self) raises -> List[Float64]:
+        """The rows of the raw support (a mask: True in, False out) (shape [n], BOOL)."""
+        return self.member.attribute_as_f64(String("raw_support_"))
+
+    def support_(self) raises -> List[Float64]:
+        """The rows of the support (a mask: True in, False out) (shape [n], BOOL)."""
+        return self.member.attribute_as_f64(String("support_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen during `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct EllipticEnvelope(Movable):
+    """Outlier detection for Gaussian-distributed data"""
+
+    var member: Member
+
+    def __init__(out self, *, store_precision: Bool = True, assume_centered: Bool = False, support_fraction: Optional[Float64] = None, contamination: Float64 = 0.1, random_state: Optional[Int] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Outlier detection for Gaussian-distributed data (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("store_precision"))
+        values.append(named_bool(store_precision))
+        keys.append(String("assume_centered"))
+        values.append(named_bool(assume_centered))
+        keys.append(String("support_fraction"))
+        values.append(named_opt_float(support_fraction))
+        keys.append(String("contamination"))
+        values.append(named_float(contamination))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("EllipticEnvelope"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def fit_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`fit_predict`: X -> I32[n]."""
+        var out = List[Int32](length=rows * 1, fill=0)
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_PREDICT, out_matrix(out, rows, 1, MEMBER_I32))
+        return out^
+
+    def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`decision_function`: X -> F32[n,o]."""
+        return apply_float32(self.member, MEMBER_OP_DECISION, x, rows, cols)
+
+    def score_samples(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`score_samples`: X -> F32[n,o]."""
+        return apply_float32(self.member, MEMBER_OP_SCORE_SAMPLES, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
+
+    def location_(self) raises -> List[Float32]:
+        """The robust location (shape [d], F32)."""
+        return self.member.attribute_f32(String("location_"))
+
+    def precision_(self) raises -> List[Float32]:
+        """The precision of the robust covariance (None when `store_precision` is False) (shape [d,d], F32)."""
+        return self.member.attribute_f32(String("precision_"))
+
+    def raw_location_(self) raises -> List[Float32]:
+        """The location before reweighting (shape [d], F32)."""
+        return self.member.attribute_f32(String("raw_location_"))
+
+    def raw_covariance_(self) raises -> List[Float32]:
+        """The covariance before reweighting (shape [d,d], F32)."""
+        return self.member.attribute_f32(String("raw_covariance_"))
+
+    def covariance_(self) raises -> List[Float32]:
+        """The robust covariance (shape [d,d], F32)."""
+        return self.member.attribute_f32(String("covariance_"))
+
+    def dist_(self) raises -> List[Float32]:
+        """Squared Mahalanobis distances of the training rows (shape [n], F32)."""
+        return self.member.attribute_f32(String("dist_"))
+
+    def raw_support_(self) raises -> List[Float64]:
+        """The rows of the raw support (a mask: True in, False out) (shape [n], BOOL)."""
+        return self.member.attribute_as_f64(String("raw_support_"))
+
+    def support_(self) raises -> List[Float64]:
+        """The rows of the support (a mask: True in, False out) (shape [n], BOOL)."""
+        return self.member.attribute_as_f64(String("support_"))
+
+    def offset_(self) raises -> Float64:
+        """Threshold of the decision function (shape scalar, F64)."""
+        return self.member.attribute_float(String("offset_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen during `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct LatentDirichletAllocation(Movable):
+    """Latent Dirichlet allocation topic model, fitted by variational EM"""
+
+    var member: Member
+
+    def __init__(out self, n_components: Int = 10, *, doc_topic_prior: Optional[Float64] = None, topic_word_prior: Optional[Float64] = None, learning_method: String = "batch", learning_decay: Float64 = 0.7, learning_offset: Float64 = 10.0, max_iter: Int = 10, batch_size: Int = 128, evaluate_every: Int = -1, total_samples: Float64 = 1000000.0, perp_tol: Float64 = 0.1, mean_change_tol: Float64 = 0.001, max_doc_update_iter: Int = 100, n_jobs: Optional[Int] = None, verbose: Int = 0, random_state: Optional[Int] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Latent Dirichlet allocation topic model, fitted by variational EM (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_components"))
+        values.append(named_int(n_components))
+        keys.append(String("doc_topic_prior"))
+        values.append(named_opt_float(doc_topic_prior))
+        keys.append(String("topic_word_prior"))
+        values.append(named_opt_float(topic_word_prior))
+        keys.append(String("learning_method"))
+        values.append(named_text(learning_method))
+        keys.append(String("learning_decay"))
+        values.append(named_float(learning_decay))
+        keys.append(String("learning_offset"))
+        values.append(named_float(learning_offset))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("batch_size"))
+        values.append(named_int(batch_size))
+        keys.append(String("evaluate_every"))
+        values.append(named_int(evaluate_every))
+        keys.append(String("total_samples"))
+        values.append(named_float(total_samples))
+        keys.append(String("perp_tol"))
+        values.append(named_float(perp_tol))
+        keys.append(String("mean_change_tol"))
+        values.append(named_float(mean_change_tol))
+        keys.append(String("max_doc_update_iter"))
+        values.append(named_int(max_doc_update_iter))
+        keys.append(String("n_jobs"))
+        values.append(named_opt_int(n_jobs))
+        keys.append(String("verbose"))
+        values.append(named_int(verbose))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("LatentDirichletAllocation"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def score(mut self, x: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix())
+
+    def components_(self) raises -> List[Float32]:
+        """Variational parameters of the topic-word distribution (shape [c,d], F32)."""
+        return self.member.attribute_f32(String("components_"))
+
+    def exp_dirichlet_component_(self) raises -> List[Float32]:
+        """Exponential of the expected log topic-word distribution (shape [c,d], F32)."""
+        return self.member.attribute_f32(String("exp_dirichlet_component_"))
+
+    def n_iter_(self) raises -> Float64:
+        """Number of passes over the data (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_iter_"))
+
+    def n_batch_iter_(self) raises -> Float64:
+        """Number of EM steps (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_batch_iter_"))
+
+    def bound_(self) raises -> Float64:
+        """The final perplexity score on the training set (shape scalar, F64)."""
+        return self.member.attribute_float(String("bound_"))
+
+    def doc_topic_prior_(self) raises -> Float64:
+        """The prior of the document-topic distribution used (shape scalar, F64)."""
+        return self.member.attribute_float(String("doc_topic_prior_"))
+
+    def topic_word_prior_(self) raises -> Float64:
+        """The prior of the topic-word distribution used (shape scalar, F64)."""
+        return self.member.attribute_float(String("topic_word_prior_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen during `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct Isomap(Movable):
+    """Isomap embedding: kernel PCA on geodesic distances"""
+
+    var member: Member
+
+    def __init__(out self, *, n_neighbors: Optional[Int] = 5, radius: Optional[Float64] = None, n_components: Int = 2, eigen_solver: String = "auto", tol: Float64 = 0, max_iter: Optional[Int] = None, path_method: String = "auto", neighbors_algorithm: String = "auto", n_jobs: Optional[Int] = None, metric: String = "minkowski", p: Float64 = 2, metric_params_keys: Optional[List[String]] = None, metric_params_values: Optional[List[Float64]] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Isomap embedding: kernel PCA on geodesic distances (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: metric_params=None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_neighbors"))
+        values.append(named_opt_int(n_neighbors))
+        keys.append(String("radius"))
+        values.append(named_opt_float(radius))
+        keys.append(String("n_components"))
+        values.append(named_int(n_components))
+        keys.append(String("eigen_solver"))
+        values.append(named_text(eigen_solver))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("max_iter"))
+        values.append(named_opt_int(max_iter))
+        keys.append(String("path_method"))
+        values.append(named_text(path_method))
+        keys.append(String("neighbors_algorithm"))
+        values.append(named_text(neighbors_algorithm))
+        keys.append(String("n_jobs"))
+        values.append(named_opt_int(n_jobs))
+        keys.append(String("metric"))
+        values.append(named_text(metric))
+        keys.append(String("p"))
+        values.append(named_float(p))
+        if metric_params_keys and metric_params_values:
+            keys.append(String("metric_params"))
+            values.append(named_dict(metric_params_keys.value(), metric_params_values.value()))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("Isomap"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def embedding_(self) raises -> List[Float32]:
+        """The embedding of the training rows (shape [n,c], F32)."""
+        return self.member.attribute_f32(String("embedding_"))
+
+    def dist_matrix_(self) raises -> List[Float32]:
+        """Geodesic distances between the training rows (shape [n,n], F32)."""
+        return self.member.attribute_f32(String("dist_matrix_"))
+
+    def n_connected_components_(self) raises -> Float64:
+        """Connected components of the neighborhood graph (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_connected_components_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen during `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct LocallyLinearEmbedding(Movable):
+    """Locally linear embedding"""
+
+    var member: Member
+
+    def __init__(out self, *, n_neighbors: Int = 5, n_components: Int = 2, reg: Float64 = 0.001, eigen_solver: String = "auto", tol: Float64 = 1e-06, max_iter: Int = 100, method: String = "standard", hessian_tol: Float64 = 0.0001, modified_tol: Float64 = 1e-12, neighbors_algorithm: String = "auto", random_state: Optional[Int] = None, n_jobs: Optional[Int] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Locally linear embedding (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_neighbors"))
+        values.append(named_int(n_neighbors))
+        keys.append(String("n_components"))
+        values.append(named_int(n_components))
+        keys.append(String("reg"))
+        values.append(named_float(reg))
+        keys.append(String("eigen_solver"))
+        values.append(named_text(eigen_solver))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("method"))
+        values.append(named_text(method))
+        keys.append(String("hessian_tol"))
+        values.append(named_float(hessian_tol))
+        keys.append(String("modified_tol"))
+        values.append(named_float(modified_tol))
+        keys.append(String("neighbors_algorithm"))
+        values.append(named_text(neighbors_algorithm))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("n_jobs"))
+        values.append(named_opt_int(n_jobs))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("LocallyLinearEmbedding"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def embedding_(self) raises -> List[Float32]:
+        """The embedding of the training rows (shape [n,c], F32)."""
+        return self.member.attribute_f32(String("embedding_"))
+
+    def reconstruction_error_(self) raises -> Float64:
+        """Reconstruction error of the embedding (shape scalar, F64)."""
+        return self.member.attribute_float(String("reconstruction_error_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen during `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct MDS(Movable):
+    """Multidimensional scaling by SMACOF"""
+
+    var member: Member
+
+    def __init__(out self, n_components: Int = 2, *, metric_mds: Bool = True, n_init: Int = 1, init: String = "random", max_iter: Int = 300, verbose: Int = 0, eps: Float64 = 1e-06, n_jobs: Optional[Int] = None, random_state: Optional[Int] = None, metric: String = "euclidean", metric_params_keys: Optional[List[String]] = None, metric_params_values: Optional[List[Float64]] = None, normalized_stress: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Multidimensional scaling by SMACOF (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: metric_params=None, normalized_stress='auto'; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_components"))
+        values.append(named_int(n_components))
+        keys.append(String("metric_mds"))
+        values.append(named_bool(metric_mds))
+        keys.append(String("n_init"))
+        values.append(named_int(n_init))
+        keys.append(String("init"))
+        values.append(named_text(init))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("verbose"))
+        values.append(named_int(verbose))
+        keys.append(String("eps"))
+        values.append(named_float(eps))
+        keys.append(String("n_jobs"))
+        values.append(named_opt_int(n_jobs))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("metric"))
+        values.append(named_text(metric))
+        if metric_params_keys and metric_params_values:
+            keys.append(String("metric_params"))
+            values.append(named_dict(metric_params_keys.value(), metric_params_values.value()))
+        if normalized_stress:
+            keys.append(String("normalized_stress"))
+            values.append(normalized_stress.value().named())
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("MDS"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def dissimilarity_matrix_(self) raises -> List[Float32]:
+        """Pairwise dissimilarities of the training rows (shape [n,n], F32)."""
+        return self.member.attribute_f32(String("dissimilarity_matrix_"))
+
+    def embedding_(self) raises -> List[Float32]:
+        """The embedding of the training rows (shape [n,c], F32)."""
+        return self.member.attribute_f32(String("embedding_"))
+
+    def stress_(self) raises -> Float64:
+        """Final value of the stress (shape scalar, F64)."""
+        return self.member.attribute_float(String("stress_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen during `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct ClassicalMDS(Movable):
+    """Classical (Torgerson) multidimensional scaling"""
+
+    var member: Member
+
+    def __init__(out self, n_components: Int = 2, *, metric: String = "euclidean", metric_params_keys: Optional[List[String]] = None, metric_params_values: Optional[List[Float64]] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Classical (Torgerson) multidimensional scaling (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: metric_params=None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_components"))
+        values.append(named_int(n_components))
+        keys.append(String("metric"))
+        values.append(named_text(metric))
+        if metric_params_keys and metric_params_values:
+            keys.append(String("metric_params"))
+            values.append(named_dict(metric_params_keys.value(), metric_params_values.value()))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("ClassicalMDS"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def dissimilarity_matrix_(self) raises -> List[Float32]:
+        """Pairwise dissimilarities of the training rows (shape [n,n], F32)."""
+        return self.member.attribute_f32(String("dissimilarity_matrix_"))
+
+    def eigenvalues_(self) raises -> List[Float32]:
+        """Eigenvalues of the double-centered dissimilarities (shape [c], F32)."""
+        return self.member.attribute_f32(String("eigenvalues_"))
+
+    def embedding_(self) raises -> List[Float32]:
+        """The embedding of the training rows (shape [n,c], F32)."""
+        return self.member.attribute_f32(String("embedding_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen during `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct AlternatingLeastSquares(Movable):
+    """Implicit-feedback matrix factorization by alternating least squares"""
+
+    var member: Member
+
+    def __init__(out self, factors: Int = 100, regularization: Float64 = 0.01, alpha: Float64 = 1.0, iterations: Int = 15, use_cg: Bool = False, calculate_training_loss: Bool = False, random_state: Optional[Int] = None, numeric_mode: Optional[String] = None, cg_steps: Int = 3, device: Optional[String] = None) raises:
+        """Implicit-feedback matrix factorization by alternating least squares (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("factors"))
+        values.append(named_int(factors))
+        keys.append(String("regularization"))
+        values.append(named_float(regularization))
+        keys.append(String("alpha"))
+        values.append(named_float(alpha))
+        keys.append(String("iterations"))
+        values.append(named_int(iterations))
+        keys.append(String("use_cg"))
+        values.append(named_bool(use_cg))
+        keys.append(String("calculate_training_loss"))
+        values.append(named_bool(calculate_training_loss))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("cg_steps"))
+        values.append(named_int(cg_steps))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("AlternatingLeastSquares"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def user_factors(self) raises -> List[Float32]:
+        """The user factors (shape [n,f], F32)."""
+        return self.member.attribute_f32(String("user_factors"))
+
+    def user_factors_(self) raises -> List[Float32]:
+        """The user factors (scikit-learn style name) (shape [n,f], F32)."""
+        return self.member.attribute_f32(String("user_factors_"))
+
+    def item_factors(self) raises -> List[Float32]:
+        """The item factors (shape [d,f], F32)."""
+        return self.member.attribute_f32(String("item_factors"))
+
+    def item_factors_(self) raises -> List[Float32]:
+        """The item factors (scikit-learn style name) (shape [d,f], F32)."""
+        return self.member.attribute_f32(String("item_factors_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct PoissonRegressor(Movable):
+    """Generalized linear model with a Poisson distribution and a log link"""
+
+    var member: Member
+
+    def __init__(out self, *, alpha: Float64 = 1.0, fit_intercept: Bool = True, solver: String = "lbfgs", max_iter: Int = 100, tol: Float64 = 0.0001, warm_start: Bool = False, verbose: Int = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Generalized linear model with a Poisson distribution and a log link (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("alpha"))
+        values.append(named_float(alpha))
+        keys.append(String("fit_intercept"))
+        values.append(named_bool(fit_intercept))
+        keys.append(String("solver"))
+        values.append(named_text(solver))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("warm_start"))
+        values.append(named_bool(warm_start))
+        keys.append(String("verbose"))
+        values.append(named_int(verbose))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("PoissonRegressor"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def coef_(self) raises -> List[Float32]:
+        """The fitted coefficients (shape [d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> Float64:
+        """The fitted intercept (shape scalar, F64)."""
+        return self.member.attribute_float(String("intercept_"))
+
+    def n_iter_(self) raises -> Float64:
+        """The number of solver iterations run (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_iter_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct GammaRegressor(Movable):
+    """Generalized linear model with a Gamma distribution and a log link"""
+
+    var member: Member
+
+    def __init__(out self, *, alpha: Float64 = 1.0, fit_intercept: Bool = True, solver: String = "lbfgs", max_iter: Int = 100, tol: Float64 = 0.0001, warm_start: Bool = False, verbose: Int = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Generalized linear model with a Gamma distribution and a log link (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("alpha"))
+        values.append(named_float(alpha))
+        keys.append(String("fit_intercept"))
+        values.append(named_bool(fit_intercept))
+        keys.append(String("solver"))
+        values.append(named_text(solver))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("warm_start"))
+        values.append(named_bool(warm_start))
+        keys.append(String("verbose"))
+        values.append(named_int(verbose))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("GammaRegressor"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def coef_(self) raises -> List[Float32]:
+        """The fitted coefficients (shape [d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> Float64:
+        """The fitted intercept (shape scalar, F64)."""
+        return self.member.attribute_float(String("intercept_"))
+
+    def n_iter_(self) raises -> Float64:
+        """The number of solver iterations run (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_iter_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct TweedieRegressor(Movable):
+    """Generalized linear model with a Tweedie distribution"""
+
+    var member: Member
+
+    def __init__(out self, *, power: Float64 = 0.0, alpha: Float64 = 1.0, fit_intercept: Bool = True, link: String = "auto", solver: String = "lbfgs", max_iter: Int = 100, tol: Float64 = 0.0001, warm_start: Bool = False, verbose: Int = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Generalized linear model with a Tweedie distribution (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("power"))
+        values.append(named_float(power))
+        keys.append(String("alpha"))
+        values.append(named_float(alpha))
+        keys.append(String("fit_intercept"))
+        values.append(named_bool(fit_intercept))
+        keys.append(String("link"))
+        values.append(named_text(link))
+        keys.append(String("solver"))
+        values.append(named_text(solver))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("warm_start"))
+        values.append(named_bool(warm_start))
+        keys.append(String("verbose"))
+        values.append(named_int(verbose))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("TweedieRegressor"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def coef_(self) raises -> List[Float32]:
+        """The fitted coefficients (shape [d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> Float64:
+        """The fitted intercept (shape scalar, F64)."""
+        return self.member.attribute_float(String("intercept_"))
+
+    def n_iter_(self) raises -> Float64:
+        """The number of solver iterations run (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_iter_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct HuberRegressor(Movable):
+    """Linear regression that is robust to outliers (the Huber loss)"""
+
+    var member: Member
+
+    def __init__(out self, *, epsilon: Float64 = 1.35, max_iter: Int = 100, alpha: Float64 = 0.0001, warm_start: Bool = False, fit_intercept: Bool = True, tol: Float64 = 1e-05, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Linear regression that is robust to outliers (the Huber loss) (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("epsilon"))
+        values.append(named_float(epsilon))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("alpha"))
+        values.append(named_float(alpha))
+        keys.append(String("warm_start"))
+        values.append(named_bool(warm_start))
+        keys.append(String("fit_intercept"))
+        values.append(named_bool(fit_intercept))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("HuberRegressor"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def coef_(self) raises -> List[Float32]:
+        """The fitted coefficients (shape [d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> Float64:
+        """The fitted intercept (shape scalar, F64)."""
+        return self.member.attribute_float(String("intercept_"))
+
+    def scale_(self) raises -> Float64:
+        """The fitted scale of the residuals (shape scalar, F64)."""
+        return self.member.attribute_float(String("scale_"))
+
+    def n_iter_(self) raises -> Float64:
+        """The number of iterations run (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_iter_"))
+
+    def outliers_(self) raises -> List[Float64]:
+        """1 for a training row flagged as an outlier, else 0 (shape [n], I32)."""
+        return self.member.attribute_as_f64(String("outliers_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct BayesianRidge(Movable):
+    """Bayesian ridge regression"""
+
+    var member: Member
+
+    def __init__(out self, *, max_iter: Int = 300, tol: Float64 = 0.001, alpha_1: Float64 = 1e-06, alpha_2: Float64 = 1e-06, lambda_1: Float64 = 1e-06, lambda_2: Float64 = 1e-06, alpha_init: Optional[Float64] = None, lambda_init: Optional[Float64] = None, compute_score: Bool = False, fit_intercept: Bool = True, copy_X: Bool = True, verbose: Bool = False, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Bayesian ridge regression (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("alpha_1"))
+        values.append(named_float(alpha_1))
+        keys.append(String("alpha_2"))
+        values.append(named_float(alpha_2))
+        keys.append(String("lambda_1"))
+        values.append(named_float(lambda_1))
+        keys.append(String("lambda_2"))
+        values.append(named_float(lambda_2))
+        keys.append(String("alpha_init"))
+        values.append(named_opt_float(alpha_init))
+        keys.append(String("lambda_init"))
+        values.append(named_opt_float(lambda_init))
+        keys.append(String("compute_score"))
+        values.append(named_bool(compute_score))
+        keys.append(String("fit_intercept"))
+        values.append(named_bool(fit_intercept))
+        keys.append(String("copy_X"))
+        values.append(named_bool(copy_X))
+        keys.append(String("verbose"))
+        values.append(named_bool(verbose))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("BayesianRidge"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def coef_(self) raises -> List[Float32]:
+        """The fitted coefficients (the posterior mean) (shape [d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> Float64:
+        """The fitted intercept (shape scalar, F64)."""
+        return self.member.attribute_float(String("intercept_"))
+
+    def alpha_(self) raises -> Float64:
+        """The estimated noise precision (shape scalar, F64)."""
+        return self.member.attribute_float(String("alpha_"))
+
+    def lambda_(self) raises -> Float64:
+        """The estimated weight precision (shape scalar, F64)."""
+        return self.member.attribute_float(String("lambda_"))
+
+    def n_iter_(self) raises -> Float64:
+        """The number of iterations run (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_iter_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def X_offset_(self) raises -> List[Float32]:
+        """The training features' means the fit centred X with (shape [d], F32)."""
+        return self.member.attribute_f32(String("X_offset_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct ARDRegression(Movable):
+    """Bayesian ARD regression"""
+
+    var member: Member
+
+    def __init__(out self, *, max_iter: Int = 300, tol: Float64 = 0.001, alpha_1: Float64 = 1e-06, alpha_2: Float64 = 1e-06, lambda_1: Float64 = 1e-06, lambda_2: Float64 = 1e-06, compute_score: Bool = False, threshold_lambda: Float64 = 10000.0, fit_intercept: Bool = True, copy_X: Bool = True, verbose: Bool = False, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Bayesian ARD regression (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("alpha_1"))
+        values.append(named_float(alpha_1))
+        keys.append(String("alpha_2"))
+        values.append(named_float(alpha_2))
+        keys.append(String("lambda_1"))
+        values.append(named_float(lambda_1))
+        keys.append(String("lambda_2"))
+        values.append(named_float(lambda_2))
+        keys.append(String("compute_score"))
+        values.append(named_bool(compute_score))
+        keys.append(String("threshold_lambda"))
+        values.append(named_float(threshold_lambda))
+        keys.append(String("fit_intercept"))
+        values.append(named_bool(fit_intercept))
+        keys.append(String("copy_X"))
+        values.append(named_bool(copy_X))
+        keys.append(String("verbose"))
+        values.append(named_bool(verbose))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("ARDRegression"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def coef_(self) raises -> List[Float32]:
+        """The fitted coefficients (the posterior mean) (shape [d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> Float64:
+        """The fitted intercept (shape scalar, F64)."""
+        return self.member.attribute_float(String("intercept_"))
+
+    def alpha_(self) raises -> Float64:
+        """The estimated noise precision (shape scalar, F64)."""
+        return self.member.attribute_float(String("alpha_"))
+
+    def n_iter_(self) raises -> Float64:
+        """The number of iterations run (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_iter_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def lambda_(self) raises -> List[Float32]:
+        """The estimated precision of each weight (shape [d], F32)."""
+        return self.member.attribute_f32(String("lambda_"))
+
+    def sigma_(self) raises -> List[Float32]:
+        """The posterior covariance over the kept features (shape [k,k], F32)."""
+        return self.member.attribute_f32(String("sigma_"))
+
+    def X_offset_(self) raises -> List[Float32]:
+        """The training features' means the fit centred X with (shape [d], F32)."""
+        return self.member.attribute_f32(String("X_offset_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct Lars(Movable):
+    """Least angle regression"""
+
+    var member: Member
+
+    def __init__(out self, *, fit_intercept: Bool = True, verbose: Bool = False, precompute: Optional[Value] = None, n_nonzero_coefs: Int = 500, eps: Float64 = 2.220446049250313e-16, copy_X: Bool = True, fit_path: Bool = True, jitter: Optional[Float64] = None, random_state: Optional[Int] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Least angle regression (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: precompute='auto'; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("fit_intercept"))
+        values.append(named_bool(fit_intercept))
+        keys.append(String("verbose"))
+        values.append(named_bool(verbose))
+        if precompute:
+            keys.append(String("precompute"))
+            values.append(precompute.value().named())
+        keys.append(String("n_nonzero_coefs"))
+        values.append(named_int(n_nonzero_coefs))
+        keys.append(String("eps"))
+        values.append(named_float(eps))
+        keys.append(String("copy_X"))
+        values.append(named_bool(copy_X))
+        keys.append(String("fit_path"))
+        values.append(named_bool(fit_path))
+        keys.append(String("jitter"))
+        values.append(named_opt_float(jitter))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("Lars"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def coef_(self) raises -> List[Float32]:
+        """The fitted coefficients (shape [d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> Float64:
+        """The fitted intercept (shape scalar, F64)."""
+        return self.member.attribute_float(String("intercept_"))
+
+    def n_iter_(self) raises -> Float64:
+        """The number of path steps run (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_iter_"))
+
+    def alpha_(self) raises -> Float64:
+        """The last maximum correlation of the path (shape scalar, F64)."""
+        return self.member.attribute_float(String("alpha_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def active_(self) raises -> List[Float64]:
+        """The active features, in the order the path took them (shape [k], I32)."""
+        return self.member.attribute_as_f64(String("active_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct LassoLars(Movable):
+    """Lasso fitted by least angle regression"""
+
+    var member: Member
+
+    def __init__(out self, alpha: Float64 = 1.0, *, fit_intercept: Bool = True, verbose: Bool = False, precompute: Optional[Value] = None, max_iter: Int = 500, eps: Float64 = 2.220446049250313e-16, copy_X: Bool = True, fit_path: Bool = True, positive: Bool = False, jitter: Optional[Float64] = None, random_state: Optional[Int] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Lasso fitted by least angle regression (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: precompute='auto'; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("alpha"))
+        values.append(named_float(alpha))
+        keys.append(String("fit_intercept"))
+        values.append(named_bool(fit_intercept))
+        keys.append(String("verbose"))
+        values.append(named_bool(verbose))
+        if precompute:
+            keys.append(String("precompute"))
+            values.append(precompute.value().named())
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("eps"))
+        values.append(named_float(eps))
+        keys.append(String("copy_X"))
+        values.append(named_bool(copy_X))
+        keys.append(String("fit_path"))
+        values.append(named_bool(fit_path))
+        keys.append(String("positive"))
+        values.append(named_bool(positive))
+        keys.append(String("jitter"))
+        values.append(named_opt_float(jitter))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("LassoLars"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def coef_(self) raises -> List[Float32]:
+        """The fitted coefficients (shape [d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> Float64:
+        """The fitted intercept (shape scalar, F64)."""
+        return self.member.attribute_float(String("intercept_"))
+
+    def n_iter_(self) raises -> Float64:
+        """The number of path steps run (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_iter_"))
+
+    def alpha_(self) raises -> Float64:
+        """The last maximum correlation of the path (shape scalar, F64)."""
+        return self.member.attribute_float(String("alpha_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def active_(self) raises -> List[Float64]:
+        """The active features, in the order the path took them (shape [k], I32)."""
+        return self.member.attribute_as_f64(String("active_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct QuantileRegressor(Movable):
+    """Linear regression that predicts a conditional quantile"""
+
+    var member: Member
+
+    def __init__(out self, *, quantile: Float64 = 0.5, alpha: Float64 = 1.0, fit_intercept: Bool = True, solver: String = "highs", solver_options_keys: Optional[List[String]] = None, solver_options_values: Optional[List[Float64]] = None, max_iter: Int = 5000, tol: Float64 = 0.0001, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Linear regression that predicts a conditional quantile (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: solver_options=None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("quantile"))
+        values.append(named_float(quantile))
+        keys.append(String("alpha"))
+        values.append(named_float(alpha))
+        keys.append(String("fit_intercept"))
+        values.append(named_bool(fit_intercept))
+        keys.append(String("solver"))
+        values.append(named_text(solver))
+        if solver_options_keys and solver_options_values:
+            keys.append(String("solver_options"))
+            values.append(named_dict(solver_options_keys.value(), solver_options_values.value()))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("QuantileRegressor"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def coef_(self) raises -> List[Float32]:
+        """The fitted coefficients (shape [d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> Float64:
+        """The fitted intercept (shape scalar, F64)."""
+        return self.member.attribute_float(String("intercept_"))
+
+    def n_iter_(self) raises -> Float64:
+        """The number of solver iterations run (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_iter_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct RidgeClassifier(Movable):
+    """Classifier using ridge regression"""
+
+    var member: Member
+
+    def __init__(out self, alpha: Float64 = 1.0, *, fit_intercept: Bool = True, copy_X: Bool = True, max_iter: Optional[Int] = None, tol: Float64 = 0.0001, class_weight: Optional[String] = None, solver: String = "auto", positive: Bool = False, random_state: Optional[Int] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Classifier using ridge regression (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("alpha"))
+        values.append(named_float(alpha))
+        keys.append(String("fit_intercept"))
+        values.append(named_bool(fit_intercept))
+        keys.append(String("copy_X"))
+        values.append(named_bool(copy_X))
+        keys.append(String("max_iter"))
+        values.append(named_opt_int(max_iter))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("class_weight"))
+        values.append(named_opt_text(class_weight))
+        keys.append(String("solver"))
+        values.append(named_text(solver))
+        keys.append(String("positive"))
+        values.append(named_bool(positive))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("RidgeClassifier"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS)
+
+    def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`decision_function`: X -> F32[n,t]."""
+        return apply_float32(self.member, MEMBER_OP_DECISION, x, rows, cols)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict` of a fit on numeric labels: the labels themselves (the core maps the codes back)."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
+
+    def coef_(self) raises -> List[Float32]:
+        """Coefficients: one row for two classes, one row per class for more (shape [t,d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> List[Float32]:
+        """Intercepts, one per row of `coef_` (shape [t], F32)."""
+        return self.member.attribute_f32(String("intercept_"))
+
+    def classes_(self) raises -> List[Float64]:
+        """The sorted class labels (shape [c], the labels' dtype; as float64)."""
+        return self.member.attribute_as_f64(String("classes_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct RidgeCV(Movable):
+    """Ridge regression with the penalty chosen by cross-validation"""
+
+    var member: Member
+
+    def __init__(out self, alphas: Optional[Value] = None, *, fit_intercept: Bool = True, scoring: Optional[String] = None, cv: Optional[Int] = None, gcv_mode: Optional[String] = None, store_cv_results: Bool = False, alpha_per_target: Bool = False, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Ridge regression with the penalty chosen by cross-validation (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: alphas=(0.1, 1.0, 10.0); `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if alphas:
+            keys.append(String("alphas"))
+            values.append(alphas.value().named())
+        keys.append(String("fit_intercept"))
+        values.append(named_bool(fit_intercept))
+        keys.append(String("scoring"))
+        values.append(named_opt_text(scoring))
+        keys.append(String("cv"))
+        values.append(named_opt_int(cv))
+        keys.append(String("gcv_mode"))
+        values.append(named_opt_text(gcv_mode))
+        keys.append(String("store_cv_results"))
+        values.append(named_bool(store_cv_results))
+        keys.append(String("alpha_per_target"))
+        values.append(named_bool(alpha_per_target))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("RidgeCV"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def coef_(self) raises -> List[Float32]:
+        """The fitted coefficients (shape [d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> Float64:
+        """The fitted intercept (shape scalar, F64)."""
+        return self.member.attribute_float(String("intercept_"))
+
+    def alpha_(self) raises -> Float64:
+        """The chosen penalty strength (shape scalar, F64)."""
+        return self.member.attribute_float(String("alpha_"))
+
+    def best_score_(self) raises -> Float64:
+        """The cross-validated score of the chosen alpha (shape scalar, F64)."""
+        return self.member.attribute_float(String("best_score_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def cv_results_(self) raises -> List[Float32]:
+        """The leave-one-out errors of each alpha (store_cv_results=True) (shape [a], F32)."""
+        return self.member.attribute_f32(String("cv_results_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct LassoCV(Movable):
+    """Lasso with the penalty chosen by cross-validation along a regularization path"""
+
+    var member: Member
+
+    def __init__(out self, *, eps: Float64 = 0.001, n_alphas: Optional[Value] = None, alphas: Optional[Int] = 100, fit_intercept: Bool = True, precompute: Optional[Value] = None, max_iter: Int = 1000, tol: Float64 = 0.0001, copy_X: Bool = True, cv: Optional[Int] = None, verbose: Optional[Value] = None, n_jobs: Optional[Int] = None, positive: Bool = False, random_state: Optional[Int] = None, selection: String = "cyclic", numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Lasso with the penalty chosen by cross-validation along a regularization path (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: n_alphas='deprecated', precompute='auto', verbose=False; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("eps"))
+        values.append(named_float(eps))
+        if n_alphas:
+            keys.append(String("n_alphas"))
+            values.append(n_alphas.value().named())
+        keys.append(String("alphas"))
+        values.append(named_opt_int(alphas))
+        keys.append(String("fit_intercept"))
+        values.append(named_bool(fit_intercept))
+        if precompute:
+            keys.append(String("precompute"))
+            values.append(precompute.value().named())
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("copy_X"))
+        values.append(named_bool(copy_X))
+        keys.append(String("cv"))
+        values.append(named_opt_int(cv))
+        if verbose:
+            keys.append(String("verbose"))
+            values.append(verbose.value().named())
+        keys.append(String("n_jobs"))
+        values.append(named_opt_int(n_jobs))
+        keys.append(String("positive"))
+        values.append(named_bool(positive))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("selection"))
+        values.append(named_text(selection))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("LassoCV"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def coef_(self) raises -> List[Float32]:
+        """The fitted coefficients (shape [d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> Float64:
+        """The fitted intercept (shape scalar, F64)."""
+        return self.member.attribute_float(String("intercept_"))
+
+    def alpha_(self) raises -> Float64:
+        """The chosen penalty strength (shape scalar, F64)."""
+        return self.member.attribute_float(String("alpha_"))
+
+    def n_iter_(self) raises -> Float64:
+        """The number of epochs of the final fit (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_iter_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def alphas_(self) raises -> List[Float32]:
+        """The alphas of the path (shape [g], F32)."""
+        return self.member.attribute_f32(String("alphas_"))
+
+    def mse_path_(self) raises -> List[Float32]:
+        """The held-out mean squared error of each alpha and fold (shape [g,f], F32)."""
+        return self.member.attribute_f32(String("mse_path_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct ElasticNetCV(Movable):
+    """Elastic net with the penalty chosen by cross-validation along a regularization path"""
+
+    var member: Member
+
+    def __init__(out self, *, l1_ratio: Float64 = 0.5, eps: Float64 = 0.001, n_alphas: Optional[Value] = None, alphas: Optional[Int] = 100, fit_intercept: Bool = True, precompute: Optional[Value] = None, max_iter: Int = 1000, tol: Float64 = 0.0001, cv: Optional[Int] = None, copy_X: Bool = True, verbose: Optional[Value] = None, n_jobs: Optional[Int] = None, positive: Bool = False, random_state: Optional[Int] = None, selection: String = "cyclic", numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Elastic net with the penalty chosen by cross-validation along a regularization path (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: n_alphas='deprecated', precompute='auto', verbose=0; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("l1_ratio"))
+        values.append(named_float(l1_ratio))
+        keys.append(String("eps"))
+        values.append(named_float(eps))
+        if n_alphas:
+            keys.append(String("n_alphas"))
+            values.append(n_alphas.value().named())
+        keys.append(String("alphas"))
+        values.append(named_opt_int(alphas))
+        keys.append(String("fit_intercept"))
+        values.append(named_bool(fit_intercept))
+        if precompute:
+            keys.append(String("precompute"))
+            values.append(precompute.value().named())
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("cv"))
+        values.append(named_opt_int(cv))
+        keys.append(String("copy_X"))
+        values.append(named_bool(copy_X))
+        if verbose:
+            keys.append(String("verbose"))
+            values.append(verbose.value().named())
+        keys.append(String("n_jobs"))
+        values.append(named_opt_int(n_jobs))
+        keys.append(String("positive"))
+        values.append(named_bool(positive))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("selection"))
+        values.append(named_text(selection))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("ElasticNetCV"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def coef_(self) raises -> List[Float32]:
+        """The fitted coefficients (shape [d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> Float64:
+        """The fitted intercept (shape scalar, F64)."""
+        return self.member.attribute_float(String("intercept_"))
+
+    def alpha_(self) raises -> Float64:
+        """The chosen penalty strength (shape scalar, F64)."""
+        return self.member.attribute_float(String("alpha_"))
+
+    def l1_ratio_(self) raises -> Float64:
+        """The chosen l1 share (the grid entry nearest the best) (shape scalar, F64)."""
+        return self.member.attribute_float(String("l1_ratio_"))
+
+    def n_iter_(self) raises -> Float64:
+        """The number of epochs of the final fit (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_iter_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def alphas_(self) raises -> List[Float32]:
+        """The alphas of each l1_ratio's path (shape [l,g], F32)."""
+        return self.member.attribute_f32(String("alphas_"))
+
+    def mse_path_(self) raises -> List[Float32]:
+        """The held-out mean squared error of each l1_ratio, alpha and fold (shape [l,g,f], F32)."""
+        return self.member.attribute_f32(String("mse_path_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct LogisticRegressionCV(Movable):
+    """Logistic regression with the regularization chosen by cross-validation"""
+
+    var member: Member
+
+    def __init__(out self, *, Cs: Int = 10, fit_intercept: Bool = True, cv: Optional[Int] = None, dual: Bool = False, penalty: String = "l2", scoring: Optional[String] = None, solver: String = "lbfgs", tol: Float64 = 0.0001, max_iter: Int = 100, class_weight: Optional[String] = None, n_jobs: Optional[Int] = None, verbose: Int = 0, refit: Bool = True, intercept_scaling: Float64 = 1.0, random_state: Optional[Int] = None, l1_ratios: Optional[List[Float64]] = None, l1_ratios_cols: Int = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Logistic regression with the regularization chosen by cross-validation (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: l1_ratios=None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("Cs"))
+        values.append(named_int(Cs))
+        keys.append(String("fit_intercept"))
+        values.append(named_bool(fit_intercept))
+        keys.append(String("cv"))
+        values.append(named_opt_int(cv))
+        keys.append(String("dual"))
+        values.append(named_bool(dual))
+        keys.append(String("penalty"))
+        values.append(named_text(penalty))
+        keys.append(String("scoring"))
+        values.append(named_opt_text(scoring))
+        keys.append(String("solver"))
+        values.append(named_text(solver))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("class_weight"))
+        values.append(named_opt_text(class_weight))
+        keys.append(String("n_jobs"))
+        values.append(named_opt_int(n_jobs))
+        keys.append(String("verbose"))
+        values.append(named_int(verbose))
+        keys.append(String("refit"))
+        values.append(named_bool(refit))
+        keys.append(String("intercept_scaling"))
+        values.append(named_float(intercept_scaling))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        if l1_ratios:
+            keys.append(String("l1_ratios"))
+            values.append(named_array(l1_ratios.value(), l1_ratios_cols))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("LogisticRegressionCV"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS)
+
+    def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`decision_function`: X -> F32[n,t]."""
+        return apply_float32(self.member, MEMBER_OP_DECISION, x, rows, cols)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict` of a fit on numeric labels: the labels themselves (the core maps the codes back)."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_proba`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
+
+    def coef_(self) raises -> List[Float32]:
+        """Coefficients: one row for two classes, one row per class for more (shape [t,d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> List[Float32]:
+        """Intercepts, one per row of `coef_` (shape [t], F32)."""
+        return self.member.attribute_f32(String("intercept_"))
+
+    def C_(self) raises -> Float64:
+        """The chosen C (the Cs entry nearest the best) (shape scalar, F64)."""
+        return self.member.attribute_float(String("C_"))
+
+    def n_iter_(self) raises -> Float64:
+        """The number of iterations of the final fit (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_iter_"))
+
+    def classes_(self) raises -> List[Float64]:
+        """The sorted class labels (shape [c], the labels' dtype; as float64)."""
+        return self.member.attribute_as_f64(String("classes_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def scores_(self) raises -> List[Float32]:
+        """The held-out accuracy of each fold and C (one table every class label shares) (shape [f,m], F32)."""
+        return self.member.attribute_f32(String("scores_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct IsotonicRegression(Movable):
+    """Isotonic (monotonic) regression of one feature"""
+
+    var member: Member
+
+    def __init__(out self, *, y_min: Optional[Float64] = None, y_max: Optional[Float64] = None, increasing: Optional[Value] = None, out_of_bounds: String = "nan", numeric_mode: Optional[String] = None) raises:
+        """Isotonic (monotonic) regression of one feature (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: increasing=True; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("y_min"))
+        values.append(named_opt_float(y_min))
+        keys.append(String("y_max"))
+        values.append(named_opt_float(y_max))
+        if increasing:
+            keys.append(String("increasing"))
+            values.append(increasing.value().named())
+        keys.append(String("out_of_bounds"))
+        values.append(named_text(out_of_bounds))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        self.member = Member(String("IsotonicRegression"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`fit_transform`: X, y -> F32[n]."""
+        var out = List[Float32](length=rows * 1, fill=0.0)
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, out_matrix(out, rows, 1, MEMBER_F32))
+        return out^
+
+    def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> List[Float32]:
+        """`fit_transform`: X, y, sample_weight -> F32[n]."""
+        var out = List[Float32](length=rows * 1, fill=0.0)
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0, MEMBER_OP_TRANSFORM, out_matrix(out, rows, 1, MEMBER_F32))
+        return out^
+
+    def increasing_(self) raises -> Float64:
+        """The fitted direction: 1 increasing, 0 decreasing (shape scalar, F64)."""
+        return self.member.attribute_float(String("increasing_"))
+
+    def X_min_(self) raises -> Float64:
+        """The smallest training X (shape scalar, F64)."""
+        return self.member.attribute_float(String("X_min_"))
+
+    def X_max_(self) raises -> Float64:
+        """The largest training X (shape scalar, F64)."""
+        return self.member.attribute_float(String("X_max_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (1) (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def X_thresholds_(self) raises -> List[Float32]:
+        """The X knots of the fitted step function (shape [k], F32)."""
+        return self.member.attribute_f32(String("X_thresholds_"))
+
+    def y_thresholds_(self) raises -> List[Float32]:
+        """The y values at the knots (shape [k], F32)."""
+        return self.member.attribute_f32(String("y_thresholds_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct NearestCentroid(Movable):
+    """Classifier that assigns each row to the class of its nearest centroid"""
+
+    var member: Member
+
+    def __init__(out self, metric: String = "euclidean", *, shrink_threshold: Optional[Float64] = None, priors: String = "uniform", device: Optional[String] = None) raises:
+        """Classifier that assigns each row to the class of its nearest centroid (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("metric"))
+        values.append(named_text(metric))
+        keys.append(String("shrink_threshold"))
+        values.append(named_opt_float(shrink_threshold))
+        keys.append(String("priors"))
+        values.append(named_text(priors))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("NearestCentroid"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict` of a fit on numeric labels: the labels themselves (the core maps the codes back)."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`decision_function`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_DECISION, x, rows, cols)
+
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_proba`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
+
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
+
+    def classes_(self) raises -> List[Float64]:
+        """Class labels in sorted order (shape [c], the labels' dtype; as float64)."""
+        return self.member.attribute_as_f64(String("classes_"))
+
+    def centroids_(self) raises -> List[Float32]:
+        """Centroid of each class (shape [c,d], F32)."""
+        return self.member.attribute_f32(String("centroids_"))
+
+    def deviations_(self) raises -> List[Float32]:
+        """Deviation of each class centroid from the overall centroid (shape [c,d], F32)."""
+        return self.member.attribute_f32(String("deviations_"))
+
+    def within_class_std_dev_(self) raises -> List[Float32]:
+        """Pooled within-class standard deviation of each feature (shape [d], F32)."""
+        return self.member.attribute_f32(String("within_class_std_dev_"))
+
+    def class_prior_(self) raises -> List[Float64]:
+        """Prior probability of each class (shape [c], F64)."""
+        return self.member.attribute_f64(String("class_prior_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen at `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct LocalOutlierFactor(Movable):
+    """Unsupervised outlier detection by local density (LOF)"""
+
+    var member: Member
+
+    def __init__(out self, n_neighbors: Int = 20, *, algorithm: String = "auto", leaf_size: Int = 30, metric: String = "minkowski", p: Float64 = 2, metric_params_keys: Optional[List[String]] = None, metric_params_values: Optional[List[Float64]] = None, contamination: Optional[Value] = None, novelty: Bool = False, n_jobs: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Unsupervised outlier detection by local density (LOF) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: metric_params=None, contamination='auto'; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_neighbors"))
+        values.append(named_int(n_neighbors))
+        keys.append(String("algorithm"))
+        values.append(named_text(algorithm))
+        keys.append(String("leaf_size"))
+        values.append(named_int(leaf_size))
+        keys.append(String("metric"))
+        values.append(named_text(metric))
+        keys.append(String("p"))
+        values.append(named_float(p))
+        if metric_params_keys and metric_params_values:
+            keys.append(String("metric_params"))
+            values.append(named_dict(metric_params_keys.value(), metric_params_values.value()))
+        if contamination:
+            keys.append(String("contamination"))
+            values.append(contamination.value().named())
+        keys.append(String("novelty"))
+        values.append(named_bool(novelty))
+        keys.append(String("n_jobs"))
+        values.append(named_opt_int(n_jobs))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("LocalOutlierFactor"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`decision_function`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_DECISION, x, rows, cols)
+
+    def score_samples(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`score_samples`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_SCORE_SAMPLES, x, rows, cols)
+
+    def negative_outlier_factor_(self) raises -> List[Float32]:
+        """Opposite of the local outlier factor of each training row (higher is more normal) (shape [n], F32)."""
+        return self.member.attribute_f32(String("negative_outlier_factor_"))
+
+    def offset_(self) raises -> Float64:
+        """Offset subtracted from score_samples to give decision_function (shape scalar, F64)."""
+        return self.member.attribute_float(String("offset_"))
+
+    def n_neighbors_(self) raises -> Int:
+        """Number of neighbors actually used (at most the training rows minus one) (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_neighbors_"))
+
+    def n_samples_fit_(self) raises -> Int:
+        """Number of training rows (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_samples_fit_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen at `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct OneClassSVM(Movable):
+    """Unsupervised outlier detection with a one-class support vector machine"""
+
+    var member: Member
+
+    def __init__(out self, *, kernel: String = "rbf", degree: Int = 3, gamma: Optional[Value] = None, coef0: Float64 = 0.0, tol: Float64 = 0.001, nu: Float64 = 0.5, shrinking: Bool = True, cache_size: Float64 = 200, verbose: Bool = False, max_iter: Int = -1, numeric_mode: Optional[String] = None) raises:
+        """Unsupervised outlier detection with a one-class support vector machine (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: gamma='scale'; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("kernel"))
+        values.append(named_text(kernel))
+        keys.append(String("degree"))
+        values.append(named_int(degree))
+        if gamma:
+            keys.append(String("gamma"))
+            values.append(gamma.value().named())
+        keys.append(String("coef0"))
+        values.append(named_float(coef0))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("nu"))
+        values.append(named_float(nu))
+        keys.append(String("shrinking"))
+        values.append(named_bool(shrinking))
+        keys.append(String("cache_size"))
+        values.append(named_float(cache_size))
+        keys.append(String("verbose"))
+        values.append(named_bool(verbose))
+        keys.append(String("max_iter"))
+        values.append(named_int(max_iter))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        self.member = Member(String("OneClassSVM"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0)
+
+    def fit_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`fit_predict`: X -> I32[n]."""
+        var out = List[Int32](length=rows * 1, fill=0)
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_PREDICT, out_matrix(out, rows, 1, MEMBER_I32))
+        return out^
+
+    def fit_predict(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> List[Int32]:
+        """`fit_predict`: X, sample_weight -> I32[n]."""
+        var out = List[Int32](length=rows * 1, fill=0)
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0, MEMBER_OP_PREDICT, out_matrix(out, rows, 1, MEMBER_I32))
+        return out^
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`decision_function`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_DECISION, x, rows, cols)
+
+    def score_samples(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`score_samples`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_SCORE_SAMPLES, x, rows, cols)
+
+    def support_(self) raises -> List[Float64]:
+        """Indices of the support vectors (shape [s], I32)."""
+        return self.member.attribute_as_f64(String("support_"))
+
+    def support_vectors_(self) raises -> List[Float32]:
+        """The support vectors (shape [s,d], F32)."""
+        return self.member.attribute_f32(String("support_vectors_"))
+
+    def dual_coef_(self) raises -> List[Float32]:
+        """Coefficients of the support vectors in the decision function (shape [1,s], F32)."""
+        return self.member.attribute_f32(String("dual_coef_"))
+
+    def intercept_(self) raises -> List[Float32]:
+        """Constant in the decision function (minus `offset_`) (shape [1], F32)."""
+        return self.member.attribute_f32(String("intercept_"))
+
+    def offset_(self) raises -> Float64:
+        """Offset (rho) subtracted from the raw scores to give decision_function (shape scalar, F64)."""
+        return self.member.attribute_float(String("offset_"))
+
+    def n_iter_(self) raises -> Int:
+        """Number of iterations of the solve (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
+
+    def fit_status_(self) raises -> Int:
+        """0 when the fit succeeded (a failed fit raises) (shape scalar, I64)."""
+        return self.member.attribute_int(String("fit_status_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen at `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct KernelPCA(Movable):
+    """Kernel principal component analysis"""
+
+    var member: Member
+
+    def __init__(out self, n_components: Optional[Int] = None, *, kernel: String = "linear", gamma: Optional[Float64] = None, degree: Int = 3, coef0: Float64 = 1, kernel_params_keys: Optional[List[String]] = None, kernel_params_values: Optional[List[Float64]] = None, alpha: Float64 = 1.0, fit_inverse_transform: Bool = False, eigen_solver: String = "auto", tol: Float64 = 0, max_iter: Optional[Int] = None, iterated_power: Optional[Value] = None, remove_zero_eig: Bool = False, random_state: Optional[Int] = None, copy_X: Bool = True, n_jobs: Optional[Int] = None, numeric_mode: Optional[String] = None) raises:
+        """Kernel principal component analysis (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: kernel_params=None, iterated_power='auto'; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_components"))
+        values.append(named_opt_int(n_components))
+        keys.append(String("kernel"))
+        values.append(named_text(kernel))
+        keys.append(String("gamma"))
+        values.append(named_opt_float(gamma))
+        keys.append(String("degree"))
+        values.append(named_int(degree))
+        keys.append(String("coef0"))
+        values.append(named_float(coef0))
+        if kernel_params_keys and kernel_params_values:
+            keys.append(String("kernel_params"))
+            values.append(named_dict(kernel_params_keys.value(), kernel_params_values.value()))
+        keys.append(String("alpha"))
+        values.append(named_float(alpha))
+        keys.append(String("fit_inverse_transform"))
+        values.append(named_bool(fit_inverse_transform))
+        keys.append(String("eigen_solver"))
+        values.append(named_text(eigen_solver))
+        keys.append(String("tol"))
+        values.append(named_float(tol))
+        keys.append(String("max_iter"))
+        values.append(named_opt_int(max_iter))
+        if iterated_power:
+            keys.append(String("iterated_power"))
+            values.append(iterated_power.value().named())
+        keys.append(String("remove_zero_eig"))
+        values.append(named_bool(remove_zero_eig))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("copy_X"))
+        values.append(named_bool(copy_X))
+        keys.append(String("n_jobs"))
+        values.append(named_opt_int(n_jobs))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        self.member = Member(String("KernelPCA"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def eigenvalues_(self) raises -> List[Float32]:
+        """Eigenvalues of the centered kernel matrix, in decreasing order (shape [c], F32)."""
+        return self.member.attribute_f32(String("eigenvalues_"))
+
+    def eigenvectors_(self) raises -> List[Float32]:
+        """Eigenvectors of the centered kernel matrix (shape [n,c], F32)."""
+        return self.member.attribute_f32(String("eigenvectors_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen at `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct PolynomialCountSketch(Movable):
+    """Polynomial kernel approximation by Tensor Sketch"""
+
+    var member: Member
+
+    def __init__(out self, *, gamma: Float64 = 1.0, degree: Int = 2, coef0: Float64 = 0, n_components: Int = 100, random_state: Optional[Int] = None) raises:
+        """Polynomial kernel approximation by Tensor Sketch (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("gamma"))
+        values.append(named_float(gamma))
+        keys.append(String("degree"))
+        values.append(named_int(degree))
+        keys.append(String("coef0"))
+        values.append(named_float(coef0))
+        keys.append(String("n_components"))
+        values.append(named_int(n_components))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        self.member = Member(String("PolynomialCountSketch"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def indexHash_(self) raises -> List[Float64]:
+        """Hash indices of each degree, over the features and the constant column (shape [g,h], I32)."""
+        return self.member.attribute_as_f64(String("indexHash_"))
+
+    def bitHash_(self) raises -> List[Float64]:
+        """Hash signs of each degree, over the features and the constant column (shape [g,h], I32)."""
+        return self.member.attribute_as_f64(String("bitHash_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen at `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct AdditiveChi2Sampler(Movable):
+    """Approximate feature map for the additive chi2 kernel"""
+
+    var member: Member
+
+    def __init__(out self, *, sample_steps: Int = 2, sample_interval: Optional[Float64] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Approximate feature map for the additive chi2 kernel (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("sample_steps"))
+        values.append(named_int(sample_steps))
+        keys.append(String("sample_interval"))
+        values.append(named_opt_float(sample_interval))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("AdditiveChi2Sampler"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen at `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct SkewedChi2Sampler(Movable):
+    """Approximate feature map for the skewed chi-squared kernel"""
+
+    var member: Member
+
+    def __init__(out self, *, skewedness: Float64 = 1.0, n_components: Int = 100, random_state: Optional[Int] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Approximate feature map for the skewed chi-squared kernel (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("skewedness"))
+        values.append(named_float(skewedness))
+        keys.append(String("n_components"))
+        values.append(named_int(n_components))
+        keys.append(String("random_state"))
+        values.append(named_opt_int(random_state))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("SkewedChi2Sampler"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def random_weights_(self) raises -> List[Float32]:
+        """Random projection weights (shape [d,c], F32)."""
+        return self.member.attribute_f32(String("random_weights_"))
+
+    def random_offset_(self) raises -> List[Float32]:
+        """Random offsets (shape [c], F32)."""
+        return self.member.attribute_f32(String("random_offset_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen at `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct KNNImputer(Movable):
+    """Imputation of missing values from the nearest neighbors"""
+
+    var member: Member
+
+    def __init__(out self, *, missing_values: Optional[Value] = None, n_neighbors: Int = 5, weights: String = "uniform", metric: String = "nan_euclidean", copy: Bool = True, add_indicator: Bool = False, keep_empty_features: Bool = False, device: Optional[String] = None) raises:
+        """Imputation of missing values from the nearest neighbors (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: missing_values=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if missing_values:
+            keys.append(String("missing_values"))
+            values.append(missing_values.value().named())
+        keys.append(String("n_neighbors"))
+        values.append(named_int(n_neighbors))
+        keys.append(String("weights"))
+        values.append(named_text(weights))
+        keys.append(String("metric"))
+        values.append(named_text(metric))
+        keys.append(String("copy"))
+        values.append(named_bool(copy))
+        keys.append(String("add_indicator"))
+        values.append(named_bool(add_indicator))
+        keys.append(String("keep_empty_features"))
+        values.append(named_bool(keep_empty_features))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("KNNImputer"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen at `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct SVGP(Movable):
+    """Sparse variational Gaussian process regression with inducing points"""
+
+    var member: Member
+
+    def __init__(out self, n_inducing: Int = 32, *, inducing_points: Optional[List[Float64]] = None, inducing_points_cols: Int = 0, kernel_variance: Float64 = 1.0, lengthscale: Float64 = 1.0, noise_variance: Float64 = 1.0, jitter: Float64 = 1e-06, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Sparse variational Gaussian process regression with inducing points (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: inducing_points=None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("n_inducing"))
+        values.append(named_int(n_inducing))
+        if inducing_points:
+            keys.append(String("inducing_points"))
+            values.append(named_array(inducing_points.value(), inducing_points_cols))
+        keys.append(String("kernel_variance"))
+        values.append(named_float(kernel_variance))
+        keys.append(String("lengthscale"))
+        values.append(named_float(lengthscale))
+        keys.append(String("noise_variance"))
+        values.append(named_float(noise_variance))
+        keys.append(String("jitter"))
+        values.append(named_float(jitter))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("SVGP"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
+
+    def Z_(self) raises -> List[Float32]:
+        """The inducing points (shape [m,d], F32)."""
+        return self.member.attribute_f32(String("Z_"))
+
+    def q_mu_(self) raises -> List[Float32]:
+        """Mean of the variational distribution over the inducing values (shape [m], F32)."""
+        return self.member.attribute_f32(String("q_mu_"))
+
+    def q_sqrt_(self) raises -> List[Float32]:
+        """Cholesky factor of the variational covariance (shape [m,m], F32)."""
+        return self.member.attribute_f32(String("q_sqrt_"))
+
+    def elbo_(self) raises -> Float64:
+        """Evidence lower bound at the end of the fit (shape scalar, F64)."""
+        return self.member.attribute_float(String("elbo_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen at `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
