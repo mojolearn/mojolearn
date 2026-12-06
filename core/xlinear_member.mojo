@@ -735,8 +735,10 @@ def _ridge_cv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, 
     var int_cv = True
     if direct:
         # THE C PATH (lane fam2-a, 2026-12-06): an integer cv comes as word 3 > 0 (core/schema/xlinear.json packs
-        # it; the Python door always mints a spec, word 3 < 0, so it never reaches this arm). Its range first, in
-        # the words the spec arm below raises for the same integer cv.
+        # it). Its range first, in the words the spec arm below raises for the same integer cv. The Python callers
+        # never fail it: the member door mints a spec (word 3 < 0) and the public door
+        # (bindings/member_xlinear_boundary_door.mojo `xl_ridge_cv_public_fit`) passes word 3 > 0 only on its
+        # k-fold rule (unweighted, 2 <= cv, two rows a fold), which implies cv <= n_samples: two compares per fit.
         if not (2 <= folds and folds <= n):
             raise Error("mojolearn RidgeCV: cv must be in [2, n_samples]")
     else:
