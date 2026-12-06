@@ -183,7 +183,13 @@ static void fam2d_attributes(const char *est, int64_t state) {
              * `conformance_case` reads it after a fit on numeric labels */
             int codes_fit = strcmp(name, "classes_") == 0 &&
                             strstr(text, "it was fitted on class codes, so its labels are the adapter's own") != NULL;
-            CHECK(fam2d_pending(text) || codes_fit, "%s.%s refused: %s", est, name, text);
+            /* an attribute Python sets only for other settings (the schema's when_word, lane M-XCL pass 3:
+             * SpectralClustering's affinity_matrix_ / n_iter_assign_, SpectralEmbedding's affinity_matrix_ / gamma_
+             * for the case's 'nearest_neighbors'): Python's own AttributeError words */
+            char absent[160];
+            snprintf(absent, sizeof absent, "AttributeError: '%s' object has no attribute '%s'", est, name);
+            int not_set = strcmp(text, absent) == 0;
+            CHECK(fam2d_pending(text) || codes_fit || not_set, "%s.%s refused: %s", est, name, text);
             printf("capi_smoke: fam2d %s.%s not read: %s\n", est, name, text);
             continue;
         }

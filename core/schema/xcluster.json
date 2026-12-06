@@ -1275,6 +1275,7 @@
       "signature": ["xdim", "ydim", "rlen", "mst", "alpha", "*", "radius", "distf", "neighborhood", "training", "init", "initf", "map", "codes", "importance", "seed", "random_state", "numeric_mode", "device"],
       "words": 27,
       "fixed": {"0": 7.0, "26": -1.0},
+      "conformance_construct": {"xdim": 2, "ydim": 2},
       "params": [
         {"name": "xdim", "type": "number", "default": 10, "pack": {"word": 1}, "kind_texts": ["", "TypeError: {estimator}: xdim must be an integer", "TypeError: {estimator}: xdim must be an integer", "TypeError: {estimator}: xdim must be an integer", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "min": {"value": 1, "inclusive": true, "text": "ValueError: {estimator}: xdim must be at least 1"}, "stage": "fit_xy", "value": "int", "doc": "Width of the map grid."},
         {"name": "ydim", "type": "number", "default": 10, "pack": {"word": 2}, "kind_texts": ["", "TypeError: {estimator}: ydim must be an integer", "TypeError: {estimator}: ydim must be an integer", "TypeError: {estimator}: ydim must be an integer", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "min": {"value": 1, "inclusive": true, "text": "ValueError: {estimator}: ydim must be at least 1"}, "stage": "fit_xy", "value": "int", "doc": "Height of the map grid."},
@@ -1319,6 +1320,7 @@
       "signature": ["n_clusters", "*", "xdim", "ydim", "rlen", "mst", "alpha", "radius", "distf", "neighborhood", "training", "init", "initf", "codes", "importance", "K", "H", "resample_proportion", "linkage", "seed", "random_state", "numeric_mode", "device"],
       "words": 27,
       "fixed": {"0": 8.0, "14": 1.0, "26": -1.0},
+      "conformance_construct": {"n_clusters": 2, "xdim": 2, "ydim": 2},
       "params": [
         {"name": "xdim", "type": "number", "default": 10, "pack": {"word": 1}, "kind_texts": ["", "TypeError: {estimator}: xdim must be an integer", "TypeError: {estimator}: xdim must be an integer", "TypeError: {estimator}: xdim must be an integer", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "min": {"value": 1, "inclusive": true, "text": "ValueError: {estimator}: xdim must be at least 1"}, "stage": "fit_xy", "value": "int", "doc": "Width of the map grid."},
         {"name": "ydim", "type": "number", "default": 10, "pack": {"word": 2}, "kind_texts": ["", "TypeError: {estimator}: ydim must be an integer", "TypeError: {estimator}: ydim must be an integer", "TypeError: {estimator}: ydim must be an integer", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "min": {"value": 1, "inclusive": true, "text": "ValueError: {estimator}: ydim must be at least 1"}, "stage": "fit_xy", "value": "int", "doc": "Height of the map grid."},
