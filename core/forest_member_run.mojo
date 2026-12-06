@@ -331,6 +331,9 @@ comptime FM_KIND_EMBEDDING = 4
 comptime FM_BLOCK_RTE_NODE_COL = MEMBER_BLOCK_FAMILY + 17
 comptime FM_BLOCK_RTE_TREE_BASE = MEMBER_BLOCK_FAMILY + 18
 comptime FM_BLOCK_RTE_WIDTH = MEMBER_BLOCK_FAMILY + 19
+#: `fit_transform`'s embedding kept for the call's RESULT (audit of lane M-TREES): a FIT with fit_output TRANSFORM and
+#: no dst writes it into the slot (`_rte_fit`), float64 rows x n_output_features_, exported right after the call.
+comptime FM_BLOCK_RTE_EMBEDDING = MEMBER_BLOCK_FAMILY + 20
 comptime _HEAD = FM_HEAD
 comptime _BLOCKS = 6
 comptime _SLOTS_WORD = FM_WORD_SLOTS
@@ -398,6 +401,10 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
     var node_col: List[Int32]
     var tree_base: List[Int32]
     var rte_width: List[Float64]
+    #: FM_BLOCK_RTE_EMBEDDING: the last fit_transform's embedding when its caller gave no dst (a RESULT), float64
+    #: rte_rows x width; empty otherwise (audit of lane M-TREES)
+    var rte_embedding: List[Float64]
+    var rte_rows: Int
     #: the image the snapshot lives in, and the predict route words
     var key: EntryRef
     var route: Int
@@ -481,6 +488,8 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
         self.node_col = List[Int32]()
         self.tree_base = List[Int32]()
         self.rte_width = List[Float64]()
+        self.rte_embedding = List[Float64]()
+        self.rte_rows = 0
         self.key = entry_ref_unresolved()
         self.route = FOREST_ROUTE_SEQUENTIAL
         self.labels = False
@@ -503,8 +512,9 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
 
 # The store's SharedSlot version is 5 (names ...MemberStoreV5 in the three member files; wave 5 lane L3c: the slot
 # gained `snapshot_bytes` (V4); wave 7b TREE-D D4: `lent` / `lent_addrs` / `lent_counts` (V5); D5: `lru_kept` /
-# `lru_pins` / `lru_transient` (V6); lane M-TREES, pass 3: `fit_loop_ms` / `engine_word` (V7: the SharedSlot's
-# version argument, so a binary of the older slot layout never shares this store)).
+# `lru_pins` / `lru_transient` (V6); lane M-TREES, pass 3: `fit_loop_ms` / `engine_word` and the embedding's `rte`,
+# `node_col`, `tree_base`, `rte_width`, with its audit's `rte_embedding` / `rte_rows` (V7: the SharedSlot's version
+# argument, so a binary of the older slot layout never shares this store; one bump for the whole unreleased change)).
 struct ForestMemberStore(Defaultable, Movable):
     var synchronization: List[Int64]
     var chunks: List[List[ForestMemberSlot]]
@@ -571,6 +581,8 @@ def _mint[name: StaticString](words: _F64P, count: Int) raises -> Int:
         slot[].node_col = List[Int32]()
         slot[].tree_base = List[Int32]()
         slot[].rte_width = List[Float64]()
+        slot[].rte_embedding = List[Float64]()
+        slot[].rte_rows = 0
         slot[].et = words[1] != 0.0
         slot[].criterion = Int(words[2])
         slot[].form = Int(words[3])
@@ -646,6 +658,8 @@ def _lookup[name: StaticString](handle: Int, release: Bool) raises -> Int:
             slot[].node_col = List[Int32]()
             slot[].tree_base = List[Int32]()
             slot[].rte_width = List[Float64]()
+            slot[].rte_embedding = List[Float64]()
+            slot[].rte_rows = 0
             store[].free.append(index)
         return address
     finally:
@@ -1891,6 +1905,12 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         call[].dst = MemberMatrix(Int(slot[].tree_base.unsafe_ptr()), 1, slot[].trees, MEMBER_I32)
     elif slot[].rte and block == FM_BLOCK_RTE_WIDTH:
         call[].dst = MemberMatrix(Int(slot[].rte_width.unsafe_ptr()), 1, 1, MEMBER_F64)
+    elif slot[].rte and block == FM_BLOCK_RTE_EMBEDDING:
+        if slot[].rte_rows == 0:
+            raise Error("member ABI: a RandomTreesEmbedding state keeps no embedding (a fit_transform without dst "
+                        + "keeps it until the next fit)")
+        var width = Int(slot[].rte_width[0]) if len(slot[].rte_width) > 0 else 0
+        call[].dst = MemberMatrix(Int(slot[].rte_embedding.unsafe_ptr()), slot[].rte_rows, width, MEMBER_F64)
     elif block == FM_BLOCK_SNAPSHOT:
         _ensure_prepared(slot)
         call[].dst = MemberMatrix(Int(UnsafePointer(to=slot[].snapshot)), 1, 1, MEMBER_I64)
@@ -2151,6 +2171,8 @@ def _rte_fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], e
     var cols = call[].x.cols
     _release_snapshot(slot)
     slot[].fitted = False
+    slot[].rte_embedding = List[Float64]()  # a previous fit_transform's kept RESULT block
+    slot[].rte_rows = 0
     var config = ForestConfig(slot[].et, slot[].ints.copy(), slot[].floats.copy(), slot[].bad.copy())
     config.criterion = slot[].criterion
     config.rows_fraction = slot[].rows_fraction
@@ -2170,7 +2192,23 @@ def _rte_fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], e
     _unprepared(slot, key)
     slot[].fitted = True
     if call[].fit_output == MEMBER_OP_TRANSFORM:
-        _rte_transform(slot, call, estimator)
+        if call[].dst.given():
+            _rte_transform(slot, call, estimator)
+        else:
+            # `fit_transform` as a RESULT (audit of lane M-TREES): the width is the fit's leaf count, known only now,
+            # so a caller that could not size dst gets the embedding kept in the slot as FM_BLOCK_RTE_EMBEDDING
+            # (float64 rows x n_output_features_), which the core copies into the call's RESULT right after the
+            # call (core/member_host_door.mojo out_blocks; SHARED NEED: the fit side of that copy). The same
+            # `_rte_transform` body writes it; once per such fit, held until the state's next fit or its release.
+            var width = Int(slot[].rte_width[0]) if len(slot[].rte_width) > 0 else 0
+            slot[].rte_embedding = List[Float64](length=max(rows * width, 1), fill=0.0)
+            slot[].rte_rows = rows
+            var held = call[].dst
+            call[].dst = MemberMatrix(Int(slot[].rte_embedding.unsafe_ptr()), rows, width, MEMBER_F64)
+            try:
+                _rte_transform(slot, call, estimator)
+            finally:
+                call[].dst = held
 
 
 def _rte_transform(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises:
