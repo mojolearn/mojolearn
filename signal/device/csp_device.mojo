@@ -1,0 +1,521 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""CSP and SPoC on the device (lane new-csp, 2026-12-06): `CspDevice`, signal/csp.mojo's `CspColumn` over one
+device float32 arena. ONE UPLOAD of X (and of the class codes), every operation a launch of one thread per unit
+calling the bodies of signal/csp.mojo (the host column, signal/host/csp_host.mojo, runs the same units), the dense
+solvers the existing device ones: cholesky/checks/potrf.mojo:1974 `potrf_lower` (after `add_jitter` with no ridge,
+as the host twin's `chol_host_factor_lower`), cholesky/checks/trsm.mojo:770 `trsm_lower` / :882 `trsm_upper`, and
+x_decomp/eigh_ops.mojo:207 `eigh_op_dense` (the round-robin Jacobi, batched: one block a problem).
+
+WHAT COMES DOWN DURING A FIT (each a decision on the model's structure, a few words, never rows): the class sizes
+(K words: the sample counts and the empty-class refusal), the total covariance's C eigenvalues (rank None), the r
+eigenvalues or mutual informations (the component order), SPoC's target mean and std (the constant-target
+refusal), the solvers' status words; at the end the fitted words. Everything else stays on the device.
+
+`csp_pham_kernel` is ONE BLOCK: the joint diagonalization is serial by nature over its pairs and sweeps (each
+rotation reads the last one's matrices); the block's threads share each rotation's 2 K r + r words, and a block
+barrier orders the steps (a grid-wide order would be a launch per pair). Every other launch is one thread per
+unit. No module state beyond the signal family's process context."""
+from max.gpu import block_dim, block_idx, thread_idx
+from max.gpu.sync import barrier
+from max.gpu.host import DeviceBuffer, DeviceContext
+from core.hostptr import f32_ptr
+from core.transfer import transfer_upload_ptr
+from core.step_gate import step_gate_open_word
+from core.identity_trace import IdentityTrace
+from cholesky.checks.potrf import (
+    potrf_lower, add_jitter, chol_workspace_floats, chol_nb_for, chol_default_nb_hint, CHOL_NB_PINNED,
+    CHOL_PANEL_TPB, CHOL_ELEM_TPB,
+)
+from cholesky.checks.trsm import trsm_lower, trsm_upper
+from x_decomp.eigh_ops import eigh_op_dense
+from x_prep.common import FP
+from x_prep.prims import div, sqrtf
+from signal.csp import (
+    CspColumn, CspRequest, CspFitted, CspTransform, CspCodes, csp_fit_on, csp_transform_on,
+    csp_gram_cell, csp_fourth_cell, csp_shrink_info, csp_cv_best, csp_pham_pair, csp_pham_col, csp_pham_row,
+    csp_pham_v, csp_pham_decr, csp_mutual_info, csp_power_cell, csp_project_cell, csp_col_mean_std, csp_feature,
+    csp_range_cell, csp_fold_cell, csp_matmul_cell, csp_combine_cell, csp_copy_cell, csp_scale_cell,
+    csp_shrink_apply_cell, csp_cv_train_cell, csp_trace_norm_matrix, csp_col_dot_cell, csp_gather_cell,
+    CSP_PHAM_EPS, CSP_PHAM_SWEEPS,
+)
+
+comptime _TPB = 256
+#: the joint diagonalization's one block
+comptime CSP_PHAM_TPB = 256
+
+
+@always_inline
+def _tid() -> Int:
+    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+
+
+@always_inline
+def _grid(total: Int) -> Int:
+    return max((total + _TPB - 1) // _TPB, 1)
+
+
+# ---------------------------------------------------------------- the kernels (one unit a thread; the bodies)
+
+
+def csp_gram_kernel(x: FP, f: FP, n: Int32, c: Int32, t: Int32, dst: Int32):
+    var u = _tid()
+    var cc = Int(c) * Int(c)
+    if u < Int(n) * cc:
+        var e = u // cc
+        var ij = u - e * cc
+        var i = ij // Int(c)
+        f[Int(dst) + u] = csp_gram_cell(x, e, i, ij - i * Int(c), Int(c), Int(t))
+
+
+def csp_fourth_kernel(x: FP, f: FP, n: Int32, c: Int32, t: Int32, dst: Int32):
+    var u = _tid()
+    if u < Int(n) * Int(t):
+        var e = u // Int(t)
+        f[Int(dst) + u] = csp_fourth_cell(x, e, u - e * Int(t), Int(c), Int(t))
+
+
+def csp_range_kernel(x: FP, f: FP, codes: CspCodes, cells: Int32, folds: Int32, c: Int32, t: Int32,
+                     by_class: Int32, counts: Int32, dst: Int32):
+    var w = _tid()
+    if w < Int(cells):
+        f[Int(dst) + w] = csp_range_cell(x, f, codes, w, Int(folds), Int(c), Int(t), by_class != 0, Int(counts))
+
+
+def csp_fold_kernel(f: FP, codes: CspCodes, cells: Int32, src: Int32, per: Int32, count: Int32, by_code: Int32,
+                    weights: Int32, div_at: Int32, div_mul: Float32, dst: Int32):
+    var w = _tid()
+    if w < Int(cells):
+        f[Int(dst) + w] = csp_fold_cell(f, codes, w, Int(src), Int(per), Int(count), by_code != 0, Int(weights),
+                                        Int(div_at), div_mul)
+
+
+def csp_matmul_kernel(f: FP, cells: Int32, m: Int32, n: Int32, k: Int32, a: Int32, a_bs: Int32, a_rs: Int32,
+                      a_cs: Int32, b: Int32, b_bs: Int32, b_rs: Int32, b_cs: Int32, dst: Int32, d_bs: Int32):
+    var w = _tid()
+    if w < Int(cells):
+        csp_matmul_cell(f, w, Int(m), Int(n), Int(k), Int(a), Int(a_bs), Int(a_rs), Int(a_cs), Int(b), Int(b_bs),
+                        Int(b_rs), Int(b_cs), Int(dst), Int(d_bs))
+
+
+def csp_combine_kernel(f: FP, words: Int32, a: Int32, alpha: Float32, b: Int32, beta: Float32, dst: Int32):
+    var w = _tid()
+    if w < Int(words):
+        f[Int(dst) + w] = csp_combine_cell(f, w, Int(a), alpha, Int(b), beta)
+
+
+def csp_copy_kernel(f: FP, stage: FP, cells: Int32, rows: Int32, cols: Int32, src: Int32, s_bs: Int32, s_rs: Int32,
+                    s_cs: Int32):
+    """Into a stage buffer (a transposed copy may overlap its source); `csp_stage_kernel` writes it back."""
+    var w = _tid()
+    if w < Int(cells):
+        stage[w] = csp_copy_cell(f, w, Int(rows), Int(cols), Int(src), Int(s_bs), Int(s_rs), Int(s_cs))
+
+
+def csp_stage_kernel(f: FP, stage: FP, cells: Int32, dst: Int32):
+    var w = _tid()
+    if w < Int(cells):
+        f[Int(dst) + w] = stage[w]
+
+
+def csp_gather_kernel(f: FP, cells: Int32, cols: Int32, src: Int32, perm: Int32, dst: Int32):
+    var w = _tid()
+    if w < Int(cells):
+        f[Int(dst) + w] = csp_gather_cell(f, w, Int(cols), Int(src), Int(perm))
+
+
+def csp_scale_kernel(f: FP, cells: Int32, per: Int32, src: Int32, div_at: Int32, period: Int32, div_mul: Float32,
+                     dst: Int32):
+    var w = _tid()
+    if w < Int(cells):
+        f[Int(dst) + w] = csp_scale_cell(f, w, Int(per), Int(src), Int(div_at), Int(period), div_mul)
+
+
+def csp_cv_train_kernel(f: FP, cells: Int32, folds: Int32, per: Int32, total: Int32, held: Int32, dst: Int32):
+    var w = _tid()
+    if w < Int(cells):
+        f[Int(dst) + w] = csp_cv_train_cell(f, w, Int(folds), Int(per), Int(total), Int(held))
+
+
+def csp_trace_norm_kernel(f: FP, count: Int32, d: Int32, m: Int32):
+    var u = _tid()
+    if u < Int(count):
+        csp_trace_norm_matrix(f, Int(m) + u * Int(d) * Int(d), Int(d))
+
+
+def csp_shrink_info_kernel(f: FP, count: Int32, d: Int32, rank: Int32, reg: Int32, m: Int32, lam: Int32, beta: Int32,
+                           nsamp: Int32, info: Int32):
+    var u = _tid()
+    if u < Int(count):
+        var dd = Int(d) * Int(d)
+        csp_shrink_info(f, Int(m) + u * dd, Int(d), Int(rank), Int(reg), f[Int(lam) + u], f[Int(beta) + u],
+                        f[Int(nsamp) + u], Int(info) + 4 * u)
+
+
+def csp_shrink_apply_kernel(f: FP, cells: Int32, d: Int32, m: Int32, proj: Int32, info: Int32, projected: Int32):
+    var w = _tid()
+    if w < Int(cells):
+        csp_shrink_apply_cell(f, w, Int(d), Int(m), Int(proj), Int(info), projected != 0)
+
+
+def csp_cv_kernel(f: FP, units: Int32, folds: Int32, d: Int32, e: Int32, dt: Int32, grid: Int32, lam: Int32):
+    var u = _tid()
+    if u < Int(units):
+        f[Int(lam) + u] = csp_cv_best(f, Int(e), Int(dt), Int(d), Int(folds), Int(grid), u)
+
+
+def csp_col_dot_kernel(f: FP, cells: Int32, rows: Int32, cols: Int32, a: Int32, a_bs: Int32, b: Int32, b_bs: Int32,
+                       dst: Int32):
+    var w = _tid()
+    if w < Int(cells):
+        f[Int(dst) + w] = csp_col_dot_cell(f, w, Int(rows), Int(cols), Int(a), Int(a_bs), Int(b), Int(b_bs))
+
+
+def csp_col_rscale_kernel(f: FP, cells: Int32, cols: Int32, src: Int32, sq: Int32, dst: Int32):
+    var w = _tid()
+    if w < Int(cells):
+        f[Int(dst) + w] = div(f[Int(src) + w], sqrtf(f[Int(sq) + w % Int(cols)]))
+
+
+def csp_mi_kernel(f: FP, kk: Int32, r: Int32, tmp: Int32, probs: Int32, dst: Int32):
+    var j = _tid()
+    if j < Int(r):
+        f[Int(dst) + j] = csp_mutual_info(f, Int(tmp), Int(probs), Int(kk), Int(r), j)
+
+
+def csp_pham_kernel(f: FP, kk: Int32, n_in: Int32, covs: Int32, v: Int32, coef: Int32, eps: Float32):
+    """MNE `_ajd_pham` in ONE block (module note): thread 0 forms each pair's coefficients and the sweep's
+    decrease; the block's threads update the pair's columns, then its rows and the diagonalizer's rows; a barrier
+    between the steps. Every word is the host column's: the same bodies in the same order per word."""
+    var tid = Int(thread_idx.x)
+    var nt = Int(block_dim.x)
+    var n = Int(n_in)
+    var k2 = Int(kk)
+    var cv = Int(covs)
+    var vv = Int(v)
+    var co = Int(coef)
+    for _sweep in range(CSP_PHAM_SWEEPS):  # serial by nature: the sweeps
+        if tid == 0:
+            f[co + 3] = Float32(0)
+        barrier()
+        for ii in range(1, n):  # serial by nature: the pairs, MNE's order
+            for jj in range(ii):
+                if tid == 0:
+                    csp_pham_pair(f, cv, k2, n, ii, jj, co)
+                    f[co + 3] = csp_pham_decr(f[co + 3], f[co + 2])
+                barrier()
+                for u in range(tid, k2 * n, nt):  # the column step's words
+                    csp_pham_col(f, cv, n, ii, jj, co, u)
+                barrier()
+                for u in range(tid, k2 * n, nt):  # the row step's words
+                    csp_pham_row(f, cv, n, ii, jj, co, u)
+                for s in range(tid, n, nt):  # the diagonalizer's words (disjoint from the matrices)
+                    csp_pham_v(f, vv, n, ii, jj, co, s)
+                barrier()
+        var stop = f[co + 3] < eps
+        barrier()
+        if stop:
+            break
+
+
+def csp_power_kernel(x: FP, f: FP, cells: Int32, c: Int32, t: Int32, k: Int32, filt: Int32, dst: Int32):
+    var w = _tid()
+    if w < Int(cells):
+        var e = w // Int(k)
+        f[Int(dst) + w] = csp_power_cell(x, Int(filt), f, e, w - e * Int(k), Int(c), Int(t))
+
+
+def csp_project_kernel(x: FP, f: FP, cells: Int32, c: Int32, t: Int32, k: Int32, filt: Int32, dst: Int32):
+    var w = _tid()
+    if w < Int(cells):
+        var kt = Int(k) * Int(t)
+        var e = w // kt
+        var js = w - e * kt
+        var j = js // Int(t)
+        f[Int(dst) + w] = csp_project_cell(x, Int(filt), f, e, j, js - j * Int(t), Int(c), Int(t))
+
+
+def csp_col_stats_kernel(f: FP, rows: Int32, cols: Int32, src: Int32, mean_at: Int32, std_at: Int32):
+    var j = _tid()
+    if j < Int(cols):
+        csp_col_mean_std(f, Int(src), Int(rows), Int(cols), j, Int(mean_at), Int(std_at))
+
+
+def csp_features_kernel(f: FP, cells: Int32, cols: Int32, src: Int32, log: Int32, mean_at: Int32, std_at: Int32,
+                        dst: Int32):
+    var w = _tid()
+    if w < Int(cells):
+        var j = w % Int(cols)
+        f[Int(dst) + w] = csp_feature(f[Int(src) + w], log != 0, f[Int(mean_at) + j], f[Int(std_at) + j])
+
+
+# ---------------------------------------------------------------- the column
+
+
+struct CspDevice(CspColumn):
+    """One device run on `ctx`: the arena, X uploaded once (x_words float32 words), the class codes (n_codes int32
+    words; 0: none, a one-word stand-in no operation reads)."""
+    var ctx: DeviceContext
+    var df: DeviceBuffer[DType.float32]
+    var dx: DeviceBuffer[DType.float32]
+    var dc: DeviceBuffer[DType.int32]
+    var x: Int
+    var x_words: Int
+    var codes: Int
+    var n_codes: Int
+
+    def __init__(out self, ctx: DeviceContext, x: Int, x_words: Int, codes: Int, n_codes: Int) raises:
+        self.ctx = ctx
+        self.df = ctx.enqueue_create_buffer[DType.float32](1)
+        self.dx = ctx.enqueue_create_buffer[DType.float32](1)
+        self.dc = ctx.enqueue_create_buffer[DType.int32](1)
+        self.x = x
+        self.x_words = x_words
+        self.codes = codes
+        self.n_codes = n_codes
+
+    @always_inline
+    def _f(self) -> FP:
+        return self.df.unsafe_ptr()
+
+    @always_inline
+    def _xp(self) -> FP:
+        return self.dx.unsafe_ptr()
+
+    @always_inline
+    def _cp(self) -> CspCodes:
+        return self.dc.unsafe_ptr()
+
+    def begin(mut self, words: Int) raises:
+        self.df = self.ctx.enqueue_create_buffer[DType.float32](max(words, 1))
+        self.ctx.enqueue_memset(self.df, Float32(0))
+        if self.x != 0 and self.x_words > 0:
+            self.dx = transfer_upload_ptr[DType.float32](self.ctx, f32_ptr(self.x), self.x_words, self.x_words)
+        if self.codes != 0 and self.n_codes > 0:
+            self.dc = self.ctx.enqueue_create_buffer[DType.int32](self.n_codes)
+            self.ctx.enqueue_copy(dst_buf=self.dc,
+                                  src_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=self.codes))
+            self.ctx.synchronize()
+
+    def put(mut self, dst: Int, values: List[Float32]) raises:
+        if len(values) > 0:
+            var part = self.df.create_sub_buffer[DType.float32](dst, len(values))
+            self.ctx.enqueue_copy(dst_buf=part, src_ptr=values.unsafe_ptr())
+            self.ctx.synchronize()
+            _ = part^
+
+    def load(mut self, dst: Int, addr: Int, count: Int) raises:
+        if count > 0:
+            var part = self.df.create_sub_buffer[DType.float32](dst, count)
+            self.ctx.enqueue_copy(dst_buf=part, src_ptr=f32_ptr(addr))
+            self.ctx.synchronize()
+            _ = part^
+
+    def fetch(mut self, src: Int, count: Int) raises -> List[Float32]:
+        var out = List[Float32](length=max(count, 0), fill=Float32(0))
+        if count > 0:
+            var part = self.df.create_sub_buffer[DType.float32](src, count)
+            self.ctx.enqueue_copy(dst_ptr=out.unsafe_ptr(), src_buf=part)
+            self.ctx.synchronize()
+            _ = part^
+        return out^
+
+    def gram(mut self, n: Int, c: Int, t: Int, dst: Int) raises:
+        self.ctx.enqueue_function[csp_gram_kernel](self._xp(), self._f(), Int32(n), Int32(c), Int32(t), Int32(dst),
+                                                   grid_dim=_grid(n * c * c), block_dim=_TPB)
+
+    def fourth(mut self, n: Int, c: Int, t: Int, dst: Int) raises:
+        self.ctx.enqueue_function[csp_fourth_kernel](self._xp(), self._f(), Int32(n), Int32(c), Int32(t), Int32(dst),
+                                                     grid_dim=_grid(n * t), block_dim=_TPB)
+
+    def range_gram(mut self, units: Int, folds: Int, c: Int, t: Int, by_class: Bool, kk: Int, counts: Int,
+                   dst: Int) raises:
+        var cells = units * folds * c * c
+        self.ctx.enqueue_function[csp_range_kernel](self._xp(), self._f(), self._cp(), Int32(cells), Int32(folds),
+                                                    Int32(c), Int32(t), Int32(1 if by_class else 0), Int32(counts),
+                                                    Int32(dst), grid_dim=_grid(cells), block_dim=_TPB)
+        _ = kk
+
+    def fold(mut self, src: Int, per: Int, count: Int, groups: Int, by_code: Bool, weights: Int, div_at: Int,
+             div_mul: Float32, dst: Int) raises:
+        var cells = groups * per
+        self.ctx.enqueue_function[csp_fold_kernel](self._f(), self._cp(), Int32(cells), Int32(src), Int32(per),
+                                                   Int32(count), Int32(1 if by_code else 0), Int32(weights),
+                                                   Int32(div_at), div_mul, Int32(dst), grid_dim=_grid(cells),
+                                                   block_dim=_TPB)
+
+    def matmul(mut self, batch: Int, m: Int, n: Int, k: Int, a: Int, a_bs: Int, a_rs: Int, a_cs: Int, b: Int,
+               b_bs: Int, b_rs: Int, b_cs: Int, dst: Int, d_bs: Int) raises:
+        var cells = batch * m * n
+        self.ctx.enqueue_function[csp_matmul_kernel](self._f(), Int32(cells), Int32(m), Int32(n), Int32(k), Int32(a),
+                                                     Int32(a_bs), Int32(a_rs), Int32(a_cs), Int32(b), Int32(b_bs),
+                                                     Int32(b_rs), Int32(b_cs), Int32(dst), Int32(d_bs),
+                                                     grid_dim=_grid(cells), block_dim=_TPB)
+
+    def combine(mut self, words: Int, a: Int, alpha: Float32, b: Int, beta: Float32, dst: Int) raises:
+        self.ctx.enqueue_function[csp_combine_kernel](self._f(), Int32(words), Int32(a), alpha, Int32(b), beta,
+                                                      Int32(dst), grid_dim=_grid(words), block_dim=_TPB)
+
+    def copy2d(mut self, batch: Int, rows: Int, cols: Int, src: Int, s_bs: Int, s_rs: Int, s_cs: Int, dst: Int
+               ) raises:
+        var cells = batch * rows * cols
+        var stage = self.ctx.enqueue_create_buffer[DType.float32](max(cells, 1))
+        self.ctx.enqueue_function[csp_copy_kernel](self._f(), stage.unsafe_ptr(), Int32(cells), Int32(rows),
+                                                   Int32(cols), Int32(src), Int32(s_bs), Int32(s_rs), Int32(s_cs),
+                                                   grid_dim=_grid(cells), block_dim=_TPB)
+        self.ctx.enqueue_function[csp_stage_kernel](self._f(), stage.unsafe_ptr(), Int32(cells), Int32(dst),
+                                                    grid_dim=_grid(cells), block_dim=_TPB)
+        self.ctx.synchronize()
+        _ = stage^
+
+    def gather_rows(mut self, rows: Int, cols: Int, src: Int, perm: Int, dst: Int) raises:
+        var cells = rows * cols
+        self.ctx.enqueue_function[csp_gather_kernel](self._f(), Int32(cells), Int32(cols), Int32(src), Int32(perm),
+                                                     Int32(dst), grid_dim=_grid(cells), block_dim=_TPB)
+
+    def scale_rows(mut self, count: Int, per: Int, src: Int, div_at: Int, period: Int, div_mul: Float32, dst: Int
+                   ) raises:
+        var cells = count * per
+        self.ctx.enqueue_function[csp_scale_kernel](self._f(), Int32(cells), Int32(per), Int32(src), Int32(div_at),
+                                                    Int32(period), div_mul, Int32(dst), grid_dim=_grid(cells),
+                                                    block_dim=_TPB)
+
+    def cv_train(mut self, units: Int, folds: Int, per: Int, total: Int, held: Int, dst: Int) raises:
+        var cells = units * folds * per
+        self.ctx.enqueue_function[csp_cv_train_kernel](self._f(), Int32(cells), Int32(folds), Int32(per),
+                                                       Int32(total), Int32(held), Int32(dst), grid_dim=_grid(cells),
+                                                       block_dim=_TPB)
+
+    def trace_norm(mut self, count: Int, d: Int, m: Int) raises:
+        self.ctx.enqueue_function[csp_trace_norm_kernel](self._f(), Int32(count), Int32(d), Int32(m),
+                                                         grid_dim=_grid(count), block_dim=_TPB)
+
+    def shrink(mut self, count: Int, d: Int, rank: Int, reg: Int, m: Int, lam: Int, beta: Int, nsamp: Int,
+               proj: Int, info: Int) raises:
+        self.ctx.enqueue_function[csp_shrink_info_kernel](self._f(), Int32(count), Int32(d), Int32(rank), Int32(reg),
+                                                          Int32(m), Int32(lam), Int32(beta), Int32(nsamp),
+                                                          Int32(info), grid_dim=_grid(count), block_dim=_TPB)
+        var cells = count * d * d
+        self.ctx.enqueue_function[csp_shrink_apply_kernel](self._f(), Int32(cells), Int32(d), Int32(m), Int32(proj),
+                                                           Int32(info), Int32(1 if proj >= 0 else 0),
+                                                           grid_dim=_grid(cells), block_dim=_TPB)
+
+    def cv_scores(mut self, units: Int, folds: Int, d: Int, e: Int, dt: Int, grid: Int, lam: Int) raises:
+        self.ctx.enqueue_function[csp_cv_kernel](self._f(), Int32(units), Int32(folds), Int32(d), Int32(e), Int32(dt),
+                                                 Int32(grid), Int32(lam), grid_dim=_grid(units), block_dim=_TPB)
+
+    def col_dot(mut self, batch: Int, rows: Int, cols: Int, a: Int, a_bs: Int, b: Int, b_bs: Int, dst: Int) raises:
+        var cells = batch * cols
+        self.ctx.enqueue_function[csp_col_dot_kernel](self._f(), Int32(cells), Int32(rows), Int32(cols), Int32(a),
+                                                      Int32(a_bs), Int32(b), Int32(b_bs), Int32(dst),
+                                                      grid_dim=_grid(cells), block_dim=_TPB)
+
+    def col_rscale(mut self, rows: Int, cols: Int, src: Int, sq: Int, dst: Int) raises:
+        var cells = rows * cols
+        self.ctx.enqueue_function[csp_col_rscale_kernel](self._f(), Int32(cells), Int32(cols), Int32(src), Int32(sq),
+                                                         Int32(dst), grid_dim=_grid(cells), block_dim=_TPB)
+
+    def mutual_info(mut self, kk: Int, r: Int, tmp: Int, probs: Int, dst: Int) raises:
+        self.ctx.enqueue_function[csp_mi_kernel](self._f(), Int32(kk), Int32(r), Int32(tmp), Int32(probs), Int32(dst),
+                                                 grid_dim=_grid(r), block_dim=_TPB)
+
+    def pham(mut self, kk: Int, n: Int, covs: Int, v: Int, coef: Int) raises:
+        var eps = Float32(Float64(n * (n - 1)) * CSP_PHAM_EPS)
+        self.ctx.enqueue_function[csp_pham_kernel](self._f(), Int32(kk), Int32(n), Int32(covs), Int32(v),
+                                                   Int32(coef), eps, grid_dim=1, block_dim=CSP_PHAM_TPB)
+
+    def eigh(mut self, batch: Int, n: Int, a: Int, w: Int, v: Int) raises -> Int:
+        # the op consumes its input: a copy; its outputs are arena views
+        var words = batch * n * n
+        var da = self.ctx.enqueue_create_buffer[DType.float32](words)
+        var src = self.df.create_sub_buffer[DType.float32](a, words)
+        self.ctx.enqueue_copy(dst_buf=da, src_buf=src)
+        var dw_ = self.df.create_sub_buffer[DType.float32](w, batch * n)
+        var dv_ = self.df.create_sub_buffer[DType.float32](v, words)
+        var status = self.ctx.enqueue_create_buffer[DType.int32](1)
+        var gate = step_gate_open_word(self.ctx)
+        eigh_op_dense(self.ctx, gate, da, dw_, dv_, status, batch, n)
+        var bad = List[Int32](length=1, fill=Int32(0))
+        self.ctx.enqueue_copy(dst_ptr=bad.unsafe_ptr(), src_buf=status)
+        self.ctx.synchronize()
+        _ = da^
+        _ = src^
+        _ = dw_^
+        _ = dv_^
+        _ = status^
+        _ = gate^
+        return Int(bad[0])
+
+    def chol(mut self, n: Int, a: Int, l: Int) raises -> Int:
+        # the factor in place over a copy (potrf_lower's contract), then into the arena at l
+        var words = n * n
+        var da = self.ctx.enqueue_create_buffer[DType.float32](words)
+        var src = self.df.create_sub_buffer[DType.float32](a, words)
+        self.ctx.enqueue_copy(dst_buf=da, src_buf=src)
+        var nb = chol_nb_for(n, CHOL_NB_PINNED)
+        var ws = self.ctx.enqueue_create_buffer[DType.float32](chol_workspace_floats(n, nb))
+        var trace = IdentityTrace()
+        add_jitter(self.ctx, da, n, Float32(0.0), CHOL_ELEM_TPB)
+        var run = potrf_lower(self.ctx, da, ws, n, trace, chol_default_nb_hint(), CHOL_PANEL_TPB, CHOL_ELEM_TPB)
+        var dst = self.df.create_sub_buffer[DType.float32](l, words)
+        self.ctx.enqueue_copy(dst_buf=dst, src_buf=da)
+        self.ctx.synchronize()
+        _ = da^
+        _ = src^
+        _ = ws^
+        _ = dst^
+        return run.info
+
+    def trsm(mut self, n: Int, nrhs: Int, l: Int, b: Int, upper: Bool) raises:
+        var lb = self.df.create_sub_buffer[DType.float32](l, n * n)
+        var bb = self.df.create_sub_buffer[DType.float32](b, n * nrhs)
+        var trace = IdentityTrace()
+        if upper:
+            trsm_upper(self.ctx, lb, bb, n, nrhs, trace, "csp.trsm.upper")
+        else:
+            trsm_lower(self.ctx, lb, bb, n, nrhs, trace, "csp.trsm.lower")
+        self.ctx.synchronize()
+        _ = lb^
+        _ = bb^
+
+    def power(mut self, n: Int, c: Int, t: Int, k: Int, filt: Int, dst: Int) raises:
+        var cells = n * k
+        self.ctx.enqueue_function[csp_power_kernel](self._xp(), self._f(), Int32(cells), Int32(c), Int32(t), Int32(k),
+                                                    Int32(filt), Int32(dst), grid_dim=_grid(cells), block_dim=_TPB)
+
+    def project(mut self, n: Int, c: Int, t: Int, k: Int, filt: Int, dst: Int) raises:
+        var cells = n * k * t
+        self.ctx.enqueue_function[csp_project_kernel](self._xp(), self._f(), Int32(cells), Int32(c), Int32(t),
+                                                      Int32(k), Int32(filt), Int32(dst), grid_dim=_grid(cells),
+                                                      block_dim=_TPB)
+
+    def col_stats(mut self, rows: Int, cols: Int, src: Int, mean_at: Int, std_at: Int) raises:
+        self.ctx.enqueue_function[csp_col_stats_kernel](self._f(), Int32(rows), Int32(cols), Int32(src),
+                                                        Int32(mean_at), Int32(std_at), grid_dim=_grid(cols),
+                                                        block_dim=_TPB)
+
+    def features(mut self, rows: Int, cols: Int, src: Int, log: Bool, mean_at: Int, std_at: Int, dst: Int) raises:
+        var cells = rows * cols
+        self.ctx.enqueue_function[csp_features_kernel](self._f(), Int32(cells), Int32(cols), Int32(src),
+                                                       Int32(1 if log else 0), Int32(mean_at), Int32(std_at),
+                                                       Int32(dst), grid_dim=_grid(cells), block_dim=_TPB)
+
+    def finish(mut self, src: Int, count: Int, dst_addr: Int) raises:
+        if count > 0:
+            var part = self.df.create_sub_buffer[DType.float32](src, count)
+            self.ctx.enqueue_copy(dst_ptr=f32_ptr(dst_addr), src_buf=part)
+            self.ctx.synchronize()
+            _ = part^
+
+
+def csp_fit_device(ctx: DeviceContext, req: CspRequest) raises -> CspFitted:
+    """The fit on the device (signal/csp.mojo `csp_fit_on`)."""
+    var col = CspDevice(ctx, req.x, req.n * req.c * req.t, req.codes, req.n if req.codes != 0 else 0)
+    return csp_fit_on(col, req)
+
+
+def csp_transform_device(ctx: DeviceContext, req: CspTransform, x: Int, filters: List[Float32], mean: List[Float32],
+                         std: List[Float32]) raises:
+    """transform on the device (signal/csp.mojo `csp_transform_on`)."""
+    var col = CspDevice(ctx, x, req.n * req.c * req.t, 0, 0)
+    csp_transform_on(col, req, filters, mean, std)
