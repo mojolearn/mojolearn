@@ -622,8 +622,6 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
             + "result must not be NULL")
     if state == 0:
         return _arguments("mojolearn_member_call_named: state is 0 (make one with mojolearn_estimator_new_named)")
-    if op == MEMBER_OP_SCORE and value == 0:
-        return _arguments("mojolearn_member_call_named: SCORE needs value (a double*)")
     if n_arrays != 0:
         return _arguments("mojolearn_member_call_named: n_arrays is " + String(n_arrays) + ": no method of this "
             + "library reads an array block yet (the neural surface's methods do); pass X, y and the weights")
@@ -659,6 +657,13 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
         if n_dst > 1:
             second = _member_dst(1, dsts, dst_ranks, dst_shapes, dst_dtypes)
         var entry = _entry(family, state)
+        if op == MEMBER_OP_SCORE and value == 0 and (
+                result == 0 or not entry[].record.returns_result(MEMBER_OP_SCORE, query - 1 if query > 0 else -1)):
+            # a SCORE answered as a RESULT (a splitter's get_n_splits: one exact int64 `n_splits`, lane
+            # AUDIT-N-SPLIT) needs only *result; every other SCORE still needs its double* (lane SFIX-SPLIT, applied
+            # by SFIX-CORE). One record lookup over 0-3 RESULT methods, only on a SCORE without value
+            return _arguments("mojolearn_member_call_named: SCORE needs value (a double*), or result for a SCORE "
+                + "method whose answer is a RESULT (a splitter's get_n_splits)")
         ref plan = entry[].plan
         var order = List[String]()
         if keywords == 0 and n_keywords > 0:
