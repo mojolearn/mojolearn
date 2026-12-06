@@ -792,7 +792,7 @@ def _causal_model_capture_full(mut mods: NativeModules, model: PythonObject, con
     for name in ["_embed", "_norm", "_head"]:  # small-loop(retained model head buffers, preserving tied-weight identity)
         var original = fields[name]
         py_setitem(original_parameters, name, original)
-        var identity = py_call(bi.id, original)
+        var identity = PythonObject(Int(original._obj_ptr))  # id(original), read natively (no builtins.id event)
         var captured = py_get(buffers, identity)
         if captured is None and original is not None:
             captured = _causal_buffer(original, context, nk)

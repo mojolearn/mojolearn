@@ -347,7 +347,7 @@ def _cross_native(owner: PythonObject, cls: PythonObject, refusal: String) raise
 def _cross_worker(owner: PythonObject) raises -> PythonObject:
     var c = CROSS_VENDOR_BOUNDARY.get_or_create_ptr()
     var record = _cross_native(owner, c[].worker_cls, "cross_vendor: worker owner must be an exact Worker")
-    if record.downcast_value_ptr[CrossWorkerOwner]()[].owner_id != Int(py=py_call(c[].bi.id, owner)):
+    if record.downcast_value_ptr[CrossWorkerOwner]()[].owner_id != Int(owner._obj_ptr):
         raise Error("cross_vendor: native storage does not belong to this owner")
     return record
 
@@ -355,7 +355,7 @@ def _cross_worker(owner: PythonObject) raises -> PythonObject:
 def _cross_coordinator(owner: PythonObject) raises -> PythonObject:
     var c = CROSS_VENDOR_BOUNDARY.get_or_create_ptr()
     var record = _cross_native(owner, c[].coordinator_cls, "cross_vendor: coordinator owner must be an exact Coordinator")
-    if record.downcast_value_ptr[CrossCoordinatorOwner]()[].owner_id != Int(py=py_call(c[].bi.id, owner)):
+    if record.downcast_value_ptr[CrossCoordinatorOwner]()[].owner_id != Int(owner._obj_ptr):
         raise Error("cross_vendor: native storage does not belong to this owner")
     if py_get(py_fields(owner), "on_step") is not None:
         raise Error("cross_vendor: on_step callbacks are not accepted; use drain_events or log_path")
@@ -559,7 +559,7 @@ def cross_vendor_coordinator_init(args: PythonObject) raises -> PythonObject:
     _cross_ready_attach(ready)
     var workers = state.workers
     var shards = state.shards
-    var record = PythonObject(alloc=CrossCoordinatorOwner(Int(py=py_call(c[].bi.id, owner)), state^, log_path, ready))
+    var record = PythonObject(alloc=CrossCoordinatorOwner(Int(owner._obj_ptr), state^, log_path, ready))
     # PACK: the record, then the read-only mirrors.
     py_setattr(owner, "_native", record)
     py_setattr(owner, "port", args[1])
@@ -1040,7 +1040,7 @@ def cross_vendor_worker_init(args: PythonObject) raises -> PythonObject:
     for i in range(len(state.shards)):  # driver-loop: over the worker's logical shard ids
         _ = py_call(ids.append, PythonObject(state.shards[i]))
     var retain = state.retain
-    var record = PythonObject(alloc=CrossWorkerOwner(Int(py=py_call(c[].bi.id, owner)), state^, log_path, checkpoint_dir))
+    var record = PythonObject(alloc=CrossWorkerOwner(Int(owner._obj_ptr), state^, log_path, checkpoint_dir))
     # PACK: the record, then the read-only mirrors.
     py_setattr(owner, "_native", record)
     py_setattr(owner, "log_path", log_path)

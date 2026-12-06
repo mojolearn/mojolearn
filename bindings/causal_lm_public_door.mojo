@@ -2681,7 +2681,7 @@ def _resident_key(mut mods: NativeModules, model: PythonObject, state: PythonObj
         var profile = py_get(_block_at(mods, model, blocks, i), "_arithmetic_profile", PythonObject(None))
         _ = py_call(caps.append, Python.tuple(state.layers[i].max_tokens, profile))
     var identity = py_get(_standalone_record_fields(mods, model), "_causal_entries_identity", model._native_entries)
-    return Python.tuple(b, py_call(g[].bi.tuple, caps), int15, py_call(g[].bi.id, identity))
+    return Python.tuple(b, py_call(g[].bi.tuple, caps), int15, PythonObject(Int(identity._obj_ptr)))
 
 
 def _resident_cache_address(buffer: CausalBufferWords) raises -> Int:

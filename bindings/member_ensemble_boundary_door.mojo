@@ -3074,7 +3074,7 @@ def _search_prepare(model: PythonObject, fields: PythonObject, context: PythonOb
     two Mojolearn searches (a user's subclass: its methods are Python)
     raises MEMBER_SET_FOREIGN's words; any random_state is the sampler's
     (`_search_seed_word`)."""
-    var key = py_call(b.id, model)
+    var key = PythonObject(Int(model._obj_ptr))  # id(model), read natively (no builtins.id event)
     var got = py_get(prepared, key)
     if got is not None:
         return got
