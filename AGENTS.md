@@ -223,8 +223,13 @@ that is already queued or running is left to finish: never cancel a job without 
   into C arguments, gives the language's idiom, and ties the core's free to the language's destructor. It has no
   algorithm, default, check or route of its own. When something moves into core, the adapter's copy is deleted
   in the same change. A missing capability is added to core, never patched in an adapter.
-- **Until the Python adapter has moved onto the C library,** family by family, its existing compiled doors keep
-  working and are deleted as each family moves. No new hand-written door is added.
+- **The order (Andrew, 2026-12-06).** First everything goes into the C library: every algorithm and public
+  operation, on the CPU and the GPU, in `identical` and `fast`. Then every language's adapter is made the same
+  way, generated from the schema over the C library: R, Rust, Go, C++, Julia. Python is done last and the same
+  way as the others (for Python the generated glue calls the C library through `ctypes`). Until then the
+  existing Python package is left as it is and keeps working: work that moves a family into the C library does
+  not edit the Python doors, and no new hand-written door is added. When the generated Python adapter serves a
+  family, that family's hand-written door is deleted.
 - A Mojo or Modular bug is never worked around in another language: stop, write the smallest reproducer and the
   ask, and report.
 - **Testing is in Mojo (Andrew, 2026-11-27; replaces 2026-11-10).**
