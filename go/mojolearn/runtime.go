@@ -331,14 +331,14 @@ var (
 func checkLibrary() error {
 	libOnce.Do(func() {
 		abi := int64(C.mojolearn_core_abi_version())
-		if abi != int64(C.MOJOLEARN_CORE_ABI_VERSION) || abi != abiVersion {
+		if headerABI := int64(C.MOJOLEARN_CORE_ABI_VERSION); !(abi == headerABI && abi == abiVersion) {
 			libErr = newError("ImportError", fmt.Sprintf("mojolearn: libmojolearn_core has C API version %d, but "+
 				"this package was built against the header of version %d and generated for version %d: rebuild "+
 				"it against the library it loads", abi, int64(C.MOJOLEARN_CORE_ABI_VERSION), abiVersion))
 			return
 		}
 		hash := int64(C.mojolearn_core_schema_hash())
-		if hash != int64(C.MOJOLEARN_SCHEMA_HASH) || hash != schemaHash {
+		if headerHash := int64(C.MOJOLEARN_SCHEMA_HASH); !(hash == headerHash && hash == schemaHash) {
 			libErr = newError("ImportError", fmt.Sprintf("mojolearn: libmojolearn_core was built from estimator "+
 				"schema %d, this package's header from schema %d and its Go wrappers from schema %d: regenerate "+
 				"(python3 tools/ops/gen_adapters.py --lang go) and rebuild from one checkout", hash,

@@ -2376,7 +2376,7 @@ extern "C" {
     /// MOJOLEARN_CORE_ABI_VERSION of the loaded library: compare it with the header's before any call.
     pub fn mojolearn_core_abi_version() -> i64;
     /// The hash of the estimator schema the library was built from (tools/ops/gen_member_schema.py writes it from the
-    /// canonical JSON of core/schema/*.json; MOJOLEARN_SCHEMA_HASH in mojolearn_estimators.h and "schema_hash" in
+    /// canonical JSON of the files of core/schema/; MOJOLEARN_SCHEMA_HASH in mojolearn_estimators.h and "schema_hash" in
     /// capi/mojolearn_api.json carry the same number). An adapter generated from other schema data compares it at
     /// load and refuses with a clear text.
     pub fn mojolearn_core_schema_hash() -> i64;

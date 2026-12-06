@@ -13,7 +13,6 @@ fn main() {
         println!("cargo:rerun-if-env-changed={key}");
         if let Ok(dir) = env::var(key) {
             println!("cargo:rustc-link-arg-tests=-Wl,-rpath,{dir}");
-            println!("cargo:rustc-link-arg-examples=-Wl,-rpath,{dir}");
         }
     }
 }

@@ -815,7 +815,21 @@ def render(manifest, conformance):
     estimators = estimators_go(manifest, names)
     functions, function_vars = functions_go(manifest, names)
     constants = constants_go(manifest, names)
-    return {PKG + "/estimators_generated.go": estimators,
-            PKG + "/functions_generated.go": functions,
-            PKG + "/constants_generated.go": constants,
-            PKG + "/conformance_generated_test.go": conformance_go(conformance, manifest, function_vars)}
+    files = {PKG + "/estimators_generated.go": estimators,
+             PKG + "/functions_generated.go": functions,
+             PKG + "/constants_generated.go": constants,
+             PKG + "/conformance_generated_test.go": conformance_go(conformance, manifest, function_vars)}
+    return {path: _multi_line_funcs(text) for path, text in files.items()}
+
+
+_ONE_LINE_FUNC = re.compile(r"^(func .*) \{ return (.*) \}$")
+
+
+def _multi_line_funcs(text):
+    """Every `func ... { return X }` on three lines: gofmt keeps the one-line form only for a short body and
+    rewrites a longer one, so the generated file would not be gofmt-clean; the three-line form always is."""
+    out = []
+    for line in text.split("\n"):
+        m = _ONE_LINE_FUNC.match(line)
+        out.extend([m.group(1) + " {", "\treturn " + m.group(2), "}"] if m else [line])
+    return "\n".join(out)

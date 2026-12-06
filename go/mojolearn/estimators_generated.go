@@ -158,49 +158,79 @@ func NewElasticNet(opts ...Option) (*ElasticNet, error) {
 }
 
 // ElasticNetAlpha sets alpha: Overall penalty strength, >= 0. Default: 1.0.
-func ElasticNetAlpha(v float64) Option { return With("alpha", Float(v)) }
+func ElasticNetAlpha(v float64) Option {
+	return With("alpha", Float(v))
+}
 
 // ElasticNetL1Ratio sets l1_ratio: The l1 share of the penalty, in [0, 1]; 1.0 is the lasso. Default: 0.5.
-func ElasticNetL1Ratio(v float64) Option { return With("l1_ratio", Float(v)) }
+func ElasticNetL1Ratio(v float64) Option {
+	return With("l1_ratio", Float(v))
+}
 
 // ElasticNetFitIntercept sets fit_intercept: Whether to fit an (unpenalized) intercept. Default: True.
-func ElasticNetFitIntercept(v bool) Option { return With("fit_intercept", Bool(v)) }
+func ElasticNetFitIntercept(v bool) Option {
+	return With("fit_intercept", Bool(v))
+}
 
 // ElasticNetMaxIter sets max_iter: Maximum number of coordinate-descent epochs. Default: 1000.
-func ElasticNetMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func ElasticNetMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // ElasticNetTol sets tol: Stopping tolerance. Default: 0.001.
-func ElasticNetTol(v float64) Option { return With("tol", Float(v)) }
+func ElasticNetTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // ElasticNetSolver sets solver: Both 'auto' and 'cd' mean coordinate descent; 'qn' raises `NotImplementedError`. One of 'auto', 'cd'. Default: 'auto'.
-func ElasticNetSolver(v string) Option { return With("solver", Str(v)) }
+func ElasticNetSolver(v string) Option {
+	return With("solver", Str(v))
+}
 
 // ElasticNetSelection sets selection: Coordinates are updated in order; 'random' raises `NotImplementedError`. One of 'cyclic'. Default: 'cyclic'.
-func ElasticNetSelection(v string) Option { return With("selection", Str(v)) }
+func ElasticNetSelection(v string) Option {
+	return With("selection", Str(v))
+}
 
 // ElasticNetPrecompute sets precompute: Only False is supported; anything else raises `NotImplementedError`. Default: False.
-func ElasticNetPrecompute(v bool) Option { return With("precompute", Bool(v)) }
+func ElasticNetPrecompute(v bool) Option {
+	return With("precompute", Bool(v))
+}
 
 // ElasticNetCopyX sets copy_X: Only True is supported; False raises `NotImplementedError`. Default: True.
-func ElasticNetCopyX(v bool) Option { return With("copy_X", Bool(v)) }
+func ElasticNetCopyX(v bool) Option {
+	return With("copy_X", Bool(v))
+}
 
 // ElasticNetWarmStart sets warm_start: Only False is supported (every fit starts from zero); True raises `NotImplementedError`. Default: False.
-func ElasticNetWarmStart(v bool) Option { return With("warm_start", Bool(v)) }
+func ElasticNetWarmStart(v bool) Option {
+	return With("warm_start", Bool(v))
+}
 
 // ElasticNetPositive sets positive: Only False is supported; True raises `NotImplementedError`. Default: False.
-func ElasticNetPositive(v bool) Option { return With("positive", Bool(v)) }
+func ElasticNetPositive(v bool) Option {
+	return With("positive", Bool(v))
+}
 
 // ElasticNetRandomState sets random_state: Accepted for compatibility and unused, as in scikit-learn with selection='cyclic'. Default: None.
-func ElasticNetRandomState(v int64) Option { return With("random_state", Int(v)) }
+func ElasticNetRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // ElasticNetRandomStateNone sets random_state to None.
-func ElasticNetRandomStateNone() Option { return With("random_state", None()) }
+func ElasticNetRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // ElasticNetNumericMode sets numeric_mode: Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
-func ElasticNetNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func ElasticNetNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // ElasticNetNumericModeNone sets numeric_mode to None.
-func ElasticNetNumericModeNone() Option { return With("numeric_mode", None()) }
+func ElasticNetNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 var elasticNetFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -229,16 +259,24 @@ func (e *ElasticNet) Score(x, y Array, opts ...CallOption) (float64, error) {
 }
 
 // Coef returns the fitted attribute coef_: The fitted coefficients.
-func (e *ElasticNet) Coef() ([]float32, error) { return attributeVector[float32](e.base(), "coef_") }
+func (e *ElasticNet) Coef() ([]float32, error) {
+	return attributeVector[float32](e.base(), "coef_")
+}
 
 // Intercept returns the fitted attribute intercept_: The fitted intercept; exactly 0.0 when `fit_intercept` is False.
-func (e *ElasticNet) Intercept() (float64, error) { return attributeScalar[float64](e.base(), "intercept_") }
+func (e *ElasticNet) Intercept() (float64, error) {
+	return attributeScalar[float64](e.base(), "intercept_")
+}
 
 // NIter returns the fitted attribute n_iter_: The number of epochs run.
-func (e *ElasticNet) NIter() (float64, error) { return attributeScalar[float64](e.base(), "n_iter_") }
+func (e *ElasticNet) NIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_iter_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *ElasticNet) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *ElasticNet) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var elasticNetInfo = &estimatorInfo{name: "ElasticNet", fit: elasticNetFitMethod, methods: []*methodInfo{elasticNetFitMethod, elasticNetPredictMethod, elasticNetScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "n_features_in_"}}
 
@@ -264,46 +302,74 @@ func NewLasso(opts ...Option) (*Lasso, error) {
 }
 
 // LassoAlpha sets alpha: Penalty strength, finite and >= 0. Default: 1.0.
-func LassoAlpha(v float64) Option { return With("alpha", Float(v)) }
+func LassoAlpha(v float64) Option {
+	return With("alpha", Float(v))
+}
 
 // LassoFitIntercept sets fit_intercept: Whether to fit an (unpenalized) intercept. Default: True.
-func LassoFitIntercept(v bool) Option { return With("fit_intercept", Bool(v)) }
+func LassoFitIntercept(v bool) Option {
+	return With("fit_intercept", Bool(v))
+}
 
 // LassoMaxIter sets max_iter: Maximum number of coordinate-descent epochs. Default: 1000.
-func LassoMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func LassoMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // LassoTol sets tol: Stopping tolerance. Default: 0.001.
-func LassoTol(v float64) Option { return With("tol", Float(v)) }
+func LassoTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // LassoSolver sets solver: As on `ElasticNet`. One of 'auto', 'cd'. Default: 'auto'.
-func LassoSolver(v string) Option { return With("solver", Str(v)) }
+func LassoSolver(v string) Option {
+	return With("solver", Str(v))
+}
 
 // LassoSelection sets selection: As on `ElasticNet`. One of 'cyclic'. Default: 'cyclic'.
-func LassoSelection(v string) Option { return With("selection", Str(v)) }
+func LassoSelection(v string) Option {
+	return With("selection", Str(v))
+}
 
 // LassoPrecompute sets precompute: As on `ElasticNet`. Default: False.
-func LassoPrecompute(v bool) Option { return With("precompute", Bool(v)) }
+func LassoPrecompute(v bool) Option {
+	return With("precompute", Bool(v))
+}
 
 // LassoCopyX sets copy_X: As on `ElasticNet`. Default: True.
-func LassoCopyX(v bool) Option { return With("copy_X", Bool(v)) }
+func LassoCopyX(v bool) Option {
+	return With("copy_X", Bool(v))
+}
 
 // LassoWarmStart sets warm_start: As on `ElasticNet`. Default: False.
-func LassoWarmStart(v bool) Option { return With("warm_start", Bool(v)) }
+func LassoWarmStart(v bool) Option {
+	return With("warm_start", Bool(v))
+}
 
 // LassoPositive sets positive: As on `ElasticNet`. Default: False.
-func LassoPositive(v bool) Option { return With("positive", Bool(v)) }
+func LassoPositive(v bool) Option {
+	return With("positive", Bool(v))
+}
 
 // LassoRandomState sets random_state: As on `ElasticNet`. Default: None.
-func LassoRandomState(v int64) Option { return With("random_state", Int(v)) }
+func LassoRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // LassoRandomStateNone sets random_state to None.
-func LassoRandomStateNone() Option { return With("random_state", None()) }
+func LassoRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // LassoNumericMode sets numeric_mode: Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
-func LassoNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func LassoNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // LassoNumericModeNone sets numeric_mode to None.
-func LassoNumericModeNone() Option { return With("numeric_mode", None()) }
+func LassoNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 var lassoFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -332,16 +398,24 @@ func (e *Lasso) Score(x, y Array, opts ...CallOption) (float64, error) {
 }
 
 // Coef returns the fitted attribute coef_: The fitted coefficients; the l1 penalty sets some exactly to zero.
-func (e *Lasso) Coef() ([]float32, error) { return attributeVector[float32](e.base(), "coef_") }
+func (e *Lasso) Coef() ([]float32, error) {
+	return attributeVector[float32](e.base(), "coef_")
+}
 
 // Intercept returns the fitted attribute intercept_: The fitted intercept; exactly 0.0 when `fit_intercept` is False.
-func (e *Lasso) Intercept() (float64, error) { return attributeScalar[float64](e.base(), "intercept_") }
+func (e *Lasso) Intercept() (float64, error) {
+	return attributeScalar[float64](e.base(), "intercept_")
+}
 
 // NIter returns the fitted attribute n_iter_: The number of epochs run.
-func (e *Lasso) NIter() (float64, error) { return attributeScalar[float64](e.base(), "n_iter_") }
+func (e *Lasso) NIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_iter_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *Lasso) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *Lasso) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var lassoInfo = &estimatorInfo{name: "Lasso", fit: lassoFitMethod, methods: []*methodInfo{lassoFitMethod, lassoPredictMethod, lassoScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "n_features_in_"}}
 
@@ -367,22 +441,34 @@ func NewCholesky(opts ...Option) (*Cholesky, error) {
 }
 
 // CholeskyJitter sets jitter: Ridge added to the diagonal before factoring; None uses the profile's fixed ridge, 0.0 adds none. Default: None.
-func CholeskyJitter(v float64) Option { return With("jitter", Float(v)) }
+func CholeskyJitter(v float64) Option {
+	return With("jitter", Float(v))
+}
 
 // CholeskyJitterNone sets jitter to None.
-func CholeskyJitterNone() Option { return With("jitter", None()) }
+func CholeskyJitterNone() Option {
+	return With("jitter", None())
+}
 
 // CholeskyNumericMode sets numeric_mode: Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
-func CholeskyNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func CholeskyNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // CholeskyNumericModeNone sets numeric_mode to None.
-func CholeskyNumericModeNone() Option { return With("numeric_mode", None()) }
+func CholeskyNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // CholeskyDevice sets device: Where the factor is computed and solved: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func CholeskyDevice(v string) Option { return With("device", Str(v)) }
+func CholeskyDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // CholeskyDeviceNone sets device to None.
-func CholeskyDeviceNone() Option { return With("device", None()) }
+func CholeskyDeviceNone() Option {
+	return With("device", None())
+}
 
 var choleskyFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -404,22 +490,34 @@ func (e *Cholesky) Solve(x Array, opts ...CallOption) (*Matrix[float32], error) 
 }
 
 // L returns the fitted attribute L_: Lower-triangular factor, strict upper triangle zero.
-func (e *Cholesky) L() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "L_") }
+func (e *Cholesky) L() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "L_")
+}
 
 // N returns the fitted attribute n_: Matrix size.
-func (e *Cholesky) N() (float64, error) { return attributeScalar[float64](e.base(), "n_") }
+func (e *Cholesky) N() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_")
+}
 
 // Info returns the fitted attribute info_: LAPACK-style status: 0 for a complete factor.
-func (e *Cholesky) Info() (float64, error) { return attributeScalar[float64](e.base(), "info_") }
+func (e *Cholesky) Info() (float64, error) {
+	return attributeScalar[float64](e.base(), "info_")
+}
 
 // Nb returns the fitted attribute nb_: Panel width used by the factorization.
-func (e *Cholesky) Nb() (float64, error) { return attributeScalar[float64](e.base(), "nb_") }
+func (e *Cholesky) Nb() (float64, error) {
+	return attributeScalar[float64](e.base(), "nb_")
+}
 
 // Logdet returns the fitted attribute logdet_: log |A + jitter * I|; refused after a failed fit (`info_` not 0).
-func (e *Cholesky) Logdet() (float64, error) { return attributeScalar[float64](e.base(), "logdet_") }
+func (e *Cholesky) Logdet() (float64, error) {
+	return attributeScalar[float64](e.base(), "logdet_")
+}
 
 // Jitter returns the fitted attribute jitter_: The ridge that was added.
-func (e *Cholesky) Jitter() (float64, error) { return attributeScalar[float64](e.base(), "jitter_") }
+func (e *Cholesky) Jitter() (float64, error) {
+	return attributeScalar[float64](e.base(), "jitter_")
+}
 
 var choleskyInfo = &estimatorInfo{name: "Cholesky", fit: choleskyFitMethod, methods: []*methodInfo{choleskyFitMethod, choleskySolveMethod}, attributes: []string{"L_", "n_", "info_", "nb_", "logdet_", "jitter_"}}
 
@@ -445,67 +543,109 @@ func NewCNNClassifier(inputShape []float64, opts ...Option) (*CNNClassifier, err
 }
 
 // CNNClassifierInputShape sets input_shape: ``(C, H, W)`` of each image. Required.
-func CNNClassifierInputShape(v ...float64) Option { return With("input_shape", Numbers(v...)) }
+func CNNClassifierInputShape(v ...float64) Option {
+	return With("input_shape", Numbers(v...))
+}
 
 // CNNClassifierConvChannels sets conv_channels: Output channels of each convolution block. Default: (8).
-func CNNClassifierConvChannels(v ...float64) Option { return With("conv_channels", Numbers(v...)) }
+func CNNClassifierConvChannels(v ...float64) Option {
+	return With("conv_channels", Numbers(v...))
+}
 
 // CNNClassifierKernelSize sets kernel_size: Size of every convolution kernel ('same' zero padding for odd kernels). Default: 3.
-func CNNClassifierKernelSize(v int64) Option { return With("kernel_size", Int(v)) }
+func CNNClassifierKernelSize(v int64) Option {
+	return With("kernel_size", Int(v))
+}
 
 // CNNClassifierPoolSize sets pool_size: Window of every max pooling (skipped once the map is smaller than the window). Default: 2.
-func CNNClassifierPoolSize(v int64) Option { return With("pool_size", Int(v)) }
+func CNNClassifierPoolSize(v int64) Option {
+	return With("pool_size", Int(v))
+}
 
 // CNNClassifierLearningRate sets learning_rate: Learning rate of the optimizer. Default: 0.01.
-func CNNClassifierLearningRate(v float64) Option { return With("learning_rate", Float(v)) }
+func CNNClassifierLearningRate(v float64) Option {
+	return With("learning_rate", Float(v))
+}
 
 // CNNClassifierMomentum sets momentum: ``torch.optim.SGD``'s momentum, for ``optimizer='sgd'``. Default: 0.9.
-func CNNClassifierMomentum(v float64) Option { return With("momentum", Float(v)) }
+func CNNClassifierMomentum(v float64) Option {
+	return With("momentum", Float(v))
+}
 
 // CNNClassifierWeightDecay sets weight_decay: Weight decay of the optimizer. Default: 0.0.
-func CNNClassifierWeightDecay(v float64) Option { return With("weight_decay", Float(v)) }
+func CNNClassifierWeightDecay(v float64) Option {
+	return With("weight_decay", Float(v))
+}
 
 // CNNClassifierBatchSize sets batch_size: Minibatch size. Default: 32.
-func CNNClassifierBatchSize(v int64) Option { return With("batch_size", Int(v)) }
+func CNNClassifierBatchSize(v int64) Option {
+	return With("batch_size", Int(v))
+}
 
 // CNNClassifierMaxIter sets max_iter: Epochs. Default: 10.
-func CNNClassifierMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func CNNClassifierMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // CNNClassifierShuffle sets shuffle: Shuffle the rows every epoch. Default: True.
-func CNNClassifierShuffle(v bool) Option { return With("shuffle", Bool(v)) }
+func CNNClassifierShuffle(v bool) Option {
+	return With("shuffle", Bool(v))
+}
 
 // CNNClassifierRandomState sets random_state: Seed of the initial weights and of the training stream; None draws a new training stream at every fit. Default: 0.
-func CNNClassifierRandomState(v int64) Option { return With("random_state", Int(v)) }
+func CNNClassifierRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // CNNClassifierRandomStateNone sets random_state to None.
-func CNNClassifierRandomStateNone() Option { return With("random_state", None()) }
+func CNNClassifierRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // CNNClassifierNumericMode sets numeric_mode: None uses the process default. One of 'fast', 'identical'. Default: None.
-func CNNClassifierNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func CNNClassifierNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // CNNClassifierNumericModeNone sets numeric_mode to None.
-func CNNClassifierNumericModeNone() Option { return With("numeric_mode", None()) }
+func CNNClassifierNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // CNNClassifierOptimizer sets optimizer: The optimizer: 'sgd', 'adam' or 'adamw'. One of 'sgd', 'adam', 'adamw'. Default: 'sgd'.
-func CNNClassifierOptimizer(v string) Option { return With("optimizer", Str(v)) }
+func CNNClassifierOptimizer(v string) Option {
+	return With("optimizer", Str(v))
+}
 
 // CNNClassifierDampening sets dampening: ``torch.optim.SGD``'s dampening, for ``optimizer='sgd'``. Default: 0.0.
-func CNNClassifierDampening(v float64) Option { return With("dampening", Float(v)) }
+func CNNClassifierDampening(v float64) Option {
+	return With("dampening", Float(v))
+}
 
 // CNNClassifierNesterov sets nesterov: ``torch.optim.SGD``'s Nesterov momentum, for ``optimizer='sgd'``. Default: False.
-func CNNClassifierNesterov(v bool) Option { return With("nesterov", Bool(v)) }
+func CNNClassifierNesterov(v bool) Option {
+	return With("nesterov", Bool(v))
+}
 
 // CNNClassifierBetas sets betas: ``torch.optim.Adam``'s betas, for ``optimizer='adam'`` or ``'adamw'``. Default: (0.9, 0.999).
-func CNNClassifierBetas(v ...float64) Option { return With("betas", Numbers(v...)) }
+func CNNClassifierBetas(v ...float64) Option {
+	return With("betas", Numbers(v...))
+}
 
 // CNNClassifierEps sets eps: ``torch.optim.Adam``'s eps, for ``optimizer='adam'`` or ``'adamw'``. Default: 1e-08.
-func CNNClassifierEps(v float64) Option { return With("eps", Float(v)) }
+func CNNClassifierEps(v float64) Option {
+	return With("eps", Float(v))
+}
 
 // CNNClassifierDevice sets device: None runs on this installation's device. One of 'gpu', 'cpu'. Default: None.
-func CNNClassifierDevice(v string) Option { return With("device", Str(v)) }
+func CNNClassifierDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // CNNClassifierDeviceNone sets device to None.
-func CNNClassifierDeviceNone() Option { return With("device", None()) }
+func CNNClassifierDeviceNone() Option {
+	return With("device", None())
+}
 
 var cNNClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -534,19 +674,29 @@ func (e *CNNClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float
 }
 
 // Classes returns the fitted attribute classes_: Sorted class labels. Its dtype is the labels' the fit took.
-func (e *CNNClassifier) Classes() (Array, error) { return e.base().Attribute("classes_") }
+func (e *CNNClassifier) Classes() (Array, error) {
+	return e.base().Attribute("classes_")
+}
 
 // LossCurve returns the fitted attribute loss_curve_: The mean loss of every epoch.
-func (e *CNNClassifier) LossCurve() ([]float32, error) { return attributeVector[float32](e.base(), "loss_curve_") }
+func (e *CNNClassifier) LossCurve() ([]float32, error) {
+	return attributeVector[float32](e.base(), "loss_curve_")
+}
 
 // Losses returns the fitted attribute losses_: The loss of every minibatch of the last fit.
-func (e *CNNClassifier) Losses() ([]float32, error) { return attributeVector[float32](e.base(), "losses_") }
+func (e *CNNClassifier) Losses() ([]float32, error) {
+	return attributeVector[float32](e.base(), "losses_")
+}
 
 // FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last.
-func (e *CNNClassifier) FitLoop() ([]float64, error) { return attributeVector[float64](e.base(), "fit_loop_") }
+func (e *CNNClassifier) FitLoop() ([]float64, error) {
+	return attributeVector[float64](e.base(), "fit_loop_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of input features (C * H * W).
-func (e *CNNClassifier) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *CNNClassifier) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var cNNClassifierInfo = &estimatorInfo{name: "CNNClassifier", fit: cNNClassifierFitMethod, methods: []*methodInfo{cNNClassifierFitMethod, cNNClassifierPredictMethod, cNNClassifierPredictProbaMethod}, attributes: []string{"classes_", "loss_curve_", "losses_", "fit_loop_", "n_features_in_"}}
 
@@ -572,94 +722,154 @@ func NewDARTRegressor(opts ...Option) (*DARTRegressor, error) {
 }
 
 // DARTRegressorNEstimators sets n_estimators: Number of boosting iterations; must be at least 1. Default: 100.
-func DARTRegressorNEstimators(v int64) Option { return With("n_estimators", Int(v)) }
+func DARTRegressorNEstimators(v int64) Option {
+	return With("n_estimators", Int(v))
+}
 
 // DARTRegressorLearningRate sets learning_rate: Shrinkage; must be > 0. Default: 0.1.
-func DARTRegressorLearningRate(v float64) Option { return With("learning_rate", Float(v)) }
+func DARTRegressorLearningRate(v float64) Option {
+	return With("learning_rate", Float(v))
+}
 
 // DARTRegressorNumLeaves sets num_leaves: Maximum leaves per tree, applied as a cap on level-order growth. Default: 31.
-func DARTRegressorNumLeaves(v int64) Option { return With("num_leaves", Int(v)) }
+func DARTRegressorNumLeaves(v int64) Option {
+	return With("num_leaves", Int(v))
+}
 
 // DARTRegressorMaxDepth sets max_depth: Maximum tree depth; -1 or any value <= 0 means no limit. Default: -1.
-func DARTRegressorMaxDepth(v int64) Option { return With("max_depth", Int(v)) }
+func DARTRegressorMaxDepth(v int64) Option {
+	return With("max_depth", Int(v))
+}
 
 // DARTRegressorMaxDepthNone sets max_depth to None.
-func DARTRegressorMaxDepthNone() Option { return With("max_depth", None()) }
+func DARTRegressorMaxDepthNone() Option {
+	return With("max_depth", None())
+}
 
 // DARTRegressorMinChildSamples sets min_child_samples: Minimum number of rows in each leaf. Default: 20.
-func DARTRegressorMinChildSamples(v int64) Option { return With("min_child_samples", Int(v)) }
+func DARTRegressorMinChildSamples(v int64) Option {
+	return With("min_child_samples", Int(v))
+}
 
 // DARTRegressorRegLambda sets reg_lambda: L2 regularization on leaf values; must be >= 0. Default: 0.0.
-func DARTRegressorRegLambda(v float64) Option { return With("reg_lambda", Float(v)) }
+func DARTRegressorRegLambda(v float64) Option {
+	return With("reg_lambda", Float(v))
+}
 
 // DARTRegressorMaxBin sets max_bin: Number of quantile bins per feature used for the split search. Default: 255.
-func DARTRegressorMaxBin(v int64) Option { return With("max_bin", Int(v)) }
+func DARTRegressorMaxBin(v int64) Option {
+	return With("max_bin", Int(v))
+}
 
 // DARTRegressorDropRate sets drop_rate: Fraction of earlier trees dropped each iteration, in [0, 1]. Default: 0.1.
-func DARTRegressorDropRate(v float64) Option { return With("drop_rate", Float(v)) }
+func DARTRegressorDropRate(v float64) Option {
+	return With("drop_rate", Float(v))
+}
 
 // DARTRegressorMaxDrop sets max_drop: Maximum number of trees dropped per iteration. Default: 50.
-func DARTRegressorMaxDrop(v int64) Option { return With("max_drop", Int(v)) }
+func DARTRegressorMaxDrop(v int64) Option {
+	return With("max_drop", Int(v))
+}
 
 // DARTRegressorSkipDrop sets skip_drop: Probability of skipping the dropout in an iteration, in [0, 1]. Default: 0.5.
-func DARTRegressorSkipDrop(v float64) Option { return With("skip_drop", Float(v)) }
+func DARTRegressorSkipDrop(v float64) Option {
+	return With("skip_drop", Float(v))
+}
 
 // DARTRegressorXgboostDartMode sets xgboost_dart_mode: Use XGBoost's DART normalization. Default: False.
-func DARTRegressorXgboostDartMode(v bool) Option { return With("xgboost_dart_mode", Bool(v)) }
+func DARTRegressorXgboostDartMode(v bool) Option {
+	return With("xgboost_dart_mode", Bool(v))
+}
 
 // DARTRegressorUniformDrop sets uniform_drop: Drop trees uniformly instead of in proportion to their weights. Default: False.
-func DARTRegressorUniformDrop(v bool) Option { return With("uniform_drop", Bool(v)) }
+func DARTRegressorUniformDrop(v bool) Option {
+	return With("uniform_drop", Bool(v))
+}
 
 // DARTRegressorDropSeed sets drop_seed: Seed for the dropout draws. Default: 4.
-func DARTRegressorDropSeed(v int64) Option { return With("drop_seed", Int(v)) }
+func DARTRegressorDropSeed(v int64) Option {
+	return With("drop_seed", Int(v))
+}
 
 // DARTRegressorDropSeedNone sets drop_seed to None.
-func DARTRegressorDropSeedNone() Option { return With("drop_seed", None()) }
+func DARTRegressorDropSeedNone() Option {
+	return With("drop_seed", None())
+}
 
 // DARTRegressorRandomState sets random_state: Seed for the trees; None means seed 0. Default: None.
-func DARTRegressorRandomState(v int64) Option { return With("random_state", Int(v)) }
+func DARTRegressorRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // DARTRegressorRandomStateNone sets random_state to None.
-func DARTRegressorRandomStateNone() Option { return With("random_state", None()) }
+func DARTRegressorRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // DARTRegressorRegAlpha sets reg_alpha: L1 regularization on leaf values; must be >= 0. Default: 0.0.
-func DARTRegressorRegAlpha(v float64) Option { return With("reg_alpha", Float(v)) }
+func DARTRegressorRegAlpha(v float64) Option {
+	return With("reg_alpha", Float(v))
+}
 
 // DARTRegressorMaxDeltaStep sets max_delta_step: Clip on each leaf value; 0 means no clip. Default: 0.0.
-func DARTRegressorMaxDeltaStep(v float64) Option { return With("max_delta_step", Float(v)) }
+func DARTRegressorMaxDeltaStep(v float64) Option {
+	return With("max_delta_step", Float(v))
+}
 
 // DARTRegressorColsampleBytree sets colsample_bytree: Fraction of features sampled for each tree, in (0, 1]. Default: 1.0.
-func DARTRegressorColsampleBytree(v float64) Option { return With("colsample_bytree", Float(v)) }
+func DARTRegressorColsampleBytree(v float64) Option {
+	return With("colsample_bytree", Float(v))
+}
 
 // DARTRegressorSubsample sets subsample: Fraction of rows bagged, in (0, 1]; used when subsample_freq > 0. Default: 1.0.
-func DARTRegressorSubsample(v float64) Option { return With("subsample", Float(v)) }
+func DARTRegressorSubsample(v float64) Option {
+	return With("subsample", Float(v))
+}
 
 // DARTRegressorSubsampleFreq sets subsample_freq: Re-draw the row bag every this many iterations; 0 disables bagging. Default: 0.
-func DARTRegressorSubsampleFreq(v int64) Option { return With("subsample_freq", Int(v)) }
+func DARTRegressorSubsampleFreq(v int64) Option {
+	return With("subsample_freq", Int(v))
+}
 
 // DARTRegressorFeatureFractionSeed sets feature_fraction_seed: Seed for the per-tree feature sampling. Default: 2.
-func DARTRegressorFeatureFractionSeed(v int64) Option { return With("feature_fraction_seed", Int(v)) }
+func DARTRegressorFeatureFractionSeed(v int64) Option {
+	return With("feature_fraction_seed", Int(v))
+}
 
 // DARTRegressorFeatureFractionSeedNone sets feature_fraction_seed to None.
-func DARTRegressorFeatureFractionSeedNone() Option { return With("feature_fraction_seed", None()) }
+func DARTRegressorFeatureFractionSeedNone() Option {
+	return With("feature_fraction_seed", None())
+}
 
 // DARTRegressorBaggingSeed sets bagging_seed: Seed for the row bagging. Default: 3.
-func DARTRegressorBaggingSeed(v int64) Option { return With("bagging_seed", Int(v)) }
+func DARTRegressorBaggingSeed(v int64) Option {
+	return With("bagging_seed", Int(v))
+}
 
 // DARTRegressorBaggingSeedNone sets bagging_seed to None.
-func DARTRegressorBaggingSeedNone() Option { return With("bagging_seed", None()) }
+func DARTRegressorBaggingSeedNone() Option {
+	return With("bagging_seed", None())
+}
 
 // DARTRegressorNumericMode sets numeric_mode: Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
-func DARTRegressorNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func DARTRegressorNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // DARTRegressorNumericModeNone sets numeric_mode to None.
-func DARTRegressorNumericModeNone() Option { return With("numeric_mode", None()) }
+func DARTRegressorNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // DARTRegressorDevice sets device: Where the model is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
-func DARTRegressorDevice(v string) Option { return With("device", Str(v)) }
+func DARTRegressorDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // DARTRegressorDeviceNone sets device to None.
-func DARTRegressorDeviceNone() Option { return With("device", None()) }
+func DARTRegressorDeviceNone() Option {
+	return With("device", None())
+}
 
 var dARTRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -688,13 +898,19 @@ func (e *DARTRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *DARTRegressor) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *DARTRegressor) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 // InitScore returns the fitted attribute init_score_: Starting score.
-func (e *DARTRegressor) InitScore() (float64, error) { return attributeScalar[float64](e.base(), "init_score_") }
+func (e *DARTRegressor) InitScore() (float64, error) {
+	return attributeScalar[float64](e.base(), "init_score_")
+}
 
 // TreeWeights returns the fitted attribute tree_weights_: Final weight of each tree after DART normalization.
-func (e *DARTRegressor) TreeWeights() ([]float64, error) { return attributeVector[float64](e.base(), "tree_weights_") }
+func (e *DARTRegressor) TreeWeights() ([]float64, error) {
+	return attributeVector[float64](e.base(), "tree_weights_")
+}
 
 var dARTRegressorInfo = &estimatorInfo{name: "DARTRegressor", fit: dARTRegressorFitMethod, methods: []*methodInfo{dARTRegressorFitMethod, dARTRegressorPredictMethod, dARTRegressorScoreMethod}, attributes: []string{"n_features_in_", "init_score_", "tree_weights_"}}
 
@@ -720,94 +936,154 @@ func NewDARTClassifier(opts ...Option) (*DARTClassifier, error) {
 }
 
 // DARTClassifierNEstimators sets n_estimators: Number of boosting iterations; must be at least 1. Default: 100.
-func DARTClassifierNEstimators(v int64) Option { return With("n_estimators", Int(v)) }
+func DARTClassifierNEstimators(v int64) Option {
+	return With("n_estimators", Int(v))
+}
 
 // DARTClassifierLearningRate sets learning_rate: Shrinkage; must be > 0. Default: 0.1.
-func DARTClassifierLearningRate(v float64) Option { return With("learning_rate", Float(v)) }
+func DARTClassifierLearningRate(v float64) Option {
+	return With("learning_rate", Float(v))
+}
 
 // DARTClassifierNumLeaves sets num_leaves: Maximum leaves per tree, applied as a cap on level-order growth. Default: 31.
-func DARTClassifierNumLeaves(v int64) Option { return With("num_leaves", Int(v)) }
+func DARTClassifierNumLeaves(v int64) Option {
+	return With("num_leaves", Int(v))
+}
 
 // DARTClassifierMaxDepth sets max_depth: Maximum tree depth; -1 or any value <= 0 means no limit. Default: -1.
-func DARTClassifierMaxDepth(v int64) Option { return With("max_depth", Int(v)) }
+func DARTClassifierMaxDepth(v int64) Option {
+	return With("max_depth", Int(v))
+}
 
 // DARTClassifierMaxDepthNone sets max_depth to None.
-func DARTClassifierMaxDepthNone() Option { return With("max_depth", None()) }
+func DARTClassifierMaxDepthNone() Option {
+	return With("max_depth", None())
+}
 
 // DARTClassifierMinChildSamples sets min_child_samples: Minimum number of rows in each leaf. Default: 20.
-func DARTClassifierMinChildSamples(v int64) Option { return With("min_child_samples", Int(v)) }
+func DARTClassifierMinChildSamples(v int64) Option {
+	return With("min_child_samples", Int(v))
+}
 
 // DARTClassifierRegLambda sets reg_lambda: L2 regularization on leaf values; must be >= 0. Default: 0.0.
-func DARTClassifierRegLambda(v float64) Option { return With("reg_lambda", Float(v)) }
+func DARTClassifierRegLambda(v float64) Option {
+	return With("reg_lambda", Float(v))
+}
 
 // DARTClassifierMaxBin sets max_bin: Number of quantile bins per feature used for the split search. Default: 255.
-func DARTClassifierMaxBin(v int64) Option { return With("max_bin", Int(v)) }
+func DARTClassifierMaxBin(v int64) Option {
+	return With("max_bin", Int(v))
+}
 
 // DARTClassifierDropRate sets drop_rate: Fraction of earlier trees dropped each iteration, in [0, 1]. Default: 0.1.
-func DARTClassifierDropRate(v float64) Option { return With("drop_rate", Float(v)) }
+func DARTClassifierDropRate(v float64) Option {
+	return With("drop_rate", Float(v))
+}
 
 // DARTClassifierMaxDrop sets max_drop: Maximum number of trees dropped per iteration. Default: 50.
-func DARTClassifierMaxDrop(v int64) Option { return With("max_drop", Int(v)) }
+func DARTClassifierMaxDrop(v int64) Option {
+	return With("max_drop", Int(v))
+}
 
 // DARTClassifierSkipDrop sets skip_drop: Probability of skipping the dropout in an iteration, in [0, 1]. Default: 0.5.
-func DARTClassifierSkipDrop(v float64) Option { return With("skip_drop", Float(v)) }
+func DARTClassifierSkipDrop(v float64) Option {
+	return With("skip_drop", Float(v))
+}
 
 // DARTClassifierXgboostDartMode sets xgboost_dart_mode: Use XGBoost's DART normalization. Default: False.
-func DARTClassifierXgboostDartMode(v bool) Option { return With("xgboost_dart_mode", Bool(v)) }
+func DARTClassifierXgboostDartMode(v bool) Option {
+	return With("xgboost_dart_mode", Bool(v))
+}
 
 // DARTClassifierUniformDrop sets uniform_drop: Drop trees uniformly instead of in proportion to their weights. Default: False.
-func DARTClassifierUniformDrop(v bool) Option { return With("uniform_drop", Bool(v)) }
+func DARTClassifierUniformDrop(v bool) Option {
+	return With("uniform_drop", Bool(v))
+}
 
 // DARTClassifierDropSeed sets drop_seed: Seed for the dropout draws. Default: 4.
-func DARTClassifierDropSeed(v int64) Option { return With("drop_seed", Int(v)) }
+func DARTClassifierDropSeed(v int64) Option {
+	return With("drop_seed", Int(v))
+}
 
 // DARTClassifierDropSeedNone sets drop_seed to None.
-func DARTClassifierDropSeedNone() Option { return With("drop_seed", None()) }
+func DARTClassifierDropSeedNone() Option {
+	return With("drop_seed", None())
+}
 
 // DARTClassifierRandomState sets random_state: Seed for the trees; None means seed 0. Default: None.
-func DARTClassifierRandomState(v int64) Option { return With("random_state", Int(v)) }
+func DARTClassifierRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // DARTClassifierRandomStateNone sets random_state to None.
-func DARTClassifierRandomStateNone() Option { return With("random_state", None()) }
+func DARTClassifierRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // DARTClassifierRegAlpha sets reg_alpha: L1 regularization on leaf values; must be >= 0. Default: 0.0.
-func DARTClassifierRegAlpha(v float64) Option { return With("reg_alpha", Float(v)) }
+func DARTClassifierRegAlpha(v float64) Option {
+	return With("reg_alpha", Float(v))
+}
 
 // DARTClassifierMaxDeltaStep sets max_delta_step: Clip on each leaf value; 0 means no clip. Default: 0.0.
-func DARTClassifierMaxDeltaStep(v float64) Option { return With("max_delta_step", Float(v)) }
+func DARTClassifierMaxDeltaStep(v float64) Option {
+	return With("max_delta_step", Float(v))
+}
 
 // DARTClassifierColsampleBytree sets colsample_bytree: Fraction of features sampled for each tree, in (0, 1]. Default: 1.0.
-func DARTClassifierColsampleBytree(v float64) Option { return With("colsample_bytree", Float(v)) }
+func DARTClassifierColsampleBytree(v float64) Option {
+	return With("colsample_bytree", Float(v))
+}
 
 // DARTClassifierSubsample sets subsample: Fraction of rows bagged, in (0, 1]; used when subsample_freq > 0. Default: 1.0.
-func DARTClassifierSubsample(v float64) Option { return With("subsample", Float(v)) }
+func DARTClassifierSubsample(v float64) Option {
+	return With("subsample", Float(v))
+}
 
 // DARTClassifierSubsampleFreq sets subsample_freq: Re-draw the row bag every this many iterations; 0 disables bagging. Default: 0.
-func DARTClassifierSubsampleFreq(v int64) Option { return With("subsample_freq", Int(v)) }
+func DARTClassifierSubsampleFreq(v int64) Option {
+	return With("subsample_freq", Int(v))
+}
 
 // DARTClassifierFeatureFractionSeed sets feature_fraction_seed: Seed for the per-tree feature sampling. Default: 2.
-func DARTClassifierFeatureFractionSeed(v int64) Option { return With("feature_fraction_seed", Int(v)) }
+func DARTClassifierFeatureFractionSeed(v int64) Option {
+	return With("feature_fraction_seed", Int(v))
+}
 
 // DARTClassifierFeatureFractionSeedNone sets feature_fraction_seed to None.
-func DARTClassifierFeatureFractionSeedNone() Option { return With("feature_fraction_seed", None()) }
+func DARTClassifierFeatureFractionSeedNone() Option {
+	return With("feature_fraction_seed", None())
+}
 
 // DARTClassifierBaggingSeed sets bagging_seed: Seed for the row bagging. Default: 3.
-func DARTClassifierBaggingSeed(v int64) Option { return With("bagging_seed", Int(v)) }
+func DARTClassifierBaggingSeed(v int64) Option {
+	return With("bagging_seed", Int(v))
+}
 
 // DARTClassifierBaggingSeedNone sets bagging_seed to None.
-func DARTClassifierBaggingSeedNone() Option { return With("bagging_seed", None()) }
+func DARTClassifierBaggingSeedNone() Option {
+	return With("bagging_seed", None())
+}
 
 // DARTClassifierNumericMode sets numeric_mode: Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
-func DARTClassifierNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func DARTClassifierNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // DARTClassifierNumericModeNone sets numeric_mode to None.
-func DARTClassifierNumericModeNone() Option { return With("numeric_mode", None()) }
+func DARTClassifierNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // DARTClassifierDevice sets device: Where the model is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
-func DARTClassifierDevice(v string) Option { return With("device", Str(v)) }
+func DARTClassifierDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // DARTClassifierDeviceNone sets device to None.
-func DARTClassifierDeviceNone() Option { return With("device", None()) }
+func DARTClassifierDeviceNone() Option {
+	return With("device", None())
+}
 
 var dARTClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -854,16 +1130,24 @@ func (e *DARTClassifier) Score(x, y Array, opts ...CallOption) (float64, error) 
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *DARTClassifier) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *DARTClassifier) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 // NClasses returns the fitted attribute n_classes_: Number of classes.
-func (e *DARTClassifier) NClasses() (int64, error) { return attributeScalar[int64](e.base(), "n_classes_") }
+func (e *DARTClassifier) NClasses() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_classes_")
+}
 
 // Classes returns the fitted attribute classes_: Class labels seen in `fit`. Its dtype is the labels' the fit took.
-func (e *DARTClassifier) Classes() (Array, error) { return e.base().Attribute("classes_") }
+func (e *DARTClassifier) Classes() (Array, error) {
+	return e.base().Attribute("classes_")
+}
 
 // TreeWeights returns the fitted attribute tree_weights_: Final weight of each tree after DART normalization.
-func (e *DARTClassifier) TreeWeights() ([]float64, error) { return attributeVector[float64](e.base(), "tree_weights_") }
+func (e *DARTClassifier) TreeWeights() ([]float64, error) {
+	return attributeVector[float64](e.base(), "tree_weights_")
+}
 
 var dARTClassifierInfo = &estimatorInfo{name: "DARTClassifier", fit: dARTClassifierFitMethod, methods: []*methodInfo{dARTClassifierFitMethod, dARTClassifierPredictMethod, dARTClassifierPredictProbaMethod, dARTClassifierDecisionFunctionMethod, dARTClassifierScoreMethod}, attributes: []string{"n_features_in_", "n_classes_", "classes_", "tree_weights_"}}
 
@@ -889,46 +1173,74 @@ func NewPCA(opts ...Option) (*PCA, error) {
 }
 
 // PCANComponents sets n_components (int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Number of components to keep: an int in [1, n_features], None for min(n_samples, n_features), a float in (0, 1) for an explained-variance fraction, or 'mle'. Default: None.
-func PCANComponents(v Value) Option { return With("n_components", v) }
+func PCANComponents(v Value) Option {
+	return With("n_components", v)
+}
 
 // PCACopy sets copy: Accepted for compatibility; the input is never modified. Default: True.
-func PCACopy(v bool) Option { return With("copy", Bool(v)) }
+func PCACopy(v bool) Option {
+	return With("copy", Bool(v))
+}
 
 // PCAWhiten sets whiten: Scale the projected columns to unit sample variance. Default: False.
-func PCAWhiten(v bool) Option { return With("whiten", Bool(v)) }
+func PCAWhiten(v bool) Option {
+	return With("whiten", Bool(v))
+}
 
 // PCASvdSolver sets svd_solver: 'auto', 'covariance_eigh' and 'jacobi' run the covariance eigendecomposition; 'full' a QR-based SVD; 'randomized' the randomized SVD. One of 'auto', 'covariance_eigh', 'jacobi', 'full', 'randomized'. Default: 'auto'.
-func PCASvdSolver(v string) Option { return With("svd_solver", Str(v)) }
+func PCASvdSolver(v string) Option {
+	return With("svd_solver", Str(v))
+}
 
 // PCATol sets tol: Only 0.0 is accepted (it is ARPACK's tolerance). Default: 0.0.
-func PCATol(v float64) Option { return With("tol", Float(v)) }
+func PCATol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // PCAIteratedPower sets iterated_power (int|str: give a Value, such as Int, Float, Str, Dict or None): Power iterations for 'randomized'; 'auto' uses 7 when n_components < 0.1 * min(n_samples, n_features), else 4. One of 'auto'. Default: 'auto'.
-func PCAIteratedPower(v Value) Option { return With("iterated_power", v) }
+func PCAIteratedPower(v Value) Option {
+	return With("iterated_power", v)
+}
 
 // PCANOversamples sets n_oversamples: Extra random vectors for 'randomized'. Default: 10.
-func PCANOversamples(v int64) Option { return With("n_oversamples", Int(v)) }
+func PCANOversamples(v int64) Option {
+	return With("n_oversamples", Int(v))
+}
 
 // PCAPowerIterationNormalizer sets power_iteration_normalizer: Normalizer between power iterations for 'randomized'. One of 'auto', 'QR', 'LU', 'none'. Default: 'auto'.
-func PCAPowerIterationNormalizer(v string) Option { return With("power_iteration_normalizer", Str(v)) }
+func PCAPowerIterationNormalizer(v string) Option {
+	return With("power_iteration_normalizer", Str(v))
+}
 
 // PCARandomState sets random_state: Seed for 'randomized'; None means seed 0. Default: None.
-func PCARandomState(v int64) Option { return With("random_state", Int(v)) }
+func PCARandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // PCARandomStateNone sets random_state to None.
-func PCARandomStateNone() Option { return With("random_state", None()) }
+func PCARandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // PCANumericMode sets numeric_mode: Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
-func PCANumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func PCANumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // PCANumericModeNone sets numeric_mode to None.
-func PCANumericModeNone() Option { return With("numeric_mode", None()) }
+func PCANumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // PCADevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func PCADevice(v string) Option { return With("device", Str(v)) }
+func PCADevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // PCADeviceNone sets device to None.
-func PCADeviceNone() Option { return With("device", None()) }
+func PCADeviceNone() Option {
+	return With("device", None())
+}
 
 var pCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -961,31 +1273,49 @@ func (e *PCA) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], e
 }
 
 // Components returns the fitted attribute components_: Principal axes, sorted by decreasing explained variance.
-func (e *PCA) Components() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "components_") }
+func (e *PCA) Components() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "components_")
+}
 
 // Mean returns the fitted attribute mean_: Per-feature mean of the training data.
-func (e *PCA) Mean() ([]float32, error) { return attributeVector[float32](e.base(), "mean_") }
+func (e *PCA) Mean() ([]float32, error) {
+	return attributeVector[float32](e.base(), "mean_")
+}
 
 // ExplainedVariance returns the fitted attribute explained_variance_: Variance explained by each component.
-func (e *PCA) ExplainedVariance() ([]float32, error) { return attributeVector[float32](e.base(), "explained_variance_") }
+func (e *PCA) ExplainedVariance() ([]float32, error) {
+	return attributeVector[float32](e.base(), "explained_variance_")
+}
 
 // ExplainedVarianceRatio returns the fitted attribute explained_variance_ratio_: Fraction of total variance explained by each component.
-func (e *PCA) ExplainedVarianceRatio() ([]float32, error) { return attributeVector[float32](e.base(), "explained_variance_ratio_") }
+func (e *PCA) ExplainedVarianceRatio() ([]float32, error) {
+	return attributeVector[float32](e.base(), "explained_variance_ratio_")
+}
 
 // SingularValues returns the fitted attribute singular_values_: Singular values of the centered data for each component.
-func (e *PCA) SingularValues() ([]float32, error) { return attributeVector[float32](e.base(), "singular_values_") }
+func (e *PCA) SingularValues() ([]float32, error) {
+	return attributeVector[float32](e.base(), "singular_values_")
+}
 
 // NoiseVariance returns the fitted attribute noise_variance_: Mean of the discarded eigenvalues of the covariance.
-func (e *PCA) NoiseVariance() (float64, error) { return attributeScalar[float64](e.base(), "noise_variance_") }
+func (e *PCA) NoiseVariance() (float64, error) {
+	return attributeScalar[float64](e.base(), "noise_variance_")
+}
 
 // NComponents returns the fitted attribute n_components_: Number of components kept.
-func (e *PCA) NComponents() (float64, error) { return attributeScalar[float64](e.base(), "n_components_") }
+func (e *PCA) NComponents() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_components_")
+}
 
 // NSamples returns the fitted attribute n_samples_: Number of training rows.
-func (e *PCA) NSamples() (float64, error) { return attributeScalar[float64](e.base(), "n_samples_") }
+func (e *PCA) NSamples() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_samples_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *PCA) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *PCA) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var pCAInfo = &estimatorInfo{name: "PCA", fit: pCAFitMethod, methods: []*methodInfo{pCAFitMethod, pCATransformMethod, pCAInverseTransformMethod}, attributes: []string{"components_", "mean_", "explained_variance_", "explained_variance_ratio_", "singular_values_", "noise_variance_", "n_components_", "n_samples_", "n_features_in_"}}
 
@@ -1011,43 +1341,69 @@ func NewTruncatedSVD(opts ...Option) (*TruncatedSVD, error) {
 }
 
 // TruncatedSVDNComponents sets n_components: Number of components, in [1, n_features]. Default: 2.
-func TruncatedSVDNComponents(v int64) Option { return With("n_components", Int(v)) }
+func TruncatedSVDNComponents(v int64) Option {
+	return With("n_components", Int(v))
+}
 
 // TruncatedSVDNComponentsNone sets n_components to None.
-func TruncatedSVDNComponentsNone() Option { return With("n_components", None()) }
+func TruncatedSVDNComponentsNone() Option {
+	return With("n_components", None())
+}
 
 // TruncatedSVDAlgorithm sets algorithm: 'covariance_eigh' and 'jacobi' run the exact solver; 'randomized' runs the randomized SVD. One of 'covariance_eigh', 'jacobi', 'randomized'. Default: 'covariance_eigh'.
-func TruncatedSVDAlgorithm(v string) Option { return With("algorithm", Str(v)) }
+func TruncatedSVDAlgorithm(v string) Option {
+	return With("algorithm", Str(v))
+}
 
 // TruncatedSVDNIter sets n_iter (int|str: give a Value, such as Int, Float, Str, Dict or None): Power iterations for 'randomized'. One of 'auto'. Default: 5.
-func TruncatedSVDNIter(v Value) Option { return With("n_iter", v) }
+func TruncatedSVDNIter(v Value) Option {
+	return With("n_iter", v)
+}
 
 // TruncatedSVDNOversamples sets n_oversamples: Extra random vectors for 'randomized'. Default: 10.
-func TruncatedSVDNOversamples(v int64) Option { return With("n_oversamples", Int(v)) }
+func TruncatedSVDNOversamples(v int64) Option {
+	return With("n_oversamples", Int(v))
+}
 
 // TruncatedSVDPowerIterationNormalizer sets power_iteration_normalizer: Normalizer between power iterations for 'randomized'. One of 'auto', 'QR', 'LU', 'none'. Default: 'auto'.
-func TruncatedSVDPowerIterationNormalizer(v string) Option { return With("power_iteration_normalizer", Str(v)) }
+func TruncatedSVDPowerIterationNormalizer(v string) Option {
+	return With("power_iteration_normalizer", Str(v))
+}
 
 // TruncatedSVDRandomState sets random_state: Seed for 'randomized'. Default: None.
-func TruncatedSVDRandomState(v int64) Option { return With("random_state", Int(v)) }
+func TruncatedSVDRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // TruncatedSVDRandomStateNone sets random_state to None.
-func TruncatedSVDRandomStateNone() Option { return With("random_state", None()) }
+func TruncatedSVDRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // TruncatedSVDTol sets tol: Only 0.0 is accepted (it is ARPACK's tolerance). Default: 0.0.
-func TruncatedSVDTol(v float64) Option { return With("tol", Float(v)) }
+func TruncatedSVDTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // TruncatedSVDNumericMode sets numeric_mode: Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
-func TruncatedSVDNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func TruncatedSVDNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // TruncatedSVDNumericModeNone sets numeric_mode to None.
-func TruncatedSVDNumericModeNone() Option { return With("numeric_mode", None()) }
+func TruncatedSVDNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // TruncatedSVDDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func TruncatedSVDDevice(v string) Option { return With("device", Str(v)) }
+func TruncatedSVDDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // TruncatedSVDDeviceNone sets device to None.
-func TruncatedSVDDeviceNone() Option { return With("device", None()) }
+func TruncatedSVDDeviceNone() Option {
+	return With("device", None())
+}
 
 var truncatedSVDFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -1080,22 +1436,34 @@ func (e *TruncatedSVD) InverseTransform(x Array, opts ...CallOption) (*Matrix[fl
 }
 
 // Components returns the fitted attribute components_: Right singular vectors.
-func (e *TruncatedSVD) Components() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "components_") }
+func (e *TruncatedSVD) Components() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "components_")
+}
 
 // ExplainedVariance returns the fitted attribute explained_variance_: Variance of each transformed column.
-func (e *TruncatedSVD) ExplainedVariance() ([]float32, error) { return attributeVector[float32](e.base(), "explained_variance_") }
+func (e *TruncatedSVD) ExplainedVariance() ([]float32, error) {
+	return attributeVector[float32](e.base(), "explained_variance_")
+}
 
 // ExplainedVarianceRatio returns the fitted attribute explained_variance_ratio_: `explained_variance_` divided by the total variance of `X`.
-func (e *TruncatedSVD) ExplainedVarianceRatio() ([]float32, error) { return attributeVector[float32](e.base(), "explained_variance_ratio_") }
+func (e *TruncatedSVD) ExplainedVarianceRatio() ([]float32, error) {
+	return attributeVector[float32](e.base(), "explained_variance_ratio_")
+}
 
 // SingularValues returns the fitted attribute singular_values_: Singular values.
-func (e *TruncatedSVD) SingularValues() ([]float32, error) { return attributeVector[float32](e.base(), "singular_values_") }
+func (e *TruncatedSVD) SingularValues() ([]float32, error) {
+	return attributeVector[float32](e.base(), "singular_values_")
+}
 
 // NComponents returns the fitted attribute n_components_: Number of components.
-func (e *TruncatedSVD) NComponents() (float64, error) { return attributeScalar[float64](e.base(), "n_components_") }
+func (e *TruncatedSVD) NComponents() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_components_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *TruncatedSVD) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *TruncatedSVD) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var truncatedSVDInfo = &estimatorInfo{name: "TruncatedSVD", fit: truncatedSVDFitMethod, methods: []*methodInfo{truncatedSVDFitMethod, truncatedSVDTransformMethod, truncatedSVDInverseTransformMethod}, attributes: []string{"components_", "explained_variance_", "explained_variance_ratio_", "singular_values_", "n_components_", "n_features_in_"}}
 
@@ -1121,46 +1489,74 @@ func NewKernelDensity(opts ...Option) (*KernelDensity, error) {
 }
 
 // KernelDensityBandwidth sets bandwidth: Kernel bandwidth; a rule name ('scott', 'silverman') is refused: compute it and pass the float. Default: 1.0.
-func KernelDensityBandwidth(v float64) Option { return With("bandwidth", Float(v)) }
+func KernelDensityBandwidth(v float64) Option {
+	return With("bandwidth", Float(v))
+}
 
 // KernelDensityAlgorithm sets algorithm: Only 'auto' (or None): the estimate is brute force. One of 'auto'. Default: 'auto'.
-func KernelDensityAlgorithm(v string) Option { return With("algorithm", Str(v)) }
+func KernelDensityAlgorithm(v string) Option {
+	return With("algorithm", Str(v))
+}
 
 // KernelDensityAlgorithmNone sets algorithm to None.
-func KernelDensityAlgorithmNone() Option { return With("algorithm", None()) }
+func KernelDensityAlgorithmNone() Option {
+	return With("algorithm", None())
+}
 
 // KernelDensityKernel sets kernel: The kernel, by name. Default: 'gaussian'.
-func KernelDensityKernel(v string) Option { return With("kernel", Str(v)) }
+func KernelDensityKernel(v string) Option {
+	return With("kernel", Str(v))
+}
 
 // KernelDensityMetric sets metric: The distance, by name. Default: 'euclidean'.
-func KernelDensityMetric(v string) Option { return With("metric", Str(v)) }
+func KernelDensityMetric(v string) Option {
+	return With("metric", Str(v))
+}
 
 // KernelDensityAtol sets atol: Accepted for scikit-learn compatibility; any value but the default is refused (no tree). Default: 0.
-func KernelDensityAtol(v float64) Option { return With("atol", Float(v)) }
+func KernelDensityAtol(v float64) Option {
+	return With("atol", Float(v))
+}
 
 // KernelDensityRtol sets rtol: Accepted for scikit-learn compatibility; any value but the default is refused (no tree). Default: 0.
-func KernelDensityRtol(v float64) Option { return With("rtol", Float(v)) }
+func KernelDensityRtol(v float64) Option {
+	return With("rtol", Float(v))
+}
 
 // KernelDensityBreadthFirst sets breadth_first: Accepted for scikit-learn compatibility; False is refused (no tree). Default: True.
-func KernelDensityBreadthFirst(v bool) Option { return With("breadth_first", Bool(v)) }
+func KernelDensityBreadthFirst(v bool) Option {
+	return With("breadth_first", Bool(v))
+}
 
 // KernelDensityLeafSize sets leaf_size: Accepted for scikit-learn compatibility; any value but the default is refused (no tree). Default: 40.
-func KernelDensityLeafSize(v int64) Option { return With("leaf_size", Int(v)) }
+func KernelDensityLeafSize(v int64) Option {
+	return With("leaf_size", Int(v))
+}
 
 // KernelDensityMetricParams sets metric_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): One metric argument (Minkowski's p); only p = 2 is served. Default: None.
-func KernelDensityMetricParams(v Value) Option { return With("metric_params", v) }
+func KernelDensityMetricParams(v Value) Option {
+	return With("metric_params", v)
+}
 
 // KernelDensityNumericMode sets numeric_mode: Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
-func KernelDensityNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func KernelDensityNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // KernelDensityNumericModeNone sets numeric_mode to None.
-func KernelDensityNumericModeNone() Option { return With("numeric_mode", None()) }
+func KernelDensityNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // KernelDensityDevice sets device: Where the model is fitted and scored: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
-func KernelDensityDevice(v string) Option { return With("device", Str(v)) }
+func KernelDensityDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // KernelDensityDeviceNone sets device to None.
-func KernelDensityDeviceNone() Option { return With("device", None()) }
+func KernelDensityDeviceNone() Option {
+	return With("device", None())
+}
 
 var kernelDensityFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -1189,10 +1585,14 @@ func (e *KernelDensity) Score(x Array, opts ...CallOption) (float64, error) {
 }
 
 // NSamplesFit returns the fitted attribute n_samples_fit_: Number of training rows.
-func (e *KernelDensity) NSamplesFit() (int64, error) { return attributeScalar[int64](e.base(), "n_samples_fit_") }
+func (e *KernelDensity) NSamplesFit() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_samples_fit_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *KernelDensity) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *KernelDensity) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var kernelDensityInfo = &estimatorInfo{name: "KernelDensity", fit: kernelDensityFitMethod, methods: []*methodInfo{kernelDensityFitMethod, kernelDensityScoreSamplesMethod, kernelDensityScoreMethod}, attributes: []string{"n_samples_fit_", "n_features_in_"}}
 
@@ -1218,43 +1618,69 @@ func NewDBSCAN(opts ...Option) (*DBSCAN, error) {
 }
 
 // DBSCANEps sets eps: Neighborhood radius. Default: 0.5.
-func DBSCANEps(v float64) Option { return With("eps", Float(v)) }
+func DBSCANEps(v float64) Option {
+	return With("eps", Float(v))
+}
 
 // DBSCANMinSamples sets min_samples: Neighbors (the row included) that make a row a core sample. Default: 5.
-func DBSCANMinSamples(v int64) Option { return With("min_samples", Int(v)) }
+func DBSCANMinSamples(v int64) Option {
+	return With("min_samples", Int(v))
+}
 
 // DBSCANMetric sets metric: The distance, by name; 'precomputed' takes X as a square distance matrix. One of 'euclidean', 'l2', 'manhattan', 'l1', 'cityblock', 'cosine', 'precomputed'. Default: 'euclidean'.
-func DBSCANMetric(v string) Option { return With("metric", Str(v)) }
+func DBSCANMetric(v string) Option {
+	return With("metric", Str(v))
+}
 
 // DBSCANAlgorithm sets algorithm: The eps-neighborhood search: 'rbc' (random ball cover) or 'brute'. One of 'brute', 'rbc'. Default: 'rbc'.
-func DBSCANAlgorithm(v string) Option { return With("algorithm", Str(v)) }
+func DBSCANAlgorithm(v string) Option {
+	return With("algorithm", Str(v))
+}
 
 // DBSCANMaxMbytesPerBatch sets max_mbytes_per_batch: Memory budget of one neighborhood batch in megabytes; None lets the library choose. Default: None.
-func DBSCANMaxMbytesPerBatch(v int64) Option { return With("max_mbytes_per_batch", Int(v)) }
+func DBSCANMaxMbytesPerBatch(v int64) Option {
+	return With("max_mbytes_per_batch", Int(v))
+}
 
 // DBSCANMaxMbytesPerBatchNone sets max_mbytes_per_batch to None.
-func DBSCANMaxMbytesPerBatchNone() Option { return With("max_mbytes_per_batch", None()) }
+func DBSCANMaxMbytesPerBatchNone() Option {
+	return With("max_mbytes_per_batch", None())
+}
 
 // DBSCANMaxIterations sets max_iterations: Cap on the label propagation's iterations; None runs to the fixed point. Default: None.
-func DBSCANMaxIterations(v int64) Option { return With("max_iterations", Int(v)) }
+func DBSCANMaxIterations(v int64) Option {
+	return With("max_iterations", Int(v))
+}
 
 // DBSCANMaxIterationsNone sets max_iterations to None.
-func DBSCANMaxIterationsNone() Option { return With("max_iterations", None()) }
+func DBSCANMaxIterationsNone() Option {
+	return With("max_iterations", None())
+}
 
 // DBSCANPredictionData sets prediction_data: Keep the core samples so `predict` can label new rows. Default: False.
-func DBSCANPredictionData(v bool) Option { return With("prediction_data", Bool(v)) }
+func DBSCANPredictionData(v bool) Option {
+	return With("prediction_data", Bool(v))
+}
 
 // DBSCANNumericMode sets numeric_mode: Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
-func DBSCANNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func DBSCANNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // DBSCANNumericModeNone sets numeric_mode to None.
-func DBSCANNumericModeNone() Option { return With("numeric_mode", None()) }
+func DBSCANNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // DBSCANDevice sets device: Where the model is fitted and predicts: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
-func DBSCANDevice(v string) Option { return With("device", Str(v)) }
+func DBSCANDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // DBSCANDeviceNone sets device to None.
-func DBSCANDeviceNone() Option { return With("device", None()) }
+func DBSCANDeviceNone() Option {
+	return With("device", None())
+}
 
 var dBSCANFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -1287,16 +1713,24 @@ func (e *DBSCAN) Predict(x Array, opts ...CallOption) (*Matrix[int32], error) {
 }
 
 // Labels returns the fitted attribute labels_: Cluster of each training row; -1 for noise.
-func (e *DBSCAN) Labels() ([]int32, error) { return attributeVector[int32](e.base(), "labels_") }
+func (e *DBSCAN) Labels() ([]int32, error) {
+	return attributeVector[int32](e.base(), "labels_")
+}
 
 // CoreSampleIndices returns the fitted attribute core_sample_indices_: Row index of each core sample.
-func (e *DBSCAN) CoreSampleIndices() ([]int32, error) { return attributeVector[int32](e.base(), "core_sample_indices_") }
+func (e *DBSCAN) CoreSampleIndices() ([]int32, error) {
+	return attributeVector[int32](e.base(), "core_sample_indices_")
+}
 
 // Components returns the fitted attribute components_: The core samples' rows.
-func (e *DBSCAN) Components() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "components_") }
+func (e *DBSCAN) Components() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "components_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *DBSCAN) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *DBSCAN) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var dBSCANInfo = &estimatorInfo{name: "DBSCAN", fit: dBSCANFitMethod, methods: []*methodInfo{dBSCANFitMethod, dBSCANFitPredictMethod, dBSCANPredictMethod}, attributes: []string{"labels_", "core_sample_indices_", "components_", "n_features_in_"}}
 
@@ -1322,37 +1756,59 @@ func NewLinearDiscriminantAnalysis(opts ...Option) (*LinearDiscriminantAnalysis,
 }
 
 // LinearDiscriminantAnalysisSolver sets solver: 'svd' needs no covariance matrix; 'lsqr' solves with the pooled class covariance and has no transform; 'eigen' solves the generalized eigenproblem between the between-class and within-class scatter. One of 'svd', 'lsqr', 'eigen'. Default: 'svd'.
-func LinearDiscriminantAnalysisSolver(v string) Option { return With("solver", Str(v)) }
+func LinearDiscriminantAnalysisSolver(v string) Option {
+	return With("solver", Str(v))
+}
 
 // LinearDiscriminantAnalysisShrinkage sets shrinkage (str|float|None: give a Value, such as Int, Float, Str, Dict or None): Covariance shrinkage for 'lsqr' and 'eigen': 'auto' uses the Ledoit-Wolf estimate on standardized classes, a float in [0, 1] sets it directly. One of 'auto'. Default: None.
-func LinearDiscriminantAnalysisShrinkage(v Value) Option { return With("shrinkage", v) }
+func LinearDiscriminantAnalysisShrinkage(v Value) Option {
+	return With("shrinkage", v)
+}
 
 // LinearDiscriminantAnalysisPriors sets priors: Class priors (nonnegative), renormalized when they do not sum to one; None uses the class frequencies. Default: None.
-func LinearDiscriminantAnalysisPriors(v ...float64) Option { return With("priors", Numbers(v...)) }
+func LinearDiscriminantAnalysisPriors(v ...float64) Option {
+	return With("priors", Numbers(v...))
+}
 
 // LinearDiscriminantAnalysisPriorsNone sets priors to None.
-func LinearDiscriminantAnalysisPriorsNone() Option { return With("priors", None()) }
+func LinearDiscriminantAnalysisPriorsNone() Option {
+	return With("priors", None())
+}
 
 // LinearDiscriminantAnalysisNComponents sets n_components: Number of components kept by transform, at most min(n_classes - 1, n_features); None keeps that maximum. Default: None.
-func LinearDiscriminantAnalysisNComponents(v int64) Option { return With("n_components", Int(v)) }
+func LinearDiscriminantAnalysisNComponents(v int64) Option {
+	return With("n_components", Int(v))
+}
 
 // LinearDiscriminantAnalysisNComponentsNone sets n_components to None.
-func LinearDiscriminantAnalysisNComponentsNone() Option { return With("n_components", None()) }
+func LinearDiscriminantAnalysisNComponentsNone() Option {
+	return With("n_components", None())
+}
 
 // LinearDiscriminantAnalysisStoreCovariance sets store_covariance: Store the pooled within-class covariance in covariance_ (always stored by 'lsqr' and 'eigen'). Default: False.
-func LinearDiscriminantAnalysisStoreCovariance(v bool) Option { return With("store_covariance", Bool(v)) }
+func LinearDiscriminantAnalysisStoreCovariance(v bool) Option {
+	return With("store_covariance", Bool(v))
+}
 
 // LinearDiscriminantAnalysisTol sets tol: Threshold below which singular values are treated as zero by 'svd'. Default: 0.0001.
-func LinearDiscriminantAnalysisTol(v float64) Option { return With("tol", Float(v)) }
+func LinearDiscriminantAnalysisTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // LinearDiscriminantAnalysisCovarianceEstimator sets covariance_estimator (None: give a Value, such as Int, Float, Str, Dict or None): Only None: the covariance is estimated natively from `solver` and `shrinkage`. Default: None.
-func LinearDiscriminantAnalysisCovarianceEstimator(v Value) Option { return With("covariance_estimator", v) }
+func LinearDiscriminantAnalysisCovarianceEstimator(v Value) Option {
+	return With("covariance_estimator", v)
+}
 
 // LinearDiscriminantAnalysisDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func LinearDiscriminantAnalysisDevice(v string) Option { return With("device", Str(v)) }
+func LinearDiscriminantAnalysisDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // LinearDiscriminantAnalysisDeviceNone sets device to None.
-func LinearDiscriminantAnalysisDeviceNone() Option { return With("device", None()) }
+func LinearDiscriminantAnalysisDeviceNone() Option {
+	return With("device", None())
+}
 
 var linearDiscriminantAnalysisFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -1432,34 +1888,54 @@ func (e *LinearDiscriminantAnalysis) Score(x, y Array, opts ...CallOption) (floa
 }
 
 // Classes returns the fitted attribute classes_: Class labels. Its dtype is the labels' the fit took.
-func (e *LinearDiscriminantAnalysis) Classes() (Array, error) { return e.base().Attribute("classes_") }
+func (e *LinearDiscriminantAnalysis) Classes() (Array, error) {
+	return e.base().Attribute("classes_")
+}
 
 // Coef returns the fitted attribute coef_: Weights of the decision function: one row per class, or one row for two classes.
-func (e *LinearDiscriminantAnalysis) Coef() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "coef_") }
+func (e *LinearDiscriminantAnalysis) Coef() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "coef_")
+}
 
 // Intercept returns the fitted attribute intercept_: Intercepts of the decision function: one per class, or one for two classes.
-func (e *LinearDiscriminantAnalysis) Intercept() ([]float32, error) { return attributeVector[float32](e.base(), "intercept_") }
+func (e *LinearDiscriminantAnalysis) Intercept() ([]float32, error) {
+	return attributeVector[float32](e.base(), "intercept_")
+}
 
 // Means returns the fitted attribute means_: Class means.
-func (e *LinearDiscriminantAnalysis) Means() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "means_") }
+func (e *LinearDiscriminantAnalysis) Means() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "means_")
+}
 
 // Priors returns the fitted attribute priors_: Class priors used.
-func (e *LinearDiscriminantAnalysis) Priors() ([]float32, error) { return attributeVector[float32](e.base(), "priors_") }
+func (e *LinearDiscriminantAnalysis) Priors() ([]float32, error) {
+	return attributeVector[float32](e.base(), "priors_")
+}
 
 // Xbar returns the fitted attribute xbar_: Overall mean.
-func (e *LinearDiscriminantAnalysis) Xbar() ([]float32, error) { return attributeVector[float32](e.base(), "xbar_") }
+func (e *LinearDiscriminantAnalysis) Xbar() ([]float32, error) {
+	return attributeVector[float32](e.base(), "xbar_")
+}
 
 // Scalings returns the fitted attribute scalings_: Projection directions.
-func (e *LinearDiscriminantAnalysis) Scalings() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "scalings_") }
+func (e *LinearDiscriminantAnalysis) Scalings() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "scalings_")
+}
 
 // ExplainedVarianceRatio returns the fitted attribute explained_variance_ratio_: Share of between-class variance explained by each component.
-func (e *LinearDiscriminantAnalysis) ExplainedVarianceRatio() ([]float32, error) { return attributeVector[float32](e.base(), "explained_variance_ratio_") }
+func (e *LinearDiscriminantAnalysis) ExplainedVarianceRatio() ([]float32, error) {
+	return attributeVector[float32](e.base(), "explained_variance_ratio_")
+}
 
 // Covariance returns the fitted attribute covariance_: Pooled within-class covariance, when stored.
-func (e *LinearDiscriminantAnalysis) Covariance() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "covariance_") }
+func (e *LinearDiscriminantAnalysis) Covariance() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "covariance_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *LinearDiscriminantAnalysis) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *LinearDiscriminantAnalysis) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var linearDiscriminantAnalysisInfo = &estimatorInfo{name: "LinearDiscriminantAnalysis", fit: linearDiscriminantAnalysisFitMethod, methods: []*methodInfo{linearDiscriminantAnalysisFitMethod, linearDiscriminantAnalysisPredictMethod, linearDiscriminantAnalysisPredictProbaMethod, linearDiscriminantAnalysisPredictLogProbaMethod, linearDiscriminantAnalysisPredictJointLogProbaMethod, linearDiscriminantAnalysisDecisionFunctionMethod, linearDiscriminantAnalysisTransformMethod, linearDiscriminantAnalysisScoreMethod}, attributes: []string{"classes_", "coef_", "intercept_", "means_", "priors_", "xbar_", "scalings_", "explained_variance_ratio_", "covariance_", "n_features_in_"}}
 
@@ -1485,34 +1961,54 @@ func NewQuadraticDiscriminantAnalysis(opts ...Option) (*QuadraticDiscriminantAna
 }
 
 // QuadraticDiscriminantAnalysisSolver sets solver: 'svd' regularizes with reg_param; 'eigen' uses the empirical (optionally shrunk) class covariances and ignores reg_param. One of 'svd', 'eigen'. Default: 'svd'.
-func QuadraticDiscriminantAnalysisSolver(v string) Option { return With("solver", Str(v)) }
+func QuadraticDiscriminantAnalysisSolver(v string) Option {
+	return With("solver", Str(v))
+}
 
 // QuadraticDiscriminantAnalysisShrinkage sets shrinkage (str|float|None: give a Value, such as Int, Float, Str, Dict or None): Covariance shrinkage for 'eigen': 'auto' uses the Ledoit-Wolf estimate, a float in [0, 1] sets it directly. One of 'auto'. Default: None.
-func QuadraticDiscriminantAnalysisShrinkage(v Value) Option { return With("shrinkage", v) }
+func QuadraticDiscriminantAnalysisShrinkage(v Value) Option {
+	return With("shrinkage", v)
+}
 
 // QuadraticDiscriminantAnalysisPriors sets priors: Class priors (nonnegative); None uses the class frequencies. Default: None.
-func QuadraticDiscriminantAnalysisPriors(v ...float64) Option { return With("priors", Numbers(v...)) }
+func QuadraticDiscriminantAnalysisPriors(v ...float64) Option {
+	return With("priors", Numbers(v...))
+}
 
 // QuadraticDiscriminantAnalysisPriorsNone sets priors to None.
-func QuadraticDiscriminantAnalysisPriorsNone() Option { return With("priors", None()) }
+func QuadraticDiscriminantAnalysisPriorsNone() Option {
+	return With("priors", None())
+}
 
 // QuadraticDiscriminantAnalysisRegParam sets reg_param: Regularization of the class covariances under 'svd'. Default: 0.0.
-func QuadraticDiscriminantAnalysisRegParam(v float64) Option { return With("reg_param", Float(v)) }
+func QuadraticDiscriminantAnalysisRegParam(v float64) Option {
+	return With("reg_param", Float(v))
+}
 
 // QuadraticDiscriminantAnalysisStoreCovariance sets store_covariance: Store each class covariance in covariance_. Default: False.
-func QuadraticDiscriminantAnalysisStoreCovariance(v bool) Option { return With("store_covariance", Bool(v)) }
+func QuadraticDiscriminantAnalysisStoreCovariance(v bool) Option {
+	return With("store_covariance", Bool(v))
+}
 
 // QuadraticDiscriminantAnalysisTol sets tol: A class whose scalings are not all above tol is rejected (its covariance is not full rank). Default: 0.0001.
-func QuadraticDiscriminantAnalysisTol(v float64) Option { return With("tol", Float(v)) }
+func QuadraticDiscriminantAnalysisTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // QuadraticDiscriminantAnalysisCovarianceEstimator sets covariance_estimator (None: give a Value, such as Int, Float, Str, Dict or None): Only None: the covariance is estimated natively from `solver` and `shrinkage`. Default: None.
-func QuadraticDiscriminantAnalysisCovarianceEstimator(v Value) Option { return With("covariance_estimator", v) }
+func QuadraticDiscriminantAnalysisCovarianceEstimator(v Value) Option {
+	return With("covariance_estimator", v)
+}
 
 // QuadraticDiscriminantAnalysisDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func QuadraticDiscriminantAnalysisDevice(v string) Option { return With("device", Str(v)) }
+func QuadraticDiscriminantAnalysisDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // QuadraticDiscriminantAnalysisDeviceNone sets device to None.
-func QuadraticDiscriminantAnalysisDeviceNone() Option { return With("device", None()) }
+func QuadraticDiscriminantAnalysisDeviceNone() Option {
+	return With("device", None())
+}
 
 var quadraticDiscriminantAnalysisFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -1581,25 +2077,39 @@ func (e *QuadraticDiscriminantAnalysis) Score(x, y Array, opts ...CallOption) (f
 }
 
 // Classes returns the fitted attribute classes_: Class labels. Its dtype is the labels' the fit took.
-func (e *QuadraticDiscriminantAnalysis) Classes() (Array, error) { return e.base().Attribute("classes_") }
+func (e *QuadraticDiscriminantAnalysis) Classes() (Array, error) {
+	return e.base().Attribute("classes_")
+}
 
 // Means returns the fitted attribute means_: Class means.
-func (e *QuadraticDiscriminantAnalysis) Means() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "means_") }
+func (e *QuadraticDiscriminantAnalysis) Means() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "means_")
+}
 
 // Priors returns the fitted attribute priors_: Class priors used.
-func (e *QuadraticDiscriminantAnalysis) Priors() ([]float32, error) { return attributeVector[float32](e.base(), "priors_") }
+func (e *QuadraticDiscriminantAnalysis) Priors() ([]float32, error) {
+	return attributeVector[float32](e.base(), "priors_")
+}
 
 // Rotations returns the fitted attribute rotations_: Per class, the eigenvectors of its covariance. Of shape [k,d,d], read as its rows x (the product of the rest).
-func (e *QuadraticDiscriminantAnalysis) Rotations() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "rotations_") }
+func (e *QuadraticDiscriminantAnalysis) Rotations() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "rotations_")
+}
 
 // Scalings returns the fitted attribute scalings_: Per class, the variances along those eigenvectors.
-func (e *QuadraticDiscriminantAnalysis) Scalings() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "scalings_") }
+func (e *QuadraticDiscriminantAnalysis) Scalings() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "scalings_")
+}
 
 // Covariance returns the fitted attribute covariance_: Per class covariance, when store_covariance=True. Of shape [k,d,d], read as its rows x (the product of the rest).
-func (e *QuadraticDiscriminantAnalysis) Covariance() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "covariance_") }
+func (e *QuadraticDiscriminantAnalysis) Covariance() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "covariance_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *QuadraticDiscriminantAnalysis) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *QuadraticDiscriminantAnalysis) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var quadraticDiscriminantAnalysisInfo = &estimatorInfo{name: "QuadraticDiscriminantAnalysis", fit: quadraticDiscriminantAnalysisFitMethod, methods: []*methodInfo{quadraticDiscriminantAnalysisFitMethod, quadraticDiscriminantAnalysisPredictMethod, quadraticDiscriminantAnalysisPredictProbaMethod, quadraticDiscriminantAnalysisPredictLogProbaMethod, quadraticDiscriminantAnalysisPredictJointLogProbaMethod, quadraticDiscriminantAnalysisDecisionFunctionMethod, quadraticDiscriminantAnalysisScoreMethod}, attributes: []string{"classes_", "means_", "priors_", "rotations_", "scalings_", "covariance_", "n_features_in_"}}
 
@@ -1625,85 +2135,139 @@ func NewExtraTreesClassifier(opts ...Option) (*ExtraTreesClassifier, error) {
 }
 
 // ExtraTreesClassifierNEstimators sets n_estimators: Number of trees. Default: 100.
-func ExtraTreesClassifierNEstimators(v int64) Option { return With("n_estimators", Int(v)) }
+func ExtraTreesClassifierNEstimators(v int64) Option {
+	return With("n_estimators", Int(v))
+}
 
 // ExtraTreesClassifierCriterion sets criterion: Split criterion; 'log_loss' is an alias of 'entropy'. One of 'gini', 'entropy', 'log_loss'. Default: 'gini'.
-func ExtraTreesClassifierCriterion(v string) Option { return With("criterion", Str(v)) }
+func ExtraTreesClassifierCriterion(v string) Option {
+	return With("criterion", Str(v))
+}
 
 // ExtraTreesClassifierMaxDepth sets max_depth: Maximum tree depth; None means unlimited. Default: None.
-func ExtraTreesClassifierMaxDepth(v int64) Option { return With("max_depth", Int(v)) }
+func ExtraTreesClassifierMaxDepth(v int64) Option {
+	return With("max_depth", Int(v))
+}
 
 // ExtraTreesClassifierMaxDepthNone sets max_depth to None.
-func ExtraTreesClassifierMaxDepthNone() Option { return With("max_depth", None()) }
+func ExtraTreesClassifierMaxDepthNone() Option {
+	return With("max_depth", None())
+}
 
 // ExtraTreesClassifierMinSamplesSplit sets min_samples_split: Minimum rows needed to split a node. Default: 2.
-func ExtraTreesClassifierMinSamplesSplit(v int64) Option { return With("min_samples_split", Int(v)) }
+func ExtraTreesClassifierMinSamplesSplit(v int64) Option {
+	return With("min_samples_split", Int(v))
+}
 
 // ExtraTreesClassifierMinSamplesLeaf sets min_samples_leaf: Minimum rows in a leaf. Default: 1.
-func ExtraTreesClassifierMinSamplesLeaf(v int64) Option { return With("min_samples_leaf", Int(v)) }
+func ExtraTreesClassifierMinSamplesLeaf(v int64) Option {
+	return With("min_samples_leaf", Int(v))
+}
 
 // ExtraTreesClassifierMinWeightFractionLeaf sets min_weight_fraction_leaf: Minimum fraction of the total sample weight (of all rows when no sample_weight is given) required in each leaf, in [0.0, 0.5]. Default: 0.0.
-func ExtraTreesClassifierMinWeightFractionLeaf(v float64) Option { return With("min_weight_fraction_leaf", Float(v)) }
+func ExtraTreesClassifierMinWeightFractionLeaf(v float64) Option {
+	return With("min_weight_fraction_leaf", Float(v))
+}
 
 // ExtraTreesClassifierMaxFeatures sets max_features (str|int|float|None: give a Value, such as Int, Float, Str, Dict or None): Features drawn per split: a name, a count, a fraction, or None for all features. Default: 'sqrt'.
-func ExtraTreesClassifierMaxFeatures(v Value) Option { return With("max_features", v) }
+func ExtraTreesClassifierMaxFeatures(v Value) Option {
+	return With("max_features", v)
+}
 
 // ExtraTreesClassifierMaxLeafNodes sets max_leaf_nodes: scikit-learn's best-first growth: an int grows each tree to exactly that many leaves; None keeps depth-wise growth. Default: None.
-func ExtraTreesClassifierMaxLeafNodes(v int64) Option { return With("max_leaf_nodes", Int(v)) }
+func ExtraTreesClassifierMaxLeafNodes(v int64) Option {
+	return With("max_leaf_nodes", Int(v))
+}
 
 // ExtraTreesClassifierMaxLeafNodesNone sets max_leaf_nodes to None.
-func ExtraTreesClassifierMaxLeafNodesNone() Option { return With("max_leaf_nodes", None()) }
+func ExtraTreesClassifierMaxLeafNodesNone() Option {
+	return With("max_leaf_nodes", None())
+}
 
 // ExtraTreesClassifierMinImpurityDecrease sets min_impurity_decrease: Minimum impurity decrease required to split. Default: 0.0.
-func ExtraTreesClassifierMinImpurityDecrease(v float64) Option { return With("min_impurity_decrease", Float(v)) }
+func ExtraTreesClassifierMinImpurityDecrease(v float64) Option {
+	return With("min_impurity_decrease", Float(v))
+}
 
 // ExtraTreesClassifierBootstrap sets bootstrap: Sample rows with replacement for each tree. Default: False.
-func ExtraTreesClassifierBootstrap(v bool) Option { return With("bootstrap", Bool(v)) }
+func ExtraTreesClassifierBootstrap(v bool) Option {
+	return With("bootstrap", Bool(v))
+}
 
 // ExtraTreesClassifierOobScore sets oob_score: Only False is accepted; out-of-bag scoring is not implemented. Default: False.
-func ExtraTreesClassifierOobScore(v bool) Option { return With("oob_score", Bool(v)) }
+func ExtraTreesClassifierOobScore(v bool) Option {
+	return With("oob_score", Bool(v))
+}
 
 // ExtraTreesClassifierNJobs sets n_jobs (None: give a Value, such as Int, Float, Str, Dict or None): Only None is accepted. Default: None.
-func ExtraTreesClassifierNJobs(v Value) Option { return With("n_jobs", v) }
+func ExtraTreesClassifierNJobs(v Value) Option {
+	return With("n_jobs", v)
+}
 
 // ExtraTreesClassifierRandomState sets random_state: Seed; None means seed 0. Default: None.
-func ExtraTreesClassifierRandomState(v int64) Option { return With("random_state", Int(v)) }
+func ExtraTreesClassifierRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // ExtraTreesClassifierRandomStateNone sets random_state to None.
-func ExtraTreesClassifierRandomStateNone() Option { return With("random_state", None()) }
+func ExtraTreesClassifierRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // ExtraTreesClassifierVerbose sets verbose: Only 0 is accepted. Default: 0.
-func ExtraTreesClassifierVerbose(v int64) Option { return With("verbose", Int(v)) }
+func ExtraTreesClassifierVerbose(v int64) Option {
+	return With("verbose", Int(v))
+}
 
 // ExtraTreesClassifierWarmStart sets warm_start: Only False is accepted; there is no incremental fit. Default: False.
-func ExtraTreesClassifierWarmStart(v bool) Option { return With("warm_start", Bool(v)) }
+func ExtraTreesClassifierWarmStart(v bool) Option {
+	return With("warm_start", Bool(v))
+}
 
 // ExtraTreesClassifierClassWeight sets class_weight (str|dict|None: give a Value, such as Int, Float, Str, Dict or None): Per-class weights, multiplied into sample_weight. One of 'balanced'. Default: None.
-func ExtraTreesClassifierClassWeight(v Value) Option { return With("class_weight", v) }
+func ExtraTreesClassifierClassWeight(v Value) Option {
+	return With("class_weight", v)
+}
 
 // ExtraTreesClassifierCcpAlpha sets ccp_alpha: Only 0.0 is accepted; cost-complexity pruning is not implemented. Default: 0.0.
-func ExtraTreesClassifierCcpAlpha(v float64) Option { return With("ccp_alpha", Float(v)) }
+func ExtraTreesClassifierCcpAlpha(v float64) Option {
+	return With("ccp_alpha", Float(v))
+}
 
 // ExtraTreesClassifierMaxSamples sets max_samples (int|float|None: give a Value, such as Int, Float, Str, Dict or None): Rows drawn per tree when bootstrap=True: None means all rows, an int is a count, a float f means max(int(f * n_samples), 1). Default: None.
-func ExtraTreesClassifierMaxSamples(v Value) Option { return With("max_samples", v) }
+func ExtraTreesClassifierMaxSamples(v Value) Option {
+	return With("max_samples", v)
+}
 
 // ExtraTreesClassifierMonotonicCst sets monotonic_cst (None: give a Value, such as Int, Float, Str, Dict or None): Only None is accepted. Default: None.
-func ExtraTreesClassifierMonotonicCst(v Value) Option { return With("monotonic_cst", v) }
+func ExtraTreesClassifierMonotonicCst(v Value) Option {
+	return With("monotonic_cst", v)
+}
 
 // ExtraTreesClassifierDevice sets device: Where the model is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
-func ExtraTreesClassifierDevice(v string) Option { return With("device", Str(v)) }
+func ExtraTreesClassifierDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // ExtraTreesClassifierDeviceNone sets device to None.
-func ExtraTreesClassifierDeviceNone() Option { return With("device", None()) }
+func ExtraTreesClassifierDeviceNone() Option {
+	return With("device", None())
+}
 
 // ExtraTreesClassifierInferenceEngine sets inference_engine: How `predict` reduces over trees. One of 'auto', 'sequential', 'parallel_groves'. Default: 'auto'.
-func ExtraTreesClassifierInferenceEngine(v string) Option { return With("inference_engine", Str(v)) }
+func ExtraTreesClassifierInferenceEngine(v string) Option {
+	return With("inference_engine", Str(v))
+}
 
 // ExtraTreesClassifierNumericMode sets numeric_mode: Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
-func ExtraTreesClassifierNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func ExtraTreesClassifierNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // ExtraTreesClassifierNumericModeNone sets numeric_mode to None.
-func ExtraTreesClassifierNumericModeNone() Option { return With("numeric_mode", None()) }
+func ExtraTreesClassifierNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 var extraTreesClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -1739,13 +2303,19 @@ func (e *ExtraTreesClassifier) Score(x, y Array, opts ...CallOption) (float64, e
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *ExtraTreesClassifier) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *ExtraTreesClassifier) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 // NClasses returns the fitted attribute n_classes_: Number of classes.
-func (e *ExtraTreesClassifier) NClasses() (int64, error) { return attributeScalar[int64](e.base(), "n_classes_") }
+func (e *ExtraTreesClassifier) NClasses() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_classes_")
+}
 
 // Classes returns the fitted attribute classes_: Class labels in sorted order (numbers by value, strings by code point). Its dtype is the labels' the fit took.
-func (e *ExtraTreesClassifier) Classes() (Array, error) { return e.base().Attribute("classes_") }
+func (e *ExtraTreesClassifier) Classes() (Array, error) {
+	return e.base().Attribute("classes_")
+}
 
 var extraTreesClassifierInfo = &estimatorInfo{name: "ExtraTreesClassifier", fit: extraTreesClassifierFitMethod, methods: []*methodInfo{extraTreesClassifierFitMethod, extraTreesClassifierPredictMethod, extraTreesClassifierPredictProbaMethod, extraTreesClassifierScoreMethod}, attributes: []string{"n_features_in_", "n_classes_", "classes_"}}
 
@@ -1771,82 +2341,134 @@ func NewExtraTreesRegressor(opts ...Option) (*ExtraTreesRegressor, error) {
 }
 
 // ExtraTreesRegressorNEstimators sets n_estimators: Number of trees. Default: 100.
-func ExtraTreesRegressorNEstimators(v int64) Option { return With("n_estimators", Int(v)) }
+func ExtraTreesRegressorNEstimators(v int64) Option {
+	return With("n_estimators", Int(v))
+}
 
 // ExtraTreesRegressorCriterion sets criterion: Split criterion. One of 'squared_error', 'poisson', 'gamma', 'inverse_gaussian'. Default: 'squared_error'.
-func ExtraTreesRegressorCriterion(v string) Option { return With("criterion", Str(v)) }
+func ExtraTreesRegressorCriterion(v string) Option {
+	return With("criterion", Str(v))
+}
 
 // ExtraTreesRegressorMaxDepth sets max_depth: Maximum tree depth; None means unlimited. Default: None.
-func ExtraTreesRegressorMaxDepth(v int64) Option { return With("max_depth", Int(v)) }
+func ExtraTreesRegressorMaxDepth(v int64) Option {
+	return With("max_depth", Int(v))
+}
 
 // ExtraTreesRegressorMaxDepthNone sets max_depth to None.
-func ExtraTreesRegressorMaxDepthNone() Option { return With("max_depth", None()) }
+func ExtraTreesRegressorMaxDepthNone() Option {
+	return With("max_depth", None())
+}
 
 // ExtraTreesRegressorMinSamplesSplit sets min_samples_split: Minimum rows needed to split a node. Default: 2.
-func ExtraTreesRegressorMinSamplesSplit(v int64) Option { return With("min_samples_split", Int(v)) }
+func ExtraTreesRegressorMinSamplesSplit(v int64) Option {
+	return With("min_samples_split", Int(v))
+}
 
 // ExtraTreesRegressorMinSamplesLeaf sets min_samples_leaf: Minimum rows in a leaf. Default: 1.
-func ExtraTreesRegressorMinSamplesLeaf(v int64) Option { return With("min_samples_leaf", Int(v)) }
+func ExtraTreesRegressorMinSamplesLeaf(v int64) Option {
+	return With("min_samples_leaf", Int(v))
+}
 
 // ExtraTreesRegressorMinWeightFractionLeaf sets min_weight_fraction_leaf: Minimum fraction of the training rows required in each leaf, in [0.0, 0.5]. Default: 0.0.
-func ExtraTreesRegressorMinWeightFractionLeaf(v float64) Option { return With("min_weight_fraction_leaf", Float(v)) }
+func ExtraTreesRegressorMinWeightFractionLeaf(v float64) Option {
+	return With("min_weight_fraction_leaf", Float(v))
+}
 
 // ExtraTreesRegressorMaxFeatures sets max_features (str|int|float|None: give a Value, such as Int, Float, Str, Dict or None): Features drawn per split: a name, a count, a fraction, or None for all features. Default: 1.0.
-func ExtraTreesRegressorMaxFeatures(v Value) Option { return With("max_features", v) }
+func ExtraTreesRegressorMaxFeatures(v Value) Option {
+	return With("max_features", v)
+}
 
 // ExtraTreesRegressorMaxLeafNodes sets max_leaf_nodes: scikit-learn's best-first growth: an int grows each tree to exactly that many leaves; None keeps depth-wise growth. Default: None.
-func ExtraTreesRegressorMaxLeafNodes(v int64) Option { return With("max_leaf_nodes", Int(v)) }
+func ExtraTreesRegressorMaxLeafNodes(v int64) Option {
+	return With("max_leaf_nodes", Int(v))
+}
 
 // ExtraTreesRegressorMaxLeafNodesNone sets max_leaf_nodes to None.
-func ExtraTreesRegressorMaxLeafNodesNone() Option { return With("max_leaf_nodes", None()) }
+func ExtraTreesRegressorMaxLeafNodesNone() Option {
+	return With("max_leaf_nodes", None())
+}
 
 // ExtraTreesRegressorMinImpurityDecrease sets min_impurity_decrease: Minimum impurity decrease required to split. Default: 0.0.
-func ExtraTreesRegressorMinImpurityDecrease(v float64) Option { return With("min_impurity_decrease", Float(v)) }
+func ExtraTreesRegressorMinImpurityDecrease(v float64) Option {
+	return With("min_impurity_decrease", Float(v))
+}
 
 // ExtraTreesRegressorBootstrap sets bootstrap: Sample rows with replacement for each tree. Default: False.
-func ExtraTreesRegressorBootstrap(v bool) Option { return With("bootstrap", Bool(v)) }
+func ExtraTreesRegressorBootstrap(v bool) Option {
+	return With("bootstrap", Bool(v))
+}
 
 // ExtraTreesRegressorOobScore sets oob_score: Only False is accepted; out-of-bag scoring is not implemented. Default: False.
-func ExtraTreesRegressorOobScore(v bool) Option { return With("oob_score", Bool(v)) }
+func ExtraTreesRegressorOobScore(v bool) Option {
+	return With("oob_score", Bool(v))
+}
 
 // ExtraTreesRegressorNJobs sets n_jobs (None: give a Value, such as Int, Float, Str, Dict or None): Only None is accepted. Default: None.
-func ExtraTreesRegressorNJobs(v Value) Option { return With("n_jobs", v) }
+func ExtraTreesRegressorNJobs(v Value) Option {
+	return With("n_jobs", v)
+}
 
 // ExtraTreesRegressorRandomState sets random_state: Seed; None means seed 0. Default: None.
-func ExtraTreesRegressorRandomState(v int64) Option { return With("random_state", Int(v)) }
+func ExtraTreesRegressorRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // ExtraTreesRegressorRandomStateNone sets random_state to None.
-func ExtraTreesRegressorRandomStateNone() Option { return With("random_state", None()) }
+func ExtraTreesRegressorRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // ExtraTreesRegressorVerbose sets verbose: Only 0 is accepted. Default: 0.
-func ExtraTreesRegressorVerbose(v int64) Option { return With("verbose", Int(v)) }
+func ExtraTreesRegressorVerbose(v int64) Option {
+	return With("verbose", Int(v))
+}
 
 // ExtraTreesRegressorWarmStart sets warm_start: Only False is accepted; there is no incremental fit. Default: False.
-func ExtraTreesRegressorWarmStart(v bool) Option { return With("warm_start", Bool(v)) }
+func ExtraTreesRegressorWarmStart(v bool) Option {
+	return With("warm_start", Bool(v))
+}
 
 // ExtraTreesRegressorCcpAlpha sets ccp_alpha: Only 0.0 is accepted; cost-complexity pruning is not implemented. Default: 0.0.
-func ExtraTreesRegressorCcpAlpha(v float64) Option { return With("ccp_alpha", Float(v)) }
+func ExtraTreesRegressorCcpAlpha(v float64) Option {
+	return With("ccp_alpha", Float(v))
+}
 
 // ExtraTreesRegressorMaxSamples sets max_samples (int|float|None: give a Value, such as Int, Float, Str, Dict or None): Rows drawn per tree when bootstrap=True: None means all rows, an int is a count, a float f means max(int(f * n_samples), 1). Default: None.
-func ExtraTreesRegressorMaxSamples(v Value) Option { return With("max_samples", v) }
+func ExtraTreesRegressorMaxSamples(v Value) Option {
+	return With("max_samples", v)
+}
 
 // ExtraTreesRegressorMonotonicCst sets monotonic_cst (None: give a Value, such as Int, Float, Str, Dict or None): Only None is accepted. Default: None.
-func ExtraTreesRegressorMonotonicCst(v Value) Option { return With("monotonic_cst", v) }
+func ExtraTreesRegressorMonotonicCst(v Value) Option {
+	return With("monotonic_cst", v)
+}
 
 // ExtraTreesRegressorDevice sets device: Where the model is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
-func ExtraTreesRegressorDevice(v string) Option { return With("device", Str(v)) }
+func ExtraTreesRegressorDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // ExtraTreesRegressorDeviceNone sets device to None.
-func ExtraTreesRegressorDeviceNone() Option { return With("device", None()) }
+func ExtraTreesRegressorDeviceNone() Option {
+	return With("device", None())
+}
 
 // ExtraTreesRegressorInferenceEngine sets inference_engine: How `predict` reduces over trees. One of 'auto', 'sequential', 'parallel_groves'. Default: 'auto'.
-func ExtraTreesRegressorInferenceEngine(v string) Option { return With("inference_engine", Str(v)) }
+func ExtraTreesRegressorInferenceEngine(v string) Option {
+	return With("inference_engine", Str(v))
+}
 
 // ExtraTreesRegressorNumericMode sets numeric_mode: Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
-func ExtraTreesRegressorNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func ExtraTreesRegressorNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // ExtraTreesRegressorNumericModeNone sets numeric_mode to None.
-func ExtraTreesRegressorNumericModeNone() Option { return With("numeric_mode", None()) }
+func ExtraTreesRegressorNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 var extraTreesRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -1875,7 +2497,9 @@ func (e *ExtraTreesRegressor) Score(x, y Array, opts ...CallOption) (float64, er
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *ExtraTreesRegressor) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *ExtraTreesRegressor) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var extraTreesRegressorInfo = &estimatorInfo{name: "ExtraTreesRegressor", fit: extraTreesRegressorFitMethod, methods: []*methodInfo{extraTreesRegressorFitMethod, extraTreesRegressorPredictMethod, extraTreesRegressorScoreMethod}, attributes: []string{"n_features_in_"}}
 
@@ -1901,91 +2525,149 @@ func NewRandomForestClassifier(opts ...Option) (*RandomForestClassifier, error) 
 }
 
 // RandomForestClassifierNEstimators sets n_estimators: Number of trees. Default: 100.
-func RandomForestClassifierNEstimators(v int64) Option { return With("n_estimators", Int(v)) }
+func RandomForestClassifierNEstimators(v int64) Option {
+	return With("n_estimators", Int(v))
+}
 
 // RandomForestClassifierCriterion sets criterion: Split criterion; 'log_loss' is a second spelling of 'entropy'. One of 'gini', 'entropy', 'log_loss'. Default: 'gini'.
-func RandomForestClassifierCriterion(v string) Option { return With("criterion", Str(v)) }
+func RandomForestClassifierCriterion(v string) Option {
+	return With("criterion", Str(v))
+}
 
 // RandomForestClassifierMaxDepth sets max_depth: Maximum tree depth. Default: None.
-func RandomForestClassifierMaxDepth(v int64) Option { return With("max_depth", Int(v)) }
+func RandomForestClassifierMaxDepth(v int64) Option {
+	return With("max_depth", Int(v))
+}
 
 // RandomForestClassifierMaxDepthNone sets max_depth to None.
-func RandomForestClassifierMaxDepthNone() Option { return With("max_depth", None()) }
+func RandomForestClassifierMaxDepthNone() Option {
+	return With("max_depth", None())
+}
 
 // RandomForestClassifierMinSamplesSplit sets min_samples_split: Minimum rows needed to split a node. Default: 2.
-func RandomForestClassifierMinSamplesSplit(v int64) Option { return With("min_samples_split", Int(v)) }
+func RandomForestClassifierMinSamplesSplit(v int64) Option {
+	return With("min_samples_split", Int(v))
+}
 
 // RandomForestClassifierMinSamplesLeaf sets min_samples_leaf: Minimum rows in a leaf. Default: 1.
-func RandomForestClassifierMinSamplesLeaf(v int64) Option { return With("min_samples_leaf", Int(v)) }
+func RandomForestClassifierMinSamplesLeaf(v int64) Option {
+	return With("min_samples_leaf", Int(v))
+}
 
 // RandomForestClassifierMinWeightFractionLeaf sets min_weight_fraction_leaf: Minimum fraction of the total sample weight (of all rows when no weights are given) required in each leaf, in [0.0, 0.5]. Default: 0.0.
-func RandomForestClassifierMinWeightFractionLeaf(v float64) Option { return With("min_weight_fraction_leaf", Float(v)) }
+func RandomForestClassifierMinWeightFractionLeaf(v float64) Option {
+	return With("min_weight_fraction_leaf", Float(v))
+}
 
 // RandomForestClassifierMaxFeatures sets max_features (str|int|float|None: give a Value, such as Int, Float, Str, Dict or None): Features considered per split: a name, a count in [1, n_features], a fraction in (0, 1], or None for all features. One of 'sqrt', 'log2'. Default: 'sqrt'.
-func RandomForestClassifierMaxFeatures(v Value) Option { return With("max_features", v) }
+func RandomForestClassifierMaxFeatures(v Value) Option {
+	return With("max_features", v)
+}
 
 // RandomForestClassifierMaxLeafNodes sets max_leaf_nodes (None: give a Value, such as Int, Float, Str, Dict or None): Refused by name: scikit-learn's best-first growth to exactly k leaves is not available here. Default: None.
-func RandomForestClassifierMaxLeafNodes(v Value) Option { return With("max_leaf_nodes", v) }
+func RandomForestClassifierMaxLeafNodes(v Value) Option {
+	return With("max_leaf_nodes", v)
+}
 
 // RandomForestClassifierMinImpurityDecrease sets min_impurity_decrease: Minimum impurity decrease required to split. Default: 0.0.
-func RandomForestClassifierMinImpurityDecrease(v float64) Option { return With("min_impurity_decrease", Float(v)) }
+func RandomForestClassifierMinImpurityDecrease(v float64) Option {
+	return With("min_impurity_decrease", Float(v))
+}
 
 // RandomForestClassifierBootstrap sets bootstrap: Sample rows with replacement for each tree. Default: True.
-func RandomForestClassifierBootstrap(v bool) Option { return With("bootstrap", Bool(v)) }
+func RandomForestClassifierBootstrap(v bool) Option {
+	return With("bootstrap", Bool(v))
+}
 
 // RandomForestClassifierOobScore sets oob_score: Compute the out-of-bag score during `fit`; requires `bootstrap=True`. Default: False.
-func RandomForestClassifierOobScore(v bool) Option { return With("oob_score", Bool(v)) }
+func RandomForestClassifierOobScore(v bool) Option {
+	return With("oob_score", Bool(v))
+}
 
 // RandomForestClassifierNJobs sets n_jobs (None: give a Value, such as Int, Float, Str, Dict or None): Only None is accepted. Default: None.
-func RandomForestClassifierNJobs(v Value) Option { return With("n_jobs", v) }
+func RandomForestClassifierNJobs(v Value) Option {
+	return With("n_jobs", v)
+}
 
 // RandomForestClassifierRandomState sets random_state: Seed; None means 0. Default: None.
-func RandomForestClassifierRandomState(v int64) Option { return With("random_state", Int(v)) }
+func RandomForestClassifierRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // RandomForestClassifierRandomStateNone sets random_state to None.
-func RandomForestClassifierRandomStateNone() Option { return With("random_state", None()) }
+func RandomForestClassifierRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // RandomForestClassifierVerbose sets verbose: Only 0 is accepted. Default: 0.
-func RandomForestClassifierVerbose(v int64) Option { return With("verbose", Int(v)) }
+func RandomForestClassifierVerbose(v int64) Option {
+	return With("verbose", Int(v))
+}
 
 // RandomForestClassifierWarmStart sets warm_start: Only False is accepted; there is no incremental fit. Default: False.
-func RandomForestClassifierWarmStart(v bool) Option { return With("warm_start", Bool(v)) }
+func RandomForestClassifierWarmStart(v bool) Option {
+	return With("warm_start", Bool(v))
+}
 
 // RandomForestClassifierClassWeight sets class_weight (str|dict|None: give a Value, such as Int, Float, Str, Dict or None): Per-class weights. One of 'balanced'. Default: None.
-func RandomForestClassifierClassWeight(v Value) Option { return With("class_weight", v) }
+func RandomForestClassifierClassWeight(v Value) Option {
+	return With("class_weight", v)
+}
 
 // RandomForestClassifierCcpAlpha sets ccp_alpha: Only 0.0 is accepted; cost-complexity pruning is not implemented. Default: 0.0.
-func RandomForestClassifierCcpAlpha(v float64) Option { return With("ccp_alpha", Float(v)) }
+func RandomForestClassifierCcpAlpha(v float64) Option {
+	return With("ccp_alpha", Float(v))
+}
 
 // RandomForestClassifierMaxSamples sets max_samples: Fraction of rows drawn per tree, in (0, 1]. Default: None.
-func RandomForestClassifierMaxSamples(v float64) Option { return With("max_samples", Float(v)) }
+func RandomForestClassifierMaxSamples(v float64) Option {
+	return With("max_samples", Float(v))
+}
 
 // RandomForestClassifierMaxSamplesNone sets max_samples to None.
-func RandomForestClassifierMaxSamplesNone() Option { return With("max_samples", None()) }
+func RandomForestClassifierMaxSamplesNone() Option {
+	return With("max_samples", None())
+}
 
 // RandomForestClassifierMonotonicCst sets monotonic_cst (None: give a Value, such as Int, Float, Str, Dict or None): Only None is accepted. Default: None.
-func RandomForestClassifierMonotonicCst(v Value) Option { return With("monotonic_cst", v) }
+func RandomForestClassifierMonotonicCst(v Value) Option {
+	return With("monotonic_cst", v)
+}
 
 // RandomForestClassifierMaxLeaves sets max_leaves: cuML's leaf cap on a level-order grower; -1 (or None) means unlimited. Default: -1.
-func RandomForestClassifierMaxLeaves(v int64) Option { return With("max_leaves", Int(v)) }
+func RandomForestClassifierMaxLeaves(v int64) Option {
+	return With("max_leaves", Int(v))
+}
 
 // RandomForestClassifierNBins sets n_bins: Number of per-feature quantile bins searched for splits. Default: 128.
-func RandomForestClassifierNBins(v int64) Option { return With("n_bins", Int(v)) }
+func RandomForestClassifierNBins(v int64) Option {
+	return With("n_bins", Int(v))
+}
 
 // RandomForestClassifierNStreams sets n_streams: cuML's stream count parameter. Default: 4.
-func RandomForestClassifierNStreams(v int64) Option { return With("n_streams", Int(v)) }
+func RandomForestClassifierNStreams(v int64) Option {
+	return With("n_streams", Int(v))
+}
 
 // RandomForestClassifierMaxBatchSize sets max_batch_size: cuML's node batch size for the tree builder. Default: 4096.
-func RandomForestClassifierMaxBatchSize(v int64) Option { return With("max_batch_size", Int(v)) }
+func RandomForestClassifierMaxBatchSize(v int64) Option {
+	return With("max_batch_size", Int(v))
+}
 
 // RandomForestClassifierDevice sets device: Where the model is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
-func RandomForestClassifierDevice(v string) Option { return With("device", Str(v)) }
+func RandomForestClassifierDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // RandomForestClassifierDeviceNone sets device to None.
-func RandomForestClassifierDeviceNone() Option { return With("device", None()) }
+func RandomForestClassifierDeviceNone() Option {
+	return With("device", None())
+}
 
 // RandomForestClassifierInferenceEngine sets inference_engine: How `predict` reduces over trees. One of 'auto', 'sequential', 'parallel_groves'. Default: 'auto'.
-func RandomForestClassifierInferenceEngine(v string) Option { return With("inference_engine", Str(v)) }
+func RandomForestClassifierInferenceEngine(v string) Option {
+	return With("inference_engine", Str(v))
+}
 
 var randomForestClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -1996,7 +2678,9 @@ func (e *RandomForestClassifier) Fit(x, y Array, opts ...CallOption) error {
 }
 
 // RandomForestClassifierFitFeatureImportances sets feature_importances: Also compute `feature_importances_` during this fit. Default: False.
-func RandomForestClassifierFitFeatureImportances(v bool) CallOption { return Keyword("feature_importances", Bool(v)) }
+func RandomForestClassifierFitFeatureImportances(v bool) CallOption {
+	return Keyword("feature_importances", Bool(v))
+}
 
 var randomForestClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: dtypeLabels, outDefault: Int32, outVector: true}
 
@@ -2024,22 +2708,34 @@ func (e *RandomForestClassifier) Score(x, y Array, opts ...CallOption) (float64,
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *RandomForestClassifier) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *RandomForestClassifier) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 // FeatureImportances returns the fitted attribute feature_importances_: Impurity importances, float32; present when `fit` was called with `feature_importances=True`.
-func (e *RandomForestClassifier) FeatureImportances() ([]float32, error) { return attributeVector[float32](e.base(), "feature_importances_") }
+func (e *RandomForestClassifier) FeatureImportances() ([]float32, error) {
+	return attributeVector[float32](e.base(), "feature_importances_")
+}
 
 // NClasses returns the fitted attribute n_classes_: Number of classes.
-func (e *RandomForestClassifier) NClasses() (int64, error) { return attributeScalar[int64](e.base(), "n_classes_") }
+func (e *RandomForestClassifier) NClasses() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_classes_")
+}
 
 // Classes returns the fitted attribute classes_: Class labels in sorted order (numbers by value, strings by code point). Its dtype is the labels' the fit took.
-func (e *RandomForestClassifier) Classes() (Array, error) { return e.base().Attribute("classes_") }
+func (e *RandomForestClassifier) Classes() (Array, error) {
+	return e.base().Attribute("classes_")
+}
 
 // OobScore returns the fitted attribute oob_score_: Out-of-bag score; present when `oob_score=True`.
-func (e *RandomForestClassifier) OobScore() (float64, error) { return attributeScalar[float64](e.base(), "oob_score_") }
+func (e *RandomForestClassifier) OobScore() (float64, error) {
+	return attributeScalar[float64](e.base(), "oob_score_")
+}
 
 // OobDecisionFunction returns the fitted attribute oob_decision_function_: Out-of-bag class probabilities, `(n_samples, n_classes)` float64; present when `oob_score=True`.
-func (e *RandomForestClassifier) OobDecisionFunction() (*Matrix[float64], error) { return attributeAs[float64](e.base(), "oob_decision_function_") }
+func (e *RandomForestClassifier) OobDecisionFunction() (*Matrix[float64], error) {
+	return attributeAs[float64](e.base(), "oob_decision_function_")
+}
 
 var randomForestClassifierInfo = &estimatorInfo{name: "RandomForestClassifier", fit: randomForestClassifierFitMethod, methods: []*methodInfo{randomForestClassifierFitMethod, randomForestClassifierPredictMethod, randomForestClassifierPredictProbaMethod, randomForestClassifierScoreMethod}, attributes: []string{"n_features_in_", "feature_importances_", "n_classes_", "classes_", "oob_score_", "oob_decision_function_"}}
 
@@ -2065,88 +2761,144 @@ func NewRandomForestRegressor(opts ...Option) (*RandomForestRegressor, error) {
 }
 
 // RandomForestRegressorNEstimators sets n_estimators: Number of trees. Default: 100.
-func RandomForestRegressorNEstimators(v int64) Option { return With("n_estimators", Int(v)) }
+func RandomForestRegressorNEstimators(v int64) Option {
+	return With("n_estimators", Int(v))
+}
 
 // RandomForestRegressorCriterion sets criterion: Split criterion; 'mse' is cuML's spelling of 'squared_error'. One of 'squared_error', 'mse', 'poisson', 'gamma', 'inverse_gaussian'. Default: 'squared_error'.
-func RandomForestRegressorCriterion(v string) Option { return With("criterion", Str(v)) }
+func RandomForestRegressorCriterion(v string) Option {
+	return With("criterion", Str(v))
+}
 
 // RandomForestRegressorMaxDepth sets max_depth: Maximum tree depth. Default: None.
-func RandomForestRegressorMaxDepth(v int64) Option { return With("max_depth", Int(v)) }
+func RandomForestRegressorMaxDepth(v int64) Option {
+	return With("max_depth", Int(v))
+}
 
 // RandomForestRegressorMaxDepthNone sets max_depth to None.
-func RandomForestRegressorMaxDepthNone() Option { return With("max_depth", None()) }
+func RandomForestRegressorMaxDepthNone() Option {
+	return With("max_depth", None())
+}
 
 // RandomForestRegressorMinSamplesSplit sets min_samples_split: Minimum rows needed to split a node. Default: 2.
-func RandomForestRegressorMinSamplesSplit(v int64) Option { return With("min_samples_split", Int(v)) }
+func RandomForestRegressorMinSamplesSplit(v int64) Option {
+	return With("min_samples_split", Int(v))
+}
 
 // RandomForestRegressorMinSamplesLeaf sets min_samples_leaf: Minimum rows in a leaf. Default: 1.
-func RandomForestRegressorMinSamplesLeaf(v int64) Option { return With("min_samples_leaf", Int(v)) }
+func RandomForestRegressorMinSamplesLeaf(v int64) Option {
+	return With("min_samples_leaf", Int(v))
+}
 
 // RandomForestRegressorMinWeightFractionLeaf sets min_weight_fraction_leaf: Minimum fraction of the total sample weight (of all rows when no weights are given) required in each leaf, in [0.0, 0.5]. Default: 0.0.
-func RandomForestRegressorMinWeightFractionLeaf(v float64) Option { return With("min_weight_fraction_leaf", Float(v)) }
+func RandomForestRegressorMinWeightFractionLeaf(v float64) Option {
+	return With("min_weight_fraction_leaf", Float(v))
+}
 
 // RandomForestRegressorMaxFeatures sets max_features (str|int|float|None: give a Value, such as Int, Float, Str, Dict or None): Features considered per split: a name, a count, a fraction in (0, 1], or None for all features. One of 'sqrt', 'log2'. Default: 1.0.
-func RandomForestRegressorMaxFeatures(v Value) Option { return With("max_features", v) }
+func RandomForestRegressorMaxFeatures(v Value) Option {
+	return With("max_features", v)
+}
 
 // RandomForestRegressorMaxLeafNodes sets max_leaf_nodes (None: give a Value, such as Int, Float, Str, Dict or None): Refused by name. Default: None.
-func RandomForestRegressorMaxLeafNodes(v Value) Option { return With("max_leaf_nodes", v) }
+func RandomForestRegressorMaxLeafNodes(v Value) Option {
+	return With("max_leaf_nodes", v)
+}
 
 // RandomForestRegressorMinImpurityDecrease sets min_impurity_decrease: Minimum impurity decrease required to split. Default: 0.0.
-func RandomForestRegressorMinImpurityDecrease(v float64) Option { return With("min_impurity_decrease", Float(v)) }
+func RandomForestRegressorMinImpurityDecrease(v float64) Option {
+	return With("min_impurity_decrease", Float(v))
+}
 
 // RandomForestRegressorBootstrap sets bootstrap: Sample rows with replacement for each tree. Default: True.
-func RandomForestRegressorBootstrap(v bool) Option { return With("bootstrap", Bool(v)) }
+func RandomForestRegressorBootstrap(v bool) Option {
+	return With("bootstrap", Bool(v))
+}
 
 // RandomForestRegressorOobScore sets oob_score: Compute the out-of-bag score during `fit`; requires `bootstrap=True`. Default: False.
-func RandomForestRegressorOobScore(v bool) Option { return With("oob_score", Bool(v)) }
+func RandomForestRegressorOobScore(v bool) Option {
+	return With("oob_score", Bool(v))
+}
 
 // RandomForestRegressorNJobs sets n_jobs (None: give a Value, such as Int, Float, Str, Dict or None): Only None is accepted. Default: None.
-func RandomForestRegressorNJobs(v Value) Option { return With("n_jobs", v) }
+func RandomForestRegressorNJobs(v Value) Option {
+	return With("n_jobs", v)
+}
 
 // RandomForestRegressorRandomState sets random_state: Seed; None means 0. Default: None.
-func RandomForestRegressorRandomState(v int64) Option { return With("random_state", Int(v)) }
+func RandomForestRegressorRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // RandomForestRegressorRandomStateNone sets random_state to None.
-func RandomForestRegressorRandomStateNone() Option { return With("random_state", None()) }
+func RandomForestRegressorRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // RandomForestRegressorVerbose sets verbose: Only 0 is accepted. Default: 0.
-func RandomForestRegressorVerbose(v int64) Option { return With("verbose", Int(v)) }
+func RandomForestRegressorVerbose(v int64) Option {
+	return With("verbose", Int(v))
+}
 
 // RandomForestRegressorWarmStart sets warm_start: Only False is accepted. Default: False.
-func RandomForestRegressorWarmStart(v bool) Option { return With("warm_start", Bool(v)) }
+func RandomForestRegressorWarmStart(v bool) Option {
+	return With("warm_start", Bool(v))
+}
 
 // RandomForestRegressorCcpAlpha sets ccp_alpha: Only 0.0 is accepted. Default: 0.0.
-func RandomForestRegressorCcpAlpha(v float64) Option { return With("ccp_alpha", Float(v)) }
+func RandomForestRegressorCcpAlpha(v float64) Option {
+	return With("ccp_alpha", Float(v))
+}
 
 // RandomForestRegressorMaxSamples sets max_samples: Fraction of rows drawn per tree, in (0, 1]. Default: None.
-func RandomForestRegressorMaxSamples(v float64) Option { return With("max_samples", Float(v)) }
+func RandomForestRegressorMaxSamples(v float64) Option {
+	return With("max_samples", Float(v))
+}
 
 // RandomForestRegressorMaxSamplesNone sets max_samples to None.
-func RandomForestRegressorMaxSamplesNone() Option { return With("max_samples", None()) }
+func RandomForestRegressorMaxSamplesNone() Option {
+	return With("max_samples", None())
+}
 
 // RandomForestRegressorMonotonicCst sets monotonic_cst (None: give a Value, such as Int, Float, Str, Dict or None): Only None is accepted. Default: None.
-func RandomForestRegressorMonotonicCst(v Value) Option { return With("monotonic_cst", v) }
+func RandomForestRegressorMonotonicCst(v Value) Option {
+	return With("monotonic_cst", v)
+}
 
 // RandomForestRegressorMaxLeaves sets max_leaves: cuML's leaf cap on a level-order grower; -1 (or None) means unlimited. Default: -1.
-func RandomForestRegressorMaxLeaves(v int64) Option { return With("max_leaves", Int(v)) }
+func RandomForestRegressorMaxLeaves(v int64) Option {
+	return With("max_leaves", Int(v))
+}
 
 // RandomForestRegressorNBins sets n_bins: Number of per-feature quantile bins searched for splits. Default: 128.
-func RandomForestRegressorNBins(v int64) Option { return With("n_bins", Int(v)) }
+func RandomForestRegressorNBins(v int64) Option {
+	return With("n_bins", Int(v))
+}
 
 // RandomForestRegressorNStreams sets n_streams: cuML's stream count parameter. Default: 4.
-func RandomForestRegressorNStreams(v int64) Option { return With("n_streams", Int(v)) }
+func RandomForestRegressorNStreams(v int64) Option {
+	return With("n_streams", Int(v))
+}
 
 // RandomForestRegressorMaxBatchSize sets max_batch_size: cuML's node batch size for the tree builder. Default: 4096.
-func RandomForestRegressorMaxBatchSize(v int64) Option { return With("max_batch_size", Int(v)) }
+func RandomForestRegressorMaxBatchSize(v int64) Option {
+	return With("max_batch_size", Int(v))
+}
 
 // RandomForestRegressorDevice sets device: Where the model is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
-func RandomForestRegressorDevice(v string) Option { return With("device", Str(v)) }
+func RandomForestRegressorDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // RandomForestRegressorDeviceNone sets device to None.
-func RandomForestRegressorDeviceNone() Option { return With("device", None()) }
+func RandomForestRegressorDeviceNone() Option {
+	return With("device", None())
+}
 
 // RandomForestRegressorInferenceEngine sets inference_engine: How `predict` reduces over trees. One of 'auto', 'sequential', 'parallel_groves'. Default: 'auto'.
-func RandomForestRegressorInferenceEngine(v string) Option { return With("inference_engine", Str(v)) }
+func RandomForestRegressorInferenceEngine(v string) Option {
+	return With("inference_engine", Str(v))
+}
 
 var randomForestRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -2157,7 +2909,9 @@ func (e *RandomForestRegressor) Fit(x, y Array, opts ...CallOption) error {
 }
 
 // RandomForestRegressorFitFeatureImportances sets feature_importances: Also compute `feature_importances_` during this fit. Default: False.
-func RandomForestRegressorFitFeatureImportances(v bool) CallOption { return Keyword("feature_importances", Bool(v)) }
+func RandomForestRegressorFitFeatureImportances(v bool) CallOption {
+	return Keyword("feature_importances", Bool(v))
+}
 
 var randomForestRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
 
@@ -2178,16 +2932,24 @@ func (e *RandomForestRegressor) Score(x, y Array, opts ...CallOption) (float64, 
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *RandomForestRegressor) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *RandomForestRegressor) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 // FeatureImportances returns the fitted attribute feature_importances_: Impurity importances, float32; present when `fit` was called with `feature_importances=True`.
-func (e *RandomForestRegressor) FeatureImportances() ([]float32, error) { return attributeVector[float32](e.base(), "feature_importances_") }
+func (e *RandomForestRegressor) FeatureImportances() ([]float32, error) {
+	return attributeVector[float32](e.base(), "feature_importances_")
+}
 
 // OobScore returns the fitted attribute oob_score_: Out-of-bag score; present when `oob_score=True`.
-func (e *RandomForestRegressor) OobScore() (float64, error) { return attributeScalar[float64](e.base(), "oob_score_") }
+func (e *RandomForestRegressor) OobScore() (float64, error) {
+	return attributeScalar[float64](e.base(), "oob_score_")
+}
 
 // OobPrediction returns the fitted attribute oob_prediction_: Out-of-bag predictions, float64; present when `oob_score=True`.
-func (e *RandomForestRegressor) OobPrediction() ([]float64, error) { return attributeVector[float64](e.base(), "oob_prediction_") }
+func (e *RandomForestRegressor) OobPrediction() ([]float64, error) {
+	return attributeVector[float64](e.base(), "oob_prediction_")
+}
 
 var randomForestRegressorInfo = &estimatorInfo{name: "RandomForestRegressor", fit: randomForestRegressorFitMethod, methods: []*methodInfo{randomForestRegressorFitMethod, randomForestRegressorPredictMethod, randomForestRegressorScoreMethod}, attributes: []string{"n_features_in_", "feature_importances_", "oob_score_", "oob_prediction_"}}
 
@@ -2213,46 +2975,74 @@ func NewGaussianProcessRegressor(opts ...Option) (*GaussianProcessRegressor, err
 }
 
 // GaussianProcessRegressorKernel sets kernel (None: give a Value, such as Int, Float, Str, Dict or None): A combination of RBF, Matern, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with + and *; None means ConstantKernel(1.0, 'fixed') * RBF(1.0, 'fixed'). Default: None.
-func GaussianProcessRegressorKernel(v Value) Option { return With("kernel", v) }
+func GaussianProcessRegressorKernel(v Value) Option {
+	return With("kernel", v)
+}
 
 // GaussianProcessRegressorAlpha sets alpha: Value added to the diagonal of the training kernel matrix (a ridge); NaN, negative and infinite values are refused at fit time. Default: 9.5367431640625e-07.
-func GaussianProcessRegressorAlpha(v float64) Option { return With("alpha", Float(v)) }
+func GaussianProcessRegressorAlpha(v float64) Option {
+	return With("alpha", Float(v))
+}
 
 // GaussianProcessRegressorOptimizer sets optimizer: None fits the kernel as passed; 'fmin_l_bfgs_b' maximizes the log marginal likelihood over the kernel's free hyperparameters. One of 'fmin_l_bfgs_b', 'none', 'nonE', 'noNe', 'noNE', 'nOne', 'nOnE', 'nONe', 'nONE', 'None', 'NonE', 'NoNe', 'NoNE', 'NOne', 'NOnE', 'NONe', 'NONE'. Default: None.
-func GaussianProcessRegressorOptimizer(v string) Option { return With("optimizer", Str(v)) }
+func GaussianProcessRegressorOptimizer(v string) Option {
+	return With("optimizer", Str(v))
+}
 
 // GaussianProcessRegressorOptimizerNone sets optimizer to None.
-func GaussianProcessRegressorOptimizerNone() Option { return With("optimizer", None()) }
+func GaussianProcessRegressorOptimizerNone() Option {
+	return With("optimizer", None())
+}
 
 // GaussianProcessRegressorNRestartsOptimizer sets n_restarts_optimizer: Number of extra optimizer runs from log-uniform random starting points within the bounds. Default: 0.
-func GaussianProcessRegressorNRestartsOptimizer(v int64) Option { return With("n_restarts_optimizer", Int(v)) }
+func GaussianProcessRegressorNRestartsOptimizer(v int64) Option {
+	return With("n_restarts_optimizer", Int(v))
+}
 
 // GaussianProcessRegressorNormalizeY sets normalize_y: Center and scale y by its mean and standard deviation before the fit, and scale the predictions back. Default: False.
-func GaussianProcessRegressorNormalizeY(v bool) Option { return With("normalize_y", Bool(v)) }
+func GaussianProcessRegressorNormalizeY(v bool) Option {
+	return With("normalize_y", Bool(v))
+}
 
 // GaussianProcessRegressorCopyXTrain sets copy_X_train: Only True is accepted: X is always copied to float32 memory. Default: True.
-func GaussianProcessRegressorCopyXTrain(v bool) Option { return With("copy_X_train", Bool(v)) }
+func GaussianProcessRegressorCopyXTrain(v bool) Option {
+	return With("copy_X_train", Bool(v))
+}
 
 // GaussianProcessRegressorNTargets sets n_targets (None: give a Value, such as Int, Float, Str, Dict or None): Only None is accepted; multi-target models are not supported. Default: None.
-func GaussianProcessRegressorNTargets(v Value) Option { return With("n_targets", v) }
+func GaussianProcessRegressorNTargets(v Value) Option {
+	return With("n_targets", v)
+}
 
 // GaussianProcessRegressorRandomState sets random_state: Seed for the optimizer's restart points, an int in [0, 2**64); required when optimizer is set and n_restarts_optimizer > 0. Default: None.
-func GaussianProcessRegressorRandomState(v int64) Option { return With("random_state", Int(v)) }
+func GaussianProcessRegressorRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // GaussianProcessRegressorRandomStateNone sets random_state to None.
-func GaussianProcessRegressorRandomStateNone() Option { return With("random_state", None()) }
+func GaussianProcessRegressorRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // GaussianProcessRegressorNumericMode sets numeric_mode: The numeric mode for this estimator; None uses the process default. One of 'fast', 'identical'. Default: None.
-func GaussianProcessRegressorNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func GaussianProcessRegressorNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // GaussianProcessRegressorNumericModeNone sets numeric_mode to None.
-func GaussianProcessRegressorNumericModeNone() Option { return With("numeric_mode", None()) }
+func GaussianProcessRegressorNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // GaussianProcessRegressorDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func GaussianProcessRegressorDevice(v string) Option { return With("device", Str(v)) }
+func GaussianProcessRegressorDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // GaussianProcessRegressorDeviceNone sets device to None.
-func GaussianProcessRegressorDeviceNone() Option { return With("device", None()) }
+func GaussianProcessRegressorDeviceNone() Option {
+	return With("device", None())
+}
 
 var gaussianProcessRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -2292,31 +3082,49 @@ func (e *GaussianProcessRegressor) Score(x, y Array, opts ...CallOption) (float6
 }
 
 // XTrain returns the fitted attribute X_train_: The training inputs.
-func (e *GaussianProcessRegressor) XTrain() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "X_train_") }
+func (e *GaussianProcessRegressor) XTrain() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "X_train_")
+}
 
 // YTrain returns the fitted attribute y_train_: The training targets, normalized when normalize_y=True.
-func (e *GaussianProcessRegressor) YTrain() ([]float32, error) { return attributeVector[float32](e.base(), "y_train_") }
+func (e *GaussianProcessRegressor) YTrain() ([]float32, error) {
+	return attributeVector[float32](e.base(), "y_train_")
+}
 
 // L returns the fitted attribute L_: Lower Cholesky factor of K + alpha * I.
-func (e *GaussianProcessRegressor) L() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "L_") }
+func (e *GaussianProcessRegressor) L() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "L_")
+}
 
 // Alpha returns the fitted attribute alpha_: Dual coefficients (K + alpha * I)^-1 y.
-func (e *GaussianProcessRegressor) Alpha() ([]float32, error) { return attributeVector[float32](e.base(), "alpha_") }
+func (e *GaussianProcessRegressor) Alpha() ([]float32, error) {
+	return attributeVector[float32](e.base(), "alpha_")
+}
 
 // LogMarginalLikelihoodValue returns the fitted attribute log_marginal_likelihood_value_: Log marginal likelihood of the fitted kernel.
-func (e *GaussianProcessRegressor) LogMarginalLikelihoodValue() (float64, error) { return attributeScalar[float64](e.base(), "log_marginal_likelihood_value_") }
+func (e *GaussianProcessRegressor) LogMarginalLikelihoodValue() (float64, error) {
+	return attributeScalar[float64](e.base(), "log_marginal_likelihood_value_")
+}
 
 // Info returns the fitted attribute info_: LAPACK's Cholesky code; 0 means L_ is a valid factor.
-func (e *GaussianProcessRegressor) Info() (int64, error) { return attributeScalar[int64](e.base(), "info_") }
+func (e *GaussianProcessRegressor) Info() (int64, error) {
+	return attributeScalar[int64](e.base(), "info_")
+}
 
 // Nb returns the fitted attribute nb_: The Cholesky panel width used.
-func (e *GaussianProcessRegressor) Nb() (int64, error) { return attributeScalar[int64](e.base(), "nb_") }
+func (e *GaussianProcessRegressor) Nb() (int64, error) {
+	return attributeScalar[int64](e.base(), "nb_")
+}
 
 // OptimizerRuns returns the fitted attribute optimizer_runs_: One (iterations, evaluations, stop, log marginal likelihood) record per optimizer run.
-func (e *GaussianProcessRegressor) OptimizerRuns() (*Matrix[float64], error) { return attributeAs[float64](e.base(), "optimizer_runs_") }
+func (e *GaussianProcessRegressor) OptimizerRuns() (*Matrix[float64], error) {
+	return attributeAs[float64](e.base(), "optimizer_runs_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during fit.
-func (e *GaussianProcessRegressor) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *GaussianProcessRegressor) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var gaussianProcessRegressorInfo = &estimatorInfo{name: "GaussianProcessRegressor", fit: gaussianProcessRegressorFitMethod, methods: []*methodInfo{gaussianProcessRegressorFitMethod, gaussianProcessRegressorPredictMethod, gaussianProcessRegressorPredictStdMethod, gaussianProcessRegressorScoreMethod}, attributes: []string{"X_train_", "y_train_", "L_", "alpha_", "log_marginal_likelihood_value_", "info_", "nb_", "optimizer_runs_", "n_features_in_"}}
 
@@ -2342,49 +3150,79 @@ func NewGaussianProcessClassifier(opts ...Option) (*GaussianProcessClassifier, e
 }
 
 // GaussianProcessClassifierKernel sets kernel (None: give a Value, such as Int, Float, Str, Dict or None): A combination of RBF, Matern, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with + and *; None means ConstantKernel(1.0) * RBF(1.0). Default: None.
-func GaussianProcessClassifierKernel(v Value) Option { return With("kernel", v) }
+func GaussianProcessClassifierKernel(v Value) Option {
+	return With("kernel", v)
+}
 
 // GaussianProcessClassifierOptimizer sets optimizer (None: give a Value, such as Int, Float, Str, Dict or None): Only None (or 'none') is accepted. One of 'none', 'nonE', 'noNe', 'noNE', 'nOne', 'nOnE', 'nONe', 'nONE', 'None', 'NonE', 'NoNe', 'NoNE', 'NOne', 'NOnE', 'NONe', 'NONE'. Default: None.
-func GaussianProcessClassifierOptimizer(v Value) Option { return With("optimizer", v) }
+func GaussianProcessClassifierOptimizer(v Value) Option {
+	return With("optimizer", v)
+}
 
 // GaussianProcessClassifierNRestartsOptimizer sets n_restarts_optimizer: Only 0 is accepted. Default: 0.
-func GaussianProcessClassifierNRestartsOptimizer(v int64) Option { return With("n_restarts_optimizer", Int(v)) }
+func GaussianProcessClassifierNRestartsOptimizer(v int64) Option {
+	return With("n_restarts_optimizer", Int(v))
+}
 
 // GaussianProcessClassifierMaxIterPredict sets max_iter_predict: Maximum number of Newton iterations per binary fit. Default: 100.
-func GaussianProcessClassifierMaxIterPredict(v int64) Option { return With("max_iter_predict", Int(v)) }
+func GaussianProcessClassifierMaxIterPredict(v int64) Option {
+	return With("max_iter_predict", Int(v))
+}
 
 // GaussianProcessClassifierWarmStart sets warm_start: Only False is accepted. Default: False.
-func GaussianProcessClassifierWarmStart(v bool) Option { return With("warm_start", Bool(v)) }
+func GaussianProcessClassifierWarmStart(v bool) Option {
+	return With("warm_start", Bool(v))
+}
 
 // GaussianProcessClassifierCopyXTrain sets copy_X_train: Only True is accepted: X is always copied to float32 memory. Default: True.
-func GaussianProcessClassifierCopyXTrain(v bool) Option { return With("copy_X_train", Bool(v)) }
+func GaussianProcessClassifierCopyXTrain(v bool) Option {
+	return With("copy_X_train", Bool(v))
+}
 
 // GaussianProcessClassifierRandomState sets random_state: Accepted for compatibility; nothing in the fit is random. Default: None.
-func GaussianProcessClassifierRandomState(v int64) Option { return With("random_state", Int(v)) }
+func GaussianProcessClassifierRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // GaussianProcessClassifierRandomStateNone sets random_state to None.
-func GaussianProcessClassifierRandomStateNone() Option { return With("random_state", None()) }
+func GaussianProcessClassifierRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // GaussianProcessClassifierMultiClass sets multi_class: Only 'one_vs_rest' runs; 'one_vs_one' is refused. One of 'one_vs_rest'. Default: 'one_vs_rest'.
-func GaussianProcessClassifierMultiClass(v string) Option { return With("multi_class", Str(v)) }
+func GaussianProcessClassifierMultiClass(v string) Option {
+	return With("multi_class", Str(v))
+}
 
 // GaussianProcessClassifierNJobs sets n_jobs: Only None is accepted; the binary fits run on one device. Default: None.
-func GaussianProcessClassifierNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+func GaussianProcessClassifierNJobs(v int64) Option {
+	return With("n_jobs", Int(v))
+}
 
 // GaussianProcessClassifierNJobsNone sets n_jobs to None.
-func GaussianProcessClassifierNJobsNone() Option { return With("n_jobs", None()) }
+func GaussianProcessClassifierNJobsNone() Option {
+	return With("n_jobs", None())
+}
 
 // GaussianProcessClassifierNumericMode sets numeric_mode: The numeric mode for this estimator; None uses the process default. One of 'fast', 'identical'. Default: None.
-func GaussianProcessClassifierNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func GaussianProcessClassifierNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // GaussianProcessClassifierNumericModeNone sets numeric_mode to None.
-func GaussianProcessClassifierNumericModeNone() Option { return With("numeric_mode", None()) }
+func GaussianProcessClassifierNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // GaussianProcessClassifierDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func GaussianProcessClassifierDevice(v string) Option { return With("device", Str(v)) }
+func GaussianProcessClassifierDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // GaussianProcessClassifierDeviceNone sets device to None.
-func GaussianProcessClassifierDeviceNone() Option { return With("device", None()) }
+func GaussianProcessClassifierDeviceNone() Option {
+	return With("device", None())
+}
 
 var gaussianProcessClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -2420,19 +3258,29 @@ func (e *GaussianProcessClassifier) Score(x, y Array, opts ...CallOption) (float
 }
 
 // Classes returns the fitted attribute classes_: The class labels, in sorted order. Its dtype is the labels' the fit took.
-func (e *GaussianProcessClassifier) Classes() (Array, error) { return e.base().Attribute("classes_") }
+func (e *GaussianProcessClassifier) Classes() (Array, error) {
+	return e.base().Attribute("classes_")
+}
 
 // NClasses returns the fitted attribute n_classes_: Number of classes.
-func (e *GaussianProcessClassifier) NClasses() (int64, error) { return attributeScalar[int64](e.base(), "n_classes_") }
+func (e *GaussianProcessClassifier) NClasses() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_classes_")
+}
 
 // XTrain returns the fitted attribute X_train_: The training inputs.
-func (e *GaussianProcessClassifier) XTrain() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "X_train_") }
+func (e *GaussianProcessClassifier) XTrain() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "X_train_")
+}
 
 // NIter returns the fitted attribute n_iter_: Newton iterations run: one per binary fit.
-func (e *GaussianProcessClassifier) NIter() ([]int64, error) { return attributeVector[int64](e.base(), "n_iter_") }
+func (e *GaussianProcessClassifier) NIter() ([]int64, error) {
+	return attributeVector[int64](e.base(), "n_iter_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during fit.
-func (e *GaussianProcessClassifier) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *GaussianProcessClassifier) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var gaussianProcessClassifierInfo = &estimatorInfo{name: "GaussianProcessClassifier", fit: gaussianProcessClassifierFitMethod, methods: []*methodInfo{gaussianProcessClassifierFitMethod, gaussianProcessClassifierPredictMethod, gaussianProcessClassifierPredictProbaMethod, gaussianProcessClassifierScoreMethod}, attributes: []string{"classes_", "n_classes_", "X_train_", "log_marginal_likelihood_value_", "n_iter_", "n_features_in_"}}
 
@@ -2458,43 +3306,69 @@ func NewAgglomerativeClustering(opts ...Option) (*AgglomerativeClustering, error
 }
 
 // AgglomerativeClusteringNClusters sets n_clusters: Number of clusters, between 1 and the number of samples; None with `distance_threshold`. Default: 2.
-func AgglomerativeClusteringNClusters(v int64) Option { return With("n_clusters", Int(v)) }
+func AgglomerativeClusteringNClusters(v int64) Option {
+	return With("n_clusters", Int(v))
+}
 
 // AgglomerativeClusteringNClustersNone sets n_clusters to None.
-func AgglomerativeClusteringNClustersNone() Option { return With("n_clusters", None()) }
+func AgglomerativeClusteringNClustersNone() Option {
+	return With("n_clusters", None())
+}
 
 // AgglomerativeClusteringMetric sets metric: One of 'euclidean', 'l2', 'l1', 'manhattan', 'cityblock', 'cosine' or 'precomputed'. One of 'euclidean', 'l2', 'l1', 'manhattan', 'cityblock', 'cosine', 'precomputed'. Default: 'euclidean'.
-func AgglomerativeClusteringMetric(v string) Option { return With("metric", Str(v)) }
+func AgglomerativeClusteringMetric(v string) Option {
+	return With("metric", Str(v))
+}
 
 // AgglomerativeClusteringConnectivity sets connectivity (str|array|None: give a Value, such as Int, Float, Str, Dict or None): 'pairwise' and None both mean no constraint; a connectivity matrix constrains the merges. One of 'pairwise', 'knn'. Default: None.
-func AgglomerativeClusteringConnectivity(v Value) Option { return With("connectivity", v) }
+func AgglomerativeClusteringConnectivity(v Value) Option {
+	return With("connectivity", v)
+}
 
 // AgglomerativeClusteringLinkage sets linkage: Merge criterion. Only 'single' can predict. One of 'ward', 'complete', 'average', 'single'. Default: 'ward'.
-func AgglomerativeClusteringLinkage(v string) Option { return With("linkage", Str(v)) }
+func AgglomerativeClusteringLinkage(v string) Option {
+	return With("linkage", Str(v))
+}
 
 // AgglomerativeClusteringC sets c: Kept for cuML compatibility, where it tunes the 'knn' graph; any value but 15 is refused. Default: 15.
-func AgglomerativeClusteringC(v int64) Option { return With("c", Int(v)) }
+func AgglomerativeClusteringC(v int64) Option {
+	return With("c", Int(v))
+}
 
 // AgglomerativeClusteringMemory sets memory: Must be None. Default: None.
-func AgglomerativeClusteringMemory(v string) Option { return With("memory", Str(v)) }
+func AgglomerativeClusteringMemory(v string) Option {
+	return With("memory", Str(v))
+}
 
 // AgglomerativeClusteringMemoryNone sets memory to None.
-func AgglomerativeClusteringMemoryNone() Option { return With("memory", None()) }
+func AgglomerativeClusteringMemoryNone() Option {
+	return With("memory", None())
+}
 
 // AgglomerativeClusteringComputeFullTree sets compute_full_tree (str|bool: give a Value, such as Int, Float, Str, Dict or None): With a connectivity matrix, whether to build the full tree or stop at n_clusters. One of 'auto'. Default: 'auto'.
-func AgglomerativeClusteringComputeFullTree(v Value) Option { return With("compute_full_tree", v) }
+func AgglomerativeClusteringComputeFullTree(v Value) Option {
+	return With("compute_full_tree", v)
+}
 
 // AgglomerativeClusteringDistanceThreshold sets distance_threshold: Merge distance at or above which clusters are no longer merged. Default: None.
-func AgglomerativeClusteringDistanceThreshold(v float64) Option { return With("distance_threshold", Float(v)) }
+func AgglomerativeClusteringDistanceThreshold(v float64) Option {
+	return With("distance_threshold", Float(v))
+}
 
 // AgglomerativeClusteringDistanceThresholdNone sets distance_threshold to None.
-func AgglomerativeClusteringDistanceThresholdNone() Option { return With("distance_threshold", None()) }
+func AgglomerativeClusteringDistanceThresholdNone() Option {
+	return With("distance_threshold", None())
+}
 
 // AgglomerativeClusteringComputeDistances sets compute_distances: Store the merge distances in `distances_` even without `distance_threshold`. Default: False.
-func AgglomerativeClusteringComputeDistances(v bool) Option { return With("compute_distances", Bool(v)) }
+func AgglomerativeClusteringComputeDistances(v bool) Option {
+	return With("compute_distances", Bool(v))
+}
 
 // AgglomerativeClusteringPredictionData sets prediction_data: Keep a copy of the training rows so that `predict` and `save` work. Only with linkage='single' and the 'euclidean' or 'l2' metric; any other setting with prediction_data=True is refused at fit. Default: False.
-func AgglomerativeClusteringPredictionData(v bool) Option { return With("prediction_data", Bool(v)) }
+func AgglomerativeClusteringPredictionData(v bool) Option {
+	return With("prediction_data", Bool(v))
+}
 
 var agglomerativeClusteringFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -2527,25 +3401,39 @@ func (e *AgglomerativeClustering) Predict(x Array, opts ...CallOption) (*Matrix[
 }
 
 // Labels returns the fitted attribute labels_: Cluster of each training row.
-func (e *AgglomerativeClustering) Labels() ([]int32, error) { return attributeVector[int32](e.base(), "labels_") }
+func (e *AgglomerativeClustering) Labels() ([]int32, error) {
+	return attributeVector[int32](e.base(), "labels_")
+}
 
 // Children returns the fitted attribute children_: The merges, one per row.
-func (e *AgglomerativeClustering) Children() (*Matrix[int32], error) { return attributeAs[int32](e.base(), "children_") }
+func (e *AgglomerativeClustering) Children() (*Matrix[int32], error) {
+	return attributeAs[int32](e.base(), "children_")
+}
 
 // Distances returns the fitted attribute distances_: Merge distances (with `distance_threshold` or `compute_distances`).
-func (e *AgglomerativeClustering) Distances() ([]float32, error) { return attributeVector[float32](e.base(), "distances_") }
+func (e *AgglomerativeClustering) Distances() ([]float32, error) {
+	return attributeVector[float32](e.base(), "distances_")
+}
 
 // NClusters returns the fitted attribute n_clusters_: Number of clusters found.
-func (e *AgglomerativeClustering) NClusters() (int64, error) { return attributeScalar[int64](e.base(), "n_clusters_") }
+func (e *AgglomerativeClustering) NClusters() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_clusters_")
+}
 
 // NBoruvkaRounds returns the fitted attribute n_boruvka_rounds_: Number of Boruvka rounds of the minimum spanning tree.
-func (e *AgglomerativeClustering) NBoruvkaRounds() (int64, error) { return attributeScalar[int64](e.base(), "n_boruvka_rounds_") }
+func (e *AgglomerativeClustering) NBoruvkaRounds() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_boruvka_rounds_")
+}
 
 // NConnectedComponents returns the fitted attribute n_connected_components_: Connected components of the connectivity graph.
-func (e *AgglomerativeClustering) NConnectedComponents() (int64, error) { return attributeScalar[int64](e.base(), "n_connected_components_") }
+func (e *AgglomerativeClustering) NConnectedComponents() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_connected_components_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *AgglomerativeClustering) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *AgglomerativeClustering) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var agglomerativeClusteringInfo = &estimatorInfo{name: "AgglomerativeClustering", fit: agglomerativeClusteringFitMethod, methods: []*methodInfo{agglomerativeClusteringFitMethod, agglomerativeClusteringFitPredictMethod, agglomerativeClusteringPredictMethod}, attributes: []string{"labels_", "children_", "distances_", "n_clusters_", "n_boruvka_rounds_", "n_connected_components_", "n_features_in_"}}
 
@@ -2571,55 +3459,89 @@ func NewIsolationForest(opts ...Option) (*IsolationForest, error) {
 }
 
 // IsolationForestNEstimators sets n_estimators: Number of trees; at least 1. Default: 100.
-func IsolationForestNEstimators(v int64) Option { return With("n_estimators", Int(v)) }
+func IsolationForestNEstimators(v int64) Option {
+	return With("n_estimators", Int(v))
+}
 
 // IsolationForestMaxSamples sets max_samples (str|int|float: give a Value, such as Int, Float, Str, Dict or None): Rows per tree: 'auto' means min(256, n_samples), a positive int is clipped to n_samples, a float in (0, 1] is a fraction of n_samples. One of 'auto'. Default: 'auto'.
-func IsolationForestMaxSamples(v Value) Option { return With("max_samples", v) }
+func IsolationForestMaxSamples(v Value) Option {
+	return With("max_samples", v)
+}
 
 // IsolationForestMaxDepth sets max_depth: Maximum tree depth; None means ceil(log2(max_samples_)). Default: None.
-func IsolationForestMaxDepth(v int64) Option { return With("max_depth", Int(v)) }
+func IsolationForestMaxDepth(v int64) Option {
+	return With("max_depth", Int(v))
+}
 
 // IsolationForestMaxDepthNone sets max_depth to None.
-func IsolationForestMaxDepthNone() Option { return With("max_depth", None()) }
+func IsolationForestMaxDepthNone() Option {
+	return With("max_depth", None())
+}
 
 // IsolationForestMaxFeatures sets max_features (int|float: give a Value, such as Int, Float, Str, Dict or None): Features per tree: an int in [1, n_features] or a float in (0, 1]. Default: 1.0.
-func IsolationForestMaxFeatures(v Value) Option { return With("max_features", v) }
+func IsolationForestMaxFeatures(v Value) Option {
+	return With("max_features", v)
+}
 
 // IsolationForestBootstrap sets bootstrap: Draw each tree's subsample with replacement. Default: False.
-func IsolationForestBootstrap(v bool) Option { return With("bootstrap", Bool(v)) }
+func IsolationForestBootstrap(v bool) Option {
+	return With("bootstrap", Bool(v))
+}
 
 // IsolationForestContamination sets contamination (str|float: give a Value, such as Int, Float, Str, Dict or None): Expected fraction of anomalies: 'auto' sets offset_ to -0.5; a float in (0, 0.5] sets it from the training scores. One of 'auto'. Default: 'auto'.
-func IsolationForestContamination(v Value) Option { return With("contamination", v) }
+func IsolationForestContamination(v Value) Option {
+	return With("contamination", v)
+}
 
 // IsolationForestRandomState sets random_state: Seed in [0, 2**32 - 1]; None means 0. Default: None.
-func IsolationForestRandomState(v int64) Option { return With("random_state", Int(v)) }
+func IsolationForestRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // IsolationForestRandomStateNone sets random_state to None.
-func IsolationForestRandomStateNone() Option { return With("random_state", None()) }
+func IsolationForestRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // IsolationForestWarmStart sets warm_start: Only False is accepted. Default: False.
-func IsolationForestWarmStart(v bool) Option { return With("warm_start", Bool(v)) }
+func IsolationForestWarmStart(v bool) Option {
+	return With("warm_start", Bool(v))
+}
 
 // IsolationForestNJobs sets n_jobs (None: give a Value, such as Int, Float, Str, Dict or None): Only None is accepted. Default: None.
-func IsolationForestNJobs(v Value) Option { return With("n_jobs", v) }
+func IsolationForestNJobs(v Value) Option {
+	return With("n_jobs", v)
+}
 
 // IsolationForestVerbose sets verbose: Only False is accepted. Default: False.
-func IsolationForestVerbose(v bool) Option { return With("verbose", Bool(v)) }
+func IsolationForestVerbose(v bool) Option {
+	return With("verbose", Bool(v))
+}
 
 // IsolationForestOutputType sets output_type (None: give a Value, such as Int, Float, Str, Dict or None): Only None is accepted. Default: None.
-func IsolationForestOutputType(v Value) Option { return With("output_type", v) }
+func IsolationForestOutputType(v Value) Option {
+	return With("output_type", v)
+}
 
 // IsolationForestNumericMode sets numeric_mode: Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
-func IsolationForestNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func IsolationForestNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // IsolationForestNumericModeNone sets numeric_mode to None.
-func IsolationForestNumericModeNone() Option { return With("numeric_mode", None()) }
+func IsolationForestNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // IsolationForestDevice sets device: Where the model is fitted and scores. One of 'gpu', 'cpu'. Default: None.
-func IsolationForestDevice(v string) Option { return With("device", Str(v)) }
+func IsolationForestDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // IsolationForestDeviceNone sets device to None.
-func IsolationForestDeviceNone() Option { return With("device", None()) }
+func IsolationForestDeviceNone() Option {
+	return With("device", None())
+}
 
 var isolationForestFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -2674,13 +3596,19 @@ func (e *IsolationForest) FitPredict(x Array, opts ...CallOption) (*Matrix[int32
 }
 
 // Offset returns the fitted attribute offset_: Shift used by `decision_function`: -0.5 for contamination='auto', otherwise the 100 * contamination percentile of the training scores.
-func (e *IsolationForest) Offset() (float64, error) { return attributeScalar[float64](e.base(), "offset_") }
+func (e *IsolationForest) Offset() (float64, error) {
+	return attributeScalar[float64](e.base(), "offset_")
+}
 
 // MaxSamples returns the fitted attribute max_samples_: The resolved per-tree subsample size.
-func (e *IsolationForest) MaxSamples() (float64, error) { return attributeScalar[float64](e.base(), "max_samples_") }
+func (e *IsolationForest) MaxSamples() (float64, error) {
+	return attributeScalar[float64](e.base(), "max_samples_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *IsolationForest) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *IsolationForest) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var isolationForestInfo = &estimatorInfo{name: "IsolationForest", fit: isolationForestFitMethod, methods: []*methodInfo{isolationForestFitMethod, isolationForestScoreSamplesMethod, isolationForestDecisionFunctionMethod, isolationForestPredictMethod, isolationForestFitPredictMethod}, attributes: []string{"offset_", "max_samples_", "n_features_in_"}}
 
@@ -2706,37 +3634,59 @@ func NewNystroem(opts ...Option) (*Nystroem, error) {
 }
 
 // NystroemKernel sets kernel: One of 'linear', 'poly', 'rbf', 'sigmoid', 'laplacian', 'cosine', 'chi2' or 'additive_chi2'. One of 'linear', 'poly', 'polynomial', 'rbf', 'sigmoid', 'laplacian', 'cosine', 'chi2', 'additive_chi2'. Default: 'rbf'.
-func NystroemKernel(v string) Option { return With("kernel", Str(v)) }
+func NystroemKernel(v string) Option {
+	return With("kernel", Str(v))
+}
 
 // NystroemGamma sets gamma: Kernel coefficient; None means 1 / n_features (1.0 for 'chi2'). Default: None.
-func NystroemGamma(v float64) Option { return With("gamma", Float(v)) }
+func NystroemGamma(v float64) Option {
+	return With("gamma", Float(v))
+}
 
 // NystroemGammaNone sets gamma to None.
-func NystroemGammaNone() Option { return With("gamma", None()) }
+func NystroemGammaNone() Option {
+	return With("gamma", None())
+}
 
 // NystroemDegree sets degree: Degree of the 'poly' kernel. Default: 3.
-func NystroemDegree(v int64) Option { return With("degree", Int(v)) }
+func NystroemDegree(v int64) Option {
+	return With("degree", Int(v))
+}
 
 // NystroemCoef0 sets coef0: Independent term of the 'poly' and 'sigmoid' kernels. Default: 1.0.
-func NystroemCoef0(v float64) Option { return With("coef0", Float(v)) }
+func NystroemCoef0(v float64) Option {
+	return With("coef0", Float(v))
+}
 
 // NystroemNComponents sets n_components: Number of basis rows; a value above n_samples warns and uses n_samples. Default: 100.
-func NystroemNComponents(v int64) Option { return With("n_components", Int(v)) }
+func NystroemNComponents(v int64) Option {
+	return With("n_components", Int(v))
+}
 
 // NystroemRandomState sets random_state: Seed of the basis selection. Default: 0.
-func NystroemRandomState(v int64) Option { return With("random_state", Int(v)) }
+func NystroemRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // NystroemNJobs sets n_jobs: Accepted for scikit-learn compatibility; ignored. Default: None.
-func NystroemNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+func NystroemNJobs(v int64) Option {
+	return With("n_jobs", Int(v))
+}
 
 // NystroemNJobsNone sets n_jobs to None.
-func NystroemNJobsNone() Option { return With("n_jobs", None()) }
+func NystroemNJobsNone() Option {
+	return With("n_jobs", None())
+}
 
 // NystroemNumericMode sets numeric_mode: Numeric mode for this estimator; None uses the process default. One of 'fast', 'identical'. Default: None.
-func NystroemNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func NystroemNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // NystroemNumericModeNone sets numeric_mode to None.
-func NystroemNumericModeNone() Option { return With("numeric_mode", None()) }
+func NystroemNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 var nystroemFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -2758,25 +3708,39 @@ func (e *Nystroem) Transform(x Array, opts ...CallOption) (*Matrix[float32], err
 }
 
 // Components returns the fitted attribute components_: The basis rows.
-func (e *Nystroem) Components() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "components_") }
+func (e *Nystroem) Components() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "components_")
+}
 
 // ComponentIndices returns the fitted attribute component_indices_: Indices of the basis rows in the training data.
-func (e *Nystroem) ComponentIndices() ([]int32, error) { return attributeVector[int32](e.base(), "component_indices_") }
+func (e *Nystroem) ComponentIndices() ([]int32, error) {
+	return attributeVector[int32](e.base(), "component_indices_")
+}
 
 // Normalization returns the fitted attribute normalization_: Inverse square root of the basis kernel matrix.
-func (e *Nystroem) Normalization() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "normalization_") }
+func (e *Nystroem) Normalization() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "normalization_")
+}
 
 // Eigenvalues returns the fitted attribute eigenvalues_: Absolute eigenvalues of the basis kernel matrix, descending.
-func (e *Nystroem) Eigenvalues() ([]float32, error) { return attributeVector[float32](e.base(), "eigenvalues_") }
+func (e *Nystroem) Eigenvalues() ([]float32, error) {
+	return attributeVector[float32](e.base(), "eigenvalues_")
+}
 
 // Eigenvectors returns the fitted attribute eigenvectors_: Eigenvectors of the basis kernel matrix.
-func (e *Nystroem) Eigenvectors() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "eigenvectors_") }
+func (e *Nystroem) Eigenvectors() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "eigenvectors_")
+}
 
 // Sweeps returns the fitted attribute sweeps_: Number of Jacobi sweeps the eigensolver ran.
-func (e *Nystroem) Sweeps() (int64, error) { return attributeScalar[int64](e.base(), "sweeps_") }
+func (e *Nystroem) Sweeps() (int64, error) {
+	return attributeScalar[int64](e.base(), "sweeps_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during fit.
-func (e *Nystroem) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *Nystroem) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var nystroemInfo = &estimatorInfo{name: "Nystroem", fit: nystroemFitMethod, methods: []*methodInfo{nystroemFitMethod, nystroemTransformMethod}, attributes: []string{"components_", "component_indices_", "normalization_", "eigenvalues_", "eigenvectors_", "sweeps_", "n_features_in_"}}
 
@@ -2802,19 +3766,29 @@ func NewRBFSampler(opts ...Option) (*RBFSampler, error) {
 }
 
 // RBFSamplerGamma sets gamma (float|str: give a Value, such as Int, Float, Str, Dict or None): RBF kernel coefficient, positive; 'scale' is 1 / (n_features * X.var()) (1.0 when the variance is zero). One of 'scale'. Default: 1.0.
-func RBFSamplerGamma(v Value) Option { return With("gamma", v) }
+func RBFSamplerGamma(v Value) Option {
+	return With("gamma", v)
+}
 
 // RBFSamplerNComponents sets n_components: Number of random features; must be positive. Default: 100.
-func RBFSamplerNComponents(v int64) Option { return With("n_components", Int(v)) }
+func RBFSamplerNComponents(v int64) Option {
+	return With("n_components", Int(v))
+}
 
 // RBFSamplerRandomState sets random_state: Seed of the random draws. Default: 0.
-func RBFSamplerRandomState(v int64) Option { return With("random_state", Int(v)) }
+func RBFSamplerRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // RBFSamplerNumericMode sets numeric_mode: Numeric mode for this estimator; None uses the process default. One of 'fast', 'identical'. Default: None.
-func RBFSamplerNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func RBFSamplerNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // RBFSamplerNumericModeNone sets numeric_mode to None.
-func RBFSamplerNumericModeNone() Option { return With("numeric_mode", None()) }
+func RBFSamplerNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 var rBFSamplerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -2836,19 +3810,29 @@ func (e *RBFSampler) Transform(x Array, opts ...CallOption) (*Matrix[float32], e
 }
 
 // RandomWeights returns the fitted attribute random_weights_: The random projection weights.
-func (e *RBFSampler) RandomWeights() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "random_weights_") }
+func (e *RBFSampler) RandomWeights() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "random_weights_")
+}
 
 // RandomOffset returns the fitted attribute random_offset_: The random phase offsets.
-func (e *RBFSampler) RandomOffset() ([]float32, error) { return attributeVector[float32](e.base(), "random_offset_") }
+func (e *RBFSampler) RandomOffset() ([]float32, error) {
+	return attributeVector[float32](e.base(), "random_offset_")
+}
 
 // Sigma returns the fitted attribute sigma_: sqrt(2 * gamma), the standard deviation of the weights.
-func (e *RBFSampler) Sigma() (float64, error) { return attributeScalar[float64](e.base(), "sigma_") }
+func (e *RBFSampler) Sigma() (float64, error) {
+	return attributeScalar[float64](e.base(), "sigma_")
+}
 
 // Scale returns the fitted attribute scale_: sqrt(2 / n_components), the output scale.
-func (e *RBFSampler) Scale() (float64, error) { return attributeScalar[float64](e.base(), "scale_") }
+func (e *RBFSampler) Scale() (float64, error) {
+	return attributeScalar[float64](e.base(), "scale_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during fit.
-func (e *RBFSampler) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *RBFSampler) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var rBFSamplerInfo = &estimatorInfo{name: "RBFSampler", fit: rBFSamplerFitMethod, methods: []*methodInfo{rBFSamplerFitMethod, rBFSamplerTransformMethod}, attributes: []string{"random_weights_", "random_offset_", "sigma_", "scale_", "n_features_in_"}}
 
@@ -2874,28 +3858,44 @@ func NewKernelRidge(opts ...Option) (*KernelRidge, error) {
 }
 
 // KernelRidgeAlpha sets alpha: Regularization strength, added to the kernel matrix diagonal; must be >= 0. Default: 1.0.
-func KernelRidgeAlpha(v float64) Option { return With("alpha", Float(v)) }
+func KernelRidgeAlpha(v float64) Option {
+	return With("alpha", Float(v))
+}
 
 // KernelRidgeKernel sets kernel: One of 'linear', 'poly', 'rbf', 'sigmoid', 'laplacian', 'cosine', 'chi2', 'additive_chi2' or 'precomputed'. One of 'linear', 'poly', 'polynomial', 'rbf', 'sigmoid', 'precomputed', 'laplacian', 'cosine', 'chi2', 'additive_chi2'. Default: 'linear'.
-func KernelRidgeKernel(v string) Option { return With("kernel", Str(v)) }
+func KernelRidgeKernel(v string) Option {
+	return With("kernel", Str(v))
+}
 
 // KernelRidgeGamma sets gamma: Kernel coefficient for 'poly', 'rbf', 'sigmoid', 'laplacian' and the chi2 kernels; None means 1 / n_features (1.0 for 'chi2'). Default: None.
-func KernelRidgeGamma(v float64) Option { return With("gamma", Float(v)) }
+func KernelRidgeGamma(v float64) Option {
+	return With("gamma", Float(v))
+}
 
 // KernelRidgeGammaNone sets gamma to None.
-func KernelRidgeGammaNone() Option { return With("gamma", None()) }
+func KernelRidgeGammaNone() Option {
+	return With("gamma", None())
+}
 
 // KernelRidgeDegree sets degree: Degree of the 'poly' kernel. Default: 3.
-func KernelRidgeDegree(v int64) Option { return With("degree", Int(v)) }
+func KernelRidgeDegree(v int64) Option {
+	return With("degree", Int(v))
+}
 
 // KernelRidgeCoef0 sets coef0: Independent term of the 'poly' and 'sigmoid' kernels. Default: 1.0.
-func KernelRidgeCoef0(v float64) Option { return With("coef0", Float(v)) }
+func KernelRidgeCoef0(v float64) Option {
+	return With("coef0", Float(v))
+}
 
 // KernelRidgeNumericMode sets numeric_mode: Numeric mode for this estimator; None uses the process default. One of 'fast', 'identical'. Default: None.
-func KernelRidgeNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func KernelRidgeNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // KernelRidgeNumericModeNone sets numeric_mode to None.
-func KernelRidgeNumericModeNone() Option { return With("numeric_mode", None()) }
+func KernelRidgeNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 var kernelRidgeFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -2924,19 +3924,29 @@ func (e *KernelRidge) Score(x, y Array, opts ...CallOption) (float64, error) {
 }
 
 // DualCoef returns the fitted attribute dual_coef_: Dual coefficients, 1-D when y was 1-D.
-func (e *KernelRidge) DualCoef() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "dual_coef_") }
+func (e *KernelRidge) DualCoef() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "dual_coef_")
+}
 
 // XFit returns the fitted attribute X_fit_: The training data, used by predict.
-func (e *KernelRidge) XFit() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "X_fit_") }
+func (e *KernelRidge) XFit() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "X_fit_")
+}
 
 // Info returns the fitted attribute info_: Status of the factorization; always 0 on a fitted model.
-func (e *KernelRidge) Info() (int64, error) { return attributeScalar[int64](e.base(), "info_") }
+func (e *KernelRidge) Info() (int64, error) {
+	return attributeScalar[int64](e.base(), "info_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during fit.
-func (e *KernelRidge) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *KernelRidge) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 // NTargets returns the fitted attribute n_targets_: Number of regression targets.
-func (e *KernelRidge) NTargets() (int64, error) { return attributeScalar[int64](e.base(), "n_targets_") }
+func (e *KernelRidge) NTargets() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_targets_")
+}
 
 var kernelRidgeInfo = &estimatorInfo{name: "KernelRidge", fit: kernelRidgeFitMethod, methods: []*methodInfo{kernelRidgeFitMethod, kernelRidgePredictMethod, kernelRidgeScoreMethod}, attributes: []string{"dual_coef_", "X_fit_", "info_", "n_features_in_", "n_targets_"}}
 
@@ -2962,61 +3972,99 @@ func NewSVC(opts ...Option) (*SVC, error) {
 }
 
 // SVCC sets C: Regularization: the penalty of a misclassified row, positive and finite. Default: 1.0.
-func SVCC(v float64) Option { return With("C", Float(v)) }
+func SVCC(v float64) Option {
+	return With("C", Float(v))
+}
 
 // SVCKernel sets kernel: The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows. One of 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed', 'tanimoto', 'minmax'. Default: 'rbf'.
-func SVCKernel(v string) Option { return With("kernel", Str(v)) }
+func SVCKernel(v string) Option {
+	return With("kernel", Str(v))
+}
 
 // SVCDegree sets degree: Degree of the 'poly' kernel, an integer in [0, 32]; with another kernel only the default 3 is accepted. Default: 3.
-func SVCDegree(v int64) Option { return With("degree", Int(v)) }
+func SVCDegree(v int64) Option {
+	return With("degree", Int(v))
+}
 
 // SVCGamma sets gamma (str|float: give a Value, such as Int, Float, Str, Dict or None): Kernel coefficient: 'auto' is 1 / n_features, 'scale' is 1 / (n_features * X.var()), or a non-negative float. One of 'auto', 'scale'. Default: 'auto'.
-func SVCGamma(v Value) Option { return With("gamma", v) }
+func SVCGamma(v Value) Option {
+	return With("gamma", v)
+}
 
 // SVCCoef0 sets coef0: Independent term of the 'poly' and 'sigmoid' kernels; with another kernel only the default 0.0 is accepted. Default: 0.0.
-func SVCCoef0(v float64) Option { return With("coef0", Float(v)) }
+func SVCCoef0(v float64) Option {
+	return With("coef0", Float(v))
+}
 
 // SVCTol sets tol: Tolerance of the stopping criterion, positive and finite. Default: 0.001.
-func SVCTol(v float64) Option { return With("tol", Float(v)) }
+func SVCTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // SVCCacheSize sets cache_size: The prediction buffer in MiB; it does not affect training. Default: 1024.0.
-func SVCCacheSize(v float64) Option { return With("cache_size", Float(v)) }
+func SVCCacheSize(v float64) Option {
+	return With("cache_size", Float(v))
+}
 
 // SVCMaxIter sets max_iter: A positive cap on the solver's iterations, or -1 for no limit. Default: -1.
-func SVCMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func SVCMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // SVCNochangeSteps sets nochange_steps: Stop when the objective has not changed for this many steps. Default: 1000.
-func SVCNochangeSteps(v int64) Option { return With("nochange_steps", Int(v)) }
+func SVCNochangeSteps(v int64) Option {
+	return With("nochange_steps", Int(v))
+}
 
 // SVCVerbose sets verbose: Only False is accepted. Default: False.
-func SVCVerbose(v bool) Option { return With("verbose", Bool(v)) }
+func SVCVerbose(v bool) Option {
+	return With("verbose", Bool(v))
+}
 
 // SVCOutputType sets output_type (None: give a Value, such as Int, Float, Str, Dict or None): Only None is accepted: results are mojolearn Arrays. Default: None.
-func SVCOutputType(v Value) Option { return With("output_type", v) }
+func SVCOutputType(v Value) Option {
+	return With("output_type", v)
+}
 
 // SVCRandomState sets random_state: Seed of probability's fold shuffle, an int in [0, 2**64); read only with probability=True. Default: None.
-func SVCRandomState(v int64) Option { return With("random_state", Int(v)) }
+func SVCRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // SVCRandomStateNone sets random_state to None.
-func SVCRandomStateNone() Option { return With("random_state", None()) }
+func SVCRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // SVCClassWeight sets class_weight (str|dict|None: give a Value, such as Int, Float, Str, Dict or None): Per-class multipliers of C: a dict of label to weight, 'balanced', or None. One of 'balanced'. Default: None.
-func SVCClassWeight(v Value) Option { return With("class_weight", v) }
+func SVCClassWeight(v Value) Option {
+	return With("class_weight", v)
+}
 
 // SVCDecisionFunctionShape sets decision_function_shape: 'ovr' (one column per class) or 'ovo' (one column per class pair) for decision_function. One of 'ovr', 'ovo'. Default: 'ovr'.
-func SVCDecisionFunctionShape(v string) Option { return With("decision_function_shape", Str(v)) }
+func SVCDecisionFunctionShape(v string) Option {
+	return With("decision_function_shape", Str(v))
+}
 
 // SVCProbability sets probability: Fit Platt's sigmoid per class pair so that predict_proba is available. Default: False.
-func SVCProbability(v bool) Option { return With("probability", Bool(v)) }
+func SVCProbability(v bool) Option {
+	return With("probability", Bool(v))
+}
 
 // SVCBreakTies sets break_ties: With 'ovr', predict by the argmax of the decision function instead of the vote. Default: False.
-func SVCBreakTies(v bool) Option { return With("break_ties", Bool(v)) }
+func SVCBreakTies(v bool) Option {
+	return With("break_ties", Bool(v))
+}
 
 // SVCNumericMode sets numeric_mode: The numeric mode for this estimator; None uses the process default. One of 'fast', 'identical'. Default: None.
-func SVCNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func SVCNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // SVCNumericModeNone sets numeric_mode to None.
-func SVCNumericModeNone() Option { return With("numeric_mode", None()) }
+func SVCNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 var sVCFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -3063,37 +4111,59 @@ func (e *SVC) Score(x, y Array, opts ...CallOption) (float64, error) {
 }
 
 // Classes returns the fitted attribute classes_: The distinct labels, sorted ascending. Its dtype is the labels' the fit took.
-func (e *SVC) Classes() (Array, error) { return e.base().Attribute("classes_") }
+func (e *SVC) Classes() (Array, error) {
+	return e.base().Attribute("classes_")
+}
 
 // Support returns the fitted attribute support_: Indices of the support vectors in the training data.
-func (e *SVC) Support() ([]int32, error) { return attributeVector[int32](e.base(), "support_") }
+func (e *SVC) Support() ([]int32, error) {
+	return attributeVector[int32](e.base(), "support_")
+}
 
 // SupportVectors returns the fitted attribute support_vectors_: The support vectors.
-func (e *SVC) SupportVectors() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "support_vectors_") }
+func (e *SVC) SupportVectors() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "support_vectors_")
+}
 
 // DualCoef returns the fitted attribute dual_coef_: Dual coefficients, in scikit-learn's layout.
-func (e *SVC) DualCoef() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "dual_coef_") }
+func (e *SVC) DualCoef() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "dual_coef_")
+}
 
 // Intercept returns the fitted attribute intercept_: Intercepts of the decision functions.
-func (e *SVC) Intercept() ([]float32, error) { return attributeVector[float32](e.base(), "intercept_") }
+func (e *SVC) Intercept() ([]float32, error) {
+	return attributeVector[float32](e.base(), "intercept_")
+}
 
 // Coef returns the fitted attribute coef_: Primal weights, only for kernel='linear'.
-func (e *SVC) Coef() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "coef_") }
+func (e *SVC) Coef() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "coef_")
+}
 
 // NSupport returns the fitted attribute n_support_: Number of support vectors per class.
-func (e *SVC) NSupport() ([]int32, error) { return attributeVector[int32](e.base(), "n_support_") }
+func (e *SVC) NSupport() ([]int32, error) {
+	return attributeVector[int32](e.base(), "n_support_")
+}
 
 // NIter returns the fitted attribute n_iter_: Inner SMO iterations per class pair.
-func (e *SVC) NIter() ([]int32, error) { return attributeVector[int32](e.base(), "n_iter_") }
+func (e *SVC) NIter() ([]int32, error) {
+	return attributeVector[int32](e.base(), "n_iter_")
+}
 
 // ProbA returns the fitted attribute probA_: Platt sigmoid slope per class pair, when probability=True.
-func (e *SVC) ProbA() ([]float64, error) { return attributeVector[float64](e.base(), "probA_") }
+func (e *SVC) ProbA() ([]float64, error) {
+	return attributeVector[float64](e.base(), "probA_")
+}
 
 // ProbB returns the fitted attribute probB_: Platt sigmoid offset per class pair, when probability=True.
-func (e *SVC) ProbB() ([]float64, error) { return attributeVector[float64](e.base(), "probB_") }
+func (e *SVC) ProbB() ([]float64, error) {
+	return attributeVector[float64](e.base(), "probB_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during fit.
-func (e *SVC) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *SVC) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var sVCInfo = &estimatorInfo{name: "SVC", fit: sVCFitMethod, methods: []*methodInfo{sVCFitMethod, sVCDecisionFunctionMethod, sVCPredictMethod, sVCPredictProbaMethod, sVCScoreMethod}, attributes: []string{"classes_", "support_", "support_vectors_", "dual_coef_", "intercept_", "coef_", "n_support_", "n_iter_", "probA_", "probB_", "n_features_in_"}}
 
@@ -3119,46 +4189,74 @@ func NewSVR(opts ...Option) (*SVR, error) {
 }
 
 // SVRKernel sets kernel: The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows. One of 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed', 'tanimoto', 'minmax'. Default: 'rbf'.
-func SVRKernel(v string) Option { return With("kernel", Str(v)) }
+func SVRKernel(v string) Option {
+	return With("kernel", Str(v))
+}
 
 // SVRDegree sets degree: Degree of the 'poly' kernel, an integer in [0, 32]; with another kernel only the default 3 is accepted. Default: 3.
-func SVRDegree(v int64) Option { return With("degree", Int(v)) }
+func SVRDegree(v int64) Option {
+	return With("degree", Int(v))
+}
 
 // SVRGamma sets gamma (str|float: give a Value, such as Int, Float, Str, Dict or None): Kernel coefficient: 'auto' is 1 / n_features, 'scale' is 1 / (n_features * X.var()), or a non-negative float. One of 'auto', 'scale'. Default: 'auto'.
-func SVRGamma(v Value) Option { return With("gamma", v) }
+func SVRGamma(v Value) Option {
+	return With("gamma", v)
+}
 
 // SVRCoef0 sets coef0: Independent term of the 'poly' and 'sigmoid' kernels; with another kernel only the default 0.0 is accepted. Default: 0.0.
-func SVRCoef0(v float64) Option { return With("coef0", Float(v)) }
+func SVRCoef0(v float64) Option {
+	return With("coef0", Float(v))
+}
 
 // SVRTol sets tol: Tolerance of the stopping criterion, positive and finite. Default: 0.001.
-func SVRTol(v float64) Option { return With("tol", Float(v)) }
+func SVRTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // SVRC sets C: Regularization: the penalty of a row outside the epsilon tube, positive and finite. Default: 1.0.
-func SVRC(v float64) Option { return With("C", Float(v)) }
+func SVRC(v float64) Option {
+	return With("C", Float(v))
+}
 
 // SVREpsilon sets epsilon: Half-width of the tube within which a prediction costs nothing. Default: 0.1.
-func SVREpsilon(v float64) Option { return With("epsilon", Float(v)) }
+func SVREpsilon(v float64) Option {
+	return With("epsilon", Float(v))
+}
 
 // SVRCacheSize sets cache_size: The prediction buffer in MiB; it does not affect training. Default: 1024.0.
-func SVRCacheSize(v float64) Option { return With("cache_size", Float(v)) }
+func SVRCacheSize(v float64) Option {
+	return With("cache_size", Float(v))
+}
 
 // SVRVerbose sets verbose: Only False is accepted. Default: False.
-func SVRVerbose(v bool) Option { return With("verbose", Bool(v)) }
+func SVRVerbose(v bool) Option {
+	return With("verbose", Bool(v))
+}
 
 // SVRMaxIter sets max_iter: A positive cap on the solver's iterations, or -1 for no limit. Default: -1.
-func SVRMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func SVRMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // SVRNochangeSteps sets nochange_steps: Stop when the objective has not changed for this many steps. Default: 1000.
-func SVRNochangeSteps(v int64) Option { return With("nochange_steps", Int(v)) }
+func SVRNochangeSteps(v int64) Option {
+	return With("nochange_steps", Int(v))
+}
 
 // SVROutputType sets output_type (None: give a Value, such as Int, Float, Str, Dict or None): Only None is accepted: results are mojolearn Arrays. Default: None.
-func SVROutputType(v Value) Option { return With("output_type", v) }
+func SVROutputType(v Value) Option {
+	return With("output_type", v)
+}
 
 // SVRNumericMode sets numeric_mode: The numeric mode for this estimator; None uses the process default. One of 'fast', 'identical'. Default: None.
-func SVRNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func SVRNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // SVRNumericModeNone sets numeric_mode to None.
-func SVRNumericModeNone() Option { return With("numeric_mode", None()) }
+func SVRNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 var sVRFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -3187,28 +4285,44 @@ func (e *SVR) Score(x, y Array, opts ...CallOption) (float64, error) {
 }
 
 // Support returns the fitted attribute support_: Indices of the support vectors in the training data.
-func (e *SVR) Support() ([]int32, error) { return attributeVector[int32](e.base(), "support_") }
+func (e *SVR) Support() ([]int32, error) {
+	return attributeVector[int32](e.base(), "support_")
+}
 
 // SupportVectors returns the fitted attribute support_vectors_: The support vectors.
-func (e *SVR) SupportVectors() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "support_vectors_") }
+func (e *SVR) SupportVectors() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "support_vectors_")
+}
 
 // DualCoef returns the fitted attribute dual_coef_: Dual coefficients.
-func (e *SVR) DualCoef() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "dual_coef_") }
+func (e *SVR) DualCoef() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "dual_coef_")
+}
 
 // Intercept returns the fitted attribute intercept_: Intercept of the decision function.
-func (e *SVR) Intercept() ([]float32, error) { return attributeVector[float32](e.base(), "intercept_") }
+func (e *SVR) Intercept() ([]float32, error) {
+	return attributeVector[float32](e.base(), "intercept_")
+}
 
 // Coef returns the fitted attribute coef_: Primal weights, only for kernel='linear'.
-func (e *SVR) Coef() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "coef_") }
+func (e *SVR) Coef() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "coef_")
+}
 
 // NSupport returns the fitted attribute n_support_: Number of support vectors.
-func (e *SVR) NSupport() (int32, error) { return attributeScalar[int32](e.base(), "n_support_") }
+func (e *SVR) NSupport() (int32, error) {
+	return attributeScalar[int32](e.base(), "n_support_")
+}
 
 // NIter returns the fitted attribute n_iter_: Inner SMO iterations.
-func (e *SVR) NIter() (int32, error) { return attributeScalar[int32](e.base(), "n_iter_") }
+func (e *SVR) NIter() (int32, error) {
+	return attributeScalar[int32](e.base(), "n_iter_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during fit.
-func (e *SVR) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *SVR) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var sVRInfo = &estimatorInfo{name: "SVR", fit: sVRFitMethod, methods: []*methodInfo{sVRFitMethod, sVRPredictMethod, sVRScoreMethod}, attributes: []string{"support_", "support_vectors_", "dual_coef_", "intercept_", "coef_", "n_support_", "n_iter_", "n_features_in_"}}
 
@@ -3234,52 +4348,84 @@ func NewKMeans(opts ...Option) (*KMeans, error) {
 }
 
 // KMeansNClusters sets n_clusters: Number of clusters. Default: 8.
-func KMeansNClusters(v int64) Option { return With("n_clusters", Int(v)) }
+func KMeansNClusters(v int64) Option {
+	return With("n_clusters", Int(v))
+}
 
 // KMeansInit sets init (str|array: give a Value, such as Int, Float, Str, Dict or None): How the starting centers are chosen. One of 'k-means++', 'random', 'array'. Default: 'k-means++'.
-func KMeansInit(v Value) Option { return With("init", v) }
+func KMeansInit(v Value) Option {
+	return With("init", v)
+}
 
 // KMeansNInit sets n_init: Number of restarts. Default: 1.
-func KMeansNInit(v int64) Option { return With("n_init", Int(v)) }
+func KMeansNInit(v int64) Option {
+	return With("n_init", Int(v))
+}
 
 // KMeansMaxIter sets max_iter: Maximum number of iterations per restart. Default: 300.
-func KMeansMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func KMeansMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // KMeansTol sets tol: Stop when the centers move less than this between iterations. Default: 0.0001.
-func KMeansTol(v float64) Option { return With("tol", Float(v)) }
+func KMeansTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // KMeansRandomState sets random_state: Seed for the starting centers. Default: 0.
-func KMeansRandomState(v int64) Option { return With("random_state", Int(v)) }
+func KMeansRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // KMeansInitCentroids sets init_centroids: Starting centers for `init='array'`. Default: None.
-func KMeansInitCentroids(v *Matrix[float64]) Option { return With("init_centroids", MatrixValue(v)) }
+func KMeansInitCentroids(v *Matrix[float64]) Option {
+	return With("init_centroids", MatrixValue(v))
+}
 
 // KMeansInitCentroidsNone sets init_centroids to None.
-func KMeansInitCentroidsNone() Option { return With("init_centroids", None()) }
+func KMeansInitCentroidsNone() Option {
+	return With("init_centroids", None())
+}
 
 // KMeansMetric sets metric: 'euclidean' and 'l2_expanded' are the same: squared Euclidean distance, so `inertia_` and `transform` use squared distances. One of 'euclidean', 'l2_expanded', 'l2_sqrt_expanded'. Default: 'euclidean'.
-func KMeansMetric(v string) Option { return With("metric", Str(v)) }
+func KMeansMetric(v string) Option {
+	return With("metric", Str(v))
+}
 
 // KMeansOversamplingFactor sets oversampling_factor: Selects the k-means++ seeding algorithm: `0.0` runs classic sequential k-means++, any positive value runs scalable k-means|| with this oversampling. Default: 2.0.
-func KMeansOversamplingFactor(v float64) Option { return With("oversampling_factor", Float(v)) }
+func KMeansOversamplingFactor(v float64) Option {
+	return With("oversampling_factor", Float(v))
+}
 
 // KMeansVerbose sets verbose: Accepted for scikit-learn compatibility; ignored. Default: 0.
-func KMeansVerbose(v int64) Option { return With("verbose", Int(v)) }
+func KMeansVerbose(v int64) Option {
+	return With("verbose", Int(v))
+}
 
 // KMeansCopyX sets copy_x: Accepted for scikit-learn compatibility; ignored. Default: True.
-func KMeansCopyX(v bool) Option { return With("copy_x", Bool(v)) }
+func KMeansCopyX(v bool) Option {
+	return With("copy_x", Bool(v))
+}
 
 // KMeansNumericMode sets numeric_mode: Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
-func KMeansNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func KMeansNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // KMeansNumericModeNone sets numeric_mode to None.
-func KMeansNumericModeNone() Option { return With("numeric_mode", None()) }
+func KMeansNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // KMeansDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func KMeansDevice(v string) Option { return With("device", Str(v)) }
+func KMeansDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // KMeansDeviceNone sets device to None.
-func KMeansDeviceNone() Option { return With("device", None()) }
+func KMeansDeviceNone() Option {
+	return With("device", None())
+}
 
 var kMeansFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -3330,19 +4476,29 @@ func (e *KMeans) Score(x Array, opts ...CallOption) (float64, error) {
 }
 
 // ClusterCenters returns the fitted attribute cluster_centers_: The fitted centers.
-func (e *KMeans) ClusterCenters() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "cluster_centers_") }
+func (e *KMeans) ClusterCenters() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "cluster_centers_")
+}
 
 // Labels returns the fitted attribute labels_: The cluster of each training row, assigned against the final centers.
-func (e *KMeans) Labels() ([]int32, error) { return attributeVector[int32](e.base(), "labels_") }
+func (e *KMeans) Labels() ([]int32, error) {
+	return attributeVector[int32](e.base(), "labels_")
+}
 
 // Inertia returns the fitted attribute inertia_: Weighted sum of distances (under `metric`) from each row to its final center.
-func (e *KMeans) Inertia() (float64, error) { return attributeScalar[float64](e.base(), "inertia_") }
+func (e *KMeans) Inertia() (float64, error) {
+	return attributeScalar[float64](e.base(), "inertia_")
+}
 
 // NIter returns the fitted attribute n_iter_: Number of iterations run.
-func (e *KMeans) NIter() (int64, error) { return attributeScalar[int64](e.base(), "n_iter_") }
+func (e *KMeans) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *KMeans) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *KMeans) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var kMeansInfo = &estimatorInfo{name: "KMeans", fit: kMeansFitMethod, methods: []*methodInfo{kMeansFitMethod, kMeansPredictMethod, kMeansFitPredictMethod, kMeansTransformMethod, kMeansScoreMethod}, attributes: []string{"cluster_centers_", "labels_", "inertia_", "n_iter_", "n_features_in_"}}
 
@@ -3368,19 +4524,29 @@ func NewLinearRegression(opts ...Option) (*LinearRegression, error) {
 }
 
 // LinearRegressionFitIntercept sets fit_intercept: Whether to fit an intercept. Default: True.
-func LinearRegressionFitIntercept(v bool) Option { return With("fit_intercept", Bool(v)) }
+func LinearRegressionFitIntercept(v bool) Option {
+	return With("fit_intercept", Bool(v))
+}
 
 // LinearRegressionNumericMode sets numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
-func LinearRegressionNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func LinearRegressionNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // LinearRegressionNumericModeNone sets numeric_mode to None.
-func LinearRegressionNumericModeNone() Option { return With("numeric_mode", None()) }
+func LinearRegressionNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // LinearRegressionDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func LinearRegressionDevice(v string) Option { return With("device", Str(v)) }
+func LinearRegressionDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // LinearRegressionDeviceNone sets device to None.
-func LinearRegressionDeviceNone() Option { return With("device", None()) }
+func LinearRegressionDeviceNone() Option {
+	return With("device", None())
+}
 
 var linearRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -3402,13 +4568,19 @@ func (e *LinearRegression) Predict(x Array, opts ...CallOption) (*Matrix[float32
 }
 
 // Coef returns the fitted attribute coef_: The fitted coefficients.
-func (e *LinearRegression) Coef() ([]float32, error) { return attributeVector[float32](e.base(), "coef_") }
+func (e *LinearRegression) Coef() ([]float32, error) {
+	return attributeVector[float32](e.base(), "coef_")
+}
 
 // Intercept returns the fitted attribute intercept_: The fitted intercept; 0.0 when `fit_intercept` is False.
-func (e *LinearRegression) Intercept() (float64, error) { return attributeScalar[float64](e.base(), "intercept_") }
+func (e *LinearRegression) Intercept() (float64, error) {
+	return attributeScalar[float64](e.base(), "intercept_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *LinearRegression) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *LinearRegression) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var linearRegressionInfo = &estimatorInfo{name: "LinearRegression", fit: linearRegressionFitMethod, methods: []*methodInfo{linearRegressionFitMethod, linearRegressionPredictMethod}, attributes: []string{"coef_", "intercept_", "n_features_in_"}}
 
@@ -3434,28 +4606,44 @@ func NewRidge(opts ...Option) (*Ridge, error) {
 }
 
 // RidgeAlpha sets alpha: Regularization strength, non-negative. Default: 1.0.
-func RidgeAlpha(v float64) Option { return With("alpha", Float(v)) }
+func RidgeAlpha(v float64) Option {
+	return With("alpha", Float(v))
+}
 
 // RidgeSolver sets solver: `'auto'` means `'eig'`, the one solver implemented. One of 'auto', 'eig'. Default: 'auto'.
-func RidgeSolver(v string) Option { return With("solver", Str(v)) }
+func RidgeSolver(v string) Option {
+	return With("solver", Str(v))
+}
 
 // RidgeFitIntercept sets fit_intercept: Whether to fit an intercept. Default: True.
-func RidgeFitIntercept(v bool) Option { return With("fit_intercept", Bool(v)) }
+func RidgeFitIntercept(v bool) Option {
+	return With("fit_intercept", Bool(v))
+}
 
 // RidgeNormalize sets normalize: Only False is supported; True raises `NotImplementedError`. Default: False.
-func RidgeNormalize(v bool) Option { return With("normalize", Bool(v)) }
+func RidgeNormalize(v bool) Option {
+	return With("normalize", Bool(v))
+}
 
 // RidgeNumericMode sets numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
-func RidgeNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func RidgeNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // RidgeNumericModeNone sets numeric_mode to None.
-func RidgeNumericModeNone() Option { return With("numeric_mode", None()) }
+func RidgeNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // RidgeDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func RidgeDevice(v string) Option { return With("device", Str(v)) }
+func RidgeDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // RidgeDeviceNone sets device to None.
-func RidgeDeviceNone() Option { return With("device", None()) }
+func RidgeDeviceNone() Option {
+	return With("device", None())
+}
 
 var ridgeFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -3477,13 +4665,19 @@ func (e *Ridge) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 }
 
 // Coef returns the fitted attribute coef_: The fitted coefficients, one row per target for a 2-D `y`.
-func (e *Ridge) Coef() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "coef_") }
+func (e *Ridge) Coef() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "coef_")
+}
 
 // Intercept returns the fitted attribute intercept_: The fitted intercept, one per target for a 2-D `y`; 0.0 when `fit_intercept` is False.
-func (e *Ridge) Intercept() ([]float64, error) { return attributeVector[float64](e.base(), "intercept_") }
+func (e *Ridge) Intercept() ([]float64, error) {
+	return attributeVector[float64](e.base(), "intercept_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *Ridge) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *Ridge) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var ridgeInfo = &estimatorInfo{name: "Ridge", fit: ridgeFitMethod, methods: []*methodInfo{ridgeFitMethod, ridgePredictMethod}, attributes: []string{"coef_", "intercept_", "n_features_in_"}}
 
@@ -3509,46 +4703,74 @@ func NewLinearSVC(opts ...Option) (*LinearSVC, error) {
 }
 
 // LinearSVCPenalty sets penalty: The regularization term; 'l1' uses OWL-QN and gives exact zeros. One of 'l1', 'l2'. Default: 'l2'.
-func LinearSVCPenalty(v string) Option { return With("penalty", Str(v)) }
+func LinearSVCPenalty(v string) Option {
+	return With("penalty", Str(v))
+}
 
 // LinearSVCLoss sets loss: The data-fit loss. One of 'hinge', 'squared_hinge'. Default: 'squared_hinge'.
-func LinearSVCLoss(v string) Option { return With("loss", Str(v)) }
+func LinearSVCLoss(v string) Option {
+	return With("loss", Str(v))
+}
 
 // LinearSVCC sets C: Inverse regularization strength, > 0. Default: 1.0.
-func LinearSVCC(v float64) Option { return With("C", Float(v)) }
+func LinearSVCC(v float64) Option {
+	return With("C", Float(v))
+}
 
 // LinearSVCFitIntercept sets fit_intercept: Whether to fit an (unpenalized) intercept. Default: True.
-func LinearSVCFitIntercept(v bool) Option { return With("fit_intercept", Bool(v)) }
+func LinearSVCFitIntercept(v bool) Option {
+	return With("fit_intercept", Bool(v))
+}
 
 // LinearSVCPenalizedIntercept sets penalized_intercept: Only False is supported; True raises `NotImplementedError`. Default: False.
-func LinearSVCPenalizedIntercept(v bool) Option { return With("penalized_intercept", Bool(v)) }
+func LinearSVCPenalizedIntercept(v bool) Option {
+	return With("penalized_intercept", Bool(v))
+}
 
 // LinearSVCClassWeight sets class_weight (dict|str|None: give a Value, such as Int, Float, Str, Dict or None): Weights per class: row i of class c has its loss multiplied by class_weight[c]; 'balanced' uses n_samples / (n_classes * count(c)). One of 'balanced'. Default: None.
-func LinearSVCClassWeight(v Value) Option { return With("class_weight", v) }
+func LinearSVCClassWeight(v Value) Option {
+	return With("class_weight", v)
+}
 
 // LinearSVCTol sets tol: Gradient tolerance, > 0. Default: 0.0001.
-func LinearSVCTol(v float64) Option { return With("tol", Float(v)) }
+func LinearSVCTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // LinearSVCMaxIter sets max_iter: Maximum number of solver iterations per machine. Default: 1000.
-func LinearSVCMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func LinearSVCMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // LinearSVCLinesearchMaxIter sets linesearch_max_iter: Maximum number of line-search steps per iteration. Default: 100.
-func LinearSVCLinesearchMaxIter(v int64) Option { return With("linesearch_max_iter", Int(v)) }
+func LinearSVCLinesearchMaxIter(v int64) Option {
+	return With("linesearch_max_iter", Int(v))
+}
 
 // LinearSVCLbfgsMemory sets lbfgs_memory: Number of past updates kept by L-BFGS. Default: 5.
-func LinearSVCLbfgsMemory(v int64) Option { return With("lbfgs_memory", Int(v)) }
+func LinearSVCLbfgsMemory(v int64) Option {
+	return With("lbfgs_memory", Int(v))
+}
 
 // LinearSVCMultiClass sets multi_class: One-vs-rest, the only supported value. One of 'ovr'. Default: 'ovr'.
-func LinearSVCMultiClass(v string) Option { return With("multi_class", Str(v)) }
+func LinearSVCMultiClass(v string) Option {
+	return With("multi_class", Str(v))
+}
 
 // LinearSVCVerbose sets verbose (int|bool: give a Value, such as Int, Float, Str, Dict or None): Accepted for scikit-learn compatibility; ignored. Default: 0.
-func LinearSVCVerbose(v Value) Option { return With("verbose", v) }
+func LinearSVCVerbose(v Value) Option {
+	return With("verbose", v)
+}
 
 // LinearSVCNumericMode sets numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
-func LinearSVCNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func LinearSVCNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // LinearSVCNumericModeNone sets numeric_mode to None.
-func LinearSVCNumericModeNone() Option { return With("numeric_mode", None()) }
+func LinearSVCNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 var linearSVCFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -3584,25 +4806,39 @@ func (e *LinearSVC) Score(x, y Array, opts ...CallOption) (float64, error) {
 }
 
 // Coef returns the fitted attribute coef_: Coefficients: one row for two classes, one row per class for more.
-func (e *LinearSVC) Coef() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "coef_") }
+func (e *LinearSVC) Coef() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "coef_")
+}
 
 // Intercept returns the fitted attribute intercept_: Intercepts; zeros when `fit_intercept` is False.
-func (e *LinearSVC) Intercept() ([]float32, error) { return attributeVector[float32](e.base(), "intercept_") }
+func (e *LinearSVC) Intercept() ([]float32, error) {
+	return attributeVector[float32](e.base(), "intercept_")
+}
 
 // NIter returns the fitted attribute n_iter_: The largest iteration count over the machines.
-func (e *LinearSVC) NIter() (float64, error) { return attributeScalar[float64](e.base(), "n_iter_") }
+func (e *LinearSVC) NIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_iter_")
+}
 
 // Objective returns the fitted attribute objective_: The final objective value (of the first machine when there are more than two classes).
-func (e *LinearSVC) Objective() (float64, error) { return attributeScalar[float64](e.base(), "objective_") }
+func (e *LinearSVC) Objective() (float64, error) {
+	return attributeScalar[float64](e.base(), "objective_")
+}
 
 // Retcode returns the fitted attribute retcode_: The solver's return code (of the first machine when there are more than two classes).
-func (e *LinearSVC) Retcode() (float64, error) { return attributeScalar[float64](e.base(), "retcode_") }
+func (e *LinearSVC) Retcode() (float64, error) {
+	return attributeScalar[float64](e.base(), "retcode_")
+}
 
 // Classes returns the fitted attribute classes_: The sorted class labels. Its dtype is the labels' the fit took.
-func (e *LinearSVC) Classes() (Array, error) { return e.base().Attribute("classes_") }
+func (e *LinearSVC) Classes() (Array, error) {
+	return e.base().Attribute("classes_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *LinearSVC) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *LinearSVC) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var linearSVCInfo = &estimatorInfo{name: "LinearSVC", fit: linearSVCFitMethod, methods: []*methodInfo{linearSVCFitMethod, linearSVCDecisionFunctionMethod, linearSVCPredictMethod, linearSVCScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "objective_", "retcode_", "classes_", "n_features_in_"}}
 
@@ -3628,43 +4864,69 @@ func NewLinearSVR(opts ...Option) (*LinearSVR, error) {
 }
 
 // LinearSVREpsilon sets epsilon: Width of the insensitive zone, finite and >= 0. Default: 0.0.
-func LinearSVREpsilon(v float64) Option { return With("epsilon", Float(v)) }
+func LinearSVREpsilon(v float64) Option {
+	return With("epsilon", Float(v))
+}
 
 // LinearSVRPenalty sets penalty: The regularization term. One of 'l1', 'l2'. Default: 'l1'.
-func LinearSVRPenalty(v string) Option { return With("penalty", Str(v)) }
+func LinearSVRPenalty(v string) Option {
+	return With("penalty", Str(v))
+}
 
 // LinearSVRLoss sets loss: The data-fit loss. One of 'epsilon_insensitive', 'squared_epsilon_insensitive'. Default: 'epsilon_insensitive'.
-func LinearSVRLoss(v string) Option { return With("loss", Str(v)) }
+func LinearSVRLoss(v string) Option {
+	return With("loss", Str(v))
+}
 
 // LinearSVRC sets C: Inverse regularization strength, > 0. Default: 1.0.
-func LinearSVRC(v float64) Option { return With("C", Float(v)) }
+func LinearSVRC(v float64) Option {
+	return With("C", Float(v))
+}
 
 // LinearSVRFitIntercept sets fit_intercept: Whether to fit an (unpenalized) intercept. Default: True.
-func LinearSVRFitIntercept(v bool) Option { return With("fit_intercept", Bool(v)) }
+func LinearSVRFitIntercept(v bool) Option {
+	return With("fit_intercept", Bool(v))
+}
 
 // LinearSVRPenalizedIntercept sets penalized_intercept: Only False is supported; True raises `NotImplementedError`. Default: False.
-func LinearSVRPenalizedIntercept(v bool) Option { return With("penalized_intercept", Bool(v)) }
+func LinearSVRPenalizedIntercept(v bool) Option {
+	return With("penalized_intercept", Bool(v))
+}
 
 // LinearSVRTol sets tol: Gradient tolerance, > 0. Default: 0.0001.
-func LinearSVRTol(v float64) Option { return With("tol", Float(v)) }
+func LinearSVRTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // LinearSVRMaxIter sets max_iter: Maximum number of solver iterations. Default: 1000.
-func LinearSVRMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func LinearSVRMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // LinearSVRLinesearchMaxIter sets linesearch_max_iter: Maximum number of line-search steps per iteration. Default: 100.
-func LinearSVRLinesearchMaxIter(v int64) Option { return With("linesearch_max_iter", Int(v)) }
+func LinearSVRLinesearchMaxIter(v int64) Option {
+	return With("linesearch_max_iter", Int(v))
+}
 
 // LinearSVRLbfgsMemory sets lbfgs_memory: Number of past updates kept by L-BFGS. Default: 5.
-func LinearSVRLbfgsMemory(v int64) Option { return With("lbfgs_memory", Int(v)) }
+func LinearSVRLbfgsMemory(v int64) Option {
+	return With("lbfgs_memory", Int(v))
+}
 
 // LinearSVRVerbose sets verbose (int|bool: give a Value, such as Int, Float, Str, Dict or None): Accepted for scikit-learn compatibility; ignored. Default: 0.
-func LinearSVRVerbose(v Value) Option { return With("verbose", v) }
+func LinearSVRVerbose(v Value) Option {
+	return With("verbose", v)
+}
 
 // LinearSVRNumericMode sets numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
-func LinearSVRNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func LinearSVRNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // LinearSVRNumericModeNone sets numeric_mode to None.
-func LinearSVRNumericModeNone() Option { return With("numeric_mode", None()) }
+func LinearSVRNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 var linearSVRFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -3693,22 +4955,34 @@ func (e *LinearSVR) Score(x, y Array, opts ...CallOption) (float64, error) {
 }
 
 // Coef returns the fitted attribute coef_: The fitted coefficients.
-func (e *LinearSVR) Coef() ([]float32, error) { return attributeVector[float32](e.base(), "coef_") }
+func (e *LinearSVR) Coef() ([]float32, error) {
+	return attributeVector[float32](e.base(), "coef_")
+}
 
 // Intercept returns the fitted attribute intercept_: The fitted intercept; 0.0 when `fit_intercept` is False.
-func (e *LinearSVR) Intercept() (float32, error) { return attributeScalar[float32](e.base(), "intercept_") }
+func (e *LinearSVR) Intercept() (float32, error) {
+	return attributeScalar[float32](e.base(), "intercept_")
+}
 
 // NIter returns the fitted attribute n_iter_: The number of solver iterations run.
-func (e *LinearSVR) NIter() (float64, error) { return attributeScalar[float64](e.base(), "n_iter_") }
+func (e *LinearSVR) NIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_iter_")
+}
 
 // Objective returns the fitted attribute objective_: The final value of the minimized objective.
-func (e *LinearSVR) Objective() (float64, error) { return attributeScalar[float64](e.base(), "objective_") }
+func (e *LinearSVR) Objective() (float64, error) {
+	return attributeScalar[float64](e.base(), "objective_")
+}
 
 // Retcode returns the fitted attribute retcode_: The solver's return code, as on `LogisticRegression`.
-func (e *LinearSVR) Retcode() (float64, error) { return attributeScalar[float64](e.base(), "retcode_") }
+func (e *LinearSVR) Retcode() (float64, error) {
+	return attributeScalar[float64](e.base(), "retcode_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *LinearSVR) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *LinearSVR) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var linearSVRInfo = &estimatorInfo{name: "LinearSVR", fit: linearSVRFitMethod, methods: []*methodInfo{linearSVRFitMethod, linearSVRPredictMethod, linearSVRScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "objective_", "retcode_", "n_features_in_"}}
 
@@ -3734,49 +5008,79 @@ func NewLogisticRegression(opts ...Option) (*LogisticRegression, error) {
 }
 
 // LogisticRegressionPenalty sets penalty: The regularization term; 'l1' and 'elasticnet' use OWL-QN and are available for two classes only. One of 'l1', 'l2', 'elasticnet'. Default: 'l2'.
-func LogisticRegressionPenalty(v string) Option { return With("penalty", Str(v)) }
+func LogisticRegressionPenalty(v string) Option {
+	return With("penalty", Str(v))
+}
 
 // LogisticRegressionPenaltyNone sets penalty to None.
-func LogisticRegressionPenaltyNone() Option { return With("penalty", None()) }
+func LogisticRegressionPenaltyNone() Option {
+	return With("penalty", None())
+}
 
 // LogisticRegressionTol sets tol: Convergence tolerance. Default: 0.0001.
-func LogisticRegressionTol(v float64) Option { return With("tol", Float(v)) }
+func LogisticRegressionTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // LogisticRegressionC sets C: Inverse regularization strength, > 0; otherwise `ValueError`. Default: 1.0.
-func LogisticRegressionC(v float64) Option { return With("C", Float(v)) }
+func LogisticRegressionC(v float64) Option {
+	return With("C", Float(v))
+}
 
 // LogisticRegressionFitIntercept sets fit_intercept: Whether to fit an (unpenalized) intercept. Default: True.
-func LogisticRegressionFitIntercept(v bool) Option { return With("fit_intercept", Bool(v)) }
+func LogisticRegressionFitIntercept(v bool) Option {
+	return With("fit_intercept", Bool(v))
+}
 
 // LogisticRegressionClassWeight sets class_weight (dict|str|None: give a Value, such as Int, Float, Str, Dict or None): Weights per class: row i of class c has its loss multiplied by class_weight[c]; 'balanced' uses n_samples / (n_classes * count(c)). One of 'balanced'. Default: None.
-func LogisticRegressionClassWeight(v Value) Option { return With("class_weight", v) }
+func LogisticRegressionClassWeight(v Value) Option {
+	return With("class_weight", v)
+}
 
 // LogisticRegressionMaxIter sets max_iter: Maximum number of L-BFGS iterations. Default: 1000.
-func LogisticRegressionMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func LogisticRegressionMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // LogisticRegressionLinesearchMaxIter sets linesearch_max_iter: Maximum number of line-search steps per iteration. Default: 50.
-func LogisticRegressionLinesearchMaxIter(v int64) Option { return With("linesearch_max_iter", Int(v)) }
+func LogisticRegressionLinesearchMaxIter(v int64) Option {
+	return With("linesearch_max_iter", Int(v))
+}
 
 // LogisticRegressionL1Ratio sets l1_ratio: The l1 share of the elastic-net penalty, in [0, 1]; required with penalty='elasticnet' and ignored otherwise. Default: None.
-func LogisticRegressionL1Ratio(v float64) Option { return With("l1_ratio", Float(v)) }
+func LogisticRegressionL1Ratio(v float64) Option {
+	return With("l1_ratio", Float(v))
+}
 
 // LogisticRegressionL1RatioNone sets l1_ratio to None.
-func LogisticRegressionL1RatioNone() Option { return With("l1_ratio", None()) }
+func LogisticRegressionL1RatioNone() Option {
+	return With("l1_ratio", None())
+}
 
 // LogisticRegressionSolver sets solver: Only 'qn' is supported; any other value raises `ValueError`. One of 'qn'. Default: 'qn'.
-func LogisticRegressionSolver(v string) Option { return With("solver", Str(v)) }
+func LogisticRegressionSolver(v string) Option {
+	return With("solver", Str(v))
+}
 
 // LogisticRegressionNumericMode sets numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
-func LogisticRegressionNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func LogisticRegressionNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // LogisticRegressionNumericModeNone sets numeric_mode to None.
-func LogisticRegressionNumericModeNone() Option { return With("numeric_mode", None()) }
+func LogisticRegressionNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // LogisticRegressionDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func LogisticRegressionDevice(v string) Option { return With("device", Str(v)) }
+func LogisticRegressionDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // LogisticRegressionDeviceNone sets device to None.
-func LogisticRegressionDeviceNone() Option { return With("device", None()) }
+func LogisticRegressionDeviceNone() Option {
+	return With("device", None())
+}
 
 var logisticRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -3823,25 +5127,39 @@ func (e *LogisticRegression) Score(x, y Array, opts ...CallOption) (float64, err
 }
 
 // Coef returns the fitted attribute coef_: Coefficients: one row for two classes, one row per class (in `classes_` order) for more.
-func (e *LogisticRegression) Coef() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "coef_") }
+func (e *LogisticRegression) Coef() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "coef_")
+}
 
 // Intercept returns the fitted attribute intercept_: Intercepts; zeros when `fit_intercept` is False.
-func (e *LogisticRegression) Intercept() ([]float32, error) { return attributeVector[float32](e.base(), "intercept_") }
+func (e *LogisticRegression) Intercept() ([]float32, error) {
+	return attributeVector[float32](e.base(), "intercept_")
+}
 
 // NIter returns the fitted attribute n_iter_: The number of solver iterations run.
-func (e *LogisticRegression) NIter() (float64, error) { return attributeScalar[float64](e.base(), "n_iter_") }
+func (e *LogisticRegression) NIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_iter_")
+}
 
 // Objective returns the fitted attribute objective_: The final value of the minimized objective.
-func (e *LogisticRegression) Objective() (float64, error) { return attributeScalar[float64](e.base(), "objective_") }
+func (e *LogisticRegression) Objective() (float64, error) {
+	return attributeScalar[float64](e.base(), "objective_")
+}
 
 // Retcode returns the fitted attribute retcode_: The solver's return code: 0 converged, 1 numeric error, 2 line search failed, 3 maximum iterations reached, 4 invalid arguments.
-func (e *LogisticRegression) Retcode() (float64, error) { return attributeScalar[float64](e.base(), "retcode_") }
+func (e *LogisticRegression) Retcode() (float64, error) {
+	return attributeScalar[float64](e.base(), "retcode_")
+}
 
 // Classes returns the fitted attribute classes_: The sorted class labels. Its dtype is the labels' the fit took.
-func (e *LogisticRegression) Classes() (Array, error) { return e.base().Attribute("classes_") }
+func (e *LogisticRegression) Classes() (Array, error) {
+	return e.base().Attribute("classes_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *LogisticRegression) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *LogisticRegression) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var logisticRegressionInfo = &estimatorInfo{name: "LogisticRegression", fit: logisticRegressionFitMethod, methods: []*methodInfo{logisticRegressionFitMethod, logisticRegressionDecisionFunctionMethod, logisticRegressionPredictMethod, logisticRegressionPredictProbaMethod, logisticRegressionScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "objective_", "retcode_", "classes_", "n_features_in_"}}
 
@@ -3867,52 +5185,84 @@ func NewQNRegressor(opts ...Option) (*QNRegressor, error) {
 }
 
 // QNRegressorLoss sets loss: The data-fit loss; any other value raises `ValueError`. One of 'squared_error', 'absolute_error'. Default: 'squared_error'.
-func QNRegressorLoss(v string) Option { return With("loss", Str(v)) }
+func QNRegressorLoss(v string) Option {
+	return With("loss", Str(v))
+}
 
 // QNRegressorFitIntercept sets fit_intercept: Whether to fit an (unpenalized) intercept. Default: True.
-func QNRegressorFitIntercept(v bool) Option { return With("fit_intercept", Bool(v)) }
+func QNRegressorFitIntercept(v bool) Option {
+	return With("fit_intercept", Bool(v))
+}
 
 // QNRegressorL1Strength sets l1_strength: Strength of the l1 penalty, non-negative. Default: 0.0.
-func QNRegressorL1Strength(v float64) Option { return With("l1_strength", Float(v)) }
+func QNRegressorL1Strength(v float64) Option {
+	return With("l1_strength", Float(v))
+}
 
 // QNRegressorL2Strength sets l2_strength: Strength of the l2 penalty, non-negative. Default: 0.0.
-func QNRegressorL2Strength(v float64) Option { return With("l2_strength", Float(v)) }
+func QNRegressorL2Strength(v float64) Option {
+	return With("l2_strength", Float(v))
+}
 
 // QNRegressorMaxIter sets max_iter: Maximum number of solver iterations, a positive integer. Default: 1000.
-func QNRegressorMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func QNRegressorMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // QNRegressorTol sets tol: Gradient tolerance, > 0. Default: 0.0001.
-func QNRegressorTol(v float64) Option { return With("tol", Float(v)) }
+func QNRegressorTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // QNRegressorDelta sets delta: Tolerance on the change of the objective, non-negative; None means tol * 0.01. Default: None.
-func QNRegressorDelta(v float64) Option { return With("delta", Float(v)) }
+func QNRegressorDelta(v float64) Option {
+	return With("delta", Float(v))
+}
 
 // QNRegressorDeltaNone sets delta to None.
-func QNRegressorDeltaNone() Option { return With("delta", None()) }
+func QNRegressorDeltaNone() Option {
+	return With("delta", None())
+}
 
 // QNRegressorLinesearchMaxIter sets linesearch_max_iter: Maximum number of line-search steps per iteration, a positive integer. Default: 50.
-func QNRegressorLinesearchMaxIter(v int64) Option { return With("linesearch_max_iter", Int(v)) }
+func QNRegressorLinesearchMaxIter(v int64) Option {
+	return With("linesearch_max_iter", Int(v))
+}
 
 // QNRegressorLbfgsMemory sets lbfgs_memory: Number of past updates kept by L-BFGS, a positive integer. Default: 5.
-func QNRegressorLbfgsMemory(v int64) Option { return With("lbfgs_memory", Int(v)) }
+func QNRegressorLbfgsMemory(v int64) Option {
+	return With("lbfgs_memory", Int(v))
+}
 
 // QNRegressorWarmStart sets warm_start: Only False is supported (the solver always starts from zero); True raises `NotImplementedError`. Default: False.
-func QNRegressorWarmStart(v bool) Option { return With("warm_start", Bool(v)) }
+func QNRegressorWarmStart(v bool) Option {
+	return With("warm_start", Bool(v))
+}
 
 // QNRegressorPenaltyNormalized sets penalty_normalized: Whether to divide both penalty strengths by the number of samples. Default: True.
-func QNRegressorPenaltyNormalized(v bool) Option { return With("penalty_normalized", Bool(v)) }
+func QNRegressorPenaltyNormalized(v bool) Option {
+	return With("penalty_normalized", Bool(v))
+}
 
 // QNRegressorNumericMode sets numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
-func QNRegressorNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func QNRegressorNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // QNRegressorNumericModeNone sets numeric_mode to None.
-func QNRegressorNumericModeNone() Option { return With("numeric_mode", None()) }
+func QNRegressorNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // QNRegressorDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func QNRegressorDevice(v string) Option { return With("device", Str(v)) }
+func QNRegressorDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // QNRegressorDeviceNone sets device to None.
-func QNRegressorDeviceNone() Option { return With("device", None()) }
+func QNRegressorDeviceNone() Option {
+	return With("device", None())
+}
 
 var qNRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -3941,22 +5291,34 @@ func (e *QNRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
 }
 
 // Coef returns the fitted attribute coef_: The fitted coefficients.
-func (e *QNRegressor) Coef() ([]float32, error) { return attributeVector[float32](e.base(), "coef_") }
+func (e *QNRegressor) Coef() ([]float32, error) {
+	return attributeVector[float32](e.base(), "coef_")
+}
 
 // Intercept returns the fitted attribute intercept_: The fitted intercept; 0.0 when `fit_intercept` is False.
-func (e *QNRegressor) Intercept() (float32, error) { return attributeScalar[float32](e.base(), "intercept_") }
+func (e *QNRegressor) Intercept() (float32, error) {
+	return attributeScalar[float32](e.base(), "intercept_")
+}
 
 // NIter returns the fitted attribute n_iter_: The number of solver iterations run.
-func (e *QNRegressor) NIter() (float64, error) { return attributeScalar[float64](e.base(), "n_iter_") }
+func (e *QNRegressor) NIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_iter_")
+}
 
 // Objective returns the fitted attribute objective_: The final value of the minimized objective.
-func (e *QNRegressor) Objective() (float64, error) { return attributeScalar[float64](e.base(), "objective_") }
+func (e *QNRegressor) Objective() (float64, error) {
+	return attributeScalar[float64](e.base(), "objective_")
+}
 
 // Retcode returns the fitted attribute retcode_: The solver's return code, as on `LogisticRegression` (0 means converged).
-func (e *QNRegressor) Retcode() (float64, error) { return attributeScalar[float64](e.base(), "retcode_") }
+func (e *QNRegressor) Retcode() (float64, error) {
+	return attributeScalar[float64](e.base(), "retcode_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *QNRegressor) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *QNRegressor) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var qNRegressorInfo = &estimatorInfo{name: "QNRegressor", fit: qNRegressorFitMethod, methods: []*methodInfo{qNRegressorFitMethod, qNRegressorPredictMethod, qNRegressorScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "objective_", "retcode_", "n_features_in_"}}
 
@@ -3982,91 +5344,149 @@ func NewUMAP(opts ...Option) (*UMAP, error) {
 }
 
 // UMAPNNeighbors sets n_neighbors: Size of the local neighborhood. A fit over no more rows than n_neighbors uses n_samples - 1 and warns, as umap-learn does; the neighbor graph needs each row and at least one other, so a fit of two rows uses 2 where umap-learn uses 1 (and warns only when n_neighbors is above 2). A fit of one row returns a zero embedding with no graph, as umap-learn does, and its transform is refused. Default: 15.
-func UMAPNNeighbors(v int64) Option { return With("n_neighbors", Int(v)) }
+func UMAPNNeighbors(v int64) Option {
+	return With("n_neighbors", Int(v))
+}
 
 // UMAPNComponents sets n_components: Embedding dimension. Default: 2.
-func UMAPNComponents(v int64) Option { return With("n_components", Int(v)) }
+func UMAPNComponents(v int64) Option {
+	return With("n_components", Int(v))
+}
 
 // UMAPMinDist sets min_dist: Minimum distance between embedded points. Default: 0.1.
-func UMAPMinDist(v float64) Option { return With("min_dist", Float(v)) }
+func UMAPMinDist(v float64) Option {
+	return With("min_dist", Float(v))
+}
 
 // UMAPSpread sets spread: Scale of the embedded points. Default: 1.0.
-func UMAPSpread(v float64) Option { return With("spread", Float(v)) }
+func UMAPSpread(v float64) Option {
+	return With("spread", Float(v))
+}
 
 // UMAPNEpochs sets n_epochs: Optimization epochs; None picks 500 for small and 200 for large data. Default: None.
-func UMAPNEpochs(v int64) Option { return With("n_epochs", Int(v)) }
+func UMAPNEpochs(v int64) Option {
+	return With("n_epochs", Int(v))
+}
 
 // UMAPNEpochsNone sets n_epochs to None.
-func UMAPNEpochsNone() Option { return With("n_epochs", None()) }
+func UMAPNEpochsNone() Option {
+	return With("n_epochs", None())
+}
 
 // UMAPRandomState sets random_state: Seed of the layout. Default: 0.
-func UMAPRandomState(v int64) Option { return With("random_state", Int(v)) }
+func UMAPRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // UMAPSetOpMixRatio sets set_op_mix_ratio: Mix of fuzzy union (1) and intersection (0). Default: 1.0.
-func UMAPSetOpMixRatio(v float64) Option { return With("set_op_mix_ratio", Float(v)) }
+func UMAPSetOpMixRatio(v float64) Option {
+	return With("set_op_mix_ratio", Float(v))
+}
 
 // UMAPLocalConnectivity sets local_connectivity: Number of nearest neighbors assumed connected. Default: 1.0.
-func UMAPLocalConnectivity(v float64) Option { return With("local_connectivity", Float(v)) }
+func UMAPLocalConnectivity(v float64) Option {
+	return With("local_connectivity", Float(v))
+}
 
 // UMAPMetric sets metric: Distance metric of the neighbor graph. One of 'euclidean', 'l2', 'sqeuclidean', 'cosine', 'manhattan', 'l1', 'cityblock', 'taxicab', 'chebyshev', 'linf', 'linfinity', 'infinity', 'minkowski'. Default: 'euclidean'.
-func UMAPMetric(v string) Option { return With("metric", Str(v)) }
+func UMAPMetric(v string) Option {
+	return With("metric", Str(v))
+}
 
 // UMAPInit sets init (str|array: give a Value, such as Int, Float, Str, Dict or None): Start of the layout: 'spectral', 'multi_component', 'random', 'pca' or an array. One of 'spectral', 'random', 'pca', 'multi_component'. Default: 'spectral'.
-func UMAPInit(v Value) Option { return With("init", v) }
+func UMAPInit(v Value) Option {
+	return With("init", v)
+}
 
 // UMAPLearningRate sets learning_rate: Initial learning rate of the layout. Default: 1.0.
-func UMAPLearningRate(v float64) Option { return With("learning_rate", Float(v)) }
+func UMAPLearningRate(v float64) Option {
+	return With("learning_rate", Float(v))
+}
 
 // UMAPRepulsionStrength sets repulsion_strength: Weight of the negative samples. Default: 1.0.
-func UMAPRepulsionStrength(v float64) Option { return With("repulsion_strength", Float(v)) }
+func UMAPRepulsionStrength(v float64) Option {
+	return With("repulsion_strength", Float(v))
+}
 
 // UMAPNegativeSampleRate sets negative_sample_rate: Negative samples per positive sample. Default: 5.
-func UMAPNegativeSampleRate(v int64) Option { return With("negative_sample_rate", Int(v)) }
+func UMAPNegativeSampleRate(v int64) Option {
+	return With("negative_sample_rate", Int(v))
+}
 
 // UMAPA sets a: Curve parameter a; None fits it from min_dist and spread. Default: None.
-func UMAPA(v float64) Option { return With("a", Float(v)) }
+func UMAPA(v float64) Option {
+	return With("a", Float(v))
+}
 
 // UMAPANone sets a to None.
-func UMAPANone() Option { return With("a", None()) }
+func UMAPANone() Option {
+	return With("a", None())
+}
 
 // UMAPB sets b: Curve parameter b; None fits it from min_dist and spread. Default: None.
-func UMAPB(v float64) Option { return With("b", Float(v)) }
+func UMAPB(v float64) Option {
+	return With("b", Float(v))
+}
 
 // UMAPBNone sets b to None.
-func UMAPBNone() Option { return With("b", None()) }
+func UMAPBNone() Option {
+	return With("b", None())
+}
 
 // UMAPMetricKwds sets metric_kwds (dict|None: give a Value, such as Int, Float, Str, Dict or None): Metric arguments; only {'p': value} with metric='minkowski'. Default: None.
-func UMAPMetricKwds(v Value) Option { return With("metric_kwds", v) }
+func UMAPMetricKwds(v Value) Option {
+	return With("metric_kwds", v)
+}
 
 // UMAPTargetNNeighbors sets target_n_neighbors: Neighbors of the target graph; -1 uses `n_neighbors`. Default: -1.
-func UMAPTargetNNeighbors(v int64) Option { return With("target_n_neighbors", Int(v)) }
+func UMAPTargetNNeighbors(v int64) Option {
+	return With("target_n_neighbors", Int(v))
+}
 
 // UMAPTargetMetric sets target_metric: Metric of a supervised target: 'categorical', 'l2' or 'euclidean'. One of 'categorical', 'l2', 'euclidean'. Default: 'categorical'.
-func UMAPTargetMetric(v string) Option { return With("target_metric", Str(v)) }
+func UMAPTargetMetric(v string) Option {
+	return With("target_metric", Str(v))
+}
 
 // UMAPTargetWeight sets target_weight: Weight of the target in the graph, in [0, 1]. Default: 0.5.
-func UMAPTargetWeight(v float64) Option { return With("target_weight", Float(v)) }
+func UMAPTargetWeight(v float64) Option {
+	return With("target_weight", Float(v))
+}
 
 // UMAPDensmap sets densmap: densMAP is not implemented; only False is accepted. Default: False.
-func UMAPDensmap(v bool) Option { return With("densmap", Bool(v)) }
+func UMAPDensmap(v bool) Option {
+	return With("densmap", Bool(v))
+}
 
 // UMAPOutputMetric sets output_metric: Metric of the embedding space; only 'euclidean' (or 'l2'). One of 'euclidean', 'l2'. Default: 'euclidean'.
-func UMAPOutputMetric(v string) Option { return With("output_metric", Str(v)) }
+func UMAPOutputMetric(v string) Option {
+	return With("output_metric", Str(v))
+}
 
 // UMAPNeighbors sets neighbors: 'exact' neighbor search, or 'ivf' (approximate, euclidean only). One of 'ivf', 'exact'. Default: 'exact'.
-func UMAPNeighbors(v string) Option { return With("neighbors", Str(v)) }
+func UMAPNeighbors(v string) Option {
+	return With("neighbors", Str(v))
+}
 
 // UMAPNumericMode sets numeric_mode: Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
-func UMAPNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func UMAPNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // UMAPNumericModeNone sets numeric_mode to None.
-func UMAPNumericModeNone() Option { return With("numeric_mode", None()) }
+func UMAPNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // UMAPDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func UMAPDevice(v string) Option { return With("device", Str(v)) }
+func UMAPDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // UMAPDeviceNone sets device to None.
-func UMAPDeviceNone() Option { return With("device", None()) }
+func UMAPDeviceNone() Option {
+	return With("device", None())
+}
 
 var uMAPFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -4077,10 +5497,14 @@ func (e *UMAP) Fit(x, y Array, opts ...CallOption) error {
 }
 
 // UMAPFitGraph sets graph: A precomputed n x n fuzzy graph to lay out instead of building one from X. Default: None.
-func UMAPFitGraph(v *Matrix[float64]) CallOption { return Keyword("graph", MatrixValue(v)) }
+func UMAPFitGraph(v *Matrix[float64]) CallOption {
+	return Keyword("graph", MatrixValue(v))
+}
 
 // UMAPFitGraphNone sets graph to None.
-func UMAPFitGraphNone() CallOption { return Keyword("graph", None()) }
+func UMAPFitGraphNone() CallOption {
+	return Keyword("graph", None())
+}
 
 var uMAPTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
 
@@ -4094,19 +5518,29 @@ func (e *UMAP) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) 
 }
 
 // Embedding returns the fitted attribute embedding_: The embedding of the training rows.
-func (e *UMAP) Embedding() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "embedding_") }
+func (e *UMAP) Embedding() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "embedding_")
+}
 
 // A returns the fitted attribute a_: Curve parameter a the layout used (given, or derived from min_dist and spread).
-func (e *UMAP) A() (float64, error) { return attributeScalar[float64](e.base(), "a_") }
+func (e *UMAP) A() (float64, error) {
+	return attributeScalar[float64](e.base(), "a_")
+}
 
 // B returns the fitted attribute b_: Curve parameter b the layout used (given, or derived from min_dist and spread).
-func (e *UMAP) B() (float64, error) { return attributeScalar[float64](e.base(), "b_") }
+func (e *UMAP) B() (float64, error) {
+	return attributeScalar[float64](e.base(), "b_")
+}
 
 // NNeighbors returns the fitted attribute _n_neighbors: The n_neighbors the fit used (umap-learn's name): n_neighbors, or n_samples - 1 (at least 2) when that is smaller; after a fit of one row, n_neighbors.
-func (e *UMAP) NNeighbors() (int64, error) { return attributeScalar[int64](e.base(), "_n_neighbors") }
+func (e *UMAP) NNeighbors() (int64, error) {
+	return attributeScalar[int64](e.base(), "_n_neighbors")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *UMAP) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *UMAP) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var uMAPInfo = &estimatorInfo{name: "UMAP", fit: uMAPFitMethod, methods: []*methodInfo{uMAPFitMethod, uMAPTransformMethod}, attributes: []string{"embedding_", "a_", "b_", "_n_neighbors", "n_features_in_", "input_copied_", "graph_"}}
 
@@ -4132,61 +5566,99 @@ func NewGaussianMixture(opts ...Option) (*GaussianMixture, error) {
 }
 
 // GaussianMixtureNComponents sets n_components: Number of mixture components. Default: 1.
-func GaussianMixtureNComponents(v int64) Option { return With("n_components", Int(v)) }
+func GaussianMixtureNComponents(v int64) Option {
+	return With("n_components", Int(v))
+}
 
 // GaussianMixtureCovarianceType sets covariance_type: Form of each component's covariance. One of 'full', 'tied', 'diag', 'spherical'. Default: 'full'.
-func GaussianMixtureCovarianceType(v string) Option { return With("covariance_type", Str(v)) }
+func GaussianMixtureCovarianceType(v string) Option {
+	return With("covariance_type", Str(v))
+}
 
 // GaussianMixtureTol sets tol: Convergence threshold on the change in the lower bound. Default: 0.001.
-func GaussianMixtureTol(v float64) Option { return With("tol", Float(v)) }
+func GaussianMixtureTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // GaussianMixtureRegCovar sets reg_covar: Added to the diagonal of each covariance. Default: 1e-06.
-func GaussianMixtureRegCovar(v float64) Option { return With("reg_covar", Float(v)) }
+func GaussianMixtureRegCovar(v float64) Option {
+	return With("reg_covar", Float(v))
+}
 
 // GaussianMixtureMaxIter sets max_iter: Maximum number of EM iterations. Default: 100.
-func GaussianMixtureMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func GaussianMixtureMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // GaussianMixtureInitParams sets init_params: How the responsibilities are initialized. One of 'kmeans', 'random', 'k-means++', 'random_from_data'. Default: 'kmeans'.
-func GaussianMixtureInitParams(v string) Option { return With("init_params", Str(v)) }
+func GaussianMixtureInitParams(v string) Option {
+	return With("init_params", Str(v))
+}
 
 // GaussianMixtureRandomState sets random_state: Seed for initialization and for `sample`. Default: 0.
-func GaussianMixtureRandomState(v int64) Option { return With("random_state", Int(v)) }
+func GaussianMixtureRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // GaussianMixtureNInit sets n_init: Number of initializations; the best one is kept. Default: 1.
-func GaussianMixtureNInit(v int64) Option { return With("n_init", Int(v)) }
+func GaussianMixtureNInit(v int64) Option {
+	return With("n_init", Int(v))
+}
 
 // GaussianMixtureWarmStart sets warm_start: Start from the previous fit's solution when the shape and covariance type match. Default: False.
-func GaussianMixtureWarmStart(v bool) Option { return With("warm_start", Bool(v)) }
+func GaussianMixtureWarmStart(v bool) Option {
+	return With("warm_start", Bool(v))
+}
 
 // GaussianMixtureMeansInit sets means_init: Initial means. Default: None.
-func GaussianMixtureMeansInit(v *Matrix[float64]) Option { return With("means_init", MatrixValue(v)) }
+func GaussianMixtureMeansInit(v *Matrix[float64]) Option {
+	return With("means_init", MatrixValue(v))
+}
 
 // GaussianMixtureMeansInitNone sets means_init to None.
-func GaussianMixtureMeansInitNone() Option { return With("means_init", None()) }
+func GaussianMixtureMeansInitNone() Option {
+	return With("means_init", None())
+}
 
 // GaussianMixtureWeightsInit sets weights_init: Initial weights. Default: None.
-func GaussianMixtureWeightsInit(v *Matrix[float64]) Option { return With("weights_init", MatrixValue(v)) }
+func GaussianMixtureWeightsInit(v *Matrix[float64]) Option {
+	return With("weights_init", MatrixValue(v))
+}
 
 // GaussianMixtureWeightsInitNone sets weights_init to None.
-func GaussianMixtureWeightsInitNone() Option { return With("weights_init", None()) }
+func GaussianMixtureWeightsInitNone() Option {
+	return With("weights_init", None())
+}
 
 // GaussianMixturePrecisionsInit sets precisions_init: Initial precisions, shaped by `covariance_type`. Default: None.
-func GaussianMixturePrecisionsInit(v *Matrix[float64]) Option { return With("precisions_init", MatrixValue(v)) }
+func GaussianMixturePrecisionsInit(v *Matrix[float64]) Option {
+	return With("precisions_init", MatrixValue(v))
+}
 
 // GaussianMixturePrecisionsInitNone sets precisions_init to None.
-func GaussianMixturePrecisionsInitNone() Option { return With("precisions_init", None()) }
+func GaussianMixturePrecisionsInitNone() Option {
+	return With("precisions_init", None())
+}
 
 // GaussianMixtureNumericMode sets numeric_mode: Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
-func GaussianMixtureNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func GaussianMixtureNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // GaussianMixtureNumericModeNone sets numeric_mode to None.
-func GaussianMixtureNumericModeNone() Option { return With("numeric_mode", None()) }
+func GaussianMixtureNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // GaussianMixtureDevice sets device: Where the model is fitted and predicts: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
-func GaussianMixtureDevice(v string) Option { return With("device", Str(v)) }
+func GaussianMixtureDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // GaussianMixtureDeviceNone sets device to None.
-func GaussianMixtureDeviceNone() Option { return With("device", None()) }
+func GaussianMixtureDeviceNone() Option {
+	return With("device", None())
+}
 
 var gaussianMixtureFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -4248,28 +5720,44 @@ func (e *GaussianMixture) Score(x Array, opts ...CallOption) (float64, error) {
 }
 
 // Weights returns the fitted attribute weights_: Weight of each component.
-func (e *GaussianMixture) Weights() ([]float32, error) { return attributeVector[float32](e.base(), "weights_") }
+func (e *GaussianMixture) Weights() ([]float32, error) {
+	return attributeVector[float32](e.base(), "weights_")
+}
 
 // Means returns the fitted attribute means_: Mean of each component.
-func (e *GaussianMixture) Means() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "means_") }
+func (e *GaussianMixture) Means() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "means_")
+}
 
 // Covariances returns the fitted attribute covariances_: Covariance of each component, shaped by `covariance_type`. Of shape [k,d,d], read as its rows x (the product of the rest).
-func (e *GaussianMixture) Covariances() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "covariances_") }
+func (e *GaussianMixture) Covariances() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "covariances_")
+}
 
 // PrecisionsCholesky returns the fitted attribute precisions_cholesky_: Cholesky factors of the precision matrices. Of shape [k,d,d], read as its rows x (the product of the rest).
-func (e *GaussianMixture) PrecisionsCholesky() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "precisions_cholesky_") }
+func (e *GaussianMixture) PrecisionsCholesky() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "precisions_cholesky_")
+}
 
 // LogDetChol returns the fitted attribute log_det_chol_: Log-determinant of each precision Cholesky factor.
-func (e *GaussianMixture) LogDetChol() ([]float32, error) { return attributeVector[float32](e.base(), "log_det_chol_") }
+func (e *GaussianMixture) LogDetChol() ([]float32, error) {
+	return attributeVector[float32](e.base(), "log_det_chol_")
+}
 
 // NIter returns the fitted attribute n_iter_: Number of EM iterations run.
-func (e *GaussianMixture) NIter() (int64, error) { return attributeScalar[int64](e.base(), "n_iter_") }
+func (e *GaussianMixture) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
+}
 
 // LowerBound returns the fitted attribute lower_bound_: Lower bound on the log likelihood at the end of the fit.
-func (e *GaussianMixture) LowerBound() (float64, error) { return attributeScalar[float64](e.base(), "lower_bound_") }
+func (e *GaussianMixture) LowerBound() (float64, error) {
+	return attributeScalar[float64](e.base(), "lower_bound_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *GaussianMixture) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *GaussianMixture) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var gaussianMixtureInfo = &estimatorInfo{name: "GaussianMixture", fit: gaussianMixtureFitMethod, methods: []*methodInfo{gaussianMixtureFitMethod, gaussianMixtureFitPredictMethod, gaussianMixturePredictMethod, gaussianMixturePredictProbaMethod, gaussianMixtureScoreSamplesMethod, gaussianMixtureScoreMethod}, attributes: []string{"weights_", "means_", "covariances_", "precisions_cholesky_", "log_det_chol_", "n_iter_", "converged_", "lower_bound_", "n_features_in_"}}
 
@@ -4295,88 +5783,144 @@ func NewMLPRegressor(opts ...Option) (*MLPRegressor, error) {
 }
 
 // MLPRegressorHiddenLayerSizes sets hidden_layer_sizes (int|tuple: give a Value, such as Int, Float, Str, Dict or None): Width of each hidden layer; every width must be > 0. Default: (100).
-func MLPRegressorHiddenLayerSizes(v Value) Option { return With("hidden_layer_sizes", v) }
+func MLPRegressorHiddenLayerSizes(v Value) Option {
+	return With("hidden_layer_sizes", v)
+}
 
 // MLPRegressorActivation sets activation: Hidden-layer activation. One of 'identity', 'logistic', 'tanh', 'relu'. Default: 'relu'.
-func MLPRegressorActivation(v string) Option { return With("activation", Str(v)) }
+func MLPRegressorActivation(v string) Option {
+	return With("activation", Str(v))
+}
 
 // MLPRegressorSolver sets solver: Optimizer. 'lbfgs' raises `NotImplementedError`. One of 'adam', 'sgd'. Default: 'adam'.
-func MLPRegressorSolver(v string) Option { return With("solver", Str(v)) }
+func MLPRegressorSolver(v string) Option {
+	return With("solver", Str(v))
+}
 
 // MLPRegressorAlpha sets alpha: L2 penalty strength (>= 0). Default: 0.0001.
-func MLPRegressorAlpha(v float64) Option { return With("alpha", Float(v)) }
+func MLPRegressorAlpha(v float64) Option {
+	return With("alpha", Float(v))
+}
 
 // MLPRegressorBatchSize sets batch_size (int|str: give a Value, such as Int, Float, Str, Dict or None): Minibatch size; 'auto' is ``min(200, n_samples)``. One of 'auto'. Default: 'auto'.
-func MLPRegressorBatchSize(v Value) Option { return With("batch_size", v) }
+func MLPRegressorBatchSize(v Value) Option {
+	return With("batch_size", v)
+}
 
 // MLPRegressorLearningRate sets learning_rate: Learning-rate schedule of the 'sgd' solver, as scikit-learn. One of 'constant', 'invscaling', 'adaptive'. Default: 'constant'.
-func MLPRegressorLearningRate(v string) Option { return With("learning_rate", Str(v)) }
+func MLPRegressorLearningRate(v string) Option {
+	return With("learning_rate", Str(v))
+}
 
 // MLPRegressorLearningRateInit sets learning_rate_init: Initial learning rate (> 0). Default: 0.001.
-func MLPRegressorLearningRateInit(v float64) Option { return With("learning_rate_init", Float(v)) }
+func MLPRegressorLearningRateInit(v float64) Option {
+	return With("learning_rate_init", Float(v))
+}
 
 // MLPRegressorPowerT sets power_t: Exponent of the 'invscaling' schedule. Default: 0.5.
-func MLPRegressorPowerT(v float64) Option { return With("power_t", Float(v)) }
+func MLPRegressorPowerT(v float64) Option {
+	return With("power_t", Float(v))
+}
 
 // MLPRegressorMaxIter sets max_iter: Maximum number of epochs (>= 1). Default: 200.
-func MLPRegressorMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func MLPRegressorMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // MLPRegressorShuffle sets shuffle: Shuffle the rows every epoch. Default: True.
-func MLPRegressorShuffle(v bool) Option { return With("shuffle", Bool(v)) }
+func MLPRegressorShuffle(v bool) Option {
+	return With("shuffle", Bool(v))
+}
 
 // MLPRegressorRandomState sets random_state: Seed of the weight initialization and the shuffle. Default: None.
-func MLPRegressorRandomState(v int64) Option { return With("random_state", Int(v)) }
+func MLPRegressorRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // MLPRegressorRandomStateNone sets random_state to None.
-func MLPRegressorRandomStateNone() Option { return With("random_state", None()) }
+func MLPRegressorRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // MLPRegressorTol sets tol: Tolerance of the stopping rule. Default: 0.0001.
-func MLPRegressorTol(v float64) Option { return With("tol", Float(v)) }
+func MLPRegressorTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // MLPRegressorVerbose sets verbose: Must be False; True raises `NotImplementedError`. Default: False.
-func MLPRegressorVerbose(v bool) Option { return With("verbose", Bool(v)) }
+func MLPRegressorVerbose(v bool) Option {
+	return With("verbose", Bool(v))
+}
 
 // MLPRegressorWarmStart sets warm_start: Must be False; True raises `NotImplementedError`. Default: False.
-func MLPRegressorWarmStart(v bool) Option { return With("warm_start", Bool(v)) }
+func MLPRegressorWarmStart(v bool) Option {
+	return With("warm_start", Bool(v))
+}
 
 // MLPRegressorMomentum sets momentum: Momentum of the 'sgd' solver. Default: 0.9.
-func MLPRegressorMomentum(v float64) Option { return With("momentum", Float(v)) }
+func MLPRegressorMomentum(v float64) Option {
+	return With("momentum", Float(v))
+}
 
 // MLPRegressorNesterovsMomentum sets nesterovs_momentum: Use Nesterov momentum with the 'sgd' solver. Default: True.
-func MLPRegressorNesterovsMomentum(v bool) Option { return With("nesterovs_momentum", Bool(v)) }
+func MLPRegressorNesterovsMomentum(v bool) Option {
+	return With("nesterovs_momentum", Bool(v))
+}
 
 // MLPRegressorEarlyStopping sets early_stopping: Must be False; True raises `NotImplementedError`. Default: False.
-func MLPRegressorEarlyStopping(v bool) Option { return With("early_stopping", Bool(v)) }
+func MLPRegressorEarlyStopping(v bool) Option {
+	return With("early_stopping", Bool(v))
+}
 
 // MLPRegressorValidationFraction sets validation_fraction: Accepted for compatibility; unused because early stopping is not supported. Default: 0.1.
-func MLPRegressorValidationFraction(v float64) Option { return With("validation_fraction", Float(v)) }
+func MLPRegressorValidationFraction(v float64) Option {
+	return With("validation_fraction", Float(v))
+}
 
 // MLPRegressorBeta1 sets beta_1: Adam's first-moment decay. Default: 0.9.
-func MLPRegressorBeta1(v float64) Option { return With("beta_1", Float(v)) }
+func MLPRegressorBeta1(v float64) Option {
+	return With("beta_1", Float(v))
+}
 
 // MLPRegressorBeta2 sets beta_2: Adam's second-moment decay. Default: 0.999.
-func MLPRegressorBeta2(v float64) Option { return With("beta_2", Float(v)) }
+func MLPRegressorBeta2(v float64) Option {
+	return With("beta_2", Float(v))
+}
 
 // MLPRegressorEpsilon sets epsilon: Adam's denominator term. Default: 1e-08.
-func MLPRegressorEpsilon(v float64) Option { return With("epsilon", Float(v)) }
+func MLPRegressorEpsilon(v float64) Option {
+	return With("epsilon", Float(v))
+}
 
 // MLPRegressorNIterNoChange sets n_iter_no_change: Epochs without `tol` improvement before stopping. Default: 10.
-func MLPRegressorNIterNoChange(v int64) Option { return With("n_iter_no_change", Int(v)) }
+func MLPRegressorNIterNoChange(v int64) Option {
+	return With("n_iter_no_change", Int(v))
+}
 
 // MLPRegressorMaxFun sets max_fun: Accepted for compatibility (lbfgs only); unused. Default: 15000.
-func MLPRegressorMaxFun(v int64) Option { return With("max_fun", Int(v)) }
+func MLPRegressorMaxFun(v int64) Option {
+	return With("max_fun", Int(v))
+}
 
 // MLPRegressorNumericMode sets numeric_mode: Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
-func MLPRegressorNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func MLPRegressorNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // MLPRegressorNumericModeNone sets numeric_mode to None.
-func MLPRegressorNumericModeNone() Option { return With("numeric_mode", None()) }
+func MLPRegressorNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // MLPRegressorDevice sets device: Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func MLPRegressorDevice(v string) Option { return With("device", Str(v)) }
+func MLPRegressorDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // MLPRegressorDeviceNone sets device to None.
-func MLPRegressorDeviceNone() Option { return With("device", None()) }
+func MLPRegressorDeviceNone() Option {
+	return With("device", None())
+}
 
 var mLPRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -4413,28 +5957,44 @@ func (e *MLPRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: Number of epochs run.
-func (e *MLPRegressor) NIter() (float64, error) { return attributeScalar[float64](e.base(), "n_iter_") }
+func (e *MLPRegressor) NIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_iter_")
+}
 
 // Loss returns the fitted attribute loss_: Loss of the last epoch.
-func (e *MLPRegressor) Loss() (float64, error) { return attributeScalar[float64](e.base(), "loss_") }
+func (e *MLPRegressor) Loss() (float64, error) {
+	return attributeScalar[float64](e.base(), "loss_")
+}
 
 // BestLoss returns the fitted attribute best_loss_: Lowest loss seen.
-func (e *MLPRegressor) BestLoss() (float64, error) { return attributeScalar[float64](e.base(), "best_loss_") }
+func (e *MLPRegressor) BestLoss() (float64, error) {
+	return attributeScalar[float64](e.base(), "best_loss_")
+}
 
 // T returns the fitted attribute t_: Number of training samples seen.
-func (e *MLPRegressor) T() (float64, error) { return attributeScalar[float64](e.base(), "t_") }
+func (e *MLPRegressor) T() (float64, error) {
+	return attributeScalar[float64](e.base(), "t_")
+}
 
 // LossCurve returns the fitted attribute loss_curve_: Loss of every epoch.
-func (e *MLPRegressor) LossCurve() ([]float32, error) { return attributeVector[float32](e.base(), "loss_curve_") }
+func (e *MLPRegressor) LossCurve() ([]float32, error) {
+	return attributeVector[float32](e.base(), "loss_curve_")
+}
 
 // FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last.
-func (e *MLPRegressor) FitLoop() ([]float64, error) { return attributeVector[float64](e.base(), "fit_loop_") }
+func (e *MLPRegressor) FitLoop() ([]float64, error) {
+	return attributeVector[float64](e.base(), "fit_loop_")
+}
 
 // NOutputs returns the fitted attribute n_outputs_: Number of outputs.
-func (e *MLPRegressor) NOutputs() (int64, error) { return attributeScalar[int64](e.base(), "n_outputs_") }
+func (e *MLPRegressor) NOutputs() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_outputs_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of input features.
-func (e *MLPRegressor) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *MLPRegressor) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var mLPRegressorInfo = &estimatorInfo{name: "MLPRegressor", fit: mLPRegressorFitMethod, methods: []*methodInfo{mLPRegressorFitMethod, mLPRegressorPartialFitMethod, mLPRegressorPredictMethod, mLPRegressorScoreMethod}, attributes: []string{"n_iter_", "loss_", "best_loss_", "t_", "loss_curve_", "coefs_", "intercepts_", "n_layers_", "out_activation_", "fit_loop_", "n_outputs_", "n_features_in_"}}
 
@@ -4460,88 +6020,144 @@ func NewMLPClassifier(opts ...Option) (*MLPClassifier, error) {
 }
 
 // MLPClassifierHiddenLayerSizes sets hidden_layer_sizes (int|tuple: give a Value, such as Int, Float, Str, Dict or None): Width of each hidden layer; every width must be > 0. Default: (100).
-func MLPClassifierHiddenLayerSizes(v Value) Option { return With("hidden_layer_sizes", v) }
+func MLPClassifierHiddenLayerSizes(v Value) Option {
+	return With("hidden_layer_sizes", v)
+}
 
 // MLPClassifierActivation sets activation: Hidden-layer activation. One of 'identity', 'logistic', 'tanh', 'relu'. Default: 'relu'.
-func MLPClassifierActivation(v string) Option { return With("activation", Str(v)) }
+func MLPClassifierActivation(v string) Option {
+	return With("activation", Str(v))
+}
 
 // MLPClassifierSolver sets solver: Optimizer. 'lbfgs' raises `NotImplementedError`. One of 'adam', 'sgd'. Default: 'adam'.
-func MLPClassifierSolver(v string) Option { return With("solver", Str(v)) }
+func MLPClassifierSolver(v string) Option {
+	return With("solver", Str(v))
+}
 
 // MLPClassifierAlpha sets alpha: L2 penalty strength (>= 0). Default: 0.0001.
-func MLPClassifierAlpha(v float64) Option { return With("alpha", Float(v)) }
+func MLPClassifierAlpha(v float64) Option {
+	return With("alpha", Float(v))
+}
 
 // MLPClassifierBatchSize sets batch_size (int|str: give a Value, such as Int, Float, Str, Dict or None): Minibatch size; 'auto' is ``min(200, n_samples)``. One of 'auto'. Default: 'auto'.
-func MLPClassifierBatchSize(v Value) Option { return With("batch_size", v) }
+func MLPClassifierBatchSize(v Value) Option {
+	return With("batch_size", v)
+}
 
 // MLPClassifierLearningRate sets learning_rate: Learning-rate schedule of the 'sgd' solver, as scikit-learn. One of 'constant', 'invscaling', 'adaptive'. Default: 'constant'.
-func MLPClassifierLearningRate(v string) Option { return With("learning_rate", Str(v)) }
+func MLPClassifierLearningRate(v string) Option {
+	return With("learning_rate", Str(v))
+}
 
 // MLPClassifierLearningRateInit sets learning_rate_init: Initial learning rate (> 0). Default: 0.001.
-func MLPClassifierLearningRateInit(v float64) Option { return With("learning_rate_init", Float(v)) }
+func MLPClassifierLearningRateInit(v float64) Option {
+	return With("learning_rate_init", Float(v))
+}
 
 // MLPClassifierPowerT sets power_t: Exponent of the 'invscaling' schedule. Default: 0.5.
-func MLPClassifierPowerT(v float64) Option { return With("power_t", Float(v)) }
+func MLPClassifierPowerT(v float64) Option {
+	return With("power_t", Float(v))
+}
 
 // MLPClassifierMaxIter sets max_iter: Maximum number of epochs (>= 1). Default: 200.
-func MLPClassifierMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func MLPClassifierMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // MLPClassifierShuffle sets shuffle: Shuffle the rows every epoch. Default: True.
-func MLPClassifierShuffle(v bool) Option { return With("shuffle", Bool(v)) }
+func MLPClassifierShuffle(v bool) Option {
+	return With("shuffle", Bool(v))
+}
 
 // MLPClassifierRandomState sets random_state: Seed of the weight initialization and the shuffle. Default: None.
-func MLPClassifierRandomState(v int64) Option { return With("random_state", Int(v)) }
+func MLPClassifierRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // MLPClassifierRandomStateNone sets random_state to None.
-func MLPClassifierRandomStateNone() Option { return With("random_state", None()) }
+func MLPClassifierRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // MLPClassifierTol sets tol: Tolerance of the stopping rule. Default: 0.0001.
-func MLPClassifierTol(v float64) Option { return With("tol", Float(v)) }
+func MLPClassifierTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // MLPClassifierVerbose sets verbose: Must be False; True raises `NotImplementedError`. Default: False.
-func MLPClassifierVerbose(v bool) Option { return With("verbose", Bool(v)) }
+func MLPClassifierVerbose(v bool) Option {
+	return With("verbose", Bool(v))
+}
 
 // MLPClassifierWarmStart sets warm_start: Must be False; True raises `NotImplementedError`. Default: False.
-func MLPClassifierWarmStart(v bool) Option { return With("warm_start", Bool(v)) }
+func MLPClassifierWarmStart(v bool) Option {
+	return With("warm_start", Bool(v))
+}
 
 // MLPClassifierMomentum sets momentum: Momentum of the 'sgd' solver. Default: 0.9.
-func MLPClassifierMomentum(v float64) Option { return With("momentum", Float(v)) }
+func MLPClassifierMomentum(v float64) Option {
+	return With("momentum", Float(v))
+}
 
 // MLPClassifierNesterovsMomentum sets nesterovs_momentum: Use Nesterov momentum with the 'sgd' solver. Default: True.
-func MLPClassifierNesterovsMomentum(v bool) Option { return With("nesterovs_momentum", Bool(v)) }
+func MLPClassifierNesterovsMomentum(v bool) Option {
+	return With("nesterovs_momentum", Bool(v))
+}
 
 // MLPClassifierEarlyStopping sets early_stopping: Must be False; True raises `NotImplementedError`. Default: False.
-func MLPClassifierEarlyStopping(v bool) Option { return With("early_stopping", Bool(v)) }
+func MLPClassifierEarlyStopping(v bool) Option {
+	return With("early_stopping", Bool(v))
+}
 
 // MLPClassifierValidationFraction sets validation_fraction: Accepted for compatibility; unused because early stopping is not supported. Default: 0.1.
-func MLPClassifierValidationFraction(v float64) Option { return With("validation_fraction", Float(v)) }
+func MLPClassifierValidationFraction(v float64) Option {
+	return With("validation_fraction", Float(v))
+}
 
 // MLPClassifierBeta1 sets beta_1: Adam's first-moment decay. Default: 0.9.
-func MLPClassifierBeta1(v float64) Option { return With("beta_1", Float(v)) }
+func MLPClassifierBeta1(v float64) Option {
+	return With("beta_1", Float(v))
+}
 
 // MLPClassifierBeta2 sets beta_2: Adam's second-moment decay. Default: 0.999.
-func MLPClassifierBeta2(v float64) Option { return With("beta_2", Float(v)) }
+func MLPClassifierBeta2(v float64) Option {
+	return With("beta_2", Float(v))
+}
 
 // MLPClassifierEpsilon sets epsilon: Adam's denominator term. Default: 1e-08.
-func MLPClassifierEpsilon(v float64) Option { return With("epsilon", Float(v)) }
+func MLPClassifierEpsilon(v float64) Option {
+	return With("epsilon", Float(v))
+}
 
 // MLPClassifierNIterNoChange sets n_iter_no_change: Epochs without `tol` improvement before stopping. Default: 10.
-func MLPClassifierNIterNoChange(v int64) Option { return With("n_iter_no_change", Int(v)) }
+func MLPClassifierNIterNoChange(v int64) Option {
+	return With("n_iter_no_change", Int(v))
+}
 
 // MLPClassifierMaxFun sets max_fun: Accepted for compatibility (lbfgs only); unused. Default: 15000.
-func MLPClassifierMaxFun(v int64) Option { return With("max_fun", Int(v)) }
+func MLPClassifierMaxFun(v int64) Option {
+	return With("max_fun", Int(v))
+}
 
 // MLPClassifierNumericMode sets numeric_mode: Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
-func MLPClassifierNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func MLPClassifierNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // MLPClassifierNumericModeNone sets numeric_mode to None.
-func MLPClassifierNumericModeNone() Option { return With("numeric_mode", None()) }
+func MLPClassifierNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // MLPClassifierDevice sets device: Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func MLPClassifierDevice(v string) Option { return With("device", Str(v)) }
+func MLPClassifierDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // MLPClassifierDeviceNone sets device to None.
-func MLPClassifierDeviceNone() Option { return With("device", None()) }
+func MLPClassifierDeviceNone() Option {
+	return With("device", None())
+}
 
 var mLPClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -4577,31 +6193,49 @@ func (e *MLPClassifier) Score(x, y Array, opts ...CallOption) (float64, error) {
 }
 
 // Classes returns the fitted attribute classes_: Sorted class labels. Its dtype is the labels' the fit took.
-func (e *MLPClassifier) Classes() (Array, error) { return e.base().Attribute("classes_") }
+func (e *MLPClassifier) Classes() (Array, error) {
+	return e.base().Attribute("classes_")
+}
 
 // NIter returns the fitted attribute n_iter_: Number of epochs run.
-func (e *MLPClassifier) NIter() (float64, error) { return attributeScalar[float64](e.base(), "n_iter_") }
+func (e *MLPClassifier) NIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_iter_")
+}
 
 // Loss returns the fitted attribute loss_: Loss of the last epoch.
-func (e *MLPClassifier) Loss() (float64, error) { return attributeScalar[float64](e.base(), "loss_") }
+func (e *MLPClassifier) Loss() (float64, error) {
+	return attributeScalar[float64](e.base(), "loss_")
+}
 
 // BestLoss returns the fitted attribute best_loss_: Lowest loss seen.
-func (e *MLPClassifier) BestLoss() (float64, error) { return attributeScalar[float64](e.base(), "best_loss_") }
+func (e *MLPClassifier) BestLoss() (float64, error) {
+	return attributeScalar[float64](e.base(), "best_loss_")
+}
 
 // T returns the fitted attribute t_: Number of training samples seen.
-func (e *MLPClassifier) T() (float64, error) { return attributeScalar[float64](e.base(), "t_") }
+func (e *MLPClassifier) T() (float64, error) {
+	return attributeScalar[float64](e.base(), "t_")
+}
 
 // LossCurve returns the fitted attribute loss_curve_: Loss of every epoch.
-func (e *MLPClassifier) LossCurve() ([]float32, error) { return attributeVector[float32](e.base(), "loss_curve_") }
+func (e *MLPClassifier) LossCurve() ([]float32, error) {
+	return attributeVector[float32](e.base(), "loss_curve_")
+}
 
 // FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last.
-func (e *MLPClassifier) FitLoop() ([]float64, error) { return attributeVector[float64](e.base(), "fit_loop_") }
+func (e *MLPClassifier) FitLoop() ([]float64, error) {
+	return attributeVector[float64](e.base(), "fit_loop_")
+}
 
 // NOutputs returns the fitted attribute n_outputs_: Number of outputs.
-func (e *MLPClassifier) NOutputs() (int64, error) { return attributeScalar[int64](e.base(), "n_outputs_") }
+func (e *MLPClassifier) NOutputs() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_outputs_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of input features.
-func (e *MLPClassifier) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *MLPClassifier) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var mLPClassifierInfo = &estimatorInfo{name: "MLPClassifier", fit: mLPClassifierFitMethod, methods: []*methodInfo{mLPClassifierFitMethod, mLPClassifierPredictMethod, mLPClassifierPredictProbaMethod, mLPClassifierScoreMethod}, attributes: []string{"classes_", "n_iter_", "loss_", "best_loss_", "t_", "loss_curve_", "coefs_", "intercepts_", "n_layers_", "out_activation_", "fit_loop_", "n_outputs_", "n_features_in_"}}
 
@@ -4627,25 +6261,39 @@ func NewGaussianNB(opts ...Option) (*GaussianNB, error) {
 }
 
 // GaussianNBPriors sets priors: Class prior probabilities; nonnegative and summing to one. None uses the class frequencies in the training data. Default: None.
-func GaussianNBPriors(v ...float64) Option { return With("priors", Numbers(v...)) }
+func GaussianNBPriors(v ...float64) Option {
+	return With("priors", Numbers(v...))
+}
 
 // GaussianNBPriorsNone sets priors to None.
-func GaussianNBPriorsNone() Option { return With("priors", None()) }
+func GaussianNBPriorsNone() Option {
+	return With("priors", None())
+}
 
 // GaussianNBVarSmoothing sets var_smoothing: Fraction of the largest feature variance added to every variance. Default: 1e-09.
-func GaussianNBVarSmoothing(v float64) Option { return With("var_smoothing", Float(v)) }
+func GaussianNBVarSmoothing(v float64) Option {
+	return With("var_smoothing", Float(v))
+}
 
 // GaussianNBNumericMode sets numeric_mode: Numeric mode; None uses the library default. One of 'fast', 'identical'. Default: None.
-func GaussianNBNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func GaussianNBNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // GaussianNBNumericModeNone sets numeric_mode to None.
-func GaussianNBNumericModeNone() Option { return With("numeric_mode", None()) }
+func GaussianNBNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // GaussianNBDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func GaussianNBDevice(v string) Option { return With("device", Str(v)) }
+func GaussianNBDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // GaussianNBDeviceNone sets device to None.
-func GaussianNBDeviceNone() Option { return With("device", None()) }
+func GaussianNBDeviceNone() Option {
+	return With("device", None())
+}
 
 var gaussianNBFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -4703,25 +6351,39 @@ func (e *GaussianNB) Score(x, y Array, opts ...CallOption) (float64, error) {
 }
 
 // Classes returns the fitted attribute classes_: Class labels. Its dtype is the labels' the fit took.
-func (e *GaussianNB) Classes() (Array, error) { return e.base().Attribute("classes_") }
+func (e *GaussianNB) Classes() (Array, error) {
+	return e.base().Attribute("classes_")
+}
 
 // ClassCount returns the fitted attribute class_count_: Number (or weighted number) of training rows per class.
-func (e *GaussianNB) ClassCount() ([]float32, error) { return attributeVector[float32](e.base(), "class_count_") }
+func (e *GaussianNB) ClassCount() ([]float32, error) {
+	return attributeVector[float32](e.base(), "class_count_")
+}
 
 // ClassPrior returns the fitted attribute class_prior_: Probability of each class.
-func (e *GaussianNB) ClassPrior() ([]float32, error) { return attributeVector[float32](e.base(), "class_prior_") }
+func (e *GaussianNB) ClassPrior() ([]float32, error) {
+	return attributeVector[float32](e.base(), "class_prior_")
+}
 
 // Theta returns the fitted attribute theta_: Mean of each feature per class.
-func (e *GaussianNB) Theta() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "theta_") }
+func (e *GaussianNB) Theta() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "theta_")
+}
 
 // Var returns the fitted attribute var_: Smoothed variance of each feature per class.
-func (e *GaussianNB) Var() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "var_") }
+func (e *GaussianNB) Var() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "var_")
+}
 
 // Epsilon returns the fitted attribute epsilon_: Value added to the variances.
-func (e *GaussianNB) Epsilon() (float64, error) { return attributeScalar[float64](e.base(), "epsilon_") }
+func (e *GaussianNB) Epsilon() (float64, error) {
+	return attributeScalar[float64](e.base(), "epsilon_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *GaussianNB) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *GaussianNB) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var gaussianNBInfo = &estimatorInfo{name: "GaussianNB", fit: gaussianNBFitMethod, methods: []*methodInfo{gaussianNBFitMethod, gaussianNBPredictMethod, gaussianNBPredictProbaMethod, gaussianNBPredictLogProbaMethod, gaussianNBPredictJointLogProbaMethod, gaussianNBScoreMethod}, attributes: []string{"classes_", "class_count_", "class_prior_", "theta_", "var_", "epsilon_", "n_features_in_"}}
 
@@ -4747,25 +6409,39 @@ func NewMultinomialNB(opts ...Option) (*MultinomialNB, error) {
 }
 
 // MultinomialNBAlpha sets alpha: Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused. Default: 1.0.
-func MultinomialNBAlpha(v float64) Option { return With("alpha", Float(v)) }
+func MultinomialNBAlpha(v float64) Option {
+	return With("alpha", Float(v))
+}
 
 // MultinomialNBForceAlpha sets force_alpha: When False, an alpha below 1e-10 is replaced by 1e-10; when True, alpha is used as given. Default: True.
-func MultinomialNBForceAlpha(v bool) Option { return With("force_alpha", Bool(v)) }
+func MultinomialNBForceAlpha(v bool) Option {
+	return With("force_alpha", Bool(v))
+}
 
 // MultinomialNBFitPrior sets fit_prior: Learn class priors from the data; when False, use a uniform prior. Default: True.
-func MultinomialNBFitPrior(v bool) Option { return With("fit_prior", Bool(v)) }
+func MultinomialNBFitPrior(v bool) Option {
+	return With("fit_prior", Bool(v))
+}
 
 // MultinomialNBClassPrior sets class_prior: Given class priors (nonnegative); overrides fit_prior. Default: None.
-func MultinomialNBClassPrior(v ...float64) Option { return With("class_prior", Numbers(v...)) }
+func MultinomialNBClassPrior(v ...float64) Option {
+	return With("class_prior", Numbers(v...))
+}
 
 // MultinomialNBClassPriorNone sets class_prior to None.
-func MultinomialNBClassPriorNone() Option { return With("class_prior", None()) }
+func MultinomialNBClassPriorNone() Option {
+	return With("class_prior", None())
+}
 
 // MultinomialNBDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func MultinomialNBDevice(v string) Option { return With("device", Str(v)) }
+func MultinomialNBDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // MultinomialNBDeviceNone sets device to None.
-func MultinomialNBDeviceNone() Option { return With("device", None()) }
+func MultinomialNBDeviceNone() Option {
+	return With("device", None())
+}
 
 var multinomialNBFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -4823,22 +6499,34 @@ func (e *MultinomialNB) Score(x, y Array, opts ...CallOption) (float64, error) {
 }
 
 // Classes returns the fitted attribute classes_: Class labels. Its dtype is the labels' the fit took.
-func (e *MultinomialNB) Classes() (Array, error) { return e.base().Attribute("classes_") }
+func (e *MultinomialNB) Classes() (Array, error) {
+	return e.base().Attribute("classes_")
+}
 
 // ClassCount returns the fitted attribute class_count_: Number (or weighted number) of training rows per class.
-func (e *MultinomialNB) ClassCount() ([]float32, error) { return attributeVector[float32](e.base(), "class_count_") }
+func (e *MultinomialNB) ClassCount() ([]float32, error) {
+	return attributeVector[float32](e.base(), "class_count_")
+}
 
 // ClassLogPrior returns the fitted attribute class_log_prior_: Log prior of each class.
-func (e *MultinomialNB) ClassLogPrior() ([]float32, error) { return attributeVector[float32](e.base(), "class_log_prior_") }
+func (e *MultinomialNB) ClassLogPrior() ([]float32, error) {
+	return attributeVector[float32](e.base(), "class_log_prior_")
+}
 
 // FeatureCount returns the fitted attribute feature_count_: Sum of each feature per class.
-func (e *MultinomialNB) FeatureCount() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "feature_count_") }
+func (e *MultinomialNB) FeatureCount() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "feature_count_")
+}
 
 // FeatureLogProb returns the fitted attribute feature_log_prob_: Smoothed log probability of each feature given the class.
-func (e *MultinomialNB) FeatureLogProb() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "feature_log_prob_") }
+func (e *MultinomialNB) FeatureLogProb() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "feature_log_prob_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *MultinomialNB) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *MultinomialNB) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var multinomialNBInfo = &estimatorInfo{name: "MultinomialNB", fit: multinomialNBFitMethod, methods: []*methodInfo{multinomialNBFitMethod, multinomialNBPredictMethod, multinomialNBPredictProbaMethod, multinomialNBPredictLogProbaMethod, multinomialNBPredictJointLogProbaMethod, multinomialNBScoreMethod}, attributes: []string{"classes_", "class_count_", "class_log_prior_", "feature_count_", "feature_log_prob_", "n_features_in_"}}
 
@@ -4864,31 +6552,49 @@ func NewBernoulliNB(opts ...Option) (*BernoulliNB, error) {
 }
 
 // BernoulliNBAlpha sets alpha: Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused. Default: 1.0.
-func BernoulliNBAlpha(v float64) Option { return With("alpha", Float(v)) }
+func BernoulliNBAlpha(v float64) Option {
+	return With("alpha", Float(v))
+}
 
 // BernoulliNBForceAlpha sets force_alpha: When False, an alpha below 1e-10 is replaced by 1e-10; when True, alpha is used as given. Default: True.
-func BernoulliNBForceAlpha(v bool) Option { return With("force_alpha", Bool(v)) }
+func BernoulliNBForceAlpha(v bool) Option {
+	return With("force_alpha", Bool(v))
+}
 
 // BernoulliNBBinarize sets binarize: Threshold for binarizing X; None means X is already binary. Default: 0.0.
-func BernoulliNBBinarize(v float64) Option { return With("binarize", Float(v)) }
+func BernoulliNBBinarize(v float64) Option {
+	return With("binarize", Float(v))
+}
 
 // BernoulliNBBinarizeNone sets binarize to None.
-func BernoulliNBBinarizeNone() Option { return With("binarize", None()) }
+func BernoulliNBBinarizeNone() Option {
+	return With("binarize", None())
+}
 
 // BernoulliNBFitPrior sets fit_prior: Learn class priors from the data; when False, use a uniform prior. Default: True.
-func BernoulliNBFitPrior(v bool) Option { return With("fit_prior", Bool(v)) }
+func BernoulliNBFitPrior(v bool) Option {
+	return With("fit_prior", Bool(v))
+}
 
 // BernoulliNBClassPrior sets class_prior: Given class priors (nonnegative); overrides fit_prior. Default: None.
-func BernoulliNBClassPrior(v ...float64) Option { return With("class_prior", Numbers(v...)) }
+func BernoulliNBClassPrior(v ...float64) Option {
+	return With("class_prior", Numbers(v...))
+}
 
 // BernoulliNBClassPriorNone sets class_prior to None.
-func BernoulliNBClassPriorNone() Option { return With("class_prior", None()) }
+func BernoulliNBClassPriorNone() Option {
+	return With("class_prior", None())
+}
 
 // BernoulliNBDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func BernoulliNBDevice(v string) Option { return With("device", Str(v)) }
+func BernoulliNBDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // BernoulliNBDeviceNone sets device to None.
-func BernoulliNBDeviceNone() Option { return With("device", None()) }
+func BernoulliNBDeviceNone() Option {
+	return With("device", None())
+}
 
 var bernoulliNBFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -4946,22 +6652,34 @@ func (e *BernoulliNB) Score(x, y Array, opts ...CallOption) (float64, error) {
 }
 
 // Classes returns the fitted attribute classes_: Class labels. Its dtype is the labels' the fit took.
-func (e *BernoulliNB) Classes() (Array, error) { return e.base().Attribute("classes_") }
+func (e *BernoulliNB) Classes() (Array, error) {
+	return e.base().Attribute("classes_")
+}
 
 // ClassCount returns the fitted attribute class_count_: Number (or weighted number) of training rows per class.
-func (e *BernoulliNB) ClassCount() ([]float32, error) { return attributeVector[float32](e.base(), "class_count_") }
+func (e *BernoulliNB) ClassCount() ([]float32, error) {
+	return attributeVector[float32](e.base(), "class_count_")
+}
 
 // ClassLogPrior returns the fitted attribute class_log_prior_: Log prior of each class.
-func (e *BernoulliNB) ClassLogPrior() ([]float32, error) { return attributeVector[float32](e.base(), "class_log_prior_") }
+func (e *BernoulliNB) ClassLogPrior() ([]float32, error) {
+	return attributeVector[float32](e.base(), "class_log_prior_")
+}
 
 // FeatureCount returns the fitted attribute feature_count_: Number of rows per class in which each feature is 1.
-func (e *BernoulliNB) FeatureCount() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "feature_count_") }
+func (e *BernoulliNB) FeatureCount() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "feature_count_")
+}
 
 // FeatureLogProb returns the fitted attribute feature_log_prob_: Smoothed log probability that each feature is 1 given the class.
-func (e *BernoulliNB) FeatureLogProb() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "feature_log_prob_") }
+func (e *BernoulliNB) FeatureLogProb() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "feature_log_prob_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *BernoulliNB) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *BernoulliNB) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var bernoulliNBInfo = &estimatorInfo{name: "BernoulliNB", fit: bernoulliNBFitMethod, methods: []*methodInfo{bernoulliNBFitMethod, bernoulliNBPredictMethod, bernoulliNBPredictProbaMethod, bernoulliNBPredictLogProbaMethod, bernoulliNBPredictJointLogProbaMethod, bernoulliNBScoreMethod}, attributes: []string{"classes_", "class_count_", "class_log_prior_", "feature_count_", "feature_log_prob_", "n_features_in_"}}
 
@@ -4987,28 +6705,44 @@ func NewComplementNB(opts ...Option) (*ComplementNB, error) {
 }
 
 // ComplementNBAlpha sets alpha: Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused. Default: 1.0.
-func ComplementNBAlpha(v float64) Option { return With("alpha", Float(v)) }
+func ComplementNBAlpha(v float64) Option {
+	return With("alpha", Float(v))
+}
 
 // ComplementNBForceAlpha sets force_alpha: When False, an alpha below 1e-10 is replaced by 1e-10; when True, alpha is used as given. Default: True.
-func ComplementNBForceAlpha(v bool) Option { return With("force_alpha", Bool(v)) }
+func ComplementNBForceAlpha(v bool) Option {
+	return With("force_alpha", Bool(v))
+}
 
 // ComplementNBFitPrior sets fit_prior: Learn class priors from the data; when False, use a uniform prior. Default: True.
-func ComplementNBFitPrior(v bool) Option { return With("fit_prior", Bool(v)) }
+func ComplementNBFitPrior(v bool) Option {
+	return With("fit_prior", Bool(v))
+}
 
 // ComplementNBClassPrior sets class_prior: Given class priors (nonnegative); overrides fit_prior. Default: None.
-func ComplementNBClassPrior(v ...float64) Option { return With("class_prior", Numbers(v...)) }
+func ComplementNBClassPrior(v ...float64) Option {
+	return With("class_prior", Numbers(v...))
+}
 
 // ComplementNBClassPriorNone sets class_prior to None.
-func ComplementNBClassPriorNone() Option { return With("class_prior", None()) }
+func ComplementNBClassPriorNone() Option {
+	return With("class_prior", None())
+}
 
 // ComplementNBNorm sets norm: Normalize the weights of each class. Default: False.
-func ComplementNBNorm(v bool) Option { return With("norm", Bool(v)) }
+func ComplementNBNorm(v bool) Option {
+	return With("norm", Bool(v))
+}
 
 // ComplementNBDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func ComplementNBDevice(v string) Option { return With("device", Str(v)) }
+func ComplementNBDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // ComplementNBDeviceNone sets device to None.
-func ComplementNBDeviceNone() Option { return With("device", None()) }
+func ComplementNBDeviceNone() Option {
+	return With("device", None())
+}
 
 var complementNBFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -5066,22 +6800,34 @@ func (e *ComplementNB) Score(x, y Array, opts ...CallOption) (float64, error) {
 }
 
 // Classes returns the fitted attribute classes_: Class labels. Its dtype is the labels' the fit took.
-func (e *ComplementNB) Classes() (Array, error) { return e.base().Attribute("classes_") }
+func (e *ComplementNB) Classes() (Array, error) {
+	return e.base().Attribute("classes_")
+}
 
 // ClassCount returns the fitted attribute class_count_: Number (or weighted number) of training rows per class.
-func (e *ComplementNB) ClassCount() ([]float32, error) { return attributeVector[float32](e.base(), "class_count_") }
+func (e *ComplementNB) ClassCount() ([]float32, error) {
+	return attributeVector[float32](e.base(), "class_count_")
+}
 
 // ClassLogPrior returns the fitted attribute class_log_prior_: Log prior of each class.
-func (e *ComplementNB) ClassLogPrior() ([]float32, error) { return attributeVector[float32](e.base(), "class_log_prior_") }
+func (e *ComplementNB) ClassLogPrior() ([]float32, error) {
+	return attributeVector[float32](e.base(), "class_log_prior_")
+}
 
 // FeatureCount returns the fitted attribute feature_count_: Sum of each feature per class.
-func (e *ComplementNB) FeatureCount() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "feature_count_") }
+func (e *ComplementNB) FeatureCount() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "feature_count_")
+}
 
 // FeatureLogProb returns the fitted attribute feature_log_prob_: Class weights computed from the complement counts.
-func (e *ComplementNB) FeatureLogProb() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "feature_log_prob_") }
+func (e *ComplementNB) FeatureLogProb() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "feature_log_prob_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *ComplementNB) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *ComplementNB) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var complementNBInfo = &estimatorInfo{name: "ComplementNB", fit: complementNBFitMethod, methods: []*methodInfo{complementNBFitMethod, complementNBPredictMethod, complementNBPredictProbaMethod, complementNBPredictLogProbaMethod, complementNBPredictJointLogProbaMethod, complementNBScoreMethod}, attributes: []string{"classes_", "class_count_", "class_log_prior_", "feature_count_", "feature_log_prob_", "n_features_in_"}}
 
@@ -5107,28 +6853,44 @@ func NewCategoricalNB(opts ...Option) (*CategoricalNB, error) {
 }
 
 // CategoricalNBAlpha sets alpha: Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused. Default: 1.0.
-func CategoricalNBAlpha(v float64) Option { return With("alpha", Float(v)) }
+func CategoricalNBAlpha(v float64) Option {
+	return With("alpha", Float(v))
+}
 
 // CategoricalNBForceAlpha sets force_alpha: When False, an alpha below 1e-10 is replaced by 1e-10; when True, alpha is used as given. Default: True.
-func CategoricalNBForceAlpha(v bool) Option { return With("force_alpha", Bool(v)) }
+func CategoricalNBForceAlpha(v bool) Option {
+	return With("force_alpha", Bool(v))
+}
 
 // CategoricalNBFitPrior sets fit_prior: Learn class priors from the data; when False, use a uniform prior. Default: True.
-func CategoricalNBFitPrior(v bool) Option { return With("fit_prior", Bool(v)) }
+func CategoricalNBFitPrior(v bool) Option {
+	return With("fit_prior", Bool(v))
+}
 
 // CategoricalNBClassPrior sets class_prior: Given class priors (nonnegative); overrides fit_prior. Default: None.
-func CategoricalNBClassPrior(v ...float64) Option { return With("class_prior", Numbers(v...)) }
+func CategoricalNBClassPrior(v ...float64) Option {
+	return With("class_prior", Numbers(v...))
+}
 
 // CategoricalNBClassPriorNone sets class_prior to None.
-func CategoricalNBClassPriorNone() Option { return With("class_prior", None()) }
+func CategoricalNBClassPriorNone() Option {
+	return With("class_prior", None())
+}
 
 // CategoricalNBMinCategories sets min_categories (int|float|list|array|None: give a Value, such as Int, Float, Str, Dict or None): Minimum number of categories per feature; the count of categories is the larger of this and the largest index seen plus one. Default: None.
-func CategoricalNBMinCategories(v Value) Option { return With("min_categories", v) }
+func CategoricalNBMinCategories(v Value) Option {
+	return With("min_categories", v)
+}
 
 // CategoricalNBDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func CategoricalNBDevice(v string) Option { return With("device", Str(v)) }
+func CategoricalNBDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // CategoricalNBDeviceNone sets device to None.
-func CategoricalNBDeviceNone() Option { return With("device", None()) }
+func CategoricalNBDeviceNone() Option {
+	return With("device", None())
+}
 
 var categoricalNBFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -5186,19 +6948,29 @@ func (e *CategoricalNB) Score(x, y Array, opts ...CallOption) (float64, error) {
 }
 
 // Classes returns the fitted attribute classes_: Class labels. Its dtype is the labels' the fit took.
-func (e *CategoricalNB) Classes() (Array, error) { return e.base().Attribute("classes_") }
+func (e *CategoricalNB) Classes() (Array, error) {
+	return e.base().Attribute("classes_")
+}
 
 // ClassCount returns the fitted attribute class_count_: Number (or weighted number) of training rows per class.
-func (e *CategoricalNB) ClassCount() ([]float32, error) { return attributeVector[float32](e.base(), "class_count_") }
+func (e *CategoricalNB) ClassCount() ([]float32, error) {
+	return attributeVector[float32](e.base(), "class_count_")
+}
 
 // ClassLogPrior returns the fitted attribute class_log_prior_: Log prior of each class.
-func (e *CategoricalNB) ClassLogPrior() ([]float32, error) { return attributeVector[float32](e.base(), "class_log_prior_") }
+func (e *CategoricalNB) ClassLogPrior() ([]float32, error) {
+	return attributeVector[float32](e.base(), "class_log_prior_")
+}
 
 // NCategories returns the fitted attribute n_categories_: Number of categories of each feature.
-func (e *CategoricalNB) NCategories() ([]int64, error) { return attributeVector[int64](e.base(), "n_categories_") }
+func (e *CategoricalNB) NCategories() ([]int64, error) {
+	return attributeVector[int64](e.base(), "n_categories_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *CategoricalNB) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *CategoricalNB) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var categoricalNBInfo = &estimatorInfo{name: "CategoricalNB", fit: categoricalNBFitMethod, methods: []*methodInfo{categoricalNBFitMethod, categoricalNBPredictMethod, categoricalNBPredictProbaMethod, categoricalNBPredictLogProbaMethod, categoricalNBPredictJointLogProbaMethod, categoricalNBScoreMethod}, attributes: []string{"classes_", "class_count_", "class_log_prior_", "category_count_", "feature_log_prob_", "n_categories_", "n_features_in_"}}
 
@@ -5224,37 +6996,59 @@ func NewNearestNeighbors(opts ...Option) (*NearestNeighbors, error) {
 }
 
 // NearestNeighborsNNeighbors sets n_neighbors: Number of neighbors returned by `kneighbors`. Default: 5.
-func NearestNeighborsNNeighbors(v int64) Option { return With("n_neighbors", Int(v)) }
+func NearestNeighborsNNeighbors(v int64) Option {
+	return With("n_neighbors", Int(v))
+}
 
 // NearestNeighborsQueryTile sets query_tile: Queries processed per pass; it changes memory use only, never the answer (0 lets the library choose). Default: 0.
-func NearestNeighborsQueryTile(v int64) Option { return With("query_tile", Int(v)) }
+func NearestNeighborsQueryTile(v int64) Option {
+	return With("query_tile", Int(v))
+}
 
 // NearestNeighborsRadius sets radius: Default radius of `radius_neighbors` and `radius_neighbors_graph`. Default: 1.0.
-func NearestNeighborsRadius(v float64) Option { return With("radius", Float(v)) }
+func NearestNeighborsRadius(v float64) Option {
+	return With("radius", Float(v))
+}
 
 // NearestNeighborsMetric sets metric: Distance, by name. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product', 'tanimoto', 'jaccard', 'minmax'. Default: 'euclidean'.
-func NearestNeighborsMetric(v string) Option { return With("metric", Str(v)) }
+func NearestNeighborsMetric(v string) Option {
+	return With("metric", Str(v))
+}
 
 // NearestNeighborsAlgorithm sets algorithm: 'brute' and 'auto' (which means 'brute') compare every pair; 'rbc' searches an exact random ball cover. One of 'brute', 'auto', 'rbc'. Default: 'brute'.
-func NearestNeighborsAlgorithm(v string) Option { return With("algorithm", Str(v)) }
+func NearestNeighborsAlgorithm(v string) Option {
+	return With("algorithm", Str(v))
+}
 
 // NearestNeighborsP sets p: Minkowski exponent, read only by metric='minkowski' (or 'lp'). Default: 2.
-func NearestNeighborsP(v float64) Option { return With("p", Float(v)) }
+func NearestNeighborsP(v float64) Option {
+	return With("p", Float(v))
+}
 
 // NearestNeighborsLeafSize sets leaf_size: Accepted for scikit-learn compatibility; ignored. Default: 30.
-func NearestNeighborsLeafSize(v int64) Option { return With("leaf_size", Int(v)) }
+func NearestNeighborsLeafSize(v int64) Option {
+	return With("leaf_size", Int(v))
+}
 
 // NearestNeighborsNJobs sets n_jobs: Accepted for scikit-learn compatibility; ignored. Default: None.
-func NearestNeighborsNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+func NearestNeighborsNJobs(v int64) Option {
+	return With("n_jobs", Int(v))
+}
 
 // NearestNeighborsNJobsNone sets n_jobs to None.
-func NearestNeighborsNJobsNone() Option { return With("n_jobs", None()) }
+func NearestNeighborsNJobsNone() Option {
+	return With("n_jobs", None())
+}
 
 // NearestNeighborsDevice sets device: Where the model is fitted and searched: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func NearestNeighborsDevice(v string) Option { return With("device", Str(v)) }
+func NearestNeighborsDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // NearestNeighborsDeviceNone sets device to None.
-func NearestNeighborsDeviceNone() Option { return With("device", None()) }
+func NearestNeighborsDeviceNone() Option {
+	return With("device", None())
+}
 
 var nearestNeighborsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -5265,10 +7059,14 @@ func (e *NearestNeighbors) Fit(x Array, opts ...CallOption) error {
 }
 
 // NSamplesFit returns the fitted attribute n_samples_fit_: Number of fitted samples.
-func (e *NearestNeighbors) NSamplesFit() (int64, error) { return attributeScalar[int64](e.base(), "n_samples_fit_") }
+func (e *NearestNeighbors) NSamplesFit() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_samples_fit_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *NearestNeighbors) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *NearestNeighbors) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var nearestNeighborsInfo = &estimatorInfo{name: "NearestNeighbors", fit: nearestNeighborsFitMethod, methods: []*methodInfo{nearestNeighborsFitMethod}, attributes: []string{"n_samples_fit_", "n_features_in_"}}
 
@@ -5294,40 +7092,64 @@ func NewKNeighborsClassifier(opts ...Option) (*KNeighborsClassifier, error) {
 }
 
 // KNeighborsClassifierNNeighbors sets n_neighbors: Number of neighbors that vote. Default: 5.
-func KNeighborsClassifierNNeighbors(v int64) Option { return With("n_neighbors", Int(v)) }
+func KNeighborsClassifierNNeighbors(v int64) Option {
+	return With("n_neighbors", Int(v))
+}
 
 // KNeighborsClassifierQueryTile sets query_tile: Queries processed per pass; it changes memory use only, never the answer (0 lets the library choose). Default: 0.
-func KNeighborsClassifierQueryTile(v int64) Option { return With("query_tile", Int(v)) }
+func KNeighborsClassifierQueryTile(v int64) Option {
+	return With("query_tile", Int(v))
+}
 
 // KNeighborsClassifierWeights sets weights: 'uniform' (or None) gives every neighbor one vote; 'distance' weighs a neighbor by the inverse of its distance. One of 'uniform', 'distance'. Default: 'uniform'.
-func KNeighborsClassifierWeights(v string) Option { return With("weights", Str(v)) }
+func KNeighborsClassifierWeights(v string) Option {
+	return With("weights", Str(v))
+}
 
 // KNeighborsClassifierWeightsNone sets weights to None.
-func KNeighborsClassifierWeightsNone() Option { return With("weights", None()) }
+func KNeighborsClassifierWeightsNone() Option {
+	return With("weights", None())
+}
 
 // KNeighborsClassifierMetric sets metric: Distance, by name, as `NearestNeighbors` takes it. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product', 'tanimoto', 'jaccard', 'minmax'. Default: 'euclidean'.
-func KNeighborsClassifierMetric(v string) Option { return With("metric", Str(v)) }
+func KNeighborsClassifierMetric(v string) Option {
+	return With("metric", Str(v))
+}
 
 // KNeighborsClassifierAlgorithm sets algorithm: 'brute' and 'auto' (which means 'brute') compare every pair. One of 'brute', 'auto'. Default: 'brute'.
-func KNeighborsClassifierAlgorithm(v string) Option { return With("algorithm", Str(v)) }
+func KNeighborsClassifierAlgorithm(v string) Option {
+	return With("algorithm", Str(v))
+}
 
 // KNeighborsClassifierP sets p: Minkowski exponent, read only by metric='minkowski' (or 'lp'). Default: 2.
-func KNeighborsClassifierP(v float64) Option { return With("p", Float(v)) }
+func KNeighborsClassifierP(v float64) Option {
+	return With("p", Float(v))
+}
 
 // KNeighborsClassifierLeafSize sets leaf_size: Accepted for scikit-learn compatibility; ignored. Default: 30.
-func KNeighborsClassifierLeafSize(v int64) Option { return With("leaf_size", Int(v)) }
+func KNeighborsClassifierLeafSize(v int64) Option {
+	return With("leaf_size", Int(v))
+}
 
 // KNeighborsClassifierNJobs sets n_jobs: Accepted for scikit-learn compatibility; ignored. Default: None.
-func KNeighborsClassifierNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+func KNeighborsClassifierNJobs(v int64) Option {
+	return With("n_jobs", Int(v))
+}
 
 // KNeighborsClassifierNJobsNone sets n_jobs to None.
-func KNeighborsClassifierNJobsNone() Option { return With("n_jobs", None()) }
+func KNeighborsClassifierNJobsNone() Option {
+	return With("n_jobs", None())
+}
 
 // KNeighborsClassifierDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func KNeighborsClassifierDevice(v string) Option { return With("device", Str(v)) }
+func KNeighborsClassifierDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // KNeighborsClassifierDeviceNone sets device to None.
-func KNeighborsClassifierDeviceNone() Option { return With("device", None()) }
+func KNeighborsClassifierDeviceNone() Option {
+	return With("device", None())
+}
 
 var kNeighborsClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -5363,13 +7185,19 @@ func (e *KNeighborsClassifier) Score(x, y Array, opts ...CallOption) (float64, e
 }
 
 // Classes returns the fitted attribute classes_: Sorted unique labels (one list per output for a 2-D `y`). Its dtype is the labels' the fit took.
-func (e *KNeighborsClassifier) Classes() (Array, error) { return e.base().Attribute("classes_") }
+func (e *KNeighborsClassifier) Classes() (Array, error) {
+	return e.base().Attribute("classes_")
+}
 
 // NSamplesFit returns the fitted attribute n_samples_fit_: Number of training samples.
-func (e *KNeighborsClassifier) NSamplesFit() (int64, error) { return attributeScalar[int64](e.base(), "n_samples_fit_") }
+func (e *KNeighborsClassifier) NSamplesFit() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_samples_fit_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *KNeighborsClassifier) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *KNeighborsClassifier) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var kNeighborsClassifierInfo = &estimatorInfo{name: "KNeighborsClassifier", fit: kNeighborsClassifierFitMethod, methods: []*methodInfo{kNeighborsClassifierFitMethod, kNeighborsClassifierPredictMethod, kNeighborsClassifierPredictProbaMethod, kNeighborsClassifierScoreMethod}, attributes: []string{"classes_", "n_samples_fit_", "n_features_in_"}}
 
@@ -5395,40 +7223,64 @@ func NewKNeighborsRegressor(opts ...Option) (*KNeighborsRegressor, error) {
 }
 
 // KNeighborsRegressorNNeighbors sets n_neighbors: Number of neighbors averaged. Default: 5.
-func KNeighborsRegressorNNeighbors(v int64) Option { return With("n_neighbors", Int(v)) }
+func KNeighborsRegressorNNeighbors(v int64) Option {
+	return With("n_neighbors", Int(v))
+}
 
 // KNeighborsRegressorQueryTile sets query_tile: Queries processed per pass; it changes memory use only, never the answer (0 lets the library choose). Default: 0.
-func KNeighborsRegressorQueryTile(v int64) Option { return With("query_tile", Int(v)) }
+func KNeighborsRegressorQueryTile(v int64) Option {
+	return With("query_tile", Int(v))
+}
 
 // KNeighborsRegressorWeights sets weights: 'uniform' (or None) weighs every neighbor equally; 'distance' weighs a neighbor by the inverse of its distance. One of 'uniform', 'distance'. Default: 'uniform'.
-func KNeighborsRegressorWeights(v string) Option { return With("weights", Str(v)) }
+func KNeighborsRegressorWeights(v string) Option {
+	return With("weights", Str(v))
+}
 
 // KNeighborsRegressorWeightsNone sets weights to None.
-func KNeighborsRegressorWeightsNone() Option { return With("weights", None()) }
+func KNeighborsRegressorWeightsNone() Option {
+	return With("weights", None())
+}
 
 // KNeighborsRegressorMetric sets metric: Distance, by name, as `NearestNeighbors` takes it. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product', 'tanimoto', 'jaccard', 'minmax'. Default: 'euclidean'.
-func KNeighborsRegressorMetric(v string) Option { return With("metric", Str(v)) }
+func KNeighborsRegressorMetric(v string) Option {
+	return With("metric", Str(v))
+}
 
 // KNeighborsRegressorAlgorithm sets algorithm: 'brute' and 'auto' (which means 'brute') compare every pair. One of 'brute', 'auto'. Default: 'brute'.
-func KNeighborsRegressorAlgorithm(v string) Option { return With("algorithm", Str(v)) }
+func KNeighborsRegressorAlgorithm(v string) Option {
+	return With("algorithm", Str(v))
+}
 
 // KNeighborsRegressorP sets p: Minkowski exponent, read only by metric='minkowski' (or 'lp'). Default: 2.
-func KNeighborsRegressorP(v float64) Option { return With("p", Float(v)) }
+func KNeighborsRegressorP(v float64) Option {
+	return With("p", Float(v))
+}
 
 // KNeighborsRegressorLeafSize sets leaf_size: Accepted for scikit-learn compatibility; ignored. Default: 30.
-func KNeighborsRegressorLeafSize(v int64) Option { return With("leaf_size", Int(v)) }
+func KNeighborsRegressorLeafSize(v int64) Option {
+	return With("leaf_size", Int(v))
+}
 
 // KNeighborsRegressorNJobs sets n_jobs: Accepted for scikit-learn compatibility; ignored. Default: None.
-func KNeighborsRegressorNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+func KNeighborsRegressorNJobs(v int64) Option {
+	return With("n_jobs", Int(v))
+}
 
 // KNeighborsRegressorNJobsNone sets n_jobs to None.
-func KNeighborsRegressorNJobsNone() Option { return With("n_jobs", None()) }
+func KNeighborsRegressorNJobsNone() Option {
+	return With("n_jobs", None())
+}
 
 // KNeighborsRegressorDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func KNeighborsRegressorDevice(v string) Option { return With("device", Str(v)) }
+func KNeighborsRegressorDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // KNeighborsRegressorDeviceNone sets device to None.
-func KNeighborsRegressorDeviceNone() Option { return With("device", None()) }
+func KNeighborsRegressorDeviceNone() Option {
+	return With("device", None())
+}
 
 var kNeighborsRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -5457,10 +7309,14 @@ func (e *KNeighborsRegressor) Score(x, y Array, opts ...CallOption) (float64, er
 }
 
 // NSamplesFit returns the fitted attribute n_samples_fit_: Number of training samples.
-func (e *KNeighborsRegressor) NSamplesFit() (int64, error) { return attributeScalar[int64](e.base(), "n_samples_fit_") }
+func (e *KNeighborsRegressor) NSamplesFit() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_samples_fit_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *KNeighborsRegressor) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *KNeighborsRegressor) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var kNeighborsRegressorInfo = &estimatorInfo{name: "KNeighborsRegressor", fit: kNeighborsRegressorFitMethod, methods: []*methodInfo{kNeighborsRegressorFitMethod, kNeighborsRegressorPredictMethod, kNeighborsRegressorScoreMethod}, attributes: []string{"n_samples_fit_", "n_features_in_"}}
 
@@ -5486,31 +7342,49 @@ func NewPLSRegression(opts ...Option) (*PLSRegression, error) {
 }
 
 // PLSRegressionNComponents sets n_components: Number of components to keep, between 1 and `n_features`. Default: 2.
-func PLSRegressionNComponents(v int64) Option { return With("n_components", Int(v)) }
+func PLSRegressionNComponents(v int64) Option {
+	return With("n_components", Int(v))
+}
 
 // PLSRegressionScale sets scale: Scale X and Y to unit variance. Default: True.
-func PLSRegressionScale(v bool) Option { return With("scale", Bool(v)) }
+func PLSRegressionScale(v bool) Option {
+	return With("scale", Bool(v))
+}
 
 // PLSRegressionMaxIter sets max_iter: Maximum NIPALS iterations per component. Default: 500.
-func PLSRegressionMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func PLSRegressionMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // PLSRegressionTol sets tol: NIPALS convergence tolerance. Default: 1e-06.
-func PLSRegressionTol(v float64) Option { return With("tol", Float(v)) }
+func PLSRegressionTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // PLSRegressionCopy sets copy: Accepted for scikit-learn compatibility; inputs are never modified. Default: True.
-func PLSRegressionCopy(v bool) Option { return With("copy", Bool(v)) }
+func PLSRegressionCopy(v bool) Option {
+	return With("copy", Bool(v))
+}
 
 // PLSRegressionNumericMode sets numeric_mode: Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
-func PLSRegressionNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func PLSRegressionNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // PLSRegressionNumericModeNone sets numeric_mode to None.
-func PLSRegressionNumericModeNone() Option { return With("numeric_mode", None()) }
+func PLSRegressionNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // PLSRegressionDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func PLSRegressionDevice(v string) Option { return With("device", Str(v)) }
+func PLSRegressionDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // PLSRegressionDeviceNone sets device to None.
-func PLSRegressionDeviceNone() Option { return With("device", None()) }
+func PLSRegressionDeviceNone() Option {
+	return With("device", None())
+}
 
 var pLSRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -5561,40 +7435,64 @@ func (e *PLSRegression) Score(x, y Array, opts ...CallOption) (float64, error) {
 }
 
 // Coef returns the fitted attribute coef_: The fitted coefficients, one row per target.
-func (e *PLSRegression) Coef() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "coef_") }
+func (e *PLSRegression) Coef() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "coef_")
+}
 
 // Intercept returns the fitted attribute intercept_: The fitted intercept (the target means), one per target.
-func (e *PLSRegression) Intercept() ([]float32, error) { return attributeVector[float32](e.base(), "intercept_") }
+func (e *PLSRegression) Intercept() ([]float32, error) {
+	return attributeVector[float32](e.base(), "intercept_")
+}
 
 // XWeights returns the fitted attribute x_weights_: The X weights of each component.
-func (e *PLSRegression) XWeights() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "x_weights_") }
+func (e *PLSRegression) XWeights() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "x_weights_")
+}
 
 // YWeights returns the fitted attribute y_weights_: The Y weights of each component.
-func (e *PLSRegression) YWeights() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "y_weights_") }
+func (e *PLSRegression) YWeights() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "y_weights_")
+}
 
 // XLoadings returns the fitted attribute x_loadings_: The X loadings of each component.
-func (e *PLSRegression) XLoadings() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "x_loadings_") }
+func (e *PLSRegression) XLoadings() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "x_loadings_")
+}
 
 // YLoadings returns the fitted attribute y_loadings_: The Y loadings of each component.
-func (e *PLSRegression) YLoadings() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "y_loadings_") }
+func (e *PLSRegression) YLoadings() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "y_loadings_")
+}
 
 // XRotations returns the fitted attribute x_rotations_: The projection matrix of X.
-func (e *PLSRegression) XRotations() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "x_rotations_") }
+func (e *PLSRegression) XRotations() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "x_rotations_")
+}
 
 // YRotations returns the fitted attribute y_rotations_: The projection matrix of Y.
-func (e *PLSRegression) YRotations() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "y_rotations_") }
+func (e *PLSRegression) YRotations() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "y_rotations_")
+}
 
 // XScores returns the fitted attribute x_scores_: Scores of the training X.
-func (e *PLSRegression) XScores() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "x_scores_") }
+func (e *PLSRegression) XScores() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "x_scores_")
+}
 
 // YScores returns the fitted attribute y_scores_: Scores of the training Y.
-func (e *PLSRegression) YScores() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "y_scores_") }
+func (e *PLSRegression) YScores() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "y_scores_")
+}
 
 // NIter returns the fitted attribute n_iter_: NIPALS iterations for each component.
-func (e *PLSRegression) NIter() ([]float32, error) { return attributeVector[float32](e.base(), "n_iter_") }
+func (e *PLSRegression) NIter() ([]float32, error) {
+	return attributeVector[float32](e.base(), "n_iter_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *PLSRegression) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *PLSRegression) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var pLSRegressionInfo = &estimatorInfo{name: "PLSRegression", fit: pLSRegressionFitMethod, methods: []*methodInfo{pLSRegressionFitMethod, pLSRegressionPredictMethod, pLSRegressionTransformMethod, pLSRegressionInverseTransformMethod, pLSRegressionScoreMethod}, attributes: []string{"coef_", "intercept_", "x_weights_", "y_weights_", "x_loadings_", "y_loadings_", "x_rotations_", "y_rotations_", "x_scores_", "y_scores_", "n_iter_", "n_features_in_"}}
 
@@ -5620,34 +7518,54 @@ func NewPLSCanonical(opts ...Option) (*PLSCanonical, error) {
 }
 
 // PLSCanonicalNComponents sets n_components: Number of components to keep, between 1 and `min(n_samples, n_features, n_targets)`. Default: 2.
-func PLSCanonicalNComponents(v int64) Option { return With("n_components", Int(v)) }
+func PLSCanonicalNComponents(v int64) Option {
+	return With("n_components", Int(v))
+}
 
 // PLSCanonicalScale sets scale: Scale X and Y to unit variance. Default: True.
-func PLSCanonicalScale(v bool) Option { return With("scale", Bool(v)) }
+func PLSCanonicalScale(v bool) Option {
+	return With("scale", Bool(v))
+}
 
 // PLSCanonicalAlgorithm sets algorithm: How the first singular vectors of each step are found. One of 'nipals', 'svd'. Default: 'nipals'.
-func PLSCanonicalAlgorithm(v string) Option { return With("algorithm", Str(v)) }
+func PLSCanonicalAlgorithm(v string) Option {
+	return With("algorithm", Str(v))
+}
 
 // PLSCanonicalMaxIter sets max_iter: Maximum NIPALS iterations per component. Default: 500.
-func PLSCanonicalMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func PLSCanonicalMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // PLSCanonicalTol sets tol: NIPALS convergence tolerance. Default: 1e-06.
-func PLSCanonicalTol(v float64) Option { return With("tol", Float(v)) }
+func PLSCanonicalTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // PLSCanonicalCopy sets copy: Accepted for scikit-learn compatibility; inputs are never modified. Default: True.
-func PLSCanonicalCopy(v bool) Option { return With("copy", Bool(v)) }
+func PLSCanonicalCopy(v bool) Option {
+	return With("copy", Bool(v))
+}
 
 // PLSCanonicalNumericMode sets numeric_mode: Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
-func PLSCanonicalNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func PLSCanonicalNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // PLSCanonicalNumericModeNone sets numeric_mode to None.
-func PLSCanonicalNumericModeNone() Option { return With("numeric_mode", None()) }
+func PLSCanonicalNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // PLSCanonicalDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func PLSCanonicalDevice(v string) Option { return With("device", Str(v)) }
+func PLSCanonicalDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // PLSCanonicalDeviceNone sets device to None.
-func PLSCanonicalDeviceNone() Option { return With("device", None()) }
+func PLSCanonicalDeviceNone() Option {
+	return With("device", None())
+}
 
 var pLSCanonicalFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -5698,34 +7616,54 @@ func (e *PLSCanonical) Score(x, y Array, opts ...CallOption) (float64, error) {
 }
 
 // Coef returns the fitted attribute coef_: The fitted coefficients, one row per target.
-func (e *PLSCanonical) Coef() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "coef_") }
+func (e *PLSCanonical) Coef() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "coef_")
+}
 
 // Intercept returns the fitted attribute intercept_: The fitted intercept (the target means), one per target.
-func (e *PLSCanonical) Intercept() ([]float32, error) { return attributeVector[float32](e.base(), "intercept_") }
+func (e *PLSCanonical) Intercept() ([]float32, error) {
+	return attributeVector[float32](e.base(), "intercept_")
+}
 
 // XWeights returns the fitted attribute x_weights_: The X weights of each component.
-func (e *PLSCanonical) XWeights() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "x_weights_") }
+func (e *PLSCanonical) XWeights() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "x_weights_")
+}
 
 // YWeights returns the fitted attribute y_weights_: The Y weights of each component.
-func (e *PLSCanonical) YWeights() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "y_weights_") }
+func (e *PLSCanonical) YWeights() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "y_weights_")
+}
 
 // XLoadings returns the fitted attribute x_loadings_: The X loadings of each component.
-func (e *PLSCanonical) XLoadings() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "x_loadings_") }
+func (e *PLSCanonical) XLoadings() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "x_loadings_")
+}
 
 // YLoadings returns the fitted attribute y_loadings_: The Y loadings of each component.
-func (e *PLSCanonical) YLoadings() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "y_loadings_") }
+func (e *PLSCanonical) YLoadings() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "y_loadings_")
+}
 
 // XRotations returns the fitted attribute x_rotations_: The projection matrix of X.
-func (e *PLSCanonical) XRotations() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "x_rotations_") }
+func (e *PLSCanonical) XRotations() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "x_rotations_")
+}
 
 // YRotations returns the fitted attribute y_rotations_: The projection matrix of Y.
-func (e *PLSCanonical) YRotations() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "y_rotations_") }
+func (e *PLSCanonical) YRotations() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "y_rotations_")
+}
 
 // NIter returns the fitted attribute n_iter_: NIPALS iterations for each component.
-func (e *PLSCanonical) NIter() ([]float32, error) { return attributeVector[float32](e.base(), "n_iter_") }
+func (e *PLSCanonical) NIter() ([]float32, error) {
+	return attributeVector[float32](e.base(), "n_iter_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *PLSCanonical) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *PLSCanonical) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var pLSCanonicalInfo = &estimatorInfo{name: "PLSCanonical", fit: pLSCanonicalFitMethod, methods: []*methodInfo{pLSCanonicalFitMethod, pLSCanonicalPredictMethod, pLSCanonicalTransformMethod, pLSCanonicalInverseTransformMethod, pLSCanonicalScoreMethod}, attributes: []string{"coef_", "intercept_", "x_weights_", "y_weights_", "x_loadings_", "y_loadings_", "x_rotations_", "y_rotations_", "n_iter_", "n_features_in_"}}
 
@@ -5751,31 +7689,49 @@ func NewCCA(opts ...Option) (*CCA, error) {
 }
 
 // CCANComponents sets n_components: Number of components to keep, between 1 and `min(n_samples, n_features, n_targets)`. Default: 2.
-func CCANComponents(v int64) Option { return With("n_components", Int(v)) }
+func CCANComponents(v int64) Option {
+	return With("n_components", Int(v))
+}
 
 // CCAScale sets scale: Scale X and Y to unit variance. Default: True.
-func CCAScale(v bool) Option { return With("scale", Bool(v)) }
+func CCAScale(v bool) Option {
+	return With("scale", Bool(v))
+}
 
 // CCAMaxIter sets max_iter: Maximum NIPALS iterations per component. Default: 500.
-func CCAMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func CCAMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // CCATol sets tol: NIPALS convergence tolerance. Default: 1e-06.
-func CCATol(v float64) Option { return With("tol", Float(v)) }
+func CCATol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // CCACopy sets copy: Accepted for scikit-learn compatibility; inputs are never modified. Default: True.
-func CCACopy(v bool) Option { return With("copy", Bool(v)) }
+func CCACopy(v bool) Option {
+	return With("copy", Bool(v))
+}
 
 // CCANumericMode sets numeric_mode: Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
-func CCANumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func CCANumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // CCANumericModeNone sets numeric_mode to None.
-func CCANumericModeNone() Option { return With("numeric_mode", None()) }
+func CCANumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // CCADevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func CCADevice(v string) Option { return With("device", Str(v)) }
+func CCADevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // CCADeviceNone sets device to None.
-func CCADeviceNone() Option { return With("device", None()) }
+func CCADeviceNone() Option {
+	return With("device", None())
+}
 
 var cCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -5826,34 +7782,54 @@ func (e *CCA) Score(x, y Array, opts ...CallOption) (float64, error) {
 }
 
 // Coef returns the fitted attribute coef_: The fitted coefficients, one row per target.
-func (e *CCA) Coef() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "coef_") }
+func (e *CCA) Coef() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "coef_")
+}
 
 // Intercept returns the fitted attribute intercept_: The fitted intercept (the target means), one per target.
-func (e *CCA) Intercept() ([]float32, error) { return attributeVector[float32](e.base(), "intercept_") }
+func (e *CCA) Intercept() ([]float32, error) {
+	return attributeVector[float32](e.base(), "intercept_")
+}
 
 // XWeights returns the fitted attribute x_weights_: The X weights of each component.
-func (e *CCA) XWeights() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "x_weights_") }
+func (e *CCA) XWeights() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "x_weights_")
+}
 
 // YWeights returns the fitted attribute y_weights_: The Y weights of each component.
-func (e *CCA) YWeights() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "y_weights_") }
+func (e *CCA) YWeights() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "y_weights_")
+}
 
 // XLoadings returns the fitted attribute x_loadings_: The X loadings of each component.
-func (e *CCA) XLoadings() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "x_loadings_") }
+func (e *CCA) XLoadings() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "x_loadings_")
+}
 
 // YLoadings returns the fitted attribute y_loadings_: The Y loadings of each component.
-func (e *CCA) YLoadings() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "y_loadings_") }
+func (e *CCA) YLoadings() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "y_loadings_")
+}
 
 // XRotations returns the fitted attribute x_rotations_: The projection matrix of X.
-func (e *CCA) XRotations() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "x_rotations_") }
+func (e *CCA) XRotations() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "x_rotations_")
+}
 
 // YRotations returns the fitted attribute y_rotations_: The projection matrix of Y.
-func (e *CCA) YRotations() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "y_rotations_") }
+func (e *CCA) YRotations() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "y_rotations_")
+}
 
 // NIter returns the fitted attribute n_iter_: NIPALS iterations for each component.
-func (e *CCA) NIter() ([]float32, error) { return attributeVector[float32](e.base(), "n_iter_") }
+func (e *CCA) NIter() ([]float32, error) {
+	return attributeVector[float32](e.base(), "n_iter_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *CCA) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *CCA) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var cCAInfo = &estimatorInfo{name: "CCA", fit: cCAFitMethod, methods: []*methodInfo{cCAFitMethod, cCAPredictMethod, cCATransformMethod, cCAInverseTransformMethod, cCAScoreMethod}, attributes: []string{"coef_", "intercept_", "x_weights_", "y_weights_", "x_loadings_", "y_loadings_", "x_rotations_", "y_rotations_", "n_iter_", "n_features_in_"}}
 
@@ -5879,31 +7855,49 @@ func NewRobustScaler(opts ...Option) (*RobustScaler, error) {
 }
 
 // RobustScalerWithCentering sets with_centering: Subtract the median before scaling. Default: True.
-func RobustScalerWithCentering(v bool) Option { return With("with_centering", Bool(v)) }
+func RobustScalerWithCentering(v bool) Option {
+	return With("with_centering", Bool(v))
+}
 
 // RobustScalerWithScaling sets with_scaling: Divide by the interquantile range. Default: True.
-func RobustScalerWithScaling(v bool) Option { return With("with_scaling", Bool(v)) }
+func RobustScalerWithScaling(v bool) Option {
+	return With("with_scaling", Bool(v))
+}
 
 // RobustScalerQuantileRange sets quantile_range: ``(q_min, q_max)`` percentiles, with ``0 <= q_min <= q_max <= 100``; otherwise fit raises ``ValueError``. Default: (25.0, 75.0).
-func RobustScalerQuantileRange(v ...float64) Option { return With("quantile_range", Numbers(v...)) }
+func RobustScalerQuantileRange(v ...float64) Option {
+	return With("quantile_range", Numbers(v...))
+}
 
 // RobustScalerCopy sets copy: Accepted for scikit-learn compatibility; transform always returns a new array. Default: True.
-func RobustScalerCopy(v bool) Option { return With("copy", Bool(v)) }
+func RobustScalerCopy(v bool) Option {
+	return With("copy", Bool(v))
+}
 
 // RobustScalerUnitVariance sets unit_variance: Also divide the scale by ``norm.ppf(q_max) - norm.ppf(q_min)``, so that normally distributed data ends with unit variance. Default: False.
-func RobustScalerUnitVariance(v bool) Option { return With("unit_variance", Bool(v)) }
+func RobustScalerUnitVariance(v bool) Option {
+	return With("unit_variance", Bool(v))
+}
 
 // RobustScalerNumericMode sets numeric_mode: Numeric mode; None uses the library default. One of 'fast', 'identical'. Default: None.
-func RobustScalerNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func RobustScalerNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // RobustScalerNumericModeNone sets numeric_mode to None.
-func RobustScalerNumericModeNone() Option { return With("numeric_mode", None()) }
+func RobustScalerNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // RobustScalerDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func RobustScalerDevice(v string) Option { return With("device", Str(v)) }
+func RobustScalerDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // RobustScalerDeviceNone sets device to None.
-func RobustScalerDeviceNone() Option { return With("device", None()) }
+func RobustScalerDeviceNone() Option {
+	return With("device", None())
+}
 
 var robustScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -5936,13 +7930,19 @@ func (e *RobustScaler) FitTransform(x Array, opts ...CallOption) (*Matrix[float3
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *RobustScaler) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *RobustScaler) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 // Center returns the fitted attribute center_: Per-column median, or None when ``with_centering=False``.
-func (e *RobustScaler) Center() ([]float32, error) { return attributeVector[float32](e.base(), "center_") }
+func (e *RobustScaler) Center() ([]float32, error) {
+	return attributeVector[float32](e.base(), "center_")
+}
 
 // Scale returns the fitted attribute scale_: Per-column scale, or None when ``with_scaling=False``.
-func (e *RobustScaler) Scale() ([]float32, error) { return attributeVector[float32](e.base(), "scale_") }
+func (e *RobustScaler) Scale() ([]float32, error) {
+	return attributeVector[float32](e.base(), "scale_")
+}
 
 var robustScalerInfo = &estimatorInfo{name: "RobustScaler", fit: robustScalerFitMethod, methods: []*methodInfo{robustScalerFitMethod, robustScalerTransformMethod, robustScalerFitTransformMethod}, attributes: []string{"n_features_in_", "center_", "scale_"}}
 
@@ -5968,19 +7968,29 @@ func NewMaxAbsScaler(opts ...Option) (*MaxAbsScaler, error) {
 }
 
 // MaxAbsScalerCopy sets copy: Accepted for scikit-learn compatibility; transform always returns a new array. Default: True.
-func MaxAbsScalerCopy(v bool) Option { return With("copy", Bool(v)) }
+func MaxAbsScalerCopy(v bool) Option {
+	return With("copy", Bool(v))
+}
 
 // MaxAbsScalerNumericMode sets numeric_mode: Numeric mode; None uses the library default. One of 'fast', 'identical'. Default: None.
-func MaxAbsScalerNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func MaxAbsScalerNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // MaxAbsScalerNumericModeNone sets numeric_mode to None.
-func MaxAbsScalerNumericModeNone() Option { return With("numeric_mode", None()) }
+func MaxAbsScalerNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // MaxAbsScalerDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func MaxAbsScalerDevice(v string) Option { return With("device", Str(v)) }
+func MaxAbsScalerDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // MaxAbsScalerDeviceNone sets device to None.
-func MaxAbsScalerDeviceNone() Option { return With("device", None()) }
+func MaxAbsScalerDeviceNone() Option {
+	return With("device", None())
+}
 
 var maxAbsScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -6013,16 +8023,24 @@ func (e *MaxAbsScaler) FitTransform(x Array, opts ...CallOption) (*Matrix[float3
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *MaxAbsScaler) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *MaxAbsScaler) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 // NSamplesSeen returns the fitted attribute n_samples_seen_: Number of rows seen in fit.
-func (e *MaxAbsScaler) NSamplesSeen() (float64, error) { return attributeScalar[float64](e.base(), "n_samples_seen_") }
+func (e *MaxAbsScaler) NSamplesSeen() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_samples_seen_")
+}
 
 // MaxAbs returns the fitted attribute max_abs_: Per-column maximum absolute value.
-func (e *MaxAbsScaler) MaxAbs() ([]float32, error) { return attributeVector[float32](e.base(), "max_abs_") }
+func (e *MaxAbsScaler) MaxAbs() ([]float32, error) {
+	return attributeVector[float32](e.base(), "max_abs_")
+}
 
 // Scale returns the fitted attribute scale_: Per-column divisor (``max_abs_``, with zeros replaced by one).
-func (e *MaxAbsScaler) Scale() ([]float32, error) { return attributeVector[float32](e.base(), "scale_") }
+func (e *MaxAbsScaler) Scale() ([]float32, error) {
+	return attributeVector[float32](e.base(), "scale_")
+}
 
 var maxAbsScalerInfo = &estimatorInfo{name: "MaxAbsScaler", fit: maxAbsScalerFitMethod, methods: []*methodInfo{maxAbsScalerFitMethod, maxAbsScalerTransformMethod, maxAbsScalerFitTransformMethod}, attributes: []string{"n_features_in_", "n_samples_seen_", "max_abs_", "scale_"}}
 
@@ -6048,16 +8066,24 @@ func NewBinarizer(opts ...Option) (*Binarizer, error) {
 }
 
 // BinarizerThreshold sets threshold: Values above this become 1. Default: 0.0.
-func BinarizerThreshold(v float64) Option { return With("threshold", Float(v)) }
+func BinarizerThreshold(v float64) Option {
+	return With("threshold", Float(v))
+}
 
 // BinarizerCopy sets copy: Accepted for scikit-learn compatibility; transform always returns a new array. Default: True.
-func BinarizerCopy(v bool) Option { return With("copy", Bool(v)) }
+func BinarizerCopy(v bool) Option {
+	return With("copy", Bool(v))
+}
 
 // BinarizerDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func BinarizerDevice(v string) Option { return With("device", Str(v)) }
+func BinarizerDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // BinarizerDeviceNone sets device to None.
-func BinarizerDeviceNone() Option { return With("device", None()) }
+func BinarizerDeviceNone() Option {
+	return With("device", None())
+}
 
 var binarizerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -6079,10 +8105,14 @@ func (e *Binarizer) Transform(x Array, opts ...CallOption) (*Matrix[float32], er
 }
 
 // BinarizerTransformCopy sets copy: Accepted for scikit-learn compatibility; transform always returns a new array. Default: None.
-func BinarizerTransformCopy(v bool) CallOption { return Keyword("copy", Bool(v)) }
+func BinarizerTransformCopy(v bool) CallOption {
+	return Keyword("copy", Bool(v))
+}
 
 // BinarizerTransformCopyNone sets copy to None.
-func BinarizerTransformCopyNone() CallOption { return Keyword("copy", None()) }
+func BinarizerTransformCopyNone() CallOption {
+	return Keyword("copy", None())
+}
 
 var binarizerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outCols: outColsX, outDType: Float32, outDefault: Float32, outVector: false}
 
@@ -6096,7 +8126,9 @@ func (e *Binarizer) FitTransform(x Array, opts ...CallOption) (*Matrix[float32],
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *Binarizer) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *Binarizer) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var binarizerInfo = &estimatorInfo{name: "Binarizer", fit: binarizerFitMethod, methods: []*methodInfo{binarizerFitMethod, binarizerTransformMethod, binarizerFitTransformMethod}, attributes: []string{"n_features_in_"}}
 
@@ -6122,16 +8154,24 @@ func NewNormalizer(opts ...Option) (*Normalizer, error) {
 }
 
 // NormalizerNorm sets norm: Norm used for each row. One of 'l1', 'l2', 'max'. Default: 'l2'.
-func NormalizerNorm(v string) Option { return With("norm", Str(v)) }
+func NormalizerNorm(v string) Option {
+	return With("norm", Str(v))
+}
 
 // NormalizerCopy sets copy: Accepted for scikit-learn compatibility; transform always returns a new array. Default: True.
-func NormalizerCopy(v bool) Option { return With("copy", Bool(v)) }
+func NormalizerCopy(v bool) Option {
+	return With("copy", Bool(v))
+}
 
 // NormalizerDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func NormalizerDevice(v string) Option { return With("device", Str(v)) }
+func NormalizerDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // NormalizerDeviceNone sets device to None.
-func NormalizerDeviceNone() Option { return With("device", None()) }
+func NormalizerDeviceNone() Option {
+	return With("device", None())
+}
 
 var normalizerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -6153,10 +8193,14 @@ func (e *Normalizer) Transform(x Array, opts ...CallOption) (*Matrix[float32], e
 }
 
 // NormalizerTransformCopy sets copy: Accepted for scikit-learn compatibility; transform always returns a new array. Default: None.
-func NormalizerTransformCopy(v bool) CallOption { return Keyword("copy", Bool(v)) }
+func NormalizerTransformCopy(v bool) CallOption {
+	return Keyword("copy", Bool(v))
+}
 
 // NormalizerTransformCopyNone sets copy to None.
-func NormalizerTransformCopyNone() CallOption { return Keyword("copy", None()) }
+func NormalizerTransformCopyNone() CallOption {
+	return Keyword("copy", None())
+}
 
 var normalizerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outCols: outColsX, outDType: Float32, outDefault: Float32, outVector: false}
 
@@ -6170,7 +8214,9 @@ func (e *Normalizer) FitTransform(x Array, opts ...CallOption) (*Matrix[float32]
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *Normalizer) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *Normalizer) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var normalizerInfo = &estimatorInfo{name: "Normalizer", fit: normalizerFitMethod, methods: []*methodInfo{normalizerFitMethod, normalizerTransformMethod, normalizerFitTransformMethod}, attributes: []string{"n_features_in_"}}
 
@@ -6196,22 +8242,34 @@ func NewPolynomialFeatures(opts ...Option) (*PolynomialFeatures, error) {
 }
 
 // PolynomialFeaturesDegree sets degree (int|tuple: give a Value, such as Int, Float, Str, Dict or None): Largest degree, or ``(min_degree, max_degree)``. Default: 2.
-func PolynomialFeaturesDegree(v Value) Option { return With("degree", v) }
+func PolynomialFeaturesDegree(v Value) Option {
+	return With("degree", v)
+}
 
 // PolynomialFeaturesInteractionOnly sets interaction_only: Only products of distinct columns (no powers of one column). Default: False.
-func PolynomialFeaturesInteractionOnly(v bool) Option { return With("interaction_only", Bool(v)) }
+func PolynomialFeaturesInteractionOnly(v bool) Option {
+	return With("interaction_only", Bool(v))
+}
 
 // PolynomialFeaturesIncludeBias sets include_bias: Include the constant column of ones. Default: True.
-func PolynomialFeaturesIncludeBias(v bool) Option { return With("include_bias", Bool(v)) }
+func PolynomialFeaturesIncludeBias(v bool) Option {
+	return With("include_bias", Bool(v))
+}
 
 // PolynomialFeaturesOrder sets order: Memory order of the output array; ``'F'`` returns the same values column-major. One of 'C', 'F'. Default: 'C'.
-func PolynomialFeaturesOrder(v string) Option { return With("order", Str(v)) }
+func PolynomialFeaturesOrder(v string) Option {
+	return With("order", Str(v))
+}
 
 // PolynomialFeaturesDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func PolynomialFeaturesDevice(v string) Option { return With("device", Str(v)) }
+func PolynomialFeaturesDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // PolynomialFeaturesDeviceNone sets device to None.
-func PolynomialFeaturesDeviceNone() Option { return With("device", None()) }
+func PolynomialFeaturesDeviceNone() Option {
+	return With("device", None())
+}
 
 var polynomialFeaturesFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -6233,10 +8291,14 @@ func (e *PolynomialFeatures) Transform(x Array, opts ...CallOption) (*Matrix[flo
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *PolynomialFeatures) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *PolynomialFeatures) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 // NOutputFeatures returns the fitted attribute n_output_features_: Number of output columns.
-func (e *PolynomialFeatures) NOutputFeatures() (float64, error) { return attributeScalar[float64](e.base(), "n_output_features_") }
+func (e *PolynomialFeatures) NOutputFeatures() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_output_features_")
+}
 
 var polynomialFeaturesInfo = &estimatorInfo{name: "PolynomialFeatures", fit: polynomialFeaturesFitMethod, methods: []*methodInfo{polynomialFeaturesFitMethod, polynomialFeaturesTransformMethod}, attributes: []string{"n_features_in_", "n_output_features_"}}
 
@@ -6262,34 +8324,54 @@ func NewQuantileTransformer(opts ...Option) (*QuantileTransformer, error) {
 }
 
 // QuantileTransformerNQuantiles sets n_quantiles: Number of quantiles; capped at the number of rows used in fit. Default: 1000.
-func QuantileTransformerNQuantiles(v int64) Option { return With("n_quantiles", Int(v)) }
+func QuantileTransformerNQuantiles(v int64) Option {
+	return With("n_quantiles", Int(v))
+}
 
 // QuantileTransformerOutputDistribution sets output_distribution: Target distribution. One of 'uniform', 'normal'. Default: 'uniform'.
-func QuantileTransformerOutputDistribution(v string) Option { return With("output_distribution", Str(v)) }
+func QuantileTransformerOutputDistribution(v string) Option {
+	return With("output_distribution", Str(v))
+}
 
 // QuantileTransformerIgnoreImplicitZeros sets ignore_implicit_zeros: Accepted for scikit-learn compatibility (it applies to sparse input only). Default: False.
-func QuantileTransformerIgnoreImplicitZeros(v bool) Option { return With("ignore_implicit_zeros", Bool(v)) }
+func QuantileTransformerIgnoreImplicitZeros(v bool) Option {
+	return With("ignore_implicit_zeros", Bool(v))
+}
 
 // QuantileTransformerSubsample sets subsample: Above this many rows, fit uses ``subsample`` rows drawn without replacement. Default: 10000.
-func QuantileTransformerSubsample(v int64) Option { return With("subsample", Int(v)) }
+func QuantileTransformerSubsample(v int64) Option {
+	return With("subsample", Int(v))
+}
 
 // QuantileTransformerSubsampleNone sets subsample to None.
-func QuantileTransformerSubsampleNone() Option { return With("subsample", None()) }
+func QuantileTransformerSubsampleNone() Option {
+	return With("subsample", None())
+}
 
 // QuantileTransformerRandomState sets random_state: Seed for the subsample. Default: None.
-func QuantileTransformerRandomState(v int64) Option { return With("random_state", Int(v)) }
+func QuantileTransformerRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // QuantileTransformerRandomStateNone sets random_state to None.
-func QuantileTransformerRandomStateNone() Option { return With("random_state", None()) }
+func QuantileTransformerRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // QuantileTransformerCopy sets copy: Accepted for scikit-learn compatibility; transform always returns a new array. Default: True.
-func QuantileTransformerCopy(v bool) Option { return With("copy", Bool(v)) }
+func QuantileTransformerCopy(v bool) Option {
+	return With("copy", Bool(v))
+}
 
 // QuantileTransformerDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func QuantileTransformerDevice(v string) Option { return With("device", Str(v)) }
+func QuantileTransformerDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // QuantileTransformerDeviceNone sets device to None.
-func QuantileTransformerDeviceNone() Option { return With("device", None()) }
+func QuantileTransformerDeviceNone() Option {
+	return With("device", None())
+}
 
 var quantileTransformerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -6333,16 +8415,24 @@ func (e *QuantileTransformer) InverseTransform(x Array, opts ...CallOption) (*Ma
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *QuantileTransformer) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *QuantileTransformer) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 // NQuantiles returns the fitted attribute n_quantiles_: Number of quantiles used.
-func (e *QuantileTransformer) NQuantiles() (float64, error) { return attributeScalar[float64](e.base(), "n_quantiles_") }
+func (e *QuantileTransformer) NQuantiles() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_quantiles_")
+}
 
 // Quantiles returns the fitted attribute quantiles_: Quantile values of each column.
-func (e *QuantileTransformer) Quantiles() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "quantiles_") }
+func (e *QuantileTransformer) Quantiles() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "quantiles_")
+}
 
 // References returns the fitted attribute references_: Quantile levels in ``[0, 1]``.
-func (e *QuantileTransformer) References() ([]float32, error) { return attributeVector[float32](e.base(), "references_") }
+func (e *QuantileTransformer) References() ([]float32, error) {
+	return attributeVector[float32](e.base(), "references_")
+}
 
 var quantileTransformerInfo = &estimatorInfo{name: "QuantileTransformer", fit: quantileTransformerFitMethod, methods: []*methodInfo{quantileTransformerFitMethod, quantileTransformerTransformMethod, quantileTransformerFitTransformMethod, quantileTransformerInverseTransformMethod}, attributes: []string{"n_features_in_", "n_quantiles_", "quantiles_", "references_"}}
 
@@ -6368,19 +8458,29 @@ func NewPowerTransformer(opts ...Option) (*PowerTransformer, error) {
 }
 
 // PowerTransformerMethod sets method: ``'box-cox'`` requires strictly positive data (``ValueError`` otherwise). One of 'yeo-johnson', 'box-cox'. Default: 'yeo-johnson'.
-func PowerTransformerMethod(v string) Option { return With("method", Str(v)) }
+func PowerTransformerMethod(v string) Option {
+	return With("method", Str(v))
+}
 
 // PowerTransformerStandardize sets standardize: Standardize the transformed columns. Default: True.
-func PowerTransformerStandardize(v bool) Option { return With("standardize", Bool(v)) }
+func PowerTransformerStandardize(v bool) Option {
+	return With("standardize", Bool(v))
+}
 
 // PowerTransformerCopy sets copy: Accepted for scikit-learn compatibility; transform always returns a new array. Default: True.
-func PowerTransformerCopy(v bool) Option { return With("copy", Bool(v)) }
+func PowerTransformerCopy(v bool) Option {
+	return With("copy", Bool(v))
+}
 
 // PowerTransformerDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func PowerTransformerDevice(v string) Option { return With("device", Str(v)) }
+func PowerTransformerDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // PowerTransformerDeviceNone sets device to None.
-func PowerTransformerDeviceNone() Option { return With("device", None()) }
+func PowerTransformerDeviceNone() Option {
+	return With("device", None())
+}
 
 var powerTransformerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -6424,10 +8524,14 @@ func (e *PowerTransformer) InverseTransform(x Array, opts ...CallOption) (*Matri
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *PowerTransformer) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *PowerTransformer) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 // Lambdas returns the fitted attribute lambdas_: Fitted lambda of each column.
-func (e *PowerTransformer) Lambdas() ([]float32, error) { return attributeVector[float32](e.base(), "lambdas_") }
+func (e *PowerTransformer) Lambdas() ([]float32, error) {
+	return attributeVector[float32](e.base(), "lambdas_")
+}
 
 var powerTransformerInfo = &estimatorInfo{name: "PowerTransformer", fit: powerTransformerFitMethod, methods: []*methodInfo{powerTransformerFitMethod, powerTransformerTransformMethod, powerTransformerFitTransformMethod, powerTransformerInverseTransformMethod}, attributes: []string{"n_features_in_", "lambdas_"}}
 
@@ -6453,34 +8557,54 @@ func NewSimpleImputer(opts ...Option) (*SimpleImputer, error) {
 }
 
 // SimpleImputerMissingValues sets missing_values: Value that marks a missing entry. Default: None.
-func SimpleImputerMissingValues(v float64) Option { return With("missing_values", Float(v)) }
+func SimpleImputerMissingValues(v float64) Option {
+	return With("missing_values", Float(v))
+}
 
 // SimpleImputerMissingValuesNone sets missing_values to None.
-func SimpleImputerMissingValuesNone() Option { return With("missing_values", None()) }
+func SimpleImputerMissingValuesNone() Option {
+	return With("missing_values", None())
+}
 
 // SimpleImputerStrategy sets strategy: ``'median'`` uses numpy's linear percentile of the non-missing entries; ``'most_frequent'`` picks the smallest value on a tie. One of 'mean', 'median', 'most_frequent', 'constant'. Default: 'mean'.
-func SimpleImputerStrategy(v string) Option { return With("strategy", Str(v)) }
+func SimpleImputerStrategy(v string) Option {
+	return With("strategy", Str(v))
+}
 
 // SimpleImputerFillValue sets fill_value: Value used by ``strategy='constant'``; None means 0. Default: None.
-func SimpleImputerFillValue(v float64) Option { return With("fill_value", Float(v)) }
+func SimpleImputerFillValue(v float64) Option {
+	return With("fill_value", Float(v))
+}
 
 // SimpleImputerFillValueNone sets fill_value to None.
-func SimpleImputerFillValueNone() Option { return With("fill_value", None()) }
+func SimpleImputerFillValueNone() Option {
+	return With("fill_value", None())
+}
 
 // SimpleImputerCopy sets copy: Accepted for scikit-learn compatibility; transform always returns a new array. Default: True.
-func SimpleImputerCopy(v bool) Option { return With("copy", Bool(v)) }
+func SimpleImputerCopy(v bool) Option {
+	return With("copy", Bool(v))
+}
 
 // SimpleImputerAddIndicator sets add_indicator: Append missing-indicator columns (1.0 where missing) for the features that had a missing value in fit, as scikit-learn's ``MissingIndicator``. Default: False.
-func SimpleImputerAddIndicator(v bool) Option { return With("add_indicator", Bool(v)) }
+func SimpleImputerAddIndicator(v bool) Option {
+	return With("add_indicator", Bool(v))
+}
 
 // SimpleImputerKeepEmptyFeatures sets keep_empty_features: Keep columns that had no observed values in fit. Default: False.
-func SimpleImputerKeepEmptyFeatures(v bool) Option { return With("keep_empty_features", Bool(v)) }
+func SimpleImputerKeepEmptyFeatures(v bool) Option {
+	return With("keep_empty_features", Bool(v))
+}
 
 // SimpleImputerDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func SimpleImputerDevice(v string) Option { return With("device", Str(v)) }
+func SimpleImputerDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // SimpleImputerDeviceNone sets device to None.
-func SimpleImputerDeviceNone() Option { return With("device", None()) }
+func SimpleImputerDeviceNone() Option {
+	return With("device", None())
+}
 
 var simpleImputerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -6502,10 +8626,14 @@ func (e *SimpleImputer) Transform(x Array, opts ...CallOption) (*Matrix[float32]
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *SimpleImputer) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *SimpleImputer) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 // Statistics returns the fitted attribute statistics_: Fill value of each column (NaN for an all-missing column unless ``keep_empty_features``).
-func (e *SimpleImputer) Statistics() ([]float32, error) { return attributeVector[float32](e.base(), "statistics_") }
+func (e *SimpleImputer) Statistics() ([]float32, error) {
+	return attributeVector[float32](e.base(), "statistics_")
+}
 
 var simpleImputerInfo = &estimatorInfo{name: "SimpleImputer", fit: simpleImputerFitMethod, methods: []*methodInfo{simpleImputerFitMethod, simpleImputerTransformMethod}, attributes: []string{"n_features_in_", "statistics_"}}
 
@@ -6531,40 +8659,64 @@ func NewKBinsDiscretizer(opts ...Option) (*KBinsDiscretizer, error) {
 }
 
 // KBinsDiscretizerNBins sets n_bins (int|array: give a Value, such as Int, Float, Str, Dict or None): Number of bins, one value for all columns or one per column; each must be ``>= 2``. Default: 5.
-func KBinsDiscretizerNBins(v Value) Option { return With("n_bins", v) }
+func KBinsDiscretizerNBins(v Value) Option {
+	return With("n_bins", v)
+}
 
 // KBinsDiscretizerEncode sets encode: Output encoding. One of 'onehot', 'onehot-dense', 'ordinal'. Default: 'onehot'.
-func KBinsDiscretizerEncode(v string) Option { return With("encode", Str(v)) }
+func KBinsDiscretizerEncode(v string) Option {
+	return With("encode", Str(v))
+}
 
 // KBinsDiscretizerStrategy sets strategy: ``'uniform'``: equal-width bins. One of 'uniform', 'kmeans', 'quantile'. Default: 'quantile'.
-func KBinsDiscretizerStrategy(v string) Option { return With("strategy", Str(v)) }
+func KBinsDiscretizerStrategy(v string) Option {
+	return With("strategy", Str(v))
+}
 
 // KBinsDiscretizerQuantileMethod sets quantile_method: numpy quantile method for ``strategy='quantile'``. One of 'averaged_inverted_cdf', 'linear', 'inverted_cdf', 'closest_observation', 'interpolated_inverted_cdf', 'hazen', 'weibull', 'median_unbiased', 'normal_unbiased'. Default: 'averaged_inverted_cdf'.
-func KBinsDiscretizerQuantileMethod(v string) Option { return With("quantile_method", Str(v)) }
+func KBinsDiscretizerQuantileMethod(v string) Option {
+	return With("quantile_method", Str(v))
+}
 
 // KBinsDiscretizerDtype sets dtype: Accepted for scikit-learn compatibility; the output is always float32. Default: None.
-func KBinsDiscretizerDtype(v string) Option { return With("dtype", Str(v)) }
+func KBinsDiscretizerDtype(v string) Option {
+	return With("dtype", Str(v))
+}
 
 // KBinsDiscretizerDtypeNone sets dtype to None.
-func KBinsDiscretizerDtypeNone() Option { return With("dtype", None()) }
+func KBinsDiscretizerDtypeNone() Option {
+	return With("dtype", None())
+}
 
 // KBinsDiscretizerSubsample sets subsample: Above this many rows, fit uses a resample of ``subsample`` rows drawn with replacement. Default: 200000.
-func KBinsDiscretizerSubsample(v int64) Option { return With("subsample", Int(v)) }
+func KBinsDiscretizerSubsample(v int64) Option {
+	return With("subsample", Int(v))
+}
 
 // KBinsDiscretizerSubsampleNone sets subsample to None.
-func KBinsDiscretizerSubsampleNone() Option { return With("subsample", None()) }
+func KBinsDiscretizerSubsampleNone() Option {
+	return With("subsample", None())
+}
 
 // KBinsDiscretizerRandomState sets random_state: Seed for the resample. Default: None.
-func KBinsDiscretizerRandomState(v int64) Option { return With("random_state", Int(v)) }
+func KBinsDiscretizerRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // KBinsDiscretizerRandomStateNone sets random_state to None.
-func KBinsDiscretizerRandomStateNone() Option { return With("random_state", None()) }
+func KBinsDiscretizerRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // KBinsDiscretizerDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func KBinsDiscretizerDevice(v string) Option { return With("device", Str(v)) }
+func KBinsDiscretizerDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // KBinsDiscretizerDeviceNone sets device to None.
-func KBinsDiscretizerDeviceNone() Option { return With("device", None()) }
+func KBinsDiscretizerDeviceNone() Option {
+	return With("device", None())
+}
 
 var kBinsDiscretizerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -6597,7 +8749,9 @@ func (e *KBinsDiscretizer) InverseTransform(x Array, opts ...CallOption) (*Matri
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *KBinsDiscretizer) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *KBinsDiscretizer) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var kBinsDiscretizerInfo = &estimatorInfo{name: "KBinsDiscretizer", fit: kBinsDiscretizerFitMethod, methods: []*methodInfo{kBinsDiscretizerFitMethod, kBinsDiscretizerTransformMethod, kBinsDiscretizerInverseTransformMethod}, attributes: []string{"n_features_in_"}}
 
@@ -6623,34 +8777,54 @@ func NewSplineTransformer(opts ...Option) (*SplineTransformer, error) {
 }
 
 // SplineTransformerNKnots sets n_knots: Number of base knots, at least 2 (``ValueError`` otherwise). Default: 5.
-func SplineTransformerNKnots(v int64) Option { return With("n_knots", Int(v)) }
+func SplineTransformerNKnots(v int64) Option {
+	return With("n_knots", Int(v))
+}
 
 // SplineTransformerDegree sets degree: Polynomial degree of the splines, from 0 to 7 (``ValueError`` otherwise). Default: 3.
-func SplineTransformerDegree(v int64) Option { return With("degree", Int(v)) }
+func SplineTransformerDegree(v int64) Option {
+	return With("degree", Int(v))
+}
 
 // SplineTransformerKnots sets knots (str|array: give a Value, such as Int, Float, Str, Dict or None): ``'uniform'`` spaces the knots evenly over the training range, ``'quantile'`` places them at numpy's linear percentiles, and an array gives them explicitly (sorted, without duplicates). One of 'uniform', 'quantile'. Default: 'uniform'.
-func SplineTransformerKnots(v Value) Option { return With("knots", v) }
+func SplineTransformerKnots(v Value) Option {
+	return With("knots", v)
+}
 
 // SplineTransformerExtrapolation sets extrapolation: Behavior outside the knot range. One of 'constant', 'continue', 'linear', 'periodic', 'error'. Default: 'constant'.
-func SplineTransformerExtrapolation(v string) Option { return With("extrapolation", Str(v)) }
+func SplineTransformerExtrapolation(v string) Option {
+	return With("extrapolation", Str(v))
+}
 
 // SplineTransformerIncludeBias sets include_bias: Keep the last spline of each feature; when False it is dropped. Default: True.
-func SplineTransformerIncludeBias(v bool) Option { return With("include_bias", Bool(v)) }
+func SplineTransformerIncludeBias(v bool) Option {
+	return With("include_bias", Bool(v))
+}
 
 // SplineTransformerOrder sets order: Memory order of the output array. One of 'C', 'F'. Default: 'C'.
-func SplineTransformerOrder(v string) Option { return With("order", Str(v)) }
+func SplineTransformerOrder(v string) Option {
+	return With("order", Str(v))
+}
 
 // SplineTransformerHandleMissing sets handle_missing: ``'error'`` raises ``ValueError`` on NaN; ``'zeros'`` leaves NaN out of the knots and encodes it as a block of zeros. One of 'error', 'zeros'. Default: 'error'.
-func SplineTransformerHandleMissing(v string) Option { return With("handle_missing", Str(v)) }
+func SplineTransformerHandleMissing(v string) Option {
+	return With("handle_missing", Str(v))
+}
 
 // SplineTransformerSparseOutput sets sparse_output: Must be False; True raises ``NotImplementedError``. Default: False.
-func SplineTransformerSparseOutput(v bool) Option { return With("sparse_output", Bool(v)) }
+func SplineTransformerSparseOutput(v bool) Option {
+	return With("sparse_output", Bool(v))
+}
 
 // SplineTransformerDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func SplineTransformerDevice(v string) Option { return With("device", Str(v)) }
+func SplineTransformerDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // SplineTransformerDeviceNone sets device to None.
-func SplineTransformerDeviceNone() Option { return With("device", None()) }
+func SplineTransformerDeviceNone() Option {
+	return With("device", None())
+}
 
 var splineTransformerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -6672,10 +8846,14 @@ func (e *SplineTransformer) Transform(x Array, opts ...CallOption) (*Matrix[floa
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *SplineTransformer) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *SplineTransformer) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 // NFeaturesOut returns the fitted attribute n_features_out_: Number of output columns.
-func (e *SplineTransformer) NFeaturesOut() (float64, error) { return attributeScalar[float64](e.base(), "n_features_out_") }
+func (e *SplineTransformer) NFeaturesOut() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_features_out_")
+}
 
 var splineTransformerInfo = &estimatorInfo{name: "SplineTransformer", fit: splineTransformerFitMethod, methods: []*methodInfo{splineTransformerFitMethod, splineTransformerTransformMethod}, attributes: []string{"n_features_in_", "n_features_out_"}}
 
@@ -6701,40 +8879,64 @@ func NewOrdinalEncoder(opts ...Option) (*OrdinalEncoder, error) {
 }
 
 // OrdinalEncoderCategories sets categories (str|array: give a Value, such as Int, Float, Str, Dict or None): ``'auto'`` takes the categories from the training data. One of 'auto'. Default: 'auto'.
-func OrdinalEncoderCategories(v Value) Option { return With("categories", v) }
+func OrdinalEncoderCategories(v Value) Option {
+	return With("categories", v)
+}
 
 // OrdinalEncoderDtype sets dtype: Accepted for scikit-learn compatibility; the output is always float32. Default: None.
-func OrdinalEncoderDtype(v string) Option { return With("dtype", Str(v)) }
+func OrdinalEncoderDtype(v string) Option {
+	return With("dtype", Str(v))
+}
 
 // OrdinalEncoderDtypeNone sets dtype to None.
-func OrdinalEncoderDtypeNone() Option { return With("dtype", None()) }
+func OrdinalEncoderDtypeNone() Option {
+	return With("dtype", None())
+}
 
 // OrdinalEncoderHandleUnknown sets handle_unknown: ``'error'`` raises ``ValueError`` when transform (or fit, with given ``categories``) meets a value outside the categories. One of 'error', 'use_encoded_value'. Default: 'error'.
-func OrdinalEncoderHandleUnknown(v string) Option { return With("handle_unknown", Str(v)) }
+func OrdinalEncoderHandleUnknown(v string) Option {
+	return With("handle_unknown", Str(v))
+}
 
 // OrdinalEncoderUnknownValue sets unknown_value: Code for unknown values under ``handle_unknown='use_encoded_value'``; must be a number (NaN is allowed) and must not equal a code already used by a category (``ValueError``). Default: None.
-func OrdinalEncoderUnknownValue(v float64) Option { return With("unknown_value", Float(v)) }
+func OrdinalEncoderUnknownValue(v float64) Option {
+	return With("unknown_value", Float(v))
+}
 
 // OrdinalEncoderUnknownValueNone sets unknown_value to None.
-func OrdinalEncoderUnknownValueNone() Option { return With("unknown_value", None()) }
+func OrdinalEncoderUnknownValueNone() Option {
+	return With("unknown_value", None())
+}
 
 // OrdinalEncoderEncodedMissingValue sets encoded_missing_value: Code written for NaN. Default: None.
-func OrdinalEncoderEncodedMissingValue(v float64) Option { return With("encoded_missing_value", Float(v)) }
+func OrdinalEncoderEncodedMissingValue(v float64) Option {
+	return With("encoded_missing_value", Float(v))
+}
 
 // OrdinalEncoderMinFrequency sets min_frequency (int|float|None: give a Value, such as Int, Float, Str, Dict or None): Categories seen fewer times than this (an int ``>= 1``, or a fraction of the rows in ``(0, 1)``) are grouped into one infrequent code placed after the frequent ones. Default: None.
-func OrdinalEncoderMinFrequency(v Value) Option { return With("min_frequency", v) }
+func OrdinalEncoderMinFrequency(v Value) Option {
+	return With("min_frequency", v)
+}
 
 // OrdinalEncoderMaxCategories sets max_categories: Upper limit on output codes per column, counting the infrequent code; must be ``>= 1``. Default: None.
-func OrdinalEncoderMaxCategories(v int64) Option { return With("max_categories", Int(v)) }
+func OrdinalEncoderMaxCategories(v int64) Option {
+	return With("max_categories", Int(v))
+}
 
 // OrdinalEncoderMaxCategoriesNone sets max_categories to None.
-func OrdinalEncoderMaxCategoriesNone() Option { return With("max_categories", None()) }
+func OrdinalEncoderMaxCategoriesNone() Option {
+	return With("max_categories", None())
+}
 
 // OrdinalEncoderDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func OrdinalEncoderDevice(v string) Option { return With("device", Str(v)) }
+func OrdinalEncoderDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // OrdinalEncoderDeviceNone sets device to None.
-func OrdinalEncoderDeviceNone() Option { return With("device", None()) }
+func OrdinalEncoderDeviceNone() Option {
+	return With("device", None())
+}
 
 var ordinalEncoderFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -6778,7 +8980,9 @@ func (e *OrdinalEncoder) InverseTransform(x Array, opts ...CallOption) (*Matrix[
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *OrdinalEncoder) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *OrdinalEncoder) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var ordinalEncoderInfo = &estimatorInfo{name: "OrdinalEncoder", fit: ordinalEncoderFitMethod, methods: []*methodInfo{ordinalEncoderFitMethod, ordinalEncoderTransformMethod, ordinalEncoderFitTransformMethod, ordinalEncoderInverseTransformMethod}, attributes: []string{"n_features_in_"}}
 
@@ -6804,40 +9008,64 @@ func NewOneHotEncoder(opts ...Option) (*OneHotEncoder, error) {
 }
 
 // OneHotEncoderCategories sets categories (str|array: give a Value, such as Int, Float, Str, Dict or None): ``'auto'`` takes the categories from the training data. One of 'auto'. Default: 'auto'.
-func OneHotEncoderCategories(v Value) Option { return With("categories", v) }
+func OneHotEncoderCategories(v Value) Option {
+	return With("categories", v)
+}
 
 // OneHotEncoderDrop sets drop (str|array|None: give a Value, such as Int, Float, Str, Dict or None): Category to leave out of each block: none, the first, the first of two-category columns only, or one given category per column. One of 'first', 'if_binary'. Default: None.
-func OneHotEncoderDrop(v Value) Option { return With("drop", v) }
+func OneHotEncoderDrop(v Value) Option {
+	return With("drop", v)
+}
 
 // OneHotEncoderSparseOutput sets sparse_output: Accepted for scikit-learn compatibility; the output is always dense. Default: True.
-func OneHotEncoderSparseOutput(v bool) Option { return With("sparse_output", Bool(v)) }
+func OneHotEncoderSparseOutput(v bool) Option {
+	return With("sparse_output", Bool(v))
+}
 
 // OneHotEncoderDtype sets dtype: Accepted for scikit-learn compatibility; the output is always float32. Default: None.
-func OneHotEncoderDtype(v string) Option { return With("dtype", Str(v)) }
+func OneHotEncoderDtype(v string) Option {
+	return With("dtype", Str(v))
+}
 
 // OneHotEncoderDtypeNone sets dtype to None.
-func OneHotEncoderDtypeNone() Option { return With("dtype", None()) }
+func OneHotEncoderDtypeNone() Option {
+	return With("dtype", None())
+}
 
 // OneHotEncoderHandleUnknown sets handle_unknown: ``'error'`` raises ``ValueError`` on a value outside the categories. One of 'error', 'ignore', 'infrequent_if_exist', 'warn'. Default: 'error'.
-func OneHotEncoderHandleUnknown(v string) Option { return With("handle_unknown", Str(v)) }
+func OneHotEncoderHandleUnknown(v string) Option {
+	return With("handle_unknown", Str(v))
+}
 
 // OneHotEncoderMinFrequency sets min_frequency (int|float|None: give a Value, such as Int, Float, Str, Dict or None): Categories seen fewer times than this (an int ``>= 1``, or a fraction of the rows in ``(0, 1)``) are grouped into one infrequent column, the last of the feature's block. Default: None.
-func OneHotEncoderMinFrequency(v Value) Option { return With("min_frequency", v) }
+func OneHotEncoderMinFrequency(v Value) Option {
+	return With("min_frequency", v)
+}
 
 // OneHotEncoderMaxCategories sets max_categories: Upper limit on output columns per feature, counting the infrequent column; must be ``>= 1``. Default: None.
-func OneHotEncoderMaxCategories(v int64) Option { return With("max_categories", Int(v)) }
+func OneHotEncoderMaxCategories(v int64) Option {
+	return With("max_categories", Int(v))
+}
 
 // OneHotEncoderMaxCategoriesNone sets max_categories to None.
-func OneHotEncoderMaxCategoriesNone() Option { return With("max_categories", None()) }
+func OneHotEncoderMaxCategoriesNone() Option {
+	return With("max_categories", None())
+}
 
 // OneHotEncoderFeatureNameCombiner sets feature_name_combiner: Accepted for scikit-learn compatibility. Default: 'concat'.
-func OneHotEncoderFeatureNameCombiner(v string) Option { return With("feature_name_combiner", Str(v)) }
+func OneHotEncoderFeatureNameCombiner(v string) Option {
+	return With("feature_name_combiner", Str(v))
+}
 
 // OneHotEncoderDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func OneHotEncoderDevice(v string) Option { return With("device", Str(v)) }
+func OneHotEncoderDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // OneHotEncoderDeviceNone sets device to None.
-func OneHotEncoderDeviceNone() Option { return With("device", None()) }
+func OneHotEncoderDeviceNone() Option {
+	return With("device", None())
+}
 
 var oneHotEncoderFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -6870,7 +9098,9 @@ func (e *OneHotEncoder) InverseTransform(x Array, opts ...CallOption) (*Matrix[f
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *OneHotEncoder) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *OneHotEncoder) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var oneHotEncoderInfo = &estimatorInfo{name: "OneHotEncoder", fit: oneHotEncoderFitMethod, methods: []*methodInfo{oneHotEncoderFitMethod, oneHotEncoderTransformMethod, oneHotEncoderInverseTransformMethod}, attributes: []string{"n_features_in_"}}
 
@@ -6896,16 +9126,24 @@ func NewLog1pTransformer(opts ...Option) (*Log1pTransformer, error) {
 }
 
 // Log1pTransformerBase sets base: The logarithm's base; None is the natural logarithm. Default: None.
-func Log1pTransformerBase(v float64) Option { return With("base", Float(v)) }
+func Log1pTransformerBase(v float64) Option {
+	return With("base", Float(v))
+}
 
 // Log1pTransformerBaseNone sets base to None.
-func Log1pTransformerBaseNone() Option { return With("base", None()) }
+func Log1pTransformerBaseNone() Option {
+	return With("base", None())
+}
 
 // Log1pTransformerDevice sets device: Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. One of 'gpu', 'cpu'. Default: None.
-func Log1pTransformerDevice(v string) Option { return With("device", Str(v)) }
+func Log1pTransformerDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // Log1pTransformerDeviceNone sets device to None.
-func Log1pTransformerDeviceNone() Option { return With("device", None()) }
+func Log1pTransformerDeviceNone() Option {
+	return With("device", None())
+}
 
 var log1pTransformerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -6938,7 +9176,9 @@ func (e *Log1pTransformer) FitTransform(x Array, opts ...CallOption) (*Matrix[fl
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *Log1pTransformer) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *Log1pTransformer) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var log1pTransformerInfo = &estimatorInfo{name: "Log1pTransformer", fit: log1pTransformerFitMethod, methods: []*methodInfo{log1pTransformerFitMethod, log1pTransformerTransformMethod, log1pTransformerFitTransformMethod}, attributes: []string{"n_features_in_"}}
 
@@ -6964,13 +9204,19 @@ func NewArcsinhTransformer(opts ...Option) (*ArcsinhTransformer, error) {
 }
 
 // ArcsinhTransformerCofactor sets cofactor: Every value is divided by ``cofactor`` before the arcsinh. Default: 5.0.
-func ArcsinhTransformerCofactor(v float64) Option { return With("cofactor", Float(v)) }
+func ArcsinhTransformerCofactor(v float64) Option {
+	return With("cofactor", Float(v))
+}
 
 // ArcsinhTransformerDevice sets device: Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. One of 'gpu', 'cpu'. Default: None.
-func ArcsinhTransformerDevice(v string) Option { return With("device", Str(v)) }
+func ArcsinhTransformerDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // ArcsinhTransformerDeviceNone sets device to None.
-func ArcsinhTransformerDeviceNone() Option { return With("device", None()) }
+func ArcsinhTransformerDeviceNone() Option {
+	return With("device", None())
+}
 
 var arcsinhTransformerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -7014,7 +9260,9 @@ func (e *ArcsinhTransformer) InverseTransform(x Array, opts ...CallOption) (*Mat
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *ArcsinhTransformer) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *ArcsinhTransformer) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var arcsinhTransformerInfo = &estimatorInfo{name: "ArcsinhTransformer", fit: arcsinhTransformerFitMethod, methods: []*methodInfo{arcsinhTransformerFitMethod, arcsinhTransformerTransformMethod, arcsinhTransformerFitTransformMethod, arcsinhTransformerInverseTransformMethod}, attributes: []string{"n_features_in_"}}
 
@@ -7040,28 +9288,44 @@ func NewTotalCountNormalizer(opts ...Option) (*TotalCountNormalizer, error) {
 }
 
 // TotalCountNormalizerTargetSum sets target_sum: The total every row is scaled to. Default: None.
-func TotalCountNormalizerTargetSum(v float64) Option { return With("target_sum", Float(v)) }
+func TotalCountNormalizerTargetSum(v float64) Option {
+	return With("target_sum", Float(v))
+}
 
 // TotalCountNormalizerTargetSumNone sets target_sum to None.
-func TotalCountNormalizerTargetSumNone() Option { return With("target_sum", None()) }
+func TotalCountNormalizerTargetSumNone() Option {
+	return With("target_sum", None())
+}
 
 // TotalCountNormalizerColumns sets columns: The columns whose values make up each row's total, as column indices or a boolean mask of length ``n_features``. Default: None.
-func TotalCountNormalizerColumns(v *Matrix[float64]) Option { return With("columns", MatrixValue(v)) }
+func TotalCountNormalizerColumns(v *Matrix[float64]) Option {
+	return With("columns", MatrixValue(v))
+}
 
 // TotalCountNormalizerColumnsNone sets columns to None.
-func TotalCountNormalizerColumnsNone() Option { return With("columns", None()) }
+func TotalCountNormalizerColumnsNone() Option {
+	return With("columns", None())
+}
 
 // TotalCountNormalizerExcludeHighlyExpressed sets exclude_highly_expressed: Leave out of the totals every column that holds more than ``max_fraction`` of some row's total in the data seen in fit (Scanpy's rule; with ``columns``, the fraction is of the subset total). Default: False.
-func TotalCountNormalizerExcludeHighlyExpressed(v bool) Option { return With("exclude_highly_expressed", Bool(v)) }
+func TotalCountNormalizerExcludeHighlyExpressed(v bool) Option {
+	return With("exclude_highly_expressed", Bool(v))
+}
 
 // TotalCountNormalizerMaxFraction sets max_fraction: The fraction used by ``exclude_highly_expressed``. Default: 0.05.
-func TotalCountNormalizerMaxFraction(v float64) Option { return With("max_fraction", Float(v)) }
+func TotalCountNormalizerMaxFraction(v float64) Option {
+	return With("max_fraction", Float(v))
+}
 
 // TotalCountNormalizerDevice sets device: Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. One of 'gpu', 'cpu'. Default: None.
-func TotalCountNormalizerDevice(v string) Option { return With("device", Str(v)) }
+func TotalCountNormalizerDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // TotalCountNormalizerDeviceNone sets device to None.
-func TotalCountNormalizerDeviceNone() Option { return With("device", None()) }
+func TotalCountNormalizerDeviceNone() Option {
+	return With("device", None())
+}
 
 var totalCountNormalizerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -7094,13 +9358,19 @@ func (e *TotalCountNormalizer) FitTransform(x Array, opts ...CallOption) (*Matri
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *TotalCountNormalizer) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *TotalCountNormalizer) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 // TargetSum returns the fitted attribute target_sum_: The total each row is scaled to.
-func (e *TotalCountNormalizer) TargetSum() (float64, error) { return attributeScalar[float64](e.base(), "target_sum_") }
+func (e *TotalCountNormalizer) TargetSum() (float64, error) {
+	return attributeScalar[float64](e.base(), "target_sum_")
+}
 
 // Excluded returns the fitted attribute excluded_: 1.0 for a column left out of the row totals, 0.0 for a counted one.
-func (e *TotalCountNormalizer) Excluded() ([]float32, error) { return attributeVector[float32](e.base(), "excluded_") }
+func (e *TotalCountNormalizer) Excluded() ([]float32, error) {
+	return attributeVector[float32](e.base(), "excluded_")
+}
 
 var totalCountNormalizerInfo = &estimatorInfo{name: "TotalCountNormalizer", fit: totalCountNormalizerFitMethod, methods: []*methodInfo{totalCountNormalizerFitMethod, totalCountNormalizerTransformMethod, totalCountNormalizerFitTransformMethod}, attributes: []string{"n_features_in_", "target_sum_", "excluded_"}}
 
@@ -7126,19 +9396,29 @@ func NewClippedStandardScaler(opts ...Option) (*ClippedStandardScaler, error) {
 }
 
 // ClippedStandardScalerZeroCenter sets zero_center: Subtract each column's mean before scaling. Default: True.
-func ClippedStandardScalerZeroCenter(v bool) Option { return With("zero_center", Bool(v)) }
+func ClippedStandardScalerZeroCenter(v bool) Option {
+	return With("zero_center", Bool(v))
+}
 
 // ClippedStandardScalerMaxValue sets max_value: Clip the scaled values at this bound; None does not clip. Default: None.
-func ClippedStandardScalerMaxValue(v float64) Option { return With("max_value", Float(v)) }
+func ClippedStandardScalerMaxValue(v float64) Option {
+	return With("max_value", Float(v))
+}
 
 // ClippedStandardScalerMaxValueNone sets max_value to None.
-func ClippedStandardScalerMaxValueNone() Option { return With("max_value", None()) }
+func ClippedStandardScalerMaxValueNone() Option {
+	return With("max_value", None())
+}
 
 // ClippedStandardScalerDevice sets device: Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. One of 'gpu', 'cpu'. Default: None.
-func ClippedStandardScalerDevice(v string) Option { return With("device", Str(v)) }
+func ClippedStandardScalerDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // ClippedStandardScalerDeviceNone sets device to None.
-func ClippedStandardScalerDeviceNone() Option { return With("device", None()) }
+func ClippedStandardScalerDeviceNone() Option {
+	return With("device", None())
+}
 
 var clippedStandardScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -7171,22 +9451,34 @@ func (e *ClippedStandardScaler) FitTransform(x Array, opts ...CallOption) (*Matr
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *ClippedStandardScaler) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *ClippedStandardScaler) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 // NSamplesSeen returns the fitted attribute n_samples_seen_: Number of rows seen in fit.
-func (e *ClippedStandardScaler) NSamplesSeen() (float64, error) { return attributeScalar[float64](e.base(), "n_samples_seen_") }
+func (e *ClippedStandardScaler) NSamplesSeen() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_samples_seen_")
+}
 
 // Mean returns the fitted attribute mean_: Each column's mean.
-func (e *ClippedStandardScaler) Mean() ([]float32, error) { return attributeVector[float32](e.base(), "mean_") }
+func (e *ClippedStandardScaler) Mean() ([]float32, error) {
+	return attributeVector[float32](e.base(), "mean_")
+}
 
 // Scale returns the fitted attribute scale_: Each column's standard deviation, one for a constant column.
-func (e *ClippedStandardScaler) Scale() ([]float32, error) { return attributeVector[float32](e.base(), "scale_") }
+func (e *ClippedStandardScaler) Scale() ([]float32, error) {
+	return attributeVector[float32](e.base(), "scale_")
+}
 
 // Std returns the fitted attribute std_: The same values as ``scale_`` (Scanpy's ``var['std']``).
-func (e *ClippedStandardScaler) Std() ([]float32, error) { return attributeVector[float32](e.base(), "std_") }
+func (e *ClippedStandardScaler) Std() ([]float32, error) {
+	return attributeVector[float32](e.base(), "std_")
+}
 
 // Var returns the fitted attribute var_: Each column's variance (``ddof=1``).
-func (e *ClippedStandardScaler) Var() ([]float32, error) { return attributeVector[float32](e.base(), "var_") }
+func (e *ClippedStandardScaler) Var() ([]float32, error) {
+	return attributeVector[float32](e.base(), "var_")
+}
 
 var clippedStandardScalerInfo = &estimatorInfo{name: "ClippedStandardScaler", fit: clippedStandardScalerFitMethod, methods: []*methodInfo{clippedStandardScalerFitMethod, clippedStandardScalerTransformMethod, clippedStandardScalerFitTransformMethod}, attributes: []string{"n_features_in_", "n_samples_seen_", "mean_", "scale_", "std_", "var_"}}
 
@@ -7212,10 +9504,14 @@ func NewRegressOut(opts ...Option) (*RegressOut, error) {
 }
 
 // RegressOutDevice sets device: Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. One of 'gpu', 'cpu'. Default: None.
-func RegressOutDevice(v string) Option { return With("device", Str(v)) }
+func RegressOutDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // RegressOutDeviceNone sets device to None.
-func RegressOutDeviceNone() Option { return With("device", None()) }
+func RegressOutDeviceNone() Option {
+	return With("device", None())
+}
 
 var regressOutFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -7237,22 +9533,34 @@ func (e *RegressOut) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *RegressOut) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *RegressOut) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 // NCovariates returns the fitted attribute n_covariates_: Number of covariates seen in fit.
-func (e *RegressOut) NCovariates() (float64, error) { return attributeScalar[float64](e.base(), "n_covariates_") }
+func (e *RegressOut) NCovariates() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_covariates_")
+}
 
 // CovariateMean returns the fitted attribute covariate_mean_: The covariates' means used to center them.
-func (e *RegressOut) CovariateMean() ([]float32, error) { return attributeVector[float32](e.base(), "covariate_mean_") }
+func (e *RegressOut) CovariateMean() ([]float32, error) {
+	return attributeVector[float32](e.base(), "covariate_mean_")
+}
 
 // CovariateScale returns the fitted attribute covariate_scale_: The covariates' standard deviations used to scale them.
-func (e *RegressOut) CovariateScale() ([]float32, error) { return attributeVector[float32](e.base(), "covariate_scale_") }
+func (e *RegressOut) CovariateScale() ([]float32, error) {
+	return attributeVector[float32](e.base(), "covariate_scale_")
+}
 
 // Mean returns the fitted attribute mean_: Each column's mean (the intercept).
-func (e *RegressOut) Mean() ([]float32, error) { return attributeVector[float32](e.base(), "mean_") }
+func (e *RegressOut) Mean() ([]float32, error) {
+	return attributeVector[float32](e.base(), "mean_")
+}
 
 // Coef returns the fitted attribute coef_: Each column's coefficients on the centered and scaled covariates.
-func (e *RegressOut) Coef() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "coef_") }
+func (e *RegressOut) Coef() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "coef_")
+}
 
 var regressOutInfo = &estimatorInfo{name: "RegressOut", fit: regressOutFitMethod, methods: []*methodInfo{regressOutFitMethod, regressOutFitTransformMethod}, attributes: []string{"n_features_in_", "n_covariates_", "covariate_mean_", "covariate_scale_", "mean_", "coef_"}}
 
@@ -7278,37 +9586,59 @@ func NewHighlyVariableGenes(opts ...Option) (*HighlyVariableGenes, error) {
 }
 
 // HighlyVariableGenesFlavor sets flavor: ``'seurat'`` and ``'cell_ranger'`` expect log-transformed data and rank genes by their dispersion normalized within bins of similar mean; ``'seurat_v3'`` expects raw counts and ranks genes by their variance after a loess fit of variance on mean. One of 'seurat', 'cell_ranger', 'seurat_v3'. Default: 'seurat'.
-func HighlyVariableGenesFlavor(v string) Option { return With("flavor", Str(v)) }
+func HighlyVariableGenesFlavor(v string) Option {
+	return With("flavor", Str(v))
+}
 
 // HighlyVariableGenesNTopGenes sets n_top_genes: Keep this many genes. Default: None.
-func HighlyVariableGenesNTopGenes(v int64) Option { return With("n_top_genes", Int(v)) }
+func HighlyVariableGenesNTopGenes(v int64) Option {
+	return With("n_top_genes", Int(v))
+}
 
 // HighlyVariableGenesNTopGenesNone sets n_top_genes to None.
-func HighlyVariableGenesNTopGenesNone() Option { return With("n_top_genes", None()) }
+func HighlyVariableGenesNTopGenesNone() Option {
+	return With("n_top_genes", None())
+}
 
 // HighlyVariableGenesMinMean sets min_mean: The cutoff on the mean when ``n_top_genes`` is None. Default: 0.0125.
-func HighlyVariableGenesMinMean(v float64) Option { return With("min_mean", Float(v)) }
+func HighlyVariableGenesMinMean(v float64) Option {
+	return With("min_mean", Float(v))
+}
 
 // HighlyVariableGenesMaxMean sets max_mean: The cutoff on the mean when ``n_top_genes`` is None. Default: 3.0.
-func HighlyVariableGenesMaxMean(v float64) Option { return With("max_mean", Float(v)) }
+func HighlyVariableGenesMaxMean(v float64) Option {
+	return With("max_mean", Float(v))
+}
 
 // HighlyVariableGenesMinDisp sets min_disp: The cutoff on the normalized dispersion when ``n_top_genes`` is None. Default: 0.5.
-func HighlyVariableGenesMinDisp(v float64) Option { return With("min_disp", Float(v)) }
+func HighlyVariableGenesMinDisp(v float64) Option {
+	return With("min_disp", Float(v))
+}
 
 // HighlyVariableGenesMaxDisp sets max_disp: The cutoff on the normalized dispersion when ``n_top_genes`` is None. Default: 1.7976931348623157e+308.
-func HighlyVariableGenesMaxDisp(v float64) Option { return With("max_disp", Float(v)) }
+func HighlyVariableGenesMaxDisp(v float64) Option {
+	return With("max_disp", Float(v))
+}
 
 // HighlyVariableGenesSpan sets span: The fraction of genes in each local fit of ``'seurat_v3'``. Default: 0.3.
-func HighlyVariableGenesSpan(v float64) Option { return With("span", Float(v)) }
+func HighlyVariableGenesSpan(v float64) Option {
+	return With("span", Float(v))
+}
 
 // HighlyVariableGenesNBins sets n_bins: The number of mean bins of ``'seurat'``. Default: 20.
-func HighlyVariableGenesNBins(v int64) Option { return With("n_bins", Int(v)) }
+func HighlyVariableGenesNBins(v int64) Option {
+	return With("n_bins", Int(v))
+}
 
 // HighlyVariableGenesDevice sets device: Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. One of 'gpu', 'cpu'. Default: None.
-func HighlyVariableGenesDevice(v string) Option { return With("device", Str(v)) }
+func HighlyVariableGenesDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // HighlyVariableGenesDeviceNone sets device to None.
-func HighlyVariableGenesDeviceNone() Option { return With("device", None()) }
+func HighlyVariableGenesDeviceNone() Option {
+	return With("device", None())
+}
 
 var highlyVariableGenesFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -7330,34 +9660,54 @@ func (e *HighlyVariableGenes) Transform(x Array, opts ...CallOption) (*Matrix[fl
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *HighlyVariableGenes) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *HighlyVariableGenes) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 // NHighlyVariable returns the fitted attribute n_highly_variable_: The number of selected genes.
-func (e *HighlyVariableGenes) NHighlyVariable() (float64, error) { return attributeScalar[float64](e.base(), "n_highly_variable_") }
+func (e *HighlyVariableGenes) NHighlyVariable() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_highly_variable_")
+}
 
 // Means returns the fitted attribute means_: Each gene's mean.
-func (e *HighlyVariableGenes) Means() ([]float32, error) { return attributeVector[float32](e.base(), "means_") }
+func (e *HighlyVariableGenes) Means() ([]float32, error) {
+	return attributeVector[float32](e.base(), "means_")
+}
 
 // Dispersions returns the fitted attribute dispersions_: The dispersions (``'seurat'`` and ``'cell_ranger'``).
-func (e *HighlyVariableGenes) Dispersions() ([]float32, error) { return attributeVector[float32](e.base(), "dispersions_") }
+func (e *HighlyVariableGenes) Dispersions() ([]float32, error) {
+	return attributeVector[float32](e.base(), "dispersions_")
+}
 
 // DispersionsNorm returns the fitted attribute dispersions_norm_: The normalized dispersions (``'seurat'`` and ``'cell_ranger'``).
-func (e *HighlyVariableGenes) DispersionsNorm() ([]float32, error) { return attributeVector[float32](e.base(), "dispersions_norm_") }
+func (e *HighlyVariableGenes) DispersionsNorm() ([]float32, error) {
+	return attributeVector[float32](e.base(), "dispersions_norm_")
+}
 
 // Variances returns the fitted attribute variances_: The variances (``'seurat_v3'``).
-func (e *HighlyVariableGenes) Variances() ([]float32, error) { return attributeVector[float32](e.base(), "variances_") }
+func (e *HighlyVariableGenes) Variances() ([]float32, error) {
+	return attributeVector[float32](e.base(), "variances_")
+}
 
 // VariancesNorm returns the fitted attribute variances_norm_: The normalized variances (``'seurat_v3'``).
-func (e *HighlyVariableGenes) VariancesNorm() ([]float32, error) { return attributeVector[float32](e.base(), "variances_norm_") }
+func (e *HighlyVariableGenes) VariancesNorm() ([]float32, error) {
+	return attributeVector[float32](e.base(), "variances_norm_")
+}
 
 // HighlyVariableRank returns the fitted attribute highly_variable_rank_: The median rank over batches (``'seurat_v3'``).
-func (e *HighlyVariableGenes) HighlyVariableRank() ([]float32, error) { return attributeVector[float32](e.base(), "highly_variable_rank_") }
+func (e *HighlyVariableGenes) HighlyVariableRank() ([]float32, error) {
+	return attributeVector[float32](e.base(), "highly_variable_rank_")
+}
 
 // HighlyVariable returns the fitted attribute highly_variable_: 1 for a selected gene, 0 otherwise.
-func (e *HighlyVariableGenes) HighlyVariable() ([]int32, error) { return attributeVector[int32](e.base(), "highly_variable_") }
+func (e *HighlyVariableGenes) HighlyVariable() ([]int32, error) {
+	return attributeVector[int32](e.base(), "highly_variable_")
+}
 
 // HighlyVariableNbatches returns the fitted attribute highly_variable_nbatches_: The number of batches that selected each gene (several batches, or ``'seurat_v3'``); empty when there is none.
-func (e *HighlyVariableGenes) HighlyVariableNbatches() ([]int32, error) { return attributeVector[int32](e.base(), "highly_variable_nbatches_") }
+func (e *HighlyVariableGenes) HighlyVariableNbatches() ([]int32, error) {
+	return attributeVector[int32](e.base(), "highly_variable_nbatches_")
+}
 
 var highlyVariableGenesInfo = &estimatorInfo{name: "HighlyVariableGenes", fit: highlyVariableGenesFitMethod, methods: []*methodInfo{highlyVariableGenesFitMethod, highlyVariableGenesTransformMethod}, attributes: []string{"n_features_in_", "n_highly_variable_", "means_", "dispersions_", "dispersions_norm_", "variances_", "variances_norm_", "highly_variable_rank_", "highly_variable_", "highly_variable_nbatches_"}}
 
@@ -7383,25 +9733,39 @@ func NewStandardScaler(opts ...Option) (*StandardScaler, error) {
 }
 
 // StandardScalerCopy sets copy: If False, transform in place when `X` is already a writable C-contiguous float32 buffer. Default: True.
-func StandardScalerCopy(v bool) Option { return With("copy", Bool(v)) }
+func StandardScalerCopy(v bool) Option {
+	return With("copy", Bool(v))
+}
 
 // StandardScalerWithMean sets with_mean: Center the data before scaling. Default: True.
-func StandardScalerWithMean(v bool) Option { return With("with_mean", Bool(v)) }
+func StandardScalerWithMean(v bool) Option {
+	return With("with_mean", Bool(v))
+}
 
 // StandardScalerWithStd sets with_std: Scale the data to unit variance. Default: True.
-func StandardScalerWithStd(v bool) Option { return With("with_std", Bool(v)) }
+func StandardScalerWithStd(v bool) Option {
+	return With("with_std", Bool(v))
+}
 
 // StandardScalerNumericMode sets numeric_mode: Numeric mode; None uses the library default. One of 'fast', 'identical'. Default: None.
-func StandardScalerNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func StandardScalerNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // StandardScalerNumericModeNone sets numeric_mode to None.
-func StandardScalerNumericModeNone() Option { return With("numeric_mode", None()) }
+func StandardScalerNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // StandardScalerDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func StandardScalerDevice(v string) Option { return With("device", Str(v)) }
+func StandardScalerDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // StandardScalerDeviceNone sets device to None.
-func StandardScalerDeviceNone() Option { return With("device", None()) }
+func StandardScalerDeviceNone() Option {
+	return With("device", None())
+}
 
 var standardScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -7423,10 +9787,14 @@ func (e *StandardScaler) Transform(x Array, opts ...CallOption) (*Matrix[float32
 }
 
 // StandardScalerTransformCopy sets copy: None uses the constructor's `copy`; False writes the result back into `X` when `X` is a writable C-contiguous float32 buffer. Default: None.
-func StandardScalerTransformCopy(v bool) CallOption { return Keyword("copy", Bool(v)) }
+func StandardScalerTransformCopy(v bool) CallOption {
+	return Keyword("copy", Bool(v))
+}
 
 // StandardScalerTransformCopyNone sets copy to None.
-func StandardScalerTransformCopyNone() CallOption { return Keyword("copy", None()) }
+func StandardScalerTransformCopyNone() CallOption {
+	return Keyword("copy", None())
+}
 
 var standardScalerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outCols: outColsX, outDType: Float32, outDefault: Float32, outVector: false}
 
@@ -7451,10 +9819,14 @@ func (e *StandardScaler) InverseTransform(x Array, opts ...CallOption) (*Matrix[
 }
 
 // StandardScalerInverseTransformCopy sets copy: None uses the constructor's `copy`; False writes the result back into `X` when `X` is a writable C-contiguous float32 buffer. Default: None.
-func StandardScalerInverseTransformCopy(v bool) CallOption { return Keyword("copy", Bool(v)) }
+func StandardScalerInverseTransformCopy(v bool) CallOption {
+	return Keyword("copy", Bool(v))
+}
 
 // StandardScalerInverseTransformCopyNone sets copy to None.
-func StandardScalerInverseTransformCopyNone() CallOption { return Keyword("copy", None()) }
+func StandardScalerInverseTransformCopyNone() CallOption {
+	return Keyword("copy", None())
+}
 
 var standardScalerPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -7465,16 +9837,24 @@ func (e *StandardScaler) PartialFit(x Array, opts ...CallOption) error {
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *StandardScaler) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *StandardScaler) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 // Mean returns the fitted attribute mean_: Per-feature mean; None when both `with_mean` and `with_std` are False.
-func (e *StandardScaler) Mean() ([]float32, error) { return attributeVector[float32](e.base(), "mean_") }
+func (e *StandardScaler) Mean() ([]float32, error) {
+	return attributeVector[float32](e.base(), "mean_")
+}
 
 // Var returns the fitted attribute var_: Per-feature variance; None when `with_std=False`.
-func (e *StandardScaler) Var() ([]float32, error) { return attributeVector[float32](e.base(), "var_") }
+func (e *StandardScaler) Var() ([]float32, error) {
+	return attributeVector[float32](e.base(), "var_")
+}
 
 // Scale returns the fitted attribute scale_: Per-feature scale; None when `with_std=False`.
-func (e *StandardScaler) Scale() ([]float32, error) { return attributeVector[float32](e.base(), "scale_") }
+func (e *StandardScaler) Scale() ([]float32, error) {
+	return attributeVector[float32](e.base(), "scale_")
+}
 
 var standardScalerInfo = &estimatorInfo{name: "StandardScaler", fit: standardScalerFitMethod, methods: []*methodInfo{standardScalerFitMethod, standardScalerTransformMethod, standardScalerFitTransformMethod, standardScalerInverseTransformMethod, standardScalerPartialFitMethod}, attributes: []string{"n_features_in_", "mean_", "var_", "scale_"}}
 
@@ -7500,25 +9880,39 @@ func NewMinMaxScaler(opts ...Option) (*MinMaxScaler, error) {
 }
 
 // MinMaxScalerFeatureRange sets feature_range: Target range `(min, max)`; both finite in float32, with `min < max` after rounding. Default: (0, 1).
-func MinMaxScalerFeatureRange(v ...float64) Option { return With("feature_range", Numbers(v...)) }
+func MinMaxScalerFeatureRange(v ...float64) Option {
+	return With("feature_range", Numbers(v...))
+}
 
 // MinMaxScalerCopy sets copy: If False, transform in place when `X` is already a writable C-contiguous float32 buffer. Default: True.
-func MinMaxScalerCopy(v bool) Option { return With("copy", Bool(v)) }
+func MinMaxScalerCopy(v bool) Option {
+	return With("copy", Bool(v))
+}
 
 // MinMaxScalerClip sets clip: Clip transformed values to `feature_range`. Default: False.
-func MinMaxScalerClip(v bool) Option { return With("clip", Bool(v)) }
+func MinMaxScalerClip(v bool) Option {
+	return With("clip", Bool(v))
+}
 
 // MinMaxScalerNumericMode sets numeric_mode: Numeric mode; None uses the library default. One of 'fast', 'identical'. Default: None.
-func MinMaxScalerNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func MinMaxScalerNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // MinMaxScalerNumericModeNone sets numeric_mode to None.
-func MinMaxScalerNumericModeNone() Option { return With("numeric_mode", None()) }
+func MinMaxScalerNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // MinMaxScalerDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func MinMaxScalerDevice(v string) Option { return With("device", Str(v)) }
+func MinMaxScalerDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // MinMaxScalerDeviceNone sets device to None.
-func MinMaxScalerDeviceNone() Option { return With("device", None()) }
+func MinMaxScalerDeviceNone() Option {
+	return With("device", None())
+}
 
 var minMaxScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -7570,25 +9964,39 @@ func (e *MinMaxScaler) PartialFit(x Array, opts ...CallOption) error {
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *MinMaxScaler) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *MinMaxScaler) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 // NSamplesSeen returns the fitted attribute n_samples_seen_: Number of rows processed.
-func (e *MinMaxScaler) NSamplesSeen() (float64, error) { return attributeScalar[float64](e.base(), "n_samples_seen_") }
+func (e *MinMaxScaler) NSamplesSeen() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_samples_seen_")
+}
 
 // DataMin returns the fitted attribute data_min_: Per-feature minimum seen.
-func (e *MinMaxScaler) DataMin() ([]float32, error) { return attributeVector[float32](e.base(), "data_min_") }
+func (e *MinMaxScaler) DataMin() ([]float32, error) {
+	return attributeVector[float32](e.base(), "data_min_")
+}
 
 // DataMax returns the fitted attribute data_max_: Per-feature maximum seen.
-func (e *MinMaxScaler) DataMax() ([]float32, error) { return attributeVector[float32](e.base(), "data_max_") }
+func (e *MinMaxScaler) DataMax() ([]float32, error) {
+	return attributeVector[float32](e.base(), "data_max_")
+}
 
 // DataRange returns the fitted attribute data_range_: `data_max_ - data_min_`.
-func (e *MinMaxScaler) DataRange() ([]float32, error) { return attributeVector[float32](e.base(), "data_range_") }
+func (e *MinMaxScaler) DataRange() ([]float32, error) {
+	return attributeVector[float32](e.base(), "data_range_")
+}
 
 // Scale returns the fitted attribute scale_: Per-feature scale factor.
-func (e *MinMaxScaler) Scale() ([]float32, error) { return attributeVector[float32](e.base(), "scale_") }
+func (e *MinMaxScaler) Scale() ([]float32, error) {
+	return attributeVector[float32](e.base(), "scale_")
+}
 
 // Min returns the fitted attribute min_: Per-feature offset.
-func (e *MinMaxScaler) Min() ([]float32, error) { return attributeVector[float32](e.base(), "min_") }
+func (e *MinMaxScaler) Min() ([]float32, error) {
+	return attributeVector[float32](e.base(), "min_")
+}
 
 var minMaxScalerInfo = &estimatorInfo{name: "MinMaxScaler", fit: minMaxScalerFitMethod, methods: []*methodInfo{minMaxScalerFitMethod, minMaxScalerTransformMethod, minMaxScalerFitTransformMethod, minMaxScalerInverseTransformMethod, minMaxScalerPartialFitMethod}, attributes: []string{"n_features_in_", "n_samples_seen_", "data_min_", "data_max_", "data_range_", "scale_", "min_"}}
 
@@ -7614,13 +10022,19 @@ func NewVarianceThreshold(opts ...Option) (*VarianceThreshold, error) {
 }
 
 // VarianceThresholdThreshold sets threshold: Columns with variance at or below this are removed. Default: 0.0.
-func VarianceThresholdThreshold(v float64) Option { return With("threshold", Float(v)) }
+func VarianceThresholdThreshold(v float64) Option {
+	return With("threshold", Float(v))
+}
 
 // VarianceThresholdDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func VarianceThresholdDevice(v string) Option { return With("device", Str(v)) }
+func VarianceThresholdDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // VarianceThresholdDeviceNone sets device to None.
-func VarianceThresholdDeviceNone() Option { return With("device", None()) }
+func VarianceThresholdDeviceNone() Option {
+	return With("device", None())
+}
 
 var varianceThresholdFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -7642,10 +10056,14 @@ func (e *VarianceThreshold) Transform(x Array, opts ...CallOption) (*Matrix[floa
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *VarianceThreshold) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *VarianceThreshold) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 // Variances returns the fitted attribute variances_: Variance of each column.
-func (e *VarianceThreshold) Variances() ([]float32, error) { return attributeVector[float32](e.base(), "variances_") }
+func (e *VarianceThreshold) Variances() ([]float32, error) {
+	return attributeVector[float32](e.base(), "variances_")
+}
 
 var varianceThresholdInfo = &estimatorInfo{name: "VarianceThreshold", fit: varianceThresholdFitMethod, methods: []*methodInfo{varianceThresholdFitMethod, varianceThresholdTransformMethod}, attributes: []string{"n_features_in_", "variances_"}}
 
@@ -7671,16 +10089,24 @@ func NewSelectKBest(opts ...Option) (*SelectKBest, error) {
 }
 
 // SelectKBestScoreFunc sets score_func: One of the scoring functions above, called as ``score_func(X, y)`` with its defaults. One of 'f_classif', 'chi2', 'f_regression', 'r_regression', 'mutual_info_classif', 'mutual_info_regression'. Default: 'f_classif'.
-func SelectKBestScoreFunc(v string) Option { return With("score_func", Str(v)) }
+func SelectKBestScoreFunc(v string) Option {
+	return With("score_func", Str(v))
+}
 
 // SelectKBestK sets k (int|str: give a Value, such as Int, Float, Str, Dict or None): Number of columns to keep, ``0 <= k <= n_features`` (``ValueError`` otherwise), or ``'all'``. One of 'all'. Default: 10.
-func SelectKBestK(v Value) Option { return With("k", v) }
+func SelectKBestK(v Value) Option {
+	return With("k", v)
+}
 
 // SelectKBestDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func SelectKBestDevice(v string) Option { return With("device", Str(v)) }
+func SelectKBestDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // SelectKBestDeviceNone sets device to None.
-func SelectKBestDeviceNone() Option { return With("device", None()) }
+func SelectKBestDeviceNone() Option {
+	return With("device", None())
+}
 
 var selectKBestFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -7702,13 +10128,19 @@ func (e *SelectKBest) Transform(x Array, opts ...CallOption) (*Matrix[float32], 
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
-func (e *SelectKBest) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *SelectKBest) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 // Scores returns the fitted attribute scores_: Score of each column.
-func (e *SelectKBest) Scores() ([]float32, error) { return attributeVector[float32](e.base(), "scores_") }
+func (e *SelectKBest) Scores() ([]float32, error) {
+	return attributeVector[float32](e.base(), "scores_")
+}
 
 // Pvalues returns the fitted attribute pvalues_: p-value of each column, when ``score_func`` returns them.
-func (e *SelectKBest) Pvalues() ([]float32, error) { return attributeVector[float32](e.base(), "pvalues_") }
+func (e *SelectKBest) Pvalues() ([]float32, error) {
+	return attributeVector[float32](e.base(), "pvalues_")
+}
 
 var selectKBestInfo = &estimatorInfo{name: "SelectKBest", fit: selectKBestFitMethod, methods: []*methodInfo{selectKBestFitMethod, selectKBestTransformMethod}, attributes: []string{"n_features_in_", "scores_", "pvalues_"}}
 
@@ -7734,91 +10166,149 @@ func NewSGDClassifier(opts ...Option) (*SGDClassifier, error) {
 }
 
 // SGDClassifierLoss sets loss: The loss; 'log_loss' also gives `predict_proba`. One of 'hinge', 'log_loss', 'modified_huber', 'squared_hinge', 'perceptron'. Default: 'hinge'.
-func SGDClassifierLoss(v string) Option { return With("loss", Str(v)) }
+func SGDClassifierLoss(v string) Option {
+	return With("loss", Str(v))
+}
 
 // SGDClassifierPenalty sets penalty: The regularization term. One of 'l2', 'l1', 'elasticnet'. Default: 'l2'.
-func SGDClassifierPenalty(v string) Option { return With("penalty", Str(v)) }
+func SGDClassifierPenalty(v string) Option {
+	return With("penalty", Str(v))
+}
 
 // SGDClassifierPenaltyNone sets penalty to None.
-func SGDClassifierPenaltyNone() Option { return With("penalty", None()) }
+func SGDClassifierPenaltyNone() Option {
+	return With("penalty", None())
+}
 
 // SGDClassifierAlpha sets alpha: The regularization strength. Default: 0.0001.
-func SGDClassifierAlpha(v float64) Option { return With("alpha", Float(v)) }
+func SGDClassifierAlpha(v float64) Option {
+	return With("alpha", Float(v))
+}
 
 // SGDClassifierL1Ratio sets l1_ratio: The l1 share of the elastic-net penalty. Default: 0.15.
-func SGDClassifierL1Ratio(v float64) Option { return With("l1_ratio", Float(v)) }
+func SGDClassifierL1Ratio(v float64) Option {
+	return With("l1_ratio", Float(v))
+}
 
 // SGDClassifierFitIntercept sets fit_intercept: Whether to fit an intercept. Default: True.
-func SGDClassifierFitIntercept(v bool) Option { return With("fit_intercept", Bool(v)) }
+func SGDClassifierFitIntercept(v bool) Option {
+	return With("fit_intercept", Bool(v))
+}
 
 // SGDClassifierMaxIter sets max_iter: Maximum number of epochs. Default: 1000.
-func SGDClassifierMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func SGDClassifierMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // SGDClassifierTol sets tol: The stopping tolerance; None never stops early. Default: 0.001.
-func SGDClassifierTol(v float64) Option { return With("tol", Float(v)) }
+func SGDClassifierTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // SGDClassifierTolNone sets tol to None.
-func SGDClassifierTolNone() Option { return With("tol", None()) }
+func SGDClassifierTolNone() Option {
+	return With("tol", None())
+}
 
 // SGDClassifierShuffle sets shuffle: Whether to shuffle the rows each epoch. Default: True.
-func SGDClassifierShuffle(v bool) Option { return With("shuffle", Bool(v)) }
+func SGDClassifierShuffle(v bool) Option {
+	return With("shuffle", Bool(v))
+}
 
 // SGDClassifierEpsilon sets epsilon: The width of the insensitive zone of the epsilon losses. Default: 0.1.
-func SGDClassifierEpsilon(v float64) Option { return With("epsilon", Float(v)) }
+func SGDClassifierEpsilon(v float64) Option {
+	return With("epsilon", Float(v))
+}
 
 // SGDClassifierRandomState sets random_state: The seed of the row shuffle; None is seed 0. Default: None.
-func SGDClassifierRandomState(v int64) Option { return With("random_state", Int(v)) }
+func SGDClassifierRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // SGDClassifierRandomStateNone sets random_state to None.
-func SGDClassifierRandomStateNone() Option { return With("random_state", None()) }
+func SGDClassifierRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // SGDClassifierLearningRate sets learning_rate: The learning-rate schedule. One of 'constant', 'optimal', 'invscaling', 'adaptive', 'pa1', 'pa2'. Default: 'optimal'.
-func SGDClassifierLearningRate(v string) Option { return With("learning_rate", Str(v)) }
+func SGDClassifierLearningRate(v string) Option {
+	return With("learning_rate", Str(v))
+}
 
 // SGDClassifierEta0 sets eta0: The initial learning rate of the 'constant', 'invscaling' and 'adaptive' schedules. Default: 0.01.
-func SGDClassifierEta0(v float64) Option { return With("eta0", Float(v)) }
+func SGDClassifierEta0(v float64) Option {
+	return With("eta0", Float(v))
+}
 
 // SGDClassifierPowerT sets power_t: The exponent of the 'invscaling' schedule. Default: 0.5.
-func SGDClassifierPowerT(v float64) Option { return With("power_t", Float(v)) }
+func SGDClassifierPowerT(v float64) Option {
+	return With("power_t", Float(v))
+}
 
 // SGDClassifierEarlyStopping sets early_stopping: Only False is supported. Default: False.
-func SGDClassifierEarlyStopping(v bool) Option { return With("early_stopping", Bool(v)) }
+func SGDClassifierEarlyStopping(v bool) Option {
+	return With("early_stopping", Bool(v))
+}
 
 // SGDClassifierNIterNoChange sets n_iter_no_change: Epochs without improvement before stopping. Default: 5.
-func SGDClassifierNIterNoChange(v int64) Option { return With("n_iter_no_change", Int(v)) }
+func SGDClassifierNIterNoChange(v int64) Option {
+	return With("n_iter_no_change", Int(v))
+}
 
 // SGDClassifierClassWeight sets class_weight (dict|str|None: give a Value, such as Int, Float, Str, Dict or None): Weights per class; 'balanced' uses n_samples / (n_classes * count(c)). One of 'balanced'. Default: None.
-func SGDClassifierClassWeight(v Value) Option { return With("class_weight", v) }
+func SGDClassifierClassWeight(v Value) Option {
+	return With("class_weight", v)
+}
 
 // SGDClassifierAverage sets average (bool|int: give a Value, such as Int, Float, Str, Dict or None): Only False is supported. Default: False.
-func SGDClassifierAverage(v Value) Option { return With("average", v) }
+func SGDClassifierAverage(v Value) Option {
+	return With("average", v)
+}
 
 // SGDClassifierWarmStart sets warm_start: Only False is supported. Default: False.
-func SGDClassifierWarmStart(v bool) Option { return With("warm_start", Bool(v)) }
+func SGDClassifierWarmStart(v bool) Option {
+	return With("warm_start", Bool(v))
+}
 
 // SGDClassifierBatchSize sets batch_size (int|str|None: give a Value, such as Int, Float, Str, Dict or None): Rows per step: 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows. One of 'auto'. Default: 'auto'.
-func SGDClassifierBatchSize(v Value) Option { return With("batch_size", v) }
+func SGDClassifierBatchSize(v Value) Option {
+	return With("batch_size", v)
+}
 
 // SGDClassifierVerbose sets verbose: Accepted for scikit-learn compatibility; ignored. Default: 0.
-func SGDClassifierVerbose(v int64) Option { return With("verbose", Int(v)) }
+func SGDClassifierVerbose(v int64) Option {
+	return With("verbose", Int(v))
+}
 
 // SGDClassifierNJobs sets n_jobs: Accepted for scikit-learn compatibility; ignored. Default: None.
-func SGDClassifierNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+func SGDClassifierNJobs(v int64) Option {
+	return With("n_jobs", Int(v))
+}
 
 // SGDClassifierNJobsNone sets n_jobs to None.
-func SGDClassifierNJobsNone() Option { return With("n_jobs", None()) }
+func SGDClassifierNJobsNone() Option {
+	return With("n_jobs", None())
+}
 
 // SGDClassifierNumericMode sets numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
-func SGDClassifierNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func SGDClassifierNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // SGDClassifierNumericModeNone sets numeric_mode to None.
-func SGDClassifierNumericModeNone() Option { return With("numeric_mode", None()) }
+func SGDClassifierNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // SGDClassifierDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func SGDClassifierDevice(v string) Option { return With("device", Str(v)) }
+func SGDClassifierDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // SGDClassifierDeviceNone sets device to None.
-func SGDClassifierDeviceNone() Option { return With("device", None()) }
+func SGDClassifierDeviceNone() Option {
+	return With("device", None())
+}
 
 var sGDClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -7865,25 +10355,39 @@ func (e *SGDClassifier) Score(x, y Array, opts ...CallOption) (float64, error) {
 }
 
 // Coef returns the fitted attribute coef_: Coefficients: one row for two classes, one row per class for more.
-func (e *SGDClassifier) Coef() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "coef_") }
+func (e *SGDClassifier) Coef() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "coef_")
+}
 
 // Intercept returns the fitted attribute intercept_: Intercepts, one per row of `coef_`.
-func (e *SGDClassifier) Intercept() ([]float32, error) { return attributeVector[float32](e.base(), "intercept_") }
+func (e *SGDClassifier) Intercept() ([]float32, error) {
+	return attributeVector[float32](e.base(), "intercept_")
+}
 
 // NIter returns the fitted attribute n_iter_: The number of epochs run.
-func (e *SGDClassifier) NIter() (float64, error) { return attributeScalar[float64](e.base(), "n_iter_") }
+func (e *SGDClassifier) NIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_iter_")
+}
 
 // T returns the fitted attribute t_: The number of weight updates performed.
-func (e *SGDClassifier) T() (float64, error) { return attributeScalar[float64](e.base(), "t_") }
+func (e *SGDClassifier) T() (float64, error) {
+	return attributeScalar[float64](e.base(), "t_")
+}
 
 // FitLoop returns the fitted attribute fit_loop_: The epochs run and the fit loop's milliseconds.
-func (e *SGDClassifier) FitLoop() ([]float64, error) { return attributeVector[float64](e.base(), "fit_loop_") }
+func (e *SGDClassifier) FitLoop() ([]float64, error) {
+	return attributeVector[float64](e.base(), "fit_loop_")
+}
 
 // Classes returns the fitted attribute classes_: The sorted class labels. Its dtype is the labels' the fit took.
-func (e *SGDClassifier) Classes() (Array, error) { return e.base().Attribute("classes_") }
+func (e *SGDClassifier) Classes() (Array, error) {
+	return e.base().Attribute("classes_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *SGDClassifier) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *SGDClassifier) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var sGDClassifierInfo = &estimatorInfo{name: "SGDClassifier", fit: sGDClassifierFitMethod, methods: []*methodInfo{sGDClassifierFitMethod, sGDClassifierDecisionFunctionMethod, sGDClassifierPredictMethod, sGDClassifierPredictProbaMethod, sGDClassifierScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "t_", "fit_loop_", "classes_", "n_features_in_"}}
 
@@ -7909,82 +10413,134 @@ func NewSGDRegressor(opts ...Option) (*SGDRegressor, error) {
 }
 
 // SGDRegressorLoss sets loss: The loss. One of 'squared_error', 'huber', 'epsilon_insensitive', 'squared_epsilon_insensitive'. Default: 'squared_error'.
-func SGDRegressorLoss(v string) Option { return With("loss", Str(v)) }
+func SGDRegressorLoss(v string) Option {
+	return With("loss", Str(v))
+}
 
 // SGDRegressorPenalty sets penalty: The regularization term. One of 'l2', 'l1', 'elasticnet'. Default: 'l2'.
-func SGDRegressorPenalty(v string) Option { return With("penalty", Str(v)) }
+func SGDRegressorPenalty(v string) Option {
+	return With("penalty", Str(v))
+}
 
 // SGDRegressorPenaltyNone sets penalty to None.
-func SGDRegressorPenaltyNone() Option { return With("penalty", None()) }
+func SGDRegressorPenaltyNone() Option {
+	return With("penalty", None())
+}
 
 // SGDRegressorAlpha sets alpha: The regularization strength. Default: 0.0001.
-func SGDRegressorAlpha(v float64) Option { return With("alpha", Float(v)) }
+func SGDRegressorAlpha(v float64) Option {
+	return With("alpha", Float(v))
+}
 
 // SGDRegressorL1Ratio sets l1_ratio: The l1 share of the elastic-net penalty. Default: 0.15.
-func SGDRegressorL1Ratio(v float64) Option { return With("l1_ratio", Float(v)) }
+func SGDRegressorL1Ratio(v float64) Option {
+	return With("l1_ratio", Float(v))
+}
 
 // SGDRegressorFitIntercept sets fit_intercept: Whether to fit an intercept. Default: True.
-func SGDRegressorFitIntercept(v bool) Option { return With("fit_intercept", Bool(v)) }
+func SGDRegressorFitIntercept(v bool) Option {
+	return With("fit_intercept", Bool(v))
+}
 
 // SGDRegressorMaxIter sets max_iter: Maximum number of epochs. Default: 1000.
-func SGDRegressorMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func SGDRegressorMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // SGDRegressorTol sets tol: The stopping tolerance; None never stops early. Default: 0.001.
-func SGDRegressorTol(v float64) Option { return With("tol", Float(v)) }
+func SGDRegressorTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // SGDRegressorTolNone sets tol to None.
-func SGDRegressorTolNone() Option { return With("tol", None()) }
+func SGDRegressorTolNone() Option {
+	return With("tol", None())
+}
 
 // SGDRegressorShuffle sets shuffle: Whether to shuffle the rows each epoch. Default: True.
-func SGDRegressorShuffle(v bool) Option { return With("shuffle", Bool(v)) }
+func SGDRegressorShuffle(v bool) Option {
+	return With("shuffle", Bool(v))
+}
 
 // SGDRegressorEpsilon sets epsilon: The width of the insensitive zone of the epsilon losses and Huber's threshold. Default: 0.1.
-func SGDRegressorEpsilon(v float64) Option { return With("epsilon", Float(v)) }
+func SGDRegressorEpsilon(v float64) Option {
+	return With("epsilon", Float(v))
+}
 
 // SGDRegressorRandomState sets random_state: The seed of the row shuffle; None is seed 0. Default: None.
-func SGDRegressorRandomState(v int64) Option { return With("random_state", Int(v)) }
+func SGDRegressorRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // SGDRegressorRandomStateNone sets random_state to None.
-func SGDRegressorRandomStateNone() Option { return With("random_state", None()) }
+func SGDRegressorRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // SGDRegressorLearningRate sets learning_rate: The learning-rate schedule. One of 'constant', 'optimal', 'invscaling', 'adaptive', 'pa1', 'pa2'. Default: 'invscaling'.
-func SGDRegressorLearningRate(v string) Option { return With("learning_rate", Str(v)) }
+func SGDRegressorLearningRate(v string) Option {
+	return With("learning_rate", Str(v))
+}
 
 // SGDRegressorEta0 sets eta0: The initial learning rate of the 'constant', 'invscaling' and 'adaptive' schedules. Default: 0.01.
-func SGDRegressorEta0(v float64) Option { return With("eta0", Float(v)) }
+func SGDRegressorEta0(v float64) Option {
+	return With("eta0", Float(v))
+}
 
 // SGDRegressorPowerT sets power_t: The exponent of the 'invscaling' schedule. Default: 0.25.
-func SGDRegressorPowerT(v float64) Option { return With("power_t", Float(v)) }
+func SGDRegressorPowerT(v float64) Option {
+	return With("power_t", Float(v))
+}
 
 // SGDRegressorEarlyStopping sets early_stopping: Only False is supported. Default: False.
-func SGDRegressorEarlyStopping(v bool) Option { return With("early_stopping", Bool(v)) }
+func SGDRegressorEarlyStopping(v bool) Option {
+	return With("early_stopping", Bool(v))
+}
 
 // SGDRegressorNIterNoChange sets n_iter_no_change: Epochs without improvement before stopping. Default: 5.
-func SGDRegressorNIterNoChange(v int64) Option { return With("n_iter_no_change", Int(v)) }
+func SGDRegressorNIterNoChange(v int64) Option {
+	return With("n_iter_no_change", Int(v))
+}
 
 // SGDRegressorAverage sets average (bool|int: give a Value, such as Int, Float, Str, Dict or None): Only False is supported. Default: False.
-func SGDRegressorAverage(v Value) Option { return With("average", v) }
+func SGDRegressorAverage(v Value) Option {
+	return With("average", v)
+}
 
 // SGDRegressorWarmStart sets warm_start: Only False is supported. Default: False.
-func SGDRegressorWarmStart(v bool) Option { return With("warm_start", Bool(v)) }
+func SGDRegressorWarmStart(v bool) Option {
+	return With("warm_start", Bool(v))
+}
 
 // SGDRegressorBatchSize sets batch_size (int|str|None: give a Value, such as Int, Float, Str, Dict or None): Rows per step: 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows. One of 'auto'. Default: 'auto'.
-func SGDRegressorBatchSize(v Value) Option { return With("batch_size", v) }
+func SGDRegressorBatchSize(v Value) Option {
+	return With("batch_size", v)
+}
 
 // SGDRegressorVerbose sets verbose: Accepted for scikit-learn compatibility; ignored. Default: 0.
-func SGDRegressorVerbose(v int64) Option { return With("verbose", Int(v)) }
+func SGDRegressorVerbose(v int64) Option {
+	return With("verbose", Int(v))
+}
 
 // SGDRegressorNumericMode sets numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
-func SGDRegressorNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func SGDRegressorNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // SGDRegressorNumericModeNone sets numeric_mode to None.
-func SGDRegressorNumericModeNone() Option { return With("numeric_mode", None()) }
+func SGDRegressorNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // SGDRegressorDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func SGDRegressorDevice(v string) Option { return With("device", Str(v)) }
+func SGDRegressorDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // SGDRegressorDeviceNone sets device to None.
-func SGDRegressorDeviceNone() Option { return With("device", None()) }
+func SGDRegressorDeviceNone() Option {
+	return With("device", None())
+}
 
 var sGDRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -8013,22 +10569,34 @@ func (e *SGDRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
 }
 
 // Coef returns the fitted attribute coef_: The fitted coefficients.
-func (e *SGDRegressor) Coef() ([]float32, error) { return attributeVector[float32](e.base(), "coef_") }
+func (e *SGDRegressor) Coef() ([]float32, error) {
+	return attributeVector[float32](e.base(), "coef_")
+}
 
 // Intercept returns the fitted attribute intercept_: The fitted intercept.
-func (e *SGDRegressor) Intercept() ([]float32, error) { return attributeVector[float32](e.base(), "intercept_") }
+func (e *SGDRegressor) Intercept() ([]float32, error) {
+	return attributeVector[float32](e.base(), "intercept_")
+}
 
 // NIter returns the fitted attribute n_iter_: The number of epochs run.
-func (e *SGDRegressor) NIter() (float64, error) { return attributeScalar[float64](e.base(), "n_iter_") }
+func (e *SGDRegressor) NIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_iter_")
+}
 
 // T returns the fitted attribute t_: The number of weight updates performed.
-func (e *SGDRegressor) T() (float64, error) { return attributeScalar[float64](e.base(), "t_") }
+func (e *SGDRegressor) T() (float64, error) {
+	return attributeScalar[float64](e.base(), "t_")
+}
 
 // FitLoop returns the fitted attribute fit_loop_: The epochs run and the fit loop's milliseconds.
-func (e *SGDRegressor) FitLoop() ([]float64, error) { return attributeVector[float64](e.base(), "fit_loop_") }
+func (e *SGDRegressor) FitLoop() ([]float64, error) {
+	return attributeVector[float64](e.base(), "fit_loop_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *SGDRegressor) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *SGDRegressor) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var sGDRegressorInfo = &estimatorInfo{name: "SGDRegressor", fit: sGDRegressorFitMethod, methods: []*methodInfo{sGDRegressorFitMethod, sGDRegressorPredictMethod, sGDRegressorScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "t_", "fit_loop_", "n_features_in_"}}
 
@@ -8054,79 +10622,129 @@ func NewPerceptron(opts ...Option) (*Perceptron, error) {
 }
 
 // PerceptronPenalty sets penalty: The regularization term (None: none). One of 'l2', 'l1', 'elasticnet'. Default: None.
-func PerceptronPenalty(v string) Option { return With("penalty", Str(v)) }
+func PerceptronPenalty(v string) Option {
+	return With("penalty", Str(v))
+}
 
 // PerceptronPenaltyNone sets penalty to None.
-func PerceptronPenaltyNone() Option { return With("penalty", None()) }
+func PerceptronPenaltyNone() Option {
+	return With("penalty", None())
+}
 
 // PerceptronAlpha sets alpha: The regularization strength of the penalty. Default: 0.0001.
-func PerceptronAlpha(v float64) Option { return With("alpha", Float(v)) }
+func PerceptronAlpha(v float64) Option {
+	return With("alpha", Float(v))
+}
 
 // PerceptronL1Ratio sets l1_ratio: The l1 share of the elastic-net penalty. Default: 0.15.
-func PerceptronL1Ratio(v float64) Option { return With("l1_ratio", Float(v)) }
+func PerceptronL1Ratio(v float64) Option {
+	return With("l1_ratio", Float(v))
+}
 
 // PerceptronFitIntercept sets fit_intercept: Whether to fit an intercept. Default: True.
-func PerceptronFitIntercept(v bool) Option { return With("fit_intercept", Bool(v)) }
+func PerceptronFitIntercept(v bool) Option {
+	return With("fit_intercept", Bool(v))
+}
 
 // PerceptronMaxIter sets max_iter: Maximum number of epochs. Default: 1000.
-func PerceptronMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func PerceptronMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // PerceptronTol sets tol: The stopping tolerance; None never stops early. Default: 0.001.
-func PerceptronTol(v float64) Option { return With("tol", Float(v)) }
+func PerceptronTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // PerceptronTolNone sets tol to None.
-func PerceptronTolNone() Option { return With("tol", None()) }
+func PerceptronTolNone() Option {
+	return With("tol", None())
+}
 
 // PerceptronShuffle sets shuffle: Whether to shuffle the rows each epoch. Default: True.
-func PerceptronShuffle(v bool) Option { return With("shuffle", Bool(v)) }
+func PerceptronShuffle(v bool) Option {
+	return With("shuffle", Bool(v))
+}
 
 // PerceptronVerbose sets verbose: Accepted for scikit-learn compatibility; ignored. Default: 0.
-func PerceptronVerbose(v int64) Option { return With("verbose", Int(v)) }
+func PerceptronVerbose(v int64) Option {
+	return With("verbose", Int(v))
+}
 
 // PerceptronEta0 sets eta0: The constant learning rate. Default: 1.0.
-func PerceptronEta0(v float64) Option { return With("eta0", Float(v)) }
+func PerceptronEta0(v float64) Option {
+	return With("eta0", Float(v))
+}
 
 // PerceptronNJobs sets n_jobs: Accepted for scikit-learn compatibility; ignored. Default: None.
-func PerceptronNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+func PerceptronNJobs(v int64) Option {
+	return With("n_jobs", Int(v))
+}
 
 // PerceptronNJobsNone sets n_jobs to None.
-func PerceptronNJobsNone() Option { return With("n_jobs", None()) }
+func PerceptronNJobsNone() Option {
+	return With("n_jobs", None())
+}
 
 // PerceptronRandomState sets random_state: The seed of the row shuffle; None is seed 0. Default: 0.
-func PerceptronRandomState(v int64) Option { return With("random_state", Int(v)) }
+func PerceptronRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // PerceptronRandomStateNone sets random_state to None.
-func PerceptronRandomStateNone() Option { return With("random_state", None()) }
+func PerceptronRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // PerceptronEarlyStopping sets early_stopping: Only False is supported. Default: False.
-func PerceptronEarlyStopping(v bool) Option { return With("early_stopping", Bool(v)) }
+func PerceptronEarlyStopping(v bool) Option {
+	return With("early_stopping", Bool(v))
+}
 
 // PerceptronValidationFraction sets validation_fraction: Accepted for scikit-learn compatibility; unused (early_stopping is not implemented). Default: 0.1.
-func PerceptronValidationFraction(v float64) Option { return With("validation_fraction", Float(v)) }
+func PerceptronValidationFraction(v float64) Option {
+	return With("validation_fraction", Float(v))
+}
 
 // PerceptronNIterNoChange sets n_iter_no_change: Epochs without improvement before stopping. Default: 5.
-func PerceptronNIterNoChange(v int64) Option { return With("n_iter_no_change", Int(v)) }
+func PerceptronNIterNoChange(v int64) Option {
+	return With("n_iter_no_change", Int(v))
+}
 
 // PerceptronClassWeight sets class_weight (dict|str|None: give a Value, such as Int, Float, Str, Dict or None): Weights per class; 'balanced' uses n_samples / (n_classes * count(c)). One of 'balanced'. Default: None.
-func PerceptronClassWeight(v Value) Option { return With("class_weight", v) }
+func PerceptronClassWeight(v Value) Option {
+	return With("class_weight", v)
+}
 
 // PerceptronWarmStart sets warm_start: Only False is supported. Default: False.
-func PerceptronWarmStart(v bool) Option { return With("warm_start", Bool(v)) }
+func PerceptronWarmStart(v bool) Option {
+	return With("warm_start", Bool(v))
+}
 
 // PerceptronBatchSize sets batch_size (int|str|None: give a Value, such as Int, Float, Str, Dict or None): Rows per step: 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows. One of 'auto'. Default: 'auto'.
-func PerceptronBatchSize(v Value) Option { return With("batch_size", v) }
+func PerceptronBatchSize(v Value) Option {
+	return With("batch_size", v)
+}
 
 // PerceptronNumericMode sets numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
-func PerceptronNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func PerceptronNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // PerceptronNumericModeNone sets numeric_mode to None.
-func PerceptronNumericModeNone() Option { return With("numeric_mode", None()) }
+func PerceptronNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // PerceptronDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func PerceptronDevice(v string) Option { return With("device", Str(v)) }
+func PerceptronDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // PerceptronDeviceNone sets device to None.
-func PerceptronDeviceNone() Option { return With("device", None()) }
+func PerceptronDeviceNone() Option {
+	return With("device", None())
+}
 
 var perceptronFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -8162,25 +10780,39 @@ func (e *Perceptron) Score(x, y Array, opts ...CallOption) (float64, error) {
 }
 
 // Coef returns the fitted attribute coef_: Coefficients: one row for two classes, one row per class for more.
-func (e *Perceptron) Coef() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "coef_") }
+func (e *Perceptron) Coef() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "coef_")
+}
 
 // Intercept returns the fitted attribute intercept_: Intercepts, one per row of `coef_`.
-func (e *Perceptron) Intercept() ([]float32, error) { return attributeVector[float32](e.base(), "intercept_") }
+func (e *Perceptron) Intercept() ([]float32, error) {
+	return attributeVector[float32](e.base(), "intercept_")
+}
 
 // NIter returns the fitted attribute n_iter_: The number of epochs run.
-func (e *Perceptron) NIter() (float64, error) { return attributeScalar[float64](e.base(), "n_iter_") }
+func (e *Perceptron) NIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_iter_")
+}
 
 // T returns the fitted attribute t_: The number of weight updates performed.
-func (e *Perceptron) T() (float64, error) { return attributeScalar[float64](e.base(), "t_") }
+func (e *Perceptron) T() (float64, error) {
+	return attributeScalar[float64](e.base(), "t_")
+}
 
 // FitLoop returns the fitted attribute fit_loop_: The epochs run and the fit loop's milliseconds.
-func (e *Perceptron) FitLoop() ([]float64, error) { return attributeVector[float64](e.base(), "fit_loop_") }
+func (e *Perceptron) FitLoop() ([]float64, error) {
+	return attributeVector[float64](e.base(), "fit_loop_")
+}
 
 // Classes returns the fitted attribute classes_: The sorted class labels. Its dtype is the labels' the fit took.
-func (e *Perceptron) Classes() (Array, error) { return e.base().Attribute("classes_") }
+func (e *Perceptron) Classes() (Array, error) {
+	return e.base().Attribute("classes_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *Perceptron) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *Perceptron) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var perceptronInfo = &estimatorInfo{name: "Perceptron", fit: perceptronFitMethod, methods: []*methodInfo{perceptronFitMethod, perceptronDecisionFunctionMethod, perceptronPredictMethod, perceptronScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "t_", "fit_loop_", "classes_", "n_features_in_"}}
 
@@ -8206,73 +10838,119 @@ func NewPassiveAggressiveClassifier(opts ...Option) (*PassiveAggressiveClassifie
 }
 
 // PassiveAggressiveClassifierC sets C: The maximum step size (regularization). Default: 1.0.
-func PassiveAggressiveClassifierC(v float64) Option { return With("C", Float(v)) }
+func PassiveAggressiveClassifierC(v float64) Option {
+	return With("C", Float(v))
+}
 
 // PassiveAggressiveClassifierFitIntercept sets fit_intercept: Whether to fit an intercept. Default: True.
-func PassiveAggressiveClassifierFitIntercept(v bool) Option { return With("fit_intercept", Bool(v)) }
+func PassiveAggressiveClassifierFitIntercept(v bool) Option {
+	return With("fit_intercept", Bool(v))
+}
 
 // PassiveAggressiveClassifierMaxIter sets max_iter: Maximum number of epochs. Default: 1000.
-func PassiveAggressiveClassifierMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func PassiveAggressiveClassifierMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // PassiveAggressiveClassifierTol sets tol: The stopping tolerance; None never stops early. Default: 0.001.
-func PassiveAggressiveClassifierTol(v float64) Option { return With("tol", Float(v)) }
+func PassiveAggressiveClassifierTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // PassiveAggressiveClassifierTolNone sets tol to None.
-func PassiveAggressiveClassifierTolNone() Option { return With("tol", None()) }
+func PassiveAggressiveClassifierTolNone() Option {
+	return With("tol", None())
+}
 
 // PassiveAggressiveClassifierEarlyStopping sets early_stopping: Only False is supported. Default: False.
-func PassiveAggressiveClassifierEarlyStopping(v bool) Option { return With("early_stopping", Bool(v)) }
+func PassiveAggressiveClassifierEarlyStopping(v bool) Option {
+	return With("early_stopping", Bool(v))
+}
 
 // PassiveAggressiveClassifierValidationFraction sets validation_fraction: Accepted for scikit-learn compatibility; unused (early_stopping is not implemented). Default: 0.1.
-func PassiveAggressiveClassifierValidationFraction(v float64) Option { return With("validation_fraction", Float(v)) }
+func PassiveAggressiveClassifierValidationFraction(v float64) Option {
+	return With("validation_fraction", Float(v))
+}
 
 // PassiveAggressiveClassifierNIterNoChange sets n_iter_no_change: Epochs without improvement before stopping. Default: 5.
-func PassiveAggressiveClassifierNIterNoChange(v int64) Option { return With("n_iter_no_change", Int(v)) }
+func PassiveAggressiveClassifierNIterNoChange(v int64) Option {
+	return With("n_iter_no_change", Int(v))
+}
 
 // PassiveAggressiveClassifierShuffle sets shuffle: Whether to shuffle the rows each epoch. Default: True.
-func PassiveAggressiveClassifierShuffle(v bool) Option { return With("shuffle", Bool(v)) }
+func PassiveAggressiveClassifierShuffle(v bool) Option {
+	return With("shuffle", Bool(v))
+}
 
 // PassiveAggressiveClassifierVerbose sets verbose: Accepted for scikit-learn compatibility; ignored. Default: 0.
-func PassiveAggressiveClassifierVerbose(v int64) Option { return With("verbose", Int(v)) }
+func PassiveAggressiveClassifierVerbose(v int64) Option {
+	return With("verbose", Int(v))
+}
 
 // PassiveAggressiveClassifierLoss sets loss: 'hinge' is PA-I, 'squared_hinge' PA-II. One of 'hinge', 'squared_hinge'. Default: 'hinge'.
-func PassiveAggressiveClassifierLoss(v string) Option { return With("loss", Str(v)) }
+func PassiveAggressiveClassifierLoss(v string) Option {
+	return With("loss", Str(v))
+}
 
 // PassiveAggressiveClassifierNJobs sets n_jobs: Accepted for scikit-learn compatibility; ignored. Default: None.
-func PassiveAggressiveClassifierNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+func PassiveAggressiveClassifierNJobs(v int64) Option {
+	return With("n_jobs", Int(v))
+}
 
 // PassiveAggressiveClassifierNJobsNone sets n_jobs to None.
-func PassiveAggressiveClassifierNJobsNone() Option { return With("n_jobs", None()) }
+func PassiveAggressiveClassifierNJobsNone() Option {
+	return With("n_jobs", None())
+}
 
 // PassiveAggressiveClassifierRandomState sets random_state: The seed of the row shuffle; None is seed 0. Default: None.
-func PassiveAggressiveClassifierRandomState(v int64) Option { return With("random_state", Int(v)) }
+func PassiveAggressiveClassifierRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // PassiveAggressiveClassifierRandomStateNone sets random_state to None.
-func PassiveAggressiveClassifierRandomStateNone() Option { return With("random_state", None()) }
+func PassiveAggressiveClassifierRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // PassiveAggressiveClassifierWarmStart sets warm_start: Only False is supported. Default: False.
-func PassiveAggressiveClassifierWarmStart(v bool) Option { return With("warm_start", Bool(v)) }
+func PassiveAggressiveClassifierWarmStart(v bool) Option {
+	return With("warm_start", Bool(v))
+}
 
 // PassiveAggressiveClassifierClassWeight sets class_weight (dict|str|None: give a Value, such as Int, Float, Str, Dict or None): Weights per class; 'balanced' uses n_samples / (n_classes * count(c)). One of 'balanced'. Default: None.
-func PassiveAggressiveClassifierClassWeight(v Value) Option { return With("class_weight", v) }
+func PassiveAggressiveClassifierClassWeight(v Value) Option {
+	return With("class_weight", v)
+}
 
 // PassiveAggressiveClassifierAverage sets average (bool|int: give a Value, such as Int, Float, Str, Dict or None): Only False is supported. Default: False.
-func PassiveAggressiveClassifierAverage(v Value) Option { return With("average", v) }
+func PassiveAggressiveClassifierAverage(v Value) Option {
+	return With("average", v)
+}
 
 // PassiveAggressiveClassifierBatchSize sets batch_size (int|str|None: give a Value, such as Int, Float, Str, Dict or None): Rows per step: 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows. One of 'auto'. Default: 'auto'.
-func PassiveAggressiveClassifierBatchSize(v Value) Option { return With("batch_size", v) }
+func PassiveAggressiveClassifierBatchSize(v Value) Option {
+	return With("batch_size", v)
+}
 
 // PassiveAggressiveClassifierNumericMode sets numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
-func PassiveAggressiveClassifierNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func PassiveAggressiveClassifierNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // PassiveAggressiveClassifierNumericModeNone sets numeric_mode to None.
-func PassiveAggressiveClassifierNumericModeNone() Option { return With("numeric_mode", None()) }
+func PassiveAggressiveClassifierNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // PassiveAggressiveClassifierDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func PassiveAggressiveClassifierDevice(v string) Option { return With("device", Str(v)) }
+func PassiveAggressiveClassifierDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // PassiveAggressiveClassifierDeviceNone sets device to None.
-func PassiveAggressiveClassifierDeviceNone() Option { return With("device", None()) }
+func PassiveAggressiveClassifierDeviceNone() Option {
+	return With("device", None())
+}
 
 var passiveAggressiveClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -8308,25 +10986,39 @@ func (e *PassiveAggressiveClassifier) Score(x, y Array, opts ...CallOption) (flo
 }
 
 // Coef returns the fitted attribute coef_: Coefficients: one row for two classes, one row per class for more.
-func (e *PassiveAggressiveClassifier) Coef() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "coef_") }
+func (e *PassiveAggressiveClassifier) Coef() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "coef_")
+}
 
 // Intercept returns the fitted attribute intercept_: Intercepts, one per row of `coef_`.
-func (e *PassiveAggressiveClassifier) Intercept() ([]float32, error) { return attributeVector[float32](e.base(), "intercept_") }
+func (e *PassiveAggressiveClassifier) Intercept() ([]float32, error) {
+	return attributeVector[float32](e.base(), "intercept_")
+}
 
 // NIter returns the fitted attribute n_iter_: The number of epochs run.
-func (e *PassiveAggressiveClassifier) NIter() (float64, error) { return attributeScalar[float64](e.base(), "n_iter_") }
+func (e *PassiveAggressiveClassifier) NIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_iter_")
+}
 
 // T returns the fitted attribute t_: The number of weight updates performed.
-func (e *PassiveAggressiveClassifier) T() (float64, error) { return attributeScalar[float64](e.base(), "t_") }
+func (e *PassiveAggressiveClassifier) T() (float64, error) {
+	return attributeScalar[float64](e.base(), "t_")
+}
 
 // FitLoop returns the fitted attribute fit_loop_: The epochs run and the fit loop's milliseconds.
-func (e *PassiveAggressiveClassifier) FitLoop() ([]float64, error) { return attributeVector[float64](e.base(), "fit_loop_") }
+func (e *PassiveAggressiveClassifier) FitLoop() ([]float64, error) {
+	return attributeVector[float64](e.base(), "fit_loop_")
+}
 
 // Classes returns the fitted attribute classes_: The sorted class labels. Its dtype is the labels' the fit took.
-func (e *PassiveAggressiveClassifier) Classes() (Array, error) { return e.base().Attribute("classes_") }
+func (e *PassiveAggressiveClassifier) Classes() (Array, error) {
+	return e.base().Attribute("classes_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *PassiveAggressiveClassifier) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *PassiveAggressiveClassifier) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var passiveAggressiveClassifierInfo = &estimatorInfo{name: "PassiveAggressiveClassifier", fit: passiveAggressiveClassifierFitMethod, methods: []*methodInfo{passiveAggressiveClassifierFitMethod, passiveAggressiveClassifierDecisionFunctionMethod, passiveAggressiveClassifierPredictMethod, passiveAggressiveClassifierScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "t_", "fit_loop_", "classes_", "n_features_in_"}}
 
@@ -8352,67 +11044,109 @@ func NewPassiveAggressiveRegressor(opts ...Option) (*PassiveAggressiveRegressor,
 }
 
 // PassiveAggressiveRegressorC sets C: The maximum step size (regularization). Default: 1.0.
-func PassiveAggressiveRegressorC(v float64) Option { return With("C", Float(v)) }
+func PassiveAggressiveRegressorC(v float64) Option {
+	return With("C", Float(v))
+}
 
 // PassiveAggressiveRegressorFitIntercept sets fit_intercept: Whether to fit an intercept. Default: True.
-func PassiveAggressiveRegressorFitIntercept(v bool) Option { return With("fit_intercept", Bool(v)) }
+func PassiveAggressiveRegressorFitIntercept(v bool) Option {
+	return With("fit_intercept", Bool(v))
+}
 
 // PassiveAggressiveRegressorMaxIter sets max_iter: Maximum number of epochs. Default: 1000.
-func PassiveAggressiveRegressorMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func PassiveAggressiveRegressorMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // PassiveAggressiveRegressorTol sets tol: The stopping tolerance; None never stops early. Default: 0.001.
-func PassiveAggressiveRegressorTol(v float64) Option { return With("tol", Float(v)) }
+func PassiveAggressiveRegressorTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // PassiveAggressiveRegressorTolNone sets tol to None.
-func PassiveAggressiveRegressorTolNone() Option { return With("tol", None()) }
+func PassiveAggressiveRegressorTolNone() Option {
+	return With("tol", None())
+}
 
 // PassiveAggressiveRegressorEarlyStopping sets early_stopping: Only False is supported. Default: False.
-func PassiveAggressiveRegressorEarlyStopping(v bool) Option { return With("early_stopping", Bool(v)) }
+func PassiveAggressiveRegressorEarlyStopping(v bool) Option {
+	return With("early_stopping", Bool(v))
+}
 
 // PassiveAggressiveRegressorValidationFraction sets validation_fraction: Accepted for scikit-learn compatibility; unused (early_stopping is not implemented). Default: 0.1.
-func PassiveAggressiveRegressorValidationFraction(v float64) Option { return With("validation_fraction", Float(v)) }
+func PassiveAggressiveRegressorValidationFraction(v float64) Option {
+	return With("validation_fraction", Float(v))
+}
 
 // PassiveAggressiveRegressorNIterNoChange sets n_iter_no_change: Epochs without improvement before stopping. Default: 5.
-func PassiveAggressiveRegressorNIterNoChange(v int64) Option { return With("n_iter_no_change", Int(v)) }
+func PassiveAggressiveRegressorNIterNoChange(v int64) Option {
+	return With("n_iter_no_change", Int(v))
+}
 
 // PassiveAggressiveRegressorShuffle sets shuffle: Whether to shuffle the rows each epoch. Default: True.
-func PassiveAggressiveRegressorShuffle(v bool) Option { return With("shuffle", Bool(v)) }
+func PassiveAggressiveRegressorShuffle(v bool) Option {
+	return With("shuffle", Bool(v))
+}
 
 // PassiveAggressiveRegressorVerbose sets verbose: Accepted for scikit-learn compatibility; ignored. Default: 0.
-func PassiveAggressiveRegressorVerbose(v int64) Option { return With("verbose", Int(v)) }
+func PassiveAggressiveRegressorVerbose(v int64) Option {
+	return With("verbose", Int(v))
+}
 
 // PassiveAggressiveRegressorLoss sets loss: 'epsilon_insensitive' is PA-I, 'squared_epsilon_insensitive' PA-II. One of 'epsilon_insensitive', 'squared_epsilon_insensitive'. Default: 'epsilon_insensitive'.
-func PassiveAggressiveRegressorLoss(v string) Option { return With("loss", Str(v)) }
+func PassiveAggressiveRegressorLoss(v string) Option {
+	return With("loss", Str(v))
+}
 
 // PassiveAggressiveRegressorEpsilon sets epsilon: The width of the insensitive zone. Default: 0.1.
-func PassiveAggressiveRegressorEpsilon(v float64) Option { return With("epsilon", Float(v)) }
+func PassiveAggressiveRegressorEpsilon(v float64) Option {
+	return With("epsilon", Float(v))
+}
 
 // PassiveAggressiveRegressorRandomState sets random_state: The seed of the row shuffle; None is seed 0. Default: None.
-func PassiveAggressiveRegressorRandomState(v int64) Option { return With("random_state", Int(v)) }
+func PassiveAggressiveRegressorRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // PassiveAggressiveRegressorRandomStateNone sets random_state to None.
-func PassiveAggressiveRegressorRandomStateNone() Option { return With("random_state", None()) }
+func PassiveAggressiveRegressorRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // PassiveAggressiveRegressorWarmStart sets warm_start: Only False is supported. Default: False.
-func PassiveAggressiveRegressorWarmStart(v bool) Option { return With("warm_start", Bool(v)) }
+func PassiveAggressiveRegressorWarmStart(v bool) Option {
+	return With("warm_start", Bool(v))
+}
 
 // PassiveAggressiveRegressorAverage sets average (bool|int: give a Value, such as Int, Float, Str, Dict or None): Only False is supported. Default: False.
-func PassiveAggressiveRegressorAverage(v Value) Option { return With("average", v) }
+func PassiveAggressiveRegressorAverage(v Value) Option {
+	return With("average", v)
+}
 
 // PassiveAggressiveRegressorBatchSize sets batch_size (int|str|None: give a Value, such as Int, Float, Str, Dict or None): Rows per step: 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows. One of 'auto'. Default: 'auto'.
-func PassiveAggressiveRegressorBatchSize(v Value) Option { return With("batch_size", v) }
+func PassiveAggressiveRegressorBatchSize(v Value) Option {
+	return With("batch_size", v)
+}
 
 // PassiveAggressiveRegressorNumericMode sets numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
-func PassiveAggressiveRegressorNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func PassiveAggressiveRegressorNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // PassiveAggressiveRegressorNumericModeNone sets numeric_mode to None.
-func PassiveAggressiveRegressorNumericModeNone() Option { return With("numeric_mode", None()) }
+func PassiveAggressiveRegressorNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // PassiveAggressiveRegressorDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func PassiveAggressiveRegressorDevice(v string) Option { return With("device", Str(v)) }
+func PassiveAggressiveRegressorDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // PassiveAggressiveRegressorDeviceNone sets device to None.
-func PassiveAggressiveRegressorDeviceNone() Option { return With("device", None()) }
+func PassiveAggressiveRegressorDeviceNone() Option {
+	return With("device", None())
+}
 
 var passiveAggressiveRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -8441,22 +11175,34 @@ func (e *PassiveAggressiveRegressor) Score(x, y Array, opts ...CallOption) (floa
 }
 
 // Coef returns the fitted attribute coef_: The fitted coefficients.
-func (e *PassiveAggressiveRegressor) Coef() ([]float32, error) { return attributeVector[float32](e.base(), "coef_") }
+func (e *PassiveAggressiveRegressor) Coef() ([]float32, error) {
+	return attributeVector[float32](e.base(), "coef_")
+}
 
 // Intercept returns the fitted attribute intercept_: The fitted intercept.
-func (e *PassiveAggressiveRegressor) Intercept() ([]float32, error) { return attributeVector[float32](e.base(), "intercept_") }
+func (e *PassiveAggressiveRegressor) Intercept() ([]float32, error) {
+	return attributeVector[float32](e.base(), "intercept_")
+}
 
 // NIter returns the fitted attribute n_iter_: The number of epochs run.
-func (e *PassiveAggressiveRegressor) NIter() (float64, error) { return attributeScalar[float64](e.base(), "n_iter_") }
+func (e *PassiveAggressiveRegressor) NIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_iter_")
+}
 
 // T returns the fitted attribute t_: The number of weight updates performed.
-func (e *PassiveAggressiveRegressor) T() (float64, error) { return attributeScalar[float64](e.base(), "t_") }
+func (e *PassiveAggressiveRegressor) T() (float64, error) {
+	return attributeScalar[float64](e.base(), "t_")
+}
 
 // FitLoop returns the fitted attribute fit_loop_: The epochs run and the fit loop's milliseconds.
-func (e *PassiveAggressiveRegressor) FitLoop() ([]float64, error) { return attributeVector[float64](e.base(), "fit_loop_") }
+func (e *PassiveAggressiveRegressor) FitLoop() ([]float64, error) {
+	return attributeVector[float64](e.base(), "fit_loop_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *PassiveAggressiveRegressor) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *PassiveAggressiveRegressor) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var passiveAggressiveRegressorInfo = &estimatorInfo{name: "PassiveAggressiveRegressor", fit: passiveAggressiveRegressorFitMethod, methods: []*methodInfo{passiveAggressiveRegressorFitMethod, passiveAggressiveRegressorPredictMethod, passiveAggressiveRegressorScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "t_", "fit_loop_", "n_features_in_"}}
 
@@ -8482,55 +11228,89 @@ func NewSGDOneClassSVM(opts ...Option) (*SGDOneClassSVM, error) {
 }
 
 // SGDOneClassSVMNu sets nu: An upper bound on the fraction of training errors and a lower bound on the fraction of support vectors, in (0, 1]. Default: 0.5.
-func SGDOneClassSVMNu(v float64) Option { return With("nu", Float(v)) }
+func SGDOneClassSVMNu(v float64) Option {
+	return With("nu", Float(v))
+}
 
 // SGDOneClassSVMFitIntercept sets fit_intercept: Whether to fit an offset. Default: True.
-func SGDOneClassSVMFitIntercept(v bool) Option { return With("fit_intercept", Bool(v)) }
+func SGDOneClassSVMFitIntercept(v bool) Option {
+	return With("fit_intercept", Bool(v))
+}
 
 // SGDOneClassSVMMaxIter sets max_iter: Maximum number of epochs. Default: 1000.
-func SGDOneClassSVMMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func SGDOneClassSVMMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // SGDOneClassSVMTol sets tol: The stopping tolerance; None never stops early. Default: 0.001.
-func SGDOneClassSVMTol(v float64) Option { return With("tol", Float(v)) }
+func SGDOneClassSVMTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // SGDOneClassSVMTolNone sets tol to None.
-func SGDOneClassSVMTolNone() Option { return With("tol", None()) }
+func SGDOneClassSVMTolNone() Option {
+	return With("tol", None())
+}
 
 // SGDOneClassSVMShuffle sets shuffle: Whether to shuffle the rows each epoch. Default: True.
-func SGDOneClassSVMShuffle(v bool) Option { return With("shuffle", Bool(v)) }
+func SGDOneClassSVMShuffle(v bool) Option {
+	return With("shuffle", Bool(v))
+}
 
 // SGDOneClassSVMVerbose sets verbose: Accepted for scikit-learn compatibility; ignored. Default: 0.
-func SGDOneClassSVMVerbose(v int64) Option { return With("verbose", Int(v)) }
+func SGDOneClassSVMVerbose(v int64) Option {
+	return With("verbose", Int(v))
+}
 
 // SGDOneClassSVMRandomState sets random_state: The seed of the row shuffle; None is seed 0. Default: None.
-func SGDOneClassSVMRandomState(v int64) Option { return With("random_state", Int(v)) }
+func SGDOneClassSVMRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // SGDOneClassSVMRandomStateNone sets random_state to None.
-func SGDOneClassSVMRandomStateNone() Option { return With("random_state", None()) }
+func SGDOneClassSVMRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // SGDOneClassSVMLearningRate sets learning_rate: The learning-rate schedule. One of 'constant', 'optimal', 'invscaling', 'adaptive'. Default: 'optimal'.
-func SGDOneClassSVMLearningRate(v string) Option { return With("learning_rate", Str(v)) }
+func SGDOneClassSVMLearningRate(v string) Option {
+	return With("learning_rate", Str(v))
+}
 
 // SGDOneClassSVMEta0 sets eta0: The initial learning rate of the 'constant', 'invscaling' and 'adaptive' schedules. Default: 0.01.
-func SGDOneClassSVMEta0(v float64) Option { return With("eta0", Float(v)) }
+func SGDOneClassSVMEta0(v float64) Option {
+	return With("eta0", Float(v))
+}
 
 // SGDOneClassSVMPowerT sets power_t: The exponent of the 'invscaling' schedule. Default: 0.5.
-func SGDOneClassSVMPowerT(v float64) Option { return With("power_t", Float(v)) }
+func SGDOneClassSVMPowerT(v float64) Option {
+	return With("power_t", Float(v))
+}
 
 // SGDOneClassSVMWarmStart sets warm_start: Only False is supported. Default: False.
-func SGDOneClassSVMWarmStart(v bool) Option { return With("warm_start", Bool(v)) }
+func SGDOneClassSVMWarmStart(v bool) Option {
+	return With("warm_start", Bool(v))
+}
 
 // SGDOneClassSVMAverage sets average (bool|int: give a Value, such as Int, Float, Str, Dict or None): Only False is supported. Default: False.
-func SGDOneClassSVMAverage(v Value) Option { return With("average", v) }
+func SGDOneClassSVMAverage(v Value) Option {
+	return With("average", v)
+}
 
 // SGDOneClassSVMBatchSize sets batch_size (int|str|None: give a Value, such as Int, Float, Str, Dict or None): Rows per step: None or 'auto' as the build's default, 0 one row at a time, else that many rows. One of 'auto'. Default: None.
-func SGDOneClassSVMBatchSize(v Value) Option { return With("batch_size", v) }
+func SGDOneClassSVMBatchSize(v Value) Option {
+	return With("batch_size", v)
+}
 
 // SGDOneClassSVMNumericMode sets numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
-func SGDOneClassSVMNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func SGDOneClassSVMNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // SGDOneClassSVMNumericModeNone sets numeric_mode to None.
-func SGDOneClassSVMNumericModeNone() Option { return With("numeric_mode", None()) }
+func SGDOneClassSVMNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 var sGDOneClassSVMFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -8574,22 +11354,34 @@ func (e *SGDOneClassSVM) Predict(x Array, opts ...CallOption) (*Matrix[int32], e
 }
 
 // Coef returns the fitted attribute coef_: The fitted coefficients.
-func (e *SGDOneClassSVM) Coef() ([]float32, error) { return attributeVector[float32](e.base(), "coef_") }
+func (e *SGDOneClassSVM) Coef() ([]float32, error) {
+	return attributeVector[float32](e.base(), "coef_")
+}
 
 // Offset returns the fitted attribute offset_: The offset of the decision function.
-func (e *SGDOneClassSVM) Offset() ([]float32, error) { return attributeVector[float32](e.base(), "offset_") }
+func (e *SGDOneClassSVM) Offset() ([]float32, error) {
+	return attributeVector[float32](e.base(), "offset_")
+}
 
 // NIter returns the fitted attribute n_iter_: The number of epochs run.
-func (e *SGDOneClassSVM) NIter() (float64, error) { return attributeScalar[float64](e.base(), "n_iter_") }
+func (e *SGDOneClassSVM) NIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_iter_")
+}
 
 // T returns the fitted attribute t_: The number of weight updates performed.
-func (e *SGDOneClassSVM) T() (float64, error) { return attributeScalar[float64](e.base(), "t_") }
+func (e *SGDOneClassSVM) T() (float64, error) {
+	return attributeScalar[float64](e.base(), "t_")
+}
 
 // FitLoop returns the fitted attribute fit_loop_: The epochs run and the fit loop's milliseconds.
-func (e *SGDOneClassSVM) FitLoop() ([]float64, error) { return attributeVector[float64](e.base(), "fit_loop_") }
+func (e *SGDOneClassSVM) FitLoop() ([]float64, error) {
+	return attributeVector[float64](e.base(), "fit_loop_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *SGDOneClassSVM) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *SGDOneClassSVM) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var sGDOneClassSVMInfo = &estimatorInfo{name: "SGDOneClassSVM", fit: sGDOneClassSVMFitMethod, methods: []*methodInfo{sGDOneClassSVMFitMethod, sGDOneClassSVMDecisionFunctionMethod, sGDOneClassSVMScoreSamplesMethod, sGDOneClassSVMPredictMethod}, attributes: []string{"coef_", "offset_", "n_iter_", "t_", "fit_loop_", "n_features_in_"}}
 
@@ -8615,73 +11407,119 @@ func NewSpectralClustering(opts ...Option) (*SpectralClustering, error) {
 }
 
 // SpectralClusteringNClusters sets n_clusters: Number of clusters. Default: 8.
-func SpectralClusteringNClusters(v int64) Option { return With("n_clusters", Int(v)) }
+func SpectralClusteringNClusters(v int64) Option {
+	return With("n_clusters", Int(v))
+}
 
 // SpectralClusteringNComponents sets n_components: Dimension of the embedding; None follows n_clusters. Default: None.
-func SpectralClusteringNComponents(v int64) Option { return With("n_components", Int(v)) }
+func SpectralClusteringNComponents(v int64) Option {
+	return With("n_components", Int(v))
+}
 
 // SpectralClusteringNComponentsNone sets n_components to None.
-func SpectralClusteringNComponentsNone() Option { return With("n_components", None()) }
+func SpectralClusteringNComponentsNone() Option {
+	return With("n_components", None())
+}
 
 // SpectralClusteringRandomState sets random_state: Seed; None is 0. Default: None.
-func SpectralClusteringRandomState(v int64) Option { return With("random_state", Int(v)) }
+func SpectralClusteringRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // SpectralClusteringRandomStateNone sets random_state to None.
-func SpectralClusteringRandomStateNone() Option { return With("random_state", None()) }
+func SpectralClusteringRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // SpectralClusteringNNeighbors sets n_neighbors: Neighbors of the 'nearest_neighbors' graph. Default: 10.
-func SpectralClusteringNNeighbors(v int64) Option { return With("n_neighbors", Int(v)) }
+func SpectralClusteringNNeighbors(v int64) Option {
+	return With("n_neighbors", Int(v))
+}
 
 // SpectralClusteringNInit sets n_init: Restarts of the k-means label assignment. Default: 10.
-func SpectralClusteringNInit(v int64) Option { return With("n_init", Int(v)) }
+func SpectralClusteringNInit(v int64) Option {
+	return With("n_init", Int(v))
+}
 
 // SpectralClusteringEigenTol sets eigen_tol: Convergence tolerance of the Lanczos eigensolver; must be positive. Default: 1e-05.
-func SpectralClusteringEigenTol(v float64) Option { return With("eigen_tol", Float(v)) }
+func SpectralClusteringEigenTol(v float64) Option {
+	return With("eigen_tol", Float(v))
+}
 
 // SpectralClusteringAffinity sets affinity: How the graph is built: 'nearest_neighbors', 'precomputed', 'rbf' or 'precomputed_nearest_neighbors'. One of 'nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors'. Default: 'nearest_neighbors'.
-func SpectralClusteringAffinity(v string) Option { return With("affinity", Str(v)) }
+func SpectralClusteringAffinity(v string) Option {
+	return With("affinity", Str(v))
+}
 
 // SpectralClusteringAssignLabels sets assign_labels: How labels are assigned in the embedding. One of 'kmeans', 'discretize', 'cluster_qr'. Default: 'kmeans'.
-func SpectralClusteringAssignLabels(v string) Option { return With("assign_labels", Str(v)) }
+func SpectralClusteringAssignLabels(v string) Option {
+	return With("assign_labels", Str(v))
+}
 
 // SpectralClusteringEigenSolver sets eigen_solver: Must be None: the solver is the thick-restart Lanczos. Default: None.
-func SpectralClusteringEigenSolver(v string) Option { return With("eigen_solver", Str(v)) }
+func SpectralClusteringEigenSolver(v string) Option {
+	return With("eigen_solver", Str(v))
+}
 
 // SpectralClusteringEigenSolverNone sets eigen_solver to None.
-func SpectralClusteringEigenSolverNone() Option { return With("eigen_solver", None()) }
+func SpectralClusteringEigenSolverNone() Option {
+	return With("eigen_solver", None())
+}
 
 // SpectralClusteringGamma sets gamma: Kernel coefficient of the 'rbf' affinity (None is 1.0). Default: None.
-func SpectralClusteringGamma(v float64) Option { return With("gamma", Float(v)) }
+func SpectralClusteringGamma(v float64) Option {
+	return With("gamma", Float(v))
+}
 
 // SpectralClusteringGammaNone sets gamma to None.
-func SpectralClusteringGammaNone() Option { return With("gamma", None()) }
+func SpectralClusteringGammaNone() Option {
+	return With("gamma", None())
+}
 
 // SpectralClusteringDegree sets degree: Must be None. Default: None.
-func SpectralClusteringDegree(v float64) Option { return With("degree", Float(v)) }
+func SpectralClusteringDegree(v float64) Option {
+	return With("degree", Float(v))
+}
 
 // SpectralClusteringDegreeNone sets degree to None.
-func SpectralClusteringDegreeNone() Option { return With("degree", None()) }
+func SpectralClusteringDegreeNone() Option {
+	return With("degree", None())
+}
 
 // SpectralClusteringCoef0 sets coef0: Must be None. Default: None.
-func SpectralClusteringCoef0(v float64) Option { return With("coef0", Float(v)) }
+func SpectralClusteringCoef0(v float64) Option {
+	return With("coef0", Float(v))
+}
 
 // SpectralClusteringCoef0None sets coef0 to None.
-func SpectralClusteringCoef0None() Option { return With("coef0", None()) }
+func SpectralClusteringCoef0None() Option {
+	return With("coef0", None())
+}
 
 // SpectralClusteringKernelParams sets kernel_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): Must be None. Default: None.
-func SpectralClusteringKernelParams(v Value) Option { return With("kernel_params", v) }
+func SpectralClusteringKernelParams(v Value) Option {
+	return With("kernel_params", v)
+}
 
 // SpectralClusteringNJobs sets n_jobs: Must be None. Default: None.
-func SpectralClusteringNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+func SpectralClusteringNJobs(v int64) Option {
+	return With("n_jobs", Int(v))
+}
 
 // SpectralClusteringNJobsNone sets n_jobs to None.
-func SpectralClusteringNJobsNone() Option { return With("n_jobs", None()) }
+func SpectralClusteringNJobsNone() Option {
+	return With("n_jobs", None())
+}
 
 // SpectralClusteringVerbose sets verbose: Must be False. Default: False.
-func SpectralClusteringVerbose(v bool) Option { return With("verbose", Bool(v)) }
+func SpectralClusteringVerbose(v bool) Option {
+	return With("verbose", Bool(v))
+}
 
 // SpectralClusteringPredictionData sets prediction_data: Keep what `predict` needs (the Nystrom extension). Default: False.
-func SpectralClusteringPredictionData(v bool) Option { return With("prediction_data", Bool(v)) }
+func SpectralClusteringPredictionData(v bool) Option {
+	return With("prediction_data", Bool(v))
+}
 
 var spectralClusteringFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -8714,13 +11552,19 @@ func (e *SpectralClustering) Predict(x Array, opts ...CallOption) (*Matrix[int32
 }
 
 // Labels returns the fitted attribute labels_: Cluster of each training row.
-func (e *SpectralClustering) Labels() ([]int32, error) { return attributeVector[int32](e.base(), "labels_") }
+func (e *SpectralClustering) Labels() ([]int32, error) {
+	return attributeVector[int32](e.base(), "labels_")
+}
 
 // Embedding returns the fitted attribute embedding_: The spectral embedding of the training rows.
-func (e *SpectralClustering) Embedding() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "embedding_") }
+func (e *SpectralClustering) Embedding() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "embedding_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *SpectralClustering) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *SpectralClustering) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var spectralClusteringInfo = &estimatorInfo{name: "SpectralClustering", fit: spectralClusteringFitMethod, methods: []*methodInfo{spectralClusteringFitMethod, spectralClusteringFitPredictMethod, spectralClusteringPredictMethod}, attributes: []string{"labels_", "embedding_", "n_features_in_"}}
 
@@ -8746,46 +11590,74 @@ func NewSpectralEmbedding(opts ...Option) (*SpectralEmbedding, error) {
 }
 
 // SpectralEmbeddingNComponents sets n_components: Dimension of the embedding. Default: 2.
-func SpectralEmbeddingNComponents(v int64) Option { return With("n_components", Int(v)) }
+func SpectralEmbeddingNComponents(v int64) Option {
+	return With("n_components", Int(v))
+}
 
 // SpectralEmbeddingAffinity sets affinity: How the graph is built. One of 'nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors'. Default: 'nearest_neighbors'.
-func SpectralEmbeddingAffinity(v string) Option { return With("affinity", Str(v)) }
+func SpectralEmbeddingAffinity(v string) Option {
+	return With("affinity", Str(v))
+}
 
 // SpectralEmbeddingRandomState sets random_state: Seed; None is 0. Default: None.
-func SpectralEmbeddingRandomState(v int64) Option { return With("random_state", Int(v)) }
+func SpectralEmbeddingRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // SpectralEmbeddingRandomStateNone sets random_state to None.
-func SpectralEmbeddingRandomStateNone() Option { return With("random_state", None()) }
+func SpectralEmbeddingRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // SpectralEmbeddingNNeighbors sets n_neighbors: Neighbors of the 'nearest_neighbors' graph; None uses max(n_samples // 10, 1). Default: None.
-func SpectralEmbeddingNNeighbors(v int64) Option { return With("n_neighbors", Int(v)) }
+func SpectralEmbeddingNNeighbors(v int64) Option {
+	return With("n_neighbors", Int(v))
+}
 
 // SpectralEmbeddingNNeighborsNone sets n_neighbors to None.
-func SpectralEmbeddingNNeighborsNone() Option { return With("n_neighbors", None()) }
+func SpectralEmbeddingNNeighborsNone() Option {
+	return With("n_neighbors", None())
+}
 
 // SpectralEmbeddingGamma sets gamma: Kernel coefficient of the 'rbf' affinity; None uses 1 / n_features. Default: None.
-func SpectralEmbeddingGamma(v float64) Option { return With("gamma", Float(v)) }
+func SpectralEmbeddingGamma(v float64) Option {
+	return With("gamma", Float(v))
+}
 
 // SpectralEmbeddingGammaNone sets gamma to None.
-func SpectralEmbeddingGammaNone() Option { return With("gamma", None()) }
+func SpectralEmbeddingGammaNone() Option {
+	return With("gamma", None())
+}
 
 // SpectralEmbeddingEigenSolver sets eigen_solver: Must be None: the solver is the thick-restart Lanczos. Default: None.
-func SpectralEmbeddingEigenSolver(v string) Option { return With("eigen_solver", Str(v)) }
+func SpectralEmbeddingEigenSolver(v string) Option {
+	return With("eigen_solver", Str(v))
+}
 
 // SpectralEmbeddingEigenSolverNone sets eigen_solver to None.
-func SpectralEmbeddingEigenSolverNone() Option { return With("eigen_solver", None()) }
+func SpectralEmbeddingEigenSolverNone() Option {
+	return With("eigen_solver", None())
+}
 
 // SpectralEmbeddingEigenTol sets eigen_tol (float|str|None: give a Value, such as Int, Float, Str, Dict or None): Convergence tolerance of the Lanczos eigensolver; 'auto' or None uses 1e-5. One of 'auto'. Default: None.
-func SpectralEmbeddingEigenTol(v Value) Option { return With("eigen_tol", v) }
+func SpectralEmbeddingEigenTol(v Value) Option {
+	return With("eigen_tol", v)
+}
 
 // SpectralEmbeddingNJobs sets n_jobs: Accepted for scikit-learn compatibility; ignored. Default: None.
-func SpectralEmbeddingNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+func SpectralEmbeddingNJobs(v int64) Option {
+	return With("n_jobs", Int(v))
+}
 
 // SpectralEmbeddingNJobsNone sets n_jobs to None.
-func SpectralEmbeddingNJobsNone() Option { return With("n_jobs", None()) }
+func SpectralEmbeddingNJobsNone() Option {
+	return With("n_jobs", None())
+}
 
 // SpectralEmbeddingVerbose sets verbose: Accepted for scikit-learn compatibility; nothing is printed. Default: False.
-func SpectralEmbeddingVerbose(v bool) Option { return With("verbose", Bool(v)) }
+func SpectralEmbeddingVerbose(v bool) Option {
+	return With("verbose", Bool(v))
+}
 
 var spectralEmbeddingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -8796,10 +11668,14 @@ func (e *SpectralEmbedding) Fit(x Array, opts ...CallOption) error {
 }
 
 // Embedding returns the fitted attribute embedding_: The spectral embedding of the training rows.
-func (e *SpectralEmbedding) Embedding() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "embedding_") }
+func (e *SpectralEmbedding) Embedding() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "embedding_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *SpectralEmbedding) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *SpectralEmbedding) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var spectralEmbeddingInfo = &estimatorInfo{name: "SpectralEmbedding", fit: spectralEmbeddingFitMethod, methods: []*methodInfo{spectralEmbeddingFitMethod}, attributes: []string{"embedding_", "n_features_in_"}}
 
@@ -8825,70 +11701,114 @@ func NewDecisionTreeClassifier(opts ...Option) (*DecisionTreeClassifier, error) 
 }
 
 // DecisionTreeClassifierCriterion sets criterion: Split quality measure. One of 'gini', 'entropy', 'log_loss'. Default: 'gini'.
-func DecisionTreeClassifierCriterion(v string) Option { return With("criterion", Str(v)) }
+func DecisionTreeClassifierCriterion(v string) Option {
+	return With("criterion", Str(v))
+}
 
 // DecisionTreeClassifierSplitter sets splitter: 'best' searches the quantile bins of every candidate feature; 'random' grows one extremely randomized tree. One of 'best', 'random'. Default: 'best'.
-func DecisionTreeClassifierSplitter(v string) Option { return With("splitter", Str(v)) }
+func DecisionTreeClassifierSplitter(v string) Option {
+	return With("splitter", Str(v))
+}
 
 // DecisionTreeClassifierMaxDepth sets max_depth: Maximum depth of the tree. Default: None.
-func DecisionTreeClassifierMaxDepth(v int64) Option { return With("max_depth", Int(v)) }
+func DecisionTreeClassifierMaxDepth(v int64) Option {
+	return With("max_depth", Int(v))
+}
 
 // DecisionTreeClassifierMaxDepthNone sets max_depth to None.
-func DecisionTreeClassifierMaxDepthNone() Option { return With("max_depth", None()) }
+func DecisionTreeClassifierMaxDepthNone() Option {
+	return With("max_depth", None())
+}
 
 // DecisionTreeClassifierMinSamplesSplit sets min_samples_split: Minimum number of rows a node needs before it can be split. Default: 2.
-func DecisionTreeClassifierMinSamplesSplit(v int64) Option { return With("min_samples_split", Int(v)) }
+func DecisionTreeClassifierMinSamplesSplit(v int64) Option {
+	return With("min_samples_split", Int(v))
+}
 
 // DecisionTreeClassifierMinSamplesLeaf sets min_samples_leaf: Minimum number of rows in each leaf. Default: 1.
-func DecisionTreeClassifierMinSamplesLeaf(v int64) Option { return With("min_samples_leaf", Int(v)) }
+func DecisionTreeClassifierMinSamplesLeaf(v int64) Option {
+	return With("min_samples_leaf", Int(v))
+}
 
 // DecisionTreeClassifierMinWeightFractionLeaf sets min_weight_fraction_leaf: Minimum fraction of the total sample weight (of all rows when no sample_weight is given) required in each leaf, in [0.0, 0.5]. Default: 0.0.
-func DecisionTreeClassifierMinWeightFractionLeaf(v float64) Option { return With("min_weight_fraction_leaf", Float(v)) }
+func DecisionTreeClassifierMinWeightFractionLeaf(v float64) Option {
+	return With("min_weight_fraction_leaf", Float(v))
+}
 
 // DecisionTreeClassifierMaxFeatures sets max_features (str|int|float|None: give a Value, such as Int, Float, Str, Dict or None): Number of features considered per split: an int count, a fraction in (0, 1], 'sqrt', 'log2', or None for every feature. One of 'sqrt', 'log2'. Default: None.
-func DecisionTreeClassifierMaxFeatures(v Value) Option { return With("max_features", v) }
+func DecisionTreeClassifierMaxFeatures(v Value) Option {
+	return With("max_features", v)
+}
 
 // DecisionTreeClassifierRandomState sets random_state: Seed for the random draws; None means seed 0. Default: None.
-func DecisionTreeClassifierRandomState(v int64) Option { return With("random_state", Int(v)) }
+func DecisionTreeClassifierRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // DecisionTreeClassifierRandomStateNone sets random_state to None.
-func DecisionTreeClassifierRandomStateNone() Option { return With("random_state", None()) }
+func DecisionTreeClassifierRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // DecisionTreeClassifierMaxLeafNodes sets max_leaf_nodes: Grow best-first to at most this many leaves; supported only with splitter='random'. Default: None.
-func DecisionTreeClassifierMaxLeafNodes(v int64) Option { return With("max_leaf_nodes", Int(v)) }
+func DecisionTreeClassifierMaxLeafNodes(v int64) Option {
+	return With("max_leaf_nodes", Int(v))
+}
 
 // DecisionTreeClassifierMaxLeafNodesNone sets max_leaf_nodes to None.
-func DecisionTreeClassifierMaxLeafNodesNone() Option { return With("max_leaf_nodes", None()) }
+func DecisionTreeClassifierMaxLeafNodesNone() Option {
+	return With("max_leaf_nodes", None())
+}
 
 // DecisionTreeClassifierMinImpurityDecrease sets min_impurity_decrease: A node is split only if the split decreases impurity by at least this much. Default: 0.0.
-func DecisionTreeClassifierMinImpurityDecrease(v float64) Option { return With("min_impurity_decrease", Float(v)) }
+func DecisionTreeClassifierMinImpurityDecrease(v float64) Option {
+	return With("min_impurity_decrease", Float(v))
+}
 
 // DecisionTreeClassifierClassWeight sets class_weight (str|dict|None: give a Value, such as Int, Float, Str, Dict or None): Per-class weights, multiplied into sample_weight. One of 'balanced'. Default: None.
-func DecisionTreeClassifierClassWeight(v Value) Option { return With("class_weight", v) }
+func DecisionTreeClassifierClassWeight(v Value) Option {
+	return With("class_weight", v)
+}
 
 // DecisionTreeClassifierCcpAlpha sets ccp_alpha: Only 0.0 is accepted; cost-complexity pruning is not implemented. Default: 0.0.
-func DecisionTreeClassifierCcpAlpha(v float64) Option { return With("ccp_alpha", Float(v)) }
+func DecisionTreeClassifierCcpAlpha(v float64) Option {
+	return With("ccp_alpha", Float(v))
+}
 
 // DecisionTreeClassifierMonotonicCst sets monotonic_cst (None: give a Value, such as Int, Float, Str, Dict or None): Only None is accepted. Default: None.
-func DecisionTreeClassifierMonotonicCst(v Value) Option { return With("monotonic_cst", v) }
+func DecisionTreeClassifierMonotonicCst(v Value) Option {
+	return With("monotonic_cst", v)
+}
 
 // DecisionTreeClassifierNBins sets n_bins: Number of quantile bins per feature used for the split search. Default: 128.
-func DecisionTreeClassifierNBins(v int64) Option { return With("n_bins", Int(v)) }
+func DecisionTreeClassifierNBins(v int64) Option {
+	return With("n_bins", Int(v))
+}
 
 // DecisionTreeClassifierDevice sets device: Where the tree is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
-func DecisionTreeClassifierDevice(v string) Option { return With("device", Str(v)) }
+func DecisionTreeClassifierDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // DecisionTreeClassifierDeviceNone sets device to None.
-func DecisionTreeClassifierDeviceNone() Option { return With("device", None()) }
+func DecisionTreeClassifierDeviceNone() Option {
+	return With("device", None())
+}
 
 // DecisionTreeClassifierInferenceEngine sets inference_engine: Prediction kernel. One of 'auto', 'sequential', 'parallel_groves'. Default: 'auto'.
-func DecisionTreeClassifierInferenceEngine(v string) Option { return With("inference_engine", Str(v)) }
+func DecisionTreeClassifierInferenceEngine(v string) Option {
+	return With("inference_engine", Str(v))
+}
 
 // DecisionTreeClassifierNumericMode sets numeric_mode: Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
-func DecisionTreeClassifierNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func DecisionTreeClassifierNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // DecisionTreeClassifierNumericModeNone sets numeric_mode to None.
-func DecisionTreeClassifierNumericModeNone() Option { return With("numeric_mode", None()) }
+func DecisionTreeClassifierNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 var decisionTreeClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -8924,13 +11844,19 @@ func (e *DecisionTreeClassifier) Score(x, y Array, opts ...CallOption) (float64,
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *DecisionTreeClassifier) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *DecisionTreeClassifier) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 // NClasses returns the fitted attribute n_classes_: Number of classes.
-func (e *DecisionTreeClassifier) NClasses() (int64, error) { return attributeScalar[int64](e.base(), "n_classes_") }
+func (e *DecisionTreeClassifier) NClasses() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_classes_")
+}
 
 // Classes returns the fitted attribute classes_: Class labels seen in `fit`. Its dtype is the labels' the fit took.
-func (e *DecisionTreeClassifier) Classes() (Array, error) { return e.base().Attribute("classes_") }
+func (e *DecisionTreeClassifier) Classes() (Array, error) {
+	return e.base().Attribute("classes_")
+}
 
 var decisionTreeClassifierInfo = &estimatorInfo{name: "DecisionTreeClassifier", fit: decisionTreeClassifierFitMethod, methods: []*methodInfo{decisionTreeClassifierFitMethod, decisionTreeClassifierPredictMethod, decisionTreeClassifierPredictProbaMethod, decisionTreeClassifierScoreMethod}, attributes: []string{"n_features_in_", "n_classes_", "classes_"}}
 
@@ -8956,70 +11882,114 @@ func NewDecisionTreeRegressor(opts ...Option) (*DecisionTreeRegressor, error) {
 }
 
 // DecisionTreeRegressorCriterion sets criterion: Split quality measure; 'mse' is the same as 'squared_error'. One of 'squared_error', 'mse', 'poisson', 'gamma', 'inverse_gaussian'. Default: 'squared_error'.
-func DecisionTreeRegressorCriterion(v string) Option { return With("criterion", Str(v)) }
+func DecisionTreeRegressorCriterion(v string) Option {
+	return With("criterion", Str(v))
+}
 
 // DecisionTreeRegressorSplitter sets splitter: 'best' searches the quantile bins of every candidate feature; 'random' grows one extremely randomized tree. One of 'best', 'random'. Default: 'best'.
-func DecisionTreeRegressorSplitter(v string) Option { return With("splitter", Str(v)) }
+func DecisionTreeRegressorSplitter(v string) Option {
+	return With("splitter", Str(v))
+}
 
 // DecisionTreeRegressorMaxDepth sets max_depth: Maximum depth of the tree. Default: None.
-func DecisionTreeRegressorMaxDepth(v int64) Option { return With("max_depth", Int(v)) }
+func DecisionTreeRegressorMaxDepth(v int64) Option {
+	return With("max_depth", Int(v))
+}
 
 // DecisionTreeRegressorMaxDepthNone sets max_depth to None.
-func DecisionTreeRegressorMaxDepthNone() Option { return With("max_depth", None()) }
+func DecisionTreeRegressorMaxDepthNone() Option {
+	return With("max_depth", None())
+}
 
 // DecisionTreeRegressorMinSamplesSplit sets min_samples_split: Minimum number of rows a node needs before it can be split. Default: 2.
-func DecisionTreeRegressorMinSamplesSplit(v int64) Option { return With("min_samples_split", Int(v)) }
+func DecisionTreeRegressorMinSamplesSplit(v int64) Option {
+	return With("min_samples_split", Int(v))
+}
 
 // DecisionTreeRegressorMinSamplesLeaf sets min_samples_leaf: Minimum number of rows in each leaf. Default: 1.
-func DecisionTreeRegressorMinSamplesLeaf(v int64) Option { return With("min_samples_leaf", Int(v)) }
+func DecisionTreeRegressorMinSamplesLeaf(v int64) Option {
+	return With("min_samples_leaf", Int(v))
+}
 
 // DecisionTreeRegressorMinWeightFractionLeaf sets min_weight_fraction_leaf: Minimum fraction of the total sample weight (of all rows when no sample_weight is given) required in each leaf, in [0.0, 0.5]. Default: 0.0.
-func DecisionTreeRegressorMinWeightFractionLeaf(v float64) Option { return With("min_weight_fraction_leaf", Float(v)) }
+func DecisionTreeRegressorMinWeightFractionLeaf(v float64) Option {
+	return With("min_weight_fraction_leaf", Float(v))
+}
 
 // DecisionTreeRegressorMaxFeatures sets max_features (str|int|float|None: give a Value, such as Int, Float, Str, Dict or None): Number of features considered per split: an int count, a fraction in (0, 1], 'sqrt', 'log2', or None for every feature. One of 'sqrt', 'log2'. Default: None.
-func DecisionTreeRegressorMaxFeatures(v Value) Option { return With("max_features", v) }
+func DecisionTreeRegressorMaxFeatures(v Value) Option {
+	return With("max_features", v)
+}
 
 // DecisionTreeRegressorRandomState sets random_state: Seed for the random draws; None means seed 0. Default: None.
-func DecisionTreeRegressorRandomState(v int64) Option { return With("random_state", Int(v)) }
+func DecisionTreeRegressorRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // DecisionTreeRegressorRandomStateNone sets random_state to None.
-func DecisionTreeRegressorRandomStateNone() Option { return With("random_state", None()) }
+func DecisionTreeRegressorRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // DecisionTreeRegressorMaxLeafNodes sets max_leaf_nodes: Grow best-first to at most this many leaves; supported only with splitter='random'. Default: None.
-func DecisionTreeRegressorMaxLeafNodes(v int64) Option { return With("max_leaf_nodes", Int(v)) }
+func DecisionTreeRegressorMaxLeafNodes(v int64) Option {
+	return With("max_leaf_nodes", Int(v))
+}
 
 // DecisionTreeRegressorMaxLeafNodesNone sets max_leaf_nodes to None.
-func DecisionTreeRegressorMaxLeafNodesNone() Option { return With("max_leaf_nodes", None()) }
+func DecisionTreeRegressorMaxLeafNodesNone() Option {
+	return With("max_leaf_nodes", None())
+}
 
 // DecisionTreeRegressorMinImpurityDecrease sets min_impurity_decrease: A node is split only if the split decreases impurity by at least this much. Default: 0.0.
-func DecisionTreeRegressorMinImpurityDecrease(v float64) Option { return With("min_impurity_decrease", Float(v)) }
+func DecisionTreeRegressorMinImpurityDecrease(v float64) Option {
+	return With("min_impurity_decrease", Float(v))
+}
 
 // DecisionTreeRegressorCcpAlpha sets ccp_alpha: Only 0.0 is accepted; cost-complexity pruning is not implemented. Default: 0.0.
-func DecisionTreeRegressorCcpAlpha(v float64) Option { return With("ccp_alpha", Float(v)) }
+func DecisionTreeRegressorCcpAlpha(v float64) Option {
+	return With("ccp_alpha", Float(v))
+}
 
 // DecisionTreeRegressorMonotonicCst sets monotonic_cst (None: give a Value, such as Int, Float, Str, Dict or None): Only None is accepted. Default: None.
-func DecisionTreeRegressorMonotonicCst(v Value) Option { return With("monotonic_cst", v) }
+func DecisionTreeRegressorMonotonicCst(v Value) Option {
+	return With("monotonic_cst", v)
+}
 
 // DecisionTreeRegressorNBins sets n_bins: Number of quantile bins per feature used for the split search; None uses the numeric mode's default. Default: None.
-func DecisionTreeRegressorNBins(v int64) Option { return With("n_bins", Int(v)) }
+func DecisionTreeRegressorNBins(v int64) Option {
+	return With("n_bins", Int(v))
+}
 
 // DecisionTreeRegressorNBinsNone sets n_bins to None.
-func DecisionTreeRegressorNBinsNone() Option { return With("n_bins", None()) }
+func DecisionTreeRegressorNBinsNone() Option {
+	return With("n_bins", None())
+}
 
 // DecisionTreeRegressorDevice sets device: Where the tree is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
-func DecisionTreeRegressorDevice(v string) Option { return With("device", Str(v)) }
+func DecisionTreeRegressorDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // DecisionTreeRegressorDeviceNone sets device to None.
-func DecisionTreeRegressorDeviceNone() Option { return With("device", None()) }
+func DecisionTreeRegressorDeviceNone() Option {
+	return With("device", None())
+}
 
 // DecisionTreeRegressorInferenceEngine sets inference_engine: Prediction kernel. One of 'auto', 'sequential', 'parallel_groves'. Default: 'auto'.
-func DecisionTreeRegressorInferenceEngine(v string) Option { return With("inference_engine", Str(v)) }
+func DecisionTreeRegressorInferenceEngine(v string) Option {
+	return With("inference_engine", Str(v))
+}
 
 // DecisionTreeRegressorNumericMode sets numeric_mode: Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
-func DecisionTreeRegressorNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func DecisionTreeRegressorNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // DecisionTreeRegressorNumericModeNone sets numeric_mode to None.
-func DecisionTreeRegressorNumericModeNone() Option { return With("numeric_mode", None()) }
+func DecisionTreeRegressorNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 var decisionTreeRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -9048,7 +12018,9 @@ func (e *DecisionTreeRegressor) Score(x, y Array, opts ...CallOption) (float64, 
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *DecisionTreeRegressor) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *DecisionTreeRegressor) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var decisionTreeRegressorInfo = &estimatorInfo{name: "DecisionTreeRegressor", fit: decisionTreeRegressorFitMethod, methods: []*methodInfo{decisionTreeRegressorFitMethod, decisionTreeRegressorPredictMethod, decisionTreeRegressorScoreMethod}, attributes: []string{"n_features_in_"}}
 
@@ -9074,49 +12046,79 @@ func NewTSNE(opts ...Option) (*TSNE, error) {
 }
 
 // TSNENComponents sets n_components: Dimension of the embedded space (1 or 2). Default: 2.
-func TSNENComponents(v int64) Option { return With("n_components", Int(v)) }
+func TSNENComponents(v int64) Option {
+	return With("n_components", Int(v))
+}
 
 // TSNEPerplexity sets perplexity: Effective number of neighbors; must be below n_samples. Default: 30.0.
-func TSNEPerplexity(v float64) Option { return With("perplexity", Float(v)) }
+func TSNEPerplexity(v float64) Option {
+	return With("perplexity", Float(v))
+}
 
 // TSNEEarlyExaggeration sets early_exaggeration: Exaggeration of the attractive forces in the early iterations. Default: 12.0.
-func TSNEEarlyExaggeration(v float64) Option { return With("early_exaggeration", Float(v)) }
+func TSNEEarlyExaggeration(v float64) Option {
+	return With("early_exaggeration", Float(v))
+}
 
 // TSNELearningRate sets learning_rate (float|str: give a Value, such as Int, Float, Str, Dict or None): Step size; 'auto' uses max(n_samples / early_exaggeration / 4, 50). One of 'auto'. Default: 'auto'.
-func TSNELearningRate(v Value) Option { return With("learning_rate", v) }
+func TSNELearningRate(v Value) Option {
+	return With("learning_rate", v)
+}
 
 // TSNEMaxIter sets max_iter: Maximum number of optimization iterations. Default: 1000.
-func TSNEMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func TSNEMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // TSNEInit sets init (str|array: give a Value, such as Int, Float, Str, Dict or None): Start of the embedding: 'pca', 'random' or an array of shape (n_samples, n_components). One of 'random', 'pca'. Default: 'pca'.
-func TSNEInit(v Value) Option { return With("init", v) }
+func TSNEInit(v Value) Option {
+	return With("init", v)
+}
 
 // TSNERandomState sets random_state: Seed of the random start and the optimization. Default: 0.
-func TSNERandomState(v int64) Option { return With("random_state", Int(v)) }
+func TSNERandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // TSNEPostExaggerationLearningRateFactor sets post_exaggeration_learning_rate_factor: Learning-rate factor after the early exaggeration. Default: 1.0.
-func TSNEPostExaggerationLearningRateFactor(v float64) Option { return With("post_exaggeration_learning_rate_factor", Float(v)) }
+func TSNEPostExaggerationLearningRateFactor(v float64) Option {
+	return With("post_exaggeration_learning_rate_factor", Float(v))
+}
 
 // TSNEVerbose sets verbose: Accepted for scikit-learn compatibility; ignored. Default: 0.
-func TSNEVerbose(v int64) Option { return With("verbose", Int(v)) }
+func TSNEVerbose(v int64) Option {
+	return With("verbose", Int(v))
+}
 
 // TSNENJobs sets n_jobs: Accepted for scikit-learn compatibility; the work runs on every core. Default: None.
-func TSNENJobs(v int64) Option { return With("n_jobs", Int(v)) }
+func TSNENJobs(v int64) Option {
+	return With("n_jobs", Int(v))
+}
 
 // TSNENJobsNone sets n_jobs to None.
-func TSNENJobsNone() Option { return With("n_jobs", None()) }
+func TSNENJobsNone() Option {
+	return With("n_jobs", None())
+}
 
 // TSNEDevice sets device: Where the model is fitted: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func TSNEDevice(v string) Option { return With("device", Str(v)) }
+func TSNEDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // TSNEDeviceNone sets device to None.
-func TSNEDeviceNone() Option { return With("device", None()) }
+func TSNEDeviceNone() Option {
+	return With("device", None())
+}
 
 // TSNENumericMode sets numeric_mode: Numeric mode for this estimator; None uses the package default set with `mojolearn.set_numeric_mode`. One of 'fast', 'identical'. Default: None.
-func TSNENumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func TSNENumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // TSNENumericModeNone sets numeric_mode to None.
-func TSNENumericModeNone() Option { return With("numeric_mode", None()) }
+func TSNENumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 var tSNEFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -9127,19 +12129,29 @@ func (e *TSNE) Fit(x Array, opts ...CallOption) error {
 }
 
 // Embedding returns the fitted attribute embedding_: The embedding of the training rows.
-func (e *TSNE) Embedding() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "embedding_") }
+func (e *TSNE) Embedding() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "embedding_")
+}
 
 // KlDivergence returns the fitted attribute kl_divergence_: Kullback-Leibler divergence after optimization.
-func (e *TSNE) KlDivergence() (float64, error) { return attributeScalar[float64](e.base(), "kl_divergence_") }
+func (e *TSNE) KlDivergence() (float64, error) {
+	return attributeScalar[float64](e.base(), "kl_divergence_")
+}
 
 // LearningRate returns the fitted attribute learning_rate_: The learning rate used, after resolving 'auto'.
-func (e *TSNE) LearningRate() (float64, error) { return attributeScalar[float64](e.base(), "learning_rate_") }
+func (e *TSNE) LearningRate() (float64, error) {
+	return attributeScalar[float64](e.base(), "learning_rate_")
+}
 
 // NIter returns the fitted attribute n_iter_: Number of iterations run (always `max_iter`).
-func (e *TSNE) NIter() (float64, error) { return attributeScalar[float64](e.base(), "n_iter_") }
+func (e *TSNE) NIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_iter_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *TSNE) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *TSNE) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var tSNEInfo = &estimatorInfo{name: "TSNE", fit: tSNEFitMethod, methods: []*methodInfo{tSNEFitMethod}, attributes: []string{"embedding_", "kl_divergence_", "learning_rate_", "n_iter_", "n_features_in_"}}
 
@@ -9165,61 +12177,99 @@ func NewMiniBatchKMeans(opts ...Option) (*MiniBatchKMeans, error) {
 }
 
 // MiniBatchKMeansNClusters sets n_clusters: Number of clusters; between 1 and the number of samples. Default: 8.
-func MiniBatchKMeansNClusters(v int64) Option { return With("n_clusters", Int(v)) }
+func MiniBatchKMeansNClusters(v int64) Option {
+	return With("n_clusters", Int(v))
+}
 
 // MiniBatchKMeansInit sets init (str|array: give a Value, such as Int, Float, Str, Dict or None): How the centers start: 'k-means++', 'random' or an array of starting centers. One of 'k-means++', 'random'. Default: 'k-means++'.
-func MiniBatchKMeansInit(v Value) Option { return With("init", v) }
+func MiniBatchKMeansInit(v Value) Option {
+	return With("init", v)
+}
 
 // MiniBatchKMeansMaxIter sets max_iter: Maximum number of passes over the data. Default: 100.
-func MiniBatchKMeansMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func MiniBatchKMeansMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // MiniBatchKMeansBatchSize sets batch_size: Rows per mini-batch. Default: 1024.
-func MiniBatchKMeansBatchSize(v int64) Option { return With("batch_size", Int(v)) }
+func MiniBatchKMeansBatchSize(v int64) Option {
+	return With("batch_size", Int(v))
+}
 
 // MiniBatchKMeansVerbose sets verbose: Accepted for scikit-learn compatibility; nothing is printed. Default: 0.
-func MiniBatchKMeansVerbose(v int64) Option { return With("verbose", Int(v)) }
+func MiniBatchKMeansVerbose(v int64) Option {
+	return With("verbose", Int(v))
+}
 
 // MiniBatchKMeansComputeLabels sets compute_labels: Accepted for scikit-learn compatibility; `labels_` is always computed. Default: True.
-func MiniBatchKMeansComputeLabels(v bool) Option { return With("compute_labels", Bool(v)) }
+func MiniBatchKMeansComputeLabels(v bool) Option {
+	return With("compute_labels", Bool(v))
+}
 
 // MiniBatchKMeansRandomState sets random_state: Non-negative seed for the batch draws and initialization; None is 0. Default: None.
-func MiniBatchKMeansRandomState(v int64) Option { return With("random_state", Int(v)) }
+func MiniBatchKMeansRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // MiniBatchKMeansRandomStateNone sets random_state to None.
-func MiniBatchKMeansRandomStateNone() Option { return With("random_state", None()) }
+func MiniBatchKMeansRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // MiniBatchKMeansTol sets tol: Early-stop tolerance on center movement. Default: 0.0.
-func MiniBatchKMeansTol(v float64) Option { return With("tol", Float(v)) }
+func MiniBatchKMeansTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // MiniBatchKMeansMaxNoImprovement sets max_no_improvement: Stop after this many steps without improvement of the smoothed batch inertia; None disables it. Default: 10.
-func MiniBatchKMeansMaxNoImprovement(v int64) Option { return With("max_no_improvement", Int(v)) }
+func MiniBatchKMeansMaxNoImprovement(v int64) Option {
+	return With("max_no_improvement", Int(v))
+}
 
 // MiniBatchKMeansMaxNoImprovementNone sets max_no_improvement to None.
-func MiniBatchKMeansMaxNoImprovementNone() Option { return With("max_no_improvement", None()) }
+func MiniBatchKMeansMaxNoImprovementNone() Option {
+	return With("max_no_improvement", None())
+}
 
 // MiniBatchKMeansInitSize sets init_size: Number of rows used for initialization; None uses scikit-learn's rule. Default: None.
-func MiniBatchKMeansInitSize(v int64) Option { return With("init_size", Int(v)) }
+func MiniBatchKMeansInitSize(v int64) Option {
+	return With("init_size", Int(v))
+}
 
 // MiniBatchKMeansInitSizeNone sets init_size to None.
-func MiniBatchKMeansInitSizeNone() Option { return With("init_size", None()) }
+func MiniBatchKMeansInitSizeNone() Option {
+	return With("init_size", None())
+}
 
 // MiniBatchKMeansNInit sets n_init (int|str: give a Value, such as Int, Float, Str, Dict or None): Number of initializations; 'auto' means 3 for init='random' and 1 otherwise. One of 'auto'. Default: 'auto'.
-func MiniBatchKMeansNInit(v Value) Option { return With("n_init", v) }
+func MiniBatchKMeansNInit(v Value) Option {
+	return With("n_init", v)
+}
 
 // MiniBatchKMeansReassignmentRatio sets reassignment_ratio: Controls how often low-count centers are reassigned. Default: 0.01.
-func MiniBatchKMeansReassignmentRatio(v float64) Option { return With("reassignment_ratio", Float(v)) }
+func MiniBatchKMeansReassignmentRatio(v float64) Option {
+	return With("reassignment_ratio", Float(v))
+}
 
 // MiniBatchKMeansNumericMode sets numeric_mode: Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
-func MiniBatchKMeansNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func MiniBatchKMeansNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // MiniBatchKMeansNumericModeNone sets numeric_mode to None.
-func MiniBatchKMeansNumericModeNone() Option { return With("numeric_mode", None()) }
+func MiniBatchKMeansNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // MiniBatchKMeansDevice sets device: Where the model is fitted and predicts: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
-func MiniBatchKMeansDevice(v string) Option { return With("device", Str(v)) }
+func MiniBatchKMeansDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // MiniBatchKMeansDeviceNone sets device to None.
-func MiniBatchKMeansDeviceNone() Option { return With("device", None()) }
+func MiniBatchKMeansDeviceNone() Option {
+	return With("device", None())
+}
 
 var miniBatchKMeansFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -9270,25 +12320,39 @@ func (e *MiniBatchKMeans) Score(x Array, opts ...CallOption) (float64, error) {
 }
 
 // ClusterCenters returns the fitted attribute cluster_centers_: Cluster centers.
-func (e *MiniBatchKMeans) ClusterCenters() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "cluster_centers_") }
+func (e *MiniBatchKMeans) ClusterCenters() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "cluster_centers_")
+}
 
 // Counts returns the fitted attribute counts_: Weighted number of rows assigned to each center over the fit.
-func (e *MiniBatchKMeans) Counts() ([]float32, error) { return attributeVector[float32](e.base(), "counts_") }
+func (e *MiniBatchKMeans) Counts() ([]float32, error) {
+	return attributeVector[float32](e.base(), "counts_")
+}
 
 // Labels returns the fitted attribute labels_: Cluster of each training row.
-func (e *MiniBatchKMeans) Labels() ([]int32, error) { return attributeVector[int32](e.base(), "labels_") }
+func (e *MiniBatchKMeans) Labels() ([]int32, error) {
+	return attributeVector[int32](e.base(), "labels_")
+}
 
 // Inertia returns the fitted attribute inertia_: Sum of squared distances of the training rows to their nearest center.
-func (e *MiniBatchKMeans) Inertia() (float64, error) { return attributeScalar[float64](e.base(), "inertia_") }
+func (e *MiniBatchKMeans) Inertia() (float64, error) {
+	return attributeScalar[float64](e.base(), "inertia_")
+}
 
 // NSteps returns the fitted attribute n_steps_: Number of mini-batch steps run.
-func (e *MiniBatchKMeans) NSteps() (int64, error) { return attributeScalar[int64](e.base(), "n_steps_") }
+func (e *MiniBatchKMeans) NSteps() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_steps_")
+}
 
 // NIter returns the fitted attribute n_iter_: Number of passes over the data.
-func (e *MiniBatchKMeans) NIter() (int64, error) { return attributeScalar[int64](e.base(), "n_iter_") }
+func (e *MiniBatchKMeans) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *MiniBatchKMeans) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *MiniBatchKMeans) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var miniBatchKMeansInfo = &estimatorInfo{name: "MiniBatchKMeans", fit: miniBatchKMeansFitMethod, methods: []*methodInfo{miniBatchKMeansFitMethod, miniBatchKMeansFitPredictMethod, miniBatchKMeansPredictMethod, miniBatchKMeansTransformMethod, miniBatchKMeansScoreMethod}, attributes: []string{"cluster_centers_", "counts_", "labels_", "inertia_", "n_steps_", "n_iter_", "n_features_in_"}}
 
@@ -9314,49 +12378,79 @@ func NewBisectingKMeans(opts ...Option) (*BisectingKMeans, error) {
 }
 
 // BisectingKMeansNClusters sets n_clusters: Number of clusters; between 1 and the number of samples. Default: 8.
-func BisectingKMeansNClusters(v int64) Option { return With("n_clusters", Int(v)) }
+func BisectingKMeansNClusters(v int64) Option {
+	return With("n_clusters", Int(v))
+}
 
 // BisectingKMeansInit sets init: How each bisection's two centers start: 'random' or 'k-means++'. One of 'random', 'k-means++'. Default: 'random'.
-func BisectingKMeansInit(v string) Option { return With("init", Str(v)) }
+func BisectingKMeansInit(v string) Option {
+	return With("init", Str(v))
+}
 
 // BisectingKMeansNInit sets n_init: Number of initializations of each bisection; the best one is kept. Default: 1.
-func BisectingKMeansNInit(v int64) Option { return With("n_init", Int(v)) }
+func BisectingKMeansNInit(v int64) Option {
+	return With("n_init", Int(v))
+}
 
 // BisectingKMeansRandomState sets random_state: Non-negative seed; None is 0. Default: None.
-func BisectingKMeansRandomState(v int64) Option { return With("random_state", Int(v)) }
+func BisectingKMeansRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // BisectingKMeansRandomStateNone sets random_state to None.
-func BisectingKMeansRandomStateNone() Option { return With("random_state", None()) }
+func BisectingKMeansRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // BisectingKMeansMaxIter sets max_iter: Maximum iterations of each bisection. Default: 300.
-func BisectingKMeansMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func BisectingKMeansMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // BisectingKMeansVerbose sets verbose: Accepted for scikit-learn compatibility; nothing is printed. Default: 0.
-func BisectingKMeansVerbose(v int64) Option { return With("verbose", Int(v)) }
+func BisectingKMeansVerbose(v int64) Option {
+	return With("verbose", Int(v))
+}
 
 // BisectingKMeansTol sets tol: Convergence tolerance of each bisection. Default: 0.0001.
-func BisectingKMeansTol(v float64) Option { return With("tol", Float(v)) }
+func BisectingKMeansTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // BisectingKMeansCopyX sets copy_x: Accepted for scikit-learn compatibility; X is never modified. Default: True.
-func BisectingKMeansCopyX(v bool) Option { return With("copy_x", Bool(v)) }
+func BisectingKMeansCopyX(v bool) Option {
+	return With("copy_x", Bool(v))
+}
 
 // BisectingKMeansAlgorithm sets algorithm: Accepted for scikit-learn compatibility; both run the same exact Lloyd iterations. One of 'lloyd', 'elkan'. Default: 'lloyd'.
-func BisectingKMeansAlgorithm(v string) Option { return With("algorithm", Str(v)) }
+func BisectingKMeansAlgorithm(v string) Option {
+	return With("algorithm", Str(v))
+}
 
 // BisectingKMeansBisectingStrategy sets bisecting_strategy: Which cluster is split next: the one with the biggest inertia or the largest one. One of 'biggest_inertia', 'largest_cluster'. Default: 'biggest_inertia'.
-func BisectingKMeansBisectingStrategy(v string) Option { return With("bisecting_strategy", Str(v)) }
+func BisectingKMeansBisectingStrategy(v string) Option {
+	return With("bisecting_strategy", Str(v))
+}
 
 // BisectingKMeansNumericMode sets numeric_mode: Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
-func BisectingKMeansNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func BisectingKMeansNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // BisectingKMeansNumericModeNone sets numeric_mode to None.
-func BisectingKMeansNumericModeNone() Option { return With("numeric_mode", None()) }
+func BisectingKMeansNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // BisectingKMeansDevice sets device: Where the model is fitted and predicts: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
-func BisectingKMeansDevice(v string) Option { return With("device", Str(v)) }
+func BisectingKMeansDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // BisectingKMeansDeviceNone sets device to None.
-func BisectingKMeansDeviceNone() Option { return With("device", None()) }
+func BisectingKMeansDeviceNone() Option {
+	return With("device", None())
+}
 
 var bisectingKMeansFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -9407,16 +12501,24 @@ func (e *BisectingKMeans) Score(x Array, opts ...CallOption) (float64, error) {
 }
 
 // ClusterCenters returns the fitted attribute cluster_centers_: Leaf cluster centers.
-func (e *BisectingKMeans) ClusterCenters() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "cluster_centers_") }
+func (e *BisectingKMeans) ClusterCenters() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "cluster_centers_")
+}
 
 // Labels returns the fitted attribute labels_: Cluster of each training row.
-func (e *BisectingKMeans) Labels() ([]int32, error) { return attributeVector[int32](e.base(), "labels_") }
+func (e *BisectingKMeans) Labels() ([]int32, error) {
+	return attributeVector[int32](e.base(), "labels_")
+}
 
 // Inertia returns the fitted attribute inertia_: Sum of squared distances of the training rows to their cluster center.
-func (e *BisectingKMeans) Inertia() (float64, error) { return attributeScalar[float64](e.base(), "inertia_") }
+func (e *BisectingKMeans) Inertia() (float64, error) {
+	return attributeScalar[float64](e.base(), "inertia_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *BisectingKMeans) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *BisectingKMeans) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var bisectingKMeansInfo = &estimatorInfo{name: "BisectingKMeans", fit: bisectingKMeansFitMethod, methods: []*methodInfo{bisectingKMeansFitMethod, bisectingKMeansFitPredictMethod, bisectingKMeansPredictMethod, bisectingKMeansTransformMethod, bisectingKMeansScoreMethod}, attributes: []string{"cluster_centers_", "labels_", "inertia_", "n_features_in_"}}
 
@@ -9442,46 +12544,74 @@ func NewMeanShift(opts ...Option) (*MeanShift, error) {
 }
 
 // MeanShiftBandwidth sets bandwidth: Kernel bandwidth; None estimates it from the data. Default: None.
-func MeanShiftBandwidth(v float64) Option { return With("bandwidth", Float(v)) }
+func MeanShiftBandwidth(v float64) Option {
+	return With("bandwidth", Float(v))
+}
 
 // MeanShiftBandwidthNone sets bandwidth to None.
-func MeanShiftBandwidthNone() Option { return With("bandwidth", None()) }
+func MeanShiftBandwidthNone() Option {
+	return With("bandwidth", None())
+}
 
 // MeanShiftSeeds sets seeds: Starting points of the shifts; None starts from every row (or the bins with `bin_seeding`). Default: None.
-func MeanShiftSeeds(v *Matrix[float64]) Option { return With("seeds", MatrixValue(v)) }
+func MeanShiftSeeds(v *Matrix[float64]) Option {
+	return With("seeds", MatrixValue(v))
+}
 
 // MeanShiftSeedsNone sets seeds to None.
-func MeanShiftSeedsNone() Option { return With("seeds", None()) }
+func MeanShiftSeedsNone() Option {
+	return With("seeds", None())
+}
 
 // MeanShiftBinSeeding sets bin_seeding: Seed from a grid of bins of size `bandwidth` instead of every row. Default: False.
-func MeanShiftBinSeeding(v bool) Option { return With("bin_seeding", Bool(v)) }
+func MeanShiftBinSeeding(v bool) Option {
+	return With("bin_seeding", Bool(v))
+}
 
 // MeanShiftMinBinFreq sets min_bin_freq: With `bin_seeding`, only bins with at least this many rows seed. Default: 1.
-func MeanShiftMinBinFreq(v int64) Option { return With("min_bin_freq", Int(v)) }
+func MeanShiftMinBinFreq(v int64) Option {
+	return With("min_bin_freq", Int(v))
+}
 
 // MeanShiftClusterAll sets cluster_all: Assign every row, orphans included, to its nearest center. Default: True.
-func MeanShiftClusterAll(v bool) Option { return With("cluster_all", Bool(v)) }
+func MeanShiftClusterAll(v bool) Option {
+	return With("cluster_all", Bool(v))
+}
 
 // MeanShiftNJobs sets n_jobs: Accepted for scikit-learn compatibility; ignored. Default: None.
-func MeanShiftNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+func MeanShiftNJobs(v int64) Option {
+	return With("n_jobs", Int(v))
+}
 
 // MeanShiftNJobsNone sets n_jobs to None.
-func MeanShiftNJobsNone() Option { return With("n_jobs", None()) }
+func MeanShiftNJobsNone() Option {
+	return With("n_jobs", None())
+}
 
 // MeanShiftMaxIter sets max_iter: Maximum iterations per seed. Default: 300.
-func MeanShiftMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func MeanShiftMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // MeanShiftNumericMode sets numeric_mode: Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
-func MeanShiftNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func MeanShiftNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // MeanShiftNumericModeNone sets numeric_mode to None.
-func MeanShiftNumericModeNone() Option { return With("numeric_mode", None()) }
+func MeanShiftNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // MeanShiftDevice sets device: Where the model is fitted and predicts: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
-func MeanShiftDevice(v string) Option { return With("device", Str(v)) }
+func MeanShiftDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // MeanShiftDeviceNone sets device to None.
-func MeanShiftDeviceNone() Option { return With("device", None()) }
+func MeanShiftDeviceNone() Option {
+	return With("device", None())
+}
 
 var meanShiftFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -9514,16 +12644,24 @@ func (e *MeanShift) Predict(x Array, opts ...CallOption) (*Matrix[int32], error)
 }
 
 // ClusterCenters returns the fitted attribute cluster_centers_: The centers found.
-func (e *MeanShift) ClusterCenters() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "cluster_centers_") }
+func (e *MeanShift) ClusterCenters() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "cluster_centers_")
+}
 
 // Labels returns the fitted attribute labels_: Cluster of each training row.
-func (e *MeanShift) Labels() ([]int32, error) { return attributeVector[int32](e.base(), "labels_") }
+func (e *MeanShift) Labels() ([]int32, error) {
+	return attributeVector[int32](e.base(), "labels_")
+}
 
 // NIter returns the fitted attribute n_iter_: Largest number of iterations over the seeds.
-func (e *MeanShift) NIter() (int64, error) { return attributeScalar[int64](e.base(), "n_iter_") }
+func (e *MeanShift) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *MeanShift) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *MeanShift) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var meanShiftInfo = &estimatorInfo{name: "MeanShift", fit: meanShiftFitMethod, methods: []*methodInfo{meanShiftFitMethod, meanShiftFitPredictMethod, meanShiftPredictMethod}, attributes: []string{"cluster_centers_", "labels_", "n_iter_", "n_features_in_"}}
 
@@ -9549,70 +12687,114 @@ func NewOPTICS(opts ...Option) (*OPTICS, error) {
 }
 
 // OPTICSMinSamples sets min_samples (int|float: give a Value, such as Int, Float, Str, Dict or None): Rows in a neighborhood for a point to be a core point (a count, or a fraction of the rows). Default: 5.
-func OPTICSMinSamples(v Value) Option { return With("min_samples", v) }
+func OPTICSMinSamples(v Value) Option {
+	return With("min_samples", v)
+}
 
 // OPTICSMaxEps sets max_eps: Largest neighborhood radius considered. Default: inf.
-func OPTICSMaxEps(v float64) Option { return With("max_eps", Float(v)) }
+func OPTICSMaxEps(v float64) Option {
+	return With("max_eps", Float(v))
+}
 
 // OPTICSMetric sets metric: Distance, by name; 'precomputed' takes X as a square distance matrix. Default: 'minkowski'.
-func OPTICSMetric(v string) Option { return With("metric", Str(v)) }
+func OPTICSMetric(v string) Option {
+	return With("metric", Str(v))
+}
 
 // OPTICSP sets p: Minkowski exponent, read by metric='minkowski' (a 'p' in `metric_params` wins). Default: 2.
-func OPTICSP(v float64) Option { return With("p", Float(v)) }
+func OPTICSP(v float64) Option {
+	return With("p", Float(v))
+}
 
 // OPTICSPNone sets p to None.
-func OPTICSPNone() Option { return With("p", None()) }
+func OPTICSPNone() Option {
+	return With("p", None())
+}
 
 // OPTICSMetricParams sets metric_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): Extra metric keywords; only 'p' is read. Default: None.
-func OPTICSMetricParams(v Value) Option { return With("metric_params", v) }
+func OPTICSMetricParams(v Value) Option {
+	return With("metric_params", v)
+}
 
 // OPTICSClusterMethod sets cluster_method: How clusters are extracted from the reachability ordering. One of 'xi', 'dbscan'. Default: 'xi'.
-func OPTICSClusterMethod(v string) Option { return With("cluster_method", Str(v)) }
+func OPTICSClusterMethod(v string) Option {
+	return With("cluster_method", Str(v))
+}
 
 // OPTICSEps sets eps: Radius of the 'dbscan' extraction; None uses `max_eps`. Default: None.
-func OPTICSEps(v float64) Option { return With("eps", Float(v)) }
+func OPTICSEps(v float64) Option {
+	return With("eps", Float(v))
+}
 
 // OPTICSEpsNone sets eps to None.
-func OPTICSEpsNone() Option { return With("eps", None()) }
+func OPTICSEpsNone() Option {
+	return With("eps", None())
+}
 
 // OPTICSXi sets xi: Minimum steepness of the reachability plot at a cluster boundary ('xi' extraction). Default: 0.05.
-func OPTICSXi(v float64) Option { return With("xi", Float(v)) }
+func OPTICSXi(v float64) Option {
+	return With("xi", Float(v))
+}
 
 // OPTICSPredecessorCorrection sets predecessor_correction: Correct clusters with the predecessors of the ordering ('xi' extraction). Default: True.
-func OPTICSPredecessorCorrection(v bool) Option { return With("predecessor_correction", Bool(v)) }
+func OPTICSPredecessorCorrection(v bool) Option {
+	return With("predecessor_correction", Bool(v))
+}
 
 // OPTICSMinClusterSize sets min_cluster_size (int|float|None: give a Value, such as Int, Float, Str, Dict or None): Minimum cluster size of the xi extraction; None uses `min_samples`. Default: None.
-func OPTICSMinClusterSize(v Value) Option { return With("min_cluster_size", v) }
+func OPTICSMinClusterSize(v Value) Option {
+	return With("min_cluster_size", v)
+}
 
 // OPTICSAlgorithm sets algorithm: Accepted for scikit-learn compatibility; the search is exact. Default: 'auto'.
-func OPTICSAlgorithm(v string) Option { return With("algorithm", Str(v)) }
+func OPTICSAlgorithm(v string) Option {
+	return With("algorithm", Str(v))
+}
 
 // OPTICSLeafSize sets leaf_size: Accepted for scikit-learn compatibility; no tree is built. Default: 30.
-func OPTICSLeafSize(v int64) Option { return With("leaf_size", Int(v)) }
+func OPTICSLeafSize(v int64) Option {
+	return With("leaf_size", Int(v))
+}
 
 // OPTICSMemory sets memory: Accepted for scikit-learn compatibility; nothing is cached. Default: None.
-func OPTICSMemory(v string) Option { return With("memory", Str(v)) }
+func OPTICSMemory(v string) Option {
+	return With("memory", Str(v))
+}
 
 // OPTICSMemoryNone sets memory to None.
-func OPTICSMemoryNone() Option { return With("memory", None()) }
+func OPTICSMemoryNone() Option {
+	return With("memory", None())
+}
 
 // OPTICSNJobs sets n_jobs: Accepted for scikit-learn compatibility; ignored. Default: None.
-func OPTICSNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+func OPTICSNJobs(v int64) Option {
+	return With("n_jobs", Int(v))
+}
 
 // OPTICSNJobsNone sets n_jobs to None.
-func OPTICSNJobsNone() Option { return With("n_jobs", None()) }
+func OPTICSNJobsNone() Option {
+	return With("n_jobs", None())
+}
 
 // OPTICSNumericMode sets numeric_mode: Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
-func OPTICSNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func OPTICSNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // OPTICSNumericModeNone sets numeric_mode to None.
-func OPTICSNumericModeNone() Option { return With("numeric_mode", None()) }
+func OPTICSNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // OPTICSDevice sets device: Where the model is fitted: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
-func OPTICSDevice(v string) Option { return With("device", Str(v)) }
+func OPTICSDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // OPTICSDeviceNone sets device to None.
-func OPTICSDeviceNone() Option { return With("device", None()) }
+func OPTICSDeviceNone() Option {
+	return With("device", None())
+}
 
 var oPTICSFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -9634,25 +12816,39 @@ func (e *OPTICS) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], error)
 }
 
 // Labels returns the fitted attribute labels_: Cluster of each training row; -1 for noise.
-func (e *OPTICS) Labels() ([]int32, error) { return attributeVector[int32](e.base(), "labels_") }
+func (e *OPTICS) Labels() ([]int32, error) {
+	return attributeVector[int32](e.base(), "labels_")
+}
 
 // CoreDistances returns the fitted attribute core_distances_: Distance at which each row becomes a core point.
-func (e *OPTICS) CoreDistances() ([]float32, error) { return attributeVector[float32](e.base(), "core_distances_") }
+func (e *OPTICS) CoreDistances() ([]float32, error) {
+	return attributeVector[float32](e.base(), "core_distances_")
+}
 
 // Reachability returns the fitted attribute reachability_: Reachability distance of each row.
-func (e *OPTICS) Reachability() ([]float32, error) { return attributeVector[float32](e.base(), "reachability_") }
+func (e *OPTICS) Reachability() ([]float32, error) {
+	return attributeVector[float32](e.base(), "reachability_")
+}
 
 // Ordering returns the fitted attribute ordering_: The cluster ordering of the rows.
-func (e *OPTICS) Ordering() ([]int32, error) { return attributeVector[int32](e.base(), "ordering_") }
+func (e *OPTICS) Ordering() ([]int32, error) {
+	return attributeVector[int32](e.base(), "ordering_")
+}
 
 // Predecessor returns the fitted attribute predecessor_: The row each row was reached from.
-func (e *OPTICS) Predecessor() ([]int32, error) { return attributeVector[int32](e.base(), "predecessor_") }
+func (e *OPTICS) Predecessor() ([]int32, error) {
+	return attributeVector[int32](e.base(), "predecessor_")
+}
 
 // ClusterHierarchy returns the fitted attribute cluster_hierarchy_: Start and end of each cluster in the ordering ('xi' extraction).
-func (e *OPTICS) ClusterHierarchy() (*Matrix[int32], error) { return attributeAs[int32](e.base(), "cluster_hierarchy_") }
+func (e *OPTICS) ClusterHierarchy() (*Matrix[int32], error) {
+	return attributeAs[int32](e.base(), "cluster_hierarchy_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *OPTICS) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *OPTICS) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var oPTICSInfo = &estimatorInfo{name: "OPTICS", fit: oPTICSFitMethod, methods: []*methodInfo{oPTICSFitMethod, oPTICSFitPredictMethod}, attributes: []string{"labels_", "core_distances_", "reachability_", "ordering_", "predecessor_", "cluster_hierarchy_", "n_features_in_"}}
 
@@ -9678,43 +12874,69 @@ func NewAffinityPropagation(opts ...Option) (*AffinityPropagation, error) {
 }
 
 // AffinityPropagationDamping sets damping: Damping factor in [0.5, 1). Default: 0.5.
-func AffinityPropagationDamping(v float64) Option { return With("damping", Float(v)) }
+func AffinityPropagationDamping(v float64) Option {
+	return With("damping", Float(v))
+}
 
 // AffinityPropagationMaxIter sets max_iter: Maximum number of iterations. Default: 200.
-func AffinityPropagationMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func AffinityPropagationMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // AffinityPropagationConvergenceIter sets convergence_iter: Stop after this many iterations with no change in the exemplars. Default: 15.
-func AffinityPropagationConvergenceIter(v int64) Option { return With("convergence_iter", Int(v)) }
+func AffinityPropagationConvergenceIter(v int64) Option {
+	return With("convergence_iter", Int(v))
+}
 
 // AffinityPropagationCopy sets copy: Accepted for scikit-learn compatibility; X is never modified. Default: True.
-func AffinityPropagationCopy(v bool) Option { return With("copy", Bool(v)) }
+func AffinityPropagationCopy(v bool) Option {
+	return With("copy", Bool(v))
+}
 
 // AffinityPropagationPreference sets preference (float|array|None: give a Value, such as Int, Float, Str, Dict or None): Preference of each row to be an exemplar (a scalar, one per row, or None for the median similarity). Default: None.
-func AffinityPropagationPreference(v Value) Option { return With("preference", v) }
+func AffinityPropagationPreference(v Value) Option {
+	return With("preference", v)
+}
 
 // AffinityPropagationAffinity sets affinity: 'euclidean' (negative squared distances) or 'precomputed' (X is the similarity matrix). One of 'euclidean', 'precomputed'. Default: 'euclidean'.
-func AffinityPropagationAffinity(v string) Option { return With("affinity", Str(v)) }
+func AffinityPropagationAffinity(v string) Option {
+	return With("affinity", Str(v))
+}
 
 // AffinityPropagationVerbose sets verbose: Accepted for scikit-learn compatibility; nothing is printed. Default: False.
-func AffinityPropagationVerbose(v bool) Option { return With("verbose", Bool(v)) }
+func AffinityPropagationVerbose(v bool) Option {
+	return With("verbose", Bool(v))
+}
 
 // AffinityPropagationRandomState sets random_state: Non-negative seed; None is 0. Default: None.
-func AffinityPropagationRandomState(v int64) Option { return With("random_state", Int(v)) }
+func AffinityPropagationRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // AffinityPropagationRandomStateNone sets random_state to None.
-func AffinityPropagationRandomStateNone() Option { return With("random_state", None()) }
+func AffinityPropagationRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // AffinityPropagationNumericMode sets numeric_mode: Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
-func AffinityPropagationNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func AffinityPropagationNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // AffinityPropagationNumericModeNone sets numeric_mode to None.
-func AffinityPropagationNumericModeNone() Option { return With("numeric_mode", None()) }
+func AffinityPropagationNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // AffinityPropagationDevice sets device: Where the model is fitted and predicts: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
-func AffinityPropagationDevice(v string) Option { return With("device", Str(v)) }
+func AffinityPropagationDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // AffinityPropagationDeviceNone sets device to None.
-func AffinityPropagationDeviceNone() Option { return With("device", None()) }
+func AffinityPropagationDeviceNone() Option {
+	return With("device", None())
+}
 
 var affinityPropagationFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -9747,22 +12969,34 @@ func (e *AffinityPropagation) Predict(x Array, opts ...CallOption) (*Matrix[int3
 }
 
 // ClusterCenters returns the fitted attribute cluster_centers_: The exemplars' rows (empty with affinity='precomputed').
-func (e *AffinityPropagation) ClusterCenters() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "cluster_centers_") }
+func (e *AffinityPropagation) ClusterCenters() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "cluster_centers_")
+}
 
 // ClusterCentersIndices returns the fitted attribute cluster_centers_indices_: Row index of each exemplar.
-func (e *AffinityPropagation) ClusterCentersIndices() ([]int32, error) { return attributeVector[int32](e.base(), "cluster_centers_indices_") }
+func (e *AffinityPropagation) ClusterCentersIndices() ([]int32, error) {
+	return attributeVector[int32](e.base(), "cluster_centers_indices_")
+}
 
 // Labels returns the fitted attribute labels_: Cluster of each training row.
-func (e *AffinityPropagation) Labels() ([]int32, error) { return attributeVector[int32](e.base(), "labels_") }
+func (e *AffinityPropagation) Labels() ([]int32, error) {
+	return attributeVector[int32](e.base(), "labels_")
+}
 
 // AffinityMatrix returns the fitted attribute affinity_matrix_: The similarity matrix the messages ran on.
-func (e *AffinityPropagation) AffinityMatrix() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "affinity_matrix_") }
+func (e *AffinityPropagation) AffinityMatrix() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "affinity_matrix_")
+}
 
 // NIter returns the fitted attribute n_iter_: Number of iterations run.
-func (e *AffinityPropagation) NIter() (int64, error) { return attributeScalar[int64](e.base(), "n_iter_") }
+func (e *AffinityPropagation) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *AffinityPropagation) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *AffinityPropagation) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var affinityPropagationInfo = &estimatorInfo{name: "AffinityPropagation", fit: affinityPropagationFitMethod, methods: []*methodInfo{affinityPropagationFitMethod, affinityPropagationFitPredictMethod, affinityPropagationPredictMethod}, attributes: []string{"cluster_centers_", "cluster_centers_indices_", "labels_", "affinity_matrix_", "n_iter_", "n_features_in_"}}
 
@@ -9788,82 +13022,134 @@ func NewBayesianGaussianMixture(opts ...Option) (*BayesianGaussianMixture, error
 }
 
 // BayesianGaussianMixtureNComponents sets n_components: Upper bound on the number of components. Default: 1.
-func BayesianGaussianMixtureNComponents(v int64) Option { return With("n_components", Int(v)) }
+func BayesianGaussianMixtureNComponents(v int64) Option {
+	return With("n_components", Int(v))
+}
 
 // BayesianGaussianMixtureCovarianceType sets covariance_type: Form of each component's covariance. One of 'full', 'tied', 'diag', 'spherical'. Default: 'full'.
-func BayesianGaussianMixtureCovarianceType(v string) Option { return With("covariance_type", Str(v)) }
+func BayesianGaussianMixtureCovarianceType(v string) Option {
+	return With("covariance_type", Str(v))
+}
 
 // BayesianGaussianMixtureTol sets tol: Convergence threshold on the lower bound. Default: 0.001.
-func BayesianGaussianMixtureTol(v float64) Option { return With("tol", Float(v)) }
+func BayesianGaussianMixtureTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // BayesianGaussianMixtureRegCovar sets reg_covar: Non-negative regularization added to the covariance diagonals. Default: 1e-06.
-func BayesianGaussianMixtureRegCovar(v float64) Option { return With("reg_covar", Float(v)) }
+func BayesianGaussianMixtureRegCovar(v float64) Option {
+	return With("reg_covar", Float(v))
+}
 
 // BayesianGaussianMixtureMaxIter sets max_iter: Maximum number of variational EM iterations. Default: 100.
-func BayesianGaussianMixtureMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func BayesianGaussianMixtureMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // BayesianGaussianMixtureNInit sets n_init: Number of initializations; the best one is kept. Default: 1.
-func BayesianGaussianMixtureNInit(v int64) Option { return With("n_init", Int(v)) }
+func BayesianGaussianMixtureNInit(v int64) Option {
+	return With("n_init", Int(v))
+}
 
 // BayesianGaussianMixtureInitParams sets init_params: How the responsibilities start. One of 'kmeans', 'random', 'k-means++', 'random_from_data'. Default: 'kmeans'.
-func BayesianGaussianMixtureInitParams(v string) Option { return With("init_params", Str(v)) }
+func BayesianGaussianMixtureInitParams(v string) Option {
+	return With("init_params", Str(v))
+}
 
 // BayesianGaussianMixtureWeightConcentrationPriorType sets weight_concentration_prior_type: The weight prior: a Dirichlet process (stick breaking) or a Dirichlet distribution. One of 'dirichlet_process', 'dirichlet_distribution'. Default: 'dirichlet_process'.
-func BayesianGaussianMixtureWeightConcentrationPriorType(v string) Option { return With("weight_concentration_prior_type", Str(v)) }
+func BayesianGaussianMixtureWeightConcentrationPriorType(v string) Option {
+	return With("weight_concentration_prior_type", Str(v))
+}
 
 // BayesianGaussianMixtureWeightConcentrationPrior sets weight_concentration_prior: Dirichlet concentration of each component's weight; None uses 1 / n_components. Default: None.
-func BayesianGaussianMixtureWeightConcentrationPrior(v float64) Option { return With("weight_concentration_prior", Float(v)) }
+func BayesianGaussianMixtureWeightConcentrationPrior(v float64) Option {
+	return With("weight_concentration_prior", Float(v))
+}
 
 // BayesianGaussianMixtureWeightConcentrationPriorNone sets weight_concentration_prior to None.
-func BayesianGaussianMixtureWeightConcentrationPriorNone() Option { return With("weight_concentration_prior", None()) }
+func BayesianGaussianMixtureWeightConcentrationPriorNone() Option {
+	return With("weight_concentration_prior", None())
+}
 
 // BayesianGaussianMixtureMeanPrecisionPrior sets mean_precision_prior: Precision prior on the means; None is 1. Default: None.
-func BayesianGaussianMixtureMeanPrecisionPrior(v float64) Option { return With("mean_precision_prior", Float(v)) }
+func BayesianGaussianMixtureMeanPrecisionPrior(v float64) Option {
+	return With("mean_precision_prior", Float(v))
+}
 
 // BayesianGaussianMixtureMeanPrecisionPriorNone sets mean_precision_prior to None.
-func BayesianGaussianMixtureMeanPrecisionPriorNone() Option { return With("mean_precision_prior", None()) }
+func BayesianGaussianMixtureMeanPrecisionPriorNone() Option {
+	return With("mean_precision_prior", None())
+}
 
 // BayesianGaussianMixtureMeanPrior sets mean_prior: Prior on the means; None uses the mean of X. Default: None.
-func BayesianGaussianMixtureMeanPrior(v *Matrix[float64]) Option { return With("mean_prior", MatrixValue(v)) }
+func BayesianGaussianMixtureMeanPrior(v *Matrix[float64]) Option {
+	return With("mean_prior", MatrixValue(v))
+}
 
 // BayesianGaussianMixtureMeanPriorNone sets mean_prior to None.
-func BayesianGaussianMixtureMeanPriorNone() Option { return With("mean_prior", None()) }
+func BayesianGaussianMixtureMeanPriorNone() Option {
+	return With("mean_prior", None())
+}
 
 // BayesianGaussianMixtureDegreesOfFreedomPrior sets degrees_of_freedom_prior: Prior on the Wishart degrees of freedom; None is the number of features. Default: None.
-func BayesianGaussianMixtureDegreesOfFreedomPrior(v float64) Option { return With("degrees_of_freedom_prior", Float(v)) }
+func BayesianGaussianMixtureDegreesOfFreedomPrior(v float64) Option {
+	return With("degrees_of_freedom_prior", Float(v))
+}
 
 // BayesianGaussianMixtureDegreesOfFreedomPriorNone sets degrees_of_freedom_prior to None.
-func BayesianGaussianMixtureDegreesOfFreedomPriorNone() Option { return With("degrees_of_freedom_prior", None()) }
+func BayesianGaussianMixtureDegreesOfFreedomPriorNone() Option {
+	return With("degrees_of_freedom_prior", None())
+}
 
 // BayesianGaussianMixtureCovariancePrior sets covariance_prior (float|array|None: give a Value, such as Int, Float, Str, Dict or None): Prior on the covariances, in the shape of `covariance_type`; None uses the covariance of X. Default: None.
-func BayesianGaussianMixtureCovariancePrior(v Value) Option { return With("covariance_prior", v) }
+func BayesianGaussianMixtureCovariancePrior(v Value) Option {
+	return With("covariance_prior", v)
+}
 
 // BayesianGaussianMixtureRandomState sets random_state: Non-negative seed; None is 0. Default: None.
-func BayesianGaussianMixtureRandomState(v int64) Option { return With("random_state", Int(v)) }
+func BayesianGaussianMixtureRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // BayesianGaussianMixtureRandomStateNone sets random_state to None.
-func BayesianGaussianMixtureRandomStateNone() Option { return With("random_state", None()) }
+func BayesianGaussianMixtureRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // BayesianGaussianMixtureWarmStart sets warm_start: Start a refit from the last fit's solution. Default: False.
-func BayesianGaussianMixtureWarmStart(v bool) Option { return With("warm_start", Bool(v)) }
+func BayesianGaussianMixtureWarmStart(v bool) Option {
+	return With("warm_start", Bool(v))
+}
 
 // BayesianGaussianMixtureVerbose sets verbose: Accepted for scikit-learn compatibility; nothing is printed. Default: 0.
-func BayesianGaussianMixtureVerbose(v int64) Option { return With("verbose", Int(v)) }
+func BayesianGaussianMixtureVerbose(v int64) Option {
+	return With("verbose", Int(v))
+}
 
 // BayesianGaussianMixtureVerboseInterval sets verbose_interval: Accepted for scikit-learn compatibility; nothing is printed. Default: 10.
-func BayesianGaussianMixtureVerboseInterval(v int64) Option { return With("verbose_interval", Int(v)) }
+func BayesianGaussianMixtureVerboseInterval(v int64) Option {
+	return With("verbose_interval", Int(v))
+}
 
 // BayesianGaussianMixtureNumericMode sets numeric_mode: Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
-func BayesianGaussianMixtureNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func BayesianGaussianMixtureNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // BayesianGaussianMixtureNumericModeNone sets numeric_mode to None.
-func BayesianGaussianMixtureNumericModeNone() Option { return With("numeric_mode", None()) }
+func BayesianGaussianMixtureNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // BayesianGaussianMixtureDevice sets device: Where the model is fitted and predicts: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
-func BayesianGaussianMixtureDevice(v string) Option { return With("device", Str(v)) }
+func BayesianGaussianMixtureDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // BayesianGaussianMixtureDeviceNone sets device to None.
-func BayesianGaussianMixtureDeviceNone() Option { return With("device", None()) }
+func BayesianGaussianMixtureDeviceNone() Option {
+	return With("device", None())
+}
 
 var bayesianGaussianMixtureFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -9925,22 +13211,34 @@ func (e *BayesianGaussianMixture) Score(x Array, opts ...CallOption) (float64, e
 }
 
 // Weights returns the fitted attribute weights_: Weight of each component.
-func (e *BayesianGaussianMixture) Weights() ([]float32, error) { return attributeVector[float32](e.base(), "weights_") }
+func (e *BayesianGaussianMixture) Weights() ([]float32, error) {
+	return attributeVector[float32](e.base(), "weights_")
+}
 
 // Means returns the fitted attribute means_: Mean of each component.
-func (e *BayesianGaussianMixture) Means() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "means_") }
+func (e *BayesianGaussianMixture) Means() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "means_")
+}
 
 // LowerBound returns the fitted attribute lower_bound_: Lower bound of the best fit's evidence.
-func (e *BayesianGaussianMixture) LowerBound() (float64, error) { return attributeScalar[float64](e.base(), "lower_bound_") }
+func (e *BayesianGaussianMixture) LowerBound() (float64, error) {
+	return attributeScalar[float64](e.base(), "lower_bound_")
+}
 
 // NIter returns the fitted attribute n_iter_: Iterations of the best fit.
-func (e *BayesianGaussianMixture) NIter() (int64, error) { return attributeScalar[int64](e.base(), "n_iter_") }
+func (e *BayesianGaussianMixture) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
+}
 
 // Labels returns the fitted attribute labels_: Component of each training row.
-func (e *BayesianGaussianMixture) Labels() ([]int32, error) { return attributeVector[int32](e.base(), "labels_") }
+func (e *BayesianGaussianMixture) Labels() ([]int32, error) {
+	return attributeVector[int32](e.base(), "labels_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
-func (e *BayesianGaussianMixture) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *BayesianGaussianMixture) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var bayesianGaussianMixtureInfo = &estimatorInfo{name: "BayesianGaussianMixture", fit: bayesianGaussianMixtureFitMethod, methods: []*methodInfo{bayesianGaussianMixtureFitMethod, bayesianGaussianMixtureFitPredictMethod, bayesianGaussianMixturePredictMethod, bayesianGaussianMixturePredictProbaMethod, bayesianGaussianMixtureScoreSamplesMethod, bayesianGaussianMixtureScoreMethod}, attributes: []string{"weights_", "means_", "lower_bound_", "n_iter_", "converged_", "labels_", "n_features_in_"}}
 
@@ -9966,34 +13264,54 @@ func NewIncrementalPCA(opts ...Option) (*IncrementalPCA, error) {
 }
 
 // IncrementalPCANComponents sets n_components: Number of components to keep; None keeps `n_features`. Default: None.
-func IncrementalPCANComponents(v int64) Option { return With("n_components", Int(v)) }
+func IncrementalPCANComponents(v int64) Option {
+	return With("n_components", Int(v))
+}
 
 // IncrementalPCANComponentsNone sets n_components to None.
-func IncrementalPCANComponentsNone() Option { return With("n_components", None()) }
+func IncrementalPCANComponentsNone() Option {
+	return With("n_components", None())
+}
 
 // IncrementalPCAWhiten sets whiten: Divide the projected data by the square root of each component's explained variance. Default: False.
-func IncrementalPCAWhiten(v bool) Option { return With("whiten", Bool(v)) }
+func IncrementalPCAWhiten(v bool) Option {
+	return With("whiten", Bool(v))
+}
 
 // IncrementalPCACopy sets copy: Accepted for scikit-learn compatibility; the input is never modified. Default: True.
-func IncrementalPCACopy(v bool) Option { return With("copy", Bool(v)) }
+func IncrementalPCACopy(v bool) Option {
+	return With("copy", Bool(v))
+}
 
 // IncrementalPCABatchSize sets batch_size: Rows per batch in `fit`; None uses `5 * n_features`. Default: None.
-func IncrementalPCABatchSize(v int64) Option { return With("batch_size", Int(v)) }
+func IncrementalPCABatchSize(v int64) Option {
+	return With("batch_size", Int(v))
+}
 
 // IncrementalPCABatchSizeNone sets batch_size to None.
-func IncrementalPCABatchSizeNone() Option { return With("batch_size", None()) }
+func IncrementalPCABatchSizeNone() Option {
+	return With("batch_size", None())
+}
 
 // IncrementalPCANumericMode sets numeric_mode: Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
-func IncrementalPCANumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func IncrementalPCANumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // IncrementalPCANumericModeNone sets numeric_mode to None.
-func IncrementalPCANumericModeNone() Option { return With("numeric_mode", None()) }
+func IncrementalPCANumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // IncrementalPCADevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func IncrementalPCADevice(v string) Option { return With("device", Str(v)) }
+func IncrementalPCADevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // IncrementalPCADeviceNone sets device to None.
-func IncrementalPCADeviceNone() Option { return With("device", None()) }
+func IncrementalPCADeviceNone() Option {
+	return With("device", None())
+}
 
 var incrementalPCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -10034,37 +13352,59 @@ func (e *IncrementalPCA) InverseTransform(x Array, opts ...CallOption) (*Matrix[
 }
 
 // Components returns the fitted attribute components_: Principal axes, sorted by decreasing explained variance.
-func (e *IncrementalPCA) Components() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "components_") }
+func (e *IncrementalPCA) Components() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "components_")
+}
 
 // SingularValues returns the fitted attribute singular_values_: Singular values of each component.
-func (e *IncrementalPCA) SingularValues() ([]float32, error) { return attributeVector[float32](e.base(), "singular_values_") }
+func (e *IncrementalPCA) SingularValues() ([]float32, error) {
+	return attributeVector[float32](e.base(), "singular_values_")
+}
 
 // Mean returns the fitted attribute mean_: Per-feature mean.
-func (e *IncrementalPCA) Mean() ([]float32, error) { return attributeVector[float32](e.base(), "mean_") }
+func (e *IncrementalPCA) Mean() ([]float32, error) {
+	return attributeVector[float32](e.base(), "mean_")
+}
 
 // Var returns the fitted attribute var_: Per-feature variance.
-func (e *IncrementalPCA) Var() ([]float32, error) { return attributeVector[float32](e.base(), "var_") }
+func (e *IncrementalPCA) Var() ([]float32, error) {
+	return attributeVector[float32](e.base(), "var_")
+}
 
 // ExplainedVariance returns the fitted attribute explained_variance_: Variance explained by each component.
-func (e *IncrementalPCA) ExplainedVariance() ([]float32, error) { return attributeVector[float32](e.base(), "explained_variance_") }
+func (e *IncrementalPCA) ExplainedVariance() ([]float32, error) {
+	return attributeVector[float32](e.base(), "explained_variance_")
+}
 
 // ExplainedVarianceRatio returns the fitted attribute explained_variance_ratio_: Fraction of total variance explained by each component.
-func (e *IncrementalPCA) ExplainedVarianceRatio() ([]float32, error) { return attributeVector[float32](e.base(), "explained_variance_ratio_") }
+func (e *IncrementalPCA) ExplainedVarianceRatio() ([]float32, error) {
+	return attributeVector[float32](e.base(), "explained_variance_ratio_")
+}
 
 // NComponents returns the fitted attribute n_components_: Number of components kept.
-func (e *IncrementalPCA) NComponents() (float64, error) { return attributeScalar[float64](e.base(), "n_components_") }
+func (e *IncrementalPCA) NComponents() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_components_")
+}
 
 // NSamplesSeen returns the fitted attribute n_samples_seen_: Number of rows processed.
-func (e *IncrementalPCA) NSamplesSeen() (float64, error) { return attributeScalar[float64](e.base(), "n_samples_seen_") }
+func (e *IncrementalPCA) NSamplesSeen() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_samples_seen_")
+}
 
 // NoiseVariance returns the fitted attribute noise_variance_: Estimated noise variance.
-func (e *IncrementalPCA) NoiseVariance() (float64, error) { return attributeScalar[float64](e.base(), "noise_variance_") }
+func (e *IncrementalPCA) NoiseVariance() (float64, error) {
+	return attributeScalar[float64](e.base(), "noise_variance_")
+}
 
 // BatchSize returns the fitted attribute batch_size_: Rows per batch used by `fit`.
-func (e *IncrementalPCA) BatchSize() (float64, error) { return attributeScalar[float64](e.base(), "batch_size_") }
+func (e *IncrementalPCA) BatchSize() (float64, error) {
+	return attributeScalar[float64](e.base(), "batch_size_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *IncrementalPCA) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *IncrementalPCA) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var incrementalPCAInfo = &estimatorInfo{name: "IncrementalPCA", fit: incrementalPCAFitMethod, methods: []*methodInfo{incrementalPCAFitMethod, incrementalPCAPartialFitMethod, incrementalPCATransformMethod, incrementalPCAInverseTransformMethod}, attributes: []string{"components_", "singular_values_", "mean_", "var_", "explained_variance_", "explained_variance_ratio_", "n_components_", "n_samples_seen_", "noise_variance_", "batch_size_", "n_features_in_"}}
 
@@ -10090,58 +13430,94 @@ func NewNMF(opts ...Option) (*NMF, error) {
 }
 
 // NMFNComponents sets n_components (int|str|None: give a Value, such as Int, Float, Str, Dict or None): Number of components; None or 'auto' uses `n_features` (or the shape of a custom `H`). One of 'auto'. Default: 'auto'.
-func NMFNComponents(v Value) Option { return With("n_components", v) }
+func NMFNComponents(v Value) Option {
+	return With("n_components", v)
+}
 
 // NMFInit sets init: Initialization: None picks 'nndsvda' when n_components <= min(n_samples, n_features), else 'random'. One of 'random', 'nndsvd', 'nndsvda', 'nndsvdar'. Default: None.
-func NMFInit(v string) Option { return With("init", Str(v)) }
+func NMFInit(v string) Option {
+	return With("init", Str(v))
+}
 
 // NMFInitNone sets init to None.
-func NMFInitNone() Option { return With("init", None()) }
+func NMFInitNone() Option {
+	return With("init", None())
+}
 
 // NMFSolver sets solver: 'cd' (coordinate descent) or 'mu' (multiplicative update). One of 'cd', 'mu'. Default: 'cd'.
-func NMFSolver(v string) Option { return With("solver", Str(v)) }
+func NMFSolver(v string) Option {
+	return With("solver", Str(v))
+}
 
 // NMFBetaLoss sets beta_loss (str|float: give a Value, such as Int, Float, Str, Dict or None): The beta divergence: 'frobenius' (2), 'kullback-leibler' (1), 'itakura-saito' (0), or that number. One of 'frobenius', 'kullback-leibler', 'itakura-saito'. Default: 'frobenius'.
-func NMFBetaLoss(v Value) Option { return With("beta_loss", v) }
+func NMFBetaLoss(v Value) Option {
+	return With("beta_loss", v)
+}
 
 // NMFTol sets tol: Tolerance of the stopping condition. Default: 0.0001.
-func NMFTol(v float64) Option { return With("tol", Float(v)) }
+func NMFTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // NMFMaxIter sets max_iter: Maximum number of iterations. Default: 200.
-func NMFMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func NMFMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // NMFRandomState sets random_state: Seed for the random initialization and the coordinate shuffle. Default: None.
-func NMFRandomState(v int64) Option { return With("random_state", Int(v)) }
+func NMFRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // NMFRandomStateNone sets random_state to None.
-func NMFRandomStateNone() Option { return With("random_state", None()) }
+func NMFRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // NMFAlphaW sets alpha_W: Regularization of W. Default: 0.0.
-func NMFAlphaW(v float64) Option { return With("alpha_W", Float(v)) }
+func NMFAlphaW(v float64) Option {
+	return With("alpha_W", Float(v))
+}
 
 // NMFAlphaH sets alpha_H (float|str: give a Value, such as Int, Float, Str, Dict or None): Regularization of H; 'same' uses `alpha_W`. One of 'same'. Default: 'same'.
-func NMFAlphaH(v Value) Option { return With("alpha_H", v) }
+func NMFAlphaH(v Value) Option {
+	return With("alpha_H", v)
+}
 
 // NMFL1Ratio sets l1_ratio: The L1 share of the regularization. Default: 0.0.
-func NMFL1Ratio(v float64) Option { return With("l1_ratio", Float(v)) }
+func NMFL1Ratio(v float64) Option {
+	return With("l1_ratio", Float(v))
+}
 
 // NMFVerbose sets verbose: Accepted for scikit-learn compatibility; ignored. Default: 0.
-func NMFVerbose(v int64) Option { return With("verbose", Int(v)) }
+func NMFVerbose(v int64) Option {
+	return With("verbose", Int(v))
+}
 
 // NMFShuffle sets shuffle: Randomize the coordinate order of the 'cd' solver. Default: False.
-func NMFShuffle(v bool) Option { return With("shuffle", Bool(v)) }
+func NMFShuffle(v bool) Option {
+	return With("shuffle", Bool(v))
+}
 
 // NMFNumericMode sets numeric_mode: Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
-func NMFNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func NMFNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // NMFNumericModeNone sets numeric_mode to None.
-func NMFNumericModeNone() Option { return With("numeric_mode", None()) }
+func NMFNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // NMFDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func NMFDevice(v string) Option { return With("device", Str(v)) }
+func NMFDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // NMFDeviceNone sets device to None.
-func NMFDeviceNone() Option { return With("device", None()) }
+func NMFDeviceNone() Option {
+	return With("device", None())
+}
 
 var nMFFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -10174,19 +13550,29 @@ func (e *NMF) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], e
 }
 
 // Components returns the fitted attribute components_: The factorization matrix H.
-func (e *NMF) Components() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "components_") }
+func (e *NMF) Components() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "components_")
+}
 
 // NComponents returns the fitted attribute n_components_: Number of components.
-func (e *NMF) NComponents() (float64, error) { return attributeScalar[float64](e.base(), "n_components_") }
+func (e *NMF) NComponents() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_components_")
+}
 
 // NIter returns the fitted attribute n_iter_: Number of iterations run.
-func (e *NMF) NIter() (float64, error) { return attributeScalar[float64](e.base(), "n_iter_") }
+func (e *NMF) NIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_iter_")
+}
 
 // ReconstructionErr returns the fitted attribute reconstruction_err_: The beta divergence between X and W @ H.
-func (e *NMF) ReconstructionErr() (float64, error) { return attributeScalar[float64](e.base(), "reconstruction_err_") }
+func (e *NMF) ReconstructionErr() (float64, error) {
+	return attributeScalar[float64](e.base(), "reconstruction_err_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *NMF) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *NMF) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var nMFInfo = &estimatorInfo{name: "NMF", fit: nMFFitMethod, methods: []*methodInfo{nMFFitMethod, nMFTransformMethod, nMFInverseTransformMethod}, attributes: []string{"components_", "n_components_", "n_iter_", "reconstruction_err_", "fit_loop_", "n_features_in_"}}
 
@@ -10212,31 +13598,49 @@ func NewGaussianRandomProjection(opts ...Option) (*GaussianRandomProjection, err
 }
 
 // GaussianRandomProjectionNComponents sets n_components (int|str: give a Value, such as Int, Float, Str, Dict or None): Target dimension; 'auto' uses the Johnson-Lindenstrauss bound for `eps`. One of 'auto'. Default: 'auto'.
-func GaussianRandomProjectionNComponents(v Value) Option { return With("n_components", v) }
+func GaussianRandomProjectionNComponents(v Value) Option {
+	return With("n_components", v)
+}
 
 // GaussianRandomProjectionEps sets eps: Distortion bound of the 'auto' target dimension. Default: 0.1.
-func GaussianRandomProjectionEps(v float64) Option { return With("eps", Float(v)) }
+func GaussianRandomProjectionEps(v float64) Option {
+	return With("eps", Float(v))
+}
 
 // GaussianRandomProjectionComputeInverseComponents sets compute_inverse_components: Also fit and keep the pseudo-inverse of the components; without it inverse_transform computes it at its first call and keeps it (not saved) until the next fit. Default: False.
-func GaussianRandomProjectionComputeInverseComponents(v bool) Option { return With("compute_inverse_components", Bool(v)) }
+func GaussianRandomProjectionComputeInverseComponents(v bool) Option {
+	return With("compute_inverse_components", Bool(v))
+}
 
 // GaussianRandomProjectionRandomState sets random_state: Seed of the random matrix. Default: None.
-func GaussianRandomProjectionRandomState(v int64) Option { return With("random_state", Int(v)) }
+func GaussianRandomProjectionRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // GaussianRandomProjectionRandomStateNone sets random_state to None.
-func GaussianRandomProjectionRandomStateNone() Option { return With("random_state", None()) }
+func GaussianRandomProjectionRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // GaussianRandomProjectionNumericMode sets numeric_mode: Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
-func GaussianRandomProjectionNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func GaussianRandomProjectionNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // GaussianRandomProjectionNumericModeNone sets numeric_mode to None.
-func GaussianRandomProjectionNumericModeNone() Option { return With("numeric_mode", None()) }
+func GaussianRandomProjectionNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // GaussianRandomProjectionDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func GaussianRandomProjectionDevice(v string) Option { return With("device", Str(v)) }
+func GaussianRandomProjectionDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // GaussianRandomProjectionDeviceNone sets device to None.
-func GaussianRandomProjectionDeviceNone() Option { return With("device", None()) }
+func GaussianRandomProjectionDeviceNone() Option {
+	return With("device", None())
+}
 
 var gaussianRandomProjectionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -10269,16 +13673,24 @@ func (e *GaussianRandomProjection) InverseTransform(x Array, opts ...CallOption)
 }
 
 // Components returns the fitted attribute components_: The random projection matrix.
-func (e *GaussianRandomProjection) Components() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "components_") }
+func (e *GaussianRandomProjection) Components() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "components_")
+}
 
 // InverseComponents returns the fitted attribute inverse_components_: Pseudo-inverse of the components (with `compute_inverse_components`).
-func (e *GaussianRandomProjection) InverseComponents() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "inverse_components_") }
+func (e *GaussianRandomProjection) InverseComponents() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "inverse_components_")
+}
 
 // NComponents returns the fitted attribute n_components_: Target dimension.
-func (e *GaussianRandomProjection) NComponents() (float64, error) { return attributeScalar[float64](e.base(), "n_components_") }
+func (e *GaussianRandomProjection) NComponents() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_components_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *GaussianRandomProjection) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *GaussianRandomProjection) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var gaussianRandomProjectionInfo = &estimatorInfo{name: "GaussianRandomProjection", fit: gaussianRandomProjectionFitMethod, methods: []*methodInfo{gaussianRandomProjectionFitMethod, gaussianRandomProjectionTransformMethod, gaussianRandomProjectionInverseTransformMethod}, attributes: []string{"components_", "inverse_components_", "n_components_", "n_features_in_"}}
 
@@ -10304,37 +13716,59 @@ func NewSparseRandomProjection(opts ...Option) (*SparseRandomProjection, error) 
 }
 
 // SparseRandomProjectionNComponents sets n_components (int|str: give a Value, such as Int, Float, Str, Dict or None): Target dimension; 'auto' uses the Johnson-Lindenstrauss bound for `eps`. One of 'auto'. Default: 'auto'.
-func SparseRandomProjectionNComponents(v Value) Option { return With("n_components", v) }
+func SparseRandomProjectionNComponents(v Value) Option {
+	return With("n_components", v)
+}
 
 // SparseRandomProjectionDensity sets density (float|str: give a Value, such as Int, Float, Str, Dict or None): Share of nonzero entries in (0, 1]; 'auto' uses 1 / sqrt(n_features). One of 'auto'. Default: 'auto'.
-func SparseRandomProjectionDensity(v Value) Option { return With("density", v) }
+func SparseRandomProjectionDensity(v Value) Option {
+	return With("density", v)
+}
 
 // SparseRandomProjectionEps sets eps: Distortion bound of the 'auto' target dimension. Default: 0.1.
-func SparseRandomProjectionEps(v float64) Option { return With("eps", Float(v)) }
+func SparseRandomProjectionEps(v float64) Option {
+	return With("eps", Float(v))
+}
 
 // SparseRandomProjectionDenseOutput sets dense_output: Accepted for scikit-learn compatibility; the projection is always dense. Default: False.
-func SparseRandomProjectionDenseOutput(v bool) Option { return With("dense_output", Bool(v)) }
+func SparseRandomProjectionDenseOutput(v bool) Option {
+	return With("dense_output", Bool(v))
+}
 
 // SparseRandomProjectionComputeInverseComponents sets compute_inverse_components: Also fit and keep the pseudo-inverse of the components; without it inverse_transform computes it at its first call and keeps it (not saved) until the next fit. Default: False.
-func SparseRandomProjectionComputeInverseComponents(v bool) Option { return With("compute_inverse_components", Bool(v)) }
+func SparseRandomProjectionComputeInverseComponents(v bool) Option {
+	return With("compute_inverse_components", Bool(v))
+}
 
 // SparseRandomProjectionRandomState sets random_state: Seed of the random matrix. Default: None.
-func SparseRandomProjectionRandomState(v int64) Option { return With("random_state", Int(v)) }
+func SparseRandomProjectionRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // SparseRandomProjectionRandomStateNone sets random_state to None.
-func SparseRandomProjectionRandomStateNone() Option { return With("random_state", None()) }
+func SparseRandomProjectionRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // SparseRandomProjectionNumericMode sets numeric_mode: Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
-func SparseRandomProjectionNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func SparseRandomProjectionNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // SparseRandomProjectionNumericModeNone sets numeric_mode to None.
-func SparseRandomProjectionNumericModeNone() Option { return With("numeric_mode", None()) }
+func SparseRandomProjectionNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // SparseRandomProjectionDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func SparseRandomProjectionDevice(v string) Option { return With("device", Str(v)) }
+func SparseRandomProjectionDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // SparseRandomProjectionDeviceNone sets device to None.
-func SparseRandomProjectionDeviceNone() Option { return With("device", None()) }
+func SparseRandomProjectionDeviceNone() Option {
+	return With("device", None())
+}
 
 var sparseRandomProjectionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -10367,19 +13801,29 @@ func (e *SparseRandomProjection) InverseTransform(x Array, opts ...CallOption) (
 }
 
 // Components returns the fitted attribute components_: The random projection matrix.
-func (e *SparseRandomProjection) Components() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "components_") }
+func (e *SparseRandomProjection) Components() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "components_")
+}
 
 // InverseComponents returns the fitted attribute inverse_components_: Pseudo-inverse of the components (with `compute_inverse_components`).
-func (e *SparseRandomProjection) InverseComponents() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "inverse_components_") }
+func (e *SparseRandomProjection) InverseComponents() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "inverse_components_")
+}
 
 // NComponents returns the fitted attribute n_components_: Target dimension.
-func (e *SparseRandomProjection) NComponents() (float64, error) { return attributeScalar[float64](e.base(), "n_components_") }
+func (e *SparseRandomProjection) NComponents() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_components_")
+}
 
 // Density returns the fitted attribute density_: The density used.
-func (e *SparseRandomProjection) Density() (float64, error) { return attributeScalar[float64](e.base(), "density_") }
+func (e *SparseRandomProjection) Density() (float64, error) {
+	return attributeScalar[float64](e.base(), "density_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *SparseRandomProjection) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *SparseRandomProjection) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var sparseRandomProjectionInfo = &estimatorInfo{name: "SparseRandomProjection", fit: sparseRandomProjectionFitMethod, methods: []*methodInfo{sparseRandomProjectionFitMethod, sparseRandomProjectionTransformMethod, sparseRandomProjectionInverseTransformMethod}, attributes: []string{"components_", "inverse_components_", "n_components_", "density_", "n_features_in_"}}
 
@@ -10405,55 +13849,89 @@ func NewFastICA(opts ...Option) (*FastICA, error) {
 }
 
 // FastICANComponents sets n_components: Number of components; None uses min(n_samples, n_features). Default: None.
-func FastICANComponents(v int64) Option { return With("n_components", Int(v)) }
+func FastICANComponents(v int64) Option {
+	return With("n_components", Int(v))
+}
 
 // FastICANComponentsNone sets n_components to None.
-func FastICANComponentsNone() Option { return With("n_components", None()) }
+func FastICANComponentsNone() Option {
+	return With("n_components", None())
+}
 
 // FastICAAlgorithm sets algorithm: 'parallel' or 'deflation' FastICA. One of 'parallel', 'deflation'. Default: 'parallel'.
-func FastICAAlgorithm(v string) Option { return With("algorithm", Str(v)) }
+func FastICAAlgorithm(v string) Option {
+	return With("algorithm", Str(v))
+}
 
 // FastICAWhiten sets whiten (str|bool: give a Value, such as Int, Float, Str, Dict or None): 'unit-variance', 'arbitrary-variance', or False for no whitening. One of 'unit-variance', 'arbitrary-variance'. Default: 'unit-variance'.
-func FastICAWhiten(v Value) Option { return With("whiten", v) }
+func FastICAWhiten(v Value) Option {
+	return With("whiten", v)
+}
 
 // FastICAFun sets fun: The contrast function. One of 'logcosh', 'exp', 'cube'. Default: 'logcosh'.
-func FastICAFun(v string) Option { return With("fun", Str(v)) }
+func FastICAFun(v string) Option {
+	return With("fun", Str(v))
+}
 
 // FastICAFunArgs sets fun_args (dict|None: give a Value, such as Int, Float, Str, Dict or None): Arguments of `fun`: {'alpha': a} with a in [1, 2] for 'logcosh'. Default: None.
-func FastICAFunArgs(v Value) Option { return With("fun_args", v) }
+func FastICAFunArgs(v Value) Option {
+	return With("fun_args", v)
+}
 
 // FastICAMaxIter sets max_iter: Maximum number of iterations. Default: 200.
-func FastICAMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func FastICAMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // FastICATol sets tol: Convergence tolerance. Default: 0.0001.
-func FastICATol(v float64) Option { return With("tol", Float(v)) }
+func FastICATol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // FastICAWInit sets w_init: Initial unmixing matrix of shape (n_components, n_components); when given, `random_state` is not read. Default: None.
-func FastICAWInit(v *Matrix[float64]) Option { return With("w_init", MatrixValue(v)) }
+func FastICAWInit(v *Matrix[float64]) Option {
+	return With("w_init", MatrixValue(v))
+}
 
 // FastICAWInitNone sets w_init to None.
-func FastICAWInitNone() Option { return With("w_init", None()) }
+func FastICAWInitNone() Option {
+	return With("w_init", None())
+}
 
 // FastICAWhitenSolver sets whiten_solver: Accepted for scikit-learn compatibility; the whitening uses one solver. Default: 'svd'.
-func FastICAWhitenSolver(v string) Option { return With("whiten_solver", Str(v)) }
+func FastICAWhitenSolver(v string) Option {
+	return With("whiten_solver", Str(v))
+}
 
 // FastICARandomState sets random_state: Seed of the initial unmixing matrix. Default: None.
-func FastICARandomState(v int64) Option { return With("random_state", Int(v)) }
+func FastICARandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // FastICARandomStateNone sets random_state to None.
-func FastICARandomStateNone() Option { return With("random_state", None()) }
+func FastICARandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // FastICANumericMode sets numeric_mode: Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
-func FastICANumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func FastICANumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // FastICANumericModeNone sets numeric_mode to None.
-func FastICANumericModeNone() Option { return With("numeric_mode", None()) }
+func FastICANumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // FastICADevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func FastICADevice(v string) Option { return With("device", Str(v)) }
+func FastICADevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // FastICADeviceNone sets device to None.
-func FastICADeviceNone() Option { return With("device", None()) }
+func FastICADeviceNone() Option {
+	return With("device", None())
+}
 
 var fastICAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -10486,22 +13964,34 @@ func (e *FastICA) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32
 }
 
 // Components returns the fitted attribute components_: The unmixing matrix.
-func (e *FastICA) Components() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "components_") }
+func (e *FastICA) Components() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "components_")
+}
 
 // Mixing returns the fitted attribute mixing_: The pseudo-inverse of `components_`.
-func (e *FastICA) Mixing() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "mixing_") }
+func (e *FastICA) Mixing() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "mixing_")
+}
 
 // Whitening returns the fitted attribute whitening_: The whitening matrix (whitening only).
-func (e *FastICA) Whitening() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "whitening_") }
+func (e *FastICA) Whitening() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "whitening_")
+}
 
 // Mean returns the fitted attribute mean_: Per-feature mean (whitening only).
-func (e *FastICA) Mean() ([]float32, error) { return attributeVector[float32](e.base(), "mean_") }
+func (e *FastICA) Mean() ([]float32, error) {
+	return attributeVector[float32](e.base(), "mean_")
+}
 
 // NIter returns the fitted attribute n_iter_: Number of iterations run.
-func (e *FastICA) NIter() (float64, error) { return attributeScalar[float64](e.base(), "n_iter_") }
+func (e *FastICA) NIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_iter_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *FastICA) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *FastICA) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var fastICAInfo = &estimatorInfo{name: "FastICA", fit: fastICAFitMethod, methods: []*methodInfo{fastICAFitMethod, fastICATransformMethod, fastICAInverseTransformMethod}, attributes: []string{"components_", "mixing_", "whitening_", "mean_", "n_iter_", "fit_loop_", "n_features_in_"}}
 
@@ -10527,55 +14017,89 @@ func NewFactorAnalysis(opts ...Option) (*FactorAnalysis, error) {
 }
 
 // FactorAnalysisNComponents sets n_components: Dimension of the latent space; None (or 0) uses `n_features`. Default: None.
-func FactorAnalysisNComponents(v int64) Option { return With("n_components", Int(v)) }
+func FactorAnalysisNComponents(v int64) Option {
+	return With("n_components", Int(v))
+}
 
 // FactorAnalysisNComponentsNone sets n_components to None.
-func FactorAnalysisNComponentsNone() Option { return With("n_components", None()) }
+func FactorAnalysisNComponentsNone() Option {
+	return With("n_components", None())
+}
 
 // FactorAnalysisTol sets tol: Stopping tolerance of the log-likelihood increase. Default: 0.01.
-func FactorAnalysisTol(v float64) Option { return With("tol", Float(v)) }
+func FactorAnalysisTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // FactorAnalysisCopy sets copy: Accepted for scikit-learn compatibility; the input is never modified. Default: True.
-func FactorAnalysisCopy(v bool) Option { return With("copy", Bool(v)) }
+func FactorAnalysisCopy(v bool) Option {
+	return With("copy", Bool(v))
+}
 
 // FactorAnalysisMaxIter sets max_iter: Maximum number of EM iterations. Default: 1000.
-func FactorAnalysisMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func FactorAnalysisMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // FactorAnalysisNoiseVarianceInit sets noise_variance_init: Initial noise variance per feature; None uses ones. Default: None.
-func FactorAnalysisNoiseVarianceInit(v *Matrix[float64]) Option { return With("noise_variance_init", MatrixValue(v)) }
+func FactorAnalysisNoiseVarianceInit(v *Matrix[float64]) Option {
+	return With("noise_variance_init", MatrixValue(v))
+}
 
 // FactorAnalysisNoiseVarianceInitNone sets noise_variance_init to None.
-func FactorAnalysisNoiseVarianceInitNone() Option { return With("noise_variance_init", None()) }
+func FactorAnalysisNoiseVarianceInitNone() Option {
+	return With("noise_variance_init", None())
+}
 
 // FactorAnalysisSvdMethod sets svd_method: Accepted names of the SVD method ('lapack' or 'randomized'); one exact solver runs for both. One of 'lapack', 'randomized'. Default: 'randomized'.
-func FactorAnalysisSvdMethod(v string) Option { return With("svd_method", Str(v)) }
+func FactorAnalysisSvdMethod(v string) Option {
+	return With("svd_method", Str(v))
+}
 
 // FactorAnalysisIteratedPower sets iterated_power: Accepted for scikit-learn compatibility; the exact solver needs no power iterations. Default: 3.
-func FactorAnalysisIteratedPower(v int64) Option { return With("iterated_power", Int(v)) }
+func FactorAnalysisIteratedPower(v int64) Option {
+	return With("iterated_power", Int(v))
+}
 
 // FactorAnalysisRotation sets rotation: Rotation of the components: None, 'varimax' or 'quartimax'. One of 'varimax', 'quartimax'. Default: None.
-func FactorAnalysisRotation(v string) Option { return With("rotation", Str(v)) }
+func FactorAnalysisRotation(v string) Option {
+	return With("rotation", Str(v))
+}
 
 // FactorAnalysisRotationNone sets rotation to None.
-func FactorAnalysisRotationNone() Option { return With("rotation", None()) }
+func FactorAnalysisRotationNone() Option {
+	return With("rotation", None())
+}
 
 // FactorAnalysisRandomState sets random_state: Accepted for scikit-learn compatibility; the exact solver is not random. Default: 0.
-func FactorAnalysisRandomState(v int64) Option { return With("random_state", Int(v)) }
+func FactorAnalysisRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // FactorAnalysisRandomStateNone sets random_state to None.
-func FactorAnalysisRandomStateNone() Option { return With("random_state", None()) }
+func FactorAnalysisRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // FactorAnalysisNumericMode sets numeric_mode: Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
-func FactorAnalysisNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func FactorAnalysisNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // FactorAnalysisNumericModeNone sets numeric_mode to None.
-func FactorAnalysisNumericModeNone() Option { return With("numeric_mode", None()) }
+func FactorAnalysisNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // FactorAnalysisDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func FactorAnalysisDevice(v string) Option { return With("device", Str(v)) }
+func FactorAnalysisDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // FactorAnalysisDeviceNone sets device to None.
-func FactorAnalysisDeviceNone() Option { return With("device", None()) }
+func FactorAnalysisDeviceNone() Option {
+	return With("device", None())
+}
 
 var factorAnalysisFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -10615,19 +14139,29 @@ func (e *FactorAnalysis) Score(x Array, opts ...CallOption) (float64, error) {
 }
 
 // Components returns the fitted attribute components_: Components with maximum variance.
-func (e *FactorAnalysis) Components() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "components_") }
+func (e *FactorAnalysis) Components() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "components_")
+}
 
 // NoiseVariance returns the fitted attribute noise_variance_: Estimated noise variance per feature.
-func (e *FactorAnalysis) NoiseVariance() ([]float32, error) { return attributeVector[float32](e.base(), "noise_variance_") }
+func (e *FactorAnalysis) NoiseVariance() ([]float32, error) {
+	return attributeVector[float32](e.base(), "noise_variance_")
+}
 
 // Mean returns the fitted attribute mean_: Per-feature mean.
-func (e *FactorAnalysis) Mean() ([]float32, error) { return attributeVector[float32](e.base(), "mean_") }
+func (e *FactorAnalysis) Mean() ([]float32, error) {
+	return attributeVector[float32](e.base(), "mean_")
+}
 
 // NIter returns the fitted attribute n_iter_: Number of EM iterations run.
-func (e *FactorAnalysis) NIter() (float64, error) { return attributeScalar[float64](e.base(), "n_iter_") }
+func (e *FactorAnalysis) NIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_iter_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *FactorAnalysis) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *FactorAnalysis) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var factorAnalysisInfo = &estimatorInfo{name: "FactorAnalysis", fit: factorAnalysisFitMethod, methods: []*methodInfo{factorAnalysisFitMethod, factorAnalysisTransformMethod, factorAnalysisScoreSamplesMethod, factorAnalysisScoreMethod}, attributes: []string{"components_", "noise_variance_", "mean_", "n_iter_", "fit_loop_", "n_features_in_"}}
 
@@ -10653,91 +14187,149 @@ func NewDictionaryLearning(opts ...Option) (*DictionaryLearning, error) {
 }
 
 // DictionaryLearningNComponents sets n_components: Number of dictionary atoms; None uses `n_features`. Default: None.
-func DictionaryLearningNComponents(v int64) Option { return With("n_components", Int(v)) }
+func DictionaryLearningNComponents(v int64) Option {
+	return With("n_components", Int(v))
+}
 
 // DictionaryLearningNComponentsNone sets n_components to None.
-func DictionaryLearningNComponentsNone() Option { return With("n_components", None()) }
+func DictionaryLearningNComponentsNone() Option {
+	return With("n_components", None())
+}
 
 // DictionaryLearningAlpha sets alpha: Sparsity penalty of the fit. Default: 1.
-func DictionaryLearningAlpha(v float64) Option { return With("alpha", Float(v)) }
+func DictionaryLearningAlpha(v float64) Option {
+	return With("alpha", Float(v))
+}
 
 // DictionaryLearningMaxIter sets max_iter: Maximum number of iterations. Default: 1000.
-func DictionaryLearningMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func DictionaryLearningMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // DictionaryLearningTol sets tol: Tolerance of the stopping condition. Default: 1e-08.
-func DictionaryLearningTol(v float64) Option { return With("tol", Float(v)) }
+func DictionaryLearningTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // DictionaryLearningFitAlgorithm sets fit_algorithm: 'lars' or 'cd': the dictionary update's lasso solver. One of 'lars', 'cd'. Default: 'lars'.
-func DictionaryLearningFitAlgorithm(v string) Option { return With("fit_algorithm", Str(v)) }
+func DictionaryLearningFitAlgorithm(v string) Option {
+	return With("fit_algorithm", Str(v))
+}
 
 // DictionaryLearningTransformAlgorithm sets transform_algorithm: How `transform` codes the data. One of 'lasso_lars', 'lasso_cd', 'lars', 'omp', 'threshold'. Default: 'omp'.
-func DictionaryLearningTransformAlgorithm(v string) Option { return With("transform_algorithm", Str(v)) }
+func DictionaryLearningTransformAlgorithm(v string) Option {
+	return With("transform_algorithm", Str(v))
+}
 
 // DictionaryLearningTransformNNonzeroCoefs sets transform_n_nonzero_coefs: Nonzero coefficients per row for 'lars' and 'omp'. Default: None.
-func DictionaryLearningTransformNNonzeroCoefs(v int64) Option { return With("transform_n_nonzero_coefs", Int(v)) }
+func DictionaryLearningTransformNNonzeroCoefs(v int64) Option {
+	return With("transform_n_nonzero_coefs", Int(v))
+}
 
 // DictionaryLearningTransformNNonzeroCoefsNone sets transform_n_nonzero_coefs to None.
-func DictionaryLearningTransformNNonzeroCoefsNone() Option { return With("transform_n_nonzero_coefs", None()) }
+func DictionaryLearningTransformNNonzeroCoefsNone() Option {
+	return With("transform_n_nonzero_coefs", None())
+}
 
 // DictionaryLearningTransformAlpha sets transform_alpha: Penalty of the lasso or threshold transform; None uses `alpha`. Default: None.
-func DictionaryLearningTransformAlpha(v float64) Option { return With("transform_alpha", Float(v)) }
+func DictionaryLearningTransformAlpha(v float64) Option {
+	return With("transform_alpha", Float(v))
+}
 
 // DictionaryLearningTransformAlphaNone sets transform_alpha to None.
-func DictionaryLearningTransformAlphaNone() Option { return With("transform_alpha", None()) }
+func DictionaryLearningTransformAlphaNone() Option {
+	return With("transform_alpha", None())
+}
 
 // DictionaryLearningNJobs sets n_jobs: Accepted for scikit-learn compatibility; the work runs on every core. Default: None.
-func DictionaryLearningNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+func DictionaryLearningNJobs(v int64) Option {
+	return With("n_jobs", Int(v))
+}
 
 // DictionaryLearningNJobsNone sets n_jobs to None.
-func DictionaryLearningNJobsNone() Option { return With("n_jobs", None()) }
+func DictionaryLearningNJobsNone() Option {
+	return With("n_jobs", None())
+}
 
 // DictionaryLearningCodeInit sets code_init: Initial code of shape (n_samples, n_components). Default: None.
-func DictionaryLearningCodeInit(v *Matrix[float64]) Option { return With("code_init", MatrixValue(v)) }
+func DictionaryLearningCodeInit(v *Matrix[float64]) Option {
+	return With("code_init", MatrixValue(v))
+}
 
 // DictionaryLearningCodeInitNone sets code_init to None.
-func DictionaryLearningCodeInitNone() Option { return With("code_init", None()) }
+func DictionaryLearningCodeInitNone() Option {
+	return With("code_init", None())
+}
 
 // DictionaryLearningDictInit sets dict_init: Initial dictionary of shape (n_components, n_features). Default: None.
-func DictionaryLearningDictInit(v *Matrix[float64]) Option { return With("dict_init", MatrixValue(v)) }
+func DictionaryLearningDictInit(v *Matrix[float64]) Option {
+	return With("dict_init", MatrixValue(v))
+}
 
 // DictionaryLearningDictInitNone sets dict_init to None.
-func DictionaryLearningDictInitNone() Option { return With("dict_init", None()) }
+func DictionaryLearningDictInitNone() Option {
+	return With("dict_init", None())
+}
 
 // DictionaryLearningCallback sets callback (None: give a Value, such as Int, Float, Str, Dict or None): Not carried: must be None. Default: None.
-func DictionaryLearningCallback(v Value) Option { return With("callback", v) }
+func DictionaryLearningCallback(v Value) Option {
+	return With("callback", v)
+}
 
 // DictionaryLearningVerbose sets verbose: Accepted for scikit-learn compatibility; ignored. Default: False.
-func DictionaryLearningVerbose(v bool) Option { return With("verbose", Bool(v)) }
+func DictionaryLearningVerbose(v bool) Option {
+	return With("verbose", Bool(v))
+}
 
 // DictionaryLearningSplitSign sets split_sign: Split the code into its positive and negative parts. Default: False.
-func DictionaryLearningSplitSign(v bool) Option { return With("split_sign", Bool(v)) }
+func DictionaryLearningSplitSign(v bool) Option {
+	return With("split_sign", Bool(v))
+}
 
 // DictionaryLearningRandomState sets random_state: Seed of the initial dictionary. Default: None.
-func DictionaryLearningRandomState(v int64) Option { return With("random_state", Int(v)) }
+func DictionaryLearningRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // DictionaryLearningRandomStateNone sets random_state to None.
-func DictionaryLearningRandomStateNone() Option { return With("random_state", None()) }
+func DictionaryLearningRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // DictionaryLearningPositiveCode sets positive_code: Keep the code non-negative. Default: False.
-func DictionaryLearningPositiveCode(v bool) Option { return With("positive_code", Bool(v)) }
+func DictionaryLearningPositiveCode(v bool) Option {
+	return With("positive_code", Bool(v))
+}
 
 // DictionaryLearningPositiveDict sets positive_dict: Keep the dictionary non-negative. Default: False.
-func DictionaryLearningPositiveDict(v bool) Option { return With("positive_dict", Bool(v)) }
+func DictionaryLearningPositiveDict(v bool) Option {
+	return With("positive_dict", Bool(v))
+}
 
 // DictionaryLearningTransformMaxIter sets transform_max_iter: Maximum iterations of the lasso transform. Default: 1000.
-func DictionaryLearningTransformMaxIter(v int64) Option { return With("transform_max_iter", Int(v)) }
+func DictionaryLearningTransformMaxIter(v int64) Option {
+	return With("transform_max_iter", Int(v))
+}
 
 // DictionaryLearningNumericMode sets numeric_mode: Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
-func DictionaryLearningNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func DictionaryLearningNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // DictionaryLearningNumericModeNone sets numeric_mode to None.
-func DictionaryLearningNumericModeNone() Option { return With("numeric_mode", None()) }
+func DictionaryLearningNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // DictionaryLearningDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func DictionaryLearningDevice(v string) Option { return With("device", Str(v)) }
+func DictionaryLearningDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // DictionaryLearningDeviceNone sets device to None.
-func DictionaryLearningDeviceNone() Option { return With("device", None()) }
+func DictionaryLearningDeviceNone() Option {
+	return With("device", None())
+}
 
 var dictionaryLearningFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -10770,16 +14362,24 @@ func (e *DictionaryLearning) InverseTransform(x Array, opts ...CallOption) (*Mat
 }
 
 // Components returns the fitted attribute components_: The dictionary atoms.
-func (e *DictionaryLearning) Components() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "components_") }
+func (e *DictionaryLearning) Components() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "components_")
+}
 
 // Error returns the fitted attribute error_: Objective value at each iteration (a list).
-func (e *DictionaryLearning) Error() ([]float64, error) { return attributeVector[float64](e.base(), "error_") }
+func (e *DictionaryLearning) Error() ([]float64, error) {
+	return attributeVector[float64](e.base(), "error_")
+}
 
 // NIter returns the fitted attribute n_iter_: Number of iterations run.
-func (e *DictionaryLearning) NIter() (float64, error) { return attributeScalar[float64](e.base(), "n_iter_") }
+func (e *DictionaryLearning) NIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_iter_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *DictionaryLearning) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *DictionaryLearning) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var dictionaryLearningInfo = &estimatorInfo{name: "DictionaryLearning", fit: dictionaryLearningFitMethod, methods: []*methodInfo{dictionaryLearningFitMethod, dictionaryLearningTransformMethod, dictionaryLearningInverseTransformMethod}, attributes: []string{"components_", "error_", "n_iter_", "n_features_in_"}}
 
@@ -10805,97 +14405,159 @@ func NewMiniBatchDictionaryLearning(opts ...Option) (*MiniBatchDictionaryLearnin
 }
 
 // MiniBatchDictionaryLearningNComponents sets n_components: Number of dictionary atoms; None uses `n_features`. Default: None.
-func MiniBatchDictionaryLearningNComponents(v int64) Option { return With("n_components", Int(v)) }
+func MiniBatchDictionaryLearningNComponents(v int64) Option {
+	return With("n_components", Int(v))
+}
 
 // MiniBatchDictionaryLearningNComponentsNone sets n_components to None.
-func MiniBatchDictionaryLearningNComponentsNone() Option { return With("n_components", None()) }
+func MiniBatchDictionaryLearningNComponentsNone() Option {
+	return With("n_components", None())
+}
 
 // MiniBatchDictionaryLearningAlpha sets alpha: Sparsity penalty of the fit. Default: 1.
-func MiniBatchDictionaryLearningAlpha(v float64) Option { return With("alpha", Float(v)) }
+func MiniBatchDictionaryLearningAlpha(v float64) Option {
+	return With("alpha", Float(v))
+}
 
 // MiniBatchDictionaryLearningMaxIter sets max_iter: Maximum number of passes over the data. Default: 1000.
-func MiniBatchDictionaryLearningMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func MiniBatchDictionaryLearningMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // MiniBatchDictionaryLearningFitAlgorithm sets fit_algorithm: 'lars' or 'cd': the dictionary update's lasso solver. One of 'lars', 'cd'. Default: 'lars'.
-func MiniBatchDictionaryLearningFitAlgorithm(v string) Option { return With("fit_algorithm", Str(v)) }
+func MiniBatchDictionaryLearningFitAlgorithm(v string) Option {
+	return With("fit_algorithm", Str(v))
+}
 
 // MiniBatchDictionaryLearningNJobs sets n_jobs: Accepted for scikit-learn compatibility; the work runs on every core. Default: None.
-func MiniBatchDictionaryLearningNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+func MiniBatchDictionaryLearningNJobs(v int64) Option {
+	return With("n_jobs", Int(v))
+}
 
 // MiniBatchDictionaryLearningNJobsNone sets n_jobs to None.
-func MiniBatchDictionaryLearningNJobsNone() Option { return With("n_jobs", None()) }
+func MiniBatchDictionaryLearningNJobsNone() Option {
+	return With("n_jobs", None())
+}
 
 // MiniBatchDictionaryLearningBatchSize sets batch_size: Rows per mini-batch. Default: 256.
-func MiniBatchDictionaryLearningBatchSize(v int64) Option { return With("batch_size", Int(v)) }
+func MiniBatchDictionaryLearningBatchSize(v int64) Option {
+	return With("batch_size", Int(v))
+}
 
 // MiniBatchDictionaryLearningShuffle sets shuffle: Shuffle the rows before batching. Default: True.
-func MiniBatchDictionaryLearningShuffle(v bool) Option { return With("shuffle", Bool(v)) }
+func MiniBatchDictionaryLearningShuffle(v bool) Option {
+	return With("shuffle", Bool(v))
+}
 
 // MiniBatchDictionaryLearningDictInit sets dict_init: Initial dictionary of shape (n_components, n_features). Default: None.
-func MiniBatchDictionaryLearningDictInit(v *Matrix[float64]) Option { return With("dict_init", MatrixValue(v)) }
+func MiniBatchDictionaryLearningDictInit(v *Matrix[float64]) Option {
+	return With("dict_init", MatrixValue(v))
+}
 
 // MiniBatchDictionaryLearningDictInitNone sets dict_init to None.
-func MiniBatchDictionaryLearningDictInitNone() Option { return With("dict_init", None()) }
+func MiniBatchDictionaryLearningDictInitNone() Option {
+	return With("dict_init", None())
+}
 
 // MiniBatchDictionaryLearningTransformAlgorithm sets transform_algorithm: How `transform` codes the data. One of 'lasso_lars', 'lasso_cd', 'lars', 'omp', 'threshold'. Default: 'omp'.
-func MiniBatchDictionaryLearningTransformAlgorithm(v string) Option { return With("transform_algorithm", Str(v)) }
+func MiniBatchDictionaryLearningTransformAlgorithm(v string) Option {
+	return With("transform_algorithm", Str(v))
+}
 
 // MiniBatchDictionaryLearningTransformNNonzeroCoefs sets transform_n_nonzero_coefs: Nonzero coefficients per row for 'lars' and 'omp'. Default: None.
-func MiniBatchDictionaryLearningTransformNNonzeroCoefs(v int64) Option { return With("transform_n_nonzero_coefs", Int(v)) }
+func MiniBatchDictionaryLearningTransformNNonzeroCoefs(v int64) Option {
+	return With("transform_n_nonzero_coefs", Int(v))
+}
 
 // MiniBatchDictionaryLearningTransformNNonzeroCoefsNone sets transform_n_nonzero_coefs to None.
-func MiniBatchDictionaryLearningTransformNNonzeroCoefsNone() Option { return With("transform_n_nonzero_coefs", None()) }
+func MiniBatchDictionaryLearningTransformNNonzeroCoefsNone() Option {
+	return With("transform_n_nonzero_coefs", None())
+}
 
 // MiniBatchDictionaryLearningTransformAlpha sets transform_alpha: Penalty of the lasso or threshold transform; None uses `alpha`. Default: None.
-func MiniBatchDictionaryLearningTransformAlpha(v float64) Option { return With("transform_alpha", Float(v)) }
+func MiniBatchDictionaryLearningTransformAlpha(v float64) Option {
+	return With("transform_alpha", Float(v))
+}
 
 // MiniBatchDictionaryLearningTransformAlphaNone sets transform_alpha to None.
-func MiniBatchDictionaryLearningTransformAlphaNone() Option { return With("transform_alpha", None()) }
+func MiniBatchDictionaryLearningTransformAlphaNone() Option {
+	return With("transform_alpha", None())
+}
 
 // MiniBatchDictionaryLearningVerbose sets verbose: Accepted for scikit-learn compatibility; ignored. Default: False.
-func MiniBatchDictionaryLearningVerbose(v bool) Option { return With("verbose", Bool(v)) }
+func MiniBatchDictionaryLearningVerbose(v bool) Option {
+	return With("verbose", Bool(v))
+}
 
 // MiniBatchDictionaryLearningSplitSign sets split_sign: Split the code into its positive and negative parts. Default: False.
-func MiniBatchDictionaryLearningSplitSign(v bool) Option { return With("split_sign", Bool(v)) }
+func MiniBatchDictionaryLearningSplitSign(v bool) Option {
+	return With("split_sign", Bool(v))
+}
 
 // MiniBatchDictionaryLearningRandomState sets random_state: Seed of the initial dictionary and the batch order. Default: None.
-func MiniBatchDictionaryLearningRandomState(v int64) Option { return With("random_state", Int(v)) }
+func MiniBatchDictionaryLearningRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // MiniBatchDictionaryLearningRandomStateNone sets random_state to None.
-func MiniBatchDictionaryLearningRandomStateNone() Option { return With("random_state", None()) }
+func MiniBatchDictionaryLearningRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // MiniBatchDictionaryLearningPositiveCode sets positive_code: Keep the code non-negative. Default: False.
-func MiniBatchDictionaryLearningPositiveCode(v bool) Option { return With("positive_code", Bool(v)) }
+func MiniBatchDictionaryLearningPositiveCode(v bool) Option {
+	return With("positive_code", Bool(v))
+}
 
 // MiniBatchDictionaryLearningPositiveDict sets positive_dict: Keep the dictionary non-negative. Default: False.
-func MiniBatchDictionaryLearningPositiveDict(v bool) Option { return With("positive_dict", Bool(v)) }
+func MiniBatchDictionaryLearningPositiveDict(v bool) Option {
+	return With("positive_dict", Bool(v))
+}
 
 // MiniBatchDictionaryLearningTransformMaxIter sets transform_max_iter: Maximum iterations of the lasso transform. Default: 1000.
-func MiniBatchDictionaryLearningTransformMaxIter(v int64) Option { return With("transform_max_iter", Int(v)) }
+func MiniBatchDictionaryLearningTransformMaxIter(v int64) Option {
+	return With("transform_max_iter", Int(v))
+}
 
 // MiniBatchDictionaryLearningCallback sets callback (None: give a Value, such as Int, Float, Str, Dict or None): Not carried: must be None. Default: None.
-func MiniBatchDictionaryLearningCallback(v Value) Option { return With("callback", v) }
+func MiniBatchDictionaryLearningCallback(v Value) Option {
+	return With("callback", v)
+}
 
 // MiniBatchDictionaryLearningTol sets tol: Tolerance of the stopping condition. Default: 0.001.
-func MiniBatchDictionaryLearningTol(v float64) Option { return With("tol", Float(v)) }
+func MiniBatchDictionaryLearningTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // MiniBatchDictionaryLearningMaxNoImprovement sets max_no_improvement: Stop after this many batches without improvement; None never stops early. Default: 10.
-func MiniBatchDictionaryLearningMaxNoImprovement(v int64) Option { return With("max_no_improvement", Int(v)) }
+func MiniBatchDictionaryLearningMaxNoImprovement(v int64) Option {
+	return With("max_no_improvement", Int(v))
+}
 
 // MiniBatchDictionaryLearningMaxNoImprovementNone sets max_no_improvement to None.
-func MiniBatchDictionaryLearningMaxNoImprovementNone() Option { return With("max_no_improvement", None()) }
+func MiniBatchDictionaryLearningMaxNoImprovementNone() Option {
+	return With("max_no_improvement", None())
+}
 
 // MiniBatchDictionaryLearningNumericMode sets numeric_mode: Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
-func MiniBatchDictionaryLearningNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func MiniBatchDictionaryLearningNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // MiniBatchDictionaryLearningNumericModeNone sets numeric_mode to None.
-func MiniBatchDictionaryLearningNumericModeNone() Option { return With("numeric_mode", None()) }
+func MiniBatchDictionaryLearningNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // MiniBatchDictionaryLearningDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func MiniBatchDictionaryLearningDevice(v string) Option { return With("device", Str(v)) }
+func MiniBatchDictionaryLearningDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // MiniBatchDictionaryLearningDeviceNone sets device to None.
-func MiniBatchDictionaryLearningDeviceNone() Option { return With("device", None()) }
+func MiniBatchDictionaryLearningDeviceNone() Option {
+	return With("device", None())
+}
 
 var miniBatchDictionaryLearningFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -10928,16 +14590,24 @@ func (e *MiniBatchDictionaryLearning) InverseTransform(x Array, opts ...CallOpti
 }
 
 // Components returns the fitted attribute components_: The dictionary atoms.
-func (e *MiniBatchDictionaryLearning) Components() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "components_") }
+func (e *MiniBatchDictionaryLearning) Components() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "components_")
+}
 
 // NIter returns the fitted attribute n_iter_: Number of passes over the data.
-func (e *MiniBatchDictionaryLearning) NIter() (float64, error) { return attributeScalar[float64](e.base(), "n_iter_") }
+func (e *MiniBatchDictionaryLearning) NIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_iter_")
+}
 
 // NSteps returns the fitted attribute n_steps_: Number of mini-batches processed.
-func (e *MiniBatchDictionaryLearning) NSteps() (float64, error) { return attributeScalar[float64](e.base(), "n_steps_") }
+func (e *MiniBatchDictionaryLearning) NSteps() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_steps_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *MiniBatchDictionaryLearning) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *MiniBatchDictionaryLearning) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var miniBatchDictionaryLearningInfo = &estimatorInfo{name: "MiniBatchDictionaryLearning", fit: miniBatchDictionaryLearningFitMethod, methods: []*methodInfo{miniBatchDictionaryLearningFitMethod, miniBatchDictionaryLearningTransformMethod, miniBatchDictionaryLearningInverseTransformMethod}, attributes: []string{"components_", "n_iter_", "n_steps_", "n_features_in_"}}
 
@@ -10963,49 +14633,79 @@ func NewSparseCoder(dictionary *Matrix[float64], opts ...Option) (*SparseCoder, 
 }
 
 // SparseCoderDictionary sets dictionary: The dictionary atoms, of shape (n_components, n_features). Required.
-func SparseCoderDictionary(v *Matrix[float64]) Option { return With("dictionary", MatrixValue(v)) }
+func SparseCoderDictionary(v *Matrix[float64]) Option {
+	return With("dictionary", MatrixValue(v))
+}
 
 // SparseCoderTransformAlgorithm sets transform_algorithm: How `transform` codes the data. One of 'lasso_lars', 'lasso_cd', 'lars', 'omp', 'threshold'. Default: 'omp'.
-func SparseCoderTransformAlgorithm(v string) Option { return With("transform_algorithm", Str(v)) }
+func SparseCoderTransformAlgorithm(v string) Option {
+	return With("transform_algorithm", Str(v))
+}
 
 // SparseCoderTransformNNonzeroCoefs sets transform_n_nonzero_coefs: Nonzero coefficients per row for 'lars' and 'omp'. Default: None.
-func SparseCoderTransformNNonzeroCoefs(v int64) Option { return With("transform_n_nonzero_coefs", Int(v)) }
+func SparseCoderTransformNNonzeroCoefs(v int64) Option {
+	return With("transform_n_nonzero_coefs", Int(v))
+}
 
 // SparseCoderTransformNNonzeroCoefsNone sets transform_n_nonzero_coefs to None.
-func SparseCoderTransformNNonzeroCoefsNone() Option { return With("transform_n_nonzero_coefs", None()) }
+func SparseCoderTransformNNonzeroCoefsNone() Option {
+	return With("transform_n_nonzero_coefs", None())
+}
 
 // SparseCoderTransformAlpha sets transform_alpha: Penalty of the lasso or threshold transform; None uses 1.0. Default: None.
-func SparseCoderTransformAlpha(v float64) Option { return With("transform_alpha", Float(v)) }
+func SparseCoderTransformAlpha(v float64) Option {
+	return With("transform_alpha", Float(v))
+}
 
 // SparseCoderTransformAlphaNone sets transform_alpha to None.
-func SparseCoderTransformAlphaNone() Option { return With("transform_alpha", None()) }
+func SparseCoderTransformAlphaNone() Option {
+	return With("transform_alpha", None())
+}
 
 // SparseCoderSplitSign sets split_sign: Split the code into its positive and negative parts. Default: False.
-func SparseCoderSplitSign(v bool) Option { return With("split_sign", Bool(v)) }
+func SparseCoderSplitSign(v bool) Option {
+	return With("split_sign", Bool(v))
+}
 
 // SparseCoderNJobs sets n_jobs: Accepted for scikit-learn compatibility; the work runs on every core. Default: None.
-func SparseCoderNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+func SparseCoderNJobs(v int64) Option {
+	return With("n_jobs", Int(v))
+}
 
 // SparseCoderNJobsNone sets n_jobs to None.
-func SparseCoderNJobsNone() Option { return With("n_jobs", None()) }
+func SparseCoderNJobsNone() Option {
+	return With("n_jobs", None())
+}
 
 // SparseCoderPositiveCode sets positive_code: Keep the code non-negative. Default: False.
-func SparseCoderPositiveCode(v bool) Option { return With("positive_code", Bool(v)) }
+func SparseCoderPositiveCode(v bool) Option {
+	return With("positive_code", Bool(v))
+}
 
 // SparseCoderTransformMaxIter sets transform_max_iter: Maximum iterations of the lasso transform. Default: 1000.
-func SparseCoderTransformMaxIter(v int64) Option { return With("transform_max_iter", Int(v)) }
+func SparseCoderTransformMaxIter(v int64) Option {
+	return With("transform_max_iter", Int(v))
+}
 
 // SparseCoderNumericMode sets numeric_mode: Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
-func SparseCoderNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func SparseCoderNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // SparseCoderNumericModeNone sets numeric_mode to None.
-func SparseCoderNumericModeNone() Option { return With("numeric_mode", None()) }
+func SparseCoderNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // SparseCoderDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func SparseCoderDevice(v string) Option { return With("device", Str(v)) }
+func SparseCoderDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // SparseCoderDeviceNone sets device to None.
-func SparseCoderDeviceNone() Option { return With("device", None()) }
+func SparseCoderDeviceNone() Option {
+	return With("device", None())
+}
 
 var sparseCoderFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -11038,13 +14738,19 @@ func (e *SparseCoder) InverseTransform(x Array, opts ...CallOption) (*Matrix[flo
 }
 
 // Components returns the fitted attribute components_: The dictionary atoms (the `dictionary` as float32).
-func (e *SparseCoder) Components() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "components_") }
+func (e *SparseCoder) Components() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "components_")
+}
 
 // NComponents returns the fitted attribute n_components_: Number of dictionary atoms.
-func (e *SparseCoder) NComponents() (float64, error) { return attributeScalar[float64](e.base(), "n_components_") }
+func (e *SparseCoder) NComponents() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_components_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features of the dictionary.
-func (e *SparseCoder) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *SparseCoder) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var sparseCoderInfo = &estimatorInfo{name: "SparseCoder", fit: sparseCoderFitMethod, methods: []*methodInfo{sparseCoderFitMethod, sparseCoderTransformMethod, sparseCoderInverseTransformMethod}, attributes: []string{"components_", "n_components_", "n_features_in_"}}
 
@@ -11070,64 +14776,104 @@ func NewSparsePCA(opts ...Option) (*SparsePCA, error) {
 }
 
 // SparsePCANComponents sets n_components: Number of sparse components; None uses `n_features`. Default: None.
-func SparsePCANComponents(v int64) Option { return With("n_components", Int(v)) }
+func SparsePCANComponents(v int64) Option {
+	return With("n_components", Int(v))
+}
 
 // SparsePCANComponentsNone sets n_components to None.
-func SparsePCANComponentsNone() Option { return With("n_components", None()) }
+func SparsePCANComponentsNone() Option {
+	return With("n_components", None())
+}
 
 // SparsePCAAlpha sets alpha: Sparsity penalty. Default: 1.
-func SparsePCAAlpha(v float64) Option { return With("alpha", Float(v)) }
+func SparsePCAAlpha(v float64) Option {
+	return With("alpha", Float(v))
+}
 
 // SparsePCARidgeAlpha sets ridge_alpha: Ridge shrinkage of the transform. Default: 0.01.
-func SparsePCARidgeAlpha(v float64) Option { return With("ridge_alpha", Float(v)) }
+func SparsePCARidgeAlpha(v float64) Option {
+	return With("ridge_alpha", Float(v))
+}
 
 // SparsePCAMaxIter sets max_iter: Maximum number of iterations. Default: 1000.
-func SparsePCAMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func SparsePCAMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // SparsePCATol sets tol: Tolerance of the stopping condition. Default: 1e-08.
-func SparsePCATol(v float64) Option { return With("tol", Float(v)) }
+func SparsePCATol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // SparsePCAMethod sets method: 'lars' or 'cd': the lasso solver. One of 'lars', 'cd'. Default: 'lars'.
-func SparsePCAMethod(v string) Option { return With("method", Str(v)) }
+func SparsePCAMethod(v string) Option {
+	return With("method", Str(v))
+}
 
 // SparsePCANJobs sets n_jobs: Accepted for scikit-learn compatibility; the work runs on every core. Default: None.
-func SparsePCANJobs(v int64) Option { return With("n_jobs", Int(v)) }
+func SparsePCANJobs(v int64) Option {
+	return With("n_jobs", Int(v))
+}
 
 // SparsePCANJobsNone sets n_jobs to None.
-func SparsePCANJobsNone() Option { return With("n_jobs", None()) }
+func SparsePCANJobsNone() Option {
+	return With("n_jobs", None())
+}
 
 // SparsePCAUInit sets U_init: Initial code of shape (n_samples, n_components). Default: None.
-func SparsePCAUInit(v *Matrix[float64]) Option { return With("U_init", MatrixValue(v)) }
+func SparsePCAUInit(v *Matrix[float64]) Option {
+	return With("U_init", MatrixValue(v))
+}
 
 // SparsePCAUInitNone sets U_init to None.
-func SparsePCAUInitNone() Option { return With("U_init", None()) }
+func SparsePCAUInitNone() Option {
+	return With("U_init", None())
+}
 
 // SparsePCAVInit sets V_init: Initial components of shape (n_components, n_features). Default: None.
-func SparsePCAVInit(v *Matrix[float64]) Option { return With("V_init", MatrixValue(v)) }
+func SparsePCAVInit(v *Matrix[float64]) Option {
+	return With("V_init", MatrixValue(v))
+}
 
 // SparsePCAVInitNone sets V_init to None.
-func SparsePCAVInitNone() Option { return With("V_init", None()) }
+func SparsePCAVInitNone() Option {
+	return With("V_init", None())
+}
 
 // SparsePCAVerbose sets verbose: Accepted for scikit-learn compatibility; ignored. Default: False.
-func SparsePCAVerbose(v bool) Option { return With("verbose", Bool(v)) }
+func SparsePCAVerbose(v bool) Option {
+	return With("verbose", Bool(v))
+}
 
 // SparsePCARandomState sets random_state: Seed of the initial components. Default: None.
-func SparsePCARandomState(v int64) Option { return With("random_state", Int(v)) }
+func SparsePCARandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // SparsePCARandomStateNone sets random_state to None.
-func SparsePCARandomStateNone() Option { return With("random_state", None()) }
+func SparsePCARandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // SparsePCANumericMode sets numeric_mode: Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
-func SparsePCANumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func SparsePCANumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // SparsePCANumericModeNone sets numeric_mode to None.
-func SparsePCANumericModeNone() Option { return With("numeric_mode", None()) }
+func SparsePCANumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // SparsePCADevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func SparsePCADevice(v string) Option { return With("device", Str(v)) }
+func SparsePCADevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // SparsePCADeviceNone sets device to None.
-func SparsePCADeviceNone() Option { return With("device", None()) }
+func SparsePCADeviceNone() Option {
+	return With("device", None())
+}
 
 var sparsePCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -11160,22 +14906,34 @@ func (e *SparsePCA) InverseTransform(x Array, opts ...CallOption) (*Matrix[float
 }
 
 // Components returns the fitted attribute components_: The sparse components.
-func (e *SparsePCA) Components() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "components_") }
+func (e *SparsePCA) Components() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "components_")
+}
 
 // Mean returns the fitted attribute mean_: Per-feature mean of the training data.
-func (e *SparsePCA) Mean() ([]float32, error) { return attributeVector[float32](e.base(), "mean_") }
+func (e *SparsePCA) Mean() ([]float32, error) {
+	return attributeVector[float32](e.base(), "mean_")
+}
 
 // NComponents returns the fitted attribute n_components_: Number of components.
-func (e *SparsePCA) NComponents() (float64, error) { return attributeScalar[float64](e.base(), "n_components_") }
+func (e *SparsePCA) NComponents() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_components_")
+}
 
 // NIter returns the fitted attribute n_iter_: Number of iterations run.
-func (e *SparsePCA) NIter() (float64, error) { return attributeScalar[float64](e.base(), "n_iter_") }
+func (e *SparsePCA) NIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_iter_")
+}
 
 // Error returns the fitted attribute error_: Objective value at each iteration (a list).
-func (e *SparsePCA) Error() ([]float64, error) { return attributeVector[float64](e.base(), "error_") }
+func (e *SparsePCA) Error() ([]float64, error) {
+	return attributeVector[float64](e.base(), "error_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *SparsePCA) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *SparsePCA) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var sparsePCAInfo = &estimatorInfo{name: "SparsePCA", fit: sparsePCAFitMethod, methods: []*methodInfo{sparsePCAFitMethod, sparsePCATransformMethod, sparsePCAInverseTransformMethod}, attributes: []string{"components_", "mean_", "n_components_", "n_iter_", "error_", "n_features_in_"}}
 
@@ -11201,67 +14959,109 @@ func NewMiniBatchSparsePCA(opts ...Option) (*MiniBatchSparsePCA, error) {
 }
 
 // MiniBatchSparsePCANComponents sets n_components: Number of sparse components; None uses `n_features`. Default: None.
-func MiniBatchSparsePCANComponents(v int64) Option { return With("n_components", Int(v)) }
+func MiniBatchSparsePCANComponents(v int64) Option {
+	return With("n_components", Int(v))
+}
 
 // MiniBatchSparsePCANComponentsNone sets n_components to None.
-func MiniBatchSparsePCANComponentsNone() Option { return With("n_components", None()) }
+func MiniBatchSparsePCANComponentsNone() Option {
+	return With("n_components", None())
+}
 
 // MiniBatchSparsePCAAlpha sets alpha: Sparsity penalty. Default: 1.
-func MiniBatchSparsePCAAlpha(v float64) Option { return With("alpha", Float(v)) }
+func MiniBatchSparsePCAAlpha(v float64) Option {
+	return With("alpha", Float(v))
+}
 
 // MiniBatchSparsePCARidgeAlpha sets ridge_alpha: Ridge shrinkage of the transform. Default: 0.01.
-func MiniBatchSparsePCARidgeAlpha(v float64) Option { return With("ridge_alpha", Float(v)) }
+func MiniBatchSparsePCARidgeAlpha(v float64) Option {
+	return With("ridge_alpha", Float(v))
+}
 
 // MiniBatchSparsePCAMaxIter sets max_iter: Maximum number of passes over the data. Default: 1000.
-func MiniBatchSparsePCAMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func MiniBatchSparsePCAMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // MiniBatchSparsePCACallback sets callback (None: give a Value, such as Int, Float, Str, Dict or None): Accepted; never called (the Python door never reads it). Default: None.
-func MiniBatchSparsePCACallback(v Value) Option { return With("callback", v) }
+func MiniBatchSparsePCACallback(v Value) Option {
+	return With("callback", v)
+}
 
 // MiniBatchSparsePCABatchSize sets batch_size: Features per mini-batch. Default: 3.
-func MiniBatchSparsePCABatchSize(v int64) Option { return With("batch_size", Int(v)) }
+func MiniBatchSparsePCABatchSize(v int64) Option {
+	return With("batch_size", Int(v))
+}
 
 // MiniBatchSparsePCAVerbose sets verbose: Accepted for scikit-learn compatibility; ignored. Default: False.
-func MiniBatchSparsePCAVerbose(v bool) Option { return With("verbose", Bool(v)) }
+func MiniBatchSparsePCAVerbose(v bool) Option {
+	return With("verbose", Bool(v))
+}
 
 // MiniBatchSparsePCAShuffle sets shuffle: Shuffle before batching. Default: True.
-func MiniBatchSparsePCAShuffle(v bool) Option { return With("shuffle", Bool(v)) }
+func MiniBatchSparsePCAShuffle(v bool) Option {
+	return With("shuffle", Bool(v))
+}
 
 // MiniBatchSparsePCANJobs sets n_jobs: Accepted for scikit-learn compatibility; the work runs on every core. Default: None.
-func MiniBatchSparsePCANJobs(v int64) Option { return With("n_jobs", Int(v)) }
+func MiniBatchSparsePCANJobs(v int64) Option {
+	return With("n_jobs", Int(v))
+}
 
 // MiniBatchSparsePCANJobsNone sets n_jobs to None.
-func MiniBatchSparsePCANJobsNone() Option { return With("n_jobs", None()) }
+func MiniBatchSparsePCANJobsNone() Option {
+	return With("n_jobs", None())
+}
 
 // MiniBatchSparsePCAMethod sets method: 'lars' or 'cd': the lasso solver. One of 'lars', 'cd'. Default: 'lars'.
-func MiniBatchSparsePCAMethod(v string) Option { return With("method", Str(v)) }
+func MiniBatchSparsePCAMethod(v string) Option {
+	return With("method", Str(v))
+}
 
 // MiniBatchSparsePCARandomState sets random_state: Seed of the initial components and the batch order. Default: None.
-func MiniBatchSparsePCARandomState(v int64) Option { return With("random_state", Int(v)) }
+func MiniBatchSparsePCARandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // MiniBatchSparsePCARandomStateNone sets random_state to None.
-func MiniBatchSparsePCARandomStateNone() Option { return With("random_state", None()) }
+func MiniBatchSparsePCARandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // MiniBatchSparsePCATol sets tol: Tolerance of the stopping condition. Default: 0.001.
-func MiniBatchSparsePCATol(v float64) Option { return With("tol", Float(v)) }
+func MiniBatchSparsePCATol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // MiniBatchSparsePCAMaxNoImprovement sets max_no_improvement: Stop after this many batches without improvement; None never stops early. Default: 10.
-func MiniBatchSparsePCAMaxNoImprovement(v int64) Option { return With("max_no_improvement", Int(v)) }
+func MiniBatchSparsePCAMaxNoImprovement(v int64) Option {
+	return With("max_no_improvement", Int(v))
+}
 
 // MiniBatchSparsePCAMaxNoImprovementNone sets max_no_improvement to None.
-func MiniBatchSparsePCAMaxNoImprovementNone() Option { return With("max_no_improvement", None()) }
+func MiniBatchSparsePCAMaxNoImprovementNone() Option {
+	return With("max_no_improvement", None())
+}
 
 // MiniBatchSparsePCANumericMode sets numeric_mode: Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
-func MiniBatchSparsePCANumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func MiniBatchSparsePCANumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // MiniBatchSparsePCANumericModeNone sets numeric_mode to None.
-func MiniBatchSparsePCANumericModeNone() Option { return With("numeric_mode", None()) }
+func MiniBatchSparsePCANumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // MiniBatchSparsePCADevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func MiniBatchSparsePCADevice(v string) Option { return With("device", Str(v)) }
+func MiniBatchSparsePCADevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // MiniBatchSparsePCADeviceNone sets device to None.
-func MiniBatchSparsePCADeviceNone() Option { return With("device", None()) }
+func MiniBatchSparsePCADeviceNone() Option {
+	return With("device", None())
+}
 
 var miniBatchSparsePCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -11294,19 +15094,29 @@ func (e *MiniBatchSparsePCA) InverseTransform(x Array, opts ...CallOption) (*Mat
 }
 
 // Components returns the fitted attribute components_: The sparse components.
-func (e *MiniBatchSparsePCA) Components() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "components_") }
+func (e *MiniBatchSparsePCA) Components() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "components_")
+}
 
 // Mean returns the fitted attribute mean_: Per-feature mean of the training data.
-func (e *MiniBatchSparsePCA) Mean() ([]float32, error) { return attributeVector[float32](e.base(), "mean_") }
+func (e *MiniBatchSparsePCA) Mean() ([]float32, error) {
+	return attributeVector[float32](e.base(), "mean_")
+}
 
 // NComponents returns the fitted attribute n_components_: Number of components.
-func (e *MiniBatchSparsePCA) NComponents() (float64, error) { return attributeScalar[float64](e.base(), "n_components_") }
+func (e *MiniBatchSparsePCA) NComponents() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_components_")
+}
 
 // NIter returns the fitted attribute n_iter_: Number of passes over the data.
-func (e *MiniBatchSparsePCA) NIter() (float64, error) { return attributeScalar[float64](e.base(), "n_iter_") }
+func (e *MiniBatchSparsePCA) NIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_iter_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *MiniBatchSparsePCA) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *MiniBatchSparsePCA) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var miniBatchSparsePCAInfo = &estimatorInfo{name: "MiniBatchSparsePCA", fit: miniBatchSparsePCAFitMethod, methods: []*methodInfo{miniBatchSparsePCAFitMethod, miniBatchSparsePCATransformMethod, miniBatchSparsePCAInverseTransformMethod}, attributes: []string{"components_", "mean_", "n_components_", "n_iter_", "n_features_in_"}}
 
@@ -11332,34 +15142,54 @@ func NewMinCovDet(opts ...Option) (*MinCovDet, error) {
 }
 
 // MinCovDetStorePrecision sets store_precision: Publish `precision_` (the precision is always computed). Default: True.
-func MinCovDetStorePrecision(v bool) Option { return With("store_precision", Bool(v)) }
+func MinCovDetStorePrecision(v bool) Option {
+	return With("store_precision", Bool(v))
+}
 
 // MinCovDetAssumeCentered sets assume_centered: Take the location as zero. Default: False.
-func MinCovDetAssumeCentered(v bool) Option { return With("assume_centered", Bool(v)) }
+func MinCovDetAssumeCentered(v bool) Option {
+	return With("assume_centered", Bool(v))
+}
 
 // MinCovDetSupportFraction sets support_fraction: Share of the rows in the support; None uses the minimum (n_samples + n_features + 1) / 2. Default: None.
-func MinCovDetSupportFraction(v float64) Option { return With("support_fraction", Float(v)) }
+func MinCovDetSupportFraction(v float64) Option {
+	return With("support_fraction", Float(v))
+}
 
 // MinCovDetSupportFractionNone sets support_fraction to None.
-func MinCovDetSupportFractionNone() Option { return With("support_fraction", None()) }
+func MinCovDetSupportFractionNone() Option {
+	return With("support_fraction", None())
+}
 
 // MinCovDetRandomState sets random_state: Seed of the random subsets. Default: None.
-func MinCovDetRandomState(v int64) Option { return With("random_state", Int(v)) }
+func MinCovDetRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // MinCovDetRandomStateNone sets random_state to None.
-func MinCovDetRandomStateNone() Option { return With("random_state", None()) }
+func MinCovDetRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // MinCovDetNumericMode sets numeric_mode: Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
-func MinCovDetNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func MinCovDetNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // MinCovDetNumericModeNone sets numeric_mode to None.
-func MinCovDetNumericModeNone() Option { return With("numeric_mode", None()) }
+func MinCovDetNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // MinCovDetDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func MinCovDetDevice(v string) Option { return With("device", Str(v)) }
+func MinCovDetDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // MinCovDetDeviceNone sets device to None.
-func MinCovDetDeviceNone() Option { return With("device", None()) }
+func MinCovDetDeviceNone() Option {
+	return With("device", None())
+}
 
 var minCovDetFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -11377,25 +15207,39 @@ func (e *MinCovDet) Score(x Array, opts ...CallOption) (float64, error) {
 }
 
 // Location returns the fitted attribute location_: The robust location.
-func (e *MinCovDet) Location() ([]float32, error) { return attributeVector[float32](e.base(), "location_") }
+func (e *MinCovDet) Location() ([]float32, error) {
+	return attributeVector[float32](e.base(), "location_")
+}
 
 // Precision returns the fitted attribute precision_: The precision of the robust covariance (None when `store_precision` is False).
-func (e *MinCovDet) Precision() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "precision_") }
+func (e *MinCovDet) Precision() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "precision_")
+}
 
 // RawLocation returns the fitted attribute raw_location_: The location before reweighting.
-func (e *MinCovDet) RawLocation() ([]float32, error) { return attributeVector[float32](e.base(), "raw_location_") }
+func (e *MinCovDet) RawLocation() ([]float32, error) {
+	return attributeVector[float32](e.base(), "raw_location_")
+}
 
 // RawCovariance returns the fitted attribute raw_covariance_: The covariance before reweighting.
-func (e *MinCovDet) RawCovariance() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "raw_covariance_") }
+func (e *MinCovDet) RawCovariance() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "raw_covariance_")
+}
 
 // Covariance returns the fitted attribute covariance_: The robust covariance.
-func (e *MinCovDet) Covariance() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "covariance_") }
+func (e *MinCovDet) Covariance() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "covariance_")
+}
 
 // Dist returns the fitted attribute dist_: Squared Mahalanobis distances of the training rows.
-func (e *MinCovDet) Dist() ([]float32, error) { return attributeVector[float32](e.base(), "dist_") }
+func (e *MinCovDet) Dist() ([]float32, error) {
+	return attributeVector[float32](e.base(), "dist_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *MinCovDet) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *MinCovDet) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var minCovDetInfo = &estimatorInfo{name: "MinCovDet", fit: minCovDetFitMethod, methods: []*methodInfo{minCovDetFitMethod, minCovDetScoreMethod}, attributes: []string{"location_", "precision_", "raw_location_", "raw_covariance_", "covariance_", "dist_", "raw_support_", "support_", "n_features_in_"}}
 
@@ -11421,37 +15265,59 @@ func NewEllipticEnvelope(opts ...Option) (*EllipticEnvelope, error) {
 }
 
 // EllipticEnvelopeStorePrecision sets store_precision: Publish `precision_` (the precision is always computed). Default: True.
-func EllipticEnvelopeStorePrecision(v bool) Option { return With("store_precision", Bool(v)) }
+func EllipticEnvelopeStorePrecision(v bool) Option {
+	return With("store_precision", Bool(v))
+}
 
 // EllipticEnvelopeAssumeCentered sets assume_centered: Take the location as zero. Default: False.
-func EllipticEnvelopeAssumeCentered(v bool) Option { return With("assume_centered", Bool(v)) }
+func EllipticEnvelopeAssumeCentered(v bool) Option {
+	return With("assume_centered", Bool(v))
+}
 
 // EllipticEnvelopeSupportFraction sets support_fraction: Share of the rows in the support; None uses the minimum (n_samples + n_features + 1) / 2. Default: None.
-func EllipticEnvelopeSupportFraction(v float64) Option { return With("support_fraction", Float(v)) }
+func EllipticEnvelopeSupportFraction(v float64) Option {
+	return With("support_fraction", Float(v))
+}
 
 // EllipticEnvelopeSupportFractionNone sets support_fraction to None.
-func EllipticEnvelopeSupportFractionNone() Option { return With("support_fraction", None()) }
+func EllipticEnvelopeSupportFractionNone() Option {
+	return With("support_fraction", None())
+}
 
 // EllipticEnvelopeContamination sets contamination: Expected share of outliers, in (0, 0.5]. Default: 0.1.
-func EllipticEnvelopeContamination(v float64) Option { return With("contamination", Float(v)) }
+func EllipticEnvelopeContamination(v float64) Option {
+	return With("contamination", Float(v))
+}
 
 // EllipticEnvelopeRandomState sets random_state: Seed of the random subsets. Default: None.
-func EllipticEnvelopeRandomState(v int64) Option { return With("random_state", Int(v)) }
+func EllipticEnvelopeRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // EllipticEnvelopeRandomStateNone sets random_state to None.
-func EllipticEnvelopeRandomStateNone() Option { return With("random_state", None()) }
+func EllipticEnvelopeRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // EllipticEnvelopeNumericMode sets numeric_mode: Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
-func EllipticEnvelopeNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func EllipticEnvelopeNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // EllipticEnvelopeNumericModeNone sets numeric_mode to None.
-func EllipticEnvelopeNumericModeNone() Option { return With("numeric_mode", None()) }
+func EllipticEnvelopeNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // EllipticEnvelopeDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func EllipticEnvelopeDevice(v string) Option { return With("device", Str(v)) }
+func EllipticEnvelopeDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // EllipticEnvelopeDeviceNone sets device to None.
-func EllipticEnvelopeDeviceNone() Option { return With("device", None()) }
+func EllipticEnvelopeDeviceNone() Option {
+	return With("device", None())
+}
 
 var ellipticEnvelopeFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -11513,28 +15379,44 @@ func (e *EllipticEnvelope) Score(x, y Array, opts ...CallOption) (float64, error
 }
 
 // Location returns the fitted attribute location_: The robust location.
-func (e *EllipticEnvelope) Location() ([]float32, error) { return attributeVector[float32](e.base(), "location_") }
+func (e *EllipticEnvelope) Location() ([]float32, error) {
+	return attributeVector[float32](e.base(), "location_")
+}
 
 // Precision returns the fitted attribute precision_: The precision of the robust covariance (None when `store_precision` is False).
-func (e *EllipticEnvelope) Precision() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "precision_") }
+func (e *EllipticEnvelope) Precision() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "precision_")
+}
 
 // RawLocation returns the fitted attribute raw_location_: The location before reweighting.
-func (e *EllipticEnvelope) RawLocation() ([]float32, error) { return attributeVector[float32](e.base(), "raw_location_") }
+func (e *EllipticEnvelope) RawLocation() ([]float32, error) {
+	return attributeVector[float32](e.base(), "raw_location_")
+}
 
 // RawCovariance returns the fitted attribute raw_covariance_: The covariance before reweighting.
-func (e *EllipticEnvelope) RawCovariance() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "raw_covariance_") }
+func (e *EllipticEnvelope) RawCovariance() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "raw_covariance_")
+}
 
 // Covariance returns the fitted attribute covariance_: The robust covariance.
-func (e *EllipticEnvelope) Covariance() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "covariance_") }
+func (e *EllipticEnvelope) Covariance() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "covariance_")
+}
 
 // Dist returns the fitted attribute dist_: Squared Mahalanobis distances of the training rows.
-func (e *EllipticEnvelope) Dist() ([]float32, error) { return attributeVector[float32](e.base(), "dist_") }
+func (e *EllipticEnvelope) Dist() ([]float32, error) {
+	return attributeVector[float32](e.base(), "dist_")
+}
 
 // Offset returns the fitted attribute offset_: Threshold of the decision function.
-func (e *EllipticEnvelope) Offset() (float64, error) { return attributeScalar[float64](e.base(), "offset_") }
+func (e *EllipticEnvelope) Offset() (float64, error) {
+	return attributeScalar[float64](e.base(), "offset_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *EllipticEnvelope) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *EllipticEnvelope) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var ellipticEnvelopeInfo = &estimatorInfo{name: "EllipticEnvelope", fit: ellipticEnvelopeFitMethod, methods: []*methodInfo{ellipticEnvelopeFitMethod, ellipticEnvelopePredictMethod, ellipticEnvelopeFitPredictMethod, ellipticEnvelopeDecisionFunctionMethod, ellipticEnvelopeScoreSamplesMethod, ellipticEnvelopeScoreMethod}, attributes: []string{"location_", "precision_", "raw_location_", "raw_covariance_", "covariance_", "dist_", "raw_support_", "support_", "offset_", "n_features_in_"}}
 
@@ -11560,76 +15442,124 @@ func NewLatentDirichletAllocation(opts ...Option) (*LatentDirichletAllocation, e
 }
 
 // LatentDirichletAllocationNComponents sets n_components: Number of topics. Default: 10.
-func LatentDirichletAllocationNComponents(v int64) Option { return With("n_components", Int(v)) }
+func LatentDirichletAllocationNComponents(v int64) Option {
+	return With("n_components", Int(v))
+}
 
 // LatentDirichletAllocationDocTopicPrior sets doc_topic_prior: Prior of the document-topic distribution; None uses 1 / n_components. Default: None.
-func LatentDirichletAllocationDocTopicPrior(v float64) Option { return With("doc_topic_prior", Float(v)) }
+func LatentDirichletAllocationDocTopicPrior(v float64) Option {
+	return With("doc_topic_prior", Float(v))
+}
 
 // LatentDirichletAllocationDocTopicPriorNone sets doc_topic_prior to None.
-func LatentDirichletAllocationDocTopicPriorNone() Option { return With("doc_topic_prior", None()) }
+func LatentDirichletAllocationDocTopicPriorNone() Option {
+	return With("doc_topic_prior", None())
+}
 
 // LatentDirichletAllocationTopicWordPrior sets topic_word_prior: Prior of the topic-word distribution; None uses 1 / n_components. Default: None.
-func LatentDirichletAllocationTopicWordPrior(v float64) Option { return With("topic_word_prior", Float(v)) }
+func LatentDirichletAllocationTopicWordPrior(v float64) Option {
+	return With("topic_word_prior", Float(v))
+}
 
 // LatentDirichletAllocationTopicWordPriorNone sets topic_word_prior to None.
-func LatentDirichletAllocationTopicWordPriorNone() Option { return With("topic_word_prior", None()) }
+func LatentDirichletAllocationTopicWordPriorNone() Option {
+	return With("topic_word_prior", None())
+}
 
 // LatentDirichletAllocationLearningMethod sets learning_method: 'batch' or 'online' variational Bayes. One of 'batch', 'online'. Default: 'batch'.
-func LatentDirichletAllocationLearningMethod(v string) Option { return With("learning_method", Str(v)) }
+func LatentDirichletAllocationLearningMethod(v string) Option {
+	return With("learning_method", Str(v))
+}
 
 // LatentDirichletAllocationLearningDecay sets learning_decay: Learning-rate decay of the online method. Default: 0.7.
-func LatentDirichletAllocationLearningDecay(v float64) Option { return With("learning_decay", Float(v)) }
+func LatentDirichletAllocationLearningDecay(v float64) Option {
+	return With("learning_decay", Float(v))
+}
 
 // LatentDirichletAllocationLearningOffset sets learning_offset: Down-weighting of the early online iterations. Default: 10.0.
-func LatentDirichletAllocationLearningOffset(v float64) Option { return With("learning_offset", Float(v)) }
+func LatentDirichletAllocationLearningOffset(v float64) Option {
+	return With("learning_offset", Float(v))
+}
 
 // LatentDirichletAllocationMaxIter sets max_iter: Maximum number of passes over the data. Default: 10.
-func LatentDirichletAllocationMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func LatentDirichletAllocationMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // LatentDirichletAllocationBatchSize sets batch_size: Documents per online mini-batch. Default: 128.
-func LatentDirichletAllocationBatchSize(v int64) Option { return With("batch_size", Int(v)) }
+func LatentDirichletAllocationBatchSize(v int64) Option {
+	return With("batch_size", Int(v))
+}
 
 // LatentDirichletAllocationEvaluateEvery sets evaluate_every: Compute the perplexity every this many passes (0 or less: never). Default: -1.
-func LatentDirichletAllocationEvaluateEvery(v int64) Option { return With("evaluate_every", Int(v)) }
+func LatentDirichletAllocationEvaluateEvery(v int64) Option {
+	return With("evaluate_every", Int(v))
+}
 
 // LatentDirichletAllocationTotalSamples sets total_samples: Total documents, read by `partial_fit` and `perplexity(sub_sampling=True)`; a fit uses its own row count. Default: 1000000.0.
-func LatentDirichletAllocationTotalSamples(v float64) Option { return With("total_samples", Float(v)) }
+func LatentDirichletAllocationTotalSamples(v float64) Option {
+	return With("total_samples", Float(v))
+}
 
 // LatentDirichletAllocationPerpTol sets perp_tol: Perplexity tolerance of the batch method. Default: 0.1.
-func LatentDirichletAllocationPerpTol(v float64) Option { return With("perp_tol", Float(v)) }
+func LatentDirichletAllocationPerpTol(v float64) Option {
+	return With("perp_tol", Float(v))
+}
 
 // LatentDirichletAllocationMeanChangeTol sets mean_change_tol: Stopping tolerance of the document-topic update. Default: 0.001.
-func LatentDirichletAllocationMeanChangeTol(v float64) Option { return With("mean_change_tol", Float(v)) }
+func LatentDirichletAllocationMeanChangeTol(v float64) Option {
+	return With("mean_change_tol", Float(v))
+}
 
 // LatentDirichletAllocationMaxDocUpdateIter sets max_doc_update_iter: Maximum iterations of the document-topic update. Default: 100.
-func LatentDirichletAllocationMaxDocUpdateIter(v int64) Option { return With("max_doc_update_iter", Int(v)) }
+func LatentDirichletAllocationMaxDocUpdateIter(v int64) Option {
+	return With("max_doc_update_iter", Int(v))
+}
 
 // LatentDirichletAllocationNJobs sets n_jobs: Accepted for scikit-learn compatibility; the work runs on every core. Default: None.
-func LatentDirichletAllocationNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+func LatentDirichletAllocationNJobs(v int64) Option {
+	return With("n_jobs", Int(v))
+}
 
 // LatentDirichletAllocationNJobsNone sets n_jobs to None.
-func LatentDirichletAllocationNJobsNone() Option { return With("n_jobs", None()) }
+func LatentDirichletAllocationNJobsNone() Option {
+	return With("n_jobs", None())
+}
 
 // LatentDirichletAllocationVerbose sets verbose: Accepted for scikit-learn compatibility; ignored. Default: 0.
-func LatentDirichletAllocationVerbose(v int64) Option { return With("verbose", Int(v)) }
+func LatentDirichletAllocationVerbose(v int64) Option {
+	return With("verbose", Int(v))
+}
 
 // LatentDirichletAllocationRandomState sets random_state: Seed of the variational initialization. Default: None.
-func LatentDirichletAllocationRandomState(v int64) Option { return With("random_state", Int(v)) }
+func LatentDirichletAllocationRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // LatentDirichletAllocationRandomStateNone sets random_state to None.
-func LatentDirichletAllocationRandomStateNone() Option { return With("random_state", None()) }
+func LatentDirichletAllocationRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // LatentDirichletAllocationNumericMode sets numeric_mode: Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
-func LatentDirichletAllocationNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func LatentDirichletAllocationNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // LatentDirichletAllocationNumericModeNone sets numeric_mode to None.
-func LatentDirichletAllocationNumericModeNone() Option { return With("numeric_mode", None()) }
+func LatentDirichletAllocationNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // LatentDirichletAllocationDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func LatentDirichletAllocationDevice(v string) Option { return With("device", Str(v)) }
+func LatentDirichletAllocationDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // LatentDirichletAllocationDeviceNone sets device to None.
-func LatentDirichletAllocationDeviceNone() Option { return With("device", None()) }
+func LatentDirichletAllocationDeviceNone() Option {
+	return With("device", None())
+}
 
 var latentDirichletAllocationFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -11658,28 +15588,44 @@ func (e *LatentDirichletAllocation) Score(x Array, opts ...CallOption) (float64,
 }
 
 // Components returns the fitted attribute components_: Variational parameters of the topic-word distribution.
-func (e *LatentDirichletAllocation) Components() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "components_") }
+func (e *LatentDirichletAllocation) Components() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "components_")
+}
 
 // ExpDirichletComponent returns the fitted attribute exp_dirichlet_component_: Exponential of the expected log topic-word distribution.
-func (e *LatentDirichletAllocation) ExpDirichletComponent() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "exp_dirichlet_component_") }
+func (e *LatentDirichletAllocation) ExpDirichletComponent() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "exp_dirichlet_component_")
+}
 
 // NIter returns the fitted attribute n_iter_: Number of passes over the data.
-func (e *LatentDirichletAllocation) NIter() (float64, error) { return attributeScalar[float64](e.base(), "n_iter_") }
+func (e *LatentDirichletAllocation) NIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_iter_")
+}
 
 // NBatchIter returns the fitted attribute n_batch_iter_: Number of EM steps.
-func (e *LatentDirichletAllocation) NBatchIter() (float64, error) { return attributeScalar[float64](e.base(), "n_batch_iter_") }
+func (e *LatentDirichletAllocation) NBatchIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_batch_iter_")
+}
 
 // Bound returns the fitted attribute bound_: The final perplexity score on the training set.
-func (e *LatentDirichletAllocation) Bound() (float64, error) { return attributeScalar[float64](e.base(), "bound_") }
+func (e *LatentDirichletAllocation) Bound() (float64, error) {
+	return attributeScalar[float64](e.base(), "bound_")
+}
 
 // DocTopicPrior returns the fitted attribute doc_topic_prior_: The prior of the document-topic distribution used.
-func (e *LatentDirichletAllocation) DocTopicPrior() (float64, error) { return attributeScalar[float64](e.base(), "doc_topic_prior_") }
+func (e *LatentDirichletAllocation) DocTopicPrior() (float64, error) {
+	return attributeScalar[float64](e.base(), "doc_topic_prior_")
+}
 
 // TopicWordPrior returns the fitted attribute topic_word_prior_: The prior of the topic-word distribution used.
-func (e *LatentDirichletAllocation) TopicWordPrior() (float64, error) { return attributeScalar[float64](e.base(), "topic_word_prior_") }
+func (e *LatentDirichletAllocation) TopicWordPrior() (float64, error) {
+	return attributeScalar[float64](e.base(), "topic_word_prior_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *LatentDirichletAllocation) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *LatentDirichletAllocation) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var latentDirichletAllocationInfo = &estimatorInfo{name: "LatentDirichletAllocation", fit: latentDirichletAllocationFitMethod, methods: []*methodInfo{latentDirichletAllocationFitMethod, latentDirichletAllocationTransformMethod, latentDirichletAllocationScoreMethod}, attributes: []string{"components_", "exp_dirichlet_component_", "n_iter_", "n_batch_iter_", "bound_", "doc_topic_prior_", "topic_word_prior_", "n_features_in_"}}
 
@@ -11705,64 +15651,104 @@ func NewIsomap(opts ...Option) (*Isomap, error) {
 }
 
 // IsomapNNeighbors sets n_neighbors: Neighbors of each point; None with a `radius`. Default: 5.
-func IsomapNNeighbors(v int64) Option { return With("n_neighbors", Int(v)) }
+func IsomapNNeighbors(v int64) Option {
+	return With("n_neighbors", Int(v))
+}
 
 // IsomapNNeighborsNone sets n_neighbors to None.
-func IsomapNNeighborsNone() Option { return With("n_neighbors", None()) }
+func IsomapNNeighborsNone() Option {
+	return With("n_neighbors", None())
+}
 
 // IsomapRadius sets radius: Neighborhood radius; used when `n_neighbors` is None. Default: None.
-func IsomapRadius(v float64) Option { return With("radius", Float(v)) }
+func IsomapRadius(v float64) Option {
+	return With("radius", Float(v))
+}
 
 // IsomapRadiusNone sets radius to None.
-func IsomapRadiusNone() Option { return With("radius", None()) }
+func IsomapRadiusNone() Option {
+	return With("radius", None())
+}
 
 // IsomapNComponents sets n_components: Embedding dimension. Default: 2.
-func IsomapNComponents(v int64) Option { return With("n_components", Int(v)) }
+func IsomapNComponents(v int64) Option {
+	return With("n_components", Int(v))
+}
 
 // IsomapEigenSolver sets eigen_solver: 'auto' (top-k eigen solve) or 'dense'. One of 'auto', 'dense'. Default: 'auto'.
-func IsomapEigenSolver(v string) Option { return With("eigen_solver", Str(v)) }
+func IsomapEigenSolver(v string) Option {
+	return With("eigen_solver", Str(v))
+}
 
 // IsomapTol sets tol: Accepted for scikit-learn compatibility; the exact eigen solve needs no tolerance. Default: 0.
-func IsomapTol(v float64) Option { return With("tol", Float(v)) }
+func IsomapTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // IsomapMaxIter sets max_iter: Accepted for scikit-learn compatibility; the exact eigen solve needs no iteration cap. Default: None.
-func IsomapMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func IsomapMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // IsomapMaxIterNone sets max_iter to None.
-func IsomapMaxIterNone() Option { return With("max_iter", None()) }
+func IsomapMaxIterNone() Option {
+	return With("max_iter", None())
+}
 
 // IsomapPathMethod sets path_method: Shortest-path method name; one exact all-pairs solver runs for each. One of 'auto', 'FW', 'D'. Default: 'auto'.
-func IsomapPathMethod(v string) Option { return With("path_method", Str(v)) }
+func IsomapPathMethod(v string) Option {
+	return With("path_method", Str(v))
+}
 
 // IsomapNeighborsAlgorithm sets neighbors_algorithm: Accepted for scikit-learn compatibility; the neighbor search is exact. Default: 'auto'.
-func IsomapNeighborsAlgorithm(v string) Option { return With("neighbors_algorithm", Str(v)) }
+func IsomapNeighborsAlgorithm(v string) Option {
+	return With("neighbors_algorithm", Str(v))
+}
 
 // IsomapNJobs sets n_jobs: Accepted for scikit-learn compatibility; the work runs on every core. Default: None.
-func IsomapNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+func IsomapNJobs(v int64) Option {
+	return With("n_jobs", Int(v))
+}
 
 // IsomapNJobsNone sets n_jobs to None.
-func IsomapNJobsNone() Option { return With("n_jobs", None()) }
+func IsomapNJobsNone() Option {
+	return With("n_jobs", None())
+}
 
 // IsomapMetric sets metric: Distance metric of the neighborhood graph. Default: 'minkowski'.
-func IsomapMetric(v string) Option { return With("metric", Str(v)) }
+func IsomapMetric(v string) Option {
+	return With("metric", Str(v))
+}
 
 // IsomapP sets p: Power of the Minkowski metric. Default: 2.
-func IsomapP(v float64) Option { return With("p", Float(v)) }
+func IsomapP(v float64) Option {
+	return With("p", Float(v))
+}
 
 // IsomapMetricParams sets metric_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): Extra metric arguments; only {'p': value} is carried. Default: None.
-func IsomapMetricParams(v Value) Option { return With("metric_params", v) }
+func IsomapMetricParams(v Value) Option {
+	return With("metric_params", v)
+}
 
 // IsomapNumericMode sets numeric_mode: Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
-func IsomapNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func IsomapNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // IsomapNumericModeNone sets numeric_mode to None.
-func IsomapNumericModeNone() Option { return With("numeric_mode", None()) }
+func IsomapNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // IsomapDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func IsomapDevice(v string) Option { return With("device", Str(v)) }
+func IsomapDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // IsomapDeviceNone sets device to None.
-func IsomapDeviceNone() Option { return With("device", None()) }
+func IsomapDeviceNone() Option {
+	return With("device", None())
+}
 
 var isomapFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -11784,16 +15770,24 @@ func (e *Isomap) Transform(x Array, opts ...CallOption) (*Matrix[float32], error
 }
 
 // Embedding returns the fitted attribute embedding_: The embedding of the training rows.
-func (e *Isomap) Embedding() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "embedding_") }
+func (e *Isomap) Embedding() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "embedding_")
+}
 
 // DistMatrix returns the fitted attribute dist_matrix_: Geodesic distances between the training rows.
-func (e *Isomap) DistMatrix() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "dist_matrix_") }
+func (e *Isomap) DistMatrix() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "dist_matrix_")
+}
 
 // NConnectedComponents returns the fitted attribute n_connected_components_: Connected components of the neighborhood graph.
-func (e *Isomap) NConnectedComponents() (float64, error) { return attributeScalar[float64](e.base(), "n_connected_components_") }
+func (e *Isomap) NConnectedComponents() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_connected_components_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *Isomap) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *Isomap) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var isomapInfo = &estimatorInfo{name: "Isomap", fit: isomapFitMethod, methods: []*methodInfo{isomapFitMethod, isomapTransformMethod}, attributes: []string{"embedding_", "dist_matrix_", "n_connected_components_", "n_features_in_"}}
 
@@ -11819,58 +15813,94 @@ func NewLocallyLinearEmbedding(opts ...Option) (*LocallyLinearEmbedding, error) 
 }
 
 // LocallyLinearEmbeddingNNeighbors sets n_neighbors: Neighbors of each point. Default: 5.
-func LocallyLinearEmbeddingNNeighbors(v int64) Option { return With("n_neighbors", Int(v)) }
+func LocallyLinearEmbeddingNNeighbors(v int64) Option {
+	return With("n_neighbors", Int(v))
+}
 
 // LocallyLinearEmbeddingNComponents sets n_components: Embedding dimension. Default: 2.
-func LocallyLinearEmbeddingNComponents(v int64) Option { return With("n_components", Int(v)) }
+func LocallyLinearEmbeddingNComponents(v int64) Option {
+	return With("n_components", Int(v))
+}
 
 // LocallyLinearEmbeddingReg sets reg: Regularization of the local weights. Default: 0.001.
-func LocallyLinearEmbeddingReg(v float64) Option { return With("reg", Float(v)) }
+func LocallyLinearEmbeddingReg(v float64) Option {
+	return With("reg", Float(v))
+}
 
 // LocallyLinearEmbeddingEigenSolver sets eigen_solver: 'auto' (subspace iteration where it applies) or 'dense'. One of 'auto', 'dense'. Default: 'auto'.
-func LocallyLinearEmbeddingEigenSolver(v string) Option { return With("eigen_solver", Str(v)) }
+func LocallyLinearEmbeddingEigenSolver(v string) Option {
+	return With("eigen_solver", Str(v))
+}
 
 // LocallyLinearEmbeddingTol sets tol: Accepted for scikit-learn compatibility; the subspace iteration has its own stopping rule. Default: 1e-06.
-func LocallyLinearEmbeddingTol(v float64) Option { return With("tol", Float(v)) }
+func LocallyLinearEmbeddingTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // LocallyLinearEmbeddingMaxIter sets max_iter: Maximum subspace iterations of the 'auto' solver. Default: 100.
-func LocallyLinearEmbeddingMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func LocallyLinearEmbeddingMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // LocallyLinearEmbeddingMethod sets method: 'standard', 'ltsa', 'hessian' or 'modified'. One of 'standard', 'ltsa', 'hessian', 'modified'. Default: 'standard'.
-func LocallyLinearEmbeddingMethod(v string) Option { return With("method", Str(v)) }
+func LocallyLinearEmbeddingMethod(v string) Option {
+	return With("method", Str(v))
+}
 
 // LocallyLinearEmbeddingHessianTol sets hessian_tol: Tolerance of the Hessian eigenmapping. Default: 0.0001.
-func LocallyLinearEmbeddingHessianTol(v float64) Option { return With("hessian_tol", Float(v)) }
+func LocallyLinearEmbeddingHessianTol(v float64) Option {
+	return With("hessian_tol", Float(v))
+}
 
 // LocallyLinearEmbeddingModifiedTol sets modified_tol: Tolerance of the modified method. Default: 1e-12.
-func LocallyLinearEmbeddingModifiedTol(v float64) Option { return With("modified_tol", Float(v)) }
+func LocallyLinearEmbeddingModifiedTol(v float64) Option {
+	return With("modified_tol", Float(v))
+}
 
 // LocallyLinearEmbeddingNeighborsAlgorithm sets neighbors_algorithm: Accepted for scikit-learn compatibility; the neighbor search is exact. Default: 'auto'.
-func LocallyLinearEmbeddingNeighborsAlgorithm(v string) Option { return With("neighbors_algorithm", Str(v)) }
+func LocallyLinearEmbeddingNeighborsAlgorithm(v string) Option {
+	return With("neighbors_algorithm", Str(v))
+}
 
 // LocallyLinearEmbeddingRandomState sets random_state: Seed of the subspace iteration's start. Default: None.
-func LocallyLinearEmbeddingRandomState(v int64) Option { return With("random_state", Int(v)) }
+func LocallyLinearEmbeddingRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // LocallyLinearEmbeddingRandomStateNone sets random_state to None.
-func LocallyLinearEmbeddingRandomStateNone() Option { return With("random_state", None()) }
+func LocallyLinearEmbeddingRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // LocallyLinearEmbeddingNJobs sets n_jobs: Accepted for scikit-learn compatibility; the work runs on every core. Default: None.
-func LocallyLinearEmbeddingNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+func LocallyLinearEmbeddingNJobs(v int64) Option {
+	return With("n_jobs", Int(v))
+}
 
 // LocallyLinearEmbeddingNJobsNone sets n_jobs to None.
-func LocallyLinearEmbeddingNJobsNone() Option { return With("n_jobs", None()) }
+func LocallyLinearEmbeddingNJobsNone() Option {
+	return With("n_jobs", None())
+}
 
 // LocallyLinearEmbeddingNumericMode sets numeric_mode: Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
-func LocallyLinearEmbeddingNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func LocallyLinearEmbeddingNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // LocallyLinearEmbeddingNumericModeNone sets numeric_mode to None.
-func LocallyLinearEmbeddingNumericModeNone() Option { return With("numeric_mode", None()) }
+func LocallyLinearEmbeddingNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // LocallyLinearEmbeddingDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func LocallyLinearEmbeddingDevice(v string) Option { return With("device", Str(v)) }
+func LocallyLinearEmbeddingDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // LocallyLinearEmbeddingDeviceNone sets device to None.
-func LocallyLinearEmbeddingDeviceNone() Option { return With("device", None()) }
+func LocallyLinearEmbeddingDeviceNone() Option {
+	return With("device", None())
+}
 
 var locallyLinearEmbeddingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -11892,13 +15922,19 @@ func (e *LocallyLinearEmbedding) Transform(x Array, opts ...CallOption) (*Matrix
 }
 
 // Embedding returns the fitted attribute embedding_: The embedding of the training rows.
-func (e *LocallyLinearEmbedding) Embedding() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "embedding_") }
+func (e *LocallyLinearEmbedding) Embedding() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "embedding_")
+}
 
 // ReconstructionError returns the fitted attribute reconstruction_error_: Reconstruction error of the embedding.
-func (e *LocallyLinearEmbedding) ReconstructionError() (float64, error) { return attributeScalar[float64](e.base(), "reconstruction_error_") }
+func (e *LocallyLinearEmbedding) ReconstructionError() (float64, error) {
+	return attributeScalar[float64](e.base(), "reconstruction_error_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *LocallyLinearEmbedding) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *LocallyLinearEmbedding) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var locallyLinearEmbeddingInfo = &estimatorInfo{name: "LocallyLinearEmbedding", fit: locallyLinearEmbeddingFitMethod, methods: []*methodInfo{locallyLinearEmbeddingFitMethod, locallyLinearEmbeddingTransformMethod}, attributes: []string{"embedding_", "reconstruction_error_", "n_features_in_"}}
 
@@ -11924,58 +15960,94 @@ func NewMDS(opts ...Option) (*MDS, error) {
 }
 
 // MDSNComponents sets n_components: Embedding dimension. Default: 2.
-func MDSNComponents(v int64) Option { return With("n_components", Int(v)) }
+func MDSNComponents(v int64) Option {
+	return With("n_components", Int(v))
+}
 
 // MDSMetricMds sets metric_mds: Metric (True) or non-metric (False) SMACOF. Default: True.
-func MDSMetricMds(v bool) Option { return With("metric_mds", Bool(v)) }
+func MDSMetricMds(v bool) Option {
+	return With("metric_mds", Bool(v))
+}
 
 // MDSNInit sets n_init: Number of random starts. Default: 1.
-func MDSNInit(v int64) Option { return With("n_init", Int(v)) }
+func MDSNInit(v int64) Option {
+	return With("n_init", Int(v))
+}
 
 // MDSInit sets init: Start of SMACOF: 'random' or 'classical_mds'. One of 'classical_mds', 'random'. Default: 'random'.
-func MDSInit(v string) Option { return With("init", Str(v)) }
+func MDSInit(v string) Option {
+	return With("init", Str(v))
+}
 
 // MDSMaxIter sets max_iter: Maximum SMACOF iterations per start. Default: 300.
-func MDSMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func MDSMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // MDSVerbose sets verbose: Accepted for scikit-learn compatibility; ignored. Default: 0.
-func MDSVerbose(v int64) Option { return With("verbose", Int(v)) }
+func MDSVerbose(v int64) Option {
+	return With("verbose", Int(v))
+}
 
 // MDSEps sets eps: Relative stress tolerance. Default: 1e-06.
-func MDSEps(v float64) Option { return With("eps", Float(v)) }
+func MDSEps(v float64) Option {
+	return With("eps", Float(v))
+}
 
 // MDSNJobs sets n_jobs: Accepted for scikit-learn compatibility; the work runs on every core. Default: None.
-func MDSNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+func MDSNJobs(v int64) Option {
+	return With("n_jobs", Int(v))
+}
 
 // MDSNJobsNone sets n_jobs to None.
-func MDSNJobsNone() Option { return With("n_jobs", None()) }
+func MDSNJobsNone() Option {
+	return With("n_jobs", None())
+}
 
 // MDSRandomState sets random_state: Seed of the random starts. Default: None.
-func MDSRandomState(v int64) Option { return With("random_state", Int(v)) }
+func MDSRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // MDSRandomStateNone sets random_state to None.
-func MDSRandomStateNone() Option { return With("random_state", None()) }
+func MDSRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // MDSMetric sets metric: Dissimilarity metric, or 'precomputed'. Default: 'euclidean'.
-func MDSMetric(v string) Option { return With("metric", Str(v)) }
+func MDSMetric(v string) Option {
+	return With("metric", Str(v))
+}
 
 // MDSMetricParams sets metric_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): Extra metric arguments; only {'p': value} is carried. Default: None.
-func MDSMetricParams(v Value) Option { return With("metric_params", v) }
+func MDSMetricParams(v Value) Option {
+	return With("metric_params", v)
+}
 
 // MDSNormalizedStress sets normalized_stress (bool|str: give a Value, such as Int, Float, Str, Dict or None): Report the normalized stress; 'auto' does for non-metric MDS. One of 'auto'. Default: 'auto'.
-func MDSNormalizedStress(v Value) Option { return With("normalized_stress", v) }
+func MDSNormalizedStress(v Value) Option {
+	return With("normalized_stress", v)
+}
 
 // MDSNumericMode sets numeric_mode: Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
-func MDSNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func MDSNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // MDSNumericModeNone sets numeric_mode to None.
-func MDSNumericModeNone() Option { return With("numeric_mode", None()) }
+func MDSNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // MDSDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func MDSDevice(v string) Option { return With("device", Str(v)) }
+func MDSDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // MDSDeviceNone sets device to None.
-func MDSDeviceNone() Option { return With("device", None()) }
+func MDSDeviceNone() Option {
+	return With("device", None())
+}
 
 var mDSFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -11986,16 +16058,24 @@ func (e *MDS) Fit(x Array, opts ...CallOption) error {
 }
 
 // DissimilarityMatrix returns the fitted attribute dissimilarity_matrix_: Pairwise dissimilarities of the training rows.
-func (e *MDS) DissimilarityMatrix() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "dissimilarity_matrix_") }
+func (e *MDS) DissimilarityMatrix() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "dissimilarity_matrix_")
+}
 
 // Embedding returns the fitted attribute embedding_: The embedding of the training rows.
-func (e *MDS) Embedding() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "embedding_") }
+func (e *MDS) Embedding() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "embedding_")
+}
 
 // Stress returns the fitted attribute stress_: Final value of the stress.
-func (e *MDS) Stress() (float64, error) { return attributeScalar[float64](e.base(), "stress_") }
+func (e *MDS) Stress() (float64, error) {
+	return attributeScalar[float64](e.base(), "stress_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *MDS) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *MDS) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var mDSInfo = &estimatorInfo{name: "MDS", fit: mDSFitMethod, methods: []*methodInfo{mDSFitMethod}, attributes: []string{"dissimilarity_matrix_", "embedding_", "stress_", "n_features_in_"}}
 
@@ -12021,25 +16101,39 @@ func NewClassicalMDS(opts ...Option) (*ClassicalMDS, error) {
 }
 
 // ClassicalMDSNComponents sets n_components: Embedding dimension. Default: 2.
-func ClassicalMDSNComponents(v int64) Option { return With("n_components", Int(v)) }
+func ClassicalMDSNComponents(v int64) Option {
+	return With("n_components", Int(v))
+}
 
 // ClassicalMDSMetric sets metric: Dissimilarity metric, or 'precomputed'. Default: 'euclidean'.
-func ClassicalMDSMetric(v string) Option { return With("metric", Str(v)) }
+func ClassicalMDSMetric(v string) Option {
+	return With("metric", Str(v))
+}
 
 // ClassicalMDSMetricParams sets metric_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): Extra metric arguments; only {'p': value} is carried. Default: None.
-func ClassicalMDSMetricParams(v Value) Option { return With("metric_params", v) }
+func ClassicalMDSMetricParams(v Value) Option {
+	return With("metric_params", v)
+}
 
 // ClassicalMDSNumericMode sets numeric_mode: Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
-func ClassicalMDSNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func ClassicalMDSNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // ClassicalMDSNumericModeNone sets numeric_mode to None.
-func ClassicalMDSNumericModeNone() Option { return With("numeric_mode", None()) }
+func ClassicalMDSNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // ClassicalMDSDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func ClassicalMDSDevice(v string) Option { return With("device", Str(v)) }
+func ClassicalMDSDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // ClassicalMDSDeviceNone sets device to None.
-func ClassicalMDSDeviceNone() Option { return With("device", None()) }
+func ClassicalMDSDeviceNone() Option {
+	return With("device", None())
+}
 
 var classicalMDSFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -12050,16 +16144,24 @@ func (e *ClassicalMDS) Fit(x Array, opts ...CallOption) error {
 }
 
 // DissimilarityMatrix returns the fitted attribute dissimilarity_matrix_: Pairwise dissimilarities of the training rows.
-func (e *ClassicalMDS) DissimilarityMatrix() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "dissimilarity_matrix_") }
+func (e *ClassicalMDS) DissimilarityMatrix() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "dissimilarity_matrix_")
+}
 
 // Eigenvalues returns the fitted attribute eigenvalues_: Eigenvalues of the double-centered dissimilarities.
-func (e *ClassicalMDS) Eigenvalues() ([]float32, error) { return attributeVector[float32](e.base(), "eigenvalues_") }
+func (e *ClassicalMDS) Eigenvalues() ([]float32, error) {
+	return attributeVector[float32](e.base(), "eigenvalues_")
+}
 
 // Embedding returns the fitted attribute embedding_: The embedding of the training rows.
-func (e *ClassicalMDS) Embedding() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "embedding_") }
+func (e *ClassicalMDS) Embedding() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "embedding_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
-func (e *ClassicalMDS) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *ClassicalMDS) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var classicalMDSInfo = &estimatorInfo{name: "ClassicalMDS", fit: classicalMDSFitMethod, methods: []*methodInfo{classicalMDSFitMethod}, attributes: []string{"dissimilarity_matrix_", "eigenvalues_", "embedding_", "n_features_in_"}}
 
@@ -12085,43 +16187,69 @@ func NewAlternatingLeastSquares(opts ...Option) (*AlternatingLeastSquares, error
 }
 
 // AlternatingLeastSquaresFactors sets factors: Number of latent factors. Default: 100.
-func AlternatingLeastSquaresFactors(v int64) Option { return With("factors", Int(v)) }
+func AlternatingLeastSquaresFactors(v int64) Option {
+	return With("factors", Int(v))
+}
 
 // AlternatingLeastSquaresRegularization sets regularization: L2 regularization of the factors. Default: 0.01.
-func AlternatingLeastSquaresRegularization(v float64) Option { return With("regularization", Float(v)) }
+func AlternatingLeastSquaresRegularization(v float64) Option {
+	return With("regularization", Float(v))
+}
 
 // AlternatingLeastSquaresAlpha sets alpha: Confidence scaling of the observed interactions. Default: 1.0.
-func AlternatingLeastSquaresAlpha(v float64) Option { return With("alpha", Float(v)) }
+func AlternatingLeastSquaresAlpha(v float64) Option {
+	return With("alpha", Float(v))
+}
 
 // AlternatingLeastSquaresIterations sets iterations: Number of alternating sweeps. Default: 15.
-func AlternatingLeastSquaresIterations(v int64) Option { return With("iterations", Int(v)) }
+func AlternatingLeastSquaresIterations(v int64) Option {
+	return With("iterations", Int(v))
+}
 
 // AlternatingLeastSquaresUseCg sets use_cg: Solve each step by conjugate gradient instead of Cholesky. Default: False.
-func AlternatingLeastSquaresUseCg(v bool) Option { return With("use_cg", Bool(v)) }
+func AlternatingLeastSquaresUseCg(v bool) Option {
+	return With("use_cg", Bool(v))
+}
 
 // AlternatingLeastSquaresCalculateTrainingLoss sets calculate_training_loss: Record the training loss of each sweep. Default: False.
-func AlternatingLeastSquaresCalculateTrainingLoss(v bool) Option { return With("calculate_training_loss", Bool(v)) }
+func AlternatingLeastSquaresCalculateTrainingLoss(v bool) Option {
+	return With("calculate_training_loss", Bool(v))
+}
 
 // AlternatingLeastSquaresRandomState sets random_state: Seed of the initial factors. Default: None.
-func AlternatingLeastSquaresRandomState(v int64) Option { return With("random_state", Int(v)) }
+func AlternatingLeastSquaresRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // AlternatingLeastSquaresRandomStateNone sets random_state to None.
-func AlternatingLeastSquaresRandomStateNone() Option { return With("random_state", None()) }
+func AlternatingLeastSquaresRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // AlternatingLeastSquaresNumericMode sets numeric_mode: Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
-func AlternatingLeastSquaresNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func AlternatingLeastSquaresNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // AlternatingLeastSquaresNumericModeNone sets numeric_mode to None.
-func AlternatingLeastSquaresNumericModeNone() Option { return With("numeric_mode", None()) }
+func AlternatingLeastSquaresNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // AlternatingLeastSquaresCgSteps sets cg_steps: Conjugate-gradient steps per solve (with `use_cg`). Default: 3.
-func AlternatingLeastSquaresCgSteps(v int64) Option { return With("cg_steps", Int(v)) }
+func AlternatingLeastSquaresCgSteps(v int64) Option {
+	return With("cg_steps", Int(v))
+}
 
 // AlternatingLeastSquaresDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func AlternatingLeastSquaresDevice(v string) Option { return With("device", Str(v)) }
+func AlternatingLeastSquaresDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // AlternatingLeastSquaresDeviceNone sets device to None.
-func AlternatingLeastSquaresDeviceNone() Option { return With("device", None()) }
+func AlternatingLeastSquaresDeviceNone() Option {
+	return With("device", None())
+}
 
 var alternatingLeastSquaresFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -12132,10 +16260,14 @@ func (e *AlternatingLeastSquares) Fit(x Array, opts ...CallOption) error {
 }
 
 // UserFactors returns the fitted attribute user_factors: The user factors.
-func (e *AlternatingLeastSquares) UserFactors() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "user_factors") }
+func (e *AlternatingLeastSquares) UserFactors() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "user_factors")
+}
 
 // ItemFactors returns the fitted attribute item_factors: The item factors.
-func (e *AlternatingLeastSquares) ItemFactors() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "item_factors") }
+func (e *AlternatingLeastSquares) ItemFactors() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "item_factors")
+}
 
 var alternatingLeastSquaresInfo = &estimatorInfo{name: "AlternatingLeastSquares", fit: alternatingLeastSquaresFitMethod, methods: []*methodInfo{alternatingLeastSquaresFitMethod}, attributes: []string{"user_factors", "user_factors_", "item_factors", "item_factors_", "fit_loop_"}}
 
@@ -12161,37 +16293,59 @@ func NewPoissonRegressor(opts ...Option) (*PoissonRegressor, error) {
 }
 
 // PoissonRegressorAlpha sets alpha: The l2 penalty strength, >= 0. Default: 1.0.
-func PoissonRegressorAlpha(v float64) Option { return With("alpha", Float(v)) }
+func PoissonRegressorAlpha(v float64) Option {
+	return With("alpha", Float(v))
+}
 
 // PoissonRegressorFitIntercept sets fit_intercept: Whether to fit an intercept. Default: True.
-func PoissonRegressorFitIntercept(v bool) Option { return With("fit_intercept", Bool(v)) }
+func PoissonRegressorFitIntercept(v bool) Option {
+	return With("fit_intercept", Bool(v))
+}
 
 // PoissonRegressorSolver sets solver: Both values run the same L-BFGS fit. One of 'lbfgs', 'newton-cholesky'. Default: 'lbfgs'.
-func PoissonRegressorSolver(v string) Option { return With("solver", Str(v)) }
+func PoissonRegressorSolver(v string) Option {
+	return With("solver", Str(v))
+}
 
 // PoissonRegressorMaxIter sets max_iter: Maximum number of solver iterations. Default: 100.
-func PoissonRegressorMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func PoissonRegressorMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // PoissonRegressorTol sets tol: The stopping tolerance. Default: 0.0001.
-func PoissonRegressorTol(v float64) Option { return With("tol", Float(v)) }
+func PoissonRegressorTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // PoissonRegressorWarmStart sets warm_start: Only False is supported. Default: False.
-func PoissonRegressorWarmStart(v bool) Option { return With("warm_start", Bool(v)) }
+func PoissonRegressorWarmStart(v bool) Option {
+	return With("warm_start", Bool(v))
+}
 
 // PoissonRegressorVerbose sets verbose: Accepted for scikit-learn compatibility; ignored. Default: 0.
-func PoissonRegressorVerbose(v int64) Option { return With("verbose", Int(v)) }
+func PoissonRegressorVerbose(v int64) Option {
+	return With("verbose", Int(v))
+}
 
 // PoissonRegressorNumericMode sets numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
-func PoissonRegressorNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func PoissonRegressorNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // PoissonRegressorNumericModeNone sets numeric_mode to None.
-func PoissonRegressorNumericModeNone() Option { return With("numeric_mode", None()) }
+func PoissonRegressorNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // PoissonRegressorDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func PoissonRegressorDevice(v string) Option { return With("device", Str(v)) }
+func PoissonRegressorDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // PoissonRegressorDeviceNone sets device to None.
-func PoissonRegressorDeviceNone() Option { return With("device", None()) }
+func PoissonRegressorDeviceNone() Option {
+	return With("device", None())
+}
 
 var poissonRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -12220,16 +16374,24 @@ func (e *PoissonRegressor) Score(x, y Array, opts ...CallOption) (float64, error
 }
 
 // Coef returns the fitted attribute coef_: The fitted coefficients.
-func (e *PoissonRegressor) Coef() ([]float32, error) { return attributeVector[float32](e.base(), "coef_") }
+func (e *PoissonRegressor) Coef() ([]float32, error) {
+	return attributeVector[float32](e.base(), "coef_")
+}
 
 // Intercept returns the fitted attribute intercept_: The fitted intercept.
-func (e *PoissonRegressor) Intercept() (float64, error) { return attributeScalar[float64](e.base(), "intercept_") }
+func (e *PoissonRegressor) Intercept() (float64, error) {
+	return attributeScalar[float64](e.base(), "intercept_")
+}
 
 // NIter returns the fitted attribute n_iter_: The number of solver iterations run.
-func (e *PoissonRegressor) NIter() (float64, error) { return attributeScalar[float64](e.base(), "n_iter_") }
+func (e *PoissonRegressor) NIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_iter_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *PoissonRegressor) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *PoissonRegressor) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var poissonRegressorInfo = &estimatorInfo{name: "PoissonRegressor", fit: poissonRegressorFitMethod, methods: []*methodInfo{poissonRegressorFitMethod, poissonRegressorPredictMethod, poissonRegressorScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "n_features_in_"}}
 
@@ -12255,37 +16417,59 @@ func NewGammaRegressor(opts ...Option) (*GammaRegressor, error) {
 }
 
 // GammaRegressorAlpha sets alpha: The l2 penalty strength, >= 0. Default: 1.0.
-func GammaRegressorAlpha(v float64) Option { return With("alpha", Float(v)) }
+func GammaRegressorAlpha(v float64) Option {
+	return With("alpha", Float(v))
+}
 
 // GammaRegressorFitIntercept sets fit_intercept: Whether to fit an intercept. Default: True.
-func GammaRegressorFitIntercept(v bool) Option { return With("fit_intercept", Bool(v)) }
+func GammaRegressorFitIntercept(v bool) Option {
+	return With("fit_intercept", Bool(v))
+}
 
 // GammaRegressorSolver sets solver: Both values run the same L-BFGS fit. One of 'lbfgs', 'newton-cholesky'. Default: 'lbfgs'.
-func GammaRegressorSolver(v string) Option { return With("solver", Str(v)) }
+func GammaRegressorSolver(v string) Option {
+	return With("solver", Str(v))
+}
 
 // GammaRegressorMaxIter sets max_iter: Maximum number of solver iterations. Default: 100.
-func GammaRegressorMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func GammaRegressorMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // GammaRegressorTol sets tol: The stopping tolerance. Default: 0.0001.
-func GammaRegressorTol(v float64) Option { return With("tol", Float(v)) }
+func GammaRegressorTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // GammaRegressorWarmStart sets warm_start: Only False is supported. Default: False.
-func GammaRegressorWarmStart(v bool) Option { return With("warm_start", Bool(v)) }
+func GammaRegressorWarmStart(v bool) Option {
+	return With("warm_start", Bool(v))
+}
 
 // GammaRegressorVerbose sets verbose: Accepted for scikit-learn compatibility; ignored. Default: 0.
-func GammaRegressorVerbose(v int64) Option { return With("verbose", Int(v)) }
+func GammaRegressorVerbose(v int64) Option {
+	return With("verbose", Int(v))
+}
 
 // GammaRegressorNumericMode sets numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
-func GammaRegressorNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func GammaRegressorNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // GammaRegressorNumericModeNone sets numeric_mode to None.
-func GammaRegressorNumericModeNone() Option { return With("numeric_mode", None()) }
+func GammaRegressorNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // GammaRegressorDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func GammaRegressorDevice(v string) Option { return With("device", Str(v)) }
+func GammaRegressorDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // GammaRegressorDeviceNone sets device to None.
-func GammaRegressorDeviceNone() Option { return With("device", None()) }
+func GammaRegressorDeviceNone() Option {
+	return With("device", None())
+}
 
 var gammaRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -12314,16 +16498,24 @@ func (e *GammaRegressor) Score(x, y Array, opts ...CallOption) (float64, error) 
 }
 
 // Coef returns the fitted attribute coef_: The fitted coefficients.
-func (e *GammaRegressor) Coef() ([]float32, error) { return attributeVector[float32](e.base(), "coef_") }
+func (e *GammaRegressor) Coef() ([]float32, error) {
+	return attributeVector[float32](e.base(), "coef_")
+}
 
 // Intercept returns the fitted attribute intercept_: The fitted intercept.
-func (e *GammaRegressor) Intercept() (float64, error) { return attributeScalar[float64](e.base(), "intercept_") }
+func (e *GammaRegressor) Intercept() (float64, error) {
+	return attributeScalar[float64](e.base(), "intercept_")
+}
 
 // NIter returns the fitted attribute n_iter_: The number of solver iterations run.
-func (e *GammaRegressor) NIter() (float64, error) { return attributeScalar[float64](e.base(), "n_iter_") }
+func (e *GammaRegressor) NIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_iter_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *GammaRegressor) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *GammaRegressor) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var gammaRegressorInfo = &estimatorInfo{name: "GammaRegressor", fit: gammaRegressorFitMethod, methods: []*methodInfo{gammaRegressorFitMethod, gammaRegressorPredictMethod, gammaRegressorScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "n_features_in_"}}
 
@@ -12349,43 +16541,69 @@ func NewTweedieRegressor(opts ...Option) (*TweedieRegressor, error) {
 }
 
 // TweedieRegressorPower sets power: The Tweedie power: 0 normal, 1 Poisson, 2 Gamma; values in (0, 1) and below 0 are refused. Default: 0.0.
-func TweedieRegressorPower(v float64) Option { return With("power", Float(v)) }
+func TweedieRegressorPower(v float64) Option {
+	return With("power", Float(v))
+}
 
 // TweedieRegressorAlpha sets alpha: The l2 penalty strength, >= 0. Default: 1.0.
-func TweedieRegressorAlpha(v float64) Option { return With("alpha", Float(v)) }
+func TweedieRegressorAlpha(v float64) Option {
+	return With("alpha", Float(v))
+}
 
 // TweedieRegressorFitIntercept sets fit_intercept: Whether to fit an intercept. Default: True.
-func TweedieRegressorFitIntercept(v bool) Option { return With("fit_intercept", Bool(v)) }
+func TweedieRegressorFitIntercept(v bool) Option {
+	return With("fit_intercept", Bool(v))
+}
 
 // TweedieRegressorLink sets link: 'auto' is identity for power 0 and log otherwise. One of 'auto', 'identity', 'log'. Default: 'auto'.
-func TweedieRegressorLink(v string) Option { return With("link", Str(v)) }
+func TweedieRegressorLink(v string) Option {
+	return With("link", Str(v))
+}
 
 // TweedieRegressorSolver sets solver: Both values run the same L-BFGS fit. One of 'lbfgs', 'newton-cholesky'. Default: 'lbfgs'.
-func TweedieRegressorSolver(v string) Option { return With("solver", Str(v)) }
+func TweedieRegressorSolver(v string) Option {
+	return With("solver", Str(v))
+}
 
 // TweedieRegressorMaxIter sets max_iter: Maximum number of solver iterations. Default: 100.
-func TweedieRegressorMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func TweedieRegressorMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // TweedieRegressorTol sets tol: The stopping tolerance. Default: 0.0001.
-func TweedieRegressorTol(v float64) Option { return With("tol", Float(v)) }
+func TweedieRegressorTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // TweedieRegressorWarmStart sets warm_start: Only False is supported. Default: False.
-func TweedieRegressorWarmStart(v bool) Option { return With("warm_start", Bool(v)) }
+func TweedieRegressorWarmStart(v bool) Option {
+	return With("warm_start", Bool(v))
+}
 
 // TweedieRegressorVerbose sets verbose: Accepted for scikit-learn compatibility; ignored. Default: 0.
-func TweedieRegressorVerbose(v int64) Option { return With("verbose", Int(v)) }
+func TweedieRegressorVerbose(v int64) Option {
+	return With("verbose", Int(v))
+}
 
 // TweedieRegressorNumericMode sets numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
-func TweedieRegressorNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func TweedieRegressorNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // TweedieRegressorNumericModeNone sets numeric_mode to None.
-func TweedieRegressorNumericModeNone() Option { return With("numeric_mode", None()) }
+func TweedieRegressorNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // TweedieRegressorDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func TweedieRegressorDevice(v string) Option { return With("device", Str(v)) }
+func TweedieRegressorDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // TweedieRegressorDeviceNone sets device to None.
-func TweedieRegressorDeviceNone() Option { return With("device", None()) }
+func TweedieRegressorDeviceNone() Option {
+	return With("device", None())
+}
 
 var tweedieRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -12414,16 +16632,24 @@ func (e *TweedieRegressor) Score(x, y Array, opts ...CallOption) (float64, error
 }
 
 // Coef returns the fitted attribute coef_: The fitted coefficients.
-func (e *TweedieRegressor) Coef() ([]float32, error) { return attributeVector[float32](e.base(), "coef_") }
+func (e *TweedieRegressor) Coef() ([]float32, error) {
+	return attributeVector[float32](e.base(), "coef_")
+}
 
 // Intercept returns the fitted attribute intercept_: The fitted intercept.
-func (e *TweedieRegressor) Intercept() (float64, error) { return attributeScalar[float64](e.base(), "intercept_") }
+func (e *TweedieRegressor) Intercept() (float64, error) {
+	return attributeScalar[float64](e.base(), "intercept_")
+}
 
 // NIter returns the fitted attribute n_iter_: The number of solver iterations run.
-func (e *TweedieRegressor) NIter() (float64, error) { return attributeScalar[float64](e.base(), "n_iter_") }
+func (e *TweedieRegressor) NIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_iter_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *TweedieRegressor) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *TweedieRegressor) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var tweedieRegressorInfo = &estimatorInfo{name: "TweedieRegressor", fit: tweedieRegressorFitMethod, methods: []*methodInfo{tweedieRegressorFitMethod, tweedieRegressorPredictMethod, tweedieRegressorScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "n_features_in_"}}
 
@@ -12449,34 +16675,54 @@ func NewHuberRegressor(opts ...Option) (*HuberRegressor, error) {
 }
 
 // HuberRegressorEpsilon sets epsilon: The threshold between the squared and the absolute loss, >= 1. Default: 1.35.
-func HuberRegressorEpsilon(v float64) Option { return With("epsilon", Float(v)) }
+func HuberRegressorEpsilon(v float64) Option {
+	return With("epsilon", Float(v))
+}
 
 // HuberRegressorMaxIter sets max_iter: Maximum number of L-BFGS iterations. Default: 100.
-func HuberRegressorMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func HuberRegressorMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // HuberRegressorAlpha sets alpha: The l2 penalty strength. Default: 0.0001.
-func HuberRegressorAlpha(v float64) Option { return With("alpha", Float(v)) }
+func HuberRegressorAlpha(v float64) Option {
+	return With("alpha", Float(v))
+}
 
 // HuberRegressorWarmStart sets warm_start: Only False is supported. Default: False.
-func HuberRegressorWarmStart(v bool) Option { return With("warm_start", Bool(v)) }
+func HuberRegressorWarmStart(v bool) Option {
+	return With("warm_start", Bool(v))
+}
 
 // HuberRegressorFitIntercept sets fit_intercept: Whether to fit an intercept. Default: True.
-func HuberRegressorFitIntercept(v bool) Option { return With("fit_intercept", Bool(v)) }
+func HuberRegressorFitIntercept(v bool) Option {
+	return With("fit_intercept", Bool(v))
+}
 
 // HuberRegressorTol sets tol: The stopping tolerance. Default: 1e-05.
-func HuberRegressorTol(v float64) Option { return With("tol", Float(v)) }
+func HuberRegressorTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // HuberRegressorNumericMode sets numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
-func HuberRegressorNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func HuberRegressorNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // HuberRegressorNumericModeNone sets numeric_mode to None.
-func HuberRegressorNumericModeNone() Option { return With("numeric_mode", None()) }
+func HuberRegressorNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // HuberRegressorDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func HuberRegressorDevice(v string) Option { return With("device", Str(v)) }
+func HuberRegressorDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // HuberRegressorDeviceNone sets device to None.
-func HuberRegressorDeviceNone() Option { return With("device", None()) }
+func HuberRegressorDeviceNone() Option {
+	return With("device", None())
+}
 
 var huberRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -12505,22 +16751,34 @@ func (e *HuberRegressor) Score(x, y Array, opts ...CallOption) (float64, error) 
 }
 
 // Coef returns the fitted attribute coef_: The fitted coefficients.
-func (e *HuberRegressor) Coef() ([]float32, error) { return attributeVector[float32](e.base(), "coef_") }
+func (e *HuberRegressor) Coef() ([]float32, error) {
+	return attributeVector[float32](e.base(), "coef_")
+}
 
 // Intercept returns the fitted attribute intercept_: The fitted intercept.
-func (e *HuberRegressor) Intercept() (float64, error) { return attributeScalar[float64](e.base(), "intercept_") }
+func (e *HuberRegressor) Intercept() (float64, error) {
+	return attributeScalar[float64](e.base(), "intercept_")
+}
 
 // Scale returns the fitted attribute scale_: The fitted scale of the residuals.
-func (e *HuberRegressor) Scale() (float64, error) { return attributeScalar[float64](e.base(), "scale_") }
+func (e *HuberRegressor) Scale() (float64, error) {
+	return attributeScalar[float64](e.base(), "scale_")
+}
 
 // NIter returns the fitted attribute n_iter_: The number of iterations run.
-func (e *HuberRegressor) NIter() (float64, error) { return attributeScalar[float64](e.base(), "n_iter_") }
+func (e *HuberRegressor) NIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_iter_")
+}
 
 // Outliers returns the fitted attribute outliers_: 1 for a training row flagged as an outlier, else 0.
-func (e *HuberRegressor) Outliers() ([]int32, error) { return attributeVector[int32](e.base(), "outliers_") }
+func (e *HuberRegressor) Outliers() ([]int32, error) {
+	return attributeVector[int32](e.base(), "outliers_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *HuberRegressor) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *HuberRegressor) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var huberRegressorInfo = &estimatorInfo{name: "HuberRegressor", fit: huberRegressorFitMethod, methods: []*methodInfo{huberRegressorFitMethod, huberRegressorPredictMethod, huberRegressorScoreMethod}, attributes: []string{"coef_", "intercept_", "scale_", "n_iter_", "outliers_", "n_features_in_"}}
 
@@ -12546,58 +16804,94 @@ func NewBayesianRidge(opts ...Option) (*BayesianRidge, error) {
 }
 
 // BayesianRidgeMaxIter sets max_iter: Maximum number of iterations. Default: 300.
-func BayesianRidgeMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func BayesianRidgeMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // BayesianRidgeTol sets tol: Stop when the coefficients change less than this. Default: 0.001.
-func BayesianRidgeTol(v float64) Option { return With("tol", Float(v)) }
+func BayesianRidgeTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // BayesianRidgeAlpha1 sets alpha_1: Shape of the Gamma prior over alpha. Default: 1e-06.
-func BayesianRidgeAlpha1(v float64) Option { return With("alpha_1", Float(v)) }
+func BayesianRidgeAlpha1(v float64) Option {
+	return With("alpha_1", Float(v))
+}
 
 // BayesianRidgeAlpha2 sets alpha_2: Rate of the Gamma prior over alpha. Default: 1e-06.
-func BayesianRidgeAlpha2(v float64) Option { return With("alpha_2", Float(v)) }
+func BayesianRidgeAlpha2(v float64) Option {
+	return With("alpha_2", Float(v))
+}
 
 // BayesianRidgeLambda1 sets lambda_1: Shape of the Gamma prior over lambda. Default: 1e-06.
-func BayesianRidgeLambda1(v float64) Option { return With("lambda_1", Float(v)) }
+func BayesianRidgeLambda1(v float64) Option {
+	return With("lambda_1", Float(v))
+}
 
 // BayesianRidgeLambda2 sets lambda_2: Rate of the Gamma prior over lambda. Default: 1e-06.
-func BayesianRidgeLambda2(v float64) Option { return With("lambda_2", Float(v)) }
+func BayesianRidgeLambda2(v float64) Option {
+	return With("lambda_2", Float(v))
+}
 
 // BayesianRidgeAlphaInit sets alpha_init: The initial alpha (noise precision); None uses 1 / var(y). Default: None.
-func BayesianRidgeAlphaInit(v float64) Option { return With("alpha_init", Float(v)) }
+func BayesianRidgeAlphaInit(v float64) Option {
+	return With("alpha_init", Float(v))
+}
 
 // BayesianRidgeAlphaInitNone sets alpha_init to None.
-func BayesianRidgeAlphaInitNone() Option { return With("alpha_init", None()) }
+func BayesianRidgeAlphaInitNone() Option {
+	return With("alpha_init", None())
+}
 
 // BayesianRidgeLambdaInit sets lambda_init: The initial lambda (weight precision); None uses 1. Default: None.
-func BayesianRidgeLambdaInit(v float64) Option { return With("lambda_init", Float(v)) }
+func BayesianRidgeLambdaInit(v float64) Option {
+	return With("lambda_init", Float(v))
+}
 
 // BayesianRidgeLambdaInitNone sets lambda_init to None.
-func BayesianRidgeLambdaInitNone() Option { return With("lambda_init", None()) }
+func BayesianRidgeLambdaInitNone() Option {
+	return With("lambda_init", None())
+}
 
 // BayesianRidgeComputeScore sets compute_score: Only False is supported. Default: False.
-func BayesianRidgeComputeScore(v bool) Option { return With("compute_score", Bool(v)) }
+func BayesianRidgeComputeScore(v bool) Option {
+	return With("compute_score", Bool(v))
+}
 
 // BayesianRidgeFitIntercept sets fit_intercept: Whether to fit an intercept. Default: True.
-func BayesianRidgeFitIntercept(v bool) Option { return With("fit_intercept", Bool(v)) }
+func BayesianRidgeFitIntercept(v bool) Option {
+	return With("fit_intercept", Bool(v))
+}
 
 // BayesianRidgeCopyX sets copy_X: Accepted for scikit-learn compatibility; X is never modified. Default: True.
-func BayesianRidgeCopyX(v bool) Option { return With("copy_X", Bool(v)) }
+func BayesianRidgeCopyX(v bool) Option {
+	return With("copy_X", Bool(v))
+}
 
 // BayesianRidgeVerbose sets verbose: Accepted for scikit-learn compatibility; ignored. Default: False.
-func BayesianRidgeVerbose(v bool) Option { return With("verbose", Bool(v)) }
+func BayesianRidgeVerbose(v bool) Option {
+	return With("verbose", Bool(v))
+}
 
 // BayesianRidgeNumericMode sets numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
-func BayesianRidgeNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func BayesianRidgeNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // BayesianRidgeNumericModeNone sets numeric_mode to None.
-func BayesianRidgeNumericModeNone() Option { return With("numeric_mode", None()) }
+func BayesianRidgeNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // BayesianRidgeDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func BayesianRidgeDevice(v string) Option { return With("device", Str(v)) }
+func BayesianRidgeDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // BayesianRidgeDeviceNone sets device to None.
-func BayesianRidgeDeviceNone() Option { return With("device", None()) }
+func BayesianRidgeDeviceNone() Option {
+	return With("device", None())
+}
 
 var bayesianRidgeFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -12626,25 +16920,39 @@ func (e *BayesianRidge) Score(x, y Array, opts ...CallOption) (float64, error) {
 }
 
 // Coef returns the fitted attribute coef_: The fitted coefficients (the posterior mean).
-func (e *BayesianRidge) Coef() ([]float32, error) { return attributeVector[float32](e.base(), "coef_") }
+func (e *BayesianRidge) Coef() ([]float32, error) {
+	return attributeVector[float32](e.base(), "coef_")
+}
 
 // Intercept returns the fitted attribute intercept_: The fitted intercept.
-func (e *BayesianRidge) Intercept() (float64, error) { return attributeScalar[float64](e.base(), "intercept_") }
+func (e *BayesianRidge) Intercept() (float64, error) {
+	return attributeScalar[float64](e.base(), "intercept_")
+}
 
 // Alpha returns the fitted attribute alpha_: The estimated noise precision.
-func (e *BayesianRidge) Alpha() (float64, error) { return attributeScalar[float64](e.base(), "alpha_") }
+func (e *BayesianRidge) Alpha() (float64, error) {
+	return attributeScalar[float64](e.base(), "alpha_")
+}
 
 // Lambda returns the fitted attribute lambda_: The estimated weight precision.
-func (e *BayesianRidge) Lambda() (float64, error) { return attributeScalar[float64](e.base(), "lambda_") }
+func (e *BayesianRidge) Lambda() (float64, error) {
+	return attributeScalar[float64](e.base(), "lambda_")
+}
 
 // NIter returns the fitted attribute n_iter_: The number of iterations run.
-func (e *BayesianRidge) NIter() (float64, error) { return attributeScalar[float64](e.base(), "n_iter_") }
+func (e *BayesianRidge) NIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_iter_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *BayesianRidge) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *BayesianRidge) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 // XOffset returns the fitted attribute X_offset_: The training features' means the fit centred X with.
-func (e *BayesianRidge) XOffset() ([]float32, error) { return attributeVector[float32](e.base(), "X_offset_") }
+func (e *BayesianRidge) XOffset() ([]float32, error) {
+	return attributeVector[float32](e.base(), "X_offset_")
+}
 
 var bayesianRidgeInfo = &estimatorInfo{name: "BayesianRidge", fit: bayesianRidgeFitMethod, methods: []*methodInfo{bayesianRidgeFitMethod, bayesianRidgePredictMethod, bayesianRidgeScoreMethod}, attributes: []string{"coef_", "intercept_", "alpha_", "lambda_", "n_iter_", "n_features_in_", "X_offset_"}}
 
@@ -12670,49 +16978,79 @@ func NewARDRegression(opts ...Option) (*ARDRegression, error) {
 }
 
 // ARDRegressionMaxIter sets max_iter: Maximum number of iterations. Default: 300.
-func ARDRegressionMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func ARDRegressionMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // ARDRegressionTol sets tol: Stop when the coefficients change less than this. Default: 0.001.
-func ARDRegressionTol(v float64) Option { return With("tol", Float(v)) }
+func ARDRegressionTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // ARDRegressionAlpha1 sets alpha_1: Shape of the Gamma prior over alpha. Default: 1e-06.
-func ARDRegressionAlpha1(v float64) Option { return With("alpha_1", Float(v)) }
+func ARDRegressionAlpha1(v float64) Option {
+	return With("alpha_1", Float(v))
+}
 
 // ARDRegressionAlpha2 sets alpha_2: Rate of the Gamma prior over alpha. Default: 1e-06.
-func ARDRegressionAlpha2(v float64) Option { return With("alpha_2", Float(v)) }
+func ARDRegressionAlpha2(v float64) Option {
+	return With("alpha_2", Float(v))
+}
 
 // ARDRegressionLambda1 sets lambda_1: Shape of the Gamma prior over each lambda. Default: 1e-06.
-func ARDRegressionLambda1(v float64) Option { return With("lambda_1", Float(v)) }
+func ARDRegressionLambda1(v float64) Option {
+	return With("lambda_1", Float(v))
+}
 
 // ARDRegressionLambda2 sets lambda_2: Rate of the Gamma prior over each lambda. Default: 1e-06.
-func ARDRegressionLambda2(v float64) Option { return With("lambda_2", Float(v)) }
+func ARDRegressionLambda2(v float64) Option {
+	return With("lambda_2", Float(v))
+}
 
 // ARDRegressionComputeScore sets compute_score: Only False is supported. Default: False.
-func ARDRegressionComputeScore(v bool) Option { return With("compute_score", Bool(v)) }
+func ARDRegressionComputeScore(v bool) Option {
+	return With("compute_score", Bool(v))
+}
 
 // ARDRegressionThresholdLambda sets threshold_lambda: Features whose precision exceeds this are pruned. Default: 10000.0.
-func ARDRegressionThresholdLambda(v float64) Option { return With("threshold_lambda", Float(v)) }
+func ARDRegressionThresholdLambda(v float64) Option {
+	return With("threshold_lambda", Float(v))
+}
 
 // ARDRegressionFitIntercept sets fit_intercept: Whether to fit an intercept. Default: True.
-func ARDRegressionFitIntercept(v bool) Option { return With("fit_intercept", Bool(v)) }
+func ARDRegressionFitIntercept(v bool) Option {
+	return With("fit_intercept", Bool(v))
+}
 
 // ARDRegressionCopyX sets copy_X: Accepted for scikit-learn compatibility; X is never modified. Default: True.
-func ARDRegressionCopyX(v bool) Option { return With("copy_X", Bool(v)) }
+func ARDRegressionCopyX(v bool) Option {
+	return With("copy_X", Bool(v))
+}
 
 // ARDRegressionVerbose sets verbose: Accepted for scikit-learn compatibility; ignored. Default: False.
-func ARDRegressionVerbose(v bool) Option { return With("verbose", Bool(v)) }
+func ARDRegressionVerbose(v bool) Option {
+	return With("verbose", Bool(v))
+}
 
 // ARDRegressionNumericMode sets numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
-func ARDRegressionNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func ARDRegressionNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // ARDRegressionNumericModeNone sets numeric_mode to None.
-func ARDRegressionNumericModeNone() Option { return With("numeric_mode", None()) }
+func ARDRegressionNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // ARDRegressionDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func ARDRegressionDevice(v string) Option { return With("device", Str(v)) }
+func ARDRegressionDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // ARDRegressionDeviceNone sets device to None.
-func ARDRegressionDeviceNone() Option { return With("device", None()) }
+func ARDRegressionDeviceNone() Option {
+	return With("device", None())
+}
 
 var aRDRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -12741,28 +17079,44 @@ func (e *ARDRegression) Score(x, y Array, opts ...CallOption) (float64, error) {
 }
 
 // Coef returns the fitted attribute coef_: The fitted coefficients (the posterior mean).
-func (e *ARDRegression) Coef() ([]float32, error) { return attributeVector[float32](e.base(), "coef_") }
+func (e *ARDRegression) Coef() ([]float32, error) {
+	return attributeVector[float32](e.base(), "coef_")
+}
 
 // Intercept returns the fitted attribute intercept_: The fitted intercept.
-func (e *ARDRegression) Intercept() (float64, error) { return attributeScalar[float64](e.base(), "intercept_") }
+func (e *ARDRegression) Intercept() (float64, error) {
+	return attributeScalar[float64](e.base(), "intercept_")
+}
 
 // Alpha returns the fitted attribute alpha_: The estimated noise precision.
-func (e *ARDRegression) Alpha() (float64, error) { return attributeScalar[float64](e.base(), "alpha_") }
+func (e *ARDRegression) Alpha() (float64, error) {
+	return attributeScalar[float64](e.base(), "alpha_")
+}
 
 // NIter returns the fitted attribute n_iter_: The number of iterations run.
-func (e *ARDRegression) NIter() (float64, error) { return attributeScalar[float64](e.base(), "n_iter_") }
+func (e *ARDRegression) NIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_iter_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *ARDRegression) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *ARDRegression) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 // Lambda returns the fitted attribute lambda_: The estimated precision of each weight.
-func (e *ARDRegression) Lambda() ([]float32, error) { return attributeVector[float32](e.base(), "lambda_") }
+func (e *ARDRegression) Lambda() ([]float32, error) {
+	return attributeVector[float32](e.base(), "lambda_")
+}
 
 // Sigma returns the fitted attribute sigma_: The posterior covariance over the kept features.
-func (e *ARDRegression) Sigma() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "sigma_") }
+func (e *ARDRegression) Sigma() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "sigma_")
+}
 
 // XOffset returns the fitted attribute X_offset_: The training features' means the fit centred X with.
-func (e *ARDRegression) XOffset() ([]float32, error) { return attributeVector[float32](e.base(), "X_offset_") }
+func (e *ARDRegression) XOffset() ([]float32, error) {
+	return attributeVector[float32](e.base(), "X_offset_")
+}
 
 var aRDRegressionInfo = &estimatorInfo{name: "ARDRegression", fit: aRDRegressionFitMethod, methods: []*methodInfo{aRDRegressionFitMethod, aRDRegressionPredictMethod, aRDRegressionScoreMethod}, attributes: []string{"coef_", "intercept_", "alpha_", "n_iter_", "n_features_in_", "lambda_", "sigma_", "X_offset_"}}
 
@@ -12788,49 +17142,79 @@ func NewLars(opts ...Option) (*Lars, error) {
 }
 
 // LarsFitIntercept sets fit_intercept: Whether to fit an intercept. Default: True.
-func LarsFitIntercept(v bool) Option { return With("fit_intercept", Bool(v)) }
+func LarsFitIntercept(v bool) Option {
+	return With("fit_intercept", Bool(v))
+}
 
 // LarsVerbose sets verbose: Accepted for scikit-learn compatibility; ignored. Default: False.
-func LarsVerbose(v bool) Option { return With("verbose", Bool(v)) }
+func LarsVerbose(v bool) Option {
+	return With("verbose", Bool(v))
+}
 
 // LarsPrecompute sets precompute (bool|str: give a Value, such as Int, Float, Str, Dict or None): Accepted for scikit-learn compatibility; ignored. Default: 'auto'.
-func LarsPrecompute(v Value) Option { return With("precompute", v) }
+func LarsPrecompute(v Value) Option {
+	return With("precompute", v)
+}
 
 // LarsNNonzeroCoefs sets n_nonzero_coefs: The target number of non-zero coefficients. Default: 500.
-func LarsNNonzeroCoefs(v int64) Option { return With("n_nonzero_coefs", Int(v)) }
+func LarsNNonzeroCoefs(v int64) Option {
+	return With("n_nonzero_coefs", Int(v))
+}
 
 // LarsEps sets eps: Accepted for scikit-learn compatibility; ignored. Default: 2.220446049250313e-16.
-func LarsEps(v float64) Option { return With("eps", Float(v)) }
+func LarsEps(v float64) Option {
+	return With("eps", Float(v))
+}
 
 // LarsCopyX sets copy_X: Accepted for scikit-learn compatibility; X is never modified. Default: True.
-func LarsCopyX(v bool) Option { return With("copy_X", Bool(v)) }
+func LarsCopyX(v bool) Option {
+	return With("copy_X", Bool(v))
+}
 
 // LarsFitPath sets fit_path: Accepted for scikit-learn compatibility; ignored. Default: True.
-func LarsFitPath(v bool) Option { return With("fit_path", Bool(v)) }
+func LarsFitPath(v bool) Option {
+	return With("fit_path", Bool(v))
+}
 
 // LarsJitter sets jitter: Only None is supported. Default: None.
-func LarsJitter(v float64) Option { return With("jitter", Float(v)) }
+func LarsJitter(v float64) Option {
+	return With("jitter", Float(v))
+}
 
 // LarsJitterNone sets jitter to None.
-func LarsJitterNone() Option { return With("jitter", None()) }
+func LarsJitterNone() Option {
+	return With("jitter", None())
+}
 
 // LarsRandomState sets random_state: Accepted for scikit-learn compatibility; unused (jitter is not implemented). Default: None.
-func LarsRandomState(v int64) Option { return With("random_state", Int(v)) }
+func LarsRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // LarsRandomStateNone sets random_state to None.
-func LarsRandomStateNone() Option { return With("random_state", None()) }
+func LarsRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // LarsNumericMode sets numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
-func LarsNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func LarsNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // LarsNumericModeNone sets numeric_mode to None.
-func LarsNumericModeNone() Option { return With("numeric_mode", None()) }
+func LarsNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // LarsDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func LarsDevice(v string) Option { return With("device", Str(v)) }
+func LarsDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // LarsDeviceNone sets device to None.
-func LarsDeviceNone() Option { return With("device", None()) }
+func LarsDeviceNone() Option {
+	return With("device", None())
+}
 
 var larsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -12859,22 +17243,34 @@ func (e *Lars) Score(x, y Array, opts ...CallOption) (float64, error) {
 }
 
 // Coef returns the fitted attribute coef_: The fitted coefficients.
-func (e *Lars) Coef() ([]float32, error) { return attributeVector[float32](e.base(), "coef_") }
+func (e *Lars) Coef() ([]float32, error) {
+	return attributeVector[float32](e.base(), "coef_")
+}
 
 // Intercept returns the fitted attribute intercept_: The fitted intercept.
-func (e *Lars) Intercept() (float64, error) { return attributeScalar[float64](e.base(), "intercept_") }
+func (e *Lars) Intercept() (float64, error) {
+	return attributeScalar[float64](e.base(), "intercept_")
+}
 
 // NIter returns the fitted attribute n_iter_: The number of path steps run.
-func (e *Lars) NIter() (float64, error) { return attributeScalar[float64](e.base(), "n_iter_") }
+func (e *Lars) NIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_iter_")
+}
 
 // Alpha returns the fitted attribute alpha_: The last maximum correlation of the path.
-func (e *Lars) Alpha() (float64, error) { return attributeScalar[float64](e.base(), "alpha_") }
+func (e *Lars) Alpha() (float64, error) {
+	return attributeScalar[float64](e.base(), "alpha_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *Lars) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *Lars) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 // Active returns the fitted attribute active_: The active features, in the order the path took them.
-func (e *Lars) Active() ([]int32, error) { return attributeVector[int32](e.base(), "active_") }
+func (e *Lars) Active() ([]int32, error) {
+	return attributeVector[int32](e.base(), "active_")
+}
 
 var larsInfo = &estimatorInfo{name: "Lars", fit: larsFitMethod, methods: []*methodInfo{larsFitMethod, larsPredictMethod, larsScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "alpha_", "n_features_in_", "active_"}}
 
@@ -12900,55 +17296,89 @@ func NewLassoLars(opts ...Option) (*LassoLars, error) {
 }
 
 // LassoLarsAlpha sets alpha: The l1 penalty strength, >= 0. Default: 1.0.
-func LassoLarsAlpha(v float64) Option { return With("alpha", Float(v)) }
+func LassoLarsAlpha(v float64) Option {
+	return With("alpha", Float(v))
+}
 
 // LassoLarsFitIntercept sets fit_intercept: Whether to fit an intercept. Default: True.
-func LassoLarsFitIntercept(v bool) Option { return With("fit_intercept", Bool(v)) }
+func LassoLarsFitIntercept(v bool) Option {
+	return With("fit_intercept", Bool(v))
+}
 
 // LassoLarsVerbose sets verbose: Accepted for scikit-learn compatibility; ignored. Default: False.
-func LassoLarsVerbose(v bool) Option { return With("verbose", Bool(v)) }
+func LassoLarsVerbose(v bool) Option {
+	return With("verbose", Bool(v))
+}
 
 // LassoLarsPrecompute sets precompute (bool|str: give a Value, such as Int, Float, Str, Dict or None): Accepted for scikit-learn compatibility; ignored. Default: 'auto'.
-func LassoLarsPrecompute(v Value) Option { return With("precompute", v) }
+func LassoLarsPrecompute(v Value) Option {
+	return With("precompute", v)
+}
 
 // LassoLarsMaxIter sets max_iter: Maximum number of path steps. Default: 500.
-func LassoLarsMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func LassoLarsMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // LassoLarsEps sets eps: Accepted for scikit-learn compatibility; ignored. Default: 2.220446049250313e-16.
-func LassoLarsEps(v float64) Option { return With("eps", Float(v)) }
+func LassoLarsEps(v float64) Option {
+	return With("eps", Float(v))
+}
 
 // LassoLarsCopyX sets copy_X: Accepted for scikit-learn compatibility; X is never modified. Default: True.
-func LassoLarsCopyX(v bool) Option { return With("copy_X", Bool(v)) }
+func LassoLarsCopyX(v bool) Option {
+	return With("copy_X", Bool(v))
+}
 
 // LassoLarsFitPath sets fit_path: Accepted for scikit-learn compatibility; ignored. Default: True.
-func LassoLarsFitPath(v bool) Option { return With("fit_path", Bool(v)) }
+func LassoLarsFitPath(v bool) Option {
+	return With("fit_path", Bool(v))
+}
 
 // LassoLarsPositive sets positive: Restrict the coefficients to be non-negative. Default: False.
-func LassoLarsPositive(v bool) Option { return With("positive", Bool(v)) }
+func LassoLarsPositive(v bool) Option {
+	return With("positive", Bool(v))
+}
 
 // LassoLarsJitter sets jitter: Only None is supported. Default: None.
-func LassoLarsJitter(v float64) Option { return With("jitter", Float(v)) }
+func LassoLarsJitter(v float64) Option {
+	return With("jitter", Float(v))
+}
 
 // LassoLarsJitterNone sets jitter to None.
-func LassoLarsJitterNone() Option { return With("jitter", None()) }
+func LassoLarsJitterNone() Option {
+	return With("jitter", None())
+}
 
 // LassoLarsRandomState sets random_state: Accepted for scikit-learn compatibility; unused (jitter is not implemented). Default: None.
-func LassoLarsRandomState(v int64) Option { return With("random_state", Int(v)) }
+func LassoLarsRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // LassoLarsRandomStateNone sets random_state to None.
-func LassoLarsRandomStateNone() Option { return With("random_state", None()) }
+func LassoLarsRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // LassoLarsNumericMode sets numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
-func LassoLarsNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func LassoLarsNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // LassoLarsNumericModeNone sets numeric_mode to None.
-func LassoLarsNumericModeNone() Option { return With("numeric_mode", None()) }
+func LassoLarsNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // LassoLarsDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func LassoLarsDevice(v string) Option { return With("device", Str(v)) }
+func LassoLarsDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // LassoLarsDeviceNone sets device to None.
-func LassoLarsDeviceNone() Option { return With("device", None()) }
+func LassoLarsDeviceNone() Option {
+	return With("device", None())
+}
 
 var lassoLarsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -12977,22 +17407,34 @@ func (e *LassoLars) Score(x, y Array, opts ...CallOption) (float64, error) {
 }
 
 // Coef returns the fitted attribute coef_: The fitted coefficients.
-func (e *LassoLars) Coef() ([]float32, error) { return attributeVector[float32](e.base(), "coef_") }
+func (e *LassoLars) Coef() ([]float32, error) {
+	return attributeVector[float32](e.base(), "coef_")
+}
 
 // Intercept returns the fitted attribute intercept_: The fitted intercept.
-func (e *LassoLars) Intercept() (float64, error) { return attributeScalar[float64](e.base(), "intercept_") }
+func (e *LassoLars) Intercept() (float64, error) {
+	return attributeScalar[float64](e.base(), "intercept_")
+}
 
 // NIter returns the fitted attribute n_iter_: The number of path steps run.
-func (e *LassoLars) NIter() (float64, error) { return attributeScalar[float64](e.base(), "n_iter_") }
+func (e *LassoLars) NIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_iter_")
+}
 
 // Alpha returns the fitted attribute alpha_: The last maximum correlation of the path.
-func (e *LassoLars) Alpha() (float64, error) { return attributeScalar[float64](e.base(), "alpha_") }
+func (e *LassoLars) Alpha() (float64, error) {
+	return attributeScalar[float64](e.base(), "alpha_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *LassoLars) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *LassoLars) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 // Active returns the fitted attribute active_: The active features, in the order the path took them.
-func (e *LassoLars) Active() ([]int32, error) { return attributeVector[int32](e.base(), "active_") }
+func (e *LassoLars) Active() ([]int32, error) {
+	return attributeVector[int32](e.base(), "active_")
+}
 
 var lassoLarsInfo = &estimatorInfo{name: "LassoLars", fit: lassoLarsFitMethod, methods: []*methodInfo{lassoLarsFitMethod, lassoLarsPredictMethod, lassoLarsScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "alpha_", "n_features_in_", "active_"}}
 
@@ -13018,37 +17460,59 @@ func NewQuantileRegressor(opts ...Option) (*QuantileRegressor, error) {
 }
 
 // QuantileRegressorQuantile sets quantile: The quantile to predict, strictly between 0 and 1. Default: 0.5.
-func QuantileRegressorQuantile(v float64) Option { return With("quantile", Float(v)) }
+func QuantileRegressorQuantile(v float64) Option {
+	return With("quantile", Float(v))
+}
 
 // QuantileRegressorAlpha sets alpha: The l1 penalty strength, >= 0. Default: 1.0.
-func QuantileRegressorAlpha(v float64) Option { return With("alpha", Float(v)) }
+func QuantileRegressorAlpha(v float64) Option {
+	return With("alpha", Float(v))
+}
 
 // QuantileRegressorFitIntercept sets fit_intercept: Whether to fit an intercept. Default: True.
-func QuantileRegressorFitIntercept(v bool) Option { return With("fit_intercept", Bool(v)) }
+func QuantileRegressorFitIntercept(v bool) Option {
+	return With("fit_intercept", Bool(v))
+}
 
 // QuantileRegressorSolver sets solver: Accepted for scikit-learn compatibility; one solver is implemented. Default: 'highs'.
-func QuantileRegressorSolver(v string) Option { return With("solver", Str(v)) }
+func QuantileRegressorSolver(v string) Option {
+	return With("solver", Str(v))
+}
 
 // QuantileRegressorSolverOptions sets solver_options (dict|None: give a Value, such as Int, Float, Str, Dict or None): Accepted for scikit-learn compatibility; ignored. Default: None.
-func QuantileRegressorSolverOptions(v Value) Option { return With("solver_options", v) }
+func QuantileRegressorSolverOptions(v Value) Option {
+	return With("solver_options", v)
+}
 
 // QuantileRegressorMaxIter sets max_iter: Maximum number of solver iterations. Default: 5000.
-func QuantileRegressorMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func QuantileRegressorMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // QuantileRegressorTol sets tol: The stopping tolerance. Default: 0.0001.
-func QuantileRegressorTol(v float64) Option { return With("tol", Float(v)) }
+func QuantileRegressorTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // QuantileRegressorNumericMode sets numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
-func QuantileRegressorNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func QuantileRegressorNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // QuantileRegressorNumericModeNone sets numeric_mode to None.
-func QuantileRegressorNumericModeNone() Option { return With("numeric_mode", None()) }
+func QuantileRegressorNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // QuantileRegressorDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func QuantileRegressorDevice(v string) Option { return With("device", Str(v)) }
+func QuantileRegressorDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // QuantileRegressorDeviceNone sets device to None.
-func QuantileRegressorDeviceNone() Option { return With("device", None()) }
+func QuantileRegressorDeviceNone() Option {
+	return With("device", None())
+}
 
 var quantileRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -13077,16 +17541,24 @@ func (e *QuantileRegressor) Score(x, y Array, opts ...CallOption) (float64, erro
 }
 
 // Coef returns the fitted attribute coef_: The fitted coefficients.
-func (e *QuantileRegressor) Coef() ([]float32, error) { return attributeVector[float32](e.base(), "coef_") }
+func (e *QuantileRegressor) Coef() ([]float32, error) {
+	return attributeVector[float32](e.base(), "coef_")
+}
 
 // Intercept returns the fitted attribute intercept_: The fitted intercept.
-func (e *QuantileRegressor) Intercept() (float64, error) { return attributeScalar[float64](e.base(), "intercept_") }
+func (e *QuantileRegressor) Intercept() (float64, error) {
+	return attributeScalar[float64](e.base(), "intercept_")
+}
 
 // NIter returns the fitted attribute n_iter_: The number of solver iterations run.
-func (e *QuantileRegressor) NIter() (float64, error) { return attributeScalar[float64](e.base(), "n_iter_") }
+func (e *QuantileRegressor) NIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_iter_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *QuantileRegressor) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *QuantileRegressor) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var quantileRegressorInfo = &estimatorInfo{name: "QuantileRegressor", fit: quantileRegressorFitMethod, methods: []*methodInfo{quantileRegressorFitMethod, quantileRegressorPredictMethod, quantileRegressorScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "n_features_in_"}}
 
@@ -13112,49 +17584,79 @@ func NewRidgeClassifier(opts ...Option) (*RidgeClassifier, error) {
 }
 
 // RidgeClassifierAlpha sets alpha: The l2 penalty strength, >= 0. Default: 1.0.
-func RidgeClassifierAlpha(v float64) Option { return With("alpha", Float(v)) }
+func RidgeClassifierAlpha(v float64) Option {
+	return With("alpha", Float(v))
+}
 
 // RidgeClassifierFitIntercept sets fit_intercept: Whether to fit an intercept. Default: True.
-func RidgeClassifierFitIntercept(v bool) Option { return With("fit_intercept", Bool(v)) }
+func RidgeClassifierFitIntercept(v bool) Option {
+	return With("fit_intercept", Bool(v))
+}
 
 // RidgeClassifierCopyX sets copy_X: Accepted for scikit-learn compatibility; X is never modified. Default: True.
-func RidgeClassifierCopyX(v bool) Option { return With("copy_X", Bool(v)) }
+func RidgeClassifierCopyX(v bool) Option {
+	return With("copy_X", Bool(v))
+}
 
 // RidgeClassifierMaxIter sets max_iter: Accepted for scikit-learn compatibility; the direct solve has no iterations. Default: None.
-func RidgeClassifierMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func RidgeClassifierMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // RidgeClassifierMaxIterNone sets max_iter to None.
-func RidgeClassifierMaxIterNone() Option { return With("max_iter", None()) }
+func RidgeClassifierMaxIterNone() Option {
+	return With("max_iter", None())
+}
 
 // RidgeClassifierTol sets tol: Accepted for scikit-learn compatibility; the direct solve has no tolerance. Default: 0.0001.
-func RidgeClassifierTol(v float64) Option { return With("tol", Float(v)) }
+func RidgeClassifierTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // RidgeClassifierClassWeight sets class_weight (dict|str|None: give a Value, such as Int, Float, Str, Dict or None): Per-class weights, multiplied into sample_weight; 'balanced' uses n_samples / (n_classes * count(c)). One of 'balanced'. Default: None.
-func RidgeClassifierClassWeight(v Value) Option { return With("class_weight", v) }
+func RidgeClassifierClassWeight(v Value) Option {
+	return With("class_weight", v)
+}
 
 // RidgeClassifierSolver sets solver: Both values solve the normal equations by Cholesky. One of 'auto', 'cholesky'. Default: 'auto'.
-func RidgeClassifierSolver(v string) Option { return With("solver", Str(v)) }
+func RidgeClassifierSolver(v string) Option {
+	return With("solver", Str(v))
+}
 
 // RidgeClassifierPositive sets positive: Only False is supported. Default: False.
-func RidgeClassifierPositive(v bool) Option { return With("positive", Bool(v)) }
+func RidgeClassifierPositive(v bool) Option {
+	return With("positive", Bool(v))
+}
 
 // RidgeClassifierRandomState sets random_state: Accepted for scikit-learn compatibility; unused. Default: None.
-func RidgeClassifierRandomState(v int64) Option { return With("random_state", Int(v)) }
+func RidgeClassifierRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // RidgeClassifierRandomStateNone sets random_state to None.
-func RidgeClassifierRandomStateNone() Option { return With("random_state", None()) }
+func RidgeClassifierRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // RidgeClassifierNumericMode sets numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
-func RidgeClassifierNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func RidgeClassifierNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // RidgeClassifierNumericModeNone sets numeric_mode to None.
-func RidgeClassifierNumericModeNone() Option { return With("numeric_mode", None()) }
+func RidgeClassifierNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // RidgeClassifierDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func RidgeClassifierDevice(v string) Option { return With("device", Str(v)) }
+func RidgeClassifierDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // RidgeClassifierDeviceNone sets device to None.
-func RidgeClassifierDeviceNone() Option { return With("device", None()) }
+func RidgeClassifierDeviceNone() Option {
+	return With("device", None())
+}
 
 var ridgeClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -13190,16 +17692,24 @@ func (e *RidgeClassifier) Score(x, y Array, opts ...CallOption) (float64, error)
 }
 
 // Coef returns the fitted attribute coef_: Coefficients: one row for two classes, one row per class for more.
-func (e *RidgeClassifier) Coef() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "coef_") }
+func (e *RidgeClassifier) Coef() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "coef_")
+}
 
 // Intercept returns the fitted attribute intercept_: Intercepts, one per row of `coef_`.
-func (e *RidgeClassifier) Intercept() ([]float32, error) { return attributeVector[float32](e.base(), "intercept_") }
+func (e *RidgeClassifier) Intercept() ([]float32, error) {
+	return attributeVector[float32](e.base(), "intercept_")
+}
 
 // Classes returns the fitted attribute classes_: The sorted class labels. Its dtype is the labels' the fit took.
-func (e *RidgeClassifier) Classes() (Array, error) { return e.base().Attribute("classes_") }
+func (e *RidgeClassifier) Classes() (Array, error) {
+	return e.base().Attribute("classes_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *RidgeClassifier) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *RidgeClassifier) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var ridgeClassifierInfo = &estimatorInfo{name: "RidgeClassifier", fit: ridgeClassifierFitMethod, methods: []*methodInfo{ridgeClassifierFitMethod, ridgeClassifierDecisionFunctionMethod, ridgeClassifierPredictMethod, ridgeClassifierScoreMethod}, attributes: []string{"coef_", "intercept_", "classes_", "n_features_in_"}}
 
@@ -13225,46 +17735,74 @@ func NewRidgeCV(opts ...Option) (*RidgeCV, error) {
 }
 
 // RidgeCVAlphas sets alphas (list|float|int: give a Value, such as Int, Float, Str, Dict or None): The candidate penalty strengths, each > 0. Default: (0.1, 1.0, 10.0).
-func RidgeCVAlphas(v Value) Option { return With("alphas", v) }
+func RidgeCVAlphas(v Value) Option {
+	return With("alphas", v)
+}
 
 // RidgeCVFitIntercept sets fit_intercept: Whether to fit an intercept. Default: True.
-func RidgeCVFitIntercept(v bool) Option { return With("fit_intercept", Bool(v)) }
+func RidgeCVFitIntercept(v bool) Option {
+	return With("fit_intercept", Bool(v))
+}
 
 // RidgeCVScoring sets scoring: Only None (the R^2 of the held-out rows) is supported. Default: None.
-func RidgeCVScoring(v string) Option { return With("scoring", Str(v)) }
+func RidgeCVScoring(v string) Option {
+	return With("scoring", Str(v))
+}
 
 // RidgeCVScoringNone sets scoring to None.
-func RidgeCVScoringNone() Option { return With("scoring", None()) }
+func RidgeCVScoringNone() Option {
+	return With("scoring", None())
+}
 
 // RidgeCVCv sets cv: None: efficient leave-one-out; an int: that many folds; also one of mojolearn's splitters or a list of (train, test) index pairs. Default: None.
-func RidgeCVCv(v int64) Option { return With("cv", Int(v)) }
+func RidgeCVCv(v int64) Option {
+	return With("cv", Int(v))
+}
 
 // RidgeCVCvNone sets cv to None.
-func RidgeCVCvNone() Option { return With("cv", None()) }
+func RidgeCVCvNone() Option {
+	return With("cv", None())
+}
 
 // RidgeCVGcvMode sets gcv_mode: Accepted for scikit-learn compatibility; ignored. Default: None.
-func RidgeCVGcvMode(v string) Option { return With("gcv_mode", Str(v)) }
+func RidgeCVGcvMode(v string) Option {
+	return With("gcv_mode", Str(v))
+}
 
 // RidgeCVGcvModeNone sets gcv_mode to None.
-func RidgeCVGcvModeNone() Option { return With("gcv_mode", None()) }
+func RidgeCVGcvModeNone() Option {
+	return With("gcv_mode", None())
+}
 
 // RidgeCVStoreCvResults sets store_cv_results: Keep the leave-one-out errors of each alpha (cv=None only). Default: False.
-func RidgeCVStoreCvResults(v bool) Option { return With("store_cv_results", Bool(v)) }
+func RidgeCVStoreCvResults(v bool) Option {
+	return With("store_cv_results", Bool(v))
+}
 
 // RidgeCVAlphaPerTarget sets alpha_per_target: Only False is supported. Default: False.
-func RidgeCVAlphaPerTarget(v bool) Option { return With("alpha_per_target", Bool(v)) }
+func RidgeCVAlphaPerTarget(v bool) Option {
+	return With("alpha_per_target", Bool(v))
+}
 
 // RidgeCVNumericMode sets numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
-func RidgeCVNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func RidgeCVNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // RidgeCVNumericModeNone sets numeric_mode to None.
-func RidgeCVNumericModeNone() Option { return With("numeric_mode", None()) }
+func RidgeCVNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // RidgeCVDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func RidgeCVDevice(v string) Option { return With("device", Str(v)) }
+func RidgeCVDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // RidgeCVDeviceNone sets device to None.
-func RidgeCVDeviceNone() Option { return With("device", None()) }
+func RidgeCVDeviceNone() Option {
+	return With("device", None())
+}
 
 var ridgeCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -13293,22 +17831,34 @@ func (e *RidgeCV) Score(x, y Array, opts ...CallOption) (float64, error) {
 }
 
 // Coef returns the fitted attribute coef_: The fitted coefficients.
-func (e *RidgeCV) Coef() ([]float32, error) { return attributeVector[float32](e.base(), "coef_") }
+func (e *RidgeCV) Coef() ([]float32, error) {
+	return attributeVector[float32](e.base(), "coef_")
+}
 
 // Intercept returns the fitted attribute intercept_: The fitted intercept.
-func (e *RidgeCV) Intercept() (float64, error) { return attributeScalar[float64](e.base(), "intercept_") }
+func (e *RidgeCV) Intercept() (float64, error) {
+	return attributeScalar[float64](e.base(), "intercept_")
+}
 
 // Alpha returns the fitted attribute alpha_: The chosen penalty strength.
-func (e *RidgeCV) Alpha() (float64, error) { return attributeScalar[float64](e.base(), "alpha_") }
+func (e *RidgeCV) Alpha() (float64, error) {
+	return attributeScalar[float64](e.base(), "alpha_")
+}
 
 // BestScore returns the fitted attribute best_score_: The cross-validated score of the chosen alpha.
-func (e *RidgeCV) BestScore() (float64, error) { return attributeScalar[float64](e.base(), "best_score_") }
+func (e *RidgeCV) BestScore() (float64, error) {
+	return attributeScalar[float64](e.base(), "best_score_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *RidgeCV) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *RidgeCV) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 // CvResults returns the fitted attribute cv_results_: The leave-one-out errors of each alpha (store_cv_results=True).
-func (e *RidgeCV) CvResults() ([]float32, error) { return attributeVector[float32](e.base(), "cv_results_") }
+func (e *RidgeCV) CvResults() ([]float32, error) {
+	return attributeVector[float32](e.base(), "cv_results_")
+}
 
 var ridgeCVInfo = &estimatorInfo{name: "RidgeCV", fit: ridgeCVFitMethod, methods: []*methodInfo{ridgeCVFitMethod, ridgeCVPredictMethod, ridgeCVScoreMethod}, attributes: []string{"coef_", "intercept_", "alpha_", "best_score_", "n_features_in_", "cv_results_"}}
 
@@ -13334,67 +17884,109 @@ func NewLassoCV(opts ...Option) (*LassoCV, error) {
 }
 
 // LassoCVEps sets eps: The length of the path: alpha_min / alpha_max. Default: 0.001.
-func LassoCVEps(v float64) Option { return With("eps", Float(v)) }
+func LassoCVEps(v float64) Option {
+	return With("eps", Float(v))
+}
 
 // LassoCVNAlphas sets n_alphas (int|str: give a Value, such as Int, Float, Str, Dict or None): The number of alphas on the path when `alphas` is None (deprecated). Default: 'deprecated'.
-func LassoCVNAlphas(v Value) Option { return With("n_alphas", v) }
+func LassoCVNAlphas(v Value) Option {
+	return With("n_alphas", v)
+}
 
 // LassoCVAlphas sets alphas (int|array|None: give a Value, such as Int, Float, Str, Dict or None): The number of alphas on the path, or the alphas themselves. One of 'warn', 'deprecated'. Default: 100.
-func LassoCVAlphas(v Value) Option { return With("alphas", v) }
+func LassoCVAlphas(v Value) Option {
+	return With("alphas", v)
+}
 
 // LassoCVFitIntercept sets fit_intercept: Whether to fit an intercept. Default: True.
-func LassoCVFitIntercept(v bool) Option { return With("fit_intercept", Bool(v)) }
+func LassoCVFitIntercept(v bool) Option {
+	return With("fit_intercept", Bool(v))
+}
 
 // LassoCVPrecompute sets precompute (bool|str: give a Value, such as Int, Float, Str, Dict or None): Accepted for scikit-learn compatibility; ignored. Default: 'auto'.
-func LassoCVPrecompute(v Value) Option { return With("precompute", v) }
+func LassoCVPrecompute(v Value) Option {
+	return With("precompute", v)
+}
 
 // LassoCVMaxIter sets max_iter: Maximum number of coordinate-descent epochs per alpha. Default: 1000.
-func LassoCVMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func LassoCVMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // LassoCVTol sets tol: The stopping tolerance. Default: 0.0001.
-func LassoCVTol(v float64) Option { return With("tol", Float(v)) }
+func LassoCVTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // LassoCVCopyX sets copy_X: Accepted for scikit-learn compatibility; X is never modified. Default: True.
-func LassoCVCopyX(v bool) Option { return With("copy_X", Bool(v)) }
+func LassoCVCopyX(v bool) Option {
+	return With("copy_X", Bool(v))
+}
 
 // LassoCVCv sets cv: None: 5 folds; an int: that many contiguous folds; also one of mojolearn's splitters or a list of (train, test) index pairs. Default: None.
-func LassoCVCv(v int64) Option { return With("cv", Int(v)) }
+func LassoCVCv(v int64) Option {
+	return With("cv", Int(v))
+}
 
 // LassoCVCvNone sets cv to None.
-func LassoCVCvNone() Option { return With("cv", None()) }
+func LassoCVCvNone() Option {
+	return With("cv", None())
+}
 
 // LassoCVVerbose sets verbose (bool|int: give a Value, such as Int, Float, Str, Dict or None): Accepted for scikit-learn compatibility; ignored. Default: False.
-func LassoCVVerbose(v Value) Option { return With("verbose", v) }
+func LassoCVVerbose(v Value) Option {
+	return With("verbose", v)
+}
 
 // LassoCVNJobs sets n_jobs: Accepted for scikit-learn compatibility; ignored. Default: None.
-func LassoCVNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+func LassoCVNJobs(v int64) Option {
+	return With("n_jobs", Int(v))
+}
 
 // LassoCVNJobsNone sets n_jobs to None.
-func LassoCVNJobsNone() Option { return With("n_jobs", None()) }
+func LassoCVNJobsNone() Option {
+	return With("n_jobs", None())
+}
 
 // LassoCVPositive sets positive: Restrict the coefficients to be non-negative. Default: False.
-func LassoCVPositive(v bool) Option { return With("positive", Bool(v)) }
+func LassoCVPositive(v bool) Option {
+	return With("positive", Bool(v))
+}
 
 // LassoCVRandomState sets random_state: Accepted for scikit-learn compatibility; unused (selection is 'cyclic'). Default: None.
-func LassoCVRandomState(v int64) Option { return With("random_state", Int(v)) }
+func LassoCVRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // LassoCVRandomStateNone sets random_state to None.
-func LassoCVRandomStateNone() Option { return With("random_state", None()) }
+func LassoCVRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // LassoCVSelection sets selection: Only 'cyclic' is supported. One of 'cyclic'. Default: 'cyclic'.
-func LassoCVSelection(v string) Option { return With("selection", Str(v)) }
+func LassoCVSelection(v string) Option {
+	return With("selection", Str(v))
+}
 
 // LassoCVNumericMode sets numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
-func LassoCVNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func LassoCVNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // LassoCVNumericModeNone sets numeric_mode to None.
-func LassoCVNumericModeNone() Option { return With("numeric_mode", None()) }
+func LassoCVNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // LassoCVDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func LassoCVDevice(v string) Option { return With("device", Str(v)) }
+func LassoCVDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // LassoCVDeviceNone sets device to None.
-func LassoCVDeviceNone() Option { return With("device", None()) }
+func LassoCVDeviceNone() Option {
+	return With("device", None())
+}
 
 var lassoCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -13423,25 +18015,39 @@ func (e *LassoCV) Score(x, y Array, opts ...CallOption) (float64, error) {
 }
 
 // Coef returns the fitted attribute coef_: The fitted coefficients.
-func (e *LassoCV) Coef() ([]float32, error) { return attributeVector[float32](e.base(), "coef_") }
+func (e *LassoCV) Coef() ([]float32, error) {
+	return attributeVector[float32](e.base(), "coef_")
+}
 
 // Intercept returns the fitted attribute intercept_: The fitted intercept.
-func (e *LassoCV) Intercept() (float64, error) { return attributeScalar[float64](e.base(), "intercept_") }
+func (e *LassoCV) Intercept() (float64, error) {
+	return attributeScalar[float64](e.base(), "intercept_")
+}
 
 // Alpha returns the fitted attribute alpha_: The chosen penalty strength.
-func (e *LassoCV) Alpha() (float64, error) { return attributeScalar[float64](e.base(), "alpha_") }
+func (e *LassoCV) Alpha() (float64, error) {
+	return attributeScalar[float64](e.base(), "alpha_")
+}
 
 // NIter returns the fitted attribute n_iter_: The number of epochs of the final fit.
-func (e *LassoCV) NIter() (float64, error) { return attributeScalar[float64](e.base(), "n_iter_") }
+func (e *LassoCV) NIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_iter_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *LassoCV) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *LassoCV) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 // Alphas returns the fitted attribute alphas_: The alphas of the path.
-func (e *LassoCV) Alphas() ([]float32, error) { return attributeVector[float32](e.base(), "alphas_") }
+func (e *LassoCV) Alphas() ([]float32, error) {
+	return attributeVector[float32](e.base(), "alphas_")
+}
 
 // MsePath returns the fitted attribute mse_path_: The held-out mean squared error of each alpha and fold.
-func (e *LassoCV) MsePath() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "mse_path_") }
+func (e *LassoCV) MsePath() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "mse_path_")
+}
 
 var lassoCVInfo = &estimatorInfo{name: "LassoCV", fit: lassoCVFitMethod, methods: []*methodInfo{lassoCVFitMethod, lassoCVPredictMethod, lassoCVScoreMethod}, attributes: []string{"coef_", "intercept_", "alpha_", "n_iter_", "n_features_in_", "alphas_", "mse_path_"}}
 
@@ -13467,70 +18073,114 @@ func NewElasticNetCV(opts ...Option) (*ElasticNetCV, error) {
 }
 
 // ElasticNetCVL1Ratio sets l1_ratio (float|array: give a Value, such as Int, Float, Str, Dict or None): The l1 share of the penalty, in (0, 1], or a list of them to search. Default: 0.5.
-func ElasticNetCVL1Ratio(v Value) Option { return With("l1_ratio", v) }
+func ElasticNetCVL1Ratio(v Value) Option {
+	return With("l1_ratio", v)
+}
 
 // ElasticNetCVEps sets eps: The length of the path: alpha_min / alpha_max. Default: 0.001.
-func ElasticNetCVEps(v float64) Option { return With("eps", Float(v)) }
+func ElasticNetCVEps(v float64) Option {
+	return With("eps", Float(v))
+}
 
 // ElasticNetCVNAlphas sets n_alphas (int|str: give a Value, such as Int, Float, Str, Dict or None): The number of alphas on the path when `alphas` is None (deprecated). Default: 'deprecated'.
-func ElasticNetCVNAlphas(v Value) Option { return With("n_alphas", v) }
+func ElasticNetCVNAlphas(v Value) Option {
+	return With("n_alphas", v)
+}
 
 // ElasticNetCVAlphas sets alphas (int|array|None: give a Value, such as Int, Float, Str, Dict or None): The number of alphas on the path, or the alphas themselves. One of 'warn', 'deprecated'. Default: 100.
-func ElasticNetCVAlphas(v Value) Option { return With("alphas", v) }
+func ElasticNetCVAlphas(v Value) Option {
+	return With("alphas", v)
+}
 
 // ElasticNetCVFitIntercept sets fit_intercept: Whether to fit an intercept. Default: True.
-func ElasticNetCVFitIntercept(v bool) Option { return With("fit_intercept", Bool(v)) }
+func ElasticNetCVFitIntercept(v bool) Option {
+	return With("fit_intercept", Bool(v))
+}
 
 // ElasticNetCVPrecompute sets precompute (bool|str: give a Value, such as Int, Float, Str, Dict or None): Accepted for scikit-learn compatibility; ignored. Default: 'auto'.
-func ElasticNetCVPrecompute(v Value) Option { return With("precompute", v) }
+func ElasticNetCVPrecompute(v Value) Option {
+	return With("precompute", v)
+}
 
 // ElasticNetCVMaxIter sets max_iter: Maximum number of coordinate-descent epochs per alpha. Default: 1000.
-func ElasticNetCVMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func ElasticNetCVMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // ElasticNetCVTol sets tol: The stopping tolerance. Default: 0.0001.
-func ElasticNetCVTol(v float64) Option { return With("tol", Float(v)) }
+func ElasticNetCVTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // ElasticNetCVCv sets cv: None: 5 folds; an int: that many contiguous folds; also one of mojolearn's splitters or a list of (train, test) index pairs. Default: None.
-func ElasticNetCVCv(v int64) Option { return With("cv", Int(v)) }
+func ElasticNetCVCv(v int64) Option {
+	return With("cv", Int(v))
+}
 
 // ElasticNetCVCvNone sets cv to None.
-func ElasticNetCVCvNone() Option { return With("cv", None()) }
+func ElasticNetCVCvNone() Option {
+	return With("cv", None())
+}
 
 // ElasticNetCVCopyX sets copy_X: Accepted for scikit-learn compatibility; X is never modified. Default: True.
-func ElasticNetCVCopyX(v bool) Option { return With("copy_X", Bool(v)) }
+func ElasticNetCVCopyX(v bool) Option {
+	return With("copy_X", Bool(v))
+}
 
 // ElasticNetCVVerbose sets verbose (bool|int: give a Value, such as Int, Float, Str, Dict or None): Accepted for scikit-learn compatibility; ignored. Default: 0.
-func ElasticNetCVVerbose(v Value) Option { return With("verbose", v) }
+func ElasticNetCVVerbose(v Value) Option {
+	return With("verbose", v)
+}
 
 // ElasticNetCVNJobs sets n_jobs: Accepted for scikit-learn compatibility; ignored. Default: None.
-func ElasticNetCVNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+func ElasticNetCVNJobs(v int64) Option {
+	return With("n_jobs", Int(v))
+}
 
 // ElasticNetCVNJobsNone sets n_jobs to None.
-func ElasticNetCVNJobsNone() Option { return With("n_jobs", None()) }
+func ElasticNetCVNJobsNone() Option {
+	return With("n_jobs", None())
+}
 
 // ElasticNetCVPositive sets positive: Restrict the coefficients to be non-negative. Default: False.
-func ElasticNetCVPositive(v bool) Option { return With("positive", Bool(v)) }
+func ElasticNetCVPositive(v bool) Option {
+	return With("positive", Bool(v))
+}
 
 // ElasticNetCVRandomState sets random_state: Accepted for scikit-learn compatibility; unused (selection is 'cyclic'). Default: None.
-func ElasticNetCVRandomState(v int64) Option { return With("random_state", Int(v)) }
+func ElasticNetCVRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // ElasticNetCVRandomStateNone sets random_state to None.
-func ElasticNetCVRandomStateNone() Option { return With("random_state", None()) }
+func ElasticNetCVRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // ElasticNetCVSelection sets selection: Only 'cyclic' is supported. One of 'cyclic'. Default: 'cyclic'.
-func ElasticNetCVSelection(v string) Option { return With("selection", Str(v)) }
+func ElasticNetCVSelection(v string) Option {
+	return With("selection", Str(v))
+}
 
 // ElasticNetCVNumericMode sets numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
-func ElasticNetCVNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func ElasticNetCVNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // ElasticNetCVNumericModeNone sets numeric_mode to None.
-func ElasticNetCVNumericModeNone() Option { return With("numeric_mode", None()) }
+func ElasticNetCVNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // ElasticNetCVDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func ElasticNetCVDevice(v string) Option { return With("device", Str(v)) }
+func ElasticNetCVDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // ElasticNetCVDeviceNone sets device to None.
-func ElasticNetCVDeviceNone() Option { return With("device", None()) }
+func ElasticNetCVDeviceNone() Option {
+	return With("device", None())
+}
 
 var elasticNetCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -13559,28 +18209,44 @@ func (e *ElasticNetCV) Score(x, y Array, opts ...CallOption) (float64, error) {
 }
 
 // Coef returns the fitted attribute coef_: The fitted coefficients.
-func (e *ElasticNetCV) Coef() ([]float32, error) { return attributeVector[float32](e.base(), "coef_") }
+func (e *ElasticNetCV) Coef() ([]float32, error) {
+	return attributeVector[float32](e.base(), "coef_")
+}
 
 // Intercept returns the fitted attribute intercept_: The fitted intercept.
-func (e *ElasticNetCV) Intercept() (float64, error) { return attributeScalar[float64](e.base(), "intercept_") }
+func (e *ElasticNetCV) Intercept() (float64, error) {
+	return attributeScalar[float64](e.base(), "intercept_")
+}
 
 // Alpha returns the fitted attribute alpha_: The chosen penalty strength.
-func (e *ElasticNetCV) Alpha() (float64, error) { return attributeScalar[float64](e.base(), "alpha_") }
+func (e *ElasticNetCV) Alpha() (float64, error) {
+	return attributeScalar[float64](e.base(), "alpha_")
+}
 
 // L1Ratio returns the fitted attribute l1_ratio_: The chosen l1 share (the grid entry nearest the best).
-func (e *ElasticNetCV) L1Ratio() (float64, error) { return attributeScalar[float64](e.base(), "l1_ratio_") }
+func (e *ElasticNetCV) L1Ratio() (float64, error) {
+	return attributeScalar[float64](e.base(), "l1_ratio_")
+}
 
 // NIter returns the fitted attribute n_iter_: The number of epochs of the final fit.
-func (e *ElasticNetCV) NIter() (float64, error) { return attributeScalar[float64](e.base(), "n_iter_") }
+func (e *ElasticNetCV) NIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_iter_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *ElasticNetCV) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *ElasticNetCV) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 // Alphas returns the fitted attribute alphas_: The alphas of each l1_ratio's path.
-func (e *ElasticNetCV) Alphas() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "alphas_") }
+func (e *ElasticNetCV) Alphas() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "alphas_")
+}
 
 // MsePath returns the fitted attribute mse_path_: The held-out mean squared error of each l1_ratio, alpha and fold. Of shape [l,g,f], read as its rows x (the product of the rest).
-func (e *ElasticNetCV) MsePath() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "mse_path_") }
+func (e *ElasticNetCV) MsePath() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "mse_path_")
+}
 
 var elasticNetCVInfo = &estimatorInfo{name: "ElasticNetCV", fit: elasticNetCVFitMethod, methods: []*methodInfo{elasticNetCVFitMethod, elasticNetCVPredictMethod, elasticNetCVScoreMethod}, attributes: []string{"coef_", "intercept_", "alpha_", "l1_ratio_", "n_iter_", "n_features_in_", "alphas_", "mse_path_"}}
 
@@ -13606,79 +18272,129 @@ func NewLogisticRegressionCV(opts ...Option) (*LogisticRegressionCV, error) {
 }
 
 // LogisticRegressionCVCs sets Cs (int|array: give a Value, such as Int, Float, Str, Dict or None): An int m: m values of C log-spaced in [1e-4, 1e4]; or the values themselves. Default: 10.
-func LogisticRegressionCVCs(v Value) Option { return With("Cs", v) }
+func LogisticRegressionCVCs(v Value) Option {
+	return With("Cs", v)
+}
 
 // LogisticRegressionCVFitIntercept sets fit_intercept: Whether to fit an intercept. Default: True.
-func LogisticRegressionCVFitIntercept(v bool) Option { return With("fit_intercept", Bool(v)) }
+func LogisticRegressionCVFitIntercept(v bool) Option {
+	return With("fit_intercept", Bool(v))
+}
 
 // LogisticRegressionCVCv sets cv: None: 5 stratified folds; an int: that many; also one of mojolearn's splitters or a list of (train, test) index pairs. Default: None.
-func LogisticRegressionCVCv(v int64) Option { return With("cv", Int(v)) }
+func LogisticRegressionCVCv(v int64) Option {
+	return With("cv", Int(v))
+}
 
 // LogisticRegressionCVCvNone sets cv to None.
-func LogisticRegressionCVCvNone() Option { return With("cv", None()) }
+func LogisticRegressionCVCvNone() Option {
+	return With("cv", None())
+}
 
 // LogisticRegressionCVDual sets dual: Only False (the primal problem) is supported. Default: False.
-func LogisticRegressionCVDual(v bool) Option { return With("dual", Bool(v)) }
+func LogisticRegressionCVDual(v bool) Option {
+	return With("dual", Bool(v))
+}
 
 // LogisticRegressionCVPenalty sets penalty: Only 'l2' is supported. One of 'l2'. Default: 'l2'.
-func LogisticRegressionCVPenalty(v string) Option { return With("penalty", Str(v)) }
+func LogisticRegressionCVPenalty(v string) Option {
+	return With("penalty", Str(v))
+}
 
 // LogisticRegressionCVScoring sets scoring: Only None (accuracy) is supported. Default: None.
-func LogisticRegressionCVScoring(v string) Option { return With("scoring", Str(v)) }
+func LogisticRegressionCVScoring(v string) Option {
+	return With("scoring", Str(v))
+}
 
 // LogisticRegressionCVScoringNone sets scoring to None.
-func LogisticRegressionCVScoringNone() Option { return With("scoring", None()) }
+func LogisticRegressionCVScoringNone() Option {
+	return With("scoring", None())
+}
 
 // LogisticRegressionCVSolver sets solver: Every value runs L-BFGS. One of 'lbfgs', 'newton-cg', 'newton-cholesky'. Default: 'lbfgs'.
-func LogisticRegressionCVSolver(v string) Option { return With("solver", Str(v)) }
+func LogisticRegressionCVSolver(v string) Option {
+	return With("solver", Str(v))
+}
 
 // LogisticRegressionCVTol sets tol: The stopping tolerance. Default: 0.0001.
-func LogisticRegressionCVTol(v float64) Option { return With("tol", Float(v)) }
+func LogisticRegressionCVTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // LogisticRegressionCVMaxIter sets max_iter: Maximum number of L-BFGS iterations per fit. Default: 100.
-func LogisticRegressionCVMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func LogisticRegressionCVMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // LogisticRegressionCVClassWeight sets class_weight (dict|str|None: give a Value, such as Int, Float, Str, Dict or None): Weights per class; 'balanced' weighs classes inversely to their frequency. One of 'balanced'. Default: None.
-func LogisticRegressionCVClassWeight(v Value) Option { return With("class_weight", v) }
+func LogisticRegressionCVClassWeight(v Value) Option {
+	return With("class_weight", v)
+}
 
 // LogisticRegressionCVNJobs sets n_jobs: Accepted for scikit-learn compatibility; ignored. Default: None.
-func LogisticRegressionCVNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+func LogisticRegressionCVNJobs(v int64) Option {
+	return With("n_jobs", Int(v))
+}
 
 // LogisticRegressionCVNJobsNone sets n_jobs to None.
-func LogisticRegressionCVNJobsNone() Option { return With("n_jobs", None()) }
+func LogisticRegressionCVNJobsNone() Option {
+	return With("n_jobs", None())
+}
 
 // LogisticRegressionCVVerbose sets verbose: Accepted for scikit-learn compatibility; ignored. Default: 0.
-func LogisticRegressionCVVerbose(v int64) Option { return With("verbose", Int(v)) }
+func LogisticRegressionCVVerbose(v int64) Option {
+	return With("verbose", Int(v))
+}
 
 // LogisticRegressionCVRefit sets refit: Only True is supported. Default: True.
-func LogisticRegressionCVRefit(v bool) Option { return With("refit", Bool(v)) }
+func LogisticRegressionCVRefit(v bool) Option {
+	return With("refit", Bool(v))
+}
 
 // LogisticRegressionCVInterceptScaling sets intercept_scaling: Accepted for scikit-learn compatibility; ignored (the intercept is not penalized). Default: 1.0.
-func LogisticRegressionCVInterceptScaling(v float64) Option { return With("intercept_scaling", Float(v)) }
+func LogisticRegressionCVInterceptScaling(v float64) Option {
+	return With("intercept_scaling", Float(v))
+}
 
 // LogisticRegressionCVRandomState sets random_state: Accepted for scikit-learn compatibility; unused. Default: None.
-func LogisticRegressionCVRandomState(v int64) Option { return With("random_state", Int(v)) }
+func LogisticRegressionCVRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // LogisticRegressionCVRandomStateNone sets random_state to None.
-func LogisticRegressionCVRandomStateNone() Option { return With("random_state", None()) }
+func LogisticRegressionCVRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // LogisticRegressionCVL1Ratios sets l1_ratios: Only None is supported. Default: None.
-func LogisticRegressionCVL1Ratios(v *Matrix[float64]) Option { return With("l1_ratios", MatrixValue(v)) }
+func LogisticRegressionCVL1Ratios(v *Matrix[float64]) Option {
+	return With("l1_ratios", MatrixValue(v))
+}
 
 // LogisticRegressionCVL1RatiosNone sets l1_ratios to None.
-func LogisticRegressionCVL1RatiosNone() Option { return With("l1_ratios", None()) }
+func LogisticRegressionCVL1RatiosNone() Option {
+	return With("l1_ratios", None())
+}
 
 // LogisticRegressionCVNumericMode sets numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
-func LogisticRegressionCVNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func LogisticRegressionCVNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // LogisticRegressionCVNumericModeNone sets numeric_mode to None.
-func LogisticRegressionCVNumericModeNone() Option { return With("numeric_mode", None()) }
+func LogisticRegressionCVNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // LogisticRegressionCVDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func LogisticRegressionCVDevice(v string) Option { return With("device", Str(v)) }
+func LogisticRegressionCVDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // LogisticRegressionCVDeviceNone sets device to None.
-func LogisticRegressionCVDeviceNone() Option { return With("device", None()) }
+func LogisticRegressionCVDeviceNone() Option {
+	return With("device", None())
+}
 
 var logisticRegressionCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -13725,25 +18441,39 @@ func (e *LogisticRegressionCV) Score(x, y Array, opts ...CallOption) (float64, e
 }
 
 // Coef returns the fitted attribute coef_: Coefficients: one row for two classes, one row per class for more.
-func (e *LogisticRegressionCV) Coef() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "coef_") }
+func (e *LogisticRegressionCV) Coef() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "coef_")
+}
 
 // Intercept returns the fitted attribute intercept_: Intercepts, one per row of `coef_`.
-func (e *LogisticRegressionCV) Intercept() ([]float32, error) { return attributeVector[float32](e.base(), "intercept_") }
+func (e *LogisticRegressionCV) Intercept() ([]float32, error) {
+	return attributeVector[float32](e.base(), "intercept_")
+}
 
 // C returns the fitted attribute C_: The chosen C (the Cs entry nearest the best).
-func (e *LogisticRegressionCV) C() (float64, error) { return attributeScalar[float64](e.base(), "C_") }
+func (e *LogisticRegressionCV) C() (float64, error) {
+	return attributeScalar[float64](e.base(), "C_")
+}
 
 // NIter returns the fitted attribute n_iter_: The number of iterations of the final fit.
-func (e *LogisticRegressionCV) NIter() (float64, error) { return attributeScalar[float64](e.base(), "n_iter_") }
+func (e *LogisticRegressionCV) NIter() (float64, error) {
+	return attributeScalar[float64](e.base(), "n_iter_")
+}
 
 // Classes returns the fitted attribute classes_: The sorted class labels. Its dtype is the labels' the fit took.
-func (e *LogisticRegressionCV) Classes() (Array, error) { return e.base().Attribute("classes_") }
+func (e *LogisticRegressionCV) Classes() (Array, error) {
+	return e.base().Attribute("classes_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
-func (e *LogisticRegressionCV) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *LogisticRegressionCV) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 // Scores returns the fitted attribute scores_: The held-out accuracy of each fold and C (one table every class label shares).
-func (e *LogisticRegressionCV) Scores() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "scores_") }
+func (e *LogisticRegressionCV) Scores() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "scores_")
+}
 
 var logisticRegressionCVInfo = &estimatorInfo{name: "LogisticRegressionCV", fit: logisticRegressionCVFitMethod, methods: []*methodInfo{logisticRegressionCVFitMethod, logisticRegressionCVDecisionFunctionMethod, logisticRegressionCVPredictMethod, logisticRegressionCVPredictProbaMethod, logisticRegressionCVScoreMethod}, attributes: []string{"coef_", "intercept_", "C_", "n_iter_", "classes_", "n_features_in_", "scores_", "Cs_"}}
 
@@ -13769,28 +18499,44 @@ func NewIsotonicRegression(opts ...Option) (*IsotonicRegression, error) {
 }
 
 // IsotonicRegressionYMin sets y_min: The lower bound of the fitted values; None: unbounded. Default: None.
-func IsotonicRegressionYMin(v float64) Option { return With("y_min", Float(v)) }
+func IsotonicRegressionYMin(v float64) Option {
+	return With("y_min", Float(v))
+}
 
 // IsotonicRegressionYMinNone sets y_min to None.
-func IsotonicRegressionYMinNone() Option { return With("y_min", None()) }
+func IsotonicRegressionYMinNone() Option {
+	return With("y_min", None())
+}
 
 // IsotonicRegressionYMax sets y_max: The upper bound of the fitted values; None: unbounded. Default: None.
-func IsotonicRegressionYMax(v float64) Option { return With("y_max", Float(v)) }
+func IsotonicRegressionYMax(v float64) Option {
+	return With("y_max", Float(v))
+}
 
 // IsotonicRegressionYMaxNone sets y_max to None.
-func IsotonicRegressionYMaxNone() Option { return With("y_max", None()) }
+func IsotonicRegressionYMaxNone() Option {
+	return With("y_max", None())
+}
 
 // IsotonicRegressionIncreasing sets increasing (bool|str: give a Value, such as Int, Float, Str, Dict or None): True for an increasing fit, False for decreasing, 'auto' to pick the direction from the data. One of 'auto'. Default: True.
-func IsotonicRegressionIncreasing(v Value) Option { return With("increasing", v) }
+func IsotonicRegressionIncreasing(v Value) Option {
+	return With("increasing", v)
+}
 
 // IsotonicRegressionOutOfBounds sets out_of_bounds: What predict does with a value outside the fitted range: 'nan', 'clip' to the range, or 'raise'. One of 'nan', 'clip', 'raise'. Default: 'nan'.
-func IsotonicRegressionOutOfBounds(v string) Option { return With("out_of_bounds", Str(v)) }
+func IsotonicRegressionOutOfBounds(v string) Option {
+	return With("out_of_bounds", Str(v))
+}
 
 // IsotonicRegressionNumericMode sets numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
-func IsotonicRegressionNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func IsotonicRegressionNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // IsotonicRegressionNumericModeNone sets numeric_mode to None.
-func IsotonicRegressionNumericModeNone() Option { return With("numeric_mode", None()) }
+func IsotonicRegressionNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 var isotonicRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -13841,22 +18587,34 @@ func (e *IsotonicRegression) Score(x, y Array, opts ...CallOption) (float64, err
 }
 
 // Increasing returns the fitted attribute increasing_: The fitted direction: 1 increasing, 0 decreasing.
-func (e *IsotonicRegression) Increasing() (float64, error) { return attributeScalar[float64](e.base(), "increasing_") }
+func (e *IsotonicRegression) Increasing() (float64, error) {
+	return attributeScalar[float64](e.base(), "increasing_")
+}
 
 // XMin returns the fitted attribute X_min_: The smallest training X.
-func (e *IsotonicRegression) XMin() (float64, error) { return attributeScalar[float64](e.base(), "X_min_") }
+func (e *IsotonicRegression) XMin() (float64, error) {
+	return attributeScalar[float64](e.base(), "X_min_")
+}
 
 // XMax returns the fitted attribute X_max_: The largest training X.
-func (e *IsotonicRegression) XMax() (float64, error) { return attributeScalar[float64](e.base(), "X_max_") }
+func (e *IsotonicRegression) XMax() (float64, error) {
+	return attributeScalar[float64](e.base(), "X_max_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit` (1).
-func (e *IsotonicRegression) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *IsotonicRegression) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 // XThresholds returns the fitted attribute X_thresholds_: The X knots of the fitted step function.
-func (e *IsotonicRegression) XThresholds() ([]float32, error) { return attributeVector[float32](e.base(), "X_thresholds_") }
+func (e *IsotonicRegression) XThresholds() ([]float32, error) {
+	return attributeVector[float32](e.base(), "X_thresholds_")
+}
 
 // YThresholds returns the fitted attribute y_thresholds_: The y values at the knots.
-func (e *IsotonicRegression) YThresholds() ([]float32, error) { return attributeVector[float32](e.base(), "y_thresholds_") }
+func (e *IsotonicRegression) YThresholds() ([]float32, error) {
+	return attributeVector[float32](e.base(), "y_thresholds_")
+}
 
 var isotonicRegressionInfo = &estimatorInfo{name: "IsotonicRegression", fit: isotonicRegressionFitMethod, methods: []*methodInfo{isotonicRegressionFitMethod, isotonicRegressionPredictMethod, isotonicRegressionTransformMethod, isotonicRegressionFitTransformMethod, isotonicRegressionScoreMethod}, attributes: []string{"increasing_", "X_min_", "X_max_", "n_features_in_", "X_thresholds_", "y_thresholds_"}}
 
@@ -13882,22 +18640,34 @@ func NewNearestCentroid(opts ...Option) (*NearestCentroid, error) {
 }
 
 // NearestCentroidMetric sets metric: Distance to the centroids: 'euclidean' or 'manhattan'. One of 'euclidean', 'manhattan'. Default: 'euclidean'.
-func NearestCentroidMetric(v string) Option { return With("metric", Str(v)) }
+func NearestCentroidMetric(v string) Option {
+	return With("metric", Str(v))
+}
 
 // NearestCentroidShrinkThreshold sets shrink_threshold: Threshold for shrinking the centroids toward the overall centroid; None (or 0) disables it. Default: None.
-func NearestCentroidShrinkThreshold(v float64) Option { return With("shrink_threshold", Float(v)) }
+func NearestCentroidShrinkThreshold(v float64) Option {
+	return With("shrink_threshold", Float(v))
+}
 
 // NearestCentroidShrinkThresholdNone sets shrink_threshold to None.
-func NearestCentroidShrinkThresholdNone() Option { return With("shrink_threshold", None()) }
+func NearestCentroidShrinkThresholdNone() Option {
+	return With("shrink_threshold", None())
+}
 
 // NearestCentroidPriors sets priors (str|array: give a Value, such as Int, Float, Str, Dict or None): Class priors: 'uniform', 'empirical' or one value per class. One of 'empirical', 'uniform'. Default: 'uniform'.
-func NearestCentroidPriors(v Value) Option { return With("priors", v) }
+func NearestCentroidPriors(v Value) Option {
+	return With("priors", v)
+}
 
 // NearestCentroidDevice sets device: Where the model is fitted and predicts: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
-func NearestCentroidDevice(v string) Option { return With("device", Str(v)) }
+func NearestCentroidDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // NearestCentroidDeviceNone sets device to None.
-func NearestCentroidDeviceNone() Option { return With("device", None()) }
+func NearestCentroidDeviceNone() Option {
+	return With("device", None())
+}
 
 var nearestCentroidFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -13944,22 +18714,34 @@ func (e *NearestCentroid) Score(x, y Array, opts ...CallOption) (float64, error)
 }
 
 // Classes returns the fitted attribute classes_: Class labels in sorted order. Its dtype is the labels' the fit took.
-func (e *NearestCentroid) Classes() (Array, error) { return e.base().Attribute("classes_") }
+func (e *NearestCentroid) Classes() (Array, error) {
+	return e.base().Attribute("classes_")
+}
 
 // Centroids returns the fitted attribute centroids_: Centroid of each class.
-func (e *NearestCentroid) Centroids() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "centroids_") }
+func (e *NearestCentroid) Centroids() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "centroids_")
+}
 
 // Deviations returns the fitted attribute deviations_: Deviation of each class centroid from the overall centroid.
-func (e *NearestCentroid) Deviations() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "deviations_") }
+func (e *NearestCentroid) Deviations() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "deviations_")
+}
 
 // WithinClassStdDev returns the fitted attribute within_class_std_dev_: Pooled within-class standard deviation of each feature.
-func (e *NearestCentroid) WithinClassStdDev() ([]float32, error) { return attributeVector[float32](e.base(), "within_class_std_dev_") }
+func (e *NearestCentroid) WithinClassStdDev() ([]float32, error) {
+	return attributeVector[float32](e.base(), "within_class_std_dev_")
+}
 
 // ClassPrior returns the fitted attribute class_prior_: Prior probability of each class.
-func (e *NearestCentroid) ClassPrior() ([]float64, error) { return attributeVector[float64](e.base(), "class_prior_") }
+func (e *NearestCentroid) ClassPrior() ([]float64, error) {
+	return attributeVector[float64](e.base(), "class_prior_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *NearestCentroid) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *NearestCentroid) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var nearestCentroidInfo = &estimatorInfo{name: "NearestCentroid", fit: nearestCentroidFitMethod, methods: []*methodInfo{nearestCentroidFitMethod, nearestCentroidPredictMethod, nearestCentroidDecisionFunctionMethod, nearestCentroidPredictProbaMethod, nearestCentroidScoreMethod}, attributes: []string{"classes_", "centroids_", "deviations_", "within_class_std_dev_", "class_prior_", "n_features_in_"}}
 
@@ -13985,40 +18767,64 @@ func NewLocalOutlierFactor(opts ...Option) (*LocalOutlierFactor, error) {
 }
 
 // LocalOutlierFactorNNeighbors sets n_neighbors: Number of neighbors. Default: 20.
-func LocalOutlierFactorNNeighbors(v int64) Option { return With("n_neighbors", Int(v)) }
+func LocalOutlierFactorNNeighbors(v int64) Option {
+	return With("n_neighbors", Int(v))
+}
 
 // LocalOutlierFactorAlgorithm sets algorithm: Accepted for scikit-learn compatibility; the search is exact. Default: 'auto'.
-func LocalOutlierFactorAlgorithm(v string) Option { return With("algorithm", Str(v)) }
+func LocalOutlierFactorAlgorithm(v string) Option {
+	return With("algorithm", Str(v))
+}
 
 // LocalOutlierFactorLeafSize sets leaf_size: Accepted for scikit-learn compatibility; no tree is built. Default: 30.
-func LocalOutlierFactorLeafSize(v int64) Option { return With("leaf_size", Int(v)) }
+func LocalOutlierFactorLeafSize(v int64) Option {
+	return With("leaf_size", Int(v))
+}
 
 // LocalOutlierFactorMetric sets metric: Distance: 'euclidean' (or 'minkowski' with p=2). One of 'euclidean', 'minkowski'. Default: 'minkowski'.
-func LocalOutlierFactorMetric(v string) Option { return With("metric", Str(v)) }
+func LocalOutlierFactorMetric(v string) Option {
+	return With("metric", Str(v))
+}
 
 // LocalOutlierFactorP sets p: Minkowski exponent; only 2 is served (checked with `metric`). Default: 2.
-func LocalOutlierFactorP(v float64) Option { return With("p", Float(v)) }
+func LocalOutlierFactorP(v float64) Option {
+	return With("p", Float(v))
+}
 
 // LocalOutlierFactorMetricParams sets metric_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): Must be None (or empty). Default: None.
-func LocalOutlierFactorMetricParams(v Value) Option { return With("metric_params", v) }
+func LocalOutlierFactorMetricParams(v Value) Option {
+	return With("metric_params", v)
+}
 
 // LocalOutlierFactorContamination sets contamination (float|str: give a Value, such as Int, Float, Str, Dict or None): Expected proportion of outliers, in (0, 0.5], or 'auto'. One of 'auto'. Default: 'auto'.
-func LocalOutlierFactorContamination(v Value) Option { return With("contamination", v) }
+func LocalOutlierFactorContamination(v Value) Option {
+	return With("contamination", v)
+}
 
 // LocalOutlierFactorNovelty sets novelty: Fit for novelty detection on new data (predict, decision_function, score_samples) instead of fit_predict. Default: False.
-func LocalOutlierFactorNovelty(v bool) Option { return With("novelty", Bool(v)) }
+func LocalOutlierFactorNovelty(v bool) Option {
+	return With("novelty", Bool(v))
+}
 
 // LocalOutlierFactorNJobs sets n_jobs: Accepted for scikit-learn compatibility; ignored. Default: None.
-func LocalOutlierFactorNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+func LocalOutlierFactorNJobs(v int64) Option {
+	return With("n_jobs", Int(v))
+}
 
 // LocalOutlierFactorNJobsNone sets n_jobs to None.
-func LocalOutlierFactorNJobsNone() Option { return With("n_jobs", None()) }
+func LocalOutlierFactorNJobsNone() Option {
+	return With("n_jobs", None())
+}
 
 // LocalOutlierFactorDevice sets device: Where the model is fitted: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
-func LocalOutlierFactorDevice(v string) Option { return With("device", Str(v)) }
+func LocalOutlierFactorDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // LocalOutlierFactorDeviceNone sets device to None.
-func LocalOutlierFactorDeviceNone() Option { return With("device", None()) }
+func LocalOutlierFactorDeviceNone() Option {
+	return With("device", None())
+}
 
 var localOutlierFactorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -14051,19 +18857,29 @@ func (e *LocalOutlierFactor) ScoreSamples(x Array, opts ...CallOption) (*Matrix[
 }
 
 // NegativeOutlierFactor returns the fitted attribute negative_outlier_factor_: Opposite of the local outlier factor of each training row (higher is more normal).
-func (e *LocalOutlierFactor) NegativeOutlierFactor() ([]float32, error) { return attributeVector[float32](e.base(), "negative_outlier_factor_") }
+func (e *LocalOutlierFactor) NegativeOutlierFactor() ([]float32, error) {
+	return attributeVector[float32](e.base(), "negative_outlier_factor_")
+}
 
 // Offset returns the fitted attribute offset_: Offset subtracted from score_samples to give decision_function.
-func (e *LocalOutlierFactor) Offset() (float64, error) { return attributeScalar[float64](e.base(), "offset_") }
+func (e *LocalOutlierFactor) Offset() (float64, error) {
+	return attributeScalar[float64](e.base(), "offset_")
+}
 
 // NNeighbors returns the fitted attribute n_neighbors_: Number of neighbors actually used (at most the training rows minus one).
-func (e *LocalOutlierFactor) NNeighbors() (int64, error) { return attributeScalar[int64](e.base(), "n_neighbors_") }
+func (e *LocalOutlierFactor) NNeighbors() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_neighbors_")
+}
 
 // NSamplesFit returns the fitted attribute n_samples_fit_: Number of training rows.
-func (e *LocalOutlierFactor) NSamplesFit() (int64, error) { return attributeScalar[int64](e.base(), "n_samples_fit_") }
+func (e *LocalOutlierFactor) NSamplesFit() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_samples_fit_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *LocalOutlierFactor) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *LocalOutlierFactor) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var localOutlierFactorInfo = &estimatorInfo{name: "LocalOutlierFactor", fit: localOutlierFactorFitMethod, methods: []*methodInfo{localOutlierFactorFitMethod, localOutlierFactorDecisionFunctionMethod, localOutlierFactorScoreSamplesMethod}, attributes: []string{"negative_outlier_factor_", "offset_", "n_neighbors_", "n_samples_fit_", "n_features_in_"}}
 
@@ -14089,40 +18905,64 @@ func NewOneClassSVM(opts ...Option) (*OneClassSVM, error) {
 }
 
 // OneClassSVMKernel sets kernel: Kernel: 'linear', 'poly', 'rbf', 'sigmoid' or 'precomputed'. One of 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed'. Default: 'rbf'.
-func OneClassSVMKernel(v string) Option { return With("kernel", Str(v)) }
+func OneClassSVMKernel(v string) Option {
+	return With("kernel", Str(v))
+}
 
 // OneClassSVMDegree sets degree: Degree of the 'poly' kernel. Default: 3.
-func OneClassSVMDegree(v int64) Option { return With("degree", Int(v)) }
+func OneClassSVMDegree(v int64) Option {
+	return With("degree", Int(v))
+}
 
 // OneClassSVMGamma sets gamma (float|str: give a Value, such as Int, Float, Str, Dict or None): Kernel coefficient: 'scale', 'auto' or a float. One of 'scale', 'auto'. Default: 'scale'.
-func OneClassSVMGamma(v Value) Option { return With("gamma", v) }
+func OneClassSVMGamma(v Value) Option {
+	return With("gamma", v)
+}
 
 // OneClassSVMCoef0 sets coef0: Independent term of the 'poly' and 'sigmoid' kernels. Default: 0.0.
-func OneClassSVMCoef0(v float64) Option { return With("coef0", Float(v)) }
+func OneClassSVMCoef0(v float64) Option {
+	return With("coef0", Float(v))
+}
 
 // OneClassSVMTol sets tol: Stopping tolerance of the solve. Default: 0.001.
-func OneClassSVMTol(v float64) Option { return With("tol", Float(v)) }
+func OneClassSVMTol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // OneClassSVMNu sets nu: Upper bound on the fraction of training errors and lower bound on the fraction of support vectors. Default: 0.5.
-func OneClassSVMNu(v float64) Option { return With("nu", Float(v)) }
+func OneClassSVMNu(v float64) Option {
+	return With("nu", Float(v))
+}
 
 // OneClassSVMShrinking sets shrinking: Accepted for scikit-learn compatibility; ignored. Default: True.
-func OneClassSVMShrinking(v bool) Option { return With("shrinking", Bool(v)) }
+func OneClassSVMShrinking(v bool) Option {
+	return With("shrinking", Bool(v))
+}
 
 // OneClassSVMCacheSize sets cache_size: Accepted for scikit-learn compatibility; ignored. Default: 200.
-func OneClassSVMCacheSize(v float64) Option { return With("cache_size", Float(v)) }
+func OneClassSVMCacheSize(v float64) Option {
+	return With("cache_size", Float(v))
+}
 
 // OneClassSVMVerbose sets verbose: Accepted for scikit-learn compatibility; nothing is printed. Default: False.
-func OneClassSVMVerbose(v bool) Option { return With("verbose", Bool(v)) }
+func OneClassSVMVerbose(v bool) Option {
+	return With("verbose", Bool(v))
+}
 
 // OneClassSVMMaxIter sets max_iter: Iteration cap of the solve; -1 for no cap. Default: -1.
-func OneClassSVMMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func OneClassSVMMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // OneClassSVMNumericMode sets numeric_mode: Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
-func OneClassSVMNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func OneClassSVMNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // OneClassSVMNumericModeNone sets numeric_mode to None.
-func OneClassSVMNumericModeNone() Option { return With("numeric_mode", None()) }
+func OneClassSVMNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 var oneClassSVMFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -14177,28 +19017,44 @@ func (e *OneClassSVM) ScoreSamples(x Array, opts ...CallOption) (*Matrix[float32
 }
 
 // Support returns the fitted attribute support_: Indices of the support vectors.
-func (e *OneClassSVM) Support() ([]int32, error) { return attributeVector[int32](e.base(), "support_") }
+func (e *OneClassSVM) Support() ([]int32, error) {
+	return attributeVector[int32](e.base(), "support_")
+}
 
 // SupportVectors returns the fitted attribute support_vectors_: The support vectors.
-func (e *OneClassSVM) SupportVectors() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "support_vectors_") }
+func (e *OneClassSVM) SupportVectors() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "support_vectors_")
+}
 
 // DualCoef returns the fitted attribute dual_coef_: Coefficients of the support vectors in the decision function.
-func (e *OneClassSVM) DualCoef() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "dual_coef_") }
+func (e *OneClassSVM) DualCoef() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "dual_coef_")
+}
 
 // Intercept returns the fitted attribute intercept_: Constant in the decision function (minus `offset_`).
-func (e *OneClassSVM) Intercept() ([]float32, error) { return attributeVector[float32](e.base(), "intercept_") }
+func (e *OneClassSVM) Intercept() ([]float32, error) {
+	return attributeVector[float32](e.base(), "intercept_")
+}
 
 // Offset returns the fitted attribute offset_: Offset (rho) subtracted from the raw scores to give decision_function.
-func (e *OneClassSVM) Offset() (float64, error) { return attributeScalar[float64](e.base(), "offset_") }
+func (e *OneClassSVM) Offset() (float64, error) {
+	return attributeScalar[float64](e.base(), "offset_")
+}
 
 // NIter returns the fitted attribute n_iter_: Number of iterations of the solve.
-func (e *OneClassSVM) NIter() (int64, error) { return attributeScalar[int64](e.base(), "n_iter_") }
+func (e *OneClassSVM) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
+}
 
 // FitStatus returns the fitted attribute fit_status_: 0 when the fit succeeded (a failed fit raises).
-func (e *OneClassSVM) FitStatus() (int64, error) { return attributeScalar[int64](e.base(), "fit_status_") }
+func (e *OneClassSVM) FitStatus() (int64, error) {
+	return attributeScalar[int64](e.base(), "fit_status_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *OneClassSVM) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *OneClassSVM) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var oneClassSVMInfo = &estimatorInfo{name: "OneClassSVM", fit: oneClassSVMFitMethod, methods: []*methodInfo{oneClassSVMFitMethod, oneClassSVMFitPredictMethod, oneClassSVMPredictMethod, oneClassSVMDecisionFunctionMethod, oneClassSVMScoreSamplesMethod}, attributes: []string{"support_", "support_vectors_", "dual_coef_", "intercept_", "offset_", "n_iter_", "fit_status_", "n_features_in_"}}
 
@@ -14224,73 +19080,119 @@ func NewKernelPCA(opts ...Option) (*KernelPCA, error) {
 }
 
 // KernelPCANComponents sets n_components: Number of components; None keeps every non-zero one. Default: None.
-func KernelPCANComponents(v int64) Option { return With("n_components", Int(v)) }
+func KernelPCANComponents(v int64) Option {
+	return With("n_components", Int(v))
+}
 
 // KernelPCANComponentsNone sets n_components to None.
-func KernelPCANComponentsNone() Option { return With("n_components", None()) }
+func KernelPCANComponentsNone() Option {
+	return With("n_components", None())
+}
 
 // KernelPCAKernel sets kernel: Kernel, by name, or 'precomputed'. One of 'linear', 'poly', 'polynomial', 'rbf', 'sigmoid', 'laplacian', 'cosine', 'chi2', 'additive_chi2', 'precomputed'. Default: 'linear'.
-func KernelPCAKernel(v string) Option { return With("kernel", Str(v)) }
+func KernelPCAKernel(v string) Option {
+	return With("kernel", Str(v))
+}
 
 // KernelPCAGamma sets gamma: Kernel coefficient; None uses 1 / n_features. Default: None.
-func KernelPCAGamma(v float64) Option { return With("gamma", Float(v)) }
+func KernelPCAGamma(v float64) Option {
+	return With("gamma", Float(v))
+}
 
 // KernelPCAGammaNone sets gamma to None.
-func KernelPCAGammaNone() Option { return With("gamma", None()) }
+func KernelPCAGammaNone() Option {
+	return With("gamma", None())
+}
 
 // KernelPCADegree sets degree: Degree of the 'poly' kernel. Default: 3.
-func KernelPCADegree(v int64) Option { return With("degree", Int(v)) }
+func KernelPCADegree(v int64) Option {
+	return With("degree", Int(v))
+}
 
 // KernelPCACoef0 sets coef0: Independent term of the 'poly' and 'sigmoid' kernels. Default: 1.
-func KernelPCACoef0(v float64) Option { return With("coef0", Float(v)) }
+func KernelPCACoef0(v float64) Option {
+	return With("coef0", Float(v))
+}
 
 // KernelPCAKernelParams sets kernel_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): Must be None (or empty). Default: None.
-func KernelPCAKernelParams(v Value) Option { return With("kernel_params", v) }
+func KernelPCAKernelParams(v Value) Option {
+	return With("kernel_params", v)
+}
 
 // KernelPCAAlpha sets alpha: Ridge of the pre-image map; not read (fit_inverse_transform is refused). Default: 1.0.
-func KernelPCAAlpha(v float64) Option { return With("alpha", Float(v)) }
+func KernelPCAAlpha(v float64) Option {
+	return With("alpha", Float(v))
+}
 
 // KernelPCAFitInverseTransform sets fit_inverse_transform: Must be False. Default: False.
-func KernelPCAFitInverseTransform(v bool) Option { return With("fit_inverse_transform", Bool(v)) }
+func KernelPCAFitInverseTransform(v bool) Option {
+	return With("fit_inverse_transform", Bool(v))
+}
 
 // KernelPCAEigenSolver sets eigen_solver: 'auto' picks the solver; any other name runs the dense one. One of 'auto'. Default: 'auto'.
-func KernelPCAEigenSolver(v string) Option { return With("eigen_solver", Str(v)) }
+func KernelPCAEigenSolver(v string) Option {
+	return With("eigen_solver", Str(v))
+}
 
 // KernelPCATol sets tol: Accepted for scikit-learn compatibility; ignored. Default: 0.
-func KernelPCATol(v float64) Option { return With("tol", Float(v)) }
+func KernelPCATol(v float64) Option {
+	return With("tol", Float(v))
+}
 
 // KernelPCAMaxIter sets max_iter: Accepted for scikit-learn compatibility; ignored. Default: None.
-func KernelPCAMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+func KernelPCAMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
 
 // KernelPCAMaxIterNone sets max_iter to None.
-func KernelPCAMaxIterNone() Option { return With("max_iter", None()) }
+func KernelPCAMaxIterNone() Option {
+	return With("max_iter", None())
+}
 
 // KernelPCAIteratedPower sets iterated_power (int|str: give a Value, such as Int, Float, Str, Dict or None): Accepted for scikit-learn compatibility; ignored. Default: 'auto'.
-func KernelPCAIteratedPower(v Value) Option { return With("iterated_power", v) }
+func KernelPCAIteratedPower(v Value) Option {
+	return With("iterated_power", v)
+}
 
 // KernelPCARemoveZeroEig sets remove_zero_eig: Drop components with zero eigenvalue. Default: False.
-func KernelPCARemoveZeroEig(v bool) Option { return With("remove_zero_eig", Bool(v)) }
+func KernelPCARemoveZeroEig(v bool) Option {
+	return With("remove_zero_eig", Bool(v))
+}
 
 // KernelPCARandomState sets random_state: Accepted for scikit-learn compatibility; the solve is deterministic. Default: None.
-func KernelPCARandomState(v int64) Option { return With("random_state", Int(v)) }
+func KernelPCARandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // KernelPCARandomStateNone sets random_state to None.
-func KernelPCARandomStateNone() Option { return With("random_state", None()) }
+func KernelPCARandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // KernelPCACopyX sets copy_X: Accepted for scikit-learn compatibility; X is never modified. Default: True.
-func KernelPCACopyX(v bool) Option { return With("copy_X", Bool(v)) }
+func KernelPCACopyX(v bool) Option {
+	return With("copy_X", Bool(v))
+}
 
 // KernelPCANJobs sets n_jobs: Accepted for scikit-learn compatibility; ignored. Default: None.
-func KernelPCANJobs(v int64) Option { return With("n_jobs", Int(v)) }
+func KernelPCANJobs(v int64) Option {
+	return With("n_jobs", Int(v))
+}
 
 // KernelPCANJobsNone sets n_jobs to None.
-func KernelPCANJobsNone() Option { return With("n_jobs", None()) }
+func KernelPCANJobsNone() Option {
+	return With("n_jobs", None())
+}
 
 // KernelPCANumericMode sets numeric_mode: Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
-func KernelPCANumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func KernelPCANumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // KernelPCANumericModeNone sets numeric_mode to None.
-func KernelPCANumericModeNone() Option { return With("numeric_mode", None()) }
+func KernelPCANumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 var kernelPCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -14312,13 +19214,19 @@ func (e *KernelPCA) Transform(x Array, opts ...CallOption) (*Matrix[float32], er
 }
 
 // Eigenvalues returns the fitted attribute eigenvalues_: Eigenvalues of the centered kernel matrix, in decreasing order.
-func (e *KernelPCA) Eigenvalues() ([]float32, error) { return attributeVector[float32](e.base(), "eigenvalues_") }
+func (e *KernelPCA) Eigenvalues() ([]float32, error) {
+	return attributeVector[float32](e.base(), "eigenvalues_")
+}
 
 // Eigenvectors returns the fitted attribute eigenvectors_: Eigenvectors of the centered kernel matrix.
-func (e *KernelPCA) Eigenvectors() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "eigenvectors_") }
+func (e *KernelPCA) Eigenvectors() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "eigenvectors_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *KernelPCA) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *KernelPCA) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var kernelPCAInfo = &estimatorInfo{name: "KernelPCA", fit: kernelPCAFitMethod, methods: []*methodInfo{kernelPCAFitMethod, kernelPCATransformMethod}, attributes: []string{"eigenvalues_", "eigenvectors_", "n_features_in_"}}
 
@@ -14344,22 +19252,34 @@ func NewPolynomialCountSketch(opts ...Option) (*PolynomialCountSketch, error) {
 }
 
 // PolynomialCountSketchGamma sets gamma: Coefficient of the polynomial kernel. Default: 1.0.
-func PolynomialCountSketchGamma(v float64) Option { return With("gamma", Float(v)) }
+func PolynomialCountSketchGamma(v float64) Option {
+	return With("gamma", Float(v))
+}
 
 // PolynomialCountSketchDegree sets degree: Degree of the polynomial kernel. Default: 2.
-func PolynomialCountSketchDegree(v int64) Option { return With("degree", Int(v)) }
+func PolynomialCountSketchDegree(v int64) Option {
+	return With("degree", Int(v))
+}
 
 // PolynomialCountSketchCoef0 sets coef0: Constant term of the polynomial kernel. Default: 0.
-func PolynomialCountSketchCoef0(v float64) Option { return With("coef0", Float(v)) }
+func PolynomialCountSketchCoef0(v float64) Option {
+	return With("coef0", Float(v))
+}
 
 // PolynomialCountSketchNComponents sets n_components: Dimension of the output feature space. Default: 100.
-func PolynomialCountSketchNComponents(v int64) Option { return With("n_components", Int(v)) }
+func PolynomialCountSketchNComponents(v int64) Option {
+	return With("n_components", Int(v))
+}
 
 // PolynomialCountSketchRandomState sets random_state: Seed of the hash draws; None is seed 0 on the C path (the Python adapter draws one from NumPy's global random state). Default: None.
-func PolynomialCountSketchRandomState(v int64) Option { return With("random_state", Int(v)) }
+func PolynomialCountSketchRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // PolynomialCountSketchRandomStateNone sets random_state to None.
-func PolynomialCountSketchRandomStateNone() Option { return With("random_state", None()) }
+func PolynomialCountSketchRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 var polynomialCountSketchFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -14381,13 +19301,19 @@ func (e *PolynomialCountSketch) Transform(x Array, opts ...CallOption) (*Matrix[
 }
 
 // IndexHash returns the fitted attribute indexHash_: Hash indices of each degree, over the features and the constant column.
-func (e *PolynomialCountSketch) IndexHash() (*Matrix[int32], error) { return attributeAs[int32](e.base(), "indexHash_") }
+func (e *PolynomialCountSketch) IndexHash() (*Matrix[int32], error) {
+	return attributeAs[int32](e.base(), "indexHash_")
+}
 
 // BitHash returns the fitted attribute bitHash_: Hash signs of each degree, over the features and the constant column.
-func (e *PolynomialCountSketch) BitHash() (*Matrix[int32], error) { return attributeAs[int32](e.base(), "bitHash_") }
+func (e *PolynomialCountSketch) BitHash() (*Matrix[int32], error) {
+	return attributeAs[int32](e.base(), "bitHash_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *PolynomialCountSketch) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *PolynomialCountSketch) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var polynomialCountSketchInfo = &estimatorInfo{name: "PolynomialCountSketch", fit: polynomialCountSketchFitMethod, methods: []*methodInfo{polynomialCountSketchFitMethod, polynomialCountSketchTransformMethod}, attributes: []string{"indexHash_", "bitHash_", "n_features_in_"}}
 
@@ -14413,25 +19339,39 @@ func NewAdditiveChi2Sampler(opts ...Option) (*AdditiveChi2Sampler, error) {
 }
 
 // AdditiveChi2SamplerSampleSteps sets sample_steps: Number of sampling points. Default: 2.
-func AdditiveChi2SamplerSampleSteps(v int64) Option { return With("sample_steps", Int(v)) }
+func AdditiveChi2SamplerSampleSteps(v int64) Option {
+	return With("sample_steps", Int(v))
+}
 
 // AdditiveChi2SamplerSampleInterval sets sample_interval: Sampling interval; None uses scikit-learn's default for `sample_steps`. Default: None.
-func AdditiveChi2SamplerSampleInterval(v float64) Option { return With("sample_interval", Float(v)) }
+func AdditiveChi2SamplerSampleInterval(v float64) Option {
+	return With("sample_interval", Float(v))
+}
 
 // AdditiveChi2SamplerSampleIntervalNone sets sample_interval to None.
-func AdditiveChi2SamplerSampleIntervalNone() Option { return With("sample_interval", None()) }
+func AdditiveChi2SamplerSampleIntervalNone() Option {
+	return With("sample_interval", None())
+}
 
 // AdditiveChi2SamplerNumericMode sets numeric_mode: Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
-func AdditiveChi2SamplerNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func AdditiveChi2SamplerNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // AdditiveChi2SamplerNumericModeNone sets numeric_mode to None.
-func AdditiveChi2SamplerNumericModeNone() Option { return With("numeric_mode", None()) }
+func AdditiveChi2SamplerNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // AdditiveChi2SamplerDevice sets device: Where the map runs: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
-func AdditiveChi2SamplerDevice(v string) Option { return With("device", Str(v)) }
+func AdditiveChi2SamplerDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // AdditiveChi2SamplerDeviceNone sets device to None.
-func AdditiveChi2SamplerDeviceNone() Option { return With("device", None()) }
+func AdditiveChi2SamplerDeviceNone() Option {
+	return With("device", None())
+}
 
 var additiveChi2SamplerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -14453,7 +19393,9 @@ func (e *AdditiveChi2Sampler) Transform(x Array, opts ...CallOption) (*Matrix[fl
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *AdditiveChi2Sampler) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *AdditiveChi2Sampler) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var additiveChi2SamplerInfo = &estimatorInfo{name: "AdditiveChi2Sampler", fit: additiveChi2SamplerFitMethod, methods: []*methodInfo{additiveChi2SamplerFitMethod, additiveChi2SamplerTransformMethod}, attributes: []string{"n_features_in_"}}
 
@@ -14479,28 +19421,44 @@ func NewSkewedChi2Sampler(opts ...Option) (*SkewedChi2Sampler, error) {
 }
 
 // SkewedChi2SamplerSkewedness sets skewedness: The kernel's skewedness parameter. Default: 1.0.
-func SkewedChi2SamplerSkewedness(v float64) Option { return With("skewedness", Float(v)) }
+func SkewedChi2SamplerSkewedness(v float64) Option {
+	return With("skewedness", Float(v))
+}
 
 // SkewedChi2SamplerNComponents sets n_components: Dimension of the output feature space. Default: 100.
-func SkewedChi2SamplerNComponents(v int64) Option { return With("n_components", Int(v)) }
+func SkewedChi2SamplerNComponents(v int64) Option {
+	return With("n_components", Int(v))
+}
 
 // SkewedChi2SamplerRandomState sets random_state: Seed of the random weights; None is seed 0 on the C path (the Python adapter draws one from NumPy's global random state). Default: None.
-func SkewedChi2SamplerRandomState(v int64) Option { return With("random_state", Int(v)) }
+func SkewedChi2SamplerRandomState(v int64) Option {
+	return With("random_state", Int(v))
+}
 
 // SkewedChi2SamplerRandomStateNone sets random_state to None.
-func SkewedChi2SamplerRandomStateNone() Option { return With("random_state", None()) }
+func SkewedChi2SamplerRandomStateNone() Option {
+	return With("random_state", None())
+}
 
 // SkewedChi2SamplerNumericMode sets numeric_mode: Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
-func SkewedChi2SamplerNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func SkewedChi2SamplerNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // SkewedChi2SamplerNumericModeNone sets numeric_mode to None.
-func SkewedChi2SamplerNumericModeNone() Option { return With("numeric_mode", None()) }
+func SkewedChi2SamplerNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // SkewedChi2SamplerDevice sets device: Where the map runs: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
-func SkewedChi2SamplerDevice(v string) Option { return With("device", Str(v)) }
+func SkewedChi2SamplerDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // SkewedChi2SamplerDeviceNone sets device to None.
-func SkewedChi2SamplerDeviceNone() Option { return With("device", None()) }
+func SkewedChi2SamplerDeviceNone() Option {
+	return With("device", None())
+}
 
 var skewedChi2SamplerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -14522,13 +19480,19 @@ func (e *SkewedChi2Sampler) Transform(x Array, opts ...CallOption) (*Matrix[floa
 }
 
 // RandomWeights returns the fitted attribute random_weights_: Random projection weights.
-func (e *SkewedChi2Sampler) RandomWeights() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "random_weights_") }
+func (e *SkewedChi2Sampler) RandomWeights() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "random_weights_")
+}
 
 // RandomOffset returns the fitted attribute random_offset_: Random offsets.
-func (e *SkewedChi2Sampler) RandomOffset() ([]float32, error) { return attributeVector[float32](e.base(), "random_offset_") }
+func (e *SkewedChi2Sampler) RandomOffset() ([]float32, error) {
+	return attributeVector[float32](e.base(), "random_offset_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *SkewedChi2Sampler) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *SkewedChi2Sampler) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var skewedChi2SamplerInfo = &estimatorInfo{name: "SkewedChi2Sampler", fit: skewedChi2SamplerFitMethod, methods: []*methodInfo{skewedChi2SamplerFitMethod, skewedChi2SamplerTransformMethod}, attributes: []string{"random_weights_", "random_offset_", "n_features_in_"}}
 
@@ -14554,31 +19518,49 @@ func NewKNNImputer(opts ...Option) (*KNNImputer, error) {
 }
 
 // KNNImputerMissingValues sets missing_values: The placeholder of a missing value: a number, or NaN. Default: nan.
-func KNNImputerMissingValues(v float64) Option { return With("missing_values", Float(v)) }
+func KNNImputerMissingValues(v float64) Option {
+	return With("missing_values", Float(v))
+}
 
 // KNNImputerNNeighbors sets n_neighbors: Number of neighbors used to impute. Default: 5.
-func KNNImputerNNeighbors(v int64) Option { return With("n_neighbors", Int(v)) }
+func KNNImputerNNeighbors(v int64) Option {
+	return With("n_neighbors", Int(v))
+}
 
 // KNNImputerWeights sets weights: 'uniform' or 'distance' weighting of the neighbors. One of 'uniform', 'distance'. Default: 'uniform'.
-func KNNImputerWeights(v string) Option { return With("weights", Str(v)) }
+func KNNImputerWeights(v string) Option {
+	return With("weights", Str(v))
+}
 
 // KNNImputerMetric sets metric: Only 'nan_euclidean'. One of 'nan_euclidean'. Default: 'nan_euclidean'.
-func KNNImputerMetric(v string) Option { return With("metric", Str(v)) }
+func KNNImputerMetric(v string) Option {
+	return With("metric", Str(v))
+}
 
 // KNNImputerCopy sets copy: Accepted for scikit-learn compatibility; X is never modified. Default: True.
-func KNNImputerCopy(v bool) Option { return With("copy", Bool(v)) }
+func KNNImputerCopy(v bool) Option {
+	return With("copy", Bool(v))
+}
 
 // KNNImputerAddIndicator sets add_indicator: Append the missing-value indicator columns. Default: False.
-func KNNImputerAddIndicator(v bool) Option { return With("add_indicator", Bool(v)) }
+func KNNImputerAddIndicator(v bool) Option {
+	return With("add_indicator", Bool(v))
+}
 
 // KNNImputerKeepEmptyFeatures sets keep_empty_features: Keep features with no observed value (imputed as 0). Default: False.
-func KNNImputerKeepEmptyFeatures(v bool) Option { return With("keep_empty_features", Bool(v)) }
+func KNNImputerKeepEmptyFeatures(v bool) Option {
+	return With("keep_empty_features", Bool(v))
+}
 
 // KNNImputerDevice sets device: Where the imputer runs: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
-func KNNImputerDevice(v string) Option { return With("device", Str(v)) }
+func KNNImputerDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // KNNImputerDeviceNone sets device to None.
-func KNNImputerDeviceNone() Option { return With("device", None()) }
+func KNNImputerDeviceNone() Option {
+	return With("device", None())
+}
 
 var kNNImputerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -14600,7 +19582,9 @@ func (e *KNNImputer) Transform(x Array, opts ...CallOption) (*Matrix[float32], e
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *KNNImputer) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *KNNImputer) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var kNNImputerInfo = &estimatorInfo{name: "KNNImputer", fit: kNNImputerFitMethod, methods: []*methodInfo{kNNImputerFitMethod, kNNImputerTransformMethod}, attributes: []string{"n_features_in_"}}
 
@@ -14626,37 +19610,59 @@ func NewSVGP(opts ...Option) (*SVGP, error) {
 }
 
 // SVGPNInducing sets n_inducing: Number of inducing points when `inducing_points` is None. Default: 32.
-func SVGPNInducing(v int64) Option { return With("n_inducing", Int(v)) }
+func SVGPNInducing(v int64) Option {
+	return With("n_inducing", Int(v))
+}
 
 // SVGPInducingPoints sets inducing_points: Inducing points; None takes min(n_inducing, n_samples) of the rows. Default: None.
-func SVGPInducingPoints(v *Matrix[float64]) Option { return With("inducing_points", MatrixValue(v)) }
+func SVGPInducingPoints(v *Matrix[float64]) Option {
+	return With("inducing_points", MatrixValue(v))
+}
 
 // SVGPInducingPointsNone sets inducing_points to None.
-func SVGPInducingPointsNone() Option { return With("inducing_points", None()) }
+func SVGPInducingPointsNone() Option {
+	return With("inducing_points", None())
+}
 
 // SVGPKernelVariance sets kernel_variance: RBF kernel variance. Default: 1.0.
-func SVGPKernelVariance(v float64) Option { return With("kernel_variance", Float(v)) }
+func SVGPKernelVariance(v float64) Option {
+	return With("kernel_variance", Float(v))
+}
 
 // SVGPLengthscale sets lengthscale: RBF kernel lengthscale. Default: 1.0.
-func SVGPLengthscale(v float64) Option { return With("lengthscale", Float(v)) }
+func SVGPLengthscale(v float64) Option {
+	return With("lengthscale", Float(v))
+}
 
 // SVGPNoiseVariance sets noise_variance: Observation noise variance. Default: 1.0.
-func SVGPNoiseVariance(v float64) Option { return With("noise_variance", Float(v)) }
+func SVGPNoiseVariance(v float64) Option {
+	return With("noise_variance", Float(v))
+}
 
 // SVGPJitter sets jitter: Diagonal jitter added to the inducing covariance. Default: 1e-06.
-func SVGPJitter(v float64) Option { return With("jitter", Float(v)) }
+func SVGPJitter(v float64) Option {
+	return With("jitter", Float(v))
+}
 
 // SVGPNumericMode sets numeric_mode: Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
-func SVGPNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+func SVGPNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
 
 // SVGPNumericModeNone sets numeric_mode to None.
-func SVGPNumericModeNone() Option { return With("numeric_mode", None()) }
+func SVGPNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
 
 // SVGPDevice sets device: Where the model is fitted and predicts: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
-func SVGPDevice(v string) Option { return With("device", Str(v)) }
+func SVGPDevice(v string) Option {
+	return With("device", Str(v))
+}
 
 // SVGPDeviceNone sets device to None.
-func SVGPDeviceNone() Option { return With("device", None()) }
+func SVGPDeviceNone() Option {
+	return With("device", None())
+}
 
 var sVGPFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
 
@@ -14685,19 +19691,29 @@ func (e *SVGP) Score(x, y Array, opts ...CallOption) (float64, error) {
 }
 
 // Z returns the fitted attribute Z_: The inducing points.
-func (e *SVGP) Z() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "Z_") }
+func (e *SVGP) Z() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "Z_")
+}
 
 // QMu returns the fitted attribute q_mu_: Mean of the variational distribution over the inducing values.
-func (e *SVGP) QMu() ([]float32, error) { return attributeVector[float32](e.base(), "q_mu_") }
+func (e *SVGP) QMu() ([]float32, error) {
+	return attributeVector[float32](e.base(), "q_mu_")
+}
 
 // QSqrt returns the fitted attribute q_sqrt_: Cholesky factor of the variational covariance.
-func (e *SVGP) QSqrt() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "q_sqrt_") }
+func (e *SVGP) QSqrt() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "q_sqrt_")
+}
 
 // Elbo returns the fitted attribute elbo_: Evidence lower bound at the end of the fit.
-func (e *SVGP) Elbo() (float64, error) { return attributeScalar[float64](e.base(), "elbo_") }
+func (e *SVGP) Elbo() (float64, error) {
+	return attributeScalar[float64](e.base(), "elbo_")
+}
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
-func (e *SVGP) NFeaturesIn() (int64, error) { return attributeScalar[int64](e.base(), "n_features_in_") }
+func (e *SVGP) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
 
 var sVGPInfo = &estimatorInfo{name: "SVGP", fit: sVGPFitMethod, methods: []*methodInfo{sVGPFitMethod, sVGPPredictMethod, sVGPScoreMethod}, attributes: []string{"Z_", "q_mu_", "q_sqrt_", "elbo_", "precision_", "n_features_in_"}}
 

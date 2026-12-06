@@ -132,7 +132,7 @@ end
             @test fitted.classes_ == Int64[0, 1]
             @test_throws ArgumentError fit!(model_of(est, params_of(case)), X, ["c$c" for c in fx.y_codes])
         end
-        if case.targets > 0
+        if case.targets > 0 && "predict" in Mojolearn._methods(typeof(model_of(est, params_of(case))))
             Y = hcat(fx.y, 2 .* fx.y)
             fitted = fit!(model_of(est, params_of(case)), X, Y)
             @test size(predict(fitted, X)) == (fx.rows, 2)

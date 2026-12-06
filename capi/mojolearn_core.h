@@ -168,7 +168,7 @@ extern "C" {
  * constructor refuses (an unknown or repeated name, the construct-stage checks); every other invalid value is
  * refused by mojolearn_member_fit at the point the Python fit raises it, with the same text. No signature
  * changed. */
-/* 3 (2026-12-05): estimators BY NAME from named parameters (the core schema, core/schema/*.json):
+/* 3 (2026-12-05): estimators BY NAME from named parameters (the core schema, the JSON files of core/schema/):
  * mojolearn_estimator_count / _name / _describe / _param / _new_named, MOJOLEARN_VALUE_*, and the generated
  * capi/mojolearn_estimators.h. */
 /* 2 (2026-12-05, the R lane's first-slice findings): fit takes a fit-output buffer (fit_predict /
@@ -446,7 +446,7 @@ extern "C" {
 int64_t mojolearn_core_abi_version(void);
 
 /* The hash of the estimator schema the library was built from (tools/ops/gen_member_schema.py writes it from the
- * canonical JSON of core/schema/*.json; MOJOLEARN_SCHEMA_HASH in mojolearn_estimators.h and "schema_hash" in
+ * canonical JSON of the files of core/schema/; MOJOLEARN_SCHEMA_HASH in mojolearn_estimators.h and "schema_hash" in
  * capi/mojolearn_api.json carry the same number). An adapter generated from other schema data compares it at
  * load and refuses with a clear text. */
 int64_t mojolearn_core_schema_hash(void);
