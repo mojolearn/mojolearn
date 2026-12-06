@@ -52,6 +52,9 @@ comptime FN_U8 = 4
 comptime FN_TEXT = 5
 comptime FN_U32 = 9
 comptime FN_C64 = 11
+#: complex128 (interleaved float64 pairs): an input cast once to C64 where the function computes in float32; an output
+#: only where Python returns complex128 itself (signal's zpk roots, Python's lists of complex numbers)
+comptime FN_C128 = 12
 #: The words of one rank + extents block: the rank (rank_pack), then FUNCTION_RANK_MAX extents (extents_pack).
 comptime FN_SHAPE_WORDS = 9
 #: The largest byte count of one entry field (2^47: past any memory a call can hold).
@@ -111,6 +114,8 @@ def fn_item_bytes(dtype: Int) -> Int:
         return 4
     if dtype == FN_F64 or dtype == FN_I64 or dtype == FN_C64:
         return 8
+    if dtype == FN_C128:
+        return 16
     return 0
 
 
@@ -145,7 +150,7 @@ def fn_as_f32(x: FnArray) raises -> FnF32:
     if x.dtype == FN_F32:
         return FnF32(x.address, List[Float32]())
     var item = fn_item_bytes(x.dtype)
-    if item == 0 or x.dtype == FN_C64 or x.dtype == FN_TEXT:
+    if item == 0 or x.dtype == FN_C64 or x.dtype == FN_C128 or x.dtype == FN_TEXT:
         raise Error("TypeError: mojolearn core: an array of dtype code " + String(x.dtype) + " is not accepted "
             + "(float32, float64, int32, int64 and uint8 arrays are)")
     var n = x.count()

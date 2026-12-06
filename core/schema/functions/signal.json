@@ -533,8 +533,8 @@
       "dims": {}, "entry_result": true,
       "texts": [{"param": "wavelet", "address": 9, "length": {"int": 64}}],
       "arrays": [
-        {"name": "cA", "role": "coefficients", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "optional": true, "python_no_default": true, "pack": {"address": 0}, "doc": "The approximation coefficients (None: zeros of cD's shape)."},
-        {"name": "cD", "role": "coefficients", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "optional": true, "python_no_default": true, "pack": {"address": 1}, "doc": "The detail coefficients, cA's shape (None: zeros of cA's shape)."}
+        {"name": "cA", "role": "coefficients", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "optional": true, "none_positional": true, "pack": {"address": 0}, "doc": "The approximation coefficients (None: zeros of cD's shape)."},
+        {"name": "cD", "role": "coefficients", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "optional": true, "none_positional": true, "pack": {"address": 1}, "doc": "The detail coefficients, cA's shape (None: zeros of cA's shape)."}
       ],
       "params": [
         {"name": "wavelet", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: mojolearn.signal.idwt: wavelet must be a wavelet name (str), got {repr}", "TypeError: mojolearn.signal.idwt: wavelet must be a wavelet name (str), got {repr}", "TypeError: mojolearn.signal.idwt: wavelet must be a wavelet name (str), got {repr}", "", "TypeError: mojolearn.signal.idwt: wavelet must be a wavelet name (str), got {repr}"], "stage": "construct", "value": "str", "doc": "The wavelet's name."},

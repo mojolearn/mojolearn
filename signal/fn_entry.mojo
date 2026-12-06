@@ -69,9 +69,8 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.fn_entry_kit import (
     FnArray, FnF32, fn_array, fn_as_f32, fn_numbers, fn_table_call, fn_shape_text, fn_text, fn_given, fn_word_int,
-    FnResult, fn_result_alloc, fn_own_addresses, FnIntPtr, FnF64Ptr, FN_F32, FN_F64, FN_I64, FN_C64,
+    FnResult, fn_result_alloc, fn_own_addresses, FnIntPtr, FnF64Ptr, FN_F32, FN_F64, FN_I64, FN_C64, FN_C128,
 )
-from core.result_store import ResultArray
 from core.member_schema_text import schema_parse_float
 from core.d64_words import dv
 from signal.native_abi import SIGNAL_OP_RUN_WORDS
@@ -217,8 +216,6 @@ comptime _WIN_NONE = 0
 comptime _WIN_TEXT = 1
 comptime _WIN_NUMBER = 2
 comptime _WIN_VALUES = 3
-#: complex128 (MOJOLEARN_DTYPE_C128 of audit-p3-f3a D1; 16 bytes an element): the zpk roots, Python's complex numbers
-comptime _C128 = 12
 #: the words per item of the ARRAY LIST table (audit-p3-f3a L1, unnamed, any_rank): address, cols, dtype, the
 #: address of the item's 9-word shape block [rank, extent 0 .. 7]
 comptime _LIST_WORDS = 4
@@ -304,15 +301,10 @@ def _fields_at(a: FnIntPtr) -> MutPointer[FnResult, MutUntrackedOrigin]:
 
 
 def _out_c128(a: FnIntPtr, which: Int, n: Int) raises -> Int:
-    """Field `which`, a complex128 vector of `n` roots (16 bytes each; the kit's FnResult sizes the D1 dtypes up to
-    complex64, so this one field is appended here in the same form: allocated once, moved into the RESULT)."""
-    var r = _fields_at(a)
-    if which < 0 or which >= len(r[].names) or r[].taken[which]:
-        raise Error("RuntimeError: mojolearn core: signal function entry: output " + String(which))
-    r[].fields.append(ResultArray(r[].names[which].copy(), _C128, 1, n, 0,
-                                  List[UInt8](unsafe_uninit_length=max(16 * n, 8))))
-    r[].taken[which] = True
-    return Int(r[].fields[len(r[].fields) - 1].data.unsafe_ptr())
+    """Field `which`, a complex128 vector of `n` roots (the kit's FN_C128, 16 bytes an element)."""
+    var shape = List[Int]()
+    shape.append(n)
+    return fn_result_alloc(a[_A_ALLOC], which, shape)
 
 
 def _out_named(a: FnIntPtr, var name: String, dtype: Int, var shape: List[Int]) raises -> Int:
@@ -1637,7 +1629,7 @@ def _fields(operation: Int) -> FnResult:
         dtypes = [FN_F64]
     elif operation == _OP_BUTTER or operation == _OP_CHEBY1 or operation == _OP_CHEBY2:
         names = [String("b"), String("a"), String("z"), String("p"), String("k"), String("sos")]
-        dtypes = [FN_F64, FN_F64, _C128, _C128, FN_F64, FN_F64]
+        dtypes = [FN_F64, FN_F64, FN_C128, FN_C128, FN_F64, FN_F64]
     elif operation == _OP_WELCH or operation == _OP_PERIODOGRAM:
         names = [String("f"), String("Pxx")]
         dtypes = [FN_F64, FN_F32]
