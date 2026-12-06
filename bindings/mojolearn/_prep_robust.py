@@ -14,7 +14,8 @@ __all__ = ["RobustScaler"]
 # ---------------------------------------------------------------- scalers
 # A scale below 10 * float32 eps is one (sklearn's `_handle_zeros_in_scale`);
 # unit_variance divides the scale by norm.ppf(q_max) - norm.ppf(q_min), with
-# norm.ppf by Acklam's approximation in float32.
+# norm.ppf by Acklam's approximation in float32 refined by one Newton step on the
+# float32 normal cdf (x_prep/transform.mojo `norm_ppf_newton`).
 class RobustScaler(_PrepBase):
     """Scale features by the median and the interquantile range.
 
