@@ -725,6 +725,39 @@ static void f2f_hvg(void) {
     f2f_vec(est, state, "dispersions_", disp, F2F_D);
     f2f_vec(est, state, "dispersions_norm_", disp, F2F_D);
     CHECK(attr_i64(est, state, "n_features_in_") == F2F_D, "HighlyVariableGenes.n_features_in_");
+    /* lane AUDIT-RSCE: highly_variable_ is the int32 0 / 1 mask (int32 words of the state, "as": "I32"), two genes
+     * set, the kept columns; a 'seurat' fit has no variances_ (its block holds the dispersions): Python's words */
+    {
+        int32_t hv[F2F_D];
+        int64_t r = 0, c = 0, t = -1;
+        OK(mojolearn_estimator_attribute(est, state, "highly_variable_", NULL, 0, -1, &r, &c, &t));
+        CHECK(t == MOJOLEARN_DTYPE_I32 && r * c == F2F_D, "HighlyVariableGenes.highly_variable_: dtype %lld, %lld x %lld",
+              (long long)t, (long long)r, (long long)c);
+        if (r * c == F2F_D) {
+            OK(mojolearn_estimator_attribute(est, state, "highly_variable_", hv, (int64_t)sizeof hv, MOJOLEARN_DTYPE_I32,
+                                             &r, &c, &t));
+            int set = 0;
+            for (int j = 0; j < F2F_D; j++) {
+                CHECK(hv[j] == 0 || hv[j] == 1, "HighlyVariableGenes.highly_variable_[%d] = %d", j, (int)hv[j]);
+                set += hv[j] == 1;
+            }
+            CHECK(set == 2, "HighlyVariableGenes.highly_variable_ sets %d genes (expected 2)", set);
+            if (width == 2) {
+                int64_t k = 0;
+                for (int j = 0; j < F2F_D && k < 2; j++) {
+                    if (hv[j] != 1) continue;
+                    int same = 1;
+                    for (int i = 0; i < F2F_N && same; i++) same = out[i * width + k] == x[i * F2F_D + j];
+                    CHECK(same, "HighlyVariableGenes output column %lld is not the flagged gene %d", (long long)k, j);
+                    k++;
+                }
+            }
+        }
+        REFUSED(mojolearn_estimator_attribute(est, state, "variances_", NULL, 0, -1, &r, &c, &t),
+                "variances_ of a 'seurat' fit");
+        CHECK(strstr(last_error(), "object has no attribute 'variances_'") != NULL,
+              "HighlyVariableGenes.variances_ of a 'seurat' fit: %s", last_error());
+    }
     OK(mojolearn_member_free(family, state));
     double batches[F2F_N];
     for (int i = 0; i < F2F_N; i++) batches[i] = MOJOLEARN_CONFORMANCE_Y_CODES[i] ? 7.0 : 3.0;

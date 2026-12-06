@@ -185,7 +185,10 @@ SHAPE_QUERIES = {"features": 0, "outputs": 1, "classes": 2, "rows": 3}
 DTYPES = ("F32", "F64", "I32", "I64", "U8", "labels", "text")  # "labels": the fit's own label dtype (-1)
 # attribute "as": a float64 word handed to the adapter as an int64 or a bool. "I64" is MEMBER_I64; there is no
 # MEMBER_ bool word, so "BOOL" is -2 (CONTRACT DEVIATION recorded in the lane RESULT: 2.2 gives the field only).
-AS_DTYPES = {"I64": None, "BOOL": -2}
+# "I32" (lane AUDIT-RSCE): a float32 block whose slots hold int32 WORDS (HighlyVariableGenes' highly_variable_, the
+# Prep member's `_hvg_i32_block`), served as the int32 words they are: MEMBER_I32, the same 4 bytes relabelled (no
+# copy, no conversion; core/member_schema_run.mojo `_converted`). Only on a dtype "F32" attribute.
+AS_DTYPES = {"I64": None, "BOOL": -2, "I32": None}
 INPUT_RE = re.compile(r"^(X|y|sample_weight|classes|exog|lengths):(F32|I32codes|labels)\[([a-z,]+)\](\??)$")
 SCALAR_RE = re.compile(r"^(h|steps|start|end):(int|int\|None)$")
 OUTPUT_RE = re.compile(r"^(F32|F64|I32|I64|labels)(?:\[([a-z,]+)\])?$")
@@ -266,7 +269,10 @@ ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labe
                   "c_pending", "row", "at", "lead", "as", "column", "columns", "stride", "block_dim", "negate", "part",
                   "codes_as_labels", "refuse_unless_zero", "list_from", "note",
                   # pass 3 (2.6): a list of arrays (blocks NAME, NAME+1, ...) and a text attribute's value form
-                  "list", "text_codes"}
+                  "list", "text_codes",
+                  # lane AUDIT-RSCE: the attribute exists only when NEW word `at` is one of `in` (HighlyVariableGenes'
+                  # dispersions_ / variances_ share a block and exist per flavor, as the Python class sets them)
+                  "when_word"}
 # spec C45 (lane CAPI-STATE): an estimator's "digest" (core/member_schema_types.mojo SCHEMA_DIGEST_*; built by
 # core/member_digest.mojo). "members": Python's digest_ members, each one source; "guards": conditions of the whole
 # digest; "refused": the words of an estimator with no members (its owed work)
@@ -2035,7 +2041,16 @@ def attribute_words(a, abi):
         raise SchemaError("shape %r is \"scalar\" or \"[a,b]\"" % (shape,))
     rank = 0 if shape == "scalar" else len(shape.strip("[]").split(","))
     extra = {"as_dtype": -1, "negate": bool(a.get("negate")), "arg0": 0, "arg1": 0, "text": None, "constant": 0.0,
-             "zero_at": -1}
+             "zero_at": -1, "when_at": -1, "when_in": []}
+    if "when_word" in a:
+        # lane AUDIT-RSCE: {"at": NEW word index, "in": [its values for which the attribute exists]}; otherwise the
+        # reader refuses it as Python's AttributeError (core/member_schema_run.mojo `schema_attribute_read`)
+        ww = a["when_word"]
+        if (not isinstance(ww, dict) or set(ww) != {"at", "in"} or not _is_int(ww["at"]) or ww["at"] < 0
+                or not isinstance(ww["in"], list) or not ww["in"] or not all(_is_int(v) for v in ww["in"])):
+            raise SchemaError("when_word is {\"at\": a NEW word index, \"in\": [its whole values]}")
+        extra["when_at"] = int(ww["at"])
+        extra["when_in"] = [int(v) for v in ww["in"]]
 
     def dt():
         if abi is None or dtype_name in ("labels", "text"):
@@ -2081,8 +2096,13 @@ def attribute_words(a, abi):
     block = _block_number(a.get("block"), abi)
     if "as" in a:
         if a["as"] not in AS_DTYPES:
-            raise SchemaError("as %r (I64 | BOOL)" % (a["as"],))
-        extra["as_dtype"] = (abi["I64"] if abi is not None else 0) if a["as"] == "I64" else AS_DTYPES[a["as"]]
+            raise SchemaError("as %r (I64 | BOOL | I32)" % (a["as"],))
+        if a["as"] == "I32" and dtype_name != "F32":
+            raise SchemaError("as \"I32\" relabels a float32 block's int32 words: dtype \"F32\" only")
+        if a["as"] in ("I64", "I32"):
+            extra["as_dtype"] = abi[a["as"]] if abi is not None else 0
+        else:
+            extra["as_dtype"] = AS_DTYPES[a["as"]]
     if "refuse_unless_zero" in a:
         extra["zero_at"] = a["refuse_unless_zero"].get("at", -1)
         extra["zero_text"] = a["refuse_unless_zero"].get("text", "")
@@ -2961,6 +2981,10 @@ def estimator_lines(i, e, texts, hooks, finishes):
         if extra["text"] is not None:
             body.append("    a%d.text = %s" % (k, texts.add("SCHEMA_TEXT_%s_ATTR_%s_%s" % (
                 c_name(e["name"]), _what(a["name"]), what), extra["text"])))
+        if extra["when_at"] != -1:
+            body.append("    a%d.when_at = %d" % (k, extra["when_at"]))
+            for v in extra["when_in"]:
+                body.append("    a%d.when_in.append(%d)" % (k, v))
         if extra["zero_at"] != -1:
             body.append("    a%d.zero_at = %d" % (k, extra["zero_at"]))
             body.append("    a%d.text = %s" % (k, texts.add("SCHEMA_TEXT_%s_ATTR_%s_ZERO" % (

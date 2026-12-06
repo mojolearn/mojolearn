@@ -1119,7 +1119,11 @@ Deviations from 2.2, accepted:
    param's own pack (KMeans init=<array>: word 1 = 2 and the matrix words).
 5. MATRIX_WORDS packs the float32 elements TWO PER WORD (core/cluster_member_words.mojo `member_words_append_f32`,
    the KMeans door's layout), after `index` 1.0, `index + 1` rows, `index + 2` cols.
-6. Attribute "as": "I64" -> MEMBER_I64, "BOOL" -> SCHEMA_AS_BOOL -2.
+6. Attribute "as": "I64" -> MEMBER_I64, "BOOL" -> SCHEMA_AS_BOOL -2, "I32" -> MEMBER_I32 (lane AUDIT-RSCE: a
+   dtype "F32" block whose slots hold int32 words, served relabelled with no copy; HighlyVariableGenes'
+   highly_variable_ and highly_variable_nbatches_). Attribute "when_word": {"at": k, "in": [v, ...]} -> `when_at` /
+   `when_in`: the attribute exists only when NEW word k is one of the values, else Python's AttributeError words
+   (HighlyVariableGenes' per-flavor statistics, which share blocks).
 
 Constructors GEN calls (positional, as written):
 - `SchemaEstimator(name: String, family: Int, kind: Int, words: Int)`

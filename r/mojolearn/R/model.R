@@ -342,7 +342,13 @@ is_live <- function(model) {
   levels <- NULL
   core_labels <- FALSE
   if (.ml_bit(inputs, .ml_inputs[["y"]])) {
-    if (.ml_bit(inputs, .ml_inputs[["y_codes"]])) {
+    if (is.null(y) && .ml_bit(inputs, .ml_inputs[["y_codes"]]) &&
+        isTRUE(.ml_estimators[[model$estimator]]$methods[[method]]$y_optional)) {
+      # no labels given where the manifest's y is optional (HighlyVariableGenes' batches; lanes R-SCE, AUDIT-RSCE):
+      # no y reaches the core, which fits one batch, as for Python's y=None. A required y keeps R's refusal below.
+      # The method words carry no "optional" bit (capi/mojolearn_core.h MOJOLEARN_INPUT_*): the generated data does.
+      y <- NULL
+    } else if (.ml_bit(inputs, .ml_inputs[["y_codes"]])) {
       if (.ml_bit(inputs, .ml_inputs[["y_labels"]]) && !is.null(y) && is.numeric(y) && !.ml_text_labels(y)) {
         y <- .check_vector(y, "y")             # numeric labels: the core encodes them (ABI 6)
         classes <- .ml_classes_labels
