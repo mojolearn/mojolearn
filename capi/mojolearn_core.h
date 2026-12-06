@@ -204,8 +204,11 @@ extern "C" {
 #define MOJOLEARN_DTYPE_I32 2
 #define MOJOLEARN_DTYPE_I64 3
 #define MOJOLEARN_DTYPE_U8 4
-/* ABI 9: UTF-8 TEXT values, each followed by a NUL byte (a text attribute: its bytes are the values one after the
- * other; core/member_schema_types.mojo SCHEMA_DTYPE_TEXT). */
+/* ABI 9: UTF-8 TEXT values, each followed by a NUL byte, one after the other in one buffer (core/member_schema_types.mojo
+ * SCHEMA_DTYPE_TEXT, core/member_labels.mojo MEMBER_LABELS_TEXT). A TEXT ATTRIBUTE (or list item) is read as rows 1 x
+ * cols = its BYTE COUNT, every NUL included (core/member_schema_run.mojo `_text_read`): size the buffer with cols bytes
+ * (dst_bytes >= cols), then split it at the NULs; dst_dtype -1 (as stored) is the only form it is copied in. A TEXT y
+ * is a classifier's labels (MOJOLEARN_CLASSES_LABELS). */
 #define MOJOLEARN_DTYPE_TEXT 5
 /* ABI 9: half-precision words of the neural surface (float16, bfloat16: a session's tensors, a model's
  * safetensors; wave 2). Refused in words by every call that does not read them. */
@@ -219,9 +222,28 @@ extern "C" {
  * X, once into dense row-major float32 (ABI 5; core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR,
  * `member_host_cast`: after a named state's fit-stage checks, where the Python door admits X). */
 #define MOJOLEARN_LAYOUT_COLUMN_MAJOR 256
-/* `classes` of mojolearn_member_fit (ABI 6): y holds the caller's NUMERIC class labels (float32, float64, int32 or
- * int64), which the core encodes (core/member_labels.mojo MEMBER_CLASSES_LABELS). A language's text labels (R
- * factors, strings) stay the language's: it passes int32 codes and their class count instead. */
+/* `classes` of mojolearn_member_fit (ABI 6): y holds the caller's class LABELS, which the core encodes
+ * (core/member_labels.mojo MEMBER_CLASSES_LABELS): NUMBERS (float32, float64, int32 or int64), or, ABI 9, TEXT.
+ * THE LABELS RULE (ABI 9, every adapter): NO ADAPTER ENCODES LABELS (an encoding is a sort: computation). Text labels
+ * (Python str, R characters and factors, Julia / Go / Rust / C++ strings) travel as a TEXT y: y_dtype
+ * MOJOLEARN_DTYPE_TEXT, y_rows values x y_cols 1, ONE buffer holding the values' UTF-8 bytes one after the other, each
+ * followed by a NUL byte (the form of a TEXT attribute, so the classes come back in the form they went in; a language
+ * holding its strings elsewhere copies them once into this buffer, and a label containing a NUL byte cannot be passed).
+ * The core sorts them as Python sorts str (by code point; for UTF-8 that is the byte order) with the Python door's
+ * encoder, so classes_ and the fitted bits are the Python fit's. Then:
+ *   - classes_ is a TEXT attribute: mojolearn_estimator_attribute answers all of it (rows 1, cols its byte count,
+ *     MOJOLEARN_DTYPE_TEXT), and it is a LIST read by item: mojolearn_estimator_attribute_items answers the class
+ *     count, mojolearn_estimator_attribute_item class i's text with its NUL;
+ *   - PREDICT writes the CLASS INDEX of each row (an index 0 .. classes-1 into classes_, in the dtype the dst names:
+ *     int32 / int64 / float32 / float64; mojolearn_member_outputs answers int32), and the ADAPTER MAPS IT THROUGH
+ *     classes_ (read once after the fit): an index lookup, not an encoding. predict_proba / decision_function columns
+ *     are in classes_ order (the same index). A dst of MOJOLEARN_DTYPE_TEXT is refused in words;
+ *   - SCORE takes its y as TEXT labels in the same form (a label the fit did not see is a miss);
+ *   - a save keeps classes_ (its TEXT bytes) beside the blocks and mojolearn_member_labels_restore gives it back
+ *     (dtype MOJOLEARN_DTYPE_TEXT);
+ *   - digest_ of such a fit is refused in words (Python hashes a fit on str labels by its public attributes).
+ * A TEXT y is refused unless classes is MOJOLEARN_CLASSES_LABELS; a partial fit takes class codes only. Numeric labels
+ * keep their path (PREDICT writes the labels themselves); class codes with their count (classes > 0) stay valid. */
 #define MOJOLEARN_CLASSES_LABELS -1
 
 /* ---- operations (core/member_abi.mojo MEMBER_OP_*) -------------------------------------------- */
@@ -570,11 +592,12 @@ int64_t mojolearn_member_export(int64_t family, int64_t state, int64_t block, in
 int64_t mojolearn_member_import(int64_t family, int64_t state, int64_t block, int64_t flags,
                                 const void *src, int64_t rows, int64_t cols, int64_t dtype, int64_t classes);
 
-/* A classifier fitted on NUMERIC labels (MOJOLEARN_CLASSES_LABELS) keeps its classes in the core, not in its
+/* A classifier fitted on labels (MOJOLEARN_CLASSES_LABELS) keeps its classes in the core, not in its
  * exported blocks. SAVE such a state by also reading its "classes_" (mojolearn_estimator_attribute, dst_dtype -1:
- * float64 or int64 words, and that dtype); RESTORE it by importing the blocks, then handing those words back here:
- * labels is count words of dtype (MOJOLEARN_DTYPE_F64 or _I64), strictly increasing, count the state's class count.
- * The restored state then predicts, scores and serves classes_ in labels again. ABI 6 (lane AUDIT-ADMIT). */
+ * float64 or int64 words, or TEXT bytes, and that dtype); RESTORE it by importing the blocks, then handing them back
+ * here: labels is count words of dtype (MOJOLEARN_DTYPE_F64 or _I64), or (ABI 9) count NUL-ended UTF-8 values packed
+ * in one buffer (MOJOLEARN_DTYPE_TEXT), strictly increasing (code-point order for TEXT), count the state's class count.
+ * The restored state then predicts, scores and serves classes_ as the saved one did. ABI 6 (lane AUDIT-ADMIT). */
 int64_t mojolearn_member_labels_restore(int64_t family, int64_t state, const void *labels, int64_t count,
                                         int64_t dtype);
 

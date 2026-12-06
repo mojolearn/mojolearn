@@ -176,6 +176,10 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
         if len(record.labels) == 0:
             raise Error("AttributeError: '" + e.name + "' object has no attribute '" + a.name + "' in the core: it "
                 + "was fitted on class codes, so its labels are the adapter's own")
+        if record.labels[0].is_text():
+            # TEXT classes (lane P3-W1B): the classes' UTF-8 values, each followed by a NUL, in class order (rows 1,
+            # cols their byte count, as every TEXT attribute); item c by `schema_attribute_item`
+            return _text_read(record.labels[0].text_bytes())
         return SchemaAttributeRead(record.labels[0].words.copy(), record.labels[0].dtype)
     var lead = 0
     if a.source == SCHEMA_ATTR_BLOCK_LEAD:
@@ -250,6 +254,21 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
         if len(record.labels) == 0:
             return _converted(a, SchemaAttributeRead(view.rows, view.cols, view.dtype, first, view.stride))
         ref found = record.labels
+        if found[0].is_text():
+            # TEXT classes (lane P3-W1B): each code printed as its class's text, NUL-ended, row-major
+            var shown = List[UInt8]()
+            for i in range(view.rows):  # small-loop(the rows of one fitted attribute, once per read)
+                for j in range(view.cols):  # small-loop(the columns of one row)
+                    var at = first + (i * view.stride + j) * element
+                    var code = Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[]) if view.dtype == MEMBER_I32 else Int(
+                        MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[])
+                    if code < 0 or code >= found[0].count():
+                        raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " holds the code "
+                            + String(code) + ", which names none of the fit's " + String(found[0].count()) + " classes")
+                    var one = found[0].text_item(code)
+                    for b in range(len(one)):  # small-loop(the bytes of one class)
+                        shown.append(one[b])
+            return _text_read(shown^)
         var n = view.rows * view.cols
         var labels = List[UInt64](length=n, fill=UInt64(0))
         for i in range(view.rows):  # small-loop(the rows of one fitted attribute, once per read)
@@ -317,6 +336,13 @@ def _text_codes(e: SchemaEstimator, a: SchemaAttribute, view: MemberMatrix, firs
             for b in range(len(bytes)):  # small-loop(the bytes of one text value)
                 shown.append(bytes[b])
             shown.append(UInt8(0))
+    return _text_read(shown^)
+
+
+def _text_read(var shown: List[UInt8]) -> SchemaAttributeRead:
+    """A TEXT attribute (or item) the read owns: its NUL-ended UTF-8 values `shown`, as rows 1 x cols = their byte
+    count (every NUL counted) of MEMBER_U8 with `text` set (the C library answers MOJOLEARN_DTYPE_TEXT). The one form
+    of every TEXT read (lane P3-W1B: was inline in `_text_codes`). Once per read."""
     var words = List[UInt64](length=(len(shown) + 7) // 8 + 1, fill=UInt64(0))
     var dst = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()))
     for b in range(len(shown)):  # small-loop(the bytes of one text attribute)
@@ -338,6 +364,9 @@ def schema_attribute_items(plan: MemberPlan, record: MemberSchemaRecord, state: 
         raise Error("ValueError: mojolearn core: " + e.name + " has no attribute " + String(which))
     ref a = e.attributes[which]
     if a.source != SCHEMA_ATTR_LIST:
+        if (a.source == SCHEMA_ATTR_LABELS and record.name == e.name and len(record.labels) > 0
+                and record.labels[0].is_text()):
+            return record.labels[0].count()  # TEXT classes_ read item by item (lane P3-W1B)
         return -1
     if record.name != e.name:
         raise Error("ValueError: mojolearn core: this state is a " + record.name + ", not a " + e.name)
@@ -366,6 +395,8 @@ def schema_attribute_item(plan: MemberPlan, record: MemberSchemaRecord, state: I
         raise Error("IndexError: list index out of range (" + e.name + "." + e.attributes[which].name + " has "
             + String(count) + " items, item " + String(item) + " was asked)")
     ref a = e.attributes[which]
+    if a.source == SCHEMA_ATTR_LABELS:
+        return _text_read(record.labels[0].text_item(item))  # one TEXT class, NUL-ended (lane P3-W1B)
     var call = MemberCall(plan.route, state)
     call.block = a.block + item * (a.list_step if a.list_step > 0 else 1)
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)

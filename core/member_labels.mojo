@@ -24,10 +24,24 @@ codes). Now an adapter with NUMERIC labels (an integer or float y) hands them to
   member_labels_codes(labels, y, codes) a score's y labels to codes (a label the fit did not see is code -1, which
                                         no prediction equals: scikit-learn's accuracy counts it a miss).
 
-Text labels (Python str, R factors and characters) stay the adapter's: it hands the core codes and keeps its own
-level table (core cannot see a language's strings). The classes are kept WIDE, as the encoder writes them:
-float64 for float32 / float64 labels, int64 for int32 / int64 labels (`MemberLabels.dtype`), so `classes_` has the
-dtype numpy gives `np.unique` of the same y.
+TEXT LABELS (lane P3-W1B, 2026-12-06; the orchestrator's ruling: no adapter encodes labels, an encoding is a sort,
+computation). A y of MEMBER_LABELS_TEXT (capi MOJOLEARN_DTYPE_TEXT 5) is the caller's labels as UTF-8 TEXT: `rows`
+values, each followed by a NUL byte, packed one after the other in ONE buffer (the form of a TEXT attribute, so the
+classes come back in the form they went in). The core encodes them with THE str-label encoder the Python door's
+code-point path runs (core/str_labels_native_run.mojo `_str_unique_native`, called by
+bindings/str_labels_native_door.mojo:161 `str_unique_into` under `str_encode`, which bindings/classical_labels_door.mojo
+`classical_encode_labels` reaches for a list of str): the distinct values in CODE-POINT order (Python's
+`sorted(dict.fromkeys(labels))`), each label's code its class's rank. The table holds each value's UTF-8 BYTES as its
+points: for valid UTF-8 the byte order IS the code-point order and byte equality IS str equality, so the classes and
+codes are the Python door's (no decoding pass; the bytes are not validated: an invalid sequence is ordered by its
+bytes). A label containing a NUL byte cannot be passed in this form. The classes are kept as their text
+(`MemberLabels.text`, the same packed form; `words[c]` the byte offset of class c); `classes_` reads them as TEXT; a
+PREDICT of such a state writes the CLASS INDEX (its code: an index into `classes_`), which every adapter maps through
+`classes_` (an index lookup, not an encoding); SCORE takes its y as TEXT labels (a label the fit did not see is a
+miss, as for numbers).
+Numeric labels keep their path. The numeric classes are kept WIDE, as the encoder writes them: float64 for float32 /
+float64 labels, int64 for int32 / int64 labels (`MemberLabels.dtype`), so `classes_` has the dtype numpy gives
+`np.unique` of the same y.
 
 Cost: the encode is one pass of the encoder per FIT (the Python door's own cost for the same y); a predict / score
 of a classifier reads the classes through its record (no lock, no scan, no copy). Serial by nature except the
@@ -43,30 +57,145 @@ from core.label_storage_impl import (
 from core.admitted_refusals import admitted_finite_wording
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.member_convert import member_fits, MEMBER_NARROW_TEXT
+from core.member_convert import member_fits, member_convert, MEMBER_NARROW_TEXT
+from core.str_labels_native_run import StrTable, str_classes, _str_unique_native, _str_codes_native
 
-#: `call.classes` of a FIT (and of a SCORE) through core/member_host_door.mojo: y holds the caller's NUMERIC labels
-#: (float32, float64, int32 or int64), which the core encodes (capi MOJOLEARN_CLASSES_LABELS mirrors it).
+#: `call.classes` of a FIT (and of a SCORE) through core/member_host_door.mojo: y holds the caller's labels
+#: (float32, float64, int32 or int64 numbers, or TEXT), which the core encodes (capi MOJOLEARN_CLASSES_LABELS mirrors it).
 comptime MEMBER_CLASSES_LABELS = -1
+
+#: The dtype word of TEXT labels (lane P3-W1B): UTF-8 values each followed by a NUL byte, packed in one buffer. The
+#: same number as core/member_schema_types.mojo SCHEMA_DTYPE_TEXT and capi MOJOLEARN_DTYPE_TEXT (5); kept here so this
+#: module imports no schema module (tools/ops/check_capi_header.py compares the three).
+comptime MEMBER_LABELS_TEXT = 5
 
 comptime _LAYOUT_MASK = 255  # the dtype part of a view's dtype word (an adapter may or a layout flag above it)
 
 
 struct MemberLabels(Copyable, Movable):
     """The sorted classes of one fit: `count` words, int64 values (`dtype` MEMBER_I64) or float64 bit patterns
-    (`dtype` MEMBER_F64)."""
+    (`dtype` MEMBER_F64); or TEXT classes (`dtype` MEMBER_LABELS_TEXT): `text` the classes' UTF-8 bytes, each
+    followed by a NUL, in class order, and `words[c]` the byte offset of class c in `text`."""
     var dtype: Int
     var words: List[UInt64]
+    var text: List[UInt8]
 
     def __init__(out self, dtype: Int, var words: List[UInt64]):
         self.dtype = dtype
         self.words = words^
+        self.text = List[UInt8]()
+
+    def __init__(out self, var offsets: List[UInt64], var text: List[UInt8]):
+        """TEXT classes: `offsets[c]` the first byte of class c in `text` (NUL-ended values, class order)."""
+        self.dtype = MEMBER_LABELS_TEXT
+        self.words = offsets^
+        self.text = text^
 
     def count(self) -> Int:
         return len(self.words)
 
     def address(self) -> Int:
         return Int(self.words.unsafe_ptr())
+
+    def is_text(self) -> Bool:
+        return self.dtype == MEMBER_LABELS_TEXT
+
+    def output_dtype(self) -> Int:
+        """The dtype a PREDICT of this fit answers (mojolearn_member_outputs): the labels' own for numbers; for TEXT
+        classes the class index (int32), which the adapter maps through `classes_`."""
+        return MEMBER_I32 if self.dtype == MEMBER_LABELS_TEXT else self.dtype
+
+    def text_bytes(self) -> List[UInt8]:
+        """The TEXT classes, each followed by a NUL, as `classes_` answers them (a copy, once per read)."""
+        return self.text.copy()
+
+    def text_item(self, c: Int) -> List[UInt8]:
+        """TEXT class c's bytes and its NUL (one item of `classes_`; a copy, once per read)."""
+        var start = Int(self.words[c])
+        var stop = Int(self.words[c + 1]) if c + 1 < len(self.words) else len(self.text)
+        var one = List[UInt8](capacity=stop - start)
+        for b in range(start, stop):  # small-loop(the bytes of one class, once per item read)
+            one.append(self.text[b])
+        return one^
+
+
+def _text_table(address: Int, n: Int, mut table: StrTable, mut total: Int):
+    """The `n` NUL-ended UTF-8 values packed at `address` as a str-label table (each value's BYTES as its points: for
+    valid UTF-8 their order is the code-point order and their equality the str equality, the module note). `total`
+    receives the packed length in bytes (every value and its NUL). Serial by nature: a value starts where the previous
+    one's NUL ends, so the boundaries are found by one scan of the bytes; the encode and lookup that follow run over
+    the host's cores."""
+    var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)
+    table.starts = List[Int](capacity=n)
+    table.lengths = List[Int](capacity=n)
+    var at = 0
+    for _ in range(n):  # native input marshaling: one scan over the packed values (boundaries are sequential)
+        var start = len(table.points)
+        while src[at] != 0:  # native input marshaling: the bytes of one value
+            table.points.append(UInt32(src[at]))
+            at += 1
+        at += 1  # the value's NUL
+        table.starts.append(start)
+        table.lengths.append(len(table.points) - start)
+    total = at
+
+
+def _text_classes_table(labels: MemberLabels) -> StrTable:
+    """The fit's TEXT classes as a str-label table (the known side of a lookup). Once per score."""
+    var table = StrTable()
+    var total = 0
+    _text_table(Int(labels.text.unsafe_ptr()), labels.count(), table, total)
+    _ = len(labels.text)
+    return table^
+
+
+def member_labels_encode_text(y: MemberMatrix, est: String, mut codes: List[Int32]) raises -> MemberLabels:
+    """TEXT labels (module note): `y.rows` NUL-ended UTF-8 values packed at `y.data`, encoded by the Python door's
+    str-label encoder (the classes in code-point order, each the first label of its value; each label's code its
+    class's rank) into one int32 code per label (`codes`, sized here). Once per fit."""
+    if y.cols != 1 and y.rows != 1:
+        raise Error("ValueError: a " + est + " member fits one target column")
+    var n = y.rows * y.cols
+    var table = StrTable()
+    var total = 0
+    _text_table(y.data, n, table, total)
+    codes = List[Int32](unsafe_uninit_length=n)  # the encoder writes every code
+    var firsts = _str_unique_native(table, n, Int(codes.unsafe_ptr()))
+    var k = len(firsts)
+    if k < 1:
+        raise Error("RuntimeError: mojolearn core: the label encoder returned " + String(k) + " classes")
+    var offsets = List[UInt64](capacity=k)
+    var text = List[UInt8]()
+    for c in range(k):  # small-loop(the distinct classes, once per fit)
+        offsets.append(UInt64(len(text)))
+        var s = table.starts[firsts[c]]
+        for q in range(table.lengths[firsts[c]]):  # small-loop(the bytes of one class)
+            text.append(UInt8(table.points[s + q]))
+        text.append(UInt8(0))
+    _ = len(codes)  # written through its address above
+    return MemberLabels(offsets^, text^)
+
+
+def member_labels_text_restore(words: Int, count: Int, est: String) raises -> MemberLabels:
+    """TEXT classes given back to a restored classifier (mojolearn_member_labels_restore with MOJOLEARN_DTYPE_TEXT):
+    `count` NUL-ended UTF-8 values packed at `words`, as `classes_` answered them: strictly increasing in code-point
+    order (the encoder's), else refused in words. Once per restore."""
+    var table = StrTable()
+    var total = 0
+    _text_table(words, count, table, total)
+    for i in range(1, count):  # small-loop(the fit's classes: the encoder's strictly increasing order)
+        if table.compare(i - 1, i) >= 0:
+            raise Error("ValueError: mojolearn core: the labels given back to " + est + " are not the strictly "
+                + "increasing classes_ of a fit")
+    var offsets = List[UInt64](capacity=count)
+    var text = List[UInt8](capacity=total)
+    for c in range(count):  # small-loop(the fit's classes, once per restore)
+        offsets.append(UInt64(len(text)))
+        var s = table.starts[c]
+        for q in range(table.lengths[c]):  # small-loop(the bytes of one class)
+            text.append(UInt8(table.points[s + q]))
+        text.append(UInt8(0))
+    return MemberLabels(offsets^, text^)
 
 
 def _label_code(dtype: Int) -> Int:
@@ -103,10 +232,13 @@ def member_labels_encode(y: MemberMatrix, est: String, mut codes: List[Int32]) r
     if not y.given():
         raise Error(est + " requires y to be passed, but the target y is None.")
     var dtype = y.dtype & _LAYOUT_MASK
+    if dtype == MEMBER_LABELS_TEXT:
+        return member_labels_encode_text(y, est, codes)  # TEXT labels (lane P3-W1B): one compare for every other y
     var code = _label_code(dtype)
     if code < 0:
-        raise Error("TypeError: mojolearn core: class labels of dtype " + String(dtype) + " are not numeric labels the "
-            + "core encodes (float32, float64, int32, int64); hand the core class codes with their class count")
+        raise Error("TypeError: mojolearn core: class labels of dtype " + String(dtype) + " are not labels the "
+            + "core encodes (float32, float64, int32, int64 numbers or TEXT); hand the core class codes with their "
+            + "class count")
     var n = _vector(y, est)
     var address = _first(y)
     if code == 0 or code == 1:
@@ -139,6 +271,8 @@ def member_labels_encode_unlabeled(y: MemberMatrix, est: String, mut codes: List
     encodes it, its code counted among the classes without -1. One pass over the codes after the encoder, once
     per fit of such an estimator only (no other caller pays anything)."""
     var labels = member_labels_encode(y, est, codes)
+    if labels.is_text():
+        return labels^  # TEXT labels have no -1 (scikit-learn's unlabeled marker is the number -1)
     var k = labels.count()
     var unlabeled = -1
     for i in range(k):  # small-loop(the fit's classes: find -1, once per fit)
@@ -251,6 +385,11 @@ def member_labels_decode_rows(labels: MemberLabels, codes: Int, dst: Int, dst_dt
     caller's `dst` of `dst_dtype` (float32, float64, int32 or int64; row- or column-major). Once per predict."""
     if rows <= 0 or cols <= 0:
         return
+    if labels.is_text():
+        # TEXT classes: the predict answers the CLASS INDEX (an index into `classes_`, module note), written in the
+        # caller's dtype and layout by the one output converter; nothing else changes for numeric labels
+        member_convert(codes, codes_dtype, cols, dst, dst_dtype, rows, cols, column_major)
+        return
     if codes_dtype == MEMBER_I64:
         _decode_rows[DType.int64](labels, codes, dst, dst_dtype, rows, cols, column_major)
     else:
@@ -288,10 +427,33 @@ def _code_at(table: Int, count: Int, int_classes: Bool, value: Float64, whole: I
     return Int32(-1)
 
 
+def _text_codes(labels: MemberLabels, y: MemberMatrix, est: String, mut codes: List[Int32]) raises:
+    """A score's TEXT y as codes (sized here): each label looked up among the fit's TEXT classes by the Python door's
+    str-label lookup (core/str_labels_native_run.mojo `_str_codes_native`, over the host's cores), -1 for a label the
+    fit did not see. Once per score."""
+    if y.cols != 1 and y.rows != 1:
+        raise Error("ValueError: a " + est + " member fits one target column")
+    var n = y.rows * y.cols
+    var rows = StrTable()
+    var total = 0
+    _text_table(y.data, n, rows, total)
+    var known = _text_classes_table(labels)
+    var classes = str_classes(known, labels.count())
+    codes = List[Int32](unsafe_uninit_length=n)  # every code is written below
+    _ = _str_codes_native(rows, known, classes, Int(codes.unsafe_ptr()), False)
+    _ = len(codes)
+
+
 def member_labels_codes(labels: MemberLabels, y: MemberMatrix, est: String, mut codes: List[Int32]) raises:
     """A score's y labels as codes into `codes` (sized here): a label the fit did not see is -1 (never equal to a
     predicted code). Once per score: a binary search per label, the labels split over row tasks."""
     var dtype = y.dtype & _LAYOUT_MASK
+    if labels.is_text() or dtype == MEMBER_LABELS_TEXT:
+        if not (labels.is_text() and dtype == MEMBER_LABELS_TEXT):
+            raise Error("TypeError: mojolearn core: " + est + " was fitted on " + ("TEXT" if labels.is_text() else
+                "numeric") + " labels; score takes y as labels of the same kind")
+        _text_codes(labels, y, est, codes)
+        return
     if _label_code(dtype) < 0:
         raise Error("TypeError: mojolearn core: class labels of dtype " + String(dtype) + " are not numeric labels the "
             + "core encodes (float32, float64, int32, int64)")

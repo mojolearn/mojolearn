@@ -273,6 +273,13 @@ def _classes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, name: Str
     0 .. k-1 as int64 (the classes_ of those integer labels; k the fitted state's class count)."""
     if len(record.labels) > 0:
         ref labels = record.labels[0]
+        if labels.is_text():
+            # TEXT labels (lane P3-W1B): Python's digest_ of a fit on str labels is not its save schema's class table
+            # (the save refuses str labels, bindings/archive_schema_native_door.mojo:2138) but rule 2, every public
+            # fitted attribute (bindings/fitted_digest_door.mojo:24-28), which this schema walk does not describe:
+            # refused in words rather than a different digest under the same name
+            raise _refused(record.name, "it was fitted on text labels, whose digest_ Python takes over every public "
+                + "fitted attribute (not the save schema's class table this library hashes)")
         var n = labels.count()
         var bytes = List[UInt8](length=8 * n, fill=0)
         var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=labels.address())

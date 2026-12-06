@@ -139,7 +139,7 @@ from core.metrics_reg_run import reg_check_weights
 from core.member_route_resolve import member_route_refusal, member_route_serves
 from core.member_labels import (
     MemberLabels, MEMBER_CLASSES_LABELS, member_labels_encode, member_labels_decode_rows, member_labels_codes,
-    member_labels_encode_unlabeled,
+    member_labels_encode_unlabeled, MEMBER_LABELS_TEXT, member_labels_text_restore,
 )
 from core.member_schema import (
     schema_check_on, schema_check_at, schema_words_staged_on, schema_names_check, schema_method_estimator,
@@ -1234,7 +1234,7 @@ def member_host_outputs(plan: MemberPlan, record: MemberSchemaRecord, state: Int
     _ = member_call(plan.member, MEMBER_OP_OUTPUTS, call)
     var answer: List[Int] = [call.out_cols, call.out_dtype]
     if operation == MEMBER_OP_PREDICT and state != 0 and _labelled(record):
-        answer[1] = record.labels[0].dtype
+        answer[1] = record.labels[0].output_dtype()  # TEXT labels: the class index, int32 (lane P3-W1B)
     return answer^
 
 
@@ -1258,12 +1258,15 @@ def member_host_labels_restore(plan: MemberPlan, record: MemberSchemaRecord, sta
         raise Error("ValueError: mojolearn core: " + est + " is not a classifier: it keeps no class labels")
     # an unfitted state is refused here, in the member's words
     var shape = member_host_shape(plan, state, mask, record.fitted_shape)
-    if dtype != MEMBER_F64 and dtype != MEMBER_I64:
-        raise Error("TypeError: mojolearn core: the classes of a labelled fit are float64 or int64 words, not dtype "
-            + String(dtype))
+    if dtype != MEMBER_F64 and dtype != MEMBER_I64 and dtype != MEMBER_LABELS_TEXT:
+        raise Error("TypeError: mojolearn core: the classes of a labelled fit are float64 or int64 words or TEXT "
+            + "values, not dtype " + String(dtype))
     if words == 0 or count != shape[2]:
         raise Error("ValueError: mojolearn core: " + est + " was fitted on " + String(shape[2]) + " classes; "
             + String(count) + " labels were given back")
+    if dtype == MEMBER_LABELS_TEXT:
+        # TEXT classes (lane P3-W1B): `count` NUL-ended UTF-8 values packed at `words`, as classes_ answered them
+        return member_labels_text_restore(words, count, est)
     var held = List[UInt64](capacity=count)
     var src = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=words)
     for i in range(count):  # small-loop(the fit's classes, once per restore)

@@ -321,6 +321,11 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
         bad = "weights_dtype is MOJOLEARN_DTYPE_F32 or _F64, got " + String(weights_dtype)
     if bad.byte_length() == 0:
         bad = _bad_matrix("dst", dst, dst_rows, dst_cols)
+    if bad.byte_length() == 0 and y_rows > 0 and y_dtype == SCHEMA_DTYPE_TEXT and (
+            classes != MEMBER_CLASSES_LABELS or y_cols != 1):
+        # TEXT labels (lane P3-W1B): y_rows NUL-ended UTF-8 values packed in one buffer, encoded by the core
+        bad = ("a TEXT y (MOJOLEARN_DTYPE_TEXT) is y_rows labels x 1 column with classes = MOJOLEARN_CLASSES_LABELS "
+            + "(the core encodes them), got classes " + String(classes) + " and y_cols " + String(y_cols))
     if bad.byte_length() > 0:
         return _arguments("mojolearn_member_fit: " + bad)
     if fit_output != 0 and dst == 0:
@@ -409,6 +414,8 @@ def mojolearn_member_call(family: Int, state: Int, op: Int, x: Int, rows: Int, c
         bad = "weights_dtype is MOJOLEARN_DTYPE_F32 or _F64, got " + String(weights_dtype)
     if bad.byte_length() == 0 and weights_len > 0 and op != MEMBER_OP_SCORE:
         bad = "weights are SCORE's sample_weight; operation " + String(op) + " takes none"
+    if bad.byte_length() == 0 and y_rows > 0 and y_dtype == SCHEMA_DTYPE_TEXT and (op != MEMBER_OP_SCORE or y_cols != 1):
+        bad = "a TEXT y (MOJOLEARN_DTYPE_TEXT, y_rows labels x 1 column) is SCORE's y of a fit on TEXT labels"
     if bad.byte_length() == 0:
         bad = _bad_matrix("dst", dst, dst_rows, dst_cols)
     if bad.byte_length() > 0:
@@ -534,6 +541,8 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
         bad = "weights_dtype is MOJOLEARN_DTYPE_F32 or _F64, got " + String(weights_dtype)
     if bad.byte_length() == 0 and weights_len > 0 and op != MEMBER_OP_SCORE:
         bad = "weights are SCORE's sample_weight; operation " + String(op) + " takes none"
+    if bad.byte_length() == 0 and y_rows > 0 and y_dtype == SCHEMA_DTYPE_TEXT and (op != MEMBER_OP_SCORE or y_cols != 1):
+        bad = "a TEXT y (MOJOLEARN_DTYPE_TEXT, y_rows labels x 1 column) is SCORE's y of a fit on TEXT labels"
     if bad.byte_length() > 0:
         return _arguments("mojolearn_member_call_named: " + bad)
     var query = flags & CAPI_QUERY_MASK
