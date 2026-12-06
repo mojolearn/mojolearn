@@ -192,6 +192,12 @@ comptime _FIT_WORDS = 20
 comptime _FIT_STREAM_WORDS = 32
 comptime _C_FIT_WORDS = 23
 comptime _BLOCK_STREAM = MEMBER_BLOCK_FAMILY + 4
+# THE PYTHON ATTRIBUTES' VIEWS (lane P3 M-MLPSEQ; EXPORT only, views of the slot's words): `loss_curve_` the losses
+# the last fit ran, `validation_loss_` the validation epochs it ran, `best_epoch_` (1 x 1 float64), as the door's
+# PACK publishes them (the curve blocks +1 / +2 hold the whole allocated spans and the two result words).
+comptime _BLOCK_CURVE_RUN = MEMBER_BLOCK_FAMILY + 5
+comptime _BLOCK_VLOSS = MEMBER_BLOCK_FAMILY + 6
+comptime _BLOCK_BEST = MEMBER_BLOCK_FAMILY + 7
 comptime _PREDICT_WORDS = 11
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -229,6 +235,15 @@ struct SequenceMemberSlot(Copyable, Movable, Defaultable):
     # The directions of the fitted (or imported) layout: 1, or 2 for a
     # bidirectional fit (lane fam2-g: every predict form reads it).
     var dirs: Int
+    # THE PYTHON ATTRIBUTES' SPANS (lane P3 M-MLPSEQ, the door's PACK): the
+    # losses of the curve the last fit ran (`curve_used`; -1: the whole
+    # block, a plain or imported fit) and the epochs of the validation curve
+    # (`v_epochs`; -1: no validation), whose words [v_epochs] and
+    # [v_epochs + 1] are the epochs run and the best epoch; `best` holds that
+    # best epoch as a float64 word for its export.
+    var curve_used: Int
+    var v_epochs: Int
+    var best: List[Float64]
 
     def __init__(out self):
         self.generation = 0
@@ -248,6 +263,9 @@ struct SequenceMemberSlot(Copyable, Movable, Defaultable):
         self.token = 0
         self.named = False
         self.dirs = 1
+        self.curve_used = -1
+        self.v_epochs = -1
+        self.best = List[Float64]()
 
 
 struct SequenceMemberStore(Defaultable, Movable):
@@ -266,7 +284,8 @@ struct SequenceMemberStore(Defaultable, Movable):
 
 # V3 (audit XC, wave 6): SequenceMemberSlot gained `loop`, `opt`, `stream`, `vcurve` this wave (THE RULE,
 # core/shared_slot.mojo). V4 (lane fam2-g): it gained `dirs`. V5 (lane cfix-g, 2026-12-06): `loop_ms`.
-comptime _STORE = SharedSlot[SequenceMemberStore, "MojolearnSequenceMemberStoreV5", 5]
+# V6 (lane P3 M-MLPSEQ, 2026-12-06): `curve_used`, `v_epochs`, `best`.
+comptime _STORE = SharedSlot[SequenceMemberStore, "MojolearnSequenceMemberStoreV6", 6]
 
 comptime _SlotP = MutPointer[SequenceMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -331,6 +350,8 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
             slot[].loop = List[Int64]()
             slot[].token = 0
             slot[].dirs = 1
+            slot[].curve_used = -1
+            slot[].v_epochs = -1
             if slot[].named:
                 slot[].named = False
                 seq_resident_owner_died(address)
@@ -459,6 +480,8 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     _ = rates^
     slot[].scalars = [Float64(schedule.steps), Float64(steps_t), Float64(d), Float64(outputs), Float64(classes)]
     slot[].dirs = 1
+    slot[].curve_used = -1  # the whole curve; no validation curve on this form
+    slot[].v_epochs = -1
     slot[].stamp += 1
     slot[].token = _TOKEN_BASE + slot[].stamp
     slot[].fitted = True
@@ -573,6 +596,10 @@ def _fit_options(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var classes = outputs if slot[].classifier else 0
     slot[].scalars = [Float64(t0 + run * per), Float64(steps_t), Float64(d), Float64(outputs), Float64(classes)]
     slot[].dirs = dirs
+    # the door's PACK spans (bindings/member_rnn_boundary_door.mojo:422-436): loss_curve_ is the run's
+    # n_iter - t0 = run * per losses, validation_loss_ the `run` epochs, best_epoch_ the word after them
+    slot[].curve_used = run * per
+    slot[].v_epochs = epochs if nv > 0 else -1
     slot[].stamp += 1
     slot[].token = _TOKEN_BASE + slot[].stamp
     slot[].fitted = True
@@ -810,6 +837,10 @@ def _fit_stream(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var classes = outputs if slot[].classifier else 0
     slot[].scalars = [Float64(t0 + ran), Float64(longest), Float64(d), Float64(outputs), Float64(classes)]
     slot[].dirs = dirs
+    # the door's PACK spans (bindings/member_rnn_boundary_door.mojo:705-728): loss_curve_ the `ran` steps,
+    # validation_loss_ the passes run, best_epoch_ the word after the v_epochs passes
+    slot[].curve_used = ran
+    slot[].v_epochs = v_epochs if nv > 0 else -1
     slot[].stamp += 1
     slot[].token = _TOKEN_BASE + slot[].stamp
     slot[].fitted = True
@@ -1048,6 +1079,24 @@ def _export(slot: _SlotP, call: _CallP) raises:
         call[].dst = MemberMatrix(Int(slot[].loop_ms.unsafe_ptr()), 1, len(slot[].loop_ms), MEMBER_F64)
     elif block == _BLOCK_STREAM:
         call[].dst = MemberMatrix(Int(slot[].stream.unsafe_ptr()), 1, len(slot[].stream), MEMBER_I64)
+    elif block == _BLOCK_CURVE_RUN:
+        # `loss_curve_` as the door publishes it: the losses the last fit ran (views, no copy)
+        var used = slot[].curve_used
+        if used < 0 or used > len(slot[].curve):
+            used = len(slot[].curve)
+        call[].dst = MemberMatrix(Int(slot[].curve.unsafe_ptr()), 1, used)
+    elif block == _BLOCK_VLOSS or block == _BLOCK_BEST:
+        # `validation_loss_` (the epochs run) and `best_epoch_`: set only by a fit with validation, as Python sets them
+        var at = slot[].v_epochs
+        if at < 0 or at + 2 > len(slot[].vcurve):
+            raise Error("AttributeError: '" + _name(slot) + "' object has no attribute '"
+                + ("validation_loss_" if block == _BLOCK_VLOSS else "best_epoch_") + "'")
+        if block == _BLOCK_VLOSS:
+            var run = Int(slot[].vcurve[at])
+            call[].dst = MemberMatrix(Int(slot[].vcurve.unsafe_ptr()), 1, max(0, min(run, at)))
+        else:
+            slot[].best = [Float64(Int(slot[].vcurve[at + 1]))]
+            call[].dst = MemberMatrix(Int(slot[].best.unsafe_ptr()), 1, 1, MEMBER_F64)
     else:
         raise Error("member ABI: a recurrent member has no fitted block " + String(block))
     call[].block = block
@@ -1067,6 +1116,8 @@ def _import(slot: _SlotP, call: _CallP) raises:
         if block == _BLOCK_PARAMS:
             slot[].token = 0
             slot[].params = words^
+            slot[].curve_used = -1  # an imported state: its curve block whole, no validation curve
+            slot[].v_epochs = -1
         elif block == _BLOCK_OPT:
             slot[].opt = words^
         else:
