@@ -26,7 +26,7 @@ from core.result_store import result_notice_at
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 # THE ONE dtype table's complex codes (lane W2-CORE's core/member_abi.mojo; capi/mojolearn_core.h MOJOLEARN_DTYPE_C64 /
 # _C128)
-from core.member_abi import MEMBER_C64 as _DTYPE_C64, MEMBER_C128 as _DTYPE_C128
+from core.member_abi import MEMBER_C64, MEMBER_C128
 from core.member_schema_types import SchemaValue
 from mojo_api.member import mojo_api_error, text_labels, text_values
 
@@ -223,7 +223,7 @@ def function_call(id: Int, keys: List[String], values: List[SchemaValue], array_
                 out.cols.append(0)
                 continue
             var count = field.rows * (field.cols if field.cols > 0 else 1)
-            if field.dtype == _DTYPE_C64 or field.dtype == _DTYPE_C128:
+            if field.dtype == MEMBER_C64 or field.dtype == MEMBER_C128:
                 count *= 2  # ABI 11: a complex field read as its (re, im) parts (the header's DTYPES)
             var elements = List[Float64](length=count, fill=0.0)
             if count > 0:
