@@ -1586,13 +1586,21 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     # `member_host_outputs_sized` does (SIZE_BASE: the method its "size_as" names, asked as a plain call; SIZE_SQUARE:
     # d x d); any other query is refused in words (its dsts are passed). An X-less method's SIZE_SQUARE likewise
     var sized_as = operation
-    if query >= 0 and method.size_rule != SCHEMA_SIZE_BASE and method.size_rule != SCHEMA_SIZE_SQUARE:
-        raise Error("NotImplementedError: mojolearn core C API: " + e.name + "." + method.name + "'s output is not "
-            + "sized by the core (its shape names a size the inputs do not give): pass its dsts")
+    # lane GENFIX3 (AUDIT-W2-CORE "MEMBERS"): a query with no schema size rule (a forecaster's forecast(steps), a
+    # mixture's sample(n_samples), a stream's draws) is asked AS ITSELF (the operation | MEMBER_FAMILY_QUERY, block the
+    # query, the call's option words): it is sized only when the member answers its rows (`dst.rows` > 0, the
+    # keyword-sized members' answer); a member that refuses the query or answers no rows (one sizing only its plain
+    # operation's width) leaves it refused in the words below, never mis-sized
+    var asks_query = query >= 0 and method.size_rule != SCHEMA_SIZE_BASE and method.size_rule != SCHEMA_SIZE_SQUARE
+    var refused = String("NotImplementedError: mojolearn core C API: " + e.name + "." + method.name + "'s output is "
+        + "not sized by the core (its shape names a size the inputs do not give): pass its dsts")
     if query >= 0 and method.size_op >= 0:
         sized_as = method.size_op
     var ask = MemberCall(plan.route, call.state)
     ask.flags = sized_as
+    if asks_query:
+        ask.flags |= MEMBER_FAMILY_QUERY
+        ask.block = query
     if len(options) > 0:
         ask.flags |= MEMBER_FIT_OPTIONS
         ask.params = Int(options.unsafe_ptr())
@@ -1600,7 +1608,15 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     ask.x.rows = call.x.rows if call.x.given() else 0
     ask.x.cols = call.x.cols if call.x.given() else 0
     ask.y.cols = call.y.cols if call.y.given() else 0
-    _ = member_call(plan.member, MEMBER_OP_OUTPUTS, ask)
+    if asks_query:
+        try:
+            _ = member_call(plan.member, MEMBER_OP_OUTPUTS, ask)
+        except:
+            raise Error(refused)
+        if ask.dst.rows <= 0 or ask.out_cols <= 0:
+            raise Error(refused)
+    else:
+        _ = member_call(plan.member, MEMBER_OP_OUTPUTS, ask)
     _ = len(options)  # read by the member through ask.params
     # rows: the member's own (prophet's series x times), else X's, else y's (an X-less method of y: a label
     # transformer's transform(y); lane AUDIT-W2-CORE), d for a SIZE_SQUARE output

@@ -657,6 +657,46 @@ def _option_count(call: _CallP) -> Int:
     return call[].param_count
 
 
+def _named_start(slot: _SlotP, call: _CallP, forecast: Bool, count: Int) -> Int:
+    """THE C FORM's first time (`_predict_named`): forecast(steps) is predict(n_obs, n_obs + steps), as in the door;
+    predict(start=0, end=None) reads word 0 start. Read by the call and by its sizing (`_outputs_named`)."""
+    if forecast:
+        return Int(slot[].scalars[2])
+    return Int(_F64P(unsafe_from_address=call[].params)[0]) if count >= 1 else 0
+
+
+def _named_end(slot: _SlotP, call: _CallP, forecast: Bool, count: Int) -> Int:
+    """THE C FORM's end, excluded: forecast n_obs + steps (word 0); predict word 1 when word 2 is 1 (end given),
+    else n_obs (None)."""
+    var n_obs = Int(slot[].scalars[2])
+    if forecast:
+        return n_obs + Int(_F64P(unsafe_from_address=call[].params)[0])
+    if count >= 3:
+        var w = _F64P(unsafe_from_address=call[].params)
+        if w[2] != 0.0:
+            return Int(w[1])
+    return n_obs
+
+
+def _outputs_named(slot: _SlotP, call: _CallP):
+    """OUTPUTS of THE C FORM (lane GENFIX3, AUDIT-W2-CORE "MEMBERS": core/member_host_door.mojo
+    `member_host_call_result` asks it with the call's option words, and the forecast query, to size an X-less output
+    the keywords decide): `call.dst.rows` the fitted series and out_cols the width end - start, read as
+    `_predict_named` reads them. A call `_predict_named` refuses (unfitted, steps missing, an empty span, another
+    query, a state fitted observations x series) is answered 1 x 1: the call then refuses in its own words before it
+    writes. A handful of word reads, once per sizing call."""
+    var forecast = (call[].flags & MEMBER_FAMILY_QUERY) != 0
+    var count = _option_count(call)
+    call[].dst.rows = 1
+    call[].out_cols = 1
+    if (forecast and (call[].block != ARIMA_QUERY_FORECAST or count < 1)) or not slot[].fitted or not slot[].major:
+        return
+    var width = _named_end(slot, call, forecast, count) - _named_start(slot, call, forecast, count)
+    if width > 0:
+        call[].dst.rows = Int(slot[].scalars[1])
+        call[].out_cols = width
+
+
 def _predict_named(slot: _SlotP, call: _CallP) raises:
     """THE C FORM of ARIMA.predict(start, end) and ARIMA.forecast(steps) (module note; lane P3-M-FCST): the
     keywords read from the call's option words, refused in the Python door's words and order
@@ -685,19 +725,11 @@ def _predict_named(slot: _SlotP, call: _CallP) raises:
     if not slot[].major:
         raise Error("member ABI: an ARIMA state fitted observations x series (the meta form) takes no predict "
             + "keywords; fit it series-major (MEMBER_SERIES_MAJOR)")
-    var w = _F64P(unsafe_from_address=call[].params)
     var batch = Int(slot[].scalars[1])
     var n_obs = Int(slot[].scalars[2])
     var n_exog = Int(slot[].scalars[3])
-    var start = n_obs
-    var end = n_obs
-    if forecast:
-        end = n_obs + Int(w[0])  # forecast(steps) is predict(n_obs, n_obs + steps), as in the door
-    else:
-        # predict(start=0, end=None): word 0 start, word 1 end, word 2 1 when end was given (None: n_obs)
-        start = Int(w[0]) if count >= 1 else 0
-        if count >= 3 and w[2] != 0.0:
-            end = Int(w[1])
+    var start = _named_start(slot, call, forecast, count)
+    var end = _named_end(slot, call, forecast, count)
     var width = end - start
     if width <= 0:
         if forecast:
@@ -1034,11 +1066,16 @@ def _forecast_member(operation: Int, address: Int) raises -> Int:
         else:
             _predict(slot, call)
     elif operation == MEMBER_OP_OUTPUTS:
-        if call[].flags != MEMBER_OP_PREDICT:
+        # (lane GENFIX3: the C form's sizing carries its option words and the forecast query: `_outputs_named`;
+        # every other sizing caller asks the plain PREDICT as before)
+        if (call[].flags & ~(MEMBER_FIT_OPTIONS | MEMBER_FAMILY_QUERY)) != MEMBER_OP_PREDICT:
             member_unsupported("ARIMA", call[].flags)
         call[].classes = 0
-        call[].out_cols = Int(slot[].scalars[1]) if slot[].fitted else max(1, call[].y.cols)
         call[].out_dtype = MEMBER_F32
+        if (call[].flags & (MEMBER_FIT_OPTIONS | MEMBER_FAMILY_QUERY)) != 0:
+            _outputs_named(slot, call)
+        else:
+            call[].out_cols = Int(slot[].scalars[1]) if slot[].fitted else max(1, call[].y.cols)
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
     elif operation == MEMBER_OP_IMPORT:

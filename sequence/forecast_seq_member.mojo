@@ -818,6 +818,25 @@ def _import(slot: _SlotP, call: _CallP) raises:
     slot[].fitted = True
 
 
+def _outputs_named(slot: _SlotP, call: _CallP):
+    """OUTPUTS of THE C FORM of predict(h) (lane GENFIX3, AUDIT-W2-CORE "MEMBERS": core/member_host_door.mojo
+    `member_host_call_result` asks it with the call's option words to size the X-less output h decides): float32
+    `call.dst.rows` the fitted series x out_cols h (option word 0), as `_predict_named` reads it. A call
+    `_predict_named` refuses (h missing or negative, unfitted, a state fitted observations x series) is answered
+    1 x 1: the call then refuses in its own words before it writes. One word read, once per sizing call."""
+    call[].classes = 0
+    call[].out_dtype = MEMBER_F32
+    call[].dst.rows = 1
+    call[].out_cols = 1
+    if _option_count(call) < 1 or not slot[].fitted or not slot[].major:
+        return
+    var h = Int(_F64P(unsafe_from_address=call[].params)[0])
+    if h >= 0:
+        # (h 0: Python's empty series x 0 forecast; out_cols 0 is refused by the core's sizing in its words)
+        call[].dst.rows = slot[].batch
+        call[].out_cols = h
+
+
 def _outputs(call: _CallP, fitted_batch: Int) raises:
     """OUTPUTS with or without a state: PREDICT writes float32, one column
     per series (the fitted state's, else the caller's `y.cols`); another
@@ -906,7 +925,12 @@ def _forecast_seq_member(operation: Int, address: Int) raises -> Int:
         else:
             _predict(slot, call)
     elif operation == MEMBER_OP_OUTPUTS:
-        _outputs(call, slot[].batch if slot[].fitted else 0)
+        # (lane GENFIX3: the C form's sizing carries its option word h: `_outputs_named`; every other sizing caller
+        # asks the plain PREDICT as before)
+        if call[].flags == (MEMBER_OP_PREDICT | MEMBER_FIT_OPTIONS):
+            _outputs_named(slot, call)
+        else:
+            _outputs(call, slot[].batch if slot[].fitted else 0)
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
     elif operation == MEMBER_OP_IMPORT:
