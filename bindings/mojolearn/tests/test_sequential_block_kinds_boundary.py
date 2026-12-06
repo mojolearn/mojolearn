@@ -97,13 +97,16 @@ def test_block_parameters_carry_the_block_class_names():
     assert sd["0.conv1d.weight"].shape == (32, 1, 4)
 
 
-def test_transformer_block_optional_pieces_follow_the_options():
+def test_transformer_block_with_options_refuses_fit_before_any_work():
+    # The decoder layer's backward exists for the default block only (autograd/rules_transformer.mojo, refused since
+    # 2026-10-19); the fit refuses such a model in its own words before its first forward, naming what trains
+    # (lane audit-t2misc). OWED, not here: the backward of the optional pieces; then this test goes back to
+    # fitting and reading `state_dict` names ("0.q_proj.bias", "0.up_proj.weight", no "0.gate_proj.weight").
     x, y = _rows(4, (8, 32))
     m = (mojolearn.Sequential(input_shape=(8, 32)).transformer_block(2, 64, qkv_bias=True, mlp="gelu")
-         .flatten().linear(1).compile(loss="mse").fit(x, y, epochs=1, batch_size=4))
-    names = list(m.state_dict().keys())
-    assert "0.q_proj.bias" in names and "0.v_proj.bias" in names
-    assert "0.gate_proj.weight" not in names and "0.up_proj.weight" in names
+         .flatten().linear(1).compile(loss="mse"))
+    with pytest.raises(Exception, match="has no backward for its options: fit trains the default decoder block"):
+        m.fit(x, y, epochs=1, batch_size=4)
 
 
 def test_tied_head_owns_no_tensor_and_trains():
