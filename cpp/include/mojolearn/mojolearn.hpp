@@ -181,6 +181,11 @@ inline constexpr bool is_element_v = dtype_word<T>() >= 0;
 template <class T>
 using if_element = std::enable_if_t<is_element_v<T>, int>;
 
+/// What a Matrix may hold: an array element, or a byte (std::uint8_t: a bool attribute as the core stores it,
+/// MOJOLEARN_DTYPE_U8, one byte 0 / 1 per value; read as stored, never passed back to the core as an array).
+template <class T>
+inline constexpr bool is_matrix_element_v = is_element_v<T> || std::is_same_v<T, std::uint8_t>;
+
 /// Bytes per element of a MOJOLEARN_DTYPE_* word (its layout bit ignored); 0 for an unknown word.
 inline std::int64_t element_size(std::int64_t dtype) noexcept {
     switch (dtype & (MOJOLEARN_LAYOUT_COLUMN_MAJOR - 1)) {
@@ -395,8 +400,8 @@ private:
 /// method returns; copying it copies the elements, moving it moves the allocation.
 template <class T>
 class Matrix {
-    static_assert(detail::is_element_v<T> && !std::is_const_v<T>,
-                  "a Matrix holds float, double, int32 or int64 elements");
+    static_assert(detail::is_matrix_element_v<T> && !std::is_const_v<T>,
+                  "a Matrix holds float, double, int32 or int64 elements (or uint8: a bool attribute's bytes)");
 
 public:
     using value_type = T;
@@ -508,7 +513,7 @@ public:
         shape_[1] = v.cols();
     }
 
-    template <class T>
+    template <class T, detail::if_element<T> = 0>
     Input(const Matrix<T> &m) noexcept : data_(m.data()), dtype_(detail::dtype_word<T>()), rank_(2) {
         shape_[0] = m.rows();
         shape_[1] = m.cols();
@@ -576,7 +581,7 @@ public:
         : data_(v.data()), rows_(v.rows()), cols_(v.cols()),
           dtype_(detail::dtype_word<T>() | (v.layout() == Layout::column_major ? MOJOLEARN_LAYOUT_COLUMN_MAJOR : 0)) {}
 
-    template <class T>
+    template <class T, detail::if_element<T> = 0>
     Output(Matrix<T> &m) noexcept : Output(MatrixView<T>(m)) {}
 
     template <class T, class A, detail::if_element<T> = 0>
@@ -984,6 +989,26 @@ public:
 
     /// A one-number integer attribute (n_features_in_) as an int64.
     std::int64_t integer_attribute(const char *name) { return one(attribute<std::int64_t>(name), name); }
+
+    /// A bool attribute (a feature selector's support_) as the core stores it: one byte 0 / 1 per value, read as
+    /// stored (the core converts no byte attribute to another dtype: core/member_convert.mojo `member_convert`).
+    Matrix<std::uint8_t> bytes_attribute(const char *name) {
+        require();
+        std::int64_t rows = 0, cols = 0, dtype = 0;
+        detail::check(mojolearn_estimator_attribute(estimator_, state_, name, nullptr, 0, -1, &rows, &cols, &dtype),
+                      "attribute");
+        Matrix<std::uint8_t> result(rows, cols);
+        if (result.size() > 0) {
+            // dst_bytes is one byte per value: an attribute not stored as bytes is refused by the core in its words
+            detail::check(mojolearn_estimator_attribute(estimator_, state_, name, result.data(), result.size(), -1,
+                                                        &rows, &cols, &dtype),
+                          "attribute");
+        }
+        return result;
+    }
+
+    /// A one-value bool attribute (converged_).
+    bool flag_attribute(const char *name) { return one(bytes_attribute(name), name) != 0; }
 
     /// A text attribute: its UTF-8 values (each NUL-ended in the core's answer).
     std::vector<std::string> texts_attribute(const char *name) {

@@ -262,8 +262,11 @@ def params_struct(owner, params, struct, indent, scope):
 
 # ---- estimators: methods ------------------------------------------------------------------------------------------
 
-ELEMENT = {"F32": "float", "F64": "double", "I32": "std::int32_t", "I64": "std::int64_t", "labels": "double",
-           "U8": "std::int32_t"}
+ELEMENT = {"F32": "float", "F64": "double", "I32": "std::int32_t", "I64": "std::int64_t", "labels": "double"}
+# A bool attribute (dtype U8, or "as": "BOOL" over float words) is stored by the core as one byte 0 / 1 per value, which
+# the core converts to no other dtype (core/member_convert.mojo `member_convert` takes F32 / F64 / I32 / I64 words): it
+# is read as stored, a bool (rank 0) or a Matrix<std::uint8_t> (rank 1 or 2)
+BYTES = ("U8", "BOOL")
 OPS = {"FIT", "PARTIAL_FIT", "PREDICT", "PREDICT_PROBA", "DECISION", "SCORE", "TRANSFORM", "INVERSE_TRANSFORM",
        "PREDICT_STD", "SCORE_SAMPLES"}
 FORMS = {"self": "MOJOLEARN_OUTPUT_SELF", "rows": "MOJOLEARN_OUTPUT_ROWS", "scalar": "MOJOLEARN_OUTPUT_SCALAR"}
@@ -491,7 +494,7 @@ def method_lines(e, cls, m, form, names):
 # ---- estimators: attributes ------------------------------------------------------------------------------------------
 
 def attribute_form(a):
-    """(form, element) with form list | text | texts | integer | number | matrix, or (None, reason)."""
+    """(form, element) with form list | text | texts | flag | bytes | integer | number | matrix, or (None, reason)."""
     if a.get("c_pending"):
         return None, "C path: %s" % a["c_pending"]
     if a.get("list"):
@@ -504,10 +507,16 @@ def attribute_form(a):
         if rank == 1:
             return "texts", None
         return None, "C++ runtime: a text attribute of rank %s has no C++ form" % rank
+    if dtype in BYTES:
+        if rank == 0:
+            return "flag", None
+        if rank in (1, 2):
+            return "bytes", None
+        return None, "C++ runtime: a bool attribute of rank %s has no C++ form in this pass" % rank
     if dtype not in ELEMENT:
         return None, "C++ runtime: dtype %s has no C++ element type" % dtype
     if rank == 0:
-        return ("integer" if dtype in ("I32", "I64", "U8") else "number"), None
+        return ("integer" if dtype in ("I32", "I64") else "number"), None
     if rank in (1, 2):
         return "matrix", ELEMENT[dtype]
     return None, "C++ runtime: an attribute of rank %s has no C++ form in this pass" % rank
@@ -524,6 +533,10 @@ def attribute_lines(cls, a, form, element, names):
         out.append("    std::string %s() { return text_attribute(%s); }" % (name, key))
     elif form == "texts":
         out.append("    std::vector<std::string> %s() { return texts_attribute(%s); }" % (name, key))
+    elif form == "flag":
+        out.append("    bool %s() { return flag_attribute(%s); }" % (name, key))
+    elif form == "bytes":
+        out.append("    Matrix<std::uint8_t> %s() { return bytes_attribute(%s); }" % (name, key))
     elif form == "integer":
         out.append("    std::int64_t %s() { return integer_attribute(%s); }" % (name, key))
     elif form == "number":
