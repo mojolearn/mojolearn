@@ -19,6 +19,7 @@
 #     CGO_ENABLED=1
 #     CGO_CFLAGS="-I$MOJOLEARN_CAPI_DIR"
 #     CGO_LDFLAGS="-L$MOJOLEARN_LIB_DIR -l$MOJOLEARN_LIB_NAME -Wl,-rpath,$MOJOLEARN_LIB_DIR -Wl,-rpath,$MOJOLEARN_RUNTIME_LIB_DIR"
+#     (on Linux with -Wl,--disable-new-dtags before the rpaths)
 # (directories without spaces: the go tool splits these variables at spaces).
 
 mojolearn_go_env() {
@@ -40,10 +41,18 @@ mojolearn_go_env() {
             "libAsyncRTMojoBindings (the pixi environment's lib/)" >&2
         return 1
     fi
+    # Linux: the core library's own dependencies (libKGENCompilerRTShared, libAsyncRTMojoBindings) are found through
+    # the program's search path only when it is an old-style DT_RPATH; a DT_RUNPATH (what most linkers write by
+    # default, --enable-new-dtags) serves the program's direct dependencies only. macOS resolves @rpath against the
+    # whole load chain and its linker has no such flag.
+    _ml_dtags=""
+    if [ "$(uname -s)" = "Linux" ]; then
+        _ml_dtags="-Wl,--disable-new-dtags "
+    fi
     export CGO_ENABLED=1
     export CGO_CFLAGS="-I$MOJOLEARN_CAPI_DIR"
-    export CGO_LDFLAGS="-L$MOJOLEARN_LIB_DIR -l$_ml_name -Wl,-rpath,$MOJOLEARN_LIB_DIR -Wl,-rpath,$MOJOLEARN_RUNTIME_LIB_DIR"
-    unset _ml_name
+    export CGO_LDFLAGS="-L$MOJOLEARN_LIB_DIR -l$_ml_name ${_ml_dtags}-Wl,-rpath,$MOJOLEARN_LIB_DIR -Wl,-rpath,$MOJOLEARN_RUNTIME_LIB_DIR"
+    unset _ml_name _ml_dtags
 }
 
 mojolearn_go_env
