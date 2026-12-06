@@ -1502,8 +1502,8 @@ def _import(slot: _Slot, call: _Call) raises:
     var keep = slot[].keep_state
     if keep and slot[].affinity == _AFF_NN:
         rows_ok = rows_ok and has_rows  # the Nystrom extension's k-NN search reads them
-    var keep_ok = not keep or (
-        len(slot[].eigenvalues) == k and len(slot[].eigenvectors) == n * k and len(slot[].eigenvectors) // n == k
+    var keep_ok = not keep or (n > 0
+        and len(slot[].eigenvalues) == k and len(slot[].eigenvectors) == n * k and len(slot[].eigenvectors) // n == k
         and len(slot[].diagonal) == n and len(slot[].centroids) == slot[].clusters * k
         and (k == 0 or len(slot[].centroids) // k == slot[].clusters))
     var sized = ((len(slot[].labels) == 0 or len(slot[].labels) == n)
