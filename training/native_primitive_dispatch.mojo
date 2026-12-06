@@ -93,7 +93,20 @@ def _prim_name(op: Int) -> String:
     return names[op]
 
 
+from core.device_work_lock import DeviceWorkHold, device_work_entry
+
+
 def native_primitive_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+    result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): held around the body in a GPU binary (0,
+    nothing, in a host one), for every adapter."""
+    var hold = DeviceWorkHold(device_work_entry())
+    var status = _native_primitive_v1_body(op, aa, na, pp, np, ff, nf, result, context, sink)
+    hold.give()
+    return status
+
+
+def _native_primitive_v1_body(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                        result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
         # lane typed-core-L8 wave 4e: the arity words are read from fixed tables and the operation's name is built

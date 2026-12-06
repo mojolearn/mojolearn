@@ -41,7 +41,20 @@ def metrics_store_buffer(slot: Int, words: Int) raises -> DeviceBuffer[DType.flo
     return METRICS_STORE.get_or_create_ptr()[]._held(slot, words)
 
 
-def metrics_store_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
+from core.device_work_lock import DeviceWorkHold, device_work_entry
+
+
+def metrics_store_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): held around the body in a GPU binary (0,
+    nothing, in a host one), for every adapter."""
+    var hold = DeviceWorkHold(device_work_entry())
+    var status = _metrics_store_v1_body(operation, aa, na, pp, np, ff, nf, result, context, sink)
+    hold.give()
+    return status
+
+
+def _metrics_store_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
                      context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The store's transport entry (ARENA_STORE_PUT / FREE / TAKE_ROWS / LIVE)."""
     try:
