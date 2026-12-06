@@ -16,6 +16,8 @@
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.device_work_released import DeviceWorkReleased
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.host_inference_scalars_door import host_inference_scalar
@@ -114,7 +116,7 @@ def _lin_copy_out(mut kit: LinKit, a: Int, result: PythonObject, count: Int) rai
     if count:
         var src = 0
         var py = Python()
-        with GILReleased(py):
+        with DeviceWorkReleased():
             src = kit.addr(a)
         unsafe_memcpy(dest=KIT_F32P(unsafe_from_address=Int(py=classical_address(result))),
                       src=KIT_F32P(unsafe_from_address=src), count=count)
@@ -158,7 +160,7 @@ def _lin_tsqr_call(entry: EntryRef, op: Int, addresses: List[Int], ints: List[In
     released as the doors released it. The caller keeps every address alive."""
     var result = 0
     var py = Python()
-    with GILReleased(py):
+    with DeviceWorkReleased():
         result = entry_ref_call(entry, op, addresses, ints, List[Float64]())
     return result
 
@@ -310,7 +312,7 @@ def _lin_dev_out(mut kit: LinKit, m: Int, dims: List[Int], entries: PythonObject
     var handle = -1
     var py = Python()
     try:
-        with GILReleased(py):
+        with DeviceWorkReleased():
             handle = lin_kit_train_output_run(kit, m, driver, count)
     except released_error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -331,7 +333,7 @@ def _lin_eigh_of(src: LinSource, lower: Bool, device: FunctionDevice, entries: P
         var v = 0
         var w = 0
         var py = Python()
-        with GILReleased(py):
+        with DeviceWorkReleased():
             var x = _lin_take(kit, src)
             w = kit.eigh(x, 1 if lower else 2, v)
         return Python.tuple(_lin_pack_vector(kit, w, rows, src, entries, held, context),
@@ -374,7 +376,7 @@ def _lin_qr_tsqr_dev(src: LinSource, device: FunctionDevice, entries: PythonObje
         var r = 0
         var q = 0
         var py = Python()
-        with GILReleased(py):
+        with DeviceWorkReleased():
             var x = _lin_take(kit, src)
             r = kit.device_output(cols, cols)
             var signs = kit.device_output(cols, cols)
@@ -412,7 +414,7 @@ def _lin_qr_kit(src: LinSource, mode: String, device: FunctionDevice, entries: P
         var factor = 0
         var kk = min(rows, cols)
         var py = Python()
-        with GILReleased(py):
+        with DeviceWorkReleased():
             var x = _lin_take(kit, src)
             h = kit.geqrf(x, tau)
             if mode == "raw":
@@ -429,7 +431,7 @@ def _lin_qr_kit(src: LinSource, mode: String, device: FunctionDevice, entries: P
         # a wide R (M x N, upper trapezoidal) for 'r'; R of 'complete' has M rows, of 'reduced' K
         var r_rows = rows if (mode == "complete" or mode == "r") else kk
         var r_cut = 0
-        with GILReleased(py):
+        with DeviceWorkReleased():
             r_cut = kit.triu(h, r_rows)
         if mode == "r":
             return _lin_pack(kit, r_cut, src, entries, held, context)
@@ -553,7 +555,7 @@ def _lin_svd_tsqr_dev(src: LinSource, device: FunctionDevice, entries: PythonObj
         var vt = 0
         var u = 0
         var py = Python()
-        with GILReleased(py):
+        with DeviceWorkReleased():
             var x = _lin_take(kit, src)
             var r = kit.device_output(cols, cols)
             var dx = kit.device(x)
@@ -594,7 +596,7 @@ def _lin_svd_kit(src: LinSource, full: Bool, hermitian: Bool, device: FunctionDe
         var first = 0
         var last = 0
         var n_values = cols
-        with GILReleased(py):
+        with DeviceWorkReleased():
             var m = _lin_take(kit, src)
             if hermitian:
                 first = lin_svd_hermitian_run(kit, m, rows, s, last)
@@ -649,7 +651,7 @@ def _lin_svd(args: PythonObject, device: FunctionDevice, context: PythonObject) 
                 # Restore: git apply experiments/removed/MOJOLEARN_SVD_QFIX.patch; record in docs/TOMBSTONES.md.
                 var ur = 0
                 try:
-                    with GILReleased(py):
+                    with DeviceWorkReleased():
                         var r_held = kit.borrow(r.addr, cols, cols)
                         ur = lin_svd_tall_run(kit, r_held, False, rtol, s, vt)
                 except released_error:

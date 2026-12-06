@@ -29,6 +29,9 @@ from core.native_array_layout import NativeArrayLayout
 from bindings.array_layout_boundary_unpack import native_shape_unpack
 from bindings.admitted_input_unpack import admit_x
 from std.python._cpython import GILReleased
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+# (the decomposition kit's device buffers and copies)
+from bindings.device_work_released import DeviceWorkReleased
 from core.linear_entry_table import LinearEntryKey
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.decomp_entry_table import decomp_ref
@@ -473,7 +476,7 @@ def decomp_door_tested(mut door: DecompDoor, mut kit: DKit, snapshot: ArrayMetad
     door.keep(pin.keep)
     var index = -1
     var py = Python()
-    with GILReleased(py):
+    with DeviceWorkReleased():
         index = kit.borrow_tested(snapshot.source.addr, rows, cols, est)
     return index
 
@@ -498,7 +501,7 @@ def decomp_kit_out_shape(mut door: DecompDoor, mut kit: DKit, a: Int, shape: Pyt
         # for the host memcpy; nothing there touches Python).
         var py = Python()
         try:
-            with GILReleased(py):
+            with DeviceWorkReleased():
                 kit.copy_out(a, dst)
         except released_error:
             # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too

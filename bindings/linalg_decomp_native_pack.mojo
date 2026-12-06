@@ -37,6 +37,8 @@ from core.linalg_decomp_run import (
     ld_lu_solve_run, ld_lstsq_run,
 )
 from std.python._cpython import GILReleased
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.device_work_released import DeviceWorkReleased
 
 
 # TOMBSTONE: randomized_svd's per-step DecompKit sequence (`_rsvd_direct_input`, `_rsvd_core`, `_flip_u` in the process-default kit; about 40 py_calls into x_decomp per call) and `_same_mode` deleted 2026-11-08 by lane a3-admit-decomp-prep-metrics; code recoverable at f7d10d2b09.
@@ -105,7 +107,7 @@ def randomized_svd_call(args: PythonObject, device: FunctionDevice, context: Pyt
                                 Int(py=classical_address(s)), Int(py=classical_address(vt))]
     var py = Python()
     try:
-        with GILReleased(py):
+        with DeviceWorkReleased():
             ld_rsvd_run(kit, addresses, params)
     except released_error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -180,7 +182,7 @@ def _resident_solve(mut kit: DKit, da: Int, dlu: Int, dp: Int, n: Int, b: Python
     var out_address = Int(py=out._addr)
     var py = Python()
     try:
-        with GILReleased(py):
+        with DeviceWorkReleased():
             ld_resident_solve_run(kit, b_address, out_address, da, dlu, dp, n, nrhs, refine)
     except released_error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -215,7 +217,7 @@ def solve_call(args: PythonObject, device: FunctionDevice, context: PythonObject
             var x = -1
             var singular = 0
             try:
-                with GILReleased(py):
+                with DeviceWorkReleased():
                     var solved = ld_gesv_run(kit, a, bm)
                     x = solved[0]
                     singular = solved[1]
@@ -253,7 +255,7 @@ def solve_call(args: PythonObject, device: FunctionDevice, context: PythonObject
             var info_address = Int(py=info._addr)
             var rc = 0
             try:
-                with GILReleased(py):
+                with DeviceWorkReleased():
                     var buffers = ld_device_buffers(kit, n)
                     da = buffers[0]
                     dlu = buffers[1]
@@ -287,7 +289,7 @@ def solve_call(args: PythonObject, device: FunctionDevice, context: PythonObject
             var piv = -1
             var info = 0
             try:
-                with GILReleased(py):
+                with DeviceWorkReleased():
                     var factor = kit.lu(a)
                     lu = factor[0]
                     piv = factor[1]
@@ -326,7 +328,7 @@ def solve_call(args: PythonObject, device: FunctionDevice, context: PythonObject
         var refine = qfix_a >= 0 and kit.nrows(qfix_a) == n and kit.ncols(qfix_a) == n and (qf & 4) != 0
         var x = -1
         try:
-            with GILReleased(py):
+            with DeviceWorkReleased():
                 x = ld_lu_solve_run(kit, l, piv_address, bm, 0, qfix_a if refine else -1)
         except released_error:
             # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -363,7 +365,7 @@ def lstsq_call(args: PythonObject, device: FunctionDevice, context: PythonObject
         var out = LstsqOut(-1, -1, 0, -1)
         var py = Python()
         try:
-            with GILReleased(py):
+            with DeviceWorkReleased():
                 out = ld_lstsq_run(kit, a, bm, rcond)
         except released_error:
             # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -428,7 +430,7 @@ def lu_factor_call(args: PythonObject, device: FunctionDevice, context: PythonOb
             var ids: List[Int] = [Int(py=da.id), Int(py=dlu.id), Int(py=dp.id)]
             var rc = 0
             try:
-                with GILReleased(py):
+                with DeviceWorkReleased():
                     rc = ld_dev_lu_factor_run(kit, a_address, lu_address, piv_address, info_address, ids[0], ids[1],
                                               ids[2], n)
             except released_error:
@@ -468,7 +470,7 @@ def lu_factor_call(args: PythonObject, device: FunctionDevice, context: PythonOb
         var piv = -1
         var info = 0
         try:
-            with GILReleased(py):
+            with DeviceWorkReleased():
                 var factor = kit.lu(a)
                 lu = factor[0]
                 piv = factor[1]
@@ -547,7 +549,7 @@ def lu_solve_call(args: PythonObject, device: FunctionDevice, context: PythonObj
         var x = -1
         var py = Python()
         try:
-            with GILReleased(py):
+            with DeviceWorkReleased():
                 x = ld_lu_solve_run(kit, l, piv_address, bm, 1 if transposed else 0, am)
         except released_error:
             # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
