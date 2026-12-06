@@ -71,9 +71,12 @@ def build__mojolearn_mixture_infer_host() -> PythonObject:
         # the parent of the commit that removed it.
         module.def_function[mixture_native_api_v1_binding]("mixture_native_api_v1")
         var published_module = module.finalize()
-        # The GaussianMixture member entry (mixture/mixture_member.mojo) beside its scoring table (wave 4h).
-        mixture_member_publish(Int(GLOBAL_NUMERIC_MODE), 0,
-                               Int(GMM_NATIVE_INFER_HOST_API.get_or_create_ptr()[].entries.unsafe_ptr()))
+        # NO member publication here (first test run, 2026-12-05): the CPU member entry for (mode, vendor 0) is
+        # published by the fitting host image `_mojolearn_mixture_host`; a second publication from this
+        # inference-only image is a different publisher for the same table and ABORTED the process whenever both
+        # images loaded ("native entry table: conflicting publication: MojolearnMemberMixtureIdenticalCPUV2"). The
+        # other inference-only images (gp, hdbscan, embedding) publish nothing either; mixture/mixture_member.mojo's
+        # header says the same.
         return image_identity_register(published_module, image_identity_host("mixture"))
     except e:
         abort(String("failed to create _mojolearn_mixture_infer_host: ", e))
