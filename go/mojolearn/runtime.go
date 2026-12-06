@@ -12,14 +12,15 @@
 // THE CGO POINTER RULES decide the array design (https://pkg.go.dev/cmd/cgo "Passing pointers"):
 //   - an array's backing store ([]float32 / []float64 / []int32 / []int64 hold no Go pointers) is passed with
 //     unsafe.SliceData as a direct argument of ONE C call: cgo keeps it in place for that call. That is ZERO-COPY,
-//     and it is allowed because the C library keeps no pointer after the call returns: capi/mojolearn_core.h:28-32
-//     ("An input ... is BORROWED FOR THE CALL ONLY ... An output (dst) is written during the call only"), :368-369
-//     (an ARRAY or DICT value "borrowed for the call"), :378-380 (a nested estimator is CLONED when the
-//     meta-estimator is made: "the caller may free its nested handles at once"), :514 and :629 ("Every buffer /
-//     array is borrowed for the call only"), :556-557 and :566 (export and import COPY), :773 (a function's arrays
-//     "borrowed for the call", an in-place one written during the call). The two entries that keep data past a call
-//     keep the core's OWN copy: a fit of a kind that would keep its rows (MOJOLEARN_BORROWS_FIT) copies them before
-//     mojolearn_member_fit returns (:30-31), and an array parameter a member lends as an auxiliary buffer is copied
+//     and it is allowed because the C library keeps no pointer after the call returns: capi/mojolearn_core.h
+//     "OWNERSHIP AND LIFETIME" ("An input ... is BORROWED FOR THE CALL ONLY ... An output (dst) is written during the
+//     call only"), MOJOLEARN_VALUE_ARRAY / _DICT (values "borrowed for the call"), MOJOLEARN_VALUE_ESTIMATOR (a nested
+//     estimator is CLONED when the meta-estimator is made: "the caller may free its nested handles at once"),
+//     mojolearn_member_fit ("Every buffer is borrowed for the call only"), mojolearn_member_export / _import (they
+//     COPY), "THE FUNCTIONS" (a function's arrays "borrowed for the call", an in-place one written during the call).
+//     The two entries that keep data past a call keep the core's OWN copy: a fit of a kind that would keep its rows
+//     (MOJOLEARN_BORROWS_FIT) copies them before mojolearn_member_fit returns ("OWNERSHIP AND LIFETIME"), and an
+//     array parameter a member lends as an auxiliary buffer is copied
 //     by the core at construction (docs/plans/C_LIBRARY_PASS3_SPEC.md 9.1 D11, core/member_host_door.mojo
 //     `_aux_copy`). So no entry borrows a Go buffer beyond its call, and this runtime never copies into C memory to
 //     outlive one.
@@ -33,7 +34,7 @@
 //     a number array (no C copy beside it). The core encodes and sorts them; a fit on text keeps classes_ (read once
 //     after the fit) and predict answers class indices, mapped through it: the one per-row map of this package.
 //
-// THE REFUSAL TEXT is kept by the C library PER CALLING THREAD (capi/mojolearn_core.h:22-25). A goroutine may move
+// THE REFUSAL TEXT is kept by the C library PER CALLING THREAD (capi/mojolearn_core.h "RETURN AND ERRORS"). A goroutine may move
 // between OS threads between two cgo calls, so a call that may refuse and the read of its text run with the
 // goroutine locked to its thread (ccall).
 //
