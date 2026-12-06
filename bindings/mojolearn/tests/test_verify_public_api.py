@@ -526,7 +526,7 @@ def test_cpu_only_class_runs_only_in_cpu_capture(monkeypatch,side):
     report=api.capture(endpoints=[endpoint],artifacts=[],side=side)
     result=report['endpoints'][endpoint]
     if side=='cpu':
-        assert calls==['logits'] and result['status']=='captured'
+        assert calls==['fit'] and result['status']=='captured'  # the stand-in's method (Samba's 'logits' until bfa2349717 swapped the class and left the word; lane tfix2-misc)
     else:
         assert not calls and result['status']=='not applicable' and result['kind']=='cpu only'
 
