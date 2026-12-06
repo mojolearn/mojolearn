@@ -330,6 +330,9 @@
             "text": "max_features={str} is outside (0, 1]"
           },
           "count_text": "max_features={repr} is outside [1, {n_features}]",
+          "range_when": {"param": "splitter", "in": ["best"]},
+          "refuse_text": "max_features={repr} is not a recognised form; sklearn accepts 'sqrt', 'log2', None, a float fraction or an int count",
+          "note": "lane SFIX-TREES (audit-p3-m-trees SHARED NEED 4): the RF checks above (enum_text, max, count_text) are the best splitter's (`_rf_features` :741 at its fit). A random tree hands its max_features to the inner ExtraTrees estimator unchecked (bindings/trees_public_forest_door.mojo `forest_dt_random_inner` :1104, `_et_max_features` :981): only a str other than 'sqrt' / 'log2' is refused, in refuse_text (the ExtraTrees words :993); a count or fraction out of range is refused by the ExtraTrees image in its words; a bool is float() of it (True 1.0, False 0.0), packed with count word 1 so core/tree_schema.mojo keeps a regressor's True as the fraction 1.0 (`_et_derive` :505 keeps an int-typed 1.0). The reader's side (core/member_schema.mojo `_max_features` reading range_when and refuse_text) is SFIX-CORE's.",
           "stage": "fit_data",
           "value": "str|int|float|None",
           "doc": "Number of features considered per split: an int count, a fraction in (0, 1], 'sqrt', 'log2', or None for every feature."
@@ -812,6 +815,9 @@
             "text": "max_features={str} is outside (0, 1]"
           },
           "count_text": "max_features={repr} is outside [1, {n_features}]",
+          "range_when": {"param": "splitter", "in": ["best"]},
+          "refuse_text": "max_features={repr} is not a recognised form; sklearn accepts 'sqrt', 'log2', None, a float fraction or an int count",
+          "note": "lane SFIX-TREES (audit-p3-m-trees SHARED NEED 4): the RF checks above (enum_text, max, count_text) are the best splitter's (`_rf_features` :741 at its fit). A random tree hands its max_features to the inner ExtraTrees estimator unchecked (bindings/trees_public_forest_door.mojo `forest_dt_random_inner` :1104, `_et_max_features` :981): only a str other than 'sqrt' / 'log2' is refused, in refuse_text (the ExtraTrees words :993); a count or fraction out of range is refused by the ExtraTrees image in its words; a bool is float() of it (True 1.0, False 0.0), packed with count word 1 so core/tree_schema.mojo keeps a regressor's True as the fraction 1.0 (`_et_derive` :505 keeps an int-typed 1.0). The reader's side (core/member_schema.mojo `_max_features` reading range_when and refuse_text) is SFIX-CORE's.",
           "stage": "fit_data",
           "value": "str|int|float|None",
           "doc": "Number of features considered per split: an int count, a fraction in (0, 1], 'sqrt', 'log2', or None for every feature."
