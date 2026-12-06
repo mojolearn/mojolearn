@@ -4227,12 +4227,18 @@ def _fit_sc_pointwise(slot: _Slot, call: _Call) raises:
     # The door's fit: X's width (the parameter check and X's admission are the caller's UNPACK); no program.
     var estimator = _name(slot)
     _whole(call, estimator)
-    if call[].weights.rows > 0 or call[].fit_output != 0:
-        raise Error("member ABI: a " + estimator + " member's FIT takes X only (its transform follows)")
+    if call[].weights.rows > 0 or (call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM):
+        raise Error("member ABI: a " + estimator + " member's FIT takes X only (its transform follows, or "
+                    + "fit_output TRANSFORM)")
     slot[].clear()
     slot[].features = call[].x.cols
     slot[].scalars = [Float64(call[].x.cols)]
     slot[].fitted = True
+    if call[].fit_output == MEMBER_OP_TRANSFORM:
+        # fit_transform in one call (lane fam2-f): the C / Mojo adapters' FIT with fit_output TRANSFORM (the schema's
+        # fit_transform method) applies the transform body to the same X; the Python door's transform is a second
+        # call and never sets fit_output here.
+        _apply_sc_pointwise(slot, call, False)
 
 
 struct _ScX(Movable):
@@ -4759,9 +4765,9 @@ def _fit_sc_hvg(slot: _Slot, call: _Call) raises:
     fewer-than-two-rows refusal and the batches' encoding and row count are the caller's UNPACK."""
     var estimator = _name(slot)
     _whole(call, estimator)
-    if call[].weights.rows > 0 or call[].fit_output != 0:
+    if call[].weights.rows > 0 or (call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM):
         raise Error("member ABI: a HighlyVariableGenes member's FIT takes X and its batch codes only (its transform "
-                    + "is a second call)")
+                    + "is a second call, or fit_output TRANSFORM)")
     var d = call[].x.cols
     var sx = _ScX(call, d, estimator)
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
@@ -4841,6 +4847,11 @@ def _fit_sc_hvg(slot: _Slot, call: _Call) raises:
     slot[].features = d
     slot[].scalars = [Float64(d), Float64(k)]
     slot[].fitted = True
+    if call[].fit_output == MEMBER_OP_TRANSFORM:
+        # fit_transform in one call (lane fam2-f): the C / Mojo adapters' FIT with fit_output TRANSFORM (the schema's
+        # fit_transform method) runs the transform body over the same X after the fit, as the Python door's two
+        # calls do; the Python door never sets fit_output here.
+        _transform_sc_hvg(slot, call)
 
 
 @fieldwise_init
