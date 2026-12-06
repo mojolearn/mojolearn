@@ -72,11 +72,13 @@ def test_svr_bad_target_publishes_no_fit_fields():
     assert "n_support_" not in vars(model)
 
 
-@pytest.mark.parametrize("operation", ["fit", "predict"])
+@pytest.mark.parametrize("operation", ["fit", "predict-import"])
 def test_svr_rebound_native_factory_is_refused_without_python_call(monkeypatch, operation):
+    # The factory is read where the route is resolved: at fit, and at a query's hold import (an unpickled model
+    # holds no state yet). A held model's predict reads no module entry at all (the next test).
     model = _model()
-    if operation == "predict":
-        model.fit(_points(), [-1, 1])
+    if operation == "predict-import":
+        model = pickle.loads(pickle.dumps(_model().fit(_points(), [-1, 1])))
     calls = []
 
     def hook():
@@ -93,6 +95,26 @@ def test_svr_rebound_native_factory_is_refused_without_python_call(monkeypatch, 
         else:
             model.predict(_points())
     assert calls == []
+
+
+def test_svr_held_predict_reads_no_rebound_factory(monkeypatch):
+    # Resolve once (AGENTS.md "No refactor adds cost on a hot path"; TESTS_TO_UPDATE row 7, the decision for an entry
+    # nothing reads any more): the fitted model's held state carries the route resolved at fit, so predict reads
+    # no module entry, never calls the replacement and answers natively with the same words. (Before the KernelSvm
+    # member, f2ed0dbf1e bindings/svc_kernel_svr_unpack.mojo :253 connected the factory on every predict and so
+    # refused a replacement; lane audit-t2misc.)
+    model = _model().fit(_points(), [-1, 1])
+    before = np.asarray(model.predict(_points())).copy()
+    calls = []
+
+    def hook():
+        calls.append(True)
+        raise AssertionError("Python SVR factory invoked")
+
+    monkeypatch.setattr(_backend.exact_host_module(model._bind()), "svr_native_api_v1", hook)
+    after = np.asarray(model.predict(_points()))
+    assert calls == []
+    np.testing.assert_array_equal(after, before)
 
 
 @pytest.mark.parametrize("name", ["_base", "_readonly", "__setattr__"])
