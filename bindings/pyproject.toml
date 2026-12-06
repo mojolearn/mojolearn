@@ -92,7 +92,7 @@ keywords = [
 # rather than softened. A floor is a promise and it is only as good as the run.
 
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Science/Research",
     "Intended Audience :: Developers",
     # Two platforms have a wheel as of 0.3.0: macOS on Apple silicon, and

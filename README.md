@@ -124,7 +124,7 @@ GPUs for every family whose wheel carries fast kernels; the
 | `fast` | Opt-in mode for throughput. Results can vary across runs and devices. |
 
 The `identical` contract is across hardware within one release. Mojolearn is
-alpha: a release may change `identical` output bits (a faster or more accurate
+beta: a release may change `identical` output bits (a faster or more accurate
 route), provided the new bits agree on every supported vendor and the CPU.
 Compare runs made with the same release.
 
