@@ -7100,6 +7100,40 @@ def meta_state_plans(state: Int) raises -> List[MemberPlan]:
     return slot[].plans.copy()
 
 
+def meta_state_folds(state: Int, var fold_train: List[List[Int32]], var fold_test: List[List[Int32]]) raises:
+    """THE FIT-TIME ADMISSION (lane p3-e0b; core/meta_admit_named.mojo `meta_admit_renew`): a Stacking's or a
+    CalibratedClassifierCV's cv given as explicit folds AFTER construction (mojolearn_estimator_folds), the typed
+    int32 rows the Python UNPACK reads from a user's index list (`_user_folds`), written into the STATE before its
+    FIT reads them (`_user_folds` checks them against the fit's rows in the door's words; the int cv and a splitter
+    are then not read: the splitter spec is cleared). Once per fit of such a state; Python callers never call it."""
+    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    if len(fold_train) != len(fold_test):
+        raise Error("member ABI: a meta member's user folds need a train and a test side each")
+    slot[].fold_train = fold_train^
+    slot[].fold_test = fold_test^
+    slot[].split = MselSplitSpec()
+
+
+def meta_state_split(state: Int, spec: MselSplitSpec) raises:
+    """THE FIT-TIME ADMISSION (lane p3-e0b): a Stacking's or a CalibratedClassifierCV's cv given as a SPLIT state,
+    read again at this fit (as the Python admission reads its cv object at every fit: a random_state=None splitter
+    draws a new seed), written into the STATE (THE SPLITTER CV: `_split_folds` writes each fit's folds from it).
+    Once per fit of such a state."""
+    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    slot[].split = spec.copy()
+
+
+def meta_state_base_word(state: Int, at: Int, value: Float64) raises:
+    """THE FIT-TIME ADMISSION (lane p3-e0b): word `at` of a unit kind's BASE plan's NEW words for this fit (each
+    unit's plan is a copy of it, `_expand`): a CalibratedClassifierCV over LabelPropagation / LabelSpreading gets
+    the unlabeled marker's class code of this fit's labels (core/xneighbors_member.mojo LP_MARKER_WORD), as the
+    Python admission writes it over the fit's labels (`_admit_cal_base`). Once per fit of such a state."""
+    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    if len(slot[].base_plans) < 1 or at < 0 or at >= len(slot[].base_plans[0].params):
+        raise Error("member ABI: a meta member's base plan has no word " + String(at))
+    slot[].base_plans[0].params[at] = value
+
+
 def _cal_lacking(plan: CalFitPlan, upto: Int, k: Int, mut out: List[List[Float64]]):
     """THE LACKING FOLDS (wave 4j): one MEMBER_NOTICE_FOLD_LACKING (a = the fold's classes, b = k) for each
     of the first `upto` folds whose train rows lack a class, in fold order (the door's `_cal_warn_lacking`)."""

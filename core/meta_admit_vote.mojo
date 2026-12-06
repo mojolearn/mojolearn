@@ -37,19 +37,20 @@ False and its caller keeps the meta door's own path), and what the C admission d
   3. a nested META estimator that answered False -> none: a nested META state handle was itself admitted at its own
      construction, so it is served or was refused there;
   4. a Stacking / Calibrated cv that is one of OUR splitters (`_split_cv` :1039, served by the Python admission as
-     typed words) -> refused in words (`_SPLITTER_PENDING`, c_pending: the SPLIT state's typed words are lanes
-     N-SPLIT / E1c's); a user's index list (`_user_folds` :1128) has no value form here: explicit folds come through
-     mojolearn_estimator_folds after the construction, refused for these kinds (RESULT p3-e1a SHARED NEED 2);
+     typed words) -> SERVED (lane p3-e0b): the SPLIT state's spec (lane N-SPLIT `split_spec_of_handle`) in the plan
+     entry, read again at each fit while its handle lives (`meta_vote_renew`); a user's index list (`_user_folds`
+     :1128) comes through mojolearn_estimator_folds after the construction -> SERVED by the fit-time admission
+     (`meta_vote_renew` -> core/ensemble_member.mojo `meta_state_folds`);
   5. a CalibratedClassifierCV over LabelPropagation / LabelSpreading whose fit labels hold -1 (`_admit_cal_base`
-     :373, the marker word read over the fit's labels) -> such a base is refused in words (`_CAL_MARKER_PENDING`);
+     :373, the marker word read over the fit's labels) -> SERVED (lane p3-e0b) by the fit-time admission;
   6. a MultiOutputRegressor over a plain Ridge on a build with the one-program ridge (`_admit_multi` :6737-6753 and
      the public fit's `_ridge_multi_entry`, bindings/trees_public_meta_door.mojo:3035) -> refused in words on such a
      library (`_RIDGE_ROUTE_PENDING`); every other base takes the units route, as the Python public fit's
      META_PUBLIC_UNITS;
   7. a MultiOutputClassifier whose base is a META estimator (`_admit_outputs` :751: one admission per output over its
-     labels) -> refused in words; the whole MultiOutputClassifier is c_pending in its schema (its fit's per-output
-     labels and class counts are the host fit's, core/schema/ensemble_vote.json), so this admission is written and
-     reached once that lands;
+     labels) -> refused in words (`_MULTI_META_PENDING`); MultiOutputClassifier over a leaf is SERVED (lane p3-e0b):
+     each output's labels encoded by the fit-time admission (`meta_vote_renew`), the host door's per-output decode,
+     score and classes_ (RESULT p3-e0b SHARED NEEDS);
   8. a nested classifier whose class_weight is a dict (`_admit_nested` :476-481, `member_cw_fill` over the labels the
      META's fit hands it; served by the Python admission) -> refused in words (`_cw_dict_refusal`, c_pending: the C
      nested state keeps the dict keyed by the user's labels, which the host fit matches and the META's member set
@@ -83,29 +84,30 @@ from core.member_schema_types import (
 from core.meta_admit import (
     MetaNested, meta_nested_of_handle, meta_nested_of_plan, meta_nested_release, meta_nested_serves, meta_admit_cap,
     meta_admit_plan, meta_admit_handle, meta_admit_release, META_NESTED_OPTIONS, META_NESTED_AUX,
+    # the fit-time admission's shared parts (lane p3-e0b)
+    MetaAdmitFit, meta_admit_encode, meta_admit_encode_outputs, meta_admit_folds,
 )
 from core.ensemble_member import (
     META_VOTE_CLASSIFIER, META_VOTE_REGRESSOR, META_STACK_CLASSIFIER, META_STACK_REGRESSOR, META_OVR, META_CALIBRATED,
-    META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, meta_plan_refuse,
+    META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_PARAM_COUNT, META_CAL_BINARY_MARKER_WORDS, meta_plan_refuse,
+    meta_plan_split, meta_state_folds, meta_state_split, meta_state_base_word,
 )
-from core.xneighbors_member import XNEIGHBORS_KIND_LABEL_PROPAGATION, XNEIGHBORS_KIND_LABEL_SPREADING
+from core.xneighbors_member import XNEIGHBORS_KIND_LABEL_PROPAGATION, XNEIGHBORS_KIND_LABEL_SPREADING, LP_MARKER_WORD
+from core.member_abi import MemberMatrix, MEMBER_F64, MEMBER_I64
+from core.member_labels import MemberLabels, MEMBER_CLASSES_LABELS
+from core.member_state_table import MemberStatePtr, member_state_find
+from core.msel_split_spec_run import MselSplitSpec, MSEL_SPEC_NONE
+# the SPLIT family's contract (lane N-SPLIT, core/split_member.mojo): a cv given as a SPLIT state handle, as the Python
+# door's strict reader writes its spec (the route set; a random_state=None seed drawn once per read)
+from core.split_member import split_spec_of_handle
+from std.memory import bitcast
 from xtrees.trees_meta_vote_run import STACK_PREDICT, STACK_PROBA, STACK_DECISION
 # THE ONE-PROGRAM RIDGE's build rule, one source (a fast GPU build: glm/impl/ridge_multi.mojo), read at compile time
 from glm.impl.ridge_multi import MULTIOUT_RIDGE
 
-#: The C words of the fallback list (module note), each followed by the meta-estimator's class name.
-comptime _SPLITTER_PENDING = (
-    "NotImplementedError: mojolearn core C API: a splitter state given as cv is not served yet by this"
-    " meta-estimator (c_pending: the splitter's typed words, core/msel_split_spec_run.mojo MselSplitSpec, read from the"
-    " SPLIT state by lanes N-SPLIT / E1c and handed to the plan store with core/ensemble_member.mojo `meta_plan_split`);"
-    " give cv as an int, or None: "
-)
-comptime _CAL_MARKER_PENDING = (
-    "NotImplementedError: mojolearn core C API: CalibratedClassifierCV over LabelPropagation or LabelSpreading is not"
-    " served yet (c_pending: the Python admission reads the unlabeled -1 of the fit's labels into the base's marker"
-    " word, bindings/member_ensemble_boundary_door.mojo `_admit_cal_base`, core/xneighbors_member.mojo LP_MARKER_WORD,"
-    " which an admission made before the fit cannot read): "
-)
+#: The C words of the fallback list (module note), each followed by the meta-estimator's class name. (Lane p3-e0b
+#: deleted `_SPLITTER_PENDING` and `_CAL_MARKER_PENDING`: a SPLIT cv and a calibrated LabelPropagation /
+#: LabelSpreading are served, the latter by the fit-time admission.)
 comptime _RIDGE_ROUTE_PENDING = (
     "NotImplementedError: mojolearn core C API: MultiOutputRegressor over a plain Ridge takes the one-program ridge"
     " route on this library's column (glm/impl/ridge_multi.mojo MULTIOUT_RIDGE, a fast GPU build;"
@@ -201,7 +203,8 @@ def _admit_vote(e: SchemaEstimator, given: SchemaGiven, kind: Int, cap: Int,
             return _refused(kind, cap, refusal^, made)
     var weights = List[Float64]()
     var late = _vote_weights(_final(e, given, "weights"), len(made), weights)
-    return _admitted(kind, 1.0 if soft else 0.0, 0, cap, made, weights^, List[Int](), List[Float64](), late^, nested)
+    return _admitted(kind, 1.0 if soft else 0.0, 0, cap, made, weights^, List[Int](), List[Float64](), late^, nested,
+                     MselSplitSpec())
 
 
 def _admit_stack(e: SchemaEstimator, given: SchemaGiven, packed: SchemaPacked, kind: Int, cap: Int,
@@ -217,9 +220,11 @@ def _admit_stack(e: SchemaEstimator, given: SchemaGiven, packed: SchemaPacked, k
     if shape.byte_length() > 0:
         return _refused(kind, cap, shape^, made)
     var cv = _final(e, given, "cv")
-    if cv.kind == SCHEMA_VALUE_ESTIMATOR:
-        return _refused(kind, cap, String(_SPLITTER_PENDING) + e.name, made)
-    var folds = _cv_folds(cv)
+    # a SPLIT state as cv (lane p3-e0b; the Python admission's `_split_cv` :1039 reads our splitter as typed words):
+    # its spec read now (C words for a handle that is no splitter of this library), copied into the plan entry, read
+    # again at each fit while its handle lives (`meta_vote_renew`); the fold count is the fit's (word 3 is 0)
+    var spec = _split_of(cv)
+    var folds = 0 if spec.kind != MSEL_SPEC_NONE else _cv_folds(cv)
     var flag = 1.0 if _word(packed, 2) != 0.0 else 0.0
     var method_text = _text_of(_final(e, given, "stack_method"))
     var role = String("classifier") if classifier else String("regressor")
@@ -255,7 +260,8 @@ def _admit_stack(e: SchemaEstimator, given: SchemaGiven, packed: SchemaPacked, k
     if not meta_nested_serves(made[last], MEMBER_CAN_FIT | (MEMBER_CAN_CLASSIFIER if classifier else 0), classifier):
         var final_refusal = _unserved(e, made[last], "the final estimator must be a " + role + " with a native fit")
         return _refused(kind, cap, final_refusal^, made)
-    return _admitted(kind, flag, folds, cap, made, List[Float64](), stack_kinds^, List[Float64](), String(""), nested)
+    return _admitted(kind, flag, folds, cap, made, List[Float64](), stack_kinds^, List[Float64](), String(""), nested,
+                     spec)
 
 
 def _admit_ovr(e: SchemaEstimator, given: SchemaGiven, cap: Int, mut nested: List[MetaNested]) raises -> MemberPlan:
@@ -276,7 +282,8 @@ def _admit_ovr(e: SchemaEstimator, given: SchemaGiven, cap: Int, mut nested: Lis
             + "fit reads no target")
         return _refused(META_OVR, cap, refusal^, made)
     var words: List[Float64] = [1.0 if decision else 0.0]  # META_OVR_DECISION
-    return _admitted(META_OVR, 0.0, 0, cap, made, List[Float64](), List[Int](), words^, String(""), nested)
+    return _admitted(META_OVR, 0.0, 0, cap, made, List[Float64](), List[Int](), words^, String(""), nested,
+                     MselSplitSpec())
 
 
 def _admit_calibrated(e: SchemaEstimator, given: SchemaGiven, packed: SchemaPacked, cap: Int,
@@ -287,9 +294,8 @@ def _admit_calibrated(e: SchemaEstimator, given: SchemaGiven, packed: SchemaPack
     word 3, the base class's decision_function: the settings words META_CAL_*."""
     var made = List[MetaNested]()
     var cv = _final(e, given, "cv")
-    if cv.kind == SCHEMA_VALUE_ESTIMATOR:
-        return _refused(META_CALIBRATED, cap, String(_SPLITTER_PENDING) + e.name, made)
-    var folds = _cv_folds(cv)
+    var spec = _split_of(cv)  # a SPLIT state as cv (lane p3-e0b; as `_admit_stack`)
+    var folds = 0 if spec.kind != MSEL_SPEC_NONE else _cv_folds(cv)
     var int_cv = cv.kind == SCHEMA_VALUE_INT
     var base = _final(e, given, "estimator")
     if base.kind == SCHEMA_VALUE_ESTIMATOR:
@@ -298,9 +304,9 @@ def _admit_calibrated(e: SchemaEstimator, given: SchemaGiven, packed: SchemaPack
         _clone_default(e, "estimator", made)
     else:
         return _refused(META_CALIBRATED, cap, _not_estimator(e, base), made)
-    if made[0].plan.family == MEMBER_FAMILY_XNEIGHBORS and (made[0].plan.kind == XNEIGHBORS_KIND_LABEL_PROPAGATION
-                                                           or made[0].plan.kind == XNEIGHBORS_KIND_LABEL_SPREADING):
-        return _refused(META_CALIBRATED, cap, String(_CAL_MARKER_PENDING) + made[0].name, made)
+    # a LabelPropagation / LabelSpreading base (lane p3-e0b: was refused, `_CAL_MARKER_PENDING`): its unlabeled
+    # marker is read over each fit's labels by the fit-time admission (`meta_vote_renew`), as the Python admission
+    # reads it at each fit (`_admit_cal_base`)
     var cw = _cw_dict_refusal(e, made[0])
     if cw.byte_length() > 0:
         return _refused(META_CALIBRATED, cap, cw^, made)
@@ -315,7 +321,8 @@ def _admit_calibrated(e: SchemaEstimator, given: SchemaGiven, packed: SchemaPack
     # META_CAL_SIGMOID, META_CAL_ENSEMBLE, META_CAL_DECISION, META_CAL_INT_CV
     var words: List[Float64] = [1.0 if sigmoid else 0.0, 1.0 if whole else 0.0, 1.0 if decision else 0.0,
                                 1.0 if int_cv else 0.0]
-    return _admitted(META_CALIBRATED, 0.0, folds, cap, made, List[Float64](), List[Int](), words^, String(""), nested)
+    return _admitted(META_CALIBRATED, 0.0, folds, cap, made, List[Float64](), List[Int](), words^, String(""), nested,
+                     spec)
 
 
 def _admit_multi(e: SchemaEstimator, given: SchemaGiven, kind: Int, cap: Int,
@@ -350,7 +357,8 @@ def _admit_multi(e: SchemaEstimator, given: SchemaGiven, kind: Int, cap: Int,
                else String("regressor with a native fit and predict")))
         return _refused(kind, cap, refusal^, made)
     var words: List[Float64] = [0.0]  # META_MULTI_WORDS
-    return _admitted(kind, 0.0, 0, cap, made, List[Float64](), List[Int](), words^, String(""), nested)
+    return _admitted(kind, 0.0, 0, cap, made, List[Float64](), List[Int](), words^, String(""), nested,
+                     MselSplitSpec())
 
 
 # ------------------------------------------------------------------ the plan: admitted, or the door's refusal first
@@ -358,18 +366,21 @@ def _admit_multi(e: SchemaEstimator, given: SchemaGiven, kind: Int, cap: Int,
 
 def _admitted(kind: Int, flag: Float64, folds: Int, cap: Int, mut made: List[MetaNested], var weights: List[Float64],
               var stack_kinds: List[Int], var words: List[Float64], var late: String,
-              mut nested: List[MetaNested]) raises -> MemberPlan:
+              mut nested: List[MetaNested], spec: MselSplitSpec) raises -> MemberPlan:
     """The plan (`meta_admit_plan`: the clones adopted by its entry, the six NEW words) and, when the door refuses a
-    value only after its nested fits (`late`: a vote's weights), that refusal raised by the FIT after them. The clones
-    are handed to `nested` for the C owner's nested fit-stage checks once the plan holds them."""
+    value only after its nested fits (`late`: a vote's weights), that refusal raised by the FIT after them; a SPLIT
+    cv's spec (`spec`, kind MSEL_SPEC_NONE: none) in the entry (core/ensemble_member.mojo `meta_plan_split`). The
+    clones are handed to `nested` for the C owner's nested fit-stage checks once the plan holds them."""
     var plan = meta_admit_plan(kind, flag, folds, cap, False, made, weights^, stack_kinds^, words^,
                                List[List[Int32]](), List[List[Int32]]())
-    if late.byte_length() > 0:
-        try:
+    try:
+        if spec.kind != MSEL_SPEC_NONE:
+            meta_plan_split(meta_admit_handle(plan), spec)
+        if late.byte_length() > 0:
             meta_plan_refuse(meta_admit_handle(plan), late^, True)
-        except error:
-            meta_admit_release(plan)  # the entry and every clone it adopted
-            raise error^
+    except error:
+        meta_admit_release(plan)  # the entry and every clone it adopted
+        raise error^
     for u in range(len(made)):  # small-loop(the nested estimators of one META, once per construction)
         nested.append(made[u].copy())
     return plan^
@@ -508,6 +519,112 @@ def _cv_folds(cv: SchemaValue) -> Int:
     if cv.kind == SCHEMA_VALUE_INT and cv.integer >= 2:
         return Int(cv.integer)
     return 5
+
+
+def _split_of(cv: SchemaValue) raises -> MselSplitSpec:
+    """A Stacking's or a CalibratedClassifierCV's cv given as a SPLIT state (an ESTIMATOR value): its typed spec (lane
+    N-SPLIT's `split_spec_of_handle`: refused in the C library's words for a handle that is no splitter of this
+    library), else none (kind MSEL_SPEC_NONE: an int or None cv). Once per construction or fit."""
+    if cv.kind != SCHEMA_VALUE_ESTIMATOR:
+        return MselSplitSpec()
+    return split_spec_of_handle(_handle(cv))
+
+
+# ------------------------------------------------------------------ THE FIT-TIME ADMISSION (lane p3-e0b)
+
+
+def meta_vote_renews(plan: MemberPlan) -> Bool:
+    """Whether a state on `plan` reads something only its fit knows (core/meta_admit_named.mojo `meta_admit_renews`):
+    a Stacking or a CalibratedClassifierCV (folds given after construction, a SPLIT cv read again, a calibrated
+    LabelPropagation's unlabeled marker) and a MultiOutputClassifier (each output's labels). Two compares."""
+    if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) != META_PARAM_COUNT:
+        return False
+    var kind = Int(plan.params[0])
+    return (kind == META_STACK_CLASSIFIER or kind == META_STACK_REGRESSOR or kind == META_CALIBRATED
+            or kind == META_MULTI_CLASSIFIER)
+
+
+def meta_vote_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
+                    fit_keys: List[String], fit_values: List[SchemaValue]) raises -> MetaAdmitFit:
+    """THE FIT-TIME ADMISSION of this file's kinds (core/meta_admit_named.mojo `meta_admit_renew`), once per fit,
+    BEFORE the member fit, as the Python admission reads them at every fit:
+      * a MultiOutputClassifier fit on labels: each output's labels encoded once (core/meta_admit.mojo
+        `meta_admit_encode_outputs`; the door encodes each output on its own), handed to the fit as rows x outputs
+        class codes with each output's class count (`MetaAdmitFit.counts_address`);
+      * a Stacking / CalibratedClassifierCV: the folds given with mojolearn_estimator_folds (the Python UNPACK's
+        `_user_folds`: core/meta_admit.mojo `meta_admit_folds`) written into the state (core/ensemble_member.mojo
+        `meta_state_folds`; the member's FIT checks them in the door's words), else a SPLIT cv read again while its
+        handle lives (`meta_state_split`: a random_state=None splitter draws a fresh seed per fit, as Python reads its
+        cv object at every fit; a freed handle keeps the construction's spec);
+      * a CalibratedClassifierCV over LabelPropagation / LabelSpreading fit on labels: the labels encoded once and the
+        class code of the label -1 written as its base's unlabeled marker (`_admit_cal_base` :373-404:
+        `xneighbors_marker_index`, LP_MARKER_WORD; -1: none), refused in scikit-learn's own words for two labels with
+        ensemble=False (META_CAL_BINARY_MARKER_WORDS).
+    `y`, `classes`: as the caller gives them to the fit. Metadata only: one encode (parallel inside), a copy of the
+    given folds; nothing per row here."""
+    ref record = entry[].record
+    var fit = MetaAdmitFit()
+    var kind = Int(entry[].plan.params[0])
+    var labelled = classes == MEMBER_CLASSES_LABELS and y.given()
+    if kind == META_MULTI_CLASSIFIER:
+        if labelled:
+            meta_admit_encode_outputs(y, record.name, fit)
+        return fit^
+    ref e = schema_estimator_ref(record.index)[]
+    if len(record.fold_test_ends) > 0:
+        var fold_train = List[List[Int32]]()
+        var fold_test = List[List[Int32]]()
+        meta_admit_folds(record, fold_train, fold_test)
+        meta_state_folds(entry[].state, fold_train^, fold_test^)
+    else:
+        var cv = _record_value(e, record.keys, record.values, "cv")
+        if cv.kind == SCHEMA_VALUE_ESTIMATOR:
+            var live = True
+            try:
+                _ = member_state_find(_handle(cv))
+            except:
+                live = False  # freed after construction (spec 3.3): the construction's spec stays
+            if live:
+                meta_state_split(entry[].state, _split_of(cv))
+    if kind == META_CALIBRATED and len(record.nested_index) > 0 and record.nested_index[0] >= 0:
+        ref base = schema_estimator_ref(record.nested_index[0])[]
+        if base.family == MEMBER_FAMILY_XNEIGHBORS and (base.kind == XNEIGHBORS_KIND_LABEL_PROPAGATION
+                                                       or base.kind == XNEIGHBORS_KIND_LABEL_SPREADING):
+            var marker = -1
+            if labelled:
+                meta_admit_encode(y, record.name, fit)
+                marker = _marker_code(fit.labels[0])
+                var packed = schema_words_staged_on(e, record.keys, record.values)
+                var whole = _word(packed, 3) != 0.0
+                if marker >= 0 and not whole and fit.labels[0].count() == 2:
+                    raise Error(META_CAL_BINARY_MARKER_WORDS)
+            meta_state_base_word(entry[].state, LP_MARKER_WORD, Float64(marker))
+    return fit^
+
+
+def _record_value(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], name: String) -> SchemaValue:
+    """The state's named value `name`, else its schema default (None for a parameter `e` does not have)."""
+    for i in range(len(keys)):  # small-loop(the state's named values, once per fit)
+        if keys[i] == name:
+            return values[i].copy()
+    for j in range(len(e.params)):  # small-loop(the estimator's parameters)
+        if e.params[j].name == name:
+            return e.params[j].default_value.copy()
+    return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+
+
+def _marker_code(labels: MemberLabels) -> Int:
+    """The class code of the unlabeled marker among a fit's numeric labels (the label equal to -1:
+    bindings/member_xneighbors_boundary_door.mojo `xneighbors_marker_index`, a str label never), else -1."""
+    if labels.is_text():
+        return -1
+    for i in range(labels.count()):  # small-loop(the fit's classes, once per fit)
+        if labels.dtype == MEMBER_I64:
+            if Int(bitcast[DType.int64](labels.words[i])) == -1:
+                return i
+        elif bitcast[DType.float64](labels.words[i]) == -1.0:
+            return i
+    return -1
 
 
 def _given_truthy(nested: MetaNested, name: String) -> Bool:

@@ -78,9 +78,16 @@ schema estimator read for a leaf's class type (its role), a list copy of the wor
 or per row. Serial by nature: the nested estimators of one META are a handful and each step is a metadata call.
 """
 from core.member_abi import (
-    MemberPlan, MemberCall, member_call, member_kind_capabilities,
-    MEMBER_OP_CAPABILITIES, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_PREDICT, MEMBER_IGNORES_Y,
+    MemberPlan, MemberCall, MemberMatrix, member_call, member_kind_capabilities,
+    MEMBER_OP_CAPABILITIES, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_PREDICT, MEMBER_IGNORES_Y, MEMBER_F32, MEMBER_F64,
+    MEMBER_I32, MEMBER_I64,
 )
+from core.member_convert import member_convert
+from core.member_labels import MemberLabels, member_labels_encode
+from core.member_schema_state import MemberSchemaRecord
+from core.member_schema_text import schema_float_repr
+from core.member_schema_types import SCHEMA_VALUE_NONE
+from core.msel_split_spec_run import MselSplitSpec, MSEL_SPEC_NONE, msel_spec_grouped
 from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES,
 )
@@ -383,3 +390,169 @@ def meta_admit_release(plan: MemberPlan):
     var handle = meta_admit_handle(plan)
     if handle != 0:
         meta_plan_release(handle)
+
+
+# ------------------------------------------------------------ THE FIT-TIME ADMISSION'S SHARED PARTS (lane p3-e0b)
+#
+# A META's construction cannot read what only its fit knows: the fit's labels (a MultiOutputClassifier's per-output
+# classes, a calibrated LabelPropagation's unlabeled marker), the folds given after construction
+# (mojolearn_estimator_folds), a splitter's fresh seed. The Python door admits at every fit; the C library runs ONE
+# fit-time admission (core/meta_admit_named.mojo `meta_admit_renews` / `meta_admit_renew`, called by the C owner's fit
+# before the member fit), whose kinds share these parts (lane E1c wrote them for the search; one body now).
+
+
+#: The caller's dtype word's column-major bit (core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR, restated: this
+#: light file imports no door).
+comptime _LAYOUT_COLUMN_MAJOR = 256
+
+
+struct MetaAdmitFit(Movable):
+    """WHAT THE FIT-TIME ADMISSION HANDS THE C OWNER'S FIT (core/meta_admit_named.mojo `meta_admit_renew`; was lane
+    E1c's MetaSearchFit, one struct for every kind). The labels of a classifier fit on the caller's numeric or TEXT
+    labels, ENCODED ONCE (core/member_labels.mojo `member_labels_encode`, the encoder the member fit would run):
+    `codes` the rows' int32 class codes (rows x `outputs`, row-major), `labels` the classes (one item per output;
+    empty when nothing was encoded: class codes given, a regressor, no y), `counts` each output's class count (a
+    multi-output fit's `MemberCall.class_counts`; empty for one output). The C owner hands the codes to the member fit
+    as y with `classes()` (its own encode then does not run) and keeps `labels` as the fit's. `groups`: the fit's
+    `groups` keyword as int64 ids for a splitter that reads groups (empty: none), `MemberCall.groups`. Owned by the
+    caller's frame for the whole fit: the views point into it (AGENTS.md part 6: name it again after the fit)."""
+    var codes: List[Int32]
+    var labels: List[MemberLabels]
+    var counts: List[Int]
+    var groups: List[Int64]
+    var rows: Int
+    var outputs: Int
+
+    def __init__(out self):
+        self.codes = List[Int32]()
+        self.labels = List[MemberLabels]()
+        self.counts = List[Int]()
+        self.groups = List[Int64]()
+        self.rows = 0
+        self.outputs = 1
+
+    def encoded(self) -> Bool:
+        """The labels were encoded here: the fit takes `y_codes()` with `classes()` (and `counts_address()`)."""
+        return len(self.labels) > 0
+
+    def classes(self) -> Int:
+        """The class count the fit takes: the one output's, or the first output's (a multi-output fit reads
+        `counts_address()`)."""
+        return self.labels[0].count() if len(self.labels) > 0 else 0
+
+    def y_codes(self) -> MemberMatrix:
+        """The rows' class codes as the member fit's y (int32, rows x outputs), a view into `codes`."""
+        return MemberMatrix(Int(self.codes.unsafe_ptr()), self.rows, self.outputs, MEMBER_I32)
+
+    def counts_address(self) -> Int:
+        """`MemberCall.class_counts` of a multi-output fit (0: one output)."""
+        if len(self.counts) == 0:
+            return 0
+        return Int(self.counts.unsafe_ptr())
+
+    def groups_view(self) -> MemberMatrix:
+        """The groups as `MemberCall.groups` (int64, rows x 1; rows 0: none), a view into `groups`."""
+        if len(self.groups) == 0:
+            return MemberMatrix()
+        return MemberMatrix(Int(self.groups.unsafe_ptr()), len(self.groups), 1, MEMBER_I64)
+
+
+def meta_admit_encode(y: MemberMatrix, name: String, mut fit: MetaAdmitFit) raises:
+    """One output's labels ENCODED ONCE into `fit` (core/member_labels.mojo `member_labels_encode`, over the host's
+    cores), as the C owner's fit would encode them. Once per fit."""
+    var encoded = member_labels_encode(y, name, fit.codes)
+    fit.labels.append(encoded^)
+    fit.rows = len(fit.codes)
+    fit.outputs = 1
+
+
+def meta_admit_encode_outputs(y: MemberMatrix, name: String, mut fit: MetaAdmitFit) raises:
+    """A MULTI-OUTPUT classifier fit's labels (MultiOutputClassifier: the Python door encodes each output's column
+    on its own): output j's column copied out once (core/member_convert.mojo, row tasks), encoded
+    (`member_labels_encode`, over the host's cores) into its own block of an outputs x rows table, then the table
+    transposed ONCE into the rows x outputs codes the member reads (`member_convert`, column-major write); each
+    output's labels and class count kept. TEXT labels are one column (the C ABI's TEXT y): refused in words for
+    several outputs. Once per fit; O(rows x outputs) words, no serial row loop here."""
+    var outputs = y.cols
+    var rows = y.rows
+    if outputs < 2:
+        meta_admit_encode(y, name, fit)
+        return
+    var dtype = y.dtype & (_LAYOUT_COLUMN_MAJOR - 1)
+    var column_major = (y.dtype & _LAYOUT_COLUMN_MAJOR) != 0
+    if dtype != MEMBER_I32 and dtype != MEMBER_I64 and dtype != MEMBER_F32 and dtype != MEMBER_F64:
+        raise Error("NotImplementedError: mojolearn core C API: " + name + " takes a multi-output y as numeric labels "
+            + "(float32, float64, int32 or int64 columns); TEXT labels are one column")
+    var bytes = y.element_bytes()
+    var column = List[UInt8](length=max(rows * bytes, 1), fill=UInt8(0))
+    var table = List[Int32](length=max(outputs * rows, 1), fill=Int32(0))
+    var first = y.data + y.offset * y.stride * bytes
+    for j in range(outputs):  # driver-loop: over the outputs (one copy and one encode each, as the door's)
+        var src = first + j * rows * bytes if column_major else first + j * bytes
+        member_convert(src, dtype, 1 if column_major else y.stride, Int(column.unsafe_ptr()), dtype, rows, 1, False)
+        var one = List[Int32]()
+        var encoded = member_labels_encode(MemberMatrix(Int(column.unsafe_ptr()), rows, 1, dtype), name, one)
+        fit.counts.append(encoded.count())
+        fit.labels.append(encoded^)
+        member_convert(Int(one.unsafe_ptr()), MEMBER_I32, rows, Int(table.unsafe_ptr()) + 4 * j * rows, MEMBER_I32,
+                       1, rows, False)
+        _ = len(one)
+    _ = len(column)
+    # the outputs x rows table, written column-major as rows x outputs: element (i, j) at codes[i * outputs + j]
+    fit.codes = List[Int32](length=max(rows * outputs, 1), fill=Int32(0))
+    member_convert(Int(table.unsafe_ptr()), MEMBER_I32, rows, Int(fit.codes.unsafe_ptr()), MEMBER_I32, outputs, rows,
+                   True)
+    _ = len(table)
+    fit.rows = rows
+    fit.outputs = outputs
+
+
+def meta_admit_folds(record: MemberSchemaRecord, mut fold_train: List[List[Int32]], mut fold_test: List[List[Int32]]):
+    """The folds given with `mojolearn_estimator_folds` as the kind's typed int32 rows (the Python UNPACK's
+    `_user_folds` / `_index_run`: a row outside int32 is written -1, which the kind's fold check refuses with the
+    fit's n). Once per fit. ONE BODY of a search's, a Stacking's and a CalibratedClassifierCV's explicit folds (lane
+    E1c's `_explicit_folds`, moved here by lane p3-e0b)."""
+    var train_at = 0
+    var test_at = 0
+    for f in range(len(record.fold_test_ends)):  # small-loop(the given folds, once per fit)
+        var tr = List[Int32](capacity=record.fold_train_ends[f] - train_at)
+        for i in range(train_at, record.fold_train_ends[f]):  # driver-loop: over one fold's train rows (once per fit)
+            var word = Int(record.fold_train[i])
+            tr.append(Int32(word) if word <= 2147483647 else Int32(-1))
+        var te = List[Int32](capacity=record.fold_test_ends[f] - test_at)
+        for i in range(test_at, record.fold_test_ends[f]):  # driver-loop: over one fold's test rows (once per fit)
+            var word = Int(record.fold_test[i])
+            te.append(Int32(word) if word <= 2147483647 else Int32(-1))
+        train_at = record.fold_train_ends[f]
+        test_at = record.fold_test_ends[f]
+        fold_train.append(tr^)
+        fold_test.append(te^)
+
+
+def meta_admit_groups(fit_keys: List[String], fit_values: List[SchemaValue], spec: MselSplitSpec, rows: Int,
+                      mut fit: MetaAdmitFit) raises:
+    """THE FIT'S `groups` (lane E1c's `_fit_groups`, moved here by lane p3-e0b: one body): read only by a splitter
+    that reads groups (Group*, LeaveOneGroupOut, LeavePGroupsOut, GroupShuffleSplit: core/msel_split_spec_run.mojo
+    `msel_spec_grouped`), as the Python door's split reads them (bindings/msel_split_door.mojo:1220-1244; any other cv
+    ignores them, as scikit-learn does). The C form is a list or array of integer group ids
+    (MOJOLEARN_VALUE_NUMBERS / _ARRAY): each id as given, int64; one that is not a whole number is refused in words.
+    Their count must be the fit's rows: MselGroups' words (bindings/msel_common_door.mojo:607). Once per fit; one
+    pass over the groups."""
+    var at = -1
+    for i in range(len(fit_keys)):  # small-loop(the fit's keywords)
+        if fit_keys[i] == "groups":
+            at = i
+    if at < 0 or fit_values[at].kind == SCHEMA_VALUE_NONE:
+        return
+    if spec.kind == MSEL_SPEC_NONE or not msel_spec_grouped(spec.kind):
+        return
+    ref given = fit_values[at].numbers
+    if len(given) != rows:
+        raise Error("groups has " + String(len(given)) + " labels for " + String(rows) + " samples")
+    fit.groups = List[Int64](capacity=len(given))
+    for i in range(len(given)):  # driver-loop: over the group ids (once per fit, one compare and one append each)
+        var v = given[i]
+        if not (v == v) or v > 9.0e15 or v < -9.0e15 or v != Float64(Int(v)):
+            raise Error("TypeError: mojolearn core C API: groups are integer group ids (MOJOLEARN_VALUE_NUMBERS or "
+                + "_ARRAY of whole numbers); group " + String(i) + " is " + schema_float_repr(v))
+        fit.groups.append(Int64(Int(v)))

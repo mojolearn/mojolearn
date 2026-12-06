@@ -22,7 +22,7 @@ THE CONTRACT (core/meta_admit_named.mojo; the wiring lane adds the two dispatch 
                                        settings at fit, and so does Mojolearn's Python door (`_admit_search` runs at
                                        every fit); so does this file (`meta_search_renew`)
   meta_search_renews(plan)             a state of this kind (one compare on the six words; the C owner's fit asks it)
-  meta_search_renew(entry, y, classes, rows, cols, fit_keys, fit_values) -> MetaSearchFit
+  meta_search_renew(entry, y, classes, rows, cols, fit_keys, fit_values) -> MetaAdmitFit (core/meta_admit.mojo)
                                        THE FIT'S ADMISSION, once per fit, BEFORE the member fit (the C owner calls it
                                        first in its fit): the settings read and refused in the Python fit's order
                                        and words, the labels encoded ONCE (handed to the member fit as class codes),
@@ -106,6 +106,8 @@ from core.member_notice_text import (
 from core.meta_admit import (
     MetaNested, meta_nested_of_handle, meta_nested_of_plan, meta_nested_release, meta_nested_serves,
     meta_admit_cap, meta_admit_plan, meta_admit_handle, meta_admit_release, META_NESTED_OPTIONS, META_NESTED_AUX,
+    # the fit-time admission's shared parts (lane p3-e0b: one body with the other kinds')
+    MetaAdmitFit, meta_admit_encode, meta_admit_folds, meta_admit_groups,
 )
 from core.ensemble_member import (
     META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR, META_PARAM_COUNT, META_PARAM_SERVING, META_BLOCK_SEARCH,
@@ -652,41 +654,8 @@ def _candidate_values(ne: SchemaEstimator, record: MemberSchemaRecord, c: _Candi
 # ------------------------------------------------------------ THE FIT LABELS
 
 
-struct MetaSearchFit(Movable):
-    """WHAT THE FIT'S ADMISSION HANDS THE C OWNER'S FIT (`meta_search_renew`'s answer; audit p3-e1c). The labels of
-    a classifier fit on the caller's numeric or TEXT labels, ENCODED ONCE HERE (core/member_labels.mojo
-    `member_labels_encode`, the encoder the member fit would run): `codes` the rows' int32 class codes, `labels` the
-    classes (one item; empty when nothing was encoded: class codes given, a regressor, no y). The C owner hands the
-    codes to the member fit as y with `classes()` (so its own encode does not run: the Python door encodes once too)
-    and keeps `labels` as the fit's (predict, score and classes_ answer in labels). `groups`: the fit's `groups`
-    keyword as int64 ids for a splitter that reads groups (empty: none), handed to the member as `MemberCall.groups`.
-    Owned by the caller's frame for the whole fit: the views below point into it (AGENTS.md part 6: name it again
-    after the member fit)."""
-    var codes: List[Int32]
-    var labels: List[MemberLabels]
-    var groups: List[Int64]
-
-    def __init__(out self):
-        self.codes = List[Int32]()
-        self.labels = List[MemberLabels]()
-        self.groups = List[Int64]()
-
-    def encoded(self) -> Bool:
-        """The labels were encoded here: the fit takes `y_codes()` with `classes()`."""
-        return len(self.labels) > 0
-
-    def classes(self) -> Int:
-        return self.labels[0].count() if len(self.labels) > 0 else 0
-
-    def y_codes(self) -> MemberMatrix:
-        """The rows' class codes as the member fit's y (int32, rows x 1), a view into `codes`."""
-        return MemberMatrix(Int(self.codes.unsafe_ptr()), len(self.codes), 1, MEMBER_I32)
-
-    def groups_view(self) -> MemberMatrix:
-        """The groups as `MemberCall.groups` (int64, rows x 1; rows 0: none), a view into `groups`."""
-        if len(self.groups) == 0:
-            return MemberMatrix()
-        return MemberMatrix(Int(self.groups.unsafe_ptr()), len(self.groups), 1, MEMBER_I64)
+# WHAT THE FIT'S ADMISSION HANDS THE C OWNER'S FIT: core/meta_admit.mojo `MetaAdmitFit` (lane p3-e0b: the struct
+# that stood here as MetaSearchFit, one struct for every kind's fit-time admission; same fields and views).
 
 
 struct _Labels(Movable):
@@ -727,7 +696,7 @@ def _marks_of(value: Int, i: Int) -> Int:
     return mark << (2 * i)
 
 
-def _fit_labels(y: MemberMatrix, classes: Int, name: String, mut fit: MetaSearchFit) raises -> _Labels:
+def _fit_labels(y: MemberMatrix, classes: Int, name: String, mut fit: MetaAdmitFit) raises -> _Labels:
     """The labels of this fit: class codes 0 .. classes-1 (an integer label set), or the caller's numeric or TEXT
     labels ENCODED ONCE (core/member_labels.mojo `member_labels_encode`, over the host's cores) into `fit` for the
     member fit (audit p3-e1c: the C fit encoded them twice, here and again in the member fit; the Python door
@@ -745,8 +714,7 @@ def _fit_labels(y: MemberMatrix, classes: Int, name: String, mut fit: MetaSearch
         return out^
     if classes != MEMBER_CLASSES_LABELS or not y.given():
         return out^
-    var encoded = member_labels_encode(y, name, fit.codes)
-    fit.labels.append(encoded^)
+    meta_admit_encode(y, name, fit)  # the one encode of the fit-time admission (core/meta_admit.mojo)
     ref labels = fit.labels[0]
     out.count = labels.count()
     if labels.is_text():
@@ -1066,25 +1034,8 @@ def _member_refusal(ne: SchemaEstimator, mask: Int, needs: Int, classifier: Bool
         + " on its own.")
 
 
-def _explicit_folds(record: MemberSchemaRecord, mut fold_train: List[List[Int32]], mut fold_test: List[List[Int32]]):
-    """The folds given with `mojolearn_estimator_folds` as the kind's typed int32 rows (`_user_folds` /
-    `_index_run`: a row outside int32 is written -1, which the kind's fold check refuses with the fit's n). Once
-    per fit."""
-    var train_at = 0
-    var test_at = 0
-    for f in range(len(record.fold_test_ends)):  # small-loop(the given folds, once per fit)
-        var tr = List[Int32](capacity=record.fold_train_ends[f] - train_at)
-        for i in range(train_at, record.fold_train_ends[f]):  # driver-loop: over one fold's train rows (once per fit)
-            var word = Int(record.fold_train[i])
-            tr.append(Int32(word) if word <= 2147483647 else Int32(-1))
-        var te = List[Int32](capacity=record.fold_test_ends[f] - test_at)
-        for i in range(test_at, record.fold_test_ends[f]):  # driver-loop: over one fold's test rows (once per fit)
-            var word = Int(record.fold_test[i])
-            te.append(Int32(word) if word <= 2147483647 else Int32(-1))
-        train_at = record.fold_train_ends[f]
-        test_at = record.fold_test_ends[f]
-        fold_train.append(tr^)
-        fold_test.append(te^)
+# The folds given with `mojolearn_estimator_folds`: core/meta_admit.mojo `meta_admit_folds` (lane p3-e0b: this
+# file's `_explicit_folds`, moved there as the one body of every kind's fit-time admission).
 
 
 # ------------------------------------------------------------ THE FIT'S ADMISSION
@@ -1104,41 +1055,18 @@ def _host_folds(record: MemberSchemaRecord, candidates: List[_Candidate]) -> Boo
     return False
 
 
-def _fit_groups(fit_keys: List[String], fit_values: List[SchemaValue], spec: MselSplitSpec, rows: Int,
-                mut fit: MetaSearchFit) raises:
-    """THE FIT'S `groups` (audit p3-e1c: refused before; the Python fit takes them, bindings/msel_search_door.mojo
-    `msel_search_fit` args[2]): read only by a splitter that reads groups (Group*, LeaveOneGroupOut,
-    LeavePGroupsOut, GroupShuffleSplit: core/msel_split_spec_run.mojo `msel_spec_grouped`), as the door's split reads
-    them (bindings/msel_split_door.mojo:1220-1244; any other cv ignores them, as scikit-learn does). The C form is an
-    list or array of integer group ids (MOJOLEARN_VALUE_NUMBERS / _ARRAY): each id as given, int64; one that is not a
-    whole number is refused in words (a C caller codes its group labels as integers; the member codes them in
-    sorted order, as the door's MselGroups does). Their count must be the fit's rows: MselGroups' words
-    (bindings/msel_common_door.mojo:607). Once per fit; one pass over the groups."""
-    var at = _at(fit_keys, String("groups"))
-    if at < 0 or fit_values[at].kind == SCHEMA_VALUE_NONE:
-        return
-    if spec.kind == MSEL_SPEC_NONE or not msel_spec_grouped(spec.kind):
-        return
-    ref given = fit_values[at].numbers
-    if len(given) != rows:
-        raise Error("groups has " + String(len(given)) + " labels for " + String(rows) + " samples")
-    fit.groups = List[Int64](capacity=len(given))
-    for i in range(len(given)):  # driver-loop: over the group ids (once per fit, one compare and one append each)
-        var v = given[i]
-        if not (v == v) or v > 9.0e15 or v < -9.0e15 or v != Float64(Int(v)):
-            raise Error("TypeError: mojolearn core C API: groups are integer group ids (MOJOLEARN_VALUE_NUMBERS or "
-                + "_ARRAY of whole numbers); group " + String(i) + " is " + schema_float_repr(v))
-        fit.groups.append(Int64(Int(v)))
+# THE FIT'S `groups`: core/meta_admit.mojo `meta_admit_groups` (lane p3-e0b: this file's `_fit_groups`, moved there
+# as one body, audit p3-e1c's text unchanged).
 
 
 def meta_search_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
-                      fit_keys: List[String], fit_values: List[SchemaValue]) raises -> MetaSearchFit:
+                      fit_keys: List[String], fit_values: List[SchemaValue]) raises -> MetaAdmitFit:
     """THE FIT'S ADMISSION (module note), called by the C owner once per fit of a search state, BEFORE the member fit
     (`meta_search_renews(entry.plan)`): `y` and `classes` as the caller gives them to the fit (class codes with
     their count, MEMBER_CLASSES_LABELS numeric or TEXT labels, or a regressor's targets), `rows` x `cols` X's shape
     (the candidates' fit-stage checks), the fit's keywords (`groups`). On success the entry holds a NEW state of the
     fit's plan (the previous state freed, its plan store entry released), its record's words, mask and role follow,
-    and the answer hands the fit its encoded labels and groups (`MetaSearchFit`: the C owner's fit takes the codes,
+    and the answer hands the fit its encoded labels and groups (`MetaAdmitFit`: the C owner's fit takes the codes,
     so the labels are encoded ONCE per fit, as the Python door encodes them); on a refusal nothing changed but the
     base's construction-time fit-stage checks, switched off (`_nested_checks_off`).
 
@@ -1152,7 +1080,7 @@ def meta_search_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows
     ref record = entry[].record
     ref e = schema_estimator_ref(record.index)[]
     _unit_jobs_first(e, record.keys, record.values)
-    var fit = MetaSearchFit()
+    var fit = MetaAdmitFit()
     var classifier = Int(entry[].plan.params[0]) == META_SEARCH_CLASSIFIER
     var labels = _Labels()
     if classifier:
@@ -1216,11 +1144,11 @@ def meta_search_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows
     var fold_test = List[List[Int32]]()
     var spec = MselSplitSpec()
     if settings.explicit:
-        _explicit_folds(record, fold_train, fold_test)
+        meta_admit_folds(record, fold_train, fold_test)
         folds = len(fold_test)
     elif settings.splitter != 0:
         spec = split_spec_of_handle(settings.splitter)  # its route is this column's (N-SPLIT sets it)
-        _fit_groups(fit_keys, fit_values, spec, rows, fit)
+        meta_admit_groups(fit_keys, fit_values, spec, rows, fit)
     # THE CANDIDATES (:4902-4973), in candidate order; a refused one under a numeric error_score is a refusal row
     var n_labels = labels.count if classifier else 0
     var nested = List[MetaNested]()

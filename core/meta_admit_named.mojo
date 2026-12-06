@@ -32,10 +32,13 @@ from core.member_schema_types import SchemaValue, SchemaEstimator
 from core.meta_admit import MetaNested
 # ---- the E1 kind lanes' imports (W1 / W2 add one line per core/meta_admit_<x>.mojo; wave 1 wired by lane p3-e0b,
 #      the owner of this file, from the four lanes' WIRING LINES)
-from core.meta_admit_vote import meta_admit_vote_serves, meta_admit_vote
+from core.meta_admit_vote import meta_admit_vote_serves, meta_admit_vote, meta_vote_renews, meta_vote_renew
 from core.meta_admit_boost import meta_admit_boost_serves, meta_admit_boost
-from core.meta_admit_search import meta_admit_search_serves, meta_admit_search
+from core.meta_admit_search import meta_admit_search_serves, meta_admit_search, meta_search_renews, meta_search_renew
 from core.meta_admit_select import meta_admit_select_serves, meta_admit_select
+from core.member_abi import MemberMatrix
+from core.member_state_table import MemberStatePtr
+from core.meta_admit import MetaAdmitFit
 
 #: The META classes the kind lanes wired here serve, for the refusal's words (W1 / W2 keep it current).
 comptime META_ADMIT_SERVED = ("VotingClassifier, VotingRegressor, StackingClassifier, StackingRegressor, "
@@ -62,3 +65,32 @@ def meta_admit_named(e: SchemaEstimator, keys: List[String], values: List[Schema
     raise Error("NotImplementedError: mojolearn core C API: " + e.name + " is a meta-estimator whose admission the C "
         + "path does not serve yet (its kind's core/meta_admit_<kind>.mojo, lanes E1a-E1d; served: "
         + META_ADMIT_SERVED + ")")
+
+
+# ------------------------------------------------------------ THE FIT-TIME ADMISSION (lane p3-e0b)
+
+
+def meta_admit_renews(plan: MemberPlan) -> Bool:
+    """Whether a META state on `plan` is admitted again at each fit (`meta_admit_renew`): a search (its grid, scorers
+    and candidates: core/meta_admit_search.mojo `meta_search_renews`), a Stacking, a CalibratedClassifierCV or a
+    MultiOutputClassifier (core/meta_admit_vote.mojo `meta_vote_renews`). The C owner's fit asks it once per fit:
+    a state of any other family pays one family compare (inside each test). ONE question for every kind (lane E1c's
+    `meta_search_renews` was the search's alone)."""
+    return meta_search_renews(plan) or meta_vote_renews(plan)
+
+
+def meta_admit_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
+                     fit_keys: List[String], fit_values: List[SchemaValue]) raises -> MetaAdmitFit:
+    """THE FIT-TIME ADMISSION, ONE ENTRY for every kind (the C owner calls it once per fit of a state
+    `meta_admit_renews` names, BEFORE the member fit, after the fit keywords are read): what only the fit knows,
+    read as the Python door reads it at every fit. A search is admitted whole again (core/meta_admit_search.mojo
+    `meta_search_renew`: the entry's plan and state are swapped for this fit's); a Stacking / Calibrated reads the
+    folds given after construction or its SPLIT cv again, a calibrated LabelPropagation its unlabeled marker, a
+    MultiOutputClassifier each output's labels (core/meta_admit_vote.mojo `meta_vote_renew`: written into the
+    state). The answer (core/meta_admit.mojo `MetaAdmitFit`) hands the fit its labels encoded ONCE (rows x outputs
+    class codes, the class count, each output's count) and a group splitter's groups; the C owner keeps it alive
+    through the fit and keeps its labels as the fit's (RESULT p3-e0b WIRING LINES). Shared parts: core/meta_admit.mojo
+    `meta_admit_encode`, `meta_admit_encode_outputs`, `meta_admit_folds`, `meta_admit_groups`."""
+    if meta_search_renews(entry[].plan):
+        return meta_search_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
+    return meta_vote_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
