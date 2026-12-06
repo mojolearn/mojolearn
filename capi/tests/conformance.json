@@ -518,7 +518,7 @@
       "unknown_keyword": "TypeError: ElasticNet.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "mode": {
         "param": "numeric_mode",
         "stage": "fit",
@@ -543,7 +543,7 @@
       "unknown_keyword": "TypeError: Lasso.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "mode": {
         "param": "numeric_mode",
         "stage": "fit",
@@ -568,7 +568,7 @@
       "unknown_keyword": "TypeError: Cholesky.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -625,7 +625,7 @@
       "unknown_keyword": "TypeError: CNNClassifier.fit() got an unexpected keyword argument 'bogus'",
       "labels": true,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -662,7 +662,7 @@
       "unknown_keyword": "TypeError: DARTRegressor.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -699,7 +699,7 @@
       "unknown_keyword": "TypeError: DARTClassifier.fit() got an unexpected keyword argument 'bogus'",
       "labels": true,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -810,7 +810,7 @@
       "unknown_keyword": "TypeError: KernelDensity.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -847,7 +847,7 @@
       "unknown_keyword": "TypeError: DBSCAN.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -884,7 +884,7 @@
       "unknown_keyword": "TypeError: LinearDiscriminantAnalysis.fit() got an unexpected keyword argument 'bogus'",
       "labels": true,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -913,7 +913,7 @@
       "unknown_keyword": "TypeError: QuadraticDiscriminantAnalysis.fit() got an unexpected keyword argument 'bogus'",
       "labels": true,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "fit",
@@ -942,7 +942,7 @@
       "unknown_keyword": "TypeError: ExtraTreesClassifier.fit() got an unexpected keyword argument 'bogus'",
       "labels": true,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -979,7 +979,7 @@
       "unknown_keyword": "TypeError: ExtraTreesRegressor.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -1016,7 +1016,7 @@
       "unknown_keyword": "TypeError: ARIMA.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -1053,7 +1053,7 @@
       "unknown_keyword": "TypeError: AutoTheta.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -1090,7 +1090,7 @@
       "unknown_keyword": "TypeError: Theta.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -1127,7 +1127,7 @@
       "unknown_keyword": "TypeError: OptimizedTheta.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -1164,7 +1164,7 @@
       "unknown_keyword": "TypeError: DynamicTheta.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -1201,7 +1201,7 @@
       "unknown_keyword": "TypeError: DynamicOptimizedTheta.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -1238,7 +1238,7 @@
       "unknown_keyword": "TypeError: ETS.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -1275,7 +1275,7 @@
       "unknown_keyword": "TypeError: DampedETS.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -1395,7 +1395,7 @@
       "unknown_keyword": "TypeError: GaussianProcessRegressor.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -1432,7 +1432,7 @@
       "unknown_keyword": "TypeError: GaussianProcessClassifier.fit() got an unexpected keyword argument 'bogus'",
       "labels": true,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -1474,7 +1474,7 @@
       "unknown_keyword": "TypeError: AgglomerativeClustering.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false
+      "digest": true
     },
     {
       "name": "IsolationForest",
@@ -1491,7 +1491,7 @@
       "unknown_keyword": "TypeError: IsolationForest.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -1528,7 +1528,7 @@
       "unknown_keyword": "TypeError: Nystroem.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "mode": {
         "param": "numeric_mode",
         "stage": "fit",
@@ -1553,7 +1553,7 @@
       "unknown_keyword": "TypeError: RBFSampler.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "mode": {
         "param": "numeric_mode",
         "stage": "fit",
@@ -1578,7 +1578,7 @@
       "unknown_keyword": "TypeError: KernelRidge.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 2,
-      "digest": false,
+      "digest": true,
       "mode": {
         "param": "numeric_mode",
         "stage": "fit",
@@ -1603,7 +1603,7 @@
       "unknown_keyword": "TypeError: SVC.fit() got an unexpected keyword argument 'bogus'",
       "labels": true,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "mode": {
         "param": "numeric_mode",
         "stage": "fit",
@@ -1628,7 +1628,7 @@
       "unknown_keyword": "TypeError: SVR.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "mode": {
         "param": "numeric_mode",
         "stage": "fit",
@@ -1764,7 +1764,7 @@
       "unknown_keyword": "TypeError: LinearSVC.fit() got an unexpected keyword argument 'bogus'",
       "labels": true,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "mode": {
         "param": "numeric_mode",
         "stage": "fit_data",
@@ -1789,7 +1789,7 @@
       "unknown_keyword": "TypeError: LinearSVR.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "mode": {
         "param": "numeric_mode",
         "stage": "fit_data",
@@ -1851,7 +1851,7 @@
       "unknown_keyword": "TypeError: QNRegressor.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -1899,7 +1899,7 @@
       "unknown_keyword": "TypeError: UMAP.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 2,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -1936,7 +1936,7 @@
       "unknown_keyword": "TypeError: GaussianMixture.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -1979,7 +1979,7 @@
       "unknown_keyword": "TypeError: MLPRegressor.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 2,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -2022,7 +2022,7 @@
       "unknown_keyword": "TypeError: MLPClassifier.fit() got an unexpected keyword argument 'bogus'",
       "labels": true,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -2059,7 +2059,7 @@
       "unknown_keyword": "TypeError: GaussianNB.fit() got an unexpected keyword argument 'bogus'",
       "labels": true,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "fit",
@@ -2096,7 +2096,7 @@
       "unknown_keyword": "TypeError: MultinomialNB.fit() got an unexpected keyword argument 'bogus'",
       "labels": true,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "fit",
@@ -2125,7 +2125,7 @@
       "unknown_keyword": "TypeError: BernoulliNB.fit() got an unexpected keyword argument 'bogus'",
       "labels": true,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "fit",
@@ -2154,7 +2154,7 @@
       "unknown_keyword": "TypeError: ComplementNB.fit() got an unexpected keyword argument 'bogus'",
       "labels": true,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "fit",
@@ -2183,7 +2183,7 @@
       "unknown_keyword": "TypeError: CategoricalNB.fit() got an unexpected keyword argument 'bogus'",
       "labels": true,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "fit",
@@ -2212,7 +2212,7 @@
       "unknown_keyword": "TypeError: NearestNeighbors.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -2241,7 +2241,7 @@
       "unknown_keyword": "TypeError: KNeighborsClassifier.fit() got an unexpected keyword argument 'bogus'",
       "labels": true,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -2270,7 +2270,7 @@
       "unknown_keyword": "TypeError: KNeighborsRegressor.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 2,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -2319,7 +2319,7 @@
       "unknown_keyword": "TypeError: PLSRegression.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 2,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -2362,7 +2362,7 @@
       "unknown_keyword": "TypeError: PLSCanonical.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 2,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -2405,7 +2405,7 @@
       "unknown_keyword": "TypeError: CCA.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 2,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -2516,7 +2516,7 @@
       "unknown_keyword": "TypeError: Binarizer.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "fit",
@@ -2545,7 +2545,7 @@
       "unknown_keyword": "TypeError: Normalizer.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "fit",
@@ -2574,7 +2574,7 @@
       "unknown_keyword": "TypeError: PolynomialFeatures.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "fit",
@@ -2603,7 +2603,7 @@
       "unknown_keyword": "TypeError: QuantileTransformer.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "fit",
@@ -2632,7 +2632,7 @@
       "unknown_keyword": "TypeError: PowerTransformer.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "fit",
@@ -2661,7 +2661,7 @@
       "unknown_keyword": "TypeError: SimpleImputer.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "fit",
@@ -2690,7 +2690,7 @@
       "unknown_keyword": "TypeError: KBinsDiscretizer.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "fit",
@@ -2719,7 +2719,7 @@
       "unknown_keyword": "TypeError: SplineTransformer.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "fit",
@@ -2748,7 +2748,7 @@
       "unknown_keyword": "TypeError: OrdinalEncoder.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "fit",
@@ -2777,7 +2777,7 @@
       "unknown_keyword": "TypeError: OneHotEncoder.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "fit",
@@ -2811,7 +2811,7 @@
       "unknown_keyword": "TypeError: Log1pTransformer.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "fit",
@@ -2840,7 +2840,7 @@
       "unknown_keyword": "TypeError: ArcsinhTransformer.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "fit",
@@ -2869,7 +2869,7 @@
       "unknown_keyword": "TypeError: TotalCountNormalizer.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "fit",
@@ -2898,7 +2898,7 @@
       "unknown_keyword": "TypeError: ClippedStandardScaler.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "fit",
@@ -2927,7 +2927,7 @@
       "unknown_keyword": "TypeError: RegressOut.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "fit",
@@ -2956,7 +2956,7 @@
       "unknown_keyword": "TypeError: HighlyVariableGenes.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "fit",
@@ -3069,7 +3069,7 @@
       "unknown_keyword": "TypeError: HostStandardScaler.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false
+      "digest": true
     },
     {
       "name": "HostMinMaxScaler",
@@ -3086,7 +3086,7 @@
       "unknown_keyword": "TypeError: HostMinMaxScaler.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false
+      "digest": true
     },
     {
       "name": "VarianceThreshold",
@@ -3103,7 +3103,7 @@
       "unknown_keyword": "TypeError: VarianceThreshold.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "fit",
@@ -3138,7 +3138,7 @@
       "unknown_keyword": "TypeError: SelectKBest.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "fit",
@@ -3167,7 +3167,7 @@
       "unknown_keyword": "TypeError: LSTMRegressor.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -3204,7 +3204,7 @@
       "unknown_keyword": "TypeError: LSTMClassifier.fit() got an unexpected keyword argument 'bogus'",
       "labels": true,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -3241,7 +3241,7 @@
       "unknown_keyword": "TypeError: GRURegressor.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -3278,7 +3278,7 @@
       "unknown_keyword": "TypeError: GRUClassifier.fit() got an unexpected keyword argument 'bogus'",
       "labels": true,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -3315,7 +3315,7 @@
       "unknown_keyword": "TypeError: RNNRegressor.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -3352,7 +3352,7 @@
       "unknown_keyword": "TypeError: RNNClassifier.fit() got an unexpected keyword argument 'bogus'",
       "labels": true,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -3389,7 +3389,7 @@
       "unknown_keyword": "TypeError: SGDClassifier.fit() got an unexpected keyword argument 'bogus'",
       "labels": true,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -3426,7 +3426,7 @@
       "unknown_keyword": "TypeError: SGDRegressor.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -3463,7 +3463,7 @@
       "unknown_keyword": "TypeError: Perceptron.fit() got an unexpected keyword argument 'bogus'",
       "labels": true,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -3500,7 +3500,7 @@
       "unknown_keyword": "TypeError: PassiveAggressiveClassifier.fit() got an unexpected keyword argument 'bogus'",
       "labels": true,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -3537,7 +3537,7 @@
       "unknown_keyword": "TypeError: PassiveAggressiveRegressor.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -3574,7 +3574,7 @@
       "unknown_keyword": "TypeError: SGDOneClassSVM.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "mode": {
         "param": "numeric_mode",
         "stage": "fit",
@@ -3599,7 +3599,7 @@
       "unknown_keyword": "TypeError: SpectralClustering.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false
+      "digest": true
     },
     {
       "name": "SpectralEmbedding",
@@ -3616,7 +3616,7 @@
       "unknown_keyword": "TypeError: SpectralEmbedding.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false
+      "digest": true
     },
     {
       "name": "DecisionTreeClassifier",
@@ -3633,7 +3633,7 @@
       "unknown_keyword": "TypeError: DecisionTreeClassifier.fit() got an unexpected keyword argument 'bogus'",
       "labels": true,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -3670,7 +3670,7 @@
       "unknown_keyword": "TypeError: DecisionTreeRegressor.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -3713,7 +3713,7 @@
       "unknown_keyword": "TypeError: TSNE.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -3750,7 +3750,7 @@
       "unknown_keyword": "TypeError: MiniBatchKMeans.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -3787,7 +3787,7 @@
       "unknown_keyword": "TypeError: BisectingKMeans.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -3824,7 +3824,7 @@
       "unknown_keyword": "TypeError: MeanShift.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -3861,7 +3861,7 @@
       "unknown_keyword": "TypeError: OPTICS.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -3898,7 +3898,7 @@
       "unknown_keyword": "TypeError: AffinityPropagation.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -3935,7 +3935,7 @@
       "unknown_keyword": "TypeError: BayesianGaussianMixture.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -3972,7 +3972,7 @@
       "unknown_keyword": "TypeError: IncrementalPCA.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -4009,7 +4009,7 @@
       "unknown_keyword": "TypeError: NMF.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -4052,7 +4052,7 @@
       "unknown_keyword": "TypeError: GaussianRandomProjection.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -4095,7 +4095,7 @@
       "unknown_keyword": "TypeError: SparseRandomProjection.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -4132,7 +4132,7 @@
       "unknown_keyword": "TypeError: FastICA.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -4169,7 +4169,7 @@
       "unknown_keyword": "TypeError: FactorAnalysis.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -4206,7 +4206,7 @@
       "unknown_keyword": "TypeError: DictionaryLearning.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -4243,7 +4243,7 @@
       "unknown_keyword": "TypeError: MiniBatchDictionaryLearning.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -4298,7 +4298,7 @@
       "unknown_keyword": "TypeError: SparseCoder.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -4335,7 +4335,7 @@
       "unknown_keyword": "TypeError: SparsePCA.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -4372,7 +4372,7 @@
       "unknown_keyword": "TypeError: MiniBatchSparsePCA.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -4409,7 +4409,7 @@
       "unknown_keyword": "TypeError: MinCovDet.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -4446,7 +4446,7 @@
       "unknown_keyword": "TypeError: EllipticEnvelope.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -4483,7 +4483,7 @@
       "unknown_keyword": "TypeError: LatentDirichletAllocation.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -4520,7 +4520,7 @@
       "unknown_keyword": "TypeError: Isomap.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "fit_xy",
@@ -4557,7 +4557,7 @@
       "unknown_keyword": "TypeError: LocallyLinearEmbedding.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "fit_xy",
@@ -4594,7 +4594,7 @@
       "unknown_keyword": "TypeError: MDS.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "fit_xy",
@@ -4631,7 +4631,7 @@
       "unknown_keyword": "TypeError: ClassicalMDS.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "fit_xy",
@@ -4668,7 +4668,7 @@
       "unknown_keyword": "TypeError: AlternatingLeastSquares.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "fit",
@@ -4705,7 +4705,7 @@
       "unknown_keyword": "TypeError: PoissonRegressor.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -4742,7 +4742,7 @@
       "unknown_keyword": "TypeError: GammaRegressor.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -4779,7 +4779,7 @@
       "unknown_keyword": "TypeError: TweedieRegressor.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -4816,7 +4816,7 @@
       "unknown_keyword": "TypeError: HuberRegressor.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -4853,7 +4853,7 @@
       "unknown_keyword": "TypeError: BayesianRidge.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -4890,7 +4890,7 @@
       "unknown_keyword": "TypeError: ARDRegression.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -4927,7 +4927,7 @@
       "unknown_keyword": "TypeError: Lars.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -4964,7 +4964,7 @@
       "unknown_keyword": "TypeError: LassoLars.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -5001,7 +5001,7 @@
       "unknown_keyword": "TypeError: QuantileRegressor.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -5038,7 +5038,7 @@
       "unknown_keyword": "TypeError: RidgeClassifier.fit() got an unexpected keyword argument 'bogus'",
       "labels": true,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -5075,7 +5075,7 @@
       "unknown_keyword": "TypeError: RidgeCV.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -5112,7 +5112,7 @@
       "unknown_keyword": "TypeError: LassoCV.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -5149,7 +5149,7 @@
       "unknown_keyword": "TypeError: ElasticNetCV.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -5186,7 +5186,7 @@
       "unknown_keyword": "TypeError: LogisticRegressionCV.fit() got an unexpected keyword argument 'bogus'",
       "labels": true,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -5223,7 +5223,7 @@
       "unknown_keyword": "TypeError: IsotonicRegression.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "mode": {
         "param": "numeric_mode",
         "stage": "fit",
@@ -5248,7 +5248,7 @@
       "unknown_keyword": "TypeError: NearestCentroid.fit() got an unexpected keyword argument 'bogus'",
       "labels": true,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -5277,7 +5277,7 @@
       "unknown_keyword": "TypeError: LocalOutlierFactor.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -5306,7 +5306,7 @@
       "unknown_keyword": "TypeError: OneClassSVM.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "mode": {
         "param": "numeric_mode",
         "stage": "fit",
@@ -5331,7 +5331,7 @@
       "unknown_keyword": "TypeError: KernelPCA.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "mode": {
         "param": "numeric_mode",
         "stage": "fit_xy",
@@ -5356,7 +5356,7 @@
       "unknown_keyword": "TypeError: PolynomialCountSketch.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false
+      "digest": true
     },
     {
       "name": "AdditiveChi2Sampler",
@@ -5373,7 +5373,7 @@
       "unknown_keyword": "TypeError: AdditiveChi2Sampler.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -5410,7 +5410,7 @@
       "unknown_keyword": "TypeError: SkewedChi2Sampler.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -5457,7 +5457,7 @@
       "unknown_keyword": "TypeError: KNNImputer.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
@@ -5486,7 +5486,7 @@
       "unknown_keyword": "TypeError: SVGP.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": false,
+      "digest": true,
       "device": {
         "param": "device",
         "stage": "construct",
