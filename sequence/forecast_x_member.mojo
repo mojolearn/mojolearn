@@ -117,7 +117,6 @@ comptime _SCALAR_WORDS = 7
 comptime _BLOCK_SERIES = MEMBER_BLOCK_FAMILY
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
-comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 comptime _HW = "mojolearn ExponentialSmoothing: "
 comptime _INT_MAX = 9223372036854775807
@@ -372,15 +371,6 @@ def _copy(src: Int, dst: Int, count: Int):
         unsafe_memcpy(dest=_F32P(unsafe_from_address=dst), src=_F32P(unsafe_from_address=src), count=count)
 
 
-def _keep_series(slot: _SlotP, view: MemberMatrix):
-    """The state's own copy of the series the fit read (dense rows x cols float32): one memcpy per fit, as the doors
-    keep theirs (`_y`, `_endog`, `_data`)."""
-    var count = view.rows * view.cols
-    var words = List[Float32](length=count, fill=0.0)
-    _copy(view.data, Int(words.unsafe_ptr()), count)
-    slot[].series = words^
-
-
 def _scalars(slot: _SlotP, w3: Int, w4: Int, w5: Int, w6: Int):
     slot[].scalars = [Float64(slot[].kind), Float64(slot[].batch), Float64(slot[].n), Float64(w3), Float64(w4),
                       Float64(w5), Float64(w6)]
@@ -409,10 +399,11 @@ def _croston_fit(slot: _SlotP, call: _CallP) raises:
     _dense_in(call[].y, "the series y (series x observations)", estimator)
     var batch = call[].y.rows
     var n = call[].y.cols
-    _drop_results(slot)
     forecast_run_croston_check_n(n)
     var mean = List[Float32](length=batch, fill=0.0)
     forecast_run_croston(call[].route.entry, call[].y.data, Int(mean.unsafe_ptr()), batch, n, slot[].kind)
+    # a refused fit keeps the previous one (the door commits its staged fields only at the end)
+    _drop_results(slot)
     slot[].b1 = mean^
     slot[].batch = batch
     slot[].n = n
@@ -442,11 +433,10 @@ def _croston_predict(slot: _SlotP, call: _CallP, method: String) raises:
 
 
 def _garch_run(slot: _SlotP, call: _CallP, y: Int, batch: Int, n: Int, horizon: Int) raises:
-    """The door's `_garch_fit` after its admission: the checks, the fit and forecast at `max(1, horizon)`, and the
-    published attributes. `y` is series-major batch x n float32 (the caller's, or the state's stored series on a
-    refit: copied first, so the state's own list may be replaced below)."""
-    forecast_run_garch_check_n(n)
-    forecast_run_garch_check_finite(host_all_finite_f32(_F32P(unsafe_from_address=y), batch * n))
+    """The door's `_garch_fit` after its checks (`fit` made them on the caller's y; a refit reads the stored series,
+    which passed them at its fit: the same verdict, so not scanned again): the fit and forecast at
+    `max(1, horizon)` and the published attributes, replaced only once the kernel returned (a refused or failed run
+    keeps the previous fit, as the door's staged commit does). `y` is series-major batch x n float32."""
     var h = forecast_run_garch_horizon(horizon)
     ref w = slot[].words
     var p = Int(w[1])
@@ -466,6 +456,7 @@ def _garch_run(slot: _SlotP, call: _CallP, y: Int, batch: Int, n: Int, horizon: 
                          _F32P(unsafe_from_address=Int(loglik.unsafe_ptr())), batch, 4, 0)
     xseq_column_copy_i64(_F32P(unsafe_from_address=Int(info.unsafe_ptr())),
                          _I64P(unsafe_from_address=Int(iterations.unsafe_ptr())), batch, 4, 1)
+    slot[].fitted = False
     slot[].b1 = params^
     slot[].b2 = info^
     slot[].b3 = sigma^
@@ -493,10 +484,14 @@ def _garch_fit(slot: _SlotP, call: _CallP) raises:
     var batch = call[].y.rows
     var n = call[].y.cols
     var horizon = _option_int(call, 0, 1)
-    _drop_results(slot)
-    _keep_series(slot, call[].y)
-    # `_garch_run` reads the kept series and replaces only the result lists
-    _garch_run(slot, call, Int(slot[].series.unsafe_ptr()), batch, n, horizon)
+    forecast_run_garch_check_n(n)
+    forecast_run_garch_check_finite(host_all_finite_f32(_F32P(unsafe_from_address=call[].y.data), batch * n))
+    # the series Python keeps as `_y` (read again by a longer forecast): the state's copy, kept once the run returned
+    var count = batch * n
+    var kept = List[Float32](length=count, fill=0.0)
+    _copy(call[].y.data, Int(kept.unsafe_ptr()), count)
+    _garch_run(slot, call, Int(kept.unsafe_ptr()), batch, n, horizon)
+    slot[].series = kept^
 
 
 def _garch_forecast(slot: _SlotP, call: _CallP) raises:
@@ -541,28 +536,31 @@ def _var_fit(slot: _SlotP, call: _CallP) raises:
         raise Error("ValueError: VAR.fit needs a matrix with 0 <= maxlags < observations")
     var m = k * p + kt
     var rows = n - p
-    _drop_results(slot)
-    _keep_series(slot, call[].y)
+    # the state's copy of endog (the door's `_endog`), kept with the results once the fit succeeded (a refused fit
+    # keeps the previous results, as Python's VAR keeps its earlier VARResults)
+    var kept = List[Float32](length=n * k, fill=0.0)
+    _copy(call[].y.data, Int(kept.unsafe_ptr()), n * k)
     var params = List[Float32](length=m * k, fill=0.0)
     var sigma = List[Float32](length=k * k, fill=0.0)
     var resid = List[Float32](length=rows * k, fill=0.0)
-    var addresses: List[Int] = [Int(slot[].series.unsafe_ptr()), Int(params.unsafe_ptr()), Int(sigma.unsafe_ptr()),
+    var addresses: List[Int] = [Int(kept.unsafe_ptr()), Int(params.unsafe_ptr()), Int(sigma.unsafe_ptr()),
                                 Int(resid.unsafe_ptr())]
     var ints: List[Int] = [n, k, p, kt]
     var code = entry_ref_call(call[].route.entry, XS_VAR_FIT, addresses, ints, List[Float64]())
     if code:
-        _drop_results(slot)
         raise Error("LinAlgError: VAR.fit: the lagged design is rank deficient (Cholesky pivot of column "
             + String(code - 1) + ")")
     var intercept = List[Float32](length=k, fill=0.0)
     var coefs = List[Float32](length=p * k * k, fill=0.0)
     var fitted = List[Float32](length=rows * k, fill=0.0)
     xseq_var_blocks(_F32P(unsafe_from_address=Int(params.unsafe_ptr())),
-                    _F32P(unsafe_from_address=Int(slot[].series.unsafe_ptr())),
+                    _F32P(unsafe_from_address=Int(kept.unsafe_ptr())),
                     _F32P(unsafe_from_address=Int(resid.unsafe_ptr())),
                     _F32P(unsafe_from_address=Int(intercept.unsafe_ptr())),
                     _F32P(unsafe_from_address=Int(coefs.unsafe_ptr())),
                     _F32P(unsafe_from_address=Int(fitted.unsafe_ptr())), p, kt, k, rows)
+    _drop_results(slot)
+    slot[].series = kept^
     slot[].b1 = params^
     slot[].b2 = sigma^
     slot[].b3 = resid^
@@ -626,9 +624,10 @@ def _stl_fit(slot: _SlotP, call: _CallP) raises:
             outer = Int(_option(call, 2))
     var batch = call[].y.rows
     var n = call[].y.cols
-    _drop_results(slot)
-    _keep_series(slot, call[].y)
     var count = batch * n
+    # the state's copy of endog (DecomposeResult.observed), kept with the components once XS_STL returned
+    var kept = List[Float32](length=count, fill=0.0)
+    _copy(call[].y.data, Int(kept.unsafe_ptr()), count)
     var season = List[Float32](length=count, fill=0.0)
     var trend = List[Float32](length=count, fill=0.0)
     var weights = List[Float32](length=count, fill=0.0)
@@ -636,9 +635,11 @@ def _stl_fit(slot: _SlotP, call: _CallP) raises:
     # batch, n, period, seasonal, trend, low_pass, the degree bits, the three jumps, inner, outer
     var plan: List[Int] = [batch, n, Int(w[1]), Int(w[2]), Int(w[3]), Int(w[5]),
                            Int(w[7]) + 2 * Int(w[8]) + 4 * Int(w[9]), Int(w[11]), Int(w[12]), Int(w[13]), inner, outer]
-    var addresses: List[Int] = [Int(slot[].series.unsafe_ptr()), Int(season.unsafe_ptr()), Int(trend.unsafe_ptr()),
+    var addresses: List[Int] = [Int(kept.unsafe_ptr()), Int(season.unsafe_ptr()), Int(trend.unsafe_ptr()),
                                 Int(weights.unsafe_ptr()), Int(resid.unsafe_ptr())]
     _ = entry_ref_call(call[].route.entry, XS_STL, addresses, plan, List[Float64]())
+    _drop_results(slot)
+    slot[].series = kept^
     slot[].b1 = season^
     slot[].b2 = trend^
     slot[].b3 = weights^
@@ -675,15 +676,20 @@ def _hw_fit(slot: _SlotP, call: _CallP) raises:
     var cl = (n - period) * ts_num
     if not tsa_hw_route_fits(call[].route):
         raise Error("AttributeError: the forecast binding has no holtwinters_fit")
-    _release_resident(slot, call)
-    _drop_results(slot)
-    _keep_series(slot, call[].y)
+    # the state's copy of endog (the door's `_data`), kept with the fit once the kernel returned (a refused fit keeps
+    # the previous one: the door commits only at the end)
+    var kept = List[Float32](length=rows * n, fill=0.0)
+    _copy(call[].y.data, Int(kept.unsafe_ptr()), rows * n)
     var comps = List[Float32](length=3 * cl, fill=0.0)
     var stats = List[Float32](length=4 * ts_num, fill=0.0)
     var flags = List[Int32](length=2 * ts_num, fill=Int32(0))
-    _ = tsa_hw_fit_run(call[].route, Int(slot[].series.unsafe_ptr()), Int(comps.unsafe_ptr()),
+    _ = tsa_hw_fit_run(call[].route, Int(kept.unsafe_ptr()), Int(comps.unsafe_ptr()),
                        Int(stats.unsafe_ptr()), Int(flags.unsafe_ptr()), n, ts_num, period, Int(w[3]), Int(w[6]),
                        Int(w[1]), w[5])
+    # the previous fit's resident components go with it (the door's next query misses and mints again)
+    _release_resident(slot, call)
+    _drop_results(slot)
+    slot[].series = kept^
     slot[].b1 = comps^
     slot[].b2 = stats^
     slot[].i32 = flags^
