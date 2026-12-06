@@ -213,8 +213,11 @@ def _mint(call: _Call, words: _Words, count: Int) raises -> Int:
     var plan = _plan_of(words, count)
     # THE PLAN, ONCE PER STATE: the table (outside the store's lock), then the lease
     var inverse = _inverse(plan.kind)
-    var table = vsht_table(plan.nlat, plan.lmax, plan.mmax, plan.grid, plan.norm, plan.csphase, inverse) if _vector(
-        plan.kind) else sht_table(plan.nlat, plan.lmax, plan.mmax, plan.grid, plan.norm, plan.csphase, inverse)
+    var table: List[Float32]
+    if _vector(plan.kind):
+        table = vsht_table(plan.nlat, plan.lmax, plan.mmax, plan.grid, plan.norm, plan.csphase, inverse)
+    else:
+        table = sht_table(plan.nlat, plan.lmax, plan.mmax, plan.grid, plan.norm, plan.csphase, inverse)
     var lease = _lease(call, FFT_OP_SHT_LEASE_OPEN, 0)
     var store = _STORE.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())

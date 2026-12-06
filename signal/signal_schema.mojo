@@ -40,8 +40,11 @@ comptime WP_PATH_TEXT_AT = 3
 
 
 def _not_text(e: SchemaEstimator, at: Int, value: SchemaValue, validate: Bool) raises:
-    """A value that is not a str: the param's own kind text (the door's `_text` / `_wavelet_order` TypeError)."""
-    _ = schema_hook_refuse(validate, schema_text_format(e.params[at].kind_texts[value.kind], value, e.name))
+    """A value that is not a str: the param's own kind text (the door's `_text` / `_wavelet_order` TypeError; the
+    reader's kind phase refuses these kinds first, so this is its guard for a caller that skips it)."""
+    ref texts = e.params[at].kind_texts
+    var text = texts[value.kind].copy() if value.kind < len(texts) else texts[0].copy()
+    _ = schema_hook_refuse(validate, schema_text_format(text, value, e.name))
 
 
 def pelt_model_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],

@@ -773,7 +773,7 @@ def _signal_member(operation: Int, address: Int) raises -> Int:
     elif operation == MEMBER_OP_IMPORT and slot[].kind == SIGNAL_KIND_PELT:
         _pelt_import(slot, call)
     else:
-        member_unsupported(_PELT if slot[].kind == SIGNAL_KIND_PELT else _WP, operation)
+        member_unsupported(String(_PELT) if slot[].kind == SIGNAL_KIND_PELT else String(_WP), operation)
     return 0
 
 
