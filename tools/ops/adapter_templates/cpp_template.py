@@ -307,7 +307,7 @@ def params_struct(owner, params, struct, indent, scope, lend=False, kwargs=False
         packs.append("%s        pack_values.add_all(kwargs);" % indent)
     out.append("")
     out.append("%s    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the "
-               "call)%s." % (indent, "; ARRAY / INTEGERS values are LENT: the model holds their buffers, shared" if lend
+               "call)%s." % (indent, "; ARRAY values of 64+ elements are LENT: the model holds their buffers, shared" if lend
                              else ""))
     out.append("%s    detail::Pack pack() const {" % indent)
     out.append("%s        detail::Pack pack_values%s;" % (indent, "(true)" if lend else ""))

@@ -55,7 +55,7 @@
 //     a loaded model, a clone, every handle of a handle-valued attribute is made a model of ITS class; nothing is named
 //     by the caller, nothing matched by family); get_feature_names_out (call_names: op MOJOLEARN_OP_NAMES, the RESULT's
 //     TEXT field "names"); every output of a several-output, keyword-sized or X-less method kept in a RESULT; LENT
-//     arrays (an ARRAY / INTEGERS value given to a constructor or set_params is passed with MOJOLEARN_VALUE_LENT and its
+//     arrays (an ARRAY value of 64+ elements given to a constructor or set_params is passed with MOJOLEARN_VALUE_LENT and its
 //     buffer is held by the model, shared with no copy, until the state is freed or the value replaced); array-valued
 //     method keywords (exog, lengths, classes: detail::Named, borrowed for the call); the element types of the function
 //     arrays (std::uint8_t, std::uint32_t, std::int8_t, std::complex<float>, std::complex<double>) and datetime X
@@ -1271,6 +1271,7 @@ struct Named {
 
 /// The buffers a constructor or set_params LENT to the core (MOJOLEARN_VALUE_LENT), by parameter name: a model holds
 /// them beside its state (shared, never copied) until the state is freed or the value replaced (ABI 11, decision (q)).
+/// Every buffer held is a std::vector<double> (only ARRAY values are lent: Pack::add), so get_param may cast it back.
 using Lent = std::vector<std::pair<std::string, std::shared_ptr<const void>>>;
 
 /// The named values of one call as the C API takes them (keys, kinds, numbers, integers, texts, tuples, handles): one
@@ -1279,6 +1280,14 @@ using Lent = std::vector<std::pair<std::string, std::shared_ptr<const void>>>;
 /// keeps a share of its buffer (lent()), which the model then holds: the core may keep the pointer for the state's life.
 class Pack {
 public:
+    /// The fewest elements of an ARRAY the core VIEWS when it is lent (capi/mojolearn_core.h MOJOLEARN_LENT_MIN_ELEMENTS,
+    /// lane LENT; core/member_lent.mojo LENT_MIN_ELEMENTS): a smaller one is copied by the core and not lent here.
+#ifdef MOJOLEARN_LENT_MIN_ELEMENTS
+    static constexpr std::int64_t lent_min_elements = MOJOLEARN_LENT_MIN_ELEMENTS;
+#else
+    static constexpr std::int64_t lent_min_elements = 64;
+#endif
+
     explicit Pack(bool lend = false) noexcept : lend_(lend) {}
 
     void reserve(std::size_t n) {
@@ -1300,16 +1309,17 @@ public:
         // an INTEGERS value's tuples[i] points at its int64 elements (capi/mojolearn_core.h MOJOLEARN_VALUE_INTEGERS:
         // the C type of `tuples` is double**, the words are read as int64 by the core); an ARRAY's at its shared doubles
         if (v.kind_ == MOJOLEARN_VALUE_INTEGERS || v.kind_ == MOJOLEARN_VALUE_DATETIMES) {
-            // (DATETIMES, ABI 11: laid out as INTEGERS, its int64 nanoseconds; lent likewise)
+            // (DATETIMES, ABI 11: laid out as INTEGERS, its int64 nanoseconds.) Never lent: the core converts an
+            // INTEGERS / DATETIMES value into its own int64 copy (wiring-contracts "## LENT" (1)), so no flag and no
+            // buffer kept
             tuples_.push_back(v.exact_ && !v.exact_->empty() ? reinterpret_cast<const double *>(v.exact_->data())
                                                              : nullptr);
-            if (lend_ && v.exact_) {
-                kind |= MOJOLEARN_VALUE_LENT;
-                lent_.emplace_back(key, std::shared_ptr<const void>(v.exact_));
-            }
         } else if (v.kind_ == MOJOLEARN_VALUE_ARRAY) {
+            // the ARRAY's shared buffer IS contiguous row-major float64 (Value::array takes a row-major vector, or
+            // copies a Matrix<double> row-major once), so it is lent as it is; the core views it only from
+            // lent_min_elements elements (below that it copies, and nothing needs keeping)
             tuples_.push_back(v.array_ && !v.array_->empty() ? v.array_->data() : nullptr);
-            if (lend_ && v.array_) {
+            if (lend_ && v.array_ && static_cast<std::int64_t>(v.array_->size()) >= lent_min_elements) {
                 kind |= MOJOLEARN_VALUE_LENT;
                 lent_.emplace_back(key, std::shared_ptr<const void>(v.array_));
             }
@@ -1923,8 +1933,25 @@ public:
         case MOJOLEARN_VALUE_ESTIMATOR:
             v.integer_ = handle;
             break;
-        case MOJOLEARN_VALUE_NUMBERS:
         case MOJOLEARN_VALUE_ARRAY:
+            // a LENT value answers *handle = the address this model lent (wiring-contracts "## LENT" (3)): the kept
+            // buffer itself is the answer (Python's get_params returns the same object), no element read
+            if (handle != 0) {
+                bool shared = false;
+                for (const auto &held : lent_) {
+                    if (held.first != key) continue;
+                    auto buffer = std::static_pointer_cast<const std::vector<double>>(held.second);
+                    if (reinterpret_cast<std::intptr_t>(buffer->data()) == static_cast<std::intptr_t>(handle)) {
+                        v.array_ = std::move(buffer);
+                        shared = true;
+                        break;
+                    }
+                }
+                if (shared) break;
+            }
+            read_param_items(key, v);
+            break;
+        case MOJOLEARN_VALUE_NUMBERS:
         case MOJOLEARN_VALUE_DICT:
         case MOJOLEARN_VALUE_INTEGERS:
         case MOJOLEARN_VALUE_DATETIMES:

@@ -16,6 +16,7 @@
 # Both library directories are written into the program as run-time search paths (rpath).
 cmake_minimum_required(VERSION 3.20)
 project(mojolearn_cpp
+        VERSION 0.9.1
         DESCRIPTION "Mojolearn for C++ (beta): a header-only C++17 adapter over the Mojolearn core library"
         LANGUAGES CXX)
 
