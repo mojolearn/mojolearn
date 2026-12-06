@@ -1391,14 +1391,19 @@ def check_estimator(e, file_doc):
     fit_words = {k[1] for q in e["params"] if isinstance(q, dict) for k in param_packs(q) if k[0] == "fit_option"}
     if e.get("classes_option") in fit_words:
         problem(where, "classes_option %s is also a constructor fit_option word (C21, C42)" % e["classes_option"])
+    # pass 3 (spec 9.1 D10): a method's keywords are SUMMED with the state's call words: their indexes are disjoint
+    call_words = {k[1] for q in e["params"] if isinstance(q, dict) for k in param_packs(q) if k[0] == "call_option"}
     for m in e["methods"]:
         check_method(e, m, where)
-        if isinstance(m, dict) and m.get("name") == "fit":
-            own = {k[1] for q in m.get("params", []) if isinstance(q, dict) for k in param_packs(q)
-                   if k[0] == "option"}
-            if fit_words & own:
-                problem(where, "option words %s are both a constructor fit_option and a fit keyword's (C21)"
-                        % sorted(fit_words & own))
+        if not isinstance(m, dict):
+            continue
+        own = {k[1] for q in m.get("params", []) if isinstance(q, dict) for k in param_packs(q) if k[0] == "option"}
+        if m.get("name") == "fit" and fit_words & own:
+            problem(where, "option words %s are both a constructor fit_option and a fit keyword's (C21)"
+                    % sorted(fit_words & own))
+        if m.get("op") not in ("FIT", "PARTIAL_FIT") and call_words & own:
+            problem(where, "option words %s are both a constructor call_option and a %s keyword's (D10)"
+                    % (sorted(call_words & own), m.get("name")))
     for a in e["attributes"]:
         check_attribute(e, a, where)
     if "digest" in e:

@@ -1112,6 +1112,21 @@ def test_pass3_x_less_calls():
     assert any("unknown key 'sparse_x'" in x for x in method_problems(gpr, dict(sample, sparse_x=True)))
 
 
+def test_pass3_call_words_and_method_keywords_disjoint():
+    # spec 9.1 D10: a method's keyword option words are summed with the state's call_option words
+    tile = param("tile", stage="call", pack={"call_option": 1})
+    m = {"name": "kneighbors", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]",
+         "params": [param("k", value="int|None", default=None, pack={"option": 1}, kind_texts=["", "", "", "no", ""])]}
+    e = est([tile], methods=[m], _file="t.json")
+    del gen._PROBLEMS[:]
+    gen.check_estimator(e, {"devices": ["cpu"]})
+    assert any("both a constructor call_option and a kneighbors keyword's" in x for x in gen._PROBLEMS)
+    m["params"][0]["pack"] = {"option": 0}
+    del gen._PROBLEMS[:]
+    gen.check_estimator(e, {"devices": ["cpu"]})
+    assert gen._PROBLEMS == []
+
+
 def test_pass3_aux_lent():
     # lane R1 D11: an estimator whose member reads the C path's aux lending says so
     seeds = param("seeds", type="array", value="array|None", default=None, pack={"aux": 0})
