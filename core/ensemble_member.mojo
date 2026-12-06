@@ -435,8 +435,12 @@ comptime META_BLOCK_FIT_LOOP = MEMBER_BLOCK_FAMILY + 19
 #: A Bagging's `estimators_features_` (lane p3-e0b; the Python PACK's list, bindings/member_ensemble_boundary_door
 #: .mojo:2389-2444): item u is block META_BLOCK_BAG_FEATURES + u, int32 1 x its features: the unit's drawn columns,
 #: or every column 0 .. d-1 (a unit over every feature, every tree of THE BATCHED ROUTE). The item count is the
-#: SCALARS word META_SCALAR_BAG_UNITS. The next free META block after these is FAMILY + 20.
+#: SCALARS word META_SCALAR_BAG_UNITS. The next free META block after these is FAMILY + 21 (FAMILY + 20 below).
 comptime META_BLOCK_BAG_FEATURES = MEMBER_BLOCK_FAMILY + 4096
+#: Lane META-SAVE (THE RESTORE WALK, `_walk_blocks`): a MultiOutputClassifier's per-output class counts, int64 1 x
+#: outputs (`out_classes`), exported and imported by the walk so that its MEMBER_IMPORT_DONE needs no
+#: `call.class_counts` (the C import and a byte archive carry none); a caller that passes class_counts still wins.
+comptime META_BLOCK_OUT_CLASSES = MEMBER_BLOCK_FAMILY + 20
 #: MEMBER_BLOCK_SCALARS of a Bagging state: [features, classes, batched, max_samples, bins, units] (word 5 added by
 #: lane p3-e0b: the `estimators_features_` item count; the Python PACK reads words 0-4 only).
 comptime META_SCALAR_BAG_UNITS = 5
@@ -4914,13 +4918,19 @@ def _import_search(slot: _SlotPtr, words: _F64P, count: Int) raises:
     if count < META_SEARCH_HEAD:
         raise Error("member ABI: a search member's words are malformed")
     var best = Int(words[0])
-    if best < 0 or best >= len(slot[].base_plans):
+    # A ONE-CANDIDATE plan (lane META-SAVE: a search made by name and not fitted here, whose one candidate is the
+    # base the fitted best was cloned from, as the Python serving plan's is) takes the fit's best index as it is:
+    # the words keep it (best_index_, cv_results_), the nested state imported before is the refitted best
+    var at = best
+    if best >= len(slot[].base_plans) and len(slot[].base_plans) == 1:
+        at = 0
+    if best < 0 or at >= len(slot[].base_plans):
         raise Error("member ABI: a search member's best candidate is not one of its candidates")
     slot[].search_words = List[Float64](capacity=count)
     for i in range(count):  # small-loop(the imported search words)
         slot[].search_words.append(words[i])
-    slot[].plans = [slot[].base_plans[best].copy()]
-    slot[].masks = [slot[].base_masks[best]]
+    slot[].plans = [slot[].base_plans[at].copy()]
+    slot[].masks = [slot[].base_masks[at]]
 
 
 def _outputs_search(call: _CallPtr, first: MemberPlan, classes: Int) raises:
@@ -6899,32 +6909,19 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     if block == META_BLOCK_FORWARD and call[].flags != MEMBER_BLOCK_BY_INDEX:
         _export_forward(slot, call)
         return
+    var walk_count = 2
     if call[].flags == MEMBER_BLOCK_BY_INDEX:
-        # vote / stack: nested, widths; a unit kind: nested, then its own words (calibrated pairs, bag draws),
-        # then a bag's out-of-bag outputs.
-        var blocks = 2  # an RFE state: nested (the final estimator), then its fitted words
-        if slot[].kind == META_OVR or _multi_kind(slot[].kind):
-            blocks = 1
-        elif _bag_kind(slot[].kind):
-            blocks = 3
-        if block < 0 or block >= blocks:
-            raise Error("member ABI: a meta member has " + String(blocks) + " blocks")
-        if block == 0:
-            block = META_BLOCK_NESTED
-        elif _search_kind(slot[].kind):
-            block = META_BLOCK_SEARCH
-        elif _rfe_kind(slot[].kind):
-            block = META_BLOCK_RFE
-        elif not _unit_kind(slot[].kind):
-            block = META_BLOCK_WIDTHS
-        elif _ada_kind(slot[].kind):
-            block = META_BLOCK_ADA
-        elif block == 1:
-            block = META_BLOCK_CAL if slot[].kind == META_CALIBRATED else META_BLOCK_DRAWS
-        else:
-            block = META_BLOCK_OOB
+        # THE RESTORE WALK (`_walk_blocks`, lane META-SAVE: every block a restore needs, in import order; was: vote /
+        # stack nested, widths; a unit kind nested, its own words, a bag's out-of-bag outputs, which its IMPORT
+        # refused; no batched mark, no MultiOutputClassifier classes, no scalars; and the count answered was 2 for
+        # every kind)
+        var names = _walk_blocks(slot)
+        walk_count = len(names)
+        if block < 0 or block >= walk_count:
+            raise Error("member ABI: a meta member has " + String(walk_count) + " blocks")
+        block = names[block]
         call[].block = block
-    call[].out_cols = 2
+    call[].out_cols = walk_count
     if block == META_BLOCK_NESTED:
         call[].dst = MemberMatrix(Int(slot[].state_words.unsafe_ptr()), 1, len(slot[].state_words), MEMBER_I64)
     elif block == META_BLOCK_WIDTHS and not _unit_kind(slot[].kind):
@@ -6992,10 +6989,50 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].dst = MemberMatrix(Int(slot[].rfe_support.unsafe_ptr()), 1, len(slot[].rfe_support), MEMBER_F32)
     elif block == META_BLOCK_RFE_RANKING and _rfe_kind(slot[].kind):
         call[].dst = MemberMatrix(Int(slot[].rfe_ranking.unsafe_ptr()), 1, len(slot[].rfe_ranking), MEMBER_F32)
+    elif block == META_BLOCK_BATCHED and _bag_kind(slot[].kind) and slot[].batched:
+        # lane META-SAVE: THE BATCHED ROUTE's mark (one word; its IMPORT reads none of it): the scalars' first word
+        call[].dst = MemberMatrix(Int(slot[].scalar_words.unsafe_ptr()), 1, 1, MEMBER_F64)
+    elif block == META_BLOCK_OUT_CLASSES and slot[].kind == META_MULTI_CLASSIFIER:
+        # lane META-SAVE: each output's class count (an Int is an int64 word)
+        call[].dst = MemberMatrix(Int(slot[].out_classes.unsafe_ptr()), 1 if len(slot[].out_classes) > 0 else 0,
+                                  len(slot[].out_classes), MEMBER_I64)
     elif block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalar_words.unsafe_ptr()), 1, len(slot[].scalar_words), MEMBER_F64)
     else:
         raise Error("member ABI: a meta member has no fitted-state block " + String(block))
+
+
+def _walk_blocks(slot: _SlotPtr) -> List[Int]:
+    """THE RESTORE WALK of a fitted META state (lane META-SAVE): the names of the blocks its EXPORT by index answers,
+    in the order its IMPORT takes them back (the last with MEMBER_IMPORT_DONE and the class count): the nested states
+    (`META_BLOCK_NESTED`) first, then the kind's own fitted words (a search's tables, an RFE's selection, a vote's or a
+    stack's widths, an AdaBoost's weights, a calibrated's pairs; a Bagging's batched mark when it took THE BATCHED
+    ROUTE, its draws and its out-of-bag outputs; a MultiOutputClassifier's unit classes and per-output class counts),
+    then MEMBER_BLOCK_SCALARS (the fitted feature count and a Bagging's batched words: an import kept 0 before).
+    Indexes 0 and 1 name what they named before (a bag's out-of-bag outputs stay index 2 unless it is batched).
+    Pure; once per export by index (a save, a set_params carry)."""
+    var kind = slot[].kind
+    var names: List[Int] = [META_BLOCK_NESTED]
+    if _search_kind(kind):
+        names.append(META_BLOCK_SEARCH)
+    elif _rfe_kind(kind):
+        names.append(META_BLOCK_RFE)
+    elif not _unit_kind(kind):
+        names.append(META_BLOCK_WIDTHS)
+    elif _ada_kind(kind):
+        names.append(META_BLOCK_ADA)
+    elif kind == META_CALIBRATED:
+        names.append(META_BLOCK_CAL)
+    elif _bag_kind(kind):
+        if slot[].batched:
+            names.append(META_BLOCK_BATCHED)
+        names.append(META_BLOCK_DRAWS)
+        names.append(META_BLOCK_OOB)
+    elif kind == META_MULTI_CLASSIFIER:
+        names.append(META_BLOCK_DRAWS)
+        names.append(META_BLOCK_OUT_CLASSES)
+    names.append(MEMBER_BLOCK_SCALARS)
+    return names^
 
 
 def _import_cal(slot: _SlotPtr, words: _F64P, count: Int) raises:
@@ -7005,6 +7042,8 @@ def _import_cal(slot: _SlotPtr, words: _F64P, count: Int) raises:
     if count < 1:
         raise Error(bad)
     var pairs = Int(words[0])
+    if pairs < 0 or pairs > count:
+        raise Error(bad)  # lane META-SAVE: a hostile count never sizes a list (each pair takes words)
     var at = 1
     slot[].unit_held = List[List[Int32]](capacity=pairs)
     slot[].cal_iso = List[Bool]()
@@ -7020,7 +7059,7 @@ def _import_cal(slot: _SlotPtr, words: _F64P, count: Int) raises:
             raise Error(bad)
         var h = Int(words[at])
         at += 1
-        if at + h + 1 > count:
+        if h < 0 or at + h + 1 > count:  # lane META-SAVE: a negative count refused too
             raise Error(bad)
         var held = List[Int32](capacity=h)
         for c in range(h):  # small-loop(a pair's held classes)
@@ -7029,6 +7068,8 @@ def _import_cal(slot: _SlotPtr, words: _F64P, count: Int) raises:
         slot[].unit_held.append(held^)
         var cals = Int(words[at])
         at += 1
+        if cals < 0 or cals > count:  # lane META-SAVE
+            raise Error(bad)
         slot[].pair_first.append(len(slot[].cal_iso))
         slot[].pair_count.append(cals)
         for _ in range(cals):  # driver-loop: over the pair's calibrators
@@ -7060,6 +7101,8 @@ def _import_draws(slot: _SlotPtr, words: _I32P, count: Int) raises:
     if count < 1:
         raise Error(bad)
     var units = Int(words[0])
+    if units < 0 or units > count:
+        raise Error(bad)  # lane META-SAVE: a hostile count never sizes a list (each unit takes three words)
     var at = 1
     slot[].unit_cols = List[List[Int32]](capacity=units)
     slot[].unit_held = List[List[Int32]](capacity=units)
@@ -7082,6 +7125,31 @@ def _import_draws(slot: _SlotPtr, words: _I32P, count: Int) raises:
                 slot[].unit_held.append(run^)
             else:
                 slot[].unit_oob.append(run^)
+
+
+def _import_unit_classes(slot: _SlotPtr, words: _I32P, count: Int) raises:
+    """IMPORT `META_BLOCK_DRAWS` of a MultiOutputClassifier (lane META-SAVE; `_unit_views`' layout THE UNIT CLASSES):
+    units, then per unit its held count and class codes (0: every class of its output)."""
+    var bad = String("member ABI: a MultiOutputClassifier member's unit class words are malformed")
+    if count < 1:
+        raise Error(bad)
+    var units = Int(words[0])
+    if units < 0 or units > count:
+        raise Error(bad)
+    var at = 1
+    slot[].unit_held = List[List[Int32]](capacity=units)
+    for _ in range(units):  # driver-loop: over the outputs' units
+        if at >= count:
+            raise Error(bad)
+        var c = Int(words[at])
+        at += 1
+        if c < 0 or at + c > count:
+            raise Error(bad)
+        var held = List[Int32](capacity=c)
+        for j in range(c):  # small-loop(a unit's held classes)
+            held.append(words[at + j])
+        at += c
+        slot[].unit_held.append(held^)
 
 
 def _import(slot: _SlotPtr, call: _CallPtr) raises:
@@ -7118,6 +7186,45 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         if call[].x.dtype != MEMBER_I32 or call[].x.data == 0:
             raise Error("member ABI: a Bagging member imports its draws as int32 words")
         _import_draws(slot, _I32P(unsafe_from_address=call[].x.data), call[].x.rows * call[].x.cols)
+    elif call[].block == META_BLOCK_DRAWS and slot[].kind == META_MULTI_CLASSIFIER:
+        # lane META-SAVE: THE UNIT CLASSES (`_unit_views`' layout), exported by the walk and refused here before
+        if call[].x.dtype != MEMBER_I32 or call[].x.data == 0:
+            raise Error("member ABI: a MultiOutputClassifier member imports its unit classes as int32 words")
+        _import_unit_classes(slot, _I32P(unsafe_from_address=call[].x.data), call[].x.rows * call[].x.cols)
+    elif call[].block == META_BLOCK_OUT_CLASSES and slot[].kind == META_MULTI_CLASSIFIER:
+        # lane META-SAVE: each output's class count, read at MEMBER_IMPORT_DONE when the call carries none
+        var count = call[].x.rows * call[].x.cols
+        if count > 0 and (call[].x.dtype != MEMBER_I64 or call[].x.data == 0):
+            raise Error("member ABI: a MultiOutputClassifier member imports its class counts as int64 words")
+        var words = _I64P(unsafe_from_address=call[].x.data)
+        slot[].out_classes = List[Int](capacity=count)
+        for j in range(count):  # small-loop(the outputs)
+            if Int(words[j]) < 1:
+                raise Error("member ABI: a MultiOutputClassifier member's class count is not positive")
+            slot[].out_classes.append(Int(words[j]))
+    elif call[].block == META_BLOCK_OOB and _bag_kind(slot[].kind):
+        # lane META-SAVE: the out-of-bag outputs and score (exported by the walk since lane mf-meta3b, refused here
+        # before: every Bagging restore stopped at its third block). Empty: the fit had oob_score=False
+        var count = call[].x.rows * call[].x.cols
+        if count > 0 and (call[].x.dtype != MEMBER_F64 or call[].x.data == 0):
+            raise Error("member ABI: a Bagging member imports its out-of-bag outputs as float64 words")
+        var words = _F64P(unsafe_from_address=call[].x.data)
+        slot[].oob_words = List[Float64](capacity=count)
+        for i in range(count):  # driver-loop: over the out-of-bag words (once per restore)
+            slot[].oob_words.append(words[i])
+    elif call[].block == MEMBER_BLOCK_SCALARS:
+        # lane META-SAVE: the fitted feature count (an import kept 0: estimators_features_ of an every-column unit
+        # answered no columns) and a Bagging's batched max_samples and bin words; classes come with MEMBER_IMPORT_DONE
+        var count = call[].x.rows * call[].x.cols
+        if count < 2 or call[].x.dtype != MEMBER_F64 or call[].x.data == 0:
+            raise Error("member ABI: a meta member imports its scalars as float64 words [features, classes, ...]")
+        var words = _F64P(unsafe_from_address=call[].x.data)
+        if words[0] < 0.0 or words[0] > 1.0e15:
+            raise Error("member ABI: a meta member's fitted feature count is out of range")
+        slot[].features = Int(words[0])
+        if _bag_kind(slot[].kind) and count > 4:
+            slot[].batch_fraction = words[3]
+            slot[].batch_bins = Int(words[4])
     elif call[].block == META_BLOCK_SEARCH and _search_kind(slot[].kind):
         if call[].x.dtype != MEMBER_F64 or call[].x.data == 0:
             raise Error("member ABI: a search member imports its words as float64 words")
@@ -7170,6 +7277,8 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             var given = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].class_counts)
             for j in range(len(slot[].states) if _multi_kind(kind) else 0):  # small-loop(the outputs' class counts)
                 counts.append(given[j])
+        elif kind == META_MULTI_CLASSIFIER:
+            counts = slot[].out_classes.copy()  # lane META-SAVE: META_BLOCK_OUT_CLASSES of the walk (empty: none)
         if kind == META_MULTI_CLASSIFIER and len(counts) != len(slot[].states):
             raise Error("member ABI: a MultiOutputClassifier member import needs each output's class count")
         slot[].out_classes = counts.copy()
@@ -7198,6 +7307,58 @@ def meta_state_plans(state: Int) raises -> List[MemberPlan]:
     (`META_BLOCK_NESTED`)."""
     var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
     return slot[].plans.copy()
+
+
+def meta_state_nested_plan(state: Int, u: Int, family: Int, kind: Int) raises -> MemberPlan:
+    """THE RESTORE OF A NESTED STATE (lane META-SAVE, core/member_meta_archive.mojo): the plan nested state `u` of an
+    UNFITTED META state (made by name, before its IMPORT) is made on, for a saved nested state of member `family` and
+    `kind`: a vote's or a stack's member u (`plans`); a unit kind's base (`base_plans[0]`; a MultiOutputClassifier
+    admitted per output: output u's; THE BATCHED ROUTE's forest, `base_plans[1]`, when the saved state is of its
+    family and kind); a search's one candidate; an RFE's estimator (the final plan's member and route). Its NEW words
+    are the admission's: the caller replaces a leaf's with the saved ones (a nested META's name this state's own
+    plan store clone and are kept). A saved family or kind the META does not hold there is refused in words (a
+    hostile or foreign file never makes a state of another member). Once per nested state per load."""
+    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    var plan = MemberPlan()
+    if len(slot[].base_plans) > 0:
+        var at = 0
+        if (_bag_kind(slot[].kind) and len(slot[].base_plans) == 2 and slot[].base_plans[1].family == family
+                and slot[].base_plans[1].kind == kind):
+            at = 1
+        elif slot[].kind == META_MULTI_CLASSIFIER and len(slot[].base_plans) > 1:
+            if u < 0 or u >= len(slot[].base_plans):
+                raise Error("ValueError: mojolearn: the model bytes hold more outputs than this "
+                    + _name(slot[].kind) + " was admitted with")
+            at = u
+        plan = slot[].base_plans[at].copy()
+    else:
+        if u < 0 or u >= len(slot[].plans):
+            raise Error("ValueError: mojolearn: the model bytes hold nested member " + String(u) + ", this "
+                + _name(slot[].kind) + " holds " + String(len(slot[].plans)))
+        plan = slot[].plans[u].copy()
+    if plan.family != family or plan.kind != kind:
+        raise Error("ValueError: mojolearn: the model bytes hold nested member " + String(u) + " of member family "
+            + String(family) + " kind " + String(kind) + "; this " + _name(slot[].kind) + " holds family "
+            + String(plan.family) + " kind " + String(plan.kind) + " there")
+    plan.classes = 0
+    return plan^
+
+
+def meta_state_nested_words(state: Int, words: List[List[Float64]]) raises:
+    """THE RESTORE OF A NESTED STATE (lane META-SAVE), after the META state's IMPORT completed: each LEAF nested plan's
+    NEW words are the saved ones (the words its state was made with and every call of it carries: a Bagging unit's
+    seed, a search's best candidate, an RFE's final estimator), and the per-member outputs are asked again of the
+    restored states (`_nested_outputs`). A nested META's plan keeps its words (they name this state's plan store
+    clone). Refused in words when the counts differ. Once per load of a META state."""
+    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    _fitted(slot)
+    if len(words) != len(slot[].plans):
+        raise Error("ValueError: mojolearn: the model bytes hold " + String(len(words)) + " nested states; the restored "
+            + _name(slot[].kind) + " holds " + String(len(slot[].plans)))
+    for u in range(len(words)):  # small-loop(the nested members of one META, once per load)
+        if slot[].plans[u].family != MEMBER_FAMILY_ENSEMBLE:
+            slot[].plans[u].params = words[u].copy()
+    _nested_outputs(slot)
 
 
 struct MetaStateView(Movable):
