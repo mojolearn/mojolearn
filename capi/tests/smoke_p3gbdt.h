@@ -268,12 +268,15 @@ static void p3gbdt_host_copy(int64_t family, int64_t state, const char *map_text
     int64_t integers[6] = {0, 0, P3GBDT_D, 1, 0, map_as_array ? map_count : 0};
     const char *texts[6] = {"RMSE", (const char *)words, NULL, NULL, "GradientBoosting", map_text};
     const double *tuples[6] = {NULL, NULL, NULL, NULL, NULL, map_as_array ? map_array : NULL};
-    if (map_as_array) kinds[5] = MOJOLEARN_VALUE_ARRAY;
+    /* map_as_array 1: a float64 ARRAY vector; 2: an INTEGERS vector (ABI 10 decision (c): `map_array` then points at
+     * the map's int64 words, numbers[5] its column count 0), read whole by core/gbdt_schema.mojo
+     * `_category_map_words` (sfix-gbdt) */
+    if (map_as_array) kinds[5] = map_as_array == 2 ? MOJOLEARN_VALUE_INTEGERS : MOJOLEARN_VALUE_ARRAY;
     int n = (map_text != NULL || map_as_array) ? 6 : 5;
     int64_t hfam = -1, host = 0;
     int64_t rc = mojolearn_estimator_new_named("HostGBDT", n, keys, kinds, numbers, integers, texts, tuples, &hfam,
                                                &host);
-    if (map_as_array) {
+    if (map_as_array == 1) {
         /* a map's keys are 64-bit words above 2**53 (gbdt/data/category_map.mojo THE KEY): a float64 array cannot
          * carry them; refused in words naming the text form, never rounded (core/gbdt_schema.mojo
          * `_category_map_words`) */
@@ -437,6 +440,8 @@ static void p3gbdt_audit(const double *targets, const double *labels) {
                     }
                     p3gbdt_host_copy(family, state, text, 5, 0, NULL, 0);
                     p3gbdt_host_copy(family, state, NULL, 5, 1, as_doubles, n_map);
+                    /* the same words EXACTLY as INTEGERS: accepted, the copy predicts what the model predicts */
+                    p3gbdt_host_copy(family, state, NULL, 5, 2, (const double *)map, n_map);
                 }
                 free(text);
                 free(as_doubles);
@@ -444,6 +449,22 @@ static void p3gbdt_audit(const double *targets, const double *labels) {
             free(map);
             OK(mojolearn_member_free(family, state));
         }
+    }
+    /* cat_features as INTEGERS (ABI 10 decision (c): exact int64 column indices, read as ints by
+     * core/gbdt_schema.mojo `_items`): accepted at construction as Python accepts a sequence of int
+     * (bindings/mojolearn/ensemble.py:647) */
+    {
+        int64_t family = -1, state = 0;
+        static const int64_t column[1] = {0};
+        const char *keys[1] = {"cat_features"};
+        int64_t kinds[1] = {MOJOLEARN_VALUE_INTEGERS};
+        double numbers[1] = {0.0};
+        int64_t integers[1] = {1};
+        const char *texts[1] = {NULL};
+        const double *tuples[1] = {(const double *)column};
+        OK(mojolearn_estimator_new_named("GradientBoosting", 1, keys, kinds, numbers, integers, texts, tuples, &family,
+                                         &state));
+        if (state != 0) OK(mojolearn_member_free(family, state));
     }
 }
 
