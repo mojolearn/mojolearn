@@ -244,11 +244,10 @@ extern "C" {
 #define MOJOLEARN_GIL_FREE 268435456
 
 /* ---- families (core/member_families.mojo MEMBER_FAMILY_*; numbers are never reused) ----------- */
-/* Routed by every library, on its column (core/member_route_resolve.mojo): LINEAR, FOREST, KMEANS, SCALER (by name
- * through the schema: the six of capi/mojolearn_estimators.h); twelve more rows wait in
- * core/member_route_rows_more.mojo for their family lanes (capi-family-brief.md). Every other family is
- * refused at mojolearn_member_new with a text naming it until its route row is added to
- * core/member_route_resolve.mojo; the numbers are here so a caller is written once. */
+/* Routed by every library, on its column (core/member_route_resolve.mojo MEMBER_ROUTE_FAMILIES): every family
+ * below except ENSEMBLE, SEARCH, PIPELINE and the spares, and GBDT on a GPU library (its estimators wait for the
+ * GBDT validator pass). An unrouted family is refused at mojolearn_member_new with a text naming the routed
+ * ones; the numbers are here so a caller is written once. */
 
 #define MOJOLEARN_FAMILY_LINEAR 0
 #define MOJOLEARN_FAMILY_LOGISTIC 1
