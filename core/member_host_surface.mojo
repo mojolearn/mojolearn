@@ -69,7 +69,6 @@ from core.prep_admit import prep_host_admit_x, prep_host_admit_data
 from x_cluster.xcluster_admit import xcluster_check_finite
 from core.kmeans_variants_api import VARIANTS_CAP_DEVSCAN
 from core.member_host_shape_fam2g import fam2g_host_shape_serves, fam2g_host_shape
-from core.member_schema_state import member_schema_state_shape
 from hdbscan.hdbscan_admit import hdbscan_fit_rows
 from spectral.spectral_admit import spectral_check_matrix_square
 from x_neighbors.xneighbors_admit import ocsvm_check_precomputed, ocsvm_check_weights
@@ -412,7 +411,7 @@ def member_host_admit_after_xy(family: Int, kind: Int, kind_mask: Int, operation
 
 def member_host_admit_weights(family: Int, kind: Int, weights: MemberMatrix, rows: Int) raises:
     """The sample weights' part of the admission (a fit admits them after X and y, as the doors do; the staged fit,
-    core/member_host_door.mojo `member_host_fit_named`, runs the FIT_XY stage in between), dispatched by family
+    core/member_host_door.mojo `member_host_fit` of a state made by name, runs the FIT_XY stage in between), dispatched by family
     (spec C30 "weights"): Linear / Forest their finite and (Forest) sign words; Tree / ExtraTrees
     `trees_member_admit_weights`; the linear-model families `linear_models_host_admit_weights`; KernelSvm /
     KernelRidge `kernel_family_admit_weights`; NaiveBayes `naive_bayes_admit_weights`; OneClassSVM
@@ -532,15 +531,15 @@ def _export_view(plan: MemberPlan, state: Int, block: Int) raises -> MemberMatri
     return call.dst
 
 
-def member_host_shape(plan: MemberPlan, state: Int, kind_mask: Int) raises -> List[Int]:
+def member_host_shape(plan: MemberPlan, state: Int, kind_mask: Int, kept: List[Int]) raises -> List[Int]:
     """`member_host_shape` with the kind the state's plan was resolved with (`plan.kind`: the schema estimator's kind
     for a state made by name, NEW word 0 for a raw state of a kind-dependent family; lane AUDIT-WIRE: the -1 this
     passed before read a PCA state's scalars in TruncatedSVD's layout through C's mojolearn_member_shape, now that
     the route keeps the kind). One field read, once per shape read."""
-    return member_host_shape(plan, state, kind_mask, plan.kind)
+    return member_host_shape(plan, state, kind_mask, plan.kind, kept)
 
 
-def member_host_shape(plan: MemberPlan, state: Int, kind_mask: Int, kind: Int) raises -> List[Int]:
+def member_host_shape(plan: MemberPlan, state: Int, kind_mask: Int, kind: Int, kept: List[Int]) raises -> List[Int]:
     """[features, outputs, classes, rows] of a FITTED state (an unfitted one is refused by its export, in the
     member's words): read from the blocks the family documents (one or two exports, no copy):
     SCALER SCALARS[0] features, outputs = features; KMEANS the centers (n_clusters x features), outputs 1;
@@ -548,7 +547,9 @@ def member_host_shape(plan: MemberPlan, state: Int, kind_mask: Int, kind: Int) r
     PLS, Decomposition, XDecomp, Manifold, Cholesky, Tsne core/decomp_families_host_admit.mojo
     `decomp_families_host_shape` (`kind`: the schema kind, which lays their scalars out); Prep / Select
     SCALARS[0] features, outputs = features (spec C30, lane fam1-f). `rows` (entry 3, the fit's sample count,
-    n_samples_fit_: spec C26) is -1 for a family whose state does not say it (its attribute is c_pending)."""
+    n_samples_fit_: spec C26) is -1 for a family whose state does not say it (its attribute is c_pending). `kept`:
+    the state's record's `fitted_shape` (core/member_schema_state.mojo; lane CAPI-STATE: read in the owner's record,
+    was a locked scan of a process-wide store), the shape of a family with no reading of its own."""
     var shape = List[Int](length=4, fill=0)
     shape[3] = -1
     var family = plan.family
@@ -571,7 +572,6 @@ def member_host_shape(plan: MemberPlan, state: Int, kind_mask: Int, kind: Int) r
         # lane PASS2-WIRE: a family whose member has no shape reading here: the shape its last fit saw, kept by the
         # door for a state made by name (core/member_host_door.mojo `_fit_steps`); an imported or raw state has
         # none and is refused below (kept only after a fit that succeeded, forgotten at an import).
-        var kept = member_schema_state_shape(family, state)
         if len(kept) == 3:
             shape[0] = kept[0]
             shape[1] = kept[1]

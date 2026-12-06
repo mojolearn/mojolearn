@@ -14,10 +14,11 @@ codes). Now an adapter with NUMERIC labels (an integer or float y) hands them to
                                         (core/labels_prepare.mojo `labels_prepare_targets`, the ORDER RULE: numbers
                                         by value; bindings/classical_labels_door.mojo `classical_encode_words`
                                         calls it through its device provider or these host kernels), once per fit;
-  member_labels_put / _get / _drop      keep the classes of a fitted (family, state) in one process-wide slot
-                                        (`MojolearnMemberLabelsV1`): put at a fit with labels, drop at a fit with
-                                        codes and at free; the attribute `classes_` reads them by name
-                                        (core/member_schema_run.mojo SCHEMA_ATTR_LABELS);
+  (the classes of a fitted state are kept by the state's OWNER in its record, core/member_schema_state.mojo
+  `MemberSchemaRecord.labels`: set at a fit with labels, emptied at a fit with codes and at an import; the
+  attribute `classes_` reads them by name, core/member_schema_run.mojo SCHEMA_ATTR_LABELS. Lane CAPI-STATE deleted
+  the process-wide store `MojolearnMemberLabelsV1` and its put / get / drop, which took a lock and scanned every
+  live labelled state on each classifier call);
   member_labels_decode_rows             a predict's codes back to the labels, in the dtype and layout the caller
                                         names (core/member_host_door.mojo `_out_close`), split over the host's cores;
   member_labels_codes(labels, y, codes) a score's y labels to codes (a label the fit did not see is code -1, which
@@ -28,12 +29,10 @@ level table (core cannot see a language's strings). The classes are kept WIDE, a
 float64 for float32 / float64 labels, int64 for int32 / int64 labels (`MemberLabels.dtype`), so `classes_` has the
 dtype numpy gives `np.unique` of the same y.
 
-Cost: the encode is one pass of the encoder per FIT (the Python door's own cost for the same y); the table is
-touched once per fit, once per free, and once per predict / score of a CLASSIFIER state only (the door checks the
-capability mask first: a regressor, a scaler or a clusterer pays one bit test). Serial by nature except the
+Cost: the encode is one pass of the encoder per FIT (the Python door's own cost for the same y); a predict / score
+of a classifier reads the classes through its record (no lock, no scan, no copy). Serial by nature except the
 decode, which is split over row tasks.
 """
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.labels_native_api import LabelsPrepareRequest
 from core.labels_native_host import LabelsHostKernels
@@ -68,30 +67,6 @@ struct MemberLabels(Copyable, Movable):
 
     def address(self) -> Int:
         return Int(self.words.unsafe_ptr())
-
-
-struct _LabelsRecord(Copyable, Movable):
-    var family: Int
-    var state: Int
-    var labels: MemberLabels
-
-    def __init__(out self, family: Int, state: Int, var labels: MemberLabels):
-        self.family = family
-        self.state = state
-        self.labels = labels^
-
-
-struct MemberLabelsTable(Defaultable, Movable):
-    var lock: List[Int64]
-    var records: List[_LabelsRecord]
-
-    def __init__(out self):
-        # side-effect free besides building the value (core/shared_slot.mojo, FIRST CREATION)
-        self.lock = List[Int64](length=1, fill=Int64(0))
-        self.records = List[_LabelsRecord]()
-
-
-comptime MEMBER_LABELS = SharedSlot[MemberLabelsTable, "MojolearnMemberLabelsV1", 1]
 
 
 def _label_code(dtype: Int) -> Int:
@@ -154,49 +129,6 @@ def member_labels_encode(y: MemberMatrix, est: String, mut codes: List[Int32]) r
     _ = len(wide)  # written through its address above
     _ = len(codes)
     return MemberLabels(MEMBER_F64 if code < 2 else MEMBER_I64, classes^)
-
-
-def member_labels_put(family: Int, state: Int, labels: MemberLabels) raises:
-    """Keep `labels` as the classes of `family`'s fitted `state` (replacing any older ones). Once per fit."""
-    var slot = MEMBER_LABELS.get_or_create_ptr()
-    var record = _LabelsRecord(family, state, labels.copy())
-    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].lock.unsafe_ptr())
-    shared_slot_lock(word)
-    for i in range(len(slot[].records)):  # small-loop(the live labelled states, once per fit)
-        if slot[].records[i].state == state and slot[].records[i].family == family:
-            _ = slot[].records.pop(i)
-            break
-    slot[].records.append(record^)
-    shared_slot_unlock(word)
-
-
-def member_labels_get(family: Int, state: Int) raises -> List[MemberLabels]:
-    """The classes of `family`'s `state` (a list of one), or an empty list: a state fitted on codes, or unfitted."""
-    var found = List[MemberLabels]()
-    var slot = MEMBER_LABELS.get_or_create_ptr()
-    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].lock.unsafe_ptr())
-    shared_slot_lock(word)
-    for i in range(len(slot[].records)):  # small-loop(the live labelled states, once per classifier call)
-        if slot[].records[i].state == state and slot[].records[i].family == family:
-            found.append(slot[].records[i].labels.copy())
-            break
-    shared_slot_unlock(word)
-    return found^
-
-
-def member_labels_drop(family: Int, state: Int):
-    """Forget `family`'s `state` classes (a fit on codes, a free). Never raises."""
-    try:
-        var slot = MEMBER_LABELS.get_or_create_ptr()
-        var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].lock.unsafe_ptr())
-        shared_slot_lock(word)
-        for i in range(len(slot[].records)):  # small-loop(the live labelled states, once per fit / free)
-            if slot[].records[i].state == state and slot[].records[i].family == family:
-                _ = slot[].records.pop(i)
-                break
-        shared_slot_unlock(word)
-    except:
-        pass
 
 
 def _decode[C: DType, D: DType, W: DType](codes: Int, classes: Int, count: Int, dst: Int, rows: Int, cols: Int,

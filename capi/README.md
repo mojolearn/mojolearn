@@ -11,8 +11,9 @@ import core modules; core never imports `capi/`; `capi/` never imports `bindings
 | `mojolearn_core_capi.mojo` | the library root: the `@export ... abi("C")` functions of the header |
 | `capi_abi.mojo` | `CAPI_ABI_VERSION` (mirrors `MOJOLEARN_CORE_ABI_VERSION`) |
 | `capi_error.mojo` | the per-thread last-error text |
-| `capi_named.mojo` | the named values of each state made by name (its fit stages), keyed by (family, state) |
-| (core) `core/member_labels.mojo` | numeric class labels encoded once by the core; classes_ per (family, state) (ABI 6) |
+| (core) `core/member_state_table.mojo` | the C states' table: each handle's plan and record, read once per call |
+| (core) `core/member_schema_state.mojo` | a state's record (named values, mask, call words, fit labels and shape), held in its table entry |
+| (core) `core/member_labels.mojo` | numeric class labels encoded once by the core; classes_ kept in the state's record (ABI 6) |
 | (core) `core/member_convert.mojo` | an output or attribute written once in the caller's dtype and layout (ABI 6) |
 | `mojolearn_estimators.h` | GENERATED: one `#define` set per schema estimator, MOJOLEARN_SCHEMA_HASH |
 | `mojolearn_api.json` | GENERATED: THE MANIFEST every adapter's wrappers are generated from (`tools/ops/gen_adapters.py`) |

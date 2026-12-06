@@ -43,13 +43,14 @@ from core.member_abi import (
 from std.collections import Optional
 from core.member_route_resolve import member_route, member_route_new_kind
 from core.member_host_door import (
-    member_host_mask, member_host_fit, member_host_apply, member_host_fit_named, member_host_new_named,
-    member_host_outputs, member_host_release, member_host_digest, member_host_free, member_host_partial_fit,
+    member_host_fit, member_host_apply, member_host_new_named, member_host_outputs, member_host_digest,
+    member_host_partial_fit, member_host_record,
 )
+from core.member_schema_state import MemberSchemaRecord
 from core.member_labels import MEMBER_CLASSES_LABELS
-from core.member_host_surface import member_host_shape, member_host_estimator
+from core.member_host_surface import member_host_shape
 from core.member_schema import schema_find
-from core.member_schema_table import schema_estimator, schema_estimator_name
+from core.member_schema_table import schema_estimator
 from core.member_schema_run import schema_attribute_find, schema_attribute_read, schema_attribute_copy
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
@@ -223,16 +224,16 @@ struct Value(Copyable, Movable):
 
 
 struct Member(Movable):
-    """One member state of a routed family, owned by this value (module note). A state made BY NAME keeps its
-    schema estimator index and named values: its fit runs the schema's fit stages (the C path's timing) and its
-    attributes are read by name."""
+    """One member state of a routed family, owned by this value (module note), with its record
+    (core/member_schema_state.mojo: its capability mask and class name, and for a state made BY NAME its schema
+    estimator index and named values, so its fit runs the schema's fit stages, the C path's timing, and its
+    attributes are read by name; the labels of a fit on numeric labels and its fitted shape). The record is this
+    value's own, read in place by every call (lane CAPI-STATE: the process-wide stores it was looked up in are
+    gone)."""
 
     var plan: MemberPlan
     var state: Int
-    var mask: Int
-    var index: Int
-    var keys: List[String]
-    var values: List[SchemaValue]
+    var record: MemberSchemaRecord
 
     def __init__(out self, estimator: String, var keys: List[String], var values: List[SchemaValue]) raises:
         """A state of the schema estimator `estimator` (its Python class name) from named values: the construct
@@ -240,24 +241,12 @@ struct Member(Movable):
         var index = schema_find(estimator)
         if index < 0:
             raise mojo_api_error("no estimator named '" + estimator + "' in the core schema")
+        # the NEW state with its record (its mask read once; a refused mask frees the state in the core)
         var made = member_host_new_named(index, keys, values)
-        var state = made.state
-        var mask = 0
-        try:
-            mask = member_host_mask(made.plan, state)
-        except error:
-            var free = MemberCall(made.plan.route, state)
-            try:
-                _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
-            except:
-                pass  # the NEW state's mask refused; its free is best effort and the first refusal is raised
-            raise error^
         self.plan = made.plan.copy()
-        self.state = state
-        self.mask = mask
-        self.index = index
-        self.keys = keys^
-        self.values = values^
+        self.state = made.state
+        self.record = MemberSchemaRecord()
+        swap(self.record, made.record)  # AGENTS.md part 6: never a nested field moved out with ^
 
     def __init__(out self, family: Int, params: List[Float64]) raises:
         """MEMBER_OP_NEW of `family` on this binary's column with the NEW words `params` (the family's documented
@@ -271,9 +260,9 @@ struct Member(Movable):
         new.param_count = len(params)
         _ = member_call(plan.member, MEMBER_OP_NEW, new)
         var state = new.state
-        var mask = 0
+        var record = MemberSchemaRecord()
         try:
-            mask = member_host_mask(plan, state)
+            record = member_host_record(plan, state)  # its mask and class name, once
         except error:
             var free = MemberCall(plan.route, state)
             try:
@@ -283,10 +272,7 @@ struct Member(Movable):
             raise error^
         self.plan = plan^
         self.state = state
-        self.mask = mask
-        self.index = -1
-        self.keys = List[String]()
-        self.values = List[SchemaValue]()
+        self.record = record^
 
     def __del__(deinit self):
         if self.state != 0:
@@ -295,18 +281,15 @@ struct Member(Movable):
                 _ = member_call(self.plan.member, MEMBER_OP_FREE, free)
             except:
                 pass  # a destructor cannot raise; the store's generation check refuses any later use
-            # the labels and the schema record the core kept for it (never raises)
-            member_host_free(self.plan.family, self.state)
+            # the record (labels, named values) goes with this value (lane CAPI-STATE: no store to forget it in)
 
     def family(self) -> Int:
         return self.plan.family
 
     def estimator(self) -> String:
         """The public class name of this state's kind (the name the refusal texts use): its schema estimator for a
-        state made by name, else the capability mask's rule."""
-        if self.index >= 0:
-            return schema_estimator_name(self.index)
-        return member_host_estimator(self.plan.family, self.mask)
+        state made by name, else the capability mask's rule (kept in the record at construction)."""
+        return self.record.name.copy()
 
     def fit(mut self, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, classes: Int) raises:
         """Admit and fit on host views (y, weights: `MemberMatrix()` when not given; classes 0 unless a
@@ -326,13 +309,12 @@ struct Member(Movable):
         self._fit(call, fit_keys, fit_values)
 
     def _fit(mut self, mut call: MemberCall, fit_keys: List[String], fit_values: List[SchemaValue]) raises:
-        """A state made by name runs its schema fit stages (the C path's timing); else the plain host fit."""
-        if self.index >= 0:
-            member_host_fit_named(self.plan, call, self.index, self.keys, self.values, fit_keys, fit_values)
-        elif len(fit_keys) > 0:
+        """A state made by name runs its schema fit stages (the C path's timing); else the plain host fit. What the
+        fit changed (its labels, fitted shape, call-stage refusal) is kept in this value's record."""
+        if not self.record.named() and len(fit_keys) > 0:
             raise mojo_api_error("fit keywords need a state made by name")
-        else:
-            member_host_fit(self.plan, call)
+        var kept = member_host_fit(self.plan, self.record, call, fit_keys, fit_values)
+        self.record.keep_fit(kept)
 
     def fit_output(mut self, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, classes: Int,
                    operation: Int, dst: MemberMatrix) raises:
@@ -353,7 +335,7 @@ struct Member(Movable):
         var call = MemberCall(self.plan.route, self.state)
         call.x = x
         call.dst = dst
-        member_host_apply(self.plan, operation, call)
+        member_host_apply(self.plan, self.record, operation, call)
         return call.value
 
     def call(mut self, operation: Int, x: MemberMatrix, dst: MemberMatrix, query: Int) raises -> Float64:
@@ -365,7 +347,7 @@ struct Member(Movable):
         if query >= 0:
             call.flags = MEMBER_FAMILY_QUERY
             call.block = query
-        member_host_apply(self.plan, operation, call)
+        member_host_apply(self.plan, self.record, operation, call)
         return call.value
 
     def update(mut self, operation: Int, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, classes: Int) raises:
@@ -378,10 +360,11 @@ struct Member(Movable):
         call.weights = weights
         call.classes = classes
         if operation == MEMBER_OP_PARTIAL_FIT:
-            member_host_partial_fit(self.plan, call, self.index, self.keys, self.values, List[String](),
-                                    List[SchemaValue]())
+            var kept = member_host_partial_fit(self.plan, self.record, call, List[String](),
+                                               List[SchemaValue]())
+            self.record.keep_fit(kept)
         else:
-            member_host_apply(self.plan, operation, call)
+            member_host_apply(self.plan, self.record, operation, call)
 
     def score(mut self, operation: Int, x: MemberMatrix, y: MemberMatrix) raises -> Float64:
         """Admit and run SCORE: x (and y: `MemberMatrix()` when the estimator scores X alone) -> the value."""
@@ -394,19 +377,20 @@ struct Member(Movable):
         call.x = x
         call.y = y
         call.weights = weights
-        member_host_apply(self.plan, operation, call)
+        member_host_apply(self.plan, self.record, operation, call)
         return call.value
 
     def attribute(self, name: String) raises -> List[UInt8]:
         """Fitted attribute `name` of a state made by name, as dense row-major bytes (the core says where it is
         stored: core/member_schema_run.mojo); the typed accessors below read them."""
-        if self.index < 0:
+        if not self.record.named():
             raise mojo_api_error("attribute " + name + ": this state was not made by name (no schema estimator)")
-        var e = schema_estimator(self.index)
+        var e = schema_estimator(self.record.index)
         var which = schema_attribute_find(e, name)
         if which < 0:
             raise Error("AttributeError: '" + e.name + "' object has no attribute '" + name + "'")
-        var attr = schema_attribute_read(self.plan, self.state, e, which)  # never `read` (AGENTS.md part 6)
+        # never `read` (AGENTS.md part 6)
+        var attr = schema_attribute_read(self.plan, self.record, self.state, e, which)
         var bytes = List[UInt8](length=attr.bytes(), fill=0)
         if len(bytes) > 0:
             schema_attribute_copy(attr, Int(bytes.unsafe_ptr()), len(bytes))
@@ -431,13 +415,14 @@ struct Member(Movable):
     def attribute_as_f64(self, name: String) raises -> List[Float64]:
         """Attribute `name` as float64 values whatever its stored dtype (core/member_convert.mojo: the classes_ of a
         fit on numeric labels, float64 or int64 as the labels were; lane CORE-ADMIT)."""
-        if self.index < 0:
+        if not self.record.named():
             raise mojo_api_error("attribute " + name + ": this state was not made by name (no schema estimator)")
-        var e = schema_estimator(self.index)
+        var e = schema_estimator(self.record.index)
         var which = schema_attribute_find(e, name)
         if which < 0:
             raise Error("AttributeError: '" + e.name + "' object has no attribute '" + name + "'")
-        var attr = schema_attribute_read(self.plan, self.state, e, which)  # never `read` (AGENTS.md part 6)
+        # never `read` (AGENTS.md part 6)
+        var attr = schema_attribute_read(self.plan, self.record, self.state, e, which)
         var out = List[Float64](length=attr.rows * attr.cols, fill=0.0)
         if len(out) > 0:
             schema_attribute_copy(attr, Int(out.unsafe_ptr()), len(out) * 8, MEMBER_F64)
@@ -462,7 +447,7 @@ struct Member(Movable):
     def outputs(self, operation: Int, features: Int, targets: Int) raises -> List[Int]:
         """[columns, dtype] of `operation`'s dst for `features` input columns (MEMBER_OP_OUTPUTS; the labels' dtype
         for a classifier fitted on numeric labels: core/member_host_door.mojo `member_host_outputs`)."""
-        return member_host_outputs(self.plan, self.state, operation, features, targets)
+        return member_host_outputs(self.plan, self.record, self.state, operation, features, targets)
 
     def export(self, block: Int) raises -> MemberMatrix:
         """The fitted block `block` as a view of the state's own words (no copy; module note)."""
@@ -493,12 +478,12 @@ struct Member(Movable):
 
     def shape(self) raises -> List[Int]:
         """[features, outputs, classes] of the fitted state."""
-        return member_host_shape(self.plan, self.state, self.mask)
+        return member_host_shape(self.plan, self.state, self.record.mask, self.record.fitted_shape)
 
     def digest(self) raises -> String:
         """The fitted digest: 64 lowercase hex digits over the fitted blocks (core/fitted_digest.mojo, the identity
         digest; the C API's mojolearn_member_digest). The same fit gives the same digest on every column."""
-        return member_host_digest(self.plan, self.state)
+        return member_host_digest(self.plan, self.record, self.state)
 
 
 def apply_float32(mut member: Member, operation: Int, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:

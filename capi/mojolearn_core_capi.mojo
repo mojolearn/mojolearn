@@ -27,9 +27,15 @@ THE STATE HANDLE AND ITS ROUTE (lane PASS2-WIRE, 2026-12-06): the route of a sta
 is made (`mojolearn_member_new`: the kind its NEW word 0 names; `mojolearn_estimator_new_named`: its schema
 estimator's kind, with the route words), and kept with it in core/member_state_table.mojo; the handle a caller holds is
 that table's opaque, generation-checked word. Every later call reads the entry back (`_entry`: no lock, no scan, no
-route resolution, no metadata call) and runs the member with the member's own state word (`entry.state`), the word the
-door's records and the named record are keyed by. Serial by nature: each export is one member operation; the member's
-own RUN is parallel inside as the family is.
+route resolution, no metadata call) and runs the member with the member's own state word (`entry.state`).
+
+THE STATE'S RECORD (lane CAPI-STATE, 2026-12-06): the entry also holds the state's record (core/member_schema_state.mojo:
+its mask and class name, schema estimator, the named values it was made from, call words and refusal, pending
+methods, fitted shape, fit labels), made once at construction. Every call hands `entry[].record` to the core door by
+reference: the one `_entry` read is the only lookup before the member call (was a lock and a scan of every live
+state's record per call, a second for the labels, a third for the named values per fit). A fit's changes go back into
+the entry (`keep_fit`), an import forgets the fit (`forget_fit`), free releases the entry with its record. Serial by
+nature: each export is one member operation; the member's own RUN is parallel inside as the family is.
 """
 from std.memory import unsafe_memcpy
 from core.member_abi import (
@@ -43,11 +49,10 @@ from core.member_abi import (
 from core.member_labels import MEMBER_CLASSES_LABELS
 from core.member_host_surface import member_host_defaults, member_host_shape
 from core.member_host_door import (
-    member_host_fit, member_host_apply, member_host_fit_named, member_host_new_named, member_host_outputs,
-    member_host_release, member_host_labels_restore, member_host_digest, member_host_free, member_host_named_refusal,
-    member_host_partial_fit,
+    member_host_fit, member_host_apply, member_host_new_named, member_host_outputs, member_host_labels_restore,
+    member_host_digest, member_host_named_refusal, member_host_partial_fit, member_host_record,
 )
-from capi.capi_named import capi_named_put, capi_named_get, capi_named_drop
+from core.member_schema_state import MemberSchemaRecord, MemberFitKept
 from core.member_route_resolve import (
     member_route, member_route_refusal, member_route_serves, member_route_new_kind, MEMBER_ROUTE_KIND_ANY,
 )
@@ -172,9 +177,12 @@ def mojolearn_member_new(family: Int, params: Int, n_params: Int, device: Int, s
         var made = call.state
         var handle = 0
         try:
-            handle = member_state_mint(plan.copy(), made)
+            # the state's record (its kind-exact mask and class name: one metadata call, once here; every later
+            # call read the mask again before, lane CAPI-STATE), kept in the entry with the plan
+            var record = member_host_record(plan, made)
+            handle = member_state_mint(plan.copy(), made, record^)
         except error:
-            # the table refused (full): the NEW state goes first, the table's words are returned
+            # the mask or the table refused (full): the NEW state goes first, the words are returned
             var free = MemberCall(plan.route, made)
             try:
                 _ = member_call(plan.member, MEMBER_OP_FREE, free)
@@ -196,9 +204,7 @@ def mojolearn_member_free(family: Int, state: Int) abi("C") -> Int:
         var made = entry[].state
         var call = MemberCall(entry[].plan.route, made)
         _ = member_call(entry[].plan.member, MEMBER_OP_FREE, call)
-        capi_named_drop(family, made)
-        member_host_free(family, made)  # the labels and the schema record the core kept for it
-        member_state_release(state)  # the handle and its plan
+        member_state_release(state)  # the handle, its plan and its record (named values, labels: lane CAPI-STATE)
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -243,7 +249,7 @@ def mojolearn_member_digest(family: Int, state: Int, buf: Int, cap: Int, length:
         return _arguments("mojolearn_member_digest: state is 0 (a fitted state)")
     try:
         var entry = _entry(family, state)
-        var digest = member_host_digest(entry[].plan, entry[].state)
+        var digest = member_host_digest(entry[].plan, entry[].record, entry[].state)
         _copy_name(digest, buf, cap, "the digest")  # a short buffer: refused, nothing written
         if length != 0:
             _put(length, digest.byte_length())
@@ -311,21 +317,17 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
         # Admission (the estimator named by the kind's mask), FIT (or PARTIAL_FIT), then THE LIFETIME RULE: the
         # caller's arrays are borrowed for this call only, so a kind whose fitted state still reads them copies them
         # now. One copy of these steps, shared with the Mojo adapter (core/member_host_door.mojo, lane MOJOAPI).
-        # A state made BY NAME checks its fit stages here, where the Python fit raises them (one lookup per fit),
-        # and its fit keywords (ABI 6).
-        var named = capi_named_get(family, made)
-        if len(named) == 0 and n_keywords > 0:
+        # A state made BY NAME checks its fit stages here, where the Python fit raises them, and its fit keywords
+        # (ABI 6): its record (the entry's, read in place; lane CAPI-STATE: was a locked scan of the named store and
+        # a copy of its values per fit) says whether it was made by name and holds the named values.
+        if not entry[].record.named() and n_keywords > 0:
             return _arguments("mojolearn_member_fit: fit keywords need a state made by mojolearn_estimator_new_named")
+        var kept = MemberFitKept()
         if operation == MEMBER_OP_PARTIAL_FIT:
-            if len(named) > 0:
-                member_host_partial_fit(plan, call, named[0].index, named[0].keys, named[0].values, fit.keys,
-                                        fit.values)
-            else:
-                member_host_partial_fit(plan, call, -1, List[String](), List[SchemaValue](), fit.keys, fit.values)
-        elif len(named) > 0:
-            member_host_fit_named(plan, call, named[0].index, named[0].keys, named[0].values, fit.keys, fit.values)
+            kept = member_host_partial_fit(plan, entry[].record, call, fit.keys, fit.values)
         else:
-            member_host_fit(plan, call)
+            kept = member_host_fit(plan, entry[].record, call, fit.keys, fit.values)
+        entry[].record.keep_fit(kept)  # the fit's labels, fitted shape and call-stage refusal, into the entry
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -382,7 +384,7 @@ def mojolearn_member_call(family: Int, state: Int, op: Int, x: Int, rows: Int, c
         if query > 0:
             call.flags = MEMBER_FAMILY_QUERY
             call.block = query - 1
-        member_host_apply(plan, op, call)
+        member_host_apply(plan, entry[].record, op, call)  # the record read in place: no other lookup
         if value != 0:
             MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=value)[] = call.value
         return CAPI_OK
@@ -400,7 +402,7 @@ def mojolearn_member_outputs(family: Int, state: Int, op: Int, features: Int, ta
     try:
         var entry = _entry(family, state)
         # the member's answer; a classifier fitted on numeric labels answers PREDICT in the labels' dtype (ABI 6)
-        var answer = member_host_outputs(entry[].plan, entry[].state, op, features, targets)
+        var answer = member_host_outputs(entry[].plan, entry[].record, entry[].state, op, features, targets)
         _put(out_cols, answer[0])
         if out_dtype != 0:
             _put(out_dtype, answer[1])
@@ -469,9 +471,10 @@ def mojolearn_member_import(family: Int, state: Int, block: Int, flags: Int, src
         # A block of 0 rows (an empty seen row, a 1 x 0 count block) keeps its width: the member reads the shape.
         call.x = MemberMatrix(src, rows, cols, dtype)
         _ = member_call(entry[].plan.member, MEMBER_OP_IMPORT, call)
-        # the imported blocks replace the fit whose numeric labels the core kept for this state: those labels go
-        # (an adapter that saved them hands them back with mojolearn_member_labels_restore; lane AUDIT-ADMIT)
-        member_host_release(family, made)
+        # the imported blocks replace the fit whose numeric labels, fitted shape and call refusal the record kept:
+        # they go (an adapter that saved the labels hands them back with mojolearn_member_labels_restore; lane
+        # AUDIT-ADMIT); what the construction kept stays
+        entry[].record.forget_fit()
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -486,8 +489,10 @@ def mojolearn_member_labels_restore(family: Int, state: Int, labels: Int, count:
             + "got count " + String(count))
     try:
         var entry = _entry(family, state)
-        # the classes_ a save read (float64 or int64 words), given back to the imported classifier (lane AUDIT-ADMIT)
-        member_host_labels_restore(entry[].plan, entry[].state, dtype, labels, count)
+        # the classes_ a save read (float64 or int64 words), given back to the imported classifier (lane AUDIT-ADMIT),
+        # checked by the core and kept in the entry's record
+        var restored = member_host_labels_restore(entry[].plan, entry[].record, entry[].state, dtype, labels, count)
+        entry[].record.keep_labels(restored^)
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -522,9 +527,9 @@ def mojolearn_member_shape(family: Int, state: Int, features: Int, outputs: Int,
         var entry = _entry(family, state)
         ref plan = entry[].plan
         var made = entry[].state
-        var probe = MemberCall(plan.route, made)
-        var mask = member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)
-        var shape = member_host_shape(plan, made, mask)
+        # the kind-exact mask kept in the record (was one CAPABILITIES call per shape read) and the fitted shape it
+        # keeps for a family with no shape reading of its own
+        var shape = member_host_shape(plan, made, entry[].record.mask, entry[].record.fitted_shape)
         _put(features, shape[0])
         _put(outputs, shape[1])
         _put(classes, shape[2])
@@ -759,21 +764,22 @@ def mojolearn_estimator_new_named(name: Int, n: Int, keys: Int, kinds: Int, numb
         # steps, shared with the Mojo adapter (core/member_host_door.mojo `member_host_new_named`).
         var made = member_host_new_named(index, given.keys, given.values)
         var e = schema_estimator(index)
-        capi_named_put(e.family, made.state, index, given.keys, given.values)
-        # the plan of this estimator's kind (with its route words) kept with the state: the caller's handle is the
-        # table's word, every later call reads the plan back
+        # the plan of this estimator's kind (with its route words) and the state's record (its named values among
+        # them: the C library's own named store is gone, lane CAPI-STATE) kept with the state: the caller's handle is
+        # the table's word, every later call reads both back. The record is swapped out of `made` (AGENTS.md part 6:
+        # never a nested field moved out with ^)
+        var record = MemberSchemaRecord()
+        swap(record, made.record)
         var handle = 0
         try:
-            handle = member_state_mint(made.plan.copy(), made.state)
+            handle = member_state_mint(made.plan.copy(), made.state, record^)
         except error:
-            # the table refused (full): the NEW state and what the core kept for it go first
+            # the table refused (full): the NEW state goes first (its record goes with `made`)
             var free = MemberCall(made.plan.route, made.state)
             try:
                 _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
             except:
                 pass
-            capi_named_drop(e.family, made.state)
-            member_host_free(e.family, made.state)
             raise error^
         _put(family, e.family)
         _put(state, handle)
@@ -867,7 +873,7 @@ def mojolearn_estimator_attribute(estimator: Int, state: Int, attribute: Int, ds
             raise Error("AttributeError: '" + e.name + "' object has no attribute '" + wanted + "'")
         var entry = _entry(e.family, state)
         # `attr`, never `read` (AGENTS.md part 6, 2026-12-06: the parser still claims the word)
-        var attr = schema_attribute_read(entry[].plan, entry[].state, e, which)
+        var attr = schema_attribute_read(entry[].plan, entry[].record, entry[].state, e, which)
         _put(rows, attr.rows)
         _put(cols, attr.cols)
         _put(dtype, attr.dtype)

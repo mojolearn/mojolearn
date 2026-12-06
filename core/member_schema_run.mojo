@@ -8,13 +8,14 @@ This file resolves a NAME to those words and reads an attribute from a fitted me
 
   schema_method_find(e, name)            the index of method `name` of estimator `e`, -1 when none
   schema_attribute_find(e, name)         the index of attribute `name`, -1 when none
-  schema_attribute_read(plan, state, e, which)
+  schema_attribute_read(plan, record, state, e, which)
                                          where attribute `which` of the fitted `state` is: its shape, dtype and a
                                          view of the state's own words (an export block, one row or one element
                                          of it), or the value of a fitted-shape entry (n_features_in_ ...)
   schema_attribute_copy(read, dst, dst_bytes)
                                          the attribute as dense row-major elements into the caller's buffer
-  (`classes_` of a classifier fitted on numeric labels is the core's label table: core/member_labels.mojo)
+  (`classes_` of a classifier fitted on numeric labels is the labels the state's record keeps:
+  core/member_schema_state.mojo, encoded by core/member_labels.mojo)
 
 The state must be of the estimator's own kind (its capability mask names the same public class): an attribute of
 a LinearRegression is never read from a Ridge state.
@@ -27,17 +28,15 @@ from core.member_abi import (
     MemberCall, MemberPlan, MemberMatrix, member_call, MEMBER_OP_EXPORT, MEMBER_I64, MEMBER_I32, MEMBER_F32,
     MEMBER_F64, MEMBER_U8, MEMBER_BLOCK_SCALARS,
 )
-from core.member_host_surface import member_host_shape, member_host_estimator
-from core.member_host_door import member_host_mask, MEMBER_LAYOUT_COLUMN_MAJOR
-from core.member_schema_state import member_schema_state_peek
-from core.member_schema_table import schema_estimator_name
+from core.member_host_surface import member_host_shape
+from core.member_host_door import MEMBER_LAYOUT_COLUMN_MAJOR
+from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
     SchemaEstimator, SchemaAttribute, SCHEMA_ATTR_BLOCK, SCHEMA_ATTR_BLOCK_ROW, SCHEMA_ATTR_BLOCK_AT,
     SCHEMA_ATTR_SHAPE, SCHEMA_ATTR_BLOCK_LEAD, SCHEMA_ATTR_LABELS, SCHEMA_ATTR_COLUMN, SCHEMA_ATTR_STRIDE,
     SCHEMA_ATTR_COLUMNS, SCHEMA_ATTR_BLOCK_DIM, SCHEMA_ATTR_CONSTANT, SCHEMA_ATTR_CODES_AS_LABELS, SCHEMA_ATTR_PART,
     SCHEMA_ATTR_PENDING, SCHEMA_ATTR_LIST_FROM, SCHEMA_AS_BOOL,
 )
-from core.member_labels import member_labels_get
 from core.member_convert import member_convert
 
 comptime _BYTES = MutPointer[UInt8, MutUntrackedOrigin]
@@ -108,18 +107,18 @@ struct SchemaAttributeRead(Copyable, Movable):
         return self.rows * self.cols * self.element_bytes()
 
 
-def schema_attribute_read(plan: MemberPlan, state: Int, e: SchemaEstimator, which: Int) raises -> SchemaAttributeRead:
-    """Attribute `which` (an index of `e.attributes`) of the fitted `state` (module note). An unfitted state is
-    refused by its export or its shape read, in the member's words."""
+def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,
+                          which: Int) raises -> SchemaAttributeRead:
+    """Attribute `which` (an index of `e.attributes`) of the fitted `state`, whose owner holds `record`
+    (core/member_schema_state.mojo) (module note). An unfitted state is refused by its export or its shape read, in
+    the member's words."""
     if which < 0 or which >= len(e.attributes):
         raise Error("ValueError: mojolearn core: " + e.name + " has no attribute " + String(which))
-    var mask = member_host_mask(plan, state)
-    # the state's public class: the schema estimator it was made from (core/member_schema_state.mojo, spec C30),
-    # else the capability mask's rule
-    var peek = member_schema_state_peek(plan.family, state)
-    var kind = schema_estimator_name(peek.index) if peek.found else member_host_estimator(plan.family, mask)
-    if kind != e.name:
-        raise Error("ValueError: mojolearn core: this state is a " + kind + ", not a " + e.name)
+    # the state's mask and public class (the schema estimator it was made from, spec C30, else the capability mask's
+    # rule), read in its record (lane CAPI-STATE: were a metadata call and a locked scan of every live state)
+    var mask = record.mask
+    if record.name != e.name:
+        raise Error("ValueError: mojolearn core: this state is a " + record.name + ", not a " + e.name)
     var a = e.attributes[which].copy()
     if a.source == SCHEMA_ATTR_PENDING:
         raise Error(a.text)  # not served by the C library yet (spec C26), in the schema's words
@@ -138,7 +137,7 @@ def schema_attribute_read(plan: MemberPlan, state: Int, e: SchemaEstimator, whic
         var one = List[UInt64](length=1, fill=bitcast[DType.uint64](a.constant))
         return SchemaAttributeRead(one^, MEMBER_F64)
     if a.source == SCHEMA_ATTR_SHAPE:
-        var shape = member_host_shape(plan, state, mask, peek.kind)
+        var shape = member_host_shape(plan, state, mask, record.kind, record.fitted_shape)
         if a.index >= len(shape) or shape[a.index] < 0:
             raise Error("AttributeError: mojolearn core C API: " + e.name + "." + a.name + " is not served yet (the "
                 + "fitted state does not say its training rows)")
@@ -146,15 +145,14 @@ def schema_attribute_read(plan: MemberPlan, state: Int, e: SchemaEstimator, whic
     if a.source == SCHEMA_ATTR_LABELS:
         # the classes of a fit on numeric labels (core/member_labels.mojo; lane CORE-ADMIT), in their own dtype; an
         # unfitted state is refused by its shape read, in the member's words
-        _ = member_host_shape(plan, state, mask)
-        var found = member_labels_get(plan.family, state)
-        if len(found) == 0:
+        _ = member_host_shape(plan, state, mask, record.fitted_shape)
+        if len(record.labels) == 0:
             raise Error("AttributeError: '" + e.name + "' object has no attribute '" + a.name + "' in the core: it "
                 + "was fitted on class codes, so its labels are the adapter's own")
-        return SchemaAttributeRead(found[0].words.copy(), found[0].dtype)
+        return SchemaAttributeRead(record.labels[0].words.copy(), record.labels[0].dtype)
     var lead = 0
     if a.source == SCHEMA_ATTR_BLOCK_LEAD:
-        lead = member_host_shape(plan, state, mask)[1]  # read BEFORE the export: its view is kept below
+        lead = member_host_shape(plan, state, mask, record.fitted_shape)[1]  # read BEFORE the export: its view is kept
     var call = MemberCall(plan.route, state)
     call.block = a.block
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
@@ -217,9 +215,9 @@ def schema_attribute_read(plan: MemberPlan, state: Int, e: SchemaEstimator, whic
         return _converted(a, SchemaAttributeRead(1, size, view.dtype, first + a.arg0 * size * element, size))
     if a.source == SCHEMA_ATTR_CODES_AS_LABELS:
         # the block's class codes printed as the fit's labels (core/member_labels.mojo)
-        var found = member_labels_get(plan.family, state)
-        if len(found) == 0:
+        if len(record.labels) == 0:
             return _converted(a, SchemaAttributeRead(view.rows, view.cols, view.dtype, first, view.stride))
+        ref found = record.labels
         var n = view.rows * view.cols
         var labels = List[UInt64](length=n, fill=UInt64(0))
         for i in range(view.rows):  # small-loop(the rows of one fitted attribute, once per read)

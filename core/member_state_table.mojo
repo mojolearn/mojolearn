@@ -9,10 +9,18 @@ later C call of the state reads it back in constant time: no lock, no scan, no r
   member_state_release(handle)       once per free (locked)
 
 THE HANDLE is opaque to every adapter (capi/mojolearn_core.h): (generation << 32) | (slot + 1), never 0. The member's
-own state word (`entry.state`) is what the member, the door's schema record (core/member_schema_state.mojo), the labels
-(core/member_labels.mojo) and the C library's named record (capi/capi_named.mojo) are keyed by, unchanged.
+own state word (`entry.state`) is what the member is called with.
 
-THE STORE: one process-wide named slot (`MojolearnMemberStateTableV1`, core/shared_slot.mojo) of fixed chunks of 256
+THE RECORD (lane CAPI-STATE, 2026-12-06): the entry also holds the state's record (core/member_schema_state.mojo
+`MemberSchemaRecord`: its schema estimator, kind, capability mask and class name, the named values it was made from,
+its call words and call-stage refusal, its SCORE composition, its pending methods, its fitted shape and the labels
+of a fit on numeric labels), made ONCE at construction and handed to mint. Before, the record, the named values and
+the labels were three process-wide stores (`MojolearnMemberSchemaStatesV2`, `MojolearnCapiNamedStatesV5`,
+`MojolearnMemberLabelsV1`) that every C call locked and scanned (all live states) to find its own; now the one
+`member_state_at` read below reaches it: no lock, no scan, no copy. A fit writes what it changed into the entry
+(`MemberSchemaRecord.keep_fit`), an import forgets the fit (`forget_fit`), release drops the record.
+
+THE STORE: one process-wide named slot (`MojolearnMemberStateTableV2`, core/shared_slot.mojo) of fixed chunks of 256
 entries that never move (the member stores' form: hdbscan/hdbscan_member.mojo "a process-wide store of fixed chunks"),
 found through `addresses`, a list of _CHUNKS chunk addresses sized once at creation and never grown, so a reader takes
 no lock: the slot index picks the chunk word, the entry is compared by generation and family. One lock word, taken
@@ -24,12 +32,13 @@ the library that made it (its compile-time entries), so a handle used through th
 making library's kernels, as the header's lifetime rule says a state belongs to its library.
 
 Cost: mint and release are one locked append / free-list operation each; `member_state_at` is one named-slot fetch
-(the runtime's hash of the name, as every member store's accessor) and four integer compares. Serial by nature (one
-state per call).
+(the runtime's hash of the name, as every member store's accessor) and four integer compares, and it is the only
+lookup a C call of a state makes. Serial by nature (one state per call).
 """
 from std.sys.info import size_of
 from core.member_abi import MemberPlan
 from core.member_families import member_family_name
+from core.member_schema_state import MemberSchemaRecord
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
 comptime _CHUNK = 256
@@ -40,12 +49,13 @@ comptime _INDEX_SPAN = 4294967296  # 2^32: the slot field of a handle
 
 struct MemberStateEntry(Copyable, Movable, Defaultable):
     """One C state: its generation (bumped at every mint of the slot), whether it is live, its family, the member's
-    own state word and the plan it was made on."""
+    own state word, the plan it was made on and its record (module note)."""
     var generation: Int
     var live: Bool
     var family: Int
     var state: Int
     var plan: MemberPlan
+    var record: MemberSchemaRecord
 
     def __init__(out self):
         self.generation = 0
@@ -53,6 +63,7 @@ struct MemberStateEntry(Copyable, Movable, Defaultable):
         self.family = -1
         self.state = 0
         self.plan = MemberPlan()
+        self.record = MemberSchemaRecord()
 
 
 struct MemberStateTable(Defaultable, Movable):
@@ -72,7 +83,9 @@ struct MemberStateTable(Defaultable, Movable):
         self.count = 0
 
 
-comptime _TABLE = SharedSlot[MemberStateTable, "MojolearnMemberStateTableV1", 1]
+# V2 (lane CAPI-STATE): MemberStateEntry gained `record`; a new name, so no library built with the V1 entry layout
+# ever shares this table
+comptime _TABLE = SharedSlot[MemberStateTable, "MojolearnMemberStateTableV2", 2]
 comptime MemberStatePtr = MutPointer[MemberStateEntry, MutUntrackedOrigin]
 
 
@@ -81,8 +94,9 @@ def _refused(family: Int, handle: Int) -> Error:
         + member_family_name(family) + " state")
 
 
-def member_state_mint(var plan: MemberPlan, state: Int) raises -> Int:
-    """Keep `plan` and the member's `state` word in a free slot and return its C handle. Once per construction."""
+def member_state_mint(var plan: MemberPlan, state: Int, var record: MemberSchemaRecord) raises -> Int:
+    """Keep `plan`, the member's `state` word and its `record` in a free slot and return its C handle. Once per
+    construction."""
     var table = _TABLE.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
     shared_slot_lock(lock)
@@ -108,6 +122,7 @@ def member_state_mint(var plan: MemberPlan, state: Int) raises -> Int:
         entry[].family = plan.family
         entry[].state = state
         entry[].plan = plan^
+        entry[].record = record^
         entry[].live = True
         return entry[].generation * _INDEX_SPAN + index + 1
     finally:
@@ -134,8 +149,8 @@ def member_state_at(family: Int, handle: Int) raises -> MemberStatePtr:
 
 
 def member_state_release(handle: Int):
-    """Forget `handle`'s entry (its plan) and free its slot for a later mint. Never raises; a handle that is not live
-    is left alone. Once per free."""
+    """Forget `handle`'s entry (its plan and its record) and free its slot for a later mint. Never raises; a handle
+    that is not live is left alone. Once per free."""
     if handle <= 0:
         return
     var index = handle % _INDEX_SPAN - 1
@@ -153,6 +168,7 @@ def member_state_release(handle: Int):
                 entry[].live = False
                 entry[].state = 0
                 entry[].plan = MemberPlan()
+                entry[].record = MemberSchemaRecord()  # its lists go with the state
                 table[].free.append(index)
         shared_slot_unlock(lock)
     except:
