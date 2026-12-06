@@ -1,0 +1,140 @@
+# SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
+"""GARCH with Student-t innovations (lane new-finance, 2026-12-06; sequence/garch.mojo `GarchDist`, `garch_term`,
+`garch_nu_start`; arch's `arch_model(..., dist='t')`).
+
+  * `test_term`: the per-observation term against arch's `StudentsT.loglikelihood` and `Normal.loglikelihood`
+    written out here in float64 (-2 loglik_t = 2 (lgamma(nu/2) - lgamma((nu+1)/2)) + log(pi (nu - 2)) + log s2 +
+    (nu + 1) log(1 + r^2 / (s2 (nu - 2))); -2 loglik_n = log 2 pi + log s2 + r^2 / s2), at several (nu, r, s2).
+  * `test_nu_start`: arch's `StudentsT.starting_values` on residuals of known kurtosis: r = (2, -2, 0 x 6) with unit
+    variances has mean 0, m2 = 1, m4 = 4, k = 4 > 3.75, so nu0 = (16 - 6) / (4 - 3) = 10; r = (1, -1) x 4 has
+    k = 1 <= 3.75, so nu0 = 12.
+  * `test_*_t_fit`: the stored simulated GARCH(1, 1) with NORMAL innovations (checks/fixtures/sequence/
+    garch_sim_n1500_seed0.f32: omega 0.05, alpha 0.1, beta 0.85; checks/native_tests/sequence_garch.mojo) fitted
+    with dist='t': alpha and beta recovered within the normal fit's tolerances (0.05, 0.08), nu in arch's bounds
+    and large (the data have normal tails: at least 8), and the t log-likelihood not below the normal fit's by more
+    than 0.5 (the t family contains the normal one in the limit; the bound 500 and the optimiser's tolerance leave
+    a little slack). The words of the fit: [B, n, h, p, o, q, mean, -1, -1, dist] (sequence/ops_impl.mojo
+    `garch_impl`'s ten-word form).
+Agreement with arch itself (params, log-likelihood, conditional volatility on random t data): the oracle fixture
+checks/oracle_fixtures/finance/garch_t.oracle (tools/oracle/gen_finance.py; RUN OWED), checked by
+checks/native_tests/oracle_finance.mojo.
+
+    pixi run mojo run -I . checks/native_tests/finance_garch_t.mojo
+"""
+from std.math import lgamma, log, pi
+from std.testing import TestSuite
+from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require, read_f32_file
+from sequence.exec import Exec, HostExec
+from sequence.exec_device import DeviceExec
+from sequence.ops_impl import garch_impl
+from sequence.garch import GarchDist, garch_term, garch_nu_start, GARCH_NU_LO, GARCH_NU_HI
+from sequence.garch_words import GARCH_DIST_NORMAL, GARCH_DIST_T
+from sequence.ops import FP
+
+comptime GARCH_N = 1500
+comptime GARCH_H = 3
+comptime GARCH_FIXTURE_PATH = "checks/fixtures/sequence/garch_sim_n1500_seed0.f32"
+
+
+def _t_term64(nu: Float64, r: Float64, s2: Float64) -> Float64:
+    return (2.0 * (lgamma(nu / 2.0) - lgamma((nu + 1.0) / 2.0)) + log(pi * (nu - 2.0)) + log(s2)
+            + (nu + 1.0) * log(1.0 + r * r / (s2 * (nu - 2.0))))
+
+
+def _n_term64(r: Float64, s2: Float64) -> Float64:
+    return log(2.0 * pi) + log(s2) + r * r / s2
+
+
+def test_term() raises:
+    var nus: List[Float64] = [2.5, 4.0, 8.0, 30.0, 500.0]
+    var rs: List[Float64] = [0.0, 0.5, -1.5, 3.0]
+    var vs: List[Float64] = [0.25, 1.0, 4.0]
+    for i in range(len(nus)):  # small-loop(the case grid)
+        for j in range(len(rs)):  # small-loop(the case grid)
+            for k in range(len(vs)):  # small-loop(the case grid)
+                var nu = nus[i]
+                var r = rs[j]
+                var v = vs[k]
+                var got = Float64(garch_term[True](Float32(r), Float32(v), GarchDist(Float32(nu))))
+                var want = _t_term64(nu, r, v)
+                require(abs(got - want) <= 2e-5 * (1.0 + abs(want)), "t term nu=" + String(nu) + " r=" + String(r)
+                        + " s2=" + String(v) + ": " + String(got) + ", want " + String(want))
+                var gn = Float64(garch_term[False](Float32(r), Float32(v), GarchDist()))
+                var wn = _n_term64(r, v)
+                require(abs(gn - wn) <= 2e-6 * (1.0 + abs(wn)), "normal term r=" + String(r) + " s2=" + String(v)
+                        + ": " + String(gn) + ", want " + String(wn))
+
+
+def test_nu_start() raises:
+    var r: List[Float32] = [2.0, -2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    var s2 = List[Float32](length=8, fill=1.0)
+    var nu = garch_nu_start(FP(unsafe_from_address=Int(r.unsafe_ptr())), FP(unsafe_from_address=Int(s2.unsafe_ptr())), 8)
+    require(abs(Float64(nu) - 10.0) <= 1e-5, "nu start (k = 4): " + String(nu) + ", want 10")
+    var flat: List[Float32] = [1.0, -1.0, 1.0, -1.0, 1.0, -1.0, 1.0, -1.0]
+    var nu2 = garch_nu_start(FP(unsafe_from_address=Int(flat.unsafe_ptr())),
+                             FP(unsafe_from_address=Int(s2.unsafe_ptr())), 8)
+    require(Float64(nu2) == 12.0, "nu start (k = 1): " + String(nu2) + ", want 12")
+    _ = len(r)
+    _ = len(s2)
+    _ = len(flat)
+
+
+def _fit[E: Exec](mut ex: E, y: List[Float32], dist: Int, mut params: List[Float32], mut info: List[Float32]) raises:
+    var sigma = List[Float32](length=GARCH_N, fill=0.0)
+    var forecast = List[Float32](length=GARCH_H, fill=0.0)
+    var addresses: List[Int] = [Int(y.unsafe_ptr()), Int(params.unsafe_ptr()), Int(info.unsafe_ptr()),
+                                Int(sigma.unsafe_ptr()), Int(forecast.unsafe_ptr())]
+    var words: List[Int] = [1, GARCH_N, GARCH_H, 1, 0, 1, 0, -1, -1, dist]
+    require(garch_impl(ex, addresses, words) == 1, "GARCH result count")
+    for i in range(GARCH_N):  # small-loop(the conditional volatility is finite and positive)
+        require(sigma[i] > 0.0 and sigma[i] < 1.0e30, "conditional volatility " + String(i) + " " + String(sigma[i]))
+    for h in range(GARCH_H):  # small-loop(the forecast horizon)
+        require(forecast[h] > 0.0, "variance forecast " + String(h) + " " + String(forecast[h]))
+    _ = len(y)
+    _ = len(sigma)
+    _ = len(forecast)
+
+
+def run_t_fit[E: Exec](mut ex: E) raises:
+    var y = read_f32_file(GARCH_FIXTURE_PATH)
+    require(len(y) == GARCH_N, "GARCH fixture holds " + String(len(y)) + " values, not 1500")
+    var pn = List[Float32](length=4, fill=0.0)
+    var infon = List[Float32](length=4, fill=0.0)
+    _fit(ex, y, GARCH_DIST_NORMAL, pn, infon)
+    var pt = List[Float32](length=5, fill=0.0)
+    var infot = List[Float32](length=4, fill=0.0)
+    _fit(ex, y, GARCH_DIST_T, pt, infot)
+    require(abs(Float64(pt[2]) - 0.1) < 0.05, "t fit alpha " + String(pt[2]))
+    require(abs(Float64(pt[3]) - 0.85) < 0.08, "t fit beta " + String(pt[3]))
+    var nu = pt[4]
+    require(nu >= GARCH_NU_LO and nu <= GARCH_NU_HI, "nu " + String(nu) + " outside arch's bounds")
+    require(nu >= 8.0, "nu " + String(nu) + ": normal tails should give a large nu")
+    require(Float64(infot[0]) >= Float64(infon[0]) - 0.5,
+            "t log-likelihood " + String(infot[0]) + " below the normal fit's " + String(infon[0]))
+    _ = y^
+
+
+def test_host_t_fit() raises:
+    comptime if CPU_COLUMN_BUILD:
+        var ex = HostExec()
+        run_t_fit(ex)
+
+
+def test_device_t_fit() raises:
+    comptime if not CPU_COLUMN_BUILD:
+        var ex = DeviceExec()
+        run_t_fit(ex)
+
+
+def main() raises:
+    # the column's own tests by hand (checks/native_tests/sequence_garch.mojo: discovery would elaborate the device
+    # helpers in the host build)
+    var suite = TestSuite()
+    suite.test[test_term]()
+    suite.test[test_nu_start]()
+    comptime if CPU_COLUMN_BUILD:
+        suite.test[test_host_t_fit]()
+    else:
+        suite.test[test_device_t_fit]()
+    suite^.run()

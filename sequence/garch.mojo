@@ -16,9 +16,11 @@ with the constraint's violators scored +1e30, restarted once from its optimum.
 The maximum is the same point when it is interior; the path is not."""
 from sequence.nm import Objective, nelder_mead
 from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_log, identical_pow, identical_sqrt
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_log, identical_log1p, identical_pow, identical_sqrt
 from sequence.fold32 import FOLD_L, tree32
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
+from core.special_scalar import special_lgamma_pos
+from sequence.garch_words import GARCH_DIST_NORMAL, GARCH_DIST_T
 
 #: lane/apple-fast-seq (2026-10-02). `GarchObj.eval` writes the n residuals
 #: to the thread's device scratch, `garch_sigma2` writes sigma2_t and reads
@@ -92,6 +94,76 @@ comptime LOG_2PI: Float32 = 1.8378770664093453
 #: floats at the end of each scratch row for Nelder-Mead's cycle snapshot:
 #: (k + 1) k + (k + 1) for k <= 8 coordinates
 comptime GARCH_SNAP = 81
+
+# ---------------------------------------------------------------- innovations (lane new-finance, 2026-12-06)
+#: The innovation distribution of a fit: Args.f1 of op_garch and garch_team (0.0 normal, 1.0 Student-t), the fit
+#: words' tenth word (sequence/ops_impl.mojo `garch_impl`, sequence/fit_team_impl.mojo `garch_team_impl`;
+#: sequence/xseq_forecast_run.mojo `forecast_run_garch_dist`). arch's `arch_model(..., dist='normal' | 't')`.
+#: (GARCH_DIST_NORMAL, GARCH_DIST_T: sequence/garch_words.mojo, imported above)
+#: arch's StudentsT bounds of nu (`StudentsT.bounds`: [(2.05, 500.0)])
+comptime GARCH_NU_LO: Float32 = 2.05
+comptime GARCH_NU_HI: Float32 = 500.0
+comptime LOG_PI: Float32 = 1.1447298858494002
+
+
+struct GarchDist(ImplicitlyCopyable, Movable):
+    """The innovation density's words of ONE objective evaluation, formed once outside the per-observation loop.
+    The per-observation term of -2 loglik is `garch_term`:
+
+        normal     log(2 pi) + log s2 + r^2 / s2                                (arch `Normal.loglikelihood`)
+        Student-t  k0 + log s2 + (nu + 1) log(1 + r^2 / (s2 (nu - 2)))           (arch `StudentsT.loglikelihood`,
+                   k0 = 2 (lgamma(nu / 2) - lgamma((nu + 1) / 2)) + log(pi (nu - 2))   the standardized t)
+
+    so -loglik = 0.5 sum_t term_t for both: the Student-t likelihood is a VARIANT of the one recursion and fold
+    (the variance recursion, its bounds and the fold order are the normal fit's), never a copy."""
+    var k0: Float32
+    var c1: Float32
+    var inv: Float32
+
+    @always_inline
+    def __init__(out self):
+        """The normal density (its words are not read by `garch_term[False]`)."""
+        self.k0 = LOG_2PI
+        self.c1 = Float32(1.0)
+        self.inv = Float32(0.0)
+
+    @always_inline
+    def __init__(out self, nu: Float32):
+        """The standardized Student-t with nu > 2 degrees of freedom (nu in arch's bounds: the optimiser's box)."""
+        var half = mul(Float32(0.5), nu)
+        var lg = sub(special_lgamma_pos(half), special_lgamma_pos(add(half, Float32(0.5))))
+        self.k0 = add(mul(Float32(2.0), lg), add(LOG_PI, ftz(identical_log(sub(nu, Float32(2.0))))))
+        self.c1 = add(nu, Float32(1.0))
+        self.inv = div(Float32(1.0), sub(nu, Float32(2.0)))
+
+
+def garch_words_dist(ip: List[Int]) raises -> Int:
+    """The fit words' innovation density: the tenth word when given (GARCH_DIST_NORMAL / GARCH_DIST_T), else the
+    normal one (the 7- and 9-word forms, every caller before the Student-t). Once per fit call."""
+    if len(ip) < 10:
+        return GARCH_DIST_NORMAL
+    var dist = ip[9]
+    if dist != GARCH_DIST_NORMAL and dist != GARCH_DIST_T:
+        raise Error("garch: unknown innovation distribution " + String(dist) + " (0 normal, 1 Student-t)")
+    return dist
+
+
+def garch_words_stall_given(ip: List[Int]) -> Bool:
+    """Whether the fit words carry the FAST stall stop (words 7 and 8): the 9-word form always (as before), the
+    10-word form unless word 7 is negative (the default stop)."""
+    return len(ip) == 9 or (len(ip) == 10 and ip[7] >= 0)
+
+
+@always_inline
+def garch_term[T: Bool](x: Float32, v: Float32, dist: GarchDist) -> Float32:
+    """One observation's term of -2 loglik (`GarchDist`): residual x, conditional variance v. T False is the normal
+    term, the same operations in the same order as before the Student-t was added (no word moves for a normal
+    fit)."""
+    comptime if T:
+        var z = mul(div(mul(x, x), v), dist.inv)
+        return add(add(dist.k0, ftz(identical_log(v))), mul(dist.c1, ftz(identical_log1p(z))))
+    else:
+        return add(add(LOG_2PI, ftz(identical_log(v))), div(mul(x, x), v))
 
 
 @always_inline
@@ -194,7 +266,10 @@ def garch_sigma2(par: FP, r: FP, n: Int, p: Int, o: Int, q: Int, backcast: Float
 
 
 @always_inline
-def garch_nll(par: FP, r: FP, n: Int, p: Int, o: Int, q: Int, backcast: Float32, vb: FP, s2: FP) -> Float32:
+def garch_nll[T: Bool](par: FP, r: FP, n: Int, p: Int, o: Int, q: Int, backcast: Float32, vb: FP, s2: FP,
+                       dist: GarchDist) -> Float32:
+    """-loglik of the volatility parameters `par` under the innovation density T (`garch_term`; T False the normal
+    one, whose words are those of the normal fit before the Student-t was added)."""
     garch_sigma2(par, r, n, p, o, q, backcast, vb, s2)
     var ll = Float32(0.0)
     comptime if GARCH_FOLD32:
@@ -205,13 +280,13 @@ def garch_nll(par: FP, r: FP, n: Int, p: Int, o: Int, q: Int, backcast: Float32,
             var v = ld(s2, t)
             var x = ld(r, t)
             var j = t % FOLD_L
-            sl[j] = add(sl[j], add(add(LOG_2PI, ftz(identical_log(v))), div(mul(x, x), v)))
+            sl[j] = add(sl[j], garch_term[T](x, v, dist))
         ll = tree32(sl)
     else:
         for t in range(n):
             var v = ld(s2, t)
             var x = ld(r, t)
-            ll = add(ll, add(add(LOG_2PI, ftz(identical_log(v))), div(mul(x, x), v)))
+            ll = add(ll, garch_term[T](x, v, dist))
     ll = mul(Float32(0.5), ll)
     if not (ll <= Float32(3.0e38)):
         # an overflowed likelihood (inf, or inf - inf) scores as the worst
@@ -251,8 +326,8 @@ def _garch_step_reg(w: Float32, pa: Float32, pg: Float32, pb: Float32, p: Int, o
 
 
 @always_inline
-def garch_nll_reg(w: Float32, pa: Float32, pg: Float32, pb: Float32, y: FP, mu: Float32, n: Int,
-                  p: Int, o: Int, q: Int, backcast: Float32, vb: FP) -> Float32:
+def garch_nll_reg[T: Bool](w: Float32, pa: Float32, pg: Float32, pb: Float32, y: FP, mu: Float32, n: Int,
+                           p: Int, o: Int, q: Int, backcast: Float32, vb: FP, dist: GarchDist) -> Float32:
     """`GarchObj.eval`'s residuals + `garch_sigma2` + `garch_nll` for
     p, o, q <= 1 with nothing stored (MOJOLEARN_SEQ_GARCH_REG): r_t = y_t -
     mu is formed as it is used, r_{t-1} and sigma2_{t-1} stay in registers
@@ -265,7 +340,7 @@ def garch_nll_reg(w: Float32, pa: Float32, pg: Float32, pb: Float32, y: FP, mu: 
     for t in range(n):
         var v = _garch_step_reg(w, pa, pg, pb, p, o, q, t, rp, sp, backcast, ld(vb, 2 * t), ld(vb, 2 * t + 1))
         var x = sub(ld(y, t), mu)
-        ll = add(ll, add(add(LOG_2PI, ftz(identical_log(v))), div(mul(x, x), v)))
+        ll = add(ll, garch_term[T](x, v, dist))
         rp = x
         sp = v
     ll = mul(Float32(0.5), ll)
@@ -275,8 +350,8 @@ def garch_nll_reg(w: Float32, pa: Float32, pg: Float32, pb: Float32, y: FP, mu: 
 
 
 @always_inline
-def garch_nll_chunks(w: Float32, pa: Float32, pg: Float32, pb: Float32, y: FP, mu: Float32, n: Int,
-                     p: Int, o: Int, q: Int, backcast: Float32, vb: FP) -> Tuple[Float32, Bool]:
+def garch_nll_chunks[T: Bool](w: Float32, pa: Float32, pg: Float32, pb: Float32, y: FP, mu: Float32, n: Int,
+                              p: Int, o: Int, q: Int, backcast: Float32, vb: FP, dist: GarchDist) -> Tuple[Float32, Bool]:
     """GARCH_COOP_IDN's host column: sequence/fit_team.mojo
     `garch_nll_coop` with its GARCH_CHUNKS threads run one after another,
     the same statements per chunk. Chunk j's start is the maps of chunks
@@ -326,7 +401,7 @@ def garch_nll_chunks(w: Float32, pa: Float32, pg: Float32, pb: Float32, y: FP, m
                 bad = True
                 v = _garch_step_reg(w, pa, pg, pb, p, o, q, t, rp, sp, backcast, lo, hi)
             var x = sub(ld(y, t), mu)
-            part = add(part, add(add(LOG_2PI, ftz(identical_log(v))), div(mul(x, x), v)))
+            part = add(part, garch_term[T](x, v, dist))
             rp = x
             sp = v
         ll = add(ll, part)
@@ -376,6 +451,38 @@ def _garch_vol_ok(x: FP, p: Int, o: Int, q: Int, has_mean: Bool) -> Bool:
     return not (s > Float32(1.0))
 
 
+@always_inline
+def garch_nu_start(r: FP, s2: FP, n: Int) -> Float32:
+    """arch's `StudentsT.starting_values(std_resid)`: with k the (non-Fisher) kurtosis of the standardized residuals
+    z_t = r_t / sqrt(s2_t) (scipy's `stats.kurtosis(z, fisher=False)`: m4 / m2^2 about their mean), nu0 =
+    max((4 k - 6) / (k - 3) if k > 3.75 else 12, 4). r and s2 at the volatility's starting values (arch's fit
+    computes std_resids there). Three ascending passes over the n observations (serial by nature: the fit's thread
+    holds the series)."""
+    var s = Float32(0.0)
+    for t in range(n):
+        s = add(s, div(ld(r, t), ftz(identical_sqrt(ld(s2, t)))))
+    var m = div(s, Float32(n))
+    var m2 = Float32(0.0)
+    var m4 = Float32(0.0)
+    for t in range(n):
+        var z = sub(div(ld(r, t), ftz(identical_sqrt(ld(s2, t)))), m)
+        var z2 = mul(z, z)
+        m2 = add(m2, z2)
+        m4 = add(m4, mul(z2, z2))
+    m2 = div(m2, Float32(n))
+    m4 = div(m4, Float32(n))
+    var nu = Float32(12.0)
+    if m2 > Float32(0.0):
+        var k = div(m4, mul(m2, m2))
+        if k > Float32(3.75):
+            nu = div(sub(mul(Float32(4.0), k), Float32(6.0)), sub(k, Float32(3.0)))
+    if not (nu >= Float32(4.0)):
+        nu = Float32(4.0)
+    if nu > GARCH_NU_HI:
+        nu = GARCH_NU_HI
+    return nu
+
+
 struct GarchObj(Objective):
     var y: FP
     var r: FP
@@ -387,10 +494,14 @@ struct GarchObj(Objective):
     var backcast: Float32
     var vb: FP
     var s2: FP
+    #: Student-t innovations (lane new-finance): nu is coordinate `nu_at` of the optimiser's x, after the mean and
+    #: the volatility parameters (arch's parameter order).
+    var dist_t: Bool
+    var nu_at: Int
 
     @always_inline
     def __init__(out self, y: FP, r: FP, n: Int, p: Int, o: Int, q: Int, has_mean: Bool,
-                 backcast: Float32, vb: FP, s2: FP):
+                 backcast: Float32, vb: FP, s2: FP, dist_t: Bool):
         self.y = y
         self.r = r
         self.n = n
@@ -401,9 +512,33 @@ struct GarchObj(Objective):
         self.backcast = backcast
         self.vb = vb
         self.s2 = s2
+        self.dist_t = dist_t
+        self.nu_at = (1 if has_mean else 0) + 1 + p + o + q
 
     @always_inline
     def eval(mut self, x: FP) -> Float32:
+        """The objective of x under the fit's innovation density: one branch per evaluation, then the density's
+        own compiled form (`garch_term[T]`): nothing is added inside a normal fit's loops."""
+        if self.dist_t:
+            return self._eval[True](x)
+        return self._eval[False](x)
+
+    @always_inline
+    def eval_stored(mut self, x: FP) -> Float32:
+        """The objective with the residuals and sigma2 left in r and s2."""
+        if self.dist_t:
+            return self._eval_stored[True](x)
+        return self._eval_stored[False](x)
+
+    @always_inline
+    def _dist[T: Bool](self, x: FP) -> GarchDist:
+        comptime if T:
+            return GarchDist(ld(x, self.nu_at))
+        else:
+            return GarchDist()
+
+    @always_inline
+    def _eval[T: Bool](mut self, x: FP) -> Float32:
         comptime if GARCH_COOP_IDN:
             # the team's chunked likelihood (fit_team.mojo GarchTeamObj.eval)
             if self.p <= 1 and self.o <= 1 and self.q <= 1:
@@ -414,8 +549,8 @@ struct GarchObj(Objective):
                 var pa = ld(vol, 1) if self.p > 0 else Float32(0.0)
                 var pg = ld(vol, 1 + self.p) if self.o > 0 else Float32(0.0)
                 var pb = ld(vol, 1 + self.p + self.o) if self.q > 0 else Float32(0.0)
-                var res = garch_nll_chunks(ld(vol, 0), pa, pg, pb, self.y, mu, self.n, self.p, self.o,
-                                           self.q, self.backcast, self.vb)
+                var res = garch_nll_chunks[T](ld(vol, 0), pa, pg, pb, self.y, mu, self.n, self.p, self.o,
+                                              self.q, self.backcast, self.vb, self._dist[T](x))
                 if res[1]:
                     return res[0]
         comptime if GARCH_REG:
@@ -434,13 +569,12 @@ struct GarchObj(Objective):
                 var pa = ld(vol, 1) if self.p > 0 else Float32(0.0)
                 var pg = ld(vol, 1 + self.p) if self.o > 0 else Float32(0.0)
                 var pb = ld(vol, 1 + self.p + self.o) if self.q > 0 else Float32(0.0)
-                return garch_nll_reg(ld(vol, 0), pa, pg, pb, self.y, mu, self.n, self.p, self.o, self.q,
-                                     self.backcast, self.vb)
-        return self.eval_stored(x)
+                return garch_nll_reg[T](ld(vol, 0), pa, pg, pb, self.y, mu, self.n, self.p, self.o, self.q,
+                                        self.backcast, self.vb, self._dist[T](x))
+        return self._eval_stored[T](x)
 
     @always_inline
-    def eval_stored(mut self, x: FP) -> Float32:
-        """The objective with the residuals and sigma2 left in r and s2."""
+    def _eval_stored[T: Bool](mut self, x: FP) -> Float32:
         var vol = x + 1 if self.has_mean else x
         var s = Float32(0.0)
         for j in range(self.p):
@@ -454,7 +588,8 @@ struct GarchObj(Objective):
         var mu = ld(x, 0) if self.has_mean else Float32(0.0)
         for t in range(self.n):
             st(self.r, t, sub(ld(self.y, t), mu))
-        return garch_nll(vol, self.r, self.n, self.p, self.o, self.q, self.backcast, self.vb, self.s2)
+        return garch_nll[T](vol, self.r, self.n, self.p, self.o, self.q, self.backcast, self.vb, self.s2,
+                            self._dist[T](x))
 
 
 @always_inline
@@ -574,7 +709,7 @@ def _garch_grid_cell(t: Int, a: Args):
             b1 = up_max
         var v = _garch_step_reg(cw, ca, cg, cb, p, o, q, tt, rp, sp, backcast, b0, b1)
         var x = sub(ld(y, tt), mu0)
-        ll = add(ll, add(add(LOG_2PI, ftz(identical_log(v))), div(mul(x, x), v)))
+        ll = add(ll, garch_term[False](x, v, GarchDist()))
         rp = x
         sp = v
     ll = mul(Float32(0.5), ll)
@@ -584,11 +719,13 @@ def _garch_grid_cell(t: Int, a: Args):
 
 
 def op_garch(t: Int, a: Args):
-    """Series t. p0 y [B, n]; p1 params out [B, 1 + 1 + p + o + q]
-    (mu, omega, alpha, gamma, beta; mu 0 for a zero mean); p2 info [B, 4]
+    """Series t. p0 y [B, n]; p1 params out [B, 1 + 1 + p + o + q (+ 1)]
+    (mu, omega, alpha, gamma, beta (, nu); mu 0 for a zero mean); p2 info [B, 4]
     out (loglik, iterations); p3 sigma [B, n] out (conditional
     volatility); p4 variance forecast [B, h] out; p5 scratch [B, stride].
     i0 n, i1 h, i2 p, i3 o, i4 q, i5 constant mean, i6 stride.
+    f1: the innovations (GARCH_DIST_NORMAL 0.0, GARCH_DIST_T 1.0: the Student-t, its nu estimated in arch's bounds
+    from arch's starting value, the last parameter; lane new-finance).
     MOJOLEARN_SEQ_GARCH_GRID: i8 1 runs element t as a grid cell
     (`_garch_grid_cell`, p6 [B, GARCH_GRID_N] out); i8 2 takes the
     starting values from p6's argmin instead of the serial grid."""
@@ -602,8 +739,9 @@ def op_garch(t: Int, a: Args):
     var o = a.i3
     var q = a.i4
     var has_mean = a.i5 != 0
+    var dist_t = a.f1 == Float32(GARCH_DIST_T)
     var k = 1 + p + o + q
-    var np_ = k + (1 if has_mean else 0)
+    var np_ = k + (1 if has_mean else 0) + (1 if dist_t else 0)
     var y = a.p0 + t * n
     var sc = a.p5 + t * a.i6
     var r = sc
@@ -690,16 +828,18 @@ def op_garch(t: Int, a: Args):
                     comptime if GARCH_COOP_IDN:
                         # the team's grid (fit_team.mojo garch_team phase 0)
                         if p <= 1 and o <= 1 and q <= 1:
-                            var res = garch_nll_chunks(
+                            # the starting values are scored by the normal likelihood whatever the fit's
+                            # density (arch's GARCH.starting_values uses `_gaussian_loglikelihood`)
+                            var res = garch_nll_chunks[False](
                                 ld(cand, 0), ld(cand, 1) if p > 0 else Float32(0.0),
                                 ld(cand, 1 + p) if o > 0 else Float32(0.0),
                                 ld(cand, 1 + p + o) if q > 0 else Float32(0.0),
-                                y, mu0, n, p, o, q, backcast, vb)
+                                y, mu0, n, p, o, q, backcast, vb, GarchDist())
                             if res[1]:
                                 nll = res[0]
                                 done = True
                     if not done:
-                        nll = garch_nll(cand, r, n, p, o, q, backcast, vb, s2)
+                        nll = garch_nll[False](cand, r, n, p, o, q, backcast, vb, s2, GarchDist())
                     if nll < best:
                         best = nll
                         for j in range(k):
@@ -728,7 +868,14 @@ def op_garch(t: Int, a: Args):
     for j in range(q):
         st(lo, off + 1 + p + o + j, Float32(0.0))
         st(hi, off + 1 + p + o + j, Float32(1.0))
-    var obj = GarchObj(y, r, n, p, o, q, has_mean, backcast, vb, s2)
+    if dist_t:
+        # arch's fit: the standardized residuals at the volatility's starting values give nu's start
+        # (`garch_nu_start`); nu in arch's bounds [2.05, 500], the last coordinate
+        garch_sigma2(x + off, r, n, p, o, q, backcast, vb, s2)
+        st(x, off + k, garch_nu_start(r, s2, n))
+        st(lo, off + k, GARCH_NU_LO)
+        st(hi, off + k, GARCH_NU_HI)
+    var obj = GarchObj(y, r, n, p, o, q, has_mean, backcast, vb, s2, dist_t)
     # the cycle watch's snapshot: the last GARCH_SNAP floats of the row
     var snap = a.p5 + t * a.i6 + (a.i6 - GARCH_SNAP)
     # i7 / f0: the FAST stall stop (sequence/nm.mojo; compiled out of IDENTICAL)
@@ -745,9 +892,10 @@ def op_garch(t: Int, a: Args):
         nll = obj.eval_stored(x)     # the sigma output and the forecast read r and s2
     else:
         nll = obj.eval(x)
-    var outp = a.p1 + t * (1 + k)
+    var width = 1 + k + (1 if dist_t else 0)
+    var outp = a.p1 + t * width
     st(outp, 0, ld(x, 0) if has_mean else Float32(0.0))
-    for j in range(k):
+    for j in range(width - 1):
         st(outp, 1 + j, ld(x, off + j))
     var info = a.p2 + t * 4
     st(info, 0, -nll)
