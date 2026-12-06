@@ -27,6 +27,7 @@ from std.math import isnan
 from std.memory import bitcast
 from core.preprocessing_program import prep_program_stage
 from x_prep.host.program import run_program_host
+from x_prep.transform import norm_ppf
 from x_prep.robust_native_run import robust_fit_plan, robust_fit_program, robust_fill_fractions
 from x_prep.maxabs_native_run import maxabs_fit_plan, maxabs_fit_program
 from checks.native_tests.py2mojo_fixture_words import PREP_SANITY_DIR, fixture_f64
@@ -97,6 +98,13 @@ def robust_case(unit: Int) raises:
                 and arena[plan.fractions + 2] == Float32(highs[k] / 100.0),
                 label + ": the quantile fractions were overwritten: " + String(arena[plan.fractions]) + ", "
                 + String(arena[plan.fractions + 2]))
+        # op 73's divisor from those fractions (x_prep/transform.mojo `robust_uv_unit`): scipy.stats.norm.ppf(q_max/100)
+        # - norm.ppf(q_min/100), 1.3489795003921634 for (25, 75), 2.486474860524387 for (5, 80). Shape, fractions and
+        # divisor right with scale_ still the raw IQR (17abe8ac9f): the runner did not run stage 5.
+        var spreads: List[Float64] = [0.0, 0.0, 0.0, 1.3489795003921634, 2.486474860524387]
+        var adjust = Float64(norm_ppf(arena[plan.fractions + 2]) - norm_ppf(arena[plan.fractions]))
+        require(abs(adjust - spreads[k]) <= 1e-5 * spreads[k],
+                label + ": op 73's divisor is " + String(adjust) + ", expected " + String(spreads[k]))
     var want_center = fixture_f64(PREP_SANITY_DIR + "robust-" + String(k) + "-center.f64", d)
     var want_scale = fixture_f64(PREP_SANITY_DIR + "robust-" + String(k) + "-scale.f64", d)
     var want = fixture_f64(PREP_SANITY_DIR + "robust-" + String(k) + "-transform.f64", n * d)
