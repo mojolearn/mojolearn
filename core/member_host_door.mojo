@@ -77,7 +77,7 @@ from core.member_convert import member_convert
 from core.member_host_surface import (
     member_host_admit, member_host_admit_weights, member_host_estimator, member_host_shape, member_host_x_deferred,
     member_host_x_flags, member_host_entry_refuse, member_host_admit_shape, member_host_admit_settings,
-    member_host_admit_after_xy,
+    member_host_admit_after_xy, member_host_x_deferred_kernel_svm,
 )
 from core.kernel_family_admit import kernel_family_fit_flags
 from core.member_families import (
@@ -565,8 +565,10 @@ def member_host_apply(plan: MemberPlan, operation: Int, mut call: MemberCall) ra
         call.y = MemberMatrix(Int(codes.unsafe_ptr()), len(codes), 1, MEMBER_I32)
     else:
         call.y = member_host_cast(call.y, False, y_held)
-    # X's finite test where the Python GPU door makes it (`member_host_x_deferred`; CPU column: unchanged)
-    var deferred = member_host_x_deferred(plan, operation)
+    # X's finite test where the Python GPU door makes it (`member_host_x_deferred`, KernelSvm's query rule; CPU column:
+    # unchanged)
+    var deferred = member_host_x_deferred(plan, operation) or member_host_x_deferred_kernel_svm(
+        plan, operation, peek.precomputed or not peek.found)
     call.flags |= member_host_x_flags(plan.family, deferred)
     member_host_admit_shape(plan.family, peek.kind, operation, call.x, est)
     member_host_admit(plan.family, peek.kind, mask, operation, call.x, call.y, MemberMatrix(), 0, est, deferred)
@@ -643,9 +645,11 @@ def _score_composed(plan: MemberPlan, mut call: MemberCall, peek: MemberSchemaPe
     if not call.y.given():
         raise Error("TypeError: " + est + ".score() missing 1 required positional argument: 'y'")
     call.x = member_host_cast(call.x, True, x_held)
+    # the predict's X test where the Python GPU door makes it (KernelSvm's query rule; CPU column: the host scan)
+    var deferred = member_host_x_deferred_kernel_svm(plan, MEMBER_OP_PREDICT, peek.precomputed or not peek.found)
     member_host_admit_shape(plan.family, peek.kind, MEMBER_OP_PREDICT, call.x, est)
     member_host_admit(plan.family, peek.kind, mask, MEMBER_OP_PREDICT, call.x, MemberMatrix(), MemberMatrix(), 0, est,
-                      False)
+                      deferred)
     var rows = call.x.rows
     if call.y.rows != rows:
         raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(rows) + ", "
@@ -681,7 +685,12 @@ def _score_composed(plan: MemberPlan, mut call: MemberCall, peek: MemberSchemaPe
                            rows, 1, False)
         var predicted = List[Int32](unsafe_uninit_length=rows)
         predict.dst = MemberMatrix(Int(predicted.unsafe_ptr()), rows, 1, MEMBER_I32)
-        _ = member_call(plan.member, MEMBER_OP_PREDICT, predict)
+        try:
+            _ = member_call(plan.member, MEMBER_OP_PREDICT, predict)
+        except error:
+            if deferred:
+                member_host_entry_refuse(error, est, plan.family)  # the deferred test's refusal in the door's words
+            raise error^
         if weights != 0:
             # the fit's class count: the labels' (a fit on numeric labels) or the fitted state's
             var k = classes[0].count() if len(classes) > 0 else member_host_shape(plan, call.state, mask, peek.kind)[2]
@@ -702,7 +711,12 @@ def _score_composed(plan: MemberPlan, mut call: MemberCall, peek: MemberSchemaPe
                 + " columns")
         var predicted = List[Float32](unsafe_uninit_length=rows * targets)
         predict.dst = MemberMatrix(Int(predicted.unsafe_ptr()), rows, targets, MEMBER_F32)
-        _ = member_call(plan.member, MEMBER_OP_PREDICT, predict)
+        try:
+            _ = member_call(plan.member, MEMBER_OP_PREDICT, predict)
+        except error:
+            if deferred:
+                member_host_entry_refuse(error, est, plan.family)  # the deferred test's refusal in the door's words
+            raise error^
         # the door's own program for the class (core/member_score.mojo module note): bits equal on the column; with
         # sample_weight the R^2 table's weighted body (scikit-learn's r2_score(sample_weight=...))
         if peek.score == SCHEMA_SCORE_R2 and weights == 0:

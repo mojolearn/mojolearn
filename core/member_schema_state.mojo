@@ -74,6 +74,7 @@ struct MemberSchemaPeek(Copyable, Movable):
     var call_words: Int
     var y_labels: Bool
     var pending: Int
+    var precomputed: Bool  # the record's `precomputed` (lane PASS2-WIRE: KernelSvm's GPU query rule)
 
     def __init__(out self):
         self.found = False
@@ -84,6 +85,7 @@ struct MemberSchemaPeek(Copyable, Movable):
         self.call_words = 0
         self.y_labels = False
         self.pending = 0
+        self.precomputed = False
 
 
 struct MemberSchemaStates(Defaultable, Movable):
@@ -143,6 +145,7 @@ def member_schema_state_peek(family: Int, state: Int) raises -> MemberSchemaPeek
             peek.call_words = len(slot[].records[i].call_words)
             peek.y_labels = slot[].records[i].y_labels
             peek.pending = len(slot[].records[i].pending_ops)
+            peek.precomputed = slot[].records[i].precomputed
             break
     shared_slot_unlock(word)
     return peek^

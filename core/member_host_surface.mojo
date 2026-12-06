@@ -154,6 +154,24 @@ def member_host_x_deferred(plan: MemberPlan, operation: Int) raises -> Bool:
     return False
 
 
+def member_host_x_deferred_kernel_svm(plan: MemberPlan, operation: Int, precomputed: Bool) -> Bool:
+    """THE GPU PATH RULE FOR X's FINITE TEST of a KernelSvm QUERY (lane PASS2-WIRE, brief step 6; the rule of
+    `member_host_x_deferred`): on a GPU column a fitted SVC / SVR query (predict, predict_proba, decision_function, the
+    composed score's predict) runs every machine on the resident device entry, which tests the X words it uploads and
+    the member refuses them in the door's words ("Input X contains NaN or infinity (SVC)."; svm/kernel_svm_member.mojo
+    `_svc_query` / `_svr_query`: `plan.resident = route.has_second and pairs > 0`); the Python GPU door then makes no
+    host pass (bindings/kernel_svm_member_public_door.mojo:1019-1020 `svm_device_ok`). A precomputed kernel reads the
+    cross-kernel's columns on the host and keeps the host scan, as the door does. The fit keeps the host scan (the door
+    scans the fit X on the routes whose entry returns no status word; `kernel_family_host_admit`). `precomputed`: the
+    state's kernel is 'precomputed' (a state not made by name passes True: its kernel is not known here, so its scan is
+    kept). Always False on the CPU column (compile time)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return False
+    if plan.family != MEMBER_FAMILY_KERNEL_SVM or operation == MEMBER_OP_FIT or precomputed:
+        return False
+    return plan.route.has_second
+
+
 def member_host_x_flags(family: Int, deferred: Bool) -> Int:
     """The call flags that hand X's finite test to the member (`member_host_x_deferred`): MEMBER_X_UNTESTED for the
     linear member, which runs the door's rule under it; nothing for the forest, whose fit and resident walk test X
@@ -280,7 +298,10 @@ def member_host_admit(family: Int, kind: Int, kind_mask: Int, operation: Int, x:
         linear_models_host_admit(family, kind, operation == MEMBER_OP_FIT, y)
         return
     if family == MEMBER_FAMILY_KERNEL_SVM or family == MEMBER_FAMILY_KERNEL_RIDGE:
-        kernel_family_host_admit(family, kind, operation, x, y, classes, est)
+        # a KernelSvm query with X deferred (`member_host_x_deferred_kernel_svm`: the GPU entry tests X) has nothing
+        # else here: its value part is X's host scan
+        if not (family == MEMBER_FAMILY_KERNEL_SVM and operation != MEMBER_OP_FIT and x_deferred):
+            kernel_family_host_admit(family, kind, operation, x, y, classes, est)
         return
     if family == MEMBER_FAMILY_NAIVE_BAYES or family == MEMBER_FAMILY_DISCRIMINANT:
         xprep_classify_host_admit(family, kind, operation, x, y, classes, est)
