@@ -61,10 +61,14 @@ def device_refusal(shown: String) raises:
     raise Error("ValueError: device must be 'gpu', 'cpu' or None, got " + shown)
 
 
+#: The words of `device_gpu_absent`, one line: the C library's CPU column refuses `device='gpu'` with the same text
+#: (core/member_route_rule.mojo; tools/ops/gen_member_schema.py reads it for the conformance cases).
+comptime DEVICE_GPU_ABSENT_TEXT: StaticString = "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+
+
 def device_gpu_absent() raises:
     """The one refusal of an explicit `device="gpu"` where no GPU set exists."""
-    raise Error("ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. "
-        + "Use device='cpu', or leave device=None to run on this installation's device")
+    raise Error(DEVICE_GPU_ABSENT_TEXT)
 
 
 def device_cpu_fast() raises:

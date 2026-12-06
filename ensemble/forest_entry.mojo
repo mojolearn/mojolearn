@@ -322,6 +322,18 @@ def forest_host_entry_releases(operation: Int) -> Bool:
             or operation == XF_STRICT_PREDICT or forest_session_entry_releases(operation))
 
 
+def forest_gpu_entry_releases(operation: Int) -> Bool:
+    """True for the operations a GPU image's binding entry releases the GIL around when its caller holds it (lane
+    CAPI-DEVICES, 2026-12-06): the RandomForest GPU image's bodies moved to core (ensemble/mojolearn_rf_gpu_run.mojo,
+    for the C library) and no longer release the GIL themselves, so the binding releases around the dispatch of every
+    operation whose body released before (the fits XF_FIT, XF_FIT_DART and XF_FIT_ROWS, the data sessions) and of the
+    predict walk (XF_PREDICT: a device predict, which held the GIL before; nothing in it touches Python): the host
+    set (`forest_host_entry_releases`) plus XF_FIT_ROWS. False for an operation already carrying `ENTRY_OP_GIL_FREE`."""
+    if entry_op_gil_free(operation):
+        return False
+    return forest_host_entry_releases(operation) or operation == XF_FIT_ROWS
+
+
 def forest_session_entry_releases(operation: Int) -> Bool:
     """True for a data session operation (XF_SESSION_OPEN, XF_SESSION_CLOSE,
     XF_FIT_SESSION, XF_ADA_OPEN, XF_FIT_ADA_ROUND) from a caller that holds

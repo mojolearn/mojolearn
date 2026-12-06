@@ -66,7 +66,8 @@ from bindings.p3nc_fitted_freeze_unpack import fitted_freeze
 from bindings.py_balanced import py_call, py_get, py_setitem
 from core.cluster_member_words import member_words_append_f32
 from bindings.array_metadata_pyapi_door import ArrayPin
-from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU, device_vendor_code
+from core.device_route import DeviceRoute, device_vendor_code
+from core.member_route_rows import kmeans_route_row
 from core.entry_table import EntryRef, entry_ref_word
 from core.hostptr import f32_ptr
 from core.kmeans_native_api import KMEANS_MODE, KMEANS_CAP_HOST, KMEANS_NATIVE_COUNT
@@ -161,12 +162,9 @@ def _kmeans_route(binding: PythonObject, connection: Int, capabilities: Int) rai
         vendor = device_vendor_code(vendor_text)
         if vendor <= 0:
             raise Error("ImportError: mojolearn: the KMeans binding names no GPU vendor")
-    var route = DeviceRoute(DEVICE_CPU if host else DEVICE_GPU)
-    route.mode = mode
-    route.vendor = vendor
-    route.entry = EntryRef(driver.entry, entry_ref_word(mode, vendor, KMEANS_NATIVE_COUNT))
-    route.flags = capabilities
-    return route
+    # The family's one route row (core/member_route_rows.mojo; the C library's too, lane CAPI-DEVICES).
+    return kmeans_route_row(mode, vendor, EntryRef(driver.entry, entry_ref_word(mode, vendor, KMEANS_NATIVE_COUNT)),
+                            capabilities)
 
 
 def _start_words(source: PythonObject, context: PythonObject, mut words: List[Float64]) raises:

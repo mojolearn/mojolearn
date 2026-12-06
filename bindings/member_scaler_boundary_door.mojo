@@ -44,13 +44,13 @@ from bindings.py_scalars import builtin_types
 from bindings.minmax_configuration_unpack import (
     _configuration as minmax_configuration, _minmax_entries as minmax_entries, minmax_fit_publish,
 )
-from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
+from core.device_route import DeviceRoute
 from core.entry_table import entry_ref_mode, entry_ref_vendor
+from core.member_route_rows import scaler_route_row
 from core.hostptr import f32_ptr
 from core.scaler_core import SCALER_SEEN_INT, SCALER_SEEN_FLOAT, SCALER_SEEN_INT_ROW, SCALER_SEEN_FLOAT_ROW
 from core.scaler_member import (
-    SCALER_KIND_STANDARD, SCALER_BLOCK_STATS, SCALER_BLOCK_SEEN, SCALER_BLOCK_COUNTS, SCALER_ROUTE_DIRECT,
-    SCALER_ROUTE_STORE,
+    SCALER_KIND_STANDARD, SCALER_BLOCK_STATS, SCALER_BLOCK_SEEN, SCALER_BLOCK_COUNTS,
 )
 from core.prep_entry_table import PrepEntryKey, prep_store_ref
 from core.member_abi import (
@@ -76,24 +76,21 @@ def scaler_member_route(model: PythonObject, entries: PythonObject, context: Pyt
     if not calls.has_table:
         raise Error("ImportError: mojolearn: this scaler image publishes no scaler kernel table entry")
     var vendor = entry_ref_vendor(calls.table.scaler)
-    var route = DeviceRoute(DEVICE_CPU if vendor == 0 else DEVICE_GPU)
-    route.mode = entry_ref_mode(calls.table.scaler)
-    route.vendor = vendor
-    route.entry = calls.table.scaler
-    route.second = calls.table.xprep
-    route.has_second = True
-    route.flags = SCALER_ROUTE_DIRECT if calls.table.use_direct else 0
+    var mode = entry_ref_mode(calls.table.scaler)
     # Lane vdf-scope-neural2: the GPU image's preprocessing member store
     # (core/prep_entry_table.mojo `prep_store_ref`), resolved once here; an
     # image without one (the host image) answers no row index.
+    var store = calls.table.xprep  # a placeholder ref when there is no store (`has_store` False: never read)
+    var has_store = False
     if vendor > 0:
         try:
-            route.fifth = prep_store_ref(PrepEntryKey(route.mode, vendor))
-            route.has_fifth = True
-            route.flags |= SCALER_ROUTE_STORE
+            store = prep_store_ref(PrepEntryKey(mode, vendor))
+            has_store = True
         except:
             pass
-    return route^
+    # The family's one route row (core/member_route_rows.mojo; the C library's too, lane CAPI-DEVICES).
+    return scaler_route_row(mode, vendor, calls.table.scaler, calls.table.xprep, calls.table.use_direct, store,
+                            has_store)
 
 
 def scaler_member_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
