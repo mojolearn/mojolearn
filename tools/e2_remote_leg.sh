@@ -639,9 +639,9 @@ if [ -n "${E2_EXTRA_CHECKS:-}" ]; then
       # with a five-minute sub-budget inside the existing lease/fetch bound.
       # These gates do not certify an end-to-end ordered CatBoost booster.
       tree-ctr-slice)
-        CMD='env OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 timeout -k 10 300 pixi run mojo run -j 2 -I . checks/tree_ctr_slice_check.mojo' ;;
+        CMD='env OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 timeout -k 10 300 pixi run mojo run -j "${MOJOLEARN_COMPILE_JOBS:-1}" -I . checks/tree_ctr_slice_check.mojo' ;;
       ordered-boosting)
-        CMD='env OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 timeout -k 10 300 pixi run mojo run -j 2 -I . checks/ordered_boosting_check.mojo' ;;
+        CMD='env OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 timeout -k 10 300 pixi run mojo run -j "${MOJOLEARN_COMPILE_JOBS:-1}" -I . checks/ordered_boosting_check.mojo' ;;
       gemm-backward) CMD='pixi run mojo run -I . gemm/checks/gemm_backward_check.mojo' ;;
       # THE SPEED LANE. Both sides run under ONE MAC cap so a row is either
       # measured on both arms or skipped on both; a full-shape vendor number

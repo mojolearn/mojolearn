@@ -12,7 +12,7 @@ version = "0.1.0a1"
 # clean clone. Every build and every timing recorded in this repository so far
 # was produced by borrowing the SIBLING repository's environment, roughly
 #
-#     cd ../mojotrees && pixi run mojo run -I ../mojolearn ../mojolearn/probe_main.mojo
+#     cd ../mojotrees && pixi run mojo run -j 1 -I ../mojolearn ../mojolearn/probe_main.mojo
 #
 # which works only on a machine that happens to have mojotrees checked out
 # beside this one with its environment already solved. That is not a build.
@@ -28,6 +28,11 @@ mojo = "==1.2.0"
 max = "==26.7.0"
 
 [tasks]
+# ONE COMPILER THREAD PER UNIT (AGENTS.md "Compiles", Andrew 2026-12-06): every `mojo run` / `mojo build` task below
+# passes `-j 1` (mojo's default is every thread, and a build at the default came out with wrong constants:
+# ~/mojolearn-evidence/CAPI_LIBRARY_WRONG_CONSTANTS_2026-12-06.md). A task string cannot read
+# MOJOLEARN_COMPILE_JOBS with a default, so the override applies to the scripts, not to these tasks; run several
+# tasks side by side to use more cores. tools/test_compile_jobs.py holds every task to it.
 # Native reverse-mode AD correctness and existing/autograd MLP regression.
 check-autograd = "python3 tools/check_autograd.py --backend cpu --output bench/results/autograd/cpu"
 check-autograd-gpu = "python3 tools/check_autograd.py --backend both --output bench/results/autograd/local"
@@ -38,7 +43,7 @@ check-forest-resident-layouts = "bash tools/check_forest_resident_layouts.sh"
 # DEVIATION 2512: the kernel zero-fill writes exactly its span (79 spans);
 # DEVIATION 2560/2561: enqueue_fill equals enqueue_memset and a host oracle
 # byte for byte (154 fills), once per side of the 2560 switch (rule 8).
-check-device-zero = "mojo run -I . core/device_zero_check.mojo"
+check-device-zero = "mojo run -j 1 -I . core/device_zero_check.mojo"
 # The native checks are TestSuite files (docs/plans/TESTSUITE_CONVERSION.md): name the ones to build and run
 # (`pixi run check-native-cpu spectral_prediction gbdt_public_fits`); each builds alone with the column's defines.
 # Every check of a column: tools/ops/native_checks_steps.sh build + shard (the CI and the CPU box; group programs).
@@ -57,14 +62,14 @@ capi-smoke = "bash tools/ops/capi_smoke.sh"
 # 2026-11-19). Each is the default build's check file: the host words, the oracle and the device follow the define.
 # Lane tmig-lm-1 (2026-11-14): byte LM and embedding tests moved from Python.
 # Queued split-GEMM workspace growth/reuse, oracle bits and no-wait budget.
-check-gemm-workspace = "mojo run -j 2 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_STEP_PHASE_TIMERS=1 -I . gemm/checks/gemm_workspace_check.mojo"
+check-gemm-workspace = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_STEP_PHASE_TIMERS=1 -I . gemm/checks/gemm_workspace_check.mojo"
 # Host-only runtime byte-model shape/registry checks; no GPU import or context.
-check-byte-lm-config = "mojo run -j 2 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . training/checks/byte_lm_config_check.mojo"
+check-byte-lm-config = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . training/checks/byte_lm_config_check.mojo"
 
 # The whole correctness suite, end to end, on the GPU. This is the one command
 # that answers "does it still work". It builds and runs; there is no separate
 # build step to keep in sync.
-probe = "mojo run -I . checks/probe_main.mojo"
+probe = "mojo run -j 1 -I . checks/probe_main.mojo"
 
 # ---------------------------------------------------------------------------
 # DOC GATES. Neither needs a GPU, one takes a second and the other about six,
@@ -148,9 +153,9 @@ prebuild = "python3 tools/prebuild_changed.py plan"
 # and the table is built at home over the fetched logs:
 #
 #   python3 tools/fast_speed_table.py <run-dir> --out <table>.md
-speed-gemm = "mojo run -I . bench/speed/gemm_speed_main.mojo"
-speed-seq = "mojo run -I . bench/speed/seq_speed_main.mojo"
-speed-classical = "mojo run -I . bench/speed/classical_speed_main.mojo"
+speed-gemm = "mojo run -j 1 -I . bench/speed/gemm_speed_main.mojo"
+speed-seq = "mojo run -j 1 -I . bench/speed/seq_speed_main.mojo"
+speed-classical = "mojo run -j 1 -I . bench/speed/classical_speed_main.mojo"
 
 # The ONLY check that compares against CatBoost rather than against a tally
 # written in this repository. Needs `bench/oracle.txt`, which is committed;
@@ -234,7 +239,7 @@ speed-classical = "mojo run -I . bench/speed/classical_speed_main.mojo"
 # planted one-constant variant has been shown to fail. Runs in the CPU gate.
 check-fixture-rng = "python3 tools/fixture_rng_census.py --self-test && python3 tools/fixture_rng_census.py"
 # The same gate with the planted variant standing in for splitmix64: MUST fail.
-check-fixture-rng-planted = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D FIXTURE_RNG_PLANT=1 -I . checks/fixture_rng_gate.mojo"
+check-fixture-rng-planted = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D FIXTURE_RNG_PLANT=1 -I . checks/fixture_rng_gate.mojo"
 # The transfer kit's own check with a planted word: both MUST fail (case 0, "at 3", got and want in hex).
 check-kit-planted-cpu = "bash tools/ops/native_testsuite.sh one cpu -D KIT_ROUNDTRIP_PLANT=1 kit_roundtrip"
 check-kit-planted-gpu = "bash tools/ops/native_testsuite.sh one gpu -D KIT_ROUNDTRIP_PLANT=1 kit_roundtrip"
@@ -255,7 +260,7 @@ check-min-child-hessian = "sh tools/check_min_child_hessian.sh"
 # DEVIATIONS 2580 (per-level quantize) and 2581 (per-group bit width): both
 # sides of each switch, set explicitly inside the check, one-byte cells
 # bit-equal across sides at depth 0 and depth 1, with teeth per arm.
-check-sym-arms = "mojo run -I . checks/sym_arms_check.mojo"
+check-sym-arms = "mojo run -j 1 -I . checks/sym_arms_check.mojo"
 
 # Border selection for CTR values. MinEntropy is what their GPU uses for
 # FeatureFreq simple ctrs, it is NOT the GreedyLogSum we use for numeric
@@ -271,7 +276,7 @@ check-sym-arms = "mojo run -I . checks/sym_arms_check.mojo"
 # cases by float32 bits (bench/border_types_oracle.txt, regenerated by
 # tools/border_types_oracle.py), and the negative control, which must FAIL:
 # every non-default case red, every GreedyLogSum case still green.
-check-border-types-sabotage = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_BORDER_TYPES_SABOTAGE=1 -D MOJOLEARN_COLUMN_CPU=1 -I . checks/border_types_check.mojo"
+check-border-types-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_BORDER_TYPES_SABOTAGE=1 -D MOJOLEARN_COLUMN_CPU=1 -I . checks/border_types_check.mojo"
 
 # OUR apply against CATBOOST'S OWN trained model and CATBOOST'S OWN
 # predictions, both already committed in bench/oracle.txt -- the `pred`
@@ -396,8 +401,8 @@ check-border-types-sabotage = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJO
 # below name the OPT-OUT sides (CONTRIBUTING.md (Non-default paths)). Claim 1 compares the
 # device partition with the host one on every build; claim 2 prints one
 # MODEL_HASH per lane, which must be equal across the three builds.
-check-gbdt-per-round-fast = "mojo run -I . checks/gbdt_per_round_check.mojo"
-check-gbdt-per-round-2550-host-copy = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_2550_HOST_COPY=1 -I . checks/gbdt_per_round_check.mojo"
+check-gbdt-per-round-fast = "mojo run -j 1 -I . checks/gbdt_per_round_check.mojo"
+check-gbdt-per-round-2550-host-copy = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_2550_HOST_COPY=1 -I . checks/gbdt_per_round_check.mojo"
 
 # `nan_mode`: NaN gets a bin of its own at one end of the grid, and CatBoost
 # does it entirely in quantization -- one border of the column's budget is
@@ -632,8 +637,8 @@ check-gbdt-per-round-2550-host-copy = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1
 # somewhere; G2 is then the launch-geometry identity of the slot fold. Pair it
 # with `check-pointwise-dispatch-2670` (integer stats against a host tally),
 # which is what sees a slot filed at the wrong address. A GPU.
-check-pointwise-identical-multiplier-2670 = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_2670_PW_PRIVATE_DOC_SLOTS=1 -I . checks/pointwise_identical_multiplier_check.mojo"
-check-pointwise-dispatch-2670 = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_2670_PW_PRIVATE_DOC_SLOTS=1 -I . checks/pointwise_dispatch_check.mojo"
+check-pointwise-identical-multiplier-2670 = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_2670_PW_PRIVATE_DOC_SLOTS=1 -I . checks/pointwise_identical_multiplier_check.mojo"
+check-pointwise-dispatch-2670 = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_2670_PW_PRIVATE_DOC_SLOTS=1 -I . checks/pointwise_dispatch_check.mojo"
 
 # Two questions that only a measurement can settle.
 # Both interleave their arms and report the MIN of each, because another
@@ -959,11 +964,11 @@ price-linalg-identity = "sh tools/price_linalg_identity.sh"
 # The two identity checks this lane added, registered individually so a
 # reader can run one without the whole gate. A check with no line here is
 # reachable only by someone who already knows it is there.
-check-gemm-identity = "mojo run -I . core/gemm_identity_check.mojo"
-check-column-stats-identity = "mojo run -I . core/column_stats_identity_check.mojo"
+check-gemm-identity = "mojo run -j 1 -I . core/gemm_identity_check.mojo"
+check-column-stats-identity = "mojo run -j 1 -I . core/column_stats_identity_check.mojo"
 # DEVIATION 5900: the seam (tasks compute in the caller's FP environment) and
 # the site check (no host thread split bypasses core/host_parallel.mojo).
-check-host-parallel = "python tools/check_host_parallel_sites.py && mojo run -I . core/host_parallel_check.mojo"
+check-host-parallel = "python tools/check_host_parallel_sites.py && mojo run -j 1 -I . core/host_parallel_check.mojo"
 
 # THE COLUMN MAY NOT REACH THE PRODUCT (IDENTITY_PATHS rows 27-28). Compiles
 # bench/linalg_trace_main.mojo against the APPLE, NVIDIA and AMD comptime
@@ -984,74 +989,74 @@ ols-card = "sh tools/ols_card.sh"
 # another, fused from unfused, FTZ from gradual underflow, a balanced fold
 # from a serial one, and the signed-zero and cancellation cases. Run in both
 # modes; two of its fixtures refused themselves before they worked.
-check-gemm-oracle = "mojo run -I . gemm/checks/gemm_oracle_check.mojo"
+check-gemm-oracle = "mojo run -j 1 -I . gemm/checks/gemm_oracle_check.mojo"
 # gemm/host/gemm_host_rows.mojo (the CPU speed of gemm_oracle) against the oracle bit for bit;
 # the sabotage (the deferred flush never falls back) must FAIL.
 # core/host_lanes.mojo's span helpers against the scalar statements they name.
 # The low-bit profiles (gemm/IDENTICAL_LOWBIT_CONTRACT.md): the honest build
 # must pass every gate, the two sabotage builds must FAIL the oracle gates.
-check-gemm-lowbit = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . gemm/checks/gemm_lowbit_check.mojo"
-check-gemm-lowbit-sabotage = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_SABOTAGE=1 -I . gemm/checks/gemm_lowbit_check.mojo"
-check-gemm-lowbit-host-sabotage = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_HOST_SABOTAGE=1 -I . gemm/checks/gemm_lowbit_check.mojo"
-check-gemm-lowbit-force-flat = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_FORCE_FLAT=1 -I . gemm/checks/gemm_lowbit_check.mojo"
+check-gemm-lowbit = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . gemm/checks/gemm_lowbit_check.mojo"
+check-gemm-lowbit-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_SABOTAGE=1 -I . gemm/checks/gemm_lowbit_check.mojo"
+check-gemm-lowbit-host-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_HOST_SABOTAGE=1 -I . gemm/checks/gemm_lowbit_check.mojo"
+check-gemm-lowbit-force-flat = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_FORCE_FLAT=1 -I . gemm/checks/gemm_lowbit_check.mojo"
 # lane/lowbit-int15 (2026-09-29): mojolearn.identical.gemm.int15i64.v1, contract section THE FIFTEEN-BIT PROFILE.
-check-gemm-int15 = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . gemm/checks/gemm_int15_check.mojo"
-check-gemm-int15-force-flat = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT15_FORCE_FLAT=1 -I . gemm/checks/gemm_int15_check.mojo"
-check-gemm-int15-sabotage = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_SABOTAGE=1 -I . gemm/checks/gemm_int15_check.mojo"
-check-gemm-int15-host-sabotage = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_HOST_SABOTAGE=1 -I . gemm/checks/gemm_int15_check.mojo"
-check-gemm-int15-piece-sabotage = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT15_PIECE_SABOTAGE=1 -I . gemm/checks/gemm_int15_check.mojo"
-check-gemm-int15-quant-sabotage = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT15_QUANT_SABOTAGE=1 -I . gemm/checks/gemm_int15_check.mojo"
-check-gemm-int15-apple-chunk-sabotage = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT15_APPLE_CHUNK_SABOTAGE=1 -I . gemm/checks/gemm_int15_check.mojo"
+check-gemm-int15 = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . gemm/checks/gemm_int15_check.mojo"
+check-gemm-int15-force-flat = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT15_FORCE_FLAT=1 -I . gemm/checks/gemm_int15_check.mojo"
+check-gemm-int15-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_SABOTAGE=1 -I . gemm/checks/gemm_int15_check.mojo"
+check-gemm-int15-host-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_HOST_SABOTAGE=1 -I . gemm/checks/gemm_int15_check.mojo"
+check-gemm-int15-piece-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT15_PIECE_SABOTAGE=1 -I . gemm/checks/gemm_int15_check.mojo"
+check-gemm-int15-quant-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT15_QUANT_SABOTAGE=1 -I . gemm/checks/gemm_int15_check.mojo"
+check-gemm-int15-apple-chunk-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT15_APPLE_CHUNK_SABOTAGE=1 -I . gemm/checks/gemm_int15_check.mojo"
 # DEVIATION 2979: every cell of a product in ONE launch on Apple, as before 2026-09-29. On a box slow enough the large product is cut short and the gate FAILS; on a quick box it passes. Recorded, never required.
-check-gemm-int15-one-launch = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT15_ONE_LAUNCH=1 -D MOJOLEARN_INT15_NO_APPLE_UNIT=1 -I . gemm/checks/gemm_int15_check.mojo"
+check-gemm-int15-one-launch = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT15_ONE_LAUNCH=1 -D MOJOLEARN_INT15_NO_APPLE_UNIT=1 -I . gemm/checks/gemm_int15_check.mojo"
 # The TUNED plan of int15i64.v1 (contract W-13): lane/lowbit-mma-speed's four products with one staging, this profile's seams.
-check-gemm-int15-tuned = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . gemm/checks/gemm_int15_tuned_check.mojo"
-check-gemm-int15-tuned-sabotage = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_SABOTAGE=1 -I . gemm/checks/gemm_int15_tuned_check.mojo"
-check-gemm-int15-tuned-pieces-sabotage = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_PIECES_SABOTAGE=1 -I . gemm/checks/gemm_int15_tuned_check.mojo"
-check-gemm-int15-tuned-epilogue-sabotage = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT15_EPILOGUE_SABOTAGE=1 -I . gemm/checks/gemm_int15_tuned_check.mojo"
-check-gemm-int15-tuned-host-sabotage = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_HOST_SABOTAGE=1 -I . gemm/checks/gemm_int15_tuned_check.mojo"
-check-gemm-int15-exponent-sabotage = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT15_EXPONENT_SABOTAGE=1 -I . gemm/checks/gemm_int15_check.mojo"
-check-gemm-int15-tuned-exponent-sabotage = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT15_EXPONENT_SABOTAGE=1 -I . gemm/checks/gemm_int15_tuned_check.mojo"
+check-gemm-int15-tuned = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . gemm/checks/gemm_int15_tuned_check.mojo"
+check-gemm-int15-tuned-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_SABOTAGE=1 -I . gemm/checks/gemm_int15_tuned_check.mojo"
+check-gemm-int15-tuned-pieces-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_PIECES_SABOTAGE=1 -I . gemm/checks/gemm_int15_tuned_check.mojo"
+check-gemm-int15-tuned-epilogue-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT15_EPILOGUE_SABOTAGE=1 -I . gemm/checks/gemm_int15_tuned_check.mojo"
+check-gemm-int15-tuned-host-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_HOST_SABOTAGE=1 -I . gemm/checks/gemm_int15_tuned_check.mojo"
+check-gemm-int15-exponent-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT15_EXPONENT_SABOTAGE=1 -I . gemm/checks/gemm_int15_check.mojo"
+check-gemm-int15-tuned-exponent-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT15_EXPONENT_SABOTAGE=1 -I . gemm/checks/gemm_int15_tuned_check.mojo"
 # lane/lowbit-default: every (batch, head) score product in one launch (gemm/checks/gemm_int15_heads.mojo)
 # DEVIATION 2975: the matrix-unit fragment loads as they were before their alignment was stated; every gate passes, same digests.
-check-gemm-int15-unstated-loads = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_MMA_UNSTATED_LOADS=1 -I . gemm/checks/gemm_int15_check.mojo"
-check-gemm-lowbit-unstated-loads = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_MMA_UNSTATED_LOADS=1 -I . gemm/checks/gemm_lowbit_check.mojo"
+check-gemm-int15-unstated-loads = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_MMA_UNSTATED_LOADS=1 -I . gemm/checks/gemm_int15_check.mojo"
+check-gemm-lowbit-unstated-loads = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_MMA_UNSTATED_LOADS=1 -I . gemm/checks/gemm_lowbit_check.mojo"
 # The host oracle and the device against the quality lane's PyTorch simulation (contract 6.6).
-check-gemm-int15-sim = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . gemm/checks/gemm_int15_sim_check.mojo"
-check-gemm-int15-sim-host-sabotage = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_HOST_SABOTAGE=1 -I . gemm/checks/gemm_int15_sim_check.mojo"
-check-gemm-int15-sim-convert-sabotage = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_CONVERT_SABOTAGE=1 -I . gemm/checks/gemm_int15_sim_check.mojo"
-check-gemm-int15-sim-device-sabotage = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_SABOTAGE=1 -I . gemm/checks/gemm_int15_sim_check.mojo"
+check-gemm-int15-sim = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . gemm/checks/gemm_int15_sim_check.mojo"
+check-gemm-int15-sim-host-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_HOST_SABOTAGE=1 -I . gemm/checks/gemm_int15_sim_check.mojo"
+check-gemm-int15-sim-convert-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_CONVERT_SABOTAGE=1 -I . gemm/checks/gemm_int15_sim_check.mojo"
+check-gemm-int15-sim-device-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_SABOTAGE=1 -I . gemm/checks/gemm_int15_sim_check.mojo"
 # lane/lowbit-units: the Apple exact-chunk PROBE's gate (Metal only) and its
 # two arms that must FAIL; tools/lowbit_units/chunk_job.sh runs the three.
 # lane/lowbit-mma-speed: the parallel quantizer's gate (every column) and
 # the tuned int8 unit plans' gate (NVIDIA and AMD), each with its arms that
 # must FAIL; tools/lowbit_mma_speed/gate_job.sh runs them.
-check-quantize-int8-par = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . gemm/checks/quantize_int8_par_check.mojo"
-check-quantize-int8-par-sabotage = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_QUANT_PAR_SABOTAGE=1 -I . gemm/checks/quantize_int8_par_check.mojo"
-check-quantize-int8-par-value-sabotage = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_SABOTAGE=1 -I . gemm/checks/quantize_int8_par_check.mojo"
-check-gemm-int8-mma-tuned = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . gemm/checks/gemm_int8_mma_tuned_check.mojo"
-check-gemm-int8-mma-tuned-sabotage = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_TUNED_SABOTAGE=1 -I . gemm/checks/gemm_int8_mma_tuned_check.mojo"
-check-gemm-int8-mma-tuned-value-sabotage = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_SABOTAGE=1 -I . gemm/checks/gemm_int8_mma_tuned_check.mojo"
-check-gemm-int8-mma-tuned-unstated = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_TUNED_UNSTATED=1 -I . gemm/checks/gemm_int8_mma_tuned_check.mojo"
-check-gemm-int8-mma-tuned-quant-sabotage = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_QUANT_PAR_SABOTAGE=1 -I . gemm/checks/gemm_int8_mma_tuned_check.mojo"
-check-gemm-int8-pieces-tuned = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . gemm/checks/gemm_int8_pieces_tuned_check.mojo"
-check-gemm-int8-pieces-tuned-sabotage = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_PIECES_SABOTAGE=1 -I . gemm/checks/gemm_int8_pieces_tuned_check.mojo"
-check-gemm-int8-pieces-tuned-staging-sabotage = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_TUNED_SABOTAGE=1 -I . gemm/checks/gemm_int8_pieces_tuned_check.mojo"
-check-gemm-int8-pieces-tuned-value-sabotage = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_SABOTAGE=1 -I . gemm/checks/gemm_int8_pieces_tuned_check.mojo"
+check-quantize-int8-par = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . gemm/checks/quantize_int8_par_check.mojo"
+check-quantize-int8-par-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_QUANT_PAR_SABOTAGE=1 -I . gemm/checks/quantize_int8_par_check.mojo"
+check-quantize-int8-par-value-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_SABOTAGE=1 -I . gemm/checks/quantize_int8_par_check.mojo"
+check-gemm-int8-mma-tuned = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . gemm/checks/gemm_int8_mma_tuned_check.mojo"
+check-gemm-int8-mma-tuned-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_TUNED_SABOTAGE=1 -I . gemm/checks/gemm_int8_mma_tuned_check.mojo"
+check-gemm-int8-mma-tuned-value-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_SABOTAGE=1 -I . gemm/checks/gemm_int8_mma_tuned_check.mojo"
+check-gemm-int8-mma-tuned-unstated = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_TUNED_UNSTATED=1 -I . gemm/checks/gemm_int8_mma_tuned_check.mojo"
+check-gemm-int8-mma-tuned-quant-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_QUANT_PAR_SABOTAGE=1 -I . gemm/checks/gemm_int8_mma_tuned_check.mojo"
+check-gemm-int8-pieces-tuned = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . gemm/checks/gemm_int8_pieces_tuned_check.mojo"
+check-gemm-int8-pieces-tuned-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_PIECES_SABOTAGE=1 -I . gemm/checks/gemm_int8_pieces_tuned_check.mojo"
+check-gemm-int8-pieces-tuned-staging-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_INT8_TUNED_SABOTAGE=1 -I . gemm/checks/gemm_int8_pieces_tuned_check.mojo"
+check-gemm-int8-pieces-tuned-value-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_SABOTAGE=1 -I . gemm/checks/gemm_int8_pieces_tuned_check.mojo"
 
 
 # The three identity check files ALONE, in whatever mode the tree is
 # currently built for. For the loop while working on one of them; the gate
 # above is what a session should finish on.
-check-kmeans-identity = "mojo run -I . cluster/checks/kmeans_identity_check.mojo"
-check-knn-identity = "mojo run -I . neighbors/checks/knn_identity_check.mojo"
-check-dbscan-identity = "mojo run -I . dbscan/checks/dbscan_identity_check.mojo"
+check-kmeans-identity = "mojo run -j 1 -I . cluster/checks/kmeans_identity_check.mojo"
+check-knn-identity = "mojo run -j 1 -I . neighbors/checks/knn_identity_check.mojo"
+check-dbscan-identity = "mojo run -j 1 -I . dbscan/checks/dbscan_identity_check.mojo"
 
 # THE THREE ALGORITHM SUITES, which had no task of their own until now --
 # the same defect the block above this file's `check-bin-order` describes:
 # a check nobody can run by name is a check nobody runs.
-check-kmeans = "mojo run -I . cluster/kmeans_main.mojo"
-check-knn = "mojo run -I . neighbors/knn_main.mojo"
+check-kmeans = "mojo run -j 1 -I . cluster/kmeans_main.mojo"
+check-knn = "mojo run -j 1 -I . neighbors/knn_main.mojo"
 # This task carried `-O1` from 2026-09-01 to 2026-09-09 because the file did
 # not COMPILE at -O2 or above: `DeadArgumentElimination surveyUse failed`,
 # a compiler assertion. The construct was found and removed on 2026-09-09
@@ -1059,7 +1064,7 @@ check-knn = "mojo run -I . neighbors/knn_main.mojo"
 # stride, in `_host_weighted_degree_strided`; the reduced repro is
 # `dbscan/checks/compiler_repro_dead_arg_elim.mojo`). The -O3 build prints
 # byte-identical output to the -O1 build. No lane takes an -O flag.
-check-dbscan = "mojo run -I . dbscan/dbscan_main.mojo"
+check-dbscan = "mojo run -j 1 -I . dbscan/dbscan_main.mojo"
 
 # WHAT IDENTICAL COSTS, alternated process by process because the two modes
 # are two binaries and this box drifts up to 1.7x across twenty minutes.
@@ -1100,9 +1105,9 @@ price-unsupervised-identity = "sh tools/price_unsupervised_identity.sh"
 # IDENTITY_PATHS rows 40-48). One
 # task per check file, FAST; the IDENTICAL pass is the injector, exactly as
 # for every other gate here:  tools/with_identical_mode.sh pixi run check-cd
-check-cd = "mojo run -I . solver/checks/cd_check.mojo"
-cd-main = "mojo run -I . solver/cd_main.mojo"
-check-kde = "mojo run -I . kde/checks/kde_check.mojo"
+check-cd = "mojo run -j 1 -I . solver/checks/cd_check.mojo"
+cd-main = "mojo run -j 1 -I . solver/cd_main.mojo"
+check-kde = "mojo run -j 1 -I . kde/checks/kde_check.mojo"
 # THE TOKENIZER LANE, 2026-09-12. Byte-level BPE in the GPT-2 format
 # (`tokenizer/`). mojolearn ships no vocabulary (2026-09-15): the task writes
 # the Unicode class module from unicodedata and a synthetic vocabulary with
@@ -1111,7 +1116,7 @@ check-kde = "mojo run -I . kde/checks/kde_check.mojo"
 # byte-exact decode round trip, plus the pattern/table/bijection
 # preconditions and the pre-tokenizer reach arms. Host integers and tables
 # only -- no device, no float, so there is no IDENTICAL arm to run.
-check-tokenizer = "sh tokenizer/tools/gen_unicode_table.sh && python3 bindings/mojolearn/_tokenizer_synthetic.py build/tokenizer_synthetic && mojo run -I . tokenizer/checks/tokenizer_check.mojo"
+check-tokenizer = "sh tokenizer/tools/gen_unicode_table.sh && python3 bindings/mojolearn/_tokenizer_synthetic.py build/tokenizer_synthetic && mojo run -j 1 -I . tokenizer/checks/tokenizer_check.mojo"
 # THE VOCABULARY TRAINER GATE (the BPE trainer lane, 2026-09-16). The Mojo
 # trainer (tokenizer/train/bpe_train.mojo) against an independent Python
 # implementation of the same stated algorithm (bindings/mojolearn/
@@ -1121,11 +1126,11 @@ check-tokenizer = "sh tokenizer/tools/gen_unicode_table.sh && python3 bindings/m
 # the property is that the same corpus and config give the same vocabulary
 # bytes on any machine. The gate also asserts the tie-break was REACHED
 # (n_ties_broken > 0), without which the sabotage arm below is inert.
-check-bpe-trainer = "sh tokenizer/tools/gen_unicode_table.sh && python3 bindings/mojolearn/tests/_bpe_trainer.py build/bpe_trainer && mojo run -I . tokenizer/checks/trainer_check.mojo"
+check-bpe-trainer = "sh tokenizer/tools/gen_unicode_table.sh && python3 bindings/mojolearn/tests/_bpe_trainer.py build/bpe_trainer && mojo run -j 1 -I . tokenizer/checks/trainer_check.mojo"
 # THE NEGATIVE CONTROL, which must be SEEN TO FAIL. Reverses ONLY the
 # tie-break, so a fixture that never reaches a tie leaves it INERT and the
 # run reports that rather than passing quietly.
-check-bpe-trainer-sabotage = "sh tokenizer/tools/gen_unicode_table.sh && python3 bindings/mojolearn/tests/_bpe_trainer.py build/bpe_trainer && mojo run -D MOJOLEARN_BPE_TRAINER_SABOTAGE=1 -I . tokenizer/checks/trainer_check.mojo"
+check-bpe-trainer-sabotage = "sh tokenizer/tools/gen_unicode_table.sh && python3 bindings/mojolearn/tests/_bpe_trainer.py build/bpe_trainer && mojo run -j 1 -D MOJOLEARN_BPE_TRAINER_SABOTAGE=1 -I . tokenizer/checks/trainer_check.mojo"
 # THE FOUR-LANE ORACLES (lane/four-lane-oracles, 2026-09-16). The oracle and
 # applicability audit found four lanes a release record runs whose passing cell is a hash compared
 # only against a previous hash of the SAME CODE. These four checks give each of
@@ -1165,56 +1170,56 @@ check-gp-optimize-restarts-oracle = "python3 tools/gp_optimize_oracle_check.py -
 # the two norm/`metric_arg` reach sabotages, `knn_search` end to end
 # against a float64 brute force, and the weighted vote. The `-identical`
 # arm is the one that asserts BIT equality; the FAST arm reports.
-check-metric = "mojo run -I . neighbors/checks/metric_check.mojo"
-check-metric-identical = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . neighbors/checks/metric_check.mojo"
-check-linkage = "mojo run -I . hierarchy/checks/linkage_check.mojo"
-linkage-main = "mojo run -I . hierarchy/linkage_main.mojo"
-check-ivf = "mojo run -I . ivf/checks/ivf_check.mojo"
-check-cholesky = "mojo run -I . cholesky/checks/cholesky_check.mojo"
-check-resample = "mojo run -I . resample/checks/resample_check.mojo"
-check-hdbscan = "mojo run -I . hdbscan/checks/hdbscan_check.mojo"
-check-gaussian-process = "mojo run -I . gaussian_process/checks/gp_check.mojo"
+check-metric = "mojo run -j 1 -I . neighbors/checks/metric_check.mojo"
+check-metric-identical = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . neighbors/checks/metric_check.mojo"
+check-linkage = "mojo run -j 1 -I . hierarchy/checks/linkage_check.mojo"
+linkage-main = "mojo run -j 1 -I . hierarchy/linkage_main.mojo"
+check-ivf = "mojo run -j 1 -I . ivf/checks/ivf_check.mojo"
+check-cholesky = "mojo run -j 1 -I . cholesky/checks/cholesky_check.mojo"
+check-resample = "mojo run -j 1 -I . resample/checks/resample_check.mojo"
+check-hdbscan = "mojo run -j 1 -I . hdbscan/checks/hdbscan_check.mojo"
+check-gaussian-process = "mojo run -j 1 -I . gaussian_process/checks/gp_check.mojo"
 # THE EMBEDDING LANE (workstream D, 2026-09-14). `check-embedding` is the
 # clean gate, clause (a) on Apple and AMD so far and NO NVIDIA leg;
 # `check-embedding-sabotage` builds the sixteen MOJOLEARN_EMB_SABOTAGE_*
 # arms and requires each to FAIL by name (tools/embedding_sabotage_arm.sh),
 # which the lane's own header says was never done. Not for the Mac.
-check-embedding = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . embedding/checks/embedding_check.mojo"
+check-embedding = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . embedding/checks/embedding_check.mojo"
 check-embedding-sabotage = "bash tools/embedding_sabotage_arm.sh /tmp/mojolearn-embedding-sabotage"
-check-kernel-methods = "mojo run -I . kernel_methods/checks/km_check.mojo"
-check-mixture = "mojo run -I . mixture/checks/gmm_check.mojo"
-check-svm = "mojo run -I . svm/svc_main.mojo"
-check-svm-oracle = "mojo run -I . svm/svc_main.mojo -- oracle"
+check-kernel-methods = "mojo run -j 1 -I . kernel_methods/checks/km_check.mojo"
+check-mixture = "mojo run -j 1 -I . mixture/checks/gmm_check.mojo"
+check-svm = "mojo run -j 1 -I . svm/svc_main.mojo"
+check-svm-oracle = "mojo run -j 1 -I . svm/svc_main.mojo -- oracle"
 # The QN softmax loss (multinomial logistic, DEVIATIONS 705-711) and the six
 # one-target QN losses (707-708, 712-713). Both gates existed since
 # 2026-08-23 with NO invoker (no task, no tools/ script, no workflow) until
 # 2026-09-14; both build for the IDENTICAL tier the shipped estimators bind.
-check-glm-multinomial = "mojo run -j 2 -I . -D MOJOLEARN_NUMERIC_IDENTICAL=1 glm/checks/multinomial_check.mojo"
-check-glm-qn-losses = "mojo run -j 2 -I . -D MOJOLEARN_NUMERIC_IDENTICAL=1 glm/checks/qn_losses_check.mojo"
+check-glm-multinomial = "mojo run -j 1 -I . -D MOJOLEARN_NUMERIC_IDENTICAL=1 glm/checks/multinomial_check.mojo"
+check-glm-qn-losses = "mojo run -j 1 -I . -D MOJOLEARN_NUMERIC_IDENTICAL=1 glm/checks/qn_losses_check.mojo"
 # The host softmax link owns disjoint output rows, so its CPU row split must
 # equal the serial spelling on every output cell (sigmoid is a serial control).
 # The softmax gate's negative control: the same check with the log-sum-exp
 # fold walked descending on purpose (MOJOLEARN_SOFTMAX_SABOTAGE); it must
 # FAIL at check_softmax_device_equals_host, and a pass here is the finding.
-check-glm-multinomial-sabotage = "mojo run -j 2 -I . -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_SOFTMAX_SABOTAGE=1 glm/checks/multinomial_check.mojo"
-check-metrics-labels = "mojo run -I . metrics/checks/label_metrics_check.mojo"
-check-metrics-regression = "mojo run -I . metrics/checks/regression_metrics_check.mojo"
+check-glm-multinomial-sabotage = "mojo run -j 1 -I . -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_SOFTMAX_SABOTAGE=1 glm/checks/multinomial_check.mojo"
+check-metrics-labels = "mojo run -j 1 -I . metrics/checks/label_metrics_check.mojo"
+check-metrics-regression = "mojo run -j 1 -I . metrics/checks/regression_metrics_check.mojo"
 check-regression-errors = "sh tools/check_regression_errors.sh"
 check-classification-metrics = "sh tools/check_classification_metrics.sh"
 check-minmax-scaler = "sh tools/check_minmax_scaler.sh"
 check-standard-scaler = "sh tools/check_standard_scaler.sh"
 check-gbdt-adapters = "sh tools/check_gbdt_adapters.sh"
 check-gbdt-feature-fraction = "sh tools/check_gbdt_feature_fraction.sh"
-check-metrics-silhouette = "mojo run -I . metrics/checks/silhouette_check.mojo"
-check-metrics-trust = "mojo run -I . metrics/checks/trustworthiness_check.mojo"
-check-holtwinters = "mojo run -I . holtwinters/checks/hw_check.mojo"
-check-mamba-block = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . mamba/checks/mamba_check.mojo"
-check-mamba2-block = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . mamba/checks/mamba2_check.mojo"
-check-mamba3-block = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . mamba/checks/mamba3_check.mojo"
+check-metrics-silhouette = "mojo run -j 1 -I . metrics/checks/silhouette_check.mojo"
+check-metrics-trust = "mojo run -j 1 -I . metrics/checks/trustworthiness_check.mojo"
+check-holtwinters = "mojo run -j 1 -I . holtwinters/checks/hw_check.mojo"
+check-mamba-block = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . mamba/checks/mamba_check.mojo"
+check-mamba2-block = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . mamba/checks/mamba2_check.mojo"
+check-mamba3-block = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . mamba/checks/mamba3_check.mojo"
 # lane fix-mamba3-unfilled-rest: every Mamba-3 output the doors allocate unfilled is written whole (0xFF vs zero-filled outputs, bit for bit)
 # the tape-assembled Mamba-1/2 backward (autograd/rules_mamba.mojo) against the stored Apple/NVIDIA/AMD digests (mamba/checks/mamba_tape_backward_digests.tsv) and, for Mamba-1, the host oracle word for word
-check-mamba-tape-backward = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . mamba/checks/mamba_tape_backward_check.mojo"
-check-moe-backward = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . sequence/checks/moe_backward_check.mojo"
+check-mamba-tape-backward = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . mamba/checks/mamba_tape_backward_check.mojo"
+check-moe-backward = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . sequence/checks/moe_backward_check.mojo"
 # host only, no GPU: the Mamba-1 host backward oracle against the device VJP (compiled for the host column, core/host_column.mojo) on the 16 corpus cases
 # DEVIATION 2712: the four Mamba lanes cold on a binding whose scratch buffers
 # hold NaN; every cell must equal the committed record (tools/mamba_poison_gate.sh)
@@ -1257,7 +1262,7 @@ test-wheel-audit = "sh tools/test_wheel_audit.sh"
 # column with no float atomicAdd; they compile everywhere.
 # Mamba-2 prefill backward dump. The default is the short smoke fixture; use
 # the dedicated L257 gate below for a non-vacuous cross-chunk recurrence.
-dump-mamba2-backward-tail = "work=/tmp/mojolearn-mamba2-mojo-grad; mkdir -p $work; find $work -maxdepth 1 -type f -delete; MOJOLEARN_MAMBA_GRAD_DUMP=$work mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . mamba/checks/mamba2_backward_tail_dump.mojo"
+dump-mamba2-backward-tail = "work=/tmp/mojolearn-mamba2-mojo-grad; mkdir -p $work; find $work -maxdepth 1 -type f -delete; MOJOLEARN_MAMBA_GRAD_DUMP=$work mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . mamba/checks/mamba2_backward_tail_dump.mojo"
 
 # BLOCK-LEVEL BATCH INVARIANCE (checks/batch_invariance_check.mojo). The
 # lift of `IDENTICAL_FP32_CONTRACT.md` section 6.1 -- "Why `L` may not depend
@@ -1284,7 +1289,7 @@ dump-mamba2-backward-tail = "work=/tmp/mojolearn-mamba2-mojo-grad; mkdir -p $wor
 #
 # THE SABOTAGE (a gate nobody can falsify is not a gate):
 #
-#   tools/with_identical_mode.sh pixi run mojo run \
+#   tools/with_identical_mode.sh pixi run mojo run -j 1 \
 #       -D MOJOLEARN_BATCHINV_SABOTAGE_NORM_CHUNK_FROM_M=1 \
 #       -I . checks/batch_invariance_main.mojo
 #
@@ -1308,17 +1313,17 @@ dump-mamba2-backward-tail = "work=/tmp/mojolearn-mamba2-mojo-grad; mkdir -p $wor
 # only by someone who already knew the path. A gate that cannot be named is a
 # gate that does not get run, and these two are what the batch-invariance
 # work above leans on.
-check-transformer = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . transformer/checks/transformer_check.mojo"
-check-transformer-backward = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . transformer/checks/transformer_backward_check.mojo"
+check-transformer = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . transformer/checks/transformer_check.mojo"
+check-transformer-backward = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . transformer/checks/transformer_backward_check.mojo"
 # The fused attention path (transformer/impl/.../fused_attention.mojo) against
 # the eager stage kernels, bit for bit, at shapes the fixture gate does not
 # reach, plus its two refusals (the regime bound and the -0.0 corner).
-check-transformer-options = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . transformer/checks/transformer_options_check.mojo"
+check-transformer-options = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . transformer/checks/transformer_options_check.mojo"
 # lane/lowbit-blocks (2026-09-29): the block under numeric_profile="fixed15_v1"
 # against the host oracle, decode == prefill, batch invariance; the sabotage
 # build MUST report failures in every profile phase.
-check-transformer-int15 = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . transformer/checks/transformer_int15_check.mojo"
-check-transformer-int15-sabotage = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_SABOTAGE=1 -I . transformer/checks/transformer_int15_check.mojo"
+check-transformer-int15 = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . transformer/checks/transformer_int15_check.mojo"
+check-transformer-int15-sabotage = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_SABOTAGE=1 -I . transformer/checks/transformer_int15_check.mojo"
 # Independent CPU float64 references for Transformer backward, cross-entropy,
 # SGD/AdamW, and embedding gradients. Run in the skgpu environment because
 # PyTorch is intentionally not a core dependency. The generated NPZ is an
@@ -1341,9 +1346,9 @@ independent-gradient-oracles = "python tools/independent_gradient_oracles.py"
 #     pixi run check-train-checkpoint
 # **A leg that writes the file and never has it compared against another
 # VENDOR'S is not a result.**
-check-train-step = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . training/checks/train_step_check.mojo"
-check-train-loop = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . training/checks/train_loop.mojo"
-check-train-checkpoint = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . training/checks/checkpoint_check.mojo"
+check-train-step = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . training/checks/train_step_check.mojo"
+check-train-loop = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . training/checks/train_loop.mojo"
+check-train-checkpoint = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . training/checks/checkpoint_check.mojo"
 # The INDEPENDENT cross-check: torch float64 per-stage reference, the only
 # comparison in this lane whose other side is not our own code. TWO STEPS --
 # the dump is produced by the gate above, then compared:
@@ -1373,8 +1378,8 @@ check-mamba3-corpus = "python tools/mamba_corpus_check.py checks/native_tests/fi
 # to FAIL" from 2026-08-23 and was overtaken the next day, then by four E1 cards
 # on two vendors. The lane is bit-identical Apple <-> AMD MI325X as of 2026-08-28
 # (137 card records, 0 differing). NVIDIA is owed and is a lane-selection gap.
-check-arima = "mojo run -I . arima/checks/arima_check.mojo"
-arima-card = "mojo run -I . arima/arima_main.mojo"
+check-arima = "mojo run -j 1 -I . arima/checks/arima_check.mojo"
+arima-card = "mojo run -j 1 -I . arima/arima_main.mojo"
 # The PYTHON surface gate for `mojolearn.ARIMA` (fit/predict/forecast,
 # `bindings/mojolearn/tests/test_arima_surface.py`). DEVIATION 796
 # (arima/README.md, "Public estimator surface"): ONE TIER PER PROCESS --
@@ -1405,13 +1410,13 @@ check-python-gates = "bash tools/check_python_gates.sh"
 check-python-gates-release = "bash tools/check_python_gates.sh --all --backend metal --release --budget 600"
 # spectral: SOURCE ONLY, no gate and no sabotage has ever run. The five sabotage arms written
 # 2026-08-23 have NEVER BEEN COMPILED, so a syntax error in them would break this build.
-check-spectral = "mojo run -I . spectral/checks/spectral_check.mojo"
+check-spectral = "mojo run -j 1 -I . spectral/checks/spectral_check.mojo"
 check-umap-portable-host-math = "bash tools/check_umap_portable_host_math.sh /tmp/mojolearn-umap-portable-host-math"
-check-umap-curve = "mojo run -I . umap/checks/curve_check.mojo"
-check-umap-finite-params = "mojo run -I . umap/checks/finite_params_check.mojo"
-check-umap-stage-identity = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . umap/checks/identity_check.mojo"
-check-umap-stage-identity-broader = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . umap/checks/identity_broader_check.mojo"
-check-if = "mojo run -I . isolation_forest/checks/if_check.mojo"
+check-umap-curve = "mojo run -j 1 -I . umap/checks/curve_check.mojo"
+check-umap-finite-params = "mojo run -j 1 -I . umap/checks/finite_params_check.mojo"
+check-umap-stage-identity = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . umap/checks/identity_check.mojo"
+check-umap-stage-identity-broader = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . umap/checks/identity_broader_check.mojo"
+check-if = "mojo run -j 1 -I . isolation_forest/checks/if_check.mojo"
 
 # The depthwise IDENTITY TRACE: one hash record per stage of a fit, so a
 # bitwise disagreement between two GPUs has an ADDRESS instead of only
@@ -1458,7 +1463,7 @@ check-if = "mojo run -I . isolation_forest/checks/if_check.mojo"
 # docBins; the searcher has no trace plumbing). Takes `<out_dir>` and an
 # optional card-name filter; `tools/e2_mojo_cards.sh` runs it twice (the
 # run-to-run control) and writes `e2_mojo_cards.json`. NOT A BENCHMARK.
-e2-growth-cards = "mojo run -I . checks/e2_growth_cards.mojo"
+e2-growth-cards = "mojo run -j 1 -I . checks/e2_growth_cards.mojo"
 
 [feature.bench.tasks]
 # CatBoost's own Logloss leaf values at ten Newton iterations and at one,
@@ -1573,15 +1578,15 @@ mamba-corpus-m1 = "work=$(mktemp -d); python checks/native_tests/fixtures/mamba/
 mamba-corpus-m2 = "work=$(mktemp -d); python checks/native_tests/fixtures/mamba/gen_corpus.py --family mamba2 --verify --out $work"
 mamba-corpus-m3 = "work=$(mktemp -d); python checks/native_tests/fixtures/mamba/gen_corpus.py --family mamba3 --verify --out $work"
 mamba-grad-m1 = "work=/tmp/mojolearn-mamba1-grad; mkdir -p $work; find $work -maxdepth 1 -type f -delete; python tools/mamba_gradient_oracle.py --family mamba1 --out $work"
-mamba-grad-m1-public = "oracle=/tmp/mojolearn-mamba1-grad && actual=/tmp/mojolearn-mamba1-actual && mkdir -p $oracle $actual && find $oracle -maxdepth 1 -type f -delete && find $actual -maxdepth 1 -type f -delete && python tools/mamba_gradient_oracle.py --family mamba1 --out $oracle && MOJOLEARN_MAMBA_GRAD_DUMP=$actual tools/with_identical_mode.sh mojo run -I . mamba/checks/mamba_backward_device_tail_dump.mojo && python tools/mamba_gradient_oracle.py --compare $oracle $actual --require-public-prefill"
+mamba-grad-m1-public = "oracle=/tmp/mojolearn-mamba1-grad && actual=/tmp/mojolearn-mamba1-actual && mkdir -p $oracle $actual && find $oracle -maxdepth 1 -type f -delete && find $actual -maxdepth 1 -type f -delete && python tools/mamba_gradient_oracle.py --family mamba1 --out $oracle && MOJOLEARN_MAMBA_GRAD_DUMP=$actual tools/with_identical_mode.sh mojo run -j 1 -I . mamba/checks/mamba_backward_device_tail_dump.mojo && python tools/mamba_gradient_oracle.py --compare $oracle $actual --require-public-prefill"
 mamba-grad-m2 = "work=/tmp/mojolearn-mamba2-grad; mkdir -p $work; find $work -maxdepth 1 -type f -delete; python tools/mamba_gradient_oracle.py --family mamba2 --out $work"
-mamba-grad-m2-public = "oracle=/tmp/mojolearn-mamba2-grad && actual=/tmp/mojolearn-mamba2-actual && mkdir -p $oracle $actual && find $oracle -maxdepth 1 -type f -delete && find $actual -maxdepth 1 -type f -delete && python tools/mamba_gradient_oracle.py --family mamba2 --out $oracle && MOJOLEARN_MAMBA_GRAD_DUMP=$actual tools/with_identical_mode.sh mojo run -I . mamba/checks/mamba2_backward_tail_dump.mojo && python tools/mamba_gradient_oracle.py --compare $oracle $actual --require-public-prefill"
-mamba-grad-m2-l257 = "oracle=/tmp/mojolearn-mamba2-l257-grad && actual=/tmp/mojolearn-mamba2-l257-actual && mkdir -p $oracle $actual && find $oracle -maxdepth 1 -type f -delete && find $actual -maxdepth 1 -type f -delete && python tools/mamba_gradient_oracle.py --family mamba2 --case m2_base_b1_l257_d64 --out $oracle && MOJOLEARN_MAMBA2_GRAD_CASE=m2_base_b1_l257_d64 MOJOLEARN_MAMBA_GRAD_DUMP=$actual tools/with_identical_mode.sh mojo run -I . mamba/checks/mamba2_backward_tail_dump.mojo && python tools/mamba_gradient_oracle.py --compare $oracle $actual --require-public-prefill"
-mamba-grad-m2-initial-state = "oracle=/tmp/mojolearn-mamba2-state-grad && actual=/tmp/mojolearn-mamba2-state-actual && mkdir -p $oracle $actual && find $oracle -maxdepth 1 -type f -delete && find $actual -maxdepth 1 -type f -delete && python tools/mamba_gradient_oracle.py --family mamba2 --case m2_base_b1_l257_d64 --out $oracle && MOJOLEARN_MAMBA2_GRAD_CASE=m2_base_b1_l257_d64 MOJOLEARN_MAMBA_GRAD_DUMP=$actual tools/with_identical_mode.sh mojo run -I . mamba/checks/mamba2_backward_tail_dump.mojo && python tools/mamba_gradient_oracle.py --compare $oracle $actual --require-state-boundary"
+mamba-grad-m2-public = "oracle=/tmp/mojolearn-mamba2-grad && actual=/tmp/mojolearn-mamba2-actual && mkdir -p $oracle $actual && find $oracle -maxdepth 1 -type f -delete && find $actual -maxdepth 1 -type f -delete && python tools/mamba_gradient_oracle.py --family mamba2 --out $oracle && MOJOLEARN_MAMBA_GRAD_DUMP=$actual tools/with_identical_mode.sh mojo run -j 1 -I . mamba/checks/mamba2_backward_tail_dump.mojo && python tools/mamba_gradient_oracle.py --compare $oracle $actual --require-public-prefill"
+mamba-grad-m2-l257 = "oracle=/tmp/mojolearn-mamba2-l257-grad && actual=/tmp/mojolearn-mamba2-l257-actual && mkdir -p $oracle $actual && find $oracle -maxdepth 1 -type f -delete && find $actual -maxdepth 1 -type f -delete && python tools/mamba_gradient_oracle.py --family mamba2 --case m2_base_b1_l257_d64 --out $oracle && MOJOLEARN_MAMBA2_GRAD_CASE=m2_base_b1_l257_d64 MOJOLEARN_MAMBA_GRAD_DUMP=$actual tools/with_identical_mode.sh mojo run -j 1 -I . mamba/checks/mamba2_backward_tail_dump.mojo && python tools/mamba_gradient_oracle.py --compare $oracle $actual --require-public-prefill"
+mamba-grad-m2-initial-state = "oracle=/tmp/mojolearn-mamba2-state-grad && actual=/tmp/mojolearn-mamba2-state-actual && mkdir -p $oracle $actual && find $oracle -maxdepth 1 -type f -delete && find $actual -maxdepth 1 -type f -delete && python tools/mamba_gradient_oracle.py --family mamba2 --case m2_base_b1_l257_d64 --out $oracle && MOJOLEARN_MAMBA2_GRAD_CASE=m2_base_b1_l257_d64 MOJOLEARN_MAMBA_GRAD_DUMP=$actual tools/with_identical_mode.sh mojo run -j 1 -I . mamba/checks/mamba2_backward_tail_dump.mojo && python tools/mamba_gradient_oracle.py --compare $oracle $actual --require-state-boundary"
 mamba-grad-m3 = "work=/tmp/mojolearn-mamba3-grad; mkdir -p $work; find $work -maxdepth 1 -type f -delete; python tools/mamba_gradient_oracle.py --family mamba3 --out $work"
-mamba-grad-m3-public = "oracle=/tmp/mojolearn-mamba3-grad && actual=/tmp/mojolearn-mamba3-actual && mkdir -p $oracle $actual && find $oracle -maxdepth 1 -type f -delete && find $actual -maxdepth 1 -type f -delete && python tools/mamba_gradient_oracle.py --family mamba3 --out $oracle && MOJOLEARN_MAMBA_GRAD_DUMP=$actual tools/with_identical_mode.sh mojo run -I . mamba/checks/mamba3_backward_tail_dump.mojo && python tools/mamba_gradient_oracle.py --compare $oracle $actual --require-public-prefill"
-mamba-grad-m1-l64 = "oracle=/tmp/mojolearn-mamba1-l64-grad && actual=/tmp/mojolearn-mamba1-l64-actual && mkdir -p $oracle $actual && find $oracle -maxdepth 1 -type f -delete && find $actual -maxdepth 1 -type f -delete && python tools/mamba_gradient_oracle.py --family mamba1 --case base_b1_l64_d8 --out $oracle && MOJOLEARN_MAMBA1_GRAD_CASE=base_b1_l64_d8 MOJOLEARN_MAMBA_GRAD_DUMP=$actual tools/with_identical_mode.sh mojo run -I . mamba/checks/mamba_backward_device_tail_dump.mojo && python tools/mamba_gradient_oracle.py --compare $oracle $actual --require-public-prefill"
-mamba-grad-m3-l65 = "oracle=/tmp/mojolearn-mamba3-l65-grad && actual=/tmp/mojolearn-mamba3-l65-actual && mkdir -p $oracle $actual && find $oracle -maxdepth 1 -type f -delete && find $actual -maxdepth 1 -type f -delete && python tools/mamba_gradient_oracle.py --family mamba3 --case m3_base_b1_l65_d64 --out $oracle && MOJOLEARN_MAMBA3_GRAD_CASE=m3_base_b1_l65_d64 MOJOLEARN_MAMBA_GRAD_DUMP=$actual tools/with_identical_mode.sh mojo run -I . mamba/checks/mamba3_backward_tail_dump.mojo && python tools/mamba_gradient_oracle.py --compare $oracle $actual --require-public-prefill"
+mamba-grad-m3-public = "oracle=/tmp/mojolearn-mamba3-grad && actual=/tmp/mojolearn-mamba3-actual && mkdir -p $oracle $actual && find $oracle -maxdepth 1 -type f -delete && find $actual -maxdepth 1 -type f -delete && python tools/mamba_gradient_oracle.py --family mamba3 --out $oracle && MOJOLEARN_MAMBA_GRAD_DUMP=$actual tools/with_identical_mode.sh mojo run -j 1 -I . mamba/checks/mamba3_backward_tail_dump.mojo && python tools/mamba_gradient_oracle.py --compare $oracle $actual --require-public-prefill"
+mamba-grad-m1-l64 = "oracle=/tmp/mojolearn-mamba1-l64-grad && actual=/tmp/mojolearn-mamba1-l64-actual && mkdir -p $oracle $actual && find $oracle -maxdepth 1 -type f -delete && find $actual -maxdepth 1 -type f -delete && python tools/mamba_gradient_oracle.py --family mamba1 --case base_b1_l64_d8 --out $oracle && MOJOLEARN_MAMBA1_GRAD_CASE=base_b1_l64_d8 MOJOLEARN_MAMBA_GRAD_DUMP=$actual tools/with_identical_mode.sh mojo run -j 1 -I . mamba/checks/mamba_backward_device_tail_dump.mojo && python tools/mamba_gradient_oracle.py --compare $oracle $actual --require-public-prefill"
+mamba-grad-m3-l65 = "oracle=/tmp/mojolearn-mamba3-l65-grad && actual=/tmp/mojolearn-mamba3-l65-actual && mkdir -p $oracle $actual && find $oracle -maxdepth 1 -type f -delete && find $actual -maxdepth 1 -type f -delete && python tools/mamba_gradient_oracle.py --family mamba3 --case m3_base_b1_l65_d64 --out $oracle && MOJOLEARN_MAMBA3_GRAD_CASE=m3_base_b1_l65_d64 MOJOLEARN_MAMBA_GRAD_DUMP=$actual tools/with_identical_mode.sh mojo run -j 1 -I . mamba/checks/mamba3_backward_tail_dump.mojo && python tools/mamba_gradient_oracle.py --compare $oracle $actual --require-public-prefill"
 mamba-backward-cert-nvidia = "bash tools/mamba_backward_certify.sh"
 mamba-backward-cert-apple = "MOJOLEARN_MAMBA_CERT_VENDOR=apple bash tools/mamba_backward_certify.sh"
 mamba-backward-cert-amd = "MOJOLEARN_MAMBA_CERT_VENDOR=amd bash tools/mamba_backward_certify.sh"

@@ -75,7 +75,7 @@ if [ -n "${CAB_STAGES:-}" ]; then
         name=${arm%%=*}; defs=${arm#*=}
         echo "##### STAGES $name"
         # shellcheck disable=SC2086
-        pixi run mojo build -j 2 $mf $defs -I . tools/apple_speed_cnn/stages.mojo -o "$keep/stages_$name" \
+        pixi run mojo build -j "${MOJOLEARN_COMPILE_JOBS:-1}" $mf $defs -I . tools/apple_speed_cnn/stages.mojo -o "$keep/stages_$name" \
             && "$keep/stages_$name" 2>&1 | sed "s/^/[$name] /"
         IFS=';'
     done
@@ -85,7 +85,7 @@ if [ -n "${CAB_PLANS:-}" ]; then
     mf="-D MOJOLEARN_NUMERIC_IDENTICAL=1"
     [ "$MODE" = fast ] && mf=""
     # shellcheck disable=SC2086
-    pixi run mojo build -j 2 $mf -I . tools/apple_speed_cnn/gemm_plans.mojo -o "$keep/plans" \
+    pixi run mojo build -j "${MOJOLEARN_COMPILE_JOBS:-1}" $mf -I . tools/apple_speed_cnn/gemm_plans.mojo -o "$keep/plans" \
         && CNN_PLANS_ONLY="$CAB_PLANS" "$keep/plans"
 fi
 rm -rf "$keep"

@@ -54,7 +54,7 @@ run dependencies 30 "$PY" -c 'import numpy, pytest, torch; print(numpy.__version
 run dependency-freeze 30 "$PY" -m pip freeze
 run guard-checks 60 "$PY" -m unittest discover -s tools -p 'test_*serial_guard.py'
 # First admit the historical nonlinear gradient composition independently.
-run gradient-build 600 pixi run mojo build -j 2 --target-cpu x86-64-v3 \
+run gradient-build 600 pixi run mojo build -j "${MOJOLEARN_COMPILE_JOBS:-1}" --target-cpu x86-64-v3 \
     -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . training/checks/train_gradient_capture.mojo \
     -o "$OUT/train-gradient-capture"
 run gradient-capture 180 env MOJOLEARN_TRAIN_CAPTURE_OUTPUT="$OUT/gradient-capture" \
