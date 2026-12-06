@@ -68,9 +68,10 @@ it is freed at the next fit, an import of the rows, the free, or the first
 export of the rows block (read home once, UMAP_OP_ROWS_READ). Otherwise (no
 scope, no pin, a host image, init='pca') the rows are gathered on the host
 cores into rows the state owns. y
-(optional): an l2 target, float32 rows x dims; a categorical target is
-refused at FIT in "member ABI" words (its codes and the unknown label -1
-are not member words) so a caller falls back to the estimator's door.
+(optional): an l2 target, float32 rows x dims; a categorical target as the
+Python door's float32 codes (MANIFOLD_Y_CODES) or the core's int32 codes
+(PASS 3 below); any other categorical y is refused at FIT in "member ABI"
+words.
 `call.fit_output = MEMBER_OP_TRANSFORM` (fit_transform) writes the training
 embedding (rows x n_components float32) to `dst` in the fit call.
 TRANSFORM writes float32 rows x n_components. MEMBER_CAN_TEST_ROWS: every
@@ -95,6 +96,18 @@ fit; a copy per fit is a copy per fold). The first MEMBER_OP_EXPORT of the
 rows copies them once into the slot, and the state reads that copy from
 then on. The embedding is owned by the slot (the entry writes it there).
 
+PASS 3 (lane M-MANI, 2026-12-06): what the C library's fit needs that the Python door sends in its own form:
+  - a categorical target ENCODED BY THE CORE (`_c_coded`): int32 class codes with `call.classes` (the schema's
+    y_by_param / unlabeled, core/member_host_door.mojo's label encoding; -1 kept), turned into the float32 codes
+    the entries read, kept by the state for `graph_` (`codes`); a fold's codes coded again over its rows;
+  - `graph_` as three blocks by name (MF_BLOCK_GRAPH_INDPTR .. _DATA), built once after a fit from THE GRAPH
+    RECORD (MANIFOLD_FIT_C_PATH = the public door's MANIFOLD_FIT_CURVE | MANIFOLD_FIT_GRAPH_KEEP);
+  - metric='precomputed' with a CSR X (core/member_csr_input.mojo's member form, MEMBER_LAYOUT_SPARSE): the k-NN
+    distance graph, fitted by the graph fit's ONE body (`_fit_supplied`, shared with MANIFOLD_FIT_GRAPH), the state
+    then fitted WITHOUT training rows (`graph_only`: transform and a save refused in Python's words).
+  None of it is reached by the Python door's calls (it sends float32 codes, never a sparse X, and asks its graph
+  through MANIFOLD_GRAPH_OUT): its calls pay one dtype compare per fit and nothing per row.
+
 The fitted state is OWNED here, in a process-wide store of fixed chunks
 (the core/linear_member.mojo form): a slot never moves once minted; the
 store's lock covers only mint, free and the handle lookup. SERIAL BY
@@ -111,7 +124,7 @@ from core.member_abi import (
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_GIL_DOOR
+from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_GIL_DOOR, MEMBER_SEEDS_LENT
 from core.member_families import MEMBER_FAMILY_MANIFOLD
 from core.member_notices import MEMBER_NOTICE_UMAP_INIT, MEMBER_NOTICE_WORDS, MEMBER_NOTICE_UMAP_NEIGHBORS
 from umap.spectral_init_notice import umap_neighbors_kept, UMAP_ONE_ROW_TRANSFORM
@@ -144,6 +157,12 @@ from core.admitted_rows_gather import admitted_gather_rows_f32, ARG_OUT_OF_RANGE
 from core.fold_x_word import fold_x_word
 from core.arena_cache_run import arena_cache_free
 from core.neighbors_entry_table_umap import umap_rows_read_call
+from core.neighbors_entry_table_umap import UMAP_METRIC_PRECOMPUTED, UMAP_OP_FIT_KNN
+from umap.graph_out import umap_graph_capacity
+from core.member_csr_input import member_csr_given, member_csr_admit, member_csr_offsets_check
+from core.label_words_impl import label_dense_codes
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 
 comptime MANIFOLD_KIND_UMAP = 0
 comptime MANIFOLD_PARAM_COUNT = 33
@@ -247,6 +266,25 @@ comptime MANIFOLD_TRANSFORM_CHECKED = 1125899906842624   # 2^50
 comptime MF_BLOCK_GRAPH = MEMBER_BLOCK_FAMILY + 3
 comptime MF_BLOCK_GRAPH_TARGET = MEMBER_BLOCK_FAMILY + 4
 comptime MF_GRAPH_WORDS = 5
+#: THE C LIBRARY'S FIT (pass 3, lane M-MANI, 2026-12-06; family-local; core/schema/manifold.json "fit_flag"): the two
+#: words UMAP's public door ORs into every whole-X fit, MANIFOLD_FIT_CURVE | MANIFOLD_FIT_GRAPH_KEEP (2^52 + 2^47),
+#: given as one literal because the schema names ONE fit flag (C19). With it a C fit keeps THE GRAPH RECORD, so
+#: `graph_` is served by the blocks below exactly as the Python door rebuilds it (the same entry on the same words).
+#: Its cost is the door's: five Float64 words per fit, and an l2 target's one copy at the lifetime rule's export.
+comptime MANIFOLD_FIT_C_PATH = 4644337115725824
+#: `UMAP.graph_` AS THREE BLOCKS (pass 3, lane M-MANI; by name only, never in a block-by-index walk; the schema's list
+#: attribute, C_LIBRARY_PASS3_SPEC.md 2.6 / 9.1 D12): the fitted fuzzy simplicial set in CSR form, indptr int64
+#: 1 x (n + 1), indices int32 1 x nnz, data float32 1 x nnz. Built on the FIRST read after a fit from THE GRAPH RECORD
+#: (`_graph_build`: the one `umap_fit_graph_call` the Python door's `umap_public_graph` makes through
+#: MANIFOLD_GRAPH_OUT, on the same words, the same training rows and target), or written by a fit from a supplied
+#: graph (`_fit_csr`), then kept until the next fit, import or free, as Python keeps its `_umap_graph_cache`.
+comptime MF_BLOCK_GRAPH_INDPTR = MEMBER_BLOCK_FAMILY + 5
+comptime MF_BLOCK_GRAPH_INDICES = MEMBER_BLOCK_FAMILY + 6
+comptime MF_BLOCK_GRAPH_DATA = MEMBER_BLOCK_FAMILY + 7
+#: Python's words for a model fitted from a graph without X (bindings/mani_umap_native_door.mojo
+#: `umap_transform_refused_without_x`, bindings/mojolearn/_umap_impl.py :434-436 `register` "need" row).
+comptime MF_NO_X_TRANSFORM = "ValueError: UMAP transform needs the training rows: this model was fitted from a graph without X; fit(X, graph=...) keeps X for transform"
+comptime MF_NO_X_SAVE = "ValueError: UMAP save needs the training rows: this model was fitted from a graph without X; fit(X, graph=...) keeps X and can be saved"
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -281,6 +319,16 @@ struct ManifoldMemberSlot(Copyable, Movable, Defaultable):
     var target: List[Float32]
     var target_addr: Int
     var target_rows: Int
+    # Pass 3 (lane M-MANI): the C library's categorical CODES as float32 (`_c_codes`: the core's label encoding of
+    # the caller's y, the -1 rows kept -1), owned by the state; `graph_`'s three CSR stores and their edge count (-1:
+    # not built since the last fit); and a fit from a CSR graph without X (`_fit_csr`): no training rows.
+    var codes: List[Float32]
+    var codes_next: List[Float32]   # the coming fit's codes, swapped into `codes` once that fit is past its refusals
+    var graph_indptr: List[Int64]
+    var graph_indices: List[Int32]
+    var graph_data: List[Float32]
+    var graph_nnz: Int
+    var graph_only: Bool
 
     def __init__(out self):
         self.generation = 0
@@ -299,6 +347,13 @@ struct ManifoldMemberSlot(Copyable, Movable, Defaultable):
         self.target = List[Float32]()
         self.target_addr = 0
         self.target_rows = 0
+        self.codes = List[Float32]()
+        self.codes_next = List[Float32]()
+        self.graph_indptr = List[Int64]()
+        self.graph_indices = List[Int32]()
+        self.graph_data = List[Float32]()
+        self.graph_nnz = -1
+        self.graph_only = False
 
 
 struct ManifoldMemberStore(Defaultable, Movable):
@@ -319,7 +374,8 @@ struct ManifoldMemberStore(Defaultable, Movable):
 # a 'multi_component' state keeps its one notice in its own parameter words. The layout is V2's again, under a
 # new name so that no image built from another layout shares the slot.
 # V5 (lane LEFT, wave 6): the slot gained THE GRAPH RECORD (`graph`, `target`, `target_addr`, `target_rows`).
-comptime _STORE = SharedSlot[ManifoldMemberStore, "MojolearnManifoldMemberStoreV5", 3]
+# V6 (pass 3, lane M-MANI): the slot gained `codes`, the three `graph_` stores, `graph_nnz` and `graph_only`.
+comptime _STORE = SharedSlot[ManifoldMemberStore, "MojolearnManifoldMemberStoreV6", 3]
 comptime _SlotPtr = MutPointer[ManifoldMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -360,6 +416,9 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         slot[].features = 0
         slot[].embedding_rows = 0
         slot[].rows_slot = -1
+        slot[].codes = List[Float32]()
+        slot[].codes_next = List[Float32]()
+        slot[].graph_only = False
         _drop_graph(slot)
         return slot[].generation * _INDEX_SPAN + index + 1
     finally:
@@ -388,6 +447,9 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
             slot[].rows = List[Float32]()
             slot[].embedding = List[Float32]()
             slot[].params = List[Float64]()
+            slot[].codes = List[Float32]()
+            slot[].codes_next = List[Float32]()
+            slot[].graph_only = False
             _drop_graph(slot)
             store[].free.append(index)
         return address
@@ -396,11 +458,17 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
 
 
 def _drop_graph(slot: _SlotPtr):
-    """THE GRAPH RECORD forgotten (a new or freed slot, a refit, a graph fit, an import of the rows)."""
+    """THE GRAPH RECORD forgotten (a new or freed slot, a refit, a graph fit, an import of the rows), and with it
+    `graph_`'s three stores (lane M-MANI: built from the record, so they go with it). The C codes (`codes`) are not
+    dropped here: a fit reads them through its target words after this call; the next C fit replaces them."""
     slot[].graph = List[Float64]()
     slot[].target = List[Float32]()
     slot[].target_addr = 0
     slot[].target_rows = 0
+    slot[].graph_indptr = List[Int64]()
+    slot[].graph_indices = List[Int32]()
+    slot[].graph_data = List[Float32]()
+    slot[].graph_nnz = -1
 
 
 def _no_columns(call: _CallPtr) raises:
@@ -509,6 +577,15 @@ def _start(slot: _SlotPtr, call: _CallPtr, x_word: Int, d: Int, n: Int, nc: Int,
         var address = Int(slot[].params[MF_INIT_WORD + 1])
         var rows = Int(slot[].params[MF_INIT_WORD + 2])
         var cols = Int(slot[].params[MF_INIT_WORD + 3])
+        if address == 0 and (call[].flags & MEMBER_SEEDS_LENT) != 0 and call[].eval_x.given():
+            # (pass 3, lane M-MANI) the C library's init array: no address in the NEW words (the schema packs the
+            # code alone); the state's own float32 copy, made at construction, LENT at this fit in `call.eval_x`
+            # (core/member_host_door.mojo `_aux_lend`; eval_x, never y: y is this estimator's target). Then the
+            # door's shape refusal and finite test below, unchanged
+            _dense(call[].eval_x, "the init array")
+            address = call[].eval_x.data
+            rows = call[].eval_x.rows
+            cols = call[].eval_x.cols
         if not umap_init_shape_matches(rows, cols, n, nc):
             var refusal = umap_init_shape_refusal("(" + String(rows) + ", " + String(cols) + ")", n, nc)
             raise refusal^
@@ -551,24 +628,38 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     if (call[].flags & MANIFOLD_FIT_GRAPH) != 0:
         _fit_graph(slot, call)
         return
+    # Pass 3 (lane M-MANI): the C library's two forms the Python door never sends. A CSR X (core/member_csr_input.mojo:
+    # metric='precomputed', the k-NN distances) is one dtype compare for every other fit; a categorical target the
+    # core encoded (`_c_coded`: int32 class codes, -1 kept for an unknown label) is three compares when y is given.
+    if member_csr_given(call[].x):
+        _fit_csr(slot, call)
+        return
     _no_columns(call)
+    var coded = _c_coded(slot, call)
     if call[].row_index.rows == 0:
         _dense(call[].x, "X")
+        var whole_y = call[].y
+        if coded:
+            whole_y = _codes_whole(slot, call[].y, call[].x.rows)
         _fit_rows(slot, call, call[].x.data, call[].x.rows, call[].x.cols, -1, entry_ref_unresolved(),
-            List[Float32](), call[].y)
+            List[Float32](), whole_y, coded)
         return
     var y = call[].y
     var y_words = List[Float32]()
     if (call[].flags & MANIFOLD_Y_CODES) != 0:
         raise Error("member ABI: a UMAP member reads categorical codes over the whole X only")
-    if y.rows > 0 and slot[].params[16] == 1.0:
+    if coded:
+        # a fold's labels, coded again over the fold's rows (umap-learn's categorical intersection reads the labels
+        # of the rows it is given: the codes of the fold's own labels, in the same order)
+        y = _codes_fold(slot, call)
+    elif y.rows > 0 and slot[].params[16] == 1.0:
         y = _fold_y(call, y_words)
     var store = _store(slot, call, True)
     if store:
         var taken = member_scope_rows_in(call[], store.value(), METRICS_STORE_PREFIX, True, _EST)
         try:
             _fit_rows(slot, call, fold_x_word(taken.source), taken.rows, taken.cols, taken.source, store.value(),
-                List[Float32](), y)
+                List[Float32](), y, coded)
         except problem:
             member_scope_rows_done_in(store.value(), taken)
             raise problem^
@@ -578,20 +669,119 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     # The gathered words move to the state (a swap: the aggregate stays whole); their address is unchanged.
     var owned = List[Float32]()
     swap(owned, gathered.gathered)
-    _fit_rows(slot, call, gathered.source, gathered.rows, gathered.cols, -1, entry_ref_unresolved(), owned^, y)
+    _fit_rows(slot, call, gathered.source, gathered.rows, gathered.cols, -1, entry_ref_unresolved(), owned^, y, coded)
     _ = y_words^
 
 
+def _c_coded(slot: _SlotPtr, call: _CallPtr) -> Bool:
+    """A categorical target ENCODED BY THE CORE (pass 3, lane M-MANI): the C library's fit takes y as labels when
+    target_metric is 'categorical' (core/schema/manifold.json "y_by_param", spec C41) and hands the member int32
+    class codes with their count (core/member_host_door.mojo `_fit_steps`, `member_labels_encode_unlabeled`: the
+    label -1 is no class and its rows keep -1, "unlabeled", spec C43), the Python door's `_umap_target` coding
+    (labels other than -1 numbered 0.. in ascending order, -1 kept). The Python door sends float32 codes under
+    MANIFOLD_Y_CODES and never an int32 y. A class count of 0 is a y whose every label is -1 (no class: every row
+    unknown), which Python fits (its codes all -1, `_umap_target`); audit-p3-m-mani: the lane asked classes > 0, so
+    that y was refused in member words where Python fits it."""
+    var y = call[].y
+    return y.rows > 0 and (y.dtype & 255) == MEMBER_I32 and call[].classes >= 0 and slot[].params[16] == 0.0
+
+
+def _codes_whole(slot: _SlotPtr, y: MemberMatrix, n: Int) raises -> MemberMatrix:
+    """The core's int32 codes of the whole X as the float32 codes the fit entries read (the door's `_umap_codes`
+    form), into the state's `codes_next` (swapped into `codes`, which THE GRAPH RECORD's `graph_` reads, once the fit
+    is past its refusals: `_fit_rows`, `_fit_supplied`; a refused refit leaves the fitted state's codes whole). One
+    pass over the rows, split over the host's cores. Once per fit. A label count other than `n` is refused by
+    `_target` in the same words at the door's place, after the start's checks (audit-p3-m-mani: the lane refused it
+    here, before them, so a fit with two faults raised the other one first)."""
+    var count = y.rows * y.cols
+    if (y.cols != 1 and y.rows != 1) or y.data == 0:
+        raise Error("UMAP categorical y must be one label per row")
+    _ = n
+    slot[].codes_next = List[Float32](unsafe_uninit_length=max(count, 1))
+    var src = y.data
+    var dst = Int(slot[].codes_next.unsafe_ptr())
+    var tasks = host_predict_task_count_work(count, count)
+    var chunk = host_predict_chunk(count, tasks)
+
+    def _task(c: Int) {imm src, imm dst, imm count, imm chunk}:
+        var s = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src)
+        var d = _F32P(unsafe_from_address=dst)
+        var lo = c * chunk
+        var hi = min(lo + chunk, count)
+        for i in range(lo, hi):  # native input marshaling: this task's codes
+            d[i] = Float32(Float64(Int(s[i])))
+
+    host_parallelize(_task, tasks)
+    return MemberMatrix(dst, count, 1)
+
+
+def _codes_fold(slot: _SlotPtr, call: _CallPtr) raises -> MemberMatrix:
+    """A fold's codes (MEMBER_CAN_ROW_INDEX): the core's whole-y int32 codes gathered under the call's host row
+    index (split over the host's cores), then coded again over the fold's rows (core/label_words_impl.mojo
+    `label_dense_codes`: the door's coding body, -1 kept), into the state's `codes_next` (as `_codes_whole`). Once
+    per fold fit."""
+    var y = call[].y
+    var index = call[].row_index
+    var whole = y.rows * y.cols
+    if y.cols != 1 and y.rows != 1:
+        raise Error("UMAP categorical y must be one label per row")
+    var n = index.rows
+    var gathered = List[Int32](unsafe_uninit_length=max(n, 1))
+    var src = y.data
+    var at = Int(gathered.unsafe_ptr())
+    var rows_at = index.data
+    var wide = index.dtype == MEMBER_I64
+    if not wide and index.dtype != MEMBER_I32:
+        raise Error("TypeError: a UMAP member reads a host int32 or int64 row index")
+    var tasks = host_predict_task_count_work(n, n)
+    var chunk = host_predict_chunk(n, tasks)
+    var flags = List[Int](length=max(tasks, 1), fill=0)
+    var flag_at = Int(flags.unsafe_ptr())
+
+    def _task(c: Int) {imm src, imm at, imm rows_at, imm wide, imm whole, imm n, imm chunk, imm flag_at}:
+        var s = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src)
+        var d = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)
+        var f = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=flag_at)
+        var lo = c * chunk
+        var hi = min(lo + chunk, n)
+        for i in range(lo, hi):  # native input marshaling: this task's rows of the fold
+            var r = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=rows_at)[i]) if wide else Int(
+                MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=rows_at)[i])
+            if r < 0 or r >= whole:
+                f[c] = 1
+                d[i] = Int32(-1)
+            else:
+                d[i] = s[r]
+
+    host_parallelize(_task, tasks)
+    for c in range(tasks):  # small-loop(the tasks' flags)
+        if flags[c] != 0:
+            raise Error("UMAP categorical y must be one label per row")
+    _ = len(flags)  # written through flag_at above
+    # (n >= 1 here: this path runs only under a row index, so `gathered` is exactly the fold's n codes)
+    slot[].codes_next = List[Float32](unsafe_uninit_length=max(n, 1))
+    label_dense_codes(gathered, _F32P(unsafe_from_address=Int(slot[].codes_next.unsafe_ptr())))
+    _ = len(gathered)
+    return MemberMatrix(Int(slot[].codes_next.unsafe_ptr()), n, 1)
+
+
 def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_slot: Int, rows_store: EntryRef,
-              var owned: List[Float32], y: MemberMatrix) raises:
+              var owned: List[Float32], y: MemberMatrix, codes: Bool = False) raises:
     """The door's checks in its order, its start (`_start`), then the legacy or extended fit entry into the
     slot's embedding. `x_word`: host rows (the caller's whole X, or `owned`'s gathered words), or a negative slot
     word of the metrics store (`rows_slot`, kept by the state on success): the entry then makes the finite test
-    on the device, in the same words."""
+    on the device, in the same words. `codes`: y is the float32 categorical codes of a C fit (`_c_coded`), read as
+    the door's MANIFOLD_Y_CODES codes."""
     if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM:
         member_unsupported("UMAP", call[].fit_output)
     if call[].weights.rows > 0:
         raise Error("TypeError: a UMAP member fits no sample_weight")
+    if Int(slot[].params[12]) == UMAP_METRIC_PRECOMPUTED:
+        # (lane M-MANI) metric='precomputed' reads k-NN distances, never dense rows: the Python door refuses X there
+        # before the member (bindings/member_manifold_boundary_door.mojo `_umap_public_fit_graph`), so only a caller
+        # with no Python reaches this compare, once per fit
+        raise Error("ValueError: UMAP metric='precomputed' takes its k-NN distances as a sparse CSR X (n_samples x "
+            + "n_samples), not dense rows")
     var cfg = _config(slot, n)
     var nc = cfg.n_components
     if call[].fit_output == MEMBER_OP_TRANSFORM:
@@ -611,9 +801,12 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
     var initial = Int(slot[].params[MF_INIT_WORD]) != MANIFOLD_INIT_SPECTRAL
     umap_check_spectral_samples(initial, n, nc)
     var has_target = y.rows > 0
-    var target = _target(slot, call, y, n)
+    var target = _target(slot, call, y, n, codes)
     slot[].fitted = False
+    slot[].graph_only = False
     _drop_graph(slot)
+    if codes:
+        swap(slot[].codes, slot[].codes_next)  # the fit is committed: its codes (same address) become the state's
     # THE NEIGHBORS USED, after every refusal above (audit-decisions: the lane wrote them before the start's and the
     # target's refusals, so a refused refit rewrote word 35 and the notice of the state still fitted from before).
     _neighbors_notice(slot, n, cfg.n_neighbors)
@@ -683,20 +876,26 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
         if target.kind == 2:
             slot[].target_addr = target.address
             slot[].target_rows = y.rows
+        elif target.kind == 1 and codes:
+            # (lane M-MANI) a C fit's categorical codes are the state's own (`codes`): `graph_` reads them in place;
+            # the Python door's codes are its own array, which it publishes itself (target_addr stays 0)
+            slot[].target_addr = Int(slot[].codes.unsafe_ptr())
+            slot[].target_rows = n
     if call[].fit_output == MEMBER_OP_TRANSFORM and n * nc > 0:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=slot[].embedding.unsafe_ptr(),
             count=n * nc)
 
 
-def _target(slot: _SlotPtr, call: _CallPtr, y: MemberMatrix, n: Int) raises -> UmapTargetWords:
+def _target(slot: _SlotPtr, call: _CallPtr, y: MemberMatrix, n: Int, codes: Bool = False) raises -> UmapTargetWords:
     """The fit's target words: none without y; an l2 / euclidean y after the door's shape and finite test
     (`umap_continuous_target_dims`, at the door's place: after the start); the door's categorical CODES under
-    MANIFOLD_Y_CODES (the public door coded them, `_umap_target`). A categorical target without the codes, or a
-    refused target setting, stays refused in member words, as before."""
+    MANIFOLD_Y_CODES (the public door coded them, `_umap_target`), or (`codes`, lane M-MANI) the float32 codes of
+    the core's encoding of a C fit's labels. A categorical target without codes, or a refused target setting,
+    stays refused in member words, as before."""
     if y.rows == 0:
         return UmapTargetWords.none()
     if slot[].params[16] != 1.0:
-        if slot[].params[16] == 0.0 and (call[].flags & MANIFOLD_Y_CODES) != 0:
+        if slot[].params[16] == 0.0 and (codes or (call[].flags & MANIFOLD_Y_CODES) != 0):
             _dense(y, "y")
             if y.rows * y.cols != n:
                 raise Error("UMAP categorical y must be one label per row")
@@ -755,6 +954,7 @@ def _fit_one_row(slot: _SlotPtr, call: _CallPtr, x_word: Int, d: Int, rows_slot:
         umap_check_input(Int(home.unsafe_ptr()), d)
         _ = len(home)   # the row read home stays alive through the test above
     slot[].fitted = False
+    slot[].graph_only = False
     _drop_graph(slot)
     _neighbors_notice(slot, 1, cfg.n_neighbors)   # nothing truncated: word 35 is n_neighbors, no notice
     if (call[].flags & MANIFOLD_FIT_CURVE) != 0:
@@ -791,20 +991,90 @@ def _fit_graph(slot: _SlotPtr, call: _CallPtr) raises:
     the same entry on the same words (the metric word the euclidean -1: nothing is searched), the fitted graph
     written to the caller's three stores and the curve to the state (MANIFOLD_FIT_CURVE or not: the door always
     asked it). With X the state keeps X as its training rows (borrowed, as `_fit_rows`); without X it stays
-    unfitted. The caller has refused 'precomputed' with X and a target without 'precomputed'."""
+    unfitted. The caller has refused 'precomputed' with X and a target without 'precomputed'. The body is
+    `_fit_supplied`, shared with the C library's CSR form (`_fit_csr`, lane M-MANI: one body)."""
     if call[].param_count != MANIFOLD_GRAPH_WORDS or not call[].params:
         raise Error("member ABI: a UMAP graph fit takes ten words (operation, the graph's indptr, indices, data "
             + "and nnz, n, the fitted graph's three stores, X given)")
+    var g = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].params)
+    _fit_supplied(slot, call, g[0], g[1], g[2], g[3], g[4], g[5], g[6], g[7], g[8], g[9] != 0, call[].y, False)
+
+
+def _fit_csr(slot: _SlotPtr, call: _CallPtr) raises:
+    """THE C LIBRARY'S metric='precomputed' (pass 3, lane M-MANI; C_LIBRARY_PASS3_SPEC.md 2.4 "UMAP metric
+    'precomputed'", 2.6 "sparse X"): X is the CSR k-NN DISTANCE graph (core/member_csr_input.mojo's member form),
+    as umap-learn takes it for metric='precomputed' and as Python's `fit(None, graph=D)` takes it
+    (bindings/member_manifold_boundary_door.mojo `_umap_public_fit_graph`). The Python unpack's square and row-count
+    refusals in its words after the admission, as its order (bindings/umap_graph_input_unpack.mojo :70-82),
+    then the SAME body as the door's graph fit (`_fit_supplied`, UMAP_OP_FIT_KNN, no X) into stores the STATE owns:
+    the fitted graph is `graph_` at once (Python packs it at this fit, `_umap_fit_graph_pack`), sized as the door
+    sizes them (`umap_graph_capacity` of the neighbors used and the target). The state is then FITTED WITHOUT
+    TRAINING ROWS (`graph_only`): embedding_, a_, b_, graph_ and the notices are read; transform and a save are
+    refused in Python's words (MF_NO_X_TRANSFORM, MF_NO_X_SAVE), as Python's model fitted from a graph alone. A CSR X
+    with any other metric is refused in Python's words for a sparse X (bindings/admitted_input_unpack.mojo
+    `classical_refuse_sparse`: UMAP takes dense X only). Once per fit; the stores are one allocation each."""
+    if Int(slot[].params[12]) != UMAP_METRIC_PRECOMPUTED:
+        raise Error("TypeError: Sparse data was passed for X, but dense data is required. Use '.toarray()' to convert "
+            + "to a dense numpy array. (UMAP takes dense X only.)")
+    # the Python unpack's order (bindings/umap_graph_input_unpack.mojo :70-82): the three vectors admitted
+    # (core/member_csr_input.mojo, held through FIT), then the square shape and the row count, then the offsets'
+    # first and last words (audit-p3-m-mani: the lane tested the shape before the admission)
+    var g = member_csr_admit(call[].x, _EST)
+    var rows = g.rows
+    var cols = g.cols
+    if rows != cols:
+        raise Error("ValueError: UMAP graph must be square, n_samples x n_samples, with n_samples + 1 offsets; got "
+            + String(rows) + " x " + String(cols))
+    var n = rows
+    if n < 2:
+        raise Error("ValueError: UMAP graph needs at least 2 rows")
+    member_csr_offsets_check(g, _EST)
+    var coded = _c_coded(slot, call)
+    var y = call[].y
+    if coded:
+        y = _codes_whole(slot, call[].y, n)
+    # the stores as the door sizes them (a distance graph's fuzzy set is bounded as a fit's): the neighbors used and
+    # the target's kind and neighbors (the door's `target[0]`, `target[3]`: NEW word 17 kept)
+    var used = umap_neighbors_kept(_exact(slot, 0), n)
+    var target_kind = 0
+    if y.rows > 0:
+        target_kind = 1 if slot[].params[16] == 0.0 else 2
+    var target_k = Int(slot[].params[17])
+    var cap = umap_graph_capacity(n, used, target_kind, target_k if target_k > 0 else used)
+    var indptr = List[Int64](length=n + 1, fill=Int64(0))
+    var indices = List[Int32](unsafe_uninit_length=max(cap, 1))   # the entry writes the first nnz; nnz are read
+    var data = List[Float32](unsafe_uninit_length=max(cap, 1))
+    _fit_supplied(slot, call, UMAP_OP_FIT_KNN, g.words[0], g.words[1], g.words[2], g.words[3], n,
+                  Int(indptr.unsafe_ptr()), Int(indices.unsafe_ptr()), Int(data.unsafe_ptr()), False, y, coded)
+    # the admitted vectors (borrowed or converted) are held through the fit above: each named after it
+    _ = len(g.indptr)
+    _ = len(g.indices)
+    _ = len(g.data)
+    _ = len(g.words)
+    var nnz = Int(indptr[n])
+    if nnz < 0 or nnz > cap:
+        raise Error("RuntimeError: UMAP fitted graph exceeds its output capacity")
+    # the body left a fit without X unfitted (the door frees that state): the C state keeps it, without rows
+    slot[].graph_indptr = indptr^
+    slot[].graph_indices = indices^
+    slot[].graph_data = data^
+    slot[].graph_nnz = nnz
+    slot[].graph_only = True
+    slot[].fitted = True
+
+
+def _fit_supplied(slot: _SlotPtr, call: _CallPtr, operation: Int, g_indptr: Int, g_indices: Int, g_data: Int,
+                  g_nnz: Int, n: Int, out_indptr: Int, out_indices: Int, out_data: Int, has_x: Bool,
+                  y: MemberMatrix, codes: Bool) raises:
+    """THE GRAPH FIT'S BODY (one body for the Python door's MANIFOLD_FIT_GRAPH and the C library's CSR X): the
+    supplied n x n CSR graph (`g_*`), the fitted graph's three stores (`out_*`), X given or not, the target `y`
+    (`codes`: a C fit's float32 codes, `_target`)."""
     if call[].row_index.rows > 0 or call[].column_index.rows > 0:
         raise Error("TypeError: a UMAP graph fit reads whole host views")
     if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM:
         member_unsupported("UMAP", call[].fit_output)
     if call[].weights.rows > 0:
         raise Error("TypeError: a UMAP member fits no sample_weight")
-    var g = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].params)
-    var operation = g[0]
-    var n = g[5]
-    var has_x = g[9] != 0
     var cfg = _config(slot, n)
     var nc = cfg.n_components
     if call[].fit_output == MEMBER_OP_TRANSFORM:
@@ -828,10 +1098,11 @@ def _fit_graph(slot: _SlotPtr, call: _CallPtr) raises:
         # ONE ROW (as `_fit_one_row`; umap-learn's metric='precomputed' fit of a 1 x 1 D answers the zero
         # embedding too): no entry runs; the fitted graph written to the caller's stores is the empty 1 x 1 graph
         # (indptr [0, 0]), the curve the kernels would have handed back, the state as below.
-        var indptr = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=g[6])
+        var indptr = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=out_indptr)
         indptr[0] = 0
         indptr[1] = 0
         slot[].fitted = False
+        slot[].graph_only = False
         _drop_graph(slot)
         _neighbors_notice(slot, 1, cfg.n_neighbors)
         _one_row_curve(slot, cfg)
@@ -850,7 +1121,7 @@ def _fit_graph(slot: _SlotPtr, call: _CallPtr) raises:
     var start = _start(slot, call, x_word, d, n, nc, start_words)
     var initial = Int(slot[].params[MF_INIT_WORD]) != MANIFOLD_INIT_SPECTRAL
     umap_check_spectral_samples(initial, n, nc)
-    var target = _target(slot, call, call[].y, n)
+    var target = _target(slot, call, y, n, codes)
     var components = start == MF_START_COMPONENTS
     var options = UMAP_FIT_WORD_COMPONENTS if components else 0
     var initial_address = 0 if components else start
@@ -858,7 +1129,10 @@ def _fit_graph(slot: _SlotPtr, call: _CallPtr) raises:
     var send = cfg.copy()
     send.metric = -1
     slot[].fitted = False
+    slot[].graph_only = False
     _drop_graph(slot)  # THE GRAPH RECORD: a graph fit's `graph_` is its own output (the door packs it)
+    if codes:
+        swap(slot[].codes, slot[].codes_next)  # the fit is committed: its codes (same address) become the state's
     _neighbors_notice(slot, n, cfg.n_neighbors)   # after every refusal above (as `_fit_rows`)
     if components:
         slot[].params[MF_NOTICE_WORD + 1] = 0.0   # no notice unless this fit sets one
@@ -868,7 +1142,7 @@ def _fit_graph(slot: _SlotPtr, call: _CallPtr) raises:
     var fit_words = List[Int32](length=4, fill=Int32(0))   # the curve's two words (and the notice's two)
     var ab_address = Int(fit_words.unsafe_ptr())
     var columns = umap_fit_supplied_call(call[].route.entry.call, operation, embedding_address, initial_address, n,
-        send, target, options, g[1], g[2], g[3], g[4], g[6], g[7], g[8], ab_address)
+        send, target, options, g_indptr, g_indices, g_data, g_nnz, out_indptr, out_indices, out_data, ab_address)
     if components:
         _notice(slot, ab_address)
     _ = len(start_words)   # the start's words stay alive through the fit call above
@@ -893,6 +1167,13 @@ def _transform(slot: _SlotPtr, call: _CallPtr) raises:
     holds THE FITTED-ROWS SLOT and the call carries the scope with X's pin, else gathered on the host cores."""
     if not slot[].fitted:
         raise Error("UMAP transform requires a successful fit")
+    if slot[].graph_only:
+        raise Error(MF_NO_X_TRANSFORM)  # (lane M-MANI) a C fit from a CSR graph alone: Python's words for that model
+    if member_csr_given(call[].x):
+        # (lane M-MANI) a CSR X to transform: Python's words for a sparse X (bindings/admitted_input_unpack.mojo
+        # `classical_refuse_sparse`); one compare per transform call
+        raise Error("TypeError: Sparse data was passed for X, but dense data is required. Use '.toarray()' to convert "
+            + "to a dense numpy array. (UMAP takes dense X only.)")
     _no_columns(call)
     if call[].row_index.rows == 0:
         _dense(call[].x, "X")
@@ -986,16 +1267,27 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("NotFittedError: this UMAP member is not fitted yet")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         # THE LIFETIME RULE: the training rows, once; no view is answered. (Lane LEFT: and THE GRAPH RECORD's
-        # borrowed l2 target, when one is kept: one compare otherwise.)
+        # borrowed l2 target, when one is kept: one compare otherwise.) A state fitted from a CSR graph alone (lane
+        # M-MANI) holds no rows and borrows nothing: one compare.
+        if slot[].graph_only:
+            return
         _own_rows(slot, call)
         _own_target(slot)
         return
     var block = call[].block
-    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+    var by_index = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0
+    if by_index:
         if block < 0 or block > 1:
             raise Error("member ABI: a UMAP member has two fitted blocks")
         block = MF_BLOCK_ROWS + block
-    if block == MF_BLOCK_ROWS:
+    if block == MF_BLOCK_ROWS and slot[].graph_only:
+        # (lane M-MANI) no training rows: a save's walk is refused in Python's words for that model; read by name
+        # (the core's fitted-shape reading, core/decomp_families_host_admit.mojo: n_features_in_ = the graph's n, as
+        # Python sets it) the block is 0 rows x n columns
+        if by_index:
+            raise Error(MF_NO_X_SAVE)
+        call[].dst = MemberMatrix(Int(slot[].embedding.unsafe_ptr()), 0, slot[].features)
+    elif block == MF_BLOCK_ROWS:
         _own_rows(slot, call)
         call[].dst = MemberMatrix(Int(slot[].rows.unsafe_ptr()), slot[].n, slot[].features)
     elif block == MF_BLOCK_EMBEDDING:
@@ -1008,6 +1300,10 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         return
     elif block == MF_BLOCK_GRAPH_TARGET and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         _export_graph_target(slot, call)
+        return
+    elif (block >= MF_BLOCK_GRAPH_INDPTR and block <= MF_BLOCK_GRAPH_DATA
+            and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0):
+        _export_graph_csr(slot, call, block)
         return
     elif _notices_asked(call):
         # behind the two fitted blocks: an export of the rows or the embedding makes no test for it
@@ -1043,10 +1339,70 @@ def _export_graph_target(slot: _SlotPtr, call: _CallPtr) raises:
     call[].dst = MemberMatrix(slot[].target_addr, slot[].target_rows, Int(slot[].graph[2]))
 
 
+def _export_graph_csr(slot: _SlotPtr, call: _CallPtr, block: Int) raises:
+    """`UMAP.graph_` (lane M-MANI): one of its three CSR blocks (MF_BLOCK_GRAPH_INDPTR / _INDICES / _DATA), the
+    graph built on the first read after the fit (`_graph_build`), a view the slot owns until its next fit, import
+    or free."""
+    _graph_build(slot, call)
+    var nnz = slot[].graph_nnz
+    if block == MF_BLOCK_GRAPH_INDPTR:
+        call[].dst = MemberMatrix(Int(slot[].graph_indptr.unsafe_ptr()), 1, slot[].n + 1, MEMBER_I64)
+    elif block == MF_BLOCK_GRAPH_INDICES:
+        call[].dst = MemberMatrix(Int(slot[].graph_indices.unsafe_ptr()), 1, nnz, MEMBER_I32)
+    else:
+        call[].dst = MemberMatrix(Int(slot[].graph_data.unsafe_ptr()), 1, nnz, MEMBER_F32)
+
+
+def _graph_build(slot: _SlotPtr, call: _CallPtr) raises:
+    """`graph_` from THE GRAPH RECORD, ONCE per fit (lane M-MANI; the Python door's `umap_public_graph` RUN, which it
+    makes through MANIFOLD_GRAPH_OUT (`_graph_out`): the same `umap_fit_graph_call` on the same words, the fit's
+    training rows, its target and its neighbor search, into stores sized by `umap_graph_capacity`), kept until the
+    next fit, import or free as Python keeps `_umap_graph_cache`. A state without a record (an import, a fold fit,
+    a fit through a door that keeps none) has no `graph_`: Python's AttributeError words. One row: the empty 1 x 1
+    graph (indptr [0, 0]), as `_graph_out`. Nothing per row here: the entry's own parallel work."""
+    if slot[].graph_nnz >= 0:
+        return
+    if len(slot[].graph) != MF_GRAPH_WORDS:
+        raise Error("AttributeError: 'UMAP' object has no attribute 'graph_'")
+    var n = slot[].n
+    if n == 1:
+        slot[].graph_indptr = List[Int64](length=2, fill=Int64(0))
+        slot[].graph_indices = List[Int32](length=1, fill=Int32(0))
+        slot[].graph_data = List[Float32](length=1, fill=Float32(0.0))
+        slot[].graph_nnz = 0
+        return
+    var gw = slot[].graph.copy()   # five words, read before the two calls below change the slot
+    var kind = Int(gw[1])
+    if kind == 2:
+        _own_target(slot)  # an l2 target still borrowed is copied once (the lifetime rule already did on C)
+    if kind != 0 and slot[].target_addr == 0:
+        raise Error("member ABI: this UMAP state's categorical codes are its caller's (the Python door builds graph_ "
+            + "itself, MANIFOLD_GRAPH_OUT)")
+    _own_rows(slot, call)  # the rows the graph reads (owned already on the C path: one compare)
+    var cfg = _config(slot, n)   # n_neighbors as the fit used it (`umap_neighbors_kept`)
+    var target = UmapTargetWords(kind, Int(gw[2]), Int(gw[3]), gw[4], slot[].target_addr)
+    var target_k = Int(gw[3])
+    var cap = umap_graph_capacity(n, cfg.n_neighbors, kind, target_k if target_k > 0 else cfg.n_neighbors)
+    var indptr = List[Int64](length=n + 1, fill=Int64(0))
+    var indices = List[Int32](unsafe_uninit_length=max(cap, 1))   # the entry writes the first nnz; nnz are read
+    var data = List[Float32](unsafe_uninit_length=max(cap, 1))
+    _ = umap_fit_graph_call(call[].route.entry.call, slot[].rows_addr, n, slot[].features, cfg, target, Int(gw[0]),
+                            Int(indptr.unsafe_ptr()), Int(indices.unsafe_ptr()), Int(data.unsafe_ptr()))
+    var nnz = Int(indptr[n])
+    if nnz < 0 or nnz > cap:
+        raise Error("RuntimeError: UMAP fitted graph exceeds its output capacity")
+    slot[].graph_indptr = indptr^
+    slot[].graph_indices = indices^
+    slot[].graph_data = data^
+    slot[].graph_nnz = nnz
+
+
 def _own_target(slot: _SlotPtr):
     """THE GRAPH RECORD's borrowed l2 target copied into the slot once (its first export, or MEMBER_EXPORT_OWN);
-    nothing for a state without one or once owned."""
-    if slot[].target_addr == 0 or slot[].target_addr == Int(slot[].target.unsafe_ptr()):
+    nothing for a state without one or once owned (lane M-MANI: a C fit's categorical codes are the state's own
+    `codes` already: one compare more)."""
+    if (slot[].target_addr == 0 or slot[].target_addr == Int(slot[].target.unsafe_ptr())
+            or slot[].target_addr == Int(slot[].codes.unsafe_ptr())):
         return
     var count = slot[].target_rows * Int(slot[].graph[2])
     var owned = List[Float32](length=max(count, 1), fill=Float32(0.0))
@@ -1105,6 +1461,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         if call[].block == MF_BLOCK_ROWS:
             _drop_rows_slot(slot)
             _drop_graph(slot)  # an imported state keeps no graph record
+            slot[].graph_only = False  # (lane M-MANI) an imported state has its training rows
             slot[].params[MF_TRUNC_NOTICE_WORD] = 0.0  # nor a fit's truncation notice
             slot[].rows = words^
             slot[].rows_addr = Int(slot[].rows.unsafe_ptr())
@@ -1171,9 +1528,13 @@ def _manifold_member(operation: Int, address: Int) raises -> Int:
         if call[].state != 0:
             var held = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
             if (held[].fitted and (held[].rows_slot >= 0 or len(held[].rows) > 0)
-                    and (held[].target_addr == 0 or held[].target_addr == Int(held[].target.unsafe_ptr()))):
-                # (lane LEFT: an l2 target THE GRAPH RECORD has not copied yet is still borrowed)
+                    and (held[].target_addr == 0 or held[].target_addr == Int(held[].target.unsafe_ptr())
+                         or held[].target_addr == Int(held[].codes.unsafe_ptr()))):
+                # (lane LEFT: an l2 target THE GRAPH RECORD has not copied yet is still borrowed; lane M-MANI: a C
+                # fit's categorical codes are the state's own)
                 borrows = 0
+            elif held[].fitted and held[].graph_only:
+                borrows = 0  # (lane M-MANI) fitted from a CSR graph alone: no rows, nothing borrowed
         # MEMBER_BORROWS_FIT: a fitted UMAP state reads the caller's X (its
         # training rows) until an export of the rows block, or
         # MEMBER_EXPORT_OWN, copied them (LIFETIME in the module docstring).
