@@ -619,8 +619,8 @@ def test_conformance_c_text_rows():
     assert rows[0].endswith('0, 0, 0, 1, MOJOLEARN_CC0_KEYS, MOJOLEARN_CC0_KINDS, MOJOLEARN_CC0_NUMBERS, '
                             'MOJOLEARN_CC0_INTEGERS, MOJOLEARN_CC0_TEXTS, MOJOLEARN_CC0_TUPLES, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},')  # + the conformance_fit / before_fit columns (lane SFIX-CORE)
     assert rows[1].startswith('    {"B", 0, 0, 0.0, 0, 0, 0, 0, ') and \
-        '"no_refusal", 3, 0, 0, 0, 0, 0, 0, 0, 0, 0},' in rows[1]
-    assert rows[2].endswith('"c_pending", 1, 0, 0, 0, 0, 0, 0, 0, 0, 0},')
+        '"no_refusal", 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},' in rows[1]
+    assert rows[2].endswith('"c_pending", 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},')
     assert "#define MOJOLEARN_CONFORMANCE_FIT_LABEL_COUNTS 2" in text and "int64_t gpu_only;" in text
 
 
@@ -958,7 +958,7 @@ def test_pass3_spec_role_skip_and_offer():
     entry = gen.conformance_entry(spec)
     assert entry == {"name": "T", "fixture": "shared", "skip": "spec", "construct": []}  # splitters / specs construct with their schema values (lane SFIX-CORE)
     text = gen.conformance_c_text([spec], 7)
-    assert '"spec", 4, 0, 0, 0, 0, 0, 0, 0, 0, 0},' in text and "#define MOJOLEARN_CONFORMANCE_SKIP_SPEC 4" in text
+    assert '"spec", 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},' in text and "#define MOJOLEARN_CONFORMANCE_SKIP_SPEC 4" in text
     assert offer.estimator_reason({"name": "RBF", "routed": True, "role": "spec", "methods": []}) is None
     assert gen.skip_reason(full_est([param()], role="splitter", methods=[])) == "spec"
 
