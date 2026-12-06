@@ -64,7 +64,11 @@ adapter, bindings/xseq_forecast_native_door.mojo `_theta_predict`): FIT
 reads `y` as series x observations and BORROWS it (no copy: it is the
 estimator's own private `_y`, pinned by its held owner for the state's
 life); PREDICT writes `dst` as series x horizon (`dst.cols` is h). Without
-the flag (the meta-estimators) the forms above are unchanged.
+the flag (the meta-estimators) the forms above are unchanged. THE LIFETIME
+RULE (lane fam2-g; state-exact since lane PASS2-WIRE): a state answers MEMBER_BORROWS_FIT while it borrows; EXPORT with
+MEMBER_EXPORT_OWN copies a borrowed series into the state's own words, once
+(the C library and the Mojo API ask it right after FIT through
+core/member_host_door.mojo; the Python door pins `_y` and never asks).
 
 WHEN THE MODEL IS ESTIMATED: as in the estimator, the fit stores the series
 (one series-major copy: the estimator's own fit copies too) and checks its
@@ -93,6 +97,7 @@ from core.member_abi import (
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_MULTI_OUTPUT,
     MEMBER_CAN_FORECAST, MEMBER_GIL_DOOR, MEMBER_SERIES_MAJOR, MEMBER_FIT_CHECKED, MEMBER_HOME_HOST,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
+    MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN,
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_families import MEMBER_FAMILY_FORECAST_SEQ
@@ -572,9 +577,19 @@ def _publish(slot: _SlotP, call: _CallP, major: Bool, h: Int, forecast: Int, inf
 
 def _export(slot: _SlotP, call: _CallP) raises:
     """A view of one fitted block, valid until this state's next fit,
-    import or free."""
+    import or free. With MEMBER_EXPORT_OWN alone: THE LIFETIME RULE (the
+    borrowed series copied into words the state owns, once; module note)."""
     if not slot[].fitted:
         raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
+    if (call[].flags & MEMBER_EXPORT_OWN) != 0:
+        if slot[].borrowed != 0:
+            var count = slot[].batch * slot[].n
+            var owned = List[Float32](length=count, fill=0.0)
+            if count:
+                unsafe_memcpy(dest=owned.unsafe_ptr(), src=_F32P(unsafe_from_address=slot[].borrowed), count=count)
+            slot[].series = owned^
+            slot[].borrowed = 0
+        return
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block > 1:
@@ -652,6 +667,9 @@ def _outputs(call: _CallP, fitted_batch: Int) raises:
 
 
 def _capabilities() -> Int:
+    # MEMBER_BORROWS_FIT is STATE-EXACT (lane PASS2-WIRE, afam2-g W5): answered only by a state that borrows the
+    # series now (`_forecast_seq_member`), so a meta path that never fits series-major holds no gathered block for
+    # it; the C / Mojo door asks it AFTER the FIT (core/member_host_door.mojo `_fit_steps`).
     return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_MULTI_OUTPUT
         | MEMBER_CAN_FORECAST)
 
@@ -685,8 +703,12 @@ def _new(call: _CallP) raises:
 def _forecast_seq_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        var borrows = 0
         if call[].state != 0:
-            _ = _lookup(call[].state, False)  # every kind answers the same bits
+            # every kind answers the same bits, but MEMBER_BORROWS_FIT only while the state borrows the series
+            var held = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+            if held[].borrowed != 0:
+                borrows = MEMBER_BORROWS_FIT
         # MEMBER_GIL_DOOR (THE GIL RULE; fx-gil-RESULT.md, round 4): one
         # operation at a time on the public thread, the caller releasing the
         # GIL around it as the forecast door does around the same RUN
@@ -694,7 +716,7 @@ def _forecast_seq_member(operation: Int, address: Int) raises -> Int:
         # `forecast_run_ets`); the `forecast_run_*_check_*` helpers read the
         # call's own words; the store has its own lock. NOT
         # `MEMBER_GIL_FREE` (the image is not traced).
-        return _capabilities() | MEMBER_GIL_DOOR
+        return _capabilities() | MEMBER_GIL_DOOR | borrows
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0

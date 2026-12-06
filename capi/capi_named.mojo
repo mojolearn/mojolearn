@@ -4,7 +4,7 @@ ADAPTER). `mojolearn_estimator_new_named` checks only the construct stage (as th
 keeps the named values here; `mojolearn_member_fit` checks the fit stages with them at the points the Python fit
 raises them (core/member_host_door.mojo `member_host_fit_named`); `mojolearn_member_free` drops them.
 
-One process-wide slot (`MojolearnCapiNamedStatesV4`, named by no image; V4: SchemaValue holds a tuple, lane AUDIT-GEN), under its lock word: a put per
+One process-wide slot (`MojolearnCapiNamedStatesV5`, named by no image; V5: SchemaValue gained the array and dict kinds of ABI 8; V4: a tuple, lane AUDIT-GEN), under its lock word: a put per
 construction, a lookup per fit, a drop per free; nothing on a predict. Serial by nature.
 
 A record is keyed by (family, state) (lane ADAPTER-GEN): a handle is unique only within its family's store (each
@@ -40,7 +40,7 @@ struct CapiNamed(Defaultable, Movable):
         self.records = List[CapiNamedRecord]()
 
 
-comptime CAPI_NAMED = SharedSlot[CapiNamed, "MojolearnCapiNamedStatesV4", 4]
+comptime CAPI_NAMED = SharedSlot[CapiNamed, "MojolearnCapiNamedStatesV5", 5]
 
 
 def capi_named_put(family: Int, state: Int, index: Int, keys: List[String], values: List[SchemaValue]) raises:

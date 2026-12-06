@@ -1,0 +1,844 @@
+{
+  "family": "XNEIGHBORS",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "The eleven member classes of core/xneighbors_member.mojo (kinds 0-10), their Python signatures (bindings/mojolearn/_neighbors_nearest_centroid.py, _neighbors_local_outlier.py, _svm_one_class.py, _decomp_kernel_pca.py, _neighbors_count_sketch.py, _neighbors_chi2_samplers.py, _neighbors_label_propagation.py, _neighbors_knn_imputer.py, _neighbors_svgp.py; every constructor stores) and their fit UNPACK: bindings/xneighbors_public_door.mojo:1762 `_nc_public_fit`, :717 `_lof_public_fit` (bindings/neighbors_local_native_door.mojo:205 `_lof_check`), :1070 `_oc_public_fit` (bindings/svc_ocsvm_boundary_unpack.mojo `oc_fit_unpack`), bindings/kpca_native_door.mojo:372 `_kpca_public_fit` (:209 `kpca_kernel_unpack`), :1510 `xn_pcs_public_fit`, :277 `_achi2_public_fit`, :511 `_schi2_public_fit`, :2072 `_lp_public_fit`, :1287 `_imp_public_fit` (bindings/neighbors_local_native_door.mojo:285 `_imp_check`), :2362 `_svgp_public_fit`. Core refusal texts: neighbors/neighbors_local_run.mojo, neighbors/neighbors_semi_run.mojo, neighbors/neighbors_graph_run.mojo. Python int() / float() reads: bindings/neighbors_semi_native_door.mojo:56 / :61. Kernel table: bindings/mojolearn/_neighbors_common.py:38 _KERNELS.",
+  "estimators": [
+    {
+      "name": "NearestCentroid",
+      "kind": 0,
+      "role": "classifier",
+      "python": "bindings/mojolearn/_neighbors_nearest_centroid.py",
+      "doc": "Classifier that assigns each row to the class of its nearest centroid.",
+      "signature": ["metric", "*", "shrink_threshold", "priors", "device"],
+      "words": 6,
+      "fixed": {"0": 0.0},
+      "params": [
+        {
+          "name": "metric",
+          "type": "enum",
+          "default": "euclidean",
+          "pack": {"word": 1},
+          "spellings": {"euclidean": 0, "manhattan": 1},
+          "enum_text": "NearestCentroid: metric must be 'euclidean' or 'manhattan'",
+          "kind_texts": ["NearestCentroid: metric must be 'euclidean' or 'manhattan'", "NearestCentroid: metric must be 'euclidean' or 'manhattan'", "NearestCentroid: metric must be 'euclidean' or 'manhattan'", "", "NearestCentroid: metric must be 'euclidean' or 'manhattan'"],
+          "stage": "fit",
+          "value": "str",
+          "doc": "Distance to the centroids: 'euclidean' or 'manhattan'."
+        },
+        {
+          "name": "priors",
+          "type": "enum",
+          "default": "uniform",
+          "pack": {"word": 2},
+          "spellings": {"empirical": 0, "uniform": 1},
+          "kind_texts": ["", "", "", "", "", "NotImplementedError: mojolearn core C API: priors as an array is not supported yet (the door packs its values from word 6; its rank and size checks: 'mojolearn: priors must be 1-D, got {ndim}-D', 'priors must have one entry per class')", "NotImplementedError: mojolearn core C API: priors as an array is not supported yet (the door packs its values from word 6; its rank and size checks: 'mojolearn: priors must be 1-D, got {ndim}-D', 'priors must have one entry per class')"],
+          "note": "FILE FIX array_into {code 2, words_from 6, ndim_text, size_text}: an array of priors (code 2, its values from word 6) is a value the C path does not pack yet: its NUMBERS / ARRAY kind texts refuse it (pass 2 adds the array form and its pack).",
+          "stage": "fit_data",
+          "value": "str|array",
+          "doc": "Class priors: 'uniform', 'empirical' or one value per class."
+        },
+        {
+          "name": "shrink_threshold",
+          "type": "number",
+          "default": null,
+          "none": 0,
+          "falsy_as": "none",
+          "pack": {"word": 3},
+          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""],
+          "stage": "fit_data",
+          "value": "float|None",
+          "doc": "Threshold for shrinking the centroids toward the overall centroid; None (or 0) disables it."
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
+        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "accuracy", "note": "member_op_owed: core/xneighbors_member.mojo publishes no MEMBER_OP_SCORE (:43, :200): the member computes accuracy over its predict (scikit-learn's ClassifierMixin.score, sample_weight optional) before the C path serves it"}
+      ],
+      "attributes": [
+        {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Class labels in sorted order."},
+        {"name": "centroids_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "Centroid of each class."},
+        {"name": "deviations_", "block": "FAMILY+2", "shape": "[c,d]", "dtype": "F32", "doc": "Deviation of each class centroid from the overall centroid."},
+        {"name": "within_class_std_dev_", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "doc": "Pooled within-class standard deviation of each feature."},
+        {"name": "class_prior_", "block": "FAMILY+3", "shape": "[c]", "dtype": "F64", "doc": "Prior probability of each class."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
+      ]
+    },
+    {
+      "name": "LocalOutlierFactor",
+      "kind": 1,
+      "role": "outlier_detector",
+      "python": "bindings/mojolearn/_neighbors_local_outlier.py",
+      "doc": "Unsupervised outlier detection by local density (LOF).",
+      "signature": ["n_neighbors", "*", "algorithm", "leaf_size", "metric", "p", "metric_params", "contamination", "novelty", "n_jobs", "device"],
+      "words": 7,
+      "fixed": {"0": 1.0},
+      "params": [
+        {
+          "name": "metric",
+          "type": "enum",
+          "default": "minkowski",
+          "spellings": {"euclidean": 0, "minkowski": 0},
+          "refuse_when": [{"if": {"all": [{"param": "@self", "in": ["minkowski"]}, {"param": "p", "not_equals": 2}]}, "text": "NotImplementedError: LocalOutlierFactor: metric={repr} (p={param_repr:p}) is not implemented; euclidean (or minkowski with p=2) only"}],
+          "note": "FILE FIX pair_rule lof_metric_accepts (metric == 'euclidean' or (metric == 'minkowski' and p == 2)): the refusal of what it does not accept; another metric is the enum_text.",
+          "enum_text": "NotImplementedError: LocalOutlierFactor: metric={repr} (p={param_repr:p}) is not implemented; euclidean (or minkowski with p=2) only",
+          "kind_texts": [
+            "NotImplementedError: LocalOutlierFactor: metric={repr} (p={param_repr:p}) is not implemented; euclidean (or minkowski with p=2) only",
+            "NotImplementedError: LocalOutlierFactor: metric={repr} (p={param_repr:p}) is not implemented; euclidean (or minkowski with p=2) only",
+            "NotImplementedError: LocalOutlierFactor: metric={repr} (p={param_repr:p}) is not implemented; euclidean (or minkowski with p=2) only",
+            "",
+            "NotImplementedError: LocalOutlierFactor: metric={repr} (p={param_repr:p}) is not implemented; euclidean (or minkowski with p=2) only"
+          ],
+          "stage": "fit",
+          "value": "str",
+          "doc": "Distance: 'euclidean' (or 'minkowski' with p=2)."
+        },
+        {"name": "p", "type": "ignored", "default": 2, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "float", "doc": "Minkowski exponent; only 2 is served (checked with `metric`)."},
+        {
+          "name": "metric_params",
+          "type": "refuse_unless_default",
+          "refuse_if": "truthy",
+          "default": null,
+          "refuse_text": "NotImplementedError: LocalOutlierFactor: metric_params is not implemented",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "dict|None",
+          "doc": "Must be None (or empty)."
+        },
+        {
+          "name": "contamination",
+          "type": "union",
+          "default": "auto",
+          "forms": [
+            {"accept": "spelling", "spellings": {"auto": 1}, "words": {"3": 1}},
+            {"accept": "number",
+             "min": {"value": 0, "inclusive": false, "text": "contamination must be 'auto' or in (0, 0.5]"},
+             "max": {"value": 0.5, "inclusive": true, "text": "contamination must be 'auto' or in (0, 0.5]"},
+             "nan_refused": true, "words": {"3": 0, "4": "value"}}
+          ],
+          "note": "FILE FIX auto {spelling auto, flag_word 3, other_text_text}: 'auto' sets word 3; another str is float()'d (text_read; a spelling form takes 'auto' first) and read as a number into word 4.",
+          "text_read": "float",
+          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "stage": "fit",
+          "value": "float|str",
+          "doc": "Expected proportion of outliers, in (0, 0.5], or 'auto'."
+        },
+        {
+          "name": "n_neighbors",
+          "type": "number",
+          "truncate": true,
+          "default": 20,
+          "pack": {"word": 1},
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "min": {"value": 1, "inclusive": true, "text": "n_neighbors must be >= 1"},
+          "stage": "fit",
+          "value": "int",
+          "doc": "Number of neighbors."
+        },
+        {
+          "name": "novelty",
+          "type": "truthy",
+          "default": false,
+          "pack": {"word": 2},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "bool",
+          "doc": "Fit for novelty detection on new data (predict, decision_function, score_samples) instead of fit_predict."
+        },
+        {"name": "algorithm", "type": "ignored", "default": "auto", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "str", "doc": "Accepted for scikit-learn compatibility; the search is exact."},
+        {"name": "leaf_size", "type": "ignored", "default": 30, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility; no tree is built."},
+        {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted: None uses this installation's device."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I64[n]", "c_pending": "AttributeError: fit_predict is not available when novelty=True; use predict on new data", "note": "FILE FIX refused_when {novelty truthy}: a method's availability by a param is the Python pass's (spec 1.99): the C path refuses the method in the door's words until then."},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I64[n]", "c_pending": "AttributeError: predict is not available when novelty=False; use fit_predict", "note": "FILE FIX refused_when {novelty falsy}: as fit_predict's."},
+        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"}
+      ],
+      "attributes": [
+        {"name": "negative_outlier_factor_", "block": "FAMILY+3", "shape": "[n]", "dtype": "F32", "doc": "Opposite of the local outlier factor of each training row (higher is more normal)."},
+        {"name": "offset_", "block": "FAMILY+4", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Offset subtracted from score_samples to give decision_function."},
+        {"name": "n_neighbors_", "block": "FAMILY+1", "block_dim": "cols", "shape": "scalar", "dtype": "I64", "doc": "Number of neighbors actually used (at most the training rows minus one)."},
+        {"name": "n_samples_fit_", "shape_query": "rows", "shape": "scalar", "dtype": "I64", "doc": "Number of training rows."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
+      ]
+    },
+    {
+      "name": "OneClassSVM",
+      "kind": 2,
+      "role": "outlier_detector",
+      "python": "bindings/mojolearn/_svm_one_class.py",
+      "doc": "Unsupervised outlier detection with a one-class support vector machine.",
+      "signature": ["*", "kernel", "degree", "gamma", "coef0", "tol", "nu", "shrinking", "cache_size", "verbose", "max_iter", "numeric_mode"],
+      "words": 14,
+      "fixed": {"0": 2.0},
+      "params": [
+        {
+          "name": "kernel",
+          "type": "union",
+          "default": "rbf",
+          "forms": [
+            {"accept": "spelling", "spellings": {"linear": 0, "poly": 1, "rbf": 2, "sigmoid": 3}, "enum_text": "NotImplementedError: OneClassSVM: kernel={repr} is not implemented", "words": {"1": "code", "13": 0}},
+            {"accept": "spelling", "spellings": {"precomputed": -1}, "words": {"1": "code", "13": 1}}
+          ],
+          "note": "FILE FIX precomputed_word 13: 'precomputed' writes -1 into word 1 and 1 into word 13 (its own spelling form); another kernel 0 into word 13.",
+          "enum_text": "NotImplementedError: OneClassSVM: kernel={repr} is not implemented",
+          "kind_texts": ["NotImplementedError: OneClassSVM: kernel={repr} is not implemented", "NotImplementedError: OneClassSVM: kernel={repr} is not implemented", "NotImplementedError: OneClassSVM: kernel={repr} is not implemented", "", "NotImplementedError: OneClassSVM: kernel={repr} is not implemented"],
+          "stage": "fit",
+          "value": "str",
+          "doc": "Kernel: 'linear', 'poly', 'rbf', 'sigmoid' or 'precomputed'."
+        },
+        {
+          "name": "nu",
+          "type": "number",
+          "default": 0.5,
+          "pack": {"word": 2},
+          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "min": {"value": 0, "inclusive": false, "text": "nu must be in (0, 1]"},
+          "max": {"value": 1, "inclusive": true, "text": "nu must be in (0, 1]"},
+          "nan_refused": true,
+          "stage": "fit",
+          "value": "float",
+          "doc": "Upper bound on the fraction of training errors and lower bound on the fraction of support vectors."
+        },
+        {
+          "name": "degree",
+          "type": "number",
+          "truncate": true,
+          "default": 3,
+          "pack": {"word": 3},
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "stage": "fit_data",
+          "value": "int",
+          "doc": "Degree of the 'poly' kernel."
+        },
+        {
+          "name": "coef0",
+          "type": "number",
+          "default": 0.0,
+          "pack": {"word": 4},
+          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "stage": "fit_data",
+          "value": "float",
+          "doc": "Independent term of the 'poly' and 'sigmoid' kernels."
+        },
+        {
+          "name": "gamma",
+          "type": "union",
+          "default": "scale",
+          "forms": [
+            {"accept": "none", "words": {"5": 2}},
+            {"accept": "spelling", "spellings": {"scale": 1, "auto": 2}, "words": {"5": "code"}},
+            {"accept": "number", "words": {"5": 0, "6": "value"}},
+            {"accept": "bool", "words": {"5": 0, "6": "value"}}
+          ],
+          "note": "FILE FIX spelled {scale 1, auto 2}, none_spelled 2, mode_word 5, value word 6: 'scale' / 'auto' (and None, as 'auto') write their mode into word 5; a number (a bool as its number) mode 0 and itself into word 6. A str other than the two spellings: the door's text is not in the file (kind texts accept every kind); pass 2 states it.",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_data",
+          "value": "float|str",
+          "doc": "Kernel coefficient: 'scale', 'auto' or a float."
+        },
+        {
+          "name": "max_iter",
+          "type": "number",
+          "truncate": true,
+          "default": -1,
+          "pack": {"word": 7},
+          "when": [{"if": {"param": "@self", "equals": -1}, "words": {"7": 10000000}}],
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "stage": "fit_data",
+          "value": "int",
+          "doc": "Iteration cap of the solve; -1 for no cap."
+        },
+        {
+          "name": "tol",
+          "type": "number",
+          "default": 0.001,
+          "pack": {"word": 8},
+          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "stage": "fit_data",
+          "value": "float",
+          "doc": "Stopping tolerance of the solve."
+        },
+        {"name": "shrinking", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {"name": "cache_size", "type": "ignored", "default": 200, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "float", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {"name": "verbose", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; nothing is printed."},
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit",
+          "value": "str|None",
+          "doc": "Numeric mode for this estimator."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "I64[n]"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I64[n]"},
+        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"}
+      ],
+      "attributes": [
+        {"name": "support_", "block": "FAMILY+2", "shape": "[s]", "dtype": "I32", "doc": "Indices of the support vectors."},
+        {"name": "support_vectors_", "block": "FAMILY", "shape": "[s,d]", "dtype": "F32", "doc": "The support vectors."},
+        {"name": "dual_coef_", "block": "FAMILY+1", "shape": "[1,s]", "dtype": "F32", "doc": "Coefficients of the support vectors in the decision function."},
+        {"name": "intercept_", "block": "FAMILY+3", "at": 1, "negate": true, "shape": "[1]", "dtype": "F32", "doc": "Constant in the decision function (minus `offset_`)."},
+        {"name": "offset_", "block": "FAMILY+3", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Offset (rho) subtracted from the raw scores to give decision_function."},
+        {"name": "n_iter_", "block": "FAMILY+3", "at": 2, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of iterations of the solve."},
+        {"name": "fit_status_", "constant": 0, "shape": "scalar", "dtype": "I64", "doc": "0 when the fit succeeded (a failed fit raises)."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
+      ]
+    },
+    {
+      "name": "KernelPCA",
+      "kind": 3,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_decomp_kernel_pca.py",
+      "doc": "Kernel principal component analysis.",
+      "signature": ["n_components", "*", "kernel", "gamma", "degree", "coef0", "kernel_params", "alpha", "fit_inverse_transform", "eigen_solver", "tol", "max_iter", "iterated_power", "remove_zero_eig", "random_state", "copy_X", "n_jobs", "numeric_mode"],
+      "words": 11,
+      "fixed": {"0": 3.0},
+      "params": [
+        {
+          "name": "kernel",
+          "type": "enum",
+          "default": "linear",
+          "pack": {"word": 1},
+          "spellings": {"linear": 0, "poly": 1, "polynomial": 1, "rbf": 2, "sigmoid": 3, "laplacian": 4, "cosine": 5, "chi2": 6, "additive_chi2": 7, "precomputed": -1},
+          "enum_text": "NotImplementedError: KernelPCA: kernel={repr} is not implemented",
+          "kind_texts": ["NotImplementedError: KernelPCA: kernel={repr} is not implemented", "NotImplementedError: KernelPCA: kernel={repr} is not implemented", "NotImplementedError: KernelPCA: kernel={repr} is not implemented", "", "NotImplementedError: KernelPCA: kernel={repr} is not implemented"],
+          "stage": "fit",
+          "value": "str",
+          "doc": "Kernel, by name, or 'precomputed'."
+        },
+        {
+          "name": "fit_inverse_transform",
+          "type": "refuse_unless_default",
+          "refuse_if": "truthy",
+          "default": false,
+          "refuse_text": "NotImplementedError: KernelPCA: fit_inverse_transform=True is not implemented (the learned pre-image map that inverse_transform needs); construct KernelPCA with fit_inverse_transform=False",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "bool",
+          "doc": "Must be False."
+        },
+        {
+          "name": "kernel_params",
+          "type": "refuse_unless_default",
+          "refuse_if": "truthy",
+          "default": null,
+          "refuse_text": "NotImplementedError: KernelPCA: kernel_params is not implemented",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "dict|None",
+          "doc": "Must be None (or empty)."
+        },
+        {
+          "name": "gamma",
+          "type": "number",
+          "default": null,
+          "none_flag_word": 5,
+          "pack": {"word": 6},
+          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""],
+          "stage": "fit_xy",
+          "value": "float|None",
+          "doc": "Kernel coefficient; None uses 1 / n_features."
+        },
+        {
+          "name": "n_components",
+          "type": "number",
+          "truncate": true,
+          "default": null,
+          "none": -1,
+          "pack": {"word": 2},
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
+          "stage": "fit_xy",
+          "value": "int|None",
+          "doc": "Number of components; None keeps every non-zero one."
+        },
+        {
+          "name": "eigen_solver",
+          "type": "union",
+          "default": "auto",
+          "forms": [{"accept": "spelling", "spellings": {"auto": 1}, "words": {"3": "code"}}, {"accept": "text", "words": {"3": 0}}],
+          "note": "FILE FIX other_code 0: 'auto' is 1; any other name 0 (the dense solver).",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy",
+          "value": "str",
+          "doc": "'auto' picks the solver; any other name runs the dense one."
+        },
+        {
+          "name": "degree",
+          "type": "number",
+          "truncate": true,
+          "default": 3,
+          "pack": {"word": 7},
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "stage": "fit_xy",
+          "value": "int",
+          "doc": "Degree of the 'poly' kernel."
+        },
+        {
+          "name": "coef0",
+          "type": "number",
+          "default": 1,
+          "pack": {"word": 8},
+          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "stage": "fit_xy",
+          "value": "float",
+          "doc": "Independent term of the 'poly' and 'sigmoid' kernels."
+        },
+        {
+          "name": "remove_zero_eig",
+          "type": "truthy",
+          "default": false,
+          "pack": {"word": 9},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy",
+          "value": "bool",
+          "doc": "Drop components with zero eigenvalue."
+        },
+        {"name": "alpha", "type": "ignored", "default": 1.0, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "float", "doc": "Ridge of the pre-image map; not read (fit_inverse_transform is refused)."},
+        {"name": "tol", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "float", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {"name": "max_iter", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {"name": "iterated_power", "type": "ignored", "default": "auto", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|str", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {"name": "random_state", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; the solve is deterministic."},
+        {"name": "copy_X", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; X is never modified."},
+        {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit_xy",
+          "value": "str|None",
+          "doc": "Numeric mode for this estimator."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"}
+      ],
+      "attributes": [
+        {"name": "eigenvalues_", "block": "FAMILY+1", "shape": "[c]", "dtype": "F32", "doc": "Eigenvalues of the centered kernel matrix, in decreasing order."},
+        {"name": "eigenvectors_", "block": "FAMILY+2", "shape": "[n,c]", "dtype": "F32", "doc": "Eigenvectors of the centered kernel matrix."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
+      ]
+    },
+    {
+      "name": "PolynomialCountSketch",
+      "kind": 4,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_neighbors_count_sketch.py",
+      "doc": "Polynomial kernel approximation by Tensor Sketch.",
+      "signature": ["*", "gamma", "degree", "coef0", "n_components", "random_state"],
+      "words": 6,
+      "fixed": {"0": 4.0},
+      "params": [
+        {"name": "gamma", "type": "number", "default": 1.0, "pack": {"word": 1}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "float", "doc": "Coefficient of the polynomial kernel."},
+        {"name": "degree", "type": "number", "truncate": true, "default": 2, "pack": {"word": 2}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "int", "doc": "Degree of the polynomial kernel."},
+        {"name": "coef0", "type": "number", "default": 0, "pack": {"word": 3}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "float", "doc": "Constant term of the polynomial kernel."},
+        {"name": "n_components", "type": "number", "truncate": true, "default": 100, "pack": {"word": 4}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "int", "doc": "Dimension of the output feature space."},
+        {"name": "random_state", "type": "number", "default": null, "none": 0, "pack": {"word_bits": 5}, "kind_texts": ["", "TypeError: PolynomialCountSketch random_state requires an exact int, native numpy.random.RandomState, or None; Python RNG callbacks are not supported", "TypeError: PolynomialCountSketch random_state requires an exact int, native numpy.random.RandomState, or None; Python RNG callbacks are not supported", "TypeError: PolynomialCountSketch random_state requires an exact int, native numpy.random.RandomState, or None; Python RNG callbacks are not supported", ""], "stage": "fit_xy", "value": "int|None", "doc": "Seed of the hash draws; None is seed 0 on the C path (the Python adapter draws one from NumPy's global random state)."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"}
+      ],
+      "attributes": [
+        {"name": "indexHash_", "block": "FAMILY", "shape": "[g,h]", "dtype": "I32", "doc": "Hash indices of each degree, over the features and the constant column."},
+        {"name": "bitHash_", "block": "FAMILY+1", "shape": "[g,h]", "dtype": "I32", "doc": "Hash signs of each degree, over the features and the constant column."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
+      ]
+    },
+    {
+      "name": "AdditiveChi2Sampler",
+      "kind": 5,
+      "role": "transformer",
+      "fixture": "counts",
+      "python": "bindings/mojolearn/_neighbors_chi2_samplers.py",
+      "doc": "Approximate feature map for the additive chi2 kernel.",
+      "signature": ["*", "sample_steps", "sample_interval", "numeric_mode", "device"],
+      "words": 5,
+      "fixed": {"0": 5.0},
+      "params": [
+        {"name": "sample_interval", "type": "number", "default": null, "pack": {"word": 2}, "none_flag_word": 3, "when": [{"if": {"all": [{"param": "@self", "none": true}, {"param": "sample_steps", "codes": [1]}]}, "words": {"2": 0.8, "3": 1}}, {"if": {"all": [{"param": "@self", "none": true}, {"param": "sample_steps", "codes": [2]}]}, "words": {"2": 0.5, "3": 1}}, {"if": {"all": [{"param": "@self", "none": true}, {"param": "sample_steps", "codes": [3]}]}, "words": {"2": 0.4, "3": 1}}], "note": "FILE FIX given_word 3 + rule achi2_interval_unpack (bindings/neighbors_semi_native_door.mojo:223-237): word 2 is the interval and word 3 (the interval is valid) 1 when sample_interval is given; when it is None, scikit-learn's default for sample_steps 1, 2, 3 (0.8, 0.5, 0.4) with word 3 = 1; else word 2 0 and word 3 0, refused by the member at fit (neighbors/chi2_run.mojo:55). none_flag_word 3 writes 1 for a given interval and 0 for None; core/member_schema.mojo `_value_phase` writes it BEFORE the when gates (lane cfix-shared), so a None gate's word 3 = 1 wins (cfix-d had found the opposite order and written the given case as a fourth when entry; the None interval packed 0, not the door's default).","text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "fit_xy", "value": "float|None", "doc": "Sampling interval; None uses scikit-learn's default for `sample_steps`."},
+        {"name": "sample_steps", "type": "number", "truncate": true, "default": 2, "pack": {"word": 1}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "int", "doc": "Number of sampling points."},
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit",
+          "value": "str|None",
+          "doc": "Numeric mode for this estimator."
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the map runs: None uses this installation's device."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
+      ]
+    },
+    {
+      "name": "SkewedChi2Sampler",
+      "kind": 6,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_neighbors_chi2_samplers.py",
+      "doc": "Approximate feature map for the skewed chi-squared kernel.",
+      "signature": ["*", "skewedness", "n_components", "random_state", "numeric_mode", "device"],
+      "words": 5,
+      "fixed": {"0": 6.0},
+      "params": [
+        {"name": "n_components", "type": "number", "truncate": true, "default": 100, "pack": {"word": 1}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "int", "doc": "Dimension of the output feature space."},
+        {"name": "random_state", "type": "number", "default": null, "none": 0, "pack": {"word": 3}, "low_bits": 32, "kind_texts": ["", "{repr} cannot be used to seed a numpy.random.RandomState instance", "{repr} cannot be used to seed a numpy.random.RandomState instance", "{repr} cannot be used to seed a numpy.random.RandomState instance", ""], "stage": "fit_xy", "value": "int|None", "doc": "Seed of the random weights; None is seed 0 on the C path (the Python adapter draws one from NumPy's global random state)."},
+        {"name": "skewedness", "type": "number", "default": 1.0, "pack": {"word": 2}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "float", "doc": "The kernel's skewedness parameter."},
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit",
+          "value": "str|None",
+          "doc": "Numeric mode for this estimator."
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the map runs: None uses this installation's device."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"}
+      ],
+      "attributes": [
+        {"name": "random_weights_", "block": "FAMILY", "shape": "[d,c]", "dtype": "F32", "doc": "Random projection weights."},
+        {"name": "random_offset_", "block": "FAMILY+1", "shape": "[c]", "dtype": "F32", "doc": "Random offsets."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
+      ]
+    },
+    {
+      "name": "LabelPropagation",
+      "c_pending": "NotImplementedError: mojolearn core C API: LabelPropagation is not served yet (the unlabeled -1 in y: the core's label encoding passes no -1 code and the member's NEW word 13 names the marker's code; the member reads 14 NEW words, the schema packs 8)",
+      "kind": 7,
+      "role": "classifier",
+      "python": "bindings/mojolearn/_neighbors_label_propagation.py",
+      "doc": "Semi-supervised label propagation over a similarity graph.",
+      "signature": ["kernel", "*", "gamma", "n_neighbors", "max_iter", "tol", "n_jobs", "numeric_mode", "device"],
+      "words": 8,
+      "unlabeled": true,
+      "fixed": {"0": 7.0},
+      "params": [
+        {
+          "name": "kernel",
+          "type": "enum",
+          "default": "rbf",
+          "pack": {"word": 1},
+          "spellings": {"rbf": 0, "knn": 1},
+          "enum_text": "NotImplementedError: {estimator}: kernel={repr} is not implemented ('rbf' or 'knn')",
+          "kind_texts": ["NotImplementedError: {estimator}: kernel={repr} is not implemented ('rbf' or 'knn')", "NotImplementedError: {estimator}: kernel={repr} is not implemented ('rbf' or 'knn')", "NotImplementedError: {estimator}: kernel={repr} is not implemented ('rbf' or 'knn')", "", "NotImplementedError: {estimator}: kernel={repr} is not implemented ('rbf' or 'knn')"],
+          "stage": "fit_data",
+          "value": "str",
+          "doc": "Graph kernel: 'rbf' or 'knn'."
+        },
+        {"name": "n_neighbors", "type": "number", "truncate": true, "default": 7, "pack": {"word": 2}, "read_when": {"param": "kernel", "codes": [1]}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Neighbors of the 'knn' kernel."},
+        {"name": "gamma", "type": "number", "default": 20, "pack": {"word": 4}, "read_when": {"param": "kernel", "codes": [0]}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Coefficient of the 'rbf' kernel."},
+        {"name": "tol", "type": "number", "default": 0.001, "pack": {"word": 5}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Convergence tolerance."},
+        {"name": "max_iter", "type": "number", "truncate": true, "default": 1000, "pack": {"word": 6}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Maximum number of iterations."},
+        {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit",
+          "value": "str|None",
+          "doc": "Numeric mode for this estimator."
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self", "note": "unlabeled_marker -1: a -1 label is an unlabeled row, left unencoded (READER: member_labels passes -1 as code -1 for kinds 7 / 8)"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "accuracy", "note": "member_op_owed: core/xneighbors_member.mojo publishes no MEMBER_OP_SCORE (:43, :200): the member computes accuracy over its predict (scikit-learn's ClassifierMixin.score, sample_weight optional) before the C path serves it"}
+      ],
+      "attributes": [
+        {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Class labels (the unlabeled marker -1 left out)."},
+        {"name": "X_", "block": "FAMILY", "shape": "[n,d]", "dtype": "F32", "doc": "The training rows."},
+        {"name": "label_distributions_", "block": "FAMILY+1", "shape": "[n,c]", "dtype": "F32", "doc": "Class distribution of each training row."},
+        {"name": "transduction_", "block": "FAMILY+2", "codes_as_labels": true, "shape": "[n]", "dtype": "labels", "doc": "Label assigned to each training row."},
+        {"name": "n_iter_", "block": "FAMILY+3", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of iterations run."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
+      ]
+    },
+    {
+      "name": "LabelSpreading",
+      "c_pending": "NotImplementedError: mojolearn core C API: LabelSpreading is not served yet (the unlabeled -1 in y: the core's label encoding passes no -1 code and the member's NEW word 13 names the marker's code; the member reads 14 NEW words, the schema packs 8)",
+      "kind": 8,
+      "role": "classifier",
+      "python": "bindings/mojolearn/_neighbors_label_propagation.py",
+      "doc": "Semi-supervised label spreading over a normalized similarity graph.",
+      "signature": ["kernel", "*", "gamma", "n_neighbors", "alpha", "max_iter", "tol", "n_jobs", "numeric_mode", "device"],
+      "words": 8,
+      "unlabeled": true,
+      "fixed": {"0": 8.0},
+      "params": [
+        {
+          "name": "alpha",
+          "type": "number",
+          "default": 0.2,
+          "pack": {"word": 7},
+          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "min": {"value": 0, "inclusive": false, "text": "alpha must be in (0, 1)"},
+          "max": {"value": 1, "inclusive": false, "text": "alpha must be in (0, 1)"},
+          "nan_refused": true,
+          "stage": "fit",
+          "value": "float",
+          "doc": "Clamping factor in (0, 1): the weight of the neighbors' labels against the initial ones."
+        },
+        {
+          "name": "kernel",
+          "type": "enum",
+          "default": "rbf",
+          "pack": {"word": 1},
+          "spellings": {"rbf": 0, "knn": 1},
+          "enum_text": "NotImplementedError: {estimator}: kernel={repr} is not implemented ('rbf' or 'knn')",
+          "kind_texts": ["NotImplementedError: {estimator}: kernel={repr} is not implemented ('rbf' or 'knn')", "NotImplementedError: {estimator}: kernel={repr} is not implemented ('rbf' or 'knn')", "NotImplementedError: {estimator}: kernel={repr} is not implemented ('rbf' or 'knn')", "", "NotImplementedError: {estimator}: kernel={repr} is not implemented ('rbf' or 'knn')"],
+          "stage": "fit_data",
+          "value": "str",
+          "doc": "Graph kernel: 'rbf' or 'knn'."
+        },
+        {"name": "n_neighbors", "type": "number", "truncate": true, "default": 7, "pack": {"word": 2}, "read_when": {"param": "kernel", "codes": [1]}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Neighbors of the 'knn' kernel."},
+        {"name": "gamma", "type": "number", "default": 20, "pack": {"word": 4}, "read_when": {"param": "kernel", "codes": [0]}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Coefficient of the 'rbf' kernel."},
+        {"name": "tol", "type": "number", "default": 0.001, "pack": {"word": 5}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Convergence tolerance."},
+        {"name": "max_iter", "type": "number", "truncate": true, "default": 30, "pack": {"word": 6}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Maximum number of iterations."},
+        {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit",
+          "value": "str|None",
+          "doc": "Numeric mode for this estimator."
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self", "note": "unlabeled_marker -1: a -1 label is an unlabeled row, left unencoded (READER: member_labels passes -1 as code -1 for kinds 7 / 8)"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "accuracy", "note": "member_op_owed: core/xneighbors_member.mojo publishes no MEMBER_OP_SCORE (:43, :200): the member computes accuracy over its predict (scikit-learn's ClassifierMixin.score, sample_weight optional) before the C path serves it"}
+      ],
+      "attributes": [
+        {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Class labels (the unlabeled marker -1 left out)."},
+        {"name": "X_", "block": "FAMILY", "shape": "[n,d]", "dtype": "F32", "doc": "The training rows."},
+        {"name": "label_distributions_", "block": "FAMILY+1", "shape": "[n,c]", "dtype": "F32", "doc": "Class distribution of each training row."},
+        {"name": "transduction_", "block": "FAMILY+2", "codes_as_labels": true, "shape": "[n]", "dtype": "labels", "doc": "Label assigned to each training row."},
+        {"name": "n_iter_", "block": "FAMILY+3", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of iterations run."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
+      ]
+    },
+    {
+      "name": "KNNImputer",
+      "kind": 9,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_neighbors_knn_imputer.py",
+      "doc": "Imputation of missing values from the nearest neighbors.",
+      "signature": ["*", "missing_values", "n_neighbors", "weights", "metric", "copy", "add_indicator", "keep_empty_features", "device"],
+      "words": 7,
+      "fixed": {"0": 9.0},
+      "params": [
+        {
+          "name": "missing_values",
+          "type": "number",
+          "default": null,
+          "default_number": "nan",
+          "none_flag_word": 3,
+          "float32": true,
+          "pack": {"word": 4},
+          "kind_texts": [
+            "",
+            "",
+            "NotImplementedError: KNNImputer: missing_values must be a number or NaN (float input)",
+            "NotImplementedError: KNNImputer: missing_values must be a number or NaN (float input)",
+            "NotImplementedError: KNNImputer: missing_values must be a number or NaN (float input)"
+          ],
+          "stage": "fit",
+          "value": "float",
+          "doc": "The placeholder of a missing value: a number, or NaN."
+        },
+        {
+          "name": "metric",
+          "type": "enum",
+          "default": "nan_euclidean",
+          "spellings": {"nan_euclidean": 0},
+          "enum_text": "NotImplementedError: KNNImputer: metric must be 'nan_euclidean'",
+          "kind_texts": ["NotImplementedError: KNNImputer: metric must be 'nan_euclidean'", "NotImplementedError: KNNImputer: metric must be 'nan_euclidean'", "NotImplementedError: KNNImputer: metric must be 'nan_euclidean'", "", "NotImplementedError: KNNImputer: metric must be 'nan_euclidean'"],
+          "stage": "fit",
+          "value": "str",
+          "doc": "Only 'nan_euclidean'."
+        },
+        {
+          "name": "weights",
+          "type": "enum",
+          "default": "uniform",
+          "pack": {"word": 2},
+          "spellings": {"uniform": 0, "distance": 1},
+          "enum_text": "NotImplementedError: KNNImputer: weights must be 'uniform' or 'distance'",
+          "kind_texts": ["NotImplementedError: KNNImputer: weights must be 'uniform' or 'distance'", "NotImplementedError: KNNImputer: weights must be 'uniform' or 'distance'", "NotImplementedError: KNNImputer: weights must be 'uniform' or 'distance'", "", "NotImplementedError: KNNImputer: weights must be 'uniform' or 'distance'"],
+          "stage": "fit",
+          "value": "str",
+          "doc": "'uniform' or 'distance' weighting of the neighbors."
+        },
+        {"name": "n_neighbors", "type": "number", "truncate": true, "default": 5, "pack": {"word": 1}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "int", "doc": "Number of neighbors used to impute."},
+        {"name": "keep_empty_features", "type": "truthy", "default": false, "pack": {"word": 5}, "kind_texts": ["", "", "", "", ""], "stage": "fit_xy", "value": "bool", "doc": "Keep features with no observed value (imputed as 0)."},
+        {"name": "add_indicator", "type": "truthy", "default": false, "pack": {"word": 6}, "kind_texts": ["", "", "", "", ""], "stage": "fit_xy", "value": "bool", "doc": "Append the missing-value indicator columns."},
+        {"name": "copy", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; X is never modified."},
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the imputer runs: None uses this installation's device."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self", "note": "x_nonfinite_ok: X's NaN is data (the admission row of family 12 kind 9 skips the finite scan)"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
+      ]
+    },
+    {
+      "name": "SVGP",
+      "kind": 10,
+      "role": "regressor",
+      "python": "bindings/mojolearn/_neighbors_svgp.py",
+      "doc": "Sparse variational Gaussian process regression with inducing points.",
+      "signature": ["n_inducing", "*", "inducing_points", "kernel_variance", "lengthscale", "noise_variance", "jitter", "numeric_mode", "device"],
+      "words": 6,
+      "fixed": {"0": 10.0},
+      "params": [
+        {"name": "inducing_points", "type": "array", "default": null, "pack": {"aux": 0}, "c_refuse_unless_default": "ValueError: mojolearn core C API: SVGP inducing_points are not supported yet (an array lent to the fit has no slot in the C call); pass inducing_points=None", "kind_texts": ["", "", "", "", ""], "stage": "fit_xy", "value": "array|None", "doc": "Inducing points; None takes min(n_inducing, n_samples) of the rows."},
+        {"name": "n_inducing", "type": "number", "truncate": true, "default": 32, "pack": {"word": 1}, "read_when": {"param": "inducing_points", "none": true}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "int", "doc": "Number of inducing points when `inducing_points` is None."},
+        {"name": "lengthscale", "type": "number", "default": 1.0, "pack": {"word": 2}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "float", "doc": "RBF kernel lengthscale."},
+        {"name": "kernel_variance", "type": "number", "default": 1.0, "pack": {"word": 3}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "float", "doc": "RBF kernel variance."},
+        {"name": "noise_variance", "type": "number", "default": 1.0, "pack": {"word": 4}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "float", "doc": "Observation noise variance."},
+        {"name": "jitter", "type": "number", "default": 1e-06, "pack": {"word": 5}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "float", "doc": "Diagonal jitter added to the inducing covariance."},
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit",
+          "value": "str|None",
+          "doc": "Numeric mode for this estimator."
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "r2", "note": "member_op_owed: core/xneighbors_member.mojo publishes no MEMBER_OP_SCORE for SVGP (:200): the member computes R^2 over its predict mean (scikit-learn's RegressorMixin.score) before the C path serves it"}
+      ],
+      "attributes": [
+        {"name": "Z_", "block": "FAMILY", "shape": "[m,d]", "dtype": "F32", "doc": "The inducing points."},
+        {"name": "q_mu_", "block": "FAMILY+3", "shape": "[m]", "dtype": "F32", "doc": "Mean of the variational distribution over the inducing values."},
+        {"name": "q_sqrt_", "block": "FAMILY+4", "shape": "[m,m]", "dtype": "F32", "doc": "Cholesky factor of the variational covariance."},
+        {"name": "elbo_", "block": "FAMILY+5", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Evidence lower bound at the end of the fit."},
+        {"name": "precision_", "constant_text": "float-float", "shape": "scalar", "dtype": "text", "doc": "Arithmetic of the fit: 'float-float'."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
+      ]
+    }
+  ],
+  "stages": "NearestCentroid: metric (fit, before X), X, the labels and their rows, more than one class, priors ('empirical' / 'uniform' / one per class), shrink_threshold (falsy is none) (fit_data). LocalOutlierFactor: fit_predict refuses novelty=True first; then metric with p, metric_params, contamination ('auto' or float() in (0, 0.5]), n_neighbors (int() >= 1) before X (fit); the rows and k at the member's FIT. OneClassSVM: kernel (a callable refused by the door: a live object), nu (float() in (0, 1]) before X; X, the precomputed square check, the weights; degree, coef0, gamma ('scale' / 'auto' / None / a float), max_iter, tol (fit_data). KernelPCA: kernel, fit_inverse_transform, kernel_params before X; X, the precomputed square check; gamma, the route, n_components, eigen_solver, degree, coef0 (fit_xy). PolynomialCountSketch / the chi2 samplers: X first, then their numbers (fit_xy); random_state None draws from NumPy's global random state in the Python door today (bindings/neighbors_semi_native_door.mojo:190 `_semi_seed`, bindings/pcs_rng_pyapi_pack.mojo:118 `pcs_seed`); the core cannot read NumPy's state, so the schema's rule is None = seed 0, as the cluster classes (orchestrator's standing answer; the Python pass moves the adapter to it). LabelPropagation / LabelSpreading: LabelSpreading's alpha first (fit), X, the labels (the unlabeled marker -1), the rows check, then kernel, n_neighbors or gamma, tol, max_iter (fit_data). KNNImputer: missing_values, metric, weights (fit), X (NaN allowed), n_neighbors and the flags (fit_xy). SVGP: X, y and the rows check, the inducing points or n_inducing, then lengthscale, the variances, jitter (fit_xy). The classes whose written __init__ has no numeric_mode (NearestCentroid, LocalOutlierFactor, PolynomialCountSketch, KNNImputer; and no device: OneClassSVM, KernelPCA, PolynomialCountSketch) TAKE it at run time: NumericModeMixin wraps their constructor with a keyword-only numeric_mode=None (bindings/mojolearn/_mode.py:864-878 `_install_numeric_mode`), and `device=` joins that wrapper when `install_device` (:891) admits the class; the schema signature states the written __init__ only (the generator reads it with ast), so these injected keywords are a SCHEMA READER NEED (afam1-d RESULT), not a missing parameter. Attributes (audit lane afam1-d): member blocks per core/xneighbors_member.mojo:45-232; LabelPropagation's fit_loop_ (iterations, milliseconds) has no member block (the milliseconds are the door's clock) and is not stated."
+}

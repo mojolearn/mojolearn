@@ -464,9 +464,14 @@ def _start(slot: _SlotPtr, call: _CallPtr, x_word: Int, d: Int, n: Int, nc: Int,
     'multi_component' (lane umap-optin-1): `MF_START_COMPONENTS`, after the
     door's spectral-sample refusal (made here, where the door makes it: the
     caller's own test below is skipped for it, as for every start that is
-    not 'spectral'). Its test sits behind the refusal that only a start
-    without the two x_decomp images reaches, so 'spectral', an array,
-    'random' and 'pca' make the tests they made."""
+    not 'spectral'). It is decided by its code BEFORE the image test (audit
+    lane afam2-e): the C library's route carries the two x_decomp images for
+    every init (core/member_route_rows_fam2e.mojo `manifold_route_row`: the
+    route is resolved without the parameters), so behind that test a C fit
+    of 'multi_component' ran the pca start on zero image words. The Python
+    door never gives this start the images (bindings/member_manifold_boundary_door.mojo
+    :267, `init_words[0] > SPECTRAL`), so it answers exactly as before; a
+    'random' / 'pca' fit makes one compare more, once per fit."""
     var code = Int(slot[].params[MF_INIT_WORD])
     if code == MANIFOLD_INIT_SPECTRAL:
         return 0
@@ -480,10 +485,10 @@ def _start(slot: _SlotPtr, call: _CallPtr, x_word: Int, d: Int, n: Int, nc: Int,
         if (call[].flags & MANIFOLD_FIT_CHECKED) == 0:  # else the caller tested it, at the old door's place
             umap_check_init_finite(address, rows * cols)
         return address
+    if code == MANIFOLD_INIT_COMPONENTS:
+        umap_check_spectral_samples(False, n, nc)
+        return MF_START_COMPONENTS
     if not call[].route.has_second or not call[].route.has_third:
-        if code == MANIFOLD_INIT_COMPONENTS:
-            umap_check_spectral_samples(False, n, nc)
-            return MF_START_COMPONENTS
         raise Error("member ABI: a UMAP member's random or pca start needs the route's x_decomp images "
             + "(second, third)")
     ref w = slot[].params

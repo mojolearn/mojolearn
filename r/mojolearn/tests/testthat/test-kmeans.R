@@ -36,12 +36,30 @@ test_that("KMeans argument checks: the core's refusals and texts, at the Python 
   # n_clusters < 1: the member's own words (core/kmeans_member.mojo NEW), refused at fit as Python refuses it
   expect_error(kmeans_fit(x, n_clusters = 0), "ValueError: n_clusters must be at least 1, got 0", fixed = TRUE)
   expect_error(kmeans_fit(x, init = "spectral"), "init must be one of")
-  # an R matrix is not one parameter value (explicit starting centers are not served on the C path)
-  expect_error(kmeans_fit(x, init = x[1:2, ]), "is not one parameter value")
+  # explicit starting centres (ABI 8: a matrix is an ARRAY value, init's array form = Python's KMeans(init=array)):
+  # the shape is checked against (n_clusters, features of X) in Python's words (core/kmeans_member.mojo
+  # `_start_check`, bindings/member_kmeans_boundary_door.mojo `_public_start_words`)
+  expect_error(kmeans_fit(x, init = x[1:2, ]), "mojolearn: init_centroids must be (8, 3), got (2, 3)", fixed = TRUE)
+  expect_error(kmeans_fit(x, n_clusters = 2, init = x[1:3, ]), "mojolearn: init_centroids must be (2, 3), got (3, 3)",
+               fixed = TRUE)
+  expect_error(kmeans_fit(x, n_clusters = 2, init = x[1:2, 1:2]),
+               "mojolearn: init_centroids must be (2, 3), got (2, 2)", fixed = TRUE)
   # random_state is read as Python's int() (bindings/kmeans_native_unpack.mojo `kmeans_fit_scalars`): 1.5 is taken
   # (as 1), a string is refused in int()'s words
   expect_silent(kmeans_fit(x, n_clusters = 2, random_state = 1.5))
   expect_error(kmeans_fit(x, random_state = "a"), "invalid literal for int() with base 10: 'a'", fixed = TRUE)
+})
+
+test_that("KMeans starts from explicit centres given as a matrix (init's array form)", {
+  x <- smoke_kmeans_x()  # rows 1..6 near 0, rows 7..12 near 10
+  # the centres in the reverse order of the groups: cluster 1 starts at the far group, so the labels show that the
+  # given centres (row-major, as R's matrix rows) were used, not a k-means++ draw
+  start <- rbind(c(10, 10, 10), c(0, 0, 0))
+  m <- kmeans_fit(x, n_clusters = 2, init = start, n_init = 1, max_iter = 1)
+  expect_equal(m$cluster, c(rep(2L, 6L), rep(1L, 6L)))
+  cen <- centers(m)
+  expect_equal(dim(cen), c(2L, 3L))
+  expect_true(all(abs(cen[1L, ] - 10) <= 1) && all(abs(cen[2L, ]) <= 1))
 })
 
 test_that("KMeans attributes are read by name", {

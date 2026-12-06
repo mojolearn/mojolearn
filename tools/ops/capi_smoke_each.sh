@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# tools/ops/capi_smoke_each.sh LOGDIR: the C smoke, one PART per process (after tools/ops/capi_smoke.sh has built
+# build/capi/capi_smoke_mojolearn_core): `base`, each estimator of capi/tests/conformance.json (`est NAME`) and each
+# family lane's cases (`fam2a` .. `fam2g`). A crash in one part then costs that part only; the whole-smoke run
+# (tools/ops/capi_smoke.sh) stays the deciding test. The parts are independent processes of a small C program:
+# they run MOJOLEARN_SMOKE_JOBS at a time (default 4 on the laptop: each loads the 50 MB library).
+# Writes LOGDIR/<part>.log and LOGDIR/_rc.tsv (part, exit status, FAIL lines), prints the totals.
+set -u
+cd "$(dirname "$0")/../.."
+out="$1"; mkdir -p "$out"; : > "$out/_rc.tsv"
+bin="$PWD/build/capi/capi_smoke_mojolearn_core"
+[ -x "$bin" ] || { echo "capi_smoke_each: $bin is missing: run tools/ops/capi_smoke.sh once (it compiles it)"; exit 1; }
+names=$(grep -o '"name": "[A-Za-z0-9_]*"' capi/tests/conformance.json | sed 's/.*: "//; s/"//')
+one() {
+    part="$1"; arg="${2:-}"; tag="${arg:-$part}"
+    env -i PATH=/usr/bin:/bin "$bin" $part $arg > "$out/$tag.log" 2>&1
+    rc=$?
+    printf '%s\t%s\t%s\n' "$tag" "$rc" "$(grep -c FAIL "$out/$tag.log")" >> "$out/_rc.tsv"
+}
+export -f one; export bin out
+{ echo "base"; for n in $names; do echo "est $n"; done; for l in a b c d e f g; do echo "fam2$l"; done; } \
+    | xargs -P "${MOJOLEARN_SMOKE_JOBS:-4}" -L 1 bash -c 'one "$0" "${1:-}"'
+total=$(wc -l < "$out/_rc.tsv" | tr -d ' ')
+clean=$(awk -F'\t' '$2 == 0 && $3 == 0' "$out/_rc.tsv" | wc -l | tr -d ' ')
+crashed=$(awk -F'\t' '$2 > 1' "$out/_rc.tsv" | wc -l | tr -d ' ')
+echo "capi_smoke_each: $total parts, $clean clean, $crashed crashed, $((total - clean - crashed)) with failures"

@@ -344,7 +344,7 @@ from core.member_abi import (
     MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_BLOCK_NOTICES,
     MEMBER_CAN_NOTICES, MEMBER_GIL_DOOR, MEMBER_DST_ARENA, MEMBER_DST_F_ORDER, MEMBER_X_CSR,
-    member_publish, member_call_from_spans, member_unsupported,
+    member_publish, member_call_from_spans, member_unsupported, MEMBER_FIT_OPTIONS,
 )
 from core.member_families import MEMBER_FAMILY_PREP
 from core.native_descriptor_abi import NativeDescriptorError
@@ -4227,12 +4227,18 @@ def _fit_sc_pointwise(slot: _Slot, call: _Call) raises:
     # The door's fit: X's width (the parameter check and X's admission are the caller's UNPACK); no program.
     var estimator = _name(slot)
     _whole(call, estimator)
-    if call[].weights.rows > 0 or call[].fit_output != 0:
-        raise Error("member ABI: a " + estimator + " member's FIT takes X only (its transform follows)")
+    if call[].weights.rows > 0 or (call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM):
+        raise Error("member ABI: a " + estimator + " member's FIT takes X only (its transform follows, or "
+                    + "fit_output TRANSFORM)")
     slot[].clear()
     slot[].features = call[].x.cols
     slot[].scalars = [Float64(call[].x.cols)]
     slot[].fitted = True
+    if call[].fit_output == MEMBER_OP_TRANSFORM:
+        # fit_transform in one call (lane fam2-f): the C / Mojo adapters' FIT with fit_output TRANSFORM (the schema's
+        # fit_transform method) applies the transform body to the same X; the Python door's transform is a second
+        # call and never sets fit_output here.
+        _apply_sc_pointwise(slot, call, False)
 
 
 struct _ScX(Movable):
@@ -4759,9 +4765,9 @@ def _fit_sc_hvg(slot: _Slot, call: _Call) raises:
     fewer-than-two-rows refusal and the batches' encoding and row count are the caller's UNPACK."""
     var estimator = _name(slot)
     _whole(call, estimator)
-    if call[].weights.rows > 0 or call[].fit_output != 0:
+    if call[].weights.rows > 0 or (call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM):
         raise Error("member ABI: a HighlyVariableGenes member's FIT takes X and its batch codes only (its transform "
-                    + "is a second call)")
+                    + "is a second call, or fit_output TRANSFORM)")
     var d = call[].x.cols
     var sx = _ScX(call, d, estimator)
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
@@ -4769,6 +4775,12 @@ def _fit_sc_hvg(slot: _Slot, call: _Call) raises:
     var n_top = Int(w[2])
     var n_bins = Int(w[3])
     var batches = Int(w[9])
+    if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0 and call[].param_count >= 1:
+        # The C / Mojo adapters' fit (core/member_host_door.mojo `_fit_steps`, spec C42): the batch count is the
+        # class count of the labels the core encoded into `call.y`, handed as fit option word 0
+        # (core/schema/prep.json HighlyVariableGenes "classes_option": 0), because a NEW word cannot be written after
+        # NEW. The Python door writes it into NEW word 9 and never sets MEMBER_FIT_OPTIONS here (lane fam2-f).
+        batches = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[0])
     var seconds = sx.seconds.copy()
     var co = -1
     if call[].y.rows > 0:
@@ -4835,6 +4847,11 @@ def _fit_sc_hvg(slot: _Slot, call: _Call) raises:
     slot[].features = d
     slot[].scalars = [Float64(d), Float64(k)]
     slot[].fitted = True
+    if call[].fit_output == MEMBER_OP_TRANSFORM:
+        # fit_transform in one call (lane fam2-f): the C / Mojo adapters' FIT with fit_output TRANSFORM (the schema's
+        # fit_transform method) runs the transform body over the same X after the fit, as the Python door's two
+        # calls do; the Python door never sets fit_output here.
+        _transform_sc_hvg(slot, call)
 
 
 @fieldwise_init
@@ -5863,7 +5880,8 @@ def _import(slot: _Slot, call: _Call) raises:
 
 def _outputs(call: _Call) raises:
     """`call.out_cols` of transform (and inverse_transform where the kind has
-    it): X's width, or PolynomialFeatures' term count."""
+    it): X's width, or PolynomialFeatures' term count, or (after the fit) the
+    width the fit chose (HighlyVariableGenes' kept genes, the encoders')."""
     call[].classes = 0
     # Every transform / inverse_transform of the family writes float32.
     call[].out_dtype = MEMBER_F32
@@ -5905,6 +5923,9 @@ def _outputs(call: _Call) raises:
         if kind == PREP_KIND_TARGET:
             # n_features_in_ times the target's outputs (a multiclass target's class count)
             raise Error("member ABI: a TargetEncoder member's output width is known after its fit")
+        if kind == PREP_KIND_SC_HVG:
+            # the kept genes: the fit's selection (n_top_genes, or the cutoffs), not X's width (lane cfix-f)
+            raise Error("member ABI: a HighlyVariableGenes member's output width is known after its fit")
         if kind == PREP_KIND_IMPUTER:
             # keep_empty_features without add_indicator keeps every column;
             # otherwise the width is chosen by the fit.
@@ -5937,6 +5958,12 @@ def _outputs(call: _Call) raises:
         return
     if slot[].kind() == PREP_KIND_TARGET:
         call[].out_cols = slot[].features * Int(slot[].scalars[2])
+        return
+    if slot[].kind() == PREP_KIND_SC_HVG:
+        # the k kept genes (n_highly_variable_, SCALARS [1]): the count `_hvg_transform` checks its dst against
+        # (lane cfix-f: was X's width, so the C path sized a d-wide buffer and the transform refused it,
+        # smoke_fam2f.h:152)
+        call[].out_cols = Int(slot[].scalars[1])
         return
     call[].out_cols = slot[].features
 

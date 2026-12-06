@@ -69,6 +69,7 @@ from core.identity_trace import IdentityTrace
 from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
 from core.fold_x_device import fold_x_fill
 from core.multi_gpu import transfer_bytes
+from core.host_finite_scan import host_all_finite_f32
 from isolation_forest.impl.rng.xorwow import (
     XorwowTables,
     build_xorwow_tables,
@@ -320,7 +321,12 @@ def check_finite_by_name_host(
             + " values, expected n_rows * n_cols = "
             + String(n_rows * n_cols)
         )
-    for i in range(n_rows * n_cols):
+    # The verdict is one parallel pass across the host's cores (core/host_finite_scan.mojo); the serial walk below
+    # runs only on a refusal, to name the first non-finite cell (lane afam1-c: this ran serially over every cell
+    # on every host fit and score).
+    if host_all_finite_f32(rebind[MutPointer[Float32, MutUntrackedOrigin]](x.unsafe_ptr()), n_rows * n_cols):
+        return
+    for i in range(n_rows * n_cols):  # serial by nature: only after the parallel verdict refused, stops at the first hit
         var v = x[i]
         var bits = bitcast[DType.uint32](v)
         if (bits & 0x7F800000) == 0x7F800000:

@@ -1653,11 +1653,11 @@ def check_scorer_words() raises:
     var code = 0
     var positive = 0
     var back = MselScorerOptions()
-    var read = List[Int32]()
-    var end = msel_scorer_group_read(group, 1, code, positive, back, read)
+    var got = List[Int32]()  # never `read` (AGENTS.md part 6, 2026-12-06)
+    var end = msel_scorer_group_read(group, 1, code, positive, back, got)
     require(end == len(group) and code == f1 and positive == 5, "the group's code and positive word")
     require(back.flip and back.pos_given and back.pos_word == 4 and back.beta == 2.0 and back.zd == 1
-            and back.sel_n == 2 and back.sel_from == 0 and len(read) == 2 and read[0] == 1 and read[1] == 0,
+            and back.sel_n == 2 and back.sel_from == 0 and len(got) == 2 and got[0] == 1 and got[1] == 0,
             "the group's options and labels codes")
     _ = len(truth)
     _ = len(pred)

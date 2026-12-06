@@ -129,7 +129,32 @@ centers <- function(model, ...) UseMethod("centers")
       next
     }
     parts <- if (is.null(types) || is.na(types[key])) character(0) else strsplit(types[[key]], "|", fixed = TRUE)[[1L]]
-    if ("tuple" %in% parts && is.numeric(v) && is.null(dim(v)) && length(v) != 1L) {
+    if ("array" %in% parts && is.numeric(v) && (!is.null(dim(v)) || length(v) != 1L)) {
+      # ABI 8: an ARRAY (a matrix: its elements row-major and its column count; a vector: columns 0)
+      if (!is.null(dim(v)) && length(dim(v)) != 2L) {
+        stop(sprintf("%s: an array parameter is a matrix or a vector, not of %d dimensions", key, length(dim(v))),
+             call. = FALSE)
+      }
+      kinds[i] <- .ml_value_kinds[["array"]]
+      tuples[[i]] <- if (is.null(dim(v))) as.double(v) else as.double(t(v))
+      numbers[i] <- if (is.null(dim(v))) 0 else ncol(v)
+      integers[i] <- length(v)
+      next
+    }
+    if ("dict" %in% parts && (is.list(v) || (is.numeric(v) && !is.null(names(v))))) {
+      # ABI 8: a DICT from a named list or a named numeric vector: its keys joined by the unit separator, its values
+      nm <- names(v)
+      vals <- unlist(v, use.names = FALSE)
+      if (length(v) > 0L && (is.null(nm) || any(nm == "") || !is.numeric(vals) || length(vals) != length(v))) {
+        stop(sprintf("%s: a dict parameter is a named list (or named vector) of single numbers", key), call. = FALSE)
+      }
+      kinds[i] <- .ml_value_kinds[["dict"]]
+      texts[i] <- paste(nm, collapse = "\x1f")
+      tuples[[i]] <- as.double(vals)
+      integers[i] <- length(vals)
+      next
+    }
+    if (("tuple" %in% parts || "list" %in% parts) && is.numeric(v) && is.null(dim(v)) && length(v) != 1L) {
       kinds[i] <- .ml_value_kinds[["tuple"]]
       tuples[[i]] <- as.double(v)
       integers[i] <- length(v)
@@ -349,7 +374,7 @@ is_live <- function(model) {
 }
 
 # One method over a fitted model (predict, transform, inverse_transform, predict_proba, score).
-.ml_apply <- function(model, method, X, y = NULL) {
+.ml_apply <- function(model, method, X, y = NULL, sample_weight = NULL) {
   state <- .state(model)
   X <- .check_x(X, "newdata")
   m <- .ml_method(model, method)
@@ -361,9 +386,12 @@ is_live <- function(model) {
     } else if (!is.null(y)) {
       y <- .check_vector(y, "y")              # a regressor's targets, or the labels a labelled classifier scores
     }
-    return(.Call(C_ml_call, state, m[[1L]], X, y, classes))
+    # ABI 8 (lane PASS2-WIRE): score's sample_weight, handed to the core (the weighted accuracy or R^2)
+    if (!is.null(sample_weight)) sample_weight <- .check_vector(sample_weight, "sample_weight")
+    return(.Call(C_ml_call, state, m[[1L]], X, y, classes, m[[7L]], sample_weight))
   }
-  out <- .Call(C_ml_call, state, m[[1L]], X, NULL, 0L)
+  # m[[7L]]: the method's query (-1 none; ABI 8), handed to the core as the call's query field
+  out <- .Call(C_ml_call, state, m[[1L]], X, NULL, 0L, m[[7L]], NULL)
   .ml_output(model, method, m[[6L]], out, X)
 }
 
@@ -398,7 +426,9 @@ predict_proba.mojolearn_model <- function(model, X, ...) {
   out
 }
 
-score.mojolearn_model <- function(model, X, y = NULL, ...) .ml_apply(model, "score", X, y)
+score.mojolearn_model <- function(model, X, y = NULL, sample_weight = NULL, ...) {
+  .ml_apply(model, "score", X, y, sample_weight)
+}
 
 #' A fitted attribute by its name (as the Python attribute: "coef_", "cluster_centers_", "n_features_in_", ...)
 #'

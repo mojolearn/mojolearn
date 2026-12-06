@@ -11,7 +11,7 @@ SEXP ml_abi_check(SEXP);
 SEXP ml_new_named(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP ml_method(SEXP, SEXP);
 SEXP ml_fit(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
-SEXP ml_call(SEXP, SEXP, SEXP, SEXP, SEXP);
+SEXP ml_call(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP ml_attribute(SEXP, SEXP);
 SEXP ml_shape(SEXP);
 SEXP ml_save(SEXP);
@@ -27,7 +27,7 @@ static const R_CallMethodDef call_methods[] = {
     {"ml_new_named", (DL_FUNC)&ml_new_named, 8},
     {"ml_method", (DL_FUNC)&ml_method, 2},
     {"ml_fit", (DL_FUNC)&ml_fit, 9},
-    {"ml_call", (DL_FUNC)&ml_call, 5},
+    {"ml_call", (DL_FUNC)&ml_call, 7},
     {"ml_attribute", (DL_FUNC)&ml_attribute, 2},
     {"ml_shape", (DL_FUNC)&ml_shape, 1},
     {"ml_save", (DL_FUNC)&ml_save, 1},

@@ -26,11 +26,11 @@ MEMBER_OP_NEW parameters (Float64 words, 13 + P):
   [4] tol
   [5] store_covariance 0 / 1
   [6] kind 0: n_components (-1.0: None); kind 1: reg_param
-  [7] blocked statistics 0 / 1 (the image's IDN_STATS_BLOCKED bit)
-  [8] one-pass class statistics 0 / 1 (IDN_CLASS_ONEPASS)
-  [9] the image's `x_prep_idn_fam2` word
+  [7] [8] [9] reserved, not read (were the image's IDN_STATS_BLOCKED bit, IDN_CLASS_ONEPASS bit and
+      `x_prep_idn_fam2` word: since 2026-12-06 this binary's own switches, DA_MODE_STATS_BLOCKED,
+      DA_MODE_CLASS_ONEPASS, DA_MODE_GRAM)
   [10] R3 work region 0 / 1 (`xprep_r3("work")`)
-  [11] kind 0: the image's C04 bit 0 / 1 (centered matmul of transform)
+  [11] reserved, not read (was the retired C04 bit, always 0)
   [12] P: the count of the `priors` parameter (0: priors=None)
   [13 .. 13 + P) the priors (non-negative: checked at admission; P must
       equal the class count at fit)
@@ -110,6 +110,10 @@ from core.host_parallel import host_widen_index_i64
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from x_prep.blocked import IDN_STATS_BLOCKED, IDN_CLASS_ONEPASS
+from x_prep.fam2 import IDN_WDRAW, IDN_PERM_DRAW, IDN_WPICK, IDN_PARTIAL_CODES, IDN_LABEL_INV
+from x_prep.gram_blocked import IDN_GRAM_BLOCKED, IDN_GRAM_ROWS
 
 comptime DA_KIND_LDA = 0
 comptime DA_KIND_QDA = 1
@@ -337,9 +341,30 @@ def _family_capabilities(flags: Int) -> Int:
     return mask
 
 
-def _mode(slot: _Slot) -> ClsDaMode:
-    var p = slot[].words.unsafe_ptr()
-    return ClsDaMode(p[7] != 0.0, p[8] != 0.0, Int(p[9]))
+# THE IMAGE'S MODE WORDS, from this binary's compile-time switches (lane fam2-b, 2026-12-06; afam1-b need N30):
+# the values the Python door packed as NEW words 7-9 from the x_prep image's exports
+# (bindings/member_discriminant_boundary_door.mojo:145-147 `cls_da_mode`: `x_prep_idn_fam` bits 1 / 2 and
+# `x_prep_idn_fam2` whole, 0 unless the mode is identical, prep_classify_common_door.mojo:168-175 `_bits`). This
+# member is compiled into the same binary as those switches (the x_prep images publish it; the C library names it),
+# so a Python fit and a C fit on one column lay out the same programs: same bits by construction. The C schema
+# packs no value for words 7-9 (0: the serial statistics fold where Python's identical fit is blocked). The door's
+# `mode` is the ANSWERED process mode (bindings/mojolearn/_backend.py `select` / `set_default`: a `fast` that the
+# identical set answers is stored as 'identical'), so the door never packed 0 beside identical kernels: Python
+# bits are unchanged on every column and mode (audit afam2-b).
+# Words 7-9 are no longer read (the door still writes them: its removal is the Python pass's, AGENTS.md "The order").
+comptime _DA_IDENTICAL = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+comptime DA_MODE_STATS_BLOCKED = _DA_IDENTICAL and IDN_STATS_BLOCKED
+comptime DA_MODE_CLASS_ONEPASS = _DA_IDENTICAL and IDN_CLASS_ONEPASS
+comptime DA_MODE_GRAM = (
+    ((1 if IDN_WDRAW else 0) | (2 if IDN_PERM_DRAW else 0) | (4 if IDN_WPICK else 0)
+     | (8 if IDN_PARTIAL_CODES else 0) | (16 if IDN_GRAM_BLOCKED else 0)
+     | (64 if IDN_LABEL_INV else 0) | (IDN_GRAM_ROWS << 16)) if _DA_IDENTICAL else 0
+)
+
+
+@always_inline
+def _mode() -> ClsDaMode:
+    return ClsDaMode(DA_MODE_STATS_BLOCKED, DA_MODE_CLASS_ONEPASS, DA_MODE_GRAM)
 
 
 def _priors(slot: _Slot, K: Int, estimator: String) raises -> List[Float64]:
@@ -388,8 +413,8 @@ def _fit_lda(slot: _Slot, call: _Call) raises:
     sources.append(_x_source(call, rows))
     sources.append(_plain(views.codes_address, n))
     var zeros = List[Float32]()
-    var o = cls_lda_svd_program(program, _mode(slot), n, d, K, p[4], priors, p[5] != 0.0) if solver == CLS_LDA_SVD else (
-        cls_lda_cov_program(program, _mode(slot), n, d, K, eigen, p[2] != 0.0, p[3], priors))
+    var o = cls_lda_svd_program(program, _mode(), n, d, K, p[4], priors, p[5] != 0.0) if solver == CLS_LDA_SVD else (
+        cls_lda_cov_program(program, _mode(), n, d, K, eigen, p[2] != 0.0, p[3], priors))
     if solver != CLS_LDA_SVD and eigen:
         zeros = List[Float32](length=n, fill=Float32(0))
         sources.append(_plain(Int(zeros.unsafe_ptr()), n))
@@ -447,7 +472,7 @@ def _fit_qda(slot: _Slot, call: _Call) raises:
     var views = _fit_views(call, rows, estimator)
     var priors = _priors(slot, K, estimator)
     var program = ClsProgram(p[10] != 0.0)
-    var o = cls_qda_fit_program(program, _mode(slot), n, d, K, eigen, p[6], p[2] != 0.0, p[3], priors, p[5] != 0.0)
+    var o = cls_qda_fit_program(program, _mode(), n, d, K, eigen, p[6], p[2] != 0.0, p[3], priors, p[5] != 0.0)
     var sources = List[ClsBorrowed](capacity=2)
     sources.append(_x_source(call, rows))
     sources.append(_plain(views.codes_address, n))
@@ -655,7 +680,12 @@ def _transform(slot: _Slot, call: _Call) raises:
     var p = slot[].words.unsafe_ptr()
     var eigen = solver == CLS_LDA_EIGEN
     var program = ClsProgram(p[10] != 0.0)
-    var dst = cls_lda_transform_program(program, n, d, mc, eigen, not eigen and p[11] != 0.0)
+    # TOMBSTONE: MOJOLEARN_CLASSICAL_C04_LDA (opt-in arm, EXP:1532 DROPPED-serial) deleted 2026-11-15 by
+    # lane/expdel2-02-base; its leftover read of word 11 (always 0: the export's bit 4 is retired) and the
+    # `centered` arm of `cls_lda_transform_program` (staging op 178, whose kernel went with the arm) removed
+    # 2026-12-06 by lane fam2-b (1c5a987ff2). Code recoverable at 93b7a49f96 (the arm) and at 1c5a987ff2^ (the leftover).
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CLASSICAL_C04_LDA.expdel2-02-base.patch
+    var dst = cls_lda_transform_program(program, n, d, mc, eigen)
     var sources = List[ClsBorrowed](capacity=3)
     sources.append(_x_source(call, rows))
     sources.append(_plain(slot[].address(DA_BLOCK_XBAR), d))

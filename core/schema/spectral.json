@@ -1,0 +1,375 @@
+{
+  "family": "SPECTRAL",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "bindings/mojolearn/_spectral_impl.py SpectralClustering.__init__ (n_clusters=8, *, n_components=None, random_state=None, n_neighbors=10, n_init=10, eigen_tol=DEFAULT_EIGEN_TOL (1e-5), affinity='nearest_neighbors', assign_labels='kmeans', eigen_solver=None, gamma=None, degree=None, coef0=None, kernel_params=None, n_jobs=None, verbose=False, prediction_data=False) and SpectralEmbedding.__init__ (n_components=2, *, affinity='nearest_neighbors', random_state=None, n_neighbors=None, gamma=None, eigen_solver=None, eigen_tol=None, n_jobs=None, verbose=False): both store. Fit: bindings/cfb_spectral_admit_unpack.mojo:334 `_sc_validate` and :455 `_se_validate_options` (every refusal, in order; tables :43-70 of the Python module: affinities ('nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors'), assign_labels ('kmeans', 'discretize', 'cluster_qr')), called by bindings/member_spectral_boundary_door.mojo:466 before X is admitted; :322 `_seed` (None 0; 0 <= seed < 2**32); `int()` / `float()` :70 / :75. NEW words: spectral/spectral_member.mojo (kind 0: 12; kind 1: 15).",
+  "estimators": [
+    {
+      "name": "SpectralClustering",
+      "kind": 0,
+      "role": "clusterer",
+      "python": "bindings/mojolearn/_spectral_impl.py",
+      "doc": "Spectral clustering on a graph affinity.",
+      "signature": ["n_clusters", "*", "n_components", "random_state", "n_neighbors", "n_init", "eigen_tol", "affinity", "assign_labels", "eigen_solver", "gamma", "degree", "coef0", "kernel_params", "n_jobs", "verbose", "prediction_data"],
+      "words": 12,
+      "fixed": {"0": 0.0},
+      "params": [
+        {
+          "name": "affinity",
+          "type": "enum",
+          "default": "nearest_neighbors",
+          "pack": {"word": 8},
+          "spellings": {"nearest_neighbors": 0, "precomputed": 1, "rbf": 2, "precomputed_nearest_neighbors": 3},
+          "enum_text": "mojolearn SpectralClustering: affinity={repr} is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors']. A callable or another kernel name builds the affinity outside every identity column.",
+          "kind_texts": [
+            "mojolearn SpectralClustering: affinity={repr} is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors']. A callable or another kernel name builds the affinity outside every identity column.",
+            "mojolearn SpectralClustering: affinity={repr} is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors']. A callable or another kernel name builds the affinity outside every identity column.",
+            "mojolearn SpectralClustering: affinity={repr} is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors']. A callable or another kernel name builds the affinity outside every identity column.",
+            "",
+            "mojolearn SpectralClustering: affinity={repr} is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors']. A callable or another kernel name builds the affinity outside every identity column."
+          ],
+          "stage": "fit",
+          "value": "str",
+          "doc": "How the graph is built: 'nearest_neighbors', 'precomputed', 'rbf' or 'precomputed_nearest_neighbors'."
+        },
+        {
+          "name": "assign_labels",
+          "type": "enum",
+          "default": "kmeans",
+          "pack": {"word": 7},
+          "spellings": {"kmeans": -1, "discretize": 0, "cluster_qr": 1},
+          "enum_text": "mojolearn SpectralClustering: assign_labels={repr} must be one of ['kmeans', 'discretize', 'cluster_qr']",
+          "kind_texts": [
+            "mojolearn SpectralClustering: assign_labels={repr} must be one of ['kmeans', 'discretize', 'cluster_qr']",
+            "mojolearn SpectralClustering: assign_labels={repr} must be one of ['kmeans', 'discretize', 'cluster_qr']",
+            "mojolearn SpectralClustering: assign_labels={repr} must be one of ['kmeans', 'discretize', 'cluster_qr']",
+            "",
+            "mojolearn SpectralClustering: assign_labels={repr} must be one of ['kmeans', 'discretize', 'cluster_qr']"
+          ],
+          "stage": "fit",
+          "value": "str",
+          "doc": "How labels are assigned in the embedding."
+        },
+        {
+          "name": "prediction_data",
+          "type": "truthy",
+          "default": false,
+          "pack": {"word": 9},
+          "refuse_when": [
+            {"if": {"all": [{"param": "@self", "truthy": true}, {"param": "assign_labels", "not_codes": [-1]}]}, "text": "NotImplementedError: mojolearn SpectralClustering: prediction_data with assign_labels={param_repr:assign_labels} is refused; the Nystrom predict (DEVIATION 2860) assigns by the k-means centroids"}
+          ],
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "bool",
+          "doc": "Keep what `predict` needs (the Nystrom extension)."
+        },
+        {
+          "name": "eigen_solver",
+          "type": "refuse_unless_default",
+          "refuse_if": "not_none",
+          "default": null,
+          "refuse_text": "NotImplementedError: mojolearn SpectralClustering: eigen_solver={repr} is refused; there is one solver here, RAFT's thick-restart Lanczos, and it is the one the identity profile pins",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "str|None",
+          "doc": "Must be None: the solver is the thick-restart Lanczos."
+        },
+        {
+          "name": "gamma",
+          "type": "number",
+          "default": null,
+          "none": 1.0,
+          "pack": {"word": 10},
+          "read_when": {"param": "affinity", "codes": [2]},
+          "unread_text": "NotImplementedError: mojolearn SpectralClustering: gamma is refused; it parameterizes the RBF affinity, and affinity is not 'rbf'",
+          "note": "FILE FIX refuse_unless_read -> unread_text; rules_after (the prediction_data / affinity pair) -> refuse_when, the kind phase (it fires whether gamma is read or not; the door checked it after gamma's own checks).",
+          "refuse_when": [
+            {"if": {"all": [{"param": "prediction_data", "truthy": true}, {"param": "affinity", "codes": [2, 3]}]}, "text": "NotImplementedError: mojolearn SpectralClustering: prediction_data with affinity={param_repr:affinity} is refused; the Nystrom predict (DEVIATION 2860) carries the 'nearest_neighbors' and 'precomputed' affinities only"}
+          ],
+          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""],
+          "stage": "fit",
+          "value": "float|None",
+          "doc": "Kernel coefficient of the 'rbf' affinity (None is 1.0)."
+        },
+        {
+          "name": "degree",
+          "type": "refuse_unless_default",
+          "refuse_if": "not_none",
+          "default": null,
+          "refuse_text": "NotImplementedError: mojolearn SpectralClustering: degree is refused; it parameterizes an RBF or polynomial affinity, and affinity is restricted to 'nearest_neighbors' and 'precomputed'",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "float|None",
+          "doc": "Must be None."
+        },
+        {
+          "name": "coef0",
+          "type": "refuse_unless_default",
+          "refuse_if": "not_none",
+          "default": null,
+          "refuse_text": "NotImplementedError: mojolearn SpectralClustering: coef0 is refused; it parameterizes an RBF or polynomial affinity, and affinity is restricted to 'nearest_neighbors' and 'precomputed'",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "float|None",
+          "doc": "Must be None."
+        },
+        {
+          "name": "kernel_params",
+          "type": "refuse_unless_default",
+          "refuse_if": "not_none",
+          "default": null,
+          "refuse_text": "NotImplementedError: mojolearn SpectralClustering: kernel_params is refused; it parameterizes an RBF or polynomial affinity, and affinity is restricted to 'nearest_neighbors' and 'precomputed'",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "dict|None",
+          "doc": "Must be None."
+        },
+        {
+          "name": "n_jobs",
+          "type": "refuse_unless_default",
+          "refuse_if": "not_none",
+          "default": null,
+          "refuse_text": "NotImplementedError: mojolearn SpectralClustering: n_jobs is refused; the work is on the GPU and there is no host thread pool to size",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "int|None",
+          "doc": "Must be None."
+        },
+        {
+          "name": "verbose",
+          "type": "refuse_unless_default",
+          "refuse_if": "truthy",
+          "default": false,
+          "refuse_text": "NotImplementedError: mojolearn SpectralClustering: verbose is refused; nothing in this path prints. Set MOJOLEARN_IDENTITY_TRACE=<path> for the identity card instead",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "bool",
+          "doc": "Must be False."
+        },
+        {
+          "name": "eigen_tol",
+          "type": "number",
+          "default": 1e-05,
+          "pack": {"word": 5},
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "NotImplementedError: mojolearn SpectralClustering: eigen_tol={repr} is refused (DEVIATION 890). cuML 26.08's Python maps 'auto' to 0.0, which is passed straight through as the eigensolver tolerance and disables the convergence test (the loop condition is res > tol), so the solve runs to max_iterations = 10 * n_samples and an exactly converged problem hits the restart-breakdown refusal. Pass a positive float; 1e-05 is cuVS's own struct default and is this class's default.",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "min": {"value": 0, "inclusive": false, "text": "mojolearn SpectralClustering: eigen_tol must be positive, got {repr_float} (DEVIATION 890; see the 'auto' note)"},
+          "nan_refused": true,
+          "stage": "fit",
+          "value": "float",
+          "doc": "Convergence tolerance of the Lanczos eigensolver; must be positive."
+        },
+        {
+          "name": "random_state",
+          "type": "number",
+          "truncate": true,
+          "default": null,
+          "none": 0,
+          "pack": {"word_bits": 6},
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
+          "min": {"value": 0, "inclusive": true, "text": "mojolearn SpectralClustering: random_state must satisfy 0 <= random_state < 2**32, got {repr} (cuML's check_random_seed refuses the same range)"},
+          "max": {"value": 4294967296, "inclusive": false, "text": "mojolearn SpectralClustering: random_state must satisfy 0 <= random_state < 2**32, got {repr} (cuML's check_random_seed refuses the same range)"},
+          "stage": "fit",
+          "value": "int|None",
+          "doc": "Seed; None is 0."
+        },
+        {
+          "name": "n_clusters",
+          "type": "number",
+          "truncate": true,
+          "default": 8,
+          "pack": {"word": 1},
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "min": {"value": 1, "inclusive": true, "text": "mojolearn SpectralClustering: n_clusters must be at least 1"},
+          "stage": "fit",
+          "value": "int",
+          "doc": "Number of clusters."
+        },
+        {
+          "name": "n_init",
+          "type": "number",
+          "truncate": true,
+          "default": 10,
+          "pack": {"word": 3},
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "min": {"value": 1, "inclusive": true, "text": "mojolearn SpectralClustering: n_init must be at least 1"},
+          "stage": "fit",
+          "value": "int",
+          "doc": "Restarts of the k-means label assignment."
+        },
+        {
+          "name": "n_neighbors",
+          "type": "number",
+          "truncate": true,
+          "default": 10,
+          "pack": {"word": 4},
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "min": {"value": 1, "inclusive": true, "text": "mojolearn SpectralClustering: n_neighbors must be at least 1"},
+          "stage": "fit",
+          "value": "int",
+          "doc": "Neighbors of the 'nearest_neighbors' graph."
+        },
+        {
+          "name": "n_components",
+          "type": "number",
+          "truncate": true,
+          "default": null,
+          "none_from": "n_clusters",
+          "pack": {"word": 2},
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
+          "min": {"value": 1, "inclusive": true, "text": "mojolearn SpectralClustering: n_components must be at least 1, or None to follow n_clusters"},
+          "stage": "fit",
+          "value": "int|None",
+          "doc": "Dimension of the embedding; None follows n_clusters."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"}
+      ],
+      "attributes": [
+        {"name": "labels_", "block": "FAMILY", "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training row."},
+        {"name": "embedding_", "block": "FAMILY+1", "shape": "[n,c]", "dtype": "F32", "doc": "The spectral embedding of the training rows."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
+      ]
+    },
+    {
+      "name": "SpectralEmbedding",
+      "kind": 1,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_spectral_impl.py",
+      "doc": "Spectral embedding for non-linear dimensionality reduction.",
+      "signature": ["n_components", "*", "affinity", "random_state", "n_neighbors", "gamma", "eigen_solver", "eigen_tol", "n_jobs", "verbose"],
+      "words": 15,
+      "fixed": {"0": 1.0},
+      "params": [
+        {
+          "name": "affinity",
+          "type": "enum",
+          "default": "nearest_neighbors",
+          "pack": {"word": 8},
+          "spellings": {"nearest_neighbors": 0, "precomputed": 1, "rbf": 2, "precomputed_nearest_neighbors": 3},
+          "enum_text": "mojolearn SpectralEmbedding: affinity={repr} is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors']. A callable affinity is Python code that no identity column can run.",
+          "kind_texts": [
+            "mojolearn SpectralEmbedding: affinity={repr} is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors']. A callable affinity is Python code that no identity column can run.",
+            "mojolearn SpectralEmbedding: affinity={repr} is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors']. A callable affinity is Python code that no identity column can run.",
+            "mojolearn SpectralEmbedding: affinity={repr} is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors']. A callable affinity is Python code that no identity column can run.",
+            "",
+            "mojolearn SpectralEmbedding: affinity={repr} is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors']. A callable affinity is Python code that no identity column can run."
+          ],
+          "stage": "fit",
+          "value": "str",
+          "doc": "How the graph is built."
+        },
+        {
+          "name": "gamma",
+          "type": "number",
+          "default": null,
+          "none": 1.0,
+          "pack": {"word": 10},
+          "read_when": {"param": "affinity", "codes": [2]},
+          "unread_text": "NotImplementedError: mojolearn SpectralEmbedding: gamma is refused; it parameterizes an RBF affinity, and affinity is not 'rbf'",
+          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""],
+          "min": {"value": 0, "inclusive": false, "text": "mojolearn SpectralEmbedding: gamma must be positive"},
+          "nan_refused": true,
+          "stage": "fit",
+          "value": "float|None",
+          "doc": "Kernel coefficient of the 'rbf' affinity; None uses 1 / n_features."
+        },
+        {
+          "name": "eigen_solver",
+          "type": "refuse_unless_default",
+          "refuse_if": "not_none",
+          "default": null,
+          "refuse_text": "NotImplementedError: mojolearn SpectralEmbedding: eigen_solver={repr} is refused; there is one solver here, RAFT's thick-restart Lanczos. scikit-learn's 'arpack', 'lobpcg' and 'amg' are other algorithms, and running the Lanczos under their names would be a silent substitution (spectral/NOT_IMPLEMENTED.tsv)",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "str|None",
+          "doc": "Must be None: the solver is the thick-restart Lanczos."
+        },
+        {
+          "name": "eigen_tol",
+          "type": "union",
+          "default": null,
+          "none": 9.999999747378752e-06,
+          "pack": {"word": 5},
+          "forms": [
+            {"accept": "none"},
+            {"accept": "spelling", "spellings": {"auto": 0}, "enum_text": "mojolearn SpectralEmbedding: eigen_tol={repr} must be 'auto' or a positive float", "words": {"5": 9.999999747378752e-06}},
+            {"accept": "number",
+             "min": {"value": 0, "inclusive": false, "text": "mojolearn SpectralEmbedding: eigen_tol must be a positive finite float or 'auto', got {repr} (0 disables the Lanczos convergence test, DEVIATION 890)"},
+             "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "mojolearn SpectralEmbedding: eigen_tol must be a positive finite float or 'auto', got {repr} (0 disables the Lanczos convergence test, DEVIATION 890)"},
+             "nan_refused": true}
+          ],
+          "note": "FILE FIX auto {spelling auto, number 1e-5 as float32, other_text_text}: None (the param's none) and 'auto' pack 1e-5 rounded to float32; another str the enum_text; a number its range (the param's pack).",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "float|str|None",
+          "doc": "Convergence tolerance of the Lanczos eigensolver; 'auto' or None uses 1e-5."
+        },
+        {
+          "name": "n_components",
+          "type": "number",
+          "truncate": true,
+          "default": 2,
+          "pack": {"word": 2},
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "min": {"value": 1, "inclusive": true, "text": "mojolearn SpectralEmbedding: n_components must be at least 1"},
+          "stage": "fit",
+          "value": "int",
+          "doc": "Dimension of the embedding."
+        },
+        {
+          "name": "n_neighbors",
+          "type": "number",
+          "truncate": true,
+          "default": null,
+          "none": 0,
+          "pack": {"word": 4},
+          "when": [
+            {"if": {"all": [{"param": "@self", "none": true}, {"param": "gamma", "none": true}]}, "words": {"14": 3}},
+            {"if": {"all": [{"param": "@self", "none": true}, {"param": "gamma", "none": false}]}, "words": {"14": 1}},
+            {"if": {"all": [{"param": "@self", "none": false}, {"param": "gamma", "none": true}]}, "words": {"14": 2}}
+          ],
+          "note": "Word 14 is the member's automatic word (spectral/spectral_member.mojo:31, :1055-1056; the door's `_se_words`, bindings/member_spectral_boundary_door.mojo:294): 1 when n_neighbors is None (max(n // 10, 1)) + 2 when gamma is None (1 / n_features); 0 when both are given. It was a none_flag_word (1 when GIVEN, 0 for None, no gamma bit): a default fit was refused 'n_neighbors=0' and a given n_neighbors ran as automatic (cfix-d).",
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
+          "min": {"value": 1, "inclusive": true, "text": "mojolearn SpectralEmbedding: n_neighbors must be at least 1, or None for max(n_samples // 10, 1)"},
+          "stage": "fit",
+          "value": "int|None",
+          "doc": "Neighbors of the 'nearest_neighbors' graph; None uses max(n_samples // 10, 1)."
+        },
+        {
+          "name": "random_state",
+          "type": "number",
+          "truncate": true,
+          "default": null,
+          "none": 0,
+          "pack": {"word_bits": 6},
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
+          "min": {"value": 0, "inclusive": true, "text": "mojolearn SpectralEmbedding: random_state must satisfy 0 <= random_state < 2**32, got {repr}"},
+          "max": {"value": 4294967296, "inclusive": false, "text": "mojolearn SpectralEmbedding: random_state must satisfy 0 <= random_state < 2**32, got {repr}"},
+          "stage": "fit",
+          "value": "int|None",
+          "doc": "Seed; None is 0."
+        },
+        {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {"name": "verbose", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; nothing is printed."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"}
+      ],
+      "attributes": [
+        {"name": "embedding_", "block": "FAMILY+1", "shape": "[n,c]", "dtype": "F32", "doc": "The spectral embedding of the training rows."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
+      ]
+    }
+  ],
+  "stages": "Every parameter at fit, before X (bindings/member_spectral_boundary_door.mojo:466 calls `_sc_validate` first). SpectralClustering's order: affinity, assign_labels, bool(prediction_data) and prediction_data with assign_labels != 'kmeans', eigen_solver, gamma unless affinity is 'rbf', prediction_data with 'rbf' / 'precomputed_nearest_neighbors', degree, coef0, kernel_params, n_jobs, verbose, eigen_tol (a str refused; float(); positive, not NaN), random_state, n_clusters, n_init, n_neighbors, n_components (int()). SpectralEmbedding's: affinity, gamma (unless 'rbf'; float() > 0), eigen_solver, eigen_tol ('auto' or a positive finite float; None the float32 1e-5), n_components, n_neighbors, random_state. NO device and NO numeric_mode parameter in either signature (the classes read the process mode): FINDING."
+}

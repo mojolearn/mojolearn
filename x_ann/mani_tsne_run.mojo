@@ -8,6 +8,8 @@ calls these checks at the point the public method made them, so the refusal
 order and wording are unchanged. A refusal whose wording quotes the caller's
 value takes that text from the door. Nothing here imports Python.
 """
+from std.memory import bitcast
+from core.member_schema_text import schema_float_repr
 
 comptime TSNE_EXPLORATION_MAX_ITER = 250
 comptime TSNE_INIT_ARRAY = 0
@@ -95,3 +97,46 @@ def tsne_fit_tests_input(mode: Int) -> Bool:
     """The PCA start already tested X on the device; every other start asks
     `x_ann_tsne_fit` for X's finite status word."""
     return mode != TSNE_INIT_PCA
+
+
+#: THE SCHEMA'S WORDS OF A TSNE FIT (core/schema/tsne.json; lane fam1-e, 2026-12-06): the NEW words a caller with no
+#: Python makes from named values (core/member_schema.mojo), which cannot know n_samples at construction. The
+#: member (x_ann/tsne_member.mojo, its fit flag TSNE_FIT_RESOLVE) turns them into the words the Python door builds
+#: (bindings/mani_tsne_native_unpack.mojo `_tsne_fit`) once X's shape is known, with this function:
+#:   [2] max_iter as its exact int64 bits (as the door)      -> [3] the exploration iterations' bits (derived)
+#:   [6] learning_rate, [10] 1.0 when it was 'auto'           -> [6] max(n / early_exaggeration / 4, 50) for 'auto'
+#:   [9] random_state as its exact int64 bits                 -> [9] [10] the low and high 32 bits of seed mod 2**64
+#:                                                               (0 and 0 for an init array, as the door)
+#: and the door's two refusals that need the data, in its order: perplexity < n_samples, then the PCA start's
+#: n_components <= n_features. Words [1], [4], [5], [7], [8] are the door's already.
+comptime TSNE_WORD_AUTO_RATE = 10
+
+
+def tsne_resolve_fit_words(mut words: List[Float64], n: Int, d: Int) raises:
+    """Resolve the schema's TSNE words in place for a fit of n x d (see above). Once per fit, eleven words: no
+    loop over data. `words` must be the eleven NEW words of x_ann/tsne_member.mojo's layout."""
+    var perplexity = words[4]
+    if not tsne_perplexity_below_samples(perplexity, n):
+        # Python's str of the float word (afam1-e2 A1: one core float repr; the C path's perplexity is its float64
+        # word, so an int 30 prints "30.0" here where the Python door prints its caller's "30": a doubt in
+        # ~/mojolearn-evidence/briefs-20261205/audit-reader-RESULT.md)
+        var refusal = tsne_perplexity_samples_refusal(schema_float_repr(perplexity), n)
+        raise refusal^
+    var max_iter = Int(bitcast[DType.int64](words[2]))
+    words[3] = bitcast[DType.float64](Int64(tsne_exploration_iterations(max_iter)))
+    if words[TSNE_WORD_AUTO_RATE] != 0.0:
+        words[6] = tsne_auto_learning_rate(n, words[5])
+    # Python's `seed & (2**64 - 1)`, then its two 32-bit halves: the int64 bits read as unsigned are that value. The
+    # door computes them for the 'random' and 'pca' starts only and leaves both words 0 for a caller's start array
+    # (bindings/mani_tsne_native_unpack.mojo `_tsne_fit`: `low = high = 0` outside `mode != TSNE_INIT_ARRAY`): the
+    # same here (audit lane afam1-e), so the words are the door's for every init mode.
+    var mode = Int(words[8])
+    if mode != TSNE_INIT_ARRAY:
+        var seed = bitcast[DType.uint64](words[9])
+        words[9] = Float64(Int(seed & UInt64(0xFFFFFFFF)))
+        words[10] = Float64(Int(seed >> UInt64(32)))
+    else:
+        words[9] = 0.0
+        words[10] = 0.0
+    if not tsne_fit_tests_input(mode):
+        tsne_check_pca_components(Int(words[1]), d)

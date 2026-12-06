@@ -83,7 +83,10 @@ def linear_fit_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     else:
         raise Error("linear fit ABI: unknown operation")
     if na != addresses or np != ints or nf != floats or not result:
-        raise Error("linear fit ABI: invalid request spans")
+        raise Error("linear fit ABI: invalid request spans: operation " + String(operation) + " takes "
+                    + String(addresses) + " addresses, " + String(ints) + " integers and " + String(floats)
+                    + " floats (got " + String(na) + ", " + String(np) + ", " + String(nf) + "; result "
+                    + (String("set") if result else String("null")) + ")")
     if (na and not aa) or (np and not pp) or (nf and not ff):
         raise Error("linear fit ABI: null request span")
     var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)

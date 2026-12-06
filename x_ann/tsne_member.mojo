@@ -20,6 +20,11 @@ words and order (its refusals, the 'auto' learning rate from n, the PCA start's 
   [6] learning_rate  [7] post_exaggeration_learning_rate_factor
   [8] init mode (x_ann/mani_tsne_run.mojo: TSNE_INIT_ARRAY 0, TSNE_INIT_RANDOM 1, TSNE_INIT_PCA 2)
   [9] the seed's low 32 bits  [10] its high 32 bits
+With TSNE_FIT_RESOLVE in a FIT's `call.flags` (a caller with no Python: the C library and the adapters over it), the
+state's words are instead the SCHEMA'S (core/schema/tsne.json): [2] max_iter bits, [6] learning_rate, [9] random_state
+as its exact int64 bits, [10] 1.0 when learning_rate was 'auto'; the fit resolves them into the door's words above for
+its X (x_ann/mani_tsne_run.mojo `tsne_resolve_fit_words`), in a copy, and refuses perplexity >= n_samples and the
+PCA start's n_components > n_features as the door does. Without the flag (the Python door) nothing changes.
 
 Views (host, dense row-major float32; a device-home view, a row or column index and a sample weight are refused
 in words): X rows x features. y: init 'array' (TSNE_INIT_ARRAY) only, the caller's admitted start, rows x
@@ -28,9 +33,11 @@ n_components (the door checked its shape in its words and keeps it alive through
 X's finite test is the entries' own, as before (the PCA fit's status word for init='pca', the t-SNE fit's for the
 others): MEMBER_CAN_TEST_ROWS.
 
-Fitted-state blocks (MEMBER_OP_EXPORT / MEMBER_OP_IMPORT), in index order: `MEMBER_BLOCK_SCALARS` float64 1 x 5
+Fitted-state blocks (MEMBER_OP_EXPORT / MEMBER_OP_IMPORT), in index order: `MEMBER_BLOCK_SCALARS` float64 1 x 7
 [n, n_features_in_, n_components, kl_divergence_ (the float32 word, widened), the gradient loop's nanoseconds
-(`fit_loop_`)]; `MEMBER_BLOCK_FAMILY` (64) float32 n x n_components, embedding_. An import needs both.
+(`fit_loop_`), learning_rate_ (the rate the fit used: 'auto' resolved), n_iter_ (max_iter: every iteration runs)]
+(words [5] and [6] appended by audit lane afam1-e, 2026-12-06, so the schema's C path serves learning_rate_ and
+n_iter_ as the Python door publishes them; the door reads [3] and [4] only); `MEMBER_BLOCK_FAMILY` (64) float32 n x n_components, embedding_. An import needs both.
 
 LIFETIME: the state owns its embedding; nothing points into a fit buffer after FIT returns (no
 MEMBER_BORROWS_FIT). THE GIL: MEMBER_GIL_DOOR (the old door released the GIL around the same two entry calls; the
@@ -57,10 +64,17 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.neighbors_entry_table_ann import ann_tsne_fit_call
 from core.decomp_entry_table_pca import pca_fit_owned_call
 from x_ann.mani_tsne_run import TSNE_INIT_ARRAY, TSNE_INIT_PCA, tsne_check_input_status, tsne_fit_tests_input
+from x_ann.mani_tsne_run import tsne_resolve_fit_words
 
 comptime TSNE_KIND = 0
+#: `call.flags` of MEMBER_OP_FIT (family-local; lane fam1-e, 2026-12-06): the state's NEW words are the SCHEMA'S
+#: (core/schema/tsne.json, made from named values by a caller with no Python: the C library, the Mojo API): this
+#: fit resolves them for its X (x_ann/mani_tsne_run.mojo `tsne_resolve_fit_words`: the 'auto' learning rate, the
+#: exploration iterations, the seed's halves, the two data refusals). 0 (the default, the Python door): the words
+#: are the door's, as before. Bit 2^56, the next family-local bit core/member_abi.mojo's note names as free.
+comptime TSNE_FIT_RESOLVE = 72057594037927936
 comptime TSNE_PARAM_COUNT = 11
-comptime TSNE_SCALAR_COUNT = 5
+comptime TSNE_SCALAR_COUNT = 7
 comptime TSNE_BLOCK_EMBEDDING = MEMBER_BLOCK_FAMILY
 
 comptime _CHUNK = 256
@@ -80,6 +94,11 @@ struct TsneMemberSlot(Copyable, Movable, Defaultable):
     var scalars: List[Float64]      # TSNE_SCALAR_COUNT words once fitted (or imported)
     var embedding: List[Float32]    # n x n_components
     var embedding_rows: Int         # rows of an imported embedding block (checked at DONE)
+    # THE SAVED SCALARS (lane cfix-e, 2026-12-06): the scalars as a save and the fitted digest read them
+    # (MEMBER_BLOCK_BY_INDEX), word [4] (the gradient loop's nanoseconds) zeroed: how long the fit ran is not the
+    # model, and in the block it made two equal fits two digests (capi_smoke 2026-12-05). Rebuilt at each by-index
+    # export of the scalars; the by-name export (the Python door's reads) is the live `scalars`.
+    var saved: List[Float64]
 
     def __init__(out self):
         self.generation = 0
@@ -89,6 +108,7 @@ struct TsneMemberSlot(Copyable, Movable, Defaultable):
         self.scalars = List[Float64]()
         self.embedding = List[Float32]()
         self.embedding_rows = 0
+        self.saved = List[Float64]()
 
 
 struct TsneMemberStore(Defaultable, Movable):
@@ -105,7 +125,7 @@ struct TsneMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[TsneMemberStore, "MojolearnTsneMemberStoreV1", 2]
+comptime _STORE = SharedSlot[TsneMemberStore, "MojolearnTsneMemberStoreV2", 3]  # V2: slot saved (lane cfix-e)
 comptime _SlotPtr = MutPointer[TsneMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -165,6 +185,7 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
             slot[].live = False
             slot[].fitted = False
             slot[].scalars = List[Float64]()
+            slot[].saved = List[Float64]()
             slot[].embedding = List[Float32]()
             slot[].params = List[Float64]()
             store[].free.append(index)
@@ -176,11 +197,6 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
 def _dense(view: MemberMatrix, what: String) raises:
     if not view.dense_host(MEMBER_F32):
         raise Error("TypeError: a TSNE member reads " + what + " as a dense host float32 view")
-
-
-def _exact(slot: _SlotPtr, index: Int) -> Int:
-    """An integer word carried as its exact int64 bits (words 2 and 3)."""
-    return Int(bitcast[DType.int64](slot[].params[index]))
 
 
 def _pca_start(slot: _SlotPtr, call: _CallPtr, n: Int, d: Int, k: Int, mut start: List[Float32]) raises:
@@ -226,8 +242,20 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     _dense(call[].x, "X")
     var n = call[].x.rows
     var d = call[].x.cols
-    var k = Int(slot[].params[1])
-    var mode = Int(slot[].params[8])
+    # THE SCHEMA'S WORDS (TSNE_FIT_RESOLVE, lane fam1-e): a caller with no Python made the NEW words from named values
+    # before X's shape was known; they are resolved into the door's words for this fit in a copy (the state keeps
+    # the schema's words, so every refit resolves them again for its own X). Without the flag (every existing
+    # caller) `w` is the state's own words: one AND per fit, no copy.
+    var resolved = List[Float64]()
+    var w = _F64P(unsafe_from_address=Int(slot[].params.unsafe_ptr()))
+    if (call[].flags & TSNE_FIT_RESOLVE) != 0:
+        resolved = slot[].params.copy()
+        tsne_resolve_fit_words(resolved, n, d)
+        w = _F64P(unsafe_from_address=Int(resolved.unsafe_ptr()))
+    var k = Int(w[1])
+    var mode = Int(w[8])
+    var rate = w[6]  # learning_rate_ and n_iter_ (scalars [5], [6]): read here, before `resolved` goes
+    var iterations = Int(bitcast[DType.int64](w[2]))
     slot[].fitted = False
     # the old door's start buffer: a 2-word placeholder for the starts x_ann builds, the PCA projection, or the
     # caller's admitted array
@@ -252,11 +280,12 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     # x, y0, y_out, kl_out; n, d, max_iter, exploration_iters, init mode, random_state low, high, n_components,
     # finite flag; perplexity, early_exaggeration, learning_rate, post_exaggeration_learning_rate_factor
     var tested = ann_tsne_fit_call(call[].route.entry.call, call[].x.data, start_address, Int(embedding.unsafe_ptr()),
-                                   Int(kl.unsafe_ptr()), n, d, _exact(slot, 2), _exact(slot, 3), slot[].params[4],
-                                   slot[].params[5], slot[].params[6], slot[].params[7], mode,
-                                   Int(slot[].params[9]), Int(slot[].params[10]), k, finite_flag,
+                                   Int(kl.unsafe_ptr()), n, d, Int(bitcast[DType.int64](w[2])),
+                                   Int(bitcast[DType.int64](w[3])), w[4], w[5], w[6], w[7], mode,
+                                   Int(w[9]), Int(w[10]), k, finite_flag,
                                    Int(loop_ns.unsafe_ptr()))
     _ = start^  # read through its address by the fit above
+    _ = resolved^  # `w` read the resolved words through their address above (THE LAST-USE RULE)
     if tsne_fit_tests_input(mode):
         tsne_check_input_status(tested)
     var scalars = List[Float64](length=TSNE_SCALAR_COUNT, fill=0.0)
@@ -265,6 +294,8 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     scalars[2] = Float64(k)
     scalars[3] = Float64(kl[0])
     scalars[4] = Float64(loop_ns[0])
+    scalars[5] = rate
+    scalars[6] = Float64(iterations)
     _ = kl^
     _ = loop_ns^
     if call[].fit_output == MEMBER_OP_TRANSFORM:
@@ -284,11 +315,17 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     if not slot[].fitted:
         raise Error("NotFittedError: this TSNE member is not fitted yet")
     var block = call[].block
-    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+    var by_index = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0
+    if by_index:
         if block < 0 or block > 1:
             raise Error("member ABI: a TSNE member has two fitted blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else TSNE_BLOCK_EMBEDDING
-    if block == MEMBER_BLOCK_SCALARS:
+    if block == MEMBER_BLOCK_SCALARS and by_index:
+        # a save / the fitted digest: the seven words with the loop's nanoseconds [4] zeroed (THE SAVED SCALARS)
+        slot[].saved = slot[].scalars.copy()
+        slot[].saved[4] = 0.0
+        call[].dst = MemberMatrix(Int(slot[].saved.unsafe_ptr()), 1, TSNE_SCALAR_COUNT, MEMBER_F64)
+    elif block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, TSNE_SCALAR_COUNT, MEMBER_F64)
     elif block == TSNE_BLOCK_EMBEDDING:
         call[].dst = MemberMatrix(Int(slot[].embedding.unsafe_ptr()), slot[].embedding_rows,
@@ -306,7 +343,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("member ABI: the TSNE scalars block is " + String(TSNE_SCALAR_COUNT) + " host float64 words")
         var source = _F64P(unsafe_from_address=call[].x.data)
         var scalars = List[Float64](length=TSNE_SCALAR_COUNT, fill=0.0)
-        for i in range(TSNE_SCALAR_COUNT):  # small-loop(the five fitted scalars)
+        for i in range(TSNE_SCALAR_COUNT):  # small-loop(the seven fitted scalars)
             scalars[i] = source[i]
         slot[].fitted = False
         slot[].scalars = scalars^

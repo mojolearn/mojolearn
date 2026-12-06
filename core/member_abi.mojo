@@ -525,7 +525,7 @@ comptime MEMBER_STATE_UNTESTED = 8388608
 #: core/xdecomp_member.mojo `XDECOMP_MDS_INIT_LENT` (MDS's lent init array, wave 4h).
 #: Bits 2^51 .. 2^55 likewise, family-local (lane typed-core-L5, wave 4i): core/manifold_member.mojo
 #: `MANIFOLD_FIT_IVF`, `MANIFOLD_FIT_CURVE`, `MANIFOLD_Y_CODES`, `MANIFOLD_FIT_GRAPH`, `MANIFOLD_DST_ZEROED` (UMAP's
-#: public door). Next free: 2^56.
+#: public door). (The free bits: THE FIT FLAG TABLE below MEMBER_X_COO.)
 #: `call.flags` of MEMBER_OP_PARTIAL_FIT (lane pyout-w4c-L6): `call.y` holds
 #: the caller's fitted sample count(s), read in place of the state's (the
 #: estimator's door read its `n_samples_seen_` on every partial_fit): a
@@ -619,7 +619,7 @@ comptime MEMBER_FIT_CHECKPOINT = 67108864
 #: 0 (the default): `call.params` keeps its meaning (words to renew).
 comptime MEMBER_FIT_OPTIONS = 134217728
 #: public door). Bit 2^56 likewise: core/xdecomp_member.mojo `XDECOMP_ISO_RECON` (Isomap
-#: reconstruction_error, wave 4i). Next free: 2^57.
+#: reconstruction_error, wave 4i). (The free bits: THE FIT FLAG TABLE below MEMBER_X_COO.)
 #: `call.flags` of MEMBER_OP_FIT (lane typed-core-L4, wave 5; bit 2^58, the value reserved to that lane):
 #: X GIVEN AS COO TRIPLES. `call.x.data` is the address of four host Int words [rows, columns, values,
 #: count]: the addresses of the caller's int32 row indices, int32 column indices and float32 values
@@ -636,6 +636,16 @@ comptime MEMBER_X_COO = 288230376151711744
 #: added. Bit 2^56 is also family-local in core/manifold_member.mojo (audit lane A5, wave 5; L5's range, read only
 #: by that member): `MANIFOLD_GRAPH_OUT` (`UMAP.graph_`: a TRANSFORM whose `call.dst.data` is a table of the
 #: caller's final store addresses, written in place). No shared value is added.
+#: THE FIT FLAG TABLE (lane SCHEMA-READER, 2026-12-06; docs/plans/SCHEMA_READER_SPEC.md C19), call.flags of
+#: MEMBER_OP_FIT, one note: 4 MEMBER_X_UNTESTED (core), 64 MEMBER_W_TESTED (core admission only), 16384
+#: MEMBER_X_TESTED (core admission only), 2^27 MEMBER_FIT_OPTIONS (core; also on a non-fit call: the call-stage
+#: option words, spec C22), 2^32 XDECOMP_CODER_LENT, 2^33 XDECOMP_MDS_INIT_LENT, 2^35 MEMBER_FAMILY_QUERY (core: a
+#: method's query, spec C24), 2^47 XDECOMP_DEVICE_RELEASE, 2^48 XDECOMP_MANI_EXPORT_DEVICE, 2^51 MANIFOLD_FIT_IVF /
+#: XDECOMP_LDA_PERPLEXITY, 2^52 XDECOMP_MCD_SUPPORT_GIVEN, 2^53 XDECOMP_MCD_MAHALANOBIS, 2^56 TSNE_FIT_RESOLVE
+#: (x_ann/tsne_member.mojo) / XDECOMP_ISO_RECON / MANIFOLD_GRAPH_OUT / KERNEL_RIDGE_Y_TESTED
+#: (core/kernel_family_admit.mojo: set by the core admission), 2^58 MEMBER_X_COO; the bits named for one member
+#: family are read by that member only. A C caller sets none of them: capi/mojolearn_core_capi.mojo refuses a
+#: nonzero fit `flags` in words, and a call's flags are its query field only (ABI 8). Next free: 2^59.
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0

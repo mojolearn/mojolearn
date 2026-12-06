@@ -30,19 +30,39 @@
       "fixed": {},
       "params": [
         {
+          "name": "init_centroids",
+          "type": "array",
+          "default": null,
+          "pack": {
+            "matrix_words": 8
+          },
+          "read_when": {"param": "init", "in": ["array"]},
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "stage": "fit",
+          "value": "array|None",
+          "doc": "Starting centers for `init='array'`.",
+          "note": "Listed BEFORE init (FILE FIX array_into): it refuses no kind, so the door's refusal order is unchanged, and its words 8.. are written before init's array form writes them (an array given AS init is the door's init_centroids: bindings/kmeans_native_unpack.mojo:204-206, init_centroids is then not read). Read only with the spelling init='array'."
+        },
+        {
           "name": "init",
-          "type": "enum",
+          "type": "union",
           "default": "k-means++",
           "pack": {
-            "word": 1
+            "matrix_words": 8
           },
-          "spellings": {
-            "k-means++": 0,
-            "random": 1
-          },
-          "refused": {
-            "array": "NotImplementedError: mojolearn core C API: init='array' (explicit initial centers) is not supported yet"
-          },
+          "forms": [
+            {"accept": "spelling", "spellings": {"k-means++": 0, "random": 1, "array": 2},
+             "enum_text": "mojolearn: init must be one of ['array', 'k-means++', 'random'], got {repr}",
+             "words": {"1": "code"}},
+            {"accept": "int", "words": {"1": "value"}},
+            {"accept": "array", "words": {"1": 2}}
+          ],
           "enum_text": "mojolearn: init must be one of ['array', 'k-means++', 'random'], got {repr}",
           "kind_texts": [
             "",
@@ -53,24 +73,8 @@
           ],
           "stage": "fit",
           "value": "str|array",
-          "doc": "How the starting centers are chosen."
-        },
-        {
-          "name": "init_centroids",
-          "type": "refuse_unless_default",
-          "refuse_if": "not_none",
-          "default": null,
-          "refuse_text": "NotImplementedError: mojolearn core C API: init_centroids (explicit initial centers) is not supported yet",
-          "kind_texts": [
-            "",
-            "",
-            "",
-            "",
-            ""
-          ],
-          "stage": "fit",
-          "value": "array|None",
-          "doc": "Starting centers for `init='array'`."
+          "doc": "How the starting centers are chosen.",
+          "note": "FILE FIX array_into {code 2, param init_centroids}: a union. A name is its code in word 1 (the form words; the param's matrix_words pack is not written for it), an int is the raw code, an array is code 2 and its centres packed by the param's own pack, matrix_words 8 (C5, as bindings/member_kmeans_boundary_door.mojo:170-190 `_start_words`). The param-level enum_text is kept: bindings/kmeans_native_unpack.mojo:190 raises SCHEMA_TEXT_KMEANS_INIT_ENUM."
         },
         {
           "name": "metric",
@@ -121,6 +125,7 @@
           "pack": {
             "word": 4
           },
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -140,6 +145,7 @@
           "pack": {
             "word_bits": 5
           },
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
@@ -246,13 +252,13 @@
           "type": "mode",
           "default": null,
           "kind_texts": [
-            "numeric_mode must be fast, identical or None",
-            "numeric_mode must be fast, identical or None",
-            "numeric_mode must be fast, identical or None",
+            "ValueError: numeric_mode must be fast, identical or None",
+            "ValueError: numeric_mode must be fast, identical or None",
+            "ValueError: numeric_mode must be fast, identical or None",
             "",
             ""
           ],
-          "enum_text": "numeric_mode must be fast, identical or None",
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
           "stage": "fit",
           "value": "str|None",
           "doc": "Numeric mode for this estimator."
@@ -313,6 +319,16 @@
           "output": "F32[n,k]"
         },
         {
+          "name": "fit_transform",
+          "op": "FIT",
+          "fit_output": "TRANSFORM",
+          "inputs": [
+            "X:F32[n,d]",
+            "sample_weight:F32[n]?"
+          ],
+          "output": "F32[n,k]"
+        },
+        {
           "name": "score",
           "op": "SCORE",
           "inputs": [
@@ -330,6 +346,30 @@
           "doc": "The fitted centers."
         },
         {
+          "name": "labels_",
+          "block": "FAMILY+1",
+          "shape": "[n]",
+          "dtype": "I32",
+          "doc": "The cluster of each training row, assigned against the final centers."
+        },
+        {
+          "name": "inertia_",
+          "block": "SCALARS",
+          "at": 0,
+          "shape": "scalar",
+          "dtype": "F64",
+          "doc": "Weighted sum of distances (under `metric`) from each row to its final center."
+        },
+        {
+          "name": "n_iter_",
+          "block": "SCALARS",
+          "at": 1,
+          "shape": "scalar",
+          "dtype": "F64",
+          "as": "I64",
+          "doc": "Number of iterations run."
+        },
+        {
           "name": "n_features_in_",
           "shape_query": "features",
           "shape": "scalar",
@@ -339,5 +379,5 @@
       ]
     }
   ],
-  "stages": "init / init_centroids / metric / oversampling_factor: fit, before X (`kmeans_fit_init`); tol / random_state / n_clusters / max_iter / n_init: fit_xy, after X (`kmeans_fit_scalars`, member_kmeans_boundary_door.mojo public fit); device: construct. n_clusters < 1: the member's own refusal (core/kmeans_member.mojo NEW: \"ValueError: n_clusters must be at least 1, got <n>\"), which the Python door reaches at its member NEW in fit; the schema states it with the same text so the staged C / Mojo path refuses it at fit_xy, not at construction (lane ADAPTER-GEN); its range is checked after n_init's kind (\"range_after\": the member's NEW comes after the three integers' kind checks, so a call with n_clusters < 1 and a wrongly typed max_iter reports max_iter first on every path, lane CORE-ADMIT)."
+  "stages": "init / init_centroids / metric / oversampling_factor: fit, before X (`kmeans_fit_init`); tol / random_state / n_clusters / max_iter / n_init: fit_xy, after X (`kmeans_fit_scalars`, member_kmeans_boundary_door.mojo public fit); device: construct. n_clusters < 1: the member's own refusal (core/kmeans_member.mojo NEW: \"ValueError: n_clusters must be at least 1, got <n>\"), which the Python door reaches at its member NEW in fit; the schema states it with the same text so the staged C / Mojo path refuses it at fit_xy, not at construction (lane ADAPTER-GEN); its range is checked after n_init's kind (\"range_after\": the member's NEW comes after the three integers' kind checks, so a call with n_clusters < 1 and a wrongly typed max_iter reports max_iter first on every path, lane CORE-ADMIT). Explicit starting centers (lane fam1-d): init='array' (code 2) or an array given as init takes init_centroids (a float32 n_clusters x features matrix) into NEW words [8] given, [9] rows, [10] columns, then the float32 words two per word (core/kmeans_member.mojo NEW, core/cluster_member_words.mojo `member_words_append_f32`, as bindings/member_kmeans_boundary_door.mojo:187 packs them); the member refuses an absent array, a wrong shape and a NaN or infinity in it at its FIT, in the door's words and order (core/kmeans_member.mojo `_start_check`)."
 }

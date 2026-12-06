@@ -70,7 +70,7 @@ def lda_fit(x: List[Float32], y: List[Int32], n: Int, d: Int, K: Int, solver: In
 
 def lda_transform(m: Lda, xh: List[Float32], n: Int, d: Int, eigen: Bool) raises -> List[Float32]:
     var program = ClsProgram(False)
-    var dst = cls_lda_transform_program(program, n, d, m.width, eigen, False)
+    var dst = cls_lda_transform_program(program, n, d, m.width, eigen)
     var buffers = List[List[Float32]]()
     buffers.append(xh.copy())
     buffers.append(m.xbar.copy())

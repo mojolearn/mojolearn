@@ -20,7 +20,8 @@ NEW PARAMETER WORDS (float64; header of 12, then the kernel's postfix table):
     hyperparameters; 0: the kernel is used as given)
   4 n_restarts_optimizer
   5 seed, low 32 bits; 6 seed, high 32 bits (random_state; None is 0)
-  7 normalization direct word (the scaler provider's direct route, 0 / 1)
+  7 reserved, not read (was the normalization direct word; since 2026-12-06 the member asks the scaler entry
+    in `route.second`, SCALER_OP_DIRECT, the same answer the door packed here)
   8 N, postfix node count; 9 S, length-scale word count; 10 F, free
     hyperparameter values; 11 B, bound words (2 per free value)
   then kinds[N] (node kind codes), parameters[N] (each node's parameter),
@@ -134,7 +135,7 @@ from core.member_families import MEMBER_FAMILY_GP
 from core.member_notices import member_notice_add, MEMBER_NOTICE_GP_RIDGE, MEMBER_NOTICE_WORDS
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.scaler_native_api import ScalerDriver, PrepProgramDriver
+from core.scaler_native_api import ScalerDriver, PrepProgramDriver, SCALER_OP_DIRECT
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
 comptime _CHUNK = 256
@@ -611,8 +612,15 @@ def _fit(slot: _Slot, call: _Call) raises:
         if not route.has_second or not route.has_third:
             raise Error("member ABI: a Gp member with normalize_y needs the scaler route slots")
         slot[].y_owned = List[Float32](length=n, fill=Float32(0))
-        var answer = gp_normalize_targets(ScalerDriver(route.second.call), PrepProgramDriver(route.third.call),
-            GPRNormalizeRequest(call[].y.data, Int(slot[].y_owned.unsafe_ptr()), n, params[7] != 0.0))
+        # The direct route word is the scaler table's own answer (lane fam2-b, 2026-12-06): the value the Python
+        # door packed as NEW word 7 from the same entry it put in `second`
+        # (bindings/gp_normalization_boundary_unpack.mojo:34 `scaler.metadata(1)`), read here from the route so
+        # the C library's route (which carries no NEW words) gives the same answer. Word 7 is no longer read.
+        # One metadata call per normalize_y fit.
+        var scaler = ScalerDriver(route.second.call)
+        var direct = scaler.metadata(SCALER_OP_DIRECT) != 0
+        var answer = gp_normalize_targets(scaler, PrepProgramDriver(route.third.call),
+            GPRNormalizeRequest(call[].y.data, Int(slot[].y_owned.unsafe_ptr()), n, direct))
         slot[].y_mean = answer.mean
         slot[].y_std = answer.stddev
         targets = Int(slot[].y_owned.unsafe_ptr())

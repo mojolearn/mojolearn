@@ -239,6 +239,7 @@ the family's.
 """
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy
+from core.member_schema_text import schema_float_repr
 from core.ipca_native_api import (
     IPCANativeDriver, IPCAFitRequest, IPCAQueryRequest, IPCAOutputs, IPCAStateIds, IPCAPartialRequest, IPCAPrevious,
 )
@@ -295,6 +296,7 @@ from core.member_abi import MEMBER_I64
 from core.decomp_native_impl import decomp_f32_to_i32, decomp_u8_to_f32
 from core.mani_kit_run import MRun, MImage, MFitted
 from core.cluster_member_words import member_words_byte_slots, member_words_take_text
+from core.cluster_member_words import member_words_f32_slots, member_words_take_f32
 from core.mani_decomp_run import (
     IsoPlan, IsoState, iso_fit_run, iso_transform_run, LlePlan, lle_fit_run, lle_transform_run, LLE_HESSIAN,
     LLE_MODIFIED, MdsPlan, mds_dissimilarity_run, mds_fit_run, MDS_INIT_ARRAY, iso_reconstruction_error_run,
@@ -491,6 +493,12 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
     # old record's capsule freed the buffer when the last running query dropped its entry.
     var users: Int
     var release_owed: Bool
+    # THE SAVED SCALARS (lane cfix-e, 2026-12-06): the scalars block as a save and the fitted digest read it
+    # (MEMBER_BLOCK_BY_INDEX), the fit loop's nanoseconds word zeroed (`_saved_scalars`): how long a fit ran is not
+    # the model (the `fit_loop_` record kmeans and the neighbors members keep by name only), so two equal fits give
+    # one digest. Rebuilt at each by-index export of the scalars of NMF, FastICA, FactorAnalysis and ALS; empty
+    # otherwise. The by-name export (every Python door read, the attributes) is the live `scalars`, unchanged.
+    var saved: List[Float64]
 
     def __init__(out self):
         self.generation = 0
@@ -505,6 +513,7 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
         self.handle_entry = entry_ref_unresolved()
         self.users = 0
         self.release_owed = False
+        self.saved = List[Float64]()
 
     def kind(self) -> Int:
         return Int(self.words[0])
@@ -517,6 +526,7 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
         self.features = 0
         self.blocks = List[List[Float32]]()
         self.scalars = List[Float64]()
+        self.saved = List[Float64]()
 
 
 struct XDecompMemberStore(Defaultable, Movable):
@@ -533,7 +543,7 @@ struct XDecompMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[XDecompMemberStore, "MojolearnXDecompMemberStoreV3", 3]  # V3: slot users/release_owed (lane FZ)
+comptime _STORE = SharedSlot[XDecompMemberStore, "MojolearnXDecompMemberStoreV4", 4]  # V4: slot saved (lane cfix-e); V3: users/release_owed (lane FZ)
 comptime _Slot = MutPointer[XDecompMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -938,13 +948,27 @@ def _partial_ipca(slot: _Slot, call: _Call) raises:
     _dense(call[].x, "X", estimator)
     if call[].weights.rows > 0:
         raise Error("TypeError: a " + estimator + " member takes no sample_weight")
-    if call[].param_count != XDECOMP_IPCA_PARTIAL_WORDS or not call[].params:
+    var requested = -1
+    var seen = 0
+    var previous_state = 0
+    if call[].param_count == 0:
+        # THE STATE'S OWN PARTIAL FIT (lane fam2-e, 2026-12-06: the C library and the Mojo API, whose state is the
+        # estimator): the three words are this state's own, as the Python door reads them from the estimator
+        # (n_components from NEW word [1], n_samples_seen_ from the fitted scalars, 0 before the first batch) and the
+        # previous state is THIS one. Its blocks and device copies are read by the driver call below and replaced
+        # only after it (`_release`, `clear` and the new rooms come after the call), so reading itself is reading
+        # the previous fit, as the door reads the estimator's published arrays.
+        requested = -1 if slot[].words[1] < 0.0 else Int(slot[].words[1])
+        seen = Int(slot[].scalars[2]) if slot[].fitted else 0
+        previous_state = call[].state
+    elif call[].param_count != XDECOMP_IPCA_PARTIAL_WORDS or not call[].params:
         raise Error("member ABI: an IncrementalPCA partial_fit takes three words (n_components, n_samples_seen, "
             + "the previous state)")
-    var w = _F64P(unsafe_from_address=call[].params)
-    var requested = -1 if w[0] < 0.0 else Int(w[0])
-    var seen = Int(w[1])
-    var previous_state = Int(w[2])
+    else:
+        var w = _F64P(unsafe_from_address=call[].params)
+        requested = -1 if w[0] < 0.0 else Int(w[0])
+        seen = Int(w[1])
+        previous_state = Int(w[2])
     var held = _rows(call, estimator)
     try:
         var rows = held.n
@@ -1212,13 +1236,30 @@ def _query_nmf_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) rais
         admitted_finite_refuse(result.finite, estimator)
 
 
+def _saved_scalars(slot: _Slot, timing: Int) -> MemberMatrix:
+    """THE SAVED SCALARS (lane cfix-e): the scalars block of a by-index export (a save, the fitted digest), with the
+    fit loop's nanoseconds word `timing` zeroed, as an import without it reads it (each import here takes 0 there).
+    The time a fit took is how the fit ran, not the model: kept in the block it made two equal fits two digests
+    (capi_smoke 2026-12-05: NMF, FactorAnalysis, AlternatingLeastSquares). A copy of the few scalar words (plus
+    the recorded losses or log-likelihoods) once per by-index export, never on a fit or a query; the by-name export
+    (the Python doors' reads, the attributes) stays the live block. The view is valid until the next by-index
+    export of this state's scalars, its next fit, import or free."""
+    slot[].saved = slot[].scalars.copy()
+    if timing < len(slot[].saved):
+        slot[].saved[timing] = 0.0
+    return MemberMatrix(Int(slot[].saved.unsafe_ptr()), 1, len(slot[].saved), MEMBER_F64)
+
+
 def _export_nmf(slot: _Slot, call: _Call) raises:
     var block = call[].block
-    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+    var by_index = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0
+    if by_index:
         if block < 0 or block > 1:
             raise Error("member ABI: an NMF member has no fitted block index " + String(block))
         block = MEMBER_BLOCK_SCALARS if block == 0 else XDECOMP_BLOCK_COMPONENTS
-    if block == MEMBER_BLOCK_SCALARS:
+    if block == MEMBER_BLOCK_SCALARS and by_index:
+        call[].dst = _saved_scalars(slot, 4)  # word 4: the solver loop's nanoseconds
+    elif block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block == XDECOMP_BLOCK_COMPONENTS:
         call[].dst = MemberMatrix(_address(slot, 0), slot[].count, slot[].features)
@@ -1371,28 +1412,41 @@ def _query_ica_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) rais
 
 def _export_ica(slot: _Slot, call: _Call) raises:
     var block = call[].block
-    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        if block < 0 or block > 4:
-            raise Error("member ABI: a FastICA member has no fitted block index " + String(block))
-        block = MEMBER_BLOCK_SCALARS if block == 0 else XDECOMP_BLOCK_COMPONENTS + block - 1
+    var by_index = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0
     var nc = slot[].count
     var d = slot[].features
     var cols = Int(slot[].scalars[4])
     var whiten = slot[].scalars[3] != 0.0
-    if block == MEMBER_BLOCK_SCALARS:
+    var whitening = whiten and len(slot[].blocks[2]) == nc * d
+    # THE BLOCKS THIS STATE HOLDS, in index order (lane cfix-e): scalars, components_, mixing_, then whitening_
+    # (whitening, when kept) and mean_ (whitening). The count was 5 for every state, so a save or the fitted
+    # digest of a whiten=False state asked for blocks it has not and was refused.
+    var held = 3 + (1 if whitening else 0) + (1 if whiten else 0)
+    if by_index:
+        if block < 0 or block >= held:
+            raise Error("member ABI: a FastICA member has no fitted block index " + String(block))
+        if block == 0:
+            block = MEMBER_BLOCK_SCALARS
+        elif block < 3 or whitening:
+            block = XDECOMP_BLOCK_COMPONENTS + block - 1
+        else:
+            block = XDECOMP_BLOCK_COMPONENTS + 3  # index 3 without whitening_ kept: mean_
+    if block == MEMBER_BLOCK_SCALARS and by_index:
+        call[].dst = _saved_scalars(slot, 5)  # word 5: the fixed-point loop's nanoseconds
+    elif block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block == XDECOMP_BLOCK_COMPONENTS:
         call[].dst = MemberMatrix(_address(slot, 0), nc, cols)
     elif block == XDECOMP_BLOCK_COMPONENTS + 1:
         call[].dst = MemberMatrix(_address(slot, 1), cols, nc)
-    elif block == XDECOMP_BLOCK_COMPONENTS + 2 and whiten and len(slot[].blocks[2]) == nc * d:
+    elif block == XDECOMP_BLOCK_COMPONENTS + 2 and whitening:
         call[].dst = MemberMatrix(_address(slot, 2), nc, d)
     elif block == XDECOMP_BLOCK_COMPONENTS + 3 and whiten:
         call[].dst = MemberMatrix(_address(slot, 3), 1, d)
     else:
         raise Error("member ABI: a FastICA member has no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = 5
+    call[].out_cols = held
 
 
 def _import_ica(slot: _Slot, call: _Call) raises:
@@ -1573,11 +1627,14 @@ def _derived_fa(slot: _Slot, call: _Call) raises:
 
 def _export_fa(slot: _Slot, call: _Call) raises:
     var block = call[].block
-    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+    var by_index = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0
+    if by_index:
         if block < 0 or block > 3:
             raise Error("member ABI: a FactorAnalysis member has no fitted block index " + String(block))
         block = MEMBER_BLOCK_SCALARS if block == 0 else XDECOMP_BLOCK_COMPONENTS + block - 1
-    if block == MEMBER_BLOCK_SCALARS:
+    if block == MEMBER_BLOCK_SCALARS and by_index:
+        call[].dst = _saved_scalars(slot, 3)  # word 3: the EM loop's nanoseconds
+    elif block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block == XDECOMP_BLOCK_COMPONENTS:
         call[].dst = MemberMatrix(_address(slot, 0), slot[].count, slot[].features)
@@ -1839,6 +1896,17 @@ def _fit_dl(slot: _Slot, call: _Call) raises:
         seq_rows_close(call, held)
 
 
+def _coder_inline(count: Int, given: Float64, rows: Float64, cols: Float64) -> Bool:
+    """SparseCoder's dictionary packed INLINE (lane fam2-e, 2026-12-06): the schema's `matrix_words` pack of a
+    construction by name (core/member_schema.mojo `_array_pack`: the C library and the Mojo API), word [8] 1 (given),
+    [9] rows, [10] cols, then the rows x cols float32 elements two per word from word 11 (core/cluster_member_words.mojo
+    `member_words_append_f32`). The Python door's form holds the admitted matrix's ADDRESS in [8] and exactly eleven
+    words, so the two never meet. Once per construction."""
+    if given != 1.0 or rows < 1.0 or cols < 1.0:
+        return False
+    return count == XDECOMP_CODER_PARAM_COUNT + member_words_f32_slots(Int(rows) * Int(cols))
+
+
 def _fit_coder(slot: _Slot, call: _Call) raises:
     """bindings/dict_learning_native_pack.mojo `sparse_coder` fit: the
     dictionary (the admitted float32 parameter the plan pins, words [8 ..
@@ -1862,7 +1930,12 @@ def _fit_coder(slot: _Slot, call: _Call) raises:
     dl_coder_check_width(rows, cols, call[].x.rows, call[].x.cols)
     var words = List[Float32](length=rows * cols, fill=Float32(0))
     if rows * cols > 0:
-        unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=Int(slot[].words[8])), count=rows * cols)
+        if len(slot[].words) > XDECOMP_CODER_PARAM_COUNT:
+            # the dictionary packed INLINE after the eleven words (`_coder_inline`: a construction by name)
+            words = member_words_take_f32(Int(slot[].words.unsafe_ptr()), XDECOMP_CODER_PARAM_COUNT, rows * cols)
+        else:
+            unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=Int(slot[].words[8])),
+                          count=rows * cols)
     slot[].blocks.append(words^)
     slot[].count = rows
     slot[].features = cols
@@ -2616,12 +2689,14 @@ def _fit_rp_rows(slot: _Slot, call: _Call, rows: SeqRows) raises:
         # The door compares the published (truncated) integer.
         var too_large = not (bound < 9.0e18)
         var whole = 0 if too_large else Int(bound)
-        var shown = String(bound) if too_large else String(whole)
+        # Python's str of a float (core/member_schema_text.mojo `schema_float_repr`, afam1-e2 A1): the C path's
+        # text is the Python door's (bindings/member_xdecomp_boundary_door.mojo `_rp_fit_words` :2337-2345)
+        var shown = schema_float_repr(bound) if too_large else String(whole)
         if not too_large and whole <= 0:
-            raise Error("eps=" + String(eps) + " and n_samples=" + String(n) + " lead to a target dimension of "
-                        + shown + " which is invalid")
+            raise Error("eps=" + schema_float_repr(eps) + " and n_samples=" + String(n)
+                        + " lead to a target dimension of " + shown + " which is invalid")
         if too_large or d < whole:
-            raise Error("eps=" + String(eps) + " and n_samples=" + String(n) + " lead to a target dimension of "
+            raise Error("eps=" + schema_float_repr(eps) + " and n_samples=" + String(n) + " lead to a target dimension of "
                         + shown + " which is larger than the original space with n_features=" + String(d))
         kc = whole
     else:
@@ -2631,7 +2706,7 @@ def _fit_rp_rows(slot: _Slot, call: _Call, rows: SeqRows) raises:
         # RUN (core/rp_native_run.mojo): the door's density decision and range (lane typed-core-L5).
         density = rp_density(d, slot[].words[3] < 0.0, slot[].words[3])
         if not rp_density_ok(density):
-            raise Error("Expected density in range ]0, 1], got: " + String(density))
+            raise Error("Expected density in range ]0, 1], got: " + schema_float_repr(density))
     var inverse = slot[].words[4] != 0.0
     _release(slot)
     slot[].clear()
@@ -2731,8 +2806,12 @@ def _query_rp_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) raise
 
 def _export_rp(slot: _Slot, call: _Call) raises:
     var block = call[].block
+    # THE BLOCKS THIS STATE HOLDS (lane cfix-e): scalars, components_, and inverse_components_ only when the scalars
+    # say it was computed. The count was 3 for every state, so a save or the fitted digest of a state fitted with
+    # compute_inverse_components=False asked for block 65 and was refused (capi_smoke 2026-12-05).
+    var held = 3 if slot[].scalars[3] != 0.0 else 2
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        if block < 0 or block > 2:
+        if block < 0 or block >= held:
             raise Error("member ABI: a random projection member has no fitted block index " + String(block))
         block = MEMBER_BLOCK_SCALARS if block == 0 else XDECOMP_BLOCK_COMPONENTS + block - 1
     if block == MEMBER_BLOCK_SCALARS:
@@ -2744,7 +2823,7 @@ def _export_rp(slot: _Slot, call: _Call) raises:
     else:
         raise Error("member ABI: a random projection member has no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = 3
+    call[].out_cols = held
 
 
 def _import_rp(slot: _Slot, call: _Call) raises:
@@ -2835,6 +2914,12 @@ comptime _MANI_HANDLES = 10
 def _is_mani(kind: Int) -> Bool:
     return (kind == XDECOMP_KIND_ISOMAP or kind == XDECOMP_KIND_LLE or kind == XDECOMP_KIND_MDS
             or kind == XDECOMP_KIND_CMDS)
+
+
+@always_inline
+def _mani_components_word8(kind: Int) -> Bool:
+    """n_components is NEW word [8] of Isomap and MDS, word [6] of LocallyLinearEmbedding and ClassicalMDS."""
+    return kind == XDECOMP_KIND_ISOMAP or kind == XDECOMP_KIND_MDS
 
 
 def _mani_count(slot: _Slot) -> Int:
@@ -3585,11 +3670,24 @@ def _query_als(slot: _Slot, call: _Call) raises:
 
 def _export_als(slot: _Slot, call: _Call) raises:
     var block = call[].block
-    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        if block < 0 or block > 2:
-            raise Error("member ABI: an AlternatingLeastSquares member has three fitted blocks")
-        block = MEMBER_BLOCK_SCALARS if block == 0 else XDECOMP_BLOCK_COMPONENTS + block - 1
-    if block == MEMBER_BLOCK_SCALARS:
+    var by_index = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0
+    # THE BLOCKS THIS STATE HOLDS (lane cfix-e): scalars, user_factors (none in a state imported for
+    # similar_items: n_users 0), item_factors. The count was 3 for every state, so a save or the fitted digest of a
+    # state with no user block asked for it and was refused.
+    var users = slot[].count >= 1
+    var held = 3 if users else 2
+    if by_index:
+        if block < 0 or block >= held:
+            raise Error("member ABI: an AlternatingLeastSquares member has no fitted block index " + String(block))
+        if block == 0:
+            block = MEMBER_BLOCK_SCALARS
+        elif users:
+            block = XDECOMP_BLOCK_COMPONENTS + block - 1
+        else:
+            block = XDECOMP_BLOCK_COMPONENTS + 1  # index 1 without a user block: item_factors
+    if block == MEMBER_BLOCK_SCALARS and by_index:
+        call[].dst = _saved_scalars(slot, 4)  # word 4: the sweep loop's nanoseconds
+    elif block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block == XDECOMP_BLOCK_COMPONENTS:
         if slot[].count < 1:
@@ -3600,7 +3698,7 @@ def _export_als(slot: _Slot, call: _Call) raises:
     else:
         raise Error("member ABI: an AlternatingLeastSquares member has no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = 3
+    call[].out_cols = held
 
 
 def _import_als(slot: _Slot, call: _Call) raises:
@@ -3814,12 +3912,14 @@ def _outputs(call: _Call) raises:
                 member_unsupported("LatentDirichletAllocation", asked_first)
             call[].out_cols = Int(words[1])
             return
-        if kind == XDECOMP_KIND_MDS or kind == XDECOMP_KIND_CMDS or kind == XDECOMP_KIND_ALS:
+        if kind == XDECOMP_KIND_ALS:
             member_unsupported(_kind_name(kind), asked_first)
         if _is_mani(kind):
+            # MDS / ClassicalMDS (lane cfix-e): no transform, but fit_transform (a FIT with fit_output TRANSFORM)
+            # writes the embedding, so TRANSFORM's width is asked for it, as of Isomap and LLE
             if asked_first != MEMBER_OP_TRANSFORM:
                 member_unsupported(_kind_name(kind), asked_first)
-            call[].out_cols = Int(words[8]) if kind == XDECOMP_KIND_ISOMAP else Int(words[6])
+            call[].out_cols = Int(words[8]) if _mani_components_word8(kind) else Int(words[6])
             return
         if asked_first == MEMBER_OP_INVERSE_TRANSFORM:
             call[].out_cols = call[].x.cols
@@ -3850,15 +3950,16 @@ def _outputs(call: _Call) raises:
             member_unsupported(_name(slot), asked)
         call[].out_cols = slot[].count if slot[].fitted else Int(slot[].words[1])
         return
-    if slot[].kind() == XDECOMP_KIND_MDS or slot[].kind() == XDECOMP_KIND_CMDS or slot[].kind() == XDECOMP_KIND_ALS:
+    if slot[].kind() == XDECOMP_KIND_ALS:
         member_unsupported(_name(slot), asked)
     if _is_mani(slot[].kind()):
+        # MDS / ClassicalMDS: fit_transform's embedding width (no transform; the call itself refuses one)
         if asked != MEMBER_OP_TRANSFORM:
             member_unsupported(_name(slot), asked)
         if slot[].fitted:
             call[].out_cols = slot[].count
         else:
-            call[].out_cols = Int(slot[].words[8]) if slot[].kind() == XDECOMP_KIND_ISOMAP else Int(slot[].words[6])
+            call[].out_cols = Int(slot[].words[8]) if _mani_components_word8(slot[].kind()) else Int(slot[].words[6])
         return
     if _is_kit(slot[].kind()):
         var held_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
@@ -3971,7 +4072,8 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
                 wanted = XDECOMP_SPCA_PARAM_COUNT
             elif kind == XDECOMP_KIND_MBSPCA:
                 wanted = XDECOMP_MBSPCA_PARAM_COUNT
-            if call[].param_count != wanted:
+            if call[].param_count != wanted and not (kind == XDECOMP_KIND_CODER and call[].param_count > wanted
+                    and _coder_inline(call[].param_count, source[8], source[9], source[10])):
                 raise Error("member ABI: a " + _kind_name(kind) + " member takes " + String(wanted) + " parameters")
         elif source[0] == Float64(XDECOMP_KIND_LDA):
             if call[].param_count != XDECOMP_LDA_PARAM_COUNT:

@@ -1,0 +1,1315 @@
+{
+  "family": "PREP",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "Lane fam1-f (2026-12-06). Classes: bindings/mojolearn/_prep_robust.py, _prep_maxabs.py, _prep_stateless.py, _prep_encode.py (__init__ signatures). Doors: RobustScaler bindings/robust_native_pack.mojo:84 (init: device) and bindings/prep_public_member_door.mojo:197 `prep_public_fit` (mode, X, y, then bindings/member_prep_boundary_door.mojo:118 `prep_robust_fill`: quantile_range, its range, unit_variance and its rule, with_centering, with_scaling); MaxAbsScaler bindings/maxabs_native_door.mojo:73 (init: device), bindings/prep_maxabs_public_door.mojo (mode, X, y, `prep_maxabs_fill`); the stateless door bindings/prep_stateless_native_door.mojo:183 (device at the first data operation: bindings/prep_stateless_route_unpack.mojo:64, then X), bindings/member_prep_route_unpack.mojo:194 (Binarizer / Normalizer), :211 (PolynomialFeatures: order then degree), :500 (QuantileTransformer: output_distribution, subsample, random_state, n_quantiles), :541 (PowerTransformer: method, standardize); bindings/prep_normalizer_fit_pack.mojo:43 (Normalizer: X then norm); the encode door bindings/prep_encode_native_door.mojo:692 `_encode_dispatch` (device, `_precheck` :613 before X, then the admissions after X: member_prep_route_unpack.mojo:680 SimpleImputer, :774 KBinsDiscretizer, :842 SplineTransformer, :970 OrdinalEncoder, :1018 OneHotEncoder; TargetEncoder bindings/prep_target_unpack.mojo:130 `_target_check`); helper texts bindings/prep_encode_words_unpack.mojo, bindings/prep_encode_cats_unpack.mojo:351, bindings/prep_stateless_words_unpack.mojo:31 and :75, bindings/prep_normalizer_lifecycle_unpack.mojo:78; the count-data door bindings/prep_scprep_native_door.mojo:293-640 (TotalCountNormalizer, Log1pTransformer, ArcsinhTransformer, ClippedStandardScaler, HighlyVariableGenes, RegressOut; `_float` / `_int` texts bindings/prep_scprep_unpack.mojo:18, prep_scprep_native_door.mojo:97); the label door bindings/prep_labels_native_door.mojo:1463 (LabelBinarizer). NEW words: core/prep_member.mojo module note and PREP_* constants. Keys this file uses that the generator does not read yet are listed in fam1-f-RESULT.md SCHEMA READER NEEDS (route_words, call_params, only_when, requires_range, element_range, default_python, python_stage, int_flag_word, clamp_min, less_than, y_by_param); types and packs the generator does not know (int_or_pair, auto_or_number, count_or_all, number_none_by, pack seed32 / mark / kind_code / flag_and_word / none_flag_and_word / words_by_spelling / composite) and blocks FAMILY+k fail the generator LOUDLY on purpose until the schema reader has them.",
+  "estimators": [
+    {
+      "name": "RobustScaler",
+      "kind": 0,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_prep_robust.py",
+      "doc": "Scale features by the median and the interquantile range.",
+      "signature": ["*", "with_centering", "with_scaling", "quantile_range", "copy", "unit_variance", "numeric_mode", "device"],
+      "words": 9,
+      "fixed": {"0": 0.0, "6": 0.0, "7": 1.0, "8": 1.0},
+      "route_words": {"6": "radix quantile selection: fast mode, MOJOLEARN_X_PREP_FAST_QSELECT=1, no host column, Metal vendor (bindings/robust_native_unpack.mojo:150 `robust_select_unpack`)", "8": "R3 work region: core/x_prep_native_owner_run.mojo:16 xprep_r3(\"work\")"},
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct", "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
+        {
+          "name": "numeric_mode", "type": "mode", "default": null,
+          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit", "value": "str|None",
+          "doc": "Numeric mode; None uses the library default."
+        },
+        {
+          "name": "quantile_range", "type": "numbers", "default": [25.0, 75.0], "length": 2,
+          "kind_texts": ["TypeError: RobustScaler quantile_range requires native sequence metadata", "TypeError: RobustScaler quantile_range requires native sequence metadata", "TypeError: RobustScaler quantile_range requires native sequence metadata", "", "TypeError: RobustScaler quantile_range requires native sequence metadata", ""],
+          "length_text": "RobustScaler quantile_range must contain two values",
+          "element_range": {"min": 0.0, "max": 100.0, "nondecreasing": true, "nan_refused": true, "text": "mojolearn: invalid quantile range {repr}", "text_no_repr": "mojolearn: invalid quantile range"},
+          "str_as_sequence": {"element": "float", "length": 2, "length_text": "RobustScaler quantile_range must contain two values", "element_text": "ValueError: could not convert string to float: {char_repr}", "then": "value"},
+          "note": "FILE FIX str_as_sequence range_text -> element_range.text_no_repr; source: bindings/robust_native_unpack.mojo:138-146 `_quantiles`: a str is a sequence of its characters, len != 2 -> length_text, else float() of each character (`_number` :61; '19' is (1.0, 9.0) and accepted); a range refusal of a str (or of any value but an exact tuple / list of float, int, bool, str or bytes elements) has no repr: `robust_range_refuse` :169-181",
+          "pack": {"words": 3},
+          "stage": "fit_xy", "value": "tuple",
+          "doc": "``(q_min, q_max)`` percentiles, with ``0 <= q_min <= q_max <= 100``; otherwise fit raises ``ValueError``."
+        },
+        {
+          "name": "unit_variance", "type": "truthy", "default": false, "pack": {"word": 5},
+          "kind_texts": ["", "", "", "", ""],
+          "requires_range": {"param": "quantile_range", "open_min": 0.0, "open_max": 100.0, "increasing": true, "text": "mojolearn: RobustScaler(unit_variance=True) needs 0 < q_min < q_max < 100 (norm.ppf of 0 or 1 is infinite)"},
+          "stage": "fit_xy", "value": "bool",
+          "doc": "Also divide the scale by ``norm.ppf(q_max) - norm.ppf(q_min)``, so that normally distributed data ends with unit variance."
+        },
+        {
+          "name": "with_centering", "type": "truthy", "default": true, "pack": {"word": 1},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy", "value": "bool",
+          "doc": "Subtract the median before scaling."
+        },
+        {
+          "name": "with_scaling", "type": "truthy", "default": true, "pack": {"word": 2},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy", "value": "bool",
+          "doc": "Divide by the interquantile range."
+        },
+        {
+          "name": "copy", "type": "ignored", "default": true,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "Accepted for scikit-learn compatibility; transform always returns a new array."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
+        {"name": "center_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "Per-column median, or None when ``with_centering=False``."},
+        {"name": "scale_", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "doc": "Per-column scale, or None when ``with_scaling=False``."}
+      ]
+    },
+    {
+      "name": "MaxAbsScaler",
+      "kind": 1,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_prep_maxabs.py",
+      "doc": "Scale each feature by its maximum absolute value.",
+      "signature": ["*", "copy", "numeric_mode", "device"],
+      "words": 3,
+      "fixed": {"0": 1.0, "1": 1.0, "2": 1.0},
+      "route_words": {"2": "R3 work region: xprep_r3(\"work\")"},
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct", "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
+        {
+          "name": "numeric_mode", "type": "mode", "default": null,
+          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit", "value": "str|None",
+          "doc": "Numeric mode; None uses the library default."
+        },
+        {
+          "name": "copy", "type": "ignored", "default": true,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "Accepted for scikit-learn compatibility; transform always returns a new array."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
+        {"name": "n_samples_seen_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Number of rows seen in fit."},
+        {"name": "max_abs_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "Per-column maximum absolute value."},
+        {"name": "scale_", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "doc": "Per-column divisor (``max_abs_``, with zeros replaced by one)."}
+      ]
+    },
+    {
+      "name": "Binarizer",
+      "kind": 2,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_prep_stateless.py",
+      "doc": "Set feature values to 0 or 1 by a threshold.",
+      "signature": ["*", "threshold", "copy", "device"],
+      "words": 2,
+      "fixed": {"0": 2.0},
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "fit", "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
+        {
+          "name": "threshold", "type": "number", "default": 0.0, "pack": {"word": 1},
+          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "stage": "call", "value": "float",
+          "note": "FILE FIX python_stage transform -> stage call (Python reads it at transform; C11).",
+          "doc": "Values above this become 1."
+        },
+        {
+          "name": "copy", "type": "ignored", "default": true,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "Accepted for scikit-learn compatibility; transform always returns a new array."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]", "params": [{"name": "copy", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool|None", "doc": "Accepted for scikit-learn compatibility; transform always returns a new array."}]},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
+      ]
+    },
+    {
+      "name": "Normalizer",
+      "kind": 3,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_prep_stateless.py",
+      "doc": "Scale each row to unit norm.",
+      "signature": ["norm", "*", "copy", "device"],
+      "words": 2,
+      "fixed": {"0": 3.0},
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "fit", "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
+        {
+          "name": "norm", "type": "enum", "default": "l2", "pack": {"word": 1},
+          "spellings": {"l1": 0, "l2": 1, "max": 2},
+          "enum_text": "mojolearn: invalid norm {repr}",
+          "kind_texts": ["mojolearn: invalid norm {repr}", "mojolearn: invalid norm {repr}", "mojolearn: invalid norm {repr}", "", "mojolearn: invalid norm {repr}"],
+          "stage": "fit_xy", "value": "str",
+          "doc": "Norm used for each row."
+        },
+        {
+          "name": "copy", "type": "ignored", "default": true,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "Accepted for scikit-learn compatibility; transform always returns a new array."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]", "params": [{"name": "copy", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool|None", "doc": "Accepted for scikit-learn compatibility; transform always returns a new array."}]},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
+      ]
+    },
+    {
+      "name": "PolynomialFeatures",
+      "kind": 4,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_prep_stateless.py",
+      "doc": "Generate polynomial and interaction features.",
+      "signature": ["degree", "*", "interaction_only", "include_bias", "order", "device"],
+      "words": 5,
+      "fixed": {"0": 4.0},
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "fit", "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
+        {
+          "name": "order", "type": "enum", "default": "C",
+          "spellings": {"C": 0, "F": 1},
+          "enum_text": "mojolearn: PolynomialFeatures order must be 'C' or 'F'",
+          "kind_texts": ["mojolearn: PolynomialFeatures order must be 'C' or 'F'", "mojolearn: PolynomialFeatures order must be 'C' or 'F'", "mojolearn: PolynomialFeatures order must be 'C' or 'F'", "", "mojolearn: PolynomialFeatures order must be 'C' or 'F'"],
+          "stage": "fit_xy", "value": "str",
+          "doc": "Memory order of the output array; ``'F'`` returns the same values column-major."
+        },
+        {
+          "name": "degree", "type": "union", "default": 2, "pack": {"words": 1},
+          "forms": [
+            {"accept": "int", "min": {"value": 0, "inclusive": true, "text": "mojolearn: invalid degree {repr}"}, "words": {"1": 0, "2": "value"}},
+            {"accept": "bool", "words": {"1": 0, "2": "value"}},
+            {"accept": "array"}
+          ],
+          "element_range": {"min": 0, "nondecreasing": true, "text": "mojolearn: invalid degree {repr}"},
+          "kind_texts": ["", "TypeError: 'float' object is not iterable", "", "", "TypeError: 'NoneType' object is not iterable", ""],
+          "str_as_sequence": {"element": "int", "length": 2, "length_text": "mojolearn: invalid degree {repr}", "element_text": "ValueError: invalid literal for int() with base 10: {char_repr}", "then": "value"},
+          "note": "FILE FIX int_or_pair (pair_text): an int >= 0 (a bool is int-like) is (0, value) in words 1, 2; a pair (min_degree, max_degree) is packed by the param's words pack, its elements int()'d, lo <= hi (element_range nondecreasing; a pair of another length: the door's 'mojolearn: invalid degree {repr}', pass 2 adds the length check to the union); a str is its characters (str_as_sequence). source: bindings/prep_stateless_words_unpack.mojo:30-45 `_degrees`: a str is not int-like, so tuple(str) is its characters; len != 2 -> 'invalid degree' with the str's repr; else int() of the first, then the second character (the first failing one's repr); two digits are a pair ('13' is (1, 3), accepted; '31' refused by lo > hi with the str's repr). A pair's elements go through int() (a float element truncates: (1.5, 3) is (1, 3)), a bool degree is int-like (True is degree 1)",
+          "stage": "fit_xy", "value": "int|tuple",
+          "doc": "Largest degree, or ``(min_degree, max_degree)``."
+        },
+        {
+          "name": "interaction_only", "type": "truthy", "default": false, "pack": {"word": 3},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy", "value": "bool",
+          "doc": "Only products of distinct columns (no powers of one column)."
+        },
+        {
+          "name": "include_bias", "type": "truthy", "default": true, "pack": {"word": 4},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy", "value": "bool",
+          "doc": "Include the constant column of ones."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,p]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,p]"}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
+        {"name": "n_output_features_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Number of output columns."}
+      ]
+    },
+    {
+      "name": "QuantileTransformer",
+      "kind": 5,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_prep_stateless.py",
+      "doc": "Map each feature to a uniform or normal distribution through its quantiles.",
+      "signature": ["*", "n_quantiles", "output_distribution", "ignore_implicit_zeros", "subsample", "random_state", "copy", "device"],
+      "words": 8,
+      "fixed": {"0": 5.0, "6": 0.0, "7": 1.0},
+      "route_words": {"6": "the identical image's family switches x_prep_idn_fam (0 on fast; bindings/prep_stateless_words_unpack.mojo:61 `_fam`)", "7": "R3 work region: xprep_r3(\"work\")"},
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "fit", "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
+        {
+          "name": "output_distribution", "type": "enum", "default": "uniform", "pack": {"word": 1},
+          "spellings": {"uniform": 0, "normal": 1},
+          "enum_text": "mojolearn: invalid output_distribution {repr}",
+          "kind_texts": ["mojolearn: invalid output_distribution {repr}", "mojolearn: invalid output_distribution {repr}", "mojolearn: invalid output_distribution {repr}", "", "mojolearn: invalid output_distribution {repr}"],
+          "stage": "fit_xy", "value": "str",
+          "doc": "Target distribution."
+        },
+        {
+          "name": "subsample", "type": "number", "truncate": true, "default": 10000, "none": -1, "pack": {"word": 3},
+          "min": {"value": 1, "inclusive": true, "text": "ValueError: The 'subsample' parameter of QuantileTransformer must be an int in the range [1, inf) or None. Got {repr} instead."},
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
+          "stage": "fit_xy", "value": "int|None",
+          "doc": "Above this many rows, fit uses ``subsample`` rows drawn without replacement."
+        },
+        {
+          "name": "random_state", "type": "number", "truncate": true, "default": null, "none": 0, "pack": {"split32": 4},
+          "read_when": {"param": "subsample", "below_rows": true},
+          "note": "FILE FIX only_when: the fit subsamples (rows > subsample): the door reads random_state only then (bindings/member_prep_route_unpack.mojo:516).",
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
+          "stage": "fit_xy", "value": "int|None",
+          "doc": "Seed for the subsample."
+        },
+        {
+          "name": "n_quantiles", "type": "number", "truncate": true, "default": 1000, "pack": {"word": 2},
+          "clamp_min": 1,
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "stage": "fit_xy", "value": "int",
+          "doc": "Number of quantiles; capped at the number of rows used in fit."
+        },
+        {
+          "name": "ignore_implicit_zeros", "type": "ignored", "default": false,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "Accepted for scikit-learn compatibility (it applies to sparse input only)."
+        },
+        {
+          "name": "copy", "type": "ignored", "default": true,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "Accepted for scikit-learn compatibility; transform always returns a new array."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
+        {"name": "n_quantiles_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Number of quantiles used."},
+        {"name": "quantiles_", "block": "FAMILY+2", "shape": "[q,d]", "dtype": "F32", "doc": "Quantile values of each column."},
+        {"name": "references_", "block": "FAMILY+1", "shape": "[q]", "dtype": "F32", "doc": "Quantile levels in ``[0, 1]``."}
+      ]
+    },
+    {
+      "name": "PowerTransformer",
+      "kind": 6,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_prep_stateless.py",
+      "doc": "Apply a power transform per feature to make the data more Gaussian.",
+      "signature": ["method", "*", "standardize", "copy", "device"],
+      "words": 8,
+      "mode_word": {"word": 6, "identical": 1.0, "fast": 0.0},
+      "fixed": {"0": 6.0, "3": 0.0, "4": 0.0, "5": 0.0, "7": 1.0},
+      "route_words": {"3": "x_prep_idn_fam on the identical image (0 on fast)", "4": "x_prep_ptimpute_flags on the fast image (0 on identical; bindings/prep_stateless_words_unpack.mojo:68)", "5": "1 on the host column (the image exports x_prep_host_column), else 0", "7": "R3 work region: xprep_r3(\"work\")"},
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "fit", "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
+        {
+          "name": "method", "type": "enum", "default": "yeo-johnson", "pack": {"word": 1},
+          "spellings": {"yeo-johnson": 0, "box-cox": 1},
+          "enum_text": "mojolearn: invalid method {repr}",
+          "kind_texts": ["mojolearn: invalid method {repr}", "mojolearn: invalid method {repr}", "mojolearn: invalid method {repr}", "", "mojolearn: invalid method {repr}"],
+          "stage": "fit_xy", "value": "str",
+          "doc": "``'box-cox'`` requires strictly positive data (``ValueError`` otherwise)."
+        },
+        {
+          "name": "standardize", "type": "truthy", "default": true, "pack": {"word": 2},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy", "value": "bool",
+          "doc": "Standardize the transformed columns."
+        },
+        {
+          "name": "copy", "type": "ignored", "default": true,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "Accepted for scikit-learn compatibility; transform always returns a new array."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
+        {"name": "lambdas_", "block": "FAMILY+2", "shape": "[d]", "dtype": "F32", "doc": "Fitted lambda of each column."}
+      ]
+    },
+    {
+      "name": "SimpleImputer",
+      "kind": 7,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_prep_encode.py",
+      "doc": "Replace missing values with a per-column statistic.",
+      "signature": ["*", "missing_values", "strategy", "fill_value", "copy", "add_indicator", "keep_empty_features", "device"],
+      "words": 10,
+      "fixed": {"0": 7.0, "4": 0.0, "5": 0.0, "9": 1.0},
+      "route_words": {"4": "median by radix select: strategy 'median', MOJOLEARN_X_PREP_FAST_QSELECT=1, fast, no host column, Metal (bindings/prep_encode_words_unpack.mojo:87 `_qselect`)", "5": "blocked column statistics: x_prep_idn_fam & IDN_STATS_BLOCKED on the identical image", "9": "R3 work region: xprep_r3(\"work\")"},
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "fit", "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
+        {
+          "name": "strategy", "type": "enum", "default": "mean", "pack": {"word": 1},
+          "spellings": {"mean": 0, "median": 1, "most_frequent": 2, "constant": 3},
+          "enum_text": "mojolearn: SimpleImputer strategy {repr} is not valid",
+          "kind_texts": ["mojolearn: SimpleImputer strategy {repr} is not valid", "mojolearn: SimpleImputer strategy {repr} is not valid", "mojolearn: SimpleImputer strategy {repr} is not valid", "", "mojolearn: SimpleImputer strategy {repr} is not valid"],
+          "stage": "fit", "value": "str",
+          "doc": "``'median'`` uses numpy's linear percentile of the non-missing entries; ``'most_frequent'`` picks the smallest value on a tie."
+        },
+        {
+          "name": "fill_value", "type": "number", "default": null, "none": 0, "pack": {"word": 6},
+          "read_when": {"param": "strategy", "in": ["constant"]},
+          "note": "FILE FIX only_when: the door checks the kind and packs the value only under strategy='constant'; any other strategy accepts any fill_value and packs 0 (the default None's 0).",
+          "kind_texts": ["", "", "", "TypeError: mojolearn: SimpleImputer fill_value must be numeric", ""],
+          "stage": "fit", "value": "float|None",
+          "doc": "Value used by ``strategy='constant'``; None means 0."
+        },
+        {
+          "name": "missing_values", "type": "union", "default": null,
+          "forms": [{"accept": "none", "words": {"2": 0}}, {"accept": "number", "words": {"2": 1, "3": "value"}}],
+          "note": "FILE FIX mark 2: None (and the default NaN, the JSON null) marks NaN entries (word 2 = 0); a number marks itself (1, the value in word 3). DOUBT: an explicitly given NaN packs (1, NaN) where the door packs 0: no cond tests NaN (open in the lane RESULT).",
+          "default_python": "float('nan')",
+          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""],
+          "stage": "fit_xy", "value": "float|None",
+          "doc": "Value that marks a missing entry."
+        },
+        {
+          "name": "keep_empty_features", "type": "truthy", "default": false, "pack": {"word": 7},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy", "value": "bool",
+          "doc": "Keep columns that had no observed values in fit."
+        },
+        {
+          "name": "add_indicator", "type": "truthy", "default": false, "pack": {"word": 8},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy", "value": "bool",
+          "doc": "Append missing-indicator columns (1.0 where missing) for the features that had a missing value in fit, as scikit-learn's ``MissingIndicator``."
+        },
+        {
+          "name": "copy", "type": "ignored", "default": true,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "Accepted for scikit-learn compatibility; transform always returns a new array."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
+        {"name": "statistics_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "Fill value of each column (NaN for an all-missing column unless ``keep_empty_features``)."}
+      ]
+    },
+    {
+      "name": "KBinsDiscretizer",
+      "kind": 8,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_prep_encode.py",
+      "doc": "Bin continuous features into intervals.",
+      "signature": ["n_bins", "*", "encode", "strategy", "quantile_method", "dtype", "subsample", "random_state", "device"],
+      "words": 11,
+      "fixed": {"0": 8.0, "6": 0.0, "7": 1.0, "8": 0.0, "10": 0.0},
+      "route_words": {"6": "blocked column statistics: x_prep_idn_fam & IDN_STATS_BLOCKED on the identical image", "7": "R3 work region: xprep_r3(\"work\")"},
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "fit", "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
+        {
+          "name": "encode", "type": "enum", "default": "onehot", "pack": {"word": 1},
+          "spellings": {"onehot": 0, "onehot-dense": 1, "ordinal": 2},
+          "enum_text": "mojolearn: invalid encode {repr}",
+          "kind_texts": ["mojolearn: invalid encode {repr}", "mojolearn: invalid encode {repr}", "mojolearn: invalid encode {repr}", "", "mojolearn: invalid encode {repr}"],
+          "stage": "fit", "value": "str",
+          "doc": "Output encoding."
+        },
+        {
+          "name": "quantile_method", "type": "enum", "default": "averaged_inverted_cdf",
+          "read_when": {"param": "strategy", "in": ["quantile"]},
+          "pack": {"word": 2},
+          "note": "FILE FIX composite + only_when {strategy is quantile}: listed BEFORE strategy: it packs its code into word 2 (read only under strategy='quantile'; unread, its default), and strategy's 'uniform' / 'kmeans' forms overwrite word 2 with their own code while 'quantile' writes nothing (bindings/prep_encode_words_unpack.mojo:155 `_kbins_strategy`). An invalid strategy leaves this unread, so the door's refusal order holds.",
+          "spellings": {"averaged_inverted_cdf": 1, "linear": 2, "inverted_cdf": 4, "closest_observation": 5, "interpolated_inverted_cdf": 6, "hazen": 7, "weibull": 8, "median_unbiased": 9, "normal_unbiased": 10},
+          "enum_text": "mojolearn: invalid quantile_method {repr}",
+          "kind_texts": ["mojolearn: invalid quantile_method {repr}", "mojolearn: invalid quantile_method {repr}", "mojolearn: invalid quantile_method {repr}", "", "mojolearn: invalid quantile_method {repr}"],
+          "stage": "fit", "value": "str",
+          "doc": "numpy quantile method for ``strategy='quantile'``."
+        },
+        {
+          "name": "strategy", "type": "union", "default": "quantile",
+          "forms": [
+            {"accept": "spelling", "spellings": {"uniform": 0, "kmeans": 3}, "enum_text": "mojolearn: invalid strategy {repr}", "words": {"2": "code"}},
+            {"accept": "spelling", "spellings": {"quantile": -1}}
+          ],
+          "note": "FILE FIX composite (composite_note): word 2 is the strategy's code, or for 'quantile' quantile_method's (written by quantile_method, listed before).",
+          "enum_text": "mojolearn: invalid strategy {repr}",
+          "kind_texts": ["mojolearn: invalid strategy {repr}", "mojolearn: invalid strategy {repr}", "mojolearn: invalid strategy {repr}", "", "mojolearn: invalid strategy {repr}"],
+          "stage": "fit", "value": "str",
+          "doc": "``'uniform'``: equal-width bins."
+        },
+        {
+          "name": "subsample", "type": "number", "default": 200000, "none": -1, "pack": {"word": 3},
+          "min": {"value": 1, "inclusive": true, "text": "ValueError: The 'subsample' parameter of KBinsDiscretizer must be an int in the range [1, inf) or None. Got {repr} instead."},
+          "kind_texts": ["", "ValueError: The 'subsample' parameter of KBinsDiscretizer must be an int in the range [1, inf) or None. Got {repr} instead.", "", "ValueError: The 'subsample' parameter of KBinsDiscretizer must be an int in the range [1, inf) or None. Got {repr} instead.", ""],
+          "stage": "fit_xy", "value": "int|None",
+          "doc": "Above this many rows, fit uses a resample of ``subsample`` rows drawn with replacement."
+        },
+        {
+          "name": "random_state", "type": "number", "default": null, "none": 0, "pack": {"split32": 4},
+          "read_when": {"param": "subsample", "none": false},
+          "note": "FILE FIX only_when: the door reads random_state only when subsample is not None (prep_encode_words_unpack.mojo:139).",
+          "kind_texts": ["", "ValueError: The 'random_state' parameter of KBinsDiscretizer must be an int in the range [0, 4294967295], an instance of 'numpy.random.mtrand.RandomState' or None. Got {repr} instead.", "", "ValueError: The 'random_state' parameter of KBinsDiscretizer must be an int in the range [0, 4294967295], an instance of 'numpy.random.mtrand.RandomState' or None. Got {repr} instead.", ""],
+          "stage": "fit_xy", "value": "int|None",
+          "doc": "Seed for the resample."
+        },
+        {
+          "name": "n_bins", "type": "number", "default": 5, "pack": {"word": 9},
+          "kind_texts": ["", "TypeError: 'float' object is not iterable", "", "NotImplementedError: mojolearn core C API: n_bins given per column is not supported yet", "TypeError: 'NoneType' object is not iterable", "NotImplementedError: mojolearn core C API: n_bins given per column is not supported yet"],
+          "str_as_sequence": {"element": "int", "element_text": "ValueError: invalid literal for int() with base 10: {char_repr}", "then": "kind_text"},
+          "note": "source: bindings/member_prep_route_unpack.mojo:799-806: a str is not int-like, so list(str) is its characters, one n_bins per column: int() of each character in order (the first non-digit refuses with ITS repr, not the str's); a str of digits is per-column n_bins in Python ('55' is [5, 5]), which the C path refuses as any per-column value (kind_texts[3], the c-refused text); '' is an empty per-column list (the same text)",
+          "stage": "fit_xy", "value": "int|array",
+          "doc": "Number of bins, one value for all columns or one per column; each must be ``>= 2``."
+        },
+        {
+          "name": "dtype", "type": "ignored", "default": null,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "str|None",
+          "doc": "Accepted for scikit-learn compatibility; the output is always float32."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "F32[n,k]"},
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "F32[n,d]"}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
+      ]
+    },
+    {
+      "name": "SplineTransformer",
+      "kind": 9,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_prep_encode.py",
+      "doc": "Generate B-spline basis features for each feature.",
+      "signature": ["n_knots", "degree", "*", "knots", "extrapolation", "include_bias", "order", "handle_missing", "sparse_output", "device"],
+      "words": 14,
+      "fixed": {"0": 9.0, "8": 0.0, "9": 0.0, "10": 1.0, "12": 0.0, "13": 0.0},
+      "route_words": {"8": "the fused route: fast mode and the image exports x_prep_spline_fused (bindings/prep_encode_words_unpack.mojo:244)", "9": "blocked column statistics: x_prep_idn_fam & IDN_STATS_BLOCKED on the identical image", "10": "R3 work region: xprep_r3(\"work\")"},
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "fit", "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
+        {
+          "name": "extrapolation", "type": "union", "default": "constant",
+          "forms": [
+            {"accept": "spelling", "spellings": {"constant": 0, "continue": 1, "linear": 2, "periodic": 3}, "enum_text": "mojolearn: invalid extrapolation {repr}", "words": {"4": "code", "5": 0.0}},
+            {"accept": "spelling", "spellings": {"error": 1}, "words": {"4": "code", "5": 1.0}}
+          ],
+          "note": "FILE FIX words_by_spelling 4 + spelling_words {error: {5: 1}}: the code into word 4, and 'error' also 1 into word 5.",
+          "enum_text": "mojolearn: invalid extrapolation {repr}",
+          "kind_texts": ["mojolearn: invalid extrapolation {repr}", "mojolearn: invalid extrapolation {repr}", "mojolearn: invalid extrapolation {repr}", "", "mojolearn: invalid extrapolation {repr}"],
+          "stage": "fit", "value": "str",
+          "doc": "Behavior outside the knot range."
+        },
+        {
+          "name": "handle_missing", "type": "enum", "default": "error", "pack": {"word": 6},
+          "spellings": {"error": 1, "zeros": 0},
+          "enum_text": "mojolearn: invalid handle_missing {repr}",
+          "kind_texts": ["mojolearn: invalid handle_missing {repr}", "mojolearn: invalid handle_missing {repr}", "mojolearn: invalid handle_missing {repr}", "", "mojolearn: invalid handle_missing {repr}"],
+          "stage": "fit", "value": "str",
+          "doc": "``'error'`` raises ``ValueError`` on NaN; ``'zeros'`` leaves NaN out of the knots and encodes it as a block of zeros."
+        },
+        {
+          "name": "order", "type": "enum", "default": "C", "pack": {"word": 11},
+          "spellings": {"C": 0, "F": 1},
+          "enum_text": "mojolearn: invalid order {repr}",
+          "kind_texts": ["mojolearn: invalid order {repr}", "mojolearn: invalid order {repr}", "mojolearn: invalid order {repr}", "", "mojolearn: invalid order {repr}"],
+          "stage": "fit", "value": "str",
+          "doc": "Memory order of the output array."
+        },
+        {
+          "name": "sparse_output", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
+          "refuse_text": "NotImplementedError: mojolearn: SplineTransformer sparse_output is not implemented (there is no sparse Array)",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "Must be False; True raises ``NotImplementedError``."
+        },
+        {
+          "name": "degree", "type": "number", "truncate": true, "default": 3, "pack": {"word": 1},
+          "min": {"value": 0, "inclusive": true, "text": "mojolearn: SplineTransformer needs 0 <= degree <= 7"},
+          "max": {"value": 7, "inclusive": true, "text": "mojolearn: SplineTransformer needs 0 <= degree <= 7"},
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "stage": "fit", "value": "int",
+          "doc": "Polynomial degree of the splines, from 0 to 7 (``ValueError`` otherwise)."
+        },
+        {
+          "name": "include_bias", "type": "truthy", "default": true, "pack": {"word": 7},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy", "value": "bool",
+          "doc": "Keep the last spline of each feature; when False it is dropped."
+        },
+        {
+          "name": "knots", "type": "enum", "default": "uniform", "pack": {"word": 2},
+          "spellings": {"uniform": 2, "quantile": 1},
+          "enum_text": "mojolearn: invalid knots {repr}",
+          "kind_texts": ["NotImplementedError: mojolearn core C API: knots given as an array is not supported yet", "NotImplementedError: mojolearn core C API: knots given as an array is not supported yet", "NotImplementedError: mojolearn core C API: knots given as an array is not supported yet", "", "NotImplementedError: mojolearn core C API: knots given as an array is not supported yet", "NotImplementedError: mojolearn core C API: knots given as an array is not supported yet"],
+          "stage": "fit_xy", "value": "str|array",
+          "doc": "``'uniform'`` spaces the knots evenly over the training range, ``'quantile'`` places them at numpy's linear percentiles, and an array gives them explicitly (sorted, without duplicates)."
+        },
+        {
+          "name": "n_knots", "type": "number", "truncate": true, "default": 5, "pack": {"word": 3},
+          "read_when": {"param": "knots", "in": ["uniform", "quantile"]},
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "stage": "fit_xy", "value": "int",
+          "doc": "Number of base knots, at least 2 (``ValueError`` otherwise)."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,p]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "F32[n,p]"}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
+        {"name": "n_features_out_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "Number of output columns."}
+      ]
+    },
+    {
+      "name": "OrdinalEncoder",
+      "kind": 10,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_prep_encode.py",
+      "doc": "Encode numeric categorical features as integer codes.",
+      "signature": ["*", "categories", "dtype", "handle_unknown", "unknown_value", "encoded_missing_value", "min_frequency", "max_categories", "device"],
+      "words": 15,
+      "fixed": {"0": 10.0, "1": 0.0, "2": 0.0, "3": 1.0, "9": 0.0, "10": -1.0, "13": -1.0, "14": 0.0},
+      "route_words": {"1": "the category fit route (bindings/member_prep_route_unpack.mojo:916 `_encoder_route`: CAT_FIT_UNIQUE, or the fast image's scan / packed routes)", "2": "the C08 fit_transform route: x_prep_c08_routes bit 4 on the identical image", "3": "R3 work region: xprep_r3(\"work\")"},
+      "derived_words": {"9": {"any_not_none": ["min_frequency", "max_categories"]}},
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "fit", "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
+        {
+          "name": "min_frequency", "type": "union", "default": null,
+          "forms": [
+            {"accept": "none", "words": {"11": 0, "12": 0}},
+            {"accept": "int", "min": {"value": 1, "inclusive": true, "text": "mojolearn: min_frequency must be an int >= 1 or a float in (0, 1), got {repr}"}, "words": {"11": 1, "12": "value"}},
+            {"accept": "float", "min": {"value": 0, "inclusive": false, "text": "mojolearn: min_frequency must be an int >= 1 or a float in (0, 1), got {repr}"}, "max": {"value": 1, "inclusive": false, "text": "mojolearn: min_frequency must be an int >= 1 or a float in (0, 1), got {repr}"}, "nan_refused": true, "words": {"11": 2, "12": "value"}}
+          ],
+          "note": "FILE FIX kind_code 11 + kind_ranges + kind_codes: None (0, 0), an int >= 1 (1, value), a float in (0, 1) (2, value) into words 11, 12; a bool is the kind text.",
+          "kind_texts": ["", "", "mojolearn: min_frequency must be an int >= 1 or a float in (0, 1), got {repr}", "mojolearn: min_frequency must be an int >= 1 or a float in (0, 1), got {repr}", ""],
+          "stage": "fit", "value": "int|float|None",
+          "doc": "Categories seen fewer times than this (an int ``>= 1``, or a fraction of the rows in ``(0, 1)``) are grouped into one infrequent code placed after the frequent ones."
+        },
+        {
+          "name": "max_categories", "type": "number", "default": null, "none": -1, "pack": {"word": 10},
+          "min": {"value": 1, "inclusive": true, "text": "mojolearn: max_categories must be an int >= 1, got {repr}"},
+          "kind_texts": ["", "mojolearn: max_categories must be an int >= 1, got {repr}", "mojolearn: max_categories must be an int >= 1, got {repr}", "mojolearn: max_categories must be an int >= 1, got {repr}", ""],
+          "stage": "fit", "value": "int|None",
+          "doc": "Upper limit on output codes per column, counting the infrequent code; must be ``>= 1``."
+        },
+        {
+          "name": "handle_unknown", "type": "enum", "default": "error", "pack": {"word": 4},
+          "spellings": {"error": 0, "use_encoded_value": 1},
+          "enum_text": "mojolearn: invalid handle_unknown {repr}",
+          "kind_texts": ["mojolearn: invalid handle_unknown {repr}", "mojolearn: invalid handle_unknown {repr}", "mojolearn: invalid handle_unknown {repr}", "", "mojolearn: invalid handle_unknown {repr}"],
+          "stage": "fit", "value": "str",
+          "doc": "``'error'`` raises ``ValueError`` when transform (or fit, with given ``categories``) meets a value outside the categories."
+        },
+        {
+          "name": "unknown_value", "type": "union", "default": null,
+          "forms": [
+            {"accept": "none"},
+            {"accept": "int", "words": {"5": "value", "6": 1}},
+            {"accept": "bool", "words": {"5": "value", "6": 1}},
+            {"accept": "float", "words": {"5": "value", "6": 0}}
+          ],
+          "read_when": {"param": "handle_unknown", "in": ["use_encoded_value"]},
+          "when": [{"if": {"param": "handle_unknown", "in": ["use_encoded_value"]}, "kind_texts": ["", "", "", "", "TypeError: mojolearn: unknown_value must be a number when handle_unknown='use_encoded_value'"]}],
+          "note": "FILE FIX int_flag_word 6 + only_when (+ only_when_kind_texts None): read only under handle_unknown='use_encoded_value' (under 'error' any value is accepted); then None is refused (the when entry); the value in word 5, word 6 = 1 for an int (a bool), 0 for a float.",
+          "kind_texts": ["", "", "", "TypeError: mojolearn: unknown_value must be a number when handle_unknown='use_encoded_value'", ""],
+          "stage": "fit", "value": "float|None",
+          "doc": "Code for unknown values under ``handle_unknown='use_encoded_value'``; must be a number (NaN is allowed) and must not equal a code already used by a category (``ValueError``)."
+        },
+        {
+          "name": "encoded_missing_value", "type": "union", "default": null,
+          "default_python": "float('nan')",
+          "forms": [
+            {"accept": "none", "words": {"7": "nan", "8": 0}},
+            {"accept": "int", "words": {"7": "value", "8": 1}},
+            {"accept": "bool", "words": {"7": "value", "8": 1}},
+            {"accept": "float", "words": {"7": "value", "8": 0}}
+          ],
+          "note": "FILE FIX int_flag_word 8: the code in word 7, word 8 = 1 for an int (a bool), 0 for a float; the default NaN (the JSON null) packs NaN.",
+          "kind_texts": ["", "", "", "TypeError: mojolearn: encoded_missing_value must be a number (or NaN)", ""],
+          "stage": "fit", "value": "float",
+          "doc": "Code written for NaN."
+        },
+        {
+          "name": "categories", "type": "enum", "default": "auto", "pack": {"word": 13},
+          "spellings": {"auto": -1},
+          "enum_text": "NotImplementedError: mojolearn core C API: categories other than 'auto' (one list per column) are not supported yet",
+          "kind_texts": ["NotImplementedError: mojolearn core C API: categories other than 'auto' (one list per column) are not supported yet", "NotImplementedError: mojolearn core C API: categories other than 'auto' (one list per column) are not supported yet", "NotImplementedError: mojolearn core C API: categories other than 'auto' (one list per column) are not supported yet", "", "NotImplementedError: mojolearn core C API: categories other than 'auto' (one list per column) are not supported yet", "NotImplementedError: mojolearn core C API: categories other than 'auto' (one list per column) are not supported yet"],
+          "stage": "fit_xy", "value": "str|array",
+          "doc": "``'auto'`` takes the categories from the training data."
+        },
+        {
+          "name": "dtype", "type": "ignored", "default": null,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "str|None",
+          "doc": "Accepted for scikit-learn compatibility; the output is always float32."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
+      ]
+    },
+    {
+      "name": "OneHotEncoder",
+      "kind": 11,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_prep_encode.py",
+      "doc": "Encode numeric categorical features as one-hot columns.",
+      "signature": ["*", "categories", "drop", "sparse_output", "dtype", "handle_unknown", "min_frequency", "max_categories", "feature_name_combiner", "device"],
+      "words": 12,
+      "fixed": {"0": 11.0, "1": 0.0, "2": 0.0, "3": 1.0, "6": 0.0, "7": -1.0, "10": -1.0, "11": 0.0},
+      "route_words": {"1": "the category fit route (`_encoder_route`)", "2": "the C08 fit_transform route: x_prep_c08_routes bit 2 on the identical image", "3": "R3 work region: xprep_r3(\"work\")"},
+      "derived_words": {"6": {"any_not_none": ["min_frequency", "max_categories"]}},
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "fit", "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
+        {
+          "name": "min_frequency", "type": "union", "default": null,
+          "forms": [
+            {"accept": "none", "words": {"8": 0, "9": 0}},
+            {"accept": "int", "min": {"value": 1, "inclusive": true, "text": "mojolearn: min_frequency must be an int >= 1 or a float in (0, 1), got {repr}"}, "words": {"8": 1, "9": "value"}},
+            {"accept": "float", "min": {"value": 0, "inclusive": false, "text": "mojolearn: min_frequency must be an int >= 1 or a float in (0, 1), got {repr}"}, "max": {"value": 1, "inclusive": false, "text": "mojolearn: min_frequency must be an int >= 1 or a float in (0, 1), got {repr}"}, "nan_refused": true, "words": {"8": 2, "9": "value"}}
+          ],
+          "note": "FILE FIX kind_code 8 + kind_ranges + kind_codes: as OneHotEncoder's, into words 8, 9.",
+          "kind_texts": ["", "", "mojolearn: min_frequency must be an int >= 1 or a float in (0, 1), got {repr}", "mojolearn: min_frequency must be an int >= 1 or a float in (0, 1), got {repr}", ""],
+          "stage": "fit", "value": "int|float|None",
+          "doc": "Categories seen fewer times than this (an int ``>= 1``, or a fraction of the rows in ``(0, 1)``) are grouped into one infrequent column, the last of the feature's block."
+        },
+        {
+          "name": "max_categories", "type": "number", "default": null, "none": -1, "pack": {"word": 7},
+          "min": {"value": 1, "inclusive": true, "text": "mojolearn: max_categories must be an int >= 1, got {repr}"},
+          "kind_texts": ["", "mojolearn: max_categories must be an int >= 1, got {repr}", "mojolearn: max_categories must be an int >= 1, got {repr}", "mojolearn: max_categories must be an int >= 1, got {repr}", ""],
+          "stage": "fit", "value": "int|None",
+          "doc": "Upper limit on output columns per feature, counting the infrequent column; must be ``>= 1``."
+        },
+        {
+          "name": "handle_unknown", "type": "enum", "default": "error", "pack": {"word": 4},
+          "spellings": {"error": 0, "ignore": 1, "infrequent_if_exist": 2, "warn": 3},
+          "enum_text": "mojolearn: OneHotEncoder handle_unknown={repr} is not valid",
+          "kind_texts": ["mojolearn: OneHotEncoder handle_unknown={repr} is not valid", "mojolearn: OneHotEncoder handle_unknown={repr} is not valid", "mojolearn: OneHotEncoder handle_unknown={repr} is not valid", "", "mojolearn: OneHotEncoder handle_unknown={repr} is not valid"],
+          "stage": "fit", "value": "str",
+          "doc": "``'error'`` raises ``ValueError`` on a value outside the categories."
+        },
+        {
+          "name": "drop", "type": "enum", "default": null, "pack": {"word": 5},
+          "spellings": {"first": 1, "if_binary": 2},
+          "enum_text": "mojolearn: OneHotEncoder drop must be None, 'first', 'if_binary' or one category per feature",
+          "kind_texts": ["NotImplementedError: mojolearn core C API: drop given as one category per column is not supported yet", "NotImplementedError: mojolearn core C API: drop given as one category per column is not supported yet", "NotImplementedError: mojolearn core C API: drop given as one category per column is not supported yet", "", "", "NotImplementedError: mojolearn core C API: drop given as one category per column is not supported yet"],
+          "stage": "fit", "value": "str|array|None",
+          "doc": "Category to leave out of each block: none, the first, the first of two-category columns only, or one given category per column."
+        },
+        {
+          "name": "categories", "type": "enum", "default": "auto", "pack": {"word": 10},
+          "spellings": {"auto": -1},
+          "enum_text": "NotImplementedError: mojolearn core C API: categories other than 'auto' (one list per column) are not supported yet",
+          "kind_texts": ["NotImplementedError: mojolearn core C API: categories other than 'auto' (one list per column) are not supported yet", "NotImplementedError: mojolearn core C API: categories other than 'auto' (one list per column) are not supported yet", "NotImplementedError: mojolearn core C API: categories other than 'auto' (one list per column) are not supported yet", "", "NotImplementedError: mojolearn core C API: categories other than 'auto' (one list per column) are not supported yet", "NotImplementedError: mojolearn core C API: categories other than 'auto' (one list per column) are not supported yet"],
+          "stage": "fit_xy", "value": "str|array",
+          "doc": "``'auto'`` takes the categories from the training data."
+        },
+        {
+          "name": "sparse_output", "type": "ignored", "default": true,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "Accepted for scikit-learn compatibility; the output is always dense."
+        },
+        {
+          "name": "dtype", "type": "ignored", "default": null,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "str|None",
+          "doc": "Accepted for scikit-learn compatibility; the output is always float32."
+        },
+        {
+          "name": "feature_name_combiner", "type": "ignored", "default": "concat",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "str",
+          "doc": "Accepted for scikit-learn compatibility."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "F32[n,d]"}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
+      ]
+    },
+    {
+      "name": "TargetEncoder",
+      "kind": 12,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_prep_encode.py",
+      "doc": "Encode numeric categorical features by the target mean of each category.",
+      "signature": ["categories", "target_type", "smooth", "cv", "shuffle", "random_state", "device"],
+      "words": 17,
+      "fixed": {"0": 12.0, "1": 0.0, "2": 0.0, "3": 1.0, "4": 0.0, "5": 0.0, "12": -1.0, "15": -1.0, "16": 0.0},
+      "route_words": {"1": "the category fit route (`_encoder_route`)", "2": "the C08 route: x_prep_c08_routes bit 1 on the identical image", "3": "R3 work region: xprep_r3(\"work\")", "4": "codes kept in device scratch: x_prep_target_scratch on the fast image (bindings/prep_target_unpack.mojo `prep_target_scratch`)", "5": "1 on the host column (x_prep_host_column), else 0"},
+      "c_pending": "NotImplementedError: mojolearn core C API: TargetEncoder is not served yet (its fit is two member calls, the categories then the target program with the target's kind, class codes and cross-fitting folds, which the core's C door does not stage yet)",
+      "y_by_param": {"target_type": {"binary": "labels", "multiclass": "labels", "continuous": "F32"}},
+      "note": "two_call_fit: the member's FIT is two calls (core/prep_member.mojo PREP_TARGET_CATEGORIES, then PREP_TARGET_RUN with the 7 per-call words [y kind, T, K, folds kind, n_folds, apply, C08 codes]); words 7..10 (cv, the seed, shuffle) are read by fit_transform only",
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "fit", "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
+        {
+          "name": "categories", "type": "enum", "default": "auto", "pack": {"word": 15},
+          "spellings": {"auto": -1},
+          "enum_text": "mojolearn: TargetEncoder categories must be 'auto' or a list of lists",
+          "kind_texts": ["mojolearn: TargetEncoder categories must be 'auto' or a list of lists", "mojolearn: TargetEncoder categories must be 'auto' or a list of lists", "mojolearn: TargetEncoder categories must be 'auto' or a list of lists", "", "mojolearn: TargetEncoder categories must be 'auto' or a list of lists", "NotImplementedError: mojolearn core C API: categories other than 'auto' (one list per column) are not supported yet"],
+          "stage": "fit", "value": "str|array",
+          "doc": "``'auto'`` takes the categories from the training data."
+        },
+        {
+          "name": "target_type", "type": "enum", "default": "auto",
+          "spellings": {"auto": 0, "binary": 1, "continuous": 2, "multiclass": 3},
+          "enum_text": "mojolearn: invalid target_type {repr}",
+          "kind_texts": ["mojolearn: invalid target_type {repr}", "mojolearn: invalid target_type {repr}", "mojolearn: invalid target_type {repr}", "", "mojolearn: invalid target_type {repr}"],
+          "stage": "fit", "value": "str",
+          "doc": "Type of the target; ``'auto'`` infers it from ``y``."
+        },
+        {
+          "name": "smooth", "type": "union", "default": "auto", "pack": {"word": 6},
+          "forms": [
+            {"accept": "spelling", "spellings": {"auto": -1}, "enum_text": "mojolearn: invalid smooth {repr}"},
+            {"accept": "number", "min": {"value": 0, "inclusive": true, "text": "mojolearn: invalid smooth {repr}"}},
+            {"accept": "bool", "min": {"value": 0, "inclusive": true, "text": "mojolearn: invalid smooth {repr}"}}
+          ],
+          "note": "FILE FIX auto_or_number (auto_number -1): 'auto' packs -1, a number >= 0 itself (a bool as its number), both by the param's pack into word 6.",
+          "enum_text": "mojolearn: invalid smooth {repr}",
+          "kind_texts": ["", "", "", "", "mojolearn: invalid smooth {repr}"],
+          "stage": "fit", "value": "str|float",
+          "doc": "Shrinkage toward the target mean: ``'auto'`` uses an empirical Bayes estimate, a float ``>= 0`` sets it directly."
+        },
+        {
+          "name": "cv", "type": "number", "default": 5, "pack": {"word": 7},
+          "min": {"value": 2, "inclusive": true, "text": "mojolearn: TargetEncoder cv must be an integer >= 2, a splitter or an iterable"},
+          "kind_texts": ["", "NotImplementedError: mojolearn core C API: cv as a splitter or a list of index pairs is not supported yet", "", "NotImplementedError: mojolearn core C API: cv as a splitter or a list of index pairs is not supported yet", "NotImplementedError: mojolearn core C API: cv as a splitter or a list of index pairs is not supported yet"],
+          "stage": "fit", "value": "int",
+          "doc": "Folds for ``fit_transform``."
+        },
+        {
+          "name": "shuffle", "type": "truthy", "default": true, "pack": {"word": 10},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy", "value": "bool",
+          "doc": "Shuffle the rows before splitting into folds."
+        },
+        {
+          "name": "random_state", "type": "number", "truncate": true, "default": null, "none": 0, "pack": {"split32": 8},
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
+          "stage": "fit_xy", "value": "int|None",
+          "doc": "Seed for the shuffle."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "note": "y_by_param moved to the estimator (spec 0.3: GEN moves a method-level one there; lane AUDIT-GEN). target_type 'auto' infers the form from y in Python (sklearn's type_of_target): no spelling-to-form entry; C41 reads it as float32 targets until pass 2 serves the estimator (it is c_pending)."},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F32[n,k]"}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
+      ]
+    },
+    {
+      "name": "Log1pTransformer",
+      "kind": 13,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_prep_stateless.py",
+      "doc": "Apply ``log(1 + x)`` to every value.",
+      "signature": ["*", "base", "device"],
+      "words": 5,
+      "fixed": {"0": 13.0, "1": 0.0, "4": 1.0},
+      "route_words": {"4": "R3 work region: xprep_r3(\"work\")"},
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "fit", "value": "str|None",
+          "doc": "Where the transformer runs: ``'cpu'``, a GPU, or None for the default device."
+        },
+        {
+          "name": "base", "type": "number", "default": null, "pack": {"word": 3}, "none_flag_word": 2,
+          "min": {"value": 0, "inclusive": false, "text": "ValueError: base must be above zero and not 1, or None, got {repr}"},
+          "nan_refused": true,
+          "excluded": {"values": [1.0], "text": "ValueError: base must be above zero and not 1, or None, got {repr}"},
+          "kind_texts": ["", "", "TypeError: base must be a real number, got {repr}", "TypeError: base must be a real number, got {repr}", ""],
+          "stage": "fit", "value": "float|None",
+          "doc": "The logarithm's base; None is the natural logarithm."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
+      ]
+    },
+    {
+      "name": "ArcsinhTransformer",
+      "kind": 13,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_prep_stateless.py",
+      "doc": "Apply ``asinh(x / cofactor)`` to every value, the standard cytometry transform.",
+      "signature": ["cofactor", "*", "device"],
+      "words": 5,
+      "fixed": {"0": 13.0, "1": 1.0, "2": 0.0, "4": 1.0},
+      "route_words": {"4": "R3 work region: xprep_r3(\"work\")"},
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "fit", "value": "str|None",
+          "doc": "Where the transformer runs: ``'cpu'``, a GPU, or None for the default device."
+        },
+        {
+          "name": "cofactor", "type": "number", "default": 5.0, "pack": {"word": 3},
+          "min": {"value": 1.1754943508222875e-38, "inclusive": true, "text": "ValueError: cofactor must be a finite number above zero, got {repr}"},
+          "max": {"value": 3.4028234663852886e38, "inclusive": true, "text": "ValueError: cofactor must be a finite number above zero, got {repr}"},
+          "nan_refused": true,
+          "kind_texts": ["", "", "TypeError: cofactor must be a real number, got {repr}", "TypeError: cofactor must be a real number, got {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "stage": "fit", "value": "float",
+          "doc": "Every value is divided by ``cofactor`` before the arcsinh."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
+      ]
+    },
+    {
+      "name": "TotalCountNormalizer",
+      "kind": 14,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_prep_stateless.py",
+      "doc": "Scale each row so that its total equals ``target_sum``.",
+      "signature": ["target_sum", "*", "columns", "exclude_highly_expressed", "max_fraction", "device"],
+      "words": 8,
+      "fixed": {"0": 14.0, "5": -2.0, "6": 1.0, "7": 0.0},
+      "route_words": {"6": "R3 work region: xprep_r3(\"work\")"},
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "fit", "value": "str|None",
+          "doc": "Where the transformer runs: ``'cpu'``, a GPU, or None for the default device."
+        },
+        {
+          "name": "target_sum", "type": "number", "default": null, "pack": {"word": 2}, "fresh_word": 1,
+          "note": "word 1 is the member's median switch (core/prep_member.mojo:170, bindings/prep_sc_rowtotal_public_door.mojo:71): 1 when target_sum is None, 0 when given, so fresh_word (spec 0.8: word k = 1 when the value is None). Was none_flag_word 1 + none_flag_value 1 (the 3c2823e289 FILE FIX of none_flag_and_word), which by the spec writes 1 when the value is given too: every C fit took the median (smoke_fam2f.h:613 rows summed to 7, the counts' median total) (lane cfix-f).",
+          "min": {"value": 0, "inclusive": false, "text": "ValueError: target_sum must be above zero or None, got {repr}"},
+          "nan_refused": true,
+          "kind_texts": ["", "", "TypeError: target_sum must be a real number, got {repr}", "TypeError: target_sum must be a real number, got {repr}", ""],
+          "stage": "fit", "value": "float|None",
+          "doc": "The total every row is scaled to."
+        },
+        {
+          "name": "exclude_highly_expressed", "type": "truthy", "default": false, "pack": {"word": 3},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "Leave out of the totals every column that holds more than ``max_fraction`` of some row's total in the data seen in fit (Scanpy's rule; with ``columns``, the fraction is of the subset total)."
+        },
+        {
+          "name": "max_fraction", "type": "number", "default": 0.05, "pack": {"word": 4},
+          "range_when": {"param": "exclude_highly_expressed", "truthy": true},
+          "note": "FILE FIX only_when: the kind is always checked (float()); the range only when exclude_highly_expressed is truthy.",
+          "min": {"value": 0, "inclusive": false, "text": "ValueError: max_fraction must be in (0, 1], got {repr}"},
+          "max": {"value": 1, "inclusive": true, "text": "ValueError: max_fraction must be in (0, 1], got {repr}"},
+          "nan_refused": true,
+          "kind_texts": ["", "", "TypeError: max_fraction must be a real number, got {repr}", "TypeError: max_fraction must be a real number, got {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "stage": "fit", "value": "float",
+          "doc": "The fraction used by ``exclude_highly_expressed``."
+        },
+        {
+          "name": "columns", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
+          "refuse_text": "NotImplementedError: mojolearn core C API: columns (column indices or a boolean mask) is not supported yet",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy", "value": "array|None",
+          "doc": "The columns whose values make up each row's total, as column indices or a boolean mask of length ``n_features``."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
+        {"name": "target_sum_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The total each row is scaled to."},
+        {"name": "excluded_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "1.0 for a column left out of the row totals, 0.0 for a counted one."}
+      ]
+    },
+    {
+      "name": "ClippedStandardScaler",
+      "kind": 15,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_prep_stateless.py",
+      "doc": "Standardize each column with its sample standard deviation and clip large values.",
+      "signature": ["*", "zero_center", "max_value", "device"],
+      "words": 5,
+      "fixed": {"0": 15.0, "4": 1.0},
+      "route_words": {"4": "R3 work region: xprep_r3(\"work\")"},
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "fit", "value": "str|None",
+          "doc": "Where the transformer runs: ``'cpu'``, a GPU, or None for the default device."
+        },
+        {
+          "name": "zero_center", "type": "truthy", "default": true, "pack": {"word": 1},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "Subtract each column's mean before scaling."
+        },
+        {
+          "name": "max_value", "type": "number", "default": null, "pack": {"word": 3}, "none_flag_word": 2,
+          "min": {"value": 0, "inclusive": false, "text": "ValueError: max_value must be above zero or None, got {repr}"},
+          "nan_refused": true,
+          "kind_texts": ["", "", "TypeError: max_value must be a real number, got {repr}", "TypeError: max_value must be a real number, got {repr}", ""],
+          "stage": "fit", "value": "float|None",
+          "doc": "Clip the scaled values at this bound; None does not clip."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
+        {"name": "n_samples_seen_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Number of rows seen in fit."},
+        {"name": "mean_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "Each column's mean."},
+        {"name": "scale_", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "doc": "Each column's standard deviation, one for a constant column."},
+        {"name": "std_", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "doc": "The same values as ``scale_`` (Scanpy's ``var['std']``)."},
+        {"name": "var_", "block": "FAMILY+2", "shape": "[d]", "dtype": "F32", "doc": "Each column's variance (``ddof=1``)."}
+      ]
+    },
+    {
+      "name": "RegressOut",
+      "kind": 16,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_prep_stateless.py",
+      "doc": "Remove the part of every column explained by covariates.",
+      "signature": ["*", "device"],
+      "words": 2,
+      "fixed": {"0": 16.0, "1": 1.0},
+      "route_words": {"1": "R3 work region: xprep_r3(\"work\")"},
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "fit", "value": "str|None",
+          "doc": "Where the transformer runs: ``'cpu'``, a GPU, or None for the default device."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,c]"], "output": "self"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n,c]"], "output": "F32[n,d]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n,c]"], "output": "F32[n,d]"}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
+        {"name": "n_covariates_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Number of covariates seen in fit."},
+        {"name": "covariate_mean_", "block": "FAMILY", "shape": "[c]", "dtype": "F32", "doc": "The covariates' means used to center them."},
+        {"name": "covariate_scale_", "block": "FAMILY+1", "shape": "[c]", "dtype": "F32", "doc": "The covariates' standard deviations used to scale them."},
+        {"name": "mean_", "block": "FAMILY+2", "shape": "[d]", "dtype": "F32", "doc": "Each column's mean (the intercept)."},
+        {"name": "coef_", "block": "FAMILY+3", "shape": "[c,d]", "dtype": "F32", "doc": "Each column's coefficients on the centered and scaled covariates."}
+      ]
+    },
+    {
+      "name": "HighlyVariableGenes",
+      "kind": 17,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_prep_stateless.py",
+      "doc": "Keep the most variable genes of a single-cell count matrix.",
+      "signature": ["*", "flavor", "n_top_genes", "min_mean", "max_mean", "min_disp", "max_disp", "span", "n_bins", "device"],
+      "words": 11,
+      "fixed": {"0": 17.0, "9": 1.0, "10": 1.0},
+      "route_words": {"10": "R3 work region: xprep_r3(\"work\")"},
+      "classes_option": 0,
+      "note": "classes_option 0 (spec C42, respelling C33's data_words: a NEW word cannot be written after NEW, so the class count of a labelled fit travels as fit option word 0; the member's reading of it is pass 2's). Was: data_words (C33, READER): word 9 is the number of batches: len(classes) of y's labels, y re-encoded to the codes 0 .. K-1 (Python: bindings/prep_scprep_native_door.mojo:556-563 `classical_encode_labels`); 1 without y. REQUIRED, not a hint: the member sizes its batch blocks by word 9 and reads y's codes against it (core/prep_member.mojo:4771-4783), so the fixed 1 with a y of several batches is wrong. The C path must encode y as a classifier's labels are (core/member_host_door.mojo:293-299 encodes labels for classifiers only today: a transformer's labels y is a reader need) and write call.classes here (lane afam1-f)",
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "fit", "value": "str|None",
+          "doc": "Where the transformer runs: ``'cpu'``, a GPU, or None for the default device."
+        },
+        {
+          "name": "flavor", "type": "enum", "default": "seurat", "pack": {"word": 1},
+          "spellings": {"seurat": 0, "cell_ranger": 1, "seurat_v3": 2},
+          "refused": {"seurat_v3_paper": "ValueError: flavor='seurat_v3_paper' is not supported; use 'seurat_v3' (the median rank sorted before the batch count)"},
+          "enum_text": "ValueError: flavor must be 'seurat', 'cell_ranger' or 'seurat_v3', got '{str}'",
+          "kind_texts": ["ValueError: flavor must be a string, got {repr}", "ValueError: flavor must be a string, got {repr}", "ValueError: flavor must be a string, got {repr}", "", "ValueError: flavor must be a string, got {repr}"],
+          "stage": "fit", "value": "str",
+          "doc": "``'seurat'`` and ``'cell_ranger'`` expect log-transformed data and rank genes by their dispersion normalized within bins of similar mean; ``'seurat_v3'`` expects raw counts and ranks genes by their variance after a loess fit of variance on mean."
+        },
+        {
+          "name": "n_top_genes", "type": "number", "default": null, "pack": {"word": 2},
+          "none": -1,
+          "when": [{"if": {"all": [{"param": "@self", "none": true}, {"param": "flavor", "in": ["seurat_v3"]}]}, "words": {"2": 2000}}],
+          "note": "FILE FIX number_none_by {flavor: {seurat_v3: 2000}}: None is -1, or 2000 under flavor='seurat_v3' (the when entry).",
+          "min": {"value": 1, "inclusive": true, "text": "ValueError: n_top_genes must be a positive integer or None"},
+          "kind_texts": ["", "TypeError: n_top_genes must be an integer, got {repr}", "TypeError: n_top_genes must be an integer, got {repr}", "TypeError: n_top_genes must be an integer, got {repr}", ""],
+          "stage": "fit", "value": "int|None",
+          "doc": "Keep this many genes."
+        },
+        {
+          "name": "n_bins", "type": "number", "default": 20, "pack": {"word": 3},
+          "min": {"value": 1, "inclusive": true, "text": "ValueError: n_bins must be a positive integer"},
+          "kind_texts": ["", "TypeError: n_bins must be an integer, got {repr}", "TypeError: n_bins must be an integer, got {repr}", "TypeError: n_bins must be an integer, got {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "stage": "fit", "value": "int",
+          "doc": "The number of mean bins of ``'seurat'``."
+        },
+        {
+          "name": "span", "type": "number", "default": 0.3, "pack": {"word": 4},
+          "min": {"value": 0, "inclusive": false, "text": "ValueError: span must be in (0, 1], got {repr}"},
+          "max": {"value": 1, "inclusive": true, "text": "ValueError: span must be in (0, 1], got {repr}"},
+          "nan_refused": true,
+          "kind_texts": ["", "", "TypeError: span must be a real number, got {repr}", "TypeError: span must be a real number, got {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "stage": "fit", "value": "float",
+          "doc": "The fraction of genes in each local fit of ``'seurat_v3'``."
+        },
+        {
+          "name": "min_mean", "type": "number", "default": 0.0125, "pack": {"word": 5},
+          "kind_texts": ["", "", "TypeError: min_mean must be a real number, got {repr}", "TypeError: min_mean must be a real number, got {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "stage": "fit", "value": "float",
+          "doc": "The cutoff on the mean when ``n_top_genes`` is None."
+        },
+        {
+          "name": "max_mean", "type": "number", "default": 3.0, "pack": {"word": 6},
+          "kind_texts": ["", "", "TypeError: max_mean must be a real number, got {repr}", "TypeError: max_mean must be a real number, got {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "stage": "fit", "value": "float",
+          "doc": "The cutoff on the mean when ``n_top_genes`` is None."
+        },
+        {
+          "name": "min_disp", "type": "number", "default": 0.5, "pack": {"word": 7},
+          "kind_texts": ["", "", "TypeError: min_disp must be a real number, got {repr}", "TypeError: min_disp must be a real number, got {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "stage": "fit", "value": "float",
+          "doc": "The cutoff on the normalized dispersion when ``n_top_genes`` is None."
+        },
+        {
+          "name": "max_disp", "type": "number", "default": 1.7976931348623157e308, "pack": {"word": 8},
+          "default_python": "float('inf')",
+          "kind_texts": ["", "", "TypeError: max_disp must be a real number, got {repr}", "TypeError: max_disp must be a real number, got {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "stage": "fit", "value": "float",
+          "doc": "The cutoff on the normalized dispersion when ``n_top_genes`` is None."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]?"], "output": "self"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:labels[n]?"], "output": "F32[n,k]"}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
+        {"name": "n_highly_variable_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The number of selected genes."},
+        {"name": "means_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "Each gene's mean."},
+        {"name": "dispersions_", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "doc": "The dispersions (``'seurat'`` and ``'cell_ranger'``)."},
+        {"name": "dispersions_norm_", "block": "FAMILY+2", "shape": "[d]", "dtype": "F32", "doc": "The normalized dispersions (``'seurat'`` and ``'cell_ranger'``)."},
+        {"name": "variances_", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "doc": "The variances (``'seurat_v3'``)."},
+        {"name": "variances_norm_", "block": "FAMILY+2", "shape": "[d]", "dtype": "F32", "doc": "The normalized variances (``'seurat_v3'``)."},
+        {"name": "highly_variable_rank_", "block": "FAMILY+3", "shape": "[d]", "dtype": "F32", "doc": "The median rank over batches (``'seurat_v3'``)."}
+      ]
+    },
+    {
+      "name": "LabelEncoder",
+      "kind": 18,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_prep_encode.py",
+      "doc": "Encode target labels as integers ``0`` to ``n_classes - 1``.",
+      "signature": ["*", "device"],
+      "words": 4,
+      "fixed": {"0": 18.0, "1": 1.0, "2": 0.0, "3": 0.0},
+      "route_words": {"1": "R3 work region: xprep_r3(\"work\")", "2": "the packed category route + 1 (0: none), the fast image's", "3": "the fallback category route"},
+      "c_pending": "NotImplementedError: mojolearn core C API: LabelEncoder is not served yet (a y-only transformer: the C path encodes labels for fit and score only, and the Prep member kind 18 reads raw label words with a load-kind word)",
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "fit", "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["y:labels[n]"], "output": "self"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["y:labels[n]"], "output": "I32[n]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["y:labels[n]"], "output": "I32[n]"},
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["y:I32codes[n]"], "output": "labels[n]"}
+      ],
+      "attributes": [
+        {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "Sorted distinct labels."}
+      ]
+    },
+    {
+      "name": "LabelBinarizer",
+      "kind": 18,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_prep_encode.py",
+      "doc": "Binarize labels in a one-vs-all fashion.",
+      "signature": ["*", "neg_label", "pos_label", "sparse_output", "device"],
+      "words": 4,
+      "fixed": {"0": 18.0, "1": 1.0, "2": 0.0, "3": 0.0},
+      "route_words": {"1": "R3 work region: xprep_r3(\"work\")", "2": "the packed category route + 1 (0: none)", "3": "the fallback category route"},
+      "c_pending": "NotImplementedError: mojolearn core C API: LabelBinarizer is not served yet (a y-only transformer: the C path encodes labels for fit and score only, and the Prep member kind 18 binarizes under PREP_LABEL_BINARIZE with per-call words [K, W, neg_label, pos_label])",
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "fit", "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
+        {
+          "name": "sparse_output", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
+          "refuse_text": "NotImplementedError: mojolearn: LabelBinarizer(sparse_output=True) is not implemented",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "Must be False; True raises ``NotImplementedError``."
+        },
+        {
+          "name": "neg_label", "type": "number", "default": 0,
+          "note": "transform_word: the per-call words after the NEW words: [K, W, neg_label, pos_label] (core/prep_member.mojo PREP_LABEL_BINARIZE): the member's call words are pass 2's (C22).",
+          "refuse_when": [{"if": {"param": "@self", "ge_param": "pos_label"}, "text": "mojolearn: neg_label must be an integer below pos_label"}],
+          "kind_texts": ["", "mojolearn: neg_label must be an integer below pos_label", "", "mojolearn: neg_label must be an integer below pos_label", "mojolearn: neg_label must be an integer below pos_label"],
+          "stage": "fit", "value": "int",
+          "doc": "Value for negative entries."
+        },
+        {
+          "name": "pos_label", "type": "number", "default": 1,
+          "note": "transform_word: the per-call words after the NEW words: [K, W, neg_label, pos_label] (pass 2, C22).",
+          "kind_texts": ["", "mojolearn: neg_label must be an integer below pos_label", "", "mojolearn: neg_label must be an integer below pos_label", "mojolearn: neg_label must be an integer below pos_label"],
+          "stage": "fit", "value": "int",
+          "doc": "Value for positive entries; must be greater than ``neg_label`` (``ValueError`` otherwise)."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["y:labels[n]"], "output": "self"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["y:labels[n]"], "output": "I32[n,k]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["y:labels[n]"], "output": "I32[n,k]"},
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "labels[n]", "params": [{"name": "threshold", "type": "number", "default": null, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "call", "value": "float|None", "doc": "Values above this are the positive class; None is halfway between neg_label and pos_label.", "note": "call_params read: float() or None (None: halfway between neg_label and pos_label, the member's; None packs 0 here and the member's call word reading is pass 2's, C22)."}]}
+      ],
+      "attributes": [
+        {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "Class labels."}
+      ]
+    }
+  ],
+  "stages": "construct: RobustScaler / MaxAbsScaler device (their __init__ calls the door's init). fit (before X): device of every other class (the route is resolved at the first data operation, before X), RobustScaler / MaxAbsScaler numeric_mode, the encode door's `_precheck` (SimpleImputer strategy / fill_value; Ordinal / OneHot min_frequency, max_categories, handle_unknown, unknown_value, encoded_missing_value, drop; Spline extrapolation, handle_missing, order, sparse_output, degree; KBins encode, strategy, quantile_method), TargetEncoder `_target_check`, the count-data parameters, LabelBinarizer sparse_output / neg_label / pos_label. fit_xy (after X is admitted): RobustScaler quantile_range / unit_variance / with_*, Normalizer norm, PolynomialFeatures order / degree / *_only / include_bias, Quantile and Power words, SimpleImputer missing_values / keep_empty_features / add_indicator, KBins subsample / random_state / n_bins, Spline include_bias / knots / n_knots, the encoders' categories, TargetEncoder shuffle / random_state, TotalCountNormalizer columns. Binarizer threshold is read by Python at TRANSFORM (python_stage); the C path checks it at fit."
+}

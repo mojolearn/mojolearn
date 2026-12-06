@@ -94,7 +94,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_try_lock
 from sequence.neural_model_dispatch import CNN_FIT, CNN_PREDICT, CNN_OPEN, SESSION_CLOSE
-from sequence.fit_loop_words import FIT_LOOP_MARK, fit_loop_words
+from sequence.fit_loop_words import FIT_LOOP_MARK, fit_loop_words, fit_loop_ms_words
 from sequence.xseq_neural_run import XseqNeuralEntry, xseq_neural_run_call
 from core.seq_member_rows import seq_rows_route, seq_rows_open, seq_rows_close, seq_rows_count
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
@@ -114,6 +114,9 @@ comptime _BLOCK_LOSSES = MEMBER_BLOCK_FAMILY + 1
 comptime _BLOCK_ARRAYS = MEMBER_BLOCK_FAMILY + 2
 # Past every learned array's id (a model has 2 (blocks + 1) arrays).
 comptime _BLOCK_LOOP = MEMBER_BLOCK_FAMILY + 4096
+# `fit_loop_` itself, float64 (iterations, milliseconds) from the record above
+# (EXPORT only; the C / Mojo / R attribute, core/schema/cnn.json; lane cfix-g).
+comptime _BLOCK_LOOP_MS = MEMBER_BLOCK_FAMILY + 4097
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _NAME = "CNNClassifier"
@@ -136,6 +139,9 @@ struct CnnMemberSlot(Copyable, Movable, Defaultable):
     var scalars: List[Float64]
     # The fit loop's record, kept under MEMBER_FIT_CHECKPOINT only.
     var loop: List[Int64]
+    # `fit_loop_` as float64 (iterations, milliseconds), filled from `loop`
+    # when `_BLOCK_LOOP_MS` is exported (never on a fit; V5).
+    var loop_ms: List[Float64]
     # The resident predict session (0: none open): its id, the two scope
     # words CNN_OPEN wrote, and the entry it lives on.
     var sid: Int
@@ -159,6 +165,7 @@ struct CnnMemberSlot(Copyable, Movable, Defaultable):
         self.losses = List[Float32]()
         self.scalars = List[Float64]()
         self.loop = List[Int64]()
+        self.loop_ms = List[Float64]()
         self.sid = 0
         self.scope0 = 0
         self.scope1 = 0
@@ -182,7 +189,8 @@ struct CnnMemberStore(Defaultable, Movable):
 
 # V3 (audit XC, wave 6): CnnMemberSlot gained `loop` this wave (THE RULE, core/shared_slot.mojo).
 # V4 (round 3 R3-NN): CnnMemberSlot gained `claim` (the predict claim word).
-comptime _STORE = SharedSlot[CnnMemberStore, "MojolearnCnnMemberStoreV4", 4]
+# V5 (lane cfix-g, 2026-12-06): CnnMemberSlot gained `loop_ms` (the exported `fit_loop_` pair).
+comptime _STORE = SharedSlot[CnnMemberStore, "MojolearnCnnMemberStoreV5", 5]
 
 comptime _SlotP = MutPointer[CnnMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -503,6 +511,10 @@ def _export(slot: _SlotP, call: _CallP) raises:
         call[].dst = MemberMatrix(Int(slot[].arrays[i].unsafe_ptr()), 1, len(slot[].arrays[i]))
     elif block == _BLOCK_LOOP and len(slot[].loop) > 0:
         call[].dst = MemberMatrix(Int(slot[].loop.unsafe_ptr()), 1, len(slot[].loop), MEMBER_I64)
+    elif block == _BLOCK_LOOP_MS and len(slot[].loop) > 0:
+        # `fit_loop_` (lane cfix-g): the Python door's pair from the record words, owned until the next export.
+        slot[].loop_ms = fit_loop_ms_words(slot[].loop)
+        call[].dst = MemberMatrix(Int(slot[].loop_ms.unsafe_ptr()), 1, len(slot[].loop_ms), MEMBER_F64)
     else:
         raise Error("member ABI: a CNNClassifier member has no fitted block " + String(block))
     call[].block = block
@@ -528,7 +540,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
         if arrays != 2 * (len(slot[].channels) + 1):
             raise Error("ValueError: the CNNClassifier fitted state does not have this model's layers")
         slot[].arrays = List[List[Float32]](length=arrays, fill=List[Float32]())
-    elif block == _BLOCK_LOOP:
+    elif block == _BLOCK_LOOP or block == _BLOCK_LOOP_MS:
         raise Error("member ABI: the CNNClassifier fit loop record is not imported")
     elif block >= _BLOCK_CURVE:
         _dense(call[].x, MEMBER_F32, "a fitted block")

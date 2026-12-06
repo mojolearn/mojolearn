@@ -75,7 +75,11 @@ them, by id only:
   `MEMBER_BLOCK_FAMILY + 4` int64 1 x 9: the progress words (`MLPProgress`);
   `MEMBER_BLOCK_FAMILY + 5` float32 1 x rows: the saved shuffle order (rows
     0: none; a fast route with shuffling saves one);
-  `MEMBER_BLOCK_FAMILY + 6` int64 1 x 3: the fit loop's record (`fit_loop_`).
+  `MEMBER_BLOCK_FAMILY + 6` int64 1 x 3: the fit loop's record (the words
+    the Python door packs as `fit_loop_`);
+  `MEMBER_BLOCK_FAMILY + 7` float64 1 x 2, EXPORT only: `fit_loop_` itself,
+    (iterations, milliseconds) from that record (sequence/fit_loop_words.mojo
+    `fit_loop_ms_words`; the C / Mojo / R attribute, core/schema/mlp.json).
 Then the scalars' n_iter and t are the checkpoint's counters (epochs and
 samples over every call) and the curve block holds THIS call's losses.
 PARTIAL_FIT (answered under the flag only; not a capability bit, so no
@@ -124,7 +128,7 @@ from core.member_abi import (
     MEMBER_OP_PARTIAL_FIT, MEMBER_FIT_CHECKPOINT, MEMBER_I64,
 )
 from sequence.mlp_progress import MLPProgress, MLP_PROGRESS_WORDS
-from sequence.fit_loop_words import fit_loop_words, FIT_LOOP_WORDS
+from sequence.fit_loop_words import fit_loop_words, fit_loop_ms_words, FIT_LOOP_WORDS
 from core.member_families import MEMBER_FAMILY_MLP
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -141,6 +145,7 @@ from sequence.xseq_neural_run import (
 from sequence.xseq_score_run import xseq_run_vector_finite, xseq_run_weights_check
 from core.seq_member_rows import SeqRows, seq_rows_route, seq_rows_open, seq_rows_close, seq_rows_count, seq_rows_target
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
+from training.mlp_admit import mlp_admit_fit, mlp_admit_classes
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -155,6 +160,7 @@ comptime _BLOCK_MOMENTS = MEMBER_BLOCK_FAMILY + 3
 comptime _BLOCK_PROGRESS = MEMBER_BLOCK_FAMILY + 4
 comptime _BLOCK_ORDER = MEMBER_BLOCK_FAMILY + 5
 comptime _BLOCK_LOOP = MEMBER_BLOCK_FAMILY + 6
+comptime _BLOCK_LOOP_MS = MEMBER_BLOCK_FAMILY + 7
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
@@ -198,6 +204,9 @@ struct MlpMemberSlot(Copyable, Movable, Defaultable):
     var progress: List[Int64]
     var order: List[Float32]
     var loop: List[Int64]
+    # `fit_loop_` as float64 (iterations, milliseconds), filled from `loop`
+    # when block +7 is exported (never on a fit).
+    var loop_ms: List[Float64]
     var tags: List[Int]
     var prior_moments: Int
     var prior_moments_count: Int
@@ -224,6 +233,7 @@ struct MlpMemberSlot(Copyable, Movable, Defaultable):
         self.progress = List[Int64]()
         self.order = List[Float32]()
         self.loop = List[Int64]()
+        self.loop_ms = List[Float64]()
         self.tags = List[Int]()
         self.prior_moments = 0
         self.prior_moments_count = 0
@@ -247,7 +257,8 @@ struct MlpMemberStore(Defaultable, Movable):
 
 # V3 (audit XC, wave 6): MlpMemberSlot gained the checkpoint fields (`checkpoint`, `loop`, `moments`, `order`,
 # `prior_*`, `progress`, ...) this wave (THE RULE, core/shared_slot.mojo).
-comptime _STORE = SharedSlot[MlpMemberStore, "MojolearnMlpMemberStoreV3", 3]
+# V4 (lane cfix-g, 2026-12-06): `loop_ms`, the exported `fit_loop_` pair.
+comptime _STORE = SharedSlot[MlpMemberStore, "MojolearnMlpMemberStoreV4", 4]
 
 comptime _SlotP = MutPointer[MlpMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -407,8 +418,10 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
     _dense(call[].x, MEMBER_F32, "X", estimator)
     var rows = seq_rows_count(call)
     var d = call[].x.cols
-    if call[].y.rows != call[].x.rows:
-        raise Error("ValueError: X and y have different numbers of rows")
+    # THE DOOR'S ADMISSION IN CORE (lane fam1-g): the public door's shape sentence
+    # (bindings/member_mlp_boundary_door.mojo:639-640), so a C / R / Mojo caller gets the door's words; the
+    # Python door checks first (same text). Was "X and y have different numbers of rows" (rows only).
+    mlp_admit_fit(call[].x.rows, d, call[].y.rows, call[].y.cols)
     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     var o: Int
     var n_out: Int
@@ -419,8 +432,7 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
         if call[].y.cols != 1:
             raise Error("NotImplementedError: multilabel targets are not implemented")
         var k = call[].classes
-        if k < 2:
-            raise Error("MLPClassifier needs at least two classes")
+        mlp_admit_classes(k)  # the door's words (lane fam1-g; was the same sentence without "ValueError: ")
         if k == 2:
             o = 1
             n_out = 1
@@ -725,6 +737,14 @@ def _export(slot: _SlotP, call: _CallP) raises:
         call[].dst = MemberMatrix(Int(slot[].widths.unsafe_ptr()), 1, len(slot[].widths), MEMBER_F64)
     elif block == _BLOCK_CURVE:
         call[].dst = MemberMatrix(Int(slot[].curve.unsafe_ptr()), 1, len(slot[].curve))
+    elif block == _BLOCK_LOOP_MS:
+        # `fit_loop_` (lane cfix-g): the pair the Python door packs from the
+        # record words, as float64 words the state owns until its next export.
+        slot[].loop_ms = fit_loop_ms_words(slot[].loop)
+        if len(slot[].loop_ms) == 0:
+            raise Error("AttributeError: this " + _name(slot[].classifier)
+                + " state has no fit loop record (an imported state; fit it to record one)")
+        call[].dst = MemberMatrix(Int(slot[].loop_ms.unsafe_ptr()), 1, len(slot[].loop_ms), MEMBER_F64)
     elif block == _BLOCK_MOMENTS or block == _BLOCK_PROGRESS or block == _BLOCK_ORDER or block == _BLOCK_LOOP:
         if not slot[].checkpoint:
             raise Error("ValueError: this fitted MLP has no saved optimizer state; fit it again before partial_fit")

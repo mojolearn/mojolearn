@@ -63,6 +63,49 @@
       },
       "params": [
         {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and predicts."
+        },
+        {
+          "name": "inference_engine",
+          "type": "enum",
+          "default": "auto",
+          "pack": {
+            "word": 9
+          },
+          "spellings": {
+            "auto": 0,
+            "sequential": 0,
+            "parallel_groves": 1
+          },
+          "fast_spellings": {
+            "auto": 1
+          },
+          "enum_text": "inference_engine must be 'auto', 'sequential' or 'parallel_groves'",
+          "kind_texts": [
+            "inference_engine must be 'auto', 'sequential' or 'parallel_groves'",
+            "inference_engine must be 'auto', 'sequential' or 'parallel_groves'",
+            "inference_engine must be 'auto', 'sequential' or 'parallel_groves'",
+            "",
+            "inference_engine must be 'auto', 'sequential' or 'parallel_groves'"
+          ],
+          "stage": "fit_xy",
+          "value": "str",
+          "doc": "How `predict` reduces over trees."
+        },
+        {
           "name": "criterion",
           "type": "enum",
           "default": "gini",
@@ -94,6 +137,7 @@
         {
           "name": "min_weight_fraction_leaf",
           "type": "number",
+          "text_read": "float",
           "default": 0.0,
           "pack": {
             "append_slot": true
@@ -274,6 +318,7 @@
           "pack": {
             "slot": 12
           },
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -304,6 +349,7 @@
           "pack": {
             "slot": 3
           },
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
@@ -311,7 +357,7 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
           ],
-          "stage": "construct",
+          "stage": "fit_xy",
           "value": "int",
           "doc": "Number of trees."
         },
@@ -324,6 +370,7 @@
           "pack": {
             "slot": 4
           },
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
@@ -331,7 +378,7 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             ""
           ],
-          "stage": "construct",
+          "stage": "fit_xy",
           "value": "int|None",
           "doc": "Maximum tree depth."
         },
@@ -392,6 +439,7 @@
           "pack": {
             "slot": 7
           },
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
@@ -399,7 +447,7 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
           ],
-          "stage": "construct",
+          "stage": "fit_xy",
           "value": "int",
           "doc": "Number of per-feature quantile bins searched for splits."
         },
@@ -411,6 +459,7 @@
           "pack": {
             "slot": 8
           },
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
@@ -418,7 +467,7 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
           ],
-          "stage": "construct",
+          "stage": "fit_xy",
           "value": "int",
           "doc": "Minimum rows in a leaf."
         },
@@ -430,6 +479,7 @@
           "pack": {
             "slot": 9
           },
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
@@ -437,7 +487,7 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
           ],
-          "stage": "construct",
+          "stage": "fit_xy",
           "value": "int",
           "doc": "Minimum rows needed to split a node."
         },
@@ -448,6 +498,7 @@
           "pack": {
             "slot": 10
           },
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -455,7 +506,7 @@
             "ValueError: could not convert string to float: {repr}",
             "TypeError: float() argument must be a string or a real number, not 'NoneType'"
           ],
-          "stage": "construct",
+          "stage": "fit_xy",
           "value": "float",
           "doc": "Minimum impurity decrease required to split."
         },
@@ -486,6 +537,7 @@
           "pack": {
             "slot": 13
           },
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
@@ -493,7 +545,7 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             ""
           ],
-          "stage": "construct",
+          "stage": "fit_xy",
           "value": "int|None",
           "doc": "Seed; None means 0."
         },
@@ -505,6 +557,7 @@
           "pack": {
             "slot": 14
           },
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
@@ -512,7 +565,7 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
           ],
-          "stage": "construct",
+          "stage": "fit_xy",
           "value": "int",
           "doc": "cuML's stream count parameter."
         },
@@ -524,6 +577,7 @@
           "pack": {
             "slot": 15
           },
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
@@ -531,52 +585,9 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
           ],
-          "stage": "construct",
+          "stage": "fit_xy",
           "value": "int",
           "doc": "cuML's node batch size for the tree builder."
-        },
-        {
-          "name": "inference_engine",
-          "type": "enum",
-          "default": "auto",
-          "pack": {
-            "word": 9
-          },
-          "spellings": {
-            "auto": 0,
-            "sequential": 0,
-            "parallel_groves": 1
-          },
-          "fast_spellings": {
-            "auto": 1
-          },
-          "enum_text": "inference_engine must be 'auto', 'sequential' or 'parallel_groves'",
-          "kind_texts": [
-            "inference_engine must be 'auto', 'sequential' or 'parallel_groves'",
-            "inference_engine must be 'auto', 'sequential' or 'parallel_groves'",
-            "inference_engine must be 'auto', 'sequential' or 'parallel_groves'",
-            "",
-            "inference_engine must be 'auto', 'sequential' or 'parallel_groves'"
-          ],
-          "stage": "construct",
-          "value": "str",
-          "doc": "How `predict` reduces over trees."
-        },
-        {
-          "name": "device",
-          "type": "device",
-          "default": null,
-          "kind_texts": [
-            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
-            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
-            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
-            "",
-            ""
-          ],
-          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
-          "stage": "construct",
-          "value": "str|None",
-          "doc": "Where the model is fitted and predicts."
         }
       ],
       "methods": [
@@ -595,17 +606,17 @@
               "type": "truthy",
               "default": false,
               "kind_texts": [
+                "feature_importances must be a boolean fit-output request",
+                "feature_importances must be a boolean fit-output request",
                 "",
-                "",
-                "",
-                "",
-                "",
-                ""
+                "feature_importances must be a boolean fit-output request",
+                "feature_importances must be a boolean fit-output request",
+                "feature_importances must be a boolean fit-output request"
               ],
               "pack": {
                 "option": 0
               },
-              "stage": "fit",
+              "stage": "fit_xy",
               "value": "bool",
               "doc": "Also compute `feature_importances_` during this fit."
             }
@@ -666,6 +677,21 @@
           "shape": "[c]",
           "dtype": "labels",
           "doc": "Class labels in sorted order (numbers by value, strings by code point)."
+        },
+        {
+          "name": "oob_score_",
+          "block": "FAMILY+6",
+          "at": 0,
+          "shape": "scalar",
+          "dtype": "F64",
+          "doc": "Out-of-bag score; present when `oob_score=True`."
+        },
+        {
+          "name": "oob_decision_function_",
+          "block": "FAMILY+5",
+          "shape": "[n,c]",
+          "dtype": "F64",
+          "doc": "Out-of-bag class probabilities, `(n_samples, n_classes)` float64; present when `oob_score=True`."
         }
       ]
     },
@@ -727,6 +753,49 @@
       },
       "params": [
         {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and predicts."
+        },
+        {
+          "name": "inference_engine",
+          "type": "enum",
+          "default": "auto",
+          "pack": {
+            "word": 9
+          },
+          "spellings": {
+            "auto": 0,
+            "sequential": 0,
+            "parallel_groves": 1
+          },
+          "fast_spellings": {
+            "auto": 1
+          },
+          "enum_text": "inference_engine must be 'auto', 'sequential' or 'parallel_groves'",
+          "kind_texts": [
+            "inference_engine must be 'auto', 'sequential' or 'parallel_groves'",
+            "inference_engine must be 'auto', 'sequential' or 'parallel_groves'",
+            "inference_engine must be 'auto', 'sequential' or 'parallel_groves'",
+            "",
+            "inference_engine must be 'auto', 'sequential' or 'parallel_groves'"
+          ],
+          "stage": "fit_xy",
+          "value": "str",
+          "doc": "How `predict` reduces over trees."
+        },
+        {
           "name": "criterion",
           "type": "enum",
           "default": "squared_error",
@@ -760,6 +829,7 @@
         {
           "name": "min_weight_fraction_leaf",
           "type": "number",
+          "text_read": "float",
           "default": 0.0,
           "pack": {
             "append_slot": true
@@ -918,6 +988,7 @@
           "pack": {
             "slot": 12
           },
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -948,6 +1019,7 @@
           "pack": {
             "slot": 3
           },
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
@@ -955,7 +1027,7 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
           ],
-          "stage": "construct",
+          "stage": "fit_xy",
           "value": "int",
           "doc": "Number of trees."
         },
@@ -968,6 +1040,7 @@
           "pack": {
             "slot": 4
           },
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
@@ -975,7 +1048,7 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             ""
           ],
-          "stage": "construct",
+          "stage": "fit_xy",
           "value": "int|None",
           "doc": "Maximum tree depth."
         },
@@ -1036,6 +1109,7 @@
           "pack": {
             "slot": 7
           },
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
@@ -1043,7 +1117,7 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
           ],
-          "stage": "construct",
+          "stage": "fit_xy",
           "value": "int",
           "doc": "Number of per-feature quantile bins searched for splits."
         },
@@ -1055,6 +1129,7 @@
           "pack": {
             "slot": 8
           },
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
@@ -1062,7 +1137,7 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
           ],
-          "stage": "construct",
+          "stage": "fit_xy",
           "value": "int",
           "doc": "Minimum rows in a leaf."
         },
@@ -1074,6 +1149,7 @@
           "pack": {
             "slot": 9
           },
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
@@ -1081,7 +1157,7 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
           ],
-          "stage": "construct",
+          "stage": "fit_xy",
           "value": "int",
           "doc": "Minimum rows needed to split a node."
         },
@@ -1092,6 +1168,7 @@
           "pack": {
             "slot": 10
           },
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -1099,7 +1176,7 @@
             "ValueError: could not convert string to float: {repr}",
             "TypeError: float() argument must be a string or a real number, not 'NoneType'"
           ],
-          "stage": "construct",
+          "stage": "fit_xy",
           "value": "float",
           "doc": "Minimum impurity decrease required to split."
         },
@@ -1130,6 +1207,7 @@
           "pack": {
             "slot": 13
           },
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
@@ -1137,7 +1215,7 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             ""
           ],
-          "stage": "construct",
+          "stage": "fit_xy",
           "value": "int|None",
           "doc": "Seed; None means 0."
         },
@@ -1149,6 +1227,7 @@
           "pack": {
             "slot": 14
           },
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
@@ -1156,7 +1235,7 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
           ],
-          "stage": "construct",
+          "stage": "fit_xy",
           "value": "int",
           "doc": "cuML's stream count parameter."
         },
@@ -1168,6 +1247,7 @@
           "pack": {
             "slot": 15
           },
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
@@ -1175,52 +1255,9 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
           ],
-          "stage": "construct",
+          "stage": "fit_xy",
           "value": "int",
           "doc": "cuML's node batch size for the tree builder."
-        },
-        {
-          "name": "inference_engine",
-          "type": "enum",
-          "default": "auto",
-          "pack": {
-            "word": 9
-          },
-          "spellings": {
-            "auto": 0,
-            "sequential": 0,
-            "parallel_groves": 1
-          },
-          "fast_spellings": {
-            "auto": 1
-          },
-          "enum_text": "inference_engine must be 'auto', 'sequential' or 'parallel_groves'",
-          "kind_texts": [
-            "inference_engine must be 'auto', 'sequential' or 'parallel_groves'",
-            "inference_engine must be 'auto', 'sequential' or 'parallel_groves'",
-            "inference_engine must be 'auto', 'sequential' or 'parallel_groves'",
-            "",
-            "inference_engine must be 'auto', 'sequential' or 'parallel_groves'"
-          ],
-          "stage": "construct",
-          "value": "str",
-          "doc": "How `predict` reduces over trees."
-        },
-        {
-          "name": "device",
-          "type": "device",
-          "default": null,
-          "kind_texts": [
-            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
-            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
-            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
-            "",
-            ""
-          ],
-          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
-          "stage": "construct",
-          "value": "str|None",
-          "doc": "Where the model is fitted and predicts."
         }
       ],
       "methods": [
@@ -1239,17 +1276,17 @@
               "type": "truthy",
               "default": false,
               "kind_texts": [
+                "feature_importances must be a boolean fit-output request",
+                "feature_importances must be a boolean fit-output request",
                 "",
-                "",
-                "",
-                "",
-                "",
-                ""
+                "feature_importances must be a boolean fit-output request",
+                "feature_importances must be a boolean fit-output request",
+                "feature_importances must be a boolean fit-output request"
               ],
               "pack": {
                 "option": 0
               },
-              "stage": "fit",
+              "stage": "fit_xy",
               "value": "bool",
               "doc": "Also compute `feature_importances_` during this fit."
             }
@@ -1262,6 +1299,18 @@
             "X:F32[n,d]"
           ],
           "output": "F32[n]"
+        },
+        {
+          "name": "score",
+          "op": "SCORE",
+          "inputs": [
+            "X:F32[n,d]",
+            "y:F32[n]",
+            "sample_weight:F32[n]?"
+          ],
+          "output": "F64",
+          "score": "r2_weighted",
+          "note": "lane CFIX-2: Python's score (bindings/mojolearn/_forest_protocol.py ForestProtocol.score -> bindings/trees_public_score_door.mojo `trees_r2`: MR_R2 / MR_R2_WEIGHTED of the R^2 table, `_r2_value` / `_r2_weighted_value`), which core's r2_weighted runs for one target; the member publishes no regressor SCORE"
         }
       ],
       "attributes": [
@@ -1278,9 +1327,24 @@
           "shape": "[d]",
           "dtype": "F32",
           "doc": "Impurity importances, float32; present when `fit` was called with `feature_importances=True`."
+        },
+        {
+          "name": "oob_score_",
+          "block": "FAMILY+6",
+          "at": 0,
+          "shape": "scalar",
+          "dtype": "F64",
+          "doc": "Out-of-bag score; present when `oob_score=True`."
+        },
+        {
+          "name": "oob_prediction_",
+          "block": "FAMILY+5",
+          "shape": "[n]",
+          "dtype": "F64",
+          "doc": "Out-of-bag predictions, float64; present when `oob_score=True`."
         }
       ]
     }
   ],
-  "stages": "Every parameter but two: construct (`_rf_derive`, the constructor: criterion, min_weight_fraction_leaf, `_rf_base`, the cfg conversions); max_features: fit_data (`_rf_features` keeps its refusal; raised by the fit after the labels, the weights and the finiteness test); inference_engine: construct (`_check_engine`); device: construct."
+  "stages": "THE PYTHON TRUTH: device at the constructor (bindings/trees_constructor_native_pack.mojo:107 `trees_device_admit`); EVERY other check at fit, after X and y were admitted (bindings/member_tree_boundary_door.mojo:361 `forest_refresh`: `_check_mode`, `_check_engine`, then `_rf_derive`), i.e. fit_xy; max_features at fit_data. THIS FILE: device construct; inference_engine and the cfg conversions the door makes with Python int() / float() and never through the schema (n_estimators, max_depth, n_bins, min_samples_leaf, min_samples_split, min_impurity_decrease, random_state, n_streams, max_batch_size) fit_xy (lane afam1-c: the C path now refuses them at fit, as Python does); the twelve parameters the forest door checks THROUGH the schema at SCHEMA_STAGE_CONSTRUCT (bindings/trees_public_forest_door.mojo `_rf_check` and `_rf_base`'s oob_score / bootstrap call: criterion, min_weight_fraction_leaf, max_leaf_nodes, oob_score, warm_start, ccp_alpha, class_weight, monotonic_cst, n_jobs, verbose, max_samples, max_leaves) and bootstrap (read by oob_score's requirement in that call) stay construct until the Python pass changes those calls to stage -1 in the same commit that sets them fit_xy here (relabelling them alone would drop the door's checks: `schema_check_on` filters by stage); numeric_mode (appended by `forest_estimator`, checked first at fit) is not in this file until the schema reader reads the decorator's names (afam1-c-RESULT.md SCHEMA READER NEEDS)."
 }

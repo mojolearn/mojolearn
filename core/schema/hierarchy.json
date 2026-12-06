@@ -1,0 +1,186 @@
+{
+  "family": "HIERARCHY",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "bindings/mojolearn/_hierarchy_impl.py AgglomerativeClustering.__init__ (n_clusters=2, *, metric='euclidean', connectivity=None, linkage='single', c=15, memory=None, compute_full_tree='auto', distance_threshold=None, compute_distances=False, prediction_data=False): stores. Fit: bindings/cfb_agglo_door.mojo:192 (X admitted first), bindings/member_hierarchy_boundary_door.mojo:784 `agglo_public_fit`: bindings/cfb_agglo_validate_unpack.mojo:33 `_agglo_validate` (linkage, connectivity, metric, the ward / metric pair, c, memory, compute_full_tree, the n_clusters / distance_threshold choice, the threshold / full-tree pair, compute_distances; texts in cluster/cfb_agglo_run.mojo (core) and the door), then prediction_data (exact bool), then n_clusters by PyNumber_Long and distance_threshold by PyNumber_Float (bindings/agglo_native_boundary_door.mojo:107/:118; their refusals deferred until after the route's checks), then the rows and the solver / tree checks (cluster/cfb_agglo_run.mojo). NEW words: hierarchy/hierarchy_member.mojo (17 + data).",
+  "estimators": [
+    {
+      "name": "AgglomerativeClustering",
+      "kind": 0,
+      "role": "clusterer",
+      "python": "bindings/mojolearn/_hierarchy_impl.py",
+      "doc": "Hierarchical clustering by merging the closest pairs of clusters.",
+      "signature": ["n_clusters", "*", "metric", "connectivity", "linkage", "c", "memory", "compute_full_tree", "distance_threshold", "compute_distances", "prediction_data"],
+      "words": 17,
+      "fixed": {"0": 0.0},
+      "params": [
+        {
+          "name": "linkage",
+          "type": "enum",
+          "default": "single",
+          "pack": {"word": 3},
+          "spellings": {"ward": 0, "complete": 1, "average": 2, "single": 3},
+          "enum_text": "linkage must be one of ['average', 'complete', 'single', 'ward'], got {repr}",
+          "kind_texts": [
+            "linkage must be one of ['average', 'complete', 'single', 'ward'], got {repr}",
+            "linkage must be one of ['average', 'complete', 'single', 'ward'], got {repr}",
+            "linkage must be one of ['average', 'complete', 'single', 'ward'], got {repr}",
+            "",
+            "linkage must be one of ['average', 'complete', 'single', 'ward'], got {repr}"
+          ],
+          "stage": "fit_xy",
+          "value": "str",
+          "doc": "Merge criterion."
+        },
+        {
+          "name": "connectivity",
+          "type": "union",
+          "default": null,
+          "pack": {"matrix_words": 12},
+          "note": "FILE FIX array_ok {words_from 12, flag_word 5}: None and 'pairwise' write 0 into word 5, a connectivity matrix 1 and its values by the param's matrix_words pack from word 12 (CONTRACT note: matrix_words writes given / rows / cols at 12 .. 14 before the values; the door wrote the values from 12: pass 2's member reads this layout); 'knn' is refused by name.",
+          "forms": [
+            {"accept": "none", "words": {"5": 0}},
+            {"accept": "spelling", "spellings": {"pairwise": 0}, "enum_text": "'connectivity' can only be one of {'knn', 'pairwise'}, a connectivity matrix or a callable", "words": {"5": 0}},
+            {"accept": "array", "words": {"5": 1}},
+            {"accept": "spelling", "spellings": {"knn": 1}, "text": "NotImplementedError: mojolearn AgglomerativeClustering: connectivity='knn' is REFUSED BY NAME. The Linkage::KNN_GRAPH specialization (connectivities.cuh:49), the cross-component fix-up its forest MST needs (connect_knn_graph, mst.cuh:67 and :131) and merge_msts are rung 2 and NOT IMPLEMENTED -- and their host overload picks a RANDOM vertex per component from std::mt19937(std::random_device()), which would have to be pinned first. Use connectivity='pairwise' (cuML's C++ default and scikit-learn's dense tree), or pass the k-NN graph itself as a connectivity matrix (scikit-learn's kneighbors_graph). See hierarchy/NOT_IMPLEMENTED.tsv"}
+          ],
+          "enum_text": "'connectivity' can only be one of {'knn', 'pairwise'}, a connectivity matrix or a callable",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy",
+          "value": "str|array|None",
+          "doc": "'pairwise' and None both mean no constraint; a connectivity matrix constrains the merges."
+        },
+        {
+          "name": "metric",
+          "type": "enum",
+          "default": "euclidean",
+          "pack": {"word": 4},
+          "spellings": {"euclidean": -1, "l2": -1, "l1": 1, "manhattan": 1, "cityblock": 1, "cosine": 4, "precomputed": 5},
+          "enum_text": "NotImplementedError: mojolearn AgglomerativeClustering: metric={repr} is refused by name; one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. A callable metric would compute the dissimilarities outside every identity column. See x_cluster/NOT_IMPLEMENTED.tsv",
+          "refuse_when": [{"if": {"all": [{"param": "linkage", "in": ["ward"]}, {"param": "@self", "not_in": ["euclidean", "l2"]}]}, "text": "{str} was provided as metric. Ward can only work with euclidean distances (i.e. 'euclidean' and 'l2')."}],
+          "kind_texts": [
+            "NotImplementedError: mojolearn AgglomerativeClustering: metric={repr} is refused by name; one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. A callable metric would compute the dissimilarities outside every identity column. See x_cluster/NOT_IMPLEMENTED.tsv",
+            "NotImplementedError: mojolearn AgglomerativeClustering: metric={repr} is refused by name; one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. A callable metric would compute the dissimilarities outside every identity column. See x_cluster/NOT_IMPLEMENTED.tsv",
+            "NotImplementedError: mojolearn AgglomerativeClustering: metric={repr} is refused by name; one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. A callable metric would compute the dissimilarities outside every identity column. See x_cluster/NOT_IMPLEMENTED.tsv",
+            "",
+            "NotImplementedError: mojolearn AgglomerativeClustering: metric={repr} is refused by name; one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. A callable metric would compute the dissimilarities outside every identity column. See x_cluster/NOT_IMPLEMENTED.tsv"
+          ],
+          "stage": "fit_xy",
+          "value": "str",
+          "doc": "One of 'euclidean', 'l2', 'l1', 'manhattan', 'cityblock', 'cosine' or 'precomputed'."
+        },
+        {
+          "name": "c",
+          "type": "refuse_unless_default",
+          "refuse_if": "differs_from_default",
+          "default": 15,
+          "refuse_text": "NotImplementedError: mojolearn AgglomerativeClustering: c={repr} is refused. It tunes k = log(n) + c for the k-NN graph, cuML forwards it only when connectivity='knn' (linkage.cu:40, 'use_knn ? c : 0'), and that arm is refused by name here, so any value you pass would reach nothing",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy",
+          "value": "int",
+          "doc": "Kept for cuML compatibility, where it tunes the 'knn' graph; any value but 15 is refused."
+        },
+        {
+          "name": "memory",
+          "type": "refuse_unless_default",
+          "refuse_if": "not_none",
+          "default": null,
+          "refuse_text": "NotImplementedError: mojolearn AgglomerativeClustering: memory is refused; it is scikit-learn's joblib cache for a host tree build and there is no host tree here",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy",
+          "value": "str|None",
+          "doc": "Must be None."
+        },
+        {
+          "name": "compute_full_tree",
+          "type": "union",
+          "default": "auto",
+          "pack": {"word": 9},
+          "forms": [
+            {"accept": "spelling", "spellings": {"auto": 0}, "enum_text": "compute_full_tree must be 'auto', True or False, got {repr}", "words": {"9": "code"}},
+            {"accept": "bool"},
+            {"accept": "int"}
+          ],
+          "when": [{"if": {"param": "@self", "equals": 0}, "words": {"9": 2}}],
+          "note": "FILE FIX bool_codes {true 1, false 2}: True (and the int 1, Python's 1 == True) packs 1, False (and 0) packs 2 (the when entry), 'auto' 0.",
+          "enum_text": "compute_full_tree must be 'auto', True or False, got {repr}",
+          "kind_texts": ["", "compute_full_tree must be 'auto', True or False, got {repr}", "", "", "compute_full_tree must be 'auto', True or False, got {repr}"],
+          "stage": "fit_xy",
+          "value": "str|bool",
+          "doc": "With a connectivity matrix, whether to build the full tree or stop at n_clusters."
+        },
+        {
+          "name": "distance_threshold",
+          "type": "number",
+          "default": null,
+          "pack": {"word": 10},
+          "none_flag_word": 6,
+          "refuse_when": [{"if": {"all": [{"param": "@self", "none": false}, {"param": "compute_full_tree", "truthy": false}]}, "text": "compute_full_tree must be True if distance_threshold is set."}],
+          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""],
+          "value_stage": "fit_data",
+          "note": "FILE FIX given_word 6 -> none_flag_word; requires_truthy -> refuse_when; pair_rule agglo_check_cluster_choice (with n_clusters, a later stage) is n_clusters' refuse_when; deferred -> value_stage fit_data (the conversion error deferred past the route's row checks; open question Q9 decides the exact stage).",
+          "stage": "fit_xy",
+          "value": "float|None",
+          "doc": "Merge distance at or above which clusters are no longer merged."
+        },
+        {
+          "name": "compute_distances",
+          "type": "truthy",
+          "default": false,
+          "pack": {"word": 7},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy",
+          "value": "bool",
+          "doc": "Store the merge distances in `distances_` even without `distance_threshold`."
+        },
+        {
+          "name": "prediction_data",
+          "type": "truthy",
+          "default": false,
+          "pack": {"word": 8},
+          "kind_texts": [
+            "TypeError: mojolearn AgglomerativeClustering: prediction_data must be a bool, got int",
+            "TypeError: mojolearn AgglomerativeClustering: prediction_data must be a bool, got float",
+            "",
+            "TypeError: mojolearn AgglomerativeClustering: prediction_data must be a bool, got str",
+            "TypeError: mojolearn AgglomerativeClustering: prediction_data must be a bool, got NoneType"
+          ],
+          "stage": "fit_xy",
+          "value": "bool",
+          "doc": "Keep a copy of the training rows so that `predict` and `save` work."
+        },
+        {
+          "name": "n_clusters",
+          "type": "number",
+          "truncate": true,
+          "default": 2,
+          "pack": {"word": 1},
+          "none_flag_word": 11,
+          "refuse_when": [{"if": {"any": [{"all": [{"param": "@self", "none": true}, {"param": "distance_threshold", "none": true}]}, {"all": [{"param": "@self", "none": false}, {"param": "distance_threshold", "none": false}]}]}, "text": "Exactly one of n_clusters and distance_threshold has to be set, and the other needs to be None."}],
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
+          "rows_text": "Expected 1 <= n_clusters <= n_rows ({n_samples}), got n_clusters={str}",
+          "min": {"value": 1, "inclusive": true, "text": "Expected 1 <= n_clusters <= n_rows ({n_samples}), got n_clusters={str}"},
+          "note": "FILE FIX given_word 11 -> none_flag_word; max_rows_text -> rows_text; distance_threshold's pair rule (agglo_check_cluster_choice) here; deferred: already fit_data (Q9).",
+          "stage": "fit_data",
+          "value": "int|None",
+          "doc": "Number of clusters, between 1 and the number of samples; None with `distance_threshold`."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"}
+      ],
+      "attributes": [
+        {"name": "labels_", "block": "FAMILY", "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training row."},
+        {"name": "children_", "block": "FAMILY+1", "shape": "[m,2]", "dtype": "I32", "doc": "The merges, one per row."},
+        {"name": "distances_", "block": "FAMILY+3", "shape": "[m]", "dtype": "F32", "doc": "Merge distances (with `distance_threshold` or `compute_distances`)."},
+        {"name": "n_clusters_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of clusters found."},
+        {"name": "n_boruvka_rounds_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of Boruvka rounds of the minimum spanning tree."},
+        {"name": "n_connected_components_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Connected components of the connectivity graph."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
+      ]
+    }
+  ],
+  "stages": "X is admitted first (bindings/cfb_agglo_door.mojo), then `_agglo_validate` (fit_xy): linkage, connectivity (None is 'pairwise'; a name: 'knn' refused, other names refused; an array is a constraint matrix), metric, the ward / metric pair, c (== 15), memory (None), compute_full_tree ('auto', True or False by ==), exactly one of n_clusters and distance_threshold, compute_full_tree truthy when a threshold is set, compute_distances; then prediction_data (exact bool); then n_clusters (int()) and distance_threshold (float()), whose conversion errors are DEFERRED by the door until after the route's row checks (bindings/member_hierarchy_boundary_door.mojo `_agglo_defer`): stated here at fit_data, with the row checks (at least two rows; the dense graph's row bound; n_clusters <= rows) in cluster/cfb_agglo_run.mojo. NO device and NO numeric_mode parameter in the signature (the class reads the process mode): FINDING."
+}

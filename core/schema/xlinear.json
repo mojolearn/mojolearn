@@ -1,0 +1,523 @@
+{
+  "family": "XLINEAR",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "bindings/mojolearn/_linear_glm.py (PoissonRegressor :114, GammaRegressor :178, TweedieRegressor :247), _linear_huber.py (HuberRegressor), _linear_bayes.py (BayesianRidge, ARDRegression), _linear_lars.py (Lars, LassoLars), _linear_quantile.py (QuantileRegressor), _linear_ridge.py (RidgeClassifier :77, RidgeCV :182), _linear_cv.py (LassoCV, ElasticNetCV), _linear_logistic_cv.py (LogisticRegressionCV :109), _linear_isotonic.py (IsotonicRegression :81): stored verbatim, checked at fit. The doors (bindings/member_xlinear_boundary_door.mojo): the route first (numeric_mode, bindings/x_linear_route_unpack.mojo:86), then per class :123 `_xl_glm_refuse` + bindings/x_linear_regressors_unpack.mojo:25 `_xl_tweedie_link` (after y) + :136 `_xl_glm_param_words` (after the weights); :153 `_xl_huber_refuse` / :163 words; bindings/x_linear_common_unpack.mojo:434 `_xl_bayes_refuse` / :183, :201 words; :210 `_xl_lars_refuse` / :220 words; :238 `_xl_quantile_refuse` / :249 words; :264 `_xl_ridge_classifier_words` (before X; class_weight after the weights, bindings/x_linear_common_unpack.mojo `xl_class_weights_unpack`); bindings/x_linear_cv_unpack.mojo:198 `xl_ridge_cv_refuse` and bindings/x_linear_native_door.mojo:536 `xl_fit_ridge_cv` (the cv after X and y); :417 `_xl_enetcv_ratios`, :2092 `xl_enetcv_public_fit` (the cv after X and y, :439 the alpha grid, the weights, :463 words); :511 `_xl_logistic_cv_refuse`, :3237 `xl_logistic_cv_public_fit` (labels, the Cs grid bindings/x_linear_cv_unpack.mojo:268, the cv, the weights, class_weight, words); :572 `_xl_isotonic_check`, :595 words. A device is checked by the constructor (bindings/linear_constructor_native_pack.mojo:148). NEW words core/xlinear_member.mojo (per-kind counts :250-277); raw words past them are finished by core/xlinear_schema.mojo `xlinear_schema_finish`.",
+  "estimators": [
+    {
+      "name": "PoissonRegressor", "kind": 0, "role": "regressor", "python": "bindings/mojolearn/_linear_glm.py",
+      "doc": "Generalized linear model with a Poisson distribution and a log link.",
+      "signature": ["*", "alpha", "fit_intercept", "solver", "max_iter", "tol", "warm_start", "verbose", "numeric_mode", "device"],
+      "words": 7,
+      "fixed": {"0": 0.0, "3": 1.0, "4": 1.0},
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit", "value": "str|None", "doc": "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`)."},
+        {"name": "solver", "type": "enum", "default": "lbfgs", "spellings": {"lbfgs": 0, "newton-cholesky": 0}, "enum_text": "mojolearn {estimator}: solver must be 'lbfgs' or 'newton-cholesky'", "kind_texts": ["mojolearn {estimator}: solver must be 'lbfgs' or 'newton-cholesky'", "mojolearn {estimator}: solver must be 'lbfgs' or 'newton-cholesky'", "mojolearn {estimator}: solver must be 'lbfgs' or 'newton-cholesky'", "", "mojolearn {estimator}: solver must be 'lbfgs' or 'newton-cholesky'"], "stage": "fit", "value": "str", "doc": "Both values run the same L-BFGS fit."},
+        {"name": "warm_start", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false, "refuse_text": "mojolearn {estimator}: warm_start is not implemented", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Only False is supported."},
+        {"name": "alpha", "type": "number", "default": 1.0, "pack": {"word": 5}, "min": {"value": 0.0, "inclusive": true, "text": "mojolearn {estimator}: alpha must be >= 0"}, "nan_refused": true, "kind_texts": ["", "", "", "TypeError: '>=' not supported between instances of 'str' and 'int'", "TypeError: '>=' not supported between instances of 'NoneType' and 'int'"], "stage": "fit", "value": "float", "doc": "The l2 penalty strength, >= 0."},
+        {"name": "fit_intercept", "type": "truthy", "default": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Whether to fit an intercept."},
+        {"name": "max_iter", "type": "number", "truncate": true, "default": 100, "pack": {"word": 2}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Maximum number of solver iterations."},
+        {"name": "tol", "type": "number", "default": 0.0001, "pack": {"word": 6}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "The stopping tolerance."},
+        {"name": "verbose", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
+      ],
+      "attributes": [
+        {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
+        {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The fitted intercept."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The number of solver iterations run."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."}
+      ]
+    },
+    {
+      "name": "GammaRegressor", "kind": 1, "role": "regressor", "python": "bindings/mojolearn/_linear_glm.py",
+      "fixture": "positive_y",
+      "doc": "Generalized linear model with a Gamma distribution and a log link.",
+      "signature": ["*", "alpha", "fit_intercept", "solver", "max_iter", "tol", "warm_start", "verbose", "numeric_mode", "device"],
+      "words": 7,
+      "fixed": {"0": 1.0, "3": 1.0, "4": 2.0},
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit", "value": "str|None", "doc": "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`)."},
+        {"name": "solver", "type": "enum", "default": "lbfgs", "spellings": {"lbfgs": 0, "newton-cholesky": 0}, "enum_text": "mojolearn {estimator}: solver must be 'lbfgs' or 'newton-cholesky'", "kind_texts": ["mojolearn {estimator}: solver must be 'lbfgs' or 'newton-cholesky'", "mojolearn {estimator}: solver must be 'lbfgs' or 'newton-cholesky'", "mojolearn {estimator}: solver must be 'lbfgs' or 'newton-cholesky'", "", "mojolearn {estimator}: solver must be 'lbfgs' or 'newton-cholesky'"], "stage": "fit", "value": "str", "doc": "Both values run the same L-BFGS fit."},
+        {"name": "warm_start", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false, "refuse_text": "mojolearn {estimator}: warm_start is not implemented", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Only False is supported."},
+        {"name": "alpha", "type": "number", "default": 1.0, "pack": {"word": 5}, "min": {"value": 0.0, "inclusive": true, "text": "mojolearn {estimator}: alpha must be >= 0"}, "nan_refused": true, "kind_texts": ["", "", "", "TypeError: '>=' not supported between instances of 'str' and 'int'", "TypeError: '>=' not supported between instances of 'NoneType' and 'int'"], "stage": "fit", "value": "float", "doc": "The l2 penalty strength, >= 0."},
+        {"name": "fit_intercept", "type": "truthy", "default": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Whether to fit an intercept."},
+        {"name": "max_iter", "type": "number", "truncate": true, "default": 100, "pack": {"word": 2}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Maximum number of solver iterations."},
+        {"name": "tol", "type": "number", "default": 0.0001, "pack": {"word": 6}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "The stopping tolerance."},
+        {"name": "verbose", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
+      ],
+      "attributes": [
+        {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
+        {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The fitted intercept."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The number of solver iterations run."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."}
+      ]
+    },
+    {
+      "name": "TweedieRegressor", "kind": 2, "role": "regressor", "python": "bindings/mojolearn/_linear_glm.py",
+      "doc": "Generalized linear model with a Tweedie distribution.",
+      "signature": ["*", "power", "alpha", "fit_intercept", "link", "solver", "max_iter", "tol", "warm_start", "verbose", "numeric_mode", "device"],
+      "words": 7,
+      "finish": "core/xlinear_schema.mojo xlinear_schema_finish",
+      "fixed": {"0": 2.0},
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit", "value": "str|None", "doc": "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`)."},
+        {"name": "solver", "type": "enum", "default": "lbfgs", "spellings": {"lbfgs": 0, "newton-cholesky": 0}, "enum_text": "mojolearn {estimator}: solver must be 'lbfgs' or 'newton-cholesky'", "kind_texts": ["mojolearn {estimator}: solver must be 'lbfgs' or 'newton-cholesky'", "mojolearn {estimator}: solver must be 'lbfgs' or 'newton-cholesky'", "mojolearn {estimator}: solver must be 'lbfgs' or 'newton-cholesky'", "", "mojolearn {estimator}: solver must be 'lbfgs' or 'newton-cholesky'"], "stage": "fit", "value": "str", "doc": "Both values run the same L-BFGS fit."},
+        {"name": "warm_start", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false, "refuse_text": "mojolearn {estimator}: warm_start is not implemented", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Only False is supported."},
+        {"name": "alpha", "type": "number", "default": 1.0, "pack": {"word": 5}, "min": {"value": 0.0, "inclusive": true, "text": "mojolearn {estimator}: alpha must be >= 0"}, "nan_refused": true, "kind_texts": ["", "", "", "TypeError: '>=' not supported between instances of 'str' and 'int'", "TypeError: '>=' not supported between instances of 'NoneType' and 'int'"], "stage": "fit", "value": "float", "doc": "The l2 penalty strength, >= 0."},
+        {"name": "power", "type": "number", "default": 0.0, "pack": {"word": 4}, "min": {"value": 0.0, "inclusive": true, "text": "mojolearn TweedieRegressor: power={str} is not implemented (power 0 or >= 1)"}, "refuse_when": [{"if": {"all": [{"param": "@self", "gt": 0.0}, {"param": "@self", "lt": 1.0}]}, "text": "mojolearn TweedieRegressor: power={repr_float} is not implemented (power 0 or >= 1)"}],"text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "float", "doc": "The Tweedie power: 0 normal, 1 Poisson, 2 Gamma; values in (0, 1) and below 0 are refused."},
+        {"name": "link", "type": "enum", "default": "auto", "pack": {"word": 3}, "spellings": {"auto": 2, "identity": 0, "log": 1}, "refuse_when": [{"if": {"all": [{"param": "@self", "in": ["identity"]}, {"param": "power", "not_equals": 0.0}]}, "text": "mojolearn TweedieRegressor: the identity link is implemented for power=0 only"}],"enum_text": "mojolearn TweedieRegressor: link must be 'auto', 'identity' or 'log'", "kind_texts": ["mojolearn TweedieRegressor: link must be 'auto', 'identity' or 'log'", "mojolearn TweedieRegressor: link must be 'auto', 'identity' or 'log'", "mojolearn TweedieRegressor: link must be 'auto', 'identity' or 'log'", "", "mojolearn TweedieRegressor: link must be 'auto', 'identity' or 'log'"], "stage": "fit_xy", "value": "str", "doc": "'auto' is identity for power 0 and log otherwise."},
+        {"name": "fit_intercept", "type": "truthy", "default": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Whether to fit an intercept."},
+        {"name": "max_iter", "type": "number", "truncate": true, "default": 100, "pack": {"word": 2}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Maximum number of solver iterations."},
+        {"name": "tol", "type": "number", "default": 0.0001, "pack": {"word": 6}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "The stopping tolerance."},
+        {"name": "verbose", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
+      ],
+      "attributes": [
+        {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
+        {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The fitted intercept."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The number of solver iterations run."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."}
+      ]
+    },
+    {
+      "name": "HuberRegressor", "kind": 3, "role": "regressor", "python": "bindings/mojolearn/_linear_huber.py",
+      "doc": "Linear regression that is robust to outliers (the Huber loss).",
+      "signature": ["*", "epsilon", "max_iter", "alpha", "warm_start", "fit_intercept", "tol", "numeric_mode", "device"],
+      "words": 6,
+      "fixed": {"0": 3.0},
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit", "value": "str|None", "doc": "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`)."},
+        {"name": "epsilon", "type": "number", "default": 1.35, "pack": {"word": 3}, "min": {"value": 1.0, "inclusive": true, "text": "mojolearn HuberRegressor: epsilon must be >= 1.0"}, "nan_refused": true, "kind_texts": ["", "", "", "TypeError: '>=' not supported between instances of 'str' and 'float'", "TypeError: '>=' not supported between instances of 'NoneType' and 'float'"], "stage": "fit", "value": "float", "doc": "The threshold between the squared and the absolute loss, >= 1."},
+        {"name": "warm_start", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false, "refuse_text": "mojolearn HuberRegressor: warm_start is not implemented", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Only False is supported."},
+        {"name": "fit_intercept", "type": "truthy", "default": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Whether to fit an intercept."},
+        {"name": "max_iter", "type": "number", "truncate": true, "default": 100, "pack": {"word": 2}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Maximum number of L-BFGS iterations."},
+        {"name": "alpha", "type": "number", "default": 0.0001, "pack": {"word": 4}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "The l2 penalty strength."},
+        {"name": "tol", "type": "number", "default": 1e-05, "pack": {"word": 5}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "The stopping tolerance."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
+      ],
+      "attributes": [
+        {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
+        {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The fitted intercept."},
+        {"name": "scale_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The fitted scale of the residuals."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "The number of iterations run."},
+        {"name": "outliers_", "block": "FAMILY", "shape": "[n]", "dtype": "I32", "doc": "1 for a training row flagged as an outlier, else 0."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."}
+      ]
+    },
+    {
+      "name": "BayesianRidge", "kind": 4, "role": "regressor", "python": "bindings/mojolearn/_linear_bayes.py",
+      "doc": "Bayesian ridge regression.",
+      "signature": ["*", "max_iter", "tol", "alpha_1", "alpha_2", "lambda_1", "lambda_2", "alpha_init", "lambda_init", "compute_score", "fit_intercept", "copy_X", "verbose", "numeric_mode", "device"],
+      "words": 10,
+      "fixed": {"0": 4.0},
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit", "value": "str|None", "doc": "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`)."},
+        {"name": "compute_score", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false, "refuse_text": "mojolearn {estimator}: compute_score is not implemented", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Only False is supported."},
+        {"name": "fit_intercept", "type": "truthy", "default": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Whether to fit an intercept."},
+        {"name": "max_iter", "type": "number", "truncate": true, "default": 300, "pack": {"word": 2}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Maximum number of iterations."},
+        {"name": "tol", "type": "number", "default": 0.001, "pack": {"word": 3}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Stop when the coefficients change less than this."},
+        {"name": "alpha_1", "type": "number", "default": 1e-06, "pack": {"word": 4}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Shape of the Gamma prior over alpha."},
+        {"name": "alpha_2", "type": "number", "default": 1e-06, "pack": {"word": 5}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Rate of the Gamma prior over alpha."},
+        {"name": "lambda_1", "type": "number", "default": 1e-06, "pack": {"word": 6}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Shape of the Gamma prior over lambda."},
+        {"name": "lambda_2", "type": "number", "default": 1e-06, "pack": {"word": 7}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Rate of the Gamma prior over lambda."},
+        {"name": "alpha_init", "type": "number", "default": null, "none": -1.0, "pack": {"word": 8}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "fit_data", "value": "float|None", "doc": "The initial alpha (noise precision); None uses 1 / var(y)."},
+        {"name": "lambda_init", "type": "number", "default": null, "none": -1.0, "pack": {"word": 9}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "fit_data", "value": "float|None", "doc": "The initial lambda (weight precision); None uses 1."},
+        {"name": "copy_X", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; X is never modified."},
+        {"name": "verbose", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
+      ],
+      "attributes": [
+        {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients (the posterior mean)."},
+        {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The fitted intercept."},
+        {"name": "alpha_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The estimated noise precision."},
+        {"name": "lambda_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "The estimated weight precision."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "The number of iterations run."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
+        {"name": "X_offset_", "block": "FAMILY+9", "shape": "[d]", "dtype": "F32", "doc": "The training features' means the fit centred X with."}
+      ]
+    },
+    {
+      "name": "ARDRegression", "kind": 5, "role": "regressor", "python": "bindings/mojolearn/_linear_bayes.py",
+      "doc": "Bayesian ARD regression.",
+      "signature": ["*", "max_iter", "tol", "alpha_1", "alpha_2", "lambda_1", "lambda_2", "compute_score", "threshold_lambda", "fit_intercept", "copy_X", "verbose", "numeric_mode", "device"],
+      "words": 9,
+      "fixed": {"0": 5.0},
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit", "value": "str|None", "doc": "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`)."},
+        {"name": "compute_score", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false, "refuse_text": "mojolearn {estimator}: compute_score is not implemented", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Only False is supported."},
+        {"name": "fit_intercept", "type": "truthy", "default": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Whether to fit an intercept."},
+        {"name": "max_iter", "type": "number", "truncate": true, "default": 300, "pack": {"word": 2}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Maximum number of iterations."},
+        {"name": "tol", "type": "number", "default": 0.001, "pack": {"word": 3}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Stop when the coefficients change less than this."},
+        {"name": "alpha_1", "type": "number", "default": 1e-06, "pack": {"word": 4}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Shape of the Gamma prior over alpha."},
+        {"name": "alpha_2", "type": "number", "default": 1e-06, "pack": {"word": 5}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Rate of the Gamma prior over alpha."},
+        {"name": "lambda_1", "type": "number", "default": 1e-06, "pack": {"word": 6}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Shape of the Gamma prior over each lambda."},
+        {"name": "lambda_2", "type": "number", "default": 1e-06, "pack": {"word": 7}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Rate of the Gamma prior over each lambda."},
+        {"name": "threshold_lambda", "type": "number", "default": 10000.0, "pack": {"word": 8}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Features whose precision exceeds this are pruned."},
+        {"name": "copy_X", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; X is never modified."},
+        {"name": "verbose", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
+      ],
+      "attributes": [
+        {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients (the posterior mean)."},
+        {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The fitted intercept."},
+        {"name": "alpha_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The estimated noise precision."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "The number of iterations run."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
+        {"name": "lambda_", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "doc": "The estimated precision of each weight."},
+        {"name": "sigma_", "block": "FAMILY+8", "shape": "[k,k]", "dtype": "F32", "doc": "The posterior covariance over the kept features."},
+        {"name": "X_offset_", "block": "FAMILY+9", "shape": "[d]", "dtype": "F32", "doc": "The training features' means the fit centred X with."}
+      ]
+    },
+    {
+      "name": "Lars", "kind": 6, "role": "regressor", "python": "bindings/mojolearn/_linear_lars.py",
+      "doc": "Least angle regression.",
+      "signature": ["*", "fit_intercept", "verbose", "precompute", "n_nonzero_coefs", "eps", "copy_X", "fit_path", "jitter", "random_state", "numeric_mode", "device"],
+      "words": 4,
+      "fixed": {"0": 6.0, "3": 0.0},
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit", "value": "str|None", "doc": "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`)."},
+        {"name": "jitter", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "mojolearn {estimator}: jitter is not implemented", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "float|None", "doc": "Only None is supported."},
+        {"name": "fit_intercept", "type": "truthy", "default": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Whether to fit an intercept."},
+        {"name": "n_nonzero_coefs", "type": "number", "truncate": true, "default": 500, "pack": {"word": 2}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "The target number of non-zero coefficients."},
+        {"name": "verbose", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {"name": "precompute", "type": "ignored", "default": "auto", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool|str", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {"name": "eps", "type": "ignored", "default": 2.220446049250313e-16, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "float", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {"name": "copy_X", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; X is never modified."},
+        {"name": "fit_path", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {"name": "random_state", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; unused (jitter is not implemented)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
+      ],
+      "attributes": [
+        {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
+        {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The fitted intercept."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The number of path steps run."},
+        {"name": "alpha_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "The last maximum correlation of the path."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
+        {"name": "active_", "block": "FAMILY+2", "shape": "[k]", "dtype": "I32", "doc": "The active features, in the order the path took them."}
+      ]
+    },
+    {
+      "name": "LassoLars", "kind": 7, "role": "regressor", "python": "bindings/mojolearn/_linear_lars.py",
+      "doc": "Lasso fitted by least angle regression.",
+      "signature": ["alpha", "*", "fit_intercept", "verbose", "precompute", "max_iter", "eps", "copy_X", "fit_path", "positive", "jitter", "random_state", "numeric_mode", "device"],
+      "words": 5,
+      "fixed": {"0": 7.0},
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit", "value": "str|None", "doc": "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`)."},
+        {"name": "alpha", "type": "number", "default": 1.0, "pack": {"word": 4}, "min": {"value": 0.0, "inclusive": true, "text": "mojolearn LassoLars: alpha must be >= 0"}, "nan_refused": true, "kind_texts": ["", "", "", "TypeError: '>=' not supported between instances of 'str' and 'int'", "TypeError: '>=' not supported between instances of 'NoneType' and 'int'"], "stage": "fit", "value": "float", "doc": "The l1 penalty strength, >= 0."},
+        {"name": "jitter", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "mojolearn {estimator}: jitter is not implemented", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "float|None", "doc": "Only None is supported."},
+        {"name": "fit_intercept", "type": "truthy", "default": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Whether to fit an intercept."},
+        {"name": "max_iter", "type": "number", "truncate": true, "default": 500, "pack": {"word": 2}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Maximum number of path steps."},
+        {"name": "positive", "type": "truthy", "default": false, "pack": {"word": 3}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Restrict the coefficients to be non-negative."},
+        {"name": "verbose", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {"name": "precompute", "type": "ignored", "default": "auto", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool|str", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {"name": "eps", "type": "ignored", "default": 2.220446049250313e-16, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "float", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {"name": "copy_X", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; X is never modified."},
+        {"name": "fit_path", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {"name": "random_state", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; unused (jitter is not implemented)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
+      ],
+      "attributes": [
+        {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
+        {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The fitted intercept."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The number of path steps run."},
+        {"name": "alpha_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "The last maximum correlation of the path."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
+        {"name": "active_", "block": "FAMILY+2", "shape": "[k]", "dtype": "I32", "doc": "The active features, in the order the path took them."}
+      ]
+    },
+    {
+      "name": "QuantileRegressor", "kind": 8, "role": "regressor", "python": "bindings/mojolearn/_linear_quantile.py",
+      "doc": "Linear regression that predicts a conditional quantile.",
+      "signature": ["*", "quantile", "alpha", "fit_intercept", "solver", "solver_options", "max_iter", "tol", "numeric_mode", "device"],
+      "words": 6,
+      "fixed": {"0": 8.0},
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit", "value": "str|None", "doc": "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`)."},
+        {"name": "quantile", "type": "number", "default": 0.5, "pack": {"word": 3}, "min": {"value": 0.0, "inclusive": false, "text": "mojolearn QuantileRegressor: quantile must be strictly between 0 and 1"}, "max": {"value": 1.0, "inclusive": false, "text": "mojolearn QuantileRegressor: quantile must be strictly between 0 and 1"}, "nan_refused": true, "kind_texts": ["", "", "", "TypeError: '<' not supported between instances of 'int' and 'str'", "TypeError: '<' not supported between instances of 'int' and 'NoneType'"], "stage": "fit", "value": "float", "doc": "The quantile to predict, strictly between 0 and 1."},
+        {"name": "alpha", "type": "number", "default": 1.0, "pack": {"word": 4}, "min": {"value": 0.0, "inclusive": true, "text": "mojolearn QuantileRegressor: alpha must be >= 0"}, "nan_refused": true, "kind_texts": ["", "", "", "TypeError: '>=' not supported between instances of 'str' and 'int'", "TypeError: '>=' not supported between instances of 'NoneType' and 'int'"], "stage": "fit", "value": "float", "doc": "The l1 penalty strength, >= 0."},
+        {"name": "fit_intercept", "type": "truthy", "default": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Whether to fit an intercept."},
+        {"name": "max_iter", "type": "number", "truncate": true, "default": 5000, "pack": {"word": 2}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Maximum number of solver iterations."},
+        {"name": "tol", "type": "number", "default": 0.0001, "pack": {"word": 5}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "The stopping tolerance."},
+        {"name": "solver", "type": "ignored", "default": "highs", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "str", "doc": "Accepted for scikit-learn compatibility; one solver is implemented."},
+        {"name": "solver_options", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "dict|None", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
+      ],
+      "attributes": [
+        {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
+        {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The fitted intercept."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The number of solver iterations run."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."}
+      ]
+    },
+    {
+      "name": "RidgeClassifier", "kind": 9, "role": "classifier", "python": "bindings/mojolearn/_linear_ridge.py",
+      "doc": "Classifier using ridge regression.",
+      "signature": ["alpha", "*", "fit_intercept", "copy_X", "max_iter", "tol", "class_weight", "solver", "positive", "random_state", "numeric_mode", "device"],
+      "words": 4,
+      "finish": "core/xlinear_schema.mojo xlinear_schema_finish",
+      "fixed": {"0": 9.0},
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit", "value": "str|None", "doc": "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`)."},
+        {"name": "positive", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false, "refuse_text": "mojolearn {estimator}: positive=True is not implemented", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Only False is supported."},
+        {"name": "solver", "type": "enum", "default": "auto", "spellings": {"auto": 0, "cholesky": 0}, "enum_text": "mojolearn {estimator}: solver must be 'auto' or 'cholesky'", "kind_texts": ["mojolearn {estimator}: solver must be 'auto' or 'cholesky'", "mojolearn {estimator}: solver must be 'auto' or 'cholesky'", "mojolearn {estimator}: solver must be 'auto' or 'cholesky'", "", "mojolearn {estimator}: solver must be 'auto' or 'cholesky'"], "stage": "fit", "value": "str", "doc": "Both values solve the normal equations by Cholesky."},
+        {"name": "alpha", "type": "number", "default": 1.0, "pack": {"word": 2}, "min": {"value": 0.0, "inclusive": true, "text": "mojolearn RidgeClassifier: alpha must be >= 0"}, "nan_refused": true, "kind_texts": ["", "", "", "TypeError: '>=' not supported between instances of 'str' and 'int'", "TypeError: '>=' not supported between instances of 'NoneType' and 'int'"], "stage": "fit", "value": "float", "doc": "The l2 penalty strength, >= 0."},
+        {"name": "fit_intercept", "type": "truthy", "default": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Whether to fit an intercept."},
+        {"name": "class_weight", "type": "union", "default": null, "pack": {"word": 3}, "forms": [{"accept": "none", "words": {"3": 0}}, {"accept": "spelling", "spellings": {"balanced": 1}, "enum_text": "mojolearn: class_weight must be None, 'balanced' or a dict", "words": {"3": "code"}}, {"accept": "dict"}], "dict_keys": "labels", "note": "FILE FIX class_weight: a union (C15): None 0, 'balanced' 1 in word 3 (the finish makes it the balanced tail), a dict the member's class-weight tail from word 3 (C5).","kind_texts": ["mojolearn: class_weight must be None, 'balanced' or a dict", "mojolearn: class_weight must be None, 'balanced' or a dict", "mojolearn: class_weight must be None, 'balanced' or a dict", "", ""], "stage": "fit_data", "value": "dict|str|None", "doc": "Per-class weights, multiplied into sample_weight; 'balanced' uses n_samples / (n_classes * count(c))."},
+        {"name": "copy_X", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; X is never modified."},
+        {"name": "max_iter", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; the direct solve has no iterations."},
+        {"name": "tol", "type": "ignored", "default": 0.0001, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "float", "doc": "Accepted for scikit-learn compatibility; the direct solve has no tolerance."},
+        {"name": "random_state", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; unused."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F64"}
+      ],
+      "attributes": [
+        {"name": "coef_", "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "Coefficients: one row for two classes, one row per class for more."},
+        {"name": "intercept_", "block": "INTERCEPT", "shape": "[t]", "dtype": "F32", "doc": "Intercepts, one per row of `coef_`."},
+        {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The sorted class labels."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."}
+      ]
+    },
+    {
+      "name": "RidgeCV", "kind": 10, "role": "regressor", "python": "bindings/mojolearn/_linear_ridge.py",
+      "doc": "Ridge regression with the penalty chosen by cross-validation.",
+      "signature": ["alphas", "*", "fit_intercept", "scoring", "cv", "gcv_mode", "store_cv_results", "alpha_per_target", "numeric_mode", "device"],
+      "words": 5,
+      "fixed": {"0": 10.0},
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit", "value": "str|None", "doc": "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`)."},
+        {"name": "scoring", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "mojolearn RidgeCV: only scoring=None, alpha_per_target=False are implemented", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "str|None", "doc": "Only None (the R^2 of the held-out rows) is supported."},
+        {"name": "alpha_per_target", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false, "refuse_text": "mojolearn RidgeCV: only scoring=None, alpha_per_target=False are implemented", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Only False is supported."},
+        {"name": "alphas", "type": "number_list", "default": [0.1, 1.0, 10.0], "element_min": {"value": 0.0, "inclusive": false, "text": "mojolearn RidgeCV: alphas must be positive"}, "empty_text": "mojolearn RidgeCV: alphas must be positive", "scalar_as_list": "all", "pack": {"count_tail": 4}, "str_as_sequence": {"element": "float", "then": "value", "element_text": "ValueError: could not convert string to float: {char_repr}"}, "note": "FILE FIX variable_length + each_min: a number_list (C6) whose count is word 4 and elements follow the estimator's 5 words (words 5.., the old layout of three alphas, now of any count); a str is iterated, each character float()'d (Aa.N5).", "kind_texts": ["", "", "", "", "TypeError: float() argument must be a string or a real number, not 'NoneType'", ""], "stage": "fit", "value": "list|float|int", "doc": "The candidate penalty strengths, each > 0."},
+        {"name": "cv", "type": "number", "default": null, "pack": {"word": 3}, "min": {"value": 2.0, "inclusive": true, "text": "mojolearn RidgeCV: cv must be in [2, n_samples]"}, "rows_text": "mojolearn RidgeCV: cv must be in [2, n_samples]", "range_after": "store_cv_results", "note": "FILE FIX (lane afam2-a): an integer cv outside [2, n_samples] is refused in the public door's words at its place (bindings/member_xlinear_boundary_door.mojo:1975 `xl_ridge_cv_splits_public_fit`: after X and y, after the store_cv_results refusal, before the weights); without the bound the C path packed cv=0 as word 3 = 0 (cv=None) and a negative cv as a splitter handle.", "kind_texts":["", "TypeError: native linear CV requires a native splitter or list of index pairs; Python callbacks cannot execute", "TypeError: native linear CV requires a native splitter or list of index pairs; Python callbacks cannot execute", "TypeError: native linear CV requires a native splitter or list of index pairs; Python callbacks cannot execute", ""], "stage": "fit_xy", "value": "int|None", "doc": "None: efficient leave-one-out; an int: that many folds; also one of mojolearn's splitters or a list of (train, test) index pairs."},
+        {"name": "store_cv_results", "type": "truthy", "default": false, "pack": {"word": 2}, "refuse_when": [{"if": {"all": [{"param": "@self", "truthy": true}, {"param": "cv", "none": false}]}, "text": "cv!=None and store_cv_results=True are incompatible"}],"kind_texts": ["", "", "", "", ""], "stage": "fit_xy", "value": "bool", "doc": "Keep the leave-one-out errors of each alpha (cv=None only)."},
+        {"name": "fit_intercept", "type": "truthy", "default": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "", ""], "stage": "fit_xy", "value": "bool", "doc": "Whether to fit an intercept."},
+        {"name": "gcv_mode", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "str|None", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
+      ],
+      "attributes": [
+        {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
+        {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The fitted intercept."},
+        {"name": "alpha_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The chosen penalty strength."},
+        {"name": "best_score_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "The cross-validated score of the chosen alpha."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
+        {"name": "cv_results_", "block": "FAMILY+3", "shape": "[a]", "dtype": "F32", "doc": "The leave-one-out errors of each alpha (store_cv_results=True)."}
+      ]
+    },
+    {
+      "name": "LassoCV", "kind": 11, "role": "regressor", "python": "bindings/mojolearn/_linear_cv.py",
+      "doc": "Lasso with the penalty chosen by cross-validation along a regularization path.",
+      "signature": ["*", "eps", "n_alphas", "alphas", "fit_intercept", "precompute", "max_iter", "tol", "copy_X", "cv", "verbose", "n_jobs", "positive", "random_state", "selection", "numeric_mode", "device"],
+      "words": 12,
+      "finish": "core/xlinear_schema.mojo xlinear_schema_finish",
+      "fixed": {"0": 11.0, "7": -1.0, "8": 0.0, "9": 1.0, "10": 1.0, "11": 100.0},
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit", "value": "str|None", "doc": "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`)."},
+        {"name": "selection", "type": "enum", "default": "cyclic", "spellings": {"cyclic": 0}, "enum_text": "mojolearn {estimator}: selection='random' is not implemented", "kind_texts": ["mojolearn {estimator}: selection='random' is not implemented", "mojolearn {estimator}: selection='random' is not implemented", "mojolearn {estimator}: selection='random' is not implemented", "", "mojolearn {estimator}: selection='random' is not implemented"], "stage": "fit", "value": "str", "doc": "Only 'cyclic' is supported."},
+        {"name": "cv", "type": "number", "default": null, "none": 5.0, "pack": {"word": 6}, "min": {"value": 2.0, "inclusive": true, "text": "mojolearn: cv must be None or an int in [2, n_samples]"}, "rows_text": "Cannot have number of splits n_splits={str} greater than the number of samples: n_samples={n_samples}.", "kind_texts": ["", "TypeError: native linear CV requires a native splitter or list of index pairs; Python callbacks cannot execute", "TypeError: native linear CV requires a native splitter or list of index pairs; Python callbacks cannot execute", "TypeError: native linear CV requires a native splitter or list of index pairs; Python callbacks cannot execute", ""], "stage": "fit_xy", "value": "int|None", "doc": "None: 5 folds; an int: that many contiguous folds; also one of mojolearn's splitters or a list of (train, test) index pairs."},
+        {"name": "alphas", "type": "union", "default": 100, "forms": [{"accept": "none", "words": {"7": -1}}, {"accept": "spelling", "spellings": {"warn": -1, "deprecated": -1}, "enum_text": "ValueError: could not convert string to float: {repr}", "words": {"7": "code"}}, {"accept": "int", "min": {"value": 1, "inclusive": true, "text": "mojolearn {estimator}: at least one alpha is required"}, "words": {"7": "value"}}], "note": "FILE FIX: the enum with min_code becomes a union (C13 min_code is the int form's min). An explicit grid (an array, or a str's characters as Python iterates them, Aa.N5) is a value core/xlinear_schema.mojo:12-13 cannot carry yet: the kind texts of NUMBERS and ARRAY refuse it on the C path; Python's door shows a str's first non-numeric character where enum_text shows the whole str (an existing difference).", "kind_texts": ["", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "", "", "NotImplementedError: mojolearn core C API: an explicit alphas grid is not supported yet; pass an int count or None", "NotImplementedError: mojolearn core C API: an explicit alphas grid is not supported yet; pass an int count or None"], "stage": "fit_xy", "value": "int|array|None", "doc": "The number of alphas on the path, or the alphas themselves."},
+        {"name": "n_alphas", "type": "union", "default": "deprecated", "forms": [{"accept": "int", "words": {"11": "value"}}, {"accept": "bool", "words": {"11": "value"}}, {"accept": "none", "words": {"11": 100}}, {"accept": "float", "words": {"11": 100}}, {"accept": "text", "words": {"11": 100}}], "note": "FILE FIX int_word 11: an int (a bool included) is the raw n_alphas word; anything else 100, the door's value for a non-int (`_xl_enetcv_grid` :439).", "kind_texts": ["", "", "", "", ""], "stage": "fit_xy", "value": "int|str", "doc": "The number of alphas on the path when `alphas` is None (deprecated)."},
+        {"name": "fit_intercept", "type": "truthy", "default": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Whether to fit an intercept."},
+        {"name": "max_iter", "type": "number", "truncate": true, "default": 1000, "pack": {"word": 2}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Maximum number of coordinate-descent epochs per alpha."},
+        {"name": "eps", "type": "number", "default": 0.001, "pack": {"word": 3}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "The length of the path: alpha_min / alpha_max."},
+        {"name": "tol", "type": "number", "default": 0.0001, "pack": {"word": 4}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "The stopping tolerance."},
+        {"name": "positive", "type": "truthy", "default": false, "pack": {"word": 5}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Restrict the coefficients to be non-negative."},
+        {"name": "precompute", "type": "ignored", "default": "auto", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool|str", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {"name": "copy_X", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; X is never modified."},
+        {"name": "verbose", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool|int", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {"name": "random_state", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; unused (selection is 'cyclic')."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
+      ],
+      "attributes": [
+        {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
+        {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The fitted intercept."},
+        {"name": "alpha_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The chosen penalty strength."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "The number of epochs of the final fit."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
+        {"name": "alphas_", "block": "FAMILY+4", "shape": "[g]", "dtype": "F32", "doc": "The alphas of the path."},
+        {"name": "mse_path_", "block": "FAMILY+5", "shape": "[g,f]", "dtype": "F32", "doc": "The held-out mean squared error of each alpha and fold."}
+      ]
+    },
+    {
+      "name": "ElasticNetCV", "kind": 12, "role": "regressor", "python": "bindings/mojolearn/_linear_cv.py",
+      "doc": "Elastic net with the penalty chosen by cross-validation along a regularization path.",
+      "signature": ["*", "l1_ratio", "eps", "n_alphas", "alphas", "fit_intercept", "precompute", "max_iter", "tol", "cv", "copy_X", "verbose", "n_jobs", "positive", "random_state", "selection", "numeric_mode", "device"],
+      "words": 12,
+      "finish": "core/xlinear_schema.mojo xlinear_schema_finish",
+      "fixed": {"0": 12.0, "7": -1.0, "8": 0.0, "9": 1.0, "11": 100.0},
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit", "value": "str|None", "doc": "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`)."},
+        {"name": "selection", "type": "enum", "default": "cyclic", "spellings": {"cyclic": 0}, "enum_text": "mojolearn {estimator}: selection='random' is not implemented", "kind_texts": ["mojolearn {estimator}: selection='random' is not implemented", "mojolearn {estimator}: selection='random' is not implemented", "mojolearn {estimator}: selection='random' is not implemented", "", "mojolearn {estimator}: selection='random' is not implemented"], "stage": "fit", "value": "str", "doc": "Only 'cyclic' is supported."},
+        {"name": "l1_ratio", "type": "number", "default": 0.5, "pack": {"word": 10}, "min": {"value": 0.0, "inclusive": false, "text": "mojolearn {estimator}: l1_ratio must be in (0, 1]"}, "max": {"value": 1.0, "inclusive": true, "text": "mojolearn {estimator}: l1_ratio must be in (0, 1]"}, "nan_refused": true, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit", "value": "float|array", "doc": "The l1 share of the penalty, in (0, 1], or a list of them to search."},
+        {"name": "cv", "type": "number", "default": null, "none": 5.0, "pack": {"word": 6}, "min": {"value": 2.0, "inclusive": true, "text": "mojolearn: cv must be None or an int in [2, n_samples]"}, "rows_text": "Cannot have number of splits n_splits={str} greater than the number of samples: n_samples={n_samples}.", "kind_texts": ["", "TypeError: native linear CV requires a native splitter or list of index pairs; Python callbacks cannot execute", "TypeError: native linear CV requires a native splitter or list of index pairs; Python callbacks cannot execute", "TypeError: native linear CV requires a native splitter or list of index pairs; Python callbacks cannot execute", ""], "stage": "fit_xy", "value": "int|None", "doc": "None: 5 folds; an int: that many contiguous folds; also one of mojolearn's splitters or a list of (train, test) index pairs."},
+        {"name": "alphas", "type": "union", "default": 100, "forms": [{"accept": "none", "words": {"7": -1}}, {"accept": "spelling", "spellings": {"warn": -1, "deprecated": -1}, "enum_text": "ValueError: could not convert string to float: {repr}", "words": {"7": "code"}}, {"accept": "int", "min": {"value": 1, "inclusive": true, "text": "mojolearn {estimator}: at least one alpha is required"}, "words": {"7": "value"}}], "note": "FILE FIX: the enum with min_code becomes a union (C13 min_code is the int form's min). An explicit grid (an array, or a str's characters as Python iterates them, Aa.N5) is a value core/xlinear_schema.mojo:12-13 cannot carry yet: the kind texts of NUMBERS and ARRAY refuse it on the C path; Python's door shows a str's first non-numeric character where enum_text shows the whole str (an existing difference).", "kind_texts": ["", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "", "", "NotImplementedError: mojolearn core C API: an explicit alphas grid is not supported yet; pass an int count or None", "NotImplementedError: mojolearn core C API: an explicit alphas grid is not supported yet; pass an int count or None"], "stage": "fit_xy", "value": "int|array|None", "doc": "The number of alphas on the path, or the alphas themselves."},
+        {"name": "n_alphas", "type": "union", "default": "deprecated", "forms": [{"accept": "int", "words": {"11": "value"}}, {"accept": "bool", "words": {"11": "value"}}, {"accept": "none", "words": {"11": 100}}, {"accept": "float", "words": {"11": 100}}, {"accept": "text", "words": {"11": 100}}], "note": "FILE FIX int_word 11: an int (a bool included) is the raw n_alphas word; anything else 100, the door's value for a non-int (`_xl_enetcv_grid` :439).", "kind_texts": ["", "", "", "", ""], "stage": "fit_xy", "value": "int|str", "doc": "The number of alphas on the path when `alphas` is None (deprecated)."},
+        {"name": "fit_intercept", "type": "truthy", "default": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Whether to fit an intercept."},
+        {"name": "max_iter", "type": "number", "truncate": true, "default": 1000, "pack": {"word": 2}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Maximum number of coordinate-descent epochs per alpha."},
+        {"name": "eps", "type": "number", "default": 0.001, "pack": {"word": 3}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "The length of the path: alpha_min / alpha_max."},
+        {"name": "tol", "type": "number", "default": 0.0001, "pack": {"word": 4}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "The stopping tolerance."},
+        {"name": "positive", "type": "truthy", "default": false, "pack": {"word": 5}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Restrict the coefficients to be non-negative."},
+        {"name": "precompute", "type": "ignored", "default": "auto", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool|str", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {"name": "copy_X", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; X is never modified."},
+        {"name": "verbose", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool|int", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {"name": "random_state", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; unused (selection is 'cyclic')."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
+      ],
+      "attributes": [
+        {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
+        {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The fitted intercept."},
+        {"name": "alpha_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The chosen penalty strength."},
+        {"name": "l1_ratio_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "The chosen l1 share (the grid entry nearest the best)."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "The number of epochs of the final fit."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
+        {"name": "alphas_", "block": "FAMILY+4", "shape": "[l,g]", "dtype": "F32", "doc": "The alphas of each l1_ratio's path."},
+        {"name": "mse_path_", "block": "FAMILY+5", "shape": "[l,g,f]", "dtype": "F32", "doc": "The held-out mean squared error of each l1_ratio, alpha and fold."}
+      ]
+    },
+    {
+      "name": "LogisticRegressionCV", "kind": 13, "role": "classifier", "python": "bindings/mojolearn/_linear_logistic_cv.py",
+      "doc": "Logistic regression with the regularization chosen by cross-validation.",
+      "signature": ["*", "Cs", "fit_intercept", "cv", "dual", "penalty", "scoring", "solver", "tol", "max_iter", "class_weight", "n_jobs", "verbose", "refit", "intercept_scaling", "random_state", "l1_ratios", "numeric_mode", "device"],
+      "words": 8,
+      "finish": "core/xlinear_schema.mojo xlinear_schema_finish",
+      "fixed": {"0": 13.0},
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit", "value": "str|None", "doc": "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`)."},
+        {"name": "penalty", "type": "enum", "default": "l2", "spellings": {"l2": 0}, "enum_text": "mojolearn LogisticRegressionCV: only penalty='l2' (primal) is implemented", "kind_texts": ["mojolearn LogisticRegressionCV: only penalty='l2' (primal) is implemented", "mojolearn LogisticRegressionCV: only penalty='l2' (primal) is implemented", "mojolearn LogisticRegressionCV: only penalty='l2' (primal) is implemented", "", "mojolearn LogisticRegressionCV: only penalty='l2' (primal) is implemented"], "stage": "fit", "value": "str", "doc": "Only 'l2' is supported."},
+        {"name": "dual", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false, "refuse_text": "mojolearn LogisticRegressionCV: only penalty='l2' (primal) is implemented", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Only False (the primal problem) is supported."},
+        {"name": "l1_ratios", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "mojolearn LogisticRegressionCV: only penalty='l2' (primal) is implemented", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "array|None", "doc": "Only None is supported."},
+        {"name": "scoring", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "mojolearn LogisticRegressionCV: scoring and refit=False are not implemented", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "str|None", "doc": "Only None (accuracy) is supported."},
+        {"name": "refit", "type": "refuse_unless_default", "refuse_if": "falsy", "default": true, "refuse_text":"mojolearn LogisticRegressionCV: scoring and refit=False are not implemented", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Only True is supported."},
+        {"name": "solver", "type": "enum", "default": "lbfgs", "spellings": {"lbfgs": 0, "newton-cg": 0, "newton-cholesky": 0}, "enum_text": "mojolearn LogisticRegressionCV: solver must be lbfgs (newton-* run L-BFGS too)", "kind_texts": ["mojolearn LogisticRegressionCV: solver must be lbfgs (newton-* run L-BFGS too)", "mojolearn LogisticRegressionCV: solver must be lbfgs (newton-* run L-BFGS too)", "mojolearn LogisticRegressionCV: solver must be lbfgs (newton-* run L-BFGS too)", "", "mojolearn LogisticRegressionCV: solver must be lbfgs (newton-* run L-BFGS too)"], "stage": "fit", "value": "str", "doc": "Every value runs L-BFGS."},
+        {"name": "Cs", "type": "number", "default": 10, "pack": {"word": 7}, "str_as_sequence": {"element": "float", "then": "value", "element_text": "ValueError: could not convert string to float: {char_repr}"}, "note": "Aa.N5: a str is iterated, each character float()'d, into an explicit grid; an explicit grid (that list, or an array) is a value core/xlinear_schema.mojo:12-14 cannot carry yet: the NUMBERS and ARRAY kind texts refuse it on the C path.", "kind_texts": ["", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "", "TypeError: 'NoneType' object is not iterable", "NotImplementedError: mojolearn core C API: an explicit Cs grid is not supported yet; pass an int", "NotImplementedError: mojolearn core C API: an explicit Cs grid is not supported yet; pass an int"], "stage": "fit_xy", "value": "int|array", "doc": "An int m: m values of C log-spaced in [1e-4, 1e4]; or the values themselves."},
+        {"name": "cv", "type": "number", "default": null, "none": 5.0, "pack": {"word": 4}, "min": {"value": 2.0, "inclusive": true, "text": "mojolearn: cv must be None or an int in [2, the largest class size]"}, "value_stage": "fit_data", "range_after": "class_weight", "note": "FILE FIX (lane afam2-a): an integer cv below 2 is refused in the fit run's words (x_linear/door_run.mojo:748 `xl_logcv_fit_run`, after the weights and the class weights, as there); without the bound a negative cv packed a negative word 4, which the member reads as minus a splitter handle (core/xlinear_member.mojo `_logcv_fit` `explicit`). The upper bound (the largest class) stays the fit run's.", "kind_texts":["", "TypeError: native linear CV requires a native splitter or list of index pairs; Python callbacks cannot execute", "TypeError: native linear CV requires a native splitter or list of index pairs; Python callbacks cannot execute", "TypeError: native linear CV requires a native splitter or list of index pairs; Python callbacks cannot execute", ""], "stage": "fit_xy", "value": "int|None", "doc": "None: 5 stratified folds; an int: that many; also one of mojolearn's splitters or a list of (train, test) index pairs."},
+        {"name": "class_weight", "type": "union", "default": null, "pack": {"word": 5}, "forms": [{"accept": "none", "words": {"5": 0}}, {"accept": "spelling", "spellings": {"balanced": 1}, "enum_text": "mojolearn: class_weight must be None, 'balanced' or a dict", "words": {"5": "code"}}, {"accept": "dict"}], "dict_keys": "labels", "note": "FILE FIX class_weight: a union (C15): None 0, 'balanced' 1 in word 5, a dict the member's class-weight tail from word 5 (C5).","kind_texts": ["mojolearn: class_weight must be None, 'balanced' or a dict", "mojolearn: class_weight must be None, 'balanced' or a dict", "mojolearn: class_weight must be None, 'balanced' or a dict", "", ""], "stage": "fit_data", "value": "dict|str|None", "doc": "Weights per class; 'balanced' weighs classes inversely to their frequency."},
+        {"name": "fit_intercept", "type": "truthy", "default": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Whether to fit an intercept."},
+        {"name": "max_iter", "type": "number", "truncate": true, "default": 100, "pack": {"word": 2}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Maximum number of L-BFGS iterations per fit."},
+        {"name": "tol", "type": "number", "default": 0.0001, "pack": {"word": 3}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "The stopping tolerance."},
+        {"name": "intercept_scaling", "type": "ignored", "default": 1.0, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "float", "doc": "Accepted for scikit-learn compatibility; ignored (the intercept is not penalized)."},
+        {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {"name": "verbose", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {"name": "random_state", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; unused."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F64"}
+      ],
+      "attributes": [
+        {"name": "coef_", "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "Coefficients: one row for two classes, one row per class for more."},
+        {"name": "intercept_", "block": "INTERCEPT", "shape": "[t]", "dtype": "F32", "doc": "Intercepts, one per row of `coef_`."},
+        {"name": "C_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The chosen C (the Cs entry nearest the best)."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The number of iterations of the final fit."},
+        {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The sorted class labels."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
+        {"name": "scores_", "block": "FAMILY+6", "shape": "[f,m]", "dtype": "F32", "doc": "The held-out accuracy of each fold and C (one table every class label shares)."},
+        {"name": "Cs_", "c_pending": "AttributeError: mojolearn core C API: Cs_ is not served yet (derived: the C grid the fit ran, the schema words 7..)","shape": "[m]", "dtype": "F64", "doc": "The grid of C values searched."}
+      ]
+    },
+    {
+      "name": "IsotonicRegression", "kind": 14, "role": "regressor", "python": "bindings/mojolearn/_linear_isotonic.py",
+      "fixture": "one_feature",
+      "doc": "Isotonic (monotonic) regression of one feature.",
+      "signature": ["*", "y_min", "y_max", "increasing", "out_of_bounds", "numeric_mode"],
+      "words": 7,
+      "finish": "core/xlinear_schema.mojo xlinear_schema_finish",
+      "fixed": {"0": 14.0},
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit", "value": "str|None", "doc": "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`)."},
+        {"name": "out_of_bounds", "type": "enum", "default": "nan", "pack": {"word": 6}, "spellings": {"nan": 0, "clip": 1, "raise": 2}, "enum_text": "mojolearn IsotonicRegression: out_of_bounds must be 'nan', 'clip' or 'raise'", "kind_texts": ["mojolearn IsotonicRegression: out_of_bounds must be 'nan', 'clip' or 'raise'", "mojolearn IsotonicRegression: out_of_bounds must be 'nan', 'clip' or 'raise'", "mojolearn IsotonicRegression: out_of_bounds must be 'nan', 'clip' or 'raise'", "", "mojolearn IsotonicRegression: out_of_bounds must be 'nan', 'clip' or 'raise'"], "stage": "fit", "value": "str", "doc": "What predict does with a value outside the fitted range: 'nan', 'clip' to the range, or 'raise'."},
+        {"name": "increasing", "type": "enum", "default": true, "pack": {"word": 1}, "spellings": {"auto": 2}, "truthy_otherwise": true, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool|str", "doc": "True for an increasing fit, False for decreasing, 'auto' to pick the direction from the data."},
+        {"name": "y_min", "type": "number", "default": null, "none": -1.7976931348623157e308, "pack": {"word": 3}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "fit_data", "value": "float|None", "doc": "The lower bound of the fitted values; None: unbounded."},
+        {"name": "y_max", "type": "number", "default": null, "none": 1.7976931348623157e308, "pack": {"word": 5}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "fit_data", "value": "float|None", "doc": "The upper bound of the fitted values; None: unbounded."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F32[n]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "r2_weighted", "note": "lane CFIX-2 (spec Q5): Python's score (bindings/mojolearn/_linear_isotonic.py IsotonicRegression.score -> bindings/x_linear_native_door.mojo X_LINEAR_OPN_ISOTONIC_SCORE: the float32 transform, then bindings/classical_labels_door.mojo `labels_r2`: MR_R2 / MR_R2_WEIGHTED of the R^2 table), which core's r2_weighted runs for one target; the member's own SCORE refuses IsotonicRegression (core/xlinear_member.mojo `_score`)"}
+      ],
+      "attributes": [
+        {"name": "increasing_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The fitted direction: 1 increasing, 0 decreasing."},
+        {"name": "X_min_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The smallest training X."},
+        {"name": "X_max_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "The largest training X."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit` (1)."},
+        {"name": "X_thresholds_", "block": "FAMILY+7", "row": 0, "shape": "[k]", "dtype": "F32", "doc": "The X knots of the fitted step function."},
+        {"name": "y_thresholds_", "block": "FAMILY+7", "row": 1, "shape": "[k]", "dtype": "F32", "doc": "The y values at the knots."}
+      ]
+    }
+  ],
+  "stages": "Every XLinear class: the route (numeric_mode) first, at fit; then its door's checks before X (fit); the GLM link / power and the CV classes' cv and alpha grids after X and y (fit_xy); the class weights and the word conversions after the sample weights (fit_data); a device at construct (none on IsotonicRegression)."
+}

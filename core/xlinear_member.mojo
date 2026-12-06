@@ -73,7 +73,9 @@ and link words, Huber's epsilon >= 1, BayesianRidge's compute_score, Lars' jitte
 Views: X dense row-major host float32; y and sample weights host float32
 vectors (one target); kinds 5..7 take no sample weights (a given weight is
 refused in words; MEMBER_OP_CAPABILITIES of its state says so). A device-home view, a column index and a nonzero
-`fit_output` are refused in words. FOLDS (lane vdf-scope-linear2): on a GPU image whose x_linear entry has
+`fit_output` are refused in words, except IsotonicRegression's `fit_output` MEMBER_OP_TRANSFORM (fit_transform: the
+fit, then its transform over the same X into `dst`, as the Python door's `xl_isotonic_public_fit` runs the held
+transform over the column the fit admitted; lane cfix-a). FOLDS (lane vdf-scope-linear2): on a GPU image whose x_linear entry has
 XL_HAS_SLOT_X a row index selects the fold's rows of the whole X on the device and every fit and decision entry
 reads THE FOLD X WORD (`_fold_op`, core/member_fold_x.mojo; a RidgeCV fit with a splitter cv takes each split's
 rows from the fold slot on the device, lane vdf-scope-linear3); y, THE GIVEN y and the weights are taken bitwise through the index on the host. PREDICT writes the prediction as float32,
@@ -622,7 +624,12 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var estimator = _name(slot)
     var kind = _kind(slot)
     _whole(call, estimator)
-    if call[].fit_output != 0:
+    # IsotonicRegression.fit_transform (lane cfix-a: the C path's FIT with fit_output TRANSFORM was refused, "has no
+    # transform"): the fit, then `_predict` (the transform's own body, `_op`) over the same X into `dst`, the Python
+    # door's order (bindings/member_xlinear_boundary_door.mojo `xl_isotonic_public_fit`: fit, then the held transform
+    # over the admitted column). Every other fit_output stays refused.
+    var transformed = call[].fit_output == MEMBER_OP_TRANSFORM and kind == XL_MEMBER_ISOTONIC
+    if call[].fit_output != 0 and not transformed:
         member_unsupported(estimator, call[].fit_output)
     _dense(call[].x, "X", estimator)
     _dense(call[].y, "y", estimator)
@@ -648,6 +655,8 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     if kind == XL_MEMBER_ISOTONIC:
         _isotonic_fit(slot, call, p, n, y, y_size, has_sw)
         _ = joined^
+        if transformed:
+            _predict(slot, call)  # the dst checks, then the held knots' transform of X (`_isotonic_into`)
         return
     if kind == XL_MEMBER_HUBER:
         # The request words of bindings/x_linear_regressors_unpack.mojo
@@ -733,6 +742,10 @@ def _ridge_cv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, 
     var spec = MselSplitSpec()
     var folds = Int(p[3])
     var int_cv = True
+    # THE C PATH (lane fam2-a, 2026-12-06): an integer cv comes as word 3 > 0 (core/schema/xlinear.json packs it).
+    # Its range [2, n_samples] is the schema's (`min`, `rows_text`, checked at fit_xy in the public door's words and
+    # place: lane afam2-a), so word 3 is never 0 < cv < 2 or above the rows here; the Python public door passes
+    # word 3 > 0 only on its k-fold rule. (The range check lane fam2-a added here is removed: the schema owns it.)
     if not direct:
         spec = msel_spec_copy(Int(-p[3]))
         folds = spec.k
@@ -759,7 +772,13 @@ def _ridge_cv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, 
         slot[].fitted = True
         return
     if direct:
-        raise Error("member ABI: RidgeCV word 3 > 0 is the unweighted k-fold path of at least two rows a fold only")
+        # THE C PATH (lane fam2-a): a weighted integer cv, or fewer than two rows a fold, is the split path, which
+        # splits through the model-selection splitter entries and the base helper table a Python image publishes
+        # (bindings/member_xlinear_boundary_door.mojo `_xl_int_spec`); the C library routes neither yet. Refused
+        # in words naming what runs (the former text named the member ABI, not the caller's parameters).
+        raise Error("NotImplementedError: mojolearn core C API: RidgeCV(cv=" + String(folds) + ") with sample_weight, "
+            + "or with fewer than two rows a fold, runs the split path, whose splitter entries the C library does not "
+            + "route yet; fit without sample_weight with at least two rows a fold, or with cv=None")
     if spec.int_cv and not (2 <= folds and folds <= n):
         raise Error("mojolearn RidgeCV: cv must be in [2, n_samples]")
     _ridge_cv_splits(slot, call, spec, alphas^, intercept, n, d, y, has_sw)

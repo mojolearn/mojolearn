@@ -47,8 +47,19 @@ case "$target" in
         name=libmojolearn_core ;;
     metal)
         [ "$plat" = darwin ] || { echo "capi_build: --target metal builds on macOS" >&2; exit 2; }
+        # the wheel's Metal target (lane PASS2-WIRE, afam2-a item 4): the Python Metal column compiles at metal:1
+        # (bindings/merged_build.sh, the release's MOJOLEARN_APPLE_ACCELERATOR, tools/bincache.py), so the C Metal
+        # library is built for the same accelerator unless the caller names another; and the wheel's minimum macOS
+        # (merged_build.sh's link flags, MACOS_FLOOR 11.0) instead of the SDK's
+        apple_accel=${MOJOLEARN_APPLE_ACCELERATOR-metal:1}
+        case "$apple_accel" in
+            *[!A-Za-z0-9:_.-]*) echo "capi_build: MOJOLEARN_APPLE_ACCELERATOR='$apple_accel': ONE accelerator name (e.g. metal:1)" >&2; exit 2 ;;
+        esac
         flags="--target-cpu apple-m1"
-        [ -z "${MOJOLEARN_APPLE_ACCELERATOR:-}" ] || flags="$flags --target-accelerator $MOJOLEARN_APPLE_ACCELERATOR"
+        [ -z "$apple_accel" ] || flags="$flags --target-accelerator $apple_accel"
+        unset MACOSX_DEPLOYMENT_TARGET
+        sdk=$(xcrun --sdk macosx --show-sdk-version)
+        flags="$flags -Xlinker -platform_version -Xlinker macos -Xlinker 11.0 -Xlinker $sdk"
         name=libmojolearn_core_metal_$mode ;;
     sm_80|sm_89|gfx942)
         [ "$plat" = linux ] || { echo "capi_build: --target $target builds on Linux" >&2; exit 2; }
@@ -60,6 +71,11 @@ case "$target" in
         name=libmojolearn_core_${target}_$mode ;;
     *) echo "capi_build: --target is host, metal, sm_80, sm_89 or gfx942, got '$target'" >&2; exit 2 ;;
 esac
+if [ "$target" = host ] && [ "$plat" = darwin ]; then
+    # the host library on macOS: the wheel's minimum macOS too (bindings/merged_build.sh link flags, MACOS_FLOOR)
+    unset MACOSX_DEPLOYMENT_TARGET
+    flags="$flags -Xlinker -platform_version -Xlinker macos -Xlinker 11.0 -Xlinker $(xcrun --sdk macosx --show-sdk-version)"
+fi
 if [ "$target" != host ] && [ "$mode" = identical ]; then
     flags="$flags -D MOJOLEARN_NUMERIC_IDENTICAL=1"
 fi
@@ -84,9 +100,15 @@ print("capi_build: staged %d files; no adapter and no Python import in the closu
 PY
 mkdir -p build/capi
 echo "capi_build: $target $mode -> $out (flags: $flags)"
+# ONE COMPILER THREAD (-j 1) BY DEFAULT (2026-12-06). Built with all threads (mojo build's default), this library
+# came out with WRONG CONSTANTS in if-chains: x_decomp `xd_schema` answered other operations' rows, core
+# `linear_fit_check_spans` exchanged its counts, four naive Bayes classes and AffinityPropagation crashed; the same
+# source built with -j 1 has none of it (168 smoke parts: 8 crashed and a dozen wrong-count refusals at -j all, 0
+# and 0 at -j 1). Evidence and the open ask for Modular: ~/mojolearn-evidence/CAPI_LIBRARY_WRONG_CONSTANTS_2026-12-06.md.
+# The macOS wheel has always been built with one compiler worker per unit. MOJOLEARN_COMPILE_JOBS overrides.
 # $4 (the flags) is word-split on purpose: bash, as AGENTS.md asks (zsh would not split it)
-pixi run bash -c 'cd "$1" && mojo build --emit shared-lib $4 -I . -o "$2" "$3"' \
-    _ "$stage_dir" "$out" "$root" "$flags" || { echo "capi_build: $root did not compile ($target $mode)"; exit 1; }
+pixi run bash -c 'cd "$1" && mojo build -j "$5" --emit shared-lib $4 -I . -o "$2" "$3"' \
+    _ "$stage_dir" "$out" "$root" "$flags" "${MOJOLEARN_COMPILE_JOBS:-1}" || { echo "capi_build: $root did not compile ($target $mode)"; exit 1; }
 if [ "$ext" = dylib ]; then
     syms=$(nm -gU "$out" | awk '{print $NF}' | sed 's/^_//' | grep '^mojolearn_' | sort -u)
     libs=$(otool -L "$out")

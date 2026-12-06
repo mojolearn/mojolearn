@@ -1,0 +1,887 @@
+{
+  "family": "MLP",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "bindings/mojolearn/_x_sequence_mlp.py _BaseMLP.__init__ (hidden_layer_sizes=(100,), activation='relu', *, solver='adam', alpha=0.0001, batch_size='auto', learning_rate='constant', learning_rate_init=0.001, power_t=0.5, max_iter=200, shuffle=True, random_state=None, tol=1e-4, verbose=False, warm_start=False, momentum=0.9, nesterovs_momentum=True, early_stopping=False, validation_fraction=0.1, beta_1=0.9, beta_2=0.999, epsilon=1e-8, n_iter_no_change=10, max_fun=15000, numeric_mode=None), inherited by MLPRegressor and MLPClassifier (no device in the signature: the docstring documents one; FINDING); bindings/member_mlp_boundary_door.mojo:815 `xseq_mlp` (the regressor's y, the classifier's labels first), :623 `_mlp_public_fit` -> bindings/xseq_neural_native_door.mojo:659 `_mlp_check` (solver, activation, learning_rate, early_stopping / warm_start / verbose, then float() of learning_rate_init, max_iter, alpha and sequence/xseq_neural_run.mojo:318 `xseq_run_mlp_scalars_check`), then X, then bindings/member_mlp_boundary_door.mojo:79 `_mlp_admit` (:678 `_mlp_hidden`, the route and its numeric_mode, then the NEW words in list order: batch_size, random_state, the eight float() reals, the two truths, int(max_iter), int(n_iter_no_change)); training/mlp_member.mojo:23 (NEW words) and :883 `_checked_words` (the member's own refusals)",
+  "estimators": [
+    {
+      "name": "MLPRegressor",
+      "conformance_construct": {"random_state": 0},
+      "kind": 0,
+      "role": "regressor",
+      "python": "bindings/mojolearn/_x_sequence_mlp.py",
+      "doc": "Multi-layer perceptron regressor, as scikit-learn's `MLPRegressor`.",
+      "signature": [
+        "hidden_layer_sizes", "activation", "*", "solver", "alpha", "batch_size", "learning_rate",
+        "learning_rate_init", "power_t", "max_iter", "shuffle", "random_state", "tol", "verbose", "warm_start",
+        "momentum", "nesterovs_momentum", "early_stopping", "validation_fraction", "beta_1", "beta_2", "epsilon",
+        "n_iter_no_change", "max_fun", "numeric_mode", "device"
+      ],
+      "init_from": "_BaseMLP",
+      "fit_flag": "core/member_abi.mojo MEMBER_FIT_CHECKPOINT",
+      "words": 21,
+      "fixed": {"0": 0.0},
+      "params": [
+        {
+          "name": "device",
+          "type": "device",
+          "python_pending": true,
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
+        {
+          "name": "solver",
+          "type": "enum",
+          "default": "adam",
+          "pack": {"word": 2},
+          "spellings": {"adam": 0, "sgd": 1},
+          "refused": {"lbfgs": "NotImplementedError: solver='lbfgs' is not implemented (adam and sgd are)"},
+          "enum_text": "solver must be one of ['adam', 'sgd']",
+          "kind_texts": [
+            "solver must be one of ['adam', 'sgd']",
+            "solver must be one of ['adam', 'sgd']",
+            "solver must be one of ['adam', 'sgd']",
+            "",
+            "solver must be one of ['adam', 'sgd']"
+          ],
+          "stage": "fit",
+          "value": "str",
+          "doc": "Optimizer. 'lbfgs' raises `NotImplementedError`."
+        },
+        {
+          "name": "activation",
+          "type": "enum",
+          "default": "relu",
+          "pack": {"word": 1},
+          "spellings": {"identity": 0, "logistic": 1, "tanh": 2, "relu": 3},
+          "enum_text": "activation must be one of ['identity', 'logistic', 'relu', 'tanh']",
+          "kind_texts": [
+            "activation must be one of ['identity', 'logistic', 'relu', 'tanh']",
+            "activation must be one of ['identity', 'logistic', 'relu', 'tanh']",
+            "activation must be one of ['identity', 'logistic', 'relu', 'tanh']",
+            "",
+            "activation must be one of ['identity', 'logistic', 'relu', 'tanh']"
+          ],
+          "stage": "fit",
+          "value": "str",
+          "doc": "Hidden-layer activation."
+        },
+        {
+          "name": "learning_rate",
+          "type": "enum",
+          "default": "constant",
+          "pack": {"word": 3},
+          "spellings": {"constant": 0, "invscaling": 1, "adaptive": 2},
+          "enum_text": "learning_rate must be one of ['adaptive', 'constant', 'invscaling']",
+          "kind_texts": [
+            "learning_rate must be one of ['adaptive', 'constant', 'invscaling']",
+            "learning_rate must be one of ['adaptive', 'constant', 'invscaling']",
+            "learning_rate must be one of ['adaptive', 'constant', 'invscaling']",
+            "",
+            "learning_rate must be one of ['adaptive', 'constant', 'invscaling']"
+          ],
+          "stage": "fit",
+          "value": "str",
+          "doc": "Learning-rate schedule of the 'sgd' solver, as scikit-learn."
+        },
+        {
+          "name": "early_stopping",
+          "type": "refuse_unless_default",
+          "refuse_if": "truthy",
+          "default": false,
+          "refuse_text": "NotImplementedError: early_stopping=True is not implemented",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "bool",
+          "doc": "Must be False; True raises `NotImplementedError`."
+        },
+        {
+          "name": "warm_start",
+          "type": "refuse_unless_default",
+          "refuse_if": "truthy",
+          "default": false,
+          "refuse_text": "NotImplementedError: warm_start=True is not implemented",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "bool",
+          "doc": "Must be False; True raises `NotImplementedError`."
+        },
+        {
+          "name": "verbose",
+          "type": "refuse_unless_default",
+          "refuse_if": "truthy",
+          "default": false,
+          "refuse_text": "NotImplementedError: verbose=True is not implemented",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "bool",
+          "doc": "Must be False; True raises `NotImplementedError`."
+        },
+        {
+          "name": "learning_rate_init",
+          "type": "number",
+          "default": 0.001,
+          "pack": {"word": 4},
+          "text_read": "float",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "min": {"value": 0.0, "inclusive": false, "text": "learning_rate_init > 0, max_iter >= 1 and alpha >= 0 are required"},
+          "range_after": "alpha",
+          "stage": "fit",
+          "value": "float",
+          "doc": "Initial learning rate (> 0)."
+        },
+        {
+          "name": "max_iter",
+          "type": "number",
+          "truncate": true,
+          "default": 200,
+          "pack": {"word": 15},
+          "text_read": "float",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "min": {"value": 1.0, "inclusive": true, "text": "learning_rate_init > 0, max_iter >= 1 and alpha >= 0 are required"},
+          "range_after": "alpha",
+          "truncate_at": {"stage": "fit_xy", "after": "shuffle"},
+          "stage": "fit",
+          "value": "int",
+          "doc": "Maximum number of epochs (>= 1)."
+        },
+        {
+          "name": "alpha",
+          "type": "number",
+          "default": 0.0001,
+          "pack": {"word": 10},
+          "text_read": "float",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "min": {"value": 0.0, "inclusive": true, "text": "learning_rate_init > 0, max_iter >= 1 and alpha >= 0 are required"},
+          "stage": "fit",
+          "value": "float",
+          "doc": "L2 penalty strength (>= 0)."
+        },
+        {
+          "name": "hidden_layer_sizes",
+          "type": "int_list",
+          "default": [100],
+          "pack": {"count_tail": 19},
+          "truncate": true,
+          "scalar_as_list": "all",
+          "str_as_sequence": {"element": "int", "then": "value", "element_text": "ValueError: invalid literal for int() with base 10: {char_repr}"},
+          "note": "FILE FIX list 19 -> count_tail 19; min -> element_min. An int (or a bool) is (v,); a str is iterated, each character int()'d ('64' -> (6, 4), '' -> no hidden layer: Ag), as the door (P13 asks the Python pass to refuse a str); each element is int()'d (truncate).",
+          "kind_texts": [
+            "",
+            "TypeError: 'float' object is not iterable",
+            "",
+            "",
+            "TypeError: 'NoneType' object is not iterable"
+          ],
+          "element_min": {"value": 1.0, "inclusive": true, "text": "hidden_layer_sizes must be > 0"},
+          "stage": "fit_xy",
+          "value": "int|tuple",
+          "doc": "Width of each hidden layer; every width must be > 0."
+        },
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": [
+            "ValueError: numeric_mode must be fast, identical or None",
+            "ValueError: numeric_mode must be fast, identical or None",
+            "ValueError: numeric_mode must be fast, identical or None",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit_xy",
+          "value": "str|None",
+          "doc": "Numeric mode. None uses the library default."
+        },
+        {
+          "name": "batch_size",
+          "type": "enum",
+          "truncate": true,
+          "clamp_min": 1,
+          "default": "auto",
+          "pack": {"word": 14},
+          "spellings": {"auto": 0},
+          "enum_text": "ValueError: invalid literal for int() with base 10: {repr}",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+          ],
+          "stage": "fit_xy",
+          "value": "int|str",
+          "doc": "Minibatch size; 'auto' is ``min(200, n_samples)``."
+        },
+        {
+          "name": "random_state",
+          "type": "number",
+          "truncate": true,
+          "default": null,
+          "pack": {"split32": 17},
+          "fresh_word": 20,
+          "text_read": "int",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            ""
+          ],
+          "stage": "fit_xy",
+          "value": "int|None",
+          "doc": "Seed of the weight initialization and the shuffle."
+        },
+        {
+          "name": "beta_1",
+          "type": "number",
+          "default": 0.9,
+          "pack": {"word": 5},
+          "text_read": "float",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "stage": "fit_xy",
+          "value": "float",
+          "doc": "Adam's first-moment decay."
+        },
+        {
+          "name": "beta_2",
+          "type": "number",
+          "default": 0.999,
+          "pack": {"word": 6},
+          "text_read": "float",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "stage": "fit_xy",
+          "value": "float",
+          "doc": "Adam's second-moment decay."
+        },
+        {
+          "name": "epsilon",
+          "type": "number",
+          "default": 1e-08,
+          "pack": {"word": 7},
+          "text_read": "float",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "stage": "fit_xy",
+          "value": "float",
+          "doc": "Adam's denominator term."
+        },
+        {
+          "name": "momentum",
+          "type": "number",
+          "default": 0.9,
+          "pack": {"word": 8},
+          "text_read": "float",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "stage": "fit_xy",
+          "value": "float",
+          "doc": "Momentum of the 'sgd' solver."
+        },
+        {
+          "name": "power_t",
+          "type": "number",
+          "default": 0.5,
+          "pack": {"word": 9},
+          "text_read": "float",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "stage": "fit_xy",
+          "value": "float",
+          "doc": "Exponent of the 'invscaling' schedule."
+        },
+        {
+          "name": "tol",
+          "type": "number",
+          "default": 0.0001,
+          "pack": {"word": 11},
+          "text_read": "float",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "stage": "fit_xy",
+          "value": "float",
+          "doc": "Tolerance of the stopping rule."
+        },
+        {
+          "name": "nesterovs_momentum",
+          "type": "truthy",
+          "default": true,
+          "pack": {"word": 12},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy",
+          "value": "bool",
+          "doc": "Use Nesterov momentum with the 'sgd' solver."
+        },
+        {
+          "name": "shuffle",
+          "type": "truthy",
+          "default": true,
+          "pack": {"word": 13},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy",
+          "value": "bool",
+          "doc": "Shuffle the rows every epoch."
+        },
+        {
+          "name": "n_iter_no_change",
+          "type": "number",
+          "truncate": true,
+          "default": 10,
+          "pack": {"word": 16},
+          "text_read": "int",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+          ],
+          "min": {"value": 1.0, "inclusive": true, "text": "member ABI: an MLP member's batch_size or n_iter_no_change word is out of range"},
+          "stage": "fit_xy",
+          "value": "int",
+          "doc": "Epochs without `tol` improvement before stopping."
+        },
+        {
+          "name": "validation_fraction",
+          "type": "ignored",
+          "default": 0.1,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "float",
+          "doc": "Accepted for compatibility; unused because early stopping is not supported."
+        },
+        {
+          "name": "max_fun",
+          "type": "ignored",
+          "default": 15000,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "int",
+          "doc": "Accepted for compatibility (lbfgs only); unused."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "self"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64"}
+      ],
+      "attributes": [
+        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Number of epochs run."},
+        {"name": "loss_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Loss of the last epoch."},
+        {"name": "best_loss_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Lowest loss seen."},
+        {"name": "t_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "Number of training samples seen."},
+        {"name": "loss_curve_", "block": "FAMILY+2", "shape": "[i]", "dtype": "F32", "doc": "Loss of every epoch."},
+        {"name": "coefs_", "c_pending": "AttributeError: mojolearn core C API: coefs_ is not served yet (a list of per-layer weight matrices: block FAMILY split by the widths of FAMILY+1)", "shape": "[a,b]", "dtype": "F32", "doc": "Weight matrix of each layer, (n_in, n_out)."},
+        {"name": "intercepts_", "c_pending": "AttributeError: mojolearn core C API: intercepts_ is not served yet (a list of per-layer bias vectors: block FAMILY split by the widths of FAMILY+1)", "shape": "[a,b]", "dtype": "F32", "doc": "Bias vector of each layer."},
+        {"name": "n_layers_", "c_pending": "AttributeError: mojolearn core C API: n_layers_ is not served yet (the column count of block FAMILY+1)", "shape": "scalar", "dtype": "I64", "doc": "Number of layers, input and output included."},
+        {"name": "out_activation_", "c_pending": "AttributeError: mojolearn core C API: out_activation_ is not served yet (a name of SCALARS[4]: 0 identity, 1 logistic, 4 softmax)", "shape": "scalar", "dtype": "text", "doc": "Output activation."},
+        {"name": "fit_loop_", "block": "FAMILY+7", "shape": "[2]", "dtype": "F64", "note": "lane cfix-g: the member's float64 (iterations, milliseconds) block from the three record words of FAMILY+6 (sequence/fit_loop_words.mojo fit_loop_ms_words), the Python door's tuple; FAMILY+6 itself is 3 int64 words with nanoseconds", "doc":"The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last."},
+        {"name": "n_outputs_", "shape_query": "outputs", "shape": "scalar", "dtype": "I64", "doc": "Number of outputs."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of input features."}
+      ]
+    },
+    {
+      "name": "MLPClassifier",
+      "conformance_construct": {"random_state": 0},
+      "kind": 1,
+      "role": "classifier",
+      "python": "bindings/mojolearn/_x_sequence_mlp.py",
+      "doc": "Multi-layer perceptron classifier, as scikit-learn's `MLPClassifier`.",
+      "signature": [
+        "hidden_layer_sizes", "activation", "*", "solver", "alpha", "batch_size", "learning_rate",
+        "learning_rate_init", "power_t", "max_iter", "shuffle", "random_state", "tol", "verbose", "warm_start",
+        "momentum", "nesterovs_momentum", "early_stopping", "validation_fraction", "beta_1", "beta_2", "epsilon",
+        "n_iter_no_change", "max_fun", "numeric_mode", "device"
+      ],
+      "init_from": "_BaseMLP",
+      "fit_flag": "core/member_abi.mojo MEMBER_FIT_CHECKPOINT",
+      "words": 21,
+      "fixed": {"0": 1.0},
+      "params": [
+        {
+          "name": "device",
+          "type": "device",
+          "python_pending": true,
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": [
+            "ValueError: numeric_mode must be fast, identical or None",
+            "ValueError: numeric_mode must be fast, identical or None",
+            "ValueError: numeric_mode must be fast, identical or None",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit",
+          "value": "str|None",
+          "doc": "Numeric mode. None uses the library default."
+        },
+        {
+          "name": "solver",
+          "type": "enum",
+          "default": "adam",
+          "pack": {"word": 2},
+          "spellings": {"adam": 0, "sgd": 1},
+          "refused": {"lbfgs": "NotImplementedError: solver='lbfgs' is not implemented (adam and sgd are)"},
+          "enum_text": "solver must be one of ['adam', 'sgd']",
+          "kind_texts": [
+            "solver must be one of ['adam', 'sgd']",
+            "solver must be one of ['adam', 'sgd']",
+            "solver must be one of ['adam', 'sgd']",
+            "",
+            "solver must be one of ['adam', 'sgd']"
+          ],
+          "stage": "fit",
+          "value": "str",
+          "doc": "Optimizer. 'lbfgs' raises `NotImplementedError`."
+        },
+        {
+          "name": "activation",
+          "type": "enum",
+          "default": "relu",
+          "pack": {"word": 1},
+          "spellings": {"identity": 0, "logistic": 1, "tanh": 2, "relu": 3},
+          "enum_text": "activation must be one of ['identity', 'logistic', 'relu', 'tanh']",
+          "kind_texts": [
+            "activation must be one of ['identity', 'logistic', 'relu', 'tanh']",
+            "activation must be one of ['identity', 'logistic', 'relu', 'tanh']",
+            "activation must be one of ['identity', 'logistic', 'relu', 'tanh']",
+            "",
+            "activation must be one of ['identity', 'logistic', 'relu', 'tanh']"
+          ],
+          "stage": "fit",
+          "value": "str",
+          "doc": "Hidden-layer activation."
+        },
+        {
+          "name": "learning_rate",
+          "type": "enum",
+          "default": "constant",
+          "pack": {"word": 3},
+          "spellings": {"constant": 0, "invscaling": 1, "adaptive": 2},
+          "enum_text": "learning_rate must be one of ['adaptive', 'constant', 'invscaling']",
+          "kind_texts": [
+            "learning_rate must be one of ['adaptive', 'constant', 'invscaling']",
+            "learning_rate must be one of ['adaptive', 'constant', 'invscaling']",
+            "learning_rate must be one of ['adaptive', 'constant', 'invscaling']",
+            "",
+            "learning_rate must be one of ['adaptive', 'constant', 'invscaling']"
+          ],
+          "stage": "fit",
+          "value": "str",
+          "doc": "Learning-rate schedule of the 'sgd' solver, as scikit-learn."
+        },
+        {
+          "name": "early_stopping",
+          "type": "refuse_unless_default",
+          "refuse_if": "truthy",
+          "default": false,
+          "refuse_text": "NotImplementedError: early_stopping=True is not implemented",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "bool",
+          "doc": "Must be False; True raises `NotImplementedError`."
+        },
+        {
+          "name": "warm_start",
+          "type": "refuse_unless_default",
+          "refuse_if": "truthy",
+          "default": false,
+          "refuse_text": "NotImplementedError: warm_start=True is not implemented",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "bool",
+          "doc": "Must be False; True raises `NotImplementedError`."
+        },
+        {
+          "name": "verbose",
+          "type": "refuse_unless_default",
+          "refuse_if": "truthy",
+          "default": false,
+          "refuse_text": "NotImplementedError: verbose=True is not implemented",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "bool",
+          "doc": "Must be False; True raises `NotImplementedError`."
+        },
+        {
+          "name": "learning_rate_init",
+          "type": "number",
+          "default": 0.001,
+          "pack": {"word": 4},
+          "text_read": "float",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "min": {"value": 0.0, "inclusive": false, "text": "learning_rate_init > 0, max_iter >= 1 and alpha >= 0 are required"},
+          "range_after": "alpha",
+          "stage": "fit",
+          "value": "float",
+          "doc": "Initial learning rate (> 0)."
+        },
+        {
+          "name": "max_iter",
+          "type": "number",
+          "truncate": true,
+          "default": 200,
+          "pack": {"word": 15},
+          "text_read": "float",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "min": {"value": 1.0, "inclusive": true, "text": "learning_rate_init > 0, max_iter >= 1 and alpha >= 0 are required"},
+          "range_after": "alpha",
+          "truncate_at": {"stage": "fit_xy", "after": "shuffle"},
+          "stage": "fit",
+          "value": "int",
+          "doc": "Maximum number of epochs (>= 1)."
+        },
+        {
+          "name": "alpha",
+          "type": "number",
+          "default": 0.0001,
+          "pack": {"word": 10},
+          "text_read": "float",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "min": {"value": 0.0, "inclusive": true, "text": "learning_rate_init > 0, max_iter >= 1 and alpha >= 0 are required"},
+          "stage": "fit",
+          "value": "float",
+          "doc": "L2 penalty strength (>= 0)."
+        },
+        {
+          "name": "hidden_layer_sizes",
+          "type": "int_list",
+          "default": [100],
+          "pack": {"count_tail": 19},
+          "truncate": true,
+          "scalar_as_list": "all",
+          "str_as_sequence": {"element": "int", "then": "value", "element_text": "ValueError: invalid literal for int() with base 10: {char_repr}"},
+          "note": "FILE FIX list 19 -> count_tail 19; min -> element_min. An int (or a bool) is (v,); a str is iterated, each character int()'d ('64' -> (6, 4), '' -> no hidden layer: Ag), as the door (P13 asks the Python pass to refuse a str); each element is int()'d (truncate).",
+          "kind_texts": [
+            "",
+            "TypeError: 'float' object is not iterable",
+            "",
+            "",
+            "TypeError: 'NoneType' object is not iterable"
+          ],
+          "element_min": {"value": 1.0, "inclusive": true, "text": "hidden_layer_sizes must be > 0"},
+          "stage": "fit_xy",
+          "value": "int|tuple",
+          "doc": "Width of each hidden layer; every width must be > 0."
+        },
+        {
+          "name": "batch_size",
+          "type": "enum",
+          "truncate": true,
+          "clamp_min": 1,
+          "default": "auto",
+          "pack": {"word": 14},
+          "spellings": {"auto": 0},
+          "enum_text": "ValueError: invalid literal for int() with base 10: {repr}",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+          ],
+          "stage": "fit_xy",
+          "value": "int|str",
+          "doc": "Minibatch size; 'auto' is ``min(200, n_samples)``."
+        },
+        {
+          "name": "random_state",
+          "type": "number",
+          "truncate": true,
+          "default": null,
+          "pack": {"split32": 17},
+          "fresh_word": 20,
+          "text_read": "int",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            ""
+          ],
+          "stage": "fit_xy",
+          "value": "int|None",
+          "doc": "Seed of the weight initialization and the shuffle."
+        },
+        {
+          "name": "beta_1",
+          "type": "number",
+          "default": 0.9,
+          "pack": {"word": 5},
+          "text_read": "float",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "stage": "fit_xy",
+          "value": "float",
+          "doc": "Adam's first-moment decay."
+        },
+        {
+          "name": "beta_2",
+          "type": "number",
+          "default": 0.999,
+          "pack": {"word": 6},
+          "text_read": "float",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "stage": "fit_xy",
+          "value": "float",
+          "doc": "Adam's second-moment decay."
+        },
+        {
+          "name": "epsilon",
+          "type": "number",
+          "default": 1e-08,
+          "pack": {"word": 7},
+          "text_read": "float",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "stage": "fit_xy",
+          "value": "float",
+          "doc": "Adam's denominator term."
+        },
+        {
+          "name": "momentum",
+          "type": "number",
+          "default": 0.9,
+          "pack": {"word": 8},
+          "text_read": "float",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "stage": "fit_xy",
+          "value": "float",
+          "doc": "Momentum of the 'sgd' solver."
+        },
+        {
+          "name": "power_t",
+          "type": "number",
+          "default": 0.5,
+          "pack": {"word": 9},
+          "text_read": "float",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "stage": "fit_xy",
+          "value": "float",
+          "doc": "Exponent of the 'invscaling' schedule."
+        },
+        {
+          "name": "tol",
+          "type": "number",
+          "default": 0.0001,
+          "pack": {"word": 11},
+          "text_read": "float",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "stage": "fit_xy",
+          "value": "float",
+          "doc": "Tolerance of the stopping rule."
+        },
+        {
+          "name": "nesterovs_momentum",
+          "type": "truthy",
+          "default": true,
+          "pack": {"word": 12},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy",
+          "value": "bool",
+          "doc": "Use Nesterov momentum with the 'sgd' solver."
+        },
+        {
+          "name": "shuffle",
+          "type": "truthy",
+          "default": true,
+          "pack": {"word": 13},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy",
+          "value": "bool",
+          "doc": "Shuffle the rows every epoch."
+        },
+        {
+          "name": "n_iter_no_change",
+          "type": "number",
+          "truncate": true,
+          "default": 10,
+          "pack": {"word": 16},
+          "text_read": "int",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+          ],
+          "min": {"value": 1.0, "inclusive": true, "text": "member ABI: an MLP member's batch_size or n_iter_no_change word is out of range"},
+          "stage": "fit_xy",
+          "value": "int",
+          "doc": "Epochs without `tol` improvement before stopping."
+        },
+        {
+          "name": "validation_fraction",
+          "type": "ignored",
+          "default": 0.1,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "float",
+          "doc": "Accepted for compatibility; unused because early stopping is not supported."
+        },
+        {
+          "name": "max_fun",
+          "type": "ignored",
+          "default": 15000,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "int",
+          "doc": "Accepted for compatibility (lbfgs only); unused."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self", "c_pending": "NotImplementedError: mojolearn core C API: MLPClassifier.partial_fit is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64"}
+      ],
+      "attributes": [
+        {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Sorted class labels."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Number of epochs run."},
+        {"name": "loss_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Loss of the last epoch."},
+        {"name": "best_loss_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Lowest loss seen."},
+        {"name": "t_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "Number of training samples seen."},
+        {"name": "loss_curve_", "block": "FAMILY+2", "shape": "[i]", "dtype": "F32", "doc": "Loss of every epoch."},
+        {"name": "coefs_", "c_pending": "AttributeError: mojolearn core C API: coefs_ is not served yet (a list of per-layer weight matrices: block FAMILY split by the widths of FAMILY+1)", "shape": "[a,b]", "dtype": "F32", "doc": "Weight matrix of each layer, (n_in, n_out)."},
+        {"name": "intercepts_", "c_pending": "AttributeError: mojolearn core C API: intercepts_ is not served yet (a list of per-layer bias vectors: block FAMILY split by the widths of FAMILY+1)", "shape": "[a,b]", "dtype": "F32", "doc": "Bias vector of each layer."},
+        {"name": "n_layers_", "c_pending": "AttributeError: mojolearn core C API: n_layers_ is not served yet (the column count of block FAMILY+1)", "shape": "scalar", "dtype": "I64", "doc": "Number of layers, input and output included."},
+        {"name": "out_activation_", "c_pending": "AttributeError: mojolearn core C API: out_activation_ is not served yet (a name of SCALARS[4]: 0 identity, 1 logistic, 4 softmax)", "shape": "scalar", "dtype": "text", "doc": "Output activation."},
+        {"name": "fit_loop_", "block": "FAMILY+7", "shape": "[2]", "dtype": "F64", "note": "lane cfix-g: the member's float64 (iterations, milliseconds) block from the three record words of FAMILY+6 (sequence/fit_loop_words.mojo fit_loop_ms_words), the Python door's tuple; FAMILY+6 itself is 3 int64 words with nanoseconds", "doc":"The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last."},
+        {"name": "n_outputs_", "shape_query": "outputs", "shape": "scalar", "dtype": "I64", "doc": "Number of outputs."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of input features."}
+      ]
+    }
+  ],
+  "stages": "MLPClassifier (audit afam1-g): its door resolves the route (device, then numeric_mode) BEFORE `_mlp_check` (bindings/member_mlp_boundary_door.mojo:843 `label_route`, after y's rank check), so its numeric_mode is the FIRST fit-stage check; the regressor's route comes after X and hidden_layer_sizes (fit_xy, below). device: documented, not yet in the Python signature (`python_pending`: the Python pass adds it; construct stage as every class with device). max_iter: float() and the joint range at fit, its int() (NaN / infinity refusal in Python's words) at fit_xy after shuffle (`int_stage` / `int_after`: member door :161). fit (before any data in the C path; the Python door admits the regressor's y / the classifier's labels first, then these, then X: bindings/member_mlp_boundary_door.mojo:826-866 then :633): solver, activation, learning_rate, early_stopping, warm_start, verbose, then float() of learning_rate_init, max_iter, alpha and their ONE joint range text (`xseq_run_mlp_scalars_check`; the three ranges are checked after alpha's kind: range_after). fit_xy (after X, :635 `_mlp_owner`): hidden_layer_sizes (`_mlp_hidden`), numeric_mode (the route), then the NEW words in list order (:142-165): batch_size, random_state, beta_1, beta_2, epsilon, momentum, power_t, tol, nesterovs_momentum, shuffle, n_iter_no_change (its < 1 refusal is the member NEW's own words, training/mlp_member.mojo:898, reached by Python after the shape check). validation_fraction / max_fun: never read."
+}

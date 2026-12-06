@@ -1,0 +1,220 @@
+{
+  "family": "LOGISTIC",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "bindings/mojolearn/linear_model.py LogisticRegression.__init__ (penalty='l2', *, tol=1e-4, C=1.0, fit_intercept=True, class_weight=None, max_iter=1000, linesearch_max_iter=50, l1_ratio=None, solver='qn', numeric_mode=None, device=None) and QNRegressor.__init__ (*, loss='squared_error', fit_intercept=True, l1_strength=0.0, l2_strength=0.0, max_iter=1000, tol=1e-4, delta=None, linesearch_max_iter=50, lbfgs_memory=5, warm_start=False, penalty_normalized=True, numeric_mode=None, device=None). LogisticRegression: the constructor checks `device` only (bindings/logistic_native_door.mojo:612-626), the fit: the route (numeric_mode, bindings/logistic_route_boundary_door.mojo:121), then bindings/logistic_config_boundary_unpack.mojo:116 `logistic_validate_configuration` (penalty, solver, C, l1_ratio for 'elasticnet'), X, y, the labels, the strengths, the multiclass-l1 refusal, bindings/logistic_native_door.mojo:183 `_row_weights` (sample weights, then class_weight's words), then the words (fit_intercept, tol: :194 `logistic_configuration_tolerance`, max_iter, linesearch_max_iter: :73 `logistic_integer`), :242 `logistic_fit`; the class constants lbfgs_memory = 5 and penalty_normalized = True (linear_model.py:819-820). QNRegressor: bindings/qn_native_door.mojo:145 `_qn_initialize` (constructor: loss, warm_start, l1 / l2 strengths, delta, tol, the three integers, device), bindings/member_qn_regressor_boundary_door.mojo:295 `qn_public_fit` (the route: numeric_mode, bindings/qn_boundary_unpack.mojo:54; X, y, the weights, then :90 `qn_regressor_member_words`). NEW words: glm/logistic_member.mojo (kind 0, 10 words + class-weight tail), core/qn_regressor_member.mojo (kind 1, 11 words). Raw words past them are finished by core/logistic_schema.mojo `logistic_schema_finish`.",
+  "estimators": [
+    {
+      "name": "LogisticRegression",
+      "kind": 0,
+      "role": "classifier",
+      "python": "bindings/mojolearn/linear_model.py",
+      "doc": "Logistic regression classifier, solved by a quasi-Newton method.",
+      "signature": ["penalty", "*", "tol", "C", "fit_intercept", "class_weight", "max_iter", "linesearch_max_iter", "l1_ratio", "solver", "numeric_mode", "device"],
+      "words": 14,
+      "finish": "core/logistic_schema.mojo logistic_schema_finish",
+      "fixed": {"0": 0.0, "6": 5.0, "7": 1.0},
+      "params": [
+        {
+          "name": "numeric_mode", "type": "mode", "default": null,
+          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit", "value": "str|None", "doc": "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`)."
+        },
+        {
+          "name": "penalty", "type": "enum", "default": "l2", "pack": {"word": 11},
+          "spellings": {"l1": 1, "l2": 2, "elasticnet": 3},
+          "enum_text": "`penalty` {repr} not supported.",
+          "kind_texts": ["`penalty` {repr} not supported.", "`penalty` {repr} not supported.", "`penalty` {repr} not supported.", "", ""],
+          "stage": "fit", "value": "str|None", "doc": "The regularization term; 'l1' and 'elasticnet' use OWL-QN and are available for two classes only."
+        },
+        {
+          "name": "solver", "type": "enum", "default": "qn",
+          "spellings": {"qn": 0},
+          "enum_text": "Only quasi-newton `qn` solver is supported, not {str}",
+          "kind_texts": ["Only quasi-newton `qn` solver is supported, not {str}", "Only quasi-newton `qn` solver is supported, not {str}", "Only quasi-newton `qn` solver is supported, not {str}", "", "Only quasi-newton `qn` solver is supported, not {str}"],
+          "stage": "fit", "value": "str", "doc": "Only 'qn' is supported; any other value raises `ValueError`."
+        },
+        {
+          "name": "C", "type": "number", "default": 1.0, "pack": {"word": 10},
+          "min": {"value": 0.0, "inclusive": false, "text": "C must be positive, got {str}"},
+          "kind_texts": ["", "", "", "TypeError: '<=' not supported between instances of 'str' and 'int'", "TypeError: '<=' not supported between instances of 'NoneType' and 'int'"],
+          "stage": "fit", "value": "float", "doc": "Inverse regularization strength, > 0; otherwise `ValueError`."
+        },
+        {
+          "name": "l1_ratio", "type": "number", "default": null, "pack": {"word": 12},
+          "when": [{"if": {"param": "penalty", "in": ["elasticnet"]},
+                    "none_text": "l1_ratio has to be specified for loss='elasticnet'",
+                    "kind_texts": ["", "", "", "TypeError: '<' not supported between instances of 'str' and 'float'", ""],
+                    "min": {"value": 0.0, "inclusive": true, "text": "l1_ratio value has to be between 0.0 and 1.0"},
+                    "max": {"value": 1.0, "inclusive": true, "text": "l1_ratio value has to be between 0.0 and 1.0"}}],
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "float|None", "doc": "The l1 share of the elastic-net penalty, in [0, 1]; required with penalty='elasticnet' and ignored otherwise."
+        },
+        {
+          "name": "class_weight", "type": "union", "default": null, "pack": {"word": 13},
+          "forms": [
+            {"accept": "none", "words": {"13": 0}},
+            {"accept": "spelling", "spellings": {"balanced": 1}, "enum_text": "The 'class_weight' parameter of {estimator} must be an instance of 'dict', a str among {'balanced'} or None. Got {repr} instead.", "words": {"13": "code"}},
+            {"accept": "dict"}
+          ],
+          "dict_keys": "labels",
+          "enum_text": "The 'class_weight' parameter of {estimator} must be an instance of 'dict', a str among {'balanced'} or None. Got {repr} instead.",
+          "note": "FILE FIX class_weight: a union (C15): None 0, 'balanced' 1 in word 13, a dict the member's class-weight tail from word 13 (C5, labels matched at fit_data).",
+          "kind_texts": ["The 'class_weight' parameter of {estimator} must be an instance of 'dict', a str among {'balanced'} or None. Got {repr} instead.", "The 'class_weight' parameter of {estimator} must be an instance of 'dict', a str among {'balanced'} or None. Got {repr} instead.", "The 'class_weight' parameter of {estimator} must be an instance of 'dict', a str among {'balanced'} or None. Got {repr} instead.", "", ""],
+          "stage": "fit_data", "value": "dict|str|None", "doc": "Weights per class: row i of class c has its loss multiplied by class_weight[c]; 'balanced' uses n_samples / (n_classes * count(c))."
+        },
+        {
+          "name": "fit_intercept", "type": "truthy", "default": true, "pack": {"word": 1},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_data", "value": "bool", "doc": "Whether to fit an (unpenalized) intercept."
+        },
+        {
+          "name": "tol", "type": "number", "default": 0.0001, "pack": {"word": 8},
+          "text_read": "float", "text_parsed_text": "TypeError: can't multiply sequence by non-int of type 'float'", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "stage": "fit_data", "value": "float", "doc": "Convergence tolerance."
+        },
+        {
+          "name": "max_iter", "type": "number", "truncate": true, "default": 1000, "pack": {"word": 4},
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "stage": "fit_data", "value": "int", "doc": "Maximum number of L-BFGS iterations."
+        },
+        {
+          "name": "linesearch_max_iter", "type": "number", "truncate": true, "default": 50, "pack": {"word": 5},
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "stage": "fit_data", "value": "int", "doc": "Maximum number of line-search steps per iteration."
+        },
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I64[n]", "role": "class_codes"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F64"}
+      ],
+      "attributes": [
+        {"name": "coef_", "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "Coefficients: one row for two classes, one row per class (in `classes_` order) for more."},
+        {"name": "intercept_", "block": "INTERCEPT", "shape": "[t]", "dtype": "F32", "doc": "Intercepts; zeros when `fit_intercept` is False."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The number of solver iterations run."},
+        {"name": "objective_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The final value of the minimized objective."},
+        {"name": "retcode_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "The solver's return code: 0 converged, 1 numeric error, 2 line search failed, 3 maximum iterations reached, 4 invalid arguments."},
+        {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The sorted class labels."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."}
+      ]
+    },
+    {
+      "name": "QNRegressor",
+      "kind": 1,
+      "role": "regressor",
+      "python": "bindings/mojolearn/linear_model.py",
+      "doc": "Linear regression on the squared or absolute loss, solved by a quasi-Newton method.",
+      "signature": ["*", "loss", "fit_intercept", "l1_strength", "l2_strength", "max_iter", "tol", "delta", "linesearch_max_iter", "lbfgs_memory", "warm_start", "penalty_normalized", "numeric_mode", "device"],
+      "words": 12,
+      "finish": "core/logistic_schema.mojo logistic_schema_finish",
+      "fixed": {"0": 1.0},
+      "params": [
+        {
+          "name": "loss", "type": "enum", "default": "squared_error", "pack": {"word": 6},
+          "spellings": {"squared_error": 1, "absolute_error": 7},
+          "enum_text": "Expected loss to be one of ['squared_error', 'absolute_error'], got {repr}",
+          "kind_texts": ["Expected loss to be one of ['squared_error', 'absolute_error'], got {repr}", "Expected loss to be one of ['squared_error', 'absolute_error'], got {repr}", "Expected loss to be one of ['squared_error', 'absolute_error'], got {repr}", "", "Expected loss to be one of ['squared_error', 'absolute_error'], got {repr}"],
+          "stage": "construct", "value": "str", "doc": "The data-fit loss; any other value raises `ValueError`."
+        },
+        {
+          "name": "warm_start", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
+          "refuse_text": "NotImplementedError: mojolearn QNRegressor: warm_start is not implemented (the solver starts from w0 = 0)",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "construct", "value": "bool", "doc": "Only False is supported (the solver always starts from zero); True raises `NotImplementedError`."
+        },
+        {
+          "name": "l1_strength", "type": "number", "default": 0.0, "pack": {"word": 7},
+          "min": {"value": 0.0, "inclusive": true, "text": "mojolearn QNRegressor: l1_strength and l2_strength must be non-negative, got {param_str:l1_strength} and {param_str:l2_strength}"},
+          "kind_texts": ["", "", "", "TypeError: '<' not supported between instances of 'str' and 'int'", "TypeError: '<' not supported between instances of 'NoneType' and 'int'"],
+          "stage": "construct", "value": "float", "doc": "Strength of the l1 penalty, non-negative."
+        },
+        {
+          "name": "l2_strength", "type": "number", "default": 0.0, "pack": {"word": 8},
+          "min": {"value": 0.0, "inclusive": true, "text": "mojolearn QNRegressor: l1_strength and l2_strength must be non-negative, got {param_str:l1_strength} and {param_str:l2_strength}"},
+          "kind_texts": ["", "", "", "TypeError: '<' not supported between instances of 'str' and 'int'", "TypeError: '<' not supported between instances of 'NoneType' and 'int'"],
+          "stage": "construct", "value": "float", "doc": "Strength of the l2 penalty, non-negative."
+        },
+        {
+          "name": "delta", "type": "number", "default": null, "none": -1.0, "pack": {"word": 11},
+          "min": {"value": 0.0, "inclusive": true, "text": "mojolearn QNRegressor: delta must be non-negative, got {str}"},
+          "kind_texts": ["", "", "", "TypeError: '<' not supported between instances of 'str' and 'int'", ""],
+          "stage": "construct", "value": "float|None", "doc": "Tolerance on the change of the objective, non-negative; None means tol * 0.01."
+        },
+        {
+          "name": "tol", "type": "number", "default": 0.0001, "pack": {"word": 9},
+          "min": {"value": 0.0, "inclusive": false, "text": "mojolearn QNRegressor: tol must be positive, got {str}"},
+          "nan_refused": true,
+          "kind_texts": ["", "", "", "TypeError: '>' not supported between instances of 'str' and 'int'", "TypeError: '>' not supported between instances of 'NoneType' and 'int'"],
+          "stage": "construct", "value": "float", "doc": "Gradient tolerance, > 0."
+        },
+        {
+          "name": "max_iter", "type": "number", "truncate": true, "default": 1000, "pack": {"word": 2},
+          "min": {"value": 1.0, "inclusive": true, "text": "mojolearn QNRegressor: max_iter must be a positive integer, got {str}"},
+          "whole_text": "mojolearn QNRegressor: max_iter must be a positive integer, got {str}",
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "stage": "construct", "value": "int", "doc": "Maximum number of solver iterations, a positive integer."
+        },
+        {
+          "name": "linesearch_max_iter", "type": "number", "truncate": true, "default": 50, "pack": {"word": 3},
+          "min": {"value": 1.0, "inclusive": true, "text": "mojolearn QNRegressor: linesearch_max_iter must be a positive integer, got {str}"},
+          "whole_text": "mojolearn QNRegressor: linesearch_max_iter must be a positive integer, got {str}",
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "stage": "construct", "value": "int", "doc": "Maximum number of line-search steps per iteration, a positive integer."
+        },
+        {
+          "name": "lbfgs_memory", "type": "number", "truncate": true, "default": 5, "pack": {"word": 4},
+          "min": {"value": 1.0, "inclusive": true, "text": "mojolearn QNRegressor: lbfgs_memory must be a positive integer, got {str}"},
+          "whole_text": "mojolearn QNRegressor: lbfgs_memory must be a positive integer, got {str}",
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "stage": "construct", "value": "int", "doc": "Number of past updates kept by L-BFGS, a positive integer."
+        },
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
+        {
+          "name": "numeric_mode", "type": "mode", "default": null,
+          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit", "value": "str|None", "doc": "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`)."
+        },
+        {
+          "name": "fit_intercept", "type": "truthy", "default": true, "pack": {"word": 1},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_data", "value": "bool", "doc": "Whether to fit an (unpenalized) intercept."
+        },
+        {
+          "name": "penalty_normalized", "type": "truthy", "default": true, "pack": {"word": 5},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_data", "value": "bool", "doc": "Whether to divide both penalty strengths by the number of samples."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
+      ],
+      "attributes": [
+        {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
+        {"name": "intercept_", "block": "INTERCEPT", "at": 0, "shape": "scalar", "dtype": "F32", "doc": "The fitted intercept; 0.0 when `fit_intercept` is False."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The number of solver iterations run."},
+        {"name": "objective_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The final value of the minimized objective."},
+        {"name": "retcode_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "The solver's return code, as on `LogisticRegression` (0 means converged)."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."}
+      ]
+    }
+  ],
+  "stages": "LogisticRegression: device at construct; numeric_mode (the route), penalty, solver, C, l1_ratio (elasticnet only) at fit before X; class_weight after the sample weights, then fit_intercept, tol, max_iter, linesearch_max_iter as the words are read (fit_data). QNRegressor: loss, warm_start, the strengths, delta, tol, the three integers and device at construct (`_qn_initialize`); numeric_mode (the route) at fit before X; fit_intercept and penalty_normalized as the words are read after the weights (fit_data)."
+}

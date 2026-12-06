@@ -17,6 +17,9 @@ kind 1 the regressor.
 Route slots: `route.entry` the x_trees DART entry (xd_ref), `route.second`
 its glue entry (xt_ref), `route.third` the rf image's forest entry the
 members fit in; `route.mode` / `route.vendor` the x_trees image's key.
+The member reads no table: every entry comes from the route (a door resolves
+them from the tables; the C route names them directly), and the fit hands
+`route.second` to the round loop (lane cfix-c).
 
 MEMBER_OP_NEW parameters (Float64 words; "int" words travel as the Float64
 bit pattern of their Int64, std.memory.bitcast, so seeds stay exact):
@@ -70,7 +73,6 @@ from std.sys.info import size_of
 from std.memory import unsafe_memcpy, bitcast
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_gil_free
-from core.trees_entry_table import TreesEntryKey
 from core.forest_fit_request import ForestFitArgs
 from core.forest_config_run import ForestConfig, forest_request
 from core.trees_dart_rounds_run import (
@@ -762,7 +764,6 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) raise
     # (ensemble/forest_entry.mojo). The x_trees DART and glue entries never
     # touch the GIL and are not marked.
     var forest = entry_ref_gil_free(call[].route.third)
-    var glue_key = TreesEntryKey(call[].route.mode, call[].route.vendor)
     # The DART fit reads float32 targets / class codes; the cast lives until the run returns.
     var codes = List[Float32]()
     var y_addr = call[].y.data
@@ -785,7 +786,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) raise
         config.bins_image = slot[].bins_image
         request = forest_request(config, forest, rows, cols, 0, 0, 0, ForestFit(False), False)
         member_entry = forest
-    var plan = dart_round_plan(slot[].words, dart, glue_key, member_entry, call[].x.data, y_addr, starts.copy(),
+    var plan = dart_round_plan(slot[].words, dart, glue, member_entry, call[].x.data, y_addr, starts.copy(),
         rows, cols, K, kind)
     var rounds = dart_rounds_run(plan, request^)
     _ = len(codes)

@@ -11,7 +11,9 @@ passes the address of `FIT_LOOP_WORDS` Int64 words; the trainer writes its
 reads it back (`fit_loop_read`) when it publishes `fit_loop_`. Address 0:
 no record wanted (every caller that predates the field), nothing written.
 
-Measurement plumbing only: three word stores per fit, after the loop."""
+Measurement plumbing only: three word stores per fit, after the loop.
+`fit_loop_ms_words` turns the record into the public (iterations,
+milliseconds) pair for the adapters that read blocks (C, Mojo, R)."""
 
 from core.fit_loop_clock import FitLoop
 
@@ -44,3 +46,21 @@ def fit_loop_read(words: List[Int64]) -> FitLoop:
     """The record a trainer wrote into `words` (unrecorded when it wrote
     nothing)."""
     return FitLoop(Int(words[0]), Int(words[1]), words[2] != 0)
+
+
+comptime FIT_LOOP_MS_WORDS = 2
+
+
+def fit_loop_ms_words(words: List[Int64]) -> List[Float64]:
+    """`fit_loop_` as every adapter but Python reads it (lane cfix-g,
+    2026-12-06): float64 (iterations, the loop's milliseconds), the two
+    values of the Python door's tuple (bindings/fit_loop_pack.mojo, the same
+    `FitLoop.milliseconds`), from the record words; empty when `words` holds
+    no record. A member exports it as its `fit_loop_` block (the schema's
+    shape [2]); the three record words stay the block the Python door
+    reads. Once per attribute read, never on a fit."""
+    if len(words) < FIT_LOOP_WORDS:
+        return List[Float64]()
+    var loop = fit_loop_read(words)
+    var pair: List[Float64] = [Float64(loop.iterations), loop.milliseconds()]
+    return pair^
