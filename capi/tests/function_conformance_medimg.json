@@ -1,5 +1,5 @@
 {
-  "source": "lane P3-F4 FN-SIGNAL (2026-12-06): the conformance cases of mojolearn.medimg through the generic C function call (core/schema/functions/medimg.json). checks/oracle_fixtures has no medimg fixture of these inputs, so expectations are the definitions on exact inputs, by hand (the formulas are medimg/finish.mojo's, MONAI's / SimpleITK's / scipy's), and refusals the door's text with file:line. A (batch, channels, *spatial) volume is a rank-3 array: its 'shape' key is the case rank form (audit-p3-f6b SN-CASE-RANK; rows = the first extent, cols = the product of the others). Every expectation is a field of the RESULT the entry mints (entry_result). Audit P3-F4 added the last six cases: each fails on one defect it fixed (spacing / offset read by length, not kind; the missing cast_from of every array).",
+  "source": "lane P3-F4 FN-SIGNAL (2026-12-06): the conformance cases of mojolearn.medimg through the generic C function call (core/schema/functions/medimg.json). checks/oracle_fixtures has no medimg fixture of these inputs, so expectations are the definitions on exact inputs, by hand (the formulas are medimg/finish.mojo's, MONAI's / SimpleITK's / scipy's), and refusals the door's text with file:line. A (batch, channels, *spatial) volume is a rank-3 array: its 'shape' key is the case rank form (audit-p3-f6b SN-CASE-RANK; rows = the first extent, cols = the product of the others). Every expectation is a field of the RESULT the entry mints (entry_result). Audit P3-F4 added the last seven cases: each fails on one defect it fixed (spacing / offset read by length, not kind; the missing cast_from of every array).",
   "cases": [
     {
       "function": "medimg.compute_dice",
@@ -179,6 +179,13 @@
       "fixture": "skimage.measure.label on an int32 image (cast once, as the door casts it), return_num False: labels only, the RESULT holds no 'num'; [2, 0, 2, 2] -> [1, 0, 2, 2]",
       "arrays": [{"key": "label_image", "dtype": "I32", "rows": 4, "cols": 0, "data": [2, 0, 2, 2]}],
       "expect": [{"name": "labels", "values": [1, 0, 2, 2], "tolerance": 0}]
+    },
+    {
+      "function": "medimg.register_rigid",
+      "fixture": "bindings/medimg_door.mojo:810-814: shrink_factors=() holds no level and is refused (the lane ran the defaults (4, 2, 1) in its place)",
+      "values": [{"key": "shrink_factors", "kind": "numbers", "tuple": []}],
+      "arrays": [{"key": "fixed", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 2, 3]}, {"key": "moving", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 2, 3]}],
+      "refusal": "ValueError: mojolearn.medimg.register_rigid: shrink_factors must hold 1 to 8 levels"
     }
   ]
 }

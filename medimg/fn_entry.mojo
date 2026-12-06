@@ -680,12 +680,11 @@ def _register(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, rigid: Bool) raises:
     var iterations = q[_Q_N_ITER]
     if iterations < 0:
         raise Error("ValueError: " + where + ": number_of_iterations must be non-negative")
-    var shrinks: List[Float64] = [4.0, 2.0, 1.0]  # the defaults, when the reader lends no list for them
-    var sigmas: List[Float64] = [2.0, 1.0, 0.0]
-    if a[_A_LA] != 0:
-        shrinks = fn_numbers(a[_A_LA], q[_Q_NA])
-    if a[_A_LB] != 0:
-        sigmas = fn_numbers(a[_A_LB], q[_Q_NB])
+    # the reader packs every param, a default too (core/member_schema.mojo `schema_words_staged_on`), so an empty
+    # list here is one the caller gave: refused below as the door refuses () (audit P3-F4: the lane put the
+    # defaults (4, 2, 1) / (2.0, 1.0, 0.0) in its place)
+    var shrinks = fn_numbers(a[_A_LA], q[_Q_NA])
+    var sigmas = fn_numbers(a[_A_LB], q[_Q_NB])
     var levels = len(shrinks)
     if levels < 1 or levels > MI_MAX_LEVELS:
         raise Error("ValueError: " + where + ": shrink_factors must hold 1 to " + String(MI_MAX_LEVELS) + " levels")
@@ -758,7 +757,10 @@ def _demons(a: FnIntPtr, q: FnIntPtr) raises:
         raise Error("ValueError: " + where + ": number_of_iterations must be non-negative")
     var sds = fn_numbers(a[_A_LA], q[_Q_NA])
     if len(sds) == 0:
-        sds.append(1.0)  # the default (1.0) when the reader lends no list for it
+        # the reader packs the default 1.0 itself, so an empty list is the caller's: the door indexes its item 0
+        # (bindings/medimg_door.mojo:889-890) and has no words for it; refused here, never read as the default
+        # (audit P3-F4)
+        raise Error("ValueError: " + where + ": standard_deviations must hold one value for every axis, got none")
     var sigma = sds[0]
     for k in range(1, len(sds)):  # small-loop(one value per axis)
         if sds[k] != sigma:
