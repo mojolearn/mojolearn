@@ -21,6 +21,12 @@ include("estimators_generated.jl")
 # the public functions (generated)
 include("functions_generated.jl")
 
+# the generator kept attributes off the model struct's fields by its own list: the two must agree (checked when the
+# package is compiled, never per call)
+Set(_FIELDS) == Set(_GENERATED_MODEL_FIELDS) ||
+    error("Mojolearn: the model fields of src/runtime.jl $(_FIELDS) differ from MODEL_FIELDS of " *
+          "tools/ops/adapter_templates/julia_template.py $(_GENERATED_MODEL_FIELDS): update the template and regenerate")
+
 export AbstractEstimator, Estimator, MojolearnError, attribute, fitted_digest, mojolearn_column, set_params!,
        get_params, save_state, restore_state, SavedState
 

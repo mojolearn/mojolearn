@@ -215,3 +215,6 @@ export RandomForestClassifier
 
 # every slot, read once by __init__ (src/Mojolearn.jl)
 const _METHODS = _Method[_M_KMeans_fit, _M_KMeans_predict, _M_KMeans_fit_predict, _M_KMeans_transform, _M_KMeans_score, _M_LinearRegression_fit, _M_LinearRegression_predict, _M_RandomForestClassifier_fit, _M_RandomForestClassifier_predict, _M_RandomForestClassifier_predict_proba, _M_RandomForestClassifier_score]
+# the model fields the name rule kept attributes off (MODEL_FIELDS); src/Mojolearn.jl compares them with
+# the runtime's struct when the package is compiled, so an attribute never hides behind a new field
+const _GENERATED_MODEL_FIELDS = (:handle, :family, :mask, :session, :params, :label_dtype, :y_matrix, :fitted,)

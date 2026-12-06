@@ -601,6 +601,9 @@ def estimators_jl(manifest):
         slots += [slot_name(e, m) for m in e["offered_methods"]]
     out.append("# every slot, read once by __init__ (src/Mojolearn.jl)")
     out.append("const _METHODS = _Method[%s]" % ", ".join(slots))
+    out.append("# the model fields the name rule kept attributes off (MODEL_FIELDS); src/Mojolearn.jl compares them with")
+    out.append("# the runtime's struct when the package is compiled, so an attribute never hides behind a new field")
+    out.append("const _GENERATED_MODEL_FIELDS = (%s,)" % ", ".join(":%s" % f for f in MODEL_FIELDS))
     return "\n".join(out).rstrip("\n") + "\n"
 
 
