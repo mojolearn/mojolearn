@@ -15,6 +15,9 @@ This tool reads every file (imports nothing of the package, compiles nothing) an
                                       choices, keyword-only, stage, doc), methods (operation, inputs, output dtype
                                       / shape rule / role, fit_output) and attributes (shape rule, dtype, doc). No
                                       door-internal text and no word number.
+    (and CHECKS, also in --check, that every schema estimator's Python class, its "python" module read with ast and
+    never imported, has exactly the JSON's "signature": the names, their order, the keyword-only mark and the
+    defaults: DEFAULTS CANNOT DRIFT, lane ADAPTER-GEN item 6)
     capi/tests/conformance.json       THE CONFORMANCE CASES (language-neutral): per estimator a construction with
                                       the defaults and one refusal (parameter, value, stage, the core's exact text)
                                       on a shared fixture; capi/tests/conformance.h is the same data for C. The C
@@ -621,6 +624,84 @@ def conformance_c_text(estimators, digest):
     return "\n".join(out) + "\n"
 
 
+# ---- DEFAULTS CANNOT DRIFT: the Python signatures (lane ADAPTER-GEN item 6)
+
+
+def _module_constants(tree):
+    consts = {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            try:
+                consts[node.targets[0].id] = ast.literal_eval(node.value)
+            except (ValueError, SyntaxError):
+                pass
+    return consts
+
+
+def _default(node, consts):
+    if isinstance(node, ast.Name) and node.id in consts:
+        return consts[node.id]
+    return ast.literal_eval(node)
+
+
+def _same(a, b):
+    return type(a) is type(b) and a == b
+
+
+def signature_problems(estimators):
+    """Every schema estimator's Python class signature against the JSON (names, order, keyword-only mark,
+    defaults); one text per difference."""
+    problems = []
+    trees = {}
+    for e in estimators:
+        rel = e["python"]
+        if rel not in trees:
+            path = REPO / rel
+            if not path.exists():
+                problems.append("%s: python module %s does not exist" % (e["name"], rel))
+                continue
+            trees[rel] = ast.parse(path.read_text())
+        tree = trees[rel]
+        consts = _module_constants(tree)
+        cls = next((n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == e["name"]), None)
+        init = None if cls is None else next(
+            (b for b in cls.body if isinstance(b, ast.FunctionDef) and b.name == "__init__"), None)
+        if init is None:
+            problems.append("%s: no class %s with its own __init__ in %s" % (e["name"], e["name"], rel))
+            continue
+        args = init.args
+        positional = args.args[1:]
+        names = [a.arg for a in positional] + (["*"] + [a.arg for a in args.kwonlyargs] if args.kwonlyargs else [])
+        if args.vararg is not None or args.kwarg is not None:
+            problems.append("%s.__init__ takes *args / **kwargs: the schema cannot state it" % e["name"])
+        if names != e["signature"]:
+            problems.append("%s: Python signature %s, schema %s" % (e["name"], names, e["signature"]))
+            continue
+        defaults = {}
+        first = len(positional) - len(args.defaults)
+        for i, a in enumerate(positional):
+            if i >= first:
+                defaults[a.arg] = args.defaults[i - first]
+        for a, d in zip(args.kwonlyargs, args.kw_defaults):
+            if d is not None:
+                defaults[a.arg] = d
+        by_name = {p["name"]: p for p in e["params"]}
+        for name, node in defaults.items():
+            try:
+                value = _default(node, consts)
+            except (ValueError, SyntaxError):
+                problems.append("%s.%s: Python default %s is not a literal" % (e["name"], name, ast.unparse(node)))
+                continue
+            if not _same(value, by_name[name].get("default")):
+                problems.append("%s.%s: Python default %r, schema %r" % (e["name"], name, value,
+                                                                         by_name[name].get("default")))
+        for name in by_name:
+            if name not in defaults:
+                problems.append("%s.%s: no default in Python: the schema cannot state a required argument" % (
+                    e["name"], name))
+    return problems
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--check", action="store_true")
@@ -633,6 +714,9 @@ def main():
     outputs = {MOJO_OUT: mojo_text(estimators, digest), C_OUT: c_text(estimators, digest),
                API_OUT: manifest_text(estimators, digest), CONFORMANCE_OUT: conformance_text(estimators, digest),
                CONFORMANCE_C_OUT: conformance_c_text(estimators, digest)}
+    drift = signature_problems(estimators)
+    for problem in drift:
+        print("SIGNATURE %s" % problem)
     differ = 0
     for path, text in outputs.items():
         old = path.read_text() if path.exists() else None
@@ -644,8 +728,9 @@ def main():
         elif old != text:
             path.write_text(text)
             print("gen_member_schema: wrote %s" % path.relative_to(REPO))
-    print("gen_member_schema: %d estimators, %d files differ" % (len(estimators), differ))
-    return 1 if differ else 0
+    print("gen_member_schema: %d estimators, %d files differ, %d signature problems" % (len(estimators), differ,
+                                                                                      len(drift)))
+    return 1 if differ or drift else 0
 
 
 if __name__ == "__main__":
