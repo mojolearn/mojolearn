@@ -713,8 +713,9 @@ def test_stated_value_reads_each_kind():
 
 def test_r_conformance_no_refusal_and_skip_kinds():
     fit = manifest_method("fit", ["X:F32[n,d]"])
-    manifest = {"estimators": [{"name": "A", "routed": True, "methods": [fit]},
-                               {"name": "C", "routed": True, "c_pending": "later", "methods": [fit]}]}
+    # (every manifest estimator carries "params": gen_member_schema.py manifest; r_template reads its position params)
+    manifest = {"estimators": [{"name": "A", "routed": True, "params": [], "methods": [fit]},
+                               {"name": "C", "routed": True, "c_pending": "later", "params": [], "methods": [fit]}]}
     fx = gen.fixtures()
     conformance = {"schema_hash": 1, "fixture": fx["shared"], "fixtures": fx,
                    "estimators": [{"name": "A", "fixture": "shared", "skip": "no_refusal", "construct": [],

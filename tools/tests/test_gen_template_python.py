@@ -322,14 +322,17 @@ def test_conformance_new_forms_are_rendered_or_left_never_raised():
                                                       "arrays": [{"key": "x", "dtype": "C64", "data": [1.0, 0.0],
                                                                   "shape": [1]}]}]}]})
     compile(text, "conformance_generated.py", "exec")
-    assert "('A', 'LEFT: its fit keywords permutation" in text
-    assert "('B', 'LEFT: its fit form y_column" in text
-    assert "('C', 'LEFT: its PARTIAL_FIT before the fit" in text
+    # audit-w2-gen (262ce711f6, python_template runner_reason): python_capi/tests/test_conformance.py replays fit
+    # keywords, the y_column / y_pairs fit forms and an X-less PARTIAL_FIT run first; only a before_fit the class
+    # does not offer is LEFT
+    assert "('A', 'LEFT:" not in text and "('B', 'LEFT:" not in text
+    assert "('C', 'LEFT: its X-less partial fit before the fit, which the Python class does not offer')" in text
     assert "'fit_keywords': [('permutation', _ints([1, 0]))]" in text
     assert "'times': ['2020-01-01', '2020-01-02']" in text
     cases = text[text.index("CASES = ["):text.index("LEFT_CASES = [")]
     assert "'estimator': 'D'" in cases and "'construct': [('k', ['a', 'b'])]" in cases
-    assert "'estimator': 'A'" not in cases
+    assert "'estimator': 'A'" in cases and "'estimator': 'B'" in cases and "'fit_form': 'y_column'" in cases
+    assert "'estimator': 'C'" not in cases
 
 
 def test_conformance_fit_form_numbers_read_as_words():

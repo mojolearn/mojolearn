@@ -759,7 +759,9 @@ def test_w2_array_list_and_per_item(repo):
     assert "    a0.list = True" in layout and "    o0.per_item = 0" in layout
     # (Texts.add returns the constant as `String(<name>)`, as every other text line of the layout)
     assert "    a0.min_text = String(SCHEMA_TEXT_FN_METRICS_BETA_ARRAYS_MIN)" in layout
-    assert '    var o0 = FunctionOutputSpec(String("train"), 2, -1, 1, -1)' in layout
+    # (a per_item output's rank is its item's: FUNCTION_RANK_ANY, W2-GEN 4fe259a59e output_rank; core/function_call.mojo
+    # _per_item_fields takes each item view's rank, never the spec's)
+    assert '    var o0 = FunctionOutputSpec(String("train"), 2, -1, FUNCTION_RANK_ANY, -1)' in layout
     m = fn.manifest_function(gen, f)
     assert m["arrays"][0]["list"] is True and m["arrays"][0]["min_items"] == 1 and m["outputs"][0]["per_item"] == "arrays"
     bad = list_fn()

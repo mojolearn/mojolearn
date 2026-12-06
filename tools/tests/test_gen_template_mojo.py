@@ -92,13 +92,18 @@ def test_construct_input_data_fits_in_the_constructor():
     assert "    def fit(" not in text
 
 
-def test_several_outputs_are_left_for_the_runtime():
+def test_several_outputs_are_served_by_call_result():
+    # audit-w2-gen (160b7849fb, mojo_template named_reason / named_method_text): a rows method of call form "result"
+    # (several outputs) is a named method over Member.call_result (mojo_api/member.mojo), no longer LEFT
     kn = method("kneighbors", "PREDICT", "rows", query=1, outputs=[
         {"name": "distances", "kind": "array", "dtype": "F32", "shape": "[n,k]"},
         {"name": "indices", "kind": "array", "dtype": "I64", "shape": "[n,k]"}])
     text = render(manifest([estimator(methods=[method(), kn])]))[OUT]
-    assert "T.kneighbors: call form" in text and "Member.call_result" in text
-    assert "def kneighbors(" not in text
+    assert "T.kneighbors: call form" not in text
+    assert "    def kneighbors(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:" in text
+    assert ('self.member.call_result(MEMBER_OP_PREDICT, 1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), '
+            'MemberMatrix(), keys, values)') in text
+    assert "its outputs (distances, indices) by name" in text
 
 
 def test_none_attribute_and_protocol_call():
