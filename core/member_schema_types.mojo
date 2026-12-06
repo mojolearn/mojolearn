@@ -26,7 +26,18 @@ comptime SCHEMA_VALUE_ARRAY = 6            # a float64 matrix or vector: `number
                                            # vector); docs/plans/SCHEMA_READER_SPEC.md C5 (ABI 8)
 comptime SCHEMA_VALUE_DICT = 7             # a dict: text keys in `keys` and n values in `numbers`; numeric keys: `keys`
                                            # empty and `numbers` = n keys then n values (C5, ABI 8)
-comptime SCHEMA_VALUE_KINDS = 8
+# ---- docs/plans/C_LIBRARY_PASS3_SPEC.md 3.3 (lane R1 READER-3, 2026-12-06; ABI 9): a nested estimator named by its
+# STATE HANDLE. `integer` the handle ((generation << 32) | (slot + 1), core/member_state_table.mojo), also
+# `handles[0]`; `nested[0]` what the handle's state is (SchemaNested, filled by the adapter that resolves the handle:
+# the C library through its state table) and `text` its display (Python's repr of the object, for {repr}).
+comptime SCHEMA_VALUE_ESTIMATOR = 8
+# a list of nested estimators (VotingClassifier's estimators, a Stacking's): `handles` n handles (-1 'drop', -2
+# 'passthrough'), `keys` their n names (empty: an unnamed list), `integer` n, `nested` one description per handle
+comptime SCHEMA_VALUE_ESTIMATOR_LIST = 9
+comptime SCHEMA_VALUE_KINDS = 10
+#: The handle words of an ESTIMATOR_LIST entry that is no estimator (scikit-learn's 'drop' / 'passthrough').
+comptime SCHEMA_HANDLE_DROP = -1
+comptime SCHEMA_HANDLE_PASSTHROUGH = -2
 
 #: How an accepted value is read (core/member_schema.mojo `_param`).
 comptime SCHEMA_IGNORED = 0                # accepted (by its kind texts), packs nothing (copy, verbose, copy_x)
@@ -48,6 +59,15 @@ comptime SCHEMA_ARRAY = 12                 # an ARRAY value (pack MATRIX_WORDS /
 comptime SCHEMA_DICT = 13                  # a DICT value (class_weight: the member's class-weight tail); C5
 comptime SCHEMA_UNION = 14                 # the first of `forms` that accepts the value reads it (SchemaForm); C15
 comptime SCHEMA_HOOK = 15                  # a core function reads and packs it (`hook`: the table's schema_hook code); C16
+# ---- the readings of C_LIBRARY_PASS3_SPEC.md 3.3 (C46-C51; lane R1 READER-3). None packs a word: the value stays in
+# the state's named values (MemberSchemaRecord.values), where the META admission (core/meta_admit.mojo, lane E0) and
+# the function call read it. The reader checks the value's kind and, for a nested estimator, its role and needs.
+comptime SCHEMA_ESTIMATOR = 16             # "type": "estimator": an ESTIMATOR (or None: `est_default_*`)
+comptime SCHEMA_ESTIMATOR_LIST = 17        # "type": "estimator_list": an ESTIMATOR_LIST (`est_named`, `est_allow_*`)
+comptime SCHEMA_PARAM_GRID = 18            # "type": "param_grid": filled by mojolearn_estimator_grid only
+comptime SCHEMA_SCORER = 19                # "type": "scorer": a scorer name, names (`scorer_multi`), a make_scorer spec
+comptime SCHEMA_CV = 20                    # "type": "cv": an int, None, a splitter handle, or explicit folds
+comptime SCHEMA_PROGRAM = 21               # "type": "program": a captured ops program (a saved file's path as TEXT)
 
 #: WHEN the Python surface raises a parameter's checks (core/schema/<family>.json "stage"; every adapter follows
 #: the same stages: core/member_schema.mojo `schema_check_stage`). An unknown parameter name is always refused at
@@ -73,6 +93,11 @@ comptime SCHEMA_PACK_MATRIX_WORDS = 9      # words[index] given, index+1 rows, i
 comptime SCHEMA_PACK_AUX = 10              # the array lent as the member's auxiliary buffer `index` (C5)
 comptime SCHEMA_PACK_FIT_OPTION = 11       # option word `index` of every FIT of the state (MEMBER_FIT_OPTIONS; C21)
 comptime SCHEMA_PACK_CALL_OPTION = 12      # option word `index` of every non-fit call of the state (C22)
+# ---- a FUNCTION's request (C_LIBRARY_PASS3_SPEC.md 4.3 "pack": {"int": k} / {"float": k}; lane R1 READER-3,
+# core/function_schema.mojo): int slot k / float slot k of the entry's descriptor request (SchemaPacked.ints /
+# .floats). {"word": k} of a words-layout entry is SCHEMA_PACK_WORD; {"address": k} is an ARRAY's (FunctionArray).
+comptime SCHEMA_PACK_INT = 13
+comptime SCHEMA_PACK_FLOAT = 14
 
 #: CONDITIONS (SchemaCond.op; C10): `param` P's final value (after its fold) tested; ALL / ANY over `children`.
 comptime SCHEMA_COND_IN = 0                # P is a str equal to one of `texts`
@@ -131,6 +156,32 @@ comptime SCHEMA_ESTIMATOR_REGRESSOR = 2
 comptime SCHEMA_ESTIMATOR_CLASSIFIER = 3
 comptime SCHEMA_ESTIMATOR_OUTLIER_DETECTOR = 4
 comptime SCHEMA_ESTIMATOR_FORECASTER = 5
+# lane R1 READER-3 (C_LIBRARY_PASS3_SPEC.md 5.1 "role 'spec'", 3.3 cv "a splitter handle"): a specification with no
+# fit (the GP kernels, the mixedmodels families, the bayes models, make_scorer's scorer, the schedulers) and a
+# splitter of the SPLIT family (KFold ...), so an ESTIMATOR value's `roles` can name them
+comptime SCHEMA_ESTIMATOR_SPEC = 6
+comptime SCHEMA_ESTIMATOR_SPLITTER = 7
+
+
+def schema_role_name(role: Int) -> String:
+    """The role word of SCHEMA_ESTIMATOR_* (the JSON's "role"; a refusal that names a nested estimator's role)."""
+    if role == SCHEMA_ESTIMATOR_TRANSFORMER:
+        return String("transformer")
+    if role == SCHEMA_ESTIMATOR_CLUSTERER:
+        return String("clusterer")
+    if role == SCHEMA_ESTIMATOR_REGRESSOR:
+        return String("regressor")
+    if role == SCHEMA_ESTIMATOR_CLASSIFIER:
+        return String("classifier")
+    if role == SCHEMA_ESTIMATOR_OUTLIER_DETECTOR:
+        return String("outlier_detector")
+    if role == SCHEMA_ESTIMATOR_FORECASTER:
+        return String("forecaster")
+    if role == SCHEMA_ESTIMATOR_SPEC:
+        return String("spec")
+    if role == SCHEMA_ESTIMATOR_SPLITTER:
+        return String("splitter")
+    return String("unknown")
 
 
 #: A METHOD's inputs (a mask), its output form and the role of its output (lane ADAPTER-GEN, 2026-12-05; capi
@@ -152,6 +203,12 @@ comptime SCHEMA_INPUT_SCALARS = 1024       # scalar arguments (steps / h / start
 comptime SCHEMA_OUTPUT_SELF = 0            # the method returns the estimator (fit, partial_fit)
 comptime SCHEMA_OUTPUT_ROWS = 1            # rows x (mojolearn_member_outputs columns) of the output dtype
 comptime SCHEMA_OUTPUT_SCALAR = 2          # one float64 (the call's value: score)
+# lane R1 READER-3 (C_LIBRARY_PASS3_SPEC.md 2.6 "ragged outputs"): the outputs' sizes are known only after the call
+# (radius_neighbors, a data-sized query): the member writes them as export blocks of its state (SchemaMethod.out_blocks)
+# and the door copies them, once, into a RESULT the core owns (core/member_host_door.mojo `MemberResult`), read by name
+comptime SCHEMA_OUTPUT_RESULT = 3
+#: ABI 9's text dtype (C_LIBRARY_PASS3_SPEC.md 2.6: MOJOLEARN_DTYPE_TEXT 5): UTF-8 values, each ended by a NUL byte
+comptime SCHEMA_DTYPE_TEXT = 5
 comptime SCHEMA_ROLE_VALUES = 0            # numbers as they are
 comptime SCHEMA_ROLE_CLASS_CODES = 1       # class codes 0 .. classes-1: the adapter maps them back to its labels
 comptime SCHEMA_ROLE_CLUSTER_LABELS = 2    # cluster numbers from 0 (an adapter numbering from 1 adds 1)
@@ -175,6 +232,15 @@ comptime SCHEMA_ATTR_CODES_AS_LABELS = 11  # the block's class codes printed as 
 comptime SCHEMA_ATTR_PART = 12             # the `arg0`-th of `arg1` equal parts of a 1 x m block
 comptime SCHEMA_ATTR_PENDING = 13          # not served by the C library yet: refused with `text`
 comptime SCHEMA_ATTR_LIST_FROM = 14        # the words of the block from element `arg0` to its end, a vector (A6)
+# ---- lane R1 READER-3 (C_LIBRARY_PASS3_SPEC.md 2.6 "list / tuple / text attributes"):
+# a LIST (MLP coefs_ / intercepts_, CategoricalNB category_count_, UMAP graph_ as a CSR tuple): item i is the whole
+# export block `block + i * list_step`, of dtype `list_dtypes[i]` (empty: `dtype`); the item count is `list_count`
+# (> 0), or the float64 word SCALARS[`list_count_at`] (`list_count` 0). One item is read per call
+# (core/member_schema_run.mojo `schema_attribute_item`); `schema_attribute_read` of a list refuses, naming the call.
+comptime SCHEMA_ATTR_LIST = 15
+# a TEXT attribute (Theta's model_, MLP out_activation_): the block's codes (float64 or int32 words) printed as
+# `texts[code]`, every value followed by a NUL byte, dtype SCHEMA_DTYPE_TEXT (a code outside `texts`: refused)
+comptime SCHEMA_ATTR_TEXT_CODES = 16
 #: SchemaAttribute.as_dtype: -1 none, MEMBER_I64 (a float64 word given as a Python int), or this (a float64 word, or a
 #: float32 0 / 1 word, given as a Python bool: one byte 0 / 1). The generator writes -2 for "as": "BOOL"
 #: (tools/ops/gen_member_schema.py AS_DTYPES); lane AUDIT-READER: the reader tested MEMBER_U8 and missed it.
@@ -187,12 +253,51 @@ comptime SCHEMA_SHAPE_CLASSES = 2
 comptime SCHEMA_SHAPE_ROWS = 3             # the fit's sample count (n_samples_fit_; C26)
 
 
+struct SchemaNested(Copyable, Movable):
+    """What a nested estimator's STATE HANDLE names (C_LIBRARY_PASS3_SPEC.md 3.3; lane R1 READER-3): filled ONCE per
+    construction by the adapter that resolves the handle (the C library: its state table's entry and record,
+    core/member_host_door.mojo `member_host_nested`), read by the reader's ESTIMATOR checks (role, needs) and by the
+    META admission (core/meta_admit.mojo, lane E0: the family, kind, schema index and named values to clone).
+    `family` -1: no estimator (a list's 'drop' / 'passthrough', `handle` -1 / -2)."""
+    var handle: Int64
+    var family: Int
+    var kind: Int
+    var index: Int             # the schema estimator the state was made from (-1: not made by name)
+    var role: Int              # its SCHEMA_ESTIMATOR_* (-1: not known: a state not made by name)
+    var mask: Int              # its kind-exact capability mask (MEMBER_CAN_*)
+    var fitted: Bool           # it holds a fit (its record's fitted shape or labels say so; a prefit check)
+    var name: String           # its public class name
+
+    def __init__(out self):
+        self.handle = Int64(0)
+        self.family = -1
+        self.kind = -1
+        self.index = -1
+        self.role = -1
+        self.mask = 0
+        self.fitted = False
+        self.name = String("")
+
+    def __init__(out self, handle: Int64, family: Int, kind: Int, index: Int, role: Int, mask: Int, fitted: Bool,
+                 var name: String):
+        self.handle = handle
+        self.family = family
+        self.kind = kind
+        self.index = index
+        self.role = role
+        self.mask = mask
+        self.fitted = fitted
+        self.name = name^
+
+
 struct SchemaValue(Copyable, Movable):
     """A named value. `integer` is the EXACT value of an INT (and the 0 / 1 of a BOOL): an int64 travels whole
     (lane ADAPTER-GEN item 2: a float64 alone rounds a whole number above 2**53); `number` is its float64 view.
     `numbers` holds a NUMBERS value's elements (empty for every other kind: an empty List allocates nothing).
     An ARRAY (C5) holds its elements row-major in `numbers` and its column count in `cols` (0: a vector); a DICT
-    its text keys in `keys` and their values in `numbers`, or (numeric keys, `keys` empty) n keys then n values."""
+    its text keys in `keys` and their values in `numbers`, or (numeric keys, `keys` empty) n keys then n values.
+    An ESTIMATOR / ESTIMATOR_LIST (ABI 9, lane R1 READER-3) its handles in `handles` (a list's names in `keys`) and,
+    once resolved, what each names in `nested` (empty until the adapter resolves it)."""
     var kind: Int
     var number: Float64
     var integer: Int64
@@ -200,6 +305,8 @@ struct SchemaValue(Copyable, Movable):
     var numbers: List[Float64]
     var cols: Int
     var keys: List[String]
+    var handles: List[Int64]
+    var nested: List[SchemaNested]
 
     def __init__(out self, kind: Int, number: Float64, var text: String):
         """A value from its float64 view: an INT or BOOL takes `integer` from it (exact within 2**53; a larger
@@ -213,6 +320,8 @@ struct SchemaValue(Copyable, Movable):
         self.numbers = List[Float64]()
         self.cols = 0
         self.keys = List[String]()
+        self.handles = List[Int64]()
+        self.nested = List[SchemaNested]()
 
     def __init__(out self, kind: Int, number: Float64, integer: Int64, var text: String):
         """A value with its exact integer: an INT's `number` is set to the float64 view of `integer` here."""
@@ -223,6 +332,8 @@ struct SchemaValue(Copyable, Movable):
         self.numbers = List[Float64]()
         self.cols = 0
         self.keys = List[String]()
+        self.handles = List[Int64]()
+        self.nested = List[SchemaNested]()
 
     def __init__(out self, var numbers: List[Float64]):
         """A NUMBERS value (a tuple of numbers), owning its elements."""
@@ -233,6 +344,8 @@ struct SchemaValue(Copyable, Movable):
         self.numbers = numbers^
         self.cols = 0
         self.keys = List[String]()
+        self.handles = List[Int64]()
+        self.nested = List[SchemaNested]()
 
     def __init__(out self, kind: Int, var numbers: List[Float64], cols: Int, var keys: List[String]):
         """An ARRAY (`numbers` row-major, `cols` columns, 0 a vector) or a DICT (`keys` text keys and their values
@@ -244,6 +357,24 @@ struct SchemaValue(Copyable, Movable):
         self.numbers = numbers^
         self.cols = cols
         self.keys = keys^
+        self.handles = List[Int64]()
+        self.nested = List[SchemaNested]()
+
+    def __init__(out self, kind: Int, var handles: List[Int64], var keys: List[String]):
+        """An ESTIMATOR (`kind` SCHEMA_VALUE_ESTIMATOR, one handle) or an ESTIMATOR_LIST (n handles; `keys` the n
+        names, empty for an unnamed list), as the C library decodes MOJOLEARN_VALUE_ESTIMATOR / _LIST (ABI 9):
+        `integer` the one handle (an ESTIMATOR) or the count n (a list). `nested` is filled by the resolver."""
+        self.kind = kind
+        self.number = 0.0
+        self.integer = Int64(len(handles))
+        if kind == SCHEMA_VALUE_ESTIMATOR and len(handles) > 0:
+            self.integer = handles[0]
+        self.text = String("")
+        self.numbers = List[Float64]()
+        self.cols = 0
+        self.keys = keys^
+        self.handles = handles^
+        self.nested = List[SchemaNested]()
 
 
 struct SchemaParam(Copyable, Movable):
@@ -381,6 +512,23 @@ struct SchemaParam(Copyable, Movable):
     # not a keyword of the alias (Python's signature has none), so a caller that names it is refused as an
     # unexpected keyword; its fixed value is the param's default
     var alias_fixed: Bool
+    # ---- lane R1 READER-3: the nested-estimator readings of C_LIBRARY_PASS3_SPEC.md 3.3 (C46-C51); every field
+    # empty / False / -1 for every other reading (an empty List allocates nothing)
+    var est_roles: List[Int]   # "roles": the SCHEMA_ESTIMATOR_* a nested estimator may have (empty: any)
+    var est_role_text: String  #   its refusal ({repr} the value, {nested} the nested class, {role} its role word);
+                               #   "": the reader's own words
+    var est_needs: List[String]  # "needs": capability names the nested estimator must have (`schema_need_mask`)
+    var est_need_texts: List[String]  # one refusal text per need ("": the reader's own words), same placeholders
+    var est_default_name: String  # "default_estimator": the class used for None ("" none: None stays None) and
+    var est_default_keys: List[String]  # its named values (the META admission makes that state: lane E0)
+    var est_default_values: List[SchemaValue]
+    var est_prefit: Bool       # "fitted": "prefit": the META copies the nested FITTED blocks (default "clone")
+    var est_prefit_when: Int   # "prefit_when": a cond index under which it is prefit (-1 none; cv == 'prefit')
+    var est_named: Bool        # estimator_list "named": a list of (name, estimator) pairs
+    var est_allow_drop: Bool   # estimator_list "allow" has "drop"
+    var est_allow_passthrough: Bool  # ... has "passthrough"
+    var grid_distributions: Bool  # param_grid "distributions": param_distributions (RandomizedSearchCV)
+    var scorer_multi: Bool     # scorer "multi": several scorers (a list of names, a dict name -> scorer)
 
     def __init__(out self, var name: String, reads: Int):
         self.name = name^
@@ -503,6 +651,20 @@ struct SchemaParam(Copyable, Movable):
         self.req_increasing = False
         self.req_text = String("")
         self.alias_fixed = False
+        self.est_roles = List[Int]()
+        self.est_role_text = String("")
+        self.est_needs = List[String]()
+        self.est_need_texts = List[String]()
+        self.est_default_name = String("")
+        self.est_default_keys = List[String]()
+        self.est_default_values = List[SchemaValue]()
+        self.est_prefit = False
+        self.est_prefit_when = -1
+        self.est_named = False
+        self.est_allow_drop = False
+        self.est_allow_passthrough = False
+        self.grid_distributions = False
+        self.scorer_multi = False
 
 
 struct SchemaCheck(Copyable, Movable):
@@ -692,6 +854,18 @@ struct SchemaMethod(Copyable, Movable):
     var query: Int             # C24: -1 none; else the op runs with MEMBER_FAMILY_QUERY and call.block = query
     var score: Int             # C25: SCHEMA_SCORE_*
     var c_pending: String      # C27: the C path refuses this method in these words ("" served)
+    # ---- lane R1 READER-3 (C_LIBRARY_PASS3_SPEC.md 2.2 `available_when`, 2.6 several outputs)
+    var available_when: Int    # a cond index of the estimator: the method exists only while it holds (LOF's
+                               # predict with novelty=True); -1 always. Evaluated ONCE at construction
+    var available_text: String # its refusal when the cond does not hold (Python's AttributeError words)
+    # every output of the method when it has more than one, or one RESULT (output SCHEMA_OUTPUT_RESULT); empty: the
+    # one output `output` / `output_dtype` (every method before ABI 9). Output 0 is written into the call's dst,
+    # output 1 into its second dst (the member's `call.y`, the form its queries already write: kneighbors' indices,
+    # GP's std); a RESULT output k is the member's export block `out_blocks[k]` after the call
+    var out_names: List[String]
+    var out_dtypes: List[Int]  # MEMBER_* (SCHEMA_DTYPE_TEXT for a text output)
+    var out_ranks: List[Int]   # 0 scalar, 1 vector, 2 matrix
+    var out_blocks: List[Int]  # a RESULT output's export block (-1: a dst output)
 
     def __init__(out self, var name: String, op: Int, fit_output: Int, inputs: Int, output: Int, output_dtype: Int,
                  role: Int):
@@ -707,6 +881,12 @@ struct SchemaMethod(Copyable, Movable):
         self.query = -1
         self.score = SCHEMA_SCORE_MEMBER
         self.c_pending = String("")
+        self.available_when = -1
+        self.available_text = String("")
+        self.out_names = List[String]()
+        self.out_dtypes = List[Int]()
+        self.out_ranks = List[Int]()
+        self.out_blocks = List[Int]()
 
 
 struct SchemaAttribute(Copyable, Movable):
@@ -725,6 +905,13 @@ struct SchemaAttribute(Copyable, Movable):
     var text: String           # C26: constant_text, the c_pending text, or refuse_unless_zero's text
     var constant: Float64      # C26
     var zero_at: Int           # C26: refuse_unless_zero's element (-1 none)
+    # ---- lane R1 READER-3 (C_LIBRARY_PASS3_SPEC.md 2.6): SCHEMA_ATTR_LIST's item count and blocks, SCHEMA_ATTR_TEXT_
+    # CODES' texts (see the two constants)
+    var list_count: Int        # > 0 a fixed item count; 0: the float64 word SCALARS[list_count_at]
+    var list_count_at: Int
+    var list_step: Int         # item i is block `block + i * list_step`
+    var list_dtypes: List[Int] # item i's dtype (empty: `dtype` for every item)
+    var texts: List[String]    # SCHEMA_ATTR_TEXT_CODES: the text of code k
 
     def __init__(out self, var name: String, source: Int, block: Int, index: Int, rank: Int, dtype: Int):
         self.name = name^
@@ -740,6 +927,11 @@ struct SchemaAttribute(Copyable, Movable):
         self.text = String("")
         self.constant = 0.0
         self.zero_at = -1
+        self.list_count = 0
+        self.list_count_at = 0
+        self.list_step = 1
+        self.list_dtypes = List[Int]()
+        self.texts = List[String]()
 
 
 # ---- THE DIGEST'S MEMBERS (lane CAPI-STATE, 2026-12-06; JSON "digest", docs/plans/SCHEMA_READER_SPEC.md C45):
